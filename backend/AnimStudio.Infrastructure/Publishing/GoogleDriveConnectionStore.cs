@@ -102,7 +102,7 @@ public sealed partial class GoogleDriveConnectionStore(
     }
 
     /// <summary>Where to send the browser to approve Drive access - for a channel, or the personal Drive.</summary>
-    public async Task<string> BeginConnectAsync(string userId, string? channelId, string? returnPath, CancellationToken ct)
+    public async Task<string> BeginConnectAsync(string userId, string? channelId, string? returnPath, CancellationToken ct, string? callbackRedirectUri = null)
     {
         if (!oauth.IsConfigured)
             throw new YouTubePublishException("youtube-not-configured",
@@ -122,8 +122,8 @@ public sealed partial class GoogleDriveConnectionStore(
         var channel = await OwnedChannelAsync(userId, channelId, ct).ConfigureAwait(false);
 
         var (state, challenge) = pending.Create(userId, YouTubeConnectionStore.SafeReturnPath(returnPath),
-            YouTubeOAuthStateCache.DriveKind, channel?.Id);
-        return oauth.BuildAuthorizationUrl(state, challenge, YouTubeOAuthClient.DriveScopes);
+            YouTubeOAuthStateCache.DriveKind, channel?.Id, callbackRedirectUri);
+        return oauth.BuildAuthorizationUrl(state, challenge, YouTubeOAuthClient.DriveScopes, callbackRedirectUri);
     }
 
     public async Task<(GoogleDriveStatus Status, string ReturnPath)> CompleteConnectAsync(
@@ -140,7 +140,7 @@ public sealed partial class GoogleDriveConnectionStore(
         // The channel may have been disconnected while the user was at Google.
         var channel = await OwnedChannelAsync(userId, started.Target, ct).ConfigureAwait(false);
 
-        var tokens = await oauth.ExchangeCodeAsync(code, started.CodeVerifier, ct).ConfigureAwait(false);
+        var tokens = await oauth.ExchangeCodeAsync(code, started.CodeVerifier, ct, started.RedirectUri).ConfigureAwait(false);
         if (!tokens.Scope.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(YouTubeOAuthClient.DriveScopes, StringComparer.Ordinal))
         {
             await oauth.RevokeAsync(tokens.RefreshToken ?? tokens.AccessToken, ct).ConfigureAwait(false);

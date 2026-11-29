@@ -183,15 +183,49 @@
         @if (c.needsReconnect) {
           <div class="yt-channel-alert yt-alert-warn">
             <span>⚠️ YouTube access for this channel has expired or permissions were revoked.</span>
-            <button type="button" class="yt-btn-reconnect" (click)="connect()">Reconnect Channel</button>
+            <button type="button" class="yt-btn-reconnect" (click)="connect()" [disabled]="connecting()">
+              {{ connecting() ? 'Opening Google…' : '🔄 Reconnect Channel' }}
+            </button>
           </div>
         } @else if (c.statsError) {
           <div class="yt-channel-alert yt-alert-info">
             <span>ℹ️ {{ c.statsError }}</span>
+            <button type="button" class="yt-btn-outline" (click)="connect()" [disabled]="connecting()">
+              {{ connecting() ? 'Opening Google…' : '🔄 Reconnect' }}
+            </button>
           </div>
         }
       </article>
       }
+    }
+
+    <!-- Google Drive Backup & Send to Phone Strip -->
+    @if (d.configured && drives().length > 0) {
+      <section class="yt-channel-hero" style="padding:1rem 1.25rem;">
+        <div class="yt-channel-banner" style="margin-bottom:0.5rem;">
+          <div>
+            <h3 style="margin:0 0 0.2rem;">💾 Google Drive Connections (Auto-Save &amp; Send to Phone)</h3>
+            <p class="yt-channel-meta" style="margin:0;">Connect or reconnect Personal or Channel Google Drive anytime right from here.</p>
+          </div>
+          <button type="button" class="yt-btn-secondary" (click)="connectDrive(null)" [disabled]="connectingDriveKey() !== null">
+            {{ connectingDriveKey() === 'personal' ? 'Opening Google…' : '+ Connect / Reconnect Personal Drive' }}
+          </button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.65rem;">
+          @for (dr of drives(); track dr.channelId ?? 'personal') {
+            <div style="display:flex;align-items:center;gap:0.55rem;padding:0.45rem 0.75rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);">
+              <span>{{ dr.channelId ? '📺 ' + (dr.channelTitle || dr.channelId) : '🏠 Personal Drive' }}</span>
+              @if (dr.accountEmail) { <small class="yt-handle">({{ dr.accountEmail }})</small> }
+              <span class="yt-channel-connected-pill" [style.color]="dr.needsReconnect ? '#ef4444' : dr.connected ? '#10b981' : 'var(--muted)'">
+                {{ dr.needsReconnect ? '⚠ Expired' : dr.connected ? '✓ Connected' : 'Not connected' }}
+              </span>
+              <button type="button" class="yt-btn-outline" (click)="connectDrive(dr.channelId)" [disabled]="connectingDriveKey() !== null">
+                {{ connectingDriveKey() === (dr.channelId || 'personal') ? 'Opening…' : !dr.connected ? 'Connect Drive' : dr.needsReconnect ? '🔄 Reconnect Drive' : '↻ Re-auth' }}
+              </button>
+            </div>
+          }
+        </div>
+      </section>
     }
 
     <!-- App Upload Totals KPIs -->

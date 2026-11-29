@@ -67,8 +67,20 @@
             </select>
             @if (selectedChannel(); as sc) {
               <span class="pill" [class.ok]="!sc.needsReconnect && !isSeriousChannelSelected()" [class.err]="sc.needsReconnect" [class.warn]="!sc.needsReconnect && isSeriousChannelSelected()">
-                {{ sc.needsReconnect ? '⚠ Reconnect on /youtube' : isSeriousChannelSelected() ? '⚠ Devotional channel selected — pick comedy/world channel' : '✓ Comedy Channel Ready' }}
+                {{ sc.needsReconnect ? '⚠ Expired' : isSeriousChannelSelected() ? '⚠ Devotional channel selected — pick comedy/world channel' : '✓ Comedy Channel Ready' }}
               </span>
+              @if (sc.needsReconnect || !sc.canComment) {
+                <button type="button" class="secondary small" [disabled]="reconnectingOAuth() !== null" (click)="reconnectSelectedChannel()">
+                  {{ reconnectingOAuth() === 'channel' ? 'Opening Google…' : sc.needsReconnect ? '🔄 Reconnect Channel' : '🔓 Upgrade Permissions' }}
+                </button>
+              }
+            }
+            @if (selectedChannelDrive(); as dr) {
+              <button type="button" class="secondary small" [disabled]="reconnectingOAuth() !== null" (click)="reconnectDrive()">
+                {{ reconnectingOAuth() === 'drive' ? 'Opening Google…' : !dr.connected ? '💾 Connect Drive' : dr.needsReconnect ? '⚠️ Reconnect Drive' : '✓ Drive' }}
+              </button>
+            } @else {
+              <button type="button" class="secondary small" [disabled]="reconnectingOAuth() !== null" (click)="reconnectDrive()">💾 Connect Drive</button>
             }
             <a routerLink="/youtube" class="cw-pill">Manage Channels ↗</a>
           }

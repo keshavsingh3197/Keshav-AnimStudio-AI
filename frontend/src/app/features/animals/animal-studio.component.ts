@@ -1,15 +1,18 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { Project, RenderJob, TimedMusicClipBody, TimelineItem, VoiceoverVoice } from '../../core/models/api.models';
 import { EffectClip } from '../../core/models/effects.models';
+import { GoogleDriveStatus, YouTubeChannel } from '../../core/models/youtube.models';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { EffectsService } from '../../core/services/effects.service';
+import { Song, SongsService } from '../../core/services/songs.service';
 import { StatusService } from '../../core/services/status.service';
+import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 
 export type AnimalPresetId = 'duck-leopard' | 'honey-badger';
@@ -367,10 +370,11 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
             <label>Clone Channel Actions or Custom Idea (use <code>-&gt;</code> between shots to lock every shot)
               <input type="text" [(ngModel)]="customIdeaInput" placeholder="e.g. 2 Ducks peek bushes -> Sprint fast -> Shaktiman dust tornado -> Snatch rabbit -> Leopard shock" />
             </label>
-            <label>Google Flow Model (Credit Saver)
+            <label>Google Flow Model (Verified Credit Saver)
               <select [(ngModel)]="flowModel">
                 <option value="nano-banana-0cr">Nano Banana 2.1 · Image (0 Credits · Lowest Cost)</option>
-                <option value="veo-fast">Veo 3.1 Fast · 1–8s Video Clip (Lowest Video Credits)</option>
+                <option value="omni-1.2-flash-3cr">Omni 1.2 Flash · 360p · 3s Clip (3 Credits · Lowest Video)</option>
+                <option value="veo-3.1-lite-10cr">Veo 3.1 Lite · Video Clip (10 Credits)</option>
               </select>
             </label>
             <label>Aspect Ratio
@@ -532,6 +536,17 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
                   <option value="slapstick">😂 Punchy Cartoon Slapstick</option>
                 </select>
               </label>
+              <label>🎵 Energetic BGM Song (from /songs)
+                <select [(ngModel)]="attachedSongId">
+                  <option value="">-- No Background Song (Voice + SFX only) --</option>
+                  @for (s of songs(); track s.id) {
+                    <option [value]="s.id">🔥 {{ s.title }} ({{ s.style }})</option>
+                  }
+                </select>
+              </label>
+            </div>
+            <div class="as-actions" style="margin-top:0.5rem;">
+              <a routerLink="/songs" class="btn small secondary">🎵 Compose New High-Energy Song in /songs ↗</a>
             </div>
           </div>
 
@@ -592,11 +607,12 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
             }
           </div>
 
-          <!-- RENDER SETTINGS + CTA -->
+          <!-- RENDER SETTINGS + SEO PACKAGE + CTA -->
           <div class="as-subcard">
             <div class="as-field-row">
-              <label>Reel Title (YouTube Shorts &amp; Library)
-                <input type="text" [(ngModel)]="customTitle" />
+              <label>Reel Title (Analytics Policy Check: keep &le; 55 chars to prevent mobile truncation)
+                <input type="text" [(ngModel)]="customTitle" maxlength="100" />
+                <small [style.color]="customTitle.length > 55 ? '#f59e0b' : '#10b981'">{{ customTitle.length }} / 55 recommended chars</small>
               </label>
               <label>Output Format
                 <select [(ngModel)]="aspect">
@@ -616,6 +632,24 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
                 </button>
               </div>
             </div>
+            @if (auth.isAuthenticated()) {
+              <div class="as-bar" style="margin-top:0.75rem;padding-top:0.65rem;border-top:1px solid var(--border);">
+                <small class="muted">
+                  📺 YouTube: <strong>{{ youtubeChannels().length }}</strong> connected
+                  @if (expiredYouTubeCount() > 0) { (<span class="as-err">{{ expiredYouTubeCount() }} expired</span>) }
+                  · 💾 Drive: <strong>{{ driveNeedsReconnect() ? '⚠ Reconnect needed' : personalDrive() ? (personalDrive()!.connected ? '✓ Connected' : 'Not connected') : 'Not connected' }}</strong>
+                </small>
+                <div class="as-actions">
+                  @if (expiredYouTubeCount() > 0 || youtubeChannels().length === 0) {
+                    <button type="button" class="btn small secondary" (click)="reconnectYouTube()">🔄 Reconnect YouTube</button>
+                  }
+                  <button type="button" class="btn small secondary" (click)="reconnectDrive()">💾 Connect / Reconnect Drive</button>
+                  <button type="button" class="btn small secondary" (click)="copyYouTubeSeoPack()">
+                    {{ copiedId() === 'seo' ? '✓ Copied SEO + Poll!' : '📋 Copy SEO Title, Desc & Pinned Poll' }}
+                  </button>
+                </div>
+              </div>
+            }
           </div>
 
           <!-- 5-STAGE RENDER PROGRESS BAR + VIDEO RESULT -->
@@ -758,6 +792,9 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
 export class AnimalStudioComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly effects = inject(EffectsService);
+  private readonly songsApi = inject(SongsService);
+  private readonly youtube = inject(YouTubePublishService);
+  private readonly route = inject(ActivatedRoute);
   private readonly status = inject(StatusService);
   readonly auth = inject(AuthService);
 
@@ -777,19 +814,27 @@ export class AnimalStudioComponent implements OnInit {
   readonly customTitleOverride = signal<string | null>(null);
   readonly generatedReels = signal<Project[]>([]);
   readonly voices = signal<VoiceoverVoice[]>([]);
+  readonly songs = signal<Song[]>([]);
+  readonly youtubeChannels = signal<YouTubeChannel[]>([]);
+  readonly drives = signal<GoogleDriveStatus[]>([]);
 
   readonly renderStages = ['Create Project', 'Upload Media', 'Generate Voiceover & Shayari', 'Sync SFX & Memes', 'Encode Final MP4'];
 
   customIdeaInput = '';
-  customTitle = '2 Ducks vs Leopard — Shaktiman Dust Rescue 🦆🌪️🐇 | #Shorts';
+  customTitle = '2 Ducks vs Leopard — Shaktiman Rescue 🦆🌪️ #Shorts';
   aspect: '9:16' | '16:9' = '9:16';
-  flowModel: 'nano-banana-0cr' | 'veo-fast' = 'nano-banana-0cr';
+  flowModel: 'nano-banana-0cr' | 'omni-1.2-flash-3cr' | 'veo-3.1-lite-10cr' = 'nano-banana-0cr';
   selectedVoiceId = '';
+  attachedSongId = '';
   useOurVoiceover = true;
   muteGoogleFlowAudio = true;
   voiceTone: 'aggressive-comedy' | 'slapstick' = 'aggressive-comedy';
   autoAddSfx = true;
   autoAddMemes = true;
+
+  readonly personalDrive = computed(() => this.drives().find((d) => !d.channelId) ?? this.drives()[0] ?? null);
+  readonly expiredYouTubeCount = computed(() => this.youtubeChannels().filter((c) => c.needsReconnect).length);
+  readonly driveNeedsReconnect = computed(() => this.drives().some((d) => d.needsReconnect));
 
   readonly readyCount = computed(() => this.scenes().filter((s) => s.status === 'ready').length);
   readonly voicedCount = computed(() => this.scenes().filter((s) => !!s.voiceLine?.trim()).length);
@@ -861,8 +906,74 @@ export class AnimalStudioComponent implements OnInit {
   readonly failedChecksCount = computed(() => this.preflightChecks().filter((c) => c.severity === 'fail').length);
 
   ngOnInit(): void {
+    const qp = this.route.snapshot.queryParamMap;
+    const ideaParam = qp.get('idea')?.trim();
+    const titleParam = qp.get('title')?.trim();
+    if (ideaParam) {
+      this.customIdeaInput = ideaParam;
+      this.applyCustomIdea();
+      if (titleParam) this.customTitle = titleParam.slice(0, 55);
+    }
     this.loadGeneratedReels();
     this.loadVoices();
+    this.loadSongsAndConnections();
+  }
+
+  private loadSongsAndConnections(): void {
+    if (!this.auth.isAuthenticated()) return;
+    this.songsApi.list(true).subscribe({
+      next: (res) => this.songs.set(res?.songs ?? []),
+      error: () => { /* optional */ },
+    });
+    this.youtube.status().subscribe({
+      next: (s) => this.youtubeChannels.set(s?.channels ?? []),
+      error: () => { /* optional */ },
+    });
+    this.youtube.driveConnections().subscribe({
+      next: (list) => this.drives.set(list ?? []),
+      error: () => { /* optional */ },
+    });
+  }
+
+  reconnectYouTube(): void {
+    if (!this.auth.isAuthenticated()) {
+      this.auth.openAuthModal();
+      return;
+    }
+    this.youtube.startConnect('/animals').subscribe({
+      next: (url) => { window.location.href = url; },
+      error: (e: Error) => this.notice.set(e.message),
+    });
+  }
+
+  reconnectDrive(): void {
+    if (!this.auth.isAuthenticated()) {
+      this.auth.openAuthModal();
+      return;
+    }
+    this.youtube.startDriveConnect('/animals', null).subscribe({
+      next: (url) => { window.location.href = url; },
+      error: (e: Error) => this.notice.set(e.message),
+    });
+  }
+
+  copyYouTubeSeoPack(): void {
+    const seoTitle = this.customTitle.slice(0, 55);
+    const seo = [
+      `TITLE (<=55 chars): ${seoTitle}`,
+      '',
+      'DESCRIPTION:',
+      `${seoTitle} — Watch this insane animal action rescue with funny Shayari, memes & sound effects!`,
+      'Who is the real hero? Vote in comments below 👇',
+      '#Shorts #Comedy #AnimalRescue #Funny3D',
+      '',
+      'PINNED COMMENT (Boost Engagement):',
+      'Which scene made you laugh the most — 1, 3 or 5? Comment your number! 😂👇',
+    ].join('\n');
+    void navigator.clipboard?.writeText(seo);
+    this.copiedId.set('seo');
+    this.notice.set('Copied Analytics-Optimized Title (<=55 chars), Description, Hashtags & Pinned Poll!');
+    setTimeout(() => this.copiedId.set(null), 2500);
   }
 
   private loadVoices(): void {
@@ -1148,7 +1259,9 @@ export class AnimalStudioComponent implements OnInit {
   copyAllPrompts(): void {
     const modelLabel = this.flowModel === 'nano-banana-0cr'
       ? 'Nano Banana 2.1 · Image · 0 credits per scene'
-      : 'Veo 3.1 Fast · 1–8s Video Clip (Lowest Video Credits)';
+      : this.flowModel === 'omni-1.2-flash-3cr'
+        ? 'Omni 1.2 Flash · 360p · 3s Clip (3 credits per clip)'
+        : 'Veo 3.1 Lite · Video Clip (10 credits per clip)';
     const text = [
       `GOOGLE FLOW BATCH (${modelLabel} · Aspect: ${this.aspect} · STRICTLY NO HUMAN SPEAKING):`,
       '',
@@ -1468,6 +1581,21 @@ export class AnimalStudioComponent implements OnInit {
         }
       }
 
+      // Stage 4b: Attach Energetic Song from /songs (if selected)
+      let bgMusicAssetId: string | null = null;
+      if (this.attachedSongId) {
+        this.renderStatus.set('Stage 4/5: Attaching energetic background song…');
+        try {
+          const songBlob = await firstValueFrom(this.songsApi.audio(this.attachedSongId));
+          const ext = songBlob.type === 'audio/mpeg' ? 'mp3' : 'wav';
+          const songFile = new File([songBlob], `animal-bgm.${ext}`, { type: songBlob.type || 'audio/wav' });
+          const songAsset = await firstValueFrom(this.api.uploadAsset(proj.id, songFile));
+          bgMusicAssetId = songAsset.id;
+        } catch {
+          // Non-blocking: continue without BGM if song download/upload fails
+        }
+      }
+
       // Stage 5: Server MP4 Render
       this.renderStepIndex.set(5);
       this.renderProgressPercent.set(75);
@@ -1484,7 +1612,8 @@ export class AnimalStudioComponent implements OnInit {
           transition: 'None',
           transitionSeconds: 0,
           muteClipAudio: this.muteGoogleFlowAudio,
-          backgroundMusicVolume: 0.75,
+          backgroundMusicAssetId: bgMusicAssetId,
+          backgroundMusicVolume: bgMusicAssetId ? 0.25 : 0.75,
           musicTracks,
           timelineItems,
           watermark: {

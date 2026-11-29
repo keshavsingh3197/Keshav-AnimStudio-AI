@@ -5,9 +5,12 @@ import { firstValueFrom } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { StoryGenreOption } from '../../core/models/story-agent.models';
+import { GoogleDriveStatus } from '../../core/models/youtube.models';
 import { AnalyzedVideo, ChannelAnalysis, ChannelVideoIdea, DailyPoint, VideoLookup } from '../../core/models/youtube-analysis.models';
+import { AuthService } from '../../core/services/auth.service';
 import { StoryAgentService } from '../../core/services/story-agent.service';
 import { YouTubeAnalysisService } from '../../core/services/youtube-analysis.service';
+import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import { csvCell } from './csv';
 import { YtNavComponent } from './yt-nav.component';
 import { YouTubePolicyAuditComponent } from './youtube-policy-audit.component';
@@ -60,7 +63,18 @@ function localDay(at: Date): string {
 export class ChannelAnalysisComponent {
   private readonly analysis = inject(YouTubeAnalysisService);
   private readonly stories = inject(StoryAgentService);
+  private readonly youtube = inject(YouTubePublishService);
   private readonly router = inject(Router);
+  readonly auth = inject(AuthService);
+
+  readonly drives = signal<GoogleDriveStatus[]>([]);
+  readonly reconnecting = signal<'channel' | 'drive' | null>(null);
+  readonly currentDrive = computed<GoogleDriveStatus | null>(() => {
+    const c = this.current();
+    const list = this.drives();
+    if (!c) return list[0] ?? null;
+    return list.find((d) => d.channelId === c.channelId) ?? list.find((d) => !d.channelId) ?? list[0] ?? null;
+  });
 
   /** The kinds of story an idea can be made as; empty when the Story Agent can't be reached. */
   readonly genres = signal<StoryGenreOption[]>([]);
@@ -513,6 +527,12 @@ export class ChannelAnalysisComponent {
       const current = this.current();
       if (current?.report?.goal && !this.goal()) this.goal.set(current.report.goal);
       this.restoreGenre();
+      if (this.auth.isAuthenticated()) {
+        this.youtube.driveConnections().subscribe({
+          next: (list) => this.drives.set(list ?? []),
+          error: () => { /* optional */ },
+        });
+      }
     } catch (failure: unknown) {
       this.error.set(this.message(failure, 'Your channels could not be loaded.'));
       if (this.channels() === null) this.channels.set([]);
@@ -740,6 +760,40 @@ export class ChannelAnalysisComponent {
 
   text(event: Event): string {
     return (event.target as HTMLInputElement).value;
+  }
+
+  reconnectChannel(): void {
+    if (!this.auth.isAuthenticated()) {
+      this.auth.openAuthModal();
+      return;
+    }
+    this.reconnecting.set('channel');
+    this.youtube.startConnect('/youtube/analysis').subscribe({
+      next: (url) => { window.location.href = url; },
+      error: (e: Error) => { this.reconnecting.set(null); this.error.set(e.message); },
+    });
+  }
+
+  reconnectDrive(): void {
+    if (!this.auth.isAuthenticated()) {
+      this.auth.openAuthModal();
+      return;
+    }
+    const chId = this.current()?.channelId || null;
+    this.reconnecting.set('drive');
+    this.youtube.startDriveConnect('/youtube/analysis', chId).subscribe({
+      next: (url) => { window.location.href = url; },
+      error: (e: Error) => { this.reconnecting.set(null); this.error.set(e.message); },
+    });
+  }
+
+  makeActionShort(title: string, idea?: string): void {
+    void this.router.navigate(['/animals'], {
+      queryParams: {
+        title: title.slice(0, 55),
+        idea: (idea || title).slice(0, 220),
+      },
+    });
   }
 
   private async call(kind: Busy, work: () => Promise<ChannelAnalysis>): Promise<void> {

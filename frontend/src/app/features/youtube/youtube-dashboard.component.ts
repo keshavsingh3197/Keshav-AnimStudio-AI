@@ -7,7 +7,7 @@ import { RouterLink } from '@angular/router';
 import { YtNavComponent } from './yt-nav.component';
 
 import {
-  YouTubeChannelOverview, YouTubeDashboard, YouTubePublication, YouTubeUpload, YouTubeVideoStats,
+  GoogleDriveStatus, YouTubeChannelOverview, YouTubeDashboard, YouTubePublication, YouTubeUpload, YouTubeVideoStats,
   isUploadFinished, needsAttention,
 } from '../../core/models/youtube.models';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
@@ -85,10 +85,12 @@ export class YouTubeDashboardComponent implements OnInit, OnDestroy {
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly data = signal<YouTubeDashboard | null>(null);
+  readonly drives = signal<GoogleDriveStatus[]>([]);
   readonly uploads = signal<YouTubeUpload[]>([]);
   readonly loading = signal(true);
   readonly refreshing = signal(false);
   readonly connecting = signal(false);
+  readonly connectingDriveKey = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly copiedId = signal<string | null>(null);
 
@@ -495,6 +497,7 @@ export class YouTubeDashboardComponent implements OnInit, OnDestroy {
         this.error.set(null);
         // Health (rejected, removed…) is checked separately; the API skips videos checked recently.
         if (d.configured && d.videos.length > 0) this.refreshHealth(force);
+        if (d.configured) this.loadDrives();
       },
       error: (e: Error) => {
         this.loading.set(false);
@@ -504,11 +507,26 @@ export class YouTubeDashboardComponent implements OnInit, OnDestroy {
     });
   }
 
+  private loadDrives(): void {
+    this.api.driveConnections().subscribe({
+      next: (list) => this.drives.set(list ?? []),
+      error: () => { /* optional */ },
+    });
+  }
+
   connect(): void {
     this.connecting.set(true);
     this.api.startConnect('/youtube').subscribe({
       next: (url) => { window.location.href = url; },
       error: (e: Error) => { this.connecting.set(false); this.error.set(e.message); },
+    });
+  }
+
+  connectDrive(channelId?: string | null): void {
+    this.connectingDriveKey.set(channelId || 'personal');
+    this.api.startDriveConnect('/youtube', channelId).subscribe({
+      next: (url) => { window.location.href = url; },
+      error: (e: Error) => { this.connectingDriveKey.set(null); this.error.set(e.message); },
     });
   }
 

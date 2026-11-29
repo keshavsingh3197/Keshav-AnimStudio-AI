@@ -53,26 +53,47 @@
             </p>
           </div>
         </div>
-        <button type="button" class="ca-btn" [disabled]="busy() !== null || !c.canRefresh" (click)="refresh()">
-          @if (busy() === 'refresh') { <span class="spinner" aria-hidden="true"></span> }
-          {{ c.fetchedAtUtc ? '↻ Refresh numbers' : '📈 Analyse this channel' }}
-        </button>
+        <div class="ca-rank-actions" style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+          @if (auth.isAuthenticated()) {
+            @if (currentDrive(); as dr) {
+              <button type="button" class="ca-ghost" [disabled]="reconnecting() !== null" (click)="reconnectDrive()"
+                      [title]="dr.accountEmail ? 'Drive: ' + dr.accountEmail : 'Connect Google Drive'">
+                {{ reconnecting() === 'drive' ? 'Opening Google…' : !dr.connected ? '💾 Connect Drive' : dr.needsReconnect ? '⚠️ Reconnect Drive' : '✓ Drive Ready' }}
+              </button>
+            } @else {
+              <button type="button" class="ca-ghost" [disabled]="reconnecting() !== null" (click)="reconnectDrive()">💾 Connect Drive</button>
+            }
+          }
+          <button type="button" class="ca-btn" [disabled]="busy() !== null || !c.canRefresh" (click)="refresh()">
+            @if (busy() === 'refresh') { <span class="spinner" aria-hidden="true"></span> }
+            {{ c.fetchedAtUtc ? '↻ Refresh numbers' : '📈 Analyse this channel' }}
+          </button>
+        </div>
       </div>
 
       @if (c.needsReconnect) {
-        <div class="notice warn" role="status">YouTube access for this channel has expired. <a routerLink="/youtube">Connect it again</a> to read new numbers.</div>
+        <div class="notice warn" role="status" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+          <span>YouTube access for <strong>{{ c.channelTitle }}</strong> has expired. Reconnect to read new numbers and publish.</span>
+          <button type="button" class="ca-btn" [disabled]="reconnecting() !== null" (click)="reconnectChannel()">
+            {{ reconnecting() === 'channel' ? 'Opening Google…' : '🔄 Reconnect Channel' }}
+          </button>
+        </div>
       }
       @if (c.fetchError) {
         <div class="notice warn" role="status">{{ c.fetchError }}</div>
       }
       @if (!c.needsReconnect && !c.canReadAnalytics) {
-        <div class="ca-unlock" role="status">
-          <span class="ca-unlock-i" aria-hidden="true">🔓</span>
-          <div>
-            <strong>Unlock subscribers gained, watch time and retention per video</strong>
-            <p class="ca-hint">This channel was connected before the app asked to read YouTube Analytics. <a routerLink="/youtube">Connect it again</a>, allow
-              “View YouTube Analytics reports”, then press Refresh numbers here.</p>
+        <div class="ca-unlock" role="status" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+          <div style="display:flex;gap:0.65rem;align-items:flex-start;">
+            <span class="ca-unlock-i" aria-hidden="true">🔓</span>
+            <div>
+              <strong>Unlock subscribers gained, watch time and retention per video</strong>
+              <p class="ca-hint">This channel was connected before the app asked to read YouTube Analytics. Reconnect and allow “View YouTube Analytics reports”, then press Refresh numbers.</p>
+            </div>
           </div>
+          <button type="button" class="ca-btn" [disabled]="reconnecting() !== null" (click)="reconnectChannel()">
+            {{ reconnecting() === 'channel' ? 'Opening Google…' : '🔄 Reconnect & Unlock Analytics' }}
+          </button>
         </div>
       } @else if (c.analyticsError) {
         <div class="notice warn" role="status">
@@ -634,6 +655,7 @@
                     <strong>{{ idea.title }}</strong>
                     @if (idea.why) { <p>{{ idea.why }}</p> }
                     <button type="button" class="ca-ghost" (click)="makeStory(idea)">Make this story →</button>
+                    <button type="button" class="ca-ghost" (click)="makeActionShort(idea.title, idea.why || idea.title)">🦆 Action Short →</button>
                   </li>
                 }
               </ul>
@@ -656,7 +678,7 @@
                 <button type="button" [class.active]="bestBy() === 'engagement'" [attr.aria-pressed]="bestBy() === 'engagement'" (click)="bestBy.set('engagement')">Engagement</button>
               </div>
               <ol class="ca-rank">
-                @for (b of best(); track b.video.videoId) {
+                @for (b of best(); track $index) {
                   <li>
                     <div class="ca-rank-main">
                       <a [href]="b.video.url" target="_blank" rel="noopener noreferrer">{{ b.video.title }}</a>
@@ -669,6 +691,7 @@
                     <div class="ca-rank-actions">
                       <button type="button" class="ca-ghost" (click)="openVideo(b.video)" title="How it did day by day">Details</button>
                       <button type="button" class="ca-ghost" (click)="followUp(b.video)">Part 2</button>
+                      <button type="button" class="ca-ghost" (click)="makeActionShort(b.video.title)">🦆 Clone Reel</button>
                     </div>
                   </li>
                 } @empty {
@@ -682,7 +705,7 @@
               <h3 id="ca-low">🔍 Needs a look</h3>
               <p class="ca-hint">Check these in YouTube Studio: the title and thumbnail (click-through) and where viewers leave (retention).</p>
               <ol class="ca-rank">
-                @for (v of i.low; track v.videoId) {
+                @for (v of i.low; track $index) {
                   <li>
                     <div class="ca-rank-main">
                       <a [href]="v.url" target="_blank" rel="noopener noreferrer">{{ v.title }}</a>

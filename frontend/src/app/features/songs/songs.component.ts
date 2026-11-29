@@ -9,6 +9,10 @@ import { Song, SongSeed, SongsService } from '../../core/services/songs.service'
 import { saveBlob } from '../story-agent/story-agent.utils';
 
 const STYLES: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'high-energy Bollywood EDM trap, fast dholak and heavy bass drop', label: '🔥 High-Energy Comedy / Action Trap' },
+  { value: 'hyper upbeat Phonk and desi dholki meme beat, 138 BPM', label: '⚡ Viral Phonk + Dholki Beat' },
+  { value: 'power Bhakti Tandav EDM, roaring shankh, damaru and war drums', label: '🔱 Power Bhakti Tandav EDM' },
+  { value: 'fast cartoonish slapstick chase BGM, quirk brass and tabla', label: '🤡 Fast Slapstick Chase Beat' },
   { value: 'devotional bhajan', label: 'Bhajan' },
   { value: 'aarti', label: 'Aarti' },
   { value: 'kirtan, call and response', label: 'Kirtan' },
@@ -25,7 +29,7 @@ const STYLES: ReadonlyArray<{ value: string; label: string }> = [
  * different melody instead of the same default arrangement.
  */
 const RAGAS = ['Yaman', 'Bhairav', 'Bhupali', 'Kafi', 'Desh', 'Bhimpalasi', 'Khamaj', 'Durga', 'Malkauns', 'Pahadi', 'Shivranjani', 'Bageshree'];
-const TEMPOS = ['slow 64 BPM', 'gentle 72 BPM', 'flowing 84 BPM', 'lilting 96 BPM', 'lively 108 BPM', 'joyful 120 BPM'];
+const TEMPOS = ['slow 64 BPM', 'gentle 72 BPM', 'flowing 84 BPM', 'lilting 96 BPM', 'lively 108 BPM', 'joyful 120 BPM', 'driving 128 BPM', 'hyper 138 BPM', 'festival EDM 145 BPM'];
 const INSTRUMENTS = [
   'harmonium and tabla', 'bansuri flute and soft strings', 'sitar and tanpura drone', 'santoor and light percussion',
   'acoustic guitar and dholak', 'shehnai and temple bells', 'veena and mridangam', 'piano and soft pads with manjira',
@@ -217,6 +221,47 @@ export class SongsComponent implements OnInit, OnDestroy {
     const withVoice = `${base}, ${pick(VOICES)}`;
     // The feel field holds 80 characters: drop the voice rather than cut a word in half.
     this.mood.set(withVoice.length <= 80 ? withVoice : base.slice(0, 80));
+  }
+
+  applyEnergyPreset(kind: 'comedy-trap' | 'phonk-dhol' | 'bhakti-tandav'): void {
+    this.clearMessages();
+    if (kind === 'comedy-trap') {
+      this.style.set(STYLES[0].value);
+      this.mood.set('138 BPM punchy bass drop, fast dholak, hyped aggressive chant');
+      if (!this.theme().trim()) {
+        this.theme.set('Two unstoppable duck heroes charging in a golden dust tornado to crush an arrogant leopard bully — high-energy victory anthem');
+      }
+      this.notice.set('Applied 🔥 High-Energy Comedy / Action Trap preset (138 BPM)! Click Draft Lyrics or Compose.');
+    } else if (kind === 'phonk-dhol') {
+      this.style.set(STYLES[1].value);
+      this.mood.set('140 BPM viral Phonk cowbell + desi dholki + explosive transition drops');
+      this.instrumental.set(true);
+      if (!this.title().trim()) this.title.set('Viral Action Phonk & Dholki Beat ⚡');
+      this.notice.set('Applied ⚡ Viral Phonk + Dholki Instrumental preset (140 BPM) — ideal for Reels & Action Shorts!');
+    } else {
+      this.style.set(STYLES[2].value);
+      this.mood.set('128 BPM roaring shankh, Shiva damaru drums, heroic chorus, epic energy');
+      if (!this.theme().trim()) {
+        this.theme.set('Powerful Devotional Tandav — fearless faith, sunrise temple bells, shankh resonance and divine strength');
+      }
+      this.notice.set('Applied 🔱 Power Bhakti Tandav EDM preset (128 BPM)!');
+    }
+  }
+
+  async copyLyricsAndStyle(): Promise<void> {
+    this.clearMessages();
+    const packet = [
+      `TITLE: ${this.title().trim() || 'Untitled High-Energy Track'}`,
+      `MUSIC STYLE: ${this.style()}${this.mood().trim() ? ', ' + this.mood().trim() : ''}`,
+      '',
+      this.instrumental() ? '[INSTRUMENTAL — NO SINGING]' : `LYRICS:\n${this.lyrics().trim()}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(packet);
+      this.notice.set('Copied Title, Energetic Music Style & Lyrics!');
+    } catch {
+      this.error.set('Could not copy to clipboard.');
+    }
   }
 
   async compose(): Promise<void> {

@@ -16,6 +16,11 @@
     <div class="sg-form">
       <section class="card sg-section">
         <h2>1. What is the song about?</h2>
+        <div class="sg-actions" style="margin-bottom:0.65rem;">
+          <button type="button" class="secondary" (click)="applyEnergyPreset('comedy-trap')">🔥 Comedy / Action Trap (138 BPM)</button>
+          <button type="button" class="secondary" (click)="applyEnergyPreset('phonk-dhol')">⚡ Viral Phonk + Dholki (140 BPM)</button>
+          <button type="button" class="secondary" (click)="applyEnergyPreset('bhakti-tandav')">🔱 Power Bhakti Tandav (128 BPM)</button>
+        </div>
         <label for="sg-theme">Story, festival, deity or idea</label>
         <textarea id="sg-theme" rows="6" maxlength="6000" [ngModel]="theme()" (ngModelChange)="theme.set($event)"
           placeholder="e.g. Dhruva's devotion to Lord Vishnu as a child, or paste an auto post's script"></textarea>
@@ -106,8 +111,9 @@
         <div class="sg-actions">
           <button type="button" [disabled]="!canCompose()" (click)="compose()">
             @if (busy() === 'compose') { <span class="btn-spin" aria-hidden="true"></span> Composing… this can take a minute }
-            @else { 🎵 Compose song }
+            @else { 🎵 Compose song (Downloadable in App) }
           </button>
+          <button type="button" class="secondary" (click)="copyLyricsAndStyle()">📋 Copy Lyrics &amp; Energetic Style</button>
         </div>
         <p class="muted">One Lyria request each time (your Tier 1 allowance is 500 a day). Keep this page open until it finishes.
           Lyria may not follow every word; listen before you publish. Songs are AI-made: tick YouTube's altered-content box when you use one.</p>
