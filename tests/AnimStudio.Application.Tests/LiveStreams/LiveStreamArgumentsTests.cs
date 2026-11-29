@@ -113,7 +113,7 @@ public class LiveStreamArgumentsTests
     [Fact]
     public void Sending_copies_the_prepared_segments_at_playback_speed()
     {
-        var arguments = LiveStreamArguments.Push(loopForever: false, Url);
+        var arguments = LiveStreamArguments.Push(Url);
 
         Assert.Contains("-re", arguments);
         Assert.Equal("concat", ValueAfter(arguments, "-f"));
@@ -126,15 +126,8 @@ public class LiveStreamArgumentsTests
     }
 
     [Fact]
-    public void A_forever_stream_loops_the_list()
-    {
-        var arguments = LiveStreamArguments.Push(loopForever: true, Url);
-        Assert.Equal("-1", ValueAfter(arguments, "-stream_loop"));
-    }
-
-    [Fact]
     public void The_key_appears_only_in_the_output_url() =>
-        Assert.Single(LiveStreamArguments.Push(true, Url), a => a.Contains("abcd-efgh-ijkl-mnop-qrst", StringComparison.Ordinal));
+        Assert.Single(LiveStreamArguments.Push(Url), a => a.Contains("abcd-efgh-ijkl-mnop-qrst", StringComparison.Ordinal));
 
     [Fact]
     public void Output_url_appends_the_key_as_one_segment() =>
@@ -147,43 +140,85 @@ public class LiveStreamArgumentsTests
     private static string[] Files(string content) =>
         content.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l["file '".Length..^1]).ToArray();
 
+    private static List<int> Program(LiveStreamSettings settings, double[] durations, double cover = 0, int seed = 7) =>
+        LiveStreamArguments.Program(settings, durations, cover, new Random(seed));
+
     [Fact]
     public void A_finite_playlist_is_written_out_pass_by_pass() =>
-        Assert.Equal(
-            ["item00.mp4", "item01.mp4", "item02.mp4", "item00.mp4", "item01.mp4", "item02.mp4"],
-            Files(LiveStreamArguments.PlaylistContent(Three, startItem: 0, remainingFullLoops: 1)));
+        Assert.Equal([0, 1, 2, 0, 1, 2], Program(new LiveStreamSettings { Loops = 2 }, [10, 5, 15]));
 
     [Fact]
-    public void A_reconnect_resumes_at_the_item_that_was_playing() =>
+    public void The_list_names_each_entry_s_segment_from_where_it_starts() =>
         Assert.Equal(
             ["item02.mp4", "item00.mp4", "item01.mp4", "item02.mp4"],
-            Files(LiveStreamArguments.PlaylistContent(Three, startItem: 2, remainingFullLoops: 1)));
+            Files(LiveStreamArguments.PlaylistContent(Three, [0, 1, 2, 0, 1, 2], start: 2)));
 
     [Fact]
-    public void A_forever_playlist_is_rotated_to_start_where_it_left_off() =>
-        Assert.Equal(
-            ["item01.mp4", "item02.mp4", "item00.mp4"],
-            Files(LiveStreamArguments.PlaylistContent(Three, startItem: 1, remainingFullLoops: null)));
+    public void Fewer_items_per_pass_rotate_through_the_playlist() =>
+        Assert.Equal([0, 1, 2, 3, 0, 1], Program(new LiveStreamSettings { Loops = 3, ItemsPerLoop = 2 }, [10, 10, 10, 10]));
 
     [Fact]
-    public void Skipped_items_are_simply_not_in_the_list() =>
-        Assert.Equal(
-            ["item00.mp4", "item02.mp4"],
-            Files(LiveStreamArguments.PlaylistContent(["item00.mp4", "item02.mp4"], 0, 0)));
+    public void Items_per_pass_above_the_playlist_size_play_each_item_once_per_pass() =>
+        Assert.Equal([0, 1, 0, 1], Program(new LiveStreamSettings { Loops = 2, ItemsPerLoop = 9 }, [10, 10]));
+
+    [Fact]
+    public void A_forever_stream_is_written_out_until_it_covers_the_time() =>
+        // 30 s a pass; 100 s needs four passes.
+        Assert.Equal(12, Program(new LiveStreamSettings { Loops = 0 }, [10, 5, 15], cover: 100).Count);
+
+    [Fact]
+    public void Items_without_a_length_still_end_a_forever_list() =>
+        Assert.Equal(50, Program(new LiveStreamSettings { Loops = 0 }, [0, 0], cover: 49).Count);
+
+    [Fact]
+    public void Reshuffling_plays_every_item_once_per_pass_in_new_orders()
+    {
+        var program = Program(new LiveStreamSettings { Loops = 20, ReshuffleEachLoop = true }, [1, 1, 1, 1, 1]);
+
+        Assert.Equal(100, program.Count);
+        foreach (var pass in program.Chunk(5))
+            Assert.Equal([0, 1, 2, 3, 4], pass.Order());
+        Assert.True(program.Chunk(5).Select(p => string.Join(',', p)).Distinct().Count() > 1, "every pass had the same order");
+    }
 
     [Theory]
-    [InlineData(0, 0, 0)]
-    [InlineData(9.9, 0, 0)]
-    [InlineData(10, 0, 1)]
-    [InlineData(25, 0, 2)]
-    [InlineData(30, 1, 0)]   // 10 + 5 + 15 = one full pass
-    [InlineData(71, 2, 1)]
-    public void Position_follows_the_item_durations(double seconds, int loop, int item) =>
-        Assert.Equal((loop, item), LiveStreamArguments.Position([10, 5, 15], 0, 0, seconds));
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void Reshuffling_never_plays_the_same_item_twice_in_a_row(int seed)
+    {
+        var program = Program(new LiveStreamSettings { Loops = 200, ReshuffleEachLoop = true }, [1, 1, 1], seed: seed);
+        for (var i = 1; i < program.Count; i++)
+            Assert.NotEqual(program[i - 1], program[i]);
+    }
+
+    [Fact]
+    public void Reshuffling_with_a_subset_draws_from_the_whole_playlist()
+    {
+        var program = Program(new LiveStreamSettings { Loops = 50, ItemsPerLoop = 2, ReshuffleEachLoop = true }, [1, 1, 1, 1, 1, 1]);
+        Assert.Equal(100, program.Count);
+        Assert.Equal([0, 1, 2, 3, 4, 5], program.Distinct().Order());
+    }
+
+    [Fact]
+    public void A_single_item_reshuffled_simply_repeats() =>
+        Assert.Equal([0, 0, 0], Program(new LiveStreamSettings { Loops = 3, ReshuffleEachLoop = true }, [5]));
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(9.9, 0)]
+    [InlineData(10, 1)]
+    [InlineData(25, 2)]
+    [InlineData(30, 3)]   // 10 + 5 + 15 = one full pass
+    [InlineData(71, 7)]
+    [InlineData(9999, 8)] // past the end stays on the last entry
+    public void Position_follows_the_item_durations(double seconds, int entry) =>
+        Assert.Equal(entry, LiveStreamArguments.Position([0, 1, 2, 0, 1, 2, 0, 1, 2], [10, 5, 15], 0, seconds));
 
     [Fact]
     public void Position_counts_from_where_the_connection_started() =>
-        Assert.Equal((1, 0), LiveStreamArguments.Position([10, 5, 15], startLoop: 0, startItem: 2, streamedSeconds: 16));
+        Assert.Equal(3, LiveStreamArguments.Position([0, 1, 2, 0, 1, 2], [10, 5, 15], start: 2, streamedSeconds: 16));
 
     [Theory]
     [InlineData("[tcp @ 0x1] Failed to resolve hostname a.rtmps.youtube.com", false, "internet")]

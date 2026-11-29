@@ -130,6 +130,21 @@ public sealed record LiveStreamSettings
     /// <summary>Plays the items in a random order (chosen once, when the stream is prepared).</summary>
     public bool Shuffle { get; init; }
 
+    /// <summary>
+    /// Draws a fresh random order for every pass instead of repeating one order, never starting a
+    /// pass with the item that just ended the previous one.
+    /// </summary>
+    public bool ReshuffleEachLoop { get; init; }
+
+    /// <summary>
+    /// How many items each pass plays; 0 plays all of them. With fewer than all, passes rotate
+    /// through the playlist (or draw at random when reshuffling), so every item gets its turn.
+    /// </summary>
+    public int ItemsPerLoop { get; init; }
+
+    /// <summary>Ends the stream after this many minutes on air; 0 means no limit of its own (the server's still applies).</summary>
+    public int StopAfterMinutes { get; init; }
+
     /// <summary>After going live, a dropped connection is retried from the item that was playing.</summary>
     public bool AutoReconnect { get; init; } = true;
 
@@ -268,4 +283,11 @@ public sealed record LiveStreamStatus(
     double? Speed,
     string? Message,
     bool KeyNeedsAttention,
-    IReadOnlyList<LiveStreamItemStatus> Items);
+    IReadOnlyList<LiveStreamItemStatus> Items,
+    bool ReshuffleEachLoop = false,
+    int ItemsPerLoop = 0,
+    int StopAfterMinutes = 0,
+    /// <summary>When this run will end on its own: the stop-after time or the server's limit, whichever is first.</summary>
+    DateTime? StopsAt = null,
+    /// <summary>The next few items to play, by index, after the one on air.</summary>
+    IReadOnlyList<int>? UpNext = null);

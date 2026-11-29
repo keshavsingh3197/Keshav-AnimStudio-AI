@@ -70,6 +70,9 @@ public static class LiveStreamPresetValidator
             Orientation = orientation,
             Loops = s.Loops,
             Shuffle = s.Shuffle,
+            ReshuffleEachLoop = s.ReshuffleEachLoop,
+            ItemsPerLoop = s.ItemsPerLoop,
+            StopAfterMinutes = s.StopAfterMinutes,
             AutoReconnect = s.AutoReconnect,
             Label = s.Label,
             // Confirmed again each time the preset is played.

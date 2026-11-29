@@ -153,6 +153,14 @@ export class AdminSettingsComponent {
     return this.drafts()[s.key] ?? s.effectiveValue ?? '';
   }
 
+  /**
+   * A boolean setting's state. Values read from appsettings.json arrive as .NET writes
+   * them ("True"/"False"), while ones saved here are "true"/"false", so compare without case.
+   */
+  isOn(s: WebSetting): boolean {
+    return this.draftOf(s).trim().toLowerCase() === 'true';
+  }
+
   setDraft(s: WebSetting, value: string): void {
     this.confirmReset.set(null);
     this.clearNote(s.key);

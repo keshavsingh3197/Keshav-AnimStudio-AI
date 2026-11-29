@@ -61,6 +61,12 @@ public sealed class YouTubeOAuthClient : IDisposable
     /// </summary>
     public const string DriveScopes = "https://www.googleapis.com/auth/drive.file";
 
+    /// <summary>
+    /// Cloud GPU (<see cref="CloudGpu.CloudGpuConnectionStore"/>): start, stop and read the one
+    /// render VM. Asked for on its own admin-only sign-in, never with a channel's.
+    /// </summary>
+    public const string CloudScopes = "https://www.googleapis.com/auth/compute";
+
     /// <summary>Whether a connection's granted scopes let it post comments.</summary>
     public static bool AllowsComments(string? grantedScopes) =>
         (grantedScopes ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains(CommentScope, StringComparer.Ordinal);

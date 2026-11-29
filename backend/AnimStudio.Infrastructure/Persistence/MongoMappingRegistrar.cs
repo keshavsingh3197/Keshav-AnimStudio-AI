@@ -96,6 +96,12 @@ public static class MongoMappingRegistrar
             // The user id - one Drive per user.
             MapWithLiteralId<GoogleDriveConnection>();
 
+            // The fixed literal "cloud-gpu" - the one Cloud GPU sign-in.
+            MapWithLiteralId<AnimStudio.Domain.CloudGpu.CloudGpuConnection>();
+
+            // "cgs_{guid}" - one start-to-stop of the Cloud GPU machine.
+            MapWithLiteralId<AnimStudio.Domain.CloudGpu.CloudGpuSession>();
+
             // App-assigned GUID - one record per video sent to the phone.
             MapWithLiteralId<PhoneHandoff>();
 

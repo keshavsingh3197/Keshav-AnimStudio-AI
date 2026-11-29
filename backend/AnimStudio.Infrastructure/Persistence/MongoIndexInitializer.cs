@@ -141,6 +141,16 @@ public sealed class MongoIndexInitializer(
                 new CreateIndexModel<GoogleDriveConnection>(Builders<GoogleDriveConnection>.IndexKeys
                     .Ascending(d => d.UserId)), cancellationToken: ct).ConfigureAwait(false);
 
+            // Cloud GPU sessions: the newest first, and the open one.
+            var gpuSessions = mongo.GetCollection<AnimStudio.Domain.CloudGpu.CloudGpuSession>(MongoCollections.CloudGpuSessions);
+            await gpuSessions.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<AnimStudio.Domain.CloudGpu.CloudGpuSession>(Builders<AnimStudio.Domain.CloudGpu.CloudGpuSession>.IndexKeys
+                    .Descending(s => s.StartedAt)),
+                new CreateIndexModel<AnimStudio.Domain.CloudGpu.CloudGpuSession>(Builders<AnimStudio.Domain.CloudGpu.CloudGpuSession>.IndexKeys
+                    .Ascending(s => s.StoppedAt)),
+            ], ct).ConfigureAwait(false);
+
             var voiceProfiles = mongo.GetCollection<VoiceProfile>(MongoCollections.VoiceProfiles);
             await voiceProfiles.Indexes.CreateOneAsync(
                 new CreateIndexModel<VoiceProfile>(Builders<VoiceProfile>.IndexKeys

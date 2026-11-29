@@ -1,0 +1,144 @@
+<div class="ts-layout">
+  <!-- Canvas + design controls -->
+  <div class="ts-stage card">
+    <div class="ts-head">
+      <div>
+        <h3>Thumbnail designer</h3>
+        <p class="muted ts-sub">1280 × 720 JPEG · the size YouTube recommends for live thumbnails.</p>
+      </div>
+      <div class="ts-actions">
+        <button type="button" class="secondary" (click)="download()">⬇ Download JPG</button>
+        <button type="button" (click)="setOnYouTube()" [disabled]="!broadcast() || !!busy()"
+                [title]="broadcast() ? 'Set on ' + broadcast()!.broadcast.title : 'Create or pick a YouTube broadcast in the Broadcast tab first'">
+          @if (busy() === 'youtube') { <span class="btn-spin" aria-hidden="true"></span> Uploading… } @else { ▶ Set on YouTube broadcast }
+        </button>
+      </div>
+    </div>
+
+    <div class="ts-canvas-wrap" [class.ts-empty]="!hasBackground()">
+      <canvas #canvas width="1280" height="720" aria-label="Thumbnail preview"></canvas>
+      @if (!hasBackground()) {
+        <div class="ts-canvas-hint">Pick a frame below or upload a picture</div>
+      }
+    </div>
+
+    @if (result(); as r) {
+      <p class="ts-result" [class.ok]="r.ok" role="status">{{ r.ok ? '✅' : '⚠️' }} {{ r.text }}</p>
+    }
+    @if (!broadcast()) {
+      <p class="muted ts-small">
+        To set it on YouTube automatically, choose <strong>✨ Create on YouTube</strong> in the Broadcast tab and create or pick a broadcast.
+        With a saved or pasted key, download the JPG and upload it in YouTube Studio.
+      </p>
+    } @else {
+      <p class="muted ts-small">Target: <strong>{{ broadcast()!.broadcast.title }}</strong> on {{ broadcast()!.channelTitle }}</p>
+    }
+
+    <div class="ts-controls">
+      <label class="ts-field ts-wide">
+        <span>Headline</span>
+        <input type="text" maxlength="120" [ngModel]="headline()" (ngModelChange)="setHeadline($event)" placeholder="24/7 Bhajan Radio" />
+      </label>
+      <label class="ts-field ts-wide">
+        <span>Tag line <em class="muted">(optional, shown on an accent label)</em></span>
+        <input type="text" maxlength="60" [ngModel]="subline()" (ngModelChange)="subline.set($event)" placeholder="Non-stop · Live now" />
+      </label>
+
+      <div class="ts-field">
+        <span>Layout</span>
+        <div class="ts-seg" role="radiogroup" aria-label="Layout">
+          <button type="button" role="radio" [attr.aria-checked]="layout() === 'single'" [class.on]="layout() === 'single'" (click)="setLayout('single')">▣ Single</button>
+          <button type="button" role="radio" [attr.aria-checked]="layout() === 'collage'" [class.on]="layout() === 'collage'" (click)="setLayout('collage')" [disabled]="!!upload()">⊞ Collage</button>
+        </div>
+      </div>
+      <div class="ts-field">
+        <span>Text style</span>
+        <div class="ts-seg" role="radiogroup" aria-label="Text style">
+          <button type="button" role="radio" [attr.aria-checked]="look() === 'bold'" [class.on]="look() === 'bold'" (click)="look.set('bold')">Bold</button>
+          <button type="button" role="radio" [attr.aria-checked]="look() === 'glow'" [class.on]="look() === 'glow'" (click)="look.set('glow')">Glow</button>
+          <button type="button" role="radio" [attr.aria-checked]="look() === 'clean'" [class.on]="look() === 'clean'" (click)="look.set('clean')">Clean</button>
+        </div>
+      </div>
+      <div class="ts-field">
+        <span>Text position</span>
+        <div class="ts-seg" role="radiogroup" aria-label="Text position">
+          <button type="button" role="radio" [attr.aria-checked]="textPosition() === 'top'" [class.on]="textPosition() === 'top'" (click)="textPosition.set('top')">Top</button>
+          <button type="button" role="radio" [attr.aria-checked]="textPosition() === 'center'" [class.on]="textPosition() === 'center'" (click)="textPosition.set('center')">Centre</button>
+          <button type="button" role="radio" [attr.aria-checked]="textPosition() === 'bottom'" [class.on]="textPosition() === 'bottom'" (click)="textPosition.set('bottom')">Bottom</button>
+        </div>
+      </div>
+      <div class="ts-field">
+        <span>Accent</span>
+        <div class="ts-swatches" role="radiogroup" aria-label="Accent colour">
+          @for (c of accents; track c) {
+            <button type="button" role="radio" class="ts-swatch" [style.background]="c" [class.on]="accent() === c"
+                    [attr.aria-checked]="accent() === c" [attr.aria-label]="'Accent ' + c" (click)="accent.set(c)"></button>
+          }
+        </div>
+      </div>
+      <label class="ts-field">
+        <span>Shade behind text · {{ (shade() * 100).toFixed(0) }}%</span>
+        <input type="range" min="0" max="0.9" step="0.05" [ngModel]="shade()" (ngModelChange)="shade.set(+$event)" />
+      </label>
+      <label class="ts-check">
+        <input type="checkbox" [ngModel]="liveBadge()" (ngModelChange)="liveBadge.set($event)" /> 🔴 LIVE badge
+      </label>
+    </div>
+  </div>
+
+  <!-- Sources -->
+  <div class="ts-sources card">
+    <div class="ts-head">
+      <div>
+        <h3>Frames from your videos</h3>
+        <p class="muted ts-sub">Taken from the prepared stream, exactly as it will look on air.</p>
+      </div>
+    </div>
+
+    @if (sourceStreams().length === 0) {
+      <div class="ts-empty-state">
+        <div class="ts-empty-icon">🖼️</div>
+        <p>No prepared stream yet.</p>
+        <p class="muted">Build your playlist, then press <strong>🧪 Prepare &amp; preview</strong>. Frames from every video appear here, ranked by how well they'd work as a thumbnail.</p>
+      </div>
+    } @else {
+      <div class="ts-source-bar">
+        <select [ngModel]="streamId()" (ngModelChange)="pickStream($event)" aria-label="Stream to take frames from">
+          @for (s of sourceStreams(); track s.id) { <option [value]="s.id">{{ s.label }} · {{ s.items.length }} items</option> }
+        </select>
+        <button type="button" class="secondary ts-small-btn" (click)="autoPick()" [disabled]="candidates().length === 0"
+                title="Picks the sharpest, best-exposed, most colourful frames">✨ Auto-pick best</button>
+        <button type="button" class="secondary ts-small-btn" (click)="reload()" [disabled]="loading()" aria-label="Reload frames">↻</button>
+      </div>
+      @if (layout() === 'collage') {
+        <p class="muted ts-small">Collage: pick up to 4 frames - the order you click is the order they're placed.</p>
+      }
+      @if (loadError(); as e) { <p class="ts-result">⚠️ {{ e }}</p> }
+
+      <div class="ts-grid">
+        @for (c of candidates(); track c.key) {
+          <button type="button" class="ts-frame" [class.on]="pickOrder(c) > 0" (click)="toggle(c)"
+                  [attr.aria-pressed]="pickOrder(c) > 0" [attr.aria-label]="'Frame of ' + c.itemTitle + ' at ' + formatAt(c.atSeconds)">
+            <img [src]="c.url" alt="" />
+            <span class="ts-frame-meta"><span class="ts-ellipsis">{{ c.itemIndex + 1 }}. {{ c.itemTitle }}</span><span>{{ formatAt(c.atSeconds) }}</span></span>
+            @if (pickOrder(c) > 0) { <span class="ts-frame-badge">{{ layout() === 'collage' ? pickOrder(c) : '✓' }}</span> }
+          </button>
+        }
+        @if (loading()) {
+          @for (n of [1, 2, 3]; track n) { <div class="ts-frame ts-skeleton" aria-hidden="true"></div> }
+        }
+      </div>
+    }
+
+    <div class="ts-upload">
+      <label class="secondary ts-upload-btn">
+        📤 Upload your own picture
+        <input type="file" accept="image/png,image/jpeg,image/webp" hidden (change)="onUpload($event)" />
+      </label>
+      @if (upload()) {
+        <button type="button" class="secondary ts-small-btn" (click)="clearUpload()">Use frames instead</button>
+      }
+      <span class="muted ts-small">PNG, JPEG or WebP · re-encoded on the server before YouTube gets it.</span>
+    </div>
+  </div>
+</div>

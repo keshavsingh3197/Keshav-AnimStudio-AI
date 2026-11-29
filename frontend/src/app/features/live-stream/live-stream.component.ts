@@ -39,9 +39,14 @@ import { parseVideoList } from '../youtube/video-details.component';
 import { MediaPreview, MediaPreviewDialogComponent } from '../../shared/media-preview-dialog.component';
 import { SelectedYouTubeBroadcast, YouTubeLiveSetupComponent, expandBroadcastTokens } from '../../shared/youtube-live-setup.component';
 import { LiveQuizPanelComponent } from './live-quiz-panel.component';
+import { LiveThumbnailStudioComponent } from './live-thumbnail-studio.component';
 
 type AddMode = 'upload' | 'renders' | 'assets' | 'links';
 type KeyMode = LiveStreamKeyMode;
+export type LiveTab = 'playlist' | 'playback' | 'broadcast' | 'thumbnail' | 'control' | 'library';
+/** In order, shuffled once when prepared, or a fresh shuffle every pass. */
+export type PlayOrder = 'inOrder' | 'shuffleOnce' | 'shuffleEachPass';
+const TABS: readonly LiveTab[] = ['playlist', 'playback', 'broadcast', 'thumbnail', 'control', 'library'];
 
 interface StreamError {
   message: string;
@@ -64,6 +69,7 @@ interface Remembered {
   keyMode?: KeyMode;
   channelId?: string;
   autoReconnect?: boolean;
+  tab?: LiveTab;
 }
 
 const MEDIA_ACCEPT = '.mp4,.wav,.wave,.flac,.aif,.aiff,.mp3,.m4a';
@@ -82,7 +88,7 @@ function youTubeVideoIdOf(url: string | undefined): string | undefined {
 
 @Component({
   selector: 'app-live-stream',
-  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, FileDropDirective, MediaPreviewDialogComponent, YouTubeLiveSetupComponent, LoadingStateComponent, LiveQuizPanelComponent],
+  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, FileDropDirective, MediaPreviewDialogComponent, YouTubeLiveSetupComponent, LoadingStateComponent, LiveQuizPanelComponent, LiveThumbnailStudioComponent],
   templateUrl: './live-stream.component.html',
   styleUrls: ['./live-stream.component.css'],
 })
@@ -108,6 +114,7 @@ export class LiveStreamComponent {
   readonly submitting = signal<'prepare' | 'live' | null>(null);
   readonly busyStream = signal<string | null>(null);
   readonly showKey = signal(false);
+  readonly tab = signal<LiveTab>('playlist');
 
   /** Which stream's items are expanded, and which item is in the preview player. */
   readonly expanded = signal<Record<string, boolean>>({});
@@ -154,7 +161,14 @@ export class LiveStreamComponent {
     orientation: 'Landscape' as LiveStreamOrientation,
     loopForever: true,
     loops: 1,
-    shuffle: false,
+    order: 'inOrder' as PlayOrder,
+    /** Play only some items each pass. */
+    limitPerPass: false,
+    itemsPerLoop: 3,
+    /** End on its own after a set time on air. */
+    stopAfter: false,
+    stopAfterHours: 1,
+    stopAfterMins: 0,
     autoReconnect: true,
     label: '',
     rightsConfirmed: false,
@@ -166,6 +180,8 @@ export class LiveStreamComponent {
     this.playlist().reduce((sum, e) => sum + (e.durationSeconds ?? 0), 0));
   readonly unknownDurations = computed(() => this.playlist().some((e) => e.durationSeconds == null));
   readonly activeCount = computed(() => this.streams().filter((s) => BUSY_STATES.includes(s.state)).length);
+  readonly liveCount = computed(() => this.streams().filter((s) => SENDING_STATES.includes(s.state)).length);
+  readonly readyCount = computed(() => this.streams().filter((s) => s.canGoLive).length);
   /** YouTube videos in the playlist, so the broadcast's description can link viewers to the originals. */
   readonly sourceVideos = computed(() => {
     const seen = new Set<string>();
@@ -476,8 +492,7 @@ export class LiveStreamComponent {
         destination: this.form.destination,
         quality: this.form.quality,
         orientation: this.form.orientation,
-        loops: this.form.loopForever ? 0 : Math.min(1000, Math.max(1, Math.floor(this.form.loops || 1))),
-        shuffle: this.form.shuffle,
+        ...this.playback(),
         autoReconnect: this.form.autoReconnect,
         label: this.form.label.trim() || undefined,
         rightsConfirmed: this.form.rightsConfirmed,
@@ -486,6 +501,7 @@ export class LiveStreamComponent {
       this.streams.update((list) => [created, ...list.filter((s) => s.id !== created.id)]);
       this.syncHistory(this.streams());
       this.expanded.update((e) => ({ ...e, [created.id]: true }));
+      this.setTab('control');
       this.status.notify([goLive ? `Preparing "${created.label}" - it goes live when ready` : `Preparing "${created.label}" for preview`]);
       if (goLive) this.consumeBroadcast();
       this.ensurePolling();
@@ -765,8 +781,7 @@ export class LiveStreamComponent {
         destination: this.form.destination,
         quality: this.form.quality,
         orientation: this.form.orientation,
-        loops: this.form.loopForever ? 0 : Math.min(1000, Math.max(1, Math.floor(this.form.loops || 1))),
-        shuffle: this.form.shuffle,
+        ...this.playback(),
         autoReconnect: this.form.autoReconnect,
         label: this.form.label.trim() || null,
       },
@@ -784,7 +799,12 @@ export class LiveStreamComponent {
     this.form.orientation = s.orientation;
     this.form.loopForever = s.loops === 0;
     this.form.loops = s.loops || 1;
-    this.form.shuffle = s.shuffle;
+    this.form.order = s.reshuffleEachLoop ? 'shuffleEachPass' : s.shuffle ? 'shuffleOnce' : 'inOrder';
+    this.form.limitPerPass = (s.itemsPerLoop ?? 0) > 0;
+    this.form.itemsPerLoop = s.itemsPerLoop || 3;
+    this.form.stopAfter = (s.stopAfterMinutes ?? 0) > 0;
+    this.form.stopAfterHours = Math.floor((s.stopAfterMinutes || 60) / 60);
+    this.form.stopAfterMins = (s.stopAfterMinutes || 60) % 60;
     this.form.autoReconnect = s.autoReconnect;
     this.form.label = s.label ?? preset.name;
     this.form.rightsConfirmed = false;
@@ -1059,9 +1079,113 @@ export class LiveStreamComponent {
   }
 
   loopsLabel(stream: LiveStreamStatus): string {
-    const order = stream.shuffle ? ' · shuffled' : '';
-    if (stream.loops === 0) return `loops until stopped${order}`;
-    return (stream.loops === 1 ? 'plays once' : `plays ${stream.loops}×`) + order;
+    const order = stream.reshuffleEachLoop ? ' · new shuffle each pass' : stream.shuffle ? ' · shuffled' : '';
+    const perPass = stream.itemsPerLoop ? ` · ${stream.itemsPerLoop} per pass` : '';
+    const stop = stream.stopAfterMinutes ? ` · stops after ${this.formatMinutes(stream.stopAfterMinutes)}` : '';
+    const loops = stream.loops === 0 ? 'loops until stopped' : stream.loops === 1 ? 'plays once' : `plays ${stream.loops}×`;
+    return loops + perPass + order + stop;
+  }
+
+  // ------------------------------------------------------------------ tabs & playback plan
+
+  setTab(tab: LiveTab): void {
+    this.tab.set(tab);
+    this.remember();
+  }
+
+  /** The playback part of the settings, from the form, clamped to what the server accepts. */
+  playback(): { loops: number; shuffle: boolean; reshuffleEachLoop: boolean; itemsPerLoop: number; stopAfterMinutes: number } {
+    const maxItems = this.setup()?.maxItems ?? 50;
+    return {
+      loops: this.form.loopForever ? 0 : Math.min(1000, Math.max(1, Math.floor(this.form.loops || 1))),
+      shuffle: this.form.order !== 'inOrder',
+      reshuffleEachLoop: this.form.order === 'shuffleEachPass',
+      itemsPerLoop: this.form.limitPerPass ? Math.min(maxItems, Math.max(1, Math.floor(this.form.itemsPerLoop || 1))) : 0,
+      stopAfterMinutes: this.stopAfterMinutes(),
+    };
+  }
+
+  stopAfterMinutes(): number {
+    if (!this.form.stopAfter) return 0;
+    const total = Math.floor(this.form.stopAfterHours || 0) * 60 + Math.floor(this.form.stopAfterMins || 0);
+    return Math.min(7 * 24 * 60, Math.max(1, total));
+  }
+
+  setStopAfterPreset(minutes: number): void {
+    this.form.stopAfter = true;
+    this.form.stopAfterHours = Math.floor(minutes / 60);
+    this.form.stopAfterMins = minutes % 60;
+  }
+
+  /** How many items one pass plays with the current settings. */
+  perPassCount(): number {
+    const count = this.playlist().length;
+    if (!this.form.limitPerPass) return count;
+    return Math.min(count, Math.max(1, Math.floor(this.form.itemsPerLoop || 1)));
+  }
+
+  /**
+   * A plain-language forecast of the run: what plays, in what order, and when it ends - the
+   * same rules the server uses to write the program out.
+   */
+  planSummary(): { lines: string[]; endsAfterSeconds: number | null; endsBy: 'loops' | 'timer' | 'server' | null } {
+    const n = this.playlist().length;
+    if (n === 0) return { lines: ['Add items to the playlist to see the plan.'], endsAfterSeconds: null, endsBy: null };
+
+    const p = this.playback();
+    const perPass = this.perPassCount();
+    const known = this.playlist().filter((e) => e.durationSeconds);
+    const average = known.length ? known.reduce((sum, e) => sum + (e.durationSeconds ?? 0), 0) / known.length : 0;
+    const passSeconds = average * perPass;
+    const lines: string[] = [];
+
+    const order = p.reshuffleEachLoop
+      ? 'a fresh random order every pass (never the same item twice in a row)'
+      : p.shuffle ? 'one random order, chosen when the stream is prepared, repeated each pass' : 'the playlist order';
+    lines.push(perPass < n
+      ? `Each pass plays ${perPass} of ${n} items in ${order}; passes ${p.reshuffleEachLoop ? 'draw from the whole playlist' : 'rotate through the playlist'} so every item gets its turn.`
+      : `Each pass plays all ${n} item${n === 1 ? '' : 's'} in ${order}.`);
+    if (passSeconds > 0) lines.push(`One pass lasts about ${this.formatClock(passSeconds)}.`);
+
+    const serverSeconds = 12 * 3600;
+    const timerSeconds = p.stopAfterMinutes > 0 ? p.stopAfterMinutes * 60 : null;
+    const loopsSeconds = p.loops > 0 && passSeconds > 0 ? p.loops * passSeconds : null;
+    const candidates: { by: 'loops' | 'timer' | 'server'; s: number }[] = [];
+    if (loopsSeconds != null) candidates.push({ by: 'loops', s: loopsSeconds });
+    if (timerSeconds != null) candidates.push({ by: 'timer', s: timerSeconds });
+    if (p.loops === 0 && timerSeconds == null) candidates.push({ by: 'server', s: serverSeconds });
+    const end = candidates.sort((a, b) => a.s - b.s)[0] ?? null;
+
+    if (p.loops > 0) lines.push(`${p.loops} pass${p.loops === 1 ? '' : 'es'} - ${p.loops * perPass} plays in total.`);
+    else lines.push('Passes repeat until it is stopped.');
+    if (end?.by === 'timer') lines.push(`Ends automatically after ${this.formatMinutes(p.stopAfterMinutes)} on air.`);
+    else if (end?.by === 'loops') lines.push(`Ends after the last pass${timerSeconds ? ' (before the timer)' : ''}.`);
+    else if (end?.by === 'server') lines.push(`Ends when you press Stop, or at the server's time limit.`);
+
+    return { lines, endsAfterSeconds: end?.s ?? null, endsBy: end?.by ?? null };
+  }
+
+  formatMinutes(minutes: number): string {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    if (h === 0) return `${m} min`;
+    return m === 0 ? `${h} h` : `${h} h ${m} min`;
+  }
+
+  /** "1:23:45 left" until the run ends on its own. */
+  timeLeft(stream: LiveStreamStatus): string | null {
+    if (!stream.stopsAt || !this.isSending(stream)) return null;
+    const seconds = (new Date(stream.stopsAt).getTime() - Date.now()) / 1000;
+    return seconds > 0 ? this.formatClock(seconds) : null;
+  }
+
+  upNextTitles(stream: LiveStreamStatus): string[] {
+    return (stream.upNext ?? []).map((i) => stream.items[i]?.title).filter((t): t is string => !!t);
+  }
+
+  /** What the thumbnail headline starts as: the broadcast's title, else the stream's name. */
+  thumbnailTitle(): string {
+    return this.youTubeBroadcast()?.broadcast.title || this.form.label.trim() || this.streams()[0]?.label || '';
   }
 
   formatClock(seconds: number): string {
@@ -1285,6 +1409,7 @@ export class LiveStreamComponent {
       if (saved.keyMode === 'channel' || saved.keyMode === 'paste' || saved.keyMode === 'youtube') this.form.keyMode = saved.keyMode;
       if (typeof saved.channelId === 'string') this.form.channelId = saved.channelId;
       if (typeof saved.autoReconnect === 'boolean') this.form.autoReconnect = saved.autoReconnect;
+      if (saved.tab && TABS.includes(saved.tab)) this.tab.set(saved.tab);
     } catch {
       // Storage unavailable or unreadable: the defaults are fine.
     }
@@ -1298,6 +1423,7 @@ export class LiveStreamComponent {
       keyMode: this.form.keyMode,
       channelId: this.form.channelId,
       autoReconnect: this.form.autoReconnect,
+      tab: this.tab(),
     };
     try {
       localStorage.setItem(REMEMBER_KEY, JSON.stringify(saved));

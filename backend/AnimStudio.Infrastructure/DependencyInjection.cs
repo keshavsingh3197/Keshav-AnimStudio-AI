@@ -132,6 +132,7 @@ public static class DependencyInjection
         services.AddScoped<IYouTubeConnectionRepository, MongoYouTubeConnectionRepository>();
         services.AddScoped<IYouTubePublicationRepository, MongoYouTubePublicationRepository>();
         services.AddScoped<IGoogleDriveConnectionRepository, MongoGoogleDriveConnectionRepository>();
+        services.AddScoped<ICloudGpuRepository, MongoCloudGpuRepository>();
         services.AddScoped<IPhoneHandoffRepository, MongoPhoneHandoffRepository>();
         services.AddScoped<IPublishQueueRepository, MongoPublishQueueRepository>();
         services.AddScoped<IVoiceProfileRepository, MongoVoiceProfileRepository>();
@@ -351,6 +352,15 @@ public static class DependencyInjection
         services.AddScoped<GoogleDriveConnectionStore>();
         services.AddSingleton<PhoneHandoffManager>();
         services.AddHostedService(sp => sp.GetRequiredService<PhoneHandoffManager>());
+
+        // Cloud GPU: one Compute Engine VM the admin can start and stop, signed in with the same
+        // Google OAuth client, auto-stopped when idle so it never bills silently.
+        services.Configure<AnimStudio.Application.CloudGpu.CloudGpuOptions>(configuration.GetSection(AnimStudio.Application.CloudGpu.CloudGpuOptions.Section));
+        services.AddSingleton(sp => new AnimStudio.Infrastructure.CloudGpu.ComputeEngineClient(
+            sp.GetRequiredService<ILogger<AnimStudio.Infrastructure.CloudGpu.ComputeEngineClient>>()));
+        services.AddScoped<AnimStudio.Infrastructure.CloudGpu.CloudGpuConnectionStore>();
+        services.AddSingleton<AnimStudio.Infrastructure.CloudGpu.CloudGpuManager>();
+        services.AddHostedService(sp => sp.GetRequiredService<AnimStudio.Infrastructure.CloudGpu.CloudGpuManager>());
 
         // The YouTube page: subscriber/view counts per channel and per video, cached briefly.
         services.AddSingleton(sp => new YouTubeStatsClient(
