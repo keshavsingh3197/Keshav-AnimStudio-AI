@@ -39,6 +39,36 @@ public class YouTubePublishingTests
     }
 
     [Fact]
+    public void Build_authorization_url_honours_loopback_override_over_production_setting()
+    {
+        var opts = Microsoft.Extensions.Options.Options.Create(new YouTubePublishOptions
+        {
+            ClientId = "test-client",
+            ClientSecret = "test-secret",
+            RedirectUri = "https://studio.keshavsingh.in/youtube/callback"
+        });
+        using var oauth = new YouTubeOAuthClient(new TestMonitor(opts.Value), NullLogger<YouTubeOAuthClient>.Instance);
+        var cache = new YouTubeOAuthStateCache(TimeProvider.System);
+        var (state, challenge) = cache.Create("user-a", "/youtube/analysis", redirectUri: "http://localhost:4200/youtube/callback");
+
+        var pending = cache.Take(state, "user-a");
+        Assert.Equal("http://localhost:4200/youtube/callback", pending!.RedirectUri);
+
+        var url = oauth.BuildAuthorizationUrl("s1", challenge, YouTubeOAuthClient.Scopes, "http://localhost:4200/youtube/callback");
+        Assert.Contains("redirect_uri=http%3A%2F%2Flocalhost%3A4200%2Fyoutube%2Fcallback", url);
+
+        var prodUrl = oauth.BuildAuthorizationUrl("s2", challenge, YouTubeOAuthClient.Scopes, "http://evil.example/youtube/callback");
+        Assert.Contains("redirect_uri=https%3A%2F%2Fstudio.keshavsingh.in%2Fyoutube%2Fcallback", prodUrl);
+    }
+
+    private sealed class TestMonitor(YouTubePublishOptions current) : IOptionsMonitor<YouTubePublishOptions>
+    {
+        public YouTubePublishOptions CurrentValue => current;
+        public YouTubePublishOptions Get(string? name) => current;
+        public IDisposable? OnChange(Action<YouTubePublishOptions, string?> listener) => null;
+    }
+
+    [Fact]
     public async Task Uploads_in_chunks_and_resumes_from_what_youtube_confirms()
     {
         var file = new byte[(int)(2.5 * 1024 * 1024)];

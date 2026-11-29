@@ -66,6 +66,18 @@ public sealed partial class YouTubePublishController(
     private async Task<bool> IsAdminAsync() =>
         (await authorization.AuthorizeAsync(User, AdminAccess.Policy)).Succeeded;
 
+    /// <summary>
+    /// When the web UI runs locally (localhost / 127.0.0.1), return Google to the local
+    /// callback page instead of a production WebSettings RedirectUri override stored in the shared DB.
+    /// </summary>
+    private string? ResolveLoopbackCallbackUri()
+    {
+        var raw = Request.Headers.Origin.FirstOrDefault() ?? Request.Headers.Referer.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(raw) || !Uri.TryCreate(raw, UriKind.Absolute, out var uri)) return null;
+        if (!uri.IsLoopback || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) return null;
+        return $"{uri.Scheme}://{uri.Authority}/youtube/callback";
+    }
+
     /// <summary>Writing suggestions keeps a model (or a metered quota) busy, so only a couple run at once.</summary>
     private static readonly SemaphoreSlim SuggestSlots = new(2, 2);
 
@@ -97,7 +109,7 @@ public sealed partial class YouTubePublishController(
 
         try
         {
-            var url = connections.BeginConnect(currentUser.UserId, request?.ReturnPath);
+            var url = connections.BeginConnect(currentUser.UserId, request?.ReturnPath, ResolveLoopbackCallbackUri());
             return Ok(ApiResponse<YouTubeConnectStartResponse>.Ok(new YouTubeConnectStartResponse(url)));
         }
         catch (YouTubePublishException ex)

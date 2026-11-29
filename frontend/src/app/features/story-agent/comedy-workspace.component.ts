@@ -10,9 +10,10 @@ import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { ApiResponse } from '../../core/models/api.models';
 import { EffectClip } from '../../core/models/effects.models';
 import { StoryExportFile } from '../../core/models/story-agent.models';
-import { YouTubeChannel } from '../../core/models/youtube.models';
+import { GoogleDriveStatus, YouTubeChannel } from '../../core/models/youtube.models';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import {
   AutomationBackdropMotion,
   AutomationBackgroundPrompt,
@@ -74,7 +75,11 @@ export class ComedyWorkspaceComponent {
   private readonly studioApi = inject(ApiService);
   private readonly songsApi = inject(SongsService);
   private readonly status = inject(StatusService);
+  private readonly youtube = inject(YouTubePublishService);
   readonly auth = inject(AuthService);
+
+  readonly drives = signal<GoogleDriveStatus[]>([]);
+  readonly reconnectingOAuth = signal<'channel' | 'drive' | null>(null);
 
   // Audience track & channel routing
   readonly audienceTrack = signal<ComedyAudienceTrack>('local');
@@ -302,6 +307,31 @@ export class ComedyWorkspaceComponent {
     return this.isDevotionalHandleOrTitle(ch.channelHandle, ch.channelTitle);
   });
 
+  readonly selectedChannelDrive = computed<GoogleDriveStatus | null>(() => {
+    const ch = this.selectedChannel();
+    const list = this.drives();
+    if (list.length === 0) return null;
+    return (ch ? list.find((d) => d.channelId === ch.channelId) : null) ?? list.find((d) => !d.channelId) ?? list[0] ?? null;
+  });
+
+  reconnectSelectedChannel(): void {
+    if (!this.requireSignIn('reconnect your YouTube channel')) return;
+    this.reconnectingOAuth.set('channel');
+    this.youtube.startConnect('/comedy').subscribe({
+      next: (url) => { window.location.href = url; },
+      error: (e: Error) => { this.reconnectingOAuth.set(null); this.error.set(e.message); },
+    });
+  }
+
+  reconnectDrive(): void {
+    if (!this.requireSignIn('connect Google Drive')) return;
+    this.reconnectingOAuth.set('drive');
+    this.youtube.startDriveConnect('/comedy', this.selectedChannelId() || null).subscribe({
+      next: (url) => { window.location.href = url; },
+      error: (e: Error) => { this.reconnectingOAuth.set(null); this.error.set(e.message); },
+    });
+  }
+
   constructor() {
     this.effects.list({}, true).subscribe({
       next: (list) => {
@@ -376,6 +406,12 @@ export class ComedyWorkspaceComponent {
         } catch {
           /* songs list optional */
         }
+      }
+      if (this.drives().length === 0 || !background) {
+        this.youtube.driveConnections().subscribe({
+          next: (list) => this.drives.set(list ?? []),
+          error: () => { /* optional */ },
+        });
       }
     } catch (failure: unknown) {
       if (!background) {

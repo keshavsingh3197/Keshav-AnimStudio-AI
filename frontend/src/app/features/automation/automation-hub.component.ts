@@ -34,9 +34,11 @@ import {
   WeeklyBufferSummary,
 } from '../../core/services/automation.service';
 import { MyVoice } from '../../core/models/api.models';
+import { GoogleDriveStatus } from '../../core/models/youtube.models';
 import { StatusService } from '../../core/services/status.service';
 import { ApiService } from '../../core/services/api.service';
 import { Song, SongsService } from '../../core/services/songs.service';
+import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import {
@@ -476,7 +478,19 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                 {{ ov.unusedDriveClipsCount }} Unused Drive • {{ ov.finishedRendersCount }} Studio Renders
               </div>
               <div class="sig-meta">
-                {{ ov.connectedChannels.length }} YouTube connected • {{ ov.websites.length }} tracked sites
+                {{ ov.connectedChannels.length }} YouTube connected
+                @if (expiredChannelsCount() > 0) { • <strong>⚠ {{ expiredChannelsCount() }} expired</strong> }
+                • {{ ov.websites.length }} tracked sites
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+                @if (expiredChannelsCount() > 0 || ov.connectedChannels.length === 0) {
+                  <button type="button" class="btn tiny primary" [disabled]="reconnectingOAuth() !== null" (click)="reconnectYouTubeFromHub()">
+                    {{ reconnectingOAuth() === 'channel' ? 'Opening Google…' : expiredChannelsCount() > 0 ? '🔄 Reconnect Expired Channel' : '+ Connect Channel' }}
+                  </button>
+                }
+                <button type="button" class="btn tiny ghost" [disabled]="reconnectingOAuth() !== null" (click)="reconnectDriveFromHub()">
+                  {{ reconnectingOAuth() === 'drive' ? 'Opening Google…' : driveStatusSummary() }}
+                </button>
               </div>
             </div>
           </section>
@@ -3498,10 +3512,45 @@ export class AutomationHubComponent implements OnInit {
   private readonly api = inject(AutomationService);
   private readonly studioApi = inject(ApiService);
   private readonly songsApi = inject(SongsService);
+  private readonly youtube = inject(YouTubePublishService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly status = inject(StatusService);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly drives = signal<GoogleDriveStatus[]>([]);
+  readonly reconnectingOAuth = signal<'channel' | 'drive' | null>(null);
+  readonly expiredChannelsCount = computed(() =>
+    (this.overview()?.connectedChannels ?? []).filter((c) => c.needsReconnect).length
+  );
+  readonly driveStatusSummary = computed(() => {
+    const list = this.drives();
+    if (list.length === 0 || list.every((d) => !d.connected)) return '💾 Connect Drive';
+    if (list.some((d) => d.needsReconnect)) return '⚠️ Reconnect Drive';
+    return '✓ Drive Ready';
+  });
+
+  reconnectYouTubeFromHub(): void {
+    this.reconnectingOAuth.set('channel');
+    this.youtube.startConnect('/automation').subscribe({
+      next: (url) => { window.location.href = url; },
+      error: (err: unknown) => {
+        this.reconnectingOAuth.set(null);
+        this.errorMessage.set(this.readErr(err, 'Could not start YouTube reconnect.'));
+      },
+    });
+  }
+
+  reconnectDriveFromHub(): void {
+    this.reconnectingOAuth.set('drive');
+    this.youtube.startDriveConnect('/automation', null).subscribe({
+      next: (url) => { window.location.href = url; },
+      error: (err: unknown) => {
+        this.reconnectingOAuth.set(null);
+        this.errorMessage.set(this.readErr(err, 'Could not start Google Drive connect.'));
+      },
+    });
+  }
 
   /** Opens the Songs page with this post's story filled in, to write and compose a song about it. */
   openSongFor(post: AutomationPost): void {
@@ -4858,6 +4907,12 @@ export class AutomationHubComponent implements OnInit {
       this.settingsForm.set({ ...ov.settings });
       this.errorMessage.set(null);
       if (this.myVoices().length === 0) void this.loadMyVoicesSilent();
+      if (!silent || this.drives().length === 0) {
+        this.youtube.driveConnections().subscribe({
+          next: (list) => this.drives.set(list ?? []),
+          error: () => { /* optional */ },
+        });
+      }
     } catch (err: unknown) {
       if (!silent) {
         this.errorMessage.set(this.readErr(err, 'Failed to load Auto-Post workspace overview.'));

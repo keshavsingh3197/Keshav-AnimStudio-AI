@@ -61,7 +61,8 @@ public sealed partial class YouTubePublishController
         try
         {
             return Ok(ApiResponse<YouTubeConnectStartResponse>.Ok(
-                new YouTubeConnectStartResponse(await drive.BeginConnectAsync(currentUser.UserId, request?.ChannelId, request?.ReturnPath, ct))));
+                new YouTubeConnectStartResponse(await drive.BeginConnectAsync(
+                    currentUser.UserId, request?.ChannelId, request?.ReturnPath, ct, ResolveLoopbackCallbackUri()))));
         }
         catch (YouTubePublishException ex)
         {

@@ -44,7 +44,7 @@ public sealed class YouTubeOAuthStateCache(TimeProvider clock)
 
     /// <param name="Target">What the sign-in is for beyond its kind - for a Drive, the channel it belongs to. Set
     /// on the server when the sign-in starts, never read back from the browser.</param>
-    public sealed record Pending(string UserId, string CodeVerifier, string ReturnPath, DateTime ExpiresAt, string Kind = ChannelKind, string? Target = null);
+    public sealed record Pending(string UserId, string CodeVerifier, string ReturnPath, DateTime ExpiresAt, string Kind = ChannelKind, string? Target = null, string? RedirectUri = null);
 
     /// <summary>A sign-in that connects a YouTube channel.</summary>
     public const string ChannelKind = "youtube";
@@ -57,7 +57,7 @@ public sealed class YouTubeOAuthStateCache(TimeProvider clock)
 
     public const string DriveStatePrefix = "drive.";
 
-    public (string State, string CodeChallenge) Create(string userId, string returnPath, string kind = ChannelKind, string? target = null)
+    public (string State, string CodeChallenge) Create(string userId, string returnPath, string kind = ChannelKind, string? target = null, string? redirectUri = null)
     {
         Prune();
         if (_pending.Count >= MaxPending)
@@ -65,7 +65,7 @@ public sealed class YouTubeOAuthStateCache(TimeProvider clock)
 
         var state = (kind == DriveKind ? DriveStatePrefix : string.Empty) + Base64Url(RandomNumberGenerator.GetBytes(32));
         var verifier = Base64Url(RandomNumberGenerator.GetBytes(48));
-        _pending[state] = new Pending(userId, verifier, returnPath, clock.GetUtcNow().UtcDateTime + Lifetime, kind, target);
+        _pending[state] = new Pending(userId, verifier, returnPath, clock.GetUtcNow().UtcDateTime + Lifetime, kind, target, redirectUri);
 
         return (state, Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(verifier))));
     }
@@ -124,7 +124,7 @@ public sealed partial class YouTubeConnectionStore(
 
     /// <summary>Where to send the browser to pick and approve a channel.</summary>
     /// <param name="returnPath">An in-app path to come back to; anything else is replaced with <c>/</c>.</param>
-    public string BeginConnect(string userId, string? returnPath)
+    public string BeginConnect(string userId, string? returnPath, string? callbackRedirectUri = null)
     {
         if (!oauth.IsConfigured)
             throw new YouTubePublishException("youtube-not-configured",
@@ -141,8 +141,8 @@ public sealed partial class YouTubeConnectionStore(
                 "Connected channels are stored encrypted, and Encryption:DataKey isn't set on this server. Ask an admin to set it.");
         }
 
-        var (state, challenge) = pending.Create(userId, SafeReturnPath(returnPath));
-        return oauth.BuildAuthorizationUrl(state, challenge);
+        var (state, challenge) = pending.Create(userId, SafeReturnPath(returnPath), redirectUri: callbackRedirectUri);
+        return oauth.BuildAuthorizationUrl(state, challenge, redirectUriOverride: callbackRedirectUri);
     }
 
     public async Task<(YouTubeConnectionStatus Connection, string ReturnPath)> CompleteConnectAsync(
@@ -158,7 +158,7 @@ public sealed partial class YouTubeConnectionStore(
         if (string.IsNullOrWhiteSpace(code) || code.Length > 2048)
             throw new YouTubePublishException("youtube-code-missing", "Google didn't send back a sign-in code. Start connecting the channel again.");
 
-        var tokens = await oauth.ExchangeCodeAsync(code, started.CodeVerifier, ct).ConfigureAwait(false);
+        var tokens = await oauth.ExchangeCodeAsync(code, started.CodeVerifier, ct, started.RedirectUri).ConfigureAwait(false);
 
         if (!tokens.Scope.Contains("youtube.upload", StringComparison.Ordinal))
         {

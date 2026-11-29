@@ -107,9 +107,10 @@ public sealed class YouTubeOAuthClient : IDisposable
     }
 
     /// <param name="scopes"><see cref="Scopes"/> for a channel, <see cref="DriveScopes"/> for a Drive.</param>
-    public string BuildAuthorizationUrl(string state, string codeChallenge, string scopes = Scopes)
+    public string BuildAuthorizationUrl(string state, string codeChallenge, string scopes = Scopes, string? redirectUriOverride = null)
     {
-        var (clientId, _, redirectUri) = RequireConfigured();
+        var (clientId, _, configuredRedirectUri) = RequireConfigured();
+        var redirectUri = ResolveEffectiveRedirectUri(configuredRedirectUri, redirectUriOverride);
         var query = new Dictionary<string, string>
         {
             ["client_id"] = clientId,
@@ -127,9 +128,10 @@ public sealed class YouTubeOAuthClient : IDisposable
         return AuthorizeUrl + "?" + string.Join("&", query.Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value)}"));
     }
 
-    public async Task<GoogleTokens> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct)
+    public async Task<GoogleTokens> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken ct, string? redirectUriOverride = null)
     {
-        var (clientId, clientSecret, redirectUri) = await RequireConfiguredAsync(ct).ConfigureAwait(false);
+        var (clientId, clientSecret, configuredRedirectUri) = await RequireConfiguredAsync(ct).ConfigureAwait(false);
+        var redirectUri = ResolveEffectiveRedirectUri(configuredRedirectUri, redirectUriOverride);
         return await TokenRequestAsync(new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",
@@ -326,6 +328,11 @@ public sealed class YouTubeOAuthClient : IDisposable
                 "Publishing to YouTube isn't set up on this server. Configure Google OAuth credentials in Central Admin or set YouTube:Publish:ClientId, ClientSecret and RedirectUri.");
         return (clientId, clientSecret, redirectUri);
     }
+
+    private static string ResolveEffectiveRedirectUri(string configuredRedirectUri, string? redirectUriOverride) =>
+        !string.IsNullOrWhiteSpace(redirectUriOverride) && YouTubePublishOptions.IsAllowedRedirect(redirectUriOverride)
+            ? redirectUriOverride.Trim()
+            : configuredRedirectUri;
 
     private static string? Normalize(string? value)
     {
