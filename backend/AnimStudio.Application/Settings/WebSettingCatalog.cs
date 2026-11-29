@@ -100,6 +100,20 @@ public static class WebSettingCatalog
         new("Shorts:LowStockThreshold", "Shorts", "Low stock warning", "Warn when a project that makes auto shorts has fewer unused clips and pictures than this.", WebSettingType.Integer, true, 1, 200),
         new("Shorts:UnpublishedReminderDays", "Shorts", "Unpublished reminder (days)", "Remind about finished shorts that haven't gone to YouTube after this many days.", WebSettingType.Integer, true, 0, 60),
 
+        // --- Cloud GPU: read through IOptionsMonitor on every check, so live. Money values are only for estimates.
+        new("CloudGpu:Enabled", "Cloud GPU", "Cloud GPU control", "Let admins start and stop the Google Cloud GPU machine, and auto-stop it when idle. Off: nothing calls Google.", WebSettingType.Boolean, true),
+        new("CloudGpu:ProjectId", "Cloud GPU", "Google Cloud project", "The project id the GPU machine is in.", WebSettingType.Text, true, MaxLength: 30),
+        new("CloudGpu:Zone", "Cloud GPU", "Zone", "The Compute Engine zone of the GPU machine, like asia-southeast1-c.", WebSettingType.Text, true, MaxLength: 40),
+        new("CloudGpu:InstanceName", "Cloud GPU", "Instance name", "The GPU machine's name in Compute Engine.", WebSettingType.Text, true, MaxLength: 63),
+        new("CloudGpu:AutoStopEnabled", "Cloud GPU", "Auto-stop when idle", "Stop the GPU machine when nothing has used it for the idle time.", WebSettingType.Boolean, true),
+        new("CloudGpu:IdleStopMinutes", "Cloud GPU", "Idle time before stop (minutes)", "How long the GPU machine may sit unused before it is stopped.", WebSettingType.Integer, true, 5, 240),
+        new("CloudGpu:MaxSessionHours", "Cloud GPU", "Longest session (hours)", "Safety net: a session with no work holding it is stopped after this long, even with auto-stop off. 0 turns it off.", WebSettingType.Number, true, 0, 72),
+        new("CloudGpu:GpuHourlyUsd", "Cloud GPU", "GPU rate (USD/hour)", "For the cost estimate only.", WebSettingType.Number, true, 0, 50),
+        new("CloudGpu:VmHourlyUsd", "Cloud GPU", "Machine rate (USD/hour)", "For the cost estimate only.", WebSettingType.Number, true, 0, 50),
+        new("CloudGpu:DiskGb", "Cloud GPU", "Disk size (GB)", "For the cost estimate only.", WebSettingType.Number, true, 0, 10_000),
+        new("CloudGpu:DiskMonthlyUsdPerGb", "Cloud GPU", "Disk rate (USD/GB/month)", "For the cost estimate only. The disk bills even while the machine is stopped.", WebSettingType.Number, true, 0, 5),
+        new("CloudGpu:UsdToInr", "Cloud GPU", "USD to INR", "Exchange rate for the rupee estimate.", WebSettingType.Number, true, 1, 1000),
+
         // --- YouTube: read through IOptionsMonitor, so live.
         new("YouTube:CacheSeconds", "YouTube", "Audience numbers cache (s)", "How long subscriber and viewer counts are reused.", WebSettingType.Integer, true, 5, 600),
         new("YouTube:Publish:ClientId", "YouTube", "OAuth client ID", "The Google OAuth client used to connect channels. The client secret stays in user-secrets or Key Vault.", WebSettingType.Text, true, MaxLength: 200),

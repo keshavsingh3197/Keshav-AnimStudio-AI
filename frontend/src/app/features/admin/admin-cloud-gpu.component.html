@@ -1,0 +1,221 @@
+<div class="page-head" style="margin-top: 0">
+  <div class="ad-title">
+    <div class="studio-icon-badge" [class.emerald]="isStopped()" [class.red]="vm() === 'NOT_FOUND'">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/>
+        <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+      </svg>
+    </div>
+    <div>
+      <div class="row">
+        <h2>Cloud GPU</h2>
+        @if (status(); as s) {
+          <span class="pill" [class.ok]="tone() === 'ok'" [class.warn]="tone() === 'warn'" [class.err]="tone() === 'err'">{{ statusWord() }}</span>
+        }
+      </div>
+      <p class="muted">
+        A Google Compute Engine machine with an NVIDIA T4 for heavy renders.
+        @if (status(); as s) {
+          <span class="cg-target">{{ s.instanceName }} · {{ s.zone }} · {{ s.projectId }}</span>
+        }
+      </p>
+    </div>
+  </div>
+  <div class="row hl-actions">
+    <button type="button" class="secondary" (click)="reload()" [disabled]="loading()">
+      @if (loading()) { <span class="spinner" aria-hidden="true"></span> }
+      ↻ Refresh
+    </button>
+  </div>
+</div>
+
+@if (failure(); as message) {
+  <div class="notice error ad-flash" role="alert">
+    <span>{{ message }}</span>
+    <button type="button" class="ad-link" (click)="failure.set(null)">Dismiss</button>
+  </div>
+}
+@if (flash(); as message) {
+  <div class="notice notice-info ad-flash" role="status">
+    <span>{{ message }}</span>
+    <button type="button" class="ad-link" (click)="flash.set(null)">Dismiss</button>
+  </div>
+}
+
+@if (status(); as s) {
+  @if (!s.enabled) {
+    <div class="notice notice-info" role="status">
+      <strong>Cloud GPU control is turned off.</strong>
+      Turn on <code>CloudGpu:Enabled</code> in Application settings to start, stop and auto-stop the machine. While it is off, nothing calls Google
+      - and a machine started from the Google console is <em>not</em> auto-stopped.
+    </div>
+  }
+
+  <!-- Connection -->
+  <section class="card cg-card">
+    <div class="cg-row">
+      <div>
+        <h3 class="cg-h">Google Cloud access</h3>
+        @if (!s.connected) {
+          <p class="muted">Not connected. Sign in with the Google account that owns the project, and allow AnimStudio to manage Compute Engine.</p>
+        } @else if (s.needsReconnect) {
+          <p class="cg-warn">Google no longer accepts the saved access. Connect again.</p>
+        } @else {
+          <p class="muted">
+            Connected{{ s.accountEmail ? ' as ' + s.accountEmail : '' }}
+            @if (s.connectedAt) { <time [attr.datetime]="s.connectedAt" [title]="whenLong(s.connectedAt)">{{ when(s.connectedAt) }}</time> }.
+          </p>
+        }
+      </div>
+      <div class="row cg-actions">
+        <button type="button" [class.secondary]="s.connected && !s.needsReconnect" (click)="connect()" [disabled]="busy() !== null">
+          @if (busy() === 'connect') { <span class="spinner" aria-hidden="true"></span> }
+          {{ s.connected ? 'Reconnect' : 'Connect Google Cloud' }}
+        </button>
+        @if (s.connected) {
+          <button type="button" class="secondary" (click)="disconnect()" [disabled]="busy() !== null">Disconnect</button>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Machine -->
+  <section class="card cg-card">
+    <div class="cg-status">
+      <div class="cg-big-pill" [class.is-ok]="tone() === 'ok'" [class.is-warn]="tone() === 'warn'" [class.is-err]="tone() === 'err'">
+        <span class="cg-dot" aria-hidden="true"></span>
+        {{ statusWord() }}
+      </div>
+      <div class="cg-spec muted">
+        {{ s.machineType ?? 'n1-standard-4' }} · {{ s.gpu ?? '1 × NVIDIA T4' }}
+        @if (s.checkedAt) { · checked <time [attr.datetime]="s.checkedAt">{{ when(s.checkedAt) }}</time> }
+      </div>
+      <div class="row cg-actions">
+        <button type="button" (click)="start()" [disabled]="!canControl() || !isStopped() || busy() !== null"
+                [title]="'Starts billing at about ' + usd(s.hourlyRunningUsd) + '/hour'">
+          @if (busy() === 'start') { <span class="spinner" aria-hidden="true"></span> }
+          ▶ Start
+        </button>
+        <button type="button" class="danger" (click)="stop()" [disabled]="!canControl() || !isRunning() || busy() !== null">
+          @if (busy() === 'stop') { <span class="spinner" aria-hidden="true"></span> }
+          ■ Stop
+        </button>
+      </div>
+    </div>
+
+    @if (s.lastError) {
+      <div class="notice error cg-inline" role="alert">{{ s.lastError }}</div>
+    }
+
+    @if (isRunning()) {
+      <div class="cg-live">
+        <div>
+          <strong>This session:</strong>
+          {{ minutes(s.currentSessionMinutes) }} · ~{{ usd(s.currentSessionUsd) }}
+          <span class="muted">(~{{ inr(s.currentSessionUsd * s.usdToInr) }})</span>
+        </div>
+        @if (s.activeLeases > 0) {
+          <div class="cg-warn">{{ s.activeLeases }} GPU {{ s.activeLeases === 1 ? 'job is' : 'jobs are' }} using it - it won't be auto-stopped until they finish.</div>
+        } @else if (autoStopIn() !== null) {
+          <div>Auto-stop in <strong>{{ autoStopIn() }} min</strong> ({{ autoStopWhy() }}) · idle {{ minutes(s.idleMinutes) }}</div>
+        } @else {
+          <div class="cg-warn">Auto-stop is off - it keeps billing until you press Stop.</div>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Money -->
+  <div class="ad-kpis">
+    <div class="ad-kpi">
+      <span class="ad-kpi-label">This month (est.)</span>
+      <strong class="ad-kpi-val">{{ usd(s.monthTotalUsd) }}</strong>
+      <span class="ad-kpi-sub">~{{ inr(s.monthTotalInr) }}</span>
+    </div>
+    <div class="ad-kpi">
+      <span class="ad-kpi-label">Compute (est.)</span>
+      <strong class="ad-kpi-val">{{ usd(s.monthComputeUsd) }}</strong>
+      <span class="ad-kpi-sub">~{{ inr(s.monthComputeUsd * s.usdToInr) }} · running time</span>
+    </div>
+    <div class="ad-kpi">
+      <span class="ad-kpi-label">Disk (est.)</span>
+      <strong class="ad-kpi-val">{{ usd(s.monthDiskUsd) }}</strong>
+      <span class="ad-kpi-sub">~{{ inr(s.monthDiskUsd * s.usdToInr) }} · bills even when stopped</span>
+    </div>
+    <div class="ad-kpi" [class.is-warn]="isRunning()">
+      <span class="ad-kpi-label">Running rate (est.)</span>
+      <strong class="ad-kpi-val">{{ usd(s.hourlyRunningUsd) }}/hr</strong>
+      <span class="ad-kpi-sub">~{{ inr(s.hourlyRunningUsd * s.usdToInr) }}/hr</span>
+    </div>
+  </div>
+
+  <div class="notice notice-info cg-explainer">
+    <strong>What this costs (estimates).</strong>
+    Running: ~{{ usd(s.hourlyRunningUsd) }}/hr (GPU {{ usd(s.gpuHourlyUsd) }} + machine {{ usd(s.vmHourlyUsd) }}).
+    Stopped: you pay only the {{ s.diskGb }} GB disk, ~{{ usd(s.monthlyStoppedUsd) }}/month (~{{ inr(s.monthlyStoppedUsd * s.usdToInr) }}).
+    Deleting the VM stops all charges.
+    <br />
+    Google's monthly price for this machine assumes a sustained-use discount that only applies to heavy, near 24/7 use;
+    switched on and off like here, it is billed at the hourly rate above.
+    Google's <a [href]="s.billingUrl" target="_blank" rel="noopener noreferrer">Billing page</a> has the real figures.
+  </div>
+
+  <!-- Auto-stop -->
+  <section class="card cg-card">
+    <h3 class="cg-h">Auto-stop</h3>
+    <div class="cg-settings">
+      <label class="cg-toggle">
+        <input type="checkbox" [checked]="s.autoStopEnabled" [disabled]="busy() !== null"
+               (change)="toggleAutoStop($any($event.target).checked)" />
+        Stop the machine when it has been idle for
+      </label>
+      <input #idle class="cg-num" type="number" min="5" max="240" step="1" aria-label="Idle minutes before stopping"
+             [value]="idleDraft() ?? s.idleStopMinutes" (input)="setIdleDraft(idle.value)" (keydown.enter)="saveIdle()" />
+      <span>minutes</span>
+      <button type="button" class="secondary" (click)="saveIdle()" [disabled]="busy() !== null || idleDraft() === s.idleStopMinutes">
+        @if (busy() === 'settings') { <span class="spinner" aria-hidden="true"></span> }
+        Save
+      </button>
+    </div>
+    <p class="muted cg-note">
+      Safety net: whatever is set here, a session nothing is using is stopped after {{ s.maxSessionHours }} hours.
+      Machines started from the Google console are detected and stopped the same way.
+    </p>
+  </section>
+
+  <!-- Sessions -->
+  <section class="card cg-card">
+    <h3 class="cg-h">Recent sessions</h3>
+    @if (s.recentSessions.length === 0) {
+      <p class="muted">No sessions yet.</p>
+    } @else {
+      <div class="cg-table-wrap">
+        <table class="cg-table">
+          <thead>
+            <tr><th>Started</th><th>Started by</th><th>Stopped by</th><th>Ran</th><th>Est. cost</th></tr>
+          </thead>
+          <tbody>
+            @for (x of s.recentSessions; track x.id) {
+              <tr>
+                <td><time [attr.datetime]="x.startedAt" [title]="whenLong(x.startedAt)">{{ when(x.startedAt) }}</time></td>
+                <td>{{ actor(x.startedBy) }}@if (x.reason) { <span class="muted"> · {{ x.reason }}</span> }</td>
+                <td>{{ actor(x.stoppedBy) }}</td>
+                <td>{{ minutes(sessionMinutes(x)) }}</td>
+                <td>~{{ usd(x.stoppedAt ? x.estimatedUsd : sessionMinutes(x) / 60 * s.hourlyRunningUsd) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <p class="cg-links">
+    <a [href]="s.consoleUrl" target="_blank" rel="noopener noreferrer">Open in Google Cloud console ↗</a>
+    <a [href]="s.billingUrl" target="_blank" rel="noopener noreferrer">Billing ↗</a>
+  </p>
+} @else if (loading()) {
+  <div class="card muted" style="display: flex; align-items: center; gap: 0.65rem">
+    <span class="spinner"></span> Loading&hellip;
+  </div>
+}

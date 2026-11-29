@@ -1,7 +1,17 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { CloudGpuService } from '../../core/services/cloud-gpu.service';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
+
+/** Which API a returning sign-in belongs to, from the prefix the server put on its state. */
+export type OAuthCallbackKind = 'cloud' | 'drive' | 'youtube';
+
+export function oauthCallbackKind(state: string | null | undefined): OAuthCallbackKind {
+  if (state?.startsWith('cloud.')) return 'cloud';
+  if (state?.startsWith('drive.')) return 'drive';
+  return 'youtube';
+}
 
 /**
  * Where Google sends the browser after the user picks and approves a channel. Hands the
@@ -32,6 +42,7 @@ import { YouTubePublishService } from '../../core/services/youtube-publish.servi
 })
 export class YouTubeCallbackComponent implements OnInit {
   private readonly api = inject(YouTubePublishService);
+  private readonly cloudGpu = inject(CloudGpuService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -45,14 +56,16 @@ export class YouTubeCallbackComponent implements OnInit {
     const code = params.get('code');
     const state = params.get('state');
     const googleError = params.get('error');
-    if (state?.startsWith('drive.')) this.what.set('Google Drive');
+    const kind = oauthCallbackKind(state);
+    if (kind === 'drive') this.what.set('Google Drive');
+    if (kind === 'cloud') this.what.set('Google Cloud');
 
     // The code is single-use; drop it from the address bar and history straight away.
     history.replaceState(history.state, '', '/youtube/callback');
 
     if (googleError) {
       this.error.set(googleError === 'access_denied'
-        ? `Access was not granted. Connect again and allow AnimStudio to ${state?.startsWith('drive.') ? 'add files to Google Drive' : 'upload videos'}.`
+        ? `Access was not granted. Connect again and allow AnimStudio to ${kind === 'drive' ? 'add files to Google Drive' : kind === 'cloud' ? 'manage Compute Engine' : 'upload videos'}.`
         : 'Google did not complete the sign-in. Try connecting again.');
       return;
     }
@@ -61,8 +74,19 @@ export class YouTubeCallbackComponent implements OnInit {
       return;
     }
 
-    // The same Google return address serves both kinds of sign-in; the server marks Drive ones.
-    if (state.startsWith('drive.')) {
+    // The same Google return address serves every kind of sign-in; the server marks Drive and Cloud ones.
+    if (kind === 'cloud') {
+      this.cloudGpu.completeConnect(code, state).subscribe({
+        next: ({ returnPath }) => {
+          this.connected.set('Google Cloud');
+          this.goBack(returnPath);
+        },
+        error: (e: Error) => this.error.set(e.message),
+      });
+      return;
+    }
+
+    if (kind === 'drive') {
       this.api.completeDriveConnect(code, state).subscribe({
         next: ({ drive, returnPath }) => {
           this.connected.set(drive.accountEmail ? `Google Drive (${drive.accountEmail})` : 'Google Drive');

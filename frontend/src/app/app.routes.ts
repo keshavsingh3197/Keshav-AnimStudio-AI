@@ -463,6 +463,12 @@ export const routes: Routes = [
           import('./features/admin/admin-health.component').then((m) => m.AdminHealthComponent),
       },
       {
+        path: 'cloud-gpu',
+        title: 'Cloud GPU - AnimStudio AI',
+        loadComponent: () =>
+          import('./features/admin/admin-cloud-gpu.component').then((m) => m.AdminCloudGpuComponent),
+      },
+      {
         path: 'jobs',
         title: 'Renders - AnimStudio AI',
         loadComponent: () =>

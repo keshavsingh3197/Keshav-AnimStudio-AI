@@ -55,6 +55,16 @@ public sealed class LiveStreamPresetSettings
     public int Loops { get; set; }
 
     public bool Shuffle { get; set; }
+
+    /// <summary>A new random order every pass.</summary>
+    public bool ReshuffleEachLoop { get; set; }
+
+    /// <summary>Items each pass plays; 0 means all.</summary>
+    public int ItemsPerLoop { get; set; }
+
+    /// <summary>Minutes on air before the stream ends; 0 means no limit of its own.</summary>
+    public int StopAfterMinutes { get; set; }
+
     public bool AutoReconnect { get; set; } = true;
 
     /// <summary>The name each new stream is listed under in the app.</summary>

@@ -275,10 +275,10 @@
               @switch (s.type) {
                 @case ('Boolean') {
                   <label class="switch">
-                    <input type="checkbox" [id]="'ws-' + s.key" [checked]="draftOf(s) === 'true'" [disabled]="isWorking(s)"
+                    <input type="checkbox" [id]="'ws-' + s.key" [checked]="isOn(s)" [disabled]="isWorking(s)"
                            (change)="setDraft(s, $any($event.target).checked ? 'true' : 'false')" />
                     <span class="track"></span>
-                    <span>{{ draftOf(s) === 'true' ? 'On' : 'Off' }}</span>
+                    <span>{{ isOn(s) ? 'On' : 'Off' }}</span>
                   </label>
                 }
                 @case ('Choice') {

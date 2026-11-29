@@ -99,6 +99,11 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     keywords: ['ffmpeg', 'encoder', 'gpu', 'qsv', 'nvenc', 'yt-dlp', 'fonts', 'health', 'version'],
   },
   {
+    id: 'cloud-gpu', group: 'System', label: 'Cloud GPU', icon: '☁️', route: 'cloud-gpu',
+    description: 'Start and stop the Google Cloud T4 render machine, see what it costs, and auto-stop it when idle.',
+    keywords: ['gpu', 't4', 'nvidia', 'google cloud', 'compute engine', 'vm', 'cost', 'billing', 'auto-stop', 'idle'],
+  },
+  {
     id: 'jobs', group: 'System', label: 'Renders', icon: '🎞️', route: 'jobs',
     description: 'The render queue: running, failed and finished jobs.',
     keywords: ['queue', 'job', 'cancel', 'retry', 'export', 'failed'],

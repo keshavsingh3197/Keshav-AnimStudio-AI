@@ -15,6 +15,9 @@ namespace AnimStudio.Application.LiveStreams;
 public static partial class LiveStreamValidator
 {
     public const int MaxLoops = 1000;
+
+    /// <summary>A week; the server's own hour limit normally ends a stream sooner.</summary>
+    public const int MaxStopAfterMinutes = 7 * 24 * 60;
     public const int MaxLabelLength = 120;
     public const int MaxItems = 50;
     public const int MaxTitleLength = 200;
@@ -56,6 +59,10 @@ public static partial class LiveStreamValidator
             return "Quality must be 720p or 1080p.";
         if (settings.Loops is < 0 or > MaxLoops)
             return $"Loops must be between 0 (until stopped) and {MaxLoops}.";
+        if (settings.ItemsPerLoop is < 0 or > MaxItems)
+            return $"Items per pass must be between 0 (all) and {MaxItems}.";
+        if (settings.StopAfterMinutes is < 0 or > MaxStopAfterMinutes)
+            return $"Stop after must be between 0 (no limit) and {MaxStopAfterMinutes} minutes.";
         if (settings.Label is { Length: > MaxLabelLength })
             return $"The label can be at most {MaxLabelLength} characters.";
         if (settings.Label is not null && settings.Label.Any(char.IsControl))

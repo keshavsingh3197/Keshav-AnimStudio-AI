@@ -178,9 +178,10 @@ public sealed class LiveStreamManager(
         session.Changed = Record;
 
         logger.LogInformation(
-            "Live stream {StreamId} preparing for user {UserId}: {ItemCount} items to {Destination} ({Quality}, {Orientation}, loops {Loops}, shuffle {Shuffle})",
+            "Live stream {StreamId} preparing for user {UserId}: {ItemCount} items to {Destination} ({Quality}, {Orientation}, loops {Loops}, shuffle {Shuffle}, reshuffle {Reshuffle}, per pass {PerPass}, stop after {StopAfter} min)",
             session.Id, request.OwnerUserId, items.Count, request.Settings.Destination,
-            request.Settings.Quality, request.Settings.Orientation, request.Settings.Loops, request.Settings.Shuffle);
+            request.Settings.Quality, request.Settings.Orientation, request.Settings.Loops, request.Settings.Shuffle,
+            request.Settings.ReshuffleEachLoop, request.Settings.ItemsPerLoop, request.Settings.StopAfterMinutes);
 
         session.Work = Task.Run(() => PrepareAsync(session));
         Record(session);
@@ -598,7 +599,6 @@ public sealed class LiveStreamManager(
         var ready = session.ReadyIndexes();
         var segments = ready.Select(LiveStreamArguments.SegmentFile).ToList();
         var durations = ready.Select(i => session.Items[i].DurationSeconds).ToList();
-        var loopForever = settings.Loops <= 0;
 
         string? key = null;
         string? fingerprint = null;
@@ -609,19 +609,25 @@ public sealed class LiveStreamManager(
             if (key is null) return;
 
             var outputUrl = LiveStreamArguments.OutputUrl(session.Destination.IngestUrl, key);
-            var deadline = clock.GetUtcNow() + TimeSpan.FromHours(Math.Max(1, _options.MaxHours));
-            var (loop, item) = (0, 0);
+            var runLimit = RunLimit(settings);
+            var deadline = clock.GetUtcNow() + runLimit;
+
+            // The whole run, written out: a little longer than the limit, so ffmpeg never runs dry first.
+            var program = LiveStreamArguments.Program(settings, durations, runLimit.TotalSeconds * 1.05 + 120, Random.Shared);
+            var programItems = program.Select(p => ready[p]).ToList();
+            session.BeginProgram(programItems, deadline.UtcDateTime);
+
+            var next = 0;
             var attempt = 0;
             var markedUsed = false;
 
             while (true)
             {
-                var remainingFullLoops = loopForever ? (int?)null : settings.Loops - loop - 1;
                 await File.WriteAllTextAsync(
                     Path.Combine(session.WorkDirectory, LiveStreamArguments.PlaylistFile),
-                    LiveStreamArguments.PlaylistContent(segments, item, remainingFullLoops), ct).ConfigureAwait(false);
+                    LiveStreamArguments.PlaylistContent(segments, program, next), ct).ConfigureAwait(false);
 
-                var attemptStart = (Loop: loop, Item: item);
+                var attemptStart = next;
                 var offset = session.StreamedSeconds;
                 session.SetState(attempt == 0 ? LiveStreamState.Connecting : LiveStreamState.Reconnecting);
 
@@ -631,15 +637,15 @@ public sealed class LiveStreamManager(
                 var progress = new Progress<FfmpegProgress>(p =>
                 {
                     var sent = p.OutTime.TotalSeconds;
-                    var position = LiveStreamArguments.Position(durations, attemptStart.Loop, attemptStart.Item, sent);
-                    session.Report(offset, sent, p.Speed, ready[position.Item]);
+                    var position = LiveStreamArguments.Position(program, durations, attemptStart, sent);
+                    session.Report(offset, sent, p.Speed, programItems[position], position);
                 });
 
                 var result = await runner.RunAsync(new FfmpegInvocation
                 {
                     Tool = FfmpegTool.Ffmpeg,
                     WorkingDirectory = session.WorkDirectory,
-                    Arguments = LiveStreamArguments.Push(loopForever, outputUrl),
+                    Arguments = LiveStreamArguments.Push(outputUrl),
                     CaptureProgress = true,
                     // Never StderrLogPath: ffmpeg's banner names the output URL, key included.
                     Timeout = timeLeft,
@@ -657,7 +663,9 @@ public sealed class LiveStreamManager(
 
                 if (result.ExitCode == 0)
                 {
-                    session.Finish(LiveStreamState.Ended, "Every loop was sent. End the stream in YouTube Studio if it hasn't ended on its own.");
+                    session.Finish(LiveStreamState.Ended, settings.Loops > 0
+                        ? "Every pass was sent. End the stream in YouTube Studio if it hasn't ended on its own."
+                        : "The planned program was sent. End the stream in YouTube Studio if it hasn't ended on its own.");
                     logger.LogInformation("Live stream {StreamId} ended after {Seconds:F0}s", session.Id, session.StreamedSeconds);
                     return;
                 }
@@ -690,12 +698,7 @@ public sealed class LiveStreamManager(
                 }
 
                 // Pick up where it dropped: the item that was playing, from its start.
-                (loop, item) = LiveStreamArguments.Position(durations, attemptStart.Loop, attemptStart.Item, session.StreamedSeconds - offset);
-                if (!loopForever && loop >= settings.Loops)
-                {
-                    session.Finish(LiveStreamState.Ended, "Every loop was sent.");
-                    return;
-                }
+                next = LiveStreamArguments.Position(program, durations, attemptStart, session.StreamedSeconds - offset);
 
                 var delay = ReconnectDelays[Math.Min(attempt, ReconnectDelays.Length - 1)];
                 attempt++;
@@ -715,7 +718,9 @@ public sealed class LiveStreamManager(
         }
         catch (RenderException ex) when (ex.Code is RenderErrorCode.Timeout)
         {
-            session.Finish(LiveStreamState.Ended, $"Reached this server's {_options.MaxHours}-hour limit for one stream.");
+            session.Finish(LiveStreamState.Ended, StopsByOwnLimit(settings)
+                ? $"Stopped after the {FormatMinutes(settings.StopAfterMinutes)} you set. End the stream in YouTube Studio if it hasn't ended on its own."
+                : $"Reached this server's {_options.MaxHours}-hour limit for one stream.");
             logger.LogInformation("Live stream {StreamId} reached the time limit", session.Id);
         }
         catch (RenderException ex) when (ex.Code is RenderErrorCode.RendererUnavailable)
@@ -900,6 +905,21 @@ public sealed class LiveStreamManager(
         }
     }
 
+    private TimeSpan ServerLimit => TimeSpan.FromHours(Math.Max(1, _options.MaxHours));
+
+    /// <summary>Whether the stream's own stop-after time comes before the server's limit.</summary>
+    private bool StopsByOwnLimit(LiveStreamSettings settings) =>
+        settings.StopAfterMinutes > 0 && TimeSpan.FromMinutes(settings.StopAfterMinutes) < ServerLimit;
+
+    /// <summary>How long one run may send: the stream's own stop-after time, capped by the server's limit.</summary>
+    private TimeSpan RunLimit(LiveStreamSettings settings) =>
+        StopsByOwnLimit(settings) ? TimeSpan.FromMinutes(settings.StopAfterMinutes) : ServerLimit;
+
+    private static string FormatMinutes(int minutes) =>
+        minutes % 60 == 0 ? $"{minutes / 60} hour{(minutes == 60 ? "" : "s")}"
+        : minutes > 60 ? $"{minutes / 60} h {minutes % 60} min"
+        : $"{minutes} minute{(minutes == 1 ? "" : "s")}";
+
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 
     private void DeleteQuietly(string path)
@@ -1019,6 +1039,11 @@ public sealed class LiveStreamManager(
         public bool KeyNeedsAttention { get; private set; }
         public bool WentLive => LiveSince is not null;
 
+        /// <summary>This run's order, as item indexes, and where it is in it.</summary>
+        private IReadOnlyList<int> _program = [];
+        private int _programPosition;
+        private DateTime? _stopsAt;
+
         /// <summary>Preparing or sending - a stream that holds a worker.</summary>
         public bool IsBusy
         {
@@ -1135,9 +1160,19 @@ public sealed class LiveStreamManager(
             }
         }
 
+        public void BeginProgram(IReadOnlyList<int> program, DateTime stopsAt)
+        {
+            lock (_gate)
+            {
+                _program = program;
+                _programPosition = 0;
+                _stopsAt = stopsAt;
+            }
+        }
+
         /// <param name="offset">Seconds sent by earlier connections of this run.</param>
         /// <param name="sent">Seconds sent by the current connection.</param>
-        public void Report(double offset, double sent, double? speed, int currentItem)
+        public void Report(double offset, double sent, double? speed, int currentItem, int programPosition)
         {
             bool wentLive = false;
             lock (_gate)
@@ -1146,6 +1181,7 @@ public sealed class LiveStreamManager(
                 StreamedSeconds = offset + sent;
                 Speed = speed;
                 CurrentItem = currentItem;
+                _programPosition = programPosition;
 
                 // Only media accepted on this connection counts as being live again.
                 if (State != LiveStreamState.Live && sent > 0)
@@ -1168,6 +1204,8 @@ public sealed class LiveStreamManager(
                 EndedAt = _clock.GetUtcNow().UtcDateTime;
                 Speed = null;
                 CurrentItem = null;
+                _program = [];
+                _stopsAt = null;
             }
             Notify();
         }
@@ -1215,7 +1253,12 @@ public sealed class LiveStreamManager(
                     Speed,
                     Message,
                     KeyNeedsAttention,
-                    items);
+                    items,
+                    Settings.ReshuffleEachLoop,
+                    Settings.ItemsPerLoop,
+                    Settings.StopAfterMinutes,
+                    _stopsAt,
+                    [.. _program.Skip(_programPosition + 1).Take(3)]);
             }
         }
 

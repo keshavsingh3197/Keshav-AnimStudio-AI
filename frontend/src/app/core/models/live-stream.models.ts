@@ -16,6 +16,12 @@ export interface LiveStreamSettings {
   /** Total plays of the whole playlist; 0 means until stopped. */
   loops: number;
   shuffle: boolean;
+  /** A new random order every pass (implies shuffle). */
+  reshuffleEachLoop?: boolean;
+  /** Items each pass plays; 0 or missing means all. */
+  itemsPerLoop?: number;
+  /** Minutes on air before the stream ends by itself; 0 or missing means no limit of its own. */
+  stopAfterMinutes?: number;
   autoReconnect: boolean;
   label?: string;
   rightsConfirmed: boolean;
@@ -146,6 +152,21 @@ export interface LiveStreamStatus {
   message?: string | null;
   keyNeedsAttention: boolean;
   items: LiveStreamItemStatus[];
+  reshuffleEachLoop?: boolean;
+  itemsPerLoop?: number;
+  stopAfterMinutes?: number;
+  /** When this run ends by itself: the stop-after time or the server's limit. */
+  stopsAt?: string | null;
+  /** The next few items, by index, after the one on air. */
+  upNext?: number[] | null;
+}
+
+/** Sets a composed picture as a broadcast's custom thumbnail. */
+export interface LiveStreamThumbnailRequest {
+  channelId: string;
+  broadcastId: string;
+  /** A data URL or plain base64 JPEG/PNG; re-encoded on the server. */
+  imageBase64: string;
 }
 
 // ------------------------------------------------------------------ presets
@@ -160,6 +181,12 @@ export interface LiveStreamPresetSettings {
   orientation: LiveStreamOrientation;
   loops: number;
   shuffle: boolean;
+  /** A new random order every pass (implies shuffle). */
+  reshuffleEachLoop?: boolean;
+  /** Items each pass plays; 0 or missing means all. */
+  itemsPerLoop?: number;
+  /** Minutes on air before the stream ends by itself; 0 or missing means no limit of its own. */
+  stopAfterMinutes?: number;
   autoReconnect: boolean;
   label?: string | null;
 }

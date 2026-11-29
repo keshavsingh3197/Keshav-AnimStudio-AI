@@ -138,16 +138,16 @@ public static class LiveStreamArguments
 
     /// <summary>
     /// Sends the prepared segments to the ingest. Nothing is encoded: the segments already
-    /// match YouTube's ingest settings, so this is a copy at playback speed.
+    /// match YouTube's ingest settings, so this is a copy at playback speed. The list is the
+    /// whole run written out (see <see cref="Program"/>), so ffmpeg never loops it itself.
     /// </summary>
-    public static IReadOnlyList<string> Push(bool loopForever, string outputUrl) =>
+    public static IReadOnlyList<string> Push(string outputUrl) =>
     [
         "-hide_banner", "-nostats", "-loglevel", "warning",
         "-re",
         // The concat demuxer's default safe mode is kept: it only accepts plain relative
         // names, which is all the playlist file ever contains.
         "-f", "concat",
-        .. (loopForever ? (string[])["-stream_loop", "-1"] : []),
         "-i", PlaylistFile,
         "-map", "0:v:0", "-map", "0:a:0",
         "-c", "copy",
@@ -156,68 +156,108 @@ public static class LiveStreamArguments
         "-f", "flv", outputUrl
     ];
 
+    /// <summary>The most entries one run's list holds, so a stream of very short items can't write an endless file.</summary>
+    public const int MaxProgramEntries = 100_000;
+
     /// <summary>
-    /// The concat list for a push that starts at <paramref name="startItem"/>. Segment names
-    /// are only ever the generated <see cref="SegmentFile"/> names, which need no quoting.
+    /// The order a whole run plays in, as positions into the prepared items
+    /// (0 .. <paramref name="durations"/>.Count - 1).
     /// <para>
-    /// For a looping-forever stream the list is the playlist rotated to start there and the
-    /// push loops it. For a finite stream it is written out in full - the rest of the current
-    /// pass, then each remaining pass - so a reconnect plays exactly what was left.
+    /// Items are drawn from an endless deck: the playlist in order, or - with
+    /// <see cref="LiveStreamSettings.ReshuffleEachLoop"/> - a fresh shuffle each time the deck
+    /// runs out, never repeating the item that was just played. Each pass takes
+    /// <see cref="LiveStreamSettings.ItemsPerLoop"/> cards (all of them when 0), so with fewer
+    /// than all, consecutive passes rotate through the playlist. A finite stream plays
+    /// <see cref="LiveStreamSettings.Loops"/> passes; one that loops until stopped is written out
+    /// until it covers <paramref name="coverSeconds"/>.
     /// </para>
     /// </summary>
-    public static string PlaylistContent(IReadOnlyList<string> segments, int startItem, int? remainingFullLoops)
+    public static List<int> Program(LiveStreamSettings settings, IReadOnlyList<double> durations, double coverSeconds, Random random)
     {
-        var itemCount = segments.Count;
-        if (itemCount == 0) throw new ArgumentException("A playlist needs at least one segment.", nameof(segments));
-        startItem = Math.Clamp(startItem, 0, itemCount - 1);
+        var count = durations.Count;
+        if (count == 0) throw new ArgumentException("A playlist needs at least one segment.", nameof(durations));
 
-        var builder = new StringBuilder();
-        void Add(int index) => builder.Append("file '").Append(segments[index]).Append("'\n");
+        var perPass = settings.ItemsPerLoop > 0 ? Math.Min(settings.ItemsPerLoop, count) : count;
+        var forever = settings.Loops <= 0;
+        var passes = forever ? int.MaxValue : settings.Loops;
 
-        for (var i = 0; i < itemCount; i++)
+        var deck = new int[count];
+        var dealt = count; // forces a fresh deck on the first draw
+        var program = new List<int>();
+        var covered = 0.0;
+
+        int Draw()
         {
-            var index = (startItem + i) % itemCount;
-            // A finite list stops at the end of the current pass; the full passes follow.
-            if (remainingFullLoops is not null && startItem + i >= itemCount) break;
-            Add(index);
+            if (dealt == count)
+            {
+                for (var i = 0; i < count; i++) deck[i] = i;
+                if (settings.ReshuffleEachLoop && count > 1)
+                {
+                    random.Shuffle(deck);
+                    // Never the same item twice in a row across the seam between two decks.
+                    if (program.Count > 0 && deck[0] == program[^1])
+                    {
+                        var j = 1 + random.Next(count - 1);
+                        (deck[0], deck[j]) = (deck[j], deck[0]);
+                    }
+                }
+                dealt = 0;
+            }
+            return deck[dealt++];
         }
 
-        for (var loop = 0; loop < (remainingFullLoops ?? 0); loop++)
-            for (var i = 0; i < itemCount; i++)
-                Add(i);
+        for (var pass = 0; pass < passes; pass++)
+        {
+            for (var i = 0; i < perPass; i++)
+            {
+                var item = Draw();
+                program.Add(item);
+                // An item with no measurable length still takes a moment, so the list always ends.
+                covered += Math.Max(1, durations[item]);
+                if (program.Count >= MaxProgramEntries) return program;
+            }
+            if (forever && covered >= coverSeconds) break;
+        }
 
+        return program;
+    }
+
+    /// <summary>
+    /// The concat list for a push that starts at entry <paramref name="start"/> of the run's
+    /// <paramref name="program"/>. Segment names are only ever the generated
+    /// <see cref="SegmentFile"/> names, which need no quoting.
+    /// </summary>
+    public static string PlaylistContent(IReadOnlyList<string> segments, IReadOnlyList<int> program, int start)
+    {
+        if (segments.Count == 0 || program.Count == 0) throw new ArgumentException("A playlist needs at least one segment.", nameof(segments));
+        start = Math.Clamp(start, 0, program.Count - 1);
+
+        var builder = new StringBuilder();
+        for (var i = start; i < program.Count; i++)
+            builder.Append("file '").Append(segments[program[i]]).Append("'\n");
         return builder.ToString();
     }
 
     /// <summary>
-    /// Where playback is after <paramref name="streamedSeconds"/> of a push that started at
-    /// item <paramref name="startItem"/> of pass <paramref name="startLoop"/>: the pass
-    /// (0-based) and the item.
+    /// Which entry of the run is on air after <paramref name="streamedSeconds"/> of a push that
+    /// started at entry <paramref name="start"/>. Past the end it stays on the last entry.
     /// </summary>
-    public static (int Loop, int Item) Position(
-        IReadOnlyList<double> durations, int startLoop, int startItem, double streamedSeconds)
+    public static int Position(IReadOnlyList<int> program, IReadOnlyList<double> durations, int start, double streamedSeconds)
     {
-        if (durations.Count == 0) return (startLoop, 0);
-
-        var loop = startLoop;
-        var item = Math.Clamp(startItem, 0, durations.Count - 1);
+        if (program.Count == 0) return 0;
+        var index = Math.Clamp(start, 0, program.Count - 1);
         var remaining = Math.Max(0, streamedSeconds);
 
-        // A pass with no measurable length would never advance; treat it as instant.
-        if (durations.Sum() <= 0) return (loop, item);
-
-        while (remaining >= Math.Max(0, durations[item]))
+        while (index < program.Count - 1)
         {
-            remaining -= Math.Max(0, durations[item]);
-            item++;
-            if (item == durations.Count)
-            {
-                item = 0;
-                loop++;
-            }
+            var length = Math.Max(0, durations[program[index]]);
+            // An entry with no measurable length counts as instant.
+            if (remaining < length) break;
+            remaining -= length;
+            index++;
         }
 
-        return (loop, item);
+        return index;
     }
 
     /// <summary>

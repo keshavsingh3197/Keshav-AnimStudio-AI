@@ -17,6 +17,7 @@ import {
   LiveStreamSettings,
   LiveStreamSetup,
   LiveStreamStatus,
+  LiveStreamThumbnailRequest,
   PlaylistEntry,
   YouTubeAudienceStats,
 } from '../models/live-stream.models';
@@ -105,6 +106,24 @@ export class LiveStreamService {
   /** A prepared item exactly as it will be sent - usable directly as a <video> source. */
   previewUrl(id: string, index: number): string {
     return this.media.sign(`${this.base}/${encodeURIComponent(id)}/items/${index}/preview`);
+  }
+
+  /**
+   * One frame of a prepared item as a JPEG blob. Fetched through HttpClient (not an <img> URL)
+   * so the picture is same-origin and can be drawn on the thumbnail composer's canvas.
+   */
+  frame(id: string, index: number, atSeconds: number, width: number): Observable<Blob> {
+    const params = new HttpParams().set('at', atSeconds.toFixed(2)).set('width', Math.round(width));
+    return this.http.get(`${this.base}/${encodeURIComponent(id)}/items/${index}/frame`, {
+      params, responseType: 'blob', context: silentHttpContext(),
+    });
+  }
+
+  /** Sets the composed picture as the custom thumbnail of a broadcast on a connected channel. */
+  setYouTubeThumbnail(request: LiveStreamThumbnailRequest): Observable<{ broadcastId: string; setAt: string }> {
+    return this.http
+      .post<ApiResponse<{ broadcastId: string; setAt: string }>>(`${this.base}/youtube-thumbnail`, request)
+      .pipe(map((r) => r.data!));
   }
 
   // ------------------------------------------------------------------ presets

@@ -57,13 +57,29 @@ public sealed class YouTubeOAuthStateCache(TimeProvider clock)
 
     public const string DriveStatePrefix = "drive.";
 
+    /// <summary>
+    /// A sign-in that lets the server start and stop the Cloud GPU machine (Compute Engine).
+    /// Its state starts with <see cref="CloudStatePrefix"/> so the callback page routes it.
+    /// </summary>
+    public const string CloudKind = "cloud";
+
+    public const string CloudStatePrefix = "cloud.";
+
+    /// <summary>What a state for this kind of sign-in starts with, so the callback page knows where to send it.</summary>
+    public static string PrefixFor(string kind) => kind switch
+    {
+        DriveKind => DriveStatePrefix,
+        CloudKind => CloudStatePrefix,
+        _ => string.Empty,
+    };
+
     public (string State, string CodeChallenge) Create(string userId, string returnPath, string kind = ChannelKind, string? target = null, string? redirectUri = null)
     {
         Prune();
         if (_pending.Count >= MaxPending)
             throw new YouTubePublishException("youtube-busy", "Too many sign-ins are in progress. Try again in a few minutes.");
 
-        var state = (kind == DriveKind ? DriveStatePrefix : string.Empty) + Base64Url(RandomNumberGenerator.GetBytes(32));
+        var state = PrefixFor(kind) + Base64Url(RandomNumberGenerator.GetBytes(32));
         var verifier = Base64Url(RandomNumberGenerator.GetBytes(48));
         _pending[state] = new Pending(userId, verifier, returnPath, clock.GetUtcNow().UtcDateTime + Lifetime, kind, target, redirectUri);
 
