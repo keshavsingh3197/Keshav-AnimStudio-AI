@@ -42,6 +42,8 @@ export function formatBytes(bytes: number): string {
 }
 
 const POLL_MS = 3000;
+const BATCH_POLL_MS = 8000;
+const MAX_INDIVIDUAL_POLLERS = 3;
 /** Finished items beyond this are dropped, oldest first, so the list can't grow for ever. */
 const MAX_FINISHED = 20;
 
@@ -89,23 +91,51 @@ export class ActivityService {
     this.shorts.active().subscribe({
       next: ({ jobs, driveCopies }) => {
         for (const job of jobs) {
-          if (this.find(`job:${job.jobId}`)) continue;
-          this.trackRenderJob(job, job.name || 'Render',
-            job.batchId ? ['/shorts'] : ['/projects', job.projectId, 'render']);
+          const id = `job:${job.jobId}`;
+          const link = job.batchId ? ['/shorts'] : ['/projects', job.projectId, 'render'];
+          const kind: ActivityKind = job.kind === 'ClipMerge' ? 'export' : 'render';
+          this.upsert(id, { kind, title: job.name || 'Render', link, ...this.fromJob(job) });
         }
         for (const copy of driveCopies) {
-          if (!this.find(`drive:${copy.id}`)) this.trackDriveCopy(copy);
+          this.upsert(`drive:${copy.id}`, {
+            kind: 'drive',
+            title: copy.title || 'Copy to Drive',
+            link: ['/shorts'],
+            ...this.fromHandoff(copy),
+          });
+        }
+
+        // Poll at most a handful of running items individually; use a single shared batch
+        // refresh when many background Drive/render tasks exist so we never storm the backend.
+        const runningJobs = jobs.filter((j) => !isTerminal(j.status));
+        if (runningJobs.length > 0 && runningJobs.length <= MAX_INDIVIDUAL_POLLERS) {
+          for (const j of runningJobs) this.pollJob(`job:${j.jobId}`, j.jobId);
+        }
+        if (runningJobs.length > MAX_INDIVIDUAL_POLLERS || driveCopies.length > 0) {
+          this.scheduleBatchRefresh();
         }
       },
       error: () => undefined,
     });
   }
 
+  private scheduleBatchRefresh(): void {
+    const batchKey = '__batch:active';
+    if (this.timers.has(batchKey)) return;
+    this.timers.set(batchKey, setTimeout(() => {
+      this.timers.delete(batchKey);
+      this.resumeServerWork();
+    }, BATCH_POLL_MS));
+  }
+
   /** Follows a copy to Google Drive until it lands (or fails). */
   trackDriveCopy(copy: PhoneHandoff, link: unknown[] | null = ['/shorts']): void {
     const id = `drive:${copy.id}`;
     this.upsert(id, { kind: 'drive', title: copy.title || 'Copy to Drive', link, ...this.fromHandoff(copy) });
-    if (this.find(id)?.state === 'running') this.pollHandoff(id, copy.id);
+    if (this.find(id)?.state === 'running') {
+      if (this.timers.size < MAX_INDIVIDUAL_POLLERS) this.pollHandoff(id, copy.id);
+      else this.scheduleBatchRefresh();
+    }
   }
 
   /**
