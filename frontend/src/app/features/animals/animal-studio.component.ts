@@ -4,9 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { Project, RenderJob, TimedMusicClipBody, TimelineItem, VoiceoverVoice } from '../../core/models/api.models';
+import { Project, RenderJob, TimedMusicClipBody, TimelineItem, VoiceoverVoice, isTerminal } from '../../core/models/api.models';
 import { EffectClip } from '../../core/models/effects.models';
 import { GoogleDriveStatus, YouTubeChannel } from '../../core/models/youtube.models';
+import { ActivityService } from '../../core/services/activity.service';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { EffectsService } from '../../core/services/effects.service';
@@ -668,7 +669,7 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
                 </div>
                 @if (renderProjectId(); as pid) {
                   <div class="as-actions">
-                    @if (renderJob()?.status === 'Succeeded' && renderJob(); as job) {
+                    @if (isRenderReady(renderJob()) && renderJob(); as job) {
                       <a class="btn small primary" [href]="downloadUrl(job.jobId)" target="_blank" rel="noopener">⬇ Download MP4</a>
                     }
                     <a class="btn small secondary" [routerLink]="['/projects', pid, 'clips']">🎬 Open Video Editor</a>
@@ -690,7 +691,7 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
               </div>
 
               @if (renderJob(); as job) {
-                @if (job.status === 'Succeeded') {
+                @if (isRenderReady(job)) {
                   <video class="as-rendered-video" controls playsinline [src]="previewUrl(job.jobId)"></video>
                 }
               }
@@ -791,6 +792,7 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
 })
 export class AnimalStudioComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly activity = inject(ActivityService);
   private readonly effects = inject(EffectsService);
   private readonly songsApi = inject(SongsService);
   private readonly youtube = inject(YouTubePublishService);
@@ -845,9 +847,14 @@ export class AnimalStudioComponent implements OnInit {
     const promptScore = 25;
     const mediaScore = Math.round((this.readyCount() / total) * 35);
     const audioScore = Math.round((this.voicedCount() / total) * 20);
-    const renderScore = this.renderJob()?.status === 'Succeeded' ? 20 : 0;
+    const renderScore = this.isRenderReady(this.renderJob()) ? 20 : 0;
     return Math.min(100, promptScore + mediaScore + audioScore + renderScore);
   });
+
+  isRenderReady(job: RenderJob | null | undefined): boolean {
+    if (!job) return false;
+    return job.status === 'Completed' || job.status === 'CompletedWithWarnings' || !!job.hasOutput;
+  }
 
   readonly preflightChecks = computed<PreflightCheckItem[]>(() => {
     const authed = this.auth.isAuthenticated();
@@ -1540,7 +1547,7 @@ export class AnimalStudioComponent implements OnInit {
           duration: last.sc.durationSeconds,
           src: 'confetti',
           name: 'Victory Confetti',
-          celebration: { mode: 'burst', density: 1.2, size: 1, speed: 1.1 },
+          celebration: { mode: 'burst', density: 60, size: 1, speed: 1.1 },
         });
       }
 
@@ -1628,15 +1635,17 @@ export class AnimalStudioComponent implements OnInit {
         }),
       );
       this.renderJob.set(job);
+      this.activity.trackRenderJob(job, this.customTitle, ['/projects', proj.id, 'videos']);
 
-      while (job.status === 'Queued' || job.status === 'Running') {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+      while (!isTerminal(job.status)) {
+        this.renderStatus.set(`Stage 5/5: ${job.message || job.status} (${job.progress || 0}%)…`);
+        await new Promise((resolve) => setTimeout(resolve, 2500));
         job = await firstValueFrom(this.api.job(job.jobId, { silent: true }));
         this.renderJob.set(job);
         this.renderProgressPercent.set(75 + Math.round((job.progress || 0) * 0.25));
       }
 
-      if (job.status === 'Succeeded') {
+      if (this.isRenderReady(job)) {
         this.renderStepIndex.set(6);
         this.renderProgressPercent.set(100);
         this.renderStatus.set('✅ MP4 Ready! Watch below, download, or open in Video Editor.');
