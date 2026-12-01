@@ -26,6 +26,7 @@ namespace AnimStudio.UnityStudio
         private readonly Transform _rightLid;
         private readonly Transform _leftBrow;
         private readonly Transform _rightBrow;
+        private readonly Transform _mouthTr;
         private readonly Transform _rightPropSocket;
         private readonly Light _spotLight;
         private string _activeProp = "none";
@@ -48,6 +49,7 @@ namespace AnimStudio.UnityStudio
             Transform rightLid,
             Transform leftBrow,
             Transform rightBrow,
+            Transform mouthTr,
             Transform rightPropSocket,
             Light spotLight)
         {
@@ -68,6 +70,7 @@ namespace AnimStudio.UnityStudio
             _rightLid = rightLid;
             _leftBrow = leftBrow;
             _rightBrow = rightBrow;
+            _mouthTr = mouthTr;
             _rightPropSocket = rightPropSocket;
             _spotLight = spotLight;
         }
@@ -136,8 +139,8 @@ namespace AnimStudio.UnityStudio
 
             var jawPivot = new GameObject("JawPivot").transform;
             jawPivot.SetParent(headPivot, false);
-            jawPivot.localPosition = new Vector3(0f, -0.06f, 0.17f);
-            UnityStageBuilder.CreatePrimitive(jawPivot, PrimitiveType.Cube, "MouthCavity", UnityStageBuilder.CreateMaterial(new Color(0.50f, 0.12f, 0.15f)), new Vector3(0f, -0.015f, 0.052f), null, new Vector3(0.105f, 0.042f, 0.055f));
+            jawPivot.localPosition = new Vector3(0f, -0.055f, 0.17f);
+            var mouthTr = UnityStageBuilder.CreatePrimitive(jawPivot, PrimitiveType.Cube, "MouthCavity", UnityStageBuilder.CreateMaterial(new Color(0.14f, 0.04f, 0.06f)), new Vector3(0f, -0.015f, 0.056f), null, new Vector3(0.125f, 0.036f, 0.058f)).transform;
 
             if (darkActionLook && !role.Equals("ChildDevotee", StringComparison.OrdinalIgnoreCase))
             {
@@ -186,6 +189,7 @@ namespace AnimStudio.UnityStudio
                 rightLid,
                 leftBrow,
                 rightBrow,
+                mouthTr,
                 rightPropSocket,
                 spot)
             {
@@ -362,6 +366,28 @@ namespace AnimStudio.UnityStudio
                 rightLegX = 10f;
                 rightKneeX = 22f * recoil;
             }
+            else if (act == "slapforehead")
+            {
+                rightArmX = -112f;
+                rightElbowX = -118f;
+                headNod = -12f;
+            }
+            else if (act == "blessing" || act == "aarti")
+            {
+                rightArmX = -68f;
+                rightElbowX = -22f;
+            }
+            else if (act == "wakingup")
+            {
+                headNod = -14f + Mathf.Sin(t * 9f) * 6f;
+                leftArmX = -42f;
+                rightArmX = -46f;
+            }
+            else if (act == "sleeping")
+            {
+                headNod = 22f;
+                bodyPitch = 10f;
+            }
             else if (act.Contains("pray"))
             {
                 leftArmX = -72f; leftElbowX = -85f;
@@ -393,10 +419,18 @@ namespace AnimStudio.UnityStudio
             _leftKnee.localEulerAngles = new Vector3(leftKneeX, 0f, 0f);
             _rightKnee.localEulerAngles = new Vector3(rightKneeX, 0f, 0f);
 
-            var openDeg = isSpeaking ? Mathf.Clamp(mouthOpen01 * 52f + 5f, 4f, 36f) : 1.5f;
+            var mouthRatio = isSpeaking ? Mathf.Clamp01(mouthOpen01 * 1.25f + 0.08f) : 0f;
+            var openDeg = isSpeaking ? Mathf.Clamp(mouthRatio * 42f + 4f, 4f, 40f) : 1.5f;
             _jawPivot.localEulerAngles = new Vector3(openDeg, 0f, 0f);
+            if (_mouthTr != null)
+            {
+                _mouthTr.localScale = new Vector3(
+                    Mathf.Lerp(0.105f, 0.145f, mouthRatio),
+                    Mathf.Lerp(0.020f, 0.112f, mouthRatio),
+                    0.058f);
+            }
 
-            var blink = ((t * 0.42f + seedOffset * 0.37f) % 1f) > 0.94f;
+            var blink = ((t * 0.42f + seedOffset * 0.37f) % 1f) > 0.94f || act == "sleeping";
             var blinkScale = blink ? 1.0f : (emo.Contains("ang") || emo.Contains("fierce") ? 0.34f : 0.14f);
             _leftLid.localScale = new Vector3(0.09f, 0.075f * blinkScale, 0.03f);
             _rightLid.localScale = new Vector3(0.09f, 0.075f * blinkScale, 0.03f);

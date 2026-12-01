@@ -68,8 +68,8 @@ public static class AutomationContentComposer
             AutomationSourceType.HinduFestival =>
                 ComposeFestivals(rule, signals, dateKey, links, primaryLink, baseTags, baseHashtags, ratioLabel, isHindi),
 
-            AutomationSourceType.DailyKatha when signals.DailyKatha is { } k =>
-                [ComposeDailyKatha(rule, k, dateKey, links, primaryLink, baseTags, baseHashtags, ratioLabel, isHindi)],
+            AutomationSourceType.DailyKatha =>
+                [ComposeDailyKathaOrFallback(rule, signals.DailyKatha, dateKey, links, primaryLink, baseTags, baseHashtags, ratioLabel, isHindi)],
 
             AutomationSourceType.AajKaItihaas when signals.HistoricalIncidents.Count > 0 =>
                 ComposeHistorical(rule, signals.HistoricalIncidents, dateKey, links, primaryLink, baseTags, baseHashtags, ratioLabel, isHindi),
@@ -365,6 +365,76 @@ public static class AutomationContentComposer
                 f.Description,
                 title, script.Trim(), prompt, thumbPrompt, description, comment, tags, festPrimaryLink, festLinks, EventDateKey: f.DateKey);
         })];
+    }
+
+    private static ComposedAutomationContent ComposeDailyKathaOrFallback(
+        AutomationRule rule,
+        EcosystemDailyKathaSignal? upstreamKatha,
+        string dateKey,
+        IReadOnlyList<AutomationWebsiteLink> links,
+        string? primaryLink,
+        IReadOnlyList<string> baseTags,
+        IReadOnlyList<string> baseHashtags,
+        string ratioLabel,
+        bool isHindi)
+    {
+        var isShortReel = rule.VideoFormat == AutomationVideoFormat.Vertical
+            && !IsFullStoryMode(rule)
+            && rule.TargetSeconds <= 180;
+        var hasFestivalKatha = upstreamKatha is not null
+            && (string.Equals(upstreamKatha.Id, "katha-vaikuntha", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(upstreamKatha.Id, "katha-dev-deepawali", StringComparison.OrdinalIgnoreCase));
+
+        // Use curated daily rotating Granth story (Shiv -> Hanuman -> Vishnu -> Ram -> Geeta) whenever
+        // upstream Panchang API timed out or the rule specifies a Granth DeityFocus ("auto", "shiv", etc.)!
+        if (upstreamKatha is null || (!string.IsNullOrWhiteSpace(rule.DeityFocus) && !hasFestivalKatha))
+        {
+            var entry = DailyGranthKathaCatalog.SelectForRule(rule.DeityFocus, dateKey, isShortReel);
+            var fallbackTitle = isShortReel
+                ? Truncate(entry.ShortTitleHindi, MaxTitleLength)
+                : Truncate(entry.TitleHindi, MaxTitleLength);
+            var fallbackScript = (isShortReel ? entry.ShortBodyScriptHindi : entry.LongBodyScriptHindi).Trim();
+            var granthSignal = new EcosystemDailyKathaSignal(
+                Id: $"granth-{(isShortReel ? "short" : "long")}-{entry.DeityKey}",
+                Title: fallbackTitle,
+                DeityOrSage: isHindi ? entry.DeityHindi : entry.DeityEnglish,
+                StorySummary: entry.StorySummaryHindi,
+                MoralTeaching: entry.MoralHindi,
+                SanskritMantra: entry.Mantra,
+                IsVerified: true,
+                SourceName: entry.GranthSource);
+
+            if (isHindi)
+            {
+                var formatTag = isShortReel ? "Shorts" : "Full Katha Video";
+                var tags = MergeTags(
+                    [entry.DeityEnglish, entry.DeityHindi, entry.SpeakerA, entry.SpeakerB, entry.GranthSource, "Pauranik Katha", "Granth Story", "Sanatan Dharma", formatTag],
+                    baseTags, baseHashtags);
+                var prompt = ApplyPromptOverride(rule, $"{entry.VisualPrompt} | {ratioLabel} classical Indian devotional animation, expressive characters, zero text watermarks.");
+                var thumbPrompt = $"High-contrast classical Indian devotional artwork of {entry.DeityEnglish} ({entry.SpeakerA} and {entry.SpeakerB}), glowing temple horizon, clear dark space on left for bold gold Hindi title, zero text";
+                var description = BuildDescription(rule,
+                    $"📿 आज की ग्रंथ कथा ({entry.GranthSource}): {fallbackTitle}\n" +
+                    $"🙏 पात्र: {entry.SpeakerA} एवं {entry.SpeakerB}\n" +
+                    $"❓ {entry.HookHindi}\n" +
+                    $"{entry.StorySummaryHindi}\n\n" +
+                    $"💡 जीवन सीख: {entry.MoralHindi}\n" +
+                    $"🕉️ पावन मंत्र: {entry.Mantra}",
+                    links, tags);
+                var comment = rule.IncludePinnedComment
+                    ? BuildPinnedComment($"🙏 {entry.Mantra} • स्रोत: {entry.GranthSource}\nसंपूर्ण कथा एवं आज का पंचांग देखें 👇\n🔗 {primaryLink}", links)
+                    : null;
+                var sourceKey = isShortReel ? $"katha-short:{dateKey}:{entry.DeityKey}" : $"katha-long:{dateKey}:{entry.DeityKey}";
+                return new ComposedAutomationContent(
+                    sourceKey,
+                    fallbackTitle,
+                    $"{entry.GranthSource} — {entry.MoralHindi}",
+                    fallbackTitle, fallbackScript, prompt, thumbPrompt, description, comment, tags, primaryLink, links);
+            }
+
+            return ComposeDailyKatha(rule, granthSignal, dateKey, links, primaryLink, baseTags, baseHashtags, ratioLabel, isHindi);
+        }
+
+        return ComposeDailyKatha(rule, upstreamKatha, dateKey, links, primaryLink, baseTags, baseHashtags, ratioLabel, isHindi);
     }
 
     private static ComposedAutomationContent ComposeDailyKatha(

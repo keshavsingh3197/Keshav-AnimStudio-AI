@@ -84,6 +84,7 @@ namespace AnimStudio.UnityStudio
             }
 
             var camGo = new GameObject("DirectorCamera");
+            camGo.tag = "MainCamera";
             camGo.transform.SetParent(root.transform, false);
             var cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
