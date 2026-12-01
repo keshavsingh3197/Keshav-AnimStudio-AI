@@ -1,9 +1,12 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using AnimStudio.Application.Abstractions.Persistence;
 using AnimStudio.Domain.Publishing;
 using AnimStudio.Infrastructure.Publishing;
+using KeshavSingh.Security;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace AnimStudio.Application.Tests.Publishing;
 
@@ -100,6 +103,71 @@ public class PhoneHandoffTests
 
         var (channel, _) = cache.Create("user-a", "/");
         Assert.False(channel.StartsWith(YouTubeOAuthStateCache.DriveStatePrefix, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Drive_connections_flag_needs_reconnect_when_token_cannot_be_decrypted()
+    {
+        var keyBytes = new byte[32];
+        Random.Shared.NextBytes(keyBytes);
+        var protector = new Lazy<DataProtector>(() => new DataProtector(Microsoft.Extensions.Options.Options.Create(new EncryptionOptions { DataKey = Convert.ToBase64String(keyBytes) })));
+        var validCipher = protector.Value.Encrypt("refresh-token-value");
+
+        var otherKeyBytes = new byte[32];
+        Random.Shared.NextBytes(otherKeyBytes);
+        var differentKeyProtector = new Lazy<DataProtector>(() => new DataProtector(Microsoft.Extensions.Options.Options.Create(new EncryptionOptions { DataKey = Convert.ToBase64String(otherKeyBytes) })));
+
+        var opts = new StaticOptions(new YouTubePublishOptions());
+        var state = new YouTubeOAuthStateCache(TimeProvider.System);
+        using var oauth = new YouTubeOAuthClient(opts, NullLogger<YouTubeOAuthClient>.Instance);
+        using var driveClient = new GoogleDriveClient(NullLogger<GoogleDriveClient>.Instance);
+        var channels = new YouTubeConnectionStore(new EmptyChannelRepo(), oauth, state, protector, TimeProvider.System, NullLogger<YouTubeConnectionStore>.Instance);
+
+        var driveRepo = new MemoryDriveRepo(
+        [
+            new GoogleDriveConnection
+            {
+                Id = GoogleDriveConnection.KeyFor("user-a", null),
+                UserId = "user-a",
+                AccountEmail = "omkr.shiv@gmail.com",
+                RefreshTokenCipher = validCipher,
+                RevokedAt = null
+            }
+        ]);
+
+        var healthyStore = new GoogleDriveConnectionStore(driveRepo, channels, oauth, state, driveClient, protector, TimeProvider.System, NullLogger<GoogleDriveConnectionStore>.Instance);
+        var healthy = Assert.Single(await healthyStore.ListAsync("user-a", CancellationToken.None));
+        Assert.False(healthy.NeedsReconnect);
+
+        var mismatchedStore = new GoogleDriveConnectionStore(driveRepo, channels, oauth, state, driveClient, differentKeyProtector, TimeProvider.System, NullLogger<GoogleDriveConnectionStore>.Instance);
+        var broken = Assert.Single(await mismatchedStore.ListAsync("user-a", CancellationToken.None));
+        Assert.True(broken.NeedsReconnect);
+    }
+
+    private sealed class StaticOptions(YouTubePublishOptions current) : IOptionsMonitor<YouTubePublishOptions>
+    {
+        public YouTubePublishOptions CurrentValue => current;
+        public YouTubePublishOptions Get(string? name) => current;
+        public IDisposable? OnChange(Action<YouTubePublishOptions, string?> listener) => null;
+    }
+
+    private sealed class EmptyChannelRepo : IYouTubeConnectionRepository
+    {
+        public Task<YouTubeChannelConnection?> GetAsync(string id, CancellationToken ct) => Task.FromResult<YouTubeChannelConnection?>(null);
+        public Task<IReadOnlyList<YouTubeChannelConnection>> ListByUserAsync(string userId, CancellationToken ct) => Task.FromResult<IReadOnlyList<YouTubeChannelConnection>>([]);
+        public Task<IReadOnlyList<YouTubeChannelConnection>> ListAllAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<YouTubeChannelConnection>>([]);
+        public Task UpsertAsync(YouTubeChannelConnection connection, CancellationToken ct) => Task.CompletedTask;
+        public Task<bool> DeleteAsync(string id, CancellationToken ct) => Task.FromResult(false);
+    }
+
+    private sealed class MemoryDriveRepo(IReadOnlyList<GoogleDriveConnection> list) : IGoogleDriveConnectionRepository
+    {
+        public Task<GoogleDriveConnection?> GetAsync(string userId, string? channelId, CancellationToken ct) =>
+            Task.FromResult(list.FirstOrDefault(c => c.Id == GoogleDriveConnection.KeyFor(userId, channelId) && c.UserId == userId));
+        public Task<IReadOnlyList<GoogleDriveConnection>> ListByUserAsync(string userId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<GoogleDriveConnection>>([.. list.Where(c => c.UserId == userId)]);
+        public Task UpsertAsync(GoogleDriveConnection connection, CancellationToken ct) => Task.CompletedTask;
+        public Task<bool> DeleteAsync(string userId, string? channelId, CancellationToken ct) => Task.FromResult(false);
     }
 
     [Fact]

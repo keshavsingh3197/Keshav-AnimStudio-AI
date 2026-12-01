@@ -42,3 +42,22 @@
 .cg-table td { font-variant-numeric: tabular-nums; }
 
 .cg-links { display: flex; flex-wrap: wrap; gap: 1.25rem; margin: 0.25rem 0 1rem; }
+
+.cg-confirm {
+  margin-top: 0.85rem; padding: 0.85rem 1rem; border-radius: 10px;
+  border: 1px solid var(--ov-4); background: var(--ov-2);
+  display: flex; flex-direction: column; gap: 0.45rem;
+}
+.cg-confirm p { margin: 0; line-height: 1.5; }
+.cg-confirm.is-danger { border-color: color-mix(in srgb, var(--err) 55%, transparent); }
+.cg-confirm .cg-actions { margin-top: 0.25rem; }
+
+.cg-provision {
+  margin-top: 0.85rem; padding: 0.75rem 1rem; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: var(--ov-2);
+  display: flex; flex-direction: column; gap: 0.3rem; overflow-wrap: anywhere;
+}
+.cg-provision.is-ready { border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+.cg-provision.is-failed { border-color: color-mix(in srgb, var(--err) 55%, transparent); }
+.cg-provision .spinner { vertical-align: -2px; }
+.cg-provision-meta { font-size: 0.82rem; }

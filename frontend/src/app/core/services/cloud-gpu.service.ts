@@ -28,6 +28,11 @@ export class CloudGpuService {
     return this.http.post<ApiResponse<CloudGpuStatus>>(`${this.base}/stop`, { force }).pipe(map((r) => r.data as CloudGpuStatus));
   }
 
+  /** Ephemeral lifecycle: delete the VM (disk included) now, or cancel a zone search in progress. */
+  deleteVm(force = false): Observable<CloudGpuStatus> {
+    return this.http.post<ApiResponse<CloudGpuStatus>>(`${this.base}/delete`, { force }).pipe(map((r) => r.data as CloudGpuStatus));
+  }
+
   updateSettings(body: { autoStopEnabled?: boolean; idleStopMinutes?: number }): Observable<CloudGpuStatus> {
     return this.http.put<ApiResponse<CloudGpuStatus>>(`${this.base}/settings`, body).pipe(map((r) => r.data as CloudGpuStatus));
   }

@@ -324,3 +324,38 @@
 .sb-range { margin: 4px 2px 8px; font-size: 0.78rem; }
 .sb-bulk { position: sticky; top: 0; z-index: 5; backdrop-filter: blur(6px); }
 .sb-group { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+
+/* Drive connection strip & error recovery */
+.sb-drive-banner, .sb-error-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--radius, 11px);
+  border: 1px solid var(--border);
+  background: linear-gradient(90deg, rgba(108, 140, 255, 0.1), color-mix(in srgb, var(--surface) 94%, transparent));
+}
+.sb-drive-banner.warn {
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--border));
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.12), color-mix(in srgb, var(--surface) 94%, transparent));
+}
+.sb-error-card {
+  border-color: color-mix(in srgb, var(--err) 55%, var(--border));
+  background: linear-gradient(90deg, rgba(244, 67, 80, 0.12), color-mix(in srgb, var(--surface) 94%, transparent));
+}
+.sb-error-card p { margin: 4px 0 0; }
+.sb-drive-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 260px; }
+.sb-drive-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sb-drive-pill {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: rgba(34, 211, 107, 0.08);
+  color: var(--ok);
+  font-size: 0.74rem;
+  font-weight: 600;
+}

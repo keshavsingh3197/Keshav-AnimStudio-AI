@@ -9,11 +9,35 @@ export interface CloudGpuSession {
   stoppedAt: string | null;
   /** user | app | external */
   startedBy: string;
-  /** user | auto-idle | auto-max | external | failed */
+  /** user | auto-idle | auto-max | external | failed | google-limit */
   stoppedBy: string | null;
   reason: string | null;
   runSeconds: number;
   estimatedUsd: number;
+  /** The zone the VM ran in (ephemeral); null for older sessions. */
+  zone: string | null;
+  /** created | discovered | deleted | failed-no-capacity | failed; null for persistent sessions. */
+  outcome: string | null;
+  zonesTried: number;
+}
+
+export type CloudGpuLifecycle = 'Ephemeral' | 'Persistent';
+
+export type CloudGpuProvisioningState = 'idle' | 'searching' | 'creating' | 'ready' | 'failed';
+
+/** Where the search for a zone with a free GPU stands (ephemeral lifecycle). */
+export interface CloudGpuProvisioning {
+  state: CloudGpuProvisioningState | string;
+  /** The zone being tried, or where the VM landed when ready. */
+  currentZone: string | null;
+  zonesTried: number;
+  zoneCount: number;
+  round: number;
+  message: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  nextRoundAt: string | null;
+  giveUpAt: string | null;
 }
 
 /** Everything the Cloud GPU page shows. All money is an estimate from the configured rates. */
@@ -53,6 +77,14 @@ export interface CloudGpuStatus {
   recentSessions: CloudGpuSession[];
   consoleUrl: string;
   billingUrl: string;
+  lifecycle: CloudGpuLifecycle | string;
+  /** The zone the VM is in now (ephemeral), or the configured zone (persistent). */
+  vmZone: string | null;
+  /** What it costs per month while nothing runs: 0 ephemeral, the disk persistent. */
+  idleMonthlyUsd: number;
+  provisioning: CloudGpuProvisioning;
+  candidateZoneCount: number;
+  provisionWaitMinutes: number;
 }
 
 export interface CloudGpuConnection {

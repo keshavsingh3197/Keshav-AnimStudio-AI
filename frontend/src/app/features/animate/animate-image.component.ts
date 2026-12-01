@@ -2,11 +2,13 @@ import { Component, DestroyRef, ElementRef, OnInit, computed, effect, inject, si
 import { FormsModule } from '@angular/forms';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
+import { MyVoice, VoiceoverVoices } from '../../core/models/api.models';
 import {
   AnimateCapabilities,
   AnimateFormat,
   AnimatePlan,
   AnimateService,
+  EngineCapabilityInfo,
   ProceduralRenderEngine,
   ProceduralResolution,
   ProceduralSceneTheme,
@@ -16,6 +18,14 @@ import {
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+
+const DEFAULT_ENGINE_CAPABILITIES: readonly EngineCapabilityInfo[] = [
+  { engine: 'Auto', id: 'Auto', name: 'Smart Auto (Real 3D + CPU)', badge: 'Ready', description: 'Uses WebGL2 Three.js 3D automatically with CPU fallback.', isAvailable: true },
+  { engine: 'Godot3D', id: 'Godot3D', name: 'Godot 4 .NET Cinema', badge: 'Godot 4 .NET', description: 'Stylized PBR 3D movies via Forward+ lighting, glow/bloom, volumetric fog & synced jaw rigs.', isAvailable: false },
+  { engine: 'WebGl3D', id: 'WebGl3D', name: 'Three.js Real 3D WebGL', badge: 'Three.js', description: 'Hardware/WebGL2 3D characters, dynamic speaker camera cuts & VFX particles.', isAvailable: true },
+  { engine: 'Unity3D', id: 'Unity3D', name: 'Unity .NET Batchmode Studio', badge: 'Unity URP', description: 'Drives Unity Editor (-batchmode) C# URP scenes & custom Unity assets.', isAvailable: false },
+  { engine: 'CpuFast', id: 'CpuFast', name: 'Fast CPU 2D/3D', badge: 'Pure C#', description: 'Ultra-fast zero-setup C# rasterizer.', isAvailable: true },
+];
 
 const DEFAULT_PROCEDURAL_THEMES: readonly ProceduralThemePreset[] = [
   { id: 'auto', theme: 'Auto', name: 'Smart Auto-Match', bestFor: 'Panchang, Katha, History & Tech', accentHex: '#F59E0B', description: 'Automatically selects 3D geometry, lighting and soundtrack from your title & prompt.' },
@@ -141,6 +151,16 @@ export class AnimateImageComponent implements OnInit {
   readonly procDuration = signal(15);
   readonly procIncludeCaptions = signal(true);
   readonly procIncludeAudio = signal(true);
+  readonly procIncludeSpeech = signal(true);
+  readonly procSpeechProviderId = signal('');
+  readonly procVoiceProfileId = signal('');
+  readonly procCharacterDialogue = signal(true);
+  readonly procSpeakerAName = signal('');
+  readonly procSpeakerBName = signal('');
+  readonly procSpeakerAVoiceId = signal('');
+  readonly procSpeakerBVoiceId = signal('');
+  readonly procEnableComedySfx = signal(false);
+  readonly procFollowScript = signal(false);
   readonly procLanguage = signal('hi');
   readonly procFooter = signal('');
   readonly procSaveToLibrary = signal(true);
@@ -148,12 +168,24 @@ export class AnimateImageComponent implements OnInit {
   readonly procResultUrl = signal<string | null>(null);
   readonly procDownloadUrl = signal<string | null>(null);
   readonly procRenderJobId = signal<string | null>(null);
+  readonly procEngineUsed = signal<string | null>(null);
+  readonly procSpeechWarning = signal<string | null>(null);
   readonly procSummary = signal<string | null>(null);
   readonly procError = signal<string | null>(null);
   readonly procCopiedNotice = signal<string | null>(null);
+  readonly voiceCatalog = signal<VoiceoverVoices | null>(null);
+  readonly myVoices = signal<MyVoice[]>([]);
   readonly proceduralIdeas = PROCEDURAL_IDEAS;
   readonly isAuthenticated = computed(() => this.auth.isAuthenticated());
   readonly proceduralThemes = computed(() => this.caps()?.proceduralThemes ?? DEFAULT_PROCEDURAL_THEMES);
+  readonly engineOptions = computed(() =>
+    this.caps()?.engines?.length ? this.caps()!.engines! : DEFAULT_ENGINE_CAPABILITIES
+  );
+  readonly selectedEngineInfo = computed(() =>
+    this.engineOptions().find((e) => e.engine === this.procEngine()) ?? this.engineOptions()[0]
+  );
+  readonly availableSpeechEngines = computed(() => this.voiceCatalog()?.engines ?? []);
+  readonly availableVoices = computed(() => this.voiceCatalog()?.voices ?? []);
   readonly procMinSeconds = computed(() => this.caps()?.proceduralMinSeconds ?? 5);
   readonly procMaxSeconds = computed(() => this.caps()?.proceduralMaxSeconds ?? 90);
   readonly procAspect = computed(() => {
@@ -235,6 +267,36 @@ export class AnimateImageComponent implements OnInit {
       // The page still works as a preview; the render button reports the problem if there is one.
       error: () => this.caps.set(null),
     });
+    this.loadVoiceOptions();
+  }
+
+  loadVoiceOptions(engine?: string): void {
+    this.studioApi.voiceoverVoices(engine?.trim() || undefined).subscribe({
+      next: (res) => {
+        this.voiceCatalog.set(res);
+        if (res?.myVoices?.length) this.myVoices.set(res.myVoices);
+      },
+      error: () => { /* optional voice list */ },
+    });
+    if (this.isAuthenticated() && this.myVoices().length === 0) {
+      this.studioApi.listMyVoices().subscribe({
+        next: (mine) => this.myVoices.set(mine ?? []),
+        error: () => { /* optional */ },
+      });
+    }
+  }
+
+  onSpeechEngineChange(engineId: string): void {
+    this.procSpeechProviderId.set(engineId);
+    this.procSpeakerAVoiceId.set('');
+    this.procSpeakerBVoiceId.set('');
+    this.loadVoiceOptions(engineId);
+  }
+
+  copySetupHint(text: string): void {
+    void navigator.clipboard?.writeText(text);
+    this.procCopiedNotice.set('Setup command copied!');
+    setTimeout(() => this.procCopiedNotice.set(null), 2500);
   }
 
   onFileInput(event: Event): void {
@@ -320,6 +382,13 @@ export class AnimateImageComponent implements OnInit {
     this.procPrompt.set(idea.prompt);
     this.procScript.set(idea.script);
     this.procTheme.set(idea.theme);
+    const isComedy = idea.theme === 'ComedyStage3D';
+    this.procCharacterDialogue.set(isComedy || /\[[^\]]+\]:/.test(idea.script));
+    this.procEnableComedySfx.set(isComedy);
+    if (isComedy) {
+      this.procSpeakerAName.set('पप्पू भैया');
+      this.procSpeakerBName.set('बबलू यार');
+    }
   }
 
   copyProceduralPrompt(): void {
@@ -349,6 +418,8 @@ export class AnimateImageComponent implements OnInit {
     this.procError.set(null);
     this.procSummary.set(null);
     this.procRenderJobId.set(null);
+    this.procEngineUsed.set(null);
+    this.procSpeechWarning.set(null);
 
     const payload = {
       title: title || prompt || 'AnimStudio 3D',
@@ -366,6 +437,16 @@ export class AnimateImageComponent implements OnInit {
       renderEngine: this.procEngine(),
       vfxStyle: this.procVfxStyle(),
       enableDynamicCamera: this.procDynamicCamera(),
+      includeSpeech: this.procIncludeSpeech(),
+      speechProviderId: this.procSpeechProviderId().trim() || null,
+      speakerAVoiceId: this.procSpeakerAVoiceId().trim() || null,
+      speakerBVoiceId: this.procSpeakerBVoiceId().trim() || null,
+      voiceProfileId: this.procVoiceProfileId().trim() || null,
+      enableCharacterDialogue: this.procCharacterDialogue(),
+      speakerAName: this.procSpeakerAName().trim() || null,
+      speakerBName: this.procSpeakerBName().trim() || null,
+      enableComedySfx: this.procEnableComedySfx(),
+      followScriptExactly: this.procFollowScript(),
     };
 
     if (this.isAuthenticated() && this.procSaveToLibrary()) {
@@ -373,6 +454,8 @@ export class AnimateImageComponent implements OnInit {
         next: (res) => {
           this.procRendering.set(false);
           this.procRenderJobId.set(res.renderJobId);
+          this.procEngineUsed.set(res.engineUsed ?? null);
+          this.procSpeechWarning.set(res.speechWarning ?? null);
           this.procSummary.set(res.summary);
           this.revokeBlobIfObjectUrl(this.procResultUrl());
           const signedPreview = res.renderJobId ? this.studioApi.previewUrl(res.renderJobId) : null;

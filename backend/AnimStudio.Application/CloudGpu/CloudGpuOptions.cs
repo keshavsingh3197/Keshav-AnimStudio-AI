@@ -50,6 +50,98 @@ public sealed partial class CloudGpuOptions
 
     public double UsdToInr { get; set; } = 85;
 
+    // ------------------------------------------------------------------ lifecycle
+
+    public const string EphemeralLifecycle = "Ephemeral";
+    public const string PersistentLifecycle = "Persistent";
+
+    public const int MinBootDiskGb = 50;
+    public const int MaxBootDiskGb = 500;
+    public const int MinProvisionWaitMinutes = 1;
+    public const int MaxProvisionWaitMinutes = 120;
+
+    /// <summary>
+    /// The candidate zones used when <see cref="CandidateZones"/> is empty: Singapore and Mumbai
+    /// first (closest), then the US and Europe, where T4s are most often free.
+    /// </summary>
+    public const string DefaultCandidateZones =
+        "asia-southeast1-c,asia-southeast1-b,asia-southeast1-a,asia-south1-a,asia-south1-b," +
+        "us-central1-a,us-central1-b,us-central1-c,us-central1-f,us-east1-c,us-east1-d," +
+        "us-east4-a,us-east4-b,us-east4-c,us-west1-a,us-west1-b," +
+        "europe-west1-b,europe-west1-c,europe-west1-d,europe-west4-a,europe-west4-b,europe-west4-c," +
+        "europe-west2-a,europe-west2-b";
+
+    /// <summary>
+    /// "Ephemeral" (default): the VM exists only while it is used - Start creates it in the
+    /// first candidate zone with a free GPU and it is deleted, disk included, when done, so
+    /// nothing bills while idle. "Persistent": the old behaviour, one pre-made VM in
+    /// <see cref="Zone"/> that is started and stopped (its disk bills while stopped).
+    /// </summary>
+    public string Lifecycle { get; set; } = EphemeralLifecycle;
+
+    /// <summary>Anything other than "Persistent" is ephemeral, so a typo never leaves a disk billing.</summary>
+    public bool IsEphemeral => !string.Equals(Lifecycle?.Trim(), PersistentLifecycle, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Comma-separated zones tried in order when creating the ephemeral VM.</summary>
+    public string CandidateZones { get; set; } = DefaultCandidateZones;
+
+    public string MachineType { get; set; } = "n1-standard-4";
+    public string GpuType { get; set; } = "nvidia-tesla-t4";
+
+    /// <summary>An image family in the fixed <see cref="ImageProject"/> (Deep Learning VM images with the NVIDIA driver).</summary>
+    public string ImageFamily { get; set; } = "common-cu129-ubuntu-2204-nvidia-580";
+
+    public const string ImageProject = "deeplearning-platform-release";
+
+    /// <summary>Boot disk of the ephemeral VM; the Deep Learning image needs at least 50 GB.</summary>
+    public int BootDiskGb { get; set; } = 50;
+
+    /// <summary>How long GPU work waits for a VM (all zone rounds plus pauses) before giving up.</summary>
+    public int ProvisionWaitMinutes { get; set; } = 20;
+
+    public int EffectiveBootDiskGb => Math.Clamp(BootDiskGb, MinBootDiskGb, MaxBootDiskGb);
+
+    public int EffectiveProvisionWaitMinutes => Math.Clamp(ProvisionWaitMinutes, MinProvisionWaitMinutes, MaxProvisionWaitMinutes);
+
+    /// <summary>The candidate zones that pass the zone allowlist, in order, without duplicates.</summary>
+    public IReadOnlyList<string> EffectiveCandidateZones =>
+        ParseZones(string.IsNullOrWhiteSpace(CandidateZones) ? DefaultCandidateZones : CandidateZones);
+
+    /// <summary>
+    /// Splits a comma-separated zone list; entries that are not a valid zone are dropped
+    /// (never sent to Google), and repeats are removed.
+    /// </summary>
+    public static IReadOnlyList<string> ParseZones(string? value)
+    {
+        var zones = new List<string>();
+        if (string.IsNullOrWhiteSpace(value)) return zones;
+        foreach (var part in value.Split([',', ';', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (IsValidZone(part) && !zones.Contains(part, StringComparer.Ordinal)) zones.Add(part);
+            if (zones.Count >= 64) break;
+        }
+        return zones;
+    }
+
+    /// <summary>
+    /// Every value the ephemeral VM's insert request is built from. Each one goes into a
+    /// resource path, so each must match Google's lowercase naming exactly.
+    /// </summary>
+    public bool TryValidateProvisioning(out string? problem)
+    {
+        if (!TryValidateTarget(out problem)) return false;
+        if (EffectiveCandidateZones.Count == 0) { problem = "CloudGpu:CandidateZones has no valid zone (like asia-southeast1-c)."; return false; }
+        if (!IsValidResourceName(MachineType)) { problem = "CloudGpu:MachineType is not a valid machine type (like n1-standard-4)."; return false; }
+        if (!IsValidResourceName(GpuType)) { problem = "CloudGpu:GpuType is not a valid accelerator type (like nvidia-tesla-t4)."; return false; }
+        if (!IsValidResourceName(ImageFamily)) { problem = "CloudGpu:ImageFamily is not a valid image family name."; return false; }
+        if (BootDiskGb is < MinBootDiskGb or > MaxBootDiskGb) { problem = $"CloudGpu:BootDiskGb must be between {MinBootDiskGb} and {MaxBootDiskGb}."; return false; }
+        problem = null;
+        return true;
+    }
+
+    /// <summary>Machine types, accelerator types and image families: RFC 1035 names, lowercase, 1-63 chars.</summary>
+    public static bool IsValidResourceName(string? value) => value is not null && InstanceNamePattern().IsMatch(value);
+
     /// <summary>The idle minutes actually used: out-of-range values are pulled into range.</summary>
     public int EffectiveIdleStopMinutes => Math.Clamp(IdleStopMinutes, MinIdleStopMinutes, MaxIdleStopMinutes);
 

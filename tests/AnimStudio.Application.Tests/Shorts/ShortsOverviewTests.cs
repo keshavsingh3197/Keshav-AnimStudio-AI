@@ -1,6 +1,8 @@
+using AnimStudio.Application.Abstractions.Persistence;
 using AnimStudio.Application.Shorts;
 using AnimStudio.Domain.Assets;
 using AnimStudio.Domain.Jobs;
+using AnimStudio.Domain.Rendering;
 
 namespace AnimStudio.Application.Tests.Shorts;
 
@@ -129,5 +131,123 @@ public class ShortsOverviewTests
 
         Assert.Equal(["render-failed", "drive-failed"], alerts.Take(2).Select(a => a.Code));
         Assert.All(alerts.Take(2), a => Assert.Equal("error", a.Severity));
+    }
+
+    [Fact]
+    public async Task Batch_render_job_interface_defaults_return_recent_and_active_subsets()
+    {
+        IRenderJobRepository repo = new StubJobRepo(
+        [
+            new RenderJob { Id = "p1-done", ProjectId = "p1", Status = RenderJobStatus.Completed, CreatedAt = Now.AddMinutes(-30) },
+            new RenderJob { Id = "p1-run", ProjectId = "p1", Status = RenderJobStatus.Processing, CreatedAt = Now.AddMinutes(-10) },
+            new RenderJob { Id = "p2-wait", ProjectId = "p2", Status = RenderJobStatus.Pending, CreatedAt = Now.AddMinutes(-5) },
+            new RenderJob { Id = "p3-other", ProjectId = "p3", Status = RenderJobStatus.Pending, CreatedAt = Now },
+        ]);
+
+        var recent = await repo.ListByProjectsAsync(["p1", "p2", "p1"], 10, CancellationToken.None);
+        var active = await repo.ListActiveByProjectsAsync(["p1", "p2"], CancellationToken.None);
+        var libraryMeta = await repo.ListLibraryMetadataByProjectsAsync(["p1"], 10, CancellationToken.None);
+        var overview = await repo.ListRecentForOverviewAsync("u1", ["p1", "p2"], 10, CancellationToken.None);
+        var library = await repo.ListForLibraryAsync("u1", ["p1"], ["p1-done"], 10, CancellationToken.None);
+        var attention = await repo.ListAttentionJobsAsync("u1", ["p1", "p2"], null, 10, CancellationToken.None, includeBatches: false);
+        var topicJobs = await repo.ListTopicJobsForLibraryAsync("u1", ["p1"], 10, CancellationToken.None);
+        var byIds = await repo.ListByIdsForLibraryAsync("u1", ["p1"], ["p1-done"], CancellationToken.None);
+        var batchProjects = await repo.ListBatchProjectIdsAsync("u1", ["p1", "p2"], CancellationToken.None);
+
+        Assert.Equal(["p2-wait", "p1-run", "p1-done"], recent.Select(j => j.Id));
+        Assert.Equal(["p1-run", "p2-wait"], active.Select(j => j.Id));
+        Assert.Equal(["p1-run", "p1-done"], libraryMeta.Select(j => j.Id));
+        Assert.Equal(["p2-wait", "p1-run", "p1-done"], overview.Select(j => j.Id));
+        Assert.Equal(["p1-run", "p1-done"], library.Select(j => j.Id));
+        Assert.Equal(["p2-wait", "p1-run", "p1-done"], attention.Select(j => j.Id));
+        Assert.Equal(["p1-run", "p1-done"], topicJobs.Select(j => j.Id));
+        Assert.Equal(["p1-done"], byIds.Select(j => j.Id));
+        Assert.Equal(["p1", "p2"], batchProjects);
+    }
+
+    [Fact]
+    public async Task Project_and_asset_repository_defaults_return_summaries_and_short_sources()
+    {
+        IProjectRepository projectRepo = new StubProjectRepo(
+        [
+            new AnimStudio.Domain.Projects.Project { Id = "p1", UserId = "u1", Name = "Alpha" },
+            new AnimStudio.Domain.Projects.Project { Id = "p2", UserId = "u1", Name = "Beta" },
+        ]);
+        IAssetRepository assetRepo = new StubAssetRepo(
+        [
+            new Asset { Id = "a1", ProjectId = "p1", Kind = AssetKind.Image, StorageKey = "assets/1.png" },
+            new Asset { Id = "a2", ProjectId = "p2", Kind = AssetKind.Video, StorageKey = "assets/2.mp4" },
+        ]);
+
+        var summaries = await projectRepo.ListSummariesByUserAsync("u1", CancellationToken.None);
+        var sources = await assetRepo.ListShortSourcesByProjectsAsync(["p1"], CancellationToken.None);
+
+        Assert.Equal([new ProjectSummary("p1", "Alpha"), new ProjectSummary("p2", "Beta")], summaries);
+        Assert.Equal(["a1"], sources.Select(a => a.Id));
+    }
+
+    [Fact]
+    public void Shorts_attention_response_holds_actionable_count()
+    {
+        var response = new AnimStudio.Api.Controllers.ShortsAttentionResponse(4);
+        Assert.Equal(4, response.Count);
+    }
+
+    [Fact]
+    public void Library_import_response_preserves_defaults_and_surfaces_reconnect_flag()
+    {
+        var ok = new AnimStudio.Api.Controllers.LibraryImportResponse(1, 2, 1, 0, 0);
+        Assert.False(ok.NeedsReconnect);
+        Assert.Null(ok.Error);
+
+        var expired = new AnimStudio.Api.Controllers.LibraryImportResponse(0, 0, 0, 0, 1, NeedsReconnect: true, Error: "Connect Drive again.");
+        Assert.True(expired.NeedsReconnect);
+        Assert.Equal("Connect Drive again.", expired.Error);
+    }
+
+    private sealed class StubJobRepo(IReadOnlyList<RenderJob> items) : IRenderJobRepository
+    {
+        public Task<RenderJob?> GetAsync(string id, CancellationToken ct) => Task.FromResult(items.FirstOrDefault(j => j.Id == id));
+        public Task<IReadOnlyList<RenderJob>> ListByProjectAsync(string projectId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<RenderJob>>([.. items.Where(j => j.ProjectId == projectId)]);
+        public Task InsertAsync(RenderJob job, CancellationToken ct) => Task.CompletedTask;
+        public Task<RenderJob?> ClaimNextAsync(string leaseOwner, TimeSpan leaseDuration, int maxAttempts, CancellationToken ct) => Task.FromResult<RenderJob?>(null);
+        public Task<JobHeartbeatResult> ReportProgressAsync(string jobId, string leaseOwner, int progress, string? message, RenderStage stage, int scenesDone, TimeSpan leaseDuration, CancellationToken ct) => Task.FromResult(new JobHeartbeatResult(false, false));
+        public Task CompleteAsync(RenderJob job, CancellationToken ct) => Task.CompletedTask;
+        public Task RequestCancelAsync(string jobId, CancellationToken ct) => Task.CompletedTask;
+        public Task DeleteAsync(string jobId, CancellationToken ct) => Task.CompletedTask;
+        public Task<IReadOnlyList<string>> ListActiveJobIdsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<IReadOnlyList<RenderJob>> ListRecentAsync(int limit, CancellationToken ct) => Task.FromResult<IReadOnlyList<RenderJob>>([]);
+        public Task<bool> RequeueAsync(string jobId, CancellationToken ct) => Task.FromResult(false);
+        public Task<bool> RenameAsync(string jobId, string name, CancellationToken ct) => Task.FromResult(false);
+    }
+
+    private sealed class StubProjectRepo(IReadOnlyList<AnimStudio.Domain.Projects.Project> items) : IProjectRepository
+    {
+        public Task<AnimStudio.Domain.Projects.Project?> GetAsync(string id, CancellationToken ct) => Task.FromResult(items.FirstOrDefault(p => p.Id == id));
+        public Task<IReadOnlyList<AnimStudio.Domain.Projects.Project>> ListAsync(string userId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<AnimStudio.Domain.Projects.Project>>([.. items.Where(p => p.UserId == userId)]);
+        public Task<IReadOnlyList<AnimStudio.Domain.Projects.Project>> ListAllAsync(CancellationToken ct) => Task.FromResult(items);
+        public Task<IReadOnlyList<AnimStudio.Domain.Projects.Project>> ListSubProjectsAsync(string parentProjectId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<AnimStudio.Domain.Projects.Project>>([]);
+        public Task InsertAsync(AnimStudio.Domain.Projects.Project project, CancellationToken ct) => Task.CompletedTask;
+        public Task ReplaceAsync(AnimStudio.Domain.Projects.Project project, CancellationToken ct) => Task.CompletedTask;
+        public Task DeleteAsync(string id, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private sealed class StubAssetRepo(IReadOnlyList<Asset> items) : IAssetRepository
+    {
+        public Task<Asset?> GetAsync(string id, CancellationToken ct) => Task.FromResult(items.FirstOrDefault(a => a.Id == id));
+        public Task<IReadOnlyList<Asset>> ListByProjectAsync(string projectId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<Asset>>([.. items.Where(a => a.ProjectId == projectId)]);
+        public Task<IReadOnlyList<Asset>> ListByProjectsAsync(IEnumerable<string> projectIds, CancellationToken ct)
+        {
+            var set = projectIds.ToHashSet(StringComparer.Ordinal);
+            return Task.FromResult<IReadOnlyList<Asset>>([.. items.Where(a => set.Contains(a.ProjectId))]);
+        }
+        public Task<IReadOnlyList<Asset>> GetManyAsync(IEnumerable<string> ids, CancellationToken ct) => Task.FromResult<IReadOnlyList<Asset>>([]);
+        public Task InsertAsync(Asset asset, CancellationToken ct) => Task.CompletedTask;
+        public Task ReplaceAsync(Asset asset, CancellationToken ct) => Task.CompletedTask;
+        public Task DeleteAsync(string id, CancellationToken ct) => Task.CompletedTask;
     }
 }

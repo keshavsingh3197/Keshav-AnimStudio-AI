@@ -58,37 +58,125 @@ public sealed class ShortsController(
             return BadRequest(ApiResponse<ShortsOverviewResponse>.Fail("Unknown project.", new ApiError("project-invalid", "Unknown project.", Field: "projectId")));
 
         var userId = currentUser.UserId;
-        var owned = await projects.ListAsync(userId, ct);
+        var everything = string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase);
+        var state = await LoadOverviewStateAsync(userId, projectId, includeYouTube: true, includeAllRenders: everything, ct);
+
+        var settings = options.CurrentValue;
+        var now = clock.GetUtcNow().UtcDateTime;
+        var counts = new ShortsCountsResponse(
+            state.States.Count,
+            state.States.Count(s => !s.Job.IsTerminal),
+            state.States.Count(s => ShortsOverview.IsReady(s.Job)),
+            state.States.Count(s => s.Job.Status == RenderJobStatus.Failed),
+            state.States.Count(s => s.OnYouTube),
+            state.States.Count(s => ShortsOverview.IsReady(s.Job) && !s.OnYouTube),
+            state.States.Count(s => s.OnDrive),
+            state.States.Count(s => ShortsOverview.IsReady(s.Job) && !s.OnDrive),
+            state.States.Count(s => s.Job.CreatedAt >= now.AddDays(-7) && s.Job.Status is not (RenderJobStatus.Failed or RenderJobStatus.Cancelled)),
+            Math.Max(0, settings.WeeklyGoal));
+
+        return Ok(ApiResponse<ShortsOverviewResponse>.Ok(new ShortsOverviewResponse(
+            [.. state.Rows.OrderByDescending(r => r.Job.CreatedAt)],
+            counts,
+            [.. state.Pools.Select(p => new ShortsPoolResponse(p.ProjectId, p.ProjectName, p.Videos, p.Images, p.UnusedVideos, p.UnusedImages, p.Batches, p.Shorts))],
+            ShortsOverview.Alerts(state.States, state.Pools, settings, now))));
+    }
+
+    /// <summary>
+    /// Fast count of actionable warnings/errors on Shorts (used by the shell badge without loading
+    /// publication history, UI rows, or full project entities).
+    /// </summary>
+    [HttpGet("attention")]
+    public async Task<ActionResult<ApiResponse<ShortsAttentionResponse>>> Attention(CancellationToken ct)
+    {
+        var state = await LoadOverviewStateAsync(currentUser.UserId, projectId: null, includeYouTube: false, includeAllRenders: false, ct);
+        var alerts = ShortsOverview.Alerts(state.States, state.Pools, options.CurrentValue, clock.GetUtcNow().UtcDateTime);
+        var count = alerts.Count(a => !string.Equals(a.Severity, "info", StringComparison.OrdinalIgnoreCase));
+        return Ok(ApiResponse<ShortsAttentionResponse>.Ok(new ShortsAttentionResponse(count)));
+    }
+
+    private async Task<(List<ShortRowResponse> Rows, List<ShortState> States, List<ShortsPool> Pools)> LoadOverviewStateAsync(
+        string userId, string? projectId, bool includeYouTube, bool includeAllRenders, CancellationToken ct)
+    {
+        var ownedTask = projects.ListSummariesByUserAsync(userId, ct);
+        var handoffsTask = includeYouTube
+            ? handoffs.ListOverviewSummariesAsync(userId, MaxRecords, ct)
+            : handoffs.ListAttentionSummariesAsync(userId, MaxRecords, ct);
+        var publishedTask = includeYouTube
+            ? publications.ListByUserAsync(userId, projectId, MaxRecords, ct)
+            : Task.FromResult<IReadOnlyList<YouTubePublication>>([]);
+        var batchProjectIdsTask = includeYouTube && projectId is null
+            ? jobs.ListBatchProjectIdsAsync(userId, [], ct)
+            : Task.FromResult<IReadOnlyList<string>>(projectId is not null ? [projectId] : []);
+
+        await Task.WhenAll(ownedTask, batchProjectIdsTask);
+
+        var owned = await ownedTask;
         var inScope = projectId is null ? owned : [.. owned.Where(p => p.Id == projectId)];
         if (projectId is not null && inScope.Count == 0) throw new KeyNotFoundException();
 
-        var everything = string.Equals(scope, "all", StringComparison.OrdinalIgnoreCase);
-        var rows = new List<ShortRowResponse>();
-        var states = new List<ShortState>();
-        var pools = new List<ShortsPool>();
+        var inScopeIds = inScope.Select(p => p.Id).ToList();
+        var inScopeSet = inScopeIds.ToHashSet(StringComparer.Ordinal);
+        var jobLimit = projectId is not null ? 200 : Math.Clamp(inScopeIds.Count * 100, 300, 1500);
+        DateTime? weeklyCutoff = options.CurrentValue.WeeklyGoal > 0 ? clock.GetUtcNow().UtcDateTime.AddDays(-7) : null;
 
-        var published = (await publications.ListByUserAsync(userId, projectId, MaxRecords, ct))
+        // Launch jobs and pool assets immediately in parallel while handoffs & publications remain in flight.
+        var jobsTask = inScopeIds.Count == 0
+            ? Task.FromResult<IReadOnlyList<RenderJob>>([])
+            : includeYouTube
+                ? jobs.ListRecentForOverviewAsync(userId, inScopeIds, jobLimit, ct)
+                : jobs.ListAttentionJobsAsync(userId, inScopeIds, weeklyCutoff, jobLimit, ct, includeBatches: false);
+
+        var poolProjectIds = includeYouTube
+            ? (projectId is not null ? inScopeIds : [.. (await batchProjectIdsTask).Where(inScopeSet.Contains)])
+            : [];
+        var assetsTask = poolProjectIds.Count == 0
+            ? Task.FromResult<IReadOnlyList<Domain.Assets.Asset>>([])
+            : assets.ListShortSourcesByProjectsAsync(poolProjectIds, ct);
+
+        await Task.WhenAll(handoffsTask, publishedTask, jobsTask, assetsTask);
+
+        var published = (await publishedTask)
             .Where(p => !string.IsNullOrEmpty(p.JobId))
             .GroupBy(p => p.JobId, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.PublishedAt).First(), StringComparer.Ordinal);
-        var uploading = uploads.List(userId, null)
-            .GroupBy(u => u.JobId, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(u => u.StartedAt).First(), StringComparer.Ordinal);
-        var copies = (await handoffs.ListByUserAsync(userId, null, MaxRecords, ct))
+        var uploading = includeYouTube
+            ? uploads.List(userId, null)
+                .GroupBy(u => u.JobId, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(u => u.StartedAt).First(), StringComparer.Ordinal)
+            : new Dictionary<string, YouTubeUploadStatus>(StringComparer.Ordinal);
+        var copies = (await handoffsTask)
             .Where(h => h.State != PhoneHandoffState.Cancelled)
             .GroupBy(h => h.JobId, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(h => h.CreatedAt).First(), StringComparer.Ordinal);
 
+        var allJobs = await jobsTask;
+        var jobsByProject = allJobs
+            .GroupBy(j => j.ProjectId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<RenderJob>)[.. g], StringComparer.Ordinal);
+
+        var allAssets = await assetsTask;
+        var assetsByProject = allAssets
+            .GroupBy(a => a.ProjectId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<Domain.Assets.Asset>)[.. g], StringComparer.Ordinal);
+
+        var rows = new List<ShortRowResponse>();
+        var states = new List<ShortState>();
+        var pools = new List<ShortsPool>();
+
         foreach (var project in inScope)
         {
-            var projectJobs = await jobs.ListByProjectAsync(project.Id, ct);
+            var projectJobs = jobsByProject.GetValueOrDefault(project.Id) ?? [];
 
-            foreach (var job in projectJobs.Where(j => everything || IsShort(j)))
+            foreach (var job in projectJobs.Where(j => includeAllRenders || IsShort(j)))
             {
-                var youtube = YouTubeState(job.Id, published, uploading, copies);
                 var copy = copies.GetValueOrDefault(job.Id);
-                var driveState = copy is null ? null : DriveState(copy);
-                rows.Add(new ShortRowResponse(job.ToResponse(), project.Name, driveState, youtube));
+                var youtube = includeYouTube ? YouTubeState(job.Id, published, uploading, copies) : null;
+                if (includeYouTube)
+                {
+                    var driveState = copy is null ? null : DriveState(copy);
+                    rows.Add(new ShortRowResponse(job.ToResponse(), project.Name, driveState, youtube));
+                }
                 states.Add(new ShortState(job,
                     youtube?.State == "Published",
                     copy is { DriveMissing: false, State: PhoneHandoffState.Saved or PhoneHandoffState.WaitingForPhone or PhoneHandoffState.Applied or PhoneHandoffState.Expired },
@@ -96,29 +184,13 @@ public sealed class ShortsController(
             }
 
             // Stock is only worth reading for a project that makes auto shorts (or the one asked about).
-            if (projectId is not null || projectJobs.Any(j => j.Batch is not null))
-                pools.Add(ShortsOverview.Pool(project.Id, project.Name, await assets.ListByProjectAsync(project.Id, ct), projectJobs));
+            if (includeYouTube && (projectId is not null || projectJobs.Any(j => j.Batch is not null)))
+            {
+                pools.Add(ShortsOverview.Pool(project.Id, project.Name, assetsByProject.GetValueOrDefault(project.Id) ?? [], projectJobs));
+            }
         }
 
-        var settings = options.CurrentValue;
-        var now = clock.GetUtcNow().UtcDateTime;
-        var counts = new ShortsCountsResponse(
-            states.Count,
-            states.Count(s => !s.Job.IsTerminal),
-            states.Count(s => ShortsOverview.IsReady(s.Job)),
-            states.Count(s => s.Job.Status == RenderJobStatus.Failed),
-            states.Count(s => s.OnYouTube),
-            states.Count(s => ShortsOverview.IsReady(s.Job) && !s.OnYouTube),
-            states.Count(s => s.OnDrive),
-            states.Count(s => ShortsOverview.IsReady(s.Job) && !s.OnDrive),
-            states.Count(s => s.Job.CreatedAt >= now.AddDays(-7) && s.Job.Status is not (RenderJobStatus.Failed or RenderJobStatus.Cancelled)),
-            Math.Max(0, settings.WeeklyGoal));
-
-        return Ok(ApiResponse<ShortsOverviewResponse>.Ok(new ShortsOverviewResponse(
-            [.. rows.OrderByDescending(r => r.Job.CreatedAt)],
-            counts,
-            [.. pools.Select(p => new ShortsPoolResponse(p.ProjectId, p.ProjectName, p.Videos, p.Images, p.UnusedVideos, p.UnusedImages, p.Batches, p.Shorts))],
-            ShortsOverview.Alerts(states, pools, settings, now))));
+        return (rows, states, pools);
     }
 
     /// <summary>How many renders each of a project's files has been used in, for the Auto Shorts picker's "used" marks.</summary>
@@ -140,16 +212,24 @@ public sealed class ShortsController(
     public async Task<ActionResult<ApiResponse<ShortsActiveResponse>>> Active(CancellationToken ct)
     {
         var userId = currentUser.UserId;
-        var running = new List<RenderJobResponse>();
-        foreach (var project in await projects.ListAsync(userId, ct))
-            running.AddRange((await jobs.ListByProjectAsync(project.Id, ct)).Where(j => !j.IsTerminal).Select(j => j.ToResponse()));
+        var projectIdsTask = projects.ListIdsByUserAsync(userId, 200, ct);
+        var handoffsTask = handoffs.ListActiveByUserAsync(userId, ct);
+        await Task.WhenAll(projectIdsTask, handoffsTask);
 
-        var sending = (await handoffs.ListByUserAsync(userId, null, MaxRecords, ct))
-            .Where(h => h.State is PhoneHandoffState.Sending or PhoneHandoffState.WaitingForRender)
+        var projectIds = await projectIdsTask;
+        var runningJobs = projectIds.Count == 0
+            ? []
+            : await jobs.ListActiveByProjectsAsync(projectIds, ct);
+        var running = runningJobs
+            .Select(j => j.ToResponse())
+            .OrderBy(j => j.CreatedAt)
+            .ToList();
+
+        var sending = (await handoffsTask)
             .Select(handoffManager.Describe)
             .ToList();
 
-        return Ok(ApiResponse<ShortsActiveResponse>.Ok(new ShortsActiveResponse([.. running.OrderBy(j => j.CreatedAt)], sending)));
+        return Ok(ApiResponse<ShortsActiveResponse>.Ok(new ShortsActiveResponse(running, sending)));
     }
 
     /// <summary>
@@ -511,6 +591,8 @@ public sealed record ShortsPoolResponse(
 public sealed record ShortsOverviewResponse(
     IReadOnlyList<ShortRowResponse> Shorts, ShortsCountsResponse Counts,
     IReadOnlyList<ShortsPoolResponse> Pools, IReadOnlyList<ShortsAlert> Alerts);
+
+public sealed record ShortsAttentionResponse(int Count);
 
 public sealed record ShortsActiveResponse(IReadOnlyList<RenderJobResponse> Jobs, IReadOnlyList<PhoneHandoffStatus> DriveCopies);
 

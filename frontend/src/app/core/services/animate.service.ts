@@ -7,7 +7,7 @@ import { ApiResponse } from '../models/api.models';
 
 export type AnimateFormat = 'landscape' | 'vertical' | 'square';
 export type ProceduralResolution = '720p' | '1080p';
-export type ProceduralRenderEngine = 'Auto' | 'WebGl3D' | 'CpuFast';
+export type ProceduralRenderEngine = 'Auto' | 'Godot3D' | 'WebGl3D' | 'Unity3D' | 'CpuFast';
 export type ProceduralVfxStyle = 'Auto' | 'DivineAura' | 'ComedyBurst' | 'CinematicDrama' | 'CyberNeon';
 export type ProceduralSceneTheme =
   | 'Auto'
@@ -17,6 +17,18 @@ export type ProceduralSceneTheme =
   | 'NeonCyberGrid3D'
   | 'SereneNatureGlow'
   | 'ComedyStage3D';
+
+export interface EngineCapabilityInfo {
+  engine: ProceduralRenderEngine;
+  id: string;
+  name: string;
+  badge: string;
+  description: string;
+  isAvailable: boolean;
+  executablePath?: string | null;
+  unavailableReason?: string | null;
+  setupHint?: string | null;
+}
 
 export interface ProceduralThemePreset {
   id: string;
@@ -43,6 +55,16 @@ export interface ProceduralVideoGenerationRequest {
   renderEngine?: ProceduralRenderEngine;
   vfxStyle?: ProceduralVfxStyle;
   enableDynamicCamera?: boolean;
+  includeSpeech?: boolean;
+  speechProviderId?: string | null;
+  speakerAVoiceId?: string | null;
+  speakerBVoiceId?: string | null;
+  voiceProfileId?: string | null;
+  enableCharacterDialogue?: boolean;
+  speakerAName?: string | null;
+  speakerBName?: string | null;
+  enableComedySfx?: boolean;
+  followScriptExactly?: boolean;
 }
 
 export interface ProceduralVideoResponse {
@@ -57,6 +79,8 @@ export interface ProceduralVideoResponse {
   previewUrl: string | null;
   downloadUrl: string | null;
   summary: string;
+  engineUsed?: string | null;
+  speechWarning?: string | null;
 }
 
 /** How a still moves and looks. Focus is percent of the frame, as the editor's image clips use. */
@@ -93,6 +117,7 @@ export interface AnimateCapabilities {
   proceduralThemes?: ProceduralThemePreset[];
   proceduralMinSeconds?: number;
   proceduralMaxSeconds?: number;
+  engines?: EngineCapabilityInfo[];
 }
 
 /** The Animate Image & Procedural 3D Generator page (api/animate). */

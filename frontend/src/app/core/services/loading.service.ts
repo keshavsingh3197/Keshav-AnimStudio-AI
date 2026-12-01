@@ -7,8 +7,8 @@ import {
   Router,
 } from '@angular/router';
 
-/** Delay before showing the cold-start wakeup banner so fast requests never flash it. */
-const WAKEUP_DELAY_MS = 2200;
+/** Delay before showing the cold-start wakeup banner so normal warm queries never flash it. */
+const WAKEUP_DELAY_MS = 10000;
 
 /**
  * Unified application loading coordinator (zoneless-safe via signals).

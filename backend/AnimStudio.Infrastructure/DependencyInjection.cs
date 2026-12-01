@@ -114,6 +114,7 @@ public static class DependencyInjection
         // (user-secrets locally, Mongo__ConnectionString on Render) - fail fast without it.
         RequireMongoConnectionString(configuration);
         services.AddKeshavMongo(configuration);
+        ConfigureMongoWireCompression(services, configuration);
         MongoMappingRegistrar.Register();
 
         services.AddScoped<IProjectRepository, MongoProjectRepository>();
@@ -246,6 +247,7 @@ public static class DependencyInjection
         services.AddScoped<IImageAnimationRenderer, ImageAnimationRenderer>();
         services.AddSingleton<AnimStudio.Infrastructure.Rendering.ProceduralBgmCacheService>();
         services.AddSingleton<IProceduralSceneIllustrationRenderer, AnimStudio.Infrastructure.Rendering.ProceduralSceneIllustrationRenderer>();
+        services.AddSingleton<I3DEngineCapabilitiesProvider, AnimStudio.Infrastructure.Rendering.ProceduralEngineCapabilitiesService>();
         services.AddScoped<IProceduralVideoGenerator, AnimStudio.Infrastructure.Rendering.ProceduralVideoGeneratorService>();
         services.AddScoped<AnimStudio.Infrastructure.Rendering.ProceduralCommunityCardGenerator>();
         services.AddScoped<AnimStudio.Infrastructure.Rendering.ProceduralFixedThumbnailGenerator>();
@@ -625,6 +627,28 @@ public static class DependencyInjection
     /// message deliberately names both supported sources and never echoes the value.
     /// </para>
     /// </summary>
+    private static void ConfigureMongoWireCompression(IServiceCollection services, IConfiguration configuration)
+    {
+        var options = configuration.GetMongoOptions();
+        if (string.IsNullOrWhiteSpace(options.ConnectionString)) return;
+        try
+        {
+            var urlBuilder = new MongoDB.Driver.MongoUrlBuilder(options.ConnectionString);
+            if (urlBuilder.Compressors.Count > 0) return;
+            urlBuilder.Compressors =
+            [
+                new MongoDB.Driver.Core.Configuration.CompressorConfiguration(
+                    MongoDB.Driver.Core.Compression.CompressorType.Zlib)
+            ];
+            options.ConnectionString = urlBuilder.ToString();
+            services.AddSingleton(Options.Create(options));
+        }
+        catch (MongoDB.Driver.MongoConfigurationException)
+        {
+            // Preserve invalid test connection strings untouched so existing error checks behave identically.
+        }
+    }
+
     private static void RequireMongoConnectionString(IConfiguration configuration)
     {
         var options = configuration.GetMongoOptions();

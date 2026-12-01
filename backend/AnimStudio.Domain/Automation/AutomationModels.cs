@@ -183,6 +183,12 @@ public sealed class AutomationRule
     /// <summary>When true, prefers the ultra-fast 2D CPU procedural animation engine for near-instant Daily Panchang &amp; Rashifal generation.</summary>
     public bool PreferFast2DAnimation { get; set; }
 
+    /// <summary>Optional procedural/external 3D renderer choice (<c>Auto</c>, <c>Godot3D</c>, <c>WebGl3D</c>, <c>Unity3D</c>, <c>CpuFast</c>).</summary>
+    public string? PreferredRenderEngine { get; set; }
+
+    /// <summary>Optional speech engine override (<c>gemini-tts</c>, <c>kokoro</c>, <c>piper</c>, etc.) for automated casting.</summary>
+    public string? SpeechProviderId { get; set; }
+
     /// <summary>
     /// Optional user custom voice (<c>vp_...</c>, supporting Google replicated Gemini TTS or local voice conversion)
     /// used to narrate posts prepared by this rule.
@@ -325,6 +331,12 @@ public sealed class AutomationPost
 
     /// <summary>When true, prefers ultra-fast 2D procedural animation (<c>CpuFast</c>) instead of launching WebGL 3D.</summary>
     public bool PreferFast2DAnimation { get; set; }
+
+    /// <summary>Optional procedural/external 3D renderer override (<c>Auto</c>, <c>Godot3D</c>, <c>WebGl3D</c>, <c>Unity3D</c>, <c>CpuFast</c>).</summary>
+    public string? PreferredRenderEngine { get; set; }
+
+    /// <summary>Optional speech engine override (<c>gemini-tts</c>, <c>kokoro</c>, <c>piper</c>, etc.) for automated casting.</summary>
+    public string? SpeechProviderId { get; set; }
 
     /// <summary>Optional custom voice profile id (<c>vp_...</c>) for narrating this post with the creator's own Google-replicated or local voice.</summary>
     public string? VoiceProfileId { get; set; }

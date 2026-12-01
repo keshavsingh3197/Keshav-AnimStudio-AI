@@ -41,3 +41,10 @@ appsettings.Local.json
 # Camera Studio face models, fetched by scripts/fetch-vision-models.mjs
 /frontend/vision-models/
 /renders/
+
+# 3D Engines (Godot 4 .NET & Unity Batchmode) build / editor caches
+engines/**/.godot/
+engines/unity-3d-studio/[Ll]ibrary/
+engines/unity-3d-studio/[Tt]emp/
+engines/unity-3d-studio/[Ll]ogs/
+engines/unity-3d-studio/[Uu]serSettings/

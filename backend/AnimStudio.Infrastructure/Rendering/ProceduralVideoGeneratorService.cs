@@ -281,52 +281,58 @@ public sealed class ProceduralVideoGeneratorService(
         var cleanThumbRgba = request.SaveAsRenderJob ? new byte[frameBytes] : null;
         var hasCleanThumbRgba = false;
 
-        // Prefer real-time Three.js WebGL2 3D rendering when Node + Edge/Chrome are available; verify frame 0
-        // BEFORE starting FFmpeg so Auto mode can fall back seamlessly to the C# CPU rasterizer.
-        // For long videos (15m-60m), stream in 2,400-frame Chromium epochs so GPU/JS memory stays flat and resilient.
-        const int WebGlEpochFrames = 2400;
+        // Prefer external 3D renderer when requested or in Auto mode; verify frame 0 BEFORE starting FFmpeg so
+        // Auto mode can fall back cleanly to pure-C# ProceduralSceneRasterizer. Supports Godot 4 .NET, Unity Batchmode,
+        // and Three.js WebGL2 uniformly via IFrameRendererSession in 2,400-frame chunks for bounded memory.
+        const int ExternalEpochFrames = 2400;
         var epochIndex = 0;
-        var epochEndFrame = Math.Min(totalFrames, WebGlEpochFrames);
-        WebGlFrameSession? webGlSession = null;
-        var hasFirstWebGlFrame = false;
+        var epochEndFrame = Math.Min(totalFrames, ExternalEpochFrames);
+        IFrameRendererSession? frameSession = null;
+        var hasFirstExternalFrame = false;
         var isDevotionalReel = request.StageLayout?.DevotionalReelFrame == true;
-        if (request.RenderEngine != ProceduralRenderEngine.CpuFast && !isDevotionalReel)
+        var isExplicitExternal = request.RenderEngine is ProceduralRenderEngine.WebGl3D
+            or ProceduralRenderEngine.Godot3D
+            or ProceduralRenderEngine.Unity3D;
+
+        if (request.RenderEngine != ProceduralRenderEngine.CpuFast && (!isDevotionalReel || isExplicitExternal))
         {
-            webGlSession = await WebGlVideoFrameRenderer.TryStartSessionAsync(
-                workspace.Resolve($"webgl3d-e{epochIndex}"),
+            frameSession = await TryStartExternalSessionAsync(
+                workspace.Resolve($"ext3d-e{epochIndex}"),
                 width, height, fps, durationSeconds, totalFrames, seed,
                 resolvedTheme, request, palette, dialoguePlan, speechEnvelope, backdropFrames,
                 configuration, logger, ct, startFrame: 0, endFrame: epochEndFrame).ConfigureAwait(false);
 
-            if (webGlSession is not null)
+            if (frameSession is not null)
             {
-                hasFirstWebGlFrame = await webGlSession.ReadNextFrameAsync(handOff[0], ct).ConfigureAwait(false);
-                if (!hasFirstWebGlFrame)
+                hasFirstExternalFrame = await frameSession.ReadNextFrameAsync(handOff[0], ct).ConfigureAwait(false);
+                if (!hasFirstExternalFrame)
                 {
-                    var webGlErr = await webGlSession.GetStderrAsync().ConfigureAwait(false);
-                    await webGlSession.DisposeAsync().ConfigureAwait(false);
-                    webGlSession = null;
-                    if (request.RenderEngine == ProceduralRenderEngine.WebGl3D)
+                    var extErr = await frameSession.GetStderrAsync().ConfigureAwait(false);
+                    var failedEngine = frameSession.EngineLabel;
+                    await frameSession.DisposeAsync().ConfigureAwait(false);
+                    frameSession = null;
+                    if (isExplicitExternal)
                     {
                         throw new RenderException(
                             RenderErrorCode.RendererUnavailable,
-                            "WebGL 3D engine could not start on this machine.",
-                            webGlErr);
+                            $"{DescribeExplicitEngine(request.RenderEngine)} could not render frame 0 on this machine.",
+                            extErr);
                     }
-                    logger.LogWarning("WebGL 3D frame 0 unavailable ({Err}); falling back to CPU rasterizer.", webGlErr);
+                    logger.LogWarning("{Engine} frame 0 unavailable ({Err}); falling back to CPU rasterizer.", failedEngine, extErr);
                 }
             }
-            else if (request.RenderEngine == ProceduralRenderEngine.WebGl3D)
+            else if (isExplicitExternal)
             {
                 throw new RenderException(
                     RenderErrorCode.RendererUnavailable,
-                    "WebGL 3D engine requires Node.js and Microsoft Edge or Chrome installed on this machine.");
+                    MissingEngineMessage(request.RenderEngine));
             }
         }
 
-        var useWebGl = webGlSession is not null && hasFirstWebGlFrame;
-        var engineLabel = useWebGl ? "webgl-3d" : "cpu-fast";
-        ProceduralSceneRasterizer? rasterizer = useWebGl
+        var useExternal3D = frameSession is not null && hasFirstExternalFrame;
+        var engineLabel = useExternal3D ? frameSession!.EngineLabel : "cpu-fast";
+        var externalStageTitle = frameSession?.StageTitle ?? "Rendering Real 3D";
+        ProceduralSceneRasterizer? rasterizer = useExternal3D
             ? null
             : new ProceduralSceneRasterizer(width, height, resolvedTheme, seed, palette, dialoguePlan, speechEnvelope, fps, $"{title} {request.Prompt}", backdropFrames,
                 request.StageLayout);
@@ -353,8 +359,8 @@ public sealed class ProceduralVideoGeneratorService(
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or FileNotFoundException)
         {
-            if (webGlSession is not null)
-                await webGlSession.DisposeAsync().ConfigureAwait(false);
+            if (frameSession is not null)
+                await frameSession.DisposeAsync().ConfigureAwait(false);
             throw new RenderException(
                 RenderErrorCode.RendererUnavailable,
                 "FFmpeg could not be launched on this machine.",
@@ -386,70 +392,69 @@ public sealed class ProceduralVideoGeneratorService(
                         {
                             lastReportedPercent = pct;
                             progress.Report(new ProceduralRenderProgress(pct,
-                                useWebGl
-                                    ? $"Rendering Real 3D WebGL ({frameIndex / fps}s of {durationSeconds}s)"
+                                useExternal3D
+                                    ? $"{externalStageTitle} ({frameIndex / fps}s of {durationSeconds}s)"
                                     : $"Animating 3D frames ({frameIndex / fps}s of {durationSeconds}s)"));
                         }
                     }
 
                     var buffer = handOff[frameIndex & 1];
-                    if (useWebGl)
+                    if (useExternal3D)
                     {
                         if (frameIndex >= epochEndFrame)
                         {
-                            if (webGlSession is not null)
+                            if (frameSession is not null)
                             {
-                                await webGlSession.DisposeAsync().ConfigureAwait(false);
-                                webGlSession = null;
+                                await frameSession.DisposeAsync().ConfigureAwait(false);
+                                frameSession = null;
                             }
                             epochIndex++;
-                            epochEndFrame = Math.Min(totalFrames, frameIndex + WebGlEpochFrames);
-                            webGlSession = await WebGlVideoFrameRenderer.TryStartSessionAsync(
-                                workspace.Resolve($"webgl3d-e{epochIndex}"),
+                            epochEndFrame = Math.Min(totalFrames, frameIndex + ExternalEpochFrames);
+                            frameSession = await TryStartExternalSessionAsync(
+                                workspace.Resolve($"ext3d-e{epochIndex}"),
                                 width, height, fps, durationSeconds, totalFrames, seed,
                                 resolvedTheme, request, palette, dialoguePlan, speechEnvelope, backdropFrames,
                                 configuration, logger, renderCt, startFrame: frameIndex, endFrame: epochEndFrame).ConfigureAwait(false);
 
-                            var gotEpochHead = webGlSession is not null
-                                && await webGlSession.ReadNextFrameAsync(buffer, renderCt).ConfigureAwait(false);
+                            var gotEpochHead = frameSession is not null
+                                && await frameSession.ReadNextFrameAsync(buffer, renderCt).ConfigureAwait(false);
                             if (!gotEpochHead)
                             {
-                                if (webGlSession is not null)
+                                if (frameSession is not null)
                                 {
-                                    await webGlSession.DisposeAsync().ConfigureAwait(false);
-                                    webGlSession = null;
+                                    await frameSession.DisposeAsync().ConfigureAwait(false);
+                                    frameSession = null;
                                 }
-                                if (request.RenderEngine == ProceduralRenderEngine.WebGl3D)
+                                if (isExplicitExternal)
                                 {
                                     throw new RenderException(RenderErrorCode.FfmpegError,
-                                        $"WebGL 3D renderer failed starting chunk at frame {frameIndex} of {totalFrames}.");
+                                        $"{DescribeExplicitEngine(request.RenderEngine)} failed starting chunk at frame {frameIndex} of {totalFrames}.");
                                 }
-                                // Fail-safe seamlessly into CPU 3D rasterizer so long renders NEVER leave missing frames
-                                logger.LogWarning("WebGL epoch {Epoch} unavailable at frame {Frame}; completing remaining frames via CPU 3D rasterizer.", epochIndex, frameIndex);
-                                useWebGl = false;
-                                engineLabel = "webgl-cpu-hybrid";
+                                logger.LogWarning("{Engine} epoch {Epoch} unavailable at frame {Frame}; completing remaining frames via CPU 3D rasterizer.", engineLabel, epochIndex, frameIndex);
+                                useExternal3D = false;
+                                engineLabel = $"{engineLabel}-cpu-hybrid";
                                 rasterizer ??= new ProceduralSceneRasterizer(width, height, resolvedTheme, seed, palette, dialoguePlan, speechEnvelope, fps, $"{title} {request.Prompt}", backdropFrames, request.StageLayout);
                                 rasterizer.RenderFrame((double)frameIndex / fps, durationSeconds).CopyTo(buffer);
                             }
                         }
                         else if (frameIndex > 0)
                         {
-                            var gotFrame = await webGlSession!.ReadNextFrameAsync(buffer, renderCt).ConfigureAwait(false);
+                            var gotFrame = await frameSession!.ReadNextFrameAsync(buffer, renderCt).ConfigureAwait(false);
                             if (!gotFrame)
                             {
-                                var errTail = await webGlSession.GetStderrAsync().ConfigureAwait(false);
-                                await webGlSession.DisposeAsync().ConfigureAwait(false);
-                                webGlSession = null;
-                                if (request.RenderEngine == ProceduralRenderEngine.WebGl3D)
+                                var errTail = await frameSession.GetStderrAsync().ConfigureAwait(false);
+                                await frameSession.DisposeAsync().ConfigureAwait(false);
+                                frameSession = null;
+                                if (isExplicitExternal)
                                 {
                                     throw new RenderException(
                                         RenderErrorCode.FfmpegError,
-                                        $"WebGL 3D renderer stopped early at frame {frameIndex} of {totalFrames}.",
+                                        $"{DescribeExplicitEngine(request.RenderEngine)} stopped early at frame {frameIndex} of {totalFrames}.",
                                         errTail);
                                 }
-                                logger.LogWarning("WebGL 3D stopped early at frame {Frame}; completing remaining frames seamlessly via CPU 3D rasterizer: {Err}", frameIndex, errTail);
-                                useWebGl = false;
-                                engineLabel = "webgl-cpu-hybrid";
+                                logger.LogWarning("{Engine} stopped early at frame {Frame}; completing remaining frames seamlessly via CPU 3D rasterizer: {Err}", engineLabel, frameIndex, errTail);
+                                useExternal3D = false;
+                                engineLabel = $"{engineLabel}-cpu-hybrid";
                                 rasterizer ??= new ProceduralSceneRasterizer(width, height, resolvedTheme, seed, palette, dialoguePlan, speechEnvelope, fps, $"{title} {request.Prompt}", backdropFrames, request.StageLayout);
                                 rasterizer.RenderFrame((double)frameIndex / fps, durationSeconds).CopyTo(buffer);
                             }
@@ -501,8 +506,8 @@ public sealed class ProceduralVideoGeneratorService(
         }
         finally
         {
-            if (webGlSession is not null)
-                await webGlSession.DisposeAsync().ConfigureAwait(false);
+            if (frameSession is not null)
+                await frameSession.DisposeAsync().ConfigureAwait(false);
         }
 
         if (!process.HasExited) await process.WaitForExitAsync(ct).ConfigureAwait(false);
@@ -559,7 +564,13 @@ public sealed class ProceduralVideoGeneratorService(
                 TopicId = string.IsNullOrWhiteSpace(request.TopicId) ? null : request.TopicId.Trim(),
                 Status = RenderJobStatus.Completed,
                 Progress = 100,
-                Message = useWebGl ? $"Real 3D WebGL ({preset.Name})" : $"3D Animated ({preset.Name})",
+                Message = engineLabel switch
+                {
+                    "godot-3d" => $"Godot 4 .NET Cinema ({preset.Name})",
+                    "unity-3d" => $"Unity .NET Studio ({preset.Name})",
+                    "webgl-3d" => $"Real 3D WebGL ({preset.Name})",
+                    _ => $"3D Animated ({preset.Name})"
+                },
                 CurrentStage = Domain.Rendering.RenderStage.Completed,
                 ScenesTotal = 1,
                 ScenesDone = 1,
@@ -604,8 +615,58 @@ public sealed class ProceduralVideoGeneratorService(
             storageKey,
             inlineMp4Bytes,
             $"Rendered {durationSeconds}s {width}x{height} 3D animated MP4 ({preset.Name}{summaryVoice}, engine={engineLabel}) in {swTotal.Elapsed.TotalSeconds:0.1}s.",
-            SpeechWarning: speechWarning);
+            SpeechWarning: speechWarning,
+            EngineUsed: engineLabel);
     }
+
+    private static Task<IFrameRendererSession?> TryStartExternalSessionAsync(
+        string workDir,
+        int width,
+        int height,
+        int fps,
+        int durationSeconds,
+        int totalFrames,
+        int seed,
+        ProceduralSceneTheme resolvedTheme,
+        ProceduralVideoRequest request,
+        ProceduralEventPalette palette,
+        ProceduralDialoguePlan dialoguePlan,
+        float[]? speechEnvelope,
+        IReadOnlyList<byte[]>? backdropFrames,
+        IConfiguration? configuration,
+        ILogger logger,
+        CancellationToken ct,
+        int startFrame,
+        int endFrame) =>
+        request.RenderEngine switch
+        {
+            ProceduralRenderEngine.Godot3D => GodotVideoFrameRenderer.TryStartSessionAsync(
+                workDir, width, height, fps, durationSeconds, totalFrames, seed,
+                resolvedTheme, request, palette, dialoguePlan, speechEnvelope, backdropFrames,
+                configuration, logger, ct, startFrame, endFrame),
+            ProceduralRenderEngine.Unity3D => UnityVideoFrameRenderer.TryStartSessionAsync(
+                workDir, width, height, fps, durationSeconds, totalFrames, seed,
+                resolvedTheme, request, palette, dialoguePlan, speechEnvelope, backdropFrames,
+                configuration, logger, ct, startFrame, endFrame),
+            _ => WebGlVideoFrameRenderer.TryStartSessionAsync(
+                workDir, width, height, fps, durationSeconds, totalFrames, seed,
+                resolvedTheme, request, palette, dialoguePlan, speechEnvelope, backdropFrames,
+                configuration, logger, ct, startFrame, endFrame)
+        };
+
+    private static string DescribeExplicitEngine(ProceduralRenderEngine engine) => engine switch
+    {
+        ProceduralRenderEngine.Godot3D => "Godot 4 .NET Cinema engine",
+        ProceduralRenderEngine.Unity3D => "Unity Batchmode .NET engine",
+        _ => "WebGL 3D engine"
+    };
+
+    private static string MissingEngineMessage(ProceduralRenderEngine engine) => engine switch
+    {
+        ProceduralRenderEngine.Godot3D => "Godot 4 .NET (Mono) or engines/godot-3d-studio was not found on this machine. Run winget install GodotEngine.GodotEngine.Mono or check Render:GodotPath.",
+        ProceduralRenderEngine.Unity3D => "Unity Editor or engines/unity-3d-studio was not found on this machine. Install Unity Hub + Editor (with an active license) or set Render:UnityPath.",
+        _ => "WebGL 3D engine requires Node.js and Microsoft Edge or Chrome installed on this machine."
+    };
 
     private string BuildAssSubtitles(
         string title,

@@ -7,8 +7,11 @@ import { silentHttpContext } from '../interceptors/loading.interceptor';
 import { ApiResponse } from '../models/api.models';
 import { ContentTopic } from '../models/calendar.models';
 import { YouTubeChannel } from '../models/youtube.models';
+import { EngineCapabilityInfo, ProceduralRenderEngine } from './animate.service';
 import { EcosystemWebsite } from './ecosystem-config.service';
 import { MediaTicketService } from './media-ticket.service';
+
+export type { EngineCapabilityInfo, ProceduralRenderEngine };
 
 export type AutomationSourceType =
   | 'HinduPanchang'
@@ -279,6 +282,8 @@ export interface AutomationRule {
   autoInsertMemes?: boolean;
   showWatermark?: boolean | null;
   preferFast2DAnimation?: boolean;
+  preferredRenderEngine?: ProceduralRenderEngine | string | null;
+  speechProviderId?: string | null;
   voiceProfileId?: string | null;
   voiceProfileName?: string | null;
   deityFocus?: string | null;
@@ -474,6 +479,8 @@ export interface AutomationPost {
   verifiedAtUtc?: string | null;
   showWatermark?: boolean | null;
   preferFast2DAnimation?: boolean;
+  preferredRenderEngine?: ProceduralRenderEngine | string | null;
+  speechProviderId?: string | null;
   voiceProfileId?: string | null;
   voiceProfileName?: string | null;
   createdAtUtc: string;
@@ -985,6 +992,12 @@ export class AutomationService {
     );
   }
 
+  getRenderEngines(): Observable<EngineCapabilityInfo[]> {
+    return this.unwrap(
+      this.http.get<ApiResponse<EngineCapabilityInfo[]>>(`${this.base}/engines`, { context: silentHttpContext() })
+    );
+  }
+
   generateAnimatedVideo(
     postId: string,
     body?: {
@@ -1000,6 +1013,8 @@ export class AutomationService {
       attachedAssetIds?: string[];
       visualEngine?: AutomationVisualEngine;
       voiceProfileId?: string | null;
+      renderEngine?: ProceduralRenderEngine;
+      speechProviderId?: string | null;
     }
   ): Observable<AutomationPost> {
     return this.unwrap(

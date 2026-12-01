@@ -30,6 +30,8 @@ import {
   ComedyToneStyle,
   DailyRashiForecast,
   DailyRashifalReport,
+  EngineCapabilityInfo,
+  ProceduralRenderEngine,
   SubtitleMotionPreset,
   WeeklyBufferSummary,
 } from '../../core/services/automation.service';
@@ -1796,6 +1798,32 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                       <button type="button" class="link-btn" (click)="openStoragePicker({ kind: 'post', post: wp })">Pick images</button>
                     </p>
                   }
+                  @if (wz.engine === 'Procedural3D') {
+                    <div class="form-2col" style="margin-top: 10px;">
+                      <label class="field">
+                        <span>3D Movie Renderer Engine</span>
+                        <select [ngModel]="wp.preferredRenderEngine || 'Auto'" (ngModelChange)="wp.preferredRenderEngine = $event">
+                          @for (eng of renderEngineSelectOptions(); track eng.engine) {
+                            <option [value]="eng.engine">{{ eng.name }} ({{ eng.badge }})</option>
+                          }
+                        </select>
+                        <small class="muted-note">Choose Godot 4 .NET (Forward+), Three.js WebGL2, Unity .NET Batchmode, or Fast CPU.</small>
+                      </label>
+                      <label class="field">
+                        <span>Automatic Voice Provider</span>
+                        <select [ngModel]="wp.speechProviderId ?? ''" (ngModelChange)="wp.speechProviderId = $event || null">
+                          <option value="">Auto Studio Voice Chain (Gemini -> Kokoro -> Piper)</option>
+                          @for (se of speechEngineOptions(); track se.id) {
+                            <option [value]="se.id">{{ se.name }}</option>
+                          }
+                        </select>
+                        <small class="muted-note">Automatically casts distinct voices per speaker/character using your AnimStudio AI instance.</small>
+                      </label>
+                    </div>
+                    @if (engineSetupNote(wp.preferredRenderEngine); as note) {
+                      <p class="muted-note" style="color: var(--warn);">{{ note }}</p>
+                    }
+                  }
                 }
 
                 @if (wz.step === 'source') {
@@ -2343,6 +2371,23 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                   </select>
                 </label>
                 <label class="field">
+                  <span>3D Renderer (Godot 4 .NET / Unity / WebGL / CPU)</span>
+                  <select [ngModel]="draft.preferredRenderEngine || 'Auto'" (ngModelChange)="draft.preferredRenderEngine = $event">
+                    @for (eng of renderEngineSelectOptions(); track eng.engine) {
+                      <option [value]="eng.engine">{{ eng.name }} ({{ eng.badge }})</option>
+                    }
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Automatic Voice Provider</span>
+                  <select [ngModel]="draft.speechProviderId ?? ''" (ngModelChange)="draft.speechProviderId = $event || null">
+                    <option value="">Auto Studio Voice Chain</option>
+                    @for (se of speechEngineOptions(); track se.id) {
+                      <option [value]="se.id">{{ se.name }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="field">
                   <span>Story Length Mode</span>
                   <select [(ngModel)]="draft.narrativeMode">
                     @for (nm of narrativeModeOptions; track nm.value) {
@@ -2855,6 +2900,25 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                   <select [(ngModel)]="rDraft.visualEngine">
                     @for (ve of visualEngineOptions; track ve.value) {
                       <option [ngValue]="ve.value">{{ ve.label }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>3D Renderer (Godot 4 .NET / Unity / WebGL / CPU)</span>
+                  <select [ngModel]="rDraft.preferredRenderEngine || 'Auto'" (ngModelChange)="rDraft.preferredRenderEngine = $event">
+                    @for (eng of renderEngineSelectOptions(); track eng.engine) {
+                      <option [value]="eng.engine">{{ eng.name }} ({{ eng.badge }})</option>
+                    }
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>Automatic Voice Provider</span>
+                  <select [ngModel]="rDraft.speechProviderId ?? ''" (ngModelChange)="rDraft.speechProviderId = $event || null">
+                    <option value="">Auto Studio Voice Chain</option>
+                    @for (se of speechEngineOptions(); track se.id) {
+                      <option [value]="se.id">{{ se.name }}</option>
                     }
                   </select>
                 </label>
@@ -3680,7 +3744,20 @@ export class AutomationHubComponent implements OnInit {
 
   readonly wizardEngineOptions = WIZARD_ENGINE_OPTIONS;
   readonly deityFocusOptions = DEITY_FOCUS_OPTIONS;
+  readonly renderEngines = signal<EngineCapabilityInfo[]>([]);
+  readonly speechEngineOptions = signal<{ id: string; name: string }[]>([]);
   readonly myVoices = signal<MyVoice[]>([]);
+  readonly renderEngineSelectOptions = computed<EngineCapabilityInfo[]>(() => {
+    const loaded = this.renderEngines();
+    if (loaded.length > 0) return loaded;
+    return [
+      { engine: 'Auto', id: 'Auto', name: 'Smart Auto (Real 3D + CPU)', badge: 'Ready', description: '', isAvailable: true },
+      { engine: 'Godot3D', id: 'Godot3D', name: 'Godot 4 .NET Cinema', badge: 'Godot 4 .NET', description: '', isAvailable: true },
+      { engine: 'WebGl3D', id: 'WebGl3D', name: 'Three.js Real 3D WebGL', badge: 'WebGL2', description: '', isAvailable: true },
+      { engine: 'Unity3D', id: 'Unity3D', name: 'Unity .NET Batchmode Studio', badge: 'Unity URP', description: '', isAvailable: false },
+      { engine: 'CpuFast', id: 'CpuFast', name: 'Fast CPU 2D/3D', badge: 'Pure C#', description: '', isAvailable: true },
+    ];
+  });
   readonly preferredCustomVoice = computed(() =>
     this.myVoices().find((v) => !!v.googleEngine) ?? this.myVoices()[0] ?? null
   );
@@ -3998,6 +4075,25 @@ export class AutomationHubComponent implements OnInit {
     } catch {
       // Optional enrichment: keep UI functional offline or without voices
     }
+    try {
+      const catalog = await firstValueFrom(this.studioApi.voiceoverVoices());
+      this.speechEngineOptions.set((catalog?.engines ?? []).map((e) => ({ id: e.id, name: e.name })));
+    } catch {
+      // Optional
+    }
+    try {
+      const engines = await firstValueFrom(this.api.getRenderEngines());
+      this.renderEngines.set(engines ?? []);
+    } catch {
+      // Optional
+    }
+  }
+
+  engineSetupNote(engine: string | null | undefined): string | null {
+    if (!engine) return null;
+    const match = this.renderEngines().find((e) => e.engine === engine);
+    if (!match || match.isAvailable) return null;
+    return [match.unavailableReason, match.setupHint ? `Setup: ${match.setupHint}` : null].filter(Boolean).join(' ');
   }
 
   async retryVideo(post: AutomationPost): Promise<void> {
@@ -5425,6 +5521,8 @@ export class AutomationHubComponent implements OnInit {
           attachedAssetIds: post.attachedAssetIds ?? [],
           visualEngine: engine,
           voiceProfileId: post.stage?.voiceProfileId ?? post.voiceProfileId ?? null,
+          renderEngine: (post.preferredRenderEngine as ProceduralRenderEngine | undefined) || 'Auto',
+          speechProviderId: post.speechProviderId ?? null,
         })
       );
       this.status.showNotice(`Generated MP4: ${updated.attachedVideoSourceLabel ?? 'Ready to review'}.`);

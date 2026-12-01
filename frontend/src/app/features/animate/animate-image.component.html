@@ -54,10 +54,94 @@
         </div>
 
         <div class="an-field">
-          <label for="proc-script">Timed Subtitles / Narration Beat Text</label>
+          <label for="proc-script">Timed Subtitles / Narration &amp; Character Script</label>
           <textarea id="proc-script" rows="4" maxlength="2000"
                     [ngModel]="procScript()" (ngModelChange)="procScript.set($event)"
-                    placeholder="Paste script lines or Hindi/English points separated by new lines or | or । …"></textarea>
+                    placeholder="Paste monologue or dialogue: [Character A]: ... [Character B]: ..."></textarea>
+        </div>
+
+        <div class="an-voice-box">
+          <div class="an-row wrap">
+            <strong>Auto Voice &amp; Character Dialogue</strong>
+            <label class="an-check">
+              <input type="checkbox" [ngModel]="procIncludeSpeech()" (ngModelChange)="procIncludeSpeech.set($event)" />
+              Automatic Voiceover &amp; Lip-Sync
+            </label>
+            <label class="an-check">
+              <input type="checkbox" [ngModel]="procCharacterDialogue()" (ngModelChange)="procCharacterDialogue.set($event)" />
+              2-Character 3D Stage
+            </label>
+          </div>
+
+          <div class="an-sliders">
+            <label class="an-field">
+              <span>Language</span>
+              <select class="an-input" [ngModel]="procLanguage()" (ngModelChange)="procLanguage.set($event)">
+                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label class="an-field">
+              <span>Voice AI Engine</span>
+              <select class="an-input" [ngModel]="procSpeechProviderId()" (ngModelChange)="onSpeechEngineChange($event)" [disabled]="!procIncludeSpeech()">
+                <option value="">Auto Studio Chain (Gemini -> Kokoro -> Piper)</option>
+                @for (eng of availableSpeechEngines(); track eng.id) {
+                  <option [value]="eng.id">{{ eng.name }}{{ eng.runsLocally ? ' (Local)' : '' }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          @if (procIncludeSpeech() && myVoices().length > 0) {
+            <label class="an-field">
+              <span>Custom Cloned / Replicated Voice (My Voices)</span>
+              <select class="an-input" [ngModel]="procVoiceProfileId()" (ngModelChange)="procVoiceProfileId.set($event)">
+                <option value="">-- Automatic Role-Matched Studio Voices --</option>
+                @for (mv of myVoices(); track mv.id) {
+                  <option [value]="mv.id">{{ mv.name }}{{ mv.googleEngine ? ' (Google Replicated)' : ' (Local Cloned)' }}</option>
+                }
+              </select>
+            </label>
+          }
+
+          @if (procCharacterDialogue()) {
+            <div class="an-sliders">
+              <label class="an-field">
+                <span>Speaker A Name</span>
+                <input type="text" class="an-input" maxlength="60"
+                       [ngModel]="procSpeakerAName()" (ngModelChange)="procSpeakerAName.set($event)"
+                       placeholder="e.g. Chacha / Krishna" />
+              </label>
+              <label class="an-field">
+                <span>Speaker B Name</span>
+                <input type="text" class="an-input" maxlength="60"
+                       [ngModel]="procSpeakerBName()" (ngModelChange)="procSpeakerBName.set($event)"
+                       placeholder="e.g. Raju / Arjun" />
+              </label>
+            </div>
+            @if (procIncludeSpeech() && availableVoices().length > 0) {
+              <div class="an-sliders">
+                <label class="an-field">
+                  <span>Speaker A Voice Override</span>
+                  <select class="an-input" [ngModel]="procSpeakerAVoiceId()" (ngModelChange)="procSpeakerAVoiceId.set($event)">
+                    <option value="">Auto-Cast by Character Role</option>
+                    @for (v of availableVoices(); track v.id) {
+                      <option [value]="v.id">{{ v.name }}{{ v.languageCode ? ' (' + v.languageCode + ')' : '' }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="an-field">
+                  <span>Speaker B Voice Override</span>
+                  <select class="an-input" [ngModel]="procSpeakerBVoiceId()" (ngModelChange)="procSpeakerBVoiceId.set($event)">
+                    <option value="">Auto-Cast by Character Role</option>
+                    @for (v of availableVoices(); track v.id) {
+                      <option [value]="v.id">{{ v.name }}{{ v.languageCode ? ' (' + v.languageCode + ')' : '' }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+            }
+          }
         </div>
       </div>
 
@@ -100,15 +184,38 @@
           </label>
         </div>
 
+        <div class="an-field">
+          <label>3D Movie &amp; Animation Engine</label>
+          <div class="an-engine-grid">
+            @for (eng of engineOptions(); track eng.engine) {
+              <button type="button" class="an-engine-card"
+                      [class.active]="procEngine() === eng.engine"
+                      [class.unavailable]="!eng.isAvailable"
+                      (click)="procEngine.set(eng.engine)">
+                <div class="an-engine-head">
+                  <strong>{{ eng.name }}</strong>
+                  <span class="an-badge" [class.ok]="eng.isAvailable" [class.warn]="!eng.isAvailable">
+                    {{ eng.badge }}
+                  </span>
+                </div>
+                <small>{{ eng.description }}</small>
+              </button>
+            }
+          </div>
+          @if (selectedEngineInfo(); as sel) {
+            @if (!sel.isAvailable && sel.unavailableReason) {
+              <div class="an-setup-hint">
+                <span>{{ sel.unavailableReason }}</span>
+                @if (sel.setupHint) {
+                  <code>{{ sel.setupHint }}</code>
+                  <button type="button" class="an-btn tiny" (click)="copySetupHint(sel.setupHint!)">Copy setup command</button>
+                }
+              </div>
+            }
+          }
+        </div>
+
         <div class="an-sliders">
-          <label class="an-field">
-            <span>3D Animation Engine (Zero Cloud Cost)</span>
-            <select class="an-input" [ngModel]="procEngine()" (ngModelChange)="procEngine.set($event)">
-              <option value="Auto">Auto (Real 3D WebGL + CPU Fallback)</option>
-              <option value="WebGl3D">Real 3D WebGL (Three.js + Shadows + Rig)</option>
-              <option value="CpuFast">Fast CPU 2D/3D</option>
-            </select>
-          </label>
           <label class="an-field">
             <span>3D VFX &amp; Particles</span>
             <select class="an-input" [ngModel]="procVfxStyle()" (ngModelChange)="procVfxStyle.set($event)">
@@ -119,23 +226,26 @@
               <option value="CyberNeon">Cyber Neon Rays &amp; Pulses</option>
             </select>
           </label>
-        </div>
-
-        <div class="an-field">
-          <label for="proc-footer">Optional Bottom Website / Brand Tag</label>
-          <input id="proc-footer" type="text" class="an-input" maxlength="80"
-                 [ngModel]="procFooter()" (ngModelChange)="procFooter.set($event)"
-                 placeholder="e.g. panchang.keshavsingh.in" />
+          <label class="an-field">
+            <span>Optional Website / Brand Tag</span>
+            <input id="proc-footer" type="text" class="an-input" maxlength="80"
+                   [ngModel]="procFooter()" (ngModelChange)="procFooter.set($event)"
+                   placeholder="e.g. panchang.keshavsingh.in" />
+          </label>
         </div>
 
         <div class="an-row wrap">
           <label class="an-check"><input type="checkbox" [ngModel]="procDynamicCamera()" (ngModelChange)="procDynamicCamera.set($event)" /> Dynamic Speaker 3D Camera Cuts</label>
           <label class="an-check"><input type="checkbox" [ngModel]="procIncludeCaptions()" (ngModelChange)="procIncludeCaptions.set($event)" /> Burn Hindi/English Subtitles</label>
           <label class="an-check"><input type="checkbox" [ngModel]="procIncludeAudio()" (ngModelChange)="procIncludeAudio.set($event)" /> Generate Ambient Music</label>
+          <label class="an-check"><input type="checkbox" [ngModel]="procEnableComedySfx()" (ngModelChange)="procEnableComedySfx.set($event)" /> Comedy SFX Hits</label>
+          <label class="an-check"><input type="checkbox" [ngModel]="procFollowScript()" (ngModelChange)="procFollowScript.set($event)" /> Speak Full Script As Written</label>
           @if (isAuthenticated()) {
             <label class="an-check"><input type="checkbox" [ngModel]="procSaveToLibrary()" (ngModelChange)="procSaveToLibrary.set($event)" /> Save to Studio Renders (for YouTube Publish)</label>
           }
         </div>
+
+        @if (procSpeechWarning(); as warn) { <div class="an-note">Voice warning: {{ warn }}</div> }
 
         @if (procError(); as e) { <div class="an-alert" role="alert">{{ e }}</div> }
 
@@ -151,6 +261,9 @@
       <div class="an-panel an-result">
         <div class="an-row">
           <h3>Your 3D Animated Video</h3>
+          @if (procEngineUsed(); as eu) {
+            <span class="an-badge ok">{{ eu }}</span>
+          }
           @if (procRenderJobId(); as jid) {
             <span class="text-dim">Saved to Studio Renders ({{ jid }}) — ready for Auto-Post &amp; YouTube Publish</span>
           }

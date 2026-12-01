@@ -43,7 +43,7 @@ public sealed class AdminCloudGpuController(
         try
         {
             await manager.StartAsync(currentUser.UserId, ct);
-            await Record("cloud-gpu.start", null, "start requested", ct);
+            await Record("cloud-gpu.start", null, manager.IsEphemeral ? "create requested" : "start requested", ct);
             return Ok(ApiResponse<CloudGpuStatus>.Ok(await manager.GetStatusAsync(ct)));
         }
         catch (CloudGpuException ex)
@@ -59,12 +59,40 @@ public sealed class AdminCloudGpuController(
         try
         {
             await manager.StopAsync(currentUser.UserId, force, ct);
-            await Record("cloud-gpu.stop", null, force ? "stop requested (forced)" : "stop requested", ct);
+            var what = manager.IsEphemeral ? "delete" : "stop";
+            await Record("cloud-gpu.stop", null, force ? $"{what} requested (forced)" : $"{what} requested", ct);
             return Ok(ApiResponse<CloudGpuStatus>.Ok(await manager.GetStatusAsync(ct)));
         }
         catch (CloudGpuException ex)
         {
             return Failure<CloudGpuStatus>("cloud-gpu.stop", ex);
+        }
+    }
+
+    /// <summary>
+    /// Ephemeral lifecycle: delete the VM now (its disk goes with it), or cancel a search for
+    /// a zone that is still running. Refused while GPU work holds the machine unless forced,
+    /// and for any VM without the managed-by=animstudio label.
+    /// </summary>
+    [HttpPost("delete")]
+    public async Task<ActionResult<ApiResponse<CloudGpuStatus>>> Delete([FromBody] CloudGpuStopRequest? request, CancellationToken ct)
+    {
+        var force = request?.Force == true;
+        if (!manager.IsEphemeral)
+        {
+            const string msg = "Deleting the VM from here is only for the Ephemeral lifecycle. Use Stop, or delete it in the Google Cloud console.";
+            LogSecurityEvent("cloud-gpu.delete", "refused:persistent");
+            return Conflict(ApiResponse<CloudGpuStatus>.Fail(msg, new ApiError("cloud-gpu-persistent", msg)));
+        }
+        try
+        {
+            await manager.StopAsync(currentUser.UserId, force, ct);
+            await Record("cloud-gpu.delete", null, force ? "delete requested (forced)" : "delete requested", ct);
+            return Ok(ApiResponse<CloudGpuStatus>.Ok(await manager.GetStatusAsync(ct)));
+        }
+        catch (CloudGpuException ex)
+        {
+            return Failure<CloudGpuStatus>("cloud-gpu.delete", ex);
         }
     }
 
@@ -159,7 +187,8 @@ public sealed class AdminCloudGpuController(
         {
             "cloud-gpu-disabled" or "cloud-gpu-config-invalid" => StatusCode(StatusCodes.Status503ServiceUnavailable, body),
             "cloud-gpu-not-connected" or "cloud-gpu-reconnect" => StatusCode(StatusCodes.Status409Conflict, body),
-            "cloud-gpu-in-use" or "cloud-gpu-stopping" or "cloud-gpu-conflict" or "cloud-gpu-stockout" => StatusCode(StatusCodes.Status409Conflict, body),
+            "cloud-gpu-in-use" or "cloud-gpu-stopping" or "cloud-gpu-conflict" or "cloud-gpu-stockout" or "cloud-gpu-not-managed"
+                or "cloud-gpu-quota" or "cloud-gpu-exists" or "cloud-gpu-cancelled" => StatusCode(StatusCodes.Status409Conflict, body),
             "cloud-gpu-not-found" => NotFound(body),
             "cloud-gpu-forbidden" => StatusCode(StatusCodes.Status403Forbidden, body),
             "cloud-gpu-rate-limited" => StatusCode(StatusCodes.Status429TooManyRequests, body),

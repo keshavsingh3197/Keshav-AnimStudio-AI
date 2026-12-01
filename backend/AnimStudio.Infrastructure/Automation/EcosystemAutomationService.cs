@@ -395,6 +395,8 @@ public sealed partial class EcosystemAutomationService(
         rule.AutoInsertMemes = draft.AutoInsertMemes;
         rule.ShowWatermark = draft.ShowWatermark;
         rule.PreferFast2DAnimation = draft.PreferFast2DAnimation;
+        rule.PreferredRenderEngine = NormalizePreferredRenderEngine(draft.PreferredRenderEngine);
+        rule.SpeechProviderId = string.IsNullOrWhiteSpace(draft.SpeechProviderId) ? null : draft.SpeechProviderId.Trim();
         rule.DeityFocus = draft.SourceType == AutomationSourceType.DevotionalPrarthana || !string.IsNullOrWhiteSpace(draft.DeityFocus)
             ? DevotionalPrarthanaCatalog.NormalizeDeityFocus(draft.DeityFocus)
             : null;
@@ -739,6 +741,8 @@ public sealed partial class EcosystemAutomationService(
                     && (rule.PreferFast2DAnimation
                         || (rule.SourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal
                             && settings.PanchangUseFast2DAnimation));
+                post.PreferredRenderEngine = NormalizePreferredRenderEngine(rule.PreferredRenderEngine);
+                post.SpeechProviderId = rule.SpeechProviderId;
 
                 if (existing is not null && (forceRegenerate || isFestivalOverride))
                 {
@@ -1041,6 +1045,10 @@ public sealed partial class EcosystemAutomationService(
         post.EnableCharacterDialogue = update.EnableCharacterDialogue;
         post.ShowWatermark = update.ShowWatermark;
         post.PreferFast2DAnimation = update.PreferFast2DAnimation;
+        if (update.PreferredRenderEngine is not null)
+            post.PreferredRenderEngine = NormalizePreferredRenderEngine(update.PreferredRenderEngine);
+        if (update.SpeechProviderId is not null)
+            post.SpeechProviderId = string.IsNullOrWhiteSpace(update.SpeechProviderId) ? null : update.SpeechProviderId.Trim();
         post.SpeakerAName = string.IsNullOrWhiteSpace(update.SpeakerAName) ? null : update.SpeakerAName.Trim();
         post.SpeakerBName = string.IsNullOrWhiteSpace(update.SpeakerBName) ? null : update.SpeakerBName.Trim();
         if (!string.IsNullOrWhiteSpace(update.SubtitlePreset))
@@ -1383,7 +1391,9 @@ public sealed partial class EcosystemAutomationService(
         AutomationNarrativeMode? narrativeMode = null,
         IReadOnlyList<string>? attachedAssetIds = null,
         AutomationVisualEngine? visualEngine = null,
-        string? voiceProfileId = null)
+        string? voiceProfileId = null,
+        ProceduralRenderEngine? renderEngine = null,
+        string? speechProviderId = null)
     {
         var post = await LoadOwnedPostAsync(userId, postId, ct).ConfigureAwait(false);
         if (post.Status is AutomationPostStatus.Publishing or AutomationPostStatus.Published)
@@ -1436,6 +1446,10 @@ public sealed partial class EcosystemAutomationService(
             post.Stage.PresentationMode = AutomationStagePresentation.DevotionalImageReel;
         }
 
+        if (renderEngine.HasValue)
+            post.PreferredRenderEngine = renderEngine.Value.ToString();
+        if (speechProviderId is not null)
+            post.SpeechProviderId = string.IsNullOrWhiteSpace(speechProviderId) ? null : speechProviderId.Trim();
         var rule = await repository.GetRuleAsync(post.RuleId, ct).ConfigureAwait(false);
         await AttachProceduralAnimatedVideoAsync(userId, post, rule, theme, durationSeconds, resolution, ct,
             trackProgress: true).ConfigureAwait(false);
@@ -3304,11 +3318,12 @@ public sealed partial class EcosystemAutomationService(
                 BgmVolumePercent = stage.BgmVolumePercent ?? (isDevotionalReel ? 18 : post.SourceType is AutomationSourceType.DailyKatha or AutomationSourceType.HinduFestival ? 20 : null),
                 IsSeamlessLoop = post.SourceType == AutomationSourceType.FunnyComedy || duration <= 30,
                 IncludeSpeech = true,
+                SpeechProviderId = string.IsNullOrWhiteSpace(post.SpeechProviderId) ? rule?.SpeechProviderId : post.SpeechProviderId,
                 VoiceProfileId = verifiedVoiceId,
                 Language = post.Language,
                 FooterLabel = effectiveShowWatermark ? footer : null,
                 ShowWatermark = effectiveShowWatermark,
-                RenderEngine = preferFast2D ? ProceduralRenderEngine.CpuFast : ProceduralRenderEngine.Auto,
+                RenderEngine = ResolveEffectiveRenderEngine(post, rule, preferFast2D),
                 EventType = post.SourceType.ToString(),
                 TopCategoryLabel = post.HeaderBannerText ?? $"{palette.HeaderBadgeText} • {post.DateKey}",
                 SubtitlePreset = NormalizeSubtitlePreset(post.SubtitlePreset),
@@ -3337,7 +3352,16 @@ public sealed partial class EcosystemAutomationService(
                 + (usingTemplate ? " • Your background" : string.Empty)
                 + (usingScenePictures ? $" • {bgPaths.Count} scene pictures" : string.Empty)
                 + (stage.IncludeBackgroundMusic ? string.Empty : " • No music");
-            var engineBadge = isDevotionalReel ? "Devotional Image Reel" : (preferFast2D ? "2D Fast Animated" : "3D Animated");
+            var engineBadge = isDevotionalReel
+                ? "Devotional Image Reel"
+                : rendered.EngineUsed switch
+                {
+                    "godot-3d" => "Godot 4 .NET Cinema",
+                    "unity-3d" => "Unity 3D Batchmode",
+                    "webgl-3d" => "3D Animated",
+                    "cpu-fast" => "2D Fast Animated",
+                    _ => preferFast2D ? "2D Fast Animated" : "3D Animated"
+                };
             post.AttachedVideoSourceLabel = $"{engineBadge} ({rendered.ThemeDisplayName}, {rendered.DurationSeconds:0}s{extras})";
             if (hasVoiceWarning)
             {
@@ -4527,5 +4551,32 @@ public sealed partial class EcosystemAutomationService(
         }
 
         return (tempDir, paths);
+    }
+
+    private static string? NormalizePreferredRenderEngine(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        return Enum.TryParse<ProceduralRenderEngine>(raw.Trim(), ignoreCase: true, out var parsed)
+            && Enum.IsDefined(parsed)
+            ? parsed.ToString()
+            : null;
+    }
+
+    private static ProceduralRenderEngine ResolveEffectiveRenderEngine(
+        AutomationPost post,
+        AutomationRule? rule,
+        bool preferFast2D)
+    {
+        var raw = !string.IsNullOrWhiteSpace(post.PreferredRenderEngine)
+            ? post.PreferredRenderEngine
+            : rule?.PreferredRenderEngine;
+        if (!string.IsNullOrWhiteSpace(raw)
+            && Enum.TryParse<ProceduralRenderEngine>(raw.Trim(), ignoreCase: true, out var explicitEngine)
+            && Enum.IsDefined(explicitEngine)
+            && explicitEngine != ProceduralRenderEngine.Auto)
+        {
+            return explicitEngine;
+        }
+        return preferFast2D ? ProceduralRenderEngine.CpuFast : ProceduralRenderEngine.Auto;
     }
 }

@@ -169,6 +169,17 @@ export class ShortsBoardComponent {
   readonly working = signal(false);
 
   readonly drives = signal<GoogleDriveStatus[] | null>(null);
+  readonly driveBusy = signal(false);
+  readonly driveConnectError = signal<string | null>(null);
+  readonly driveStatusSummary = computed(() => {
+    const list = this.drives();
+    if (list === null) return { kind: 'loading' as const, label: 'Checking Google Drive…', drive: null as GoogleDriveStatus | null };
+    const healthy = list.find((d) => d.connected && !d.needsReconnect);
+    if (healthy) return { kind: 'ok' as const, label: healthy.accountEmail || healthy.accountName || 'Google Drive connected', drive: healthy };
+    const expired = list.find((d) => d.connected && d.needsReconnect);
+    if (expired) return { kind: 'reconnect' as const, label: expired.accountEmail || expired.accountName || 'Google Drive', drive: expired };
+    return { kind: 'missing' as const, label: 'Not connected', drive: null as GoogleDriveStatus | null };
+  });
   readonly driveChannelId = signal('');
   readonly driveTarget = computed(() => (this.drives() ?? []).find((d) => (d.channelId ?? '') === this.driveChannelId()) ?? null);
   readonly driveFolder = signal('');
@@ -189,11 +200,14 @@ export class ShortsBoardComponent {
   readonly ytSkipPublished = signal(true);
 
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private loadInFlight = false;
   /** The batch already scrolled to, so a refresh doesn't keep yanking the page back. */
   private scrolledTo: string | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => { this.stopTimer(); if (this.searchTimer !== null) clearTimeout(this.searchTimer); });
+
+    this.loadDriveConnections();
 
     // Reload whenever what is asked for changes.
     effect(() => {
@@ -236,17 +250,23 @@ export class ShortsBoardComponent {
     this.toggled.set(new Set(this.visibleGroups().filter((g, i) => this.isOpen(g, i) !== open).map((g) => g.key)));
   }
   load(silent = false): void {
+    if (this.loadInFlight && silent) return;
+    this.loadInFlight = true;
     this.stopTimer();
+    if (!silent && !this.overview()) this.loading.set(true);
     this.shorts.overview(this.projectId(), this.scope(), { silent }).pipe(
       // A stalled request shows the error and Try again rather than "Loading" for ever.
       timeout(30000),
       catchError((err: unknown) => {
         this.loadError.set(err instanceof ApiFailure ? err.message
-          : err instanceof TimeoutError ? 'Loading your shorts is taking too long. Try again.'
+          : err instanceof TimeoutError ? 'Loading your shorts took too long. Click Try again.'
           : 'Could not load your shorts.');
         return of(null);
       }),
-      finalize(() => this.loading.set(false)),
+      finalize(() => {
+        this.loadInFlight = false;
+        this.loading.set(false);
+      }),
     ).subscribe((o) => {
       if (o) {
         this.overview.set(o);
@@ -257,6 +277,38 @@ export class ShortsBoardComponent {
         this.scrollToFocus();
       }
       this.schedule();
+    });
+  }
+
+  loadDriveConnections(): void {
+    this.youtube.driveConnections().pipe(timeout(15000), catchError(() => of(null))).subscribe((list) => {
+      if (!list) return;
+      this.drives.set(list);
+      const first = list.find((d) => d.connected && !d.needsReconnect);
+      if (first && !this.driveChannelId()) {
+        this.driveChannelId.set(first.channelId ?? '');
+      }
+    });
+  }
+
+  connectDrive(channelId?: string | null): void {
+    if (this.driveBusy()) return;
+    this.driveBusy.set(true);
+    this.driveConnectError.set(null);
+    const returnPath = this.projectId() ? `/projects/${this.projectId()}/shorts` : '/shorts';
+    this.youtube.startDriveConnect(returnPath, channelId ?? null).subscribe({
+      next: (url) => {
+        if (!url.startsWith('https://accounts.google.com/')) {
+          this.driveBusy.set(false);
+          this.driveConnectError.set('Unexpected Google sign-in URL.');
+          return;
+        }
+        window.location.assign(url);
+      },
+      error: (err: unknown) => {
+        this.driveBusy.set(false);
+        this.driveConnectError.set(err instanceof Error ? err.message : 'Could not start Google Drive sign-in.');
+      },
     });
   }
 
@@ -324,8 +376,8 @@ export class ShortsBoardComponent {
 
   openPanel(p: Panel): void {
     this.panel.set(this.panel() === p ? null : p);
-    if (p === 'drive' && this.drives() === null) {
-      this.youtube.driveConnections().pipe(catchError(() => of([] as GoogleDriveStatus[]))).subscribe((list) => {
+    if (p === 'drive') {
+      this.youtube.driveConnections().pipe(timeout(15000), catchError(() => of([] as GoogleDriveStatus[]))).subscribe((list) => {
         this.drives.set(list);
         const first = list.find((d) => d.connected && !d.needsReconnect);
         if (first) this.pickDrive(first.channelId ?? '');
@@ -417,6 +469,7 @@ export class ShortsBoardComponent {
         if (res.missing) parts.push(`${res.missing} gone from Drive - shown under Not on Drive to save again`);
         if (res.failed) parts.push(`${res.failed} couldn't be checked${res.error ? ` (${res.error})` : ''}`);
         this.status.notify([parts.join(' · ')]);
+        this.loadDriveConnections();
         this.load();
       },
     );
