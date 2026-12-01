@@ -22,6 +22,251 @@ public sealed class MongoRenderJobRepository(MongoDbService mongo, TimeProvider 
             .Limit(200)
             .ToListAsync(ct).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<RenderJob>> ListByProjectsAsync(
+        IEnumerable<string> projectIds, int limit, CancellationToken ct)
+    {
+        var ids = projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+        if (ids.Count == 0) return [];
+        return await Collection.Find(Builders<RenderJob>.Filter.In(j => j.ProjectId, ids))
+            .SortByDescending(j => j.CreatedAt)
+            .Limit(Math.Clamp(limit, 1, 5000))
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<RenderJob>> ListLibraryMetadataByProjectsAsync(
+        IEnumerable<string> projectIds, int limit, CancellationToken ct)
+    {
+        var ids = projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+        if (ids.Count == 0) return [];
+        return await Collection.Find(Builders<RenderJob>.Filter.In(j => j.ProjectId, ids))
+            .Project<RenderJob>(Builders<RenderJob>.Projection
+                .Exclude(j => j.ClipMerge)
+                .Exclude(j => j.Timeline))
+            .SortByDescending(j => j.CreatedAt)
+            .Limit(Math.Clamp(limit, 1, 5000))
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<RenderJob>> ListRecentForOverviewAsync(
+        string userId, IEnumerable<string> projectIds, int limit, CancellationToken ct)
+    {
+        var ids = projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+        if (ids.Count == 0) return [];
+
+        var clamped = Math.Clamp(limit, 1, 2000);
+        // Single-project overview uses the per-project index; multi-project uses the contiguous
+        // per-user index instead of a 100-branch $in sort across all projects.
+        var filter = ids.Count == 1
+            ? Builders<RenderJob>.Filter.Eq(j => j.ProjectId, ids[0])
+            : Builders<RenderJob>.Filter.Eq(j => j.UserId, userId);
+
+        var projection = Builders<RenderJob>.Projection
+            .Include(j => j.Id)
+            .Include(j => j.ProjectId)
+            .Include(j => j.UserId)
+            .Include(j => j.Name)
+            .Include(j => j.Kind)
+            .Include(j => j.Status)
+            .Include(j => j.Progress)
+            .Include(j => j.Message)
+            .Include(j => j.CurrentStage)
+            .Include(j => j.ScenesTotal)
+            .Include(j => j.ScenesDone)
+            .Include(j => j.ErrorCode)
+            .Include(j => j.ErrorMessage)
+            .Include(j => j.Warnings)
+            .Include(j => j.OutputStorageKey)
+            .Include(j => j.OutputDurationFrames)
+            .Include(j => j.CreatedAt)
+            .Include(j => j.CompletedAt)
+            .Include(j => j.Width)
+            .Include(j => j.Height)
+            .Include(j => j.TargetFormat)
+            .Include(j => j.TopicId)
+            .Include(j => j.Batch!.Id)
+            .Include(j => j.Batch!.Name)
+            .Include(j => j.Batch!.Index)
+            .Include(j => j.Batch!.Count)
+            .Include(j => j.Batch!.CreatedAt)
+            .Include(j => j.Batch!.Layout)
+            .Include(j => j.Batch!.Style)
+            .Include(j => j.Diagnostics)
+            .Include(j => j.ClipMerge!.ExportName)
+            .Include(j => j.ClipMerge!.AssetIds)
+            .Include("clipMerge.timelineItems.type")
+            .Include("clipMerge.timelineItems.src");
+
+        return await Collection.Find(filter, new FindOptions { BatchSize = Math.Min(clamped, 1000) })
+            .Project<RenderJob>(projection)
+            .SortByDescending(j => j.CreatedAt)
+            .Limit(clamped)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<string>> ListBatchProjectIdsAsync(
+        string userId, IEnumerable<string> fallbackProjectIds, CancellationToken ct)
+    {
+        var filter = Builders<RenderJob>.Filter.And(
+            Builders<RenderJob>.Filter.Eq(j => j.UserId, userId),
+            Builders<RenderJob>.Filter.Type(j => j.Batch!, MongoDB.Bson.BsonType.Document));
+        return await Collection.Distinct(j => j.ProjectId, filter)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<RenderJob>> ListAttentionJobsAsync(
+        string userId, IEnumerable<string> projectIds, DateTime? weeklyCutoffUtc, int limit, CancellationToken ct, bool includeBatches = false)
+    {
+        var ids = projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).ToHashSet(StringComparer.Ordinal);
+        if (ids.Count == 0) return [];
+
+        var clamped = Math.Clamp(limit, 1, 2000);
+        var b = Builders<RenderJob>.Filter;
+        var projection = Builders<RenderJob>.Projection
+            .Include(j => j.Id)
+            .Include(j => j.ProjectId)
+            .Include(j => j.UserId)
+            .Include(j => j.Kind)
+            .Include(j => j.Status)
+            .Include(j => j.CreatedAt)
+            .Include(j => j.Width)
+            .Include(j => j.Height)
+            .Include(j => j.TargetFormat)
+            .Include(j => j.Batch!.Id)
+            .Include(j => j.Batch!.Name)
+            .Include(j => j.Batch!.Index)
+            .Include(j => j.Batch!.Count)
+            .Include(j => j.Batch!.CreatedAt)
+            .Include(j => j.Batch!.Layout)
+            .Include(j => j.Batch!.Style)
+            .Include(j => j.ClipMerge!.AssetIds)
+            .Include("clipMerge.timelineItems.type")
+            .Include("clipMerge.timelineItems.src");
+
+        var failedTask = Collection.Find(
+                b.And(b.Eq(j => j.UserId, userId), b.Eq(j => j.Status, RenderJobStatus.Failed)),
+                new FindOptions { BatchSize = 200 })
+            .Project<RenderJob>(projection)
+            .SortByDescending(j => j.CreatedAt)
+            .Limit(clamped)
+            .ToListAsync(ct);
+
+        var batchTask = includeBatches
+            ? Collection.Find(
+                    b.And(b.Eq(j => j.UserId, userId), b.Type(j => j.Batch!, MongoDB.Bson.BsonType.Document)),
+                    new FindOptions { BatchSize = 500 })
+                .Project<RenderJob>(projection)
+                .SortByDescending(j => j.CreatedAt)
+                .Limit(clamped)
+                .ToListAsync(ct)
+            : Task.FromResult(new List<RenderJob>());
+
+        var recentTask = weeklyCutoffUtc is { } cutoff
+            ? Collection.Find(
+                    b.And(b.Eq(j => j.UserId, userId), b.Gte(j => j.CreatedAt, cutoff)),
+                    new FindOptions { BatchSize = 500 })
+                .Project<RenderJob>(projection)
+                .SortByDescending(j => j.CreatedAt)
+                .Limit(clamped)
+                .ToListAsync(ct)
+            : Task.FromResult(new List<RenderJob>());
+
+        await Task.WhenAll(failedTask, batchTask, recentTask).ConfigureAwait(false);
+
+        var map = new Dictionary<string, RenderJob>(StringComparer.Ordinal);
+        foreach (var j in (await failedTask.ConfigureAwait(false))
+            .Concat(await batchTask.ConfigureAwait(false))
+            .Concat(await recentTask.ConfigureAwait(false)))
+        {
+            if (ids.Contains(j.ProjectId)) map[j.Id] = j;
+        }
+        return [.. map.Values.OrderByDescending(j => j.CreatedAt)];
+    }
+
+    private static ProjectionDefinition<RenderJob> LibraryProjection =>
+        Builders<RenderJob>.Projection
+            .Include(j => j.Id)
+            .Include(j => j.ProjectId)
+            .Include(j => j.UserId)
+            .Include(j => j.Name)
+            .Include(j => j.TargetFormat)
+            .Include(j => j.Status)
+            .Include(j => j.TopicId)
+            .Include(j => j.OutputStorageKey)
+            .Include(j => j.OutputSizeBytes)
+            .Include(j => j.Width)
+            .Include(j => j.Height)
+            .Include(j => j.CreatedAt)
+            .Include(j => j.Batch!.Id)
+            .Include(j => j.Batch!.Name)
+            .Include(j => j.Batch!.Index)
+            .Include(j => j.Batch!.Count)
+            .Include(j => j.Batch!.CreatedAt)
+            .Include(j => j.Batch!.Layout)
+            .Include(j => j.Batch!.Style)
+            .Include(j => j.Diagnostics)
+            .Include(j => j.ClipMerge!.ExportName);
+
+    public async Task<IReadOnlyList<RenderJob>> ListTopicJobsForLibraryAsync(
+        string userId, IEnumerable<string> projectIds, int limit, CancellationToken ct)
+    {
+        var allowedProjects = projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).ToHashSet(StringComparer.Ordinal);
+        if (allowedProjects.Count == 0) return [];
+
+        var topicFilter = Builders<RenderJob>.Filter.And(
+            Builders<RenderJob>.Filter.Eq(j => j.UserId, userId),
+            Builders<RenderJob>.Filter.Gt(j => j.TopicId, string.Empty));
+        var clamped = Math.Clamp(limit, 1, 4000);
+        var list = await Collection.Find(topicFilter, new FindOptions { BatchSize = Math.Min(clamped, 500) })
+            .Project<RenderJob>(LibraryProjection)
+            .SortByDescending(j => j.CreatedAt)
+            .Limit(clamped)
+            .ToListAsync(ct).ConfigureAwait(false);
+        return [.. list.Where(j => allowedProjects.Contains(j.ProjectId) || string.Equals(j.UserId, userId, StringComparison.Ordinal))];
+    }
+
+    public async Task<IReadOnlyList<RenderJob>> ListByIdsForLibraryAsync(
+        string userId, IEnumerable<string> projectIds, IEnumerable<string> jobIds, CancellationToken ct)
+    {
+        var allowedProjects = projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).ToHashSet(StringComparer.Ordinal);
+        var distinctJobIds = jobIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+        if (allowedProjects.Count == 0 || distinctJobIds.Count == 0) return [];
+
+        var list = await Collection.Find(
+                Builders<RenderJob>.Filter.In(j => j.Id, distinctJobIds),
+                new FindOptions { BatchSize = Math.Clamp(distinctJobIds.Count, 100, 5000) })
+            .Project<RenderJob>(LibraryProjection)
+            .ToListAsync(ct).ConfigureAwait(false);
+        return [.. list.Where(j => allowedProjects.Contains(j.ProjectId) || string.Equals(j.UserId, userId, StringComparison.Ordinal))];
+    }
+
+    public async Task<IReadOnlyList<RenderJob>> ListForLibraryAsync(
+        string userId, IEnumerable<string> projectIds, IEnumerable<string> handoffJobIds, int limit, CancellationToken ct)
+    {
+        var idsList = projectIds as IReadOnlyCollection<string> ?? [.. projectIds];
+        var byIdsTask = ListByIdsForLibraryAsync(userId, idsList, handoffJobIds, ct);
+        var byTopicTask = ListTopicJobsForLibraryAsync(userId, idsList, limit, ct);
+        await Task.WhenAll(byIdsTask, byTopicTask).ConfigureAwait(false);
+
+        var map = new Dictionary<string, RenderJob>(StringComparer.Ordinal);
+        foreach (var j in await byIdsTask.ConfigureAwait(false)) map[j.Id] = j;
+        foreach (var j in await byTopicTask.ConfigureAwait(false)) map[j.Id] = j;
+        return [.. map.Values.OrderByDescending(j => j.CreatedAt)];
+    }
+
+    public async Task<IReadOnlyList<RenderJob>> ListActiveByProjectsAsync(
+        IEnumerable<string> projectIds, CancellationToken ct)
+    {
+        var ids = projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+        if (ids.Count == 0) return [];
+        var b = Builders<RenderJob>.Filter;
+        var filter = b.And(
+            b.In(j => j.ProjectId, ids),
+            b.In(j => j.Status, [RenderJobStatus.Pending, RenderJobStatus.Processing]));
+        return await Collection.Find(filter)
+            .SortBy(j => j.CreatedAt)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
     public async Task<int> CountCompletedWithOutputAsync(
         IReadOnlyList<string> projectIds, CancellationToken ct)
     {

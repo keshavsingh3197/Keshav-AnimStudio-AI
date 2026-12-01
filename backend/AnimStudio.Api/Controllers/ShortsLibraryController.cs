@@ -107,21 +107,40 @@ public sealed class ShortsLibraryController(
         var userId = currentUser.UserId;
         var targets = new Dictionary<string, DriveTarget>(StringComparer.Ordinal);
         var skippedDrives = 0;
+        var needsReconnect = false;
+        string? firstError = null;
         foreach (var status in await drive.ListAsync(userId, ct))
         {
             if (!status.Connected) continue;
-            try
-            {
-                var t = await drive.ResolveAsync(userId, status.ChannelId, null, ct);
-                targets.TryAdd($"{t.DriveChannelId}|{t.FolderName}", t);
-            }
-            catch (YouTubePublishException)
+            if (status.NeedsReconnect)
             {
                 skippedDrives++;
+                needsReconnect = true;
+                firstError ??= "Google Drive access has expired or was removed. Connect Drive again.";
+                continue;
             }
+            if (!GoogleDriveClient.IsValidFolderName(status.FolderName))
+            {
+                skippedDrives++;
+                firstError ??= GoogleDriveClient.FolderNameRule;
+                continue;
+            }
+
+            var t = new DriveTarget(userId, status.OwnDrive ? status.ChannelId : null, status.FolderName);
+            targets.TryAdd($"{t.DriveChannelId}|{t.FolderName}", t);
         }
 
-        var all = await handoffs.ListByUserAsync(userId, null, MaxRecords * 5, ct);
+        if (targets.Count == 0)
+        {
+            return Ok(ApiResponse<LibraryImportResponse>.Ok(
+                new LibraryImportResponse(0, 0, 0, 0, skippedDrives, needsReconnect, firstError)));
+        }
+
+        var allTask = handoffs.ListImportLookupAsync(userId, MaxRecords * 2, ct);
+        var topicsTask = topics.ListByUserAsync(userId, ct);
+        await Task.WhenAll(allTask, topicsTask);
+
+        var all = await allTask;
         var known = all
             .Where(h => h.DriveFileId is not null)
             .GroupBy(h => h.DriveFileId!, StringComparer.Ordinal)
@@ -141,61 +160,158 @@ public sealed class ShortsLibraryController(
             .ToDictionary(g => g.Key, g => g.First().Handoff, StringComparer.OrdinalIgnoreCase);
 
         var byName = new Dictionary<string, ContentTopic>(StringComparer.OrdinalIgnoreCase);
-        foreach (var t in await topics.ListByUserAsync(userId, ct))
+        foreach (var t in await topicsTask)
         {
             byName.TryAdd(DriveCopies.TopicFolderName(t), t);
             byName.TryAdd(t.Name, t);
         }
 
-        int added = 0, topicsAdded = 0, revived = 0;
+        // Cache OAuth access tokens by Drive connection (personal vs per-channel) so multiple folder
+        // targets under one Google Drive share a single token lookup & refresh.
+        var tokensByChannel = new Dictionary<string, string>(StringComparer.Ordinal);
+        var errorsByChannel = new Dictionary<string, YouTubePublishException>(StringComparer.Ordinal);
+        var rootIdsByTarget = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var target in targets.Values)
         {
+            var channelKey = target.DriveChannelId ?? string.Empty;
+            if (errorsByChannel.TryGetValue(channelKey, out var cachedError))
+            {
+                skippedDrives++;
+                if (cachedError.Code is "drive-reconnect" or "youtube-reconnect") needsReconnect = true;
+                firstError ??= cachedError.Message;
+                continue;
+            }
+
             try
             {
-                var token = await drive.GetAccessTokenAsync(target, ct);
-                var rootId = await drive.EnsureFolderAsync(target, token, ct);
-                var root = await driveClient.ListChildrenAsync(token, rootId, ct);
-
-                // (folder id, topic folder name or null, archived)
-                var sources = new List<(string Id, string? Topic, bool Archived)>();
-                foreach (var area in root.Where(c => c.IsFolder))
+                if (!tokensByChannel.TryGetValue(channelKey, out var token))
                 {
-                    var archived = string.Equals(area.Name, DriveCopies.ArchiveFolder, StringComparison.OrdinalIgnoreCase);
-                    if (!archived && !string.Equals(area.Name, DriveCopies.TopicsFolder, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (archived) sources.Add((area.Id, null, true));
-                    foreach (var topicFolder in await driveClient.ListChildrenAsync(token, area.Id, ct))
+                    token = await drive.GetAccessTokenAsync(target, ct);
+                    tokensByChannel[channelKey] = token;
+                }
+                // Resolve root folder ids sequentially per Drive connection so stored.Folders writes never race.
+                rootIdsByTarget[$"{target.DriveChannelId}|{target.FolderName}"] = await drive.EnsureFolderAsync(target, token, ct);
+            }
+            catch (YouTubePublishException ex)
+            {
+                logger.LogWarning("Could not read a Google Drive for the library: {Code}", ex.Code);
+                errorsByChannel[channelKey] = ex;
+                skippedDrives++;
+                if (ex.Code is "drive-reconnect" or "youtube-reconnect") needsReconnect = true;
+                firstError ??= ex.Message;
+            }
+        }
+
+        // Scan each active Drive target concurrently with a shared HTTP concurrency limit.
+        using var gate = new SemaphoreSlim(4, 4);
+        var scanTasks = targets.Values
+            .Where(t => rootIdsByTarget.ContainsKey($"{t.DriveChannelId}|{t.FolderName}"))
+            .Select(async target =>
+            {
+                var token = tokensByChannel[target.DriveChannelId ?? string.Empty];
+                var rootId = rootIdsByTarget[$"{target.DriveChannelId}|{target.FolderName}"];
+                try
+                {
+                    async Task<IReadOnlyList<GoogleDriveChild>> ListBoundedAsync(string folderId)
                     {
-                        if (topicFolder.IsFolder) sources.Add((topicFolder.Id, topicFolder.Name, archived));
+                        await gate.WaitAsync(ct);
+                        try
+                        {
+                            return await driveClient.ListChildrenAsync(token, folderId, ct);
+                        }
+                        finally
+                        {
+                            gate.Release();
+                        }
                     }
+
+                    var root = await ListBoundedAsync(rootId);
+                    var sources = new List<(string Id, string? Topic, bool Archived)>();
+                    var areaReads = new List<(bool Archived, Task<IReadOnlyList<GoogleDriveChild>> ChildrenTask)>();
+                    foreach (var area in root.Where(c => c.IsFolder))
+                    {
+                        var archived = string.Equals(area.Name, DriveCopies.ArchiveFolder, StringComparison.OrdinalIgnoreCase);
+                        if (!archived && !string.Equals(area.Name, DriveCopies.TopicsFolder, StringComparison.OrdinalIgnoreCase)) continue;
+                        if (archived) sources.Add((area.Id, null, true));
+                        areaReads.Add((archived, ListBoundedAsync(area.Id)));
+                    }
+                    if (areaReads.Count > 0)
+                    {
+                        await Task.WhenAll(areaReads.Select(r => r.ChildrenTask));
+                        foreach (var (archived, childrenTask) in areaReads)
+                        {
+                            foreach (var topicFolder in await childrenTask)
+                            {
+                                if (topicFolder.IsFolder) sources.Add((topicFolder.Id, topicFolder.Name, archived));
+                            }
+                        }
+                    }
+
+                    var folderListings = await Task.WhenAll(sources.Select(async entry =>
+                        (entry.Topic, entry.Archived, Children: await ListBoundedAsync(entry.Id))));
+                    return (Target: target, Listings: folderListings, Error: (YouTubePublishException?)null);
+                }
+                catch (YouTubePublishException ex)
+                {
+                    return (Target: target, Listings: Array.Empty<(string? Topic, bool Archived, IReadOnlyList<GoogleDriveChild> Children)>(), Error: ex);
+                }
+            })
+            .ToList();
+
+        var scanned = await Task.WhenAll(scanTasks);
+
+        int added = 0, topicsAdded = 0, revived = 0;
+        var activeDrives = 0;
+        var createdOrUpdated = new List<PhoneHandoff>();
+
+        foreach (var entry in scanned)
+        {
+            if (entry.Error is { } ex)
+            {
+                logger.LogWarning("Could not read a Google Drive for the library: {Code}", ex.Code);
+                skippedDrives++;
+                if (ex.Code is "drive-reconnect" or "youtube-reconnect") needsReconnect = true;
+                firstError ??= ex.Message;
+                continue;
+            }
+
+            activeDrives++;
+            var target = entry.Target;
+            foreach (var (topicName, archived, children) in entry.Listings)
+            {
+                ContentTopic? topic = null;
+                if (topicName is not null && !byName.TryGetValue(topicName, out topic))
+                {
+                    topic = await planning.CreateTopicAsync(userId,
+                        new ContentTopicCommand(topicName, null, null, null, null, null, null, null, 3, 21, true, true, null, null, false), ct);
+                    byName[topicName] = topic;
+                    topicsAdded++;
                 }
 
-                foreach (var (folderId, topicName, archived) in sources)
+                foreach (var file in children)
                 {
-                    ContentTopic? topic = null;
-                    if (topicName is not null && !byName.TryGetValue(topicName, out topic))
+                    if (file.IsFolder || !file.MimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (known.TryGetValue(file.Id, out var existing))
                     {
-                        topic = await planning.CreateTopicAsync(userId,
-                            new ContentTopicCommand(topicName, null, null, null, null, null, null, null, 3, 21, true, true, null, null, false), ct);
-                        byName[topicName] = topic;
-                        topicsAdded++;
-                    }
-
-                    foreach (var file in await driveClient.ListChildrenAsync(token, folderId, ct))
-                    {
-                        if (file.IsFolder || !file.MimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase)) continue;
-                        if (known.TryGetValue(file.Id, out var existing))
+                        if (existing.DriveMissing)
                         {
-                            if (existing.DriveMissing)
+                            var full = await handoffs.GetAsync(existing.Id, ct);
+                            if (full is not null)
                             {
-                                existing.DriveMissing = false;
-                                await handoffs.UpsertAsync(existing, ct);
+                                full.DriveMissing = false;
+                                createdOrUpdated.Add(full);
+                                known[file.Id] = full;
                                 revived++;
                             }
-                            continue;
                         }
+                        continue;
+                    }
 
-                        var folderName = topic is null ? null : DriveCopies.TopicFolderName(topic);
-                        if (unlinked.Remove(file.Name, out var match) && match.DriveFileId is null)
+                    var folderName = topic is null ? null : DriveCopies.TopicFolderName(topic);
+                    if (unlinked.Remove(file.Name, out var matchSummary) && matchSummary.DriveFileId is null)
+                    {
+                        var match = await handoffs.GetAsync(matchSummary.Id, ct);
+                        if (match is not null && match.DriveFileId is null)
                         {
                             match.DriveChannelId = target.DriveChannelId;
                             match.DriveFolderName = target.FolderName;
@@ -213,49 +329,50 @@ public sealed class ShortsLibraryController(
                             match.ErrorCode = null;
                             match.Error = null;
                             match.SentAt ??= file.CreatedAt ?? DateTime.UtcNow;
-                            await handoffs.UpsertAsync(match, ct);
+                            createdOrUpdated.Add(match);
                             known[file.Id] = match;
                             revived++;
                             continue;
                         }
-
-                        var title = Path.GetFileNameWithoutExtension(file.Name);
-                        var created = new PhoneHandoff
-                        {
-                            Id = Guid.NewGuid().ToString("N"),
-                            UserId = userId,
-                            JobId = "drive-" + file.Id,
-                            Title = string.IsNullOrWhiteSpace(title) ? file.Name : title,
-                            SaveOnly = true,
-                            DriveChannelId = target.DriveChannelId,
-                            DriveFolderName = target.FolderName,
-                            DriveFileId = file.Id,
-                            DriveFileName = file.Name,
-                            TopicId = topic?.Id,
-                            Topic = folderName,
-                            Archived = archived,
-                            UsedAt = archived ? file.CreatedAt ?? DateTime.UtcNow : null,
-                            DriveSubfolders = [.. archived ? ArchivePath(folderName) : folderName is null ? [] : DriveCopies.TopicPath(folderName)],
-                            TotalBytes = file.Size,
-                            BytesSent = file.Size,
-                            State = PhoneHandoffState.Saved,
-                            CreatedAt = file.CreatedAt ?? DateTime.UtcNow,
-                            SentAt = file.CreatedAt,
-                        };
-                        await handoffs.UpsertAsync(created, ct);
-                        known[file.Id] = created;
-                        added++;
                     }
+
+                    var title = Path.GetFileNameWithoutExtension(file.Name);
+                    var created = new PhoneHandoff
+                    {
+                        Id = Guid.NewGuid().ToString("N"),
+                        UserId = userId,
+                        JobId = "drive-" + file.Id,
+                        Title = string.IsNullOrWhiteSpace(title) ? file.Name : title,
+                        SaveOnly = true,
+                        DriveChannelId = target.DriveChannelId,
+                        DriveFolderName = target.FolderName,
+                        DriveFileId = file.Id,
+                        DriveFileName = file.Name,
+                        TopicId = topic?.Id,
+                        Topic = folderName,
+                        Archived = archived,
+                        UsedAt = archived ? file.CreatedAt ?? DateTime.UtcNow : null,
+                        DriveSubfolders = [.. archived ? ArchivePath(folderName) : folderName is null ? [] : DriveCopies.TopicPath(folderName)],
+                        TotalBytes = file.Size,
+                        BytesSent = file.Size,
+                        State = PhoneHandoffState.Saved,
+                        CreatedAt = file.CreatedAt ?? DateTime.UtcNow,
+                        SentAt = file.CreatedAt,
+                    };
+                    createdOrUpdated.Add(created);
+                    known[file.Id] = created;
+                    added++;
                 }
-            }
-            catch (YouTubePublishException ex)
-            {
-                logger.LogWarning("Could not read a Google Drive for the library: {Code}", ex.Code);
-                skippedDrives++;
             }
         }
 
-        return Ok(ApiResponse<LibraryImportResponse>.Ok(new LibraryImportResponse(targets.Count - skippedDrives, added, topicsAdded, revived, skippedDrives)));
+        if (createdOrUpdated.Count > 0)
+        {
+            await Task.WhenAll(createdOrUpdated.Select(h => handoffs.UpsertAsync(h, ct)));
+        }
+
+        return Ok(ApiResponse<LibraryImportResponse>.Ok(new LibraryImportResponse(
+            activeDrives, added, topicsAdded, revived, skippedDrives, needsReconnect, firstError)));
     }
 
     /// <summary>Files the copies under a topic (moving them on Drive), or out of any topic when none is named.</summary>
@@ -543,6 +660,13 @@ public sealed class ShortsLibraryController(
         if (h is null || h.State == PhoneHandoffState.Cancelled) return NotFound();
         width = Math.Clamp(width, 120, 720);
 
+        var cachePath = LibraryThumbCachePath(h, width);
+        if (System.IO.File.Exists(cachePath))
+        {
+            Response.Headers.CacheControl = "private, max-age=600";
+            return PhysicalFile(cachePath, "image/jpeg");
+        }
+
         var job = await jobs.GetAsync(h.JobId, ct);
         if (job is not null && string.Equals(job.UserId, currentUser.UserId, StringComparison.Ordinal) && job.OutputStorageKey is not null)
         {
@@ -550,6 +674,7 @@ public sealed class ShortsLibraryController(
             {
                 var path = await RenderPreviewFile.EnsureAsync(store, dataPaths, job, ct);
                 var jpeg = await thumbnails.FrameAsync(path, 1.2, width, ct);
+                await TryWriteThumbCacheAsync(cachePath, jpeg, ct);
                 Response.Headers.CacheControl = "private, max-age=600";
                 return File(jpeg, "image/jpeg");
             }
@@ -565,6 +690,10 @@ public sealed class ShortsLibraryController(
             var target = new DriveTarget(currentUser.UserId, h.DriveChannelId, h.DriveFolderName);
             var token = await drive.GetAccessTokenAsync(target, ct);
             if (await driveClient.GetThumbnailAsync(token, h.DriveFileId, width, ct) is not { } image) return NotFound();
+            if (string.Equals(image.ContentType, "image/jpeg", StringComparison.OrdinalIgnoreCase))
+            {
+                await TryWriteThumbCacheAsync(cachePath, image.Bytes, ct);
+            }
             Response.Headers.CacheControl = "private, max-age=600";
             return File(image.Bytes, image.ContentType);
         }
@@ -572,6 +701,30 @@ public sealed class ShortsLibraryController(
         {
             logger.LogWarning("Drive thumbnail for {HandoffId} failed: {Code}", h.Id, ex.Code);
             return NotFound();
+        }
+    }
+
+    private string LibraryThumbCachePath(PhoneHandoff h, int width)
+    {
+        var key = new string((h.DriveFileId ?? h.JobId).Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_').ToArray());
+        var id = new string(h.Id.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_').ToArray());
+        if (key.Length > 48) key = key[..48];
+        if (id.Length > 48) id = id[..48];
+        return Path.Combine(dataPaths.Thumbnails, $"lib_{id}_{key}_{width}.jpg");
+    }
+
+    private static async Task TryWriteThumbCacheAsync(string path, byte[] bytes, CancellationToken ct)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var tmp = $"{path}.{Guid.NewGuid():N}.tmp";
+            await System.IO.File.WriteAllBytesAsync(tmp, bytes, ct);
+            System.IO.File.Move(tmp, path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Caching is best-effort; never fail a thumbnail response on disk lock/permission.
         }
     }
 
@@ -648,20 +801,51 @@ public sealed class ShortsLibraryController(
         IReadOnlyDictionary<string, RenderJob> Jobs,
         IReadOnlyDictionary<string, string> ProjectNames)> LoadAsync(CancellationToken ct)
     {
-        var ownedProjects = await projects.ListAsync(currentUser.UserId, ct);
+        var ownedTask = projects.ListSummariesByUserAsync(currentUser.UserId, ct);
+        var handoffsTask = handoffs.ListLibrarySummariesAsync(currentUser.UserId, MaxRecords, ct);
+        var topicsTask = topics.ListByUserAsync(currentUser.UserId, ct);
+        var drivesTask = connections.ListByUserAsync(currentUser.UserId, ct);
+
+        var ownedProjects = await ownedTask;
         var projectNames = ownedProjects.ToDictionary(p => p.Id, p => p.Name, StringComparer.Ordinal);
-        var jobMap = new Dictionary<string, RenderJob>(StringComparer.Ordinal);
-        foreach (var p in ownedProjects)
+        var projectIds = ownedProjects.Select(p => p.Id).ToList();
+        var jobLimit = Math.Clamp(ownedProjects.Count * 200, 500, 4000);
+
+        // Start topic-tagged jobs immediately in parallel with handoffs, topics, and drives.
+        var topicJobsTask = projectIds.Count == 0
+            ? Task.FromResult<IReadOnlyList<RenderJob>>([])
+            : jobs.ListTopicJobsForLibraryAsync(currentUser.UserId, projectIds, jobLimit, ct);
+
+        await Task.WhenAll(handoffsTask, topicsTask, drivesTask, topicJobsTask);
+
+        var topicJobs = await topicJobsTask;
+        var jobMap = new Dictionary<string, RenderJob>(topicJobs.Count, StringComparer.Ordinal);
+        foreach (var j in topicJobs)
         {
-            foreach (var j in await jobs.ListByProjectAsync(p.Id, ct))
+            jobMap[j.Id] = j;
+        }
+
+        var allHandoffs = (await handoffsTask).ToList();
+        var missingJobIds = allHandoffs
+            .Where(h => h.State != PhoneHandoffState.Cancelled
+                        && !h.JobId.StartsWith("drive-", StringComparison.Ordinal)
+                        && !jobMap.ContainsKey(h.JobId))
+            .Select(h => h.JobId)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        if (projectIds.Count > 0 && missingJobIds.Count > 0)
+        {
+            foreach (var j in await jobs.ListByIdsForLibraryAsync(currentUser.UserId, projectIds, missingJobIds, ct))
             {
                 jobMap[j.Id] = j;
             }
         }
 
-        var allHandoffs = (await handoffs.ListByUserAsync(currentUser.UserId, null, MaxRecords, ct)).ToList();
-        var allTopics = await topics.ListByUserAsync(currentUser.UserId, ct);
-        if (await MigrateLegacyTopicsAsync(allHandoffs, allTopics, ct))
+        var allTopics = await topicsTask;
+        var drives = await drivesTask;
+        var migrated = await MigrateLegacyTopicsAsync(allHandoffs, allTopics, drives, ct);
+        if (migrated)
             allTopics = await topics.ListByUserAsync(currentUser.UserId, ct);
         var topicMap = allTopics.ToDictionary(t => t.Id, StringComparer.Ordinal);
 
@@ -677,6 +861,8 @@ public sealed class ShortsLibraryController(
 
         // A copy deleted from the library must not be recreated from its topic-tagged render.
         var deletedJobIds = allHandoffs.Where(h => h.ErrorCode == DeletedCode).Select(h => h.JobId).ToHashSet(StringComparer.Ordinal);
+        var pendingLinkUpdates = new List<(string HandoffId, ContentTopic Topic)>();
+        var pendingCreates = new List<(PhoneHandoff Handoff, string OutputStorageKey, long OutputSizeBytes)>();
 
         foreach (var job in jobMap.Values)
         {
@@ -694,7 +880,7 @@ public sealed class ShortsLibraryController(
                     {
                         existingHandoff.DriveSubfolders = [.. DriveCopies.TopicPath(existingHandoff.Topic)];
                     }
-                    await handoffs.UpsertAsync(existingHandoff, ct);
+                    pendingLinkUpdates.Add((existingHandoff.Id, jobTopic));
                 }
                 continue;
             }
@@ -720,13 +906,42 @@ public sealed class ShortsLibraryController(
             var state = defaultDriveTarget is not null ? PhoneHandoffState.Sending : PhoneHandoffState.Saved;
             var created = DriveCopies.SaveOnly(currentUser.UserId, job, projectName, null, title, target, state, jobTopic);
             created.TotalBytes = job.OutputSizeBytes ?? 0;
-            await handoffs.UpsertAsync(created, ct);
-            if (defaultDriveTarget is not null)
-            {
-                handoffManager.StartSending(created, job.OutputStorageKey!, job.OutputSizeBytes ?? 0);
-            }
+            pendingCreates.Add((created, job.OutputStorageKey!, job.OutputSizeBytes ?? 0));
             allHandoffs.Add(created);
             handoffsByJobId[job.Id] = created;
+        }
+
+        if (pendingCreates.Count > 0)
+        {
+            await Task.WhenAll(pendingCreates.Select(c => handoffs.UpsertAsync(c.Handoff, ct)));
+            if (defaultDriveTarget is not null)
+            {
+                foreach (var c in pendingCreates)
+                {
+                    handoffManager.StartSending(c.Handoff, c.OutputStorageKey, c.OutputSizeBytes);
+                }
+            }
+        }
+
+        if (pendingLinkUpdates.Count > 0)
+        {
+            // Reload full handoff documents before persisting so summary-omitted metadata (Description, Tags, etc.) is preserved.
+            var fullDocs = await Task.WhenAll(pendingLinkUpdates.Select(u => handoffs.GetAsync(u.HandoffId, ct)));
+            var fullUpdates = new List<Task>(pendingLinkUpdates.Count);
+            for (var i = 0; i < pendingLinkUpdates.Count; i++)
+            {
+                var full = fullDocs[i];
+                if (full is null) continue;
+                var jobTopic = pendingLinkUpdates[i].Topic;
+                full.TopicId = jobTopic.Id;
+                full.Topic ??= DriveCopies.TopicFolderName(jobTopic);
+                if (full.DriveSubfolders.Count == 0 && full.Topic is not null)
+                {
+                    full.DriveSubfolders = [.. DriveCopies.TopicPath(full.Topic)];
+                }
+                fullUpdates.Add(handoffs.UpsertAsync(full, ct));
+            }
+            if (fullUpdates.Count > 0) await Task.WhenAll(fullUpdates);
         }
 
         var copies = allHandoffs
@@ -746,9 +961,16 @@ public sealed class ShortsLibraryController(
     /// Topics made on the library before topics were shared with the calendar were plain names.
     /// Each becomes (or is matched to) a calendar topic, once, and its copies are linked to it.
     /// </summary>
-    private async Task<bool> MigrateLegacyTopicsAsync(IReadOnlyList<PhoneHandoff> copies, IReadOnlyList<ContentTopic> existing, CancellationToken ct)
+    private async Task<bool> MigrateLegacyTopicsAsync(
+        IReadOnlyList<PhoneHandoff> copies,
+        IReadOnlyList<ContentTopic> existing,
+        IReadOnlyList<GoogleDriveConnection> drives,
+        CancellationToken ct)
     {
-        var drives = await connections.ListByUserAsync(currentUser.UserId, ct);
+        var hasLegacy = drives.Any(d => d.Topics.Count > 0)
+            || copies.Any(h => h.TopicId is null && h.Topic is not null);
+        if (!hasLegacy) return false;
+
         var legacy = drives.SelectMany(d => d.Topics)
             .Concat(copies.Where(h => h.TopicId is null && h.Topic is not null).Select(h => h.Topic!))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -773,11 +995,22 @@ public sealed class ShortsLibraryController(
             }
         }
 
-        foreach (var h in copies.Where(h => h.TopicId is null && h.Topic is not null))
+        var legacyHandoffs = copies.Where(h => h.TopicId is null && h.Topic is not null).ToList();
+        if (legacyHandoffs.Count > 0)
         {
-            if (!byName.TryGetValue(h.Topic!, out var topic)) continue;
-            h.TopicId = topic.Id;
-            await handoffs.UpsertAsync(h, ct);
+            var fullDocs = await Task.WhenAll(legacyHandoffs.Select(h => handoffs.GetAsync(h.Id, ct)));
+            var migrateTasks = new List<Task>(legacyHandoffs.Count);
+            for (var i = 0; i < legacyHandoffs.Count; i++)
+            {
+                var summary = legacyHandoffs[i];
+                if (!byName.TryGetValue(summary.Topic!, out var topic)) continue;
+                summary.TopicId = topic.Id;
+                var full = fullDocs[i];
+                if (full is null) continue;
+                full.TopicId = topic.Id;
+                migrateTasks.Add(handoffs.UpsertAsync(full, ct));
+            }
+            if (migrateTasks.Count > 0) await Task.WhenAll(migrateTasks);
         }
 
         foreach (var d in drives.Where(d => d.Topics.Count > 0))
@@ -939,4 +1172,6 @@ public sealed record LibraryRestoreRequest
 
 public sealed record LibraryBulkResponse(int Done, int Failed, string? Error);
 
-public sealed record LibraryImportResponse(int Drives, int Added, int TopicsAdded, int Revived, int SkippedDrives);
+public sealed record LibraryImportResponse(
+    int Drives, int Added, int TopicsAdded, int Revived, int SkippedDrives,
+    bool NeedsReconnect = false, string? Error = null);

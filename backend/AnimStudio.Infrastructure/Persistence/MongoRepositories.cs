@@ -36,6 +36,12 @@ public sealed class MongoProjectRepository(MongoDbService mongo) : IProjectRepos
             .Project(p => p.Id)
             .ToListAsync(ct).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<ProjectSummary>> ListSummariesByUserAsync(string userId, CancellationToken ct) =>
+        await Collection.Find(p => p.UserId == userId, new FindOptions { BatchSize = 500 })
+            .SortByDescending(p => p.UpdatedAt)
+            .Project(p => new ProjectSummary(p.Id, p.Name))
+            .ToListAsync(ct).ConfigureAwait(false);
+
     public async Task<IReadOnlyList<Project>> ListSubProjectsAsync(string parentProjectId, CancellationToken ct) =>
         await Collection.Find(p => p.ParentProjectId == parentProjectId)
             .Project<Project>(Builders<Project>.Projection.Exclude(p => p.StudioDraftJson))
@@ -179,6 +185,30 @@ public sealed class MongoAssetRepository(MongoDbService mongo) : IAssetRepositor
 
         return await Collection.Find(Builders<Asset>.Filter.In(a => a.ProjectId, list))
             .SortByDescending(a => a.CreatedAt)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<Asset>> ListShortSourcesByProjectsAsync(
+        IEnumerable<string> projectIds, CancellationToken ct)
+    {
+        var list = projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+        if (list.Count == 0) return [];
+
+        var b = Builders<Asset>.Filter;
+        var filter = b.And(
+            b.In(a => a.ProjectId, list),
+            b.In(a => a.Kind, [AssetKind.Video, AssetKind.Image]),
+            b.Eq(a => a.UsageScope, AssetUsageScope.SceneUse),
+            b.In(a => a.ReviewStatus, [AssetReviewStatus.NotRequired, AssetReviewStatus.Approved]));
+
+        return await Collection.Find(filter, new FindOptions { BatchSize = 1000 })
+            .Project<Asset>(Builders<Asset>.Projection
+                .Include(a => a.Id)
+                .Include(a => a.ProjectId)
+                .Include(a => a.Kind)
+                .Include(a => a.StorageKey)
+                .Include(a => a.UsageScope)
+                .Include(a => a.ReviewStatus))
             .ToListAsync(ct).ConfigureAwait(false);
     }
 

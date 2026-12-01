@@ -68,7 +68,10 @@ const BATCH = 10;
           <a routerLink="/shorts" class="lp-btn">← Shorts Studio</a>
           <a routerLink="/videos" class="lp-btn">🎬 Videos &amp; Shorts</a>
           <a routerLink="/calendar" class="lp-btn">📅 Topics &amp; Calendar</a>
-          <button type="button" class="lp-btn" (click)="syncDrive()" [disabled]="busy() || loading()" title="Check Google Drive &amp; organize topic folders">
+          @if (driveState() === 'ok' && driveAccount()) {
+            <span class="lp-drive-pill" [title]="'Connected Google Drive: ' + driveAccount()">☁ {{ driveAccount() }}</span>
+          }
+          <button type="button" class="lp-btn" (click)="syncDrive()" [disabled]="busy() || loading() || driveState() === 'missing' || driveState() === 'reconnect'" title="Check Google Drive &amp; organize topic folders">
             ☁ Sync Drive
           </button>
           <button type="button" class="lp-btn" (click)="reload()" [disabled]="busy() || loading()">↻ Refresh</button>
@@ -179,16 +182,24 @@ const BATCH = 10;
       }
 
       @if (driveState() === 'missing' || driveState() === 'reconnect') {
-        <section class="lp-card lp-connect" role="alert">
+        <section class="lp-card lp-connect" [class.warn]="driveState() === 'reconnect'" role="alert">
           <div>
             <strong>{{ driveState() === 'reconnect' ? 'Reconnect Google Drive' : 'Connect Google Drive' }}</strong>
             <p class="muted">{{ driveState() === 'reconnect'
-              ? 'Google needs you to sign in again before AnimStudio can reach your saved shorts.'
+              ? 'Google access for ' + (driveAccount() || 'your Drive') + ' expired or was removed. Reconnect once before syncing or downloading from Drive.'
               : 'Connect your Google Drive once and your shorts and videos are saved, organised by topic, and available to fetch and download here.' }}</p>
           </div>
           <button type="button" class="lp-btn primary" (click)="connectDrive()" [disabled]="driveBusy()">
             {{ driveBusy() ? 'Opening Google…' : (driveState() === 'reconnect' ? 'Reconnect Google Drive' : 'Connect Google Drive') }}
           </button>
+        </section>
+      } @else if (driveState() === 'unknown' && driveCheckFailed()) {
+        <section class="lp-card lp-connect" role="status">
+          <div>
+            <strong>Could not verify Google Drive connection</strong>
+            <p class="muted">Check that the backend is running or retry checking your Drive status.</p>
+          </div>
+          <button type="button" class="lp-btn" (click)="checkDriveAndSync()">↻ Retry Drive check</button>
         </section>
       }
 
@@ -254,7 +265,17 @@ const BATCH = 10;
         @if (busy() && !op()) { <p class="lp-hint" role="status">Applying your changes…</p> }
 
         <div class="lp-results" [class.unavailable]="loadError()" [attr.inert]="loading() || busy() || loadError() ? '' : null">
-        @if (mode() === 'details') {
+        @if (loading() && !data()) {
+          <ul class="lp-items lp-skeleton-grid" [class]="'lp-items lp-skeleton-grid m-' + mode()" aria-hidden="true">
+            @for (n of [1, 2, 3, 4, 5, 6, 7, 8]; track n) {
+              <li class="lp-item lp-skeleton-card">
+                <div class="lp-skel-thumb"></div>
+                <div class="lp-skel-line w-80"></div>
+                <div class="lp-skel-line w-55"></div>
+              </li>
+            }
+          </ul>
+        } @else if (mode() === 'details') {
           <div class="lp-table-wrap" [class.loading]="loading()">
             <table class="lp-table">
               <thead>
@@ -643,8 +664,16 @@ const BATCH = 10;
     .lp-link { background: none; border: none; color: var(--brand, #a78bfa); cursor: pointer; font: inherit; font-size: 0.82rem; padding: 0; }
     .lp-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
     .lp-msg { margin: 0; padding: 8px 12px; border: 1px solid var(--border, #30363d); border-radius: 8px; font-size: 0.85rem; background: rgba(56, 139, 253, 0.1); }
-    .lp-connect { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-color: rgba(56, 139, 253, 0.5); }
+    .lp-connect { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-color: rgba(56, 139, 253, 0.5); background: linear-gradient(90deg, rgba(56, 139, 253, 0.08), var(--panel, #161b22)); }
+    .lp-connect.warn { border-color: rgba(245, 158, 11, 0.6); background: linear-gradient(90deg, rgba(245, 158, 11, 0.1), var(--panel, #161b22)); }
     .lp-connect p { margin: 4px 0 0; }
+    .lp-drive-pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(46, 160, 67, 0.45); background: rgba(46, 160, 67, 0.12); color: var(--c-green, #3fb950); font-size: 0.78rem; font-weight: 600; }
+    .lp-skeleton-card { pointer-events: none; gap: 10px; }
+    .lp-skel-thumb { width: 100%; aspect-ratio: 9 / 16; border-radius: 8px; background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.09) 50%, rgba(255,255,255,0.04) 75%); background-size: 200% 100%; animation: lp-shimmer-bg 1.3s ease-in-out infinite; }
+    .lp-skel-line { height: 12px; border-radius: 6px; background: rgba(255,255,255,0.07); }
+    .lp-skel-line.w-80 { width: 80%; }
+    .lp-skel-line.w-55 { width: 55%; }
+    @keyframes lp-shimmer-bg { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
     .lp-btn.danger { color: var(--c-red); border-color: rgba(248, 81, 73, 0.5); }
     .lp-check { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; cursor: pointer; }
     .lp-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; --w: 210px; grid-template-columns: repeat(auto-fill, minmax(var(--w), 1fr)); }
@@ -925,6 +954,9 @@ export class ShortsLibraryPageComponent implements OnDestroy {
   private destroyed = false;
 
   readonly driveState = signal<'unknown' | 'ok' | 'missing' | 'reconnect'>('unknown');
+  readonly driveAccount = signal<string | null>(null);
+  readonly driveChannelId = signal<string | null>(null);
+  readonly driveCheckFailed = signal(false);
   readonly driveBusy = signal(false);
 
   readonly pageSizes = [10, 25, 50, 100];
@@ -1060,39 +1092,72 @@ export class ShortsLibraryPageComponent implements OnDestroy {
       this.topicId.set(initialTopic);
     }
     this.reload();
-    this.checkDriveConnection();
-    this.importing.set(true);
-    this.api.importFromDrive().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (imp) => {
-        this.importing.set(false);
-        if (imp.added > 0 || imp.topicsAdded > 0) {
-          this.message.set(`${imp.added} video(s) imported from Google Drive.`);
-          this.reload(false);
+    this.checkDriveAndSync();
+  }
+
+  checkDriveAndSync(): void {
+    this.driveCheckFailed.set(false);
+    this.youtube.driveConnections().pipe(timeout(15_000), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (list) => {
+        const healthy = list.find((d) => d.connected && !d.needsReconnect);
+        if (healthy) {
+          this.driveState.set('ok');
+          this.driveAccount.set(healthy.accountEmail || healthy.accountName || null);
+          this.driveChannelId.set(healthy.channelId ?? null);
+          this.runBackgroundDriveImport();
+          return;
         }
+        const expired = list.find((d) => d.connected && d.needsReconnect);
+        if (expired) {
+          this.driveState.set('reconnect');
+          this.driveAccount.set(expired.accountEmail || expired.accountName || null);
+          this.driveChannelId.set(expired.channelId ?? null);
+          return;
+        }
+        this.driveState.set('missing');
+        this.driveAccount.set(null);
+        this.driveChannelId.set(null);
       },
       error: () => {
-        this.importing.set(false);
-        this.message.set('Could not import videos from Drive. Existing library items are still available; use Sync Drive to retry.');
+        this.driveState.set('unknown');
+        this.driveCheckFailed.set(true);
       },
     });
   }
 
-  private checkDriveConnection(): void {
-    this.youtube.driveConnections().pipe(timeout(30_000), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (list) => {
-        if (list.some((d) => d.connected && !d.needsReconnect)) this.driveState.set('ok');
-        else this.driveState.set(list.some((d) => d.connected && d.needsReconnect) ? 'reconnect' : 'missing');
+  private runBackgroundDriveImport(): void {
+    this.importing.set(true);
+    this.api.importFromDrive({ silent: true }).pipe(timeout(45_000), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (imp) => {
+        this.importing.set(false);
+        if (imp.needsReconnect) {
+          this.driveState.set('reconnect');
+          this.message.set(imp.error || 'Google Drive access expired or was removed. Reconnect Google Drive above to sync new videos.');
+          return;
+        }
+        if (imp.skippedDrives > 0 && imp.drives === 0) {
+          this.message.set(imp.error || 'Could not read Google Drive right now. Existing library items are still shown.');
+          this.checkDriveAndSync();
+          return;
+        }
+        if (imp.added > 0 || imp.topicsAdded > 0 || imp.revived > 0) {
+          this.message.set(`${imp.added} video(s) imported from Google Drive${imp.revived ? `, ${imp.revived} linked` : ''}.`);
+          this.reload(false);
+        }
       },
-      error: () => {
-        this.driveState.set('unknown');
-        this.message.set('Could not check the Google Drive connection. Refresh to retry.');
+      error: (err: unknown) => {
+        this.importing.set(false);
+        const reason = err instanceof TimeoutError
+          ? 'Google Drive check timed out.'
+          : err instanceof ApiFailure ? err.message : 'Could not import videos from Drive.';
+        this.message.set(`${reason} Existing library items are still available; use Sync Drive to retry.`);
       },
     });
   }
 
   connectDrive(): void {
     this.driveBusy.set(true);
-    this.youtube.startDriveConnect('/shorts/library').subscribe({
+    this.youtube.startDriveConnect('/shorts/library', this.driveChannelId()).subscribe({
       next: (url) => {
         if (!url.startsWith('https://accounts.google.com/')) {
           this.driveBusy.set(false);
@@ -1367,7 +1432,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     this.loadError.set(false);
     this.playingInlineId.set(null);
     if (clearSelection) this.selected.set(new Set());
-    this.api.libraryItems(this.query()).pipe(timeout(60_000), takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.api.libraryItems(this.query()).pipe(timeout(30_000), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (d) => {
         if (id !== this.requestId) return;
         this.data.set(d);
@@ -1385,7 +1450,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
         this.loading.set(false);
         this.loadError.set(true);
         this.loadErrorMessage.set(error instanceof TimeoutError
-          ? 'The library took too long to respond. The backend may be restarting or busy. Try again shortly.'
+          ? 'The library took too long to respond. Click Retry.'
           : error instanceof ApiFailure ? `${error.message}${error.hint ? ' ' + error.hint : ''}`
             : 'Could not update the library. Check your connection and try again.');
         this.selected.set(new Set());
@@ -1402,16 +1467,29 @@ export class ShortsLibraryPageComponent implements OnDestroy {
       this.op.set({ title, detail, done, total: 2, failed: 0, tone: 'brand', steps: true });
     try {
       step(0, 'Reading your Google Drives', 'Finding new videos and topic folders…');
-      const imp = await firstValueFrom(this.api.importFromDrive().pipe(takeUntilDestroyed(this.destroyRef)));
+      const imp = await firstValueFrom(this.api.importFromDrive({ silent: true }).pipe(timeout(45_000), takeUntilDestroyed(this.destroyRef)));
+      if (imp.needsReconnect && imp.drives === 0) {
+        this.driveState.set('reconnect');
+        this.message.set(imp.error || 'Google Drive access expired or was removed. Click Reconnect Google Drive above, then sync again.');
+        this.busy.set(false);
+        this.op.set(null);
+        return;
+      }
       imported = `${imp.added} imported from ${imp.drives} Drive(s)${imp.topicsAdded ? `, ${imp.topicsAdded} new topic(s)` : ''}${imp.skippedDrives ? `; ${imp.skippedDrives} Drive(s) could not be checked` : ''}.`;
       step(1, 'Checking files & organizing topic folders', removeMissing ? 'Videos deleted on Drive are removed here too…' : 'Videos deleted on Drive are flagged as missing…');
-      const res = await firstValueFrom(this.api.checkDrive(true, removeMissing).pipe(takeUntilDestroyed(this.destroyRef)));
+      const res = await firstValueFrom(this.api.checkDrive(true, removeMissing).pipe(timeout(90_000), takeUntilDestroyed(this.destroyRef)));
       step(2, 'Drive sync complete', '');
       const gone = res.removed ? `${res.removed} deleted on Drive and removed from the library` : `${res.missing} missing`;
       this.message.set(`Drive checked: ${res.present} present, ${res.moved} organized, ${gone}, ${res.failed} failed${res.error ? `: ${res.error}` : '.'} ${imported}`);
-    } catch {
+      if (res.failed > 0 && res.error?.toLowerCase().includes('connect drive again')) {
+        this.driveState.set('reconnect');
+      }
+    } catch (error: unknown) {
       if (this.destroyed) return;
-      this.message.set(`${imported ? imported + ' ' : ''}Could not complete Drive sync. Please try again.`);
+      const reason = error instanceof TimeoutError
+        ? 'Drive sync timed out.'
+        : error instanceof ApiFailure ? error.message : 'Could not complete Drive sync.';
+      this.message.set(`${imported ? imported + ' ' : ''}${reason} Please try again.`);
     }
     this.busy.set(false);
     this.op.set(null);

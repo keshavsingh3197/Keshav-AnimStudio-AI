@@ -1,7 +1,48 @@
+@let dsSummary = driveStatusSummary();
+@if (dsSummary.kind !== 'loading' && (dsSummary.kind !== 'ok' || driveConnectError())) {
+  <div class="sb-drive-banner" [class.warn]="dsSummary.kind === 'reconnect'" [class.info]="dsSummary.kind === 'missing'" role="status">
+    <div class="sb-drive-copy">
+      <strong>
+        @if (dsSummary.kind === 'reconnect') {
+          Reconnect Google Drive
+        } @else if (dsSummary.kind === 'missing') {
+          Connect Google Drive to sync &amp; save shorts
+        } @else {
+          Google Drive status
+        }
+      </strong>
+      <span class="sb-muted">
+        @if (driveConnectError(); as err) {
+          {{ err }}
+        } @else if (dsSummary.kind === 'reconnect') {
+          Google access for {{ dsSummary.label }} expired or was revoked. Reconnect once to save and check Shorts on Drive.
+        } @else {
+          Link Google Drive once to save 9:16 exports into topic folders and sync across devices.
+        }
+      </span>
+    </div>
+    <div class="sb-drive-actions">
+      <button type="button" class="sb-btn sb-cta" (click)="connectDrive(dsSummary.drive?.channelId)" [disabled]="driveBusy()">
+        {{ driveBusy() ? 'Opening Google…' : (dsSummary.kind === 'reconnect' ? 'Reconnect Google Drive' : 'Connect Google Drive') }}
+      </button>
+      <a routerLink="/shorts/library" class="sb-btn">Open Drive library</a>
+    </div>
+  </div>
+}
+
 @if (loading() && !overview()) {
   <app-loading-state mode="cards" [count]="4" title="Loading shorts &amp; batches…" subtitle="Fetching renders, Drive status &amp; YouTube sync…" />
 } @else if (loadError() && !overview()) {
-  <div class="sb-alert sb-error" role="alert">{{ loadError() }} <button type="button" class="sb-link" (click)="load()">Try again</button></div>
+  <div class="sb-error-card" role="alert">
+    <div>
+      <strong>Could not load Shorts Studio</strong>
+      <p class="sb-muted">{{ loadError() }}</p>
+    </div>
+    <div class="sb-drive-actions">
+      <button type="button" class="sb-btn sb-cta" (click)="load()" [disabled]="loading()">↻ Try again</button>
+      <a routerLink="/shorts/library" class="sb-btn">📁 Drive library</a>
+    </div>
+  </div>
 } @else if (overview(); as o) {
   <!-- Where things stand -->
   <div class="sb-tiles" role="group" aria-label="Summary">
@@ -101,13 +142,16 @@
     <label class="sb-check" title="Also list landscape and square renders, not just shorts">
       <input type="checkbox" [ngModel]="scope() === 'all'" (ngModelChange)="scope.set($event ? 'all' : 'shorts')" /> All renders
     </label>
-    <button type="button" class="sb-link" (click)="load()" [disabled]="loading()">↻ Refresh</button>
+    <button type="button" class="sb-link" (click)="load()" [disabled]="loading()">{{ loading() ? 'Refreshing…' : '↻ Refresh' }}</button>
     <button type="button" class="sb-link" (click)="setAllOpen(true)">Expand all</button>
     <button type="button" class="sb-link" (click)="setAllOpen(false)">Collapse all</button>
     <button type="button" class="sb-link" (click)="checkDrive()" [disabled]="checkingDrive()"
             title="Ask Google Drive whether every copy is still there, and file older copies into Project / date + batch folders, and rename copies all called 'AnimStudio video'">
       {{ checkingDrive() ? 'Checking Drive…' : '☁ Check and tidy Drive' }}
     </button>
+    @if (dsSummary.kind === 'ok') {
+      <span class="sb-drive-pill" [title]="'Connected to ' + (dsSummary.drive ? dsSummary.drive.folderName : 'Google Drive')">☁ {{ dsSummary.label }}</span>
+    }
   </div>
 
   <!-- Bulk actions -->
@@ -128,7 +172,19 @@
         @if (drives() === null) {
           <p class="sb-muted">Checking Google Drive…</p>
         } @else if (!(drives() ?? []).some((d) => d.connected && !d.needsReconnect)) {
-          <p class="sb-muted">Connect Google Drive first - from the Publish dialog on a render, or Settings.</p>
+          @let expiredDrive = dsSummary.kind === 'reconnect' ? dsSummary.drive : null;
+          <p class="sb-muted">
+            @if (expiredDrive) {
+              Google Drive access for {{ expiredDrive.accountEmail || expiredDrive.accountName || 'your account' }} expired or was removed. Reconnect Google Drive to save shorts here.
+            } @else {
+              Google Drive is not connected yet. Connect it once to save shorts directly into topic folders.
+            }
+          </p>
+          <div class="sb-panel-actions">
+            <button type="button" class="sb-btn sb-cta" (click)="connectDrive(expiredDrive?.channelId)" [disabled]="driveBusy()">
+              {{ driveBusy() ? 'Opening Google…' : (expiredDrive ? 'Reconnect Google Drive' : 'Connect Google Drive') }}
+            </button>
+          </div>
         } @else {
           <div class="sb-row">
             <label for="sb-drive-for">Drive</label>

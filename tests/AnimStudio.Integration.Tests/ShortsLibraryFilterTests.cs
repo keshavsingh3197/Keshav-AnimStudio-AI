@@ -81,6 +81,18 @@ public sealed class ShortsLibraryFilterTests
         Assert.Equal(valid, Validator.TryValidateObject(query, new ValidationContext(query), [], true));
     }
 
+    [Fact]
+    public void ImportResponsePreservesDefaultsAndSurfacesDriveReconnectState()
+    {
+        var plain = new LibraryImportResponse(1, 2, 1, 0, 0);
+        Assert.False(plain.NeedsReconnect);
+        Assert.Null(plain.Error);
+
+        var expired = new LibraryImportResponse(0, 0, 0, 0, 1, NeedsReconnect: true, Error: "Connect Drive again.");
+        Assert.True(expired.NeedsReconnect);
+        Assert.Equal("Connect Drive again.", expired.Error);
+    }
+
     private static List<PhoneHandoff> Copies() =>
         new[] { "portrait", "landscape", "square", "missing", "invalid" }
             .Select(id => new PhoneHandoff { Id = id, JobId = id, ProjectId = "project", Title = "Export" }).ToList();

@@ -16,7 +16,7 @@
       <p class="muted">
         A Google Compute Engine machine with an NVIDIA T4 for heavy renders.
         @if (status(); as s) {
-          <span class="cg-target">{{ s.instanceName }} · {{ s.zone }} · {{ s.projectId }}</span>
+          <span class="cg-target">{{ s.instanceName }} · {{ s.vmZone ?? (ephemeral() ? 'no VM' : s.zone) }} · {{ s.projectId }} · {{ s.lifecycle }}</span>
         }
       </p>
     </div>
@@ -46,8 +46,8 @@
   @if (!s.enabled) {
     <div class="notice notice-info" role="status">
       <strong>Cloud GPU control is turned off.</strong>
-      Turn on <code>CloudGpu:Enabled</code> in Application settings to start, stop and auto-stop the machine. While it is off, nothing calls Google
-      - and a machine started from the Google console is <em>not</em> auto-stopped.
+      Turn on <code>CloudGpu:Enabled</code> in Application settings to {{ ephemeral() ? 'create and auto-delete' : 'start, stop and auto-stop' }} the machine. While it is off, nothing calls Google
+      - and a machine started from the Google console is <em>not</em> {{ ephemeral() ? 'deleted' : 'auto-stopped' }} by AnimStudio.
     </div>
   }
 
@@ -88,20 +88,69 @@
       </div>
       <div class="cg-spec muted">
         {{ s.machineType ?? 'n1-standard-4' }} · {{ s.gpu ?? '1 × NVIDIA T4' }}
+        @if (s.vmZone && vmExists()) { · in <strong>{{ s.vmZone }}</strong> }
         @if (s.checkedAt) { · checked <time [attr.datetime]="s.checkedAt">{{ when(s.checkedAt) }}</time> }
       </div>
       <div class="row cg-actions">
-        <button type="button" (click)="start()" [disabled]="!canControl() || !isStopped() || busy() !== null"
+        <button type="button" (click)="start()" [disabled]="!canControl() || !canStart() || busy() !== null || ask() !== null"
                 [title]="'Starts billing at about ' + usd(s.hourlyRunningUsd) + '/hour'">
           @if (busy() === 'start') { <span class="spinner" aria-hidden="true"></span> }
-          ▶ Start
+          {{ ephemeral() ? '▶ Create & start' : '▶ Start' }}
         </button>
-        <button type="button" class="danger" (click)="stop()" [disabled]="!canControl() || !isRunning() || busy() !== null">
-          @if (busy() === 'stop') { <span class="spinner" aria-hidden="true"></span> }
-          ■ Stop
-        </button>
+        @if (ephemeral()) {
+          <button type="button" class="danger" (click)="deleteVm()" [disabled]="!canControl() || !canDelete() || busy() !== null || ask() !== null">
+            @if (busy() === 'delete') { <span class="spinner" aria-hidden="true"></span> }
+            {{ provisioning() && !vmExists() ? '✕ Cancel search' : '✕ Delete VM now' }}
+          </button>
+        } @else {
+          <button type="button" class="danger" (click)="stop()" [disabled]="!canControl() || !isRunning() || busy() !== null || ask() !== null">
+            @if (busy() === 'stop') { <span class="spinner" aria-hidden="true"></span> }
+            ■ Stop
+          </button>
+        }
       </div>
     </div>
+
+    @if (ask(); as a) {
+      <div class="cg-confirm" [class.is-danger]="a.danger" role="alertdialog" aria-labelledby="cg-confirm-title">
+        <strong id="cg-confirm-title">{{ a.title }}</strong>
+        @for (line of a.lines; track $index) { <p>{{ line }}</p> }
+        <div class="row cg-actions">
+          <button type="button" [class.danger]="a.danger" (click)="confirmAsk()" [disabled]="busy() !== null">{{ a.confirmLabel }}</button>
+          <button type="button" class="secondary" (click)="cancelAsk()">Cancel</button>
+        </div>
+      </div>
+    }
+
+    @if (ephemeral() && s.provisioning.state !== 'idle') {
+      <div class="cg-provision" [class.is-failed]="s.provisioning.state === 'failed'" [class.is-ready]="s.provisioning.state === 'ready'" role="status">
+        @switch (s.provisioning.state) {
+          @case ('searching') {
+            <div><span class="spinner" aria-hidden="true"></span> <strong>Looking for a free T4…</strong></div>
+          }
+          @case ('creating') {
+            <div><span class="spinner" aria-hidden="true"></span> <strong>Trying {{ s.provisioning.currentZone }}…</strong></div>
+          }
+          @case ('ready') {
+            <div><strong>VM created{{ s.provisioning.currentZone ? ' in ' + s.provisioning.currentZone : '' }}.</strong></div>
+          }
+          @case ('failed') {
+            <div><strong>No VM was created.</strong></div>
+          }
+        }
+        @if (s.provisioning.message) { <div>{{ s.provisioning.message }}</div> }
+        <div class="muted cg-provision-meta">
+          {{ s.provisioning.zonesTried }} zone{{ s.provisioning.zonesTried === 1 ? '' : 's' }} tried of {{ s.provisioning.zoneCount }}
+          @if (s.provisioning.round > 1) { · round {{ s.provisioning.round }} }
+          @if (provisioning()) {
+            · {{ seconds(searchElapsed()) }} elapsed
+            @if (s.provisioning.giveUpAt) { · gives up <time [attr.datetime]="s.provisioning.giveUpAt">{{ until(s.provisioning.giveUpAt) }}</time> }
+          } @else if (s.provisioning.finishedAt) {
+            · <time [attr.datetime]="s.provisioning.finishedAt" [title]="whenLong(s.provisioning.finishedAt)">{{ when(s.provisioning.finishedAt) }}</time>
+          }
+        </div>
+      </div>
+    }
 
     @if (s.lastError) {
       <div class="notice error cg-inline" role="alert">{{ s.lastError }}</div>
@@ -115,11 +164,11 @@
           <span class="muted">(~{{ inr(s.currentSessionUsd * s.usdToInr) }})</span>
         </div>
         @if (s.activeLeases > 0) {
-          <div class="cg-warn">{{ s.activeLeases }} GPU {{ s.activeLeases === 1 ? 'job is' : 'jobs are' }} using it - it won't be auto-stopped until they finish.</div>
+          <div class="cg-warn">{{ s.activeLeases }} GPU {{ s.activeLeases === 1 ? 'job is' : 'jobs are' }} using it - it won't be {{ ephemeral() ? 'deleted' : 'auto-stopped' }} until they finish.</div>
         } @else if (autoStopIn() !== null) {
-          <div>Auto-stop in <strong>{{ autoStopIn() }} min</strong> ({{ autoStopWhy() }}) · idle {{ minutes(s.idleMinutes) }}</div>
+          <div>{{ ephemeral() ? 'Auto-delete' : 'Auto-stop' }} in <strong>{{ autoStopIn() }} min</strong> ({{ autoStopWhy() }}) · idle {{ minutes(s.idleMinutes) }}</div>
         } @else {
-          <div class="cg-warn">Auto-stop is off - it keeps billing until you press Stop.</div>
+          <div class="cg-warn">Auto-{{ ephemeral() ? 'delete' : 'stop' }} is off - it keeps billing until you press {{ ephemeral() ? 'Delete VM now' : 'Stop' }}.</div>
         }
       </div>
     }
@@ -140,7 +189,7 @@
     <div class="ad-kpi">
       <span class="ad-kpi-label">Disk (est.)</span>
       <strong class="ad-kpi-val">{{ usd(s.monthDiskUsd) }}</strong>
-      <span class="ad-kpi-sub">~{{ inr(s.monthDiskUsd * s.usdToInr) }} · bills even when stopped</span>
+      <span class="ad-kpi-sub">~{{ inr(s.monthDiskUsd * s.usdToInr) }} · {{ ephemeral() ? 'only while a VM exists' : 'bills even when stopped' }}</span>
     </div>
     <div class="ad-kpi" [class.is-warn]="isRunning()">
       <span class="ad-kpi-label">Running rate (est.)</span>
@@ -152,8 +201,14 @@
   <div class="notice notice-info cg-explainer">
     <strong>What this costs (estimates).</strong>
     Running: ~{{ usd(s.hourlyRunningUsd) }}/hr (GPU {{ usd(s.gpuHourlyUsd) }} + machine {{ usd(s.vmHourlyUsd) }}).
-    Stopped: you pay only the {{ s.diskGb }} GB disk, ~{{ usd(s.monthlyStoppedUsd) }}/month (~{{ inr(s.monthlyStoppedUsd * s.usdToInr) }}).
-    Deleting the VM stops all charges.
+    @if (ephemeral()) {
+      Nothing exists while idle: {{ usd(s.idleMonthlyUsd) }}. Each use creates a fresh VM (about 1–3 min) and deletes it, disk included, when done.
+      The {{ s.diskGb }} GB disk adds about {{ usd(s.monthlyStoppedUsd / 730) }}/hr while the VM exists.
+      @if (s.maxSessionHours > 0) { Google itself deletes the VM after {{ s.maxSessionHours }} hours, even if this server is off. }
+    } @else {
+      Stopped: you pay only the {{ s.diskGb }} GB disk, ~{{ usd(s.monthlyStoppedUsd) }}/month (~{{ inr(s.monthlyStoppedUsd * s.usdToInr) }}).
+      Deleting the VM stops all charges.
+    }
     <br />
     Google's monthly price for this machine assumes a sustained-use discount that only applies to heavy, near 24/7 use;
     switched on and off like here, it is billed at the hourly rate above.
@@ -162,12 +217,12 @@
 
   <!-- Auto-stop -->
   <section class="card cg-card">
-    <h3 class="cg-h">Auto-stop</h3>
+    <h3 class="cg-h">{{ ephemeral() ? 'Auto-delete' : 'Auto-stop' }}</h3>
     <div class="cg-settings">
       <label class="cg-toggle">
         <input type="checkbox" [checked]="s.autoStopEnabled" [disabled]="busy() !== null"
                (change)="toggleAutoStop($any($event.target).checked)" />
-        Stop the machine when it has been idle for
+        {{ ephemeral() ? 'Delete the VM' : 'Stop the machine' }} when it has been idle for
       </label>
       <input #idle class="cg-num" type="number" min="5" max="240" step="1" aria-label="Idle minutes before stopping"
              [value]="idleDraft() ?? s.idleStopMinutes" (input)="setIdleDraft(idle.value)" (keydown.enter)="saveIdle()" />
@@ -178,8 +233,12 @@
       </button>
     </div>
     <p class="muted cg-note">
-      Safety net: whatever is set here, a session nothing is using is stopped after {{ s.maxSessionHours }} hours.
-      Machines started from the Google console are detected and stopped the same way.
+      Safety net: whatever is set here, a session nothing is using is {{ ephemeral() ? 'deleted' : 'stopped' }} after {{ s.maxSessionHours }} hours.
+      @if (ephemeral()) {
+        A VM found stopped is deleted at once. Only the VM named {{ s.instanceName }} with the <code>managed-by=animstudio</code> label is ever deleted.
+      } @else {
+        Machines started from the Google console are detected and stopped the same way.
+      }
     </p>
   </section>
 
@@ -192,7 +251,7 @@
       <div class="cg-table-wrap">
         <table class="cg-table">
           <thead>
-            <tr><th>Started</th><th>Started by</th><th>Stopped by</th><th>Ran</th><th>Est. cost</th></tr>
+            <tr><th>Started</th><th>Started by</th><th>{{ ephemeral() ? 'Ended by' : 'Stopped by' }}</th><th>Zone</th><th>Outcome</th><th>Ran</th><th>Est. cost</th></tr>
           </thead>
           <tbody>
             @for (x of s.recentSessions; track x.id) {
@@ -200,6 +259,8 @@
                 <td><time [attr.datetime]="x.startedAt" [title]="whenLong(x.startedAt)">{{ when(x.startedAt) }}</time></td>
                 <td>{{ actor(x.startedBy) }}@if (x.reason) { <span class="muted"> · {{ x.reason }}</span> }</td>
                 <td>{{ actor(x.stoppedBy) }}</td>
+                <td>{{ x.zone ?? '–' }}</td>
+                <td>{{ outcome(x) || '–' }}@if (x.zonesTried > 0) { <span class="muted"> · {{ x.zonesTried }} zone{{ x.zonesTried === 1 ? '' : 's' }} tried</span> }</td>
                 <td>{{ minutes(sessionMinutes(x)) }}</td>
                 <td>~{{ usd(x.stoppedAt ? x.estimatedUsd : sessionMinutes(x) / 60 * s.hourlyRunningUsd) }}</td>
               </tr>

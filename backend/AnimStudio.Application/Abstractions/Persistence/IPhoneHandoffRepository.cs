@@ -10,6 +10,35 @@ public interface IPhoneHandoffRepository
     /// <summary>The user's handoffs, newest first; <paramref name="jobId"/> only narrows.</summary>
     Task<IReadOnlyList<PhoneHandoff>> ListByUserAsync(string userId, string? jobId, int limit, CancellationToken ct);
 
+    /// <summary>In-flight Drive handoffs (Sending or WaitingForRender) for this user.</summary>
+    async Task<IReadOnlyList<PhoneHandoff>> ListActiveByUserAsync(string userId, CancellationToken ct) =>
+        [.. (await ListByUserAsync(userId, null, 200, ct).ConfigureAwait(false))
+            .Where(h => h.State is PhoneHandoffState.Sending or PhoneHandoffState.WaitingForRender)];
+
+    /// <summary>Lightweight projection omitting large YouTube description/tags metadata for overview &amp; library listings.</summary>
+    async Task<IReadOnlyList<PhoneHandoff>> ListSummariesByUserAsync(
+        string userId, int limit, bool excludeCancelled, CancellationToken ct)
+    {
+        var list = await ListByUserAsync(userId, null, limit, ct).ConfigureAwait(false);
+        return excludeCancelled ? [.. list.Where(h => h.State != PhoneHandoffState.Cancelled)] : list;
+    }
+
+    /// <summary>Minimal projection (JobId, CreatedAt, DriveMissing, State) for the Shorts shell attention badge.</summary>
+    Task<IReadOnlyList<PhoneHandoff>> ListAttentionSummariesAsync(string userId, int limit, CancellationToken ct) =>
+        ListSummariesByUserAsync(userId, limit, excludeCancelled: true, ct);
+
+    /// <summary>Overview-scoped projection omitting fields unused by the Shorts Studio board.</summary>
+    Task<IReadOnlyList<PhoneHandoff>> ListOverviewSummariesAsync(string userId, int limit, CancellationToken ct) =>
+        ListSummariesByUserAsync(userId, limit, excludeCancelled: true, ct);
+
+    /// <summary>Library-scoped projection containing only fields read by filtering, counts, and row mapping.</summary>
+    Task<IReadOnlyList<PhoneHandoff>> ListLibrarySummariesAsync(string userId, int limit, CancellationToken ct) =>
+        ListSummariesByUserAsync(userId, limit, excludeCancelled: false, ct);
+
+    /// <summary>Minimal projection for Drive library deduplication and import-drive linking.</summary>
+    Task<IReadOnlyList<PhoneHandoff>> ListImportLookupAsync(string userId, int limit, CancellationToken ct) =>
+        ListSummariesByUserAsync(userId, limit, excludeCancelled: false, ct);
+
     /// <summary>Every user's handoffs in one state, oldest first - for the background matcher.</summary>
     Task<IReadOnlyList<PhoneHandoff>> ListByStateAsync(PhoneHandoffState state, int limit, CancellationToken ct);
 

@@ -14,7 +14,8 @@ namespace AnimStudio.Infrastructure.CloudGpu;
 /// <summary>One finished or running session, for the page.</summary>
 public sealed record CloudGpuSessionView(
     string Id, DateTime StartedAt, DateTime? StoppedAt, string StartedBy, string? StoppedBy,
-    string? Reason, long RunSeconds, double EstimatedUsd);
+    string? Reason, long RunSeconds, double EstimatedUsd,
+    string? Zone = null, string? Outcome = null, int ZonesTried = 0);
 
 /// <summary>Everything the Cloud GPU page shows. All money is an estimate from the configured rates.</summary>
 public sealed record CloudGpuStatus(
@@ -52,7 +53,13 @@ public sealed record CloudGpuStatus(
     DateTime? CheckedAt,
     IReadOnlyList<CloudGpuSessionView> RecentSessions,
     string ConsoleUrl,
-    string BillingUrl);
+    string BillingUrl,
+    string Lifecycle,
+    string? VmZone,
+    double IdleMonthlyUsd,
+    CloudGpuProvisioningView Provisioning,
+    int CandidateZoneCount,
+    int ProvisionWaitMinutes);
 
 /// <summary>
 /// Held by work that needs the GPU machine. While any lease is held the machine is never
@@ -137,7 +144,10 @@ public sealed partial class CloudGpuManager(
         _leases[lease.Id] = lease;
         try
         {
-            await EnsureRunningAsync(label, ct).ConfigureAwait(false);
+            if (options.CurrentValue.IsEphemeral)
+                await EnsureEphemeralRunningAsync(label, ct).ConfigureAwait(false);
+            else
+                await EnsureRunningAsync(label, ct).ConfigureAwait(false);
             return lease;
         }
         catch
@@ -151,6 +161,12 @@ public sealed partial class CloudGpuManager(
     public async Task<ComputeInstanceInfo> StartAsync(string userId, CancellationToken ct)
     {
         EnsureEnabled();
+        if (options.CurrentValue.IsEphemeral)
+        {
+            await BeginEphemeralStartAsync(userId, ct).ConfigureAwait(false);
+            lock (_sync) return _lastSeen ?? ComputeInstanceInfo.NotFound;
+        }
+
         string? operation;
         await using (var scope = scopes.CreateAsyncScope())
         {
@@ -186,6 +202,12 @@ public sealed partial class CloudGpuManager(
             throw new CloudGpuException("cloud-gpu-in-use",
                 $"GPU work is using the machine right now ({ActiveLeases} running). Stop anyway only if you're sure.");
 
+        if (options.CurrentValue.IsEphemeral)
+        {
+            await DeleteEphemeralAsync(userId, ct).ConfigureAwait(false);
+            return;
+        }
+
         await using var scope = scopes.CreateAsyncScope();
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -213,8 +235,16 @@ public sealed partial class CloudGpuManager(
                 await _gate.WaitAsync(ct).ConfigureAwait(false);
                 try
                 {
-                    var info = await ReadVmAsync(sp, ct).ConfigureAwait(false);
-                    await ReconcileAsync(sp, info, ct).ConfigureAwait(false);
+                    if (o.IsEphemeral)
+                    {
+                        var (info, zone) = await ReadEphemeralVmAsync(sp, ct).ConfigureAwait(false);
+                        await ReconcileEphemeralAsync(sp, info, zone, ct).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        var info = await ReadVmAsync(sp, ct).ConfigureAwait(false);
+                        await ReconcileAsync(sp, info, ct).ConfigureAwait(false);
+                    }
                 }
                 finally
                 {
@@ -233,18 +263,25 @@ public sealed partial class CloudGpuManager(
         var recent = await repo.ListRecentSessionsAsync(RecentSessions, ct).ConfigureAwait(false);
         DateTime? diskCreatedAt;
         lock (_sync) diskCreatedAt = _lastSeen?.CreationTimestamp;
-        var month = CloudGpuPolicy.MonthToDate(
+        var month = CloudGpuPolicy.MonthToDateFor(
             await repo.ListSessionsSinceAsync(CloudGpuPolicy.MonthStart(now), ct).ConfigureAwait(false), o, now, diskCreatedAt);
 
         ComputeInstanceInfo? seen;
         DateTime? seenAt;
         string? lastError;
+        string? liveZone;
+        CloudGpuProvisioningView provisioning;
         lock (_sync)
         {
             seen = _lastSeen;
             seenAt = _lastSeenAt;
             lastError = _lastError;
+            liveZone = _liveZone;
+            provisioning = ProvisioningView();
         }
+        var vmZone = o.IsEphemeral
+            ? liveZone ?? seen?.Zone ?? (CloudGpuOptions.IsValidZone(open?.Zone) ? open!.Zone : null)
+            : o.Zone;
 
         var vmStatus = o.Enabled && connection.Connected ? seen?.Status ?? "UNKNOWN" : "UNKNOWN";
         var decision = CloudGpuPolicy.Evaluate(Input(vmStatus, open, o, now));
@@ -288,7 +325,13 @@ public sealed partial class CloudGpuManager(
             seenAt,
             [.. recent.Select(View)],
             "https://console.cloud.google.com/compute/instances?project=" + Uri.EscapeDataString(project),
-            "https://console.cloud.google.com/billing?project=" + Uri.EscapeDataString(project));
+            "https://console.cloud.google.com/billing?project=" + Uri.EscapeDataString(project),
+            o.IsEphemeral ? CloudGpuOptions.EphemeralLifecycle : CloudGpuOptions.PersistentLifecycle,
+            vmZone,
+            Math.Round(CloudGpuPolicy.IdleMonthlyUsd(o), 4),
+            provisioning,
+            o.EffectiveCandidateZones.Count,
+            o.EffectiveProvisionWaitMinutes);
     }
 
     // ------------------------------------------------------------------ background loop
@@ -322,6 +365,12 @@ public sealed partial class CloudGpuManager(
             var sp = scope.ServiceProvider;
             var connection = await sp.GetRequiredService<CloudGpuConnectionStore>().GetStatusAsync(ct).ConfigureAwait(false);
             if (!connection.Connected || connection.NeedsReconnect) return;
+
+            if (o.IsEphemeral)
+            {
+                await SweepEphemeralAsync(sp, o, ct).ConfigureAwait(false);
+                return;
+            }
 
             await _gate.WaitAsync(ct).ConfigureAwait(false);
             try
@@ -535,14 +584,15 @@ public sealed partial class CloudGpuManager(
         return open;
     }
 
-    private async Task CloseOpenSessionAsync(IServiceProvider sp, string actor, string? userId, CancellationToken ct)
+    private async Task CloseOpenSessionAsync(IServiceProvider sp, string actor, string? userId, CancellationToken ct, string? outcome = null)
     {
         var repo = sp.GetRequiredService<ICloudGpuRepository>();
         if (await repo.GetOpenSessionAsync(ct).ConfigureAwait(false) is { } open)
-            await CloseAsync(repo, open, actor, userId, ct).ConfigureAwait(false);
+            await CloseAsync(repo, open, actor, userId, ct, outcome: outcome).ConfigureAwait(false);
     }
 
-    private async Task CloseAsync(ICloudGpuRepository repo, CloudGpuSession session, string actor, string? userId, CancellationToken ct, DateTime? at = null)
+    private async Task CloseAsync(ICloudGpuRepository repo, CloudGpuSession session, string actor, string? userId, CancellationToken ct,
+        DateTime? at = null, string? outcome = null)
     {
         var stoppedAt = at ?? Now();
         if (stoppedAt < session.StartedAt) stoppedAt = session.StartedAt;
@@ -550,7 +600,8 @@ public sealed partial class CloudGpuManager(
         session.StoppedBy = actor;
         session.StoppedByUserId = userId;
         session.RunSeconds = (long)(stoppedAt - session.StartedAt).TotalSeconds;
-        session.EstimatedUsd = Math.Round(CloudGpuPolicy.ComputeUsd(session.RunSeconds, options.CurrentValue), 4);
+        session.EstimatedUsd = Math.Round(CloudGpuPolicy.SessionUsd(session.RunSeconds, options.CurrentValue), 4);
+        if (outcome is not null) session.Outcome = outcome;
         await repo.UpsertSessionAsync(session, ct).ConfigureAwait(false);
     }
 
@@ -568,9 +619,15 @@ public sealed partial class CloudGpuManager(
     }
 
     /// <summary>One Compute call with a fresh token; a 401 drops the cached token and retries once.</summary>
-    private async Task<T> CallAsync<T>(IServiceProvider sp, Func<string, ComputeTarget, Task<T>> call, CancellationToken ct)
+    private async Task<T> CallAsync<T>(IServiceProvider sp, Func<string, ComputeTarget, Task<T>> call, CancellationToken ct, string? zone = null)
     {
         var target = ComputeTarget.From(options.CurrentValue);
+        if (zone is not null)
+        {
+            if (!CloudGpuOptions.IsValidZone(zone))
+                throw new CloudGpuException("cloud-gpu-config-invalid", "The Cloud GPU zone is not valid.");
+            target = target with { Zone = zone };
+        }
         var store = sp.GetRequiredService<CloudGpuConnectionStore>();
         var token = await store.GetAccessTokenAsync(ct).ConfigureAwait(false);
         try
@@ -634,7 +691,8 @@ public sealed partial class CloudGpuManager(
     private DateTime Now() => clock.GetUtcNow().UtcDateTime;
 
     private static CloudGpuSessionView View(CloudGpuSession s) =>
-        new(s.Id, s.StartedAt, s.StoppedAt, s.StartedBy, s.StoppedBy, s.Reason, s.RunSeconds, s.EstimatedUsd);
+        new(s.Id, s.StartedAt, s.StoppedAt, s.StartedBy, s.StoppedBy, s.Reason, s.RunSeconds, s.EstimatedUsd,
+            CloudGpuOptions.IsValidZone(s.Zone) ? s.Zone : null, s.Outcome, s.ZonesTried);
 
     private static string? SafeReason(string? reason)
     {

@@ -18,8 +18,21 @@ public enum ProceduralRenderEngine
 {
     Auto = 0,
     WebGl3D = 1,
-    CpuFast = 2
+    CpuFast = 2,
+    Godot3D = 3,
+    Unity3D = 4
 }
+
+public sealed record EngineCapabilityInfo(
+    ProceduralRenderEngine Engine,
+    string Id,
+    string Name,
+    string Badge,
+    string Description,
+    bool IsAvailable,
+    string? ExecutablePath,
+    string? UnavailableReason,
+    string? SetupHint);
 
 public enum ProceduralVfxStyle
 {
@@ -197,7 +210,8 @@ public sealed record ProceduralVideoResult(
     string? StorageKey,
     byte[]? InlineMp4Bytes,
     string Summary,
-    string? SpeechWarning = null);
+    string? SpeechWarning = null,
+    string? EngineUsed = null);
 
 /// <summary>
 /// Pure planning utilities for the procedural 2D/3D animation generator: infers visual themes from

@@ -21,6 +21,7 @@ public sealed class AnimateController(
     IImageAnimationRenderer renderer,
     IProceduralVideoGenerator proceduralGenerator,
     IRenderCapabilities capabilities,
+    I3DEngineCapabilitiesProvider engineCapabilities,
     IAiExecutor ai,
     IPromptLibrary prompts,
     IStudioAccessEvaluator access,
@@ -46,7 +47,12 @@ public sealed class AnimateController(
             ImageAnimation.Formats,
             ProceduralVideoPlanner.Presets,
             ProceduralVideoRequest.MinSeconds,
-            ProceduralVideoRequest.MaxSeconds)));
+            ProceduralVideoRequest.MaxSeconds,
+            engineCapabilities.DescribeEngines())));
+
+    [HttpGet("engines")]
+    public ActionResult<ApiResponse<IReadOnlyList<EngineCapabilityInfo>>> Engines() =>
+        Ok(ApiResponse<IReadOnlyList<EngineCapabilityInfo>>.Ok(engineCapabilities.DescribeEngines()));
 
     /// <summary>Turns "slowly zoom into her face, warm sunset look" into settings the page shows and can adjust.</summary>
     [HttpPost("plan")]
@@ -238,6 +244,8 @@ public sealed class AnimateController(
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.CacheControl = "no-store";
         Response.Headers["X-Procedural-Theme"] = result.ThemeDisplayName;
+        if (!string.IsNullOrWhiteSpace(result.EngineUsed))
+            Response.Headers["X-Procedural-Engine"] = result.EngineUsed;
         if (!string.IsNullOrWhiteSpace(result.RenderJobId))
             Response.Headers["X-Render-Job-Id"] = result.RenderJobId;
 
@@ -310,7 +318,9 @@ public sealed class AnimateController(
             result.SizeBytes,
             jobId is null ? null : $"/api/render-jobs/{jobId}/preview",
             jobId is null ? null : $"/api/render-jobs/{jobId}/download",
-            result.Summary);
+            result.Summary,
+            result.EngineUsed,
+            result.SpeechWarning);
 
         return Ok(ApiResponse<ProceduralVideoResponse>.Ok(payload));
     }
@@ -342,6 +352,16 @@ public sealed class AnimateController(
         DurationSeconds = seconds,
         IncludeCaptions = request?.IncludeCaptions ?? true,
         IncludeAmbientAudio = request?.IncludeAmbientAudio ?? true,
+        IncludeSpeech = request?.IncludeSpeech ?? true,
+        SpeechProviderId = string.IsNullOrWhiteSpace(request?.SpeechProviderId) ? null : request.SpeechProviderId.Trim(),
+        SpeakerAVoiceId = string.IsNullOrWhiteSpace(request?.SpeakerAVoiceId) ? null : request.SpeakerAVoiceId.Trim(),
+        SpeakerBVoiceId = string.IsNullOrWhiteSpace(request?.SpeakerBVoiceId) ? null : request.SpeakerBVoiceId.Trim(),
+        VoiceProfileId = string.IsNullOrWhiteSpace(request?.VoiceProfileId) ? null : request.VoiceProfileId.Trim(),
+        EnableCharacterDialogue = request?.EnableCharacterDialogue ?? false,
+        SpeakerAName = string.IsNullOrWhiteSpace(request?.SpeakerAName) ? null : request.SpeakerAName.Trim(),
+        SpeakerBName = string.IsNullOrWhiteSpace(request?.SpeakerBName) ? null : request.SpeakerBName.Trim(),
+        EnableComedySfx = request?.EnableComedySfx ?? false,
+        FollowScriptExactly = request?.FollowScriptExactly ?? false,
         Language = string.IsNullOrWhiteSpace(request?.Language) ? "hi" : request.Language.Trim(),
         FooterLabel = request?.FooterLabel,
         ProjectId = request?.ProjectId,

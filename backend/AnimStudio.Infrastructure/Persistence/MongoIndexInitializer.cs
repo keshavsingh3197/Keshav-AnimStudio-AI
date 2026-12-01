@@ -12,6 +12,7 @@ using AnimStudio.Domain.Voices;
 using KeshavSingh.Mongo.NoSql;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MongoDB.Bson;
 using MongoDB.Driver;
 
 namespace AnimStudio.Infrastructure.Persistence;
@@ -35,7 +36,8 @@ public sealed class MongoIndexInitializer(
                     .Ascending(p => p.UserId)
                     .Descending(p => p.UpdatedAt)), cancellationToken: ct).ConfigureAwait(false);
 
-            // The claim query filters on status + lease and sorts by age.
+            // The claim query filters on status + lease and sorts by age; Shorts/library list across
+            // a user's projects newest first or filter active renders.
             var jobs = mongo.GetCollection<RenderJob>(MongoCollections.RenderJobs);
             await jobs.Indexes.CreateManyAsync(
             [
@@ -45,7 +47,55 @@ public sealed class MongoIndexInitializer(
                     .Ascending(j => j.CreatedAt)),
                 new CreateIndexModel<RenderJob>(Builders<RenderJob>.IndexKeys
                     .Ascending(j => j.ProjectId)
-                    .Descending(j => j.CreatedAt))
+                    .Descending(j => j.CreatedAt)),
+                new CreateIndexModel<RenderJob>(Builders<RenderJob>.IndexKeys
+                    .Ascending(j => j.ProjectId)
+                    .Ascending(j => j.Status)
+                    .Descending(j => j.CreatedAt)),
+                new CreateIndexModel<RenderJob>(Builders<RenderJob>.IndexKeys
+                    .Ascending(j => j.UserId)
+                    .Descending(j => j.CreatedAt)),
+                new CreateIndexModel<RenderJob>(Builders<RenderJob>.IndexKeys
+                    .Ascending(j => j.UserId)
+                    .Ascending(j => j.Status)
+                    .Descending(j => j.CreatedAt)),
+                new CreateIndexModel<RenderJob>(Builders<RenderJob>.IndexKeys
+                    .Ascending(j => j.UserId)
+                    .Ascending(j => j.TopicId)
+                    .Descending(j => j.CreatedAt)),
+                new CreateIndexModel<RenderJob>(
+                    Builders<RenderJob>.IndexKeys
+                        .Ascending(j => j.UserId)
+                        .Descending(j => j.CreatedAt),
+                    new CreateIndexOptions<RenderJob>
+                    {
+                        Name = "userId_topic_createdAt_partial",
+                        PartialFilterExpression = Builders<RenderJob>.Filter.Gt(j => j.TopicId, string.Empty),
+                    }),
+                new CreateIndexModel<RenderJob>(
+                    Builders<RenderJob>.IndexKeys
+                        .Ascending(j => j.UserId)
+                        .Descending(j => j.CreatedAt),
+                    new CreateIndexOptions<RenderJob>
+                    {
+                        Name = "userId_batch_createdAt_partial",
+                        PartialFilterExpression = Builders<RenderJob>.Filter.Type(j => j.Batch!, BsonType.Document),
+                    })
+            ], ct).ConfigureAwait(false);
+
+            // Assets are listed per project newest first (stock pools & media library) and
+            // filtered by usability/kind when counting Shorts stock pools across projects.
+            var assets = mongo.GetCollection<AnimStudio.Domain.Assets.Asset>(MongoCollections.Assets);
+            await assets.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<AnimStudio.Domain.Assets.Asset>(Builders<AnimStudio.Domain.Assets.Asset>.IndexKeys
+                    .Ascending(a => a.ProjectId)
+                    .Descending(a => a.CreatedAt)),
+                new CreateIndexModel<AnimStudio.Domain.Assets.Asset>(Builders<AnimStudio.Domain.Assets.Asset>.IndexKeys
+                    .Ascending(a => a.ProjectId)
+                    .Ascending(a => a.UsageScope)
+                    .Ascending(a => a.ReviewStatus)
+                    .Ascending(a => a.Kind))
             ], ct).ConfigureAwait(false);
 
             // Scenes are always listed by project in order.
@@ -106,6 +156,8 @@ public sealed class MongoIndexInitializer(
             await publications.Indexes.CreateManyAsync(
             [
                 new CreateIndexModel<YouTubePublication>(Builders<YouTubePublication>.IndexKeys
+                    .Ascending(p => p.UserId).Descending(p => p.PublishedAt)),
+                new CreateIndexModel<YouTubePublication>(Builders<YouTubePublication>.IndexKeys
                     .Ascending(p => p.UserId).Ascending(p => p.ProjectId).Descending(p => p.PublishedAt)),
                 new CreateIndexModel<YouTubePublication>(Builders<YouTubePublication>.IndexKeys
                     .Ascending(p => p.UserId).Ascending(p => p.VideoId)),
@@ -113,11 +165,15 @@ public sealed class MongoIndexInitializer(
                     .Ascending(p => p.LastCheckedAt).Descending(p => p.PublishedAt)),
             ], ct).ConfigureAwait(false);
 
-            // Phone handoffs are listed per owner (and render) newest first; the matcher looks
+            // Phone handoffs are listed per owner (and optionally render) newest first; the matcher looks
             // for every one still waiting, oldest first.
             var handoffs = mongo.GetCollection<PhoneHandoff>(MongoCollections.PhoneHandoffs);
             await handoffs.Indexes.CreateManyAsync(
             [
+                new CreateIndexModel<PhoneHandoff>(Builders<PhoneHandoff>.IndexKeys
+                    .Ascending(h => h.UserId).Descending(h => h.CreatedAt)),
+                new CreateIndexModel<PhoneHandoff>(Builders<PhoneHandoff>.IndexKeys
+                    .Ascending(h => h.UserId).Ascending(h => h.State).Descending(h => h.CreatedAt)),
                 new CreateIndexModel<PhoneHandoff>(Builders<PhoneHandoff>.IndexKeys
                     .Ascending(h => h.UserId).Ascending(h => h.JobId).Descending(h => h.CreatedAt)),
                 new CreateIndexModel<PhoneHandoff>(Builders<PhoneHandoff>.IndexKeys

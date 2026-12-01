@@ -8,6 +8,9 @@ using AnimStudio.Domain.Scripts;
 
 namespace AnimStudio.Application.Abstractions.Persistence;
 
+/// <summary>Minimal project header (id + display name), omitting bulky thumbnails, settings, and draft blobs.</summary>
+public sealed record ProjectSummary(string Id, string Name);
+
 public interface IProjectRepository
 {
     Task<Project?> GetAsync(string id, CancellationToken ct);
@@ -16,6 +19,10 @@ public interface IProjectRepository
     /// <summary>Lists project IDs ordered newest-first without downloading large draft blobs.</summary>
     async Task<IReadOnlyList<string>> ListIdsByUserAsync(string userId, int limit, CancellationToken ct) =>
         (await ListAsync(userId, ct).ConfigureAwait(false)).Take(limit).Select(p => p.Id).ToList();
+
+    /// <summary>Lists project IDs and display names newest-first without downloading thumbnails, settings, or drafts.</summary>
+    async Task<IReadOnlyList<ProjectSummary>> ListSummariesByUserAsync(string userId, CancellationToken ct) =>
+        [.. (await ListAsync(userId, ct).ConfigureAwait(false)).Select(p => new ProjectSummary(p.Id, p.Name))];
 
     /// <summary>Every user's projects. Administration only - e.g. counting what uses a brand channel.</summary>
     Task<IReadOnlyList<Project>> ListAllAsync(CancellationToken ct);
@@ -72,6 +79,11 @@ public interface IAssetRepository
     Task<Asset?> GetAsync(string id, CancellationToken ct);
     Task<IReadOnlyList<Asset>> ListByProjectAsync(string projectId, CancellationToken ct);
     Task<IReadOnlyList<Asset>> ListByProjectsAsync(IEnumerable<string> projectIds, CancellationToken ct);
+
+    /// <summary>Loads usable image/video source headers for Shorts pool counting.</summary>
+    Task<IReadOnlyList<Asset>> ListShortSourcesByProjectsAsync(IEnumerable<string> projectIds, CancellationToken ct) =>
+        ListByProjectsAsync(projectIds, ct);
+
     Task<IReadOnlyList<Asset>> GetManyAsync(IEnumerable<string> ids, CancellationToken ct);
     Task InsertAsync(Asset asset, CancellationToken ct);
     Task ReplaceAsync(Asset asset, CancellationToken ct);
@@ -103,6 +115,83 @@ public interface IRenderJobRepository
 {
     Task<RenderJob?> GetAsync(string id, CancellationToken ct);
     Task<IReadOnlyList<RenderJob>> ListByProjectAsync(string projectId, CancellationToken ct);
+
+    /// <summary>Loads recent render jobs across multiple projects in a single batched read.</summary>
+    async Task<IReadOnlyList<RenderJob>> ListByProjectsAsync(
+        IEnumerable<string> projectIds, int limit, CancellationToken ct)
+    {
+        var list = new List<RenderJob>();
+        foreach (var projectId in projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal))
+        {
+            list.AddRange(await ListByProjectAsync(projectId, ct).ConfigureAwait(false));
+        }
+        return [.. list.OrderByDescending(j => j.CreatedAt).Take(Math.Clamp(limit, 1, 5000))];
+    }
+
+    /// <summary>Loads recent render job metadata for library views, omitting bulky clip/timeline blobs when supported.</summary>
+    Task<IReadOnlyList<RenderJob>> ListLibraryMetadataByProjectsAsync(
+        IEnumerable<string> projectIds, int limit, CancellationToken ct) =>
+        ListByProjectsAsync(projectIds, limit, ct);
+
+    /// <summary>
+    /// Loads recent render jobs for the Shorts overview. MongoDB queries by user/project index
+    /// directly and omits bulky timelines; default falls back to <see cref="ListByProjectsAsync"/>.
+    /// </summary>
+    Task<IReadOnlyList<RenderJob>> ListRecentForOverviewAsync(
+        string userId, IEnumerable<string> projectIds, int limit, CancellationToken ct) =>
+        ListByProjectsAsync(projectIds, limit, ct);
+
+    /// <summary>
+    /// Lists distinct project IDs that have at least one batch Short render, so asset pool
+    /// reads can start in parallel with full job loading.
+    /// </summary>
+    Task<IReadOnlyList<string>> ListBatchProjectIdsAsync(
+        string userId, IEnumerable<string> fallbackProjectIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<string>>([.. fallbackProjectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal)]);
+
+    /// <summary>
+    /// Loads only the subset of render jobs relevant for actionable Shorts attention alerts
+    /// (failed jobs and optional weekly window; batch stock is excluded on lightweight badge polls).
+    /// </summary>
+    Task<IReadOnlyList<RenderJob>> ListAttentionJobsAsync(
+        string userId, IEnumerable<string> projectIds, DateTime? weeklyCutoffUtc, int limit, CancellationToken ct, bool includeBatches = false) =>
+        ListRecentForOverviewAsync(userId, projectIds, limit, ct);
+
+    /// <summary>Loads topic-tagged render jobs for the Shorts library so they can overlap with handoff loading.</summary>
+    Task<IReadOnlyList<RenderJob>> ListTopicJobsForLibraryAsync(
+        string userId, IEnumerable<string> projectIds, int limit, CancellationToken ct) =>
+        ListLibraryMetadataByProjectsAsync(projectIds, limit, ct);
+
+    /// <summary>Loads specific render jobs by ID for Drive library items not already covered by topic jobs.</summary>
+    async Task<IReadOnlyList<RenderJob>> ListByIdsForLibraryAsync(
+        string userId, IEnumerable<string> projectIds, IEnumerable<string> jobIds, CancellationToken ct)
+    {
+        var idSet = jobIds.Where(id => !string.IsNullOrWhiteSpace(id)).ToHashSet(StringComparer.Ordinal);
+        if (idSet.Count == 0) return [];
+        var all = await ListLibraryMetadataByProjectsAsync(projectIds, 4000, ct).ConfigureAwait(false);
+        return [.. all.Where(j => idSet.Contains(j.Id))];
+    }
+
+    /// <summary>
+    /// Loads only the render job metadata needed by the Shorts library: jobs already linked
+    /// from Drive handoffs plus topic-tagged jobs, omitting bulky clip/timeline blobs.
+    /// </summary>
+    Task<IReadOnlyList<RenderJob>> ListForLibraryAsync(
+        string userId, IEnumerable<string> projectIds, IEnumerable<string> handoffJobIds, int limit, CancellationToken ct) =>
+        ListLibraryMetadataByProjectsAsync(projectIds, limit, ct);
+
+    /// <summary>Loads only active (non-terminal) render jobs across the given projects.</summary>
+    async Task<IReadOnlyList<RenderJob>> ListActiveByProjectsAsync(
+        IEnumerable<string> projectIds, CancellationToken ct)
+    {
+        var list = new List<RenderJob>();
+        foreach (var projectId in projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal))
+        {
+            list.AddRange((await ListByProjectAsync(projectId, ct).ConfigureAwait(false)).Where(j => !j.IsTerminal));
+        }
+        return [.. list.OrderBy(j => j.CreatedAt)];
+    }
+
     Task InsertAsync(RenderJob job, CancellationToken ct);
 
     /// <summary>

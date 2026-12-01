@@ -1,5 +1,6 @@
 using AnimStudio.Api.Common;
 using AnimStudio.Api.Security;
+using AnimStudio.Application.Abstractions.Rendering;
 using AnimStudio.Application.Automation;
 using AnimStudio.Application.Rendering;
 using AnimStudio.Application.Security;
@@ -45,7 +46,9 @@ public sealed record GenerateAnimatedAutomationVideoRequest(
     AutomationNarrativeMode? NarrativeMode = null,
     List<string>? AttachedAssetIds = null,
     AutomationVisualEngine? VisualEngine = null,
-    string? VoiceProfileId = null);
+    string? VoiceProfileId = null,
+    ProceduralRenderEngine? RenderEngine = null,
+    string? SpeechProviderId = null);
 
 /// <summary>Body for removing a card's video from YouTube; <c>TargetChannelId</c> retargets the card (optional).</summary>
 public sealed record RemoveAutomationPostFromYouTubeRequest(
@@ -78,6 +81,7 @@ public sealed record GenerateAutomationThumbnailRequest(string? Prompt = null);
 [Route("api/automation")]
 public sealed class AutomationController(
     EcosystemAutomationService automation,
+    I3DEngineCapabilitiesProvider engineCapabilities,
     ICurrentUser currentUser) : ControllerBase
 {
     private ActionResult<ApiResponse<T>>? RequireAuthenticatedUser<T>()
@@ -85,6 +89,13 @@ public sealed class AutomationController(
         if (currentUser.IsAuthenticated) return null;
         const string msg = "Sign in to access ecosystem auto-post pipelines and YouTube publishing.";
         return StatusCode(403, ApiResponse<T>.Fail(msg, new ApiError("auth-required", msg)));
+    }
+
+    [HttpGet("engines")]
+    public ActionResult<ApiResponse<IReadOnlyList<EngineCapabilityInfo>>> GetRenderEngines()
+    {
+        if (RequireAuthenticatedUser<IReadOnlyList<EngineCapabilityInfo>>() is { } denied) return denied;
+        return Ok(ApiResponse<IReadOnlyList<EngineCapabilityInfo>>.Ok(engineCapabilities.DescribeEngines()));
     }
 
     [HttpGet("palettes")]
@@ -335,7 +346,9 @@ public sealed class AutomationController(
             request?.NarrativeMode,
             request?.AttachedAssetIds,
             request?.VisualEngine,
-            request?.VoiceProfileId)));
+            request?.VoiceProfileId,
+            request?.RenderEngine,
+            request?.SpeechProviderId)));
     }
 
     /// <summary>Saves the Enhanced 3D stage choices (background template, character spots, location, music, pacing).</summary>

@@ -372,19 +372,22 @@ public sealed partial class GoogleDriveConnectionStore(
     }
 
     /// <summary>A channel's own Drive if it has one, else the personal Drive in that channel's folder.</summary>
-    private static GoogleDriveStatus Describe(GoogleDriveConnection? own, ChannelRef? channel, GoogleDriveConnection? personal)
+    private GoogleDriveStatus Describe(GoogleDriveConnection? own, ChannelRef? channel, GoogleDriveConnection? personal)
     {
+        bool RequiresReconnect(GoogleDriveConnection? c) =>
+            c is not null && (c.RevokedAt is not null || string.IsNullOrEmpty(c.RefreshTokenCipher) || TryDecrypt(c, logFailure: false) is null);
+
         if (channel is null)
         {
             var p = own ?? personal;
             return p is null
                 ? new GoogleDriveStatus(false, null, null, GoogleDriveConnection.DefaultFolderName, null, false)
-                : new GoogleDriveStatus(true, p.AccountName, p.AccountEmail, p.FolderName, p.ConnectedAt, p.RevokedAt is not null);
+                : new GoogleDriveStatus(true, p.AccountName, p.AccountEmail, p.FolderName, p.ConnectedAt, RequiresReconnect(p));
         }
 
         if (own is not null)
             return new GoogleDriveStatus(true, own.AccountName, own.AccountEmail, own.FolderName, own.ConnectedAt,
-                own.RevokedAt is not null, channel.Id, channel.Title, OwnDrive: true);
+                RequiresReconnect(own), channel.Id, channel.Title, OwnDrive: true);
 
         var folder = personal?.ChannelFolders
             .FirstOrDefault(f => string.Equals(f.ChannelId, channel.Id, StringComparison.Ordinal))?.FolderName
@@ -392,21 +395,24 @@ public sealed partial class GoogleDriveConnectionStore(
         return personal is null
             ? new GoogleDriveStatus(false, null, null, folder, null, false, channel.Id, channel.Title)
             : new GoogleDriveStatus(true, personal.AccountName, personal.AccountEmail, folder, personal.ConnectedAt,
-                personal.RevokedAt is not null, channel.Id, channel.Title);
+                RequiresReconnect(personal), channel.Id, channel.Title);
     }
 
-    private string? TryDecrypt(GoogleDriveConnection stored)
+    private string? TryDecrypt(GoogleDriveConnection stored, bool logFailure = true)
     {
         try
         {
             return protector.Value.Decrypt(stored.RefreshTokenCipher);
         }
-        catch (CryptographicException ex)
+        catch (Exception ex) when (ex is CryptographicException or InvalidOperationException or FormatException)
         {
-            logger.LogError(ex,
-                "The saved Google Drive token for user {UserId} could not be decrypted. " +
-                "If Encryption:DataKey was rotated, add the previous key to Encryption:PreviousDataKeys, or reconnect Drive.",
-                stored.UserId);
+            if (logFailure)
+            {
+                logger.LogError(ex,
+                    "The saved Google Drive token for user {UserId} could not be decrypted. " +
+                    "If Encryption:DataKey was rotated, add the previous key to Encryption:PreviousDataKeys, or reconnect Drive.",
+                    stored.UserId);
+            }
             return null;
         }
     }

@@ -113,6 +113,13 @@ public static class WebSettingCatalog
         new("CloudGpu:DiskGb", "Cloud GPU", "Disk size (GB)", "For the cost estimate only.", WebSettingType.Number, true, 0, 10_000),
         new("CloudGpu:DiskMonthlyUsdPerGb", "Cloud GPU", "Disk rate (USD/GB/month)", "For the cost estimate only. The disk bills even while the machine is stopped.", WebSettingType.Number, true, 0, 5),
         new("CloudGpu:UsdToInr", "Cloud GPU", "USD to INR", "Exchange rate for the rupee estimate.", WebSettingType.Number, true, 1, 1000),
+        new("CloudGpu:Lifecycle", "Cloud GPU", "Machine lifecycle", "Ephemeral: Start creates the VM in the first zone with a free GPU and it is deleted, disk included, when done - $0 while idle. Persistent: start and stop one existing VM (its disk bills while stopped).", WebSettingType.Choice, true, Choices: ["Ephemeral", "Persistent"]),
+        new("CloudGpu:CandidateZones", "Cloud GPU", "Candidate zones (ephemeral)", "Comma-separated zones tried in order when creating the VM, like asia-southeast1-c,us-central1-a. Invalid entries are ignored.", WebSettingType.Text, true, MaxLength: 1200),
+        new("CloudGpu:MachineType", "Cloud GPU", "Machine type (ephemeral)", "Compute Engine machine type of the created VM, like n1-standard-4.", WebSettingType.Text, true, MaxLength: 63),
+        new("CloudGpu:GpuType", "Cloud GPU", "GPU type (ephemeral)", "Accelerator type of the created VM, like nvidia-tesla-t4.", WebSettingType.Text, true, MaxLength: 63),
+        new("CloudGpu:ImageFamily", "Cloud GPU", "Image family (ephemeral)", "Deep Learning VM image family (project deeplearning-platform-release) the VM boots from.", WebSettingType.Text, true, MaxLength: 63),
+        new("CloudGpu:BootDiskGb", "Cloud GPU", "Boot disk (GB, ephemeral)", "Size of the created VM's boot disk. The image needs at least 50 GB.", WebSettingType.Integer, true, 50, 500),
+        new("CloudGpu:ProvisionWaitMinutes", "Cloud GPU", "Wait for a free GPU (minutes)", "How long a start keeps retrying the candidate zones when all are full before giving up.", WebSettingType.Integer, true, 1, 120),
 
         // --- YouTube: read through IOptionsMonitor, so live.
         new("YouTube:CacheSeconds", "YouTube", "Audience numbers cache (s)", "How long subscriber and viewer counts are reused.", WebSettingType.Integer, true, 5, 600),

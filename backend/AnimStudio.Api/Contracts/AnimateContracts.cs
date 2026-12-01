@@ -43,7 +43,17 @@ public sealed record ProceduralVideoGenerationRequest(
     bool SaveAsRenderJob = true,
     ProceduralRenderEngine RenderEngine = ProceduralRenderEngine.Auto,
     ProceduralVfxStyle VfxStyle = ProceduralVfxStyle.Auto,
-    bool EnableDynamicCamera = true);
+    bool EnableDynamicCamera = true,
+    bool IncludeSpeech = true,
+    string? SpeechProviderId = null,
+    string? SpeakerAVoiceId = null,
+    string? SpeakerBVoiceId = null,
+    string? VoiceProfileId = null,
+    bool EnableCharacterDialogue = false,
+    string? SpeakerAName = null,
+    string? SpeakerBName = null,
+    bool EnableComedySfx = false,
+    bool FollowScriptExactly = false);
 
 public sealed record ProceduralVideoResponse(
     string? RenderJobId,
@@ -56,7 +66,9 @@ public sealed record ProceduralVideoResponse(
     long SizeBytes,
     string? PreviewUrl,
     string? DownloadUrl,
-    string Summary);
+    string Summary,
+    string? EngineUsed = null,
+    string? SpeechWarning = null);
 
 /// <summary>What this page can offer on this server, so it never offers a render that cannot run.</summary>
 public sealed record AnimateCapabilitiesResponse(
@@ -70,4 +82,5 @@ public sealed record AnimateCapabilitiesResponse(
     IReadOnlyList<string> Formats,
     IReadOnlyList<ProceduralThemePreset> ProceduralThemes,
     int ProceduralMinSeconds,
-    int ProceduralMaxSeconds);
+    int ProceduralMaxSeconds,
+    IReadOnlyList<EngineCapabilityInfo>? Engines = null);

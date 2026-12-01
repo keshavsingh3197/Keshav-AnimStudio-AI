@@ -50,6 +50,164 @@ public sealed class MongoPhoneHandoffRepository(MongoDbService mongo) : IPhoneHa
             .ToListAsync(ct).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<PhoneHandoff>> ListActiveByUserAsync(string userId, CancellationToken ct)
+    {
+        var b = Builders<PhoneHandoff>.Filter;
+        var filter = b.And(
+            b.Eq(h => h.UserId, userId),
+            b.In(h => h.State, [PhoneHandoffState.Sending, PhoneHandoffState.WaitingForRender]));
+        return await Collection.Find(filter)
+            .SortByDescending(h => h.CreatedAt)
+            .Limit(200)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<PhoneHandoff>> ListSummariesByUserAsync(
+        string userId, int limit, bool excludeCancelled, CancellationToken ct)
+    {
+        var b = Builders<PhoneHandoff>.Filter;
+        var filter = b.Eq(h => h.UserId, userId);
+        if (excludeCancelled)
+            filter &= b.Ne(h => h.State, PhoneHandoffState.Cancelled);
+
+        var clamped = Math.Clamp(limit, 1, 5000);
+        // Explicit whitelist avoids transferring unmodeled legacy BSON fields under IgnoreExtraElements.
+        var projection = Builders<PhoneHandoff>.Projection
+            .Include(h => h.Id)
+            .Include(h => h.UserId)
+            .Include(h => h.ProjectId)
+            .Include(h => h.JobId)
+            .Include(h => h.ChannelId)
+            .Include(h => h.ChannelTitle)
+            .Include(h => h.Title)
+            .Include(h => h.Privacy)
+            .Include(h => h.SaveOnly)
+            .Include(h => h.DriveChannelId)
+            .Include(h => h.DriveFolderName)
+            .Include(h => h.DriveSubfolders)
+            .Include(h => h.DriveFileId)
+            .Include(h => h.DriveMissing)
+            .Include(h => h.DriveFileName)
+            .Include(h => h.TopicId)
+            .Include(h => h.Topic)
+            .Include(h => h.UsedAt)
+            .Include(h => h.Archived)
+            .Include(h => h.BytesSent)
+            .Include(h => h.TotalBytes)
+            .Include(h => h.State)
+            .Include(h => h.ErrorCode)
+            .Include(h => h.Error)
+            .Include(h => h.Warning)
+            .Include(h => h.CreatedAt)
+            .Include(h => h.SentAt)
+            .Include(h => h.LastCheckedAt)
+            .Include(h => h.VideoId)
+            .Include(h => h.AppliedAt)
+            .Include(h => h.CommentId)
+            .Include(h => h.DurationSeconds)
+            .Include(h => h.Muted);
+
+        return await Collection.Find(filter, new FindOptions { BatchSize = clamped })
+            .Project<PhoneHandoff>(projection)
+            .SortByDescending(h => h.CreatedAt)
+            .Limit(clamped)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<PhoneHandoff>> ListAttentionSummariesAsync(string userId, int limit, CancellationToken ct)
+    {
+        var b = Builders<PhoneHandoff>.Filter;
+        var filter = b.And(
+            b.Eq(h => h.UserId, userId),
+            b.Ne(h => h.State, PhoneHandoffState.Cancelled));
+        var clamped = Math.Clamp(limit, 1, 5000);
+        return await Collection.Find(filter, new FindOptions { BatchSize = clamped })
+            .Project<PhoneHandoff>(Builders<PhoneHandoff>.Projection
+                .Include(h => h.Id)
+                .Include(h => h.JobId)
+                .Include(h => h.CreatedAt)
+                .Include(h => h.DriveMissing)
+                .Include(h => h.State))
+            .SortByDescending(h => h.CreatedAt)
+            .Limit(clamped)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<PhoneHandoff>> ListOverviewSummariesAsync(string userId, int limit, CancellationToken ct)
+    {
+        var b = Builders<PhoneHandoff>.Filter;
+        var filter = b.And(
+            b.Eq(h => h.UserId, userId),
+            b.Ne(h => h.State, PhoneHandoffState.Cancelled));
+        var clamped = Math.Clamp(limit, 1, 5000);
+        return await Collection.Find(filter, new FindOptions { BatchSize = clamped })
+            .Project<PhoneHandoff>(Builders<PhoneHandoff>.Projection
+                .Include(h => h.Id)
+                .Include(h => h.JobId)
+                .Include(h => h.CreatedAt)
+                .Include(h => h.State)
+                .Include(h => h.DriveMissing)
+                .Include(h => h.DriveFolderName)
+                .Include(h => h.DriveSubfolders)
+                .Include(h => h.DriveFileId)
+                .Include(h => h.Error)
+                .Include(h => h.Topic)
+                .Include(h => h.UsedAt)
+                .Include(h => h.Archived)
+                .Include(h => h.TopicId)
+                .Include(h => h.VideoId)
+                .Include(h => h.ChannelTitle)
+                .Include(h => h.Privacy))
+            .SortByDescending(h => h.CreatedAt)
+            .Limit(clamped)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<PhoneHandoff>> ListLibrarySummariesAsync(string userId, int limit, CancellationToken ct)
+    {
+        var clamped = Math.Clamp(limit, 1, 5000);
+        return await Collection.Find(Builders<PhoneHandoff>.Filter.Eq(h => h.UserId, userId), new FindOptions { BatchSize = clamped })
+            .Project<PhoneHandoff>(Builders<PhoneHandoff>.Projection
+                .Include(h => h.Id)
+                .Include(h => h.ProjectId)
+                .Include(h => h.JobId)
+                .Include(h => h.Title)
+                .Include(h => h.DriveFolderName)
+                .Include(h => h.DriveSubfolders)
+                .Include(h => h.DriveFileId)
+                .Include(h => h.DriveMissing)
+                .Include(h => h.DriveFileName)
+                .Include(h => h.TopicId)
+                .Include(h => h.Topic)
+                .Include(h => h.UsedAt)
+                .Include(h => h.Archived)
+                .Include(h => h.TotalBytes)
+                .Include(h => h.State)
+                .Include(h => h.ErrorCode)
+                .Include(h => h.CreatedAt)
+                .Include(h => h.DurationSeconds))
+            .SortByDescending(h => h.CreatedAt)
+            .Limit(clamped)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<PhoneHandoff>> ListImportLookupAsync(string userId, int limit, CancellationToken ct)
+    {
+        var clamped = Math.Clamp(limit, 1, 5000);
+        return await Collection.Find(Builders<PhoneHandoff>.Filter.Eq(h => h.UserId, userId), new FindOptions { BatchSize = clamped })
+            .Project<PhoneHandoff>(Builders<PhoneHandoff>.Projection
+                .Include(h => h.Id)
+                .Include(h => h.JobId)
+                .Include(h => h.Title)
+                .Include(h => h.State)
+                .Include(h => h.DriveFileId)
+                .Include(h => h.DriveFileName)
+                .Include(h => h.DriveMissing))
+            .SortByDescending(h => h.CreatedAt)
+            .Limit(clamped)
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
     public async Task<IReadOnlyList<PhoneHandoff>> ListByStateAsync(PhoneHandoffState state, int limit, CancellationToken ct) =>
         await Collection.Find(h => h.State == state)
             .SortBy(h => h.CreatedAt)

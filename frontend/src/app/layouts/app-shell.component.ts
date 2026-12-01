@@ -1358,9 +1358,9 @@ export class AppShellComponent {
       : `guest:${this.auth.guestId()}`;
   });
   readonly pageScopes = computed(() => [{ key: this.pageScope() }]);
-  /** Warnings and errors on the Shorts page - failed renders or copies, used-up stock, a missed weekly goal. */
-  readonly shortsAttention = signal(0);
   private readonly shorts = inject(ShortsService);
+  /** Warnings and errors on the Shorts page - failed renders or copies, used-up stock, a missed weekly goal. */
+  readonly shortsAttention = this.shorts.attentionCount;
   readonly year = new Date().getFullYear();
   private readonly _ecoInit = (() => {
     this.ecosystem.ensureLoaded();
@@ -1369,9 +1369,8 @@ export class AppShellComponent {
   private readonly banner = viewChild<ElementRef<HTMLElement>>('banner');
 
   private refreshShortsAttention() {
-    // A badge is a nicety: if the overview can't be read, there is simply no badge.
-    return this.shorts.overview(undefined, 'shorts', { silent: true }).subscribe({
-      next: (o) => this.shortsAttention.set(o.alerts.filter((a) => a.severity !== 'info').length),
+    // A badge is a nicety: if the count can't be read, there is simply no badge.
+    return this.shorts.attention().subscribe({
       error: () => undefined,
     });
   }
@@ -1474,10 +1473,12 @@ export class AppShellComponent {
       this.pageScope();
       untracked(() => {
         this.access.set(null);
-        this.shortsAttention.set(0);
-        let attention = this.refreshShortsAttention();
+        this.shorts.attentionCount.set(0);
+        // When opening /shorts directly, ShortsBoardComponent immediately loads full overview (which updates attentionCount).
+        const onShortsOverview = /^\/shorts(?:[/?]|$)/.test(this.router.url) && !this.router.url.startsWith('/shorts/library');
+        let attention: { unsubscribe(): void } | null = onShortsOverview ? null : this.refreshShortsAttention();
         const attentionTimer = setInterval(() => {
-          attention.unsubscribe();
+          attention?.unsubscribe();
           attention = this.refreshShortsAttention();
         }, SHORTS_ATTENTION_MS);
         const access = this.api.adminAccess().subscribe({
@@ -1486,7 +1487,7 @@ export class AppShellComponent {
         });
         onCleanup(() => {
           clearInterval(attentionTimer);
-          attention.unsubscribe();
+          attention?.unsubscribe();
           access.unsubscribe();
         });
       });

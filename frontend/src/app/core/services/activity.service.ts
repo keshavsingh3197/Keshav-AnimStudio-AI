@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, defer, tap } from 'rxjs';
+import { Observable, defer, finalize, tap } from 'rxjs';
 
 import { ApiFailure } from '../interceptors/api-error.interceptor';
 import { RenderJob, isTerminal } from '../models/api.models';
@@ -66,6 +66,7 @@ export class ActivityService {
   private readonly itemList = signal<ActivityItem[]>([]);
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private nextId = 1;
+  private activeInFlight = false;
 
   /** Newest first. */
   readonly items = this.itemList.asReadonly();
@@ -87,8 +88,10 @@ export class ActivityService {
    * following yet - after a refresh, or after a batch queued Drive copies of its own.
    */
   resumeServerWork(): void {
+    if (this.activeInFlight) return;
+    this.activeInFlight = true;
     // Quiet on failure, like the YouTube resume: an empty panel is better than a banner.
-    this.shorts.active().subscribe({
+    this.shorts.active().pipe(finalize(() => { this.activeInFlight = false; })).subscribe({
       next: ({ jobs, driveCopies }) => {
         for (const job of jobs) {
           const id = `job:${job.jobId}`;

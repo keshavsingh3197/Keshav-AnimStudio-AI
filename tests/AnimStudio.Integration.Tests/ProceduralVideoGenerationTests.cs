@@ -1133,6 +1133,67 @@ public sealed class ProceduralVideoGenerationTests : IAsyncLifetime
         }
     }
 
+    [FfmpegFact]
+    public async Task Godot3D_renders_playable_h264_aac_video_with_character_dialogue()
+    {
+        if (!GodotVideoFrameRenderer.IsAvailable())
+            return;
+
+        var store = new InMemoryObjectStore();
+        var service = new ProceduralVideoGeneratorService(
+            Options.Create(new FfmpegOptions
+            {
+                FfmpegPath = FfmpegLocator.FfmpegPath,
+                FfprobePath = FfmpegLocator.FfprobePath
+            }),
+            new FfmpegCapabilities
+            {
+                IsAvailable = true,
+                HasLibass = true,
+                HasLibx264 = true,
+                HasAac = true,
+                Major = FfmpegLocator.MajorVersion
+            },
+            new Workspaces(_root, store),
+            new AssSubtitleWriter(),
+            store,
+            new InMemoryRenderJobRepo(),
+            new InMemoryProjectRepo(),
+            TimeProvider.System,
+            NullLogger<ProceduralVideoGeneratorService>.Instance);
+
+        var result = await service.GenerateAsync("user-godot-test", new ProceduralVideoRequest
+        {
+            Title = "Godot 4 .NET 3D Cinema Test",
+            EventType = "FunnyComedy",
+            Language = "hi",
+            Script = "[पप्पू भैया]: (pointing) अरे राजू, आज Godot 4 .NET में मूवी बन रही है!\n[राजू]: (laughing) गजब लाइटिंग और 3D कैरेक्टर हैं भाई!",
+            Theme = ProceduralSceneTheme.ComedyStage3D,
+            RenderEngine = ProceduralRenderEngine.Godot3D,
+            EnableCharacterDialogue = true,
+            EnableComedySfx = true,
+            Format = "vertical",
+            Resolution = "720p",
+            DurationSeconds = 5,
+            Fps = 24,
+            IncludeCaptions = true,
+            IncludeSpeech = false,
+            IncludeAmbientAudio = true,
+            SaveAsRenderJob = false,
+            ReturnInlineBytes = true
+        }, CancellationToken.None);
+
+        Assert.NotNull(result.InlineMp4Bytes);
+        Assert.True(result.SizeBytes > 25_000);
+        Assert.Equal("godot-3d", result.EngineUsed);
+        Assert.Contains("engine=godot-3d", result.Summary);
+
+        var outPath = Path.Combine(_root, "godot-3d-test.mp4");
+        await File.WriteAllBytesAsync(outPath, result.InlineMp4Bytes!);
+        Assert.Equal("h264,720,1280", FfmpegLocator.Probe(
+            $"-v error -select_streams v:0 -show_entries stream=codec_name,width,height -of csv=p=0 \"{outPath}\""));
+    }
+
     private sealed class Workspaces(string root, IObjectStore store) : IRenderWorkspaceFactory
     {
         public Task<IRenderWorkspace> CreateAsync(string jobId, CancellationToken ct) =>

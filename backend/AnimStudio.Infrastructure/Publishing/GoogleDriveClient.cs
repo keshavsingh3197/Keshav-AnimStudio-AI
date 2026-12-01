@@ -522,16 +522,21 @@ public sealed partial class GoogleDriveClient : IDisposable
         throw await FailureAsync(response, "upload chunk", ct).ConfigureAwait(false);
     }
 
+    private static readonly TimeSpan MetadataRequestTimeout = TimeSpan.FromSeconds(25);
+
     private async Task<JsonDocument> SendJsonAsync(HttpMethod method, string url, object? body, string accessToken, string operation, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(method, url);
         if (body is not null) request.Content = JsonContent.Create(body);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        linked.CancelAfter(MetadataRequestTimeout);
+
         HttpResponseMessage response;
         try
         {
-            response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+            response = await _http.SendAsync(request, linked.Token).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
@@ -541,9 +546,9 @@ public sealed partial class GoogleDriveClient : IDisposable
 
         using (response)
         {
-            if (!response.IsSuccessStatusCode) throw await FailureAsync(response, operation, ct).ConfigureAwait(false);
-            await using var content = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            return await JsonDocument.ParseAsync(content, cancellationToken: ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) throw await FailureAsync(response, operation, linked.Token).ConfigureAwait(false);
+            await using var content = await response.Content.ReadAsStreamAsync(linked.Token).ConfigureAwait(false);
+            return await JsonDocument.ParseAsync(content, cancellationToken: linked.Token).ConfigureAwait(false);
         }
     }
 
