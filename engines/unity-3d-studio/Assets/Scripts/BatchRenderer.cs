@@ -68,14 +68,14 @@ namespace AnimStudio.UnityStudio
             if (job.hasCharacters && job.leftCharacter != null && job.rightCharacter != null)
             {
                 var spread = isVertical ? 1.15f : 1.55f;
-                rigs.Add(UnityCharacterRig.Build(root.transform, job.leftCharacter, leftColor, new Vector3(-spread, 0.13f, 0.18f), 158f));
-                rigs.Add(UnityCharacterRig.Build(root.transform, job.rightCharacter, rightColor, new Vector3(spread, 0.13f, 0.18f), -158f));
+                rigs.Add(UnityCharacterRig.Build(root.transform, job.leftCharacter, leftColor, new Vector3(-spread, 0.13f, 0.18f), 22f));
+                rigs.Add(UnityCharacterRig.Build(root.transform, job.rightCharacter, rightColor, new Vector3(spread, 0.13f, 0.18f), -22f));
                 if (job.supportingCast != null)
                 {
                     for (var i = 0; i < Mathf.Min(3, job.supportingCast.Count); i++)
                     {
                         var sx = (i - 1) * (isVertical ? 1.05f : 1.35f);
-                        rigs.Add(UnityCharacterRig.Build(root.transform, job.supportingCast[i], Color.Lerp(leftColor, rightColor, 0.5f), new Vector3(sx, 0.13f, -0.95f), 180f));
+                        rigs.Add(UnityCharacterRig.Build(root.transform, job.supportingCast[i], Color.Lerp(leftColor, rightColor, 0.5f), new Vector3(sx, 0.13f, -0.95f), 0f));
                     }
                 }
             }
@@ -83,6 +83,8 @@ namespace AnimStudio.UnityStudio
             var camGo = new GameObject("DirectorCamera");
             camGo.transform.SetParent(root.transform, false);
             var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = UnityStageBuilder.ParseHex(job.palette?.topBackdropHex, new Color(0.10f, 0.07f, 0.20f));
             cam.fieldOfView = isVertical ? 44f : 40f;
             cam.nearClipPlane = 0.05f;
             cam.farClipPlane = 150f;

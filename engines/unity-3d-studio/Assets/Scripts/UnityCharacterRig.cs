@@ -91,14 +91,14 @@ namespace AnimStudio.UnityStudio
             UnityStageBuilder.CreatePrimitive(rightLeg, PrimitiveType.Capsule, "Mesh", darkMat, new Vector3(0f, -0.34f, 0f), null, new Vector3(0.18f, 0.34f, 0.18f));
 
             var torsoScale = role.Equals("ChildDevotee", StringComparison.OrdinalIgnoreCase) ? 0.82f : 1.0f;
-            UnityStageBuilder.CreatePrimitive(bodyPivot, PrimitiveType.Capsule, "Torso", robeMat, new Vector3(0f, 0.42f, 0f), null, new Vector3(0.55f * torsoScale, 0.42f * torsoScale, 0.48f * torsoScale));
+            UnityStageBuilder.CreatePrimitive(bodyPivot, PrimitiveType.Capsule, "Torso", robeMat, new Vector3(0f, 0.37f, 0f), null, new Vector3(0.56f * torsoScale, 0.45f * torsoScale, 0.48f * torsoScale));
 
             var leftArm = new GameObject("LeftArm").transform;
             var rightArm = new GameObject("RightArm").transform;
             leftArm.SetParent(bodyPivot, false);
             rightArm.SetParent(bodyPivot, false);
-            leftArm.localPosition = new Vector3(-0.34f, 0.70f, 0f);
-            rightArm.localPosition = new Vector3(0.34f, 0.70f, 0f);
+            leftArm.localPosition = new Vector3(-0.31f, 0.70f, 0f);
+            rightArm.localPosition = new Vector3(0.31f, 0.70f, 0f);
             UnityStageBuilder.CreatePrimitive(leftArm, PrimitiveType.Capsule, "Sleeve", robeMat, new Vector3(0f, -0.24f, 0f), null, new Vector3(0.15f, 0.28f, 0.15f));
             UnityStageBuilder.CreatePrimitive(rightArm, PrimitiveType.Capsule, "Sleeve", robeMat, new Vector3(0f, -0.24f, 0f), null, new Vector3(0.15f, 0.28f, 0.15f));
             UnityStageBuilder.CreatePrimitive(leftArm, PrimitiveType.Sphere, "Hand", skinMat, new Vector3(0f, -0.52f, 0f), null, Vector3.one * 0.14f);
@@ -131,7 +131,7 @@ namespace AnimStudio.UnityStudio
             var jawPivot = new GameObject("JawPivot").transform;
             jawPivot.SetParent(headPivot, false);
             jawPivot.localPosition = new Vector3(0f, -0.06f, 0.17f);
-            UnityStageBuilder.CreatePrimitive(jawPivot, PrimitiveType.Cube, "MouthCavity", UnityStageBuilder.CreateMaterial(new Color(0.55f, 0.12f, 0.16f)), new Vector3(0f, -0.015f, 0.04f), null, new Vector3(0.11f, 0.045f, 0.06f));
+            UnityStageBuilder.CreatePrimitive(jawPivot, PrimitiveType.Cube, "MouthCavity", UnityStageBuilder.CreateMaterial(new Color(0.55f, 0.12f, 0.16f)), new Vector3(0f, -0.015f, 0.055f), null, new Vector3(0.11f, 0.045f, 0.06f));
 
             if (role.Equals("KingCrown", StringComparison.OrdinalIgnoreCase) || role.Equals("Divine", StringComparison.OrdinalIgnoreCase))
             {
@@ -140,7 +140,7 @@ namespace AnimStudio.UnityStudio
             else
             {
                 var hairMat = UnityStageBuilder.CreateMaterial(new Color(0.11f, 0.09f, 0.10f), 0f, 0.35f);
-                UnityStageBuilder.CreatePrimitive(headPivot, PrimitiveType.Sphere, "HairCap", hairMat, new Vector3(0f, 0.12f, -0.02f), null, new Vector3(0.50f, 0.34f, 0.49f));
+                UnityStageBuilder.CreatePrimitive(headPivot, PrimitiveType.Sphere, "HairCap", hairMat, new Vector3(0f, 0.14f, -0.02f), null, new Vector3(0.50f, 0.36f, 0.50f));
             }
 
             var spotGo = new GameObject($"Spot_{spec.name}");

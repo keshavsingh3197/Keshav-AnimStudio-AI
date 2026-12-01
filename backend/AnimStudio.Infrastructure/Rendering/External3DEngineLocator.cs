@@ -10,8 +10,8 @@ namespace AnimStudio.Infrastructure.Rendering;
 /// </summary>
 internal static class External3DEngineLocator
 {
-    private static readonly Lazy<(string? GodotExe, string? GodotNupkgs)> DiscoveredGodot = new(DiscoverGodot);
-    private static readonly Lazy<string?> DiscoveredUnity = new(DiscoverUnity);
+    private static (string? GodotExe, string? GodotNupkgs)? _cachedGodot;
+    private static string? _cachedUnity;
 
     public static string? FirstExecutable(string? path) =>
         !string.IsNullOrWhiteSpace(path) && File.Exists(path) ? path : null;
@@ -33,7 +33,15 @@ internal static class External3DEngineLocator
 
     public static (string? GodotExe, string? GodotNupkgs, string? ProjectDir) ResolveGodot(IConfiguration? config)
     {
-        var (defExe, defNupkgs) = DiscoveredGodot.Value;
+        var cached = _cachedGodot;
+        if (cached is null || string.IsNullOrWhiteSpace(cached.Value.GodotExe) || !File.Exists(cached.Value.GodotExe))
+        {
+            var fresh = DiscoverGodot();
+            if (!string.IsNullOrWhiteSpace(fresh.GodotExe))
+                _cachedGodot = fresh;
+            cached = fresh;
+        }
+        var (defExe, defNupkgs) = cached.Value;
         var exe = FirstExecutable(config?["Render:GodotPath"]) ?? defExe;
         var nupkgs = defNupkgs;
         if (nupkgs is null && exe is not null)
@@ -47,7 +55,14 @@ internal static class External3DEngineLocator
 
     public static (string? UnityExe, string? ProjectDir) ResolveUnity(IConfiguration? config)
     {
-        var exe = FirstExecutable(config?["Render:UnityPath"]) ?? DiscoveredUnity.Value;
+        var defUnity = _cachedUnity;
+        if (string.IsNullOrWhiteSpace(defUnity) || !File.Exists(defUnity))
+        {
+            defUnity = DiscoverUnity();
+            if (!string.IsNullOrWhiteSpace(defUnity))
+                _cachedUnity = defUnity;
+        }
+        var exe = FirstExecutable(config?["Render:UnityPath"]) ?? defUnity;
         var projectDir = ResolveEngineDirectory("unity-3d-studio", Path.Combine("Assets", "Scripts", "BatchRenderer.cs"), config?["Render:UnityProjectPath"]);
         return (exe, projectDir);
     }
