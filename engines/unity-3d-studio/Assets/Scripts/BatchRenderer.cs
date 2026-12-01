@@ -61,21 +61,24 @@ namespace AnimStudio.UnityStudio
             var stage = new UnityStageBuilder(root);
             stage.Initialize(job, backdropsDir);
 
+            var isActionDrama = UnityStageBuilder.IsIndustrialFightHint(job.theme, job);
+            var floorY = isActionDrama ? 0.0f : 0.12f;
+
             var rigs = new List<UnityCharacterRig>();
             var leftColor = UnityStageBuilder.ParseHex(job.palette.speakerAHex, new Color(0.22f, 0.74f, 0.97f));
             var rightColor = UnityStageBuilder.ParseHex(job.palette.speakerBHex, new Color(0.98f, 0.57f, 0.24f));
             var isVertical = height > width;
             if (job.hasCharacters && job.leftCharacter != null && job.rightCharacter != null)
             {
-                var spread = isVertical ? 1.15f : 1.55f;
-                rigs.Add(UnityCharacterRig.Build(root.transform, job.leftCharacter, leftColor, new Vector3(-spread, 0.13f, 0.18f), 22f));
-                rigs.Add(UnityCharacterRig.Build(root.transform, job.rightCharacter, rightColor, new Vector3(spread, 0.13f, 0.18f), -22f));
+                var spread = isVertical ? 1.12f : 1.52f;
+                rigs.Add(UnityCharacterRig.Build(root.transform, job.leftCharacter, leftColor, new Vector3(spread, floorY, 0.18f), -22f, isActionDrama));
+                rigs.Add(UnityCharacterRig.Build(root.transform, job.rightCharacter, rightColor, new Vector3(-spread, floorY, 0.18f), 22f, isActionDrama));
                 if (job.supportingCast != null)
                 {
                     for (var i = 0; i < Mathf.Min(3, job.supportingCast.Count); i++)
                     {
                         var sx = (i - 1) * (isVertical ? 1.05f : 1.35f);
-                        rigs.Add(UnityCharacterRig.Build(root.transform, job.supportingCast[i], Color.Lerp(leftColor, rightColor, 0.5f), new Vector3(sx, 0.13f, -0.95f), 0f));
+                        rigs.Add(UnityCharacterRig.Build(root.transform, job.supportingCast[i], Color.Lerp(leftColor, rightColor, 0.5f), new Vector3(sx, floorY, -0.95f), 0f, isActionDrama));
                     }
                 }
             }
@@ -84,13 +87,13 @@ namespace AnimStudio.UnityStudio
             camGo.transform.SetParent(root.transform, false);
             var cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = UnityStageBuilder.ParseHex(job.palette?.topBackdropHex, new Color(0.10f, 0.07f, 0.20f));
+            cam.backgroundColor = UnityStageBuilder.ParseHex(
+                job.palette?.topBackdropHex,
+                isActionDrama ? new Color(0.08f, 0.10f, 0.11f) : new Color(0.10f, 0.07f, 0.20f));
             cam.fieldOfView = isVertical ? 44f : 40f;
             cam.nearClipPlane = 0.05f;
             cam.farClipPlane = 150f;
-            var wideZ = isVertical ? 7.15f : 5.35f;
-            cam.transform.position = new Vector3(0f, 1.75f, wideZ);
-            cam.transform.LookAt(new Vector3(0f, 1.35f, 0f));
+            var directorCam = new UnityDirectorCamera(cam, job);
 
             var rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
             var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
@@ -145,7 +148,19 @@ namespace AnimStudio.UnityStudio
                         }
                     }
 
-                    stage.Update(timeSec, activeScene, job);
+                    var memeActive = false;
+                    if (job.memeCues != null)
+                    {
+                        foreach (var m in job.memeCues)
+                        {
+                            if (timeSec >= m.startSeconds && timeSec <= m.startSeconds + Math.Max(0.4, m.seconds))
+                            {
+                                memeActive = true;
+                                break;
+                            }
+                        }
+                    }
+
                     for (var i = 0; i < rigs.Count; i++)
                     {
                         var rig = rigs[i];
@@ -159,6 +174,16 @@ namespace AnimStudio.UnityStudio
                             speaking ? activeTurn?.speakerProp : activeTurn?.listenerProp,
                             i * 1.7f);
                     }
+
+                    var impactIntensity = Mathf.Max(
+                        UnityCharacterRig.ComputeCombatImpact(timeSec, activeTurn?.action),
+                        UnityCharacterRig.ComputeCombatImpact(timeSec, activeTurn?.listenerAction));
+                    var leftPos = rigs.Count > 0 ? rigs[0].WorldPosition : new Vector3(-1f, floorY, 0.18f);
+                    var rightPos = rigs.Count > 1 ? rigs[1].WorldPosition : new Vector3(1f, floorY, 0.18f);
+                    var clashCenter = (leftPos + rightPos) * 0.5f + new Vector3(0f, 1.25f, 0.12f);
+
+                    stage.Update(timeSec, activeScene, job, impactIntensity, clashCenter);
+                    directorCam.Update(timeSec, job.durationSeconds, fps, activeTurn, rigs.Count > 0, leftPos, rightPos, impactIntensity, memeActive);
 
                     RenderTexture.active = rt;
                     cam.Render();
