@@ -3,7 +3,6 @@ using System.Collections.Generic;
 
 namespace AnimStudio.UnityStudio
 {
-    [Serializable]
     public sealed class UnityRenderJob
     {
         public int width = 720;
@@ -37,7 +36,6 @@ namespace AnimStudio.UnityStudio
         public UnityStageLayout stageLayout;
     }
 
-    [Serializable]
     public sealed class UnityPalette
     {
         public string primaryHex = "#EA580C";
@@ -50,7 +48,6 @@ namespace AnimStudio.UnityStudio
         public string headerBadgeText;
     }
 
-    [Serializable]
     public sealed class UnityCharacterSpec
     {
         public string slot = "Left";
@@ -61,7 +58,6 @@ namespace AnimStudio.UnityStudio
         public string voiceId;
     }
 
-    [Serializable]
     public sealed class UnityTurn
     {
         public int index;
@@ -83,7 +79,6 @@ namespace AnimStudio.UnityStudio
         public string listenerEmotion;
     }
 
-    [Serializable]
     public sealed class UnityMemeCue
     {
         public int afterTurnIndex;
@@ -93,7 +88,6 @@ namespace AnimStudio.UnityStudio
         public double startSeconds;
     }
 
-    [Serializable]
     public sealed class UnitySceneRun
     {
         public double startSeconds;
@@ -105,7 +99,6 @@ namespace AnimStudio.UnityStudio
         public Dictionary<string, double> characterEntryAt;
     }
 
-    [Serializable]
     public sealed class UnityStageLayout
     {
         public string backgroundMotion;

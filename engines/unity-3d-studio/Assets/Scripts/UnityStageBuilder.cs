@@ -31,12 +31,17 @@ namespace AnimStudio.UnityStudio
 
         public static Material CreateMaterial(Color albedo, float metallic = 0.08f, float smoothness = 0.45f, Color? emission = null)
         {
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var isUrp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null;
+            var shader = (isUrp ? Shader.Find("Universal Render Pipeline/Lit") : null)
+                ?? Shader.Find("Standard")
+                ?? Shader.Find("Legacy Shaders/Diffuse");
             var mat = new Material(shader) { color = albedo };
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", albedo);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", albedo);
             if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-            if (emission.HasValue)
+            if (mat.HasProperty("_Glossiness")) mat.SetFloat("_Glossiness", smoothness);
+            if (emission.HasValue && mat.HasProperty("_EmissionColor"))
             {
                 mat.EnableKeyword("_EMISSION");
                 mat.SetColor("_EmissionColor", emission.Value);
@@ -54,8 +59,6 @@ namespace AnimStudio.UnityStudio
             if (scale.HasValue) go.transform.localScale = scale.Value;
             var mr = go.GetComponent<MeshRenderer>();
             if (mr != null) mr.sharedMaterial = mat;
-            var col = go.GetComponent<Collider>();
-            if (col != null) UnityEngine.Object.DestroyImmediate(col);
             return go;
         }
 
@@ -100,10 +103,10 @@ namespace AnimStudio.UnityStudio
 
             var spinnerGo = new GameObject("HeroEmblemPivot");
             spinnerGo.transform.SetParent(_root.transform, false);
-            spinnerGo.transform.localPosition = new Vector3(0f, 2.55f, -3.1f);
-            var goldMat = CreateMaterial(secondary, 0.85f, 0.75f, secondary * 1.6f);
-            CreatePrimitive(spinnerGo.transform, PrimitiveType.Cube, "MandalaRingA", goldMat, Vector3.zero, new Vector3(0f, 0f, 45f), new Vector3(1.9f, 1.9f, 0.08f));
-            CreatePrimitive(spinnerGo.transform, PrimitiveType.Cube, "MandalaRingB", CreateMaterial(primary, 0.75f, 0.75f, primary * 1.4f), Vector3.zero, Vector3.zero, new Vector3(1.45f, 1.45f, 0.12f));
+            spinnerGo.transform.localPosition = new Vector3(0f, 2.65f, -3.2f);
+            var goldMat = CreateMaterial(secondary, 0.75f, 0.75f, secondary * 0.45f);
+            CreatePrimitive(spinnerGo.transform, PrimitiveType.Cube, "MandalaRingA", goldMat, Vector3.zero, new Vector3(0f, 0f, 45f), new Vector3(1.25f, 1.25f, 0.08f));
+            CreatePrimitive(spinnerGo.transform, PrimitiveType.Cube, "MandalaRingB", CreateMaterial(primary, 0.65f, 0.75f, primary * 0.35f), Vector3.zero, Vector3.zero, new Vector3(0.92f, 0.92f, 0.12f));
             _spinners.Add(spinnerGo.transform);
 
             var rng = new System.Random(job.seed ^ 7919);
@@ -118,7 +121,12 @@ namespace AnimStudio.UnityStudio
             LoadBackdrops(job, backdropsDir);
             if (_backdrops.Count > 0)
             {
-                var quad = CreatePrimitive(_root.transform, PrimitiveType.Quad, "BackdropQuad", CreateMaterial(Color.white, 0f, 0.1f, Color.white * 0.2f), new Vector3(0f, 2.6f, -6.0f), null, new Vector3(7.4f * ((float)job.width / Mathf.Max(1, job.height)), 7.4f, 1f));
+                var isUrp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null;
+                var backdropShader = (isUrp ? Shader.Find("Universal Render Pipeline/Unlit") : null)
+                    ?? Shader.Find("Unlit/Texture")
+                    ?? Shader.Find("Standard");
+                var backdropMat = new Material(backdropShader) { color = Color.white };
+                var quad = CreatePrimitive(_root.transform, PrimitiveType.Quad, "BackdropQuad", backdropMat, new Vector3(0f, 2.3f, -6.0f), null, new Vector3(11.6f * ((float)job.width / Mathf.Max(1, job.height)), 11.6f, 1f));
                 _backdropRenderer = quad.GetComponent<MeshRenderer>();
                 _backdropRenderer.sharedMaterial.mainTexture = _backdrops[0];
             }
@@ -157,7 +165,12 @@ namespace AnimStudio.UnityStudio
             if (low.Contains("chai") || low.Contains("comedy"))
             {
                 var wood = CreateMaterial(new Color(0.42f, 0.25f, 0.13f), 0f, 0.35f);
-                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "ChaiTable", wood, new Vector3(0f, 0.42f, -0.55f), null, new Vector3(1.1f, 0.68f, 0.62f));
+                var woodTop = CreateMaterial(new Color(0.54f, 0.33f, 0.18f), 0.05f, 0.45f);
+                var cupMat = CreateMaterial(new Color(0.84f, 0.45f, 0.20f), 0f, 0.4f);
+                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "ChaiTable", wood, new Vector3(0f, 0.40f, -0.45f), null, new Vector3(1.05f, 0.62f, 0.56f));
+                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "ChaiTableTop", woodTop, new Vector3(0f, 0.73f, -0.45f), null, new Vector3(1.16f, 0.06f, 0.64f));
+                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "ChaiCupA", cupMat, new Vector3(-0.22f, 0.82f, -0.42f), null, new Vector3(0.09f, 0.06f, 0.09f));
+                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "ChaiCupB", cupMat, new Vector3(0.22f, 0.82f, -0.42f), null, new Vector3(0.09f, 0.06f, 0.09f));
             }
             else if (low.Contains("temple") || low.Contains("vedic") || low.Contains("ashram"))
             {
