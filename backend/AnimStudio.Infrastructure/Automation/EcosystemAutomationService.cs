@@ -495,7 +495,7 @@ public sealed partial class EcosystemAutomationService(
 
         var now = UtcNow;
         var panchangRule = BuildStarterRule(userId, 1, "Daily Hindu Panchang & Muhurat", "Morning Tithi, Nakshatra, Abhijit Muhurat, Rahu Kaal & Sanskrit Sutra routed to devotional channel.",
-            AutomationSourceType.HinduPanchang, devotionalChannel, panchangTopic, "06:30", settings, ["panchang", "studio"], "22", now);
+            AutomationSourceType.HinduPanchang, devotionalChannel, panchangTopic, "05:45", settings, ["panchang", "studio"], "22", now);
         panchangRule.ShowWatermark = false;
         panchangRule.PreferFast2DAnimation = true;
 
@@ -506,16 +506,28 @@ public sealed partial class EcosystemAutomationService(
         rashifalRule.TargetSeconds = 30;
         rashifalRule.Enabled = false;
 
-        var kathaRule = BuildStarterRule(userId, 3, "Evening Daily Vedic Katha & Mantra", "Sacred spiritual full-story video (>3 min 16:9) + mantra from Hindu Panchang cultural feed.",
-            AutomationSourceType.DailyKatha, devotionalChannel, kathaTopic, "19:00", settings, ["panchang", "studio"], "22", now);
+        var kathaShortRule = BuildStarterRule(userId, 2, "Daily Granth Katha Short (Shiv, Vishnu, Ram, Hanuman, Gita)", "Yugantara-style daily scripture mystery & character-dialogue Short (9:16) rotating across Shiv, Hanuman, Vishnu, Gita & Ram.",
+            AutomationSourceType.DailyKatha, devotionalChannel, kathaTopic, "07:30", settings, ["panchang", "studio"], "22", now);
+        kathaShortRule.VideoFormat = AutomationVideoFormat.Vertical;
+        kathaShortRule.NarrativeMode = AutomationNarrativeMode.ShortReel;
+        kathaShortRule.TargetSeconds = 58;
+        kathaShortRule.DeityFocus = "auto";
+        kathaShortRule.EnableCharacterDialogue = true;
+
+        var festivalRule = BuildStarterRule(userId, 3, "Upcoming Festivals, Ekadashi & Vrat Alert", "Automatic Puja Vidhi & significance alerts from the Panchang festival engine.",
+            AutomationSourceType.HinduFestival, devotionalChannel, festivalTopic, "10:30", settings, ["panchang", "studio"], "22", now);
+
+        var kathaRule = BuildStarterRule(userId, 4, "Evening Daily Vedic Katha & Mantra", "Sacred spiritual full-story video (>3 min 16:9) + mantra from Granth & Hindu Panchang cultural feed.",
+            AutomationSourceType.DailyKatha, devotionalChannel, kathaTopic, "19:30", settings, ["panchang", "studio"], "22", now);
         kathaRule.VideoFormat = AutomationVideoFormat.Wide;
         kathaRule.NarrativeMode = AutomationNarrativeMode.FullStory;
         kathaRule.TargetSeconds = 220;
+        kathaRule.EnableCharacterDialogue = true;
 
         var isWorldGlobalEnglish = IsGlobalEnglishChannelHint(worldChannel?.Handle, worldChannel?.Title);
-        var historyRule = BuildStarterRule(userId, 4, "World Milestones & On This Day History", "Global English documentary stories & verified On-This-Day milestones for international viewers.",
+        var historyRule = BuildStarterRule(userId, 5, "World Milestones & On This Day History", "Global English documentary stories & verified On-This-Day milestones for international viewers.",
             AutomationSourceType.AajKaItihaas, worldChannel, historyTopic, "18:00", settings, ["panchang", "pratiyogita", "blog", "studio"], "27", now);
-        var spotlightRule = BuildStarterRule(userId, 5, "Global AI Creator Tools & Ecosystem Spotlight", "Showcases AI storytelling, YouTube growth analytics & creator workflows in clean international English.",
+        var spotlightRule = BuildStarterRule(userId, 6, "Global AI Creator Tools & Ecosystem Spotlight", "Showcases AI storytelling, YouTube growth analytics & creator workflows in clean international English.",
             AutomationSourceType.EcosystemSpotlight, worldChannel, spotlightTopic, "20:30", settings, ["pratiyogita", "social", "studio", "blog"], "28", now);
         if (isWorldGlobalEnglish)
         {
@@ -528,12 +540,12 @@ public sealed partial class EcosystemAutomationService(
         var defaults = new[]
         {
             panchangRule,
-            BuildStarterRule(userId, 2, "Upcoming Festivals, Ekadashi & Vrat Alert", "Automatic Puja Vidhi & significance alerts from the Panchang festival engine.",
-                AutomationSourceType.HinduFestival, devotionalChannel, festivalTopic, "07:15", settings, ["panchang", "studio"], "22", now),
+            kathaShortRule,
+            festivalRule,
             kathaRule,
             historyRule,
             spotlightRule,
-            await BuildFunnyComedyStarterRuleAsync(userId, 6, worldChannel, settings, now, ct).ConfigureAwait(false),
+            await BuildFunnyComedyStarterRuleAsync(userId, 8, worldChannel, settings, now, ct).ConfigureAwait(false),
             rashifalRule
         };
 
@@ -670,7 +682,12 @@ public sealed partial class EcosystemAutomationService(
                     ? await TryRefineWithAiAsync(userId, rule, composed, ct).ConfigureAwait(false)
                     : (Content: composed, UsedAi: false);
 
-                var scheduledUtc = ComputeScheduledUtc(postDateKey, rule.PreferredPublishTime, rule.TimeZoneId, rule.PublishDaysBefore);
+                var scheduledUtc = ResolveNonOverlappingPeakScheduleUtc(
+                    rule,
+                    postDateKey,
+                    postsOnDate,
+                    touchedPosts,
+                    existing?.Id);
                 var post = existing ?? new AutomationPost
                 {
                     Id = $"ap_{Guid.NewGuid():n}",
@@ -728,7 +745,7 @@ public sealed partial class EcosystemAutomationService(
                         post.Stage.PresentationMode = AutomationStagePresentation.DevotionalImageReel;
                     if (post.Stage.BackgroundMotion == AutomationBackdropMotion.Still)
                         post.Stage.BackgroundMotion = AutomationBackdropMotion.AutoSmooth;
-                    post.Stage.BgmVolumePercent ??= 18;
+                    post.Stage.BgmVolumePercent ??= 28;
                     post.Stage.VoiceProfileId ??= rule.VoiceProfileId;
                 }
                 post.ShowWatermark = rule.ShowWatermark
@@ -1317,7 +1334,7 @@ public sealed partial class EcosystemAutomationService(
                 post.Stage.PresentationMode = AutomationStagePresentation.DevotionalImageReel;
                 if (post.Stage.BackgroundMotion == AutomationBackdropMotion.Still)
                     post.Stage.BackgroundMotion = AutomationBackdropMotion.AutoSmooth;
-                post.Stage.BgmVolumePercent ??= 18;
+                post.Stage.BgmVolumePercent ??= 28;
             }
             var effectiveMode = post.NarrativeMode != AutomationNarrativeMode.Auto
                 ? post.NarrativeMode
@@ -3315,7 +3332,7 @@ public sealed partial class EcosystemAutomationService(
                 IncludeCaptions = true,
                 IncludeAmbientAudio = stage.IncludeBackgroundMusic || songLease.Path is not null,
                 CustomBgmPath = songLease.Path,
-                BgmVolumePercent = stage.BgmVolumePercent ?? (isDevotionalReel ? 18 : post.SourceType is AutomationSourceType.DailyKatha or AutomationSourceType.HinduFestival ? 20 : null),
+                BgmVolumePercent = stage.BgmVolumePercent ?? (isDevotionalReel ? 28 : post.SourceType is AutomationSourceType.DailyKatha or AutomationSourceType.HinduFestival or AutomationSourceType.DevotionalPrarthana ? 30 : null),
                 IsSeamlessLoop = post.SourceType == AutomationSourceType.FunnyComedy || duration <= 30,
                 IncludeSpeech = true,
                 SpeechProviderId = string.IsNullOrWhiteSpace(post.SpeechProviderId) ? rule?.SpeechProviderId : post.SpeechProviderId,
@@ -4100,6 +4117,58 @@ public sealed partial class EcosystemAutomationService(
         var localDt = date.ToDateTime(new TimeOnly(hour, min));
         var tz = PublishSlotSuggester.ResolveTimeZone(tzId);
         return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localDt, DateTimeKind.Unspecified), tz);
+    }
+
+    internal static DateTime ResolveNonOverlappingPeakScheduleUtc(
+        AutomationRule rule,
+        string postDateKey,
+        IEnumerable<AutomationPost> postsOnDate,
+        IEnumerable<AutomationPost> touchedPosts,
+        string? excludePostId = null)
+    {
+        var preferredUtc = ComputeScheduledUtc(postDateKey, rule.PreferredPublishTime, rule.TimeZoneId, rule.PublishDaysBefore);
+        var channelId = rule.TargetChannelId?.Trim();
+        var takenUtc = postsOnDate
+            .Concat(touchedPosts)
+            .Where(p => p.Status != AutomationPostStatus.Skipped
+                && !string.Equals(p.Id, excludePostId, StringComparison.Ordinal)
+                && !string.Equals(p.RuleId, rule.Id, StringComparison.Ordinal)
+                && (string.IsNullOrWhiteSpace(channelId)
+                    || string.Equals(p.TargetChannelId, channelId, StringComparison.OrdinalIgnoreCase))
+                && (p.PublishedAtUtc ?? p.ScheduledAtUtc) is not null)
+            .Select(p => DateTime.SpecifyKind((p.PublishedAtUtc ?? p.ScheduledAtUtc)!.Value, DateTimeKind.Utc))
+            .Distinct()
+            .ToList();
+
+        if (takenUtc.All(t => (t - preferredUtc).Duration() >= TimeSpan.FromMinutes(90)))
+            return preferredUtc;
+
+        var tz = PublishSlotSuggester.ResolveTimeZone(rule.TimeZoneId);
+        var dayStartLocal = DateOnly.Parse(postDateKey).AddDays(-Math.Clamp(rule.PublishDaysBefore, 0, 3)).ToDateTime(TimeOnly.MinValue);
+        var dayStartUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(dayStartLocal, DateTimeKind.Unspecified), tz);
+        var advice = AutomationPublishAdvisor.BuildAdvice(
+            rule.SourceType,
+            rule.VideoFormat,
+            tz,
+            dayStartUtc.AddMinutes(-20),
+            takenUtc,
+            [],
+            count: 6);
+
+        var sameDaySlot = advice.Slots
+            .Where(s => TimeZoneInfo.ConvertTimeFromUtc(s.AtUtc, tz).Date == dayStartLocal.Date)
+            .Where(s => takenUtc.All(t => (t - s.AtUtc).Duration() >= TimeSpan.FromMinutes(90)))
+            .Select(s => (DateTime?)s.AtUtc)
+            .FirstOrDefault();
+        if (sameDaySlot.HasValue)
+            return sameDaySlot.Value;
+
+        // Fallback: step forward in 90-minute increments on the same local day until clear of existing uploads.
+        var candidate = preferredUtc;
+        var dayEndUtc = dayStartUtc.AddHours(23).AddMinutes(45);
+        while (takenUtc.Any(t => (t - candidate).Duration() < TimeSpan.FromMinutes(90)) && candidate.AddMinutes(90) <= dayEndUtc)
+            candidate = candidate.AddMinutes(90);
+        return candidate;
     }
 
     private static string NormalizeTimeHhMm(string? value)

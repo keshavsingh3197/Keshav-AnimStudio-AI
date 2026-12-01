@@ -208,11 +208,17 @@ public static class AutomationPublishAdvisor
                 (7, 0, "Morning Puja & Horoscope peak traffic", "Peak A"),
                 (18, 30, "Evening Sandhya & next-day Muhurat lookup", "Peak B+")
             ],
-            AutomationSourceType.HinduFestival or AutomationSourceType.DailyKatha or AutomationSourceType.DevotionalPrarthana =>
-            [
-                (6, 45, "Morning Bhakti & Puja Vidhi peak", "Peak A"),
-                (19, 15, "Evening family Katha & Aarti prime time", "Peak A+")
-            ],
+            AutomationSourceType.HinduFestival or AutomationSourceType.DailyKatha or AutomationSourceType.DevotionalPrarthana => format == AutomationVideoFormat.Vertical
+                ? [
+                    (7, 30, "Morning Bhakti Shorts scroll surge (IST)", "Peak A+"),
+                    (12, 30, "Afternoon devotional story Shorts discovery window", "Peak A"),
+                    (17, 30, "Pre-evening Sandhya Shorts traffic wave", "Peak A+")
+                ]
+                : [
+                    (19, 30, "Evening family Full Katha long-watch prime time", "Peak A+"),
+                    (20, 45, "Night spiritual listening & family reflection window", "Peak A"),
+                    (8, 30, "Morning extended Puja & Ramayana/Gita listen window", "Peak B+")
+                ],
             AutomationSourceType.FunnyComedy => format == AutomationVideoFormat.Vertical
                 ? [
                     (12, 30, "Lunch-break Shorts scroll surge", "Peak A"),

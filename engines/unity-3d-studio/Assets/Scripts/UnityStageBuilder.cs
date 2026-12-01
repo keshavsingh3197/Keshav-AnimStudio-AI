@@ -12,7 +12,10 @@ namespace AnimStudio.UnityStudio
         AsphaltWet = 1,
         CorrugatedMetal = 2,
         FabricWeave = 3,
-        StoneDust = 4
+        StoneDust = 4,
+        BrickWall = 5,
+        CobbleTile = 6,
+        Foliage = 7
     }
 
     internal sealed class UnityStageBuilder
@@ -85,6 +88,28 @@ namespace AnimStudio.UnityStudio
                         var stone = Mathf.PerlinNoise(u * 16f + offX, v * 16f + offY);
                         var strata = Mathf.Sin(v * Mathf.PI * 10f + stone * 2.5f) * 0.08f;
                         mod = 0.82f + stone * 0.28f + strata;
+                    }
+                    else if (kind == ProceduralSurfaceKind.BrickWall)
+                    {
+                        var row = (int)(v * 12f);
+                        var staggeredU = u * 6f + (row % 2 == 1 ? 0.5f : 0f);
+                        var isMortar = (v * 12f - row) < 0.10f || (staggeredU - Mathf.Floor(staggeredU)) < 0.07f;
+                        var tone = (Mathf.PerlinNoise(Mathf.Floor(staggeredU) + offX, row + offY) - 0.5f) * 0.16f;
+                        mod = isMortar ? 1.16f : (0.94f + tone);
+                    }
+                    else if (kind == ProceduralSurfaceKind.CobbleTile)
+                    {
+                        var gx = Mathf.Floor(u * 8f);
+                        var gy = Mathf.Floor(v * 8f);
+                        var zig = ((int)(gx + gy) % 2 == 0) ? 0.08f : -0.05f;
+                        var seam = ((u * 8f - gx) < 0.07f || (v * 8f - gy) < 0.07f) ? -0.18f : 0f;
+                        var grain = (Mathf.PerlinNoise(u * 18f + offX, v * 18f + offY) - 0.5f) * 0.12f;
+                        mod = 0.96f + zig + seam + grain;
+                    }
+                    else if (kind == ProceduralSurfaceKind.Foliage)
+                    {
+                        var leaf = Mathf.PerlinNoise(u * 22f + offX, v * 22f + offY);
+                        mod = 0.65f + leaf * 0.55f;
                     }
 
                     var c = new Color(
@@ -336,25 +361,125 @@ namespace AnimStudio.UnityStudio
                 CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "OilDrumL", drumRust, new Vector3(-2.05f, 0.48f, -1.25f), null, new Vector3(0.54f, 0.48f, 0.54f));
                 CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "OilDrumR", drumRust, new Vector3(2.15f, 0.48f, -1.15f), null, new Vector3(0.54f, 0.48f, 0.54f));
             }
+            else if (low.Contains("door") || low.Contains("gate") || low.Contains("neighbor") || low.Contains("village") || low.Contains("modern"))
+            {
+                BuildSunlitMohallaGateSet(job);
+            }
             else if (low.Contains("chai") || low.Contains("comedy"))
             {
-                var wood = CreateMaterial(new Color(0.42f, 0.25f, 0.13f), 0f, 0.35f, null, ProceduralSurfaceKind.StoneDust, new Vector2(2f, 2f), job.seed + 5);
-                var woodTop = CreateMaterial(new Color(0.54f, 0.33f, 0.18f), 0.05f, 0.45f, null, ProceduralSurfaceKind.FabricWeave, new Vector2(2f, 2f), job.seed + 6);
-                var cupMat = CreateMaterial(new Color(0.84f, 0.45f, 0.20f), 0f, 0.4f);
-                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "ChaiTable", wood, new Vector3(0f, 0.40f, -0.45f), null, new Vector3(1.05f, 0.62f, 0.56f));
-                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "ChaiTableTop", woodTop, new Vector3(0f, 0.73f, -0.45f), null, new Vector3(1.16f, 0.06f, 0.64f));
-                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "ChaiCupA", cupMat, new Vector3(-0.22f, 0.82f, -0.42f), null, new Vector3(0.09f, 0.06f, 0.09f));
-                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "ChaiCupB", cupMat, new Vector3(0.22f, 0.82f, -0.42f), null, new Vector3(0.09f, 0.06f, 0.09f));
-            }
-            else if (low.Contains("temple") || low.Contains("vedic") || low.Contains("ashram"))
-            {
-                var stone = CreateMaterial(new Color(0.55f, 0.32f, 0.18f), 0f, 0.4f, null, ProceduralSurfaceKind.StoneDust, new Vector2(2f, 2f), job.seed + 7);
-                var flame = CreateMaterial(new Color(1f, 0.8f, 0.2f), 0f, 0.2f, new Color(1f, 0.62f, 0.14f) * 3f);
-                foreach (var sx in new[] { -2.2f, 2.2f })
+                var promptHay = $"{job?.title} {job?.theme}".ToLowerInvariant();
+                if (promptHay.Contains("gate") || promptHay.Contains("door") || promptHay.Contains("kumbh") || promptHay.Contains("mohalla"))
                 {
-                    CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, $"DiyaBase_{sx}", stone, new Vector3(sx, 0.36f, -0.4f), null, new Vector3(0.32f, 0.28f, 0.32f));
-                    CreatePrimitive(_settingGroup.transform, PrimitiveType.Sphere, $"DiyaFlame_{sx}", flame, new Vector3(sx, 0.74f, -0.4f), null, new Vector3(0.15f, 0.18f, 0.15f));
+                    BuildSunlitMohallaGateSet(job);
                 }
+                else
+                {
+                    var wood = CreateMaterial(new Color(0.42f, 0.25f, 0.13f), 0f, 0.35f, null, ProceduralSurfaceKind.StoneDust, new Vector2(2f, 2f), job.seed + 5);
+                    var woodTop = CreateMaterial(new Color(0.54f, 0.33f, 0.18f), 0.05f, 0.45f, null, ProceduralSurfaceKind.FabricWeave, new Vector2(2f, 2f), job.seed + 6);
+                    var cupMat = CreateMaterial(new Color(0.84f, 0.45f, 0.20f), 0f, 0.4f);
+                    CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "ChaiTable", wood, new Vector3(0f, 0.40f, -0.45f), null, new Vector3(1.05f, 0.62f, 0.56f));
+                    CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "ChaiTableTop", woodTop, new Vector3(0f, 0.73f, -0.45f), null, new Vector3(1.16f, 0.06f, 0.64f));
+                    CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "ChaiCupA", cupMat, new Vector3(-0.22f, 0.82f, -0.42f), null, new Vector3(0.09f, 0.06f, 0.09f));
+                    CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "ChaiCupB", cupMat, new Vector3(0.22f, 0.82f, -0.42f), null, new Vector3(0.09f, 0.06f, 0.09f));
+                }
+            }
+            else if (low.Contains("temple") || low.Contains("vedic") || low.Contains("ashram") || low.Contains("river") || low.Contains("himalaya") || low.Contains("palace"))
+            {
+                BuildSacredTempleCourtyardSet(low, job);
+            }
+        }
+
+        private void BuildSunlitMohallaGateSet(UnityRenderJob job)
+        {
+            if (_heroEmblemGo != null) _heroEmblemGo.SetActive(false);
+
+            // Switch lighting & camera sky to bright golden-hour neighborhood sunlight (MJO street vibe)
+            if (_sunLight != null)
+            {
+                _sunLight.color = new Color(1.0f, 0.93f, 0.78f);
+                _sunLight.intensity = 1.85f;
+                _sunLight.transform.localEulerAngles = new Vector3(36f, -42f, 0f);
+            }
+            RenderSettings.ambientLight = new Color(0.45f, 0.48f, 0.54f);
+            RenderSettings.fogColor = new Color(0.72f, 0.82f, 0.94f);
+            RenderSettings.fogDensity = 0.008f;
+            if (Camera.main != null) Camera.main.backgroundColor = new Color(0.38f, 0.62f, 0.88f);
+
+            var cobbleMat = CreateMaterial(new Color(0.68f, 0.65f, 0.62f), 0.05f, 0.35f, null, ProceduralSurfaceKind.CobbleTile, new Vector2(10f, 10f), job.seed + 21);
+            var brickMat = CreateMaterial(new Color(0.84f, 0.62f, 0.48f), 0.02f, 0.28f, null, ProceduralSurfaceKind.BrickWall, new Vector2(4f, 5f), job.seed + 22);
+            var plasterMat = CreateMaterial(new Color(0.88f, 0.79f, 0.66f), 0.02f, 0.30f, null, ProceduralSurfaceKind.StoneDust, new Vector2(2f, 2f), job.seed + 23);
+            var ironMat = CreateMaterial(new Color(0.11f, 0.11f, 0.13f), 0.72f, 0.55f);
+            var goldTrim = CreateMaterial(new Color(0.95f, 0.78f, 0.32f), 0.85f, 0.78f, new Color(0.8f, 0.6f, 0.2f) * 0.25f);
+            var treeMat = CreateMaterial(new Color(0.18f, 0.44f, 0.18f), 0f, 0.25f, null, ProceduralSurfaceKind.Foliage, new Vector2(3f, 3f), job.seed + 24);
+            var trunkMat = CreateMaterial(new Color(0.32f, 0.22f, 0.14f), 0f, 0.25f);
+
+            // Interlocking cobble street pavement over dais height
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "MohallaStreetTile", cobbleMat, new Vector3(0f, 0.11f, 0f), null, new Vector3(14f, 0.05f, 14f));
+
+            // Multi-story brick neighborhood houses left, center-left & right
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "HouseLeftWall", brickMat, new Vector3(-3.3f, 2.3f, -2.5f), new Vector3(0f, 18f, 0f), new Vector3(2.8f, 4.6f, 2.4f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "HouseLeftTrim", plasterMat, new Vector3(-3.3f, 3.0f, -2.5f), new Vector3(0f, 18f, 0f), new Vector3(2.9f, 0.24f, 2.5f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "HouseLeftWindow", ironMat, new Vector3(-2.8f, 2.2f, -1.35f), new Vector3(0f, 18f, 0f), new Vector3(0.95f, 0.90f, 0.10f));
+
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "HouseRightWall", plasterMat, new Vector3(3.3f, 2.1f, -2.4f), new Vector3(0f, -18f, 0f), new Vector3(2.9f, 4.2f, 2.3f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "HouseRightWindow", ironMat, new Vector3(2.75f, 2.1f, -1.25f), new Vector3(0f, -18f, 0f), new Vector3(0.95f, 0.85f, 0.10f));
+
+            // Stone front steps leading up to ornate black & gold wrought-iron gate
+            for (var s = 0; s < 4; s++)
+            {
+                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, $"GateStep_{s}", plasterMat, new Vector3(0f, 0.18f + s * 0.10f, -1.85f - s * 0.22f), null, new Vector3(3.1f, 0.10f, 0.26f));
+            }
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "GateArchPillarL", plasterMat, new Vector3(-1.45f, 1.85f, -2.75f), null, new Vector3(0.45f, 3.4f, 0.45f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "GateArchPillarR", plasterMat, new Vector3(1.45f, 1.85f, -2.75f), null, new Vector3(0.45f, 3.4f, 0.45f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "GateLintelRoof", brickMat, new Vector3(0f, 3.45f, -2.70f), null, new Vector3(3.55f, 0.42f, 0.75f));
+
+            // Ornate double iron compound gate + vertical bars + gold crest rings + handles
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "IronGateBack", ironMat, new Vector3(0f, 1.85f, -2.78f), null, new Vector3(2.55f, 2.75f, 0.10f));
+            for (var bx = -1.0f; bx <= 1.0f; bx += 0.33f)
+            {
+                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, $"GateBar_{bx:0.0}", goldTrim, new Vector3(bx, 1.85f, -2.71f), null, new Vector3(0.035f, 1.32f, 0.035f));
+            }
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "GateEmblemL", goldTrim, new Vector3(-0.55f, 2.05f, -2.69f), new Vector3(90f, 0f, 0f), new Vector3(0.46f, 0.04f, 0.46f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "GateEmblemR", goldTrim, new Vector3(0.55f, 2.05f, -2.69f), new Vector3(90f, 0f, 0f), new Vector3(0.46f, 0.04f, 0.46f));
+
+            // Leafy neighborhood trees & electric pole in alley depth
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "TreeTrunkL", trunkMat, new Vector3(-2.3f, 1.5f, -4.4f), null, new Vector3(0.18f, 1.5f, 0.18f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Sphere, "TreeCanopyL", treeMat, new Vector3(-2.3f, 3.2f, -4.4f), null, new Vector3(1.8f, 1.5f, 1.7f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "ElectricPole", ironMat, new Vector3(2.5f, 2.6f, -4.8f), null, new Vector3(0.10f, 2.6f, 0.10f));
+        }
+
+        private void BuildSacredTempleCourtyardSet(string low, UnityRenderJob job)
+        {
+            var stone = CreateMaterial(new Color(0.56f, 0.36f, 0.22f), 0.05f, 0.42f, null, ProceduralSurfaceKind.StoneDust, new Vector2(3f, 3f), job.seed + 7);
+            var darkGranite = CreateMaterial(new Color(0.18f, 0.17f, 0.19f), 0.25f, 0.58f, null, ProceduralSurfaceKind.StoneDust, new Vector2(2f, 2f), job.seed + 8);
+            var goldTrim = CreateMaterial(new Color(0.94f, 0.72f, 0.24f), 0.82f, 0.76f, new Color(0.95f, 0.65f, 0.15f) * 0.35f);
+            var flame = CreateMaterial(new Color(1f, 0.82f, 0.24f), 0f, 0.2f, new Color(1f, 0.62f, 0.14f) * 3.2f);
+
+            // Carved Sanctum Mandap arch & outer carved pillars
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "MandapStep", stone, new Vector3(0f, 0.18f, -1.9f), null, new Vector3(3.4f, 0.20f, 1.2f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "MandapLintel", stone, new Vector3(0f, 3.15f, -2.5f), null, new Vector3(4.8f, 0.38f, 0.65f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cube, "MandapSpire", goldTrim, new Vector3(0f, 3.65f, -2.5f), null, new Vector3(2.2f, 0.55f, 0.55f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "MandapKalash", goldTrim, new Vector3(0f, 4.15f, -2.5f), null, new Vector3(0.24f, 0.28f, 0.24f));
+
+            // Glowing Sanctum Altar / Sacred Shivling centerpiece
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "SanctumPeeth", darkGranite, new Vector3(0f, 0.46f, -1.95f), null, new Vector3(0.75f, 0.28f, 0.75f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Capsule, "SacredLingam", darkGranite, new Vector3(0f, 0.92f, -1.95f), null, new Vector3(0.36f, 0.38f, 0.36f));
+            CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "AltarGlowRing", flame, new Vector3(0f, 0.62f, -1.95f), null, new Vector3(0.84f, 0.03f, 0.84f));
+
+            // Brass floor diyas flanking the sanctum
+            foreach (var sx in new[] { -2.15f, -0.95f, 0.95f, 2.15f })
+            {
+                var zPos = Math.Abs(sx) > 1.5f ? -0.45f : -1.55f;
+                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, $"DiyaBase_{sx}", stone, new Vector3(sx, 0.34f, zPos), null, new Vector3(0.28f, 0.24f, 0.28f));
+                CreatePrimitive(_settingGroup.transform, PrimitiveType.Sphere, $"DiyaFlame_{sx}", flame, new Vector3(sx, 0.68f, zPos), null, new Vector3(0.14f, 0.18f, 0.14f));
+            }
+
+            if (low.Contains("ashram") || low.Contains("forest") || low.Contains("river"))
+            {
+                var treeMat = CreateMaterial(new Color(0.16f, 0.42f, 0.18f), 0f, 0.25f, null, ProceduralSurfaceKind.Foliage, new Vector2(3f, 3f), job.seed + 29);
+                var trunkMat = CreateMaterial(new Color(0.30f, 0.20f, 0.12f), 0f, 0.25f);
+                CreatePrimitive(_settingGroup.transform, PrimitiveType.Cylinder, "AshramTreeL", trunkMat, new Vector3(-2.9f, 1.3f, -2.8f), null, new Vector3(0.22f, 1.3f, 0.22f));
+                CreatePrimitive(_settingGroup.transform, PrimitiveType.Sphere, "AshramCanopyL", treeMat, new Vector3(-2.9f, 2.75f, -2.8f), null, new Vector3(1.8f, 1.3f, 1.7f));
             }
         }
 

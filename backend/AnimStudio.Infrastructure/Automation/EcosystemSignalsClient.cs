@@ -35,9 +35,9 @@ public sealed class EcosystemSignalsClient(
     private static readonly TimeSpan FreshSnapshotCacheDuration = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan PartialSnapshotCacheDuration = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan StaleFallbackDuration = TimeSpan.FromHours(6);
-    private static readonly TimeSpan UpstreamTimeout = TimeSpan.FromSeconds(3.5);
-    private static readonly TimeSpan HistoryUpstreamTimeout = TimeSpan.FromSeconds(2.5);
-    private static readonly TimeSpan WikimediaTimeout = TimeSpan.FromSeconds(2.5);
+    private static readonly TimeSpan UpstreamTimeout = TimeSpan.FromSeconds(8.0);
+    private static readonly TimeSpan HistoryUpstreamTimeout = TimeSpan.FromSeconds(6.0);
+    private static readonly TimeSpan WikimediaTimeout = TimeSpan.FromSeconds(4.0);
     private static readonly string[] IndiaFocusTerms =
     [
         "india", "indian", "delhi", "jaipur", "varanasi", "kashi", "bengal", "mumbai", "bombay",
