@@ -1478,6 +1478,7 @@ public static partial class DialogueScriptParser
             "punch" or "punching" or "attack" or "attacking" or "fight" or "fighting" or "hit" or "dhishoom"
                 or "मुक्कामारतेहुए" or "घूंसामारतेहुए" or "लड़तेहुए" or "हमला" => "punching",
             "kick" or "kicking" or "flyingkick" or "लातमारतेहुए" or "किक" => "kicking",
+            "block" or "blocking" or "guard" or "parry" or "dodge" or "dodging" or "बचाव" => "blocking",
             "hitreact" or "hurt" or "ouch" or "चोटखाकर" => "hitReact",
             "cut" or "cutting" or "snip" or "snipping" or "केंचीचलाते" or "केंची" => "cutting",
             "comb" or "combing" or "कंघी" => "combing",
@@ -1550,6 +1551,8 @@ public static partial class DialogueScriptParser
             "lotus" or "kamal" or "tulsi" or "belpatra" or "कमल" or "तुलसी" or "बेलपत्र" => "lotus",
             "bow" or "धनुष" => "bow",
             "gada" or "mace" or "गदा" => "gada",
+            "sword" or "blade" or "machete" or "तलवार" => "sword",
+            "axe" or "rod" or "pipe" or "कुल्हाड़ी" or "सरिया" => "axe",
             "money" or "cash" or "पैसे" => "money",
             "broom" or "झाड़ू" => "broom",
             "umbrella" or "छाता" => "umbrella",
@@ -1560,15 +1563,18 @@ public static partial class DialogueScriptParser
     private static string? NormalizeCameraShotTag(string rawTag)
     {
         var tag = rawTag.Trim().ToLowerInvariant();
+        if (tag.StartsWith("shot:", StringComparison.Ordinal)) tag = tag[5..].Trim();
+        else if (tag.StartsWith("shot=", StringComparison.Ordinal)) tag = tag[5..].Trim();
+        else if (tag.StartsWith("camera:", StringComparison.Ordinal)) tag = tag[7..].Trim();
         return tag switch
         {
             "closeup" or "close up" or "close-up" or "tight shot" => "closeUpSpeaker",
             "wide" or "wide shot" or "establishing" => "wideEstablishing",
             "twoshot" or "two shot" or "two-shot" or "2-shot" => "twoShot",
-            "crash zoom" or "crashzoom" or "crash" or "punch" => "crashPunch",
+            "crash zoom" or "crashzoom" or "crash" or "punch" or "crashpunch" => "crashPunch",
             "reaction" or "reaction zoom" => "reactionZoom",
-            "low angle" or "low dramatic" => "lowDramatic",
-            "over shoulder" or "ots" => "overShoulder",
+            "low angle" or "low dramatic" or "lowdramatic" => "lowDramatic",
+            "over shoulder" or "overshoulder" or "ots" => "overShoulder",
             _ => null
         };
     }
