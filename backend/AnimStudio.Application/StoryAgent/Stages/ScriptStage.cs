@@ -2,6 +2,7 @@ using AnimStudio.Application.Abstractions.Ai;
 using AnimStudio.Application.Abstractions.Persistence;
 using AnimStudio.Application.Abstractions.StoryAgent;
 using AnimStudio.Application.Ai;
+using AnimStudio.Application.StudioVault;
 using AnimStudio.Domain.Rendering;
 using AnimStudio.Domain.Stories;
 using Microsoft.Extensions.Logging;
@@ -22,7 +23,8 @@ public sealed class ScriptStage(
     TimeProvider clock,
     ILogger<ScriptStage> logger,
     IEffectClipRepository? effects = null,
-    IAiSettingsRepository? aiSettings = null) : IStoryStage
+    IAiSettingsRepository? aiSettings = null,
+    IStudioReferenceVaultService? referenceVault = null) : IStoryStage
 {
     private const int Attempts = 2;
 
@@ -93,7 +95,10 @@ public sealed class ScriptStage(
         var run = context.Run;
 
         var (channel, memes, isComedy) = await ComedyCraftGuide.LoadContextAsync(run, effects, aiSettings, ct).ConfigureAwait(false);
-        var (templateKey, variables) = StoryScriptPrompt.For(run, memes, channel);
+        var vaultCharacters = referenceVault is not null
+            ? await referenceVault.ListUserCharactersAsync(run.UserId, ct).ConfigureAwait(false)
+            : [];
+        var (templateKey, variables) = StoryScriptPrompt.For(run, memes, channel, vaultCharacters);
         var targetScenes = StoryScriptPrompt.SceneCount(run.Brief.TargetSeconds);
 
         if (targetScenes <= 26)

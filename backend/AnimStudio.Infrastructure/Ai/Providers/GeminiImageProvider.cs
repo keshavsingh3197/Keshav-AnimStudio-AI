@@ -105,13 +105,14 @@ public sealed class GeminiImageProvider(
             _ => "Square 1:1 composition."
         };
         var fullPrompt = $"{aspectHint} {prompt}";
+        var parts = BuildGeminiImageParts(fullPrompt, request.ReferenceImages);
 
         JsonDocument response;
         try
         {
             var bodyWithConfig = new
             {
-                contents = new[] { new { parts = new object[] { new { text = fullPrompt } } } },
+                contents = new[] { new { parts } },
                 generationConfig = new
                 {
                     responseModalities = new[] { "IMAGE" },
@@ -125,7 +126,7 @@ public sealed class GeminiImageProvider(
             // Older/variant Gemini image deployments accept responseModalities without nested imageConfig.
             var fallbackBody = new
             {
-                contents = new[] { new { parts = new object[] { new { text = fullPrompt } } } },
+                contents = new[] { new { parts } },
                 generationConfig = new { responseModalities = new[] { "IMAGE" } }
             };
             response = await postJson($"models/{model}:generateContent", fallbackBody, ct).ConfigureAwait(false);
@@ -165,6 +166,39 @@ public sealed class GeminiImageProvider(
 
     private bool IsInstalled(string rawId) =>
         AiProviderId.TryParse(rawId, out var parsed) && _secrets.IsInstalled(parsed);
+
+    private static object[] BuildGeminiImageParts(string fullPrompt, IReadOnlyList<AiReferenceImage>? references)
+    {
+        if (references is not { Count: > 0 })
+            return [new { text = fullPrompt }];
+
+        var parts = new List<object>(references.Count * 2 + 1);
+        var labels = new List<string>(references.Count);
+        foreach (var r in references.Take(4))
+        {
+            if (r.Content is not { Length: > 0 } || string.IsNullOrWhiteSpace(r.MimeType))
+                continue;
+            parts.Add(new { text = $"Reference image [{r.Label}]:" });
+            parts.Add(new
+            {
+                inline_data = new
+                {
+                    mime_type = r.MimeType,
+                    data = Convert.ToBase64String(r.Content)
+                }
+            });
+            labels.Add(r.Label);
+        }
+
+        if (parts.Count == 0)
+            return [new { text = fullPrompt }];
+
+        var guidance =
+            "Use the attached studio reference image(s) faithfully: preserve each named character's exact face, skin tone, hair/crown/tilak, attire, and distinctive ornaments/props when placing them into the scene below (" +
+            string.Join("; ", labels) + "). ";
+        parts.Add(new { text = guidance + fullPrompt });
+        return [.. parts];
+    }
 
     private static string ResolveAspectRatio(int width, int height)
     {

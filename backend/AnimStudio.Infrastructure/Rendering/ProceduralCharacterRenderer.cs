@@ -123,6 +123,43 @@ internal static class ProceduralCharacterRenderer
             emotion: rightSpeaking ? activeTurn?.Emotion : activeTurn?.ListenerEmotion);
     }
 
+    private static void DrawCustomSpriteFigure(
+        ProceduralSceneRasterizer canvas,
+        ProceduralCharacterSpriteSet sprite,
+        float baseX,
+        float baseY,
+        float scale,
+        bool facingRight,
+        double timeSeconds,
+        bool isSpeaking,
+        RgbColor accent,
+        double seedOffset,
+        float depthDim)
+    {
+        var t = timeSeconds + seedOffset;
+        var breathe = (float)Math.Sin(t * 2.2) * scale * (isSpeaking ? 0.016f : 0.008f);
+        var speechBounce = isSpeaking ? (float)Math.Abs(Math.Sin(t * 8.0)) * scale * 0.025f : 0f;
+        var spriteSize = scale * (isSpeaking ? 1.24f : 1.14f);
+        var mouthOpen = isSpeaking && ((canvas.ActiveSpeechLevel is { } lvl && lvl > 0.18f)
+            || Math.Sin(timeSeconds * 21.0 + seedOffset) > -0.15);
+
+        // Ground shadow & luminous aura behind custom character artwork so it sits naturally on the 3D set.
+        canvas.FillEllipse(baseX, baseY + scale * 0.08f, spriteSize * 0.36f, scale * 0.07f, 6, 4, 10, 0.56f);
+        if (isSpeaking)
+        {
+            canvas.DrawAdditiveDisc(baseX, baseY - spriteSize * 0.48f, spriteSize * 0.44f, accent.R, accent.G, accent.B, 0.24f);
+        }
+
+        canvas.DrawRgbaSpriteTile(
+            sprite,
+            mouthOpen,
+            baseX,
+            baseY - breathe - speechBounce,
+            spriteSize,
+            flipHorizontal: false,
+            depthDim);
+    }
+
     private static int IndexOfName(IReadOnlyList<ProceduralCharacterProfile> cast, string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return -1;
@@ -182,6 +219,12 @@ internal static class ProceduralCharacterRenderer
         float depthDim = 0f,
         string? emotion = null)
     {
+        if (canvas.TryResolveCharacterSprite(speakerName, out var customSprite))
+        {
+            DrawCustomSpriteFigure(canvas, customSprite, baseX, baseY, scale, facingRight, timeSeconds, isSpeaking, accent, seedOffset, depthDim);
+            return;
+        }
+
         var dir = facingRight ? 1f : -1f;
         var t = timeSeconds + seedOffset;
         var breathe = (float)Math.Sin(t * 2.1) * scale * (isSpeaking ? 0.022f : 0.011f);

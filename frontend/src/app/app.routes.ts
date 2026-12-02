@@ -133,6 +133,13 @@ export const routes: Routes = [
   },
 
   {
+    path: 'studio-vault',
+    title: 'Creative Vault (Characters, Backgrounds & Effects) - AnimStudio AI',
+    loadComponent: () =>
+      import('./features/studio-vault/studio-vault.component').then((m) => m.StudioVaultComponent),
+  },
+
+  {
     path: 'story-agent',
     title: 'Story Agent - AnimStudio AI',
     loadComponent: () =>

@@ -3,6 +3,7 @@ using AnimStudio.Application.Abstractions.Persistence;
 using AnimStudio.Application.Abstractions.Storage;
 using AnimStudio.Application.Abstractions.StoryAgent;
 using AnimStudio.Application.Ai;
+using AnimStudio.Application.StudioVault;
 using AnimStudio.Domain.Ai;
 using AnimStudio.Domain.Assets;
 using AnimStudio.Domain.Stories;
@@ -12,9 +13,8 @@ namespace AnimStudio.Application.StoryAgent.Stages;
 
 /// <summary>
 /// Gives every scene a picture: the one the person attached (or picked from Studio storage), else one from the image
-/// engine if one is turned on (processed in batches for multi-scene stories, falling back to a configured Gemini image
-/// key when no standalone image chain is active), else a plain glowing background. Then the scenes' further pictures and
-/// the thumbnail.
+/// engine if one is turned on (conditioned on any matching Creative Vault character portrait references so faces &amp;
+/// attire stay consistent), else a matched Creative Vault background, else procedural/placeholder backdrop.
 /// </summary>
 public sealed class VisualsStage(
     IAiExecutor ai,
@@ -24,7 +24,8 @@ public sealed class VisualsStage(
     IAssetRepository? assets = null,
     IAiUsageRepository? usage = null,
     TimeProvider? clock = null,
-    AnimStudio.Application.Abstractions.Rendering.IProceduralSceneIllustrationRenderer? proceduralRenderer = null) : IStoryStage
+    AnimStudio.Application.Abstractions.Rendering.IProceduralSceneIllustrationRenderer? proceduralRenderer = null,
+    IStudioReferenceVaultService? referenceVault = null) : IStoryStage
 {
     /// <summary>Pictures larger than this are not kept; a generated one this large is a provider misbehaving.</summary>
     public const int MaxImageBytes = 10 * 1024 * 1024;
@@ -48,6 +49,7 @@ public sealed class VisualsStage(
 
         var useEngine = run.Options.Visuals == StoryVisualMode.Auto;
         var storagePool = await LoadStoragePoolAsync(run, ct).ConfigureAwait(false);
+        var sceneRefCache = new Dictionary<int, IReadOnlyList<VaultReferenceImage>>();
         var geminiFallbackAvailable = true;
         var failedInARow = 0;
         int attached = 0, generated = 0, plain = 0, clips = 0;
@@ -104,9 +106,10 @@ public sealed class VisualsStage(
 
             if (useEngine && !string.IsNullOrWhiteSpace(scene.ImagePrompt))
             {
+                var charRefs = await ResolveSceneCharacterReferencesAsync(run, script, scene, sceneRefCache, ct).ConfigureAwait(false);
                 var (result, key, provider, fallbackAlive) = await GenerateAsync(
                     run, scene.ImagePrompt, StoryObjectKeys.Image(run.Id, scene.Number, ".png"),
-                    width, height, Seed(run.Id, scene.Number), geminiFallbackAvailable, ct).ConfigureAwait(false);
+                    width, height, Seed(run.Id, scene.Number), geminiFallbackAvailable, charRefs, ct).ConfigureAwait(false);
                 geminiFallbackAvailable = fallbackAlive;
 
                 if (key is not null)
@@ -133,6 +136,13 @@ public sealed class VisualsStage(
                     await context.Save().ConfigureAwait(false);
                     continue;
                 }
+            }
+
+            if (await TryUseMatchingVaultBackgroundAsync(run, script, scene, ct).ConfigureAwait(false))
+            {
+                attached++;
+                await context.Save().ConfigureAwait(false);
+                continue;
             }
 
             await KeepPlainAsync(run, scene, vertical, ct).ConfigureAwait(false);
@@ -172,9 +182,10 @@ public sealed class VisualsStage(
 
                 if (!useEngine || string.IsNullOrWhiteSpace(shot.ImagePrompt)) continue;
 
+                var shotRefs = await ResolveSceneCharacterReferencesAsync(run, script, scene, sceneRefCache, ct).ConfigureAwait(false);
                 var (result, key, provider, fallbackAlive) = await GenerateAsync(
                     run, shot.ImagePrompt, StoryObjectKeys.ShotImage(run.Id, scene.Number, s + 2, ".png"),
-                    width, height, Seed(run.Id, (s + 2) * 1000 + scene.Number), geminiFallbackAvailable, ct).ConfigureAwait(false);
+                    width, height, Seed(run.Id, (s + 2) * 1000 + scene.Number), geminiFallbackAvailable, shotRefs, ct).ConfigureAwait(false);
                 geminiFallbackAvailable = fallbackAlive;
 
                 if (key is not null)
@@ -193,9 +204,10 @@ public sealed class VisualsStage(
         var thumbnail = await ExistsAsync(run, script.ThumbnailKey, ct).ConfigureAwait(false);
         if (!thumbnail && useEngine && !string.IsNullOrWhiteSpace(script.ThumbnailPrompt))
         {
+            var leadRefs = await ResolveRunLeadReferencesAsync(run, script, ct).ConfigureAwait(false);
             var (result, key, provider, _) = await GenerateAsync(
                 run, script.ThumbnailPrompt, StoryObjectKeys.Thumbnail(run.Id, ".png"),
-                1344, 768, Seed(run.Id, 0), geminiFallbackAvailable, ct).ConfigureAwait(false);
+                1344, 768, Seed(run.Id, 0), geminiFallbackAvailable, leadRefs, ct).ConfigureAwait(false);
             if (key is not null)
             {
                 script.ThumbnailKey = key;
@@ -305,15 +317,28 @@ public sealed class VisualsStage(
     /// </summary>
     private async Task<(Generated Result, string? Key, string? Provider, bool FallbackAlive)> GenerateAsync(
         StoryRun run, string prompt, string key, int width, int height, long seed,
-        bool geminiFallbackAvailable, CancellationToken ct)
+        bool geminiFallbackAvailable, IReadOnlyList<VaultReferenceImage>? characterRefs, CancellationToken ct)
     {
         var style = StoryAnimation.PictureStyle(run, DefaultStyle);
+        var fullPrompt = $"{prompt.TrimEnd('.', ' ')}, {style}";
+        IReadOnlyList<AiReferenceImage>? refImages = null;
+        if (characterRefs is { Count: > 0 })
+        {
+            var lookNotes = string.Join("; ", characterRefs
+                .Where(r => !string.IsNullOrWhiteSpace(r.LookSummary))
+                .Select(r => $"{r.Name}: {r.LookSummary}"));
+            if (!string.IsNullOrWhiteSpace(lookNotes))
+                fullPrompt = $"{fullPrompt}. Character reference continuity: {lookNotes}";
+            refImages = [.. characterRefs.Select(r => new AiReferenceImage(r.Label, r.Content, r.MimeType))];
+        }
+
         var request = new AiImageRequest
         {
-            Prompt = $"{prompt.TrimEnd('.', ' ')}, {style}",
+            Prompt = fullPrompt,
             Width = width,
             Height = height,
-            Seed = seed
+            Seed = seed,
+            ReferenceImages = refImages
         };
 
         var outcome = await ai.ImageAsync(request, new AiCallContext(null, run.UserId), ct).ConfigureAwait(false);
@@ -497,6 +522,65 @@ public sealed class VisualsStage(
         scene.ImageKey = key;
         scene.ImageSource = "placeholder";
         scene.ImageName = $"Scene {scene.Number} (plain background)";
+    }
+
+    private async Task<IReadOnlyList<VaultReferenceImage>> ResolveSceneCharacterReferencesAsync(
+        StoryRun run,
+        StoryScript script,
+        StoryScene scene,
+        Dictionary<int, IReadOnlyList<VaultReferenceImage>> cache,
+        CancellationToken ct)
+    {
+        if (referenceVault is null || string.IsNullOrWhiteSpace(run.UserId))
+            return [];
+        if (cache.TryGetValue(scene.Number, out var existing))
+            return existing;
+
+        var cues = new List<string>();
+        cues.AddRange(scene.OnScreen);
+        cues.AddRange(scene.Lines
+            .Select(l => l.Speaker)
+            .Where(s => !string.Equals(s, StoryCastMember.Narrator, StringComparison.OrdinalIgnoreCase)));
+        if (!string.IsNullOrWhiteSpace(scene.ImagePrompt)) cues.Add(scene.ImagePrompt);
+        if (!string.IsNullOrWhiteSpace(scene.Action)) cues.Add(scene.Action);
+        if (cues.Count == 0 && !string.IsNullOrWhiteSpace(script.Title)) cues.Add(script.Title);
+
+        var loaded = await referenceVault.LoadMatchedCharacterReferencesAsync(run.UserId, cues, maxCount: 3, ct).ConfigureAwait(false);
+        cache[scene.Number] = loaded;
+        return loaded;
+    }
+
+    private async Task<IReadOnlyList<VaultReferenceImage>> ResolveRunLeadReferencesAsync(
+        StoryRun run,
+        StoryScript script,
+        CancellationToken ct)
+    {
+        if (referenceVault is null || string.IsNullOrWhiteSpace(run.UserId))
+            return [];
+        var cues = script.Cast.Select(c => c.Name)
+            .Concat([script.Title, script.ThumbnailPrompt ?? string.Empty])
+            .Where(s => !string.IsNullOrWhiteSpace(s));
+        return await referenceVault.LoadMatchedCharacterReferencesAsync(run.UserId, cues, maxCount: 2, ct).ConfigureAwait(false);
+    }
+
+    private async Task<bool> TryUseMatchingVaultBackgroundAsync(
+        StoryRun run,
+        StoryScript script,
+        StoryScene scene,
+        CancellationToken ct)
+    {
+        if (referenceVault is null || assets is null || string.IsNullOrWhiteSpace(run.UserId))
+            return false;
+
+        var topicCue = string.Join(' ', new[] { scene.Background, scene.ImagePrompt, scene.Headline, script.Title }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
+        var matchedIds = await referenceVault.MatchBackgroundAssetIdsAsync(run.UserId, topicCue, maxCount: 1, ct).ConfigureAwait(false);
+        if (matchedIds.Count == 0) return false;
+
+        var fetched = await assets.GetManyAsync(matchedIds, ct).ConfigureAwait(false);
+        var bgAsset = fetched.FirstOrDefault();
+        if (bgAsset is null) return false;
+        return await CopyStorageToSceneAsync(run, scene, bgAsset, ct).ConfigureAwait(false);
     }
 
     /// <summary>The same picture for the same scene of the same run, so a retry that has to ask again asks for the same thing.</summary>

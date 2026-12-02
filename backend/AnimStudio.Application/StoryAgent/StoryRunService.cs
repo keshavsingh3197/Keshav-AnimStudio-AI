@@ -8,6 +8,7 @@ using AnimStudio.Application.Abstractions.StoryAgent;
 using AnimStudio.Application.Ai;
 using AnimStudio.Application.Rendering;
 using AnimStudio.Application.StoryAgent.Stages;
+using AnimStudio.Application.StudioVault;
 using AnimStudio.Application.Voices;
 using AnimStudio.Application.Workbooks;
 using AnimStudio.Domain.Rendering;
@@ -132,7 +133,8 @@ public sealed partial class StoryRunService(
     ILogger<StoryRunService> logger,
     IStoryGenreCatalog? genres = null,
     IEffectClipRepository? effects = null,
-    IAiSettingsRepository? aiSettings = null)
+    IAiSettingsRepository? aiSettings = null,
+    IStudioReferenceVaultService? referenceVault = null)
 {
     public const int MinTitleChars = 3;
     public const int MaxTitleChars = 160;
@@ -288,7 +290,10 @@ public sealed partial class StoryRunService(
             throw new StoryRunException(StoryRunErrorKind.Conflict, "research-not-ready", "The search of the Granths is still running. The prompt is ready when it finishes.");
 
         var (channel, memes, _) = await ComedyCraftGuide.LoadContextAsync(run, effects, aiSettings, ct).ConfigureAwait(false);
-        var (templateKey, variables) = StoryScriptPrompt.For(run, memes, channel);
+        var vaultCharacters = referenceVault is not null
+            ? await referenceVault.ListUserCharactersAsync(userId, ct).ConfigureAwait(false)
+            : [];
+        var (templateKey, variables) = StoryScriptPrompt.For(run, memes, channel, vaultCharacters);
         RenderedPrompt rendered;
         try
         {

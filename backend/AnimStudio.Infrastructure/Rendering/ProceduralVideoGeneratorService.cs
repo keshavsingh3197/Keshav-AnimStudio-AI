@@ -270,6 +270,10 @@ public sealed class ProceduralVideoGeneratorService(
             width,
             height,
             ct).ConfigureAwait(false);
+        var characterSprites = await DecodeCharacterSpritesAsync(
+            request.CharacterSprites,
+            ffmpegExe,
+            ct).ConfigureAwait(false);
 
         var totalFrames = durationSeconds * fps;
         var swPrep = Stopwatch.StartNew();
@@ -335,7 +339,7 @@ public sealed class ProceduralVideoGeneratorService(
         ProceduralSceneRasterizer? rasterizer = useExternal3D
             ? null
             : new ProceduralSceneRasterizer(width, height, resolvedTheme, seed, palette, dialoguePlan, speechEnvelope, fps, $"{title} {request.Prompt}", backdropFrames,
-                request.StageLayout);
+                request.StageLayout, characterSprites);
 
         var startInfo = new ProcessStartInfo
         {
@@ -1424,7 +1428,15 @@ public sealed class ProceduralVideoGeneratorService(
         }
     }
 
-    private async Task<List<byte[]>> DecodeBackdropFramesAsync(
+    private Task<List<byte[]>> DecodeBackdropFramesAsync(
+        IReadOnlyList<string>? paths,
+        string ffmpegExe,
+        int width,
+        int height,
+        CancellationToken ct) =>
+        DecodeBackdropListAsync(paths, ffmpegExe, width, height, ct);
+
+    private async Task<List<byte[]>> DecodeBackdropListAsync(
         IReadOnlyList<string>? paths,
         string ffmpegExe,
         int width,
@@ -1436,73 +1448,185 @@ public sealed class ProceduralVideoGeneratorService(
 
         var expectedBytes = width * height * 4;
         var vf = $"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}";
-
         foreach (var path in paths.Take(20))
         {
-            ct.ThrowIfCancellationRequested();
-            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) continue;
+            var decoded = await DecodeImageFileRgbaAsync(path, expectedBytes, vf, ffmpegExe, "backdrop", ct).ConfigureAwait(false);
+            if (decoded is not null) result.Add(decoded);
+        }
+        return result;
+    }
 
-            try
+    private async Task<IReadOnlyDictionary<string, ProceduralCharacterSpriteSet>> DecodeCharacterSpritesAsync(
+        IReadOnlyDictionary<string, ProceduralCharacterSpriteFiles>? sprites,
+        string ffmpegExe,
+        CancellationToken ct)
+    {
+        const int SpriteSize = 360;
+        var map = new Dictionary<string, ProceduralCharacterSpriteSet>(StringComparer.OrdinalIgnoreCase);
+        if (sprites is null || sprites.Count == 0) return map;
+
+        var expectedBytes = SpriteSize * SpriteSize * 4;
+        var vf = $"format=rgba,scale={SpriteSize}:{SpriteSize}:force_original_aspect_ratio=decrease,pad={SpriteSize}:{SpriteSize}:(ow-iw)/2:(oh-ih)/2:color=0x00000000";
+        foreach (var kv in sprites.Take(10))
+        {
+            if (string.IsNullOrWhiteSpace(kv.Key) || string.IsNullOrWhiteSpace(kv.Value.ClosedMouthPath))
+                continue;
+            var closed = await DecodeImageFileRgbaAsync(kv.Value.ClosedMouthPath, expectedBytes, vf, ffmpegExe, "character closed sprite", ct).ConfigureAwait(false);
+            if (closed is null) continue;
+            SoftKeyOrFeatherPortrait(closed, SpriteSize);
+
+            byte[]? open = null;
+            if (!string.IsNullOrWhiteSpace(kv.Value.OpenMouthPath))
             {
-                using var decodeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                decodeCts.CancelAfter(TimeSpan.FromSeconds(20));
+                open = await DecodeImageFileRgbaAsync(kv.Value.OpenMouthPath, expectedBytes, vf, ffmpegExe, "character open sprite", ct).ConfigureAwait(false);
+                if (open is not null) SoftKeyOrFeatherPortrait(open, SpriteSize);
+            }
+            map[kv.Key.Trim()] = new ProceduralCharacterSpriteSet(closed, open, SpriteSize);
+        }
+        return map;
+    }
 
-                var startInfo = new ProcessStartInfo
+    private async Task<byte[]?> DecodeImageFileRgbaAsync(
+        string path,
+        int expectedBytes,
+        string vf,
+        string ffmpegExe,
+        string label,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
+
+        try
+        {
+            using var decodeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            decodeCts.CancelAfter(TimeSpan.FromSeconds(20));
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = ffmpegExe,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            startInfo.ArgumentList.Add("-hide_banner");
+            startInfo.ArgumentList.Add("-loglevel");
+            startInfo.ArgumentList.Add("error");
+            startInfo.ArgumentList.Add("-nostdin");
+            startInfo.ArgumentList.Add("-y");
+            startInfo.ArgumentList.Add("-i");
+            startInfo.ArgumentList.Add(path);
+            startInfo.ArgumentList.Add("-vf");
+            startInfo.ArgumentList.Add(vf);
+            startInfo.ArgumentList.Add("-frames:v");
+            startInfo.ArgumentList.Add("1");
+            startInfo.ArgumentList.Add("-f");
+            startInfo.ArgumentList.Add("rawvideo");
+            startInfo.ArgumentList.Add("-pix_fmt");
+            startInfo.ArgumentList.Add("rgba");
+            startInfo.ArgumentList.Add("pipe:1");
+
+            using var proc = Process.Start(startInfo);
+            if (proc is null) return null;
+
+            var errTask = proc.StandardError.ReadToEndAsync(decodeCts.Token);
+            await using var ms = new MemoryStream(expectedBytes);
+            await proc.StandardOutput.BaseStream.CopyToAsync(ms, decodeCts.Token).ConfigureAwait(false);
+            await proc.WaitForExitAsync(decodeCts.Token).ConfigureAwait(false);
+            var err = await errTask.ConfigureAwait(false);
+
+            if (proc.ExitCode == 0 && ms.Length == expectedBytes)
+                return ms.ToArray();
+
+            logger.LogDebug(
+                "Skipping {Label} '{Path}': exit {ExitCode}, got {Bytes}/{Expected} bytes. {Err}",
+                label, path, proc.ExitCode, ms.Length, expectedBytes, err);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogDebug("Timed out decoding {Label} '{Path}'.", label, path);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogDebug(ex, "Could not decode {Label} '{Path}'.", label, path);
+        }
+        return null;
+    }
+
+    private static void SoftKeyOrFeatherPortrait(byte[] rgba, int size)
+    {
+        var total = size * size;
+        var transparentCount = 0;
+        for (var i = 3; i < rgba.Length; i += 4)
+        {
+            if (rgba[i] < 200) transparentCount++;
+        }
+        // Native alpha PNGs keep their exact author cutout.
+        if (transparentCount > total / 16) return;
+
+        // Detect uniform pure white (#EFEFEF+) or chroma green studio corner pixels to key out cleanly.
+        var corners = new[]
+        {
+            0, (size - 1) * 4, (size * (size - 1)) * 4, (total - 1) * 4
+        };
+        var cornerWhite = corners.Count(idx => rgba[idx] > 232 && rgba[idx + 1] > 232 && rgba[idx + 2] > 232) >= 3;
+        var cornerGreen = corners.Count(idx => rgba[idx + 1] > 165 && rgba[idx + 1] > rgba[idx] * 1.28f && rgba[idx + 1] > rgba[idx + 2] * 1.28f) >= 3;
+
+        var half = size * 0.5f;
+        for (var y = 0; y < size; y++)
+        {
+            var dy = (y - half * 0.98f) / half;
+            for (var x = 0; x < size; x++)
+            {
+                var idx = (y * size + x) * 4;
+                if (cornerWhite)
                 {
-                    FileName = ffmpegExe,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                };
-                startInfo.ArgumentList.Add("-hide_banner");
-                startInfo.ArgumentList.Add("-loglevel");
-                startInfo.ArgumentList.Add("error");
-                startInfo.ArgumentList.Add("-nostdin");
-                startInfo.ArgumentList.Add("-y");
-                startInfo.ArgumentList.Add("-i");
-                startInfo.ArgumentList.Add(path);
-                startInfo.ArgumentList.Add("-vf");
-                startInfo.ArgumentList.Add(vf);
-                startInfo.ArgumentList.Add("-frames:v");
-                startInfo.ArgumentList.Add("1");
-                startInfo.ArgumentList.Add("-f");
-                startInfo.ArgumentList.Add("rawvideo");
-                startInfo.ArgumentList.Add("-pix_fmt");
-                startInfo.ArgumentList.Add("rgba");
-                startInfo.ArgumentList.Add("pipe:1");
-
-                using var proc = Process.Start(startInfo);
-                if (proc is null) continue;
-
-                var errTask = proc.StandardError.ReadToEndAsync(decodeCts.Token);
-                await using var ms = new MemoryStream(expectedBytes);
-                await proc.StandardOutput.BaseStream.CopyToAsync(ms, decodeCts.Token).ConfigureAwait(false);
-                await proc.WaitForExitAsync(decodeCts.Token).ConfigureAwait(false);
-                var err = await errTask.ConfigureAwait(false);
-
-                if (proc.ExitCode == 0 && ms.Length == expectedBytes)
+                    var minCh = Math.Min(rgba[idx], Math.Min(rgba[idx + 1], rgba[idx + 2]));
+                    if (minCh >= 242)
+                    {
+                        rgba[idx + 3] = 0;
+                        continue;
+                    }
+                    if (minCh >= 218)
+                    {
+                        rgba[idx + 3] = (byte)Math.Clamp((242 - minCh) * (255f / 24f), 0f, 255f);
+                        continue;
+                    }
+                }
+                else if (cornerGreen)
                 {
-                    result.Add(ms.ToArray());
+                    var g = rgba[idx + 1];
+                    var diff = g - Math.Max(rgba[idx], rgba[idx + 2]);
+                    if (diff > 36)
+                    {
+                        rgba[idx + 3] = 0;
+                        continue;
+                    }
+                    if (diff > 14)
+                    {
+                        rgba[idx + 3] = (byte)Math.Clamp((36 - diff) * (255f / 22f), 0f, 255f);
+                        continue;
+                    }
                 }
                 else
                 {
-                    logger.LogDebug(
-                        "Skipping procedural backdrop '{Path}': exit {ExitCode}, got {Bytes}/{Expected} bytes. {Err}",
-                        path, proc.ExitCode, ms.Length, expectedBytes, err);
+                    // Soft oval portrait medallion feather near outer borders so full-scene portraits look sculpted.
+                    var dx = (x - half) / half;
+                    var dist = MathF.Sqrt(dx * dx + dy * dy);
+                    if (dist >= 0.96f)
+                    {
+                        rgba[idx + 3] = 0;
+                        continue;
+                    }
+                    if (dist >= 0.80f)
+                    {
+                        var fade = Math.Clamp((0.96f - dist) / 0.16f, 0f, 1f);
+                        rgba[idx + 3] = (byte)(rgba[idx + 3] * fade);
+                    }
                 }
             }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-            {
-                logger.LogDebug("Timed out decoding procedural backdrop '{Path}'.", path);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogDebug(ex, "Could not decode procedural backdrop '{Path}'.", path);
-            }
         }
-
-        return result;
     }
 
     /// <summary>

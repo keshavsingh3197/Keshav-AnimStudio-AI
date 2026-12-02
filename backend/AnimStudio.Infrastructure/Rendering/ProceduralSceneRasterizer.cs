@@ -25,6 +25,7 @@ public sealed partial class ProceduralSceneRasterizer
     private readonly string _storyHint;
     private readonly IReadOnlyList<byte[]>? _backdropFrames;
     private readonly ProceduralStageLayout? _stageLayout;
+    private readonly IReadOnlyDictionary<string, ProceduralCharacterSpriteSet>? _characterSprites;
 
     internal float? ActiveSpeechLevel { get; private set; }
 
@@ -54,9 +55,11 @@ public sealed partial class ProceduralSceneRasterizer
         double fps = 24.0,
         string? storyHint = null,
         IReadOnlyList<byte[]>? backdropFrames = null,
-        ProceduralStageLayout? stageLayout = null)
+        ProceduralStageLayout? stageLayout = null,
+        IReadOnlyDictionary<string, ProceduralCharacterSpriteSet>? characterSprites = null)
     {
         _stageLayout = stageLayout;
+        _characterSprites = characterSprites is { Count: > 0 } ? characterSprites : null;
         Width = Math.Clamp(width, 160, 2160);
         Height = Math.Clamp(height, 160, 2160);
         Theme = theme == ProceduralSceneTheme.Auto ? ProceduralSceneTheme.VedicTempleSunrise3D : theme;
@@ -1067,6 +1070,78 @@ public sealed partial class ProceduralSceneRasterizer
                 centerX + offset, baseY + barH * 0.5f,
                 unit * 0.68f,
                 accent.R, accent.G, accent.B, 0.25f + speechLevel * 0.68f);
+        }
+    }
+
+    internal bool TryResolveCharacterSprite(string? speakerName, out ProceduralCharacterSpriteSet sprite)
+    {
+        sprite = default!;
+        if (_characterSprites is null || string.IsNullOrWhiteSpace(speakerName))
+            return false;
+
+        var trimmed = speakerName.Trim();
+        if (_characterSprites.TryGetValue(trimmed, out var exact))
+        {
+            sprite = exact;
+            return true;
+        }
+        foreach (var kv in _characterSprites)
+        {
+            if (trimmed.Contains(kv.Key, StringComparison.OrdinalIgnoreCase)
+                || kv.Key.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                sprite = kv.Value;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    internal void DrawRgbaSpriteTile(
+        ProceduralCharacterSpriteSet sprite,
+        bool mouthOpen,
+        float centerX,
+        float bottomY,
+        float drawSize,
+        bool flipHorizontal,
+        float depthDim)
+    {
+        var src = mouthOpen && sprite.OpenRgba is { Length: > 0 } openBuf ? openBuf : sprite.ClosedRgba;
+        var srcSize = sprite.Size;
+        if (srcSize <= 0 || src.Length < srcSize * srcSize * 4) return;
+
+        var half = drawSize * 0.5f;
+        var x0 = Math.Max(0, (int)MathF.Floor(centerX - half));
+        var x1 = Math.Min(Width - 1, (int)MathF.Ceiling(centerX + half));
+        var y0 = Math.Max(0, (int)MathF.Floor(bottomY - drawSize));
+        var y1 = Math.Min(Height - 1, (int)MathF.Ceiling(bottomY));
+        if (x1 <= x0 || y1 <= y0) return;
+
+        var invDim = 1f - Math.Clamp(depthDim, 0f, 0.5f);
+        var scaleX = srcSize / MathF.Max(1f, drawSize);
+        var scaleY = srcSize / MathF.Max(1f, drawSize);
+
+        for (var y = y0; y <= y1; y++)
+        {
+            var sy = Math.Clamp((int)((y - (bottomY - drawSize)) * scaleY), 0, srcSize - 1);
+            var dstRow = y * Width * 4;
+            var srcRow = sy * srcSize * 4;
+
+            for (var x = x0; x <= x1; x++)
+            {
+                var u = (x - (centerX - half)) * scaleX;
+                var sx = Math.Clamp((int)(flipHorizontal ? srcSize - 1 - u : u), 0, srcSize - 1);
+                var sIdx = srcRow + sx * 4;
+                var aByte = src[sIdx + 3];
+                if (aByte < 6) continue;
+
+                var alpha = aByte / 255f;
+                var invA = 1f - alpha;
+                var dIdx = dstRow + x * 4;
+                _frame[dIdx] = ClampByte(_frame[dIdx] * invA + src[sIdx] * invDim * alpha);
+                _frame[dIdx + 1] = ClampByte(_frame[dIdx + 1] * invA + src[sIdx + 1] * invDim * alpha);
+                _frame[dIdx + 2] = ClampByte(_frame[dIdx + 2] * invA + src[sIdx + 2] * invDim * alpha);
+            }
         }
     }
 

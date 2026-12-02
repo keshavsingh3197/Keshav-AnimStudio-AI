@@ -1,6 +1,7 @@
 using System.Text;
 using AnimStudio.Application.Abstractions.Ai;
 using AnimStudio.Application.Ai;
+using AnimStudio.Application.StudioVault;
 using AnimStudio.Domain.Effects;
 using AnimStudio.Domain.Rendering;
 using AnimStudio.Domain.Stories;
@@ -49,7 +50,8 @@ public static class StoryScriptPrompt
     public static (string TemplateKey, IReadOnlyDictionary<string, string?> Variables) For(
         StoryRun run,
         IReadOnlyList<EffectClip>? libraryClips,
-        BrandChannel? channel = null)
+        BrandChannel? channel = null,
+        IReadOnlyList<VaultCharacterDto>? vaultCharacters = null)
     {
         var charactersOnly = run.Brief.Voicing == StoryVoicing.CharactersOnly;
         var isComedyChannel = channel is not null && ComedyCraftGuide.IsComedyContext(run.Brief.GenreId, run.Genre?.Category, channel);
@@ -57,7 +59,7 @@ public static class StoryScriptPrompt
         {
             var variables = new Dictionary<string, string?>(Variables(run.Brief, run.Research), StringComparer.Ordinal)
             {
-                ["notes"] = NotesFor(run)
+                ["notes"] = NotesFor(run, vaultCharacters)
             };
             return (charactersOnly ? BuiltInPrompts.StoryScriptDialogue : BuiltInPrompts.StoryScript, variables);
         }
@@ -70,7 +72,7 @@ public static class StoryScriptPrompt
             ["title"] = run.Brief.Title,
             ["language"] = LanguageName(run.Brief.Language),
             ["sceneCount"] = SceneCount(run.Brief.TargetSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["notes"] = NotesFor(run),
+            ["notes"] = NotesFor(run, vaultCharacters),
             ["genre"] = GenreBlock(genre, run, libraryClips, channel),
             ["research"] = IdeasBlock(run.Research)
         });
@@ -80,26 +82,53 @@ public static class StoryScriptPrompt
     /// The creator's notes, and for a later part of a series what the writer must carry on from: the story so far, how the
     /// last part ended, and who speaks. It goes in the notes so it reaches the model as data, whichever template is in use.
     /// </summary>
-    public static string NotesFor(StoryRun run)
+    public static string NotesFor(StoryRun run, IReadOnlyList<VaultCharacterDto>? vaultCharacters = null)
     {
         var notes = string.IsNullOrWhiteSpace(run.Brief.Notes) ? null : run.Brief.Notes.Trim();
-        if (run.Series is not { Part: > 1 } series) return notes ?? "(none)";
-
         var builder = new StringBuilder();
-        builder.Append("This video is Part ").Append(series.Part).Append(" of the series \"").Append(series.Name)
-            .Append("\". Continue the story; do not retell it. Open with a one-scene reminder of where it stopped, then go on from there.\n");
-        if (!string.IsNullOrWhiteSpace(series.StorySoFar))
-            builder.Append("\nThe story so far:\n").Append(series.StorySoFar.Trim()).Append('\n');
-        if (!string.IsNullOrWhiteSpace(series.LastScene))
-            builder.Append("\nHow the last part ended:\n").Append(series.LastScene.Trim()).Append('\n');
-        if (series.Cast.Count > 0)
+        if (run.Series is { Part: > 1 } series)
         {
-            builder.Append("\nCharacters met so far - keep these exact names when they speak: ")
-                .Append(string.Join(", ", series.Cast.Select(c => c.Name))).Append('\n');
+            builder.Append("This video is Part ").Append(series.Part).Append(" of the series \"").Append(series.Name)
+                .Append("\". Continue the story; do not retell it. Open with a one-scene reminder of where it stopped, then go on from there.\n");
+            if (!string.IsNullOrWhiteSpace(series.StorySoFar))
+                builder.Append("\nThe story so far:\n").Append(series.StorySoFar.Trim()).Append('\n');
+            if (!string.IsNullOrWhiteSpace(series.LastScene))
+                builder.Append("\nHow the last part ended:\n").Append(series.LastScene.Trim()).Append('\n');
+            if (series.Cast.Count > 0)
+            {
+                builder.Append("\nCharacters met so far - keep these exact names when they speak: ")
+                    .Append(string.Join(", ", series.Cast.Select(c => c.Name))).Append('\n');
+            }
+            builder.Append("\nEnd on a moment that makes the viewer want the next part, unless the creator's notes say this part ends the story.\n");
         }
-        builder.Append("\nEnd on a moment that makes the viewer want the next part, unless the creator's notes say this part ends the story.\n");
-        if (notes is not null) builder.Append("\nThe creator's notes for this part:\n").Append(notes).Append('\n');
-        return builder.ToString().TrimEnd();
+
+        if (vaultCharacters is { Count: > 0 })
+        {
+            var designed = vaultCharacters
+                .Where(c => !string.IsNullOrWhiteSpace(c.ClosedMouthAssetId) || !string.IsNullOrWhiteSpace(c.Description) || !string.IsNullOrWhiteSpace(c.Clothes))
+                .Take(12)
+                .ToList();
+            if (designed.Count > 0)
+            {
+                builder.Append("\nCreative Vault Character Roster (whenever a character fits this story, reuse their exact Name and consistent Look in cast + scene image prompts):\n");
+                foreach (var c in designed)
+                {
+                    var look = string.Join(", ", new[] { c.Description, c.Hair, c.Clothes, c.AdditionalDetails }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                    var aliases = c.Aliases.Count > 0 ? $" (aliases: {string.Join(", ", c.Aliases.Take(5))})" : string.Empty;
+                    builder.Append("- ").Append(c.Name).Append(aliases);
+                    if (!string.IsNullOrWhiteSpace(look))
+                        builder.Append(": ").Append(look);
+                    builder.Append('\n');
+                }
+            }
+        }
+
+        if (notes is not null)
+        {
+            if (builder.Length > 0) builder.Append("\nCreator notes:\n");
+            builder.Append(notes).Append('\n');
+        }
+        return builder.Length == 0 ? "(none)" : builder.ToString().TrimEnd();
     }
 
     /// <summary>The genre as the writer reads it: its name, who it is for, the style guide and the moods.</summary>
