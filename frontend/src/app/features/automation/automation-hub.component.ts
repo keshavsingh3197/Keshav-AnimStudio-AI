@@ -257,6 +257,9 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
           <button type="button" class="btn ghost" [disabled]="busy()" (click)="prepareToday(true)" title="Re-compose non-published items from fresh signals">
             Re-Compose Unposted
           </button>
+          <a routerLink="/studio-vault" class="btn secondary" title="Design & paste shared realistic Characters, Backgrounds, and Effects reused across Auto Post & Stories">
+            🎨 Creative Vault
+          </a>
           <button type="button" class="btn ghost" [disabled]="busy()" (click)="loadOverview()">
             Refresh
           </button>

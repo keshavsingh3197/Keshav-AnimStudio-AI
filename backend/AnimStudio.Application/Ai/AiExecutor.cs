@@ -338,7 +338,11 @@ public sealed class AiExecutor(
         r.Height.ToString(CultureInfo.InvariantCulture),
         r.Seed?.ToString(CultureInfo.InvariantCulture),
         r.TransparentBackground ? "alpha" : "opaque",
-        r.PromptTemplateKey, r.PromptTemplateVersion.ToString(CultureInfo.InvariantCulture));
+        r.PromptTemplateKey, r.PromptTemplateVersion.ToString(CultureInfo.InvariantCulture),
+        r.ReferenceImages is { Count: > 0 } refs
+            ? "refs:" + string.Join('|', refs.Select(x =>
+                $"{x.Label}:{Convert.ToHexStringLower(SHA256.HashData(x.Content))}"))
+            : null);
 
     private static string FingerprintOf(AiSpeechRequest r) => Join(
         r.Text, r.VoiceId,

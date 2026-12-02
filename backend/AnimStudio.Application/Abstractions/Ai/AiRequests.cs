@@ -43,6 +43,8 @@ public sealed record AiTextResult(
     int? PromptTokens = null,
     int? CompletionTokens = null);
 
+public sealed record AiReferenceImage(string Label, byte[] Content, string MimeType);
+
 public sealed record AiImageRequest
 {
     public required string Prompt { get; init; }
@@ -58,6 +60,12 @@ public sealed record AiImageRequest
     public int PromptTemplateVersion { get; init; }
     public bool TransparentBackground { get; init; }
     public bool BypassCache { get; init; }
+
+    /// <summary>
+    /// Optional visual reference images (character portraits, costume sheets, background plates)
+    /// forwarded to multimodal image providers such as Gemini to preserve identity and set continuity.
+    /// </summary>
+    public IReadOnlyList<AiReferenceImage>? ReferenceImages { get; init; }
 }
 
 public sealed record AiImageResult(byte[] Content, string MimeType, AiProvenance Provenance);

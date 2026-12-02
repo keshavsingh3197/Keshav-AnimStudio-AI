@@ -443,6 +443,7 @@ public static class DependencyInjection
         services.AddSingleton<AnimStudio.Application.Ecosystem.IEcosystemConfigProvider, AnimStudio.Infrastructure.Ecosystem.EcosystemConfigService>();
         services.Configure<AnimStudio.Application.Automation.EcosystemServiceOptions>(configuration.GetSection(AnimStudio.Application.Automation.EcosystemServiceOptions.Section));
         services.AddSingleton<AnimStudio.Application.Automation.IEcosystemSignalsClient, AnimStudio.Infrastructure.Automation.EcosystemSignalsClient>();
+        services.AddScoped<AnimStudio.Application.StudioVault.IStudioReferenceVaultService, AnimStudio.Infrastructure.StudioVault.StudioReferenceVaultService>();
         services.AddScoped<AnimStudio.Infrastructure.Automation.EcosystemAutomationService>();
         services.AddScoped<AdminAuditService>();
         services.AddScoped<ISystemHealthService, SystemHealthService>();

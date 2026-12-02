@@ -141,7 +141,8 @@ public sealed partial class EcosystemAutomationService(
     ProceduralFixedThumbnailGenerator? fixedThumbnailGenerator = null,
     ProceduralComedyThumbnailService? comedyThumbnailService = null,
     IYouTubeChannelAnalysisRepository? channelAnalyses = null,
-    IVoiceProfileRepository? voiceProfiles = null)
+    IVoiceProfileRepository? voiceProfiles = null,
+    AnimStudio.Application.StudioVault.IStudioReferenceVaultService? referenceVault = null)
 {
     private const string WorkspaceConfigKey = "Automation:Workspace:Config";
     private const string StagingFolderName = "automation-staging";
@@ -1542,6 +1543,9 @@ public sealed partial class EcosystemAutomationService(
     /// <summary>The user's project that holds uploaded background templates, created on first use.</summary>
     public async Task<string> EnsureBackgroundTemplateProjectAsync(string userId, CancellationToken ct)
     {
+        if (referenceVault is not null)
+            return await referenceVault.EnsureBackgroundTemplateProjectIdAsync(userId, ct).ConfigureAwait(false);
+
         var userProjects = await projects.ListAsync(userId, ct).ConfigureAwait(false);
         var existing = userProjects.FirstOrDefault(p =>
             string.Equals(p.Name, BackgroundTemplatesProjectName, StringComparison.OrdinalIgnoreCase));
@@ -3238,6 +3242,7 @@ public sealed partial class EcosystemAutomationService(
         }
         using var songLease = await MaterializeStageSongLeaseAsync(userId, stage.AttachedSongId, ct).ConfigureAwait(false);
         string? tempDir = null;
+        string? spriteTempDir = null;
         List<string> bgPaths = [];
         var usingTemplate = false;
         if (!hasMultiSceneDirectives && !string.IsNullOrWhiteSpace(stage.BackgroundTemplateAssetId))
@@ -3307,6 +3312,32 @@ public sealed partial class EcosystemAutomationService(
         {
             var requestedVoiceId = stage.VoiceProfileId ?? post.VoiceProfileId ?? rule?.VoiceProfileId;
             var (verifiedVoiceId, _) = await ResolveOwnedVoiceProfileAsync(userId, requestedVoiceId, ct).ConfigureAwait(false);
+            if (!usingTemplate && !usingScenePictures && bgPaths.Count == 0 && referenceVault is not null)
+            {
+                var bgCue = $"{post.Title} {post.SourceTitle} {stage.LocationPrompt}";
+                var vaultBgIds = await referenceVault.MatchBackgroundAssetIdsAsync(userId, bgCue, 2, ct).ConfigureAwait(false);
+                if (vaultBgIds.Count > 0)
+                {
+                    var (matchedBgDir, matchedBgPaths) = await MaterializeStorageImagesAsync(userId, vaultBgIds, ct).ConfigureAwait(false);
+                    if (matchedBgPaths.Count > 0)
+                    {
+                        tempDir ??= matchedBgDir;
+                        bgPaths.AddRange(matchedBgPaths);
+                    }
+                    else if (matchedBgDir is not null)
+                    {
+                        try { Directory.Delete(matchedBgDir, recursive: true); } catch { }
+                    }
+                }
+            }
+
+            IReadOnlyDictionary<string, ProceduralCharacterSpriteFiles>? charSprites = null;
+            if (referenceVault is not null)
+            {
+                (spriteTempDir, charSprites) = await MaterializeMatchedCharacterSpritesAsync(
+                    userId, post, rule, renderScript, ct).ConfigureAwait(false);
+            }
+
             var stageEngine = isDevotionalReel ? AutomationVisualEngine.DevotionalImageReel : post.VisualEngine;
             var rendered = await proceduralVideoGenerator.GenerateAsync(userId, new ProceduralVideoRequest
             {
@@ -3349,6 +3380,7 @@ public sealed partial class EcosystemAutomationService(
                 SpeakerBName = post.SpeakerBName ?? rule?.SpeakerBName,
                 TopicId = post.TopicId ?? rule?.TopicId,
                 BackgroundImagePaths = bgPaths,
+                CharacterSprites = charSprites,
                 SaveAsRenderJob = true,
                 ReturnInlineBytes = false
             }, ct).ConfigureAwait(false);
@@ -3424,6 +3456,10 @@ public sealed partial class EcosystemAutomationService(
         }
         finally
         {
+            if (spriteTempDir is not null)
+            {
+                try { Directory.Delete(spriteTempDir, recursive: true); } catch { /* best-effort scratch cleanup */ }
+            }
             if (tempDir is not null)
             {
                 try { Directory.Delete(tempDir, recursive: true); } catch { /* best-effort scratch cleanup */ }
@@ -4620,6 +4656,79 @@ public sealed partial class EcosystemAutomationService(
         }
 
         return (tempDir, paths);
+    }
+
+    private async Task<(string? TempDir, IReadOnlyDictionary<string, ProceduralCharacterSpriteFiles>? Sprites)>
+        MaterializeMatchedCharacterSpritesAsync(
+            string userId,
+            AutomationPost post,
+            AutomationRule? rule,
+            string? scriptText,
+            CancellationToken ct)
+    {
+        if (referenceVault is null) return (null, null);
+
+        var speakers = new List<string>();
+        if (!string.IsNullOrWhiteSpace(post.SpeakerAName)) speakers.Add(post.SpeakerAName.Trim());
+        else if (!string.IsNullOrWhiteSpace(rule?.SpeakerAName)) speakers.Add(rule.SpeakerAName.Trim());
+        if (!string.IsNullOrWhiteSpace(post.SpeakerBName)) speakers.Add(post.SpeakerBName.Trim());
+        else if (!string.IsNullOrWhiteSpace(rule?.SpeakerBName)) speakers.Add(rule.SpeakerBName.Trim());
+
+        if (!string.IsNullOrWhiteSpace(scriptText))
+        {
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(
+                scriptText, @"^\s*\[([^\]\r\n]{1,40})\]\s*:", System.Text.RegularExpressions.RegexOptions.Multiline))
+            {
+                var label = m.Groups[1].Value.Trim();
+                if (!SceneDirectives.IsSceneTag(label)
+                    && !string.Equals(label, "MEME", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(label, "HOOK", StringComparison.OrdinalIgnoreCase))
+                {
+                    speakers.Add(label);
+                }
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(post.Title)) speakers.Add(post.Title.Trim());
+
+        var resolved = await referenceVault.ResolveSpritesForSpeakersAsync(userId, speakers, ct).ConfigureAwait(false);
+        if (resolved.Count == 0) return (null, null);
+
+        var dir = Path.Combine(Path.GetTempPath(), $"animstudio-vault-sprites-{Guid.NewGuid():n}");
+        Directory.CreateDirectory(dir);
+        var map = new Dictionary<string, ProceduralCharacterSpriteFiles>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var kv in resolved)
+        {
+            var closedPath = await MaterializeStorageKeyToDirAsync(kv.Value.ClosedMouthStorageKey, dir, $"{kv.Value.CharacterId}_closed", ct)
+                .ConfigureAwait(false);
+            if (closedPath is null) continue;
+            var openPath = await MaterializeStorageKeyToDirAsync(kv.Value.OpenMouthStorageKey, dir, $"{kv.Value.CharacterId}_open", ct)
+                .ConfigureAwait(false);
+            map[kv.Key] = new ProceduralCharacterSpriteFiles(closedPath, openPath);
+        }
+
+        if (map.Count == 0)
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
+            return (null, null);
+        }
+        return (dir, map);
+    }
+
+    private async Task<string?> MaterializeStorageKeyToDirAsync(string? storageKey, string dir, string fileStem, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(storageKey)) return null;
+        await using var stream = await objectStore.OpenAsync(storageKey, ct).ConfigureAwait(false);
+        if (stream is null) return null;
+
+        var ext = Path.GetExtension(storageKey);
+        if (string.IsNullOrWhiteSpace(ext)) ext = ".png";
+        var targetPath = Path.Combine(dir, $"{fileStem}{ext}");
+        if (File.Exists(targetPath)) return targetPath;
+
+        await using var fs = File.Create(targetPath);
+        await stream.CopyToAsync(fs, ct).ConfigureAwait(false);
+        return targetPath;
     }
 
     private static string? NormalizePreferredRenderEngine(string? raw)

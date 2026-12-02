@@ -49,6 +49,15 @@ public interface ICharacterRepository
 {
     Task<Character?> GetAsync(string id, CancellationToken ct);
     Task<IReadOnlyList<Character>> ListByProjectAsync(string projectId, CancellationToken ct);
+
+    async Task<IReadOnlyList<Character>> ListByProjectsAsync(IEnumerable<string> projectIds, CancellationToken ct)
+    {
+        var all = new List<Character>();
+        foreach (var pid in projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal))
+            all.AddRange(await ListByProjectAsync(pid, ct).ConfigureAwait(false));
+        return all;
+    }
+
     Task InsertAsync(Character character, CancellationToken ct);
     Task ReplaceAsync(Character character, CancellationToken ct);
     Task DeleteAsync(string id, CancellationToken ct);
@@ -83,6 +92,12 @@ public interface IAssetRepository
     /// <summary>Loads usable image/video source headers for Shorts pool counting.</summary>
     Task<IReadOnlyList<Asset>> ListShortSourcesByProjectsAsync(IEnumerable<string> projectIds, CancellationToken ct) =>
         ListByProjectsAsync(projectIds, ct);
+
+    async Task<IReadOnlyList<Asset>> ListRecentImagesByProjectsAsync(IEnumerable<string> projectIds, int limit, CancellationToken ct) =>
+        [.. (await ListByProjectsAsync(projectIds, ct).ConfigureAwait(false))
+            .Where(a => a.Kind == AssetKind.Image && !string.IsNullOrWhiteSpace(a.StorageKey))
+            .OrderByDescending(a => a.CreatedAt)
+            .Take(Math.Clamp(limit, 1, 500))];
 
     Task<IReadOnlyList<Asset>> GetManyAsync(IEnumerable<string> ids, CancellationToken ct);
     Task InsertAsync(Asset asset, CancellationToken ct);

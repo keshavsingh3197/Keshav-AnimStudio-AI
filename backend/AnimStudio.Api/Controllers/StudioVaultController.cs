@@ -1,0 +1,134 @@
+using AnimStudio.Api.Common;
+using AnimStudio.Application.Security;
+using AnimStudio.Application.StudioVault;
+using Microsoft.AspNetCore.Mvc;
+
+namespace AnimStudio.Api.Controllers;
+
+/// <summary>
+/// Unified Studio Reference Vault endpoint serving reusable Characters (Closed/Open mouth portraits),
+/// Background Plates, Prompt Templates for external AI tools, and in-app AI generation across all workflows.
+/// </summary>
+[ApiController]
+[Route("api/studio-vault")]
+public sealed class StudioVaultController(
+    IStudioReferenceVaultService vault,
+    ICurrentUser currentUser) : ControllerBase
+{
+    private const long MaxImageUploadBytes = 25L * 1024 * 1024;
+
+    [HttpGet("overview")]
+    public async Task<ActionResult<ApiResponse<VaultOverview>>> Overview(CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultOverview>.Ok(await vault.GetOverviewAsync(currentUser.UserId, ct)));
+
+    [HttpGet("characters")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<VaultCharacterDto>>>> Characters(CancellationToken ct = default) =>
+        Ok(ApiResponse<IReadOnlyList<VaultCharacterDto>>.Ok(await vault.ListUserCharactersAsync(currentUser.UserId, ct)));
+
+    [HttpPost("characters/prompt")]
+    public ActionResult<ApiResponse<VaultPromptPackage>> BuildCharacterPrompt([FromBody] VaultCharacterPromptRequest request) =>
+        Ok(ApiResponse<VaultPromptPackage>.Ok(StudioReferencePromptBuilder.BuildCharacterPrompt(request)));
+
+    [HttpPost("characters/generate")]
+    public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> GenerateCharacter(
+        [FromBody] VaultCharacterGenerateRequest request,
+        CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.GenerateCharacterAsync(currentUser.UserId, request, ct)));
+
+    [HttpPost("characters")]
+    public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> CreateCharacter(
+        [FromBody] VaultCharacterUpsertRequest request,
+        CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.UpsertCharacterAsync(currentUser.UserId, null, request, ct)));
+
+    [HttpPut("characters/{characterId}")]
+    public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> UpdateCharacter(
+        string characterId,
+        [FromBody] VaultCharacterUpsertRequest request,
+        CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.UpsertCharacterAsync(currentUser.UserId, characterId, request, ct)));
+
+    [HttpPost("characters/{characterId}/sprite")]
+    [RequestSizeLimit(MaxImageUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxImageUploadBytes)]
+    public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> UploadCharacterSprite(
+        string characterId,
+        IFormFile file,
+        [FromQuery] string mouth = "closed",
+        CancellationToken ct = default)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(ApiResponse<VaultCharacterDto>.Fail("Choose a PNG, JPEG or WebP image.", new ApiError("file-required", "Choose an image file.")));
+
+        var isOpenMouth = string.Equals(mouth, "open", StringComparison.OrdinalIgnoreCase);
+        await using var stream = file.OpenReadStream();
+        var updated = await vault.UploadCharacterSpriteAsync(
+            currentUser.UserId, characterId, isOpenMouth, stream, file.FileName, file.ContentType, ct);
+        return Ok(ApiResponse<VaultCharacterDto>.Ok(updated));
+    }
+
+    [HttpPost("characters/{characterId}/generate-open-mouth")]
+    public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> GenerateOpenMouth(
+        string characterId,
+        CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.GenerateOpenMouthSpriteAsync(currentUser.UserId, characterId, ct)));
+
+    [HttpDelete("characters/{characterId}")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteCharacter(
+        string characterId,
+        CancellationToken ct = default)
+    {
+        await vault.DeleteCharacterAsync(currentUser.UserId, characterId, ct);
+        return Ok(ApiResponse<object>.Ok(new { deleted = true }));
+    }
+
+    [HttpGet("backgrounds")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<VaultBackgroundDto>>>> Backgrounds(CancellationToken ct = default) =>
+        Ok(ApiResponse<IReadOnlyList<VaultBackgroundDto>>.Ok(await vault.ListUserBackgroundsAsync(currentUser.UserId, ct)));
+
+    [HttpPost("backgrounds/prompt")]
+    public ActionResult<ApiResponse<VaultBackgroundPromptResult>> BuildBackgroundPrompt([FromBody] VaultBackgroundPromptRequest request) =>
+        Ok(ApiResponse<VaultBackgroundPromptResult>.Ok(StudioReferencePromptBuilder.BuildBackgroundPrompt(request)));
+
+    [HttpPost("backgrounds/generate")]
+    public async Task<ActionResult<ApiResponse<VaultBackgroundDto>>> GenerateBackground(
+        [FromBody] VaultBackgroundGenerateRequest request,
+        CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultBackgroundDto>.Ok(await vault.GenerateBackgroundAsync(currentUser.UserId, request, ct)));
+
+    [HttpPost("backgrounds/upload")]
+    [RequestSizeLimit(MaxImageUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxImageUploadBytes)]
+    public async Task<ActionResult<ApiResponse<VaultBackgroundDto>>> UploadBackground(
+        IFormFile file,
+        [FromForm] string? title = null,
+        [FromForm] string? settingTag = null,
+        CancellationToken ct = default)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(ApiResponse<VaultBackgroundDto>.Fail("Choose a PNG, JPEG or WebP image.", new ApiError("file-required", "Choose an image file.")));
+
+        await using var stream = file.OpenReadStream();
+        var created = await vault.UploadBackgroundAsync(
+            currentUser.UserId, stream, file.FileName, file.ContentType, title, settingTag, ct);
+        return Ok(ApiResponse<VaultBackgroundDto>.Ok(created));
+    }
+
+    public sealed record RenameBackgroundRequest(string Name);
+
+    [HttpPut("backgrounds/{assetId}")]
+    public async Task<ActionResult<ApiResponse<VaultBackgroundDto>>> RenameBackground(
+        string assetId,
+        [FromBody] RenameBackgroundRequest request,
+        CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultBackgroundDto>.Ok(await vault.RenameBackgroundAsync(currentUser.UserId, assetId, request.Name, ct)));
+
+    [HttpDelete("backgrounds/{assetId}")]
+    public async Task<ActionResult<ApiResponse<object>>> DeleteBackground(
+        string assetId,
+        CancellationToken ct = default)
+    {
+        await vault.DeleteBackgroundAsync(currentUser.UserId, assetId, ct);
+        return Ok(ApiResponse<object>.Ok(new { deleted = true }));
+    }
+}

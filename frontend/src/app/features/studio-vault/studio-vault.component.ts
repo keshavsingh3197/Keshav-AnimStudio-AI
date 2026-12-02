@@ -1,0 +1,692 @@
+import { Component, HostListener, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+
+import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
+import { EffectsService } from '../../core/services/effects.service';
+import {
+  StudioVaultService,
+  VaultBackgroundDto,
+  VaultBackgroundPromptResult,
+  VaultCharacterDto,
+  VaultCharacterPreset,
+  VaultOverview,
+  VaultPromptPackage,
+} from '../../core/services/studio-vault.service';
+import { FileDropDirective } from '../../shared/file-drop.directive';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { VOICE_PRESETS } from '../../shared/voice/character-voice';
+import { EffectsLibraryComponent } from '../effects/effects-library.component';
+
+type VaultTab = 'characters' | 'backgrounds' | 'effects';
+
+export interface EffectExternalTemplate {
+  id: string;
+  label: string;
+  category: 'Reaction' | 'Overlay' | 'Transition' | 'LowerThird';
+  greenScreen: boolean;
+  prompt: string;
+}
+
+export const EFFECT_EXTERNAL_TEMPLATES: readonly EffectExternalTemplate[] = [
+  {
+    id: 'comedy-sticker',
+    label: '😂 Comedy Reaction Sticker (Shocked / Laughing)',
+    category: 'Reaction',
+    greenScreen: false,
+    prompt:
+      'High-detail stylized 3D expressive cartoon reaction sticker badge of a shocked comical character biting nails, bold clean outline, isolated on pure solid white (#FFFFFF) background with ZERO shadow, no text, sticker cutout style, 1024x1024.',
+  },
+  {
+    id: 'green-petals',
+    label: '🌸 Marigold Petals & Diya Sparks (Green Screen)',
+    category: 'Overlay',
+    greenScreen: true,
+    prompt:
+      'Flat pure chroma key green (#00FF00) solid background with glowing falling orange marigold flower petals and delicate golden diya spark particles drifting down cleanly in 9:16 vertical frame, crisp edges, zero green spill, no dark gradients, no text.',
+  },
+  {
+    id: 'green-flame',
+    label: '🔥 Divine Golden Aura & Lotus Halo (Green Screen)',
+    category: 'Overlay',
+    greenScreen: true,
+    prompt:
+      'Pure flat solid chroma key green (#00FF00) background with a radiant golden circular mandala lotus aura spinning glow centered, high contrast gold, zero green cast on gold, no characters, no text.',
+  },
+  {
+    id: 'comedy-boom',
+    label: '💥 Comic Lightning / Shock Frame (Green Screen)',
+    category: 'Transition',
+    greenScreen: true,
+    prompt:
+      'Vibrant stylized yellow-and-red comic book shock speed-lines and crackle lightning bolts framing edges ONLY, over a 100% pure flat chroma key green (#00FF00) empty center background, bold clean shapes, no words.',
+  },
+  {
+    id: 'royal-frame',
+    label: '🪷 Sacred Saffron Border & Corner Bells',
+    category: 'Overlay',
+    greenScreen: true,
+    prompt:
+      'Ornate antique carved gold temple arch frame border with hanging brass bells on top corners ONLY, enclosing a clean flat solid chroma key green (#00FF00) center rectangle for video overlay, 9:16 vertical, sharp filigree detail, no text.',
+  },
+];
+
+@Component({
+  selector: 'app-studio-vault',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    FileDropDirective,
+    LoadingStateComponent,
+    EffectsLibraryComponent,
+  ],
+  templateUrl: './studio-vault.component.html',
+  styleUrl: './studio-vault.component.css',
+})
+export class StudioVaultComponent implements OnInit, OnDestroy {
+  private readonly vault = inject(StudioVaultService);
+  private readonly effectsApi = inject(EffectsService);
+  private readonly route = inject(ActivatedRoute);
+
+  @ViewChild(EffectsLibraryComponent) private effectsComp?: EffectsLibraryComponent;
+
+  readonly tab = signal<VaultTab>('characters');
+  readonly overview = signal<VaultOverview | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly busyMsg = signal<string | null>(null);
+  readonly noticeMsg = signal<string | null>(null);
+
+  // --- Character Designer State ---
+  readonly voicePresets = VOICE_PRESETS;
+  readonly charEditingId = signal<string | null>(null);
+  readonly charPresetId = signal<string>('shiv');
+  readonly charStyle = signal<string>('photorealistic-sacred');
+  readonly charAspect = signal<string>('1:1');
+  readonly charName = signal<string>('Mahadev');
+  readonly charAliases = signal<string>('Shiv, Shiva, Shankar, Bholenath, Neelkanth');
+  readonly charGender = signal<string>('male deity');
+  readonly charAge = signal<number | null>(null);
+  readonly charHair = signal<string>('Flowing dark matted jata hair with crescent moon and Ganga stream glow');
+  readonly charClothes = signal<string>('Tiger-skin angavastra drape, Rudraksha bead necklace and armlets, trishul beside shoulder');
+  readonly charDescription = signal<string>('Serene luminous cosmic yogi with vibhuti tripundra and third eye');
+  readonly charDetails = signal<string>('Divine blue-tinted throat, calm compassionate eyes, golden ethereal halo');
+  readonly charVoice = signal<string>('divine');
+  readonly charColor = signal<string>('#7DD3FC');
+  readonly charGenOpenMouth = signal<boolean>(true);
+  readonly charCustomPrompt = signal<string>('');
+  readonly charNegativePrompt = signal<string>('');
+  readonly charPromptInfo = signal<VaultPromptPackage | null>(null);
+  readonly charBusy = signal<boolean>(false);
+
+  // Active paste/preview controls for character cards
+  readonly pasteTargetCharId = signal<string | null>(null);
+  readonly pasteTargetMouth = signal<'closed' | 'open'>('closed');
+  readonly flapCharId = signal<string | null>(null);
+  readonly flapMouthOpen = signal<boolean>(false);
+  readonly showOpenPreviewIds = signal<Record<string, boolean>>({});
+  readonly cardOpenMouthBusyId = signal<string | null>(null);
+  private flapTimer: ReturnType<typeof setInterval> | null = null;
+
+  // --- Background Vault State ---
+  readonly bgSetting = signal<string>('Temple');
+  readonly bgFormat = signal<string>('Vertical');
+  readonly bgTime = signal<string>('Dawn');
+  readonly bgMood = signal<string>('Sacred');
+  readonly bgTitle = signal<string>('Ancient Sanctum Dawn');
+  readonly bgSubject = signal<string>('');
+  readonly bgCustomPrompt = signal<string>('');
+  readonly bgNegativePrompt = signal<string>('');
+  readonly bgPromptInfo = signal<VaultBackgroundPromptResult | null>(null);
+  readonly bgBusy = signal<boolean>(false);
+  readonly editingBgId = signal<string | null>(null);
+  readonly editingBgName = signal<string>('');
+
+  // --- Effects External Helper State ---
+  readonly effectTemplates = EFFECT_EXTERNAL_TEMPLATES;
+  readonly selectedEffectTplId = signal<string>('comedy-sticker');
+  readonly effectPasteBusy = signal<boolean>(false);
+
+  readonly activeEffectTpl = computed(() =>
+    this.effectTemplates.find((t) => t.id === this.selectedEffectTplId()) ?? this.effectTemplates[0],
+  );
+
+  readonly characters = computed(() => this.overview()?.characters ?? []);
+  readonly backgrounds = computed(() => this.overview()?.backgrounds ?? []);
+  readonly charPresets = computed(() => this.overview()?.characterPresets ?? []);
+  readonly bgPresets = computed(() => this.overview()?.backgroundPresets ?? []);
+
+  ngOnInit(): void {
+    const qTab = this.route.snapshot.queryParamMap.get('tab');
+    if (qTab === 'backgrounds' || qTab === 'effects' || qTab === 'characters') {
+      this.tab.set(qTab);
+    }
+    this.loadOverview(true);
+  }
+
+  ngOnDestroy(): void {
+    this.stopFlap();
+  }
+
+  setTab(t: VaultTab): void {
+    this.tab.set(t);
+    this.noticeMsg.set(null);
+    this.error.set(null);
+  }
+
+  loadOverview(refreshPrompts = false): void {
+    this.loading.set(true);
+    this.error.set(null);
+    this.vault.overview().subscribe({
+      next: (data) => {
+        this.overview.set(data);
+        this.loading.set(false);
+        if (!this.pasteTargetCharId() && data.characters.length > 0) {
+          this.pasteTargetCharId.set(data.characters[0].id);
+        }
+        if (refreshPrompts) {
+          this.refreshCharacterPrompt();
+          this.refreshBackgroundPrompt();
+        }
+      },
+      error: (err) => {
+        this.error.set(this.errorText(err, 'Could not load Studio Creative Vault.'));
+        this.loading.set(false);
+      },
+    });
+  }
+
+  assetUrl(url: string | null): string | null {
+    return this.vault.assetUrl(url);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Clipboard Ctrl+V paste support across all 3 tabs!
+  // ---------------------------------------------------------------------------
+  @HostListener('window:paste', ['$event'])
+  async onWindowPaste(ev: ClipboardEvent): Promise<void> {
+    const target = ev.target as HTMLElement | null;
+    if (target && (target.tagName === 'TEXTAREA' || (target.tagName === 'INPUT' && (target as HTMLInputElement).type === 'text'))) {
+      // Allow normal text pasting inside inputs/textareas unless clipboard ONLY holds an image file.
+      const hasText = !!ev.clipboardData?.getData('text/plain');
+      if (hasText) return;
+    }
+
+    const items = ev.clipboardData?.items;
+    if (!items) return;
+    const files: File[] = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.kind === 'file' && it.type.startsWith('image/')) {
+        const f = it.getAsFile();
+        if (f) {
+          const ext = f.type.includes('png') ? 'png' : f.type.includes('webp') ? 'webp' : 'jpg';
+          files.push(new File([f], `pasted-${Date.now()}.${ext}`, { type: f.type }));
+        }
+      }
+    }
+    if (files.length === 0) return;
+
+    ev.preventDefault();
+    const activeTab = this.tab();
+    if (activeTab === 'characters') {
+      await this.handlePastedCharacterImage(files[0]);
+    } else if (activeTab === 'backgrounds') {
+      await this.uploadBackgroundFiles(files);
+    } else {
+      await this.uploadEffectImage(files[0]);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 1: Characters
+  // ---------------------------------------------------------------------------
+  applyCharacterPreset(preset: VaultCharacterPreset): void {
+    this.charEditingId.set(null);
+    this.charPresetId.set(preset.id);
+    this.charName.set(preset.defaultName);
+    this.charAliases.set(preset.aliasesCsv);
+    this.charDescription.set(preset.description);
+    this.charHair.set(preset.hair);
+    this.charClothes.set(preset.clothes);
+    this.charDetails.set(preset.additionalDetails);
+    this.charColor.set(preset.subtitleColorHex);
+    this.charGender.set(preset.id === 'durga' ? 'female deity' : preset.category.includes('Comedy') ? 'male' : 'male');
+    this.charStyle.set(preset.category.includes('Comedy') ? 'comedy-3d-mjo' : 'photorealistic-sacred');
+    this.refreshCharacterPrompt();
+  }
+
+  startCustomCharacter(): void {
+    this.charEditingId.set(null);
+    this.charPresetId.set('');
+    this.charName.set('');
+    this.charAliases.set('');
+    this.charDescription.set('');
+    this.charHair.set('');
+    this.charClothes.set('');
+    this.charDetails.set('');
+    this.charCustomPrompt.set('');
+  }
+
+  loadCharacterForEdit(c: VaultCharacterDto): void {
+    this.charEditingId.set(c.id);
+    this.charPresetId.set('');
+    this.charName.set(c.name);
+    this.charAliases.set(c.aliases.join(', '));
+    this.charDescription.set(c.description ?? '');
+    this.charHair.set(c.hair ?? '');
+    this.charClothes.set(c.clothes ?? '');
+    this.charDetails.set(c.additionalDetails ?? '');
+    this.charGender.set(c.gender ?? '');
+    this.charAge.set(c.age ?? null);
+    this.charColor.set(c.subtitleColorHex ?? '#7DD3FC');
+    if (c.voicePreset) this.charVoice.set(c.voicePreset);
+    this.pasteTargetCharId.set(c.id);
+    this.refreshCharacterPrompt();
+    this.noticeMsg.set(`Editing '${c.name}'. Update fields or upload/paste new Closed & Open mouth images below.`);
+  }
+
+  refreshCharacterPrompt(): void {
+    this.vault
+      .buildCharacterPrompt({
+        name: this.charName() || 'Character',
+        presetId: this.charPresetId() || null,
+        style: this.charStyle(),
+        aspectRatio: this.charAspect(),
+        gender: this.charGender() || null,
+        age: this.charAge(),
+        hair: this.charHair() || null,
+        clothes: this.charClothes() || null,
+        additionalDetails: this.charDetails() || this.charDescription() || null,
+        transparentBackdrop: true,
+      })
+      .subscribe({
+        next: (pkg) => {
+          this.charPromptInfo.set(pkg);
+          this.charCustomPrompt.set(pkg.prompt);
+          this.charNegativePrompt.set(pkg.negativePrompt);
+        },
+        error: () => {},
+      });
+  }
+
+  async generateCharacter(): Promise<void> {
+    const name = this.charName().trim();
+    if (!name) {
+      this.error.set('Enter a character name first.');
+      return;
+    }
+    this.charBusy.set(true);
+    this.busyMsg.set(`Generating realistic portrait for '${name}'...`);
+    this.error.set(null);
+    this.noticeMsg.set(null);
+    try {
+      const saved = await firstValueFrom(
+        this.vault.generateCharacter({
+          name,
+          presetId: this.charPresetId() || null,
+          style: this.charStyle(),
+          aspectRatio: this.charAspect(),
+          prompt: this.charCustomPrompt().trim() || null,
+          negativePrompt: this.charNegativePrompt().trim() || null,
+          generateOpenMouthToo: this.charGenOpenMouth(),
+          aliases: this.parseCsv(this.charAliases()),
+          description: this.charDescription().trim() || null,
+          subtitleColorHex: this.charColor().trim() || null,
+          age: this.charAge(),
+          gender: this.charGender().trim() || null,
+          hair: this.charHair().trim() || null,
+          clothes: this.charClothes().trim() || null,
+          additionalDetails: this.charDetails().trim() || null,
+          voicePreset: this.charVoice() || null,
+          existingCharacterId: this.charEditingId(),
+        }),
+      );
+      this.pasteTargetCharId.set(saved.id);
+      this.charEditingId.set(saved.id);
+      const mouthNote = saved.openMouthAssetId
+        ? 'Closed + Open mouth talking pair saved!'
+        : 'Closed-mouth portrait saved (click AI Make Open Mouth or upload open-mouth frame).';
+      this.noticeMsg.set(`'${saved.name}' ready in Creative Vault — ${mouthNote}`);
+      this.loadOverview(false);
+    } catch (err) {
+      this.error.set(this.errorText(err, 'Could not generate character image. Copy the prompt into Gemini/ChatGPT/Flow and paste back below!'));
+    } finally {
+      this.charBusy.set(false);
+      this.busyMsg.set(null);
+    }
+  }
+
+  async saveCharacterProfile(): Promise<void> {
+    const name = this.charName().trim();
+    if (!name) {
+      this.error.set('Enter a character name to save.');
+      return;
+    }
+    this.charBusy.set(true);
+    this.error.set(null);
+    try {
+      const body = {
+        name,
+        description: this.charDescription().trim() || null,
+        aliases: this.parseCsv(this.charAliases()),
+        subtitleColorHex: this.charColor().trim() || null,
+        age: this.charAge(),
+        gender: this.charGender().trim() || null,
+        hair: this.charHair().trim() || null,
+        clothes: this.charClothes().trim() || null,
+        additionalDetails: this.charDetails().trim() || null,
+        voicePreset: this.charVoice() || null,
+      };
+      const saved = this.charEditingId()
+        ? await firstValueFrom(this.vault.updateCharacter(this.charEditingId()!, body))
+        : await firstValueFrom(this.vault.createCharacter(body));
+      this.charEditingId.set(saved.id);
+      this.pasteTargetCharId.set(saved.id);
+      this.noticeMsg.set(`Saved '${saved.name}'. Now upload or Ctrl+V paste Closed & Open mouth portraits directly on their card.`);
+      this.loadOverview(false);
+    } catch (err) {
+      this.error.set(this.errorText(err, 'Could not save character profile.'));
+    } finally {
+      this.charBusy.set(false);
+    }
+  }
+
+  async uploadSprite(characterId: string, mouth: 'closed' | 'open', files: FileList | File[] | null): Promise<void> {
+    const file = files && files.length > 0 ? files[0] : null;
+    if (!file) return;
+    this.charBusy.set(true);
+    this.busyMsg.set(`Uploading ${mouth}-mouth portrait...`);
+    this.error.set(null);
+    try {
+      const updated = await firstValueFrom(this.vault.uploadCharacterSprite(characterId, mouth, file));
+      this.pasteTargetCharId.set(updated.id);
+      this.noticeMsg.set(`Updated ${mouth}-mouth image for '${updated.name}'. Automatically active across stories & videos!`);
+      this.loadOverview(false);
+    } catch (err) {
+      this.error.set(this.errorText(err, 'Could not upload character image. Use PNG, JPG or WebP under 25MB.'));
+    } finally {
+      this.charBusy.set(false);
+      this.busyMsg.set(null);
+    }
+  }
+
+  private async handlePastedCharacterImage(file: File): Promise<void> {
+    let targetId = this.pasteTargetCharId();
+    const mouth = this.pasteTargetMouth();
+    if (!targetId) {
+      const name = this.charName().trim() || `Character ${this.characters().length + 1}`;
+      try {
+        const created = await firstValueFrom(
+          this.vault.createCharacter({
+            name,
+            description: this.charDescription().trim() || null,
+            aliases: this.parseCsv(this.charAliases()),
+            subtitleColorHex: this.charColor().trim() || null,
+            hair: this.charHair().trim() || null,
+            clothes: this.charClothes().trim() || null,
+            additionalDetails: this.charDetails().trim() || null,
+            voicePreset: this.charVoice() || null,
+          }),
+        );
+        targetId = created.id;
+        this.pasteTargetCharId.set(targetId);
+      } catch (err) {
+        this.error.set(this.errorText(err, 'Could not create character for pasted image.'));
+        return;
+      }
+    }
+    await this.uploadSprite(targetId, mouth, [file]);
+  }
+
+  async makeOpenMouthForCard(c: VaultCharacterDto): Promise<void> {
+    this.cardOpenMouthBusyId.set(c.id);
+    this.error.set(null);
+    this.noticeMsg.set(null);
+    try {
+      const updated = await firstValueFrom(this.vault.generateOpenMouth(c.id));
+      this.noticeMsg.set(`Open-mouth talking frame generated for '${updated.name}'! Click Test Lip-Flap to preview.`);
+      this.loadOverview(false);
+    } catch (err) {
+      this.error.set(this.errorText(err, 'Could not auto-generate open mouth frame. You can upload/paste an open-mouth picture manually!'));
+    } finally {
+      this.cardOpenMouthBusyId.set(null);
+    }
+  }
+
+  async deleteCharacterCard(c: VaultCharacterDto): Promise<void> {
+    this.error.set(null);
+    try {
+      await firstValueFrom(this.vault.deleteCharacter(c.id));
+      if (this.charEditingId() === c.id) this.charEditingId.set(null);
+      if (this.pasteTargetCharId() === c.id) this.pasteTargetCharId.set(null);
+      this.loadOverview(false);
+    } catch (err) {
+      this.error.set(this.errorText(err, 'Could not delete character.'));
+    }
+  }
+
+  toggleFlap(c: VaultCharacterDto): void {
+    if (this.flapCharId() === c.id) {
+      this.stopFlap();
+      return;
+    }
+    this.stopFlap();
+    this.flapCharId.set(c.id);
+    this.flapMouthOpen.set(true);
+    this.flapTimer = setInterval(() => this.flapMouthOpen.update((v) => !v), 170);
+  }
+
+  stopFlap(): void {
+    this.flapCharId.set(null);
+    this.flapMouthOpen.set(false);
+    if (this.flapTimer !== null) {
+      clearInterval(this.flapTimer);
+      this.flapTimer = null;
+    }
+  }
+
+  togglePreviewMouth(id: string, open: boolean): void {
+    this.stopFlap();
+    this.showOpenPreviewIds.update((map) => ({ ...map, [id]: open }));
+  }
+
+  cardImageUrl(c: VaultCharacterDto): string | null {
+    const isFlapping = this.flapCharId() === c.id && this.flapMouthOpen();
+    const forceOpen = this.showOpenPreviewIds()[c.id] === true;
+    const preferOpen = isFlapping || forceOpen;
+    if (preferOpen && c.openMouthUrl) return this.assetUrl(c.openMouthUrl);
+    return this.assetUrl(c.closedMouthUrl ?? c.openMouthUrl);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 2: Backgrounds
+  // ---------------------------------------------------------------------------
+  selectBgPreset(settingKey: string): void {
+    const preset = this.bgPresets().find((b) => b.settingKey === settingKey);
+    this.bgSetting.set(settingKey);
+    if (preset) {
+      this.bgTime.set(preset.defaultTimeOfDay);
+      this.bgTitle.set(preset.label);
+      this.bgMood.set(
+        preset.category.includes('Comedy')
+          ? 'Comedy'
+          : preset.category.includes('History')
+            ? 'History'
+            : 'Devotional',
+      );
+    }
+    this.refreshBackgroundPrompt();
+  }
+
+  refreshBackgroundPrompt(): void {
+    this.vault
+      .buildBackgroundPrompt({
+        setting: this.bgSetting(),
+        subject: this.bgSubject().trim() || null,
+        timeOfDay: this.bgTime(),
+        format: this.bgFormat(),
+        moodTone: this.bgMood(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.bgPromptInfo.set(res);
+          this.bgCustomPrompt.set(res.prompt);
+          this.bgNegativePrompt.set(res.negativePrompt);
+        },
+        error: () => {},
+      });
+  }
+
+  async generateBackground(): Promise<void> {
+    this.bgBusy.set(true);
+    this.busyMsg.set('Generating background plate and saving to Vault...');
+    this.error.set(null);
+    this.noticeMsg.set(null);
+    try {
+      const created = await firstValueFrom(
+        this.vault.generateBackground({
+          name: this.bgTitle().trim() || `${this.bgSetting()} Scene`,
+          setting: this.bgSetting(),
+          subject: this.bgSubject().trim() || null,
+          timeOfDay: this.bgTime(),
+          format: this.bgFormat(),
+          moodTone: this.bgMood(),
+          prompt: this.bgCustomPrompt().trim() || null,
+          negativePrompt: this.bgNegativePrompt().trim() || null,
+        }),
+      );
+      this.noticeMsg.set(`Background '${created.name}' saved! Stories & Automation sets matching [${created.settingTag ?? this.bgSetting()}] can use it immediately.`);
+      this.loadOverview(false);
+    } catch (err) {
+      this.error.set(this.errorText(err, 'Could not generate background plate. Copy the prompt into Gemini/ChatGPT/Flow and upload or Ctrl+V paste here!'));
+    } finally {
+      this.bgBusy.set(false);
+      this.busyMsg.set(null);
+    }
+  }
+
+  async uploadBackgroundFiles(files: FileList | File[] | null): Promise<void> {
+    if (!files || files.length === 0) return;
+    this.bgBusy.set(true);
+    this.error.set(null);
+    let count = 0;
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        await firstValueFrom(
+          this.vault.uploadBackground(
+            f,
+            files.length === 1 && this.bgTitle().trim() ? this.bgTitle().trim() : f.name.replace(/\.[^.]+$/, ''),
+            this.bgSetting(),
+          ),
+        );
+        count++;
+      }
+      this.noticeMsg.set(`Saved ${count} background plate${count === 1 ? '' : 's'} into Creative Vault.`);
+      this.loadOverview(false);
+    } catch (err) {
+      this.error.set(this.errorText(err, 'Could not upload background image.'));
+    } finally {
+      this.bgBusy.set(false);
+    }
+  }
+
+  startRenameBg(bg: VaultBackgroundDto): void {
+    this.editingBgId.set(bg.assetId);
+    this.editingBgName.set(bg.name);
+  }
+
+  async saveRenameBg(bg: VaultBackgroundDto): Promise<void> {
+    const clean = this.editingBgName().trim();
+    if (!clean) return;
+    try {
+      await firstValueFrom(this.vault.renameBackground(bg.assetId, clean));
+      this.editingBgId.set(null);
+      this.loadOverview(false);
+    } catch (err) {
+      this.error.set(this.errorText(err, 'Could not rename background.'));
+    }
+  }
+
+  async deleteBackgroundCard(bg: VaultBackgroundDto): Promise<void> {
+    try {
+      await firstValueFrom(this.vault.deleteBackground(bg.assetId));
+      this.loadOverview(false);
+    } catch (err) {
+      this.error.set(this.errorText(err, 'Could not delete background.'));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 3: Effects External AI Paste Helper
+  // ---------------------------------------------------------------------------
+  async uploadEffectImage(file: File | null): Promise<void> {
+    if (!file) return;
+    const tpl = this.activeEffectTpl();
+    this.effectPasteBusy.set(true);
+    this.error.set(null);
+    try {
+      await firstValueFrom(
+        this.effectsApi.upload({
+          file,
+          name: file.name.startsWith('pasted-') ? `${tpl.label.replace(/^[^\w\s]+\s*/, '')}` : file.name.replace(/\.[^.]+$/, ''),
+          category: tpl.category,
+          tags: [tpl.id, tpl.greenScreen ? 'greenscreen' : 'sticker', 'vault'],
+          isGreenScreen: tpl.greenScreen,
+        }),
+      );
+      this.noticeMsg.set(`Saved '${tpl.label}' effect into your shared Effects library!`);
+      this.effectsComp?.load();
+    } catch (err) {
+      this.error.set(this.errorText(err, 'Could not save effect image.'));
+    } finally {
+      this.effectPasteBusy.set(false);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Shared Utilities
+  // ---------------------------------------------------------------------------
+  async copyText(text: string | undefined | null, label = 'Prompt'): Promise<void> {
+    if (!text?.trim()) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      this.noticeMsg.set(`${label} copied! Generate in Gemini / ChatGPT / Midjourney / Flow, then press Ctrl+V right back here to save it.`);
+    } catch {
+      this.error.set('Clipboard permission declined — select and copy the text box manually.');
+    }
+  }
+
+  onFileInput(event: Event, handler: (files: FileList) => void): void {
+    const input = event.target as HTMLInputElement;
+    if (input.files && input.files.length > 0) {
+      handler(input.files);
+      input.value = '';
+    }
+  }
+
+  onEffectFileChange(event: Event): void {
+    this.onFileInput(event, (files) => {
+      if (files.length > 0) {
+        void this.uploadEffectImage(files[0]);
+      }
+    });
+  }
+
+  private parseCsv(raw: string): string[] {
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+  }
+
+  private errorText(err: unknown, fallback: string): string {
+    if (err instanceof ApiFailure) return err.hint ? `${err.message} ${err.hint}` : err.message;
+    return fallback;
+  }
+}

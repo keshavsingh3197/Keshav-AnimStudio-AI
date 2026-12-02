@@ -58,6 +58,10 @@ public sealed record ProceduralCaptionBeat(
     string Text,
     bool IsTitleHook);
 
+public sealed record ProceduralCharacterSpriteFiles(string ClosedMouthPath, string? OpenMouthPath = null);
+
+public sealed record ProceduralCharacterSpriteSet(byte[] ClosedRgba, byte[]? OpenRgba, int Size);
+
 public sealed class ProceduralVideoRequest
 {
     public const int MinSeconds = 5;
@@ -126,6 +130,12 @@ public sealed class ProceduralVideoRequest
 
     /// <summary>Optional character placements and template-backdrop mode; null keeps the built-in stage.</summary>
     public ProceduralStageLayout? StageLayout { get; init; }
+
+    /// <summary>
+    /// Optional user-designed character sprite portraits (closed &amp; optional open-mouth frame) keyed by speaker name.
+    /// When present for a dialogue speaker, replaces primitive 2D geometry with the real character artwork + lip-flap.
+    /// </summary>
+    public IReadOnlyDictionary<string, ProceduralCharacterSpriteFiles>? CharacterSprites { get; init; }
 
     /// <summary>
     /// When true every script line is spoken as written: no speed-up, no dropped or merged lines, and the video

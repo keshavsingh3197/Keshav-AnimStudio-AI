@@ -1,0 +1,446 @@
+<section class="sv studio-wide-page">
+  <header class="sv-head">
+    <div class="sv-head-left">
+      <div class="sv-badge">🎨</div>
+      <div>
+        <h1>Creative Vault <span class="sv-pill">Common Studio Reference Hub</span></h1>
+        <p class="muted">
+          Design or paste realistic <strong>Characters</strong>, <strong>Backgrounds</strong>, and <strong>Effects</strong> in one shared studio vault.
+          Story Agent &amp; Daily/Comedy videos automatically match and reuse these characters (including talking Closed/Open mouths &amp; Gemini visual face references) and backgrounds across projects.
+        </p>
+      </div>
+    </div>
+    <div class="sv-head-links">
+      <a routerLink="/story-agent" class="sv-link">📖 Story Agent ↗</a>
+      <a routerLink="/automation" class="sv-link">⚡ Auto Post Hub ↗</a>
+      <a routerLink="/comedy" class="sv-link">😂 Comedy Studio ↗</a>
+    </div>
+  </header>
+
+  <div class="sv-toolbar">
+    <div class="sv-tabs" role="tablist" aria-label="Creative Vault Categories">
+      <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'characters'" (click)="setTab('characters')">
+        🎭 Characters <span class="sv-cnt">{{ characters().length }}</span>
+      </button>
+      <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'backgrounds'" (click)="setTab('backgrounds')">
+        🖼️ Backgrounds &amp; Sets <span class="sv-cnt">{{ backgrounds().length }}</span>
+      </button>
+      <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'effects'" (click)="setTab('effects')">
+        ✨ Effects, Overlays &amp; Memes
+      </button>
+    </div>
+
+    <div class="sv-paste-hint">
+      <span>📋 <strong>Tip:</strong> Generate in Gemini / ChatGPT / Flow, copy image, press <kbd>Ctrl+V</kbd> anywhere here to upload directly!</span>
+      @if (overview(); as ov) {
+        <span class="sv-ai-chip" [class.ok]="ov.imageAiAvailable">
+          {{ ov.imageAiAvailable ? ('🤖 AI Engine Ready (' + (ov.imageProviderLabel || 'Image AI') + ')') : '📋 External Prompt + Upload Mode' }}
+        </span>
+      }
+    </div>
+  </div>
+
+  @if (busyMsg(); as bmsg) {
+    <div class="sv-notice info" role="status">⏳ {{ bmsg }}</div>
+  }
+  @if (noticeMsg(); as nmsg) {
+    <div class="sv-notice ok" role="status">✅ {{ nmsg }}</div>
+  }
+  @if (error(); as emsg) {
+    <div class="sv-notice err" role="alert">⚠️ {{ emsg }}</div>
+  }
+
+  @if (loading()) {
+    <app-loading-state label="Loading Creative Vault..." />
+  } @else {
+    <!-- ===================================================================== -->
+    <!-- TAB 1: CHARACTERS                                                     -->
+    <!-- ===================================================================== -->
+    @if (tab() === 'characters') {
+      <div class="sv-split">
+        <!-- Designer + Prompt Template Builder -->
+        <section class="sv-card">
+          <div class="sv-card-head">
+            <div>
+              <h2>{{ charEditingId() ? '✏️ Edit Character Reference' : '🎭 Design Common Character' }}</h2>
+              <p class="muted">Pick a Granth/Comedy preset or customize, then either generate in AnimStudio OR copy prompt to ChatGPT/Gemini/Flow &amp; upload/paste back.</p>
+            </div>
+            @if (charEditingId()) {
+              <button type="button" class="sv-btn" (click)="startCustomCharacter()">＋ New Character</button>
+            }
+          </div>
+
+          <div class="sv-preset-row">
+            @for (p of charPresets(); track p.id) {
+              <button type="button" class="sv-chip" [class.active]="charPresetId() === p.id" (click)="applyCharacterPreset(p)">
+                {{ p.label }}
+              </button>
+            }
+          </div>
+
+          <div class="sv-grid-2">
+            <label>Character Name (Primary Match)
+              <input type="text" [ngModel]="charName()" (ngModelChange)="charName.set($event); refreshCharacterPrompt()" placeholder="e.g. Mahadev / Pappu Bhaiya" />
+            </label>
+            <label>Matching Aliases (comma separated)
+              <input type="text" [ngModel]="charAliases()" (ngModelChange)="charAliases.set($event)" placeholder="Shiv, Shankar, Bholenath" />
+            </label>
+            <label>Art Style
+              <select [ngModel]="charStyle()" (ngModelChange)="charStyle.set($event); refreshCharacterPrompt()">
+                <option value="photorealistic-sacred">🕉️ Photorealistic Granth Sacred Art</option>
+                <option value="cinematic-realistic">🎬 Ultra-Realistic Cinema Portrait</option>
+                <option value="comedy-3d-mjo">😂 Stylized 3D Comedy (Blender/MJO Look)</option>
+                <option value="devotional-cutout">🖌️ Classic Indian Sacred Painting</option>
+              </select>
+            </label>
+            <label>Aspect Ratio
+              <select [ngModel]="charAspect()" (ngModelChange)="charAspect.set($event); refreshCharacterPrompt()">
+                <option value="1:1">1:1 Square Portrait (Recommended Cutout)</option>
+                <option value="3:4">3:4 Bust Portrait</option>
+                <option value="9:16">9:16 Full Vertical Frame</option>
+              </select>
+            </label>
+            <label>Voice Preset
+              <select [ngModel]="charVoice()" (ngModelChange)="charVoice.set($event)">
+                @for (vp of voicePresets; track vp.id) {
+                  <option [value]="vp.id">{{ vp.icon }} {{ vp.label }}</option>
+                }
+              </select>
+            </label>
+            <label>Subtitle Glow Colour
+              <div class="sv-color-row">
+                <input type="color" [ngModel]="charColor()" (ngModelChange)="charColor.set($event)" />
+                <input type="text" [ngModel]="charColor()" (ngModelChange)="charColor.set($event)" maxlength="9" />
+              </div>
+            </label>
+          </div>
+
+          <div class="sv-grid-1">
+            <label>Face &amp; Identity Look
+              <input type="text" [ngModel]="charDescription()" (ngModelChange)="charDescription.set($event); refreshCharacterPrompt()" />
+            </label>
+            <label>Hair / Crown / Mukut
+              <input type="text" [ngModel]="charHair()" (ngModelChange)="charHair.set($event); refreshCharacterPrompt()" />
+            </label>
+            <label>Costume, Attire &amp; Props
+              <input type="text" [ngModel]="charClothes()" (ngModelChange)="charClothes.set($event); refreshCharacterPrompt()" />
+            </label>
+            <label>Extra Visual Continuity Notes (used across all scenes)
+              <input type="text" [ngModel]="charDetails()" (ngModelChange)="charDetails.set($event); refreshCharacterPrompt()" />
+            </label>
+          </div>
+
+          <label class="sv-check">
+            <input type="checkbox" [ngModel]="charGenOpenMouth()" (ngModelChange)="charGenOpenMouth.set($event)" />
+            <span>Also auto-generate matching <strong>Open Mouth</strong> talking frame via Gemini (for lip-sync!)</span>
+          </label>
+
+          <div class="sv-actions">
+            <button type="button" class="sv-btn primary" [disabled]="charBusy()" (click)="generateCharacter()">
+              {{ charBusy() ? 'Generating...' : '✨ Generate Realistic Character Here' }}
+            </button>
+            <button type="button" class="sv-btn" [disabled]="charBusy()" (click)="saveCharacterProfile()">
+              💾 {{ charEditingId() ? 'Save Profile Changes' : 'Save Slot First (for External Paste)' }}
+            </button>
+          </div>
+
+          <details class="sv-prompt-box" open>
+            <summary>📋 Ready Prompt Templates for External AI (Gemini / ChatGPT / Midjourney / Google Flow)</summary>
+            <div class="sv-prompt-inner">
+              <div class="sv-prompt-bar">
+                <span>1. Closed-Mouth Main Reference Prompt ({{ charPromptInfo()?.aspectRatio || charAspect() }})</span>
+                <div class="sv-prompt-btns">
+                  <button type="button" class="sv-btn sm" (click)="refreshCharacterPrompt()">↻ Rebuild</button>
+                  <button type="button" class="sv-btn sm primary" (click)="copyText(charCustomPrompt(), 'Character Prompt')">📋 Copy Prompt</button>
+                </div>
+              </div>
+              <textarea rows="4" [ngModel]="charCustomPrompt()" (ngModelChange)="charCustomPrompt.set($event)"></textarea>
+
+              <div class="sv-prompt-bar">
+                <span>2. Open-Mouth Follow-Up Prompt (after getting portrait #1 from external AI)</span>
+                <button type="button" class="sv-btn sm" (click)="copyText(charPromptInfo()?.openMouthPrompt, 'Open-Mouth Prompt')">📋 Copy Open-Mouth Prompt</button>
+              </div>
+              <textarea rows="2" readonly [ngModel]="charPromptInfo()?.openMouthPrompt"></textarea>
+
+              <div class="sv-prompt-bar">
+                <span>Negative Prompt (optional for Flux / Midjourney)</span>
+                <button type="button" class="sv-btn sm" (click)="copyText(charNegativePrompt(), 'Negative Prompt')">📋 Copy Negative</button>
+              </div>
+              <input type="text" [ngModel]="charNegativePrompt()" (ngModelChange)="charNegativePrompt.set($event)" />
+            </div>
+          </details>
+        </section>
+
+        <!-- Saved Shared Character Vault Gallery -->
+        <section class="sv-card">
+          <div class="sv-card-head">
+            <div>
+              <h2>🎭 Common Character Cast ({{ characters().length }})</h2>
+              <p class="muted">
+                Active target for <kbd>Ctrl+V</kbd> paste:
+                <strong>{{ pasteTargetCharId() ? 'Selected Character' : 'Will create new character automatically' }}</strong>
+                <span class="sv-mouth-toggle">
+                  <button type="button" [class.active]="pasteTargetMouth() === 'closed'" (click)="pasteTargetMouth.set('closed')">Paste → Closed Mouth</button>
+                  <button type="button" [class.active]="pasteTargetMouth() === 'open'" (click)="pasteTargetMouth.set('open')">Paste → Open Mouth</button>
+                </span>
+              </p>
+            </div>
+          </div>
+
+          @if (characters().length === 0) {
+            <div class="sv-empty">
+              <p>No reusable characters saved yet.</p>
+              <p class="muted">Pick a preset on the left and click <strong>Generate Realistic Character</strong> or press <kbd>Ctrl+V</kbd> to paste your own portrait.</p>
+            </div>
+          } @else {
+            <div class="sv-char-grid">
+              @for (c of characters(); track c.id) {
+                <article class="sv-char-card" [class.targeted]="pasteTargetCharId() === c.id">
+                  <div class="sv-char-media"
+                       appFileDrop (filesDropped)="uploadSprite(c.id, pasteTargetCharId() === c.id ? pasteTargetMouth() : 'closed', $event)">
+                    @if (cardImageUrl(c); as imgUrl) {
+                      <img [src]="imgUrl" [alt]="c.name" />
+                    } @else {
+                      <div class="sv-no-img">
+                        <span>No portrait yet</span>
+                        <small>Drop image or Ctrl+V here</small>
+                      </div>
+                    }
+                    <span class="sv-char-badge" [class.shared]="c.isSharedVault">
+                      {{ c.isSharedVault ? '♻ Shared Vault' : c.projectName }}
+                    </span>
+                    @if (c.closedMouthAssetId && c.openMouthAssetId) {
+                      <span class="sv-sync-badge">🗣️ Lip-Sync Ready</span>
+                    }
+                  </div>
+
+                  <div class="sv-char-body">
+                    <div class="sv-char-title-row">
+                      <strong [style.color]="c.subtitleColorHex || 'inherit'">{{ c.name }}</strong>
+                      <div class="sv-preview-pills">
+                        <button type="button" [class.active]="!showOpenPreviewIds()[c.id] && flapCharId() !== c.id"
+                                (click)="togglePreviewMouth(c.id, false)" [disabled]="!c.closedMouthAssetId">Closed</button>
+                        <button type="button" [class.active]="showOpenPreviewIds()[c.id] && flapCharId() !== c.id"
+                                (click)="togglePreviewMouth(c.id, true)" [disabled]="!c.openMouthAssetId">Open</button>
+                        <button type="button" [class.active]="flapCharId() === c.id"
+                                (click)="toggleFlap(c)" [disabled]="!c.closedMouthAssetId || !c.openMouthAssetId">
+                          {{ flapCharId() === c.id ? '⏹ Stop' : '▶ Flap' }}
+                        </button>
+                      </div>
+                    </div>
+
+                    @if (c.aliases.length > 0) {
+                      <p class="sv-aliases">Matches: {{ c.aliases.join(', ') }}</p>
+                    }
+                    @if (c.description || c.clothes) {
+                      <p class="sv-desc">{{ c.description || c.clothes }}</p>
+                    }
+
+                    <div class="sv-card-actions">
+                      <label class="sv-upload-btn">
+                        ⬆ Closed
+                        <input type="file" accept="image/png,image/jpeg,image/webp" hidden
+                               (change)="onFileInput($event, uploadSprite.bind(this, c.id, 'closed'))" />
+                      </label>
+                      <label class="sv-upload-btn">
+                        ⬆ Open
+                        <input type="file" accept="image/png,image/jpeg,image/webp" hidden
+                               (change)="onFileInput($event, uploadSprite.bind(this, c.id, 'open'))" />
+                      </label>
+                      @if (c.closedMouthAssetId) {
+                        <button type="button" class="sv-btn sm" [disabled]="cardOpenMouthBusyId() === c.id"
+                                (click)="makeOpenMouthForCard(c)" title="Use Gemini AI to create an open-mouth frame matching this closed-mouth portrait">
+                          {{ cardOpenMouthBusyId() === c.id ? '...' : '🪄 Make Open Mouth' }}
+                        </button>
+                      }
+                      <button type="button" class="sv-btn sm" (click)="pasteTargetCharId.set(c.id); pasteTargetMouth.set('closed')">
+                        {{ pasteTargetCharId() === c.id ? '🎯 Paste Target' : '🎯 Target' }}
+                      </button>
+                      <button type="button" class="sv-btn sm" (click)="loadCharacterForEdit(c)">✏️</button>
+                      <button type="button" class="sv-btn sm danger" (click)="deleteCharacterCard(c)">🗑</button>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </section>
+      </div>
+    }
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: BACKGROUNDS & SETS                                             -->
+    <!-- ===================================================================== -->
+    @if (tab() === 'backgrounds') {
+      <div class="sv-split">
+        <section class="sv-card">
+          <div class="sv-card-head">
+            <div>
+              <h2>🖼️ Design &amp; Generate Common Background</h2>
+              <p class="muted">Create empty scene sets once — automatically reused for Devotional Reels, Daily Katha, Comedy sets &amp; Story scenes.</p>
+            </div>
+          </div>
+
+          <div class="sv-grid-2">
+            <label>Scene Preset
+              <select [ngModel]="bgSetting()" (ngModelChange)="selectBgPreset($event)">
+                @for (bp of bgPresets(); track bp.settingKey) {
+                  <option [value]="bp.settingKey">{{ bp.label }} ({{ bp.category }})</option>
+                }
+              </select>
+            </label>
+            <label>Video Format / Shape
+              <select [ngModel]="bgFormat()" (ngModelChange)="bgFormat.set($event); refreshBackgroundPrompt()">
+                <option value="Vertical">9:16 Vertical Shorts (1080×1920)</option>
+                <option value="Wide">16:9 Widescreen Story (1920×1080)</option>
+                <option value="CommunityPost">1:1 Square Frame (1080×1080)</option>
+              </select>
+            </label>
+            <label>Lighting Time
+              <select [ngModel]="bgTime()" (ngModelChange)="bgTime.set($event); refreshBackgroundPrompt()">
+                <option value="Dawn">🌅 Dawn Golden Sunrise</option>
+                <option value="Day">☀️ Natural Bright Daylight</option>
+                <option value="Sunset">🌇 Warm Saffron Sunset</option>
+                <option value="Night">🌙 Moonlit Diya Night</option>
+              </select>
+            </label>
+            <label>Atmosphere / Grade
+              <select [ngModel]="bgMood()" (ngModelChange)="bgMood.set($event); refreshBackgroundPrompt()">
+                <option value="Sacred">🪷 Sacred Saffron &amp; Forest</option>
+                <option value="Devotional">🪔 Deep Golden Bhakti Glow</option>
+                <option value="Comedy">😂 Bright Warm Comedy Set</option>
+                <option value="History">📜 Antique Sepia Chronicle</option>
+                <option value="Modern">⚡ Cosmic / Modern Contrast</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="sv-grid-2">
+            <label>Save Title / Matching Tag
+              <input type="text" [ngModel]="bgTitle()" (ngModelChange)="bgTitle.set($event)" placeholder="e.g. Kedarnath Stone Sanctum" />
+            </label>
+            <label>Custom Location Details (optional)
+              <input type="text" [ngModel]="bgSubject()" (ngModelChange)="bgSubject.set($event); refreshBackgroundPrompt()" placeholder="e.g. misty courtyard with trishul and glowing brass lamps" />
+            </label>
+          </div>
+
+          <div class="sv-actions">
+            <button type="button" class="sv-btn primary" [disabled]="bgBusy()" (click)="generateBackground()">
+              {{ bgBusy() ? 'Generating...' : '✨ Generate Background in AnimStudio' }}
+            </button>
+            <button type="button" class="sv-btn" (click)="copyText(bgCustomPrompt(), 'Background Prompt')">
+              📋 Copy Prompt for Gemini / ChatGPT / Flow
+            </button>
+          </div>
+
+          <details class="sv-prompt-box" open>
+            <summary>📋 Full Scene Plate Prompt &amp; Negative Prompt</summary>
+            <div class="sv-prompt-inner">
+              <textarea rows="4" [ngModel]="bgCustomPrompt()" (ngModelChange)="bgCustomPrompt.set($event)"></textarea>
+              <div class="sv-prompt-bar">
+                <span>Negative Prompt ({{ bgPromptInfo()?.aspectRatio || '9:16' }})</span>
+                <button type="button" class="sv-btn sm" (click)="copyText(bgNegativePrompt(), 'Background Negative Prompt')">📋 Copy Negative</button>
+              </div>
+              <input type="text" [ngModel]="bgNegativePrompt()" (ngModelChange)="bgNegativePrompt.set($event)" />
+            </div>
+          </details>
+
+          <div class="sv-dropzone" appFileDrop (filesDropped)="uploadBackgroundFiles($event)">
+            <strong>⬇ Drag &amp; Drop Background Images Here, Pick Files, or Press <kbd>Ctrl+V</kbd></strong>
+            <p class="muted">Tagged automatically with [{{ bgSetting() }}] so videos with matching locations find them automatically.</p>
+            <label class="sv-btn primary">
+              Choose Image File(s)
+              <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden
+                     (change)="onFileInput($event, uploadBackgroundFiles.bind(this))" />
+            </label>
+          </div>
+        </section>
+
+        <section class="sv-card">
+          <div class="sv-card-head">
+            <div>
+              <h2>🖼️ Saved Background Library ({{ backgrounds().length }})</h2>
+              <p class="muted">Shared backgrounds are listed first and work across Auto Post stages, Story Agent, and Procedural sets.</p>
+            </div>
+          </div>
+
+          @if (backgrounds().length === 0) {
+            <div class="sv-empty">
+              <p>No saved background plates yet. Generate one or paste/drop external AI backgrounds on the left!</p>
+            </div>
+          } @else {
+            <div class="sv-bg-grid">
+              @for (bg of backgrounds(); track bg.assetId) {
+                <article class="sv-bg-card">
+                  <div class="sv-bg-thumb">
+                    @if (assetUrl(bg.url); as bUrl) {
+                      <img [src]="bUrl" [alt]="bg.name" loading="lazy" />
+                    }
+                    <span class="sv-char-badge" [class.shared]="bg.isSharedVault">
+                      {{ bg.isSharedVault ? '♻ Shared BG' : bg.projectName }}
+                    </span>
+                    @if (bg.width && bg.height) {
+                      <span class="sv-dim-badge">{{ bg.width }}×{{ bg.height }}</span>
+                    }
+                  </div>
+                  <div class="sv-bg-body">
+                    @if (editingBgId() === bg.assetId) {
+                      <div class="sv-rename-row">
+                        <input type="text" [ngModel]="editingBgName()" (ngModelChange)="editingBgName.set($event)" />
+                        <button type="button" class="sv-btn sm primary" (click)="saveRenameBg(bg)">Save</button>
+                        <button type="button" class="sv-btn sm" (click)="editingBgId.set(null)">×</button>
+                      </div>
+                    } @else {
+                      <strong>{{ bg.name }}</strong>
+                    }
+                    <div class="sv-bg-meta">
+                      @if (bg.settingTag) { <span class="sv-tag">[{{ bg.settingTag }}]</span> }
+                      @if (bg.sourceProvider) { <span class="muted">{{ bg.sourceProvider }}</span> }
+                    </div>
+                    <div class="sv-card-actions">
+                      <button type="button" class="sv-btn sm" (click)="copyText(bg.assetId, 'Background Asset ID')">ID</button>
+                      <button type="button" class="sv-btn sm" (click)="startRenameBg(bg)">✏️ Rename</button>
+                      <button type="button" class="sv-btn sm danger" (click)="deleteBackgroundCard(bg)">🗑</button>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </section>
+      </div>
+    }
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: EFFECTS, OVERLAYS & GREEN-SCREEN VAULT                         -->
+    <!-- ===================================================================== -->
+    @if (tab() === 'effects') {
+      <section class="sv-card sv-fx-helper">
+        <div class="sv-card-head">
+          <div>
+            <h2>✨ External AI Prompt Helper for Effects, Stickers &amp; Green-Screen VFX</h2>
+            <p class="muted">Need custom animated petals, comic reactions or sacred overlays from ChatGPT / Gemini / Flow? Copy prompt below, generate it externally, and press <kbd>Ctrl+V</kbd> right here to save it straight into your shared Effects library.</p>
+          </div>
+        </div>
+        <div class="sv-fx-row">
+          <label>Effect AI Prompt Preset
+            <select [ngModel]="selectedEffectTplId()" (ngModelChange)="selectedEffectTplId.set($event)">
+              @for (tpl of effectTemplates; track tpl.id) {
+                <option [value]="tpl.id">{{ tpl.label }}</option>
+              }
+            </select>
+          </label>
+          <button type="button" class="sv-btn primary" (click)="copyText(activeEffectTpl().prompt, 'Effect Prompt')">📋 Copy Prompt</button>
+          <label class="sv-btn" [class.disabled]="effectPasteBusy()">
+            {{ effectPasteBusy() ? 'Uploading...' : '⬆ Upload / Paste Effect Image' }}
+            <input type="file" accept="image/png,image/jpeg,image/webp" hidden
+                   (change)="onEffectFileChange($event)" />
+          </label>
+        </div>
+        <textarea rows="2" readonly [ngModel]="activeEffectTpl().prompt"></textarea>
+      </section>
+
+      <app-effects-library [embedded]="true" />
+    }
+  }
+</section>

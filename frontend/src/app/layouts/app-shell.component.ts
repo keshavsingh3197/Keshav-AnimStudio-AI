@@ -122,6 +122,9 @@ const SHORTS_ATTENTION_MS = 5 * 60 * 1000;
                   @case ('effects') {
                     <svg class="topbar-svg" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 2l2.4 5.6L20 10l-5.6 2.4L12 18l-2.4-5.6L4 10l5.6-2.4z"/><line x1="19" y1="17" x2="19" y2="22"/><line x1="16.5" y1="19.5" x2="21.5" y2="19.5"/></svg>
                   }
+                  @case ('studio-vault') {
+                    <svg class="topbar-svg" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                  }
                   @case ('tools') {
                     <svg class="topbar-svg" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
                   }
@@ -219,6 +222,7 @@ const SHORTS_ATTENTION_MS = 5 * 60 * 1000;
                 </div>
                 <div class="nav-pop-sub">
                   <span class="nav-pop-sub-lbl">Quick Tools:</span>
+                  <a routerLink="/studio-vault" class="nav-pop-chip" (click)="allTabsMenuOpen.set(false)">🎨 Creative Vault</a>
                   <a routerLink="/comedy" class="nav-pop-chip" (click)="allTabsMenuOpen.set(false)">😂 Comedy Converter</a>
                   <a routerLink="/memes" class="nav-pop-chip" (click)="allTabsMenuOpen.set(false)">🎭 Memes &amp; Reactions</a>
                   <a routerLink="/story-template" class="nav-pop-chip" (click)="allTabsMenuOpen.set(false)">🧩 Story Template</a>

@@ -71,6 +71,15 @@ public sealed class MongoCharacterRepository(MongoDbService mongo) : ICharacterR
             .SortBy(c => c.Name)
             .ToListAsync(ct).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<Character>> ListByProjectsAsync(IEnumerable<string> projectIds, CancellationToken ct)
+    {
+        var list = projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+        if (list.Count == 0) return [];
+
+        return await Collection.Find(Builders<Character>.Filter.In(c => c.ProjectId, list), new FindOptions { BatchSize = 500 })
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
     public Task InsertAsync(Character character, CancellationToken ct) =>
         Collection.InsertOneAsync(character, cancellationToken: ct);
 
@@ -209,6 +218,25 @@ public sealed class MongoAssetRepository(MongoDbService mongo) : IAssetRepositor
                 .Include(a => a.StorageKey)
                 .Include(a => a.UsageScope)
                 .Include(a => a.ReviewStatus))
+            .ToListAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<Asset>> ListRecentImagesByProjectsAsync(
+        IEnumerable<string> projectIds, int limit, CancellationToken ct)
+    {
+        var list = projectIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).ToList();
+        if (list.Count == 0) return [];
+
+        var b = Builders<Asset>.Filter;
+        var filter = b.And(
+            b.In(a => a.ProjectId, list),
+            b.Eq(a => a.Kind, AssetKind.Image),
+            b.Ne(a => a.StorageKey, null),
+            b.Ne(a => a.StorageKey, ""));
+
+        return await Collection.Find(filter, new FindOptions { BatchSize = 250 })
+            .SortByDescending(a => a.CreatedAt)
+            .Limit(Math.Clamp(limit, 1, 500))
             .ToListAsync(ct).ConfigureAwait(false);
     }
 

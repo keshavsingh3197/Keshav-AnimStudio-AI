@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -52,6 +52,7 @@ interface EffectDraft {
   styleUrl: './effects-library.component.css',
 })
 export class EffectsLibraryComponent implements OnInit, OnDestroy {
+  @Input() embedded = false;
   private readonly api = inject(EffectsService);
   private readonly media = inject(MediaToolsService);
   private readonly status = inject(StatusService);
