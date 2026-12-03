@@ -39,6 +39,23 @@ public sealed class FightActionsAndAmbienceTests
     }
 
     [Theory]
+    [InlineData("drone", "droneOverhead")]
+    [InlineData("top down", "droneOverhead")]
+    [InlineData("aerial", "droneOverhead")]
+    [InlineData("push in", "pushIn")]
+    [InlineData("dolly in", "pushIn")]
+    public void Drone_and_push_in_cues_set_the_camera_shot_and_strip_from_the_text(string cue, string expectedShot)
+    {
+        var turns = Spoken($"""
+            [Raju]: Chal shuru karte hain.
+            [Bablu]: ({cue}) Gate kholo yaar!
+            """);
+
+        Assert.Equal(expectedShot, turns[1].CameraShot);
+        Assert.DoesNotContain(cue, turns[1].Text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
     [InlineData("आज का पंचांग देखो, शुभ मुहूर्त है।")]   // पंच inside पंचांग
     [InlineData("घर के हालात ठीक नहीं हैं।")]          // लात inside हालात
     [InlineData("पूरा परिवार रविवार को आएगा।")]         // वार inside परिवार / रविवार

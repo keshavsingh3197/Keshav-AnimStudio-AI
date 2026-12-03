@@ -1579,6 +1579,8 @@ public static partial class DialogueScriptParser
             "reaction" or "reaction zoom" => "reactionZoom",
             "low angle" or "low dramatic" or "lowdramatic" => "lowDramatic",
             "over shoulder" or "overshoulder" or "ots" => "overShoulder",
+            "drone" or "drone shot" or "aerial" or "overhead" or "top down" or "top-down" or "birds eye" or "bird's eye" => "droneOverhead",
+            "push in" or "push-in" or "pushin" or "dolly in" or "slow zoom" => "pushIn",
             _ => null
         };
     }
