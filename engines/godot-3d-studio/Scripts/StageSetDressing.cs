@@ -36,17 +36,17 @@ internal static class StageSetDressing
     private static void BuildBedroom(Node3D g, bool isNight, List<OmniLight3D> flicker)
     {
         var wall = isNight ? new Color(0.17f, 0.15f, 0.30f) : new Color(0.62f, 0.50f, 0.40f);
-        Floor(g, new Color(0.40f, 0.25f, 0.15f), roughness: 0.6f);
-        Walls(g, wall, trim: new Color(0.42f, 0.24f, 0.14f));
+        Floor(g, Surface.WoodPlank, new Color(0.40f, 0.25f, 0.15f), roughness: 0.6f);
+        Walls(g, Surface.Plaster, wall, trim: new Color(0.42f, 0.24f, 0.14f));
 
         // Woven rug under the actors.
         SceneColorUtility.AddMesh(g, "Rug",
             new CylinderMesh { TopRadius = 2.3f, BottomRadius = 2.3f, Height = 0.01f, RadialSegments = 40 },
-            SceneColorUtility.CreatePbrMaterial(new Color(0.55f, 0.12f, 0.14f), 0.9f),
+            SurfaceTextures.Create(Surface.Fabric, new Color(0.55f, 0.12f, 0.14f), 0.9f),
             new Vector3(0f, FloorTop + 0.005f, 0.2f), castShadow: false);
 
         // Arched window with moonlight (night) or daylight.
-        var frameMat = SceneColorUtility.CreatePbrMaterial(new Color(0.36f, 0.20f, 0.11f), 0.6f);
+        var frameMat = SurfaceTextures.Create(Surface.WoodPlank, new Color(0.36f, 0.20f, 0.11f), 0.6f);
         SceneColorUtility.AddMesh(g, "WindowFrame", new BoxMesh { Size = new Vector3(1.9f, 1.7f, 0.08f) }, frameMat,
             new Vector3(0.4f, 2.7f, -3.52f));
         var paneColor = isNight ? new Color(0.10f, 0.16f, 0.42f) : new Color(0.62f, 0.82f, 1.0f);
@@ -73,7 +73,7 @@ internal static class StageSetDressing
         }
 
         // Bedside table with an oil lamp.
-        var wood = SceneColorUtility.CreatePbrMaterial(new Color(0.45f, 0.27f, 0.14f), 0.65f);
+        var wood = SurfaceTextures.Create(Surface.WoodPlank, new Color(0.45f, 0.27f, 0.14f), 0.65f);
         SceneColorUtility.AddMesh(g, "SideTable", new BoxMesh { Size = new Vector3(0.6f, 0.62f, 0.5f) }, wood,
             new Vector3(3.3f, FloorTop + 0.31f, -1.6f));
         AddFlame(g, "Lamp", new Vector3(3.3f, FloorTop + 0.78f, -1.6f), flicker, energy: isNight ? 2.4f : 1.2f);
@@ -82,14 +82,14 @@ internal static class StageSetDressing
         SceneColorUtility.AddMesh(g, "Wardrobe", new BoxMesh { Size = new Vector3(1.3f, 2.6f, 0.6f) }, wood,
             new Vector3(-3.7f, FloorTop + 1.3f, -2.9f));
         SceneColorUtility.AddMesh(g, "Hanging", new BoxMesh { Size = new Vector3(1.1f, 0.8f, 0.03f) },
-            SceneColorUtility.CreatePbrMaterial(new Color(0.85f, 0.55f, 0.15f), 0.7f),
+            SurfaceTextures.Create(Surface.Fabric, new Color(0.85f, 0.55f, 0.15f), 0.7f),
             new Vector3(-1.8f, 2.8f, -3.5f), castShadow: false);
     }
 
     private static void BuildPalaceCourt(Node3D g, bool isNight, List<OmniLight3D> flicker)
     {
-        Floor(g, new Color(0.78f, 0.72f, 0.62f), roughness: 0.25f, metallic: 0.1f);
-        Walls(g, isNight ? new Color(0.36f, 0.07f, 0.08f) : new Color(0.62f, 0.14f, 0.12f), trim: new Color(0.95f, 0.72f, 0.22f));
+        Floor(g, Surface.Marble, new Color(0.76f, 0.71f, 0.63f), roughness: 0.22f, metallic: 0.05f);
+        Walls(g, Surface.Plaster, isNight ? new Color(0.36f, 0.07f, 0.08f) : new Color(0.62f, 0.14f, 0.12f), trim: new Color(0.95f, 0.72f, 0.22f));
 
         var gold = SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.25f, 0.85f,
             emission: new Color(0.9f, 0.6f, 0.15f), emissionEnergy: 0.25f);
@@ -103,12 +103,12 @@ internal static class StageSetDressing
 
         // Red carpet runner and the empty throne at the back.
         SceneColorUtility.AddMesh(g, "Carpet", new BoxMesh { Size = new Vector3(1.6f, 0.012f, 6.5f) },
-            SceneColorUtility.CreatePbrMaterial(new Color(0.65f, 0.06f, 0.08f), 0.85f),
+            SurfaceTextures.Create(Surface.Fabric, new Color(0.65f, 0.06f, 0.08f), 0.85f),
             new Vector3(0f, FloorTop + 0.006f, -0.2f), castShadow: false);
         SceneColorUtility.AddMesh(g, "ThroneDais", new BoxMesh { Size = new Vector3(2.2f, 0.35f, 1.2f) }, gold,
             new Vector3(0f, FloorTop + 0.17f, -3.0f));
         SceneColorUtility.AddMesh(g, "ThroneSeat", new BoxMesh { Size = new Vector3(1.1f, 0.6f, 0.8f) },
-            SceneColorUtility.CreatePbrMaterial(new Color(0.55f, 0.05f, 0.10f), 0.6f),
+            SurfaceTextures.Create(Surface.Fabric, new Color(0.55f, 0.05f, 0.10f), 0.6f),
             new Vector3(0f, FloorTop + 0.65f, -3.0f));
         SceneColorUtility.AddMesh(g, "ThroneBack", new BoxMesh { Size = new Vector3(1.3f, 2.0f, 0.18f) }, gold,
             new Vector3(0f, FloorTop + 1.3f, -3.38f));
@@ -123,11 +123,12 @@ internal static class StageSetDressing
 
     private static void BuildGate(Node3D g, bool isNight, bool isDawn, List<OmniLight3D> flicker)
     {
-        Floor(g, new Color(0.58f, 0.52f, 0.44f), roughness: 0.85f);
+        Floor(g, Surface.PavingTile, new Color(0.62f, 0.56f, 0.48f), roughness: 0.85f);
 
-        var stone = SceneColorUtility.CreatePbrMaterial(isDawn ? new Color(0.86f, 0.66f, 0.44f) : new Color(0.72f, 0.62f, 0.50f), 0.8f);
+        var stone = SurfaceTextures.Create(Surface.StoneBlock,
+            isDawn ? new Color(0.90f, 0.70f, 0.48f) : new Color(0.78f, 0.68f, 0.55f), 0.8f);
         var gold = SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.25f, 0.85f);
-        var wood = SceneColorUtility.CreatePbrMaterial(new Color(0.42f, 0.22f, 0.10f), 0.7f);
+        var wood = SurfaceTextures.Create(Surface.WoodPlank, new Color(0.46f, 0.25f, 0.12f), 0.7f);
 
         // Fortress wall with two towers, a lintel and closed double doors.
         foreach (var x in new[] { -5.2f, 5.2f })
@@ -155,15 +156,15 @@ internal static class StageSetDressing
         }
     }
 
-    private static void Floor(Node3D g, Color color, float roughness, float metallic = 0.02f) =>
+    private static void Floor(Node3D g, Surface surface, Color color, float roughness, float metallic = 0.02f) =>
         SceneColorUtility.AddMesh(g, "SetFloor", new BoxMesh { Size = new Vector3(16f, 0.04f, 12f) },
-            SceneColorUtility.CreatePbrMaterial(color, roughness, metallic),
+            SurfaceTextures.Create(surface, color, roughness, metallic),
             new Vector3(0f, FloorTop - 0.02f, 0f), castShadow: false);
 
     /// <summary>Back wall plus two side walls, wide and tall enough to fill a wide shot from the default camera.</summary>
-    private static void Walls(Node3D g, Color color, Color trim)
+    private static void Walls(Node3D g, Surface surface, Color color, Color trim)
     {
-        var wallMat = SceneColorUtility.CreatePbrMaterial(color, 0.85f);
+        var wallMat = SurfaceTextures.Create(surface, color, 0.85f);
         SceneColorUtility.AddMesh(g, "BackWall", new BoxMesh { Size = new Vector3(16f, 8f, 0.1f) }, wallMat,
             new Vector3(0f, 4f, -3.6f), castShadow: false);
         foreach (var x in new[] { -6.5f, 6.5f })
