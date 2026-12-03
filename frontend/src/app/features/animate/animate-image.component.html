@@ -2,22 +2,87 @@
   <header class="an-head">
     <div class="an-head-row">
       <div>
-        <h2>3D Animated Studio &amp; Image Animator</h2>
+        <h2>Animated Converter &amp; Multi-Model Test Lab</h2>
         <p>
-          Generate full 2D/3D procedural animated MP4 videos directly on our server (free, zero GPU or external paid AI key needed)
-          or animate any still image with virtual camera motion — while keeping your copyable AI video prompt ready for external tools.
+          Convert your videos or still pictures into animated MP4s across selectable local FFmpeg/QuickSync models and Gemini AI keyframes —
+          inspect live hardware, compare model speeds &amp; visual quality side by side, and iterate to improve every run.
         </p>
       </div>
       <div class="an-mode-tabs" role="tablist" aria-label="Generator mode">
-        <button type="button" [class.active]="studioMode() === 'procedural'" (click)="studioMode.set('procedural')">
-          ✨ 3D Animated Video (Prompt -> MP4)
+        <button type="button" [class.active]="studioMode() === 'video'" (click)="studioMode.set('video')">
+          🎞️ Video → Animated
         </button>
         <button type="button" [class.active]="studioMode() === 'image'" (click)="studioMode.set('image')">
-          🖼️ Animate Still Image
+          🖼️ Image → Animated
+        </button>
+        <button type="button" [class.active]="studioMode() === 'procedural'" (click)="studioMode.set('procedural')">
+          ✨ 3D Script → MP4
         </button>
       </div>
     </div>
   </header>
+
+  <!-- Live Machine Hardware, Accelerator & Model Matrix -->
+  <div class="an-device-bar" aria-label="Live compute device and model capabilities">
+    <div class="an-device-top">
+      <div class="an-device-specs">
+        <strong>🖥️ Live Device:</strong>
+        @if (liveDevice(); as dev) {
+          <span class="an-spec-chip">{{ dev.cpuName }} ({{ dev.logicalCores }} threads)</span>
+          <span class="an-spec-chip">{{ dev.ramTotalGb }} GB RAM</span>
+          <span class="an-spec-chip">{{ dev.gpuName }}</span>
+          <span class="an-spec-chip" [class.ok]="!!dev.hardwareEncoder" [class.warn]="!dev.hardwareEncoder">
+            {{ dev.hardwareEncoder ? ('HW Encode: ' + dev.hardwareEncoder) : 'CPU libx264 Only' }}
+          </span>
+          <span class="an-spec-chip" [class.ok]="dev.hasNvidiaCuda" [class.warn]="!dev.hasNvidiaCuda">
+            {{ dev.hasNvidiaCuda ? 'NVIDIA CUDA Active' : 'No CUDA GPU' }}
+          </span>
+          <span class="an-spec-chip" [class.ok]="dev.comfyUiReachable">
+            {{ dev.comfyUiReachable ? ('ComfyUI Online') : 'ComfyUI :8188 Offline' }}
+          </span>
+          <span class="an-spec-chip" [class.ok]="dev.cloudGpuConnected">
+            Cloud GPU: {{ dev.cloudGpuStatus || 'Not connected' }}
+          </span>
+        } @else {
+          <span class="text-dim">{{ deviceLoading() ? 'Probing host CPU, GPU, FFmpeg, ComfyUI & AI keys...' : 'Device probe pending' }}</span>
+        }
+      </div>
+      <div class="an-row wrap">
+        <button type="button" class="an-btn tiny" [disabled]="deviceLoading()" (click)="refreshDeviceAndModels(true)">
+          {{ deviceLoading() ? 'Probing...' : '🔄 Refresh Live Probe' }}
+        </button>
+        <button type="button" class="an-btn tiny" (click)="deviceExpanded.set(!deviceExpanded())">
+          {{ deviceExpanded() ? 'Hide Model Matrix ▲' : 'Show Model Matrix ▼' }}
+        </button>
+      </div>
+    </div>
+
+    @if (deviceExpanded() && deviceAndModels(); as dm) {
+      <div class="an-engine-grid">
+        @for (m of dm.models; track m.id) {
+          <div class="an-engine-card" [class.unavailable]="!m.available">
+            <div class="an-engine-head">
+              <strong>{{ m.mode === 'video' ? '🎞️' : '🖼️' }} {{ m.name }}</strong>
+              <span class="an-badge" [class.ok]="m.available" [class.warn]="!m.available">{{ m.status }}</span>
+            </div>
+            <small>{{ m.engineFamily }} · {{ m.speedTier }}</small>
+            <small>Device: {{ m.deviceTarget }}</small>
+            @if (!m.available && m.unavailableReason) {
+              <small style="color:var(--warn);">{{ m.unavailableReason }}</small>
+            }
+          </div>
+        }
+      </div>
+      @if (dm.device.installedTools.length > 0) {
+        <div class="an-model-meta">
+          <strong>Detected Local/AI Tools:</strong>
+          @for (tool of dm.device.installedTools; track tool) {
+            <span class="an-tag">{{ tool }}</span>
+          }
+        </div>
+      }
+    }
+  </div>
 
   @if (caps()?.rendererAvailable === false) {
     <div class="an-alert">
@@ -26,7 +91,158 @@
     </div>
   }
 
-  @if (studioMode() === 'procedural') {
+  @if (studioMode() === 'video') {
+    <div class="an-grid">
+      <div class="an-panel">
+        @if (sourceVideoUrl(); as vsrc) {
+          <video class="an-video-preview" [src]="vsrc" controls playsinline></video>
+          <div class="an-stage-foot">
+            <span class="text-dim">{{ videoFile()?.name }} · {{ formatBytes(videoFile()?.size ?? 0) }}</span>
+            <button type="button" class="an-btn tiny" (click)="clearVideo()">Change Video</button>
+          </div>
+        } @else {
+          <label class="an-drop" [appFileDrop]="videoAccept" (filesDropped)="onVideoDropped($event)">
+            <input type="file" [accept]="videoAccept" (change)="onVideoFileInput($event)" hidden />
+            <span class="an-drop-icon">🎞️</span>
+            <strong>Drop a video here or click to upload</strong>
+            <span class="text-dim">MP4, MOV, WebM or MKV up to 150 MB — convert to Anime Cel, 3D Cartoon, Comic Ink or Devotional Glow</span>
+          </label>
+          <button type="button" class="an-btn" [disabled]="creatingSampleVideo()" (click)="createSampleVideo()">
+            {{ creatingSampleVideo() ? 'Recording 1.5s test clip...' : '🧪 Create 1.5s Sample Test Clip (Instant Benchmark)' }}
+          </button>
+        }
+
+        <div class="an-field">
+          <label for="vid-prompt">Animation Style Notes / Prompt</label>
+          <textarea id="vid-prompt" rows="2" [ngModel]="videoPrompt()" (ngModelChange)="videoPrompt.set($event)"
+            placeholder="e.g. Smooth anime cel shading, crisp ink outlines, glowing golden contrast"></textarea>
+        </div>
+
+        <div class="an-sliders">
+          <label class="an-slider">
+            <span>Max Seconds <em>{{ videoMaxSeconds() }}s</em></span>
+            <input type="range" min="2" max="45" step="1" [value]="videoMaxSeconds()"
+              (input)="setVideoMaxSeconds($any($event.target).value)" />
+          </label>
+          <label class="an-slider">
+            <span>Stylization Strength <em>{{ (videoIntensity() * 100).toFixed(0) }}%</em></span>
+            <input type="range" min="0.1" max="1" step="0.05" [value]="videoIntensity()"
+              (input)="setVideoIntensity($any($event.target).value)" />
+          </label>
+        </div>
+
+        <div class="an-row wrap">
+          <div class="an-chips">
+            <button type="button" [class.active]="videoResolution() === '480p'" (click)="videoResolution.set('480p')">480p Fast Test</button>
+            <button type="button" [class.active]="videoResolution() === '720p'" (click)="videoResolution.set('720p')">720p HD</button>
+            <button type="button" [class.active]="videoResolution() === '1080p'" (click)="videoResolution.set('1080p')">1080p</button>
+          </div>
+          <label class="an-check">
+            <input type="checkbox" [ngModel]="videoIncludeAudio()" (ngModelChange)="videoIncludeAudio.set($event)" />
+            Keep audio track
+          </label>
+          <label class="an-check">
+            <input type="checkbox" [ngModel]="videoPreferHw()" (ngModelChange)="videoPreferHw.set($event)" />
+            Prefer GPU hardware encoder
+          </label>
+        </div>
+      </div>
+
+      <div class="an-panel">
+        <div class="an-runs-head">
+          <strong>Select Models to Run &amp; Compare ({{ readyVideoModelCount() }} ready)</strong>
+          <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('video')">Select All Ready</button>
+        </div>
+
+        <div class="an-model-list">
+          @for (m of videoModels(); track m.id) {
+            <label class="an-model-row" [class.selected]="isVideoModelSelected(m.id)" [class.disabled]="!m.available">
+              <input type="checkbox" [checked]="isVideoModelSelected(m.id)" [disabled]="!m.available || videoBatchBusy()"
+                (change)="toggleVideoModel(m)" />
+              <div class="an-model-body">
+                <div class="an-model-title">
+                  <span>{{ m.name }}</span>
+                  <span class="an-badge" [class.ok]="m.available" [class.warn]="!m.available">{{ m.status }}</span>
+                </div>
+                <span class="text-dim">{{ m.description }}</span>
+                <div class="an-model-meta">
+                  <span class="an-tag">{{ m.engineFamily }}</span>
+                  <span class="an-tag">{{ m.speedTier }}</span>
+                  <span>Device: {{ m.deviceTarget }}</span>
+                </div>
+                @if (!m.available && m.unavailableReason) {
+                  <small style="color:var(--warn);">{{ m.unavailableReason }}</small>
+                }
+              </div>
+            </label>
+          }
+        </div>
+
+        @if (videoBatchProgress(); as prog) {
+          <div class="an-progress-banner">{{ prog }}</div>
+        }
+        @if (videoError(); as verr) {
+          <div class="an-alert" role="alert">{{ verr }}</div>
+        }
+
+        <button type="button" class="an-btn primary big"
+          [disabled]="!videoFile() || selectedVideoModelIds().length === 0 || videoBatchBusy()"
+          (click)="runSelectedVideoModels()">
+          {{ videoBatchBusy() ? 'Converting & Benchmarking...' : videoFile() ? ('▶ Convert & Compare (' + selectedVideoModelIds().length + ' model' + (selectedVideoModelIds().length === 1 ? '' : 's') + ')') : 'Upload or create a video clip first' }}
+        </button>
+      </div>
+    </div>
+
+    @if (videoRuns().length > 0) {
+      <div class="an-panel">
+        <div class="an-runs-head">
+          <h3>Video Model Comparison Results ({{ videoRuns().length }})</h3>
+          <button type="button" class="an-btn tiny" (click)="clearLabRuns('video')">Clear Results</button>
+        </div>
+        <div class="an-runs-grid">
+          @for (run of videoRuns(); track run.id) {
+            <div class="an-run-card" [class.best]="run.isBest">
+              <div class="an-engine-head">
+                <strong>{{ run.modelName }}</strong>
+                @if (run.isBest) {
+                  <span class="an-badge ok">★ Best Run</span>
+                } @else if (run.error) {
+                  <span class="an-badge warn">Failed</span>
+                } @else {
+                  <span class="an-badge ok">{{ (run.elapsedMs / 1000).toFixed(2) }}s</span>
+                }
+              </div>
+              <div class="an-run-stats">
+                <span>Device: <strong>{{ run.deviceUsed }}</strong></span>
+                <span>Encoder: {{ run.encoderUsed }}</span>
+                <span>Size: {{ formatBytes(run.sizeBytes) }}</span>
+              </div>
+              @if (run.settingsSummary) {
+                <small class="text-dim">{{ run.settingsSummary }}</small>
+              }
+              @if (run.notes.length > 0) {
+                <small style="color:var(--warn);">{{ run.notes.join(' ') }}</small>
+              }
+              @if (run.error; as err) {
+                <div class="an-alert">{{ err }}</div>
+              } @else if (run.videoUrl; as url) {
+                <video [src]="url" controls loop playsinline></video>
+              }
+              <div class="an-run-actions">
+                @if (run.videoUrl; as url) {
+                  <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">Download MP4</a>
+                  <button type="button" class="an-btn tiny" (click)="markBestRun('video', run.id)">
+                    {{ run.isBest ? '★ Marked Best' : '☆ Mark Best' }}
+                  </button>
+                }
+                <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ Iterate Settings</button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  } @else if (studioMode() === 'procedural') {
     <div class="an-grid">
       <div class="an-panel an-controls">
         <div class="an-field">
@@ -302,8 +518,11 @@
           <input type="file" [accept]="accept" (change)="onFileInput($event)" hidden />
           <span class="an-drop-icon">🖼️</span>
           <strong>Drop a picture here or click to choose one</strong>
-          <span class="text-dim">PNG, JPEG or WebP, up to {{ ((caps()?.maxImageBytes ?? 20971520) / 1048576) }} MB. You can also paste one.</span>
+          <span class="text-dim">PNG, JPEG or WebP, up to {{ ((caps()?.maxImageBytes ?? 20971520) / 1048576) }} MB · You can also paste one (Ctrl+V).</span>
         </label>
+        <button type="button" class="an-btn" [disabled]="creatingSampleImage()" (click)="createSampleImage()">
+          {{ creatingSampleImage() ? 'Generating sample...' : '🧪 Load Sample Sunrise Picture (Instant Test)' }}
+        </button>
       }
 
       <div class="an-formats" role="group" aria-label="Video shape">
@@ -387,13 +606,119 @@
         </div>
       </div>
 
+      <div class="an-field">
+        <label for="img-lab-prompt">AI Keyframe &amp; Animation Prompt (for Gemini Keyframe Morph)</label>
+        <textarea id="img-lab-prompt" rows="2" [ngModel]="imagePrompt()" (ngModelChange)="imagePrompt.set($event)"
+          placeholder="Describe how this image should come alive as animation..."></textarea>
+        <div class="an-row wrap">
+          <label class="an-slider" style="flex:1; min-width:180px;">
+            <span>Gemini Morph Keyframes <em>{{ imageKeyframes() }} beats</em></span>
+            <input type="range" min="2" max="3" step="1" [value]="imageKeyframes()"
+              (input)="setImageKeyframes($any($event.target).value)" />
+          </label>
+          <label class="an-check">
+            <input type="checkbox" [ngModel]="imageLabPreferHw()" (ngModelChange)="imageLabPreferHw.set($event)" />
+            Prefer GPU encoder
+          </label>
+        </div>
+      </div>
+
+      <div class="an-runs-head">
+        <strong>Image → Animated Models ({{ readyImageModelCount() }} ready)</strong>
+        <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('image')">Select All Ready</button>
+      </div>
+
+      <div class="an-model-list">
+        @for (m of imageModels(); track m.id) {
+          <label class="an-model-row" [class.selected]="isImageModelSelected(m.id)" [class.disabled]="!m.available">
+            <input type="checkbox" [checked]="isImageModelSelected(m.id)" [disabled]="!m.available || imageBatchBusy()"
+              (change)="toggleImageModel(m)" />
+            <div class="an-model-body">
+              <div class="an-model-title">
+                <span>{{ m.name }}</span>
+                <span class="an-badge" [class.ok]="m.available" [class.warn]="!m.available">{{ m.status }}</span>
+              </div>
+              <span class="text-dim">{{ m.description }}</span>
+              <div class="an-model-meta">
+                <span class="an-tag">{{ m.engineFamily }}</span>
+                <span class="an-tag">{{ m.speedTier }}</span>
+                <span>{{ m.deviceTarget }}</span>
+              </div>
+              @if (!m.available && m.unavailableReason) {
+                <small style="color:var(--warn);">{{ m.unavailableReason }}</small>
+              }
+            </div>
+          </label>
+        }
+      </div>
+
+      @if (imageBatchProgress(); as iprog) {
+        <div class="an-progress-banner">{{ iprog }}</div>
+      }
       @if (error(); as e) { <div class="an-alert" role="alert">{{ e }}</div> }
 
-      <button type="button" class="an-btn primary big" [disabled]="!canRender()" (click)="render()">
-        {{ rendering() ? 'Making your video…' : file() ? 'Make video' : 'Add a picture first' }}
-      </button>
+      <div class="an-row wrap">
+        <button type="button" class="an-btn primary big" style="flex:1;"
+          [disabled]="!file() || selectedImageModelIds().length === 0 || imageBatchBusy()"
+          (click)="runSelectedImageModels()">
+          {{ imageBatchBusy() ? 'Running Image Models...' : file() ? ('▶ Compare Selected Image Models (' + selectedImageModelIds().length + ')') : 'Add a picture first' }}
+        </button>
+        <button type="button" class="an-btn" [disabled]="!canRender()" (click)="render()">
+          {{ rendering() ? 'Making Ken Burns…' : 'Single Ken Burns' }}
+        </button>
+      </div>
     </div>
   </div>
+
+  @if (imageRuns().length > 0) {
+    <div class="an-panel">
+      <div class="an-runs-head">
+        <h3>Image Model Comparison Results ({{ imageRuns().length }})</h3>
+        <button type="button" class="an-btn tiny" (click)="clearLabRuns('image')">Clear Results</button>
+      </div>
+      <div class="an-runs-grid">
+        @for (run of imageRuns(); track run.id) {
+          <div class="an-run-card" [class.best]="run.isBest">
+            <div class="an-engine-head">
+              <strong>{{ run.modelName }}</strong>
+              @if (run.isBest) {
+                <span class="an-badge ok">★ Best Run</span>
+              } @else if (run.error) {
+                <span class="an-badge warn">Failed</span>
+              } @else {
+                <span class="an-badge ok">{{ (run.elapsedMs / 1000).toFixed(2) }}s</span>
+              }
+            </div>
+            <div class="an-run-stats">
+              <span>Device: <strong>{{ run.deviceUsed }}</strong></span>
+              <span>Frames: {{ run.framesGenerated }}</span>
+              <span>Size: {{ formatBytes(run.sizeBytes) }}</span>
+            </div>
+            @if (run.settingsSummary) {
+              <small class="text-dim">{{ run.settingsSummary }}</small>
+            }
+            @if (run.notes.length > 0) {
+              <small style="color:var(--warn);">{{ run.notes.join(' ') }}</small>
+            }
+            @if (run.error; as err) {
+              <div class="an-alert">{{ err }}</div>
+            } @else if (run.videoUrl; as url) {
+              <video [src]="url" controls loop playsinline></video>
+            }
+            <div class="an-run-actions">
+              @if (run.videoUrl; as url) {
+                <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">Download MP4</a>
+                <button type="button" class="an-btn tiny" (click)="markBestRun('image', run.id)">
+                  {{ run.isBest ? '★ Marked Best' : '☆ Mark Best' }}
+                </button>
+              }
+              <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ Iterate Settings</button>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  }
 
   @if (videoUrl(); as video) {
     <div class="an-panel an-result">
@@ -407,11 +732,13 @@
   }
 
   <details class="an-panel an-more">
-    <summary>Want characters to really move (walk, talk, blink)?</summary>
+    <summary>How each animation model works on your device</summary>
     <p>
-      This page moves a camera over your picture, so it's free, fast and runs on this server. To make things
-      <em>inside</em> the picture move, you need an image-to-video AI model. Those are coming as an optional provider here.
-      Until then, use the Story Agent's motion prompt with a video tool, then add the clip to your scene.
+      <strong>Local FFmpeg CPU / Intel QSV models</strong> restyle every frame cleanly into Anime Cel, 3D Cartoon Bloom,
+      Comic Bold Ink, or Devotional Aura right on your CPU or QuickSync GPU in seconds.
+      <strong>Gemini Multimodal Keyframe Morph</strong> sends your uploaded picture to <code>gemini-2.5-flash-image</code>
+      to paint multiple continuous animation keyframes and morphs them with smooth camera motion.
+      <strong>ComfyUI (:8188)</strong> and <strong>GCP Cloud GPU</strong> unlock full local/remote neural diffusion when connected.
     </p>
   </details>
   }

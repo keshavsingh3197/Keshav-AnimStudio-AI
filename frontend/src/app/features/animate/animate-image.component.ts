@@ -1,5 +1,7 @@
 import { Component, DestroyRef, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { MyVoice, VoiceoverVoices } from '../../core/models/api.models';
@@ -8,6 +10,9 @@ import {
   AnimateFormat,
   AnimatePlan,
   AnimateService,
+  AnimatedLabConversionOutput,
+  AnimationModelInfo,
+  DeviceAndModelsResponse,
   EngineCapabilityInfo,
   ProceduralRenderEngine,
   ProceduralResolution,
@@ -116,6 +121,30 @@ const LOOK_FILTERS: Record<string, string> = {
 };
 
 const ACCEPT = 'image/png,image/jpeg,image/webp';
+const ACCEPT_VIDEO = '.mp4,.mov,.webm,.mkv,video/mp4,video/webm,video/quicktime,video/x-matroska';
+
+export interface LabRunCard {
+  id: string;
+  kind: 'video' | 'image';
+  modelId: string;
+  modelName: string;
+  deviceUsed: string;
+  encoderUsed: string;
+  elapsedMs: number;
+  framesGenerated: number;
+  durationSeconds: number;
+  sizeBytes: number;
+  videoUrl: string | null;
+  downloadName: string;
+  promptUsed: string;
+  settingsSummary: string;
+  notes: string[];
+  error: string | null;
+  isBest: boolean;
+  createdAt: string;
+  intensity: number;
+  motion?: string;
+}
 
 /**
  * Animate Image: drop in a picture, say how it should move, and get an MP4. The move is a virtual camera over the
@@ -133,10 +162,52 @@ export class AnimateImageComponent implements OnInit {
   private readonly api = inject(AnimateService);
   private readonly studioApi = inject(ApiService);
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly stage = viewChild<ElementRef<HTMLImageElement>>('stage');
 
-  readonly studioMode = signal<'procedural' | 'image'>('procedural');
+  readonly studioMode = signal<'video' | 'image' | 'procedural'>('video');
+
+  // --- Live Hardware & Multi-Model Lab state
+  readonly deviceAndModels = signal<DeviceAndModelsResponse | null>(null);
+  readonly deviceLoading = signal(false);
+  readonly deviceExpanded = signal(false);
+  readonly liveDevice = computed(() => this.deviceAndModels()?.device ?? null);
+  readonly videoModels = computed<AnimationModelInfo[]>(() =>
+    (this.deviceAndModels()?.models ?? []).filter((m) => m.mode === 'video')
+  );
+  readonly imageModels = computed<AnimationModelInfo[]>(() =>
+    (this.deviceAndModels()?.models ?? []).filter((m) => m.mode === 'image')
+  );
+  readonly readyVideoModelCount = computed(() => this.videoModels().filter((m) => m.available).length);
+  readonly readyImageModelCount = computed(() => this.imageModels().filter((m) => m.available).length);
+
+  // --- Video -> Animated Model Lab
+  readonly videoAccept = ACCEPT_VIDEO;
+  readonly videoFile = signal<File | null>(null);
+  readonly sourceVideoUrl = signal<string | null>(null);
+  readonly videoPrompt = signal('Vibrant hand-painted anime cel animation with clean outlines and smooth shading');
+  readonly videoMaxSeconds = signal(10);
+  readonly videoResolution = signal<'480p' | '720p' | '1080p'>('720p');
+  readonly videoIntensity = signal(0.75);
+  readonly videoIncludeAudio = signal(true);
+  readonly videoPreferHw = signal(false);
+  readonly selectedVideoModelIds = signal<string[]>(['ffmpeg-cel-anime', 'ffmpeg-3d-cartoon']);
+  readonly videoBatchBusy = signal(false);
+  readonly videoBatchProgress = signal<string | null>(null);
+  readonly videoError = signal<string | null>(null);
+  readonly videoRuns = signal<LabRunCard[]>([]);
+  readonly creatingSampleVideo = signal(false);
+
+  // --- Image -> Animated Multi-Model Lab extensions
+  readonly imagePrompt = signal('Preserve subject identity, transform into crisp anime animation with subtle wind & glowing rim light');
+  readonly imageKeyframes = signal(2);
+  readonly imageLabPreferHw = signal(false);
+  readonly selectedImageModelIds = signal<string[]>(['ffmpeg-anime-motion', 'ffmpeg-comic-motion']);
+  readonly imageBatchBusy = signal(false);
+  readonly imageBatchProgress = signal<string | null>(null);
+  readonly imageRuns = signal<LabRunCard[]>([]);
+  readonly creatingSampleImage = signal(false);
 
   // --- Procedural 3D Animated Video Generator state
   readonly procTitle = signal('आज का शुभ पंचांग एवं प्रेरणा');
@@ -257,17 +328,50 @@ export class AnimateImageComponent implements OnInit {
       this.animation?.cancel();
       this.revoke(this.imageUrl());
       this.revoke(this.videoUrl());
+      this.revoke(this.sourceVideoUrl());
       this.revokeBlobIfObjectUrl(this.procResultUrl());
+      for (const r of [...this.videoRuns(), ...this.imageRuns()]) {
+        if (r.videoUrl) this.revoke(r.videoUrl);
+      }
     });
   }
 
   ngOnInit(): void {
+    const qMode = this.route.snapshot.queryParamMap.get('mode')?.toLowerCase();
+    if (qMode === 'image') this.studioMode.set('image');
+    else if (qMode === '3d' || qMode === 'procedural') this.studioMode.set('procedural');
+
     this.api.capabilities().subscribe({
       next: (caps) => this.caps.set(caps),
       // The page still works as a preview; the render button reports the problem if there is one.
       error: () => this.caps.set(null),
     });
+    this.refreshDeviceAndModels(false);
     this.loadVoiceOptions();
+  }
+
+  refreshDeviceAndModels(forceRefresh = true): void {
+    this.deviceLoading.set(true);
+    this.api.getDeviceAndModels(forceRefresh).subscribe({
+      next: (res) => {
+        this.deviceLoading.set(false);
+        this.deviceAndModels.set(res);
+        // Ensure at least 1-2 ready models are checked on initial load
+        if (!forceRefresh) {
+          const readyVid = res.models.filter((m) => m.mode === 'video' && m.available).map((m) => m.id);
+          if (readyVid.length > 0) this.selectedVideoModelIds.set(readyVid.slice(0, 2));
+
+          const readyImg = res.models.filter((m) => m.mode === 'image' && m.available).map((m) => m.id);
+          if (readyImg.length > 0) {
+            const preferred = readyImg.includes('gemini-keyframe-morph')
+              ? ['gemini-keyframe-morph', ...readyImg.filter((id) => id !== 'gemini-keyframe-morph')].slice(0, 2)
+              : readyImg.slice(0, 2);
+            this.selectedImageModelIds.set(preferred);
+          }
+        }
+      },
+      error: () => this.deviceLoading.set(false),
+    });
   }
 
   loadVoiceOptions(engine?: string): void {
@@ -489,6 +593,397 @@ export class AnimateImageComponent implements OnInit {
 
   private revokeBlobIfObjectUrl(url: string | null): void {
     if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+  }
+
+  // ---------------------------------------------------------------- Video & Image Model Lab
+
+  isVideoModelSelected(id: string): boolean {
+    return this.selectedVideoModelIds().includes(id);
+  }
+
+  toggleVideoModel(model: AnimationModelInfo): void {
+    this.selectedVideoModelIds.update((list) =>
+      list.includes(model.id) ? list.filter((x) => x !== model.id) : [...list, model.id]
+    );
+  }
+
+  selectAllReadyModels(kind: 'video' | 'image'): void {
+    const models = kind === 'video' ? this.videoModels() : this.imageModels();
+    const ready = models.filter((m) => m.available).map((m) => m.id);
+    if (kind === 'video') this.selectedVideoModelIds.set(ready);
+    else this.selectedImageModelIds.set(ready);
+  }
+
+  isImageModelSelected(id: string): boolean {
+    return this.selectedImageModelIds().includes(id);
+  }
+
+  toggleImageModel(model: AnimationModelInfo): void {
+    this.selectedImageModelIds.update((list) =>
+      list.includes(model.id) ? list.filter((x) => x !== model.id) : [...list, model.id]
+    );
+  }
+
+  onVideoFileInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const f = input.files?.[0];
+    if (f) this.chooseVideo(f);
+    input.value = '';
+  }
+
+  onVideoDropped(files: File[]): void {
+    if (files[0]) this.chooseVideo(files[0]);
+  }
+
+  clearVideo(): void {
+    this.revoke(this.sourceVideoUrl());
+    this.sourceVideoUrl.set(null);
+    this.videoFile.set(null);
+    this.videoError.set(null);
+  }
+
+  chooseVideo(file: File): void {
+    const ext = file.name.toLowerCase();
+    const okType = file.type.startsWith('video/') || /\.(mp4|mov|webm|mkv)$/.test(ext);
+    if (!okType) {
+      this.videoError.set('Choose an MP4, MOV, WebM, or MKV video.');
+      return;
+    }
+    if (file.size > 150 * 1024 * 1024) {
+      this.videoError.set('Videos can be up to 150 MB.');
+      return;
+    }
+    this.videoError.set(null);
+    this.revoke(this.sourceVideoUrl());
+    this.videoFile.set(file);
+    this.sourceVideoUrl.set(URL.createObjectURL(file));
+  }
+
+  createSampleImage(): void {
+    if (this.creatingSampleImage()) return;
+    this.creatingSampleImage.set(true);
+    const canvas = document.createElement('canvas');
+    canvas.width = 768;
+    canvas.height = 768;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const sky = ctx.createLinearGradient(0, 0, 0, 768);
+      sky.addColorStop(0, '#0f172a');
+      sky.addColorStop(0.55, '#7c2d12');
+      sky.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 768, 768);
+
+      const sun = ctx.createRadialGradient(384, 340, 20, 384, 340, 240);
+      sun.addColorStop(0, '#fef08a');
+      sun.addColorStop(0.45, '#f97316');
+      sun.addColorStop(1, 'rgba(249,115,22,0)');
+      ctx.fillStyle = sun;
+      ctx.beginPath();
+      ctx.arc(384, 340, 240, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stylized mountain + temple silhouette
+      ctx.fillStyle = '#1c1917';
+      ctx.beginPath();
+      ctx.moveTo(0, 768);
+      ctx.lineTo(0, 560);
+      ctx.lineTo(220, 440);
+      ctx.lineTo(384, 310);
+      ctx.lineTo(548, 440);
+      ctx.lineTo(768, 560);
+      ctx.lineTo(768, 768);
+      ctx.closePath();
+      ctx.fill();
+
+      // Golden glowing character halo & silhouette
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(384, 395, 58, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath();
+      ctx.arc(384, 395, 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    canvas.toBlob((blob) => {
+      this.creatingSampleImage.set(false);
+      if (!blob) return;
+      const sampleFile = new File([blob], 'sample-sunrise-temple.png', { type: 'image/png' });
+      this.choose(sampleFile);
+    }, 'image/png');
+  }
+
+  async createSampleVideo(): Promise<void> {
+    if (this.creatingSampleVideo()) return;
+    if (typeof MediaRecorder === 'undefined') {
+      this.videoError.set('Browser MediaRecorder is unavailable; please upload a local .mp4/.webm clip.');
+      return;
+    }
+
+    this.creatingSampleVideo.set(true);
+    this.videoError.set(null);
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 480;
+      canvas.height = 270;
+      const ctx = canvas.getContext('2d');
+      const stream = canvas.captureStream(24);
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
+        ? 'video/webm;codecs=vp8'
+        : 'video/webm';
+      const recorder = new MediaRecorder(stream, { mimeType });
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      const donePromise = new Promise<Blob>((resolve) => {
+        recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
+      });
+
+      recorder.start();
+      const start = performance.now();
+      await new Promise<void>((resolve) => {
+        const drawFrame = () => {
+          const t = (performance.now() - start) / 1000;
+          if (ctx) {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, 480, 270);
+            const cx = 240 + Math.sin(t * 3.5) * 95;
+            const cy = 135 + Math.cos(t * 2.5) * 45;
+            const grad = ctx.createRadialGradient(cx, cy, 8, cx, cy, 78);
+            grad.addColorStop(0, '#fef08a');
+            grad.addColorStop(0.5, '#f97316');
+            grad.addColorStop(1, '#dc2626');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 58, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.fillText('AnimStudio Live Test Clip', 110, 238);
+          }
+          if (t < 1.5) requestAnimationFrame(drawFrame);
+          else resolve();
+        };
+        requestAnimationFrame(drawFrame);
+      });
+
+      recorder.stop();
+      const blob = await donePromise;
+      const file = new File([blob], 'sample-test-motion.webm', { type: 'video/webm' });
+      this.chooseVideo(file);
+    } catch {
+      this.videoError.set('Could not record synthetic test video. Upload any .mp4/.mov/.webm file instead.');
+    } finally {
+      this.creatingSampleVideo.set(false);
+    }
+  }
+
+  async runSelectedVideoModels(): Promise<void> {
+    const file = this.videoFile();
+    const chosenIds = this.selectedVideoModelIds();
+    if (!file || this.videoBatchBusy() || chosenIds.length === 0) return;
+
+    this.videoError.set(null);
+    await this.executeModelBatch(
+      'video',
+      chosenIds,
+      this.videoModels(),
+      this.videoBatchBusy,
+      this.videoBatchProgress,
+      this.videoRuns,
+      async (modelId) => {
+        const form = new FormData();
+        form.append('file', file, file.name);
+        form.append('modelId', modelId);
+        form.append('maxSeconds', String(this.videoMaxSeconds()));
+        form.append('resolution', this.videoResolution());
+        form.append('intensity', String(this.videoIntensity()));
+        form.append('includeAudio', String(this.videoIncludeAudio()));
+        form.append('preferHardwareEncoder', String(this.videoPreferHw()));
+        if (this.videoPrompt().trim()) form.append('prompt', this.videoPrompt().trim());
+        const out = await firstValueFrom(this.api.convertVideoToAnimated(form, modelId));
+        return {
+          out,
+          promptUsed: this.videoPrompt().trim(),
+          settingsSummary: `${this.videoResolution()} · max ${this.videoMaxSeconds()}s · strength ${Math.round(this.videoIntensity() * 100)}%`,
+          intensity: this.videoIntensity(),
+        };
+      }
+    );
+  }
+
+  async runSelectedImageModels(): Promise<void> {
+    const file = this.file();
+    const chosenIds = this.selectedImageModelIds();
+    if (!file || this.imageBatchBusy() || chosenIds.length === 0) return;
+
+    this.error.set(null);
+    await this.executeModelBatch(
+      'image',
+      chosenIds,
+      this.imageModels(),
+      this.imageBatchBusy,
+      this.imageBatchProgress,
+      this.imageRuns,
+      async (modelId) => {
+        const plan = this.plan();
+        const form = new FormData();
+        form.append('file', file, file.name);
+        form.append('modelId', modelId);
+        if (this.imagePrompt().trim()) form.append('prompt', this.imagePrompt().trim());
+        form.append('motion', plan.motion);
+        form.append('intensity', String(plan.intensity));
+        form.append('durationSeconds', String(plan.durationSeconds));
+        form.append('format', plan.format);
+        form.append('keyframeCount', String(this.imageKeyframes()));
+        form.append('preferHardwareEncoder', String(this.imageLabPreferHw()));
+        const out = await firstValueFrom(this.api.convertImageToAnimated(form, modelId));
+        return {
+          out,
+          promptUsed: this.imagePrompt().trim(),
+          settingsSummary: `${plan.motion} · ${plan.durationSeconds}s · ${plan.format} · strength ${Math.round(plan.intensity * 100)}%`,
+          intensity: plan.intensity,
+          motion: plan.motion,
+        };
+      }
+    );
+  }
+
+  private async executeModelBatch(
+    kind: 'video' | 'image',
+    modelIds: string[],
+    catalog: AnimationModelInfo[],
+    busySig: ReturnType<typeof signal<boolean>>,
+    progressSig: ReturnType<typeof signal<string | null>>,
+    runsSig: ReturnType<typeof signal<LabRunCard[]>>,
+    runner: (modelId: string) => Promise<{
+      out: AnimatedLabConversionOutput;
+      promptUsed: string;
+      settingsSummary: string;
+      intensity: number;
+      motion?: string;
+    }>
+  ): Promise<void> {
+    busySig.set(true);
+    try {
+      for (let i = 0; i < modelIds.length; i++) {
+        const id = modelIds[i];
+        const info = catalog.find((m) => m.id === id);
+        const label = info?.name ?? id;
+        progressSig.set(`Running ${label} (${i + 1} of ${modelIds.length})...`);
+        const runId = `${id}-${Date.now()}-${i}`;
+        const timeStr = new Date().toLocaleTimeString();
+
+        try {
+          const { out, promptUsed, settingsSummary, intensity, motion } = await runner(id);
+          const url = URL.createObjectURL(out.blob);
+          const card: LabRunCard = {
+            id: runId,
+            kind,
+            modelId: out.modelId,
+            modelName: out.modelName,
+            deviceUsed: out.deviceUsed,
+            encoderUsed: out.encoderUsed,
+            elapsedMs: out.elapsedMs,
+            framesGenerated: out.framesGenerated,
+            durationSeconds: out.durationSeconds,
+            sizeBytes: out.blob.size,
+            videoUrl: url,
+            downloadName: `${kind}-${out.modelId}.mp4`,
+            promptUsed,
+            settingsSummary,
+            notes: out.notes,
+            error: null,
+            isBest: false,
+            createdAt: timeStr,
+            intensity,
+            motion,
+          };
+          runsSig.update((existing) => [card, ...existing]);
+        } catch (err) {
+          const msg = this.errorText(err, `${label} failed on this input.`);
+          const card: LabRunCard = {
+            id: runId,
+            kind,
+            modelId: id,
+            modelName: label,
+            deviceUsed: info?.deviceTarget ?? 'Unknown',
+            encoderUsed: '-',
+            elapsedMs: 0,
+            framesGenerated: 0,
+            durationSeconds: 0,
+            sizeBytes: 0,
+            videoUrl: null,
+            downloadName: `${kind}-${id}.mp4`,
+            promptUsed: '',
+            settingsSummary: '',
+            notes: [],
+            error: msg,
+            isBest: false,
+            createdAt: timeStr,
+            intensity: 0.5,
+          };
+          runsSig.update((existing) => [card, ...existing]);
+        }
+      }
+    } finally {
+      busySig.set(false);
+      progressSig.set(null);
+    }
+  }
+
+  markBestRun(kind: 'video' | 'image', runId: string): void {
+    const target = kind === 'video' ? this.videoRuns : this.imageRuns;
+    target.update((list) => list.map((r) => ({ ...r, isBest: r.id === runId ? !r.isBest : false })));
+  }
+
+  loadRunSettings(run: LabRunCard): void {
+    if (run.kind === 'video') {
+      if (run.promptUsed) this.videoPrompt.set(run.promptUsed);
+      this.videoIntensity.set(run.intensity);
+      this.selectedVideoModelIds.set([run.modelId]);
+    } else {
+      if (run.promptUsed) this.imagePrompt.set(run.promptUsed);
+      this.plan.update((p) => ({
+        ...p,
+        intensity: run.intensity,
+        motion: run.motion ?? p.motion,
+      }));
+      this.selectedImageModelIds.set([run.modelId]);
+    }
+  }
+
+  clearLabRuns(kind: 'video' | 'image'): void {
+    const target = kind === 'video' ? this.videoRuns : this.imageRuns;
+    for (const r of target()) {
+      if (r.videoUrl) this.revoke(r.videoUrl);
+    }
+    target.set([]);
+  }
+
+  formatBytes(bytes: number): string {
+    if (!bytes) return '0 KB';
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  setVideoMaxSeconds(val: string | number): void {
+    const n = Number(val);
+    if (Number.isFinite(n)) this.videoMaxSeconds.set(clamp(Math.round(n), 2, 45));
+  }
+
+  setVideoIntensity(val: string | number): void {
+    const n = Number(val);
+    if (Number.isFinite(n)) this.videoIntensity.set(clamp(n, 0.1, 1.0));
+  }
+
+  setImageKeyframes(val: string | number): void {
+    const n = Number(val);
+    if (Number.isFinite(n)) this.imageKeyframes.set(clamp(Math.round(n), 2, 3));
   }
 
   clearPicture(): void {

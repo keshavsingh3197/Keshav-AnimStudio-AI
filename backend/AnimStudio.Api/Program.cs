@@ -107,6 +107,21 @@ builder.Services.AddKeshavSsoCors(
     allowedOrigins,
     allowLocalhost: builder.Environment.IsDevelopment());
 
+builder.Services.PostConfigure<Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions>(cors =>
+{
+    var policy = cors.GetPolicy(CorsPolicy);
+    if (policy is null) return;
+    foreach (var header in (string[])
+        [
+            "X-Model-Id", "X-Model-Name", "X-Device-Used", "X-Encoder",
+            "X-Elapsed-Ms", "X-Frames-Generated", "X-Video-Duration", "X-Conversion-Notes"
+        ])
+    {
+        if (!policy.ExposedHeaders.Contains(header))
+            policy.ExposedHeaders.Add(header);
+    }
+});
+
 var app = builder.Build();
 
 // Before any hosted service starts and reads its options.

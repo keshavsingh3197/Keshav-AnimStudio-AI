@@ -84,3 +84,7 @@ public sealed record AnimateCapabilitiesResponse(
     int ProceduralMinSeconds,
     int ProceduralMaxSeconds,
     IReadOnlyList<EngineCapabilityInfo>? Engines = null);
+
+public sealed record DeviceAndModelsResponse(
+    HardwareDeviceInfo Device,
+    IReadOnlyList<AnimationModelInfo> Models);
