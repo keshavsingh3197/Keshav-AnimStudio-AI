@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
@@ -14,14 +14,18 @@ import {
   AnimationModelInfo,
   DeviceAndModelsResponse,
   EngineCapabilityInfo,
+  Extract3DScenesResponse,
+  ExtractedSceneFrameDto,
   ProceduralRenderEngine,
   ProceduralResolution,
   ProceduralSceneTheme,
   ProceduralThemePreset,
   ProceduralVfxStyle,
+  Scene3DBlueprint,
 } from '../../core/services/animate.service';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { StudioVaultService, VaultCharacterDto } from '../../core/services/studio-vault.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 
 const DEFAULT_ENGINE_CAPABILITIES: readonly EngineCapabilityInfo[] = [
@@ -122,10 +126,11 @@ const LOOK_FILTERS: Record<string, string> = {
 
 const ACCEPT = 'image/png,image/jpeg,image/webp';
 const ACCEPT_VIDEO = '.mp4,.mov,.webm,.mkv,video/mp4,video/webm,video/quicktime,video/x-matroska';
+const ACCEPT_MEDIA_ANY = `${ACCEPT},${ACCEPT_VIDEO}`;
 
 export interface LabRunCard {
   id: string;
-  kind: 'video' | 'image';
+  kind: 'video' | 'image' | '3d';
   modelId: string;
   modelName: string;
   deviceUsed: string;
@@ -135,6 +140,7 @@ export interface LabRunCard {
   durationSeconds: number;
   sizeBytes: number;
   videoUrl: string | null;
+  previewImageUrl?: string | null;
   downloadName: string;
   promptUsed: string;
   settingsSummary: string;
@@ -146,41 +152,84 @@ export interface LabRunCard {
   motion?: string;
 }
 
-/**
- * Animate Image: drop in a picture, say how it should move, and get an MP4. The move is a virtual camera over the
- * still (zoom, pan, drift, sway) plus a colour grade, rendered by the same ffmpeg pass as image clips in the editor.
- * The text AI, when one is configured, only turns the description into those settings; without one, a keyword reader
- * does, so the page works with no AI at all.
- */
 @Component({
   selector: 'app-animate-image',
-  imports: [FormsModule, FileDropDirective],
+  imports: [FormsModule, FileDropDirective, RouterLink],
   templateUrl: './animate-image.component.html',
   styleUrl: './animate-image.component.css',
 })
 export class AnimateImageComponent implements OnInit {
   private readonly api = inject(AnimateService);
   private readonly studioApi = inject(ApiService);
+  private readonly vaultApi = inject(StudioVaultService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly stage = viewChild<ElementRef<HTMLImageElement>>('stage');
 
-  readonly studioMode = signal<'video' | 'image' | 'procedural'>('video');
+  readonly studioMode = signal<'scene3d' | 'video' | 'image' | 'procedural'>('scene3d');
 
   // --- Live Hardware & Multi-Model Lab state
   readonly deviceAndModels = signal<DeviceAndModelsResponse | null>(null);
   readonly deviceLoading = signal(false);
   readonly deviceExpanded = signal(false);
   readonly liveDevice = computed(() => this.deviceAndModels()?.device ?? null);
+  readonly scene3dModels = computed<AnimationModelInfo[]>(() =>
+    (this.deviceAndModels()?.models ?? []).filter((m) => m.mode === '3d')
+  );
   readonly videoModels = computed<AnimationModelInfo[]>(() =>
     (this.deviceAndModels()?.models ?? []).filter((m) => m.mode === 'video')
   );
   readonly imageModels = computed<AnimationModelInfo[]>(() =>
     (this.deviceAndModels()?.models ?? []).filter((m) => m.mode === 'image')
   );
+  readonly readyScene3DModelCount = computed(() => this.scene3dModels().filter((m) => m.available).length);
   readonly readyVideoModelCount = computed(() => this.videoModels().filter((m) => m.available).length);
   readonly readyImageModelCount = computed(() => this.imageModels().filter((m) => m.available).length);
+
+  // --- True 3D Scene Studio & Element Replacer (Image / Video / YouTube -> Realistic 3D)
+  readonly anyMediaAccept = ACCEPT_MEDIA_ANY;
+  readonly vaultCharacters = signal<VaultCharacterDto[]>([]);
+  readonly sceneSourceMode = signal<'file' | 'youtube'>('file');
+  readonly sceneYoutubeUrl = signal('');
+  readonly sceneStartSec = signal(0);
+  readonly sceneMaxExtractSecs = signal(12);
+  readonly sceneFrameCountToExtract = signal(3);
+  readonly sceneUploadFile = signal<File | null>(null);
+  readonly sceneSourcePreviewUrl = signal<string | null>(null);
+  readonly sceneExtracted = signal<Extract3DScenesResponse | null>(null);
+  readonly sceneSelectedFrameIndices = signal<number[]>([0]);
+  readonly extractingScenes = signal(false);
+  readonly analyzingScene = signal(false);
+  readonly sceneBlueprint = signal<Scene3DBlueprint | null>(null);
+
+  readonly sceneCharactersText = signal('');
+  readonly sceneObjectsText = signal('');
+  readonly sceneBackgroundText = signal('');
+  readonly sceneRealismStyle = signal<'pixar-3d' | 'ue5-photoreal' | 'mythological-3d' | 'blender-stylized'>('pixar-3d');
+  readonly sceneCharacterMode = signal<'keep-convert-3d' | 'replace-vault' | 'replace-upload' | 'replace-prompt'>('keep-convert-3d');
+  readonly sceneVaultCharId = signal('');
+  readonly sceneRepCharFile = signal<File | null>(null);
+  readonly sceneRepCharPreviewUrl = signal<string | null>(null);
+  readonly sceneCharInstruction = signal('');
+  readonly scenePropRule = signal<'keep-exact-3d' | 'replace-custom'>('keep-exact-3d');
+  readonly scenePropInstruction = signal('');
+  readonly sceneBgMode = signal<'keep-exact-3d' | 'replace-upload' | 'replace-prompt'>('keep-exact-3d');
+  readonly sceneRepBgFile = signal<File | null>(null);
+  readonly sceneRepBgPreviewUrl = signal<string | null>(null);
+  readonly sceneBgInstruction = signal('');
+  readonly sceneExtraChanges = signal('');
+  readonly sceneCameraMotion = signal<'3d-orbit-lr' | '3d-dolly-push' | '3d-tracking-pan' | '3d-hero-sweep' | '3d-figure8'>('3d-orbit-lr');
+  readonly sceneDepthStrength = signal(0.68);
+  readonly sceneDurationSeconds = signal(6);
+  readonly sceneFormat = signal<AnimateFormat>('landscape');
+  readonly sceneKeepAudio = signal(false);
+  readonly selectedScene3DModelIds = signal<string[]>(['3d-cgi-webgl-recreate', 'webgl3d-instant-mesh']);
+  readonly scene3DBatchBusy = signal(false);
+  readonly scene3DProgress = signal<string | null>(null);
+  readonly scene3DError = signal<string | null>(null);
+  readonly scene3DRuns = signal<LabRunCard[]>([]);
+  readonly creatingSampleScene3D = signal(false);
 
   // --- Video -> Animated Model Lab
   readonly videoAccept = ACCEPT_VIDEO;
@@ -329,8 +378,11 @@ export class AnimateImageComponent implements OnInit {
       this.revoke(this.imageUrl());
       this.revoke(this.videoUrl());
       this.revoke(this.sourceVideoUrl());
+      this.revoke(this.sceneSourcePreviewUrl());
+      this.revoke(this.sceneRepCharPreviewUrl());
+      this.revoke(this.sceneRepBgPreviewUrl());
       this.revokeBlobIfObjectUrl(this.procResultUrl());
-      for (const r of [...this.videoRuns(), ...this.imageRuns()]) {
+      for (const r of [...this.scene3DRuns(), ...this.videoRuns(), ...this.imageRuns()]) {
         if (r.videoUrl) this.revoke(r.videoUrl);
       }
     });
@@ -338,7 +390,8 @@ export class AnimateImageComponent implements OnInit {
 
   ngOnInit(): void {
     const qMode = this.route.snapshot.queryParamMap.get('mode')?.toLowerCase();
-    if (qMode === 'image') this.studioMode.set('image');
+    if (qMode === 'video') this.studioMode.set('video');
+    else if (qMode === 'image') this.studioMode.set('image');
     else if (qMode === '3d' || qMode === 'procedural') this.studioMode.set('procedural');
 
     this.api.capabilities().subscribe({
@@ -347,7 +400,15 @@ export class AnimateImageComponent implements OnInit {
       error: () => this.caps.set(null),
     });
     this.refreshDeviceAndModels(false);
+    this.loadVaultCharacters();
     this.loadVoiceOptions();
+  }
+
+  loadVaultCharacters(): void {
+    this.vaultApi.overview().subscribe({
+      next: (ov) => this.vaultCharacters.set(ov?.characters ?? []),
+      error: () => { /* optional vault characters */ },
+    });
   }
 
   refreshDeviceAndModels(forceRefresh = true): void {
@@ -358,6 +419,9 @@ export class AnimateImageComponent implements OnInit {
         this.deviceAndModels.set(res);
         // Ensure at least 1-2 ready models are checked on initial load
         if (!forceRefresh) {
+          const ready3D = res.models.filter((m) => m.mode === '3d' && m.available).map((m) => m.id);
+          if (ready3D.length > 0) this.selectedScene3DModelIds.set(ready3D.slice(0, 2));
+
           const readyVid = res.models.filter((m) => m.mode === 'video' && m.available).map((m) => m.id);
           if (readyVid.length > 0) this.selectedVideoModelIds.set(readyVid.slice(0, 2));
 
@@ -607,11 +671,12 @@ export class AnimateImageComponent implements OnInit {
     );
   }
 
-  selectAllReadyModels(kind: 'video' | 'image'): void {
-    const models = kind === 'video' ? this.videoModels() : this.imageModels();
+  selectAllReadyModels(kind: 'video' | 'image' | '3d'): void {
+    const models = kind === 'video' ? this.videoModels() : kind === 'image' ? this.imageModels() : this.scene3dModels();
     const ready = models.filter((m) => m.available).map((m) => m.id);
     if (kind === 'video') this.selectedVideoModelIds.set(ready);
-    else this.selectedImageModelIds.set(ready);
+    else if (kind === 'image') this.selectedImageModelIds.set(ready);
+    else this.selectedScene3DModelIds.set(ready);
   }
 
   isImageModelSelected(id: string): boolean {
@@ -853,8 +918,285 @@ export class AnimateImageComponent implements OnInit {
     );
   }
 
+  // ---------------------------------------------------------------- Scene 3D Converter & Element Replacer
+
+  isScene3DModelSelected(id: string): boolean {
+    return this.selectedScene3DModelIds().includes(id);
+  }
+
+  toggleScene3DModel(model: AnimationModelInfo): void {
+    this.selectedScene3DModelIds.update((list) =>
+      list.includes(model.id) ? list.filter((x) => x !== model.id) : [...list, model.id]
+    );
+  }
+
+  isSceneFrameSelected(index: number): boolean {
+    return this.sceneSelectedFrameIndices().includes(index);
+  }
+
+  toggleSceneFrame(frame: ExtractedSceneFrameDto): void {
+    this.sceneSelectedFrameIndices.update((list) => {
+      if (list.includes(frame.index)) {
+        return list.length > 1 ? list.filter((x) => x !== frame.index) : list;
+      }
+      return [...list, frame.index].sort((a, b) => a - b);
+    });
+  }
+
+  onScene3DFileInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const f = input.files?.[0];
+    if (f) this.chooseScene3DFile(f);
+    input.value = '';
+  }
+
+  onScene3DDropped(files: File[]): void {
+    if (files[0]) this.chooseScene3DFile(files[0]);
+  }
+
+  chooseScene3DFile(file: File): void {
+    this.scene3DError.set(null);
+    this.sceneExtracted.set(null);
+    this.sceneBlueprint.set(null);
+    this.revoke(this.sceneSourcePreviewUrl());
+    this.sceneUploadFile.set(file);
+    this.sceneSourcePreviewUrl.set(URL.createObjectURL(file));
+
+    if (file.type.startsWith('image/')) {
+      void this.analyzeScene3D();
+    } else {
+      void this.extractAndInspect3DScenes();
+    }
+  }
+
+  clearScene3DSource(): void {
+    this.revoke(this.sceneSourcePreviewUrl());
+    this.sceneSourcePreviewUrl.set(null);
+    this.sceneUploadFile.set(null);
+    this.sceneExtracted.set(null);
+    this.sceneBlueprint.set(null);
+    this.scene3DError.set(null);
+  }
+
+  onSceneRepCharFile(event: Event): void {
+    const f = (event.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    this.revoke(this.sceneRepCharPreviewUrl());
+    this.sceneRepCharFile.set(f);
+    this.sceneRepCharPreviewUrl.set(URL.createObjectURL(f));
+    this.sceneCharacterMode.set('replace-upload');
+  }
+
+  onSceneRepBgFile(event: Event): void {
+    const f = (event.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    this.revoke(this.sceneRepBgPreviewUrl());
+    this.sceneRepBgFile.set(f);
+    this.sceneRepBgPreviewUrl.set(URL.createObjectURL(f));
+    this.sceneBgMode.set('replace-upload');
+  }
+
+  createSampleCyclistScene(): void {
+    if (this.creatingSampleScene3D()) return;
+    this.creatingSampleScene3D.set(true);
+    const c = document.createElement('canvas');
+    c.width = 960;
+    c.height = 540;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      // Sky + golden morning backdrop
+      const sky = ctx.createLinearGradient(0, 0, 0, 320);
+      sky.addColorStop(0, '#38bdf8');
+      sky.addColorStop(1, '#fef08a');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 960, 320);
+      // Trees & distant foliage
+      ctx.fillStyle = '#15803d';
+      for (const tx of [90, 210, 740, 860]) {
+        ctx.beginPath();
+        ctx.arc(tx, 250, 78, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Paved sunlit road
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(0, 320, 960, 220);
+      ctx.fillStyle = '#facc15';
+      for (let x = 40; x < 920; x += 130) ctx.fillRect(x, 425, 70, 8);
+      // Foreground bicycle (cycle)
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(395, 405, 52, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(565, 405, 52, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(395, 405);
+      ctx.lineTo(475, 345);
+      ctx.lineTo(540, 345);
+      ctx.lineTo(565, 405);
+      ctx.moveTo(475, 345);
+      ctx.lineTo(465, 405);
+      ctx.lineTo(395, 405);
+      ctx.stroke();
+      // Foreground rider silhouette
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(452, 265, 42, 76);
+      ctx.fillStyle = '#fed7aa';
+      ctx.beginPath();
+      ctx.arc(475, 240, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    c.toBlob((blob) => {
+      this.creatingSampleScene3D.set(false);
+      if (!blob) return;
+      const sampleFile = new File([blob], 'sample-cyclist-street.png', { type: 'image/png' });
+      this.sceneSourceMode.set('file');
+      this.chooseScene3DFile(sampleFile);
+    }, 'image/png');
+  }
+
+  async extractAndInspect3DScenes(): Promise<void> {
+    const isYt = this.sceneSourceMode() === 'youtube';
+    const url = this.sceneYoutubeUrl().trim();
+    const file = this.sceneUploadFile();
+    if (isYt && !url) {
+      this.scene3DError.set('Paste a YouTube URL first.');
+      return;
+    }
+    if (!isYt && !file) {
+      this.scene3DError.set('Choose an image or video first.');
+      return;
+    }
+
+    this.extractingScenes.set(true);
+    this.scene3DError.set(null);
+    this.sceneBlueprint.set(null);
+    try {
+      const form = new FormData();
+      if (isYt) {
+        form.append('sourceUrl', url);
+      } else if (file) {
+        form.append('file', file, file.name);
+      }
+      form.append('startSeconds', String(this.sceneStartSec()));
+      form.append('maxSeconds', String(this.sceneMaxExtractSecs()));
+      form.append('frameCount', String(this.sceneFrameCountToExtract()));
+
+      const res = await firstValueFrom(this.api.extract3DScenes(form));
+      this.sceneExtracted.set(res);
+      this.sceneSelectedFrameIndices.set(res.frames.length > 0 ? [res.frames[0].index] : [0]);
+      await this.analyzeScene3D(res.ticketId, res.frames[0]?.index ?? 0);
+    } catch (err) {
+      this.scene3DError.set(this.errorText(err, 'Could not extract frames from that source.'));
+    } finally {
+      this.extractingScenes.set(false);
+    }
+  }
+
+  async analyzeScene3D(ticketIdOverride?: string, frameIndex = 0): Promise<void> {
+    const ticketId = ticketIdOverride ?? this.sceneExtracted()?.ticketId;
+    const file = this.sceneUploadFile();
+    if (!ticketId && (!file || !file.type.startsWith('image/'))) return;
+
+    this.analyzingScene.set(true);
+    try {
+      const form = new FormData();
+      if (ticketId) {
+        form.append('ticketId', ticketId);
+        form.append('frameIndex', String(frameIndex));
+      } else if (file) {
+        form.append('file', file, file.name);
+      }
+      const bp = await firstValueFrom(this.api.analyze3DScene(form));
+      this.sceneBlueprint.set(bp);
+      if (bp.characters) this.sceneCharactersText.set(bp.characters);
+      if (bp.objectsAndProps) this.sceneObjectsText.set(bp.objectsAndProps);
+      if (bp.background) this.sceneBackgroundText.set(bp.background);
+    } catch {
+      /* non-fatal: user can still type custom overrides cleanly */
+    } finally {
+      this.analyzingScene.set(false);
+    }
+  }
+
+  async runSelectedScene3DModels(): Promise<void> {
+    const ticket = this.sceneExtracted();
+    const file = this.sceneUploadFile();
+    const chosenIds = this.selectedScene3DModelIds();
+    if ((!ticket && !file) || this.scene3DBatchBusy() || chosenIds.length === 0) return;
+
+    this.scene3DError.set(null);
+    await this.executeModelBatch(
+      '3d',
+      chosenIds,
+      this.scene3dModels(),
+      this.scene3DBatchBusy,
+      this.scene3DProgress,
+      this.scene3DRuns,
+      async (modelId) => {
+        const form = new FormData();
+        if (ticket) {
+          form.append('ticketId', ticket.ticketId);
+          form.append('frameIndices', this.sceneSelectedFrameIndices().join(','));
+        } else if (file) {
+          form.append('file', file, file.name);
+        }
+
+        const repChar = this.sceneRepCharFile();
+        if (this.sceneCharacterMode() === 'replace-upload' && repChar) {
+          form.append('replacementCharacterFile', repChar, repChar.name);
+        }
+        const repBg = this.sceneRepBgFile();
+        if (this.sceneBgMode() === 'replace-upload' && repBg) {
+          form.append('replacementBackgroundFile', repBg, repBg.name);
+        }
+
+        form.append('modelId', modelId);
+        form.append('realismStyle', this.sceneRealismStyle());
+        form.append('characterMode', this.sceneCharacterMode());
+        if (this.sceneVaultCharId()) form.append('vaultCharacterId', this.sceneVaultCharId());
+        if (this.sceneCharInstruction().trim()) form.append('characterInstruction', this.sceneCharInstruction().trim());
+        form.append('propRule', this.scenePropRule());
+        if (this.scenePropInstruction().trim()) form.append('propInstruction', this.scenePropInstruction().trim());
+        form.append('backgroundMode', this.sceneBgMode());
+        if (this.sceneBgInstruction().trim()) form.append('backgroundInstruction', this.sceneBgInstruction().trim());
+        if (this.sceneExtraChanges().trim()) form.append('extraChanges', this.sceneExtraChanges().trim());
+        form.append('camera3dMotion', this.sceneCameraMotion());
+        form.append('depthStrength', String(this.sceneDepthStrength()));
+        form.append('durationSeconds', String(this.sceneDurationSeconds()));
+        form.append('format', this.sceneFormat());
+        form.append('keepOriginalAudio', String(this.sceneKeepAudio()));
+        if (this.sceneCharactersText().trim()) form.append('analyzedCharacters', this.sceneCharactersText().trim());
+        if (this.sceneObjectsText().trim()) form.append('analyzedObjects', this.sceneObjectsText().trim());
+        if (this.sceneBackgroundText().trim()) form.append('analyzedBackground', this.sceneBackgroundText().trim());
+
+        const out = await firstValueFrom(this.api.convertTo3DScene(form, modelId));
+        return {
+          out,
+          promptUsed: out.promptUsed ?? this.sceneExtraChanges().trim(),
+          settingsSummary: `${this.sceneRealismStyle()} · ${this.sceneCameraMotion()} · ${this.sceneCharacterMode()} · ${this.sceneDurationSeconds()}s`,
+          intensity: this.sceneDepthStrength(),
+        };
+      }
+    );
+  }
+
+  setSceneDepthStrength(val: string | number): void {
+    const n = Number(val);
+    if (Number.isFinite(n)) this.sceneDepthStrength.set(clamp(n, 0.2, 1.0));
+  }
+
+  setSceneDurationSeconds(val: string | number): void {
+    const n = Number(val);
+    if (Number.isFinite(n)) this.sceneDurationSeconds.set(clamp(Math.round(n), 3, 24));
+  }
+
   private async executeModelBatch(
-    kind: 'video' | 'image',
+    kind: 'video' | 'image' | '3d',
     modelIds: string[],
     catalog: AnimationModelInfo[],
     busySig: ReturnType<typeof signal<boolean>>,
@@ -893,6 +1235,7 @@ export class AnimateImageComponent implements OnInit {
             durationSeconds: out.durationSeconds,
             sizeBytes: out.blob.size,
             videoUrl: url,
+            previewImageUrl: out.previewUrl ?? null,
             downloadName: `${kind}-${out.modelId}.mp4`,
             promptUsed,
             settingsSummary,
@@ -918,6 +1261,7 @@ export class AnimateImageComponent implements OnInit {
             durationSeconds: 0,
             sizeBytes: 0,
             videoUrl: null,
+            previewImageUrl: null,
             downloadName: `${kind}-${id}.mp4`,
             promptUsed: '',
             settingsSummary: '',
@@ -936,12 +1280,17 @@ export class AnimateImageComponent implements OnInit {
     }
   }
 
-  markBestRun(kind: 'video' | 'image', runId: string): void {
-    const target = kind === 'video' ? this.videoRuns : this.imageRuns;
+  markBestRun(kind: 'video' | 'image' | '3d', runId: string): void {
+    const target = kind === 'video' ? this.videoRuns : kind === 'image' ? this.imageRuns : this.scene3DRuns;
     target.update((list) => list.map((r) => ({ ...r, isBest: r.id === runId ? !r.isBest : false })));
   }
 
   loadRunSettings(run: LabRunCard): void {
+    if (run.kind === '3d') {
+      this.sceneDepthStrength.set(run.intensity);
+      this.selectedScene3DModelIds.set([run.modelId]);
+      return;
+    }
     if (run.kind === 'video') {
       if (run.promptUsed) this.videoPrompt.set(run.promptUsed);
       this.videoIntensity.set(run.intensity);
@@ -957,8 +1306,8 @@ export class AnimateImageComponent implements OnInit {
     }
   }
 
-  clearLabRuns(kind: 'video' | 'image'): void {
-    const target = kind === 'video' ? this.videoRuns : this.imageRuns;
+  clearLabRuns(kind: 'video' | 'image' | '3d'): void {
+    const target = kind === 'video' ? this.videoRuns : kind === 'image' ? this.imageRuns : this.scene3DRuns;
     for (const r of target()) {
       if (r.videoUrl) this.revoke(r.videoUrl);
     }

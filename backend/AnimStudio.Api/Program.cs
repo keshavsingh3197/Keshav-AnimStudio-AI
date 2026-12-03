@@ -114,7 +114,8 @@ builder.Services.PostConfigure<Microsoft.AspNetCore.Cors.Infrastructure.CorsOpti
     foreach (var header in (string[])
         [
             "X-Model-Id", "X-Model-Name", "X-Device-Used", "X-Encoder",
-            "X-Elapsed-Ms", "X-Frames-Generated", "X-Video-Duration", "X-Conversion-Notes"
+            "X-Elapsed-Ms", "X-Frames-Generated", "X-Video-Duration", "X-Conversion-Notes",
+            "X-Preview-Token", "X-Prompt-Used"
         ])
     {
         if (!policy.ExposedHeaders.Contains(header))

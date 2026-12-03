@@ -9,6 +9,9 @@
         </p>
       </div>
       <div class="an-mode-tabs" role="tablist" aria-label="Generator mode">
+        <button type="button" [class.active]="studioMode() === 'scene3d'" (click)="studioMode.set('scene3d')">
+          🧊 Image / YouTube → 3D
+        </button>
         <button type="button" [class.active]="studioMode() === 'video'" (click)="studioMode.set('video')">
           🎞️ Video → Animated
         </button>
@@ -62,7 +65,7 @@
         @for (m of dm.models; track m.id) {
           <div class="an-engine-card" [class.unavailable]="!m.available">
             <div class="an-engine-head">
-              <strong>{{ m.mode === 'video' ? '🎞️' : '🖼️' }} {{ m.name }}</strong>
+              <strong>{{ m.mode === '3d' ? '🧊' : m.mode === 'video' ? '🎞️' : '🖼️' }} {{ m.name }}</strong>
               <span class="an-badge" [class.ok]="m.available" [class.warn]="!m.available">{{ m.status }}</span>
             </div>
             <small>{{ m.engineFamily }} · {{ m.speedTier }}</small>
@@ -91,7 +94,329 @@
     </div>
   }
 
-  @if (studioMode() === 'video') {
+  @if (studioMode() === 'scene3d') {
+    <div class="an-grid">
+      <!-- LEFT: Source (Photo / Video / YouTube Link) + Auto Vision Inspection -->
+      <div class="an-panel">
+        <div class="an-runs-head">
+          <strong>1. Source Photo, Video Clip, or YouTube Link</strong>
+          <div class="an-chips">
+            <button type="button" [class.active]="sceneSourceMode() === 'file'" (click)="sceneSourceMode.set('file')">📁 Upload Image / Video</button>
+            <button type="button" [class.active]="sceneSourceMode() === 'youtube'" (click)="sceneSourceMode.set('youtube')">▶️ YouTube URL</button>
+          </div>
+        </div>
+
+        @if (sceneSourceMode() === 'youtube') {
+          <div class="an-subbox">
+            <label class="an-field">
+              <span>Paste YouTube Video or Shorts URL (convert scenes same-to-same into original 3D characters &amp; props with zero copyright replication)</span>
+              <input type="url" class="an-input" [ngModel]="sceneYoutubeUrl()" (ngModelChange)="sceneYoutubeUrl.set($event)"
+                placeholder="https://www.youtube.com/watch?v=... or https://youtube.com/shorts/..." />
+            </label>
+            <div class="an-row wrap">
+              <label class="an-field" style="width:110px;">
+                <span>Start (s)</span>
+                <input type="number" class="an-input" min="0" [ngModel]="sceneStartSec()" (ngModelChange)="sceneStartSec.set($event)" />
+              </label>
+              <label class="an-field" style="width:115px;">
+                <span>Window (s)</span>
+                <input type="number" class="an-input" min="3" max="30" [ngModel]="sceneMaxExtractSecs()" (ngModelChange)="sceneMaxExtractSecs.set($event)" />
+              </label>
+              <label class="an-field" style="width:115px;">
+                <span>Keyframes</span>
+                <input type="number" class="an-input" min="1" max="4" [ngModel]="sceneFrameCountToExtract()" (ngModelChange)="sceneFrameCountToExtract.set($event)" />
+              </label>
+              <button type="button" class="an-btn primary" [disabled]="extractingScenes()" (click)="extractAndInspect3DScenes()" style="margin-top:auto;">
+                {{ extractingScenes() ? 'Fetching & Extracting...' : '📥 Fetch & Extract Scenes' }}
+              </button>
+            </div>
+          </div>
+        } @else {
+          @if (sceneSourcePreviewUrl(); as previewSrc) {
+            @if (sceneUploadFile()?.type?.startsWith('video/')) {
+              <video class="an-video-preview" [src]="previewSrc" controls playsinline></video>
+            } @else {
+              <img [src]="previewSrc" alt="Source scene" style="width:100%; max-height:310px; object-fit:contain; border-radius:7px; background:#000;" />
+            }
+            <div class="an-stage-foot">
+              <span class="text-dim">{{ sceneUploadFile()?.name }} · {{ formatBytes(sceneUploadFile()?.size ?? 0) }}</span>
+              <div class="an-row wrap">
+                <button type="button" class="an-btn tiny" [disabled]="analyzingScene()" (click)="analyzeScene3D()">
+                  {{ analyzingScene() ? 'Inspecting...' : '🔍 Re-Inspect Elements' }}
+                </button>
+                <button type="button" class="an-btn tiny" (click)="clearScene3DSource()">Change Source</button>
+              </div>
+            </div>
+          } @else {
+            <label class="an-drop" [appFileDrop]="anyMediaAccept" (filesDropped)="onScene3DDropped($event)">
+              <input type="file" [accept]="anyMediaAccept" (change)="onScene3DFileInput($event)" hidden />
+              <span class="an-drop-icon">🧊</span>
+              <strong>Drop any Image or Video here to turn it into Realistic 3D Animation</strong>
+              <span class="text-dim">Supports PNG, JPEG, WebP (single shot -> 3D) or MP4, MOV, WebM clips · Preserves background &amp; objects like cycles while letting you swap characters</span>
+            </label>
+            <button type="button" class="an-btn" [disabled]="creatingSampleScene3D()" (click)="createSampleCyclistScene()">
+              {{ creatingSampleScene3D() ? 'Creating test scene...' : '🧪 Load Sample Cyclist-on-Road Scene (Instant 3D Test)' }}
+            </button>
+          }
+        }
+
+        @if (sceneExtracted(); as ex) {
+          <div class="an-subbox">
+            <div class="an-runs-head">
+              <strong>Extracted Scene Keyframes ({{ ex.title || ex.sourceType }}) — click to toggle shots:</strong>
+              <span class="text-dim">{{ ex.durationSeconds }}s · {{ ex.hasAudio ? 'Has audio' : 'Silent' }}</span>
+            </div>
+            <div class="an-frames-strip">
+              @for (fr of ex.frames; track fr.index) {
+                <button type="button" class="an-frame-thumb" [class.active]="isSceneFrameSelected(fr.index)" (click)="toggleSceneFrame(fr)">
+                  <img [src]="fr.dataUrl" [alt]="'Frame ' + fr.index" />
+                  <span>{{ isSceneFrameSelected(fr.index) ? '✓ ' : '' }}{{ fr.timestampSeconds }}s</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Step 2: Vision AI Scene Breakdown (Editable) -->
+        <div class="an-subbox">
+          <div class="an-runs-head">
+            <strong>2. Detected Scene Elements (Edit or Replace Below)</strong>
+            @if (analyzingScene()) {
+              <span class="an-badge ok">Analyzing with Vision AI...</span>
+            } @else if (sceneBlueprint()?.analyzedBy; as aby) {
+              <span class="an-badge ok">Detected by {{ aby }}</span>
+            }
+          </div>
+          <label class="an-field">
+            <span>Characters / People in Source</span>
+            <input type="text" class="an-input" [ngModel]="sceneCharactersText()" (ngModelChange)="sceneCharactersText.set($event)"
+              placeholder="e.g. Young man in blue shirt riding..." />
+          </label>
+          <label class="an-field">
+            <span>Objects, Vehicles &amp; Props (Cycle, etc.)</span>
+            <input type="text" class="an-input" [ngModel]="sceneObjectsText()" (ngModelChange)="sceneObjectsText.set($event)"
+              placeholder="e.g. Black commuter bicycle (cycle) on paved road" />
+          </label>
+          <label class="an-field">
+            <span>Background Environment</span>
+            <input type="text" class="an-input" [ngModel]="sceneBackgroundText()" (ngModelChange)="sceneBackgroundText.set($event)"
+              placeholder="e.g. Tree-lined sunny street, houses and morning sky" />
+          </label>
+        </div>
+      </div>
+
+      <!-- RIGHT: Element Replacer + 3D Realism Engine + Run & Compare -->
+      <div class="an-panel">
+        <strong>3. Replace Whatever You Want (Or Keep Same-to-Same in Realistic 3D)</strong>
+
+        <div class="an-subbox">
+          <label class="an-field">
+            <span>Character Handling</span>
+            <select class="an-select" [ngModel]="sceneCharacterMode()" (ngModelChange)="sceneCharacterMode.set($event)">
+              <option value="keep-convert-3d">Convert Original Person(s) → Realistic 3D CGI Character</option>
+              <option value="replace-vault">Replace Person with Creative Vault Character</option>
+              <option value="replace-upload">Replace Person with Uploaded Character Photo</option>
+              <option value="replace-prompt">Replace Person by Description (Prompt)</option>
+            </select>
+          </label>
+
+          @if (sceneCharacterMode() === 'replace-vault') {
+            <div class="an-row wrap">
+              <select class="an-select" style="flex:1;" [ngModel]="sceneVaultCharId()" (ngModelChange)="sceneVaultCharId.set($event)">
+                <option value="">-- Choose a Character from Creative Vault --</option>
+                @for (vc of vaultCharacters(); track vc.id) {
+                  <option [value]="vc.id">{{ vc.name }}{{ vc.isSharedVault ? ' (Shared Vault)' : '' }}</option>
+                }
+              </select>
+              <a routerLink="/studio-vault" class="an-btn tiny">Open Vault →</a>
+            </div>
+            @if (vaultCharacters().length === 0) {
+              <small class="text-dim">No characters saved yet — upload/create reusable characters in <a routerLink="/studio-vault">Creative Vault</a> or use Upload Photo below.</small>
+            }
+          }
+          @if (sceneCharacterMode() === 'replace-upload') {
+            <div class="an-row wrap">
+              <input type="file" [accept]="accept" (change)="onSceneRepCharFile($event)" />
+              @if (sceneRepCharPreviewUrl(); as curl) {
+                <img [src]="curl" alt="Replacement character" style="height:46px; width:46px; object-fit:cover; border-radius:6px; border:1px solid var(--border);" />
+              }
+            </div>
+          }
+          <label class="an-field">
+            <span>Custom 3D Character Notes (optional for swap)</span>
+            <input type="text" class="an-input" [ngModel]="sceneCharInstruction()" (ngModelChange)="sceneCharInstruction.set($event)"
+              placeholder="e.g. 3D Pixar young hero in orange jacket, expressive eyes, holding handlebars cleanly" />
+          </label>
+        </div>
+
+        <div class="an-subbox">
+          <label class="an-field">
+            <span>Objects &amp; Vehicles (Cycle / Furniture / Props)</span>
+            <select class="an-select" [ngModel]="scenePropRule()" (ngModelChange)="scenePropRule.set($event)">
+              <option value="keep-exact-3d">Keep Exact Same Objects → Convert to Realistic 3D CGI (e.g. Cycle → 3D Cycle)</option>
+              <option value="replace-custom">Modify / Replace Key Object</option>
+            </select>
+          </label>
+          <input type="text" class="an-input" [ngModel]="scenePropInstruction()" (ngModelChange)="scenePropInstruction.set($event)"
+            placeholder="Optional: e.g. Render cycle with sleek metallic 3D chrome alloy frame" />
+
+          <label class="an-field">
+            <span>Background Environment</span>
+            <select class="an-select" [ngModel]="sceneBgMode()" (ngModelChange)="sceneBgMode.set($event)">
+              <option value="keep-exact-3d">Keep Exact Same Background → Convert to Realistic 3D Environment (Zero Replication)</option>
+              <option value="replace-upload">Replace with Uploaded Background Image</option>
+              <option value="replace-prompt">Replace Background via Description</option>
+            </select>
+          </label>
+          @if (sceneBgMode() === 'replace-upload') {
+            <input type="file" [accept]="accept" (change)="onSceneRepBgFile($event)" />
+          }
+          @if (sceneBgMode() !== 'keep-exact-3d') {
+            <input type="text" class="an-input" [ngModel]="sceneBgInstruction()" (ngModelChange)="sceneBgInstruction.set($event)"
+              placeholder="Describe the new 3D background environment..." />
+          }
+
+          <label class="an-field">
+            <span>Extra Replacements (Change Whatever Else You Want)</span>
+            <input type="text" class="an-input" [ngModel]="sceneExtraChanges()" (ngModelChange)="sceneExtraChanges.set($event)"
+              placeholder="e.g. Change shirt color to saffron, add warm sunset volumetric rays" />
+          </label>
+        </div>
+
+        <div class="an-sliders">
+          <label class="an-field">
+            <span>3D Realism Look</span>
+            <select class="an-select" [ngModel]="sceneRealismStyle()" (ngModelChange)="sceneRealismStyle.set($event)">
+              <option value="pixar-3d">Pixar / Feature Film 3D CGI</option>
+              <option value="ue5-photoreal">Unreal Engine 5 Photoreal 3D</option>
+              <option value="mythological-3d">Mythological Epic 3D Cinema</option>
+              <option value="blender-stylized">Blender Cycles Stylized 3D</option>
+            </select>
+          </label>
+          <label class="an-field">
+            <span>3D Camera Depth Motion</span>
+            <select class="an-select" [ngModel]="sceneCameraMotion()" (ngModelChange)="sceneCameraMotion.set($event)">
+              <option value="3d-orbit-lr">3D Parallax Orbit (Left → Right)</option>
+              <option value="3d-dolly-push">3D Perspective Dolly Push-In</option>
+              <option value="3d-tracking-pan">3D Lateral Tracking Pan (Great for Cycle)</option>
+              <option value="3d-hero-sweep">3D Low-Angle Hero Sweep</option>
+              <option value="3d-figure8">3D Subtle Living Figure-8</option>
+            </select>
+          </label>
+          <label class="an-slider">
+            <span>3D Depth Parallax <em>{{ (sceneDepthStrength() * 100).toFixed(0) }}%</em></span>
+            <input type="range" min="0.2" max="1" step="0.05" [value]="sceneDepthStrength()" (input)="setSceneDepthStrength($any($event.target).value)" />
+          </label>
+          <label class="an-slider">
+            <span>3D Duration <em>{{ sceneDurationSeconds() }}s</em></span>
+            <input type="range" min="3" max="24" step="1" [value]="sceneDurationSeconds()" (input)="setSceneDurationSeconds($any($event.target).value)" />
+          </label>
+        </div>
+
+        <div class="an-row wrap">
+          <div class="an-chips">
+            <button type="button" [class.active]="sceneFormat() === 'landscape'" (click)="sceneFormat.set('landscape')">16:9</button>
+            <button type="button" [class.active]="sceneFormat() === 'vertical'" (click)="sceneFormat.set('vertical')">9:16 Shorts</button>
+            <button type="button" [class.active]="sceneFormat() === 'square'" (click)="sceneFormat.set('square')">1:1</button>
+          </div>
+          @if (sceneExtracted()?.hasAudio) {
+            <label class="an-check">
+              <input type="checkbox" [ngModel]="sceneKeepAudio()" (ngModelChange)="sceneKeepAudio.set($event)" />
+              Keep Source Audio (Uncheck for Zero Audio Claim)
+            </label>
+          }
+        </div>
+
+        <div class="an-runs-head">
+          <strong>3D Pipelines to Test &amp; Compare ({{ readyScene3DModelCount() }} ready)</strong>
+          <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('3d')">Select All Ready</button>
+        </div>
+        <div class="an-model-list">
+          @for (m of scene3dModels(); track m.id) {
+            <label class="an-model-row" [class.selected]="isScene3DModelSelected(m.id)" [class.disabled]="!m.available">
+              <input type="checkbox" [checked]="isScene3DModelSelected(m.id)" [disabled]="!m.available || scene3DBatchBusy()"
+                (change)="toggleScene3DModel(m)" />
+              <div class="an-model-body">
+                <div class="an-model-title">
+                  <span>{{ m.name }}</span>
+                  <span class="an-badge" [class.ok]="m.available" [class.warn]="!m.available">{{ m.status }}</span>
+                </div>
+                <span class="text-dim">{{ m.description }}</span>
+                <div class="an-model-meta">
+                  <span class="an-tag">{{ m.engineFamily }}</span>
+                  <span class="an-tag">{{ m.speedTier }}</span>
+                  <span>{{ m.deviceTarget }}</span>
+                </div>
+              </div>
+            </label>
+          }
+        </div>
+
+        @if (scene3DProgress(); as p3d) { <div class="an-progress-banner">{{ p3d }}</div> }
+        @if (scene3DError(); as e3d) { <div class="an-alert" role="alert">{{ e3d }}</div> }
+
+        <button type="button" class="an-btn primary big"
+          [disabled]="(!sceneUploadFile() && !sceneExtracted()) || selectedScene3DModelIds().length === 0 || scene3DBatchBusy()"
+          (click)="runSelectedScene3DModels()">
+          {{ scene3DBatchBusy() ? 'Building Realistic 3D Animation...' : (sceneUploadFile() || sceneExtracted()) ? ('🧊 Convert to Realistic 3D & Compare (' + selectedScene3DModelIds().length + ')') : 'Upload an Image, Video, or Extract a YouTube URL First' }}
+        </button>
+      </div>
+    </div>
+
+    @if (scene3DRuns().length > 0) {
+      <div class="an-panel">
+        <div class="an-runs-head">
+          <h3>Realistic 3D Scene Results ({{ scene3DRuns().length }}) — Original vs 3D Re-Creation &amp; MP4</h3>
+          <button type="button" class="an-btn tiny" (click)="clearLabRuns('3d')">Clear Results</button>
+        </div>
+        <div class="an-runs-grid">
+          @for (run of scene3DRuns(); track run.id) {
+            <div class="an-run-card" [class.best]="run.isBest">
+              <div class="an-engine-head">
+                <strong>{{ run.modelName }}</strong>
+                @if (run.isBest) {
+                  <span class="an-badge ok">★ Best 3D Run</span>
+                } @else if (run.error) {
+                  <span class="an-badge warn">Failed</span>
+                } @else {
+                  <span class="an-badge ok">{{ (run.elapsedMs / 1000).toFixed(2) }}s</span>
+                }
+              </div>
+              <div class="an-run-stats">
+                <span>Device: <strong>{{ run.deviceUsed }}</strong></span>
+                <span>Encoder: {{ run.encoderUsed }}</span>
+                <span>Size: {{ formatBytes(run.sizeBytes) }}</span>
+              </div>
+              @if (run.settingsSummary) { <small class="text-dim">{{ run.settingsSummary }}</small> }
+              @if (run.previewImageUrl && sceneSourcePreviewUrl()) {
+                <div class="an-before-after">
+                  <img [src]="sceneSourcePreviewUrl()!" alt="Original source" title="Original input" />
+                  <img [src]="run.previewImageUrl" alt="Converted 3D CGI" title="Reconstructed 3D CGI" />
+                </div>
+              } @else if (run.previewImageUrl) {
+                <img [src]="run.previewImageUrl" alt="Converted 3D CGI" style="width:100%; max-height:150px; object-fit:cover; border-radius:6px;" />
+              }
+              @if (run.notes.length > 0) { <small style="color:var(--warn);">{{ run.notes.join(' ') }}</small> }
+              @if (run.error; as err) {
+                <div class="an-alert">{{ err }}</div>
+              } @else if (run.videoUrl; as url) {
+                <video [src]="url" controls loop playsinline></video>
+              }
+              <div class="an-run-actions">
+                @if (run.videoUrl; as url) {
+                  <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">Download 3D MP4</a>
+                  <button type="button" class="an-btn tiny" (click)="markBestRun('3d', run.id)">
+                    {{ run.isBest ? '★ Marked Best' : '☆ Mark Best' }}
+                  </button>
+                }
+                <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ Iterate Settings</button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  } @else if (studioMode() === 'video') {
     <div class="an-grid">
       <div class="an-panel">
         @if (sourceVideoUrl(); as vsrc) {

@@ -25,6 +25,11 @@ internal sealed class StageEnvironmentBuilder
     private Color _groundHorizon;
     private Color _fogLight;
     private float _volumetricFog;
+    private float _glowIntensity;
+    private float _ambientEnergy;
+    private float _fogDensity;
+    private DirectionalLight3D? _rimLight;
+    private Color _rimColor;
 
     public StageEnvironmentBuilder(Node3D root)
     {
@@ -135,7 +140,20 @@ internal sealed class StageEnvironmentBuilder
             FogDensity = 0.012f,
             VolumetricFogEnabled = true,
             VolumetricFogDensity = 0.008f,
-            VolumetricFogAlbedo = secondary.Lerp(Colors.White, 0.45f)
+            VolumetricFogAlbedo = secondary.Lerp(Colors.White, 0.45f),
+
+            // Cinematic lighting: ambient occlusion (contact shadows in corners, under props and where feet meet
+            // the floor) and screen-space indirect light (coloured bounce from nearby walls). Forward+ only; the
+            // Compatibility renderer ignores these. SDFGI was tried and rejected: the primitive-built characters
+            // leak light and glow from inside, and it overexposes bright plaster sets.
+            SsaoEnabled = true,
+            SsaoRadius = 0.9f,
+            SsaoIntensity = 1.8f,
+            SsaoPower = 1.4f,
+            SsaoDetail = 0.6f,
+            SsilEnabled = true,
+            SsilRadius = 3.0f,
+            SsilIntensity = 0.8f
         };
 
         _skyTop = skyMat.SkyTopColor;
@@ -143,6 +161,9 @@ internal sealed class StageEnvironmentBuilder
         _groundHorizon = skyMat.GroundHorizonColor;
         _fogLight = env.FogLightColor;
         _volumetricFog = env.VolumetricFogDensity;
+        _glowIntensity = env.GlowIntensity;
+        _ambientEnergy = env.AmbientLightEnergy;
+        _fogDensity = env.FogDensity;
 
         _worldEnv = new WorldEnvironment { Name = "WorldEnvironment", Environment = env };
         _root.AddChild(_worldEnv);
@@ -154,11 +175,15 @@ internal sealed class StageEnvironmentBuilder
             LightEnergy = 1.65f,
             ShadowEnabled = true,
             ShadowBias = 0.03f,
+            // A non-zero sun size gives soft penumbras (sharp near contact, blurry further away) like real sunlight.
+            LightAngularDistance = 0.6f,
+            DirectionalShadowMaxDistance = 40f,
+            ShadowBlur = 1.0f,
             RotationDegrees = new Vector3(-42f, 28f, 0f)
         };
         _root.AddChild(_sunLight);
 
-        var rimLight = new DirectionalLight3D
+        _rimLight = new DirectionalLight3D
         {
             Name = "RimBackLight",
             LightColor = secondary.Lerp(Colors.White, 0.35f),
@@ -166,7 +191,8 @@ internal sealed class StageEnvironmentBuilder
             ShadowEnabled = false,
             RotationDegrees = new Vector3(-25f, -148f, 0f)
         };
-        _root.AddChild(rimLight);
+        _root.AddChild(_rimLight);
+        _rimColor = _rimLight.LightColor;
     }
 
     private void BuildBaseStageFloor(AnimStudioRenderJob job)
@@ -278,14 +304,28 @@ internal sealed class StageEnvironmentBuilder
             || timeOfDay.Contains("dawn", StringComparison.OrdinalIgnoreCase)
             || timeOfDay.Contains("sunrise", StringComparison.OrdinalIgnoreCase);
 
+        var hasSet = StageSetDressing.TryBuild(_settingGroup, setting, isNight, isSunset, _flickerLights);
+        // A real place (gate, bedroom, palace) in daytime gets a natural sky and sun instead of the show-stage palette.
+        var isDaylightSet = hasSet && !isNight && !isSunset;
+
         if (_sunLight is not null)
         {
-            _sunLight.LightEnergy = isNight ? 0.45f : isSunset ? 1.25f : 1.70f;
+            _sunLight.LightEnergy = isNight ? 0.45f : isSunset ? 1.25f : isDaylightSet ? 1.9f : 1.70f;
             _sunLight.LightColor = isNight
                 ? new Color(0.60f, 0.72f, 1.0f)
                 : isSunset
                     ? new Color(1.0f, 0.72f, 0.45f)
-                    : new Color(1.0f, 0.95f, 0.88f);
+                    : isDaylightSet
+                        ? new Color(1.0f, 0.90f, 0.76f)
+                        : new Color(1.0f, 0.95f, 0.88f);
+            _sunLight.RotationDegrees = isDaylightSet ? new Vector3(-52f, 34f, 0f) : new Vector3(-42f, 28f, 0f);
+        }
+
+        if (_rimLight is not null)
+        {
+            // Outdoors the "rim" is just sky bounce: neutral and weak, not a coloured stage light.
+            _rimLight.LightColor = isDaylightSet ? new Color(0.78f, 0.86f, 1.0f) : _rimColor;
+            _rimLight.LightEnergy = isDaylightSet ? 0.35f : 0.85f;
         }
 
         if (_worldEnv?.Environment is { } env && env.Sky?.SkyMaterial is ProceduralSkyMaterial psm)
@@ -296,8 +336,24 @@ internal sealed class StageEnvironmentBuilder
             psm.GroundHorizonColor = _groundHorizon;
             env.FogLightColor = _fogLight;
             env.VolumetricFogDensity = _volumetricFog;
+            env.GlowIntensity = _glowIntensity;
+            env.AmbientLightEnergy = _ambientEnergy;
+            env.FogDensity = _fogDensity;
 
-            if (isNight)
+            if (isDaylightSet)
+            {
+                // Hard midday sun with deep shadows: low sky fill and almost no haze, otherwise the pale
+                // plaster walls wash out to white.
+                psm.SkyTopColor = new Color(0.22f, 0.45f, 0.85f);
+                psm.SkyHorizonColor = new Color(0.66f, 0.78f, 0.93f);
+                psm.GroundHorizonColor = new Color(0.50f, 0.44f, 0.36f);
+                env.FogLightColor = new Color(0.80f, 0.86f, 0.95f);
+                env.FogDensity = 0.002f;
+                env.VolumetricFogDensity = 0.0f;
+                env.AmbientLightEnergy = 0.32f;
+                env.GlowIntensity = 0.3f;
+            }
+            else if (isNight)
             {
                 psm.SkyTopColor = new Color(0.03f, 0.04f, 0.12f);
                 psm.SkyHorizonColor = new Color(0.09f, 0.12f, 0.26f);
@@ -313,7 +369,6 @@ internal sealed class StageEnvironmentBuilder
             }
         }
 
-        var hasSet = StageSetDressing.TryBuild(_settingGroup, setting, isNight, isSunset, _flickerLights);
         if (_heroGroup is not null) _heroGroup.Visible = !hasSet;
         if (_stageGlowRim is not null) _stageGlowRim.Visible = !hasSet;
         if (_stageDais is not null) _stageDais.Visible = !hasSet;
