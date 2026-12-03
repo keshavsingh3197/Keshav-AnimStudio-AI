@@ -1,0 +1,244 @@
+<section class="cds-page">
+  <header class="cds-hero">
+    <div>
+      <div class="cds-kicker">Direct Clip-to-Video &amp; Project Builder</div>
+      <h1>Drop Clips Studio</h1>
+      <p class="cds-sub">
+        Drop clips from <strong>Google Flow</strong>, <strong>Veo</strong>, <strong>Gemini</strong>, your phone, or screenshots right here —
+        reorder them, optionally attach background music, and either <strong>Make Final Video</strong> in one click or
+        <strong>Create an Editable Project</strong> to fine-tune transitions, subtitles, and effects in the Video Editor.
+      </p>
+    </div>
+
+    <div class="cds-hero-links">
+      <a routerLink="/projects" class="btn ghost">📁 All Projects</a>
+      <a routerLink="/automation" class="btn secondary">⚡ Auto Post Hub</a>
+      <a routerLink="/studio-vault" class="btn secondary">🎨 Creative Vault</a>
+    </div>
+  </header>
+
+  <section class="cds-formats-banner" aria-label="Supported formats and sizes">
+    <div class="cds-fmt-card">
+      <strong>🎬 Video Clips Supported</strong>
+      <span><code>.mp4</code>, <code>.mov</code>, <code>.webm</code> — up to <strong>512 MB</strong> each here (or <strong>100 MB</strong> per scene inside Auto Post / Story Drafts).</span>
+    </div>
+    <div class="cds-fmt-card">
+      <strong>🖼️ Pictures &amp; Frames Supported</strong>
+      <span><code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code> — up to <strong>25 MB</strong> each. Mix photos with video clips on the same sequence!</span>
+    </div>
+    <div class="cds-fmt-card">
+      <strong>🎵 Audio &amp; Music Supported</strong>
+      <span><code>.mp3</code>, <code>.wav</code>, <code>.m4a</code> — up to <strong>25 MB</strong> for background score or narration.</span>
+    </div>
+  </section>
+
+  @if (errorMessage(); as err) {
+    <div class="cds-status-box err" role="alert">
+      <strong>Action failed:</strong>
+      <span>{{ err }}</span>
+    </div>
+  }
+
+  <div class="cds-grid">
+    <!-- LEFT: Dropzone + Sequence List -->
+    <div class="cds-panel">
+      <div class="cds-dropzone"
+           appFileDrop=".mp4,.mov,.webm,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a"
+           [fileDropMultiple]="true"
+           [fileDropDisabled]="busy()"
+           (filesDropped)="onFilesAdded($event)">
+        <div class="cds-drop-icon" aria-hidden="true">🎞️</div>
+        <div class="cds-drop-title">Drop your video clips, images &amp; audio here</div>
+        <div class="cds-drop-hint">
+          Drag &amp; drop multiple files together (e.g. <code>01.mp4</code>, <code>02.mp4</code>, <code>03.png</code>) — filenames sort naturally in order.
+        </div>
+        <div class="cds-drop-actions">
+          <label class="btn primary">
+            ➕ Choose Clips / Images
+            <input type="file"
+                   multiple
+                   accept=".mp4,.mov,.webm,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a"
+                   [disabled]="busy()"
+                   (change)="onFileInput($event)"
+                   hidden />
+          </label>
+          <a routerLink="/projects" class="btn ghost">Or open existing project</a>
+        </div>
+      </div>
+
+      <div class="cds-queue-head">
+        <strong>Sequence ({{ visualItems().length }} {{ visualItems().length === 1 ? 'item' : 'items' }})</strong>
+        @if (visualItems().length > 0) {
+          <div class="cds-queue-actions">
+            <button type="button" class="btn tiny ghost" [disabled]="busy() || visualItems().length < 2" (click)="sortByName()">
+              ⇅ Sort 01→99
+            </button>
+            <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="clearAll()">
+              Clear All
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (visualItems().length === 0) {
+        <p class="cds-sub">No clips or images added yet. Drop at least one clip or image above to get started.</p>
+      } @else {
+        <ol class="cds-list">
+          @for (item of visualItems(); track item.id; let i = $index) {
+            <li class="cds-item">
+              <span class="cds-idx">{{ i + 1 }}</span>
+              <div class="cds-thumb">
+                @if (item.kind === 'video') {
+                  <video [src]="item.previewUrl" muted playsinline preload="metadata"></video>
+                } @else {
+                  <img [src]="item.previewUrl" [alt]="item.file.name" />
+                }
+              </div>
+              <div class="cds-meta">
+                <div class="cds-name" [title]="item.file.name">{{ item.file.name }}</div>
+                <div class="cds-submeta">
+                  {{ item.kind === 'video' ? 'Video Clip' : 'Image' }} · {{ formatBytes(item.file.size) }}
+                </div>
+              </div>
+              <div class="cds-item-btns">
+                <button type="button" class="btn tiny ghost" [disabled]="busy() || i === 0" (click)="moveItem(i, -1)" aria-label="Move up">↑</button>
+                <button type="button" class="btn tiny ghost" [disabled]="busy() || i === visualItems().length - 1" (click)="moveItem(i, 1)" aria-label="Move down">↓</button>
+                <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="removeItem(item.id)" aria-label="Remove">×</button>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    </div>
+
+    <!-- RIGHT: Settings + Direct Build/Project CTAs -->
+    <div class="cds-panel">
+      <label class="cds-field">
+        <span>Project / Video Title</span>
+        <input type="text"
+               [ngModel]="projectTitle()"
+               (ngModelChange)="projectTitle.set($event)"
+               [disabled]="busy()"
+               placeholder="e.g. Kurukshetra Flow Story" />
+      </label>
+
+      <div class="cds-row-2">
+        <label class="cds-field">
+          <span>Aspect Format</span>
+          <select [ngModel]="aspectPreset()" (ngModelChange)="aspectPreset.set($event)" [disabled]="busy()">
+            <option value="vertical">9:16 Shorts / Reels (1080×1920)</option>
+            <option value="wide">16:9 YouTube Video (1920×1080)</option>
+            <option value="square">1:1 Square Post (1080×1080)</option>
+          </select>
+        </label>
+
+        <label class="cds-field">
+          <span>Frame Fit</span>
+          <select [ngModel]="fitMode()" (ngModelChange)="fitMode.set($event)" [disabled]="busy()">
+            <option value="BlurredBackdrop">Fill Blur Backdrop</option>
+            <option value="Cover">Crop to Fill (Cover)</option>
+            <option value="Contain">Fit Whole Frame (Contain)</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="cds-row-2">
+        <label class="cds-field">
+          <span>Transition Between Clips</span>
+          <select [ngModel]="transition()" (ngModelChange)="transition.set($event)" [disabled]="busy()">
+            <option value="Fade">Smooth Fade</option>
+            <option value="Dissolve">Cross Dissolve</option>
+            <option value="WipeLeft">Wipe Left</option>
+            <option value="SlideLeft">Slide Left</option>
+            <option value="None">Hard Cut (None)</option>
+          </select>
+        </label>
+
+        <label class="cds-field">
+          <span>Seconds per Image</span>
+          <input type="number" min="1" max="30"
+                 [ngModel]="imageSeconds()"
+                 (ngModelChange)="imageSeconds.set($event)"
+                 [disabled]="busy()" />
+        </label>
+      </div>
+
+      <div class="cds-music-box">
+        <div class="cds-queue-head">
+          <strong>🎵 Background Music / Voice (optional)</strong>
+          <label class="btn tiny ghost">
+            {{ musicFile() ? 'Replace Audio' : 'Attach Audio' }}
+            <input type="file" accept=".mp3,.wav,.m4a" [disabled]="busy()" (change)="onMusicInput($event)" hidden />
+          </label>
+        </div>
+        @if (musicFile(); as mf) {
+          <div class="cds-queue-head">
+            <span class="cds-submeta">{{ mf.name }} · {{ formatBytes(mf.size) }}</span>
+            <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="musicFile.set(null)">Remove</button>
+          </div>
+          <label class="cds-field">
+            <span>Music Volume ({{ (musicVolume() * 100) | number:'1.0-0' }}%)</span>
+            <input type="range" min="0.05" max="1" step="0.05"
+                   [ngModel]="musicVolume()"
+                   (ngModelChange)="musicVolume.set($event)"
+                   [disabled]="busy()" />
+          </label>
+        } @else {
+          <span class="cds-submeta">No external audio selected — your clips' original audio will be kept.</span>
+        }
+      </div>
+
+      @if (musicFile()) {
+        <label class="cds-check">
+          <input type="checkbox" [ngModel]="muteClipAudio()" (ngModelChange)="muteClipAudio.set($event)" [disabled]="busy()" />
+          <span>Mute original sound on video clips (play only attached music/voice)</span>
+        </label>
+      }
+
+      <div class="cds-cta-stack">
+        <button type="button"
+                class="btn primary cds-cta-btn"
+                [disabled]="busy() || visualItems().length === 0"
+                (click)="runDirectWorkflow(true)">
+          🎬 {{ busy() && activeMode() === 'video' ? 'Working…' : 'Make Final Video Now' }}
+        </button>
+
+        <button type="button"
+                class="btn secondary cds-cta-btn"
+                [disabled]="busy() || visualItems().length === 0"
+                (click)="runDirectWorkflow(false)">
+          🗂 {{ busy() && activeMode() === 'project' ? 'Creating Project…' : 'Create Editable Project' }}
+        </button>
+      </div>
+
+      @if (progressMessage(); as msg) {
+        <div class="cds-status-box" role="status">
+          <strong>{{ msg }}</strong>
+          @if (renderJob(); as job) {
+            <div class="cds-progress-bar">
+              <div class="cds-progress-fill" [style.width.%]="job.progress"></div>
+            </div>
+            <span class="cds-submeta">{{ job.currentStage || job.status }} · {{ job.progress }}%</span>
+          }
+        </div>
+      }
+
+      @if (finishedJob(); as done) {
+        <div class="cds-status-box">
+          <strong>✅ Video Ready!</strong>
+          @if (previewSrc()) {
+            <video class="cds-result-video" controls [src]="previewSrc()"></video>
+          }
+          <div class="cds-result-actions">
+            @if (downloadSrc()) {
+              <a class="btn primary" [href]="downloadSrc()" download>⬇ Download MP4</a>
+            }
+            @if (createdProjectId(); as pid) {
+              <a class="btn secondary" [routerLink]="['/projects', pid, 'clips']">🗂 Open Project in Editor ↗</a>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</section>

@@ -767,6 +767,7 @@ public sealed partial class EcosystemAutomationService(
                     post.AttachedHandoffId = null;
                     post.AttachedHandoffTitle = null;
                     post.AttachedRenderJobId = null;
+                    post.AttachedProjectId = null;
                     post.AttachedVideoSourceLabel = null;
                     post.Status = AutomationPostStatus.PreparedPreview;
                     if (post.Stage is not null)
@@ -1213,6 +1214,7 @@ public sealed partial class EcosystemAutomationService(
             post.AttachedHandoffId = null;
             post.AttachedHandoffTitle = null;
             post.AttachedRenderJobId = null;
+            post.AttachedProjectId = null;
             post.AttachedVideoSourceLabel = null;
             post.Status = AutomationPostStatus.PreparedPreview;
         }
@@ -1353,6 +1355,7 @@ public sealed partial class EcosystemAutomationService(
             .ConfigureAwait(false);
 
         post.AttachedStoryRunId = run.Id;
+        post.AttachedProjectId = null;
         post.AttachedVideoSourceLabel = useTemplateScript
             ? "AI Story Studio (Waiting for your template script...)"
             : "AI Story Studio (Preparing Story & Characters...)";
@@ -1649,7 +1652,9 @@ public sealed partial class EcosystemAutomationService(
         string? reply,
         CancellationToken ct,
         int? targetSeconds = null,
-        string? subtitlePreset = null)
+        string? subtitlePreset = null,
+        bool saveAsDraft = false,
+        bool createProjectOnly = false)
     {
         var post = await LoadOwnedPostAsync(userId, postId, ct).ConfigureAwait(false);
         if (post.Status is AutomationPostStatus.Publishing or AutomationPostStatus.Published)
@@ -1674,6 +1679,16 @@ public sealed partial class EcosystemAutomationService(
                 post.TargetSeconds = ClampStoredSeconds(targetSeconds.Value);
             if (!string.IsNullOrWhiteSpace(subtitlePreset))
                 post.SubtitlePreset = NormalizeSubtitlePreset(subtitlePreset);
+            if (saveAsDraft)
+            {
+                post.Status = AutomationPostStatus.PreparedPreview;
+                post.StoryStageSummary = "Dialogue script draft saved";
+                post.AttachedVideoSourceLabel = "3D Script Draft (Ready to render)";
+                post.LastError = null;
+                post.UpdatedAtUtc = UtcNow;
+                await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+                return post;
+            }
             var effectiveMode = post.NarrativeMode != AutomationNarrativeMode.Auto
                 ? post.NarrativeMode
                 : rule?.NarrativeMode ?? AutomationNarrativeMode.Auto;
@@ -1690,12 +1705,110 @@ public sealed partial class EcosystemAutomationService(
             throw EditingException.Conflict("no-story-run", "Start a template story for this post first.");
 
         // Ownership of the run is checked again inside the Story Agent; its parser treats the reply as untrusted.
-        var run = await storyRuns.SubmitScriptAsync(userId, post.AttachedStoryRunId, reply, ct).ConfigureAwait(false);
+        var run = await storyRuns.SubmitScriptAsync(
+            userId,
+            post.AttachedStoryRunId,
+            reply,
+            ct,
+            autoApprove: !saveAsDraft,
+            renderWhenReady: createProjectOnly ? false : null).ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(run.ProjectId))
+            post.AttachedProjectId = run.ProjectId;
+
+        var sceneCount = run.Script?.Scenes.Count ?? 0;
+        var clipCount = run.Script?.Scenes.Count(s => s.HasAttachedClip) ?? 0;
+
+        if (saveAsDraft || run.Status == StoryRunStatus.ScriptReady)
+        {
+            post.Status = AutomationPostStatus.PreparedPreview;
+            post.StoryStageSummary = $"Draft ({sceneCount} scenes, {clipCount} clips)";
+            post.StoryProgressPercent = 25;
+            post.AttachedVideoSourceLabel = $"Story Draft ({clipCount}/{sceneCount} clips)";
+        }
+        else if (createProjectOnly)
+        {
+            post.Status = AutomationPostStatus.GeneratingVideo;
+            post.StoryStageSummary = "Creating editable studio project";
+            post.StoryProgressPercent = 18;
+            post.AttachedVideoSourceLabel = "AI Story Studio (Building Editable Project...)";
+        }
+        else
+        {
+            post.Status = AutomationPostStatus.GeneratingVideo;
+            post.StoryStageSummary = "Script received - building scenes";
+            post.AttachedVideoSourceLabel = sceneCount > 0
+                ? $"AI Story Studio (Template script, {sceneCount} scenes)"
+                : "AI Story Studio (Template script)";
+        }
+        post.LastError = null;
+        post.UpdatedAtUtc = UtcNow;
+        await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+        return post;
+    }
+
+    /// <summary>
+    /// Starts building (or creating an editable project for) a drafted Story Agent run attached to an automation post,
+    /// carrying over clip-timing preferences after the creator uploads per-scene clips.
+    /// </summary>
+    public async Task<AutomationPost> BuildAttachedStoryDraftAsync(
+        string userId,
+        string postId,
+        bool? matchClipDuration,
+        bool? keepClipAudio,
+        bool createProjectOnly,
+        CancellationToken ct)
+    {
+        var post = await LoadOwnedPostAsync(userId, postId, ct).ConfigureAwait(false);
+        if (post.Status is AutomationPostStatus.Publishing or AutomationPostStatus.Published)
+            throw EditingException.Conflict("post-locked", "Cannot regenerate video once uploading or published.");
+        if (string.IsNullOrWhiteSpace(post.AttachedStoryRunId))
+            throw EditingException.Conflict("no-story-run", "Save or start a template script draft for this post first.");
+
+        var existingRun = await storyRuns.GetAsync(userId, post.AttachedStoryRunId, ct).ConfigureAwait(false);
+        var prev = existingRun.Options;
+        var nextOptions = new StoryBuildOptions
+        {
+            Narration = prev.Narration,
+            MatchClipDuration = matchClipDuration ?? prev.MatchClipDuration,
+            KeepClipAudio = keepClipAudio ?? prev.KeepClipAudio,
+            VoiceProfileId = prev.VoiceProfileId,
+            VoiceId = prev.VoiceId,
+            SpeechEngine = prev.SpeechEngine,
+            SpeechModel = prev.SpeechModel,
+            SpeechStyle = prev.SpeechStyle,
+            SpeechRate = prev.SpeechRate,
+            CastVoices = prev.CastVoices,
+            ClosestToMyVoice = prev.ClosestToMyVoice,
+            Visuals = prev.Visuals,
+            ImageStyle = prev.ImageStyle,
+            Music = prev.Music,
+            MusicSource = prev.MusicSource,
+            UploadsAreAiMade = prev.UploadsAreAiMade,
+            MusicQuery = prev.MusicQuery,
+            MusicVolume = prev.MusicVolume,
+            MusicPrompt = prev.MusicPrompt,
+            LookStyle = prev.LookStyle,
+            RenderWhenReady = !createProjectOnly,
+            AutoApprove = true,
+            ReviewSteps = prev.ReviewSteps,
+            VideoSpeed = prev.VideoSpeed,
+            AutoPace = prev.AutoPace,
+            Pace = prev.Pace,
+            ArtStyle = prev.ArtStyle,
+            Dub = prev.Dub,
+            StorageAssetIds = [.. prev.StorageAssetIds]
+        };
+
+        var updated = await storyRuns.BuildAsync(userId, post.AttachedStoryRunId, nextOptions, ct).ConfigureAwait(false);
+        var clipCount = updated.Script?.Scenes.Count(s => s.HasAttachedClip) ?? 0;
         post.Status = AutomationPostStatus.GeneratingVideo;
-        post.StoryStageSummary = "Script received - building scenes";
-        post.AttachedVideoSourceLabel = run.Script is { Scenes.Count: > 0 } s
-            ? $"AI Story Studio (Template script, {s.Scenes.Count} scenes)"
-            : "AI Story Studio (Template script)";
+        post.StoryProgressPercent = 18;
+        post.StoryStageSummary = createProjectOnly
+            ? "Creating editable studio project"
+            : clipCount > 0 ? $"Building video with {clipCount} attached clip{(clipCount == 1 ? "" : "s")}" : "Building video from draft";
+        post.AttachedVideoSourceLabel = createProjectOnly
+            ? "AI Story Studio (Building Editable Project...)"
+            : $"AI Story Studio ({clipCount} clips • Building...)";
         post.LastError = null;
         post.UpdatedAtUtc = UtcNow;
         await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
@@ -2683,6 +2796,22 @@ public sealed partial class EcosystemAutomationService(
             await EnsureAutomationCastCharactersAsync(post.UserId, post, run.Script, ct).ConfigureAwait(false);
         }
 
+        if (!string.IsNullOrWhiteSpace(run.ProjectId))
+            post.AttachedProjectId = run.ProjectId;
+
+        if (run.Status == StoryRunStatus.Completed && string.IsNullOrWhiteSpace(run.RenderJobId) && !string.IsNullOrWhiteSpace(run.ProjectId))
+        {
+            post.AttachedProjectId = run.ProjectId;
+            post.StoryStageSummary = "Editable Project Created";
+            post.StoryProgressPercent = 100;
+            post.AttachedVideoSourceLabel = "Story Project Ready (Open in Editor)";
+            post.Status = AutomationPostStatus.PreparedPreview;
+            post.LastError = null;
+            post.UpdatedAtUtc = UtcNow;
+            await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+            return 1;
+        }
+
         if (run.Status == StoryRunStatus.Completed && !string.IsNullOrWhiteSpace(run.RenderJobId))
         {
             post.AttachedRenderJobId = run.RenderJobId;
@@ -2726,6 +2855,27 @@ public sealed partial class EcosystemAutomationService(
             post.UpdatedAtUtc = UtcNow;
             await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
             return 1;
+        }
+
+        if (run.Status == StoryRunStatus.ScriptReady)
+        {
+            var scenesCount = run.Script?.Scenes.Count ?? 0;
+            var clipsCount = run.Script?.Scenes.Count(s => s.HasAttachedClip) ?? 0;
+            var nextSummary = $"Draft ({scenesCount} scenes, {clipsCount} clips)";
+            var nextLabel = $"Story Draft ({clipsCount}/{scenesCount} clips)";
+            if (!string.Equals(post.StoryStageSummary, nextSummary, StringComparison.Ordinal)
+                || !string.Equals(post.AttachedVideoSourceLabel, nextLabel, StringComparison.Ordinal)
+                || post.Status == AutomationPostStatus.GeneratingVideo)
+            {
+                post.Status = AutomationPostStatus.PreparedPreview;
+                post.StoryProgressPercent = 25;
+                post.StoryStageSummary = nextSummary;
+                post.AttachedVideoSourceLabel = nextLabel;
+                post.UpdatedAtUtc = UtcNow;
+                await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+                return 1;
+            }
+            return 0;
         }
 
         var (summary, percent) = SummarizeStoryRunProgress(run);
@@ -3129,6 +3279,7 @@ public sealed partial class EcosystemAutomationService(
         var previousStage = post.StoryStageSummary;
         var previousPercent = post.StoryProgressPercent;
         var previousStoryRunId = post.AttachedStoryRunId;
+        var previousProjectId = post.AttachedProjectId;
         var tracker = new PostRenderProgressWriter(post, repository.UpsertPostAsync, clock, logger, ct);
         post.Status = AutomationPostStatus.GeneratingVideo;
         post.LastError = null;
@@ -3136,6 +3287,7 @@ public sealed partial class EcosystemAutomationService(
         // background worker read its (failed / finished) state and overwrite this post mid-render, so the hub never
         // sees the render's progress. Unlink it now; it is put back only if this render fails.
         post.AttachedStoryRunId = null;
+        post.AttachedProjectId = null;
         await tracker.SaveNowAsync(ProceduralRenderStages.Dialogue,
             keepScriptAsWritten ? "Reading your pasted script" : "Writing character dialogue").ConfigureAwait(false);
 
@@ -3151,6 +3303,7 @@ public sealed partial class EcosystemAutomationService(
             post.StoryStageSummary = previousStage;
             post.StoryProgressPercent = previousPercent;
             post.AttachedStoryRunId = previousStoryRunId;
+            post.AttachedProjectId = previousProjectId;
             if (ex is not OperationCanceledException)
             {
                 // RenderException messages are written for users; anything else stays generic (details are in the log).

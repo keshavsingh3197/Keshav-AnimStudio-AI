@@ -309,7 +309,13 @@ public sealed partial class StoryRunService(
     }
 
     /// <summary>Takes the reply a chat wrote and reads it as the script. The same checks as a model's own reply.</summary>
-    public async Task<StoryRun> SubmitScriptAsync(string userId, string id, string? reply, CancellationToken ct)
+    public async Task<StoryRun> SubmitScriptAsync(
+        string userId,
+        string id,
+        string? reply,
+        CancellationToken ct,
+        bool? autoApprove = null,
+        bool? renderWhenReady = null)
     {
         var run = await OwnedAsync(userId, id, ct).ConfigureAwait(false);
         if (run.Status is not (StoryRunStatus.AwaitingScript or StoryRunStatus.ScriptReady))
@@ -342,7 +348,13 @@ public sealed partial class StoryRunService(
         run.Script = result.Script;
         run.ScriptWarnings = [.. result.Warnings];
         run.ScriptApprovedAtUtc = null;
-        MarkScriptStageDone(run, "The script was pasted in.");
+        if (autoApprove is { } aa)
+            run.Options.AutoApprove = aa;
+        if (renderWhenReady is { } rwr)
+            run.Options.RenderWhenReady = rwr;
+        MarkScriptStageDone(run, autoApprove == false
+            ? "Script saved as draft. Attach scene clips or pictures, then build when ready."
+            : "The script was pasted in.");
         return await SettleAfterScriptAsync(run, ct).ConfigureAwait(false);
     }
 

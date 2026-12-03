@@ -80,6 +80,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  text-decoration: none;
   background: linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #3b82f6 100%);
   color: #ffffff;
   border: 1px solid var(--ov-5);

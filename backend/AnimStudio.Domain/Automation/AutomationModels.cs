@@ -268,6 +268,7 @@ public sealed class AutomationPost
     public string? AttachedHandoffTitle { get; set; }
     public string? AttachedRenderJobId { get; set; }
     public string? AttachedStoryRunId { get; set; }
+    public string? AttachedProjectId { get; set; }
     public string? AttachedVideoSourceLabel { get; set; }
 
     /// <summary>Object-store key for the custom/AI-generated YouTube thumbnail image (normalized JPEG/PNG).</summary>
