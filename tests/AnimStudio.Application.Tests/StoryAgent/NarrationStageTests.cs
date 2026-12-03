@@ -1,6 +1,7 @@
 using AnimStudio.Application.Abstractions.Ai;
 using AnimStudio.Application.Ai;
 using AnimStudio.Application.Abstractions.StoryAgent;
+using AnimStudio.Domain.Ai;
 using AnimStudio.Application.StoryAgent;
 using AnimStudio.Application.StoryAgent.Stages;
 using AnimStudio.Application.Tests.Ai;
@@ -47,16 +48,17 @@ public sealed class NarrationStageTests
         public required FakeVoiceRenderer Renderer { get; init; }
     }
 
-    private static World Build()
+    private static World Build(IAiProviderRegistry? registry = null)
     {
         var ai = new FakeAi { Speech = _ => FakeAi.SpeechOk(FakeFinisher.Wav(1.0)) };
         var store = new InMemoryObjectStore();
         var finisher = new FakeFinisher();
         var voices = new InMemoryVoices();
         var renderer = new FakeVoiceRenderer();
-        var tuning = new MyVoiceTuning(new StubRegistry(), [], renderer, voices,
+        var activeRegistry = registry ?? new StubRegistry();
+        var tuning = new MyVoiceTuning(activeRegistry, [], renderer, voices,
             new StoryClock(new DateTimeOffset(StorySamples.Now)), NullLogger<MyVoiceTuning>.Instance);
-        var narrator = new StoryNarrator(ai, voices, renderer, tuning, store, finisher, NullLogger<StoryNarrator>.Instance);
+        var narrator = new StoryNarrator(ai, voices, renderer, tuning, store, finisher, NullLogger<StoryNarrator>.Instance, registry);
         return new World
         {
             Stage = new NarrationStage(narrator, store, NullLogger<NarrationStage>.Instance),
@@ -811,5 +813,67 @@ public sealed class NarrationStageTests
         Assert.True(joined.Length > 2 * (one.Length - 44));
         Assert.Same(one, StoryWav.Join([one], 0.25));
         Assert.Null(StoryWav.Join([one, new byte[100]], 0.25));
+    }
+
+    [Fact]
+    public async Task When_kokoro_is_absent_and_only_gemini_is_active_my_voice_revoices_using_a_gemini_voice_without_failing()
+    {
+        var geminiRegistry = new StubRegistry(extraSpeech: [new FakeGeminiSpeech()]);
+        var world = Build(geminiRegistry);
+        var profile = Profile();
+        profile.BaseVoiceId = "hm_omega";
+        profile.TunedVoiceId = TunedVoice;
+        profile.TunedVoiceProviderId = KnownAiProviders.Kokoro;
+        world.Voices.Items[ProfileId] = profile;
+
+        var run = BuildingRun(StoryNarrationMode.MyVoice);
+        run.Options.VoiceProfileId = ProfileId;
+        run.Options.VoiceId = null;
+        run.Options.SpeechEngine = null;
+
+        var outcome = await world.Stage.RunAsync(Context(run), CancellationToken.None);
+
+        Assert.Equal(StoryStageResult.Completed, outcome.Result);
+        Assert.Equal(run.Script!.Scenes.Count, world.Renderer.ReVoiced.Count);
+        Assert.All(world.Ai.SpeechCalls, c =>
+        {
+            Assert.Equal(KnownAiProviders.GeminiTts, c.ProviderId);
+            Assert.Equal(StoryNarrator.DefaultGeminiVoice, c.VoiceId);
+        });
+    }
+
+    [Fact]
+    public async Task A_voice_replicated_on_google_is_used_automatically_when_no_engine_is_chosen()
+    {
+        var geminiRegistry = new StubRegistry(extraSpeech: [new FakeGeminiSpeech()]);
+        var world = Build(geminiRegistry);
+        var profile = Profile();
+        profile.GoogleVoiceId = "voice_r3pl1ca";
+        profile.GoogleVoiceProviderId = KnownAiProviders.GeminiTts;
+        world.Voices.Items[ProfileId] = profile;
+
+        var run = BuildingRun(StoryNarrationMode.MyVoice);
+        run.Options.VoiceProfileId = ProfileId;
+        run.Options.SpeechEngine = null;
+
+        var outcome = await world.Stage.RunAsync(Context(run), CancellationToken.None);
+
+        Assert.Equal(StoryStageResult.Completed, outcome.Result);
+        Assert.Empty(world.Renderer.ReVoiced);
+        Assert.All(world.Ai.SpeechCalls, c =>
+        {
+            Assert.Equal(KnownAiProviders.GeminiTts, c.ProviderId);
+            Assert.Equal("voice_r3pl1ca", c.ReplicatedVoiceId);
+        });
+    }
+
+    private sealed class FakeGeminiSpeech : ISpeechAiProvider
+    {
+        public AiProviderId Id { get; } = AiProviderId.Parse(KnownAiProviders.GeminiTts);
+        public AiCapability Capability => AiCapability.Speech;
+        public bool IsConfigured => true;
+        public Task<AiProviderHealth> CheckHealthAsync(CancellationToken ct) => Task.FromResult(AiProviderHealth.Healthy);
+        public Task<IReadOnlyList<AiVoice>> ListVoicesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AiVoice>>([]);
+        public Task<AiSpeechResult> SynthesizeAsync(AiSpeechRequest request, CancellationToken ct) => throw new NotSupportedException();
     }
 }

@@ -3928,6 +3928,7 @@ public sealed partial class EcosystemAutomationService(
         {
             Narration = ownedVoiceId is not null ? StoryNarrationMode.MyVoice : StoryNarrationMode.Stock,
             VoiceProfileId = ownedVoiceId,
+            SpeechEngine = string.IsNullOrWhiteSpace(post.SpeechProviderId) ? rule?.SpeechProviderId : post.SpeechProviderId,
             Visuals = effectiveVisualEngine == AutomationVisualEngine.StorageImagesStory
                 ? StoryVisualMode.UploadsOnly
                 : StoryVisualMode.Auto,
