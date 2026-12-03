@@ -65,7 +65,8 @@ public sealed partial class StoryNarrator(
     MyVoiceTuning tuning,
     IObjectStore store,
     IStoryAudioFinisher finisher,
-    ILogger<StoryNarrator> logger)
+    ILogger<StoryNarrator> logger,
+    IAiProviderRegistry? registry = null)
 {
     public const string DefaultHindiVoice = "hm_omega";
     public const string DefaultEnglishVoice = "am_michael";
@@ -100,17 +101,27 @@ public sealed partial class StoryNarrator(
             }
         }
 
-        // Their own voice is made on this machine - unless they sent it to the engine named, with their consent.
+        // Their own voice is made on this machine - unless they sent it to the engine named (or replicated it there and
+        // left the engine automatic), with their consent.
         var named = string.IsNullOrWhiteSpace(options.SpeechEngine) ? null : options.SpeechEngine.Trim();
+        if (named is null
+            && profile is { GoogleVoiceId.Length: > 0, GoogleVoiceProviderId.Length: > 0 }
+            && !options.ClosestToMyVoice
+            && (registry?.SpeechChain().Any(p =>
+                string.Equals(p.Id.Value, profile.GoogleVoiceProviderId, StringComparison.OrdinalIgnoreCase)) ?? false))
+        {
+            named = profile.GoogleVoiceProviderId;
+        }
         var replicated = profile is null ? null : MyVoiceReplication.VoiceFor(profile, named);
         var engine = profile is null || replicated is not null ? named : null;
+        var effectiveEngine = engine ?? (profile is null ? registry?.SpeechChain().FirstOrDefault()?.Id.Value : null);
 
         var voiceId = !string.IsNullOrWhiteSpace(options.VoiceId)
             ? options.VoiceId.Trim()
             : profile?.BaseVoiceId is { Length: > 0 } own
                 ? own
                 // Gemini's voices speak every language, and it knows none of Kokoro's names.
-                : KnownAiProviders.Find(engine ?? string.Empty)?.Family == AiProviderFamily.GeminiSpeech
+                : KnownAiProviders.Find(effectiveEngine ?? string.Empty)?.Family == AiProviderFamily.GeminiSpeech
                     ? DefaultGeminiVoice
                     : string.Equals(run.Brief.Language, "en", StringComparison.OrdinalIgnoreCase) ? DefaultEnglishVoice : DefaultHindiVoice;
 
@@ -125,7 +136,7 @@ public sealed partial class StoryNarrator(
         // machine (theirs, tuned or converted), and not from an engine whose voices are unknown here: the narrator reads.
         var cast = options.CastVoices && run.Script?.Cast is { Count: > 0 } members
             && (profile is null || replicated is not null)
-            ? StoryVoiceCasting.Assign(members, voiceId, engine, run.Brief.Language) is { Count: > 0 } assigned ? assigned : null
+            ? StoryVoiceCasting.Assign(members, voiceId, effectiveEngine, run.Brief.Language) is { Count: > 0 } assigned ? assigned : null
             : null;
 
         return new NarrationPlan(options.Narration, voiceId, engine, rate, profile,
@@ -211,13 +222,14 @@ public sealed partial class StoryNarrator(
         var parts = new List<byte[]>();
         foreach (var chunk in Dialogue(plan, scene.Lines, SpeaksDialogue(plan.Engine) ? 2 : 1))
         {
-            var outcome = await ai.SpeechAsync(chunk with
+            var baseRequest = chunk with
             {
                 Rate = plan.Rate,
                 ProviderId = plan.Engine,
                 Model = plan.Model,
                 BypassCache = fresh
-            }, new AiCallContext(null, userId), ct).ConfigureAwait(false);
+            };
+            var outcome = await SynthesizeRequestAcrossChainAsync(baseRequest, userId, ct).ConfigureAwait(false);
             Check(outcome, plan);
 
             if (AiAudioValidator.Sniff(outcome.Value!.Content) != AiAudioValidator.Wav)
@@ -302,7 +314,8 @@ public sealed partial class StoryNarrator(
         AiOutcome<AiSpeechResult>? outcome = null;
         if (tunedVoice is not null)
         {
-            outcome = await SynthesizeAsync(plan, text, tunedVoice, userId, MyVoiceTuning.LanguageOf(plan.VoiceId), fresh, ct).ConfigureAwait(false);
+            var tunedProvider = string.IsNullOrWhiteSpace(profile!.TunedVoiceProviderId) ? plan.Engine : profile.TunedVoiceProviderId;
+            outcome = await SynthesizeAsync(plan, text, tunedVoice, userId, MyVoiceTuning.LanguageOf(plan.VoiceId), fresh, ct, tunedProvider).ConfigureAwait(false);
             if (!outcome.IsSuccess && voiceRenderer.CanReVoice)
             {
                 // The engine lost the voice or is down: the converter can still make the line.
@@ -312,7 +325,7 @@ public sealed partial class StoryNarrator(
             }
         }
 
-        outcome ??= await SynthesizeAsync(plan, text, plan.VoiceId, userId, null, fresh, ct).ConfigureAwait(false);
+        outcome ??= await SynthesizeAcrossChainAsync(plan, text, userId, fresh, ct).ConfigureAwait(false);
         Check(outcome, plan);
 
         var content = outcome.Value!.Content;
@@ -326,19 +339,94 @@ public sealed partial class StoryNarrator(
         return new StoryNarration(finished.Wav, finished.DurationSeconds, finished.Pauses);
     }
 
+    private async Task<AiOutcome<AiSpeechResult>> SynthesizeAcrossChainAsync(
+        NarrationPlan plan, string text, string userId, bool fresh, CancellationToken ct)
+    {
+        var baseRequest = new AiSpeechRequest
+        {
+            Text = text,
+            VoiceId = plan.VoiceId,
+            Rate = plan.Rate,
+            ProviderId = plan.Engine,
+            Model = plan.Model,
+            Style = plan.Style,
+            BypassCache = fresh,
+            ReplicatedVoiceId = plan.ReplicatedVoiceId
+        };
+        return await SynthesizeRequestAcrossChainAsync(baseRequest, userId, ct).ConfigureAwait(false);
+    }
+
+    private async Task<AiOutcome<AiSpeechResult>> SynthesizeRequestAcrossChainAsync(
+        AiSpeechRequest request, string userId, CancellationToken ct)
+    {
+        if (request.ProviderId is not null || registry is null)
+            return await ai.SpeechAsync(request, new AiCallContext(null, userId), ct).ConfigureAwait(false);
+
+        var chain = registry.SpeechChain();
+        if (chain.Count == 0)
+            return await ai.SpeechAsync(request, new AiCallContext(null, userId), ct).ConfigureAwait(false);
+
+        AiOutcome<AiSpeechResult>? last = null;
+        foreach (var provider in chain)
+        {
+            var providerId = provider.Id.Value;
+            var compatibleSpeakers = request.Speakers is { Count: > 0 } speakers
+                ? [.. speakers.Select(s => s with { VoiceId = CompatibleVoiceFor(providerId, s.VoiceId) })]
+                : request.Speakers;
+            var resolvedRequest = request with
+            {
+                ProviderId = providerId,
+                VoiceId = CompatibleVoiceFor(providerId, request.VoiceId),
+                Speakers = compatibleSpeakers,
+                ReplicatedVoiceId = null
+            };
+            last = await ai.SpeechAsync(resolvedRequest, new AiCallContext(null, userId), ct).ConfigureAwait(false);
+            if (last.IsSuccess) return last;
+        }
+
+        return last!;
+    }
+
+    public static string CompatibleVoiceFor(string? engineId, string voiceId)
+    {
+        if (string.IsNullOrWhiteSpace(engineId)
+            || KnownAiProviders.Find(engineId)?.Family != AiProviderFamily.GeminiSpeech)
+        {
+            return voiceId;
+        }
+
+        // Kokoro / OpenAI stock voices (e.g. hm_omega, hf_alpha, am_michael, alloy) are rejected by Gemini TTS
+        // with "voice-required"; map to a matching Gemini voice so base audio generation and re-voicing succeed.
+        var trimmed = voiceId.Trim();
+        if (KokoroOrTunedPattern().IsMatch(trimmed))
+            return trimmed[1] == 'f' ? "Kore" : DefaultGeminiVoice;
+        if (OpenAiVoices.Contains(trimmed))
+            return trimmed is "nova" or "coral" or "sage" or "shimmer" ? "Kore" : DefaultGeminiVoice;
+        return trimmed;
+    }
+
+    [GeneratedRegex(@"^([abefhijpz])([fm])_[a-z0-9_+]+$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex KokoroOrTunedPattern();
+
+    private static readonly HashSet<string> OpenAiVoices = new(StringComparer.OrdinalIgnoreCase)
+        { "alloy", "ash", "ballad", "coral", "echo", "fable", "nova", "onyx", "sage", "shimmer", "verse" };
+
     private Task<AiOutcome<AiSpeechResult>> SynthesizeAsync(
-        NarrationPlan plan, string text, string voiceId, string userId, string? language, bool fresh, CancellationToken ct) =>
+        NarrationPlan plan, string text, string voiceId, string userId, string? language, bool fresh, CancellationToken ct,
+        string? providerIdOverride = null) =>
         ai.SpeechAsync(new AiSpeechRequest
         {
             Text = text,
             VoiceId = voiceId,
             Rate = plan.Rate,
             LanguageCode = language,
-            ProviderId = plan.Engine,
+            ProviderId = providerIdOverride ?? plan.Engine,
             Model = plan.Model,
             Style = plan.Style,
             BypassCache = fresh,
-            ReplicatedVoiceId = voiceId == plan.VoiceId ? plan.ReplicatedVoiceId : null
+            ReplicatedVoiceId = voiceId == plan.VoiceId && (providerIdOverride ?? plan.Engine) == plan.Engine
+                ? plan.ReplicatedVoiceId
+                : null
         }, new AiCallContext(null, userId), ct);
 
     private static void Check(AiOutcome<AiSpeechResult> outcome, NarrationPlan plan)

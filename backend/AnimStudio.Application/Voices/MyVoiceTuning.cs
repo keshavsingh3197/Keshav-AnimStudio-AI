@@ -66,7 +66,18 @@ public sealed class MyVoiceTuning(
     public async Task<string?> VoiceForAsync(VoiceProfile profile, string lineVoiceId, CancellationToken ct)
     {
         if (!StockVoice.IsMatch(lineVoiceId)) return null;
-        if (profile.TunedVoiceId is { } tuned) return tuned;
+        if (profile.TunedVoiceId is { } tuned)
+        {
+            // A tuned voice lives inside one specific provider (e.g. Kokoro). When that provider is currently off or
+            // disabled, skip returning its tuned ID so another engine (like Gemini TTS) isn't asked to speak it.
+            if (string.IsNullOrWhiteSpace(profile.TunedVoiceProviderId)
+                || registry.SpeechChain().Any(p =>
+                    string.Equals(p.Id.Value, profile.TunedVoiceProviderId, StringComparison.OrdinalIgnoreCase)))
+            {
+                return tuned;
+            }
+            return null;
+        }
         if (profile.TuneRefusedAtUtc is not null || !renderer.CanPrepareReference) return null;
         if (Tuner() is not { } tuner) return null;
 

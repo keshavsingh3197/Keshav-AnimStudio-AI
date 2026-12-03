@@ -221,6 +221,26 @@ public class AiExecutorTests
     }
 
     [Fact]
+    public async Task Voice_required_mismatch_does_not_open_the_speech_circuit_breaker()
+    {
+        var options = AiOptionsBuilder.WithChain(AiCapability.Speech, "gemini-tts");
+        options.Circuit.FailureThreshold = 1;
+
+        var gemini = new CallbackSpeechProvider("gemini-tts", req =>
+            req.VoiceId == "Charon"
+                ? [1, 2, 3]
+                : throw new AiProviderException("voice-required", "not a gemini voice"));
+
+        var world = Build(options, gemini);
+
+        var bad = await world.Executor.SpeechAsync(new AiSpeechRequest { Text = "hi", VoiceId = "hm_omega" }, AiCallContext.None, CancellationToken.None);
+        var ok = await world.Executor.SpeechAsync(new AiSpeechRequest { Text = "hi", VoiceId = "Charon" }, AiCallContext.None, CancellationToken.None);
+
+        Assert.Equal("voice-required", bad.ErrorCode);
+        Assert.True(ok.IsSuccess);
+    }
+
+    [Fact]
     public async Task When_every_provider_fails_the_outcome_carries_the_last_error_code()
     {
         var options = AiOptionsBuilder.WithChain(AiCapability.Text, "groq");
@@ -420,5 +440,17 @@ public class AiExecutorTests
                 new AiProvenance { ProviderId = Id.Value, Capability = AiCapability.Transcription },
                 "en"));
         }
+    }
+
+    private sealed class CallbackSpeechProvider(string id, Func<AiSpeechRequest, byte[]> respond) : ISpeechAiProvider
+    {
+        public AiProviderId Id { get; } = AiProviderId.Parse(id);
+        public AiCapability Capability => AiCapability.Speech;
+        public bool IsConfigured => true;
+        public Task<AiProviderHealth> CheckHealthAsync(CancellationToken ct) => Task.FromResult(AiProviderHealth.Healthy);
+        public Task<IReadOnlyList<AiVoice>> ListVoicesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AiVoice>>([]);
+        public Task<AiSpeechResult> SynthesizeAsync(AiSpeechRequest request, CancellationToken ct) =>
+            Task.FromResult(new AiSpeechResult(respond(request), "audio/wav", 1.0,
+                new AiProvenance { ProviderId = Id.Value, Capability = AiCapability.Speech }));
     }
 }

@@ -347,7 +347,10 @@ public sealed class VoiceoverController(
         AiOutcome<AiSpeechResult>? outcome = null;
         if (tunedVoice is not null)
         {
-            outcome = await SynthesizeAsync(projectId, line, tunedVoice, ct, MyVoiceTuning.LanguageOf(line.VoiceId!));
+            var tunedProvider = string.IsNullOrWhiteSpace(line.MyVoice?.TunedVoiceProviderId)
+                ? line.Engine
+                : line.MyVoice.TunedVoiceProviderId;
+            outcome = await SynthesizeAsync(projectId, line, tunedVoice, ct, MyVoiceTuning.LanguageOf(line.VoiceId!), tunedProvider);
             if (outcome is null) return new(Busy());
             if (!outcome.IsSuccess && voiceRenderer.CanReVoice)
             {
@@ -359,7 +362,7 @@ public sealed class VoiceoverController(
             }
         }
 
-        outcome ??= await SynthesizeAsync(projectId, line, line.VoiceId!, ct);
+        outcome ??= await SynthesizeAcrossChainAsync(projectId, line, ct);
         if (outcome is null) return new(Busy());
 
         if (outcome.Kind == AiOutcomeKind.Unavailable && line.Engine is not null)
@@ -406,19 +409,40 @@ public sealed class VoiceoverController(
     }
 
     /// <summary>Null when the line waited too long for one of the few speech slots.</summary>
+    private async Task<AiOutcome<AiSpeechResult>?> SynthesizeAcrossChainAsync(string projectId, Line line, CancellationToken ct)
+    {
+        if (line.Engine is not null)
+            return await SynthesizeAsync(projectId, line, line.VoiceId!, ct);
+
+        var chain = registry.SpeechChain();
+        if (chain.Count == 0)
+            return await SynthesizeAsync(projectId, line, line.VoiceId!, ct);
+
+        AiOutcome<AiSpeechResult>? last = null;
+        foreach (var provider in chain)
+        {
+            var voiceId = AnimStudio.Application.StoryAgent.StoryNarrator.CompatibleVoiceFor(provider.Id.Value, line.VoiceId!);
+            last = await SynthesizeAsync(projectId, line, voiceId, ct, null, provider.Id.Value);
+            if (last is null || last.IsSuccess) return last;
+        }
+        return last;
+    }
+
     private async Task<AiOutcome<AiSpeechResult>?> SynthesizeAsync(
-        string projectId, Line line, string voiceId, CancellationToken ct, string? languageCode = null)
+        string projectId, Line line, string voiceId, CancellationToken ct, string? languageCode = null,
+        string? providerIdOverride = null)
     {
         if (!await Renders.WaitAsync(TimeSpan.FromSeconds(30), ct)) return null;
         try
         {
+            var providerId = providerIdOverride ?? line.Engine;
             return await ai.SpeechAsync(
                 new AiSpeechRequest
                 {
                     Text = line.Text!, VoiceId = voiceId, Rate = line.Rate, LanguageCode = languageCode,
-                    ProviderId = line.Engine, Model = line.Model, Style = line.Style,
+                    ProviderId = providerId, Model = line.Model, Style = line.Style,
                     // Only on the line's own voice: a tuned voice is a different speaker.
-                    ReplicatedVoiceId = voiceId == line.VoiceId ? line.ReplicatedVoiceId : null
+                    ReplicatedVoiceId = voiceId == line.VoiceId && providerId == line.Engine ? line.ReplicatedVoiceId : null
                 },
                 new AiCallContext(projectId, currentUser.UserId), ct);
         }
