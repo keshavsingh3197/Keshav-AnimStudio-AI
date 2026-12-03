@@ -27,7 +27,22 @@ internal sealed class DirectorCameraController
         _camera.Fov = _currentFov;
         _camera.Near = 0.05f;
         _camera.Far = 150f;
+
+        // Film-style depth of field: the subject stays sharp and the set behind softens, stronger in close-ups.
+        _dof = new CameraAttributesPractical
+        {
+            DofBlurFarEnabled = true,
+            DofBlurNearEnabled = false,
+            DofBlurAmount = WideBlur
+        };
+        _currentBlur = WideBlur;
+        _camera.Attributes = _dof;
     }
+
+    private const float WideBlur = 0.04f;
+    private const float CloseBlur = 0.11f;
+    private readonly CameraAttributesPractical _dof;
+    private float _currentBlur;
 
     public void Update(
         double timeSeconds,
@@ -115,5 +130,14 @@ internal sealed class DirectorCameraController
         _camera.Position = _currentPos;
         _camera.Fov = _currentFov;
         _camera.LookAt(_currentLook, Vector3.Up);
+
+        // Focus on the point the camera looks at; blur begins a little behind it so the whole body stays crisp.
+        // Narrower FOV (tighter shot) means a stronger background blur, like a longer lens.
+        var focusDistance = _currentPos.DistanceTo(_currentLook);
+        var tightness = Math.Clamp((42f - _currentFov) / 8f, 0f, 1f);
+        _currentBlur = Mathf.Lerp(_currentBlur, Mathf.Lerp(WideBlur, CloseBlur, tightness), blend);
+        _dof.DofBlurFarDistance = focusDistance + 1.1f;
+        _dof.DofBlurFarTransition = MathF.Max(1.5f, focusDistance * 0.9f);
+        _dof.DofBlurAmount = _currentBlur;
     }
 }
