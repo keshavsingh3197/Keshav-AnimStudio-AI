@@ -40,9 +40,12 @@ import { GoogleDriveStatus } from '../../core/models/youtube.models';
 import { StatusService } from '../../core/services/status.service';
 import { ApiService } from '../../core/services/api.service';
 import { Song, SongsService } from '../../core/services/songs.service';
+import { StoryRun } from '../../core/models/story-agent.models';
+import { StoryAgentService } from '../../core/services/story-agent.service';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+import { StoryScriptEditorComponent } from '../story-agent/story-script-editor.component';
 import {
   formatSceneBatchPrompt,
   planScenePictureUploads,
@@ -118,7 +121,7 @@ const STATUS_BADGE: Record<AutomationPostStatus, { label: string; tone: string }
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 type WizardEngine = Exclude<AutomationVisualEngine, 'Auto'>;
-type WizardStep = 'engine' | 'source' | 'background' | 'audio' | 'template';
+type WizardStep = 'engine' | 'source' | 'background' | 'audio' | 'template' | 'clips';
 type StageSide = 'left' | 'right';
 interface ScenePicMeta {
   name: string;
@@ -223,7 +226,7 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
 @Component({
   selector: 'app-automation-hub',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LoadingStateComponent, FileDropDirective],
+  imports: [CommonModule, FormsModule, RouterLink, LoadingStateComponent, FileDropDirective, StoryScriptEditorComponent],
   host: { '(document:keydown.escape)': 'onEscape()' },
   template: `
     <div class="auto-page">
@@ -259,6 +262,9 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
           </button>
           <a routerLink="/studio-vault" class="btn secondary" title="Design & paste shared realistic Characters, Backgrounds, and Effects reused across Auto Post & Stories">
             🎨 Creative Vault
+          </a>
+          <a routerLink="/drop-studio" class="btn secondary" title="Drop MP4/WebM clips, images & music directly to make a video or create an editable project">
+            🎞️ Drop Clips Studio
           </a>
           <button type="button" class="btn ghost" [disabled]="busy()" (click)="loadOverview()">
             Refresh
@@ -755,6 +761,9 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                     @if (post.status !== 'Published' && post.status !== 'Publishing' && post.format !== 'CommunityPost') {
                       @if (isAwaitingScript(post)) {
                         <button type="button" class="btn tiny primary" [disabled]="busy()" (click)="resumeTemplate(post)">📋 Paste Script</button>
+                      } @else if (isStoryDraftReady(post)) {
+                        <button type="button" class="btn tiny primary" [disabled]="busy()" (click)="openDraftClipsStep(post)"
+                                title="Add Google Flow / external MP4 clips or scene pictures to your saved draft and generate video or create project">🎞️ Draft &amp; Clips</button>
                       } @else if (isAwaitingReview(post)) {
                         <a class="btn tiny primary" [routerLink]="['/story-agent', post.attachedStoryRunId]"
                            [title]="post.storyStageSummary">👂 Review</a>
@@ -764,6 +773,10 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                       } @else {
                         <button type="button" class="btn tiny primary" [disabled]="busy()" (click)="openGenerateWizard(post)">🎬 Generate Video</button>
                       }
+                    }
+                    @if (post.attachedProjectId) {
+                      <a class="btn tiny ghost" [routerLink]="['/projects', post.attachedProjectId, 'clips']"
+                         title="Open the created editable project timeline in Video Editor">🗂 Project</a>
                     }
                     @if (post.attachedRenderJobId) {
                       <button type="button" class="btn tiny ok" (click)="openVideoPreview(post)">▶ Preview</button>
@@ -1395,6 +1408,10 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                             <button type="button" class="btn tiny primary" [disabled]="busy()" (click)="resumeTemplate(post)">
                               📋 Paste Script
                             </button>
+                          } @else if (isStoryDraftReady(post)) {
+                            <button type="button" class="btn tiny primary" [disabled]="busy()" (click)="openDraftClipsStep(post)">
+                              🎞️ Add Clips / Build Draft
+                            </button>
                           } @else if (isAwaitingReview(post)) {
                             <a class="btn tiny primary" [routerLink]="['/story-agent', post.attachedStoryRunId]">
                               👂 Review {{ reviewTarget(post) }} in Story Studio ↗
@@ -1404,6 +1421,11 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                               <button type="button" class="btn tiny primary" [disabled]="busy()" (click)="retryVideo(post)"
                                       title="Carry on from the step that failed. The script, pictures and voices already made are kept.">
                                 ↻ Retry from failed step
+                              </button>
+                            }
+                            @if (post.attachedStoryRunId && post.status === 'PreparedPreview') {
+                              <button type="button" class="btn tiny secondary" [disabled]="busy()" (click)="openDraftClipsStep(post)">
+                                🎞️ Edit Draft Clips
                               </button>
                             }
                             <button type="button" class="btn tiny" [class.primary]="!canRetryVideo(post)" [class.ghost]="canRetryVideo(post)"
@@ -1417,6 +1439,11 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                           <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="openVideoPicker(post)">
                             Pick Drive / Render
                           </button>
+                        }
+                        @if (post.attachedProjectId) {
+                          <a class="btn tiny secondary" [routerLink]="['/projects', post.attachedProjectId, 'clips']">
+                            🗂 Open Editable Project ↗
+                          </a>
                         }
                         @if (post.attachedStoryRunId) {
                           <a class="btn tiny ghost" [routerLink]="['/story-agent', post.attachedStoryRunId]">
@@ -2152,9 +2179,23 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                         <small class="muted-note">
                           The answer is checked before use.
                           @if (isProceduralWizard(wz.engine)) { Only [CAST], [SCENE] and [Name]: line lines are kept; scene lines pick the 3D setting and background and are never spoken. }
-                          @else { After it is accepted, voices, pictures, music and the render start on their own. }
+                          @else { Save as a <strong>Draft</strong> to attach Google Flow / Veo / external MP4 clips or pictures per scene (now or later), <strong>Create Editable Project</strong>, or start rendering right away. }
                         </small>
                       </div>
+
+                      @if (!isProceduralWizard(wz.engine)) {
+                        <div class="media-support-card" role="note">
+                          <div class="media-support-head">
+                            <strong>🎬 Supported Clips, Pictures &amp; External AI Agents (e.g. Google Flow, Veo, Gemini)</strong>
+                            <a routerLink="/drop-studio" class="link-btn" (click)="closeWizard()">Or open direct Drop Clips Studio ↗</a>
+                          </div>
+                          <ul class="media-support-list">
+                            <li><strong>Scene Video Clips:</strong> <code>.mp4</code> / QuickTime <code>.mov</code> (H.264/ISO MP4, up to <strong>100 MB</strong> per scene). Name files <code>01.mp4</code>, <code>02.mp4</code>… or drop onto individual scenes in the next step.</li>
+                            <li><strong>Scene Pictures:</strong> <code>.png</code>, <code>.jpg</code>, <code>.webp</code> (up to <strong>10 MB</strong> per scene, or generate missing ones inside the draft).</li>
+                            <li><strong>Direct Video Without Script:</strong> Need to merge raw clips immediately? Use <a routerLink="/drop-studio" (click)="closeWizard()">Drop Clips Studio</a> (up to <strong>512 MB</strong> MP4/WebM + images + music) to make a final MP4 or create an editable Project directly.</li>
+                          </ul>
+                        </div>
+                      }
 
                       @if (showScenePictures() && templateReply().trim().length >= 20) {
                         <div class="tpl-step scene-pics scene-pics-drop"
@@ -2260,6 +2301,59 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                     }
                   }
                 }
+
+                @if (wz.step === 'clips') {
+                  <div class="draft-clips-step">
+                    <div class="draft-clips-bar">
+                      <div>
+                        <strong>💾 Draft Saved — Attach Video Clips or Pictures per Scene</strong>
+                        <p class="muted-note">
+                          Supported: <code>.mp4</code> / <code>.mov</code> clips up to <strong>100 MB</strong> per scene (Google Flow, Veo, Gemini, phone)
+                          and <code>.png</code> / <code>.jpg</code> / <code>.webp</code> images up to <strong>10 MB</strong>.
+                          Missing scenes generate automatically when you build.
+                        </p>
+                      </div>
+                      <div class="draft-clips-bar-actions">
+                        @if (wp.attachedProjectId) {
+                          <a class="btn tiny secondary" [routerLink]="['/projects', wp.attachedProjectId, 'clips']" (click)="closeWizard()">
+                            🗂 Open Editable Project ↗
+                          </a>
+                        }
+                        @if (wp.attachedStoryRunId) {
+                          <a class="btn tiny ghost" [routerLink]="['/story-agent', wp.attachedStoryRunId]" (click)="closeWizard()">
+                            Open Full Story Studio ↗
+                          </a>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="draft-clip-options">
+                      <label class="toggle-inline">
+                        <input type="checkbox" [ngModel]="draftMatchClipDuration()" (ngModelChange)="draftMatchClipDuration.set($event)" />
+                        <span><strong>Match scene length to attached clip</strong> (keeps your clip pacing instead of looping short)</span>
+                      </label>
+                      <label class="toggle-inline">
+                        <input type="checkbox" [ngModel]="draftKeepClipAudio()" (ngModelChange)="draftKeepClipAudio.set($event)" />
+                        <span><strong>Keep original audio on attached clips</strong> (mix alongside narration/BGM)</span>
+                      </label>
+                    </div>
+
+                    @if (wizardStoryLoading()) {
+                      <div class="template-wait" role="status">
+                        <span class="btn-spin" aria-hidden="true"></span>
+                        <span>Loading your saved draft scenes…</span>
+                      </div>
+                    } @else if (wizardStoryRun(); as sr) {
+                      <div class="draft-clips-editor-wrap">
+                        <app-story-script-editor [run]="sr" [view]="'pictures'" (runChange)="onWizardStoryRunChange($event)" />
+                      </div>
+                    } @else {
+                      <div class="template-wait">
+                        <span>No saved story draft is loaded for this post yet. Go Back and click <strong>Save Draft &amp; Add Clips</strong> first.</span>
+                      </div>
+                    }
+                  </div>
+                }
                 }
               </div>
 
@@ -2272,7 +2366,7 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                        and "Get Template" on the Script step starts a fresh run that replaces it on the post. -->
                   <button type="button" class="btn ghost" [disabled]="busy()" (click)="wizardBack()">Back</button>
                 }
-                <button type="button" class="btn ghost" (click)="closeWizard()">{{ wz.step === 'template' ? 'Finish later' : 'Cancel' }}</button>
+                <button type="button" class="btn ghost" (click)="closeWizard()">{{ (wz.step === 'template' || wz.step === 'clips') ? 'Finish later' : 'Cancel' }}</button>
                 @if (wz.step === 'engine' || wz.step === 'background' || wz.step === 'source') {
                   <button type="button" class="btn primary" [disabled]="busy()" (click)="wizardNext()">Next</button>
                 }
@@ -2283,10 +2377,36 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                   </button>
                 }
                 @if (wz.step === 'template') {
+                  @if (!isProceduralWizard(wz.engine)) {
+                    <button type="button" class="btn secondary" [disabled]="busy() || !templateState()?.ready || templateReply().trim().length < 20"
+                            (click)="submitTemplateAsDraft()"
+                            title="Validate and save script as a Draft, then attach per-scene MP4 clips or pictures now or later">
+                      @if (busyAction() === 'ai-draft:' + wp.id) { <span class="btn-spin" aria-hidden="true"></span> }
+                      💾 Save Draft &amp; Add Clips →
+                    </button>
+                    <button type="button" class="btn ghost" [disabled]="busy() || !templateState()?.ready || templateReply().trim().length < 20"
+                            (click)="submitTemplateAsProjectOnly()"
+                            title="Prepare narration, visuals and timeline as an editable Project without running final render yet">
+                      🗂 Create Editable Project
+                    </button>
+                  }
                   <button type="button" class="btn primary" [disabled]="busy() || !templateState()?.ready || templateReply().trim().length < 20"
                           (click)="submitTemplateReply()">
-                    @if (busy()) { <span class="btn-spin" aria-hidden="true"></span> }
+                    @if (busyAction() === 'ai-video:' + wp.id || busyAction() === 'anim3d:' + wp.id) { <span class="btn-spin" aria-hidden="true"></span> }
                     {{ isProceduralWizard(wz.engine) ? 'Use Script & Render' : 'Use Script & Make Video' }}
+                  </button>
+                }
+                @if (wz.step === 'clips') {
+                  <button type="button" class="btn secondary" [disabled]="busy() || !wizardStoryRun()"
+                          (click)="buildDraftFromClipsStep(true)"
+                          title="Build voices, music and attached clips into an editable Project timeline without final render">
+                    @if (busyAction() === 'draft-project:' + wp.id) { <span class="btn-spin" aria-hidden="true"></span> }
+                    🗂 Create Editable Project
+                  </button>
+                  <button type="button" class="btn primary" [disabled]="busy() || !wizardStoryRun()"
+                          (click)="buildDraftFromClipsStep(false)">
+                    @if (busyAction() === 'draft-build:' + wp.id) { <span class="btn-spin" aria-hidden="true"></span> }
+                    🎬 Generate Full Video
                   </button>
                 }
                 }
@@ -3569,6 +3689,27 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
       background: var(--sunk-1); border: 1px dashed var(--border-bright); font-size: 12px;
     }
     .tpl-thumb-box summary { cursor: pointer; font-weight: 700; color: var(--brand-bright); }
+    .media-support-card {
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      background: var(--sunk-1); border: 1px solid var(--border-bright);
+      display: flex; flex-direction: column; gap: 6px; font-size: 12px;
+    }
+    .media-support-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .media-support-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; color: var(--text-dim); }
+    .media-support-list a { color: var(--brand-bright); font-weight: 600; text-decoration: none; }
+    .media-support-list a:hover { text-decoration: underline; }
+    .draft-clips-step { display: flex; flex-direction: column; gap: 12px; }
+    .draft-clips-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: var(--radius-sm); background: var(--sunk-1); border: 1px solid var(--border-bright);
+    }
+    .draft-clips-bar p { margin: 3px 0 0; }
+    .draft-clips-bar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .draft-clip-options {
+      display: flex; flex-wrap: wrap; gap: 14px; padding: 8px 12px;
+      border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); font-size: 12.5px;
+    }
+    .draft-clips-editor-wrap { max-height: 52vh; overflow-y: auto; padding-right: 4px; }
     @media (max-width: 680px) {
       .auto-page { padding: 14px 12px 48px; }
       .posts-grid { grid-template-columns: 1fr; }
@@ -3578,6 +3719,7 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
 export class AutomationHubComponent implements OnInit {
   private readonly api = inject(AutomationService);
   private readonly studioApi = inject(ApiService);
+  private readonly storyAgent = inject(StoryAgentService);
   private readonly songsApi = inject(SongsService);
   private readonly youtube = inject(YouTubePublishService);
   private readonly route = inject(ActivatedRoute);
@@ -3706,6 +3848,10 @@ export class AutomationHubComponent implements OnInit {
   readonly wizardPost = computed(() => this.findPost(this.wizard()?.postId ?? null));
   readonly templateState = signal<{ ready: boolean; prompt?: string | null; message?: string | null } | null>(null);
   readonly templateReply = signal('');
+  readonly wizardStoryRun = signal<StoryRun | null>(null);
+  readonly wizardStoryLoading = signal(false);
+  readonly draftMatchClipDuration = signal(true);
+  readonly draftKeepClipAudio = signal(false);
   private templatePollTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Scene pictures for an Enhanced 3D template script: the server's plan (picture n = scene n) and the chosen ids. */
@@ -4113,6 +4259,54 @@ export class AutomationHubComponent implements OnInit {
       && AWAITING_SCRIPT_SUMMARIES.has(post.storyStageSummary ?? '');
   }
 
+  isStoryDraftReady(post: AutomationPost): boolean {
+    return !this.isProceduralWizard(post.visualEngine)
+      && !!post.attachedStoryRunId
+      && post.status === 'PreparedPreview'
+      && !this.isAwaitingScript(post)
+      && !this.isAwaitingReview(post);
+  }
+
+  async openDraftClipsStep(post: AutomationPost): Promise<void> {
+    if (!post.attachedStoryRunId) {
+      this.openGenerateWizard(post);
+      return;
+    }
+    const engine: WizardEngine = post.visualEngine === 'StorageImagesStory' ? 'StorageImagesStory' : 'AiRealisticStory';
+    this.resetTemplate();
+    this.resetBackgroundPrompt();
+    const stage: AutomationStageSettings = { ...DEFAULT_STAGE, ...(post.stage ?? {}) };
+    this.wizard.set({
+      postId: post.id,
+      engine,
+      source: 'template',
+      step: 'clips',
+      stage,
+      backdrop: stage.backgroundTemplateAssetId ? 'picture' : 'default',
+    });
+    await this.loadWizardStoryRun(post.attachedStoryRunId, post.id);
+  }
+
+  private async loadWizardStoryRun(runId: string, postId: string): Promise<void> {
+    this.wizardStoryLoading.set(true);
+    try {
+      const run = await firstValueFrom(this.storyAgent.get(runId));
+      const cur = this.wizard();
+      if (!cur || cur.postId !== postId) return;
+      this.wizardStoryRun.set(run);
+      this.draftMatchClipDuration.set(run.options?.matchClipDuration ?? true);
+      this.draftKeepClipAudio.set(run.options?.keepClipAudio ?? false);
+    } catch (err: unknown) {
+      this.status.showError(this.readErr(err, 'Could not load saved story draft scenes.'));
+    } finally {
+      this.wizardStoryLoading.set(false);
+    }
+  }
+
+  onWizardStoryRunChange(updated: StoryRun): void {
+    this.wizardStoryRun.set(updated);
+  }
+
   // ---------------------------------------------------------------- generate wizard
 
   openGenerateWizard(post: AutomationPost): void {
@@ -4201,7 +4395,12 @@ export class AutomationHubComponent implements OnInit {
     } else {
       steps.push({ key: 'audio', label: 'Music & voice' });
     }
-    if (wz?.source === 'template' || wz?.step === 'template') steps.push({ key: 'template', label: 'Template & Paste' });
+    if (wz?.source === 'template' || wz?.step === 'template' || wz?.step === 'clips') {
+      steps.push({ key: 'template', label: 'Template & Paste' });
+      if (!this.isProceduralWizard(wz.engine)) {
+        steps.push({ key: 'clips', label: 'Clips & Build' });
+      }
+    }
     return steps;
   }
 
@@ -4221,8 +4420,12 @@ export class AutomationHubComponent implements OnInit {
   wizardBack(): void {
     this.stopTemplatePoll();
     this.stageDrag = null;
+    const wz = this.wizard();
     const prev = this.wizardSteps()[this.wizardStepIndex() - 1];
     this.wizard.update((w) => (w ? { ...w, step: prev?.key ?? 'engine' } : w));
+    if (wz?.step === 'clips' && prev?.key === 'template' && !this.templateState()) {
+      this.pollTemplate();
+    }
   }
 
   // ---------------------------------------------------------------- Enhanced 3D stage (background, spots, music)
@@ -4635,6 +4838,10 @@ export class AutomationHubComponent implements OnInit {
   private resetTemplate(): void {
     this.templateState.set(null);
     this.templateReply.set('');
+    this.wizardStoryRun.set(null);
+    this.wizardStoryLoading.set(false);
+    this.draftMatchClipDuration.set(true);
+    this.draftKeepClipAudio.set(false);
     if (this.scenePlanTimer) clearTimeout(this.scenePlanTimer);
     this.scenePlanTimer = null;
     this.scenePlan.set(null);
@@ -4930,6 +5137,67 @@ export class AutomationHubComponent implements OnInit {
       await this.loadOverview(true);
     };
     await this.runAction(is3d ? `anim3d:${post.id}` : `ai-video:${post.id}`, is3d ? () => this.withRenderProgress(submit) : submit);
+  }
+
+  async submitTemplateAsDraft(): Promise<void> {
+    const wz = this.wizard();
+    const post = this.wizardPost();
+    const reply = this.templateReply().trim();
+    if (!wz || !post || !reply || this.isProceduralWizard(wz.engine)) return;
+
+    await this.runAction(`ai-draft:${post.id}`, async () => {
+      const updated = await firstValueFrom(this.api.submitScriptTemplate(post.id, wz.engine, reply, {
+        targetSeconds: this.postDurationSeconds(post.id),
+        saveAsDraft: true,
+      }));
+      this.syncUpdatedPostState(updated, true);
+      if (updated.attachedStoryRunId) {
+        this.wizard.update((cur) => (cur && cur.postId === post.id ? { ...cur, step: 'clips' } : cur));
+        await this.loadWizardStoryRun(updated.attachedStoryRunId, post.id);
+        this.status.showNotice('Draft saved! Attach your MP4 clips or pictures per scene, or close and add them later.');
+      } else {
+        this.closeWizardFor(post.id);
+      }
+      await this.loadOverview(true);
+    });
+  }
+
+  async submitTemplateAsProjectOnly(): Promise<void> {
+    const wz = this.wizard();
+    const post = this.wizardPost();
+    const reply = this.templateReply().trim();
+    if (!wz || !post || !reply || this.isProceduralWizard(wz.engine)) return;
+
+    await this.runAction(`ai-video:${post.id}`, async () => {
+      await firstValueFrom(this.api.submitScriptTemplate(post.id, wz.engine, reply, {
+        targetSeconds: this.postDurationSeconds(post.id),
+        createProjectOnly: true,
+      }));
+      this.status.showNotice('Script accepted! Creating your editable Project (voices, visuals & timeline without final render).');
+      this.closeWizardFor(post.id);
+      await this.loadOverview(true);
+    });
+  }
+
+  async buildDraftFromClipsStep(createProjectOnly: boolean): Promise<void> {
+    const wz = this.wizard();
+    const post = this.wizardPost();
+    if (!wz || !post) return;
+    const actionKey = createProjectOnly ? `draft-project:${post.id}` : `draft-build:${post.id}`;
+    await this.runAction(actionKey, async () => {
+      await firstValueFrom(this.api.buildStoryDraft(post.id, {
+        matchClipDuration: this.draftMatchClipDuration(),
+        keepClipAudio: this.draftKeepClipAudio(),
+        createProjectOnly,
+      }));
+      this.status.showNotice(
+        createProjectOnly
+          ? 'Building your editable Project from the draft & attached clips!'
+          : 'Building your full video from the draft & attached clips!'
+      );
+      this.closeWizardFor(post.id);
+      await this.loadOverview(true);
+    });
   }
 
   /** Closes the wizard only if it is still showing this post (the user may have hidden it and opened another). */

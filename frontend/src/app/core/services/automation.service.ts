@@ -436,6 +436,7 @@ export interface AutomationPost {
   attachedHandoffTitle?: string | null;
   attachedRenderJobId?: string | null;
   attachedStoryRunId?: string | null;
+  attachedProjectId?: string | null;
   attachedVideoSourceLabel?: string | null;
   thumbnailStorageKey?: string | null;
   thumbnailFrameAtSeconds?: number | null;
@@ -970,12 +971,17 @@ export class AutomationService {
     );
   }
 
-  /** Sends the outside AI's reply; the video continues from it on the server. */
+  /** Sends the outside AI's reply; either saves a Draft (with clips optional later) or continues to Project/Video. */
   submitScriptTemplate(
     postId: string,
     engine: AutomationVisualEngine,
     reply: string,
-    options: { targetSeconds?: number; subtitlePreset?: string | null } = {}
+    options: {
+      targetSeconds?: number;
+      subtitlePreset?: string | null;
+      saveAsDraft?: boolean;
+      createProjectOnly?: boolean;
+    } = {}
   ): Observable<AutomationPost> {
     return this.unwrap(
       this.http.post<ApiResponse<AutomationPost>>(
@@ -985,9 +991,28 @@ export class AutomationService {
           reply,
           targetSeconds: options.targetSeconds && options.targetSeconds > 0 ? options.targetSeconds : null,
           subtitlePreset: options.subtitlePreset || null,
+          saveAsDraft: !!options.saveAsDraft,
+          createProjectOnly: !!options.createProjectOnly,
         },
         // A 3D or Devotional Reel reply renders inside this request for minutes; the wizard shows that progress itself.
         { context: engine === 'Procedural3D' || engine === 'DevotionalImageReel' ? silentHttpContext() : undefined }
+      )
+    );
+  }
+
+  /** Builds a saved story draft into a full video or an editable project, applying any attached clips/pictures. */
+  buildStoryDraft(
+    postId: string,
+    body: { matchClipDuration?: boolean; keepClipAudio?: boolean; createProjectOnly?: boolean } = {}
+  ): Observable<AutomationPost> {
+    return this.unwrap(
+      this.http.post<ApiResponse<AutomationPost>>(
+        `${this.base}/queue/${encodeURIComponent(postId)}/build-story-draft`,
+        {
+          matchClipDuration: body.matchClipDuration ?? null,
+          keepClipAudio: body.keepClipAudio ?? null,
+          createProjectOnly: !!body.createProjectOnly,
+        }
       )
     );
   }

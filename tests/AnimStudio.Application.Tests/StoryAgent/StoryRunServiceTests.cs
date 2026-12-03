@@ -1552,4 +1552,51 @@ public sealed class StoryRunServiceTests
         Assert.Null(removed.VoiceApprovedAtUtc);
         Assert.All(StoryStageIds.Building, id => Assert.Equal(StoryStageStatus.Pending, removed.Stage(id).Status));
     }
+
+    [Fact]
+    public async Task Pasting_a_script_with_autoApprove_false_saves_a_draft_ready_for_clips_and_project_only_build()
+    {
+        var world = new World();
+        var run = await world.Seed(StoryRunStatus.AwaitingScript);
+        run.Options.AutoApprove = true;
+        run.Options.RenderWhenReady = true;
+        world.Runs.Seed(run);
+
+        var draft = await world.Service.SubmitScriptAsync(
+            User,
+            run.Id,
+            StorySamples.ReplyJson,
+            CancellationToken.None,
+            autoApprove: false,
+            renderWhenReady: false);
+
+        Assert.Equal(StoryRunStatus.ScriptReady, draft.Status);
+        Assert.False(draft.Options.AutoApprove);
+        Assert.False(draft.Options.RenderWhenReady);
+        Assert.Empty(world.Queue.Enqueued);
+
+        var clipBytes = FakeVideoBytes();
+        var withClip = await world.Service.AttachVideoAsync(User, draft.Id, 1, clipBytes, "01.mp4", CancellationToken.None);
+        Assert.Equal(StoryScene.AttachedClip, withClip.Script!.Scenes[0].VideoSource);
+        Assert.NotNull(withClip.Script.Scenes[0].VideoKey);
+
+        var built = await world.Service.BuildAsync(User, draft.Id,
+            new StoryBuildOptions { MatchClipDuration = true, KeepClipAudio = true, RenderWhenReady = false },
+            CancellationToken.None);
+
+        Assert.Equal(StoryRunStatus.Building, built.Status);
+        Assert.True(built.Options.MatchClipDuration);
+        Assert.True(built.Options.KeepClipAudio);
+        Assert.False(built.Options.RenderWhenReady);
+        Assert.Single(world.Queue.Enqueued);
+    }
+
+    private static byte[] FakeVideoBytes()
+    {
+        var bytes = new byte[32];
+        // ISO BMFF ftyp box header accepted by UploadValidator / IsMp4.
+        bytes[3] = 24;
+        System.Text.Encoding.ASCII.GetBytes("ftypisom").CopyTo(bytes, 4);
+        return bytes;
+    }
 }

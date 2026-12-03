@@ -32,7 +32,14 @@ public sealed record SubmitAutomationScriptTemplateRequest(
     AutomationVisualEngine Engine = AutomationVisualEngine.AiRealisticStory,
     string? Reply = null,
     [System.ComponentModel.DataAnnotations.Range(0, 3600)] int? TargetSeconds = null,
-    [System.ComponentModel.DataAnnotations.StringLength(32)] string? SubtitlePreset = null);
+    [System.ComponentModel.DataAnnotations.StringLength(32)] string? SubtitlePreset = null,
+    bool SaveAsDraft = false,
+    bool CreateProjectOnly = false);
+
+public sealed record BuildAutomationStoryDraftRequest(
+    bool? MatchClipDuration = null,
+    bool? KeepClipAudio = null,
+    bool CreateProjectOnly = false);
 
 public sealed record GenerateAnimatedAutomationVideoRequest(
     ProceduralSceneTheme Theme = ProceduralSceneTheme.Auto,
@@ -310,9 +317,9 @@ public sealed class AutomationController(
             await automation.GetScriptTemplateAsync(currentUser.UserId, id, engine, targetSeconds, ct)));
     }
 
-    /// <summary>Takes the outside AI's reply to the template and continues the video from it.</summary>
+    /// <summary>Takes the outside AI's reply to the template and saves it as a draft or continues the video from it.</summary>
     [HttpPost("queue/{id}/script-template")]
-    [RequestSizeLimit(128 * 1024)]
+    [RequestSizeLimit(1024 * 1024)]
     public async Task<ActionResult<ApiResponse<AutomationPost>>> SubmitScriptTemplate(
         string id,
         [FromBody] SubmitAutomationScriptTemplateRequest request,
@@ -321,7 +328,25 @@ public sealed class AutomationController(
         if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
         return Ok(ApiResponse<AutomationPost>.Ok(
             await automation.SubmitScriptTemplateAsync(currentUser.UserId, id, request.Engine, request.Reply, ct,
-                request.TargetSeconds, request.SubtitlePreset)));
+                request.TargetSeconds, request.SubtitlePreset, request.SaveAsDraft, request.CreateProjectOnly)));
+    }
+
+    /// <summary>Builds an editable studio project or renders a final MP4 from a drafted Story Agent script + attached clips.</summary>
+    [HttpPost("queue/{id}/build-story-draft")]
+    public async Task<ActionResult<ApiResponse<AutomationPost>>> BuildStoryDraft(
+        string id,
+        [FromBody] BuildAutomationStoryDraftRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
+        return Ok(ApiResponse<AutomationPost>.Ok(
+            await automation.BuildAttachedStoryDraftAsync(
+                currentUser.UserId,
+                id,
+                request?.MatchClipDuration,
+                request?.KeepClipAudio,
+                request?.CreateProjectOnly ?? false,
+                ct)));
     }
 
     [HttpPost("queue/{id}/generate-animated-video")]

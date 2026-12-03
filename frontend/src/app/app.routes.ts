@@ -140,6 +140,13 @@ export const routes: Routes = [
   },
 
   {
+    path: 'drop-studio',
+    title: 'Drop Clips Studio (Quick Video & Project Builder) - AnimStudio AI',
+    loadComponent: () =>
+      import('./features/clips/clip-drop-studio.component').then((m) => m.ClipDropStudioComponent),
+  },
+
+  {
     path: 'story-agent',
     title: 'Story Agent - AnimStudio AI',
     loadComponent: () =>
