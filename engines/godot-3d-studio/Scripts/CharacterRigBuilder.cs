@@ -2,6 +2,15 @@ using Godot;
 
 namespace AnimStudio.Godot3D;
 
+/// <summary>Where a character is in a sleep gag: lying asleep (also while sleep-talking), twitching at a wake-up attempt, or bolting upright.</summary>
+internal enum SleepState
+{
+    None = 0,
+    Asleep = 1,
+    Stirring = 2,
+    WakingUp = 3
+}
+
 internal sealed class ArticulatedCharacterRig
 {
     public string Name { get; }
@@ -9,6 +18,24 @@ internal sealed class ArticulatedCharacterRig
     public Node3D Root { get; }
     public Vector3 HomePos { get; set; }
     public float FacingYawRad { get; set; }
+
+    /// <summary>Whole-body size from the costume (a giant is about 1.4x), applied to the root node.</summary>
+    public float BodyScale { get; init; } = 1f;
+
+    /// <summary>Blocking set by the director each frame: offset from the home mark, walking/running, and where to face.</summary>
+    public Vector3 MarkOffset { get; set; }
+    public bool IsWalking { get; set; }
+    public bool IsRunning { get; set; }
+    public float? LookYawRad { get; set; }
+
+    /// <summary>World height of the head this frame, for the camera to aim at (lower while lying in bed).</summary>
+    public float FocusY { get; private set; } = 1.42f;
+
+    /// <summary>World position of the head this frame (bed position while lying), for close-ups.</summary>
+    public Vector3 FocusPos { get; private set; }
+
+    private Node3D? _bed;
+    private Label3D? _snoreLabel;
 
     private readonly Node3D _bodyPivot;
     private readonly Node3D _headPivot;
@@ -69,16 +96,34 @@ internal sealed class ArticulatedCharacterRig
         string? action,
         string? emotion,
         string? propKind,
-        float seedOffset)
+        float seedOffset,
+        SleepState sleep = SleepState.None,
+        bool showBed = false)
     {
         Root.Visible = visible;
+        if (showBed) EnsureBed();
+        if (_bed is not null) _bed.Visible = visible && showBed;
+        if (_snoreLabel is not null) _snoreLabel.Visible = false;
         if (!visible)
+        {
+            FocusPos = HomePos;
+            FocusY = 1.42f;
             return;
+        }
+
+        var t = (float)timeSeconds + seedOffset;
+        if (sleep != SleepState.None)
+        {
+            EnsureHeldProp(null);
+            ApplySleepPose(t, sleep, isSpeaking, mouthOpen01);
+            return;
+        }
 
         EnsureHeldProp(propKind);
 
-        var t = (float)timeSeconds + seedOffset;
-        var act = (action ?? string.Empty).Trim().ToLowerInvariant();
+        var act = IsWalking
+            ? (IsRunning ? "running" : "walking")
+            : (action ?? string.Empty).Trim().ToLowerInvariant();
         var emo = (emotion ?? string.Empty).Trim().ToLowerInvariant();
 
         // Natural breath & talking bounce
@@ -165,10 +210,13 @@ internal sealed class ArticulatedCharacterRig
             leftArmX = -0.45f - MathF.Cos(t * 4.4f) * 0.22f * g;
         }
 
-        // Apply root emphasis when speaking (subtle step forward + spotlight intensity)
-        var stepForward = isSpeaking ? 0.22f : 0f;
-        Root.Position = HomePos + new Vector3(0f, bodyBob, stepForward);
-        Root.Rotation = new Vector3(0f, FacingYawRad + yawTurn, 0f);
+        // Apply root emphasis when speaking (subtle step forward + spotlight intensity).
+        // Awake in a scene with their bed: stand in front of it rather than inside it.
+        var stepForward = (isSpeaking ? 0.22f : 0f) + (showBed ? 0.95f * BodyScale : 0f);
+        Root.Position = HomePos + MarkOffset + new Vector3(0f, bodyBob, IsWalking ? 0f : stepForward);
+        Root.Rotation = new Vector3(0f, (LookYawRad ?? FacingYawRad) + yawTurn, 0f);
+        FocusY = HomePos.Y + 1.29f * BodyScale;
+        FocusPos = Root.Position;
 
         _bodyPivot.Rotation = new Vector3(hipTiltX, 0f, hipTiltZ);
         _headPivot.Rotation = new Vector3(headNodX, headYawY, headTiltZ);
@@ -200,6 +248,132 @@ internal sealed class ArticulatedCharacterRig
 
         if (_speakerSpot is not null)
             _speakerSpot.LightEnergy = isSpeaking ? 3.2f : 0.8f;
+    }
+
+    /// <summary>
+    /// Lying on the bed on one side, face to camera, head toward the outer edge of the stage (asleep / stirring), or
+    /// sitting bolt upright on it with arms flung up (waking up). The bed itself sits at <see cref="HomePos"/>.
+    /// </summary>
+    private void ApplySleepPose(float t, SleepState sleep, bool isSpeaking, float mouthOpen01)
+    {
+        var headSide = HomePos.X < 0f ? -1f : 1f;
+        var breath = MathF.Sin(t * 1.5f) * 0.018f;
+
+        float bodyZ, legZ, lift, hipX;
+        var bodyX = 0f;
+        var leftArmX = -0.35f;
+        var rightArmX = -0.95f;
+        var leftArmZ = 0.12f;
+        var rightArmZ = -0.12f;
+        var headX = MathF.Sin(t * 0.8f) * 0.04f;
+        var lids = 1.0f;
+        var browY = 0f;
+
+        if (sleep == SleepState.WakingUp)
+        {
+            bodyZ = -headSide * 0.2f;
+            legZ = -headSide * (MathF.PI / 2f - 0.2f);
+            lift = -0.13f + MathF.Abs(MathF.Sin(t * 9f)) * 0.03f;
+            hipX = headSide * 0.35f;
+            leftArmX = -2.7f + MathF.Sin(t * 13f) * 0.18f;
+            rightArmX = -2.7f - MathF.Sin(t * 13f) * 0.18f;
+            leftArmZ = 0.45f;
+            rightArmZ = -0.45f;
+            headX = -0.12f;
+            lids = 0.05f;
+            browY = 0.04f;
+            FocusY = HomePos.Y + 1.55f * BodyScale;
+            FocusPos = HomePos + new Vector3(headSide * 0.55f, 1.55f, 0f) * BodyScale;
+        }
+        else
+        {
+            bodyZ = -headSide * MathF.PI / 2f;
+            legZ = 0f;
+            lift = 0.04f + breath;
+            hipX = -headSide * 0.285f;
+            if (sleep == SleepState.Stirring)
+            {
+                bodyX = MathF.Sin(t * 19f) * 0.07f;
+                rightArmX = -1.7f + MathF.Sin(t * 12f) * 0.55f;
+                headX += MathF.Sin(t * 15f) * 0.12f;
+            }
+            FocusY = HomePos.Y + 0.75f * BodyScale;
+            FocusPos = HomePos + new Vector3(headSide * 0.72f, 0.75f, 0f) * BodyScale;
+
+            if (sleep == SleepState.Asleep)
+            {
+                EnsureBed();
+                _snoreLabel!.Visible = true;
+                var rise = (t * 0.45f) % 1f;
+                _snoreLabel.Position = new Vector3(headSide * (0.75f + rise * 0.25f), 1.15f + rise * 0.55f, 0.15f);
+                _snoreLabel.Modulate = new Color(0.85f, 0.92f, 1f, 1f - rise * 0.8f);
+            }
+        }
+
+        Root.Position = HomePos + new Vector3(hipX, lift, 0f) * BodyScale;
+        Root.Rotation = Vector3.Zero;
+        _bodyPivot.Rotation = new Vector3(bodyX, 0f, bodyZ);
+        _headPivot.Rotation = new Vector3(headX, 0f, 0f);
+        _leftArm.Rotation = new Vector3(leftArmX, 0f, leftArmZ);
+        _rightArm.Rotation = new Vector3(rightArmX, 0f, rightArmZ);
+        _leftLeg.Rotation = new Vector3(0f, 0f, legZ);
+        _rightLeg.Rotation = new Vector3(0f, 0f, legZ);
+
+        // Sleep-talking moves the jaw with the voice; otherwise a slow snore.
+        var jaw = isSpeaking
+            ? Math.Clamp(mouthOpen01 * 0.9f + 0.06f, 0.05f, 0.6f)
+            : 0.06f + MathF.Max(0f, MathF.Sin(t * 1.5f)) * 0.12f;
+        _jawPivot.Rotation = new Vector3(jaw, 0f, 0f);
+        _leftLid.Scale = new Vector3(1f, lids, 1f);
+        _rightLid.Scale = new Vector3(1f, lids, 1f);
+        _leftBrow.Rotation = Vector3.Zero;
+        _rightBrow.Rotation = Vector3.Zero;
+        _leftBrow.Position = new Vector3(-0.095f, 0.115f + browY, 0.225f);
+        _rightBrow.Position = new Vector3(0.095f, 0.115f + browY, 0.225f);
+
+        if (_speakerSpot is not null)
+            _speakerSpot.LightEnergy = isSpeaking ? 3.2f : 1.4f;
+    }
+
+    /// <summary>A wooden cot with mattress, pillow, blanket and headboard, built once beside the rig (not inside it, so it never moves with the body).</summary>
+    private void EnsureBed()
+    {
+        if (_bed is not null) return;
+        var parent = Root.GetParent<Node3D>();
+        var headSide = HomePos.X < 0f ? -1f : 1f;
+        _bed = new Node3D { Name = $"Bed_{Name}", Position = HomePos, Scale = Vector3.One * BodyScale };
+        parent.AddChild(_bed);
+
+        var wood = SceneColorUtility.CreatePbrMaterial(new Color(0.46f, 0.27f, 0.13f), 0.6f);
+        foreach (var lx in new[] { -1.1f, 1.1f })
+            foreach (var lz in new[] { -0.42f, 0.42f })
+                SceneColorUtility.AddMesh(_bed, $"Leg_{lx}_{lz}", new BoxMesh { Size = new Vector3(0.1f, 0.3f, 0.1f) }, wood,
+                    new Vector3(lx, 0.15f, lz));
+        SceneColorUtility.AddMesh(_bed, "Frame", new BoxMesh { Size = new Vector3(2.4f, 0.12f, 1.0f) }, wood,
+            new Vector3(0f, 0.33f, 0f));
+        SceneColorUtility.AddMesh(_bed, "Mattress", new BoxMesh { Size = new Vector3(2.3f, 0.1f, 0.92f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.93f, 0.90f, 0.82f), 0.9f),
+            new Vector3(0f, 0.40f, 0f));
+        SceneColorUtility.AddMesh(_bed, "Headboard", new BoxMesh { Size = new Vector3(0.12f, 0.95f, 1.0f) }, wood,
+            new Vector3(headSide * 1.22f, 0.62f, 0f));
+        SceneColorUtility.AddMesh(_bed, "Pillow", new CapsuleMesh { Radius = 0.11f, Height = 0.7f },
+            SceneColorUtility.CreatePbrMaterial(Colors.White, 0.85f),
+            new Vector3(headSide * 0.82f, 0.5f, 0f), rotationDeg: new Vector3(90f, 0f, 0f), castShadow: false);
+        SceneColorUtility.AddMesh(_bed, "Blanket", new BoxMesh { Size = new Vector3(1.35f, 0.42f, 0.98f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.20f, 0.40f, 0.72f), 0.9f),
+            new Vector3(-headSide * 0.45f, 0.62f, 0f));
+
+        _snoreLabel = new Label3D
+        {
+            Name = "Snore",
+            Text = "Z z z",
+            FontSize = 72,
+            PixelSize = 0.006f,
+            OutlineSize = 14,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            Visible = false
+        };
+        _bed.AddChild(_snoreLabel);
     }
 
     private void EnsureHeldProp(string? propKind)
@@ -287,11 +461,26 @@ internal static class CharacterRigBuilder
         var darkTone = robeColor.Darkened(0.48f);
         var goldMat = SceneColorUtility.CreatePbrMaterial(new Color(0.96f, 0.76f, 0.24f), 0.24f, 0.88f,
             emission: new Color(0.96f, 0.72f, 0.16f), emissionEnergy: 0.45f);
-        var robeMat = SceneColorUtility.CreatePbrMaterial(robeColor, 0.56f, 0.08f);
+        var costume = CostumeBuilder.Resolve(spec, robeColor);
+        // Giants (rakshasas) get a deeper skin tone so they read as a different, larger being.
+        if (costume.Scale > 1.3f && !role.Equals("Divine", StringComparison.OrdinalIgnoreCase))
+            skinTone = new Color(0.62f, 0.42f, 0.30f);
+        var isWoman = costume.Saree || role.Equals("NobleWoman", StringComparison.OrdinalIgnoreCase);
+        var hasCrown = role.Equals("KingCrown", StringComparison.OrdinalIgnoreCase) || role.Equals("Divine", StringComparison.OrdinalIgnoreCase);
         var skinMat = SceneColorUtility.CreatePbrMaterial(skinTone, 0.46f, 0.02f);
         var darkMat = SceneColorUtility.CreatePbrMaterial(darkTone, 0.52f, 0.1f);
+        var garmentMat = SceneColorUtility.CreatePbrMaterial(costume.Garment, 0.56f, 0.08f);
+        // Bare-chested epic heroes and giants show skin above the dhoti; everyone else wears the garment.
+        var robeMat = costume.BareChest ? skinMat : garmentMat;
+        var legMat = costume.Dhoti ? skinMat
+            : costume.Kurta ? SceneColorUtility.CreatePbrMaterial(costume.LowerColor, 0.6f)
+            : costume.Saree ? garmentMat
+            : darkMat;
+        var pelvisMat = costume.Dhoti ? SceneColorUtility.CreatePbrMaterial(costume.LowerColor, 0.7f)
+            : costume.Kurta || costume.Saree ? garmentMat
+            : darkMat;
 
-        var root = new Node3D { Name = $"Char_{spec.Name}", Position = homePos };
+        var root = new Node3D { Name = $"Char_{spec.Name}", Position = homePos, Scale = Vector3.One * costume.Scale };
         parent.AddChild(root);
 
         var bodyPivot = new Node3D { Name = "BodyPivot", Position = new Vector3(0f, 0.68f, 0f) };
@@ -304,23 +493,30 @@ internal static class CharacterRigBuilder
         bodyPivot.AddChild(rightLeg);
 
         var legMesh = new CapsuleMesh { Radius = 0.095f, Height = 0.68f, RadialSegments = 12, Rings = 4 };
-        SceneColorUtility.AddMesh(leftLeg, "Mesh", legMesh, darkMat, new Vector3(0f, -0.34f, 0f));
-        SceneColorUtility.AddMesh(rightLeg, "Mesh", legMesh, darkMat, new Vector3(0f, -0.34f, 0f));
+        SceneColorUtility.AddMesh(leftLeg, "Mesh", legMesh, legMat, new Vector3(0f, -0.34f, 0f));
+        SceneColorUtility.AddMesh(rightLeg, "Mesh", legMesh, legMat, new Vector3(0f, -0.34f, 0f));
 
         // Stylized rounded torso, tapered waist & neck (smooth cartoon silhouette)
-        var torsoScale = role.Equals("ChildDevotee", StringComparison.OrdinalIgnoreCase) ? 0.82f : 1.0f;
+        var heightScale = role.Equals("ChildDevotee", StringComparison.OrdinalIgnoreCase) ? 0.82f : 1.0f;
+        var torsoScale = heightScale * costume.TorsoWidth;
         SceneColorUtility.AddMesh(bodyPivot, "Pelvis",
             new SphereMesh { Radius = 0.24f * torsoScale, Height = 0.28f, RadialSegments = 18, Rings = 8 },
-            darkMat, new Vector3(0f, 0.08f, 0f));
+            pelvisMat, new Vector3(0f, 0.08f, 0f));
         SceneColorUtility.AddMesh(bodyPivot, "Torso",
-            new CapsuleMesh { Radius = 0.27f * torsoScale, Height = 0.78f * torsoScale, RadialSegments = 18, Rings = 6 },
+            new CapsuleMesh { Radius = 0.27f * torsoScale, Height = MathF.Max(0.78f * heightScale, 0.54f * torsoScale + 0.01f), RadialSegments = 18, Rings = 6 },
             robeMat, new Vector3(0f, 0.44f, 0f));
+        if (costume.BigBelly)
+            SceneColorUtility.AddMesh(bodyPivot, "Belly",
+                new SphereMesh { Radius = 0.3f, Height = 0.56f, RadialSegments = 18, Rings = 10 },
+                robeMat, new Vector3(0f, 0.3f, 0.1f));
+        CostumeBuilder.DressLowerBody(bodyPivot, costume, torsoScale);
         SceneColorUtility.AddMesh(bodyPivot, "Neck",
             new CylinderMesh { TopRadius = 0.095f, BottomRadius = 0.11f, Height = 0.20f, RadialSegments = 14 },
             skinMat, new Vector3(0f, 0.84f, 0f));
         SceneColorUtility.AddMesh(bodyPivot, "CollarSash",
             new TorusMesh { InnerRadius = 0.17f * torsoScale, OuterRadius = 0.23f * torsoScale, Rings = 24, RingSegments = 10 },
-            goldMat, new Vector3(0f, 0.75f, 0f), new Vector3(12f, 0f, 0f));
+            costume.Jewellery || costume.BareChest ? goldMat : SceneColorUtility.CreatePbrMaterial(costume.Garment.Darkened(0.3f), 0.6f),
+            new Vector3(0f, 0.75f, 0f), new Vector3(12f, 0f, 0f));
 
         // Arms
         var leftArm = new Node3D { Name = "LeftArm", Position = new Vector3(-0.34f, 0.70f, 0f) };
@@ -334,6 +530,8 @@ internal static class CharacterRigBuilder
         var handMesh = new SphereMesh { Radius = 0.072f, Height = 0.14f };
         SceneColorUtility.AddMesh(leftArm, "Hand", handMesh, skinMat, new Vector3(0f, -0.52f, 0f));
         SceneColorUtility.AddMesh(rightArm, "Hand", handMesh, skinMat, new Vector3(0f, -0.52f, 0f));
+
+        CostumeBuilder.DressUpperBody(bodyPivot, leftArm, rightArm, costume, torsoScale);
 
         var rightPropSocket = new Node3D { Name = "RightPropSocket", Position = new Vector3(0f, -0.52f, 0.02f) };
         rightArm.AddChild(rightPropSocket);
@@ -435,6 +633,8 @@ internal static class CharacterRigBuilder
                 hairMat, new Vector3(0f, 0.135f, -0.015f));
         }
 
+        CostumeBuilder.DressHead(headPivot, costume, isWoman, hasCrown);
+
         var spot = new SpotLight3D
         {
             Name = $"Spot_{spec.Name}",
@@ -466,7 +666,8 @@ internal static class CharacterRigBuilder
             spot)
         {
             HomePos = homePos,
-            FacingYawRad = Mathf.DegToRad(facingYawDeg)
+            FacingYawRad = Mathf.DegToRad(facingYawDeg),
+            BodyScale = costume.Scale
         };
     }
 }

@@ -36,8 +36,11 @@ internal sealed class DirectorCameraController
         bool hasCharacters,
         Vector3 leftCharPos,
         Vector3 rightCharPos,
-        JobMemeCue? activeMeme)
+        JobMemeCue? activeMeme,
+        float speakerFocusY = 1.42f)
     {
+        // Shots below were tuned for a standing head at 1.42; a lying or sitting speaker shifts them.
+        var focusShift = speakerFocusY - 1.42f;
         var wideZ = _isVertical ? 7.85f : 5.45f;
         var closeZ = _isVertical ? 5.55f : 4.05f;
 
@@ -70,9 +73,10 @@ internal sealed class DirectorCameraController
                 var dirSign = isRight ? 1f : -1f;
                 var tight = shot.Contains("close") || string.Equals(activeTurn.Emotion, "angry", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(activeTurn.Emotion, "shocked", StringComparison.OrdinalIgnoreCase);
-                var zDist = tight ? closeZ - 0.55f : closeZ;
-                targetPos = new Vector3(speakerPos.X * 0.52f - dirSign * 0.32f, tight ? 1.56f : 1.66f, zDist);
-                targetLook = new Vector3(speakerPos.X * 0.86f, 1.42f, speakerPos.Z);
+                // Taller speakers (a giant's head is ~0.5 m higher) need the camera further back to stay in frame.
+                var zDist = (tight ? closeZ - 0.55f : closeZ) + MathF.Max(0f, focusShift) * 2.2f;
+                targetPos = new Vector3(speakerPos.X * 0.52f - dirSign * 0.32f, (tight ? 1.56f : 1.66f) + focusShift * 0.8f, zDist);
+                targetLook = new Vector3(speakerPos.X * 0.86f, 1.42f + focusShift, speakerPos.Z);
                 targetFov = tight ? 35f : (_isVertical ? 40f : 37f);
             }
         }

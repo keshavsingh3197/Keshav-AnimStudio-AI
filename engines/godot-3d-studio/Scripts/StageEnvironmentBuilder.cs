@@ -17,6 +17,14 @@ internal sealed class StageEnvironmentBuilder
     private string _activeSetting = string.Empty;
     private string _activeTimeOfDay = "day";
     private Node3D? _settingGroup;
+    private Node3D? _heroGroup;
+    private MeshInstance3D? _stageGlowRim;
+    private MeshInstance3D? _stageDais;
+    private Color _skyTop;
+    private Color _skyHorizon;
+    private Color _groundHorizon;
+    private Color _fogLight;
+    private float _volumetricFog;
 
     public StageEnvironmentBuilder(Node3D root)
     {
@@ -130,6 +138,12 @@ internal sealed class StageEnvironmentBuilder
             VolumetricFogAlbedo = secondary.Lerp(Colors.White, 0.45f)
         };
 
+        _skyTop = skyMat.SkyTopColor;
+        _skyHorizon = skyMat.SkyHorizonColor;
+        _groundHorizon = skyMat.GroundHorizonColor;
+        _fogLight = env.FogLightColor;
+        _volumetricFog = env.VolumetricFogDensity;
+
         _worldEnv = new WorldEnvironment { Name = "WorldEnvironment", Environment = env };
         _root.AddChild(_worldEnv);
 
@@ -168,14 +182,14 @@ internal sealed class StageEnvironmentBuilder
             new Vector3(0f, -0.18f, 0f));
 
         // Glowing ceremonial/stage ring platform under characters
-        SceneColorUtility.AddMesh(
+        _stageDais = SceneColorUtility.AddMesh(
             _root,
             "StageDais",
             new CylinderMesh { TopRadius = 3.25f, BottomRadius = 3.55f, Height = 0.18f, RadialSegments = 48 },
             SceneColorUtility.CreatePbrMaterial(floorColor.Lightened(0.15f), roughness: 0.35f, metallic: 0.3f),
             new Vector3(0f, 0.04f, 0f));
 
-        SceneColorUtility.AddMesh(
+        _stageGlowRim = SceneColorUtility.AddMesh(
             _root,
             "StageGlowRim",
             new TorusMesh { InnerRadius = 3.16f, OuterRadius = 3.28f, Rings = 48, RingSegments = 16 },
@@ -187,6 +201,10 @@ internal sealed class StageEnvironmentBuilder
     {
         var primary = SceneColorUtility.ParseHex(job.Palette.PrimaryHex, new Color(0.92f, 0.35f, 0.05f));
         var secondary = SceneColorUtility.ParseHex(job.Palette.SecondaryHex, new Color(0.96f, 0.62f, 0.04f));
+
+        // Everything here belongs to the show stage and is hidden while a dedicated set is up.
+        _heroGroup = new Node3D { Name = "HeroCenterpiece" };
+        _root.AddChild(_heroGroup);
 
         // Subtle atmospheric particle stars/embers behind actors
         var rng = new Random(job.Seed ^ 7919);
@@ -203,18 +221,18 @@ internal sealed class StageEnvironmentBuilder
                 (float)(rng.NextDouble() * 8.4 - 4.2),
                 (float)(0.6 + rng.NextDouble() * 3.8),
                 (float)(-0.8 - rng.NextDouble() * 4.5));
-            var orb = SceneColorUtility.AddMesh(_root, $"AmbientOrb_{i}", emberMesh, particleMat, pos, castShadow: false);
+            var orb = SceneColorUtility.AddMesh(_heroGroup, $"AmbientOrb_{i}", emberMesh, particleMat, pos, castShadow: false);
             _floaters.Add((orb, pos, 0.8f + (float)rng.NextDouble() * 1.4f, 0.18f + (float)rng.NextDouble() * 0.22f));
         }
 
         // Background architectural arch + rotating emblem
         var pillarMat = SceneColorUtility.CreatePbrMaterial(primary.Darkened(0.55f), roughness: 0.52f, metallic: 0.35f);
         var pillarMesh = new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.22f, Height = 4.6f, RadialSegments = 16 };
-        SceneColorUtility.AddMesh(_root, "LeftPillar", pillarMesh, pillarMat, new Vector3(-2.65f, 2.3f, -2.5f));
-        SceneColorUtility.AddMesh(_root, "RightPillar", pillarMesh, pillarMat, new Vector3(2.65f, 2.3f, -2.5f));
+        SceneColorUtility.AddMesh(_heroGroup, "LeftPillar", pillarMesh, pillarMat, new Vector3(-2.65f, 2.3f, -2.5f));
+        SceneColorUtility.AddMesh(_heroGroup, "RightPillar", pillarMesh, pillarMat, new Vector3(2.65f, 2.3f, -2.5f));
 
         var spinnerRoot = new Node3D { Name = "HeroMandalaPivot", Position = new Vector3(0f, 2.55f, -3.1f) };
-        _root.AddChild(spinnerRoot);
+        _heroGroup.AddChild(spinnerRoot);
         var goldRing = SceneColorUtility.CreatePbrMaterial(secondary, roughness: 0.22f, metallic: 0.85f, emission: secondary, emissionEnergy: 1.5f);
         SceneColorUtility.AddMesh(spinnerRoot, "OuterHalo",
             new TorusMesh { InnerRadius = 1.45f, OuterRadius = 1.56f, Rings = 40, RingSegments = 14 },
@@ -272,10 +290,19 @@ internal sealed class StageEnvironmentBuilder
 
         if (_worldEnv?.Environment is { } env && env.Sky?.SkyMaterial is ProceduralSkyMaterial psm)
         {
+            // Start every scene from the stage's own sky so a night scene does not leak into the next day scene.
+            psm.SkyTopColor = _skyTop;
+            psm.SkyHorizonColor = _skyHorizon;
+            psm.GroundHorizonColor = _groundHorizon;
+            env.FogLightColor = _fogLight;
+            env.VolumetricFogDensity = _volumetricFog;
+
             if (isNight)
             {
                 psm.SkyTopColor = new Color(0.03f, 0.04f, 0.12f);
                 psm.SkyHorizonColor = new Color(0.09f, 0.12f, 0.26f);
+                psm.GroundHorizonColor = new Color(0.06f, 0.07f, 0.14f);
+                env.FogLightColor = new Color(0.20f, 0.24f, 0.45f);
                 env.VolumetricFogDensity = 0.016f;
             }
             else if (isSunset || setting.Contains("Temple", StringComparison.OrdinalIgnoreCase) || setting.Contains("Vedic", StringComparison.OrdinalIgnoreCase))
@@ -285,6 +312,12 @@ internal sealed class StageEnvironmentBuilder
                 env.VolumetricFogDensity = 0.014f;
             }
         }
+
+        var hasSet = StageSetDressing.TryBuild(_settingGroup, setting, isNight, isSunset, _flickerLights);
+        if (_heroGroup is not null) _heroGroup.Visible = !hasSet;
+        if (_stageGlowRim is not null) _stageGlowRim.Visible = !hasSet;
+        if (_stageDais is not null) _stageDais.Visible = !hasSet;
+        if (hasSet) return;
 
         var lower = setting.ToLowerInvariant();
         if (lower.Contains("chai") || lower.Contains("comedy") || lower.Contains("sweet"))

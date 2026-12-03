@@ -62,6 +62,9 @@ public sealed class JobCharacter
     public string? RobeHex { get; set; }
     public bool? HasGlasses { get; set; }
     public string? VoiceId { get; set; }
+
+    /// <summary>Free-text look from the script's [CAST] line, e.g. "giant, big belly, green dhoti".</summary>
+    public string? Look { get; set; }
 }
 
 public sealed class JobTurn

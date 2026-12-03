@@ -130,11 +130,16 @@ public partial class StudioDirector : Node3D
 
             if (_job.SupportingCast is { Count: > 0 })
             {
-                for (var i = 0; i < Math.Min(3, _job.SupportingCast.Count); i++)
+                // Up to five supporting characters (the script parser's limit), spread across a back row; with more
+                // than three, every other one stands a step further back so nobody fully hides a neighbour.
+                var count = Math.Min(5, _job.SupportingCast.Count);
+                var spacing = isVertical ? (count > 3 ? 0.78f : 1.05f) : (count > 3 ? 1.1f : 1.35f);
+                for (var i = 0; i < count; i++)
                 {
                     var sup = _job.SupportingCast[i];
-                    var sx = (i - 1) * (isVertical ? 1.05f : 1.35f);
-                    var rig = CharacterRigBuilder.Build(_sceneRoot!, sup, rightColor.Lerp(leftColor, 0.5f), new Vector3(sx, 0.13f, -0.95f), sx >= 0 ? -10f : 10f);
+                    var sx = (i - (count - 1) / 2f) * spacing;
+                    var sz = count > 3 && i % 2 == 1 ? -1.55f : -0.95f;
+                    var rig = CharacterRigBuilder.Build(_sceneRoot!, sup, rightColor.Lerp(leftColor, 0.5f), new Vector3(sx, 0.13f, sz), sx >= 0 ? -10f : 10f);
                     _rigs.Add(rig);
                 }
             }
@@ -222,12 +227,44 @@ public partial class StudioDirector : Node3D
 
         _stage?.Update(timeSeconds, activeTurn, activeScene, _job);
 
+        // Blocking first, so listeners can turn toward where the speaker actually stands this frame.
+        // Beds in this scene (a sleeper's cot): nobody else may stand inside one.
+        var beds = _rigs
+            .Where(r => ResolveSleep(r.Name, timeSeconds, activeScene, activeTurn, false).ShowBed)
+            .Select(r => (Center: r.HomePos.X, Half: 1.25f * r.BodyScale))
+            .ToList();
+        var displaced = 0;
+        foreach (var rig in _rigs)
+        {
+            var avoid = AvoidBeds(rig, beds, displaced);
+            if (avoid != Vector3.Zero) displaced++;
+            ApplyBlocking(rig, timeSeconds, activeScene, avoid);
+        }
+        var speakerNow = activeTurn is null ? null : _rigs.FirstOrDefault(r =>
+            string.Equals(r.Name, activeTurn.SpeakerName, StringComparison.OrdinalIgnoreCase));
+
         for (var i = 0; i < _rigs.Count; i++)
         {
             var rig = _rigs[i];
+            if (!rig.IsWalking)
+            {
+                rig.LookYawRad = null;
+                if (speakerNow is not null && speakerNow != rig)
+                {
+                    var me = rig.HomePos + rig.MarkOffset;
+                    var them = speakerNow.HomePos + speakerNow.MarkOffset;
+                    // Turn most of the way toward the speaker but keep the face readable to camera.
+                    var yaw = MathF.Atan2(them.X - me.X, MathF.Max(0.6f, them.Z - me.Z + 1.2f));
+                    rig.LookYawRad = Math.Clamp(yaw, -1.05f, 1.05f);
+                }
+            }
             var isVisible = true;
+            // Only the people in this scene are on set; the rest are somewhere else in the story.
+            if (activeScene?.ActiveCharacters is { Count: > 0 } present
+                && !present.Contains(rig.Name, StringComparer.OrdinalIgnoreCase))
+                isVisible = false;
             if (activeScene?.CharacterEntryAt is { Count: > 0 } entryAt && entryAt.TryGetValue(rig.Name, out var enterSec))
-                isVisible = timeSeconds >= enterSec - 0.05;
+                isVisible = isVisible && timeSeconds >= enterSec - 0.05;
 
             var isSpeaking = activeTurn is not null
                 && !string.IsNullOrWhiteSpace(activeTurn.SpeakerName)
@@ -236,6 +273,7 @@ public partial class StudioDirector : Node3D
             var action = isSpeaking ? activeTurn?.Action : activeTurn?.ListenerAction;
             var emotion = isSpeaking ? activeTurn?.Emotion : activeTurn?.ListenerEmotion;
             var prop = isSpeaking ? activeTurn?.SpeakerProp : activeTurn?.ListenerProp;
+            var (sleep, showBed) = ResolveSleep(rig.Name, timeSeconds, activeScene, activeTurn, isSpeaking);
 
             rig.UpdatePose(
                 timeSeconds,
@@ -245,11 +283,143 @@ public partial class StudioDirector : Node3D
                 action,
                 emotion,
                 prop,
-                seedOffset: i * 1.7f);
+                seedOffset: i * 1.7f,
+                sleep: sleep,
+                showBed: showBed);
         }
 
-        var leftPos = _rigs.Count > 0 ? _rigs[0].HomePos : new Vector3(-1.2f, 0f, 0f);
-        var rightPos = _rigs.Count > 1 ? _rigs[1].HomePos : new Vector3(1.2f, 0f, 0f);
-        _directorCam?.Update(timeSeconds, Math.Max(1.0, _job.DurationSeconds), activeTurn, _job.HasCharacters, leftPos, rightPos, activeMeme);
+        var leftPos = _rigs.Count > 0 ? _rigs[0].FocusPos : new Vector3(-1.2f, 0f, 0f);
+        var rightPos = _rigs.Count > 1 ? _rigs[1].FocusPos : new Vector3(1.2f, 0f, 0f);
+        var focusY = 1.42f;
+        // A supporting speaker uses a main slot's name in the turn; frame the person actually talking.
+        var speakerRig = activeTurn is null ? null : _rigs.FirstOrDefault(r =>
+            string.Equals(r.Name, activeTurn.SpeakerName, StringComparison.OrdinalIgnoreCase));
+        if (speakerRig is not null && activeTurn is not null)
+        {
+            focusY = speakerRig.FocusY;
+            if (string.Equals(activeTurn.Slot, "Right", StringComparison.OrdinalIgnoreCase)) rightPos = speakerRig.FocusPos;
+            else leftPos = speakerRig.FocusPos;
+        }
+        _directorCam?.Update(timeSeconds, Math.Max(1.0, _job.DurationSeconds), activeTurn, _job.HasCharacters, leftPos, rightPos, activeMeme, focusY);
+    }
+
+    /// <summary>
+    /// Where a character stands this frame, worked out from the script alone (so any chunk of frames renders the same):
+    /// someone who first appears mid-scene walks in from the nearer side of the set, and a <c>walking</c> or
+    /// <c>running</c> line moves them toward the middle (or back to their own mark, on the next such line).
+    /// </summary>
+    private void ApplyBlocking(ArticulatedCharacterRig rig, double t, JobSceneRun? scene, Vector3 baseOffset)
+    {
+        rig.MarkOffset = baseOffset;
+        rig.IsWalking = false;
+        rig.IsRunning = false;
+        if (scene is null || _job.Turns is not { Count: > 0 } turns) return;
+
+        var home = rig.HomePos + baseOffset;
+        var side = home.X < 0f ? -1f : home.X > 0f ? 1f : (rig.Name.Length % 2 == 0 ? 1f : -1f);
+        var mark = baseOffset;
+
+        // Walk-on entrance.
+        if (scene.CharacterEntryAt is { Count: > 0 } entry && entry.TryGetValue(rig.Name, out var enterAt)
+            && enterAt > scene.StartSeconds + 0.05)
+        {
+            const double walkIn = 1.5;
+            var p = (float)Math.Clamp((t - enterAt) / walkIn, 0, 1);
+            if (p < 1f)
+            {
+                var offstage = new Vector3(side * 5.2f - rig.HomePos.X, 0f, 0.6f);
+                rig.MarkOffset = offstage.Lerp(baseOffset, SmoothStep(p));
+                rig.IsWalking = true;
+                rig.LookYawRad = -side * 1.35f;
+                return;
+            }
+        }
+
+        var own = turns
+            .Where(x => !x.IsTitleHook
+                && string.Equals(x.SpeakerName, rig.Name, StringComparison.OrdinalIgnoreCase)
+                && x.StartSeconds >= scene.StartSeconds - 0.02 && x.StartSeconds < scene.EndSeconds
+                && x.StartSeconds <= t)
+            .OrderBy(x => x.StartSeconds);
+        foreach (var turn in own)
+        {
+            var running = string.Equals(turn.Action, "running", StringComparison.OrdinalIgnoreCase);
+            var walking = running || string.Equals(turn.Action, "walking", StringComparison.OrdinalIgnoreCase);
+            if (!walking) continue;
+
+            var target = mark == baseOffset
+                ? baseOffset + new Vector3(-home.X * 0.62f, 0f, 0.55f - rig.HomePos.Z * 0.5f)
+                : baseOffset;
+            var dur = Math.Min(running ? 0.9 : 1.6, Math.Max(0.4, turn.EndSeconds - turn.StartSeconds));
+            var p = (float)Math.Clamp((t - turn.StartSeconds) / dur, 0, 1);
+            if (p < 1f)
+            {
+                rig.MarkOffset = mark.Lerp(target, SmoothStep(p));
+                rig.IsWalking = true;
+                rig.IsRunning = running;
+                var dx = target.X - mark.X;
+                rig.LookYawRad = MathF.Abs(dx) > 0.05f ? MathF.Sign(dx) * 1.2f : 0f;
+                return;
+            }
+            mark = target;
+        }
+        rig.MarkOffset = mark;
+    }
+
+    /// <summary>A sideways (and forward) shift that takes a standing character out of any bed's footprint.</summary>
+    private static Vector3 AvoidBeds(ArticulatedCharacterRig rig, List<(float Center, float Half)> beds, int alreadyMoved)
+    {
+        foreach (var (center, half) in beds)
+        {
+            if (Math.Abs(rig.HomePos.X - center) < 0.01f && rig.HomePos.Z > 0f) continue; // the sleeper themself
+            var gap = rig.HomePos.X - center;
+            if (MathF.Abs(gap) >= half + 0.35f) continue;
+            // Step to the open side of the bed (toward stage centre) and a little downstage.
+            var dir = center < 0f ? 1f : -1f;
+            // Each displaced person gets their own spot further along, alternating depth so nobody hides another.
+            var targetX = center + dir * (half + 0.55f + alreadyMoved * 0.95f);
+            return new Vector3(targetX - rig.HomePos.X, 0f, alreadyMoved % 2 == 0 ? 0.7f : 0.1f);
+        }
+        return Vector3.Zero;
+    }
+
+    private static float SmoothStep(float p) => p * p * (3f - 2f * p);
+
+    /// <summary>
+    /// Sleep gag state from the script alone (so any chunk of frames renders the same): a character is asleep from
+    /// their last <c>sleeping</c> line in this scene (or from the scene start, when their first line here is one)
+    /// until they speak a line that is not one. Loud lines from others make the sleeper twitch, not wake.
+    /// </summary>
+    private (SleepState State, bool ShowBed) ResolveSleep(string name, double t, JobSceneRun? scene, JobTurn? activeTurn, bool isSpeaking)
+    {
+        if (_job.Turns is not { Count: > 0 } turns) return (SleepState.None, false);
+        var from = scene?.StartSeconds ?? 0;
+        var to = scene?.EndSeconds ?? double.MaxValue;
+        var own = turns
+            .Where(x => !x.IsTitleHook
+                && string.Equals(x.SpeakerName, name, StringComparison.OrdinalIgnoreCase)
+                && x.StartSeconds >= from - 0.02 && x.StartSeconds < to)
+            .OrderBy(x => x.StartSeconds)
+            .ToList();
+        static bool IsSleep(JobTurn x) => string.Equals(x.Action, "sleeping", StringComparison.OrdinalIgnoreCase);
+        static bool IsWake(JobTurn x) => string.Equals(x.Action, "wakingUp", StringComparison.OrdinalIgnoreCase);
+
+        var showBed = own.Any(IsSleep);
+        if (!showBed) return (SleepState.None, false);
+
+        var last = own.LastOrDefault(x => x.StartSeconds <= t + 0.001);
+        if (last is null)
+            return (IsSleep(own[0]) ? SleepState.Asleep : SleepState.None, true);
+        if (IsWake(last) && isSpeaking)
+            return (SleepState.WakingUp, true);
+        if (!IsSleep(last))
+            return (SleepState.None, true);
+        if (isSpeaking)
+            return (SleepState.Asleep, true);
+
+        var disturbed = activeTurn is not null
+            && (activeTurn.ListenerAction is "wakingUp" or "shockedFall" or "hitReact"
+                || activeTurn.Emotion is "angry" or "surprised");
+        return (disturbed ? SleepState.Stirring : SleepState.Asleep, true);
     }
 }
