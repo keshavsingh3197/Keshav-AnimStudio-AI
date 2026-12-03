@@ -373,6 +373,180 @@ public sealed class AnimateController(
         EnableDynamicCamera = request?.EnableDynamicCamera ?? true
     };
 
+    [HttpGet("device-and-models")]
+    public async Task<ActionResult<ApiResponse<DeviceAndModelsResponse>>> DeviceAndModels(
+        [FromServices] IAnimatedMediaLabService lab,
+        [FromQuery] bool refresh = false,
+        CancellationToken ct = default)
+    {
+        var snapshot = await lab.ProbeDeviceAndModelsAsync(refresh, ct);
+        return Ok(ApiResponse<DeviceAndModelsResponse>.Ok(new DeviceAndModelsResponse(snapshot.Device, snapshot.Models)));
+    }
+
+    private const long MaxVideoLabBytes = 150L * 1024 * 1024;
+
+    [HttpPost("video-to-animated")]
+    [RequestSizeLimit(MaxVideoLabBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxVideoLabBytes)]
+    public async Task<IActionResult> ConvertVideoToAnimated(
+        [FromServices] IAnimatedMediaLabService lab,
+        IFormFile? file,
+        [FromForm] string? modelId = null,
+        [FromForm] int maxSeconds = 12,
+        [FromForm] string? resolution = "720p",
+        [FromForm] double intensity = 0.7,
+        [FromForm] bool includeAudio = true,
+        [FromForm] string? prompt = null,
+        [FromForm] bool preferHardwareEncoder = false,
+        CancellationToken ct = default)
+    {
+        if (file is null || file.Length == 0)
+            return Fail(StatusCodes.Status400BadRequest, "missing-video", "Upload an MP4, MOV, WebM, or MKV video first.");
+        if (file.Length > MaxVideoLabBytes)
+            return Fail(StatusCodes.Status400BadRequest, "video-too-large", "Videos up to 150 MB are supported.");
+
+        var clampedSeconds = Math.Clamp(maxSeconds, 2, 45);
+        var (allowed, reason) = access.CheckRenderQuota(currentUser, clampedSeconds);
+        if (!allowed)
+            return Fail(StatusCodes.Status403Forbidden, "render-not-allowed", reason ?? "Rendering isn't allowed.");
+
+        var bytes = await ReadFormBytesAsync(file, (int)MaxVideoLabBytes, ct);
+        var ext = SniffVideoExtension(bytes, file.FileName);
+        if (ext is null)
+            return Fail(StatusCodes.Status400BadRequest, "unsupported-video", "Please upload a valid MP4, MOV, WebM, or MKV video file.");
+
+        if (!await RenderSlots.WaitAsync(TimeSpan.FromSeconds(45), ct))
+            return Fail(StatusCodes.Status429TooManyRequests, "animate-busy", "Other animations are rendering right now. Try again in a moment.");
+
+        try
+        {
+            var req = new VideoToAnimatedRequest(
+                VideoBytes: bytes,
+                Extension: ext,
+                ModelId: string.IsNullOrWhiteSpace(modelId) ? "ffmpeg-cel-anime" : modelId.Trim(),
+                MaxSeconds: clampedSeconds,
+                Resolution: string.IsNullOrWhiteSpace(resolution) ? "720p" : resolution.Trim(),
+                Intensity: Math.Clamp(intensity, 0.1, 1.0),
+                IncludeAudio: includeAudio,
+                Prompt: string.IsNullOrWhiteSpace(prompt) ? null : prompt.Trim(),
+                PreferHardwareEncoder: preferHardwareEncoder);
+
+            var result = await lab.ConvertVideoToAnimatedAsync(req, new AiCallContext(null, currentUser.UserId), ct);
+            WriteTelemetryHeaders(result);
+            return File(result.Mp4Bytes, "video/mp4", $"animated-{result.ModelId}.mp4");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Fail(StatusCodes.Status422UnprocessableEntity, "conversion-failed", ex.Message);
+        }
+        finally
+        {
+            RenderSlots.Release();
+        }
+    }
+
+    [HttpPost("image-to-animated")]
+    [RequestSizeLimit(25L * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 25L * 1024 * 1024)]
+    public async Task<IActionResult> ConvertImageToAnimated(
+        [FromServices] IAnimatedMediaLabService lab,
+        IFormFile? file,
+        [FromForm] string? modelId = null,
+        [FromForm] string? prompt = null,
+        [FromForm] string? motion = "zoom-in",
+        [FromForm] double intensity = 0.2,
+        [FromForm] int durationSeconds = 6,
+        [FromForm] string? format = "landscape",
+        [FromForm] int keyframeCount = 2,
+        [FromForm] bool preferHardwareEncoder = false,
+        CancellationToken ct = default)
+    {
+        if (file is null || file.Length == 0)
+            return Fail(StatusCodes.Status400BadRequest, "missing-image", "Upload a PNG, JPEG, or WebP picture first.");
+        if (file.Length > ImageAnimation.MaxImageBytes)
+            return Fail(StatusCodes.Status400BadRequest, "image-too-large", $"Pictures up to {ImageAnimation.MaxImageBytes / (1024 * 1024)} MB are supported.");
+
+        var clampedSeconds = Math.Clamp(durationSeconds, 2, 20);
+        var (allowed, reason) = access.CheckRenderQuota(currentUser, clampedSeconds);
+        if (!allowed)
+            return Fail(StatusCodes.Status403Forbidden, "render-not-allowed", reason ?? "Rendering isn't allowed.");
+
+        var bytes = await ReadFormBytesAsync(file, (int)ImageAnimation.MaxImageBytes, ct);
+        var mime = AnimStudio.Application.Ai.AiImageValidator.Sniff(bytes);
+        if (mime is null)
+            return Fail(StatusCodes.Status400BadRequest, "unsupported-image", "Please upload a valid PNG, JPEG, or WebP picture.");
+
+        var ext = mime switch
+        {
+            AnimStudio.Application.Ai.AiImageValidator.Jpeg => ".jpg",
+            AnimStudio.Application.Ai.AiImageValidator.WebP => ".webp",
+            _ => ".png",
+        };
+
+        if (!await RenderSlots.WaitAsync(TimeSpan.FromSeconds(45), ct))
+            return Fail(StatusCodes.Status429TooManyRequests, "animate-busy", "Other animations are rendering right now. Try again in a moment.");
+
+        try
+        {
+            var req = new ImageToAnimatedRequest(
+                ImageBytes: bytes,
+                Extension: ext,
+                ModelId: string.IsNullOrWhiteSpace(modelId) ? "ffmpeg-anime-motion" : modelId.Trim(),
+                Prompt: string.IsNullOrWhiteSpace(prompt) ? null : prompt.Trim(),
+                Motion: string.IsNullOrWhiteSpace(motion) ? "zoom-in" : motion.Trim(),
+                Intensity: Math.Clamp(intensity, 0.05, 1.0),
+                DurationSeconds: clampedSeconds,
+                Format: string.IsNullOrWhiteSpace(format) ? "landscape" : format.Trim(),
+                KeyframeCount: Math.Clamp(keyframeCount, 2, 3),
+                PreferHardwareEncoder: preferHardwareEncoder);
+
+            var result = await lab.ConvertImageToAnimatedAsync(req, new AiCallContext(null, currentUser.UserId), ct);
+            WriteTelemetryHeaders(result);
+            return File(result.Mp4Bytes, "video/mp4", $"animated-{result.ModelId}.mp4");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Fail(StatusCodes.Status422UnprocessableEntity, "conversion-failed", ex.Message);
+        }
+        finally
+        {
+            RenderSlots.Release();
+        }
+    }
+
+    private void WriteTelemetryHeaders(AnimatedConversionResult result)
+    {
+        Response.Headers["X-Model-Id"] = result.ModelId;
+        Response.Headers["X-Model-Name"] = result.ModelName;
+        Response.Headers["X-Device-Used"] = result.DeviceUsed;
+        Response.Headers["X-Encoder"] = result.EncoderUsed;
+        Response.Headers["X-Elapsed-Ms"] = result.ElapsedMs.ToString();
+        Response.Headers["X-Frames-Generated"] = result.FramesGenerated.ToString();
+        Response.Headers["X-Video-Duration"] = result.DurationSeconds.ToString("0.0");
+        if (result.Notes.Count > 0)
+            Response.Headers["X-Conversion-Notes"] = string.Join(" | ", result.Notes);
+    }
+
+    private static async Task<byte[]> ReadFormBytesAsync(IFormFile file, int maxBytes, CancellationToken ct)
+    {
+        await using var stream = file.OpenReadStream();
+        using var ms = new MemoryStream(Math.Min((int)file.Length, maxBytes));
+        await stream.CopyToAsync(ms, ct);
+        return ms.ToArray();
+    }
+
+    private static string? SniffVideoExtension(ReadOnlySpan<byte> bytes, string? fileName)
+    {
+        if (bytes.Length < 12) return null;
+        // MP4 / MOV: "ftyp" at offset 4
+        if (bytes[4] == (byte)'f' && bytes[5] == (byte)'t' && bytes[6] == (byte)'y' && bytes[7] == (byte)'p')
+            return Path.GetExtension(fileName ?? "").Equals(".mov", StringComparison.OrdinalIgnoreCase) ? ".mov" : ".mp4";
+        // WebM / MKV: EBML header 0x1A 0x45 0xDF 0xA3
+        if (bytes[0] == 0x1A && bytes[1] == 0x45 && bytes[2] == 0xDF && bytes[3] == 0xA3)
+            return Path.GetExtension(fileName ?? "").Equals(".mkv", StringComparison.OrdinalIgnoreCase) ? ".mkv" : ".webm";
+        return null;
+    }
+
     private static AnimatePlanResponse ToResponse(ImageMotionPlan plan, string plannedBy, string? note) => new(
         plan.Motion, plan.Intensity, plan.FocusX, plan.FocusY, plan.Easing, plan.Look,
         plan.Vignette, plan.Grain, plan.CinemaBars, plan.DurationSeconds, plan.Format, plan.Summary,

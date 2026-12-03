@@ -253,6 +253,8 @@ public static class DependencyInjection
         services.AddScoped<AnimStudio.Infrastructure.Rendering.ProceduralFixedThumbnailGenerator>();
         services.AddScoped<AnimStudio.Infrastructure.Rendering.ProceduralComedyThumbnailService>();
         services.AddScoped<IMediaProbeService, FfprobeMediaProbeService>();
+        services.AddSingleton<AnimStudio.Infrastructure.Rendering.LiveHardwareProbe>();
+        services.AddScoped<IAnimatedMediaLabService, AnimStudio.Infrastructure.Rendering.AnimatedMediaLabService>();
 
         // The user's effects library: clips, stills and sounds reused across every project.
         services.AddScoped<IEffectThumbnailer, AnimStudio.Infrastructure.Effects.FfmpegEffectThumbnailer>();

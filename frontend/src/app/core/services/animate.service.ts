@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
@@ -105,6 +105,61 @@ export interface AnimatePlanResult extends AnimatePlan {
   note: string | null;
 }
 
+export interface HardwareDeviceInfo {
+  hostName: string;
+  osDescription: string;
+  architecture: string;
+  cpuName: string;
+  logicalCores: number;
+  ramTotalGb: number;
+  gpuName: string;
+  gpuVramGb: number | null;
+  gpuDriver: string | null;
+  hasNvidiaCuda: boolean;
+  hasIntelQuickSync: boolean;
+  ffmpegAvailable: boolean;
+  ffmpegVersion: string | null;
+  hardwareEncoder: string | null;
+  comfyUiReachable: boolean;
+  comfyUiSummary: string | null;
+  cloudGpuConnected: boolean;
+  cloudGpuStatus: string | null;
+  installedTools: string[];
+  probedAt: string;
+}
+
+export interface AnimationModelInfo {
+  id: string;
+  name: string;
+  mode: 'video' | 'image';
+  engineFamily: string;
+  deviceTarget: string;
+  available: boolean;
+  status: string;
+  unavailableReason: string | null;
+  setupHint: string | null;
+  speedTier: string;
+  description: string;
+  tags: string[];
+}
+
+export interface DeviceAndModelsResponse {
+  device: HardwareDeviceInfo;
+  models: AnimationModelInfo[];
+}
+
+export interface AnimatedLabConversionOutput {
+  blob: Blob;
+  modelId: string;
+  modelName: string;
+  deviceUsed: string;
+  encoderUsed: string;
+  elapsedMs: number;
+  framesGenerated: number;
+  durationSeconds: number;
+  notes: string[];
+}
+
 export interface AnimateCapabilities {
   rendererAvailable: boolean;
   rendererUnavailableReason: string | null;
@@ -162,5 +217,42 @@ export class AnimateService {
       `${this.base}/api/animate/generate-render-job`,
       request
     ).pipe(map((r) => r.data as ProceduralVideoResponse));
+  }
+
+  getDeviceAndModels(refresh = false): Observable<DeviceAndModelsResponse> {
+    const suffix = refresh ? '?refresh=true' : '';
+    return this.http.get<ApiResponse<DeviceAndModelsResponse>>(
+      `${this.base}/api/animate/device-and-models${suffix}`
+    ).pipe(map((r) => r.data as DeviceAndModelsResponse));
+  }
+
+  convertVideoToAnimated(form: FormData, fallbackModelId: string): Observable<AnimatedLabConversionOutput> {
+    return this.http.post(`${this.base}/api/animate/video-to-animated`, form, {
+      responseType: 'blob',
+      observe: 'response',
+    }).pipe(map((res) => this.extractConversionOutput(res, fallbackModelId)));
+  }
+
+  convertImageToAnimated(form: FormData, fallbackModelId: string): Observable<AnimatedLabConversionOutput> {
+    return this.http.post(`${this.base}/api/animate/image-to-animated`, form, {
+      responseType: 'blob',
+      observe: 'response',
+    }).pipe(map((res) => this.extractConversionOutput(res, fallbackModelId)));
+  }
+
+  private extractConversionOutput(res: HttpResponse<Blob>, fallbackModelId: string): AnimatedLabConversionOutput {
+    const headers = res.headers;
+    const notesRaw = headers.get('X-Conversion-Notes') ?? '';
+    return {
+      blob: res.body as Blob,
+      modelId: headers.get('X-Model-Id') ?? fallbackModelId,
+      modelName: headers.get('X-Model-Name') ?? fallbackModelId,
+      deviceUsed: headers.get('X-Device-Used') ?? 'Local Server',
+      encoderUsed: headers.get('X-Encoder') ?? 'libx264',
+      elapsedMs: Number(headers.get('X-Elapsed-Ms') ?? 0) || 0,
+      framesGenerated: Number(headers.get('X-Frames-Generated') ?? 0) || 0,
+      durationSeconds: Number(headers.get('X-Video-Duration') ?? 0) || 0,
+      notes: notesRaw ? notesRaw.split(' | ').map((s) => s.trim()).filter(Boolean) : [],
+    };
   }
 }
