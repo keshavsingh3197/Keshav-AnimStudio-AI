@@ -11,6 +11,24 @@ internal static class StageSetDressing
 {
     private const float FloorTop = 0.132f;
 
+    /// <summary>
+    /// Where the water gag's pipe pokes out of this set: through the boundary wall on the lane, through the back wall
+    /// indoors, or free-standing behind the actors on the show stage. It sits outside the left actor as seen from the
+    /// camera so the stream is never hidden behind a body; portrait frames are narrower, so it comes further in there.
+    /// </summary>
+    public static Vector3 WaterSpoutFor(string setting, bool isVertical)
+    {
+        var s = setting.ToLowerInvariant();
+        var x = isVertical ? -2.3f : -3.7f;
+        if (s.Contains("neighborhood") || s.Contains("mohalla") || s.Contains("colony") || s.Contains("gali"))
+            return new Vector3(x, FloorTop + 1.15f, -2.6f);
+        if (s.Contains("bedroom") || s.Contains("livingroom") || s.Contains("palace") || s.Contains("courtroom"))
+            return new Vector3(x, FloorTop + 1.3f, -3.52f);
+        if (s.Contains("gate") || s.Contains("doorway"))
+            return new Vector3(x, FloorTop + 1.3f, -3.18f);
+        return new Vector3(x, FloorTop + 1.4f, -2.4f);
+    }
+
     /// <summary>True when the setting has a dedicated set and it was built into <paramref name="group"/>.</summary>
     public static bool TryBuild(Node3D group, string setting, bool isNight, bool isDawn, List<OmniLight3D> flickerLights)
     {

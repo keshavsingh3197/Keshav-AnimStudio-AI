@@ -343,7 +343,7 @@ public static class ProceduralAudioSynthesizer
         GavelBang, PhoneRing, DoorKnock, Snore, TeacupClink, SpraySfx, AngrySteam,
         LaughChuckle, SadTrombone, ElectricZap, HornHonk, SnakeHiss,
         TireBrakeScreech, VehicleEngineRev, AchievementChime, CoinCashDing,
-        RimshotPunch, SlideWhistleUp, SlideWhistleDown, DramaticGasp, PaperOfficeFlip, CricketChirp
+        RimshotPunch, SlideWhistleUp, SlideWhistleDown, DramaticGasp, PaperOfficeFlip, CricketChirp, WaterGush
     }
 
     internal static IReadOnlyList<(double Time, ComedySfxKind Kind, double Gain)> CollectComedySfxEvents(
@@ -545,6 +545,9 @@ public static class ProceduralAudioSynthesizer
                     case "bonk":
                         events.Add((turn.StartSeconds + 0.06, ComedySfxKind.Bonk, 0.58));
                         break;
+                    case "water":
+                        events.Add((turn.StartSeconds + 0.02, ComedySfxKind.WaterGush, 0.62));
+                        break;
                 }
             }
 
@@ -648,6 +651,7 @@ public static class ProceduralAudioSynthesizer
 
     private static double SfxDurationSeconds(ComedySfxKind kind) => kind switch
     {
+        ComedySfxKind.WaterGush => 2.4,
         ComedySfxKind.VineBoom or ComedySfxKind.TankCannon => 0.75,
         ComedySfxKind.TempleBell or ComedySfxKind.ComicGong or ComedySfxKind.SadTrombone => 0.95,
         ComedySfxKind.AchievementChime => 0.84,
@@ -767,6 +771,21 @@ public static class ProceduralAudioSynthesizer
             var hp = white - lpNoise;
             lpNoise = 0.28 * white + 0.72 * lpNoise;
             return Math.Tanh(hp * 1.65) * Math.Sin(Math.PI * Math.Min(1.0, u / sfxDur)) * 0.62;
+        }
+
+        if (kind == ComedySfxKind.WaterGush)
+        {
+            // Overflowing pipe: dark low-passed rush (the falling jet) plus irregular bubble blips (water hitting
+            // water), fading in fast and tailing off as the visual stream settles into a steady pour.
+            var white = rng.NextDouble() * 2.0 - 1.0;
+            lpNoise = 0.07 * white + 0.93 * lpNoise;
+            var rush = lpNoise * 5.5 + (white - lpNoise) * 0.12;
+            var bubbleF = 420.0 + 240.0 * Math.Sin(2.0 * Math.PI * 6.3 * u) + 160.0 * Math.Sin(2.0 * Math.PI * 2.1 * u + 1.1);
+            phase += 2.0 * Math.PI * bubbleF / SampleRate;
+            var bubbleGate = Math.Max(0.0, Math.Sin(2.0 * Math.PI * 9.7 * u) * Math.Sin(2.0 * Math.PI * 3.3 * u + 0.6) - 0.35);
+            var bubbles = Math.Sin(phase) * bubbleGate * 0.9;
+            var envGush = Math.Min(1.0, u / 0.08) * Math.Min(1.0, Math.Max(0.0, sfxDur - u) / 0.6) * (1.0 - 0.3 * (u / sfxDur));
+            return Math.Tanh((rush + bubbles) * 1.2) * envGush * 0.7;
         }
 
         if (kind == ComedySfxKind.SpraySfx)
