@@ -25,6 +25,12 @@ internal static class StageSetDressing
             BuildPalaceCourt(group, isNight, flickerLights);
             return true;
         }
+        // A colony / mohalla gate is a house gate on a residential lane, not a fortress gate, so match it first.
+        if (s.Contains("neighborhood") || s.Contains("mohalla") || s.Contains("colony") || s.Contains("gali"))
+        {
+            BuildMohallaStreet(group, isNight, isDawn);
+            return true;
+        }
         if (s.Contains("gate") || s.Contains("doorway"))
         {
             BuildGate(group, isNight, isDawn, flickerLights);
@@ -153,6 +159,250 @@ internal static class StageSetDressing
                 for (var col = 0; col < 3; col++)
                     SceneColorUtility.AddMesh(g, $"Stud_{x}_{row}_{col}", new SphereMesh { Radius = 0.06f, Height = 0.12f }, gold,
                         new Vector3(x - 0.5f + col * 0.5f, FloorTop + 0.7f + row * 0.85f, -3.05f), castShadow: false);
+        }
+    }
+
+    /// <summary>
+    /// A sunny Indian colony lane: the family's two-storey house behind a brick boundary wall with a wrought-iron gate,
+    /// pastel neighbour houses, an electric pole with sagging overhead wires, a rooftop water tank, potted plants and a
+    /// shade tree. The gate sits right behind the actors, who stand on the lane outside it.
+    /// </summary>
+    private static void BuildMohallaStreet(Node3D g, bool isNight, bool isDawn)
+    {
+        // Lane: plain poured concrete, with a strip of kerb along the boundary wall.
+        Floor(g, Surface.Plaster, new Color(0.42f, 0.41f, 0.39f), roughness: 0.95f);
+        var concrete = SurfaceTextures.Create(Surface.Plaster, new Color(0.66f, 0.64f, 0.60f), 0.9f);
+        SceneColorUtility.AddMesh(g, "Kerb", new BoxMesh { Size = new Vector3(16f, 0.12f, 0.5f) }, concrete,
+            new Vector3(0f, FloorTop + 0.06f, -2.35f));
+
+        // Boundary wall of exposed brick with a plastered coping, broken by the gate opening (x -1.1 .. 1.1).
+        var brick = SurfaceTextures.Create(Surface.Brick, new Color(0.74f, 0.40f, 0.28f), 0.85f);
+        var coping = SurfaceTextures.Create(Surface.Plaster, new Color(0.90f, 0.86f, 0.78f), 0.8f);
+        const float wallZ = -2.75f;
+        const float wallH = 1.7f;
+        foreach (var side in new[] { -1f, 1f })
+        {
+            var cx = side * 4.05f;
+            SceneColorUtility.AddMesh(g, $"BoundaryWall_{side}", new BoxMesh { Size = new Vector3(5.9f, wallH, 0.24f) }, brick,
+                new Vector3(cx, FloorTop + wallH / 2f, wallZ));
+            SceneColorUtility.AddMesh(g, $"Coping_{side}", new BoxMesh { Size = new Vector3(5.9f, 0.08f, 0.32f) }, coping,
+                new Vector3(cx, FloorTop + wallH + 0.04f, wallZ));
+            // Gate pillars with caps.
+            SceneColorUtility.AddMesh(g, $"GatePillar_{side}", new BoxMesh { Size = new Vector3(0.42f, 2.2f, 0.42f) }, coping,
+                new Vector3(side * 1.2f, FloorTop + 1.1f, wallZ));
+            SceneColorUtility.AddMesh(g, $"PillarCap_{side}", new BoxMesh { Size = new Vector3(0.54f, 0.1f, 0.54f) }, coping,
+                new Vector3(side * 1.2f, FloorTop + 2.25f, wallZ));
+            SceneColorUtility.AddMesh(g, $"PillarLamp_{side}", new SphereMesh { Radius = 0.11f, Height = 0.22f },
+                SceneColorUtility.CreatePbrMaterial(new Color(1f, 0.95f, 0.8f), 0.2f,
+                    emission: new Color(1f, 0.85f, 0.55f), emissionEnergy: isNight ? 3.0f : 0.15f),
+                new Vector3(side * 1.2f, FloorTop + 2.42f, wallZ), castShadow: false);
+        }
+        SceneColorUtility.AddMesh(g, "NamePlate", new BoxMesh { Size = new Vector3(0.34f, 0.2f, 0.02f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.85f, 0.75f, 0.45f), 0.3f, 0.8f),
+            new Vector3(1.2f, FloorTop + 1.55f, wallZ + 0.22f), castShadow: false);
+
+        BuildIronGate(g, new Vector3(0f, FloorTop, wallZ), width: 1.98f, height: 1.75f);
+
+        // The family house behind the wall: two storeys of warm yellow plaster with a balcony and a roof tank.
+        var houseZ = -5.4f;
+        var housePlaster = SurfaceTextures.Create(Surface.Plaster,
+            isDawn ? new Color(0.98f, 0.78f, 0.52f) : new Color(0.94f, 0.80f, 0.46f), 0.85f);
+        SceneColorUtility.AddMesh(g, "House", new BoxMesh { Size = new Vector3(7.2f, 6.4f, 3.0f) }, housePlaster,
+            new Vector3(0f, FloorTop + 3.2f, houseZ - 1.5f));
+        // Front courtyard floor between the wall and the house.
+        SceneColorUtility.AddMesh(g, "Courtyard", new BoxMesh { Size = new Vector3(7.2f, 0.03f, 2.6f) },
+            SurfaceTextures.Create(Surface.FloorTile, new Color(0.78f, 0.74f, 0.68f), 0.5f),
+            new Vector3(0f, FloorTop + 0.015f, -4.1f), castShadow: false);
+        // Ground floor: front door with steps; first floor: balcony with railings.
+        var wood = SurfaceTextures.Create(Surface.WoodPlank, new Color(0.45f, 0.26f, 0.14f), 0.7f);
+        SceneColorUtility.AddMesh(g, "HouseDoor", new BoxMesh { Size = new Vector3(1.1f, 2.2f, 0.08f) }, wood,
+            new Vector3(0f, FloorTop + 1.1f + 0.3f, houseZ + 0.02f));
+        for (var step = 0; step < 2; step++)
+            SceneColorUtility.AddMesh(g, $"Step_{step}", new BoxMesh { Size = new Vector3(1.6f, 0.15f, 0.35f - step * 0.15f) }, concrete,
+                new Vector3(0f, FloorTop + 0.075f + step * 0.15f, houseZ + 0.2f - step * 0.08f));
+        AddWindow(g, new Vector3(-2.3f, FloorTop + 1.6f, houseZ), new Vector2(1.2f, 1.1f), isNight);
+        AddWindow(g, new Vector3(2.3f, FloorTop + 1.6f, houseZ), new Vector2(1.2f, 1.1f), isNight);
+        AddWindow(g, new Vector3(-2.3f, FloorTop + 4.6f, houseZ), new Vector2(1.2f, 1.1f), isNight);
+        AddWindow(g, new Vector3(2.3f, FloorTop + 4.6f, houseZ), new Vector2(1.2f, 1.1f), isNight);
+        AddWindow(g, new Vector3(0f, FloorTop + 4.5f, houseZ), new Vector2(1.0f, 1.9f), isNight); // balcony door
+        SceneColorUtility.AddMesh(g, "BalconySlab", new BoxMesh { Size = new Vector3(3.0f, 0.14f, 1.0f) }, coping,
+            new Vector3(0f, FloorTop + 3.3f, houseZ + 0.5f));
+        AddRailing(g, new Vector3(0f, FloorTop + 3.37f, houseZ + 0.97f), 3.0f, 0.9f);
+        SceneColorUtility.AddMesh(g, "Parapet", new BoxMesh { Size = new Vector3(7.2f, 0.5f, 0.15f) }, coping,
+            new Vector3(0f, FloorTop + 6.65f, houseZ + 0.05f));
+        var tankMat = SceneColorUtility.CreatePbrMaterial(new Color(0.08f, 0.08f, 0.09f), 0.5f);
+        SceneColorUtility.AddMesh(g, "WaterTank", new CylinderMesh { TopRadius = 0.55f, BottomRadius = 0.6f, Height = 1.1f }, tankMat,
+            new Vector3(2.2f, FloorTop + 7.0f, houseZ - 1.2f));
+        SceneColorUtility.AddMesh(g, "AcUnit", new BoxMesh { Size = new Vector3(0.8f, 0.55f, 0.3f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.88f, 0.88f, 0.86f), 0.4f, 0.2f),
+            new Vector3(-3.2f, FloorTop + 3.0f, houseZ + 0.16f));
+
+        // Neighbour houses in pastel plaster, different heights, closing the lane on both sides.
+        var neighbours = new (float X, float Width, float Height, Color Color)[]
+        {
+            (-7.6f, 4.6f, 5.0f, new Color(0.90f, 0.62f, 0.64f)),
+            (7.8f, 5.0f, 7.4f, new Color(0.64f, 0.80f, 0.66f))
+        };
+        foreach (var (nx, nw, nh, nc) in neighbours)
+        {
+            SceneColorUtility.AddMesh(g, $"Neighbour_{nx}", new BoxMesh { Size = new Vector3(nw, nh, 4f) },
+                SurfaceTextures.Create(Surface.Plaster, nc, 0.85f), new Vector3(nx, FloorTop + nh / 2f, -4.6f));
+            var wx = nx - Math.Sign(nx) * (nw / 2f - 1.0f);
+            AddWindow(g, new Vector3(wx, FloorTop + 1.7f, -2.58f), new Vector2(1.0f, 1.0f), isNight);
+            AddWindow(g, new Vector3(wx, FloorTop + 4.2f, -2.58f), new Vector2(1.0f, 1.0f), isNight);
+        }
+
+        // Electric pole on the lane with wires sagging across to the houses.
+        var poleMat = SurfaceTextures.Create(Surface.Plaster, new Color(0.62f, 0.62f, 0.60f), 0.9f);
+        var poleBase = new Vector3(-4.4f, FloorTop, -1.9f);
+        SceneColorUtility.AddMesh(g, "Pole", new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.13f, Height = 6.2f }, poleMat,
+            poleBase + new Vector3(0f, 3.1f, 0f));
+        SceneColorUtility.AddMesh(g, "PoleCrossbar", new BoxMesh { Size = new Vector3(1.2f, 0.08f, 0.08f) }, poleMat,
+            poleBase + new Vector3(0f, 5.8f, 0f));
+        var poleTop = poleBase + new Vector3(0f, 5.8f, 0f);
+        AddCable(g, poleTop + new Vector3(-0.55f, 0f, 0f), new Vector3(-6.0f, FloorTop + 4.0f, -2.55f), 0.3f);
+        AddCable(g, poleTop + new Vector3(0.55f, 0f, 0f), new Vector3(9.0f, FloorTop + 5.0f, -2.55f), 1.0f);
+        AddCable(g, poleTop + new Vector3(0.3f, 0f, 0f), new Vector3(3.4f, FloorTop + 5.2f, houseZ + 0.02f), 0.7f);
+        AddCable(g, poleTop + new Vector3(-0.3f, 0f, 0f), new Vector3(9.0f, FloorTop + 5.6f, -2.55f), 1.3f);
+        AddCable(g, poleTop + new Vector3(0.1f, 0f, 0f), new Vector3(-9.5f, FloorTop + 5.0f, 2.5f), 0.8f);
+
+        // Street lamp on the pole: barely on by day, the main light at night.
+        SceneColorUtility.AddMesh(g, "StreetLampArm", new BoxMesh { Size = new Vector3(0.9f, 0.06f, 0.06f) }, poleMat,
+            poleBase + new Vector3(0.45f, 4.9f, 0.0f));
+        SceneColorUtility.AddMesh(g, "StreetLampHead", new BoxMesh { Size = new Vector3(0.36f, 0.1f, 0.2f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(1f, 0.92f, 0.75f), 0.3f,
+                emission: new Color(1f, 0.82f, 0.5f), emissionEnergy: isNight ? 4f : 0.1f),
+            poleBase + new Vector3(0.9f, 4.84f, 0f), castShadow: false);
+        if (isNight)
+            g.AddChild(new OmniLight3D
+            {
+                Name = "StreetLampLight",
+                Position = poleBase + new Vector3(0.9f, 4.6f, 0.2f),
+                LightColor = new Color(1f, 0.78f, 0.46f),
+                LightEnergy = 3.2f,
+                OmniRange = 11f,
+                ShadowEnabled = true
+            });
+
+        // Potted plants by the gate and a shade tree behind the wall on the right.
+        var terracotta = SceneColorUtility.CreatePbrMaterial(new Color(0.70f, 0.36f, 0.22f), 0.85f);
+        var leaves = SurfaceTextures.Create(Surface.Plaster, new Color(0.26f, 0.50f, 0.22f), 0.9f);
+        foreach (var px in new[] { -1.75f, 1.75f, -3.1f })
+        {
+            SceneColorUtility.AddMesh(g, $"Pot_{px}", new CylinderMesh { TopRadius = 0.2f, BottomRadius = 0.14f, Height = 0.34f }, terracotta,
+                new Vector3(px, FloorTop + 0.17f, -2.35f));
+            SceneColorUtility.AddMesh(g, $"Plant_{px}", new SphereMesh { Radius = 0.3f, Height = 0.5f }, leaves,
+                new Vector3(px, FloorTop + 0.55f, -2.35f));
+        }
+        var bark = SurfaceTextures.Create(Surface.WoodPlank, new Color(0.36f, 0.26f, 0.18f), 0.95f);
+        var treeBase = new Vector3(4.6f, FloorTop, -3.9f);
+        SceneColorUtility.AddMesh(g, "TreeTrunk", new CylinderMesh { TopRadius = 0.18f, BottomRadius = 0.28f, Height = 4.2f }, bark,
+            treeBase + new Vector3(0f, 2.1f, 0f));
+        var canopy = new[] { (0f, 4.6f, 0f, 1.5f), (-1.1f, 4.1f, 0.4f, 1.1f), (1.0f, 4.3f, 0.2f, 1.2f), (0.2f, 5.4f, -0.3f, 1.1f), (-0.5f, 3.7f, 0.9f, 0.8f) };
+        foreach (var (cx, cy, cz, r) in canopy)
+            SceneColorUtility.AddMesh(g, $"Canopy_{cx}_{cy}", new SphereMesh { Radius = r, Height = r * 1.7f }, leaves,
+                treeBase + new Vector3(cx, cy, cz));
+
+        // Lit windows and the pillar lamps make the lane read as lived-in after dark. Electric lamps hold steady,
+        // so they stay out of the flicker list that the oil flames use.
+        if (isNight)
+            foreach (var side in new[] { -1f, 1f })
+                g.AddChild(new OmniLight3D
+                {
+                    Name = $"PillarLampLight_{side}",
+                    Position = new Vector3(side * 1.2f, FloorTop + 2.42f, wallZ + 0.35f),
+                    LightColor = new Color(1f, 0.82f, 0.55f),
+                    LightEnergy = 1.4f,
+                    OmniRange = 4.5f
+                });
+    }
+
+    /// <summary>Two-leaf wrought-iron gate: frame, vertical bars with spear tips and two cross rails, closed.</summary>
+    private static void BuildIronGate(Node3D g, Vector3 bottomCenter, float width, float height)
+    {
+        var iron = SceneColorUtility.CreatePbrMaterial(new Color(0.10f, 0.20f, 0.16f), 0.45f, 0.6f);
+        var leafW = width / 2f;
+        foreach (var side in new[] { -1f, 1f })
+        {
+            var cx = bottomCenter.X + side * leafW / 2f;
+            var bottom = bottomCenter.Y + 0.06f;
+            foreach (var y in new[] { bottom + 0.04f, bottom + height * 0.45f, bottom + height - 0.04f })
+                SceneColorUtility.AddMesh(g, $"GateRail_{side}_{y}", new BoxMesh { Size = new Vector3(leafW - 0.02f, 0.06f, 0.05f) }, iron,
+                    new Vector3(cx, y, bottomCenter.Z));
+            foreach (var ex in new[] { -1f, 1f })
+                SceneColorUtility.AddMesh(g, $"GateStile_{side}_{ex}", new BoxMesh { Size = new Vector3(0.06f, height, 0.06f) }, iron,
+                    new Vector3(cx + ex * (leafW / 2f - 0.04f), bottom + height / 2f, bottomCenter.Z));
+            const int bars = 7;
+            for (var i = 1; i <= bars; i++)
+            {
+                var bx = cx - leafW / 2f + i * leafW / (bars + 1);
+                SceneColorUtility.AddMesh(g, $"GateBar_{side}_{i}", new CylinderMesh { TopRadius = 0.014f, BottomRadius = 0.014f, Height = height + 0.12f }, iron,
+                    new Vector3(bx, bottom + (height + 0.12f) / 2f, bottomCenter.Z));
+                SceneColorUtility.AddMesh(g, $"GateTip_{side}_{i}", new CylinderMesh { TopRadius = 0f, BottomRadius = 0.04f, Height = 0.12f }, iron,
+                    new Vector3(bx, bottom + height + 0.18f, bottomCenter.Z), castShadow: false);
+            }
+            // Lower half is sheet metal so the gate hides feet, like most colony gates.
+            SceneColorUtility.AddMesh(g, $"GateSheet_{side}", new BoxMesh { Size = new Vector3(leafW - 0.1f, height * 0.4f, 0.02f) }, iron,
+                new Vector3(cx, bottom + height * 0.22f, bottomCenter.Z));
+        }
+        // Padlocked latch where the leaves meet.
+        SceneColorUtility.AddMesh(g, "GateLock", new BoxMesh { Size = new Vector3(0.1f, 0.12f, 0.06f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.75f, 0.62f, 0.25f), 0.3f, 0.9f),
+            new Vector3(bottomCenter.X, bottomCenter.Y + height * 0.55f, bottomCenter.Z + 0.06f), castShadow: false);
+    }
+
+    /// <summary>A grilled window with a concrete sunshade (chajja) above; panes glow warm at night.</summary>
+    private static void AddWindow(Node3D g, Vector3 center, Vector2 size, bool isNight)
+    {
+        var frame = SceneColorUtility.CreatePbrMaterial(new Color(0.30f, 0.20f, 0.14f), 0.6f);
+        var glass = isNight
+            ? SceneColorUtility.CreatePbrMaterial(new Color(1f, 0.82f, 0.52f), 0.2f, emission: new Color(1f, 0.75f, 0.42f), emissionEnergy: 1.6f)
+            : SceneColorUtility.CreatePbrMaterial(new Color(0.18f, 0.24f, 0.28f), 0.08f, 0.3f);
+        var grill = SceneColorUtility.CreatePbrMaterial(new Color(0.12f, 0.14f, 0.14f), 0.45f, 0.6f);
+        SceneColorUtility.AddMesh(g, "WindowFrame", new BoxMesh { Size = new Vector3(size.X + 0.14f, size.Y + 0.14f, 0.08f) }, frame,
+            center + new Vector3(0f, 0f, 0.02f), castShadow: false);
+        SceneColorUtility.AddMesh(g, "WindowGlass", new BoxMesh { Size = new Vector3(size.X, size.Y, 0.02f) }, glass,
+            center + new Vector3(0f, 0f, 0.07f), castShadow: false);
+        for (var i = 1; i <= 4; i++)
+            SceneColorUtility.AddMesh(g, "WindowGrill", new BoxMesh { Size = new Vector3(0.025f, size.Y, 0.025f) }, grill,
+                center + new Vector3(-size.X / 2f + i * size.X / 5f, 0f, 0.12f));
+        SceneColorUtility.AddMesh(g, "WindowGrillH", new BoxMesh { Size = new Vector3(size.X, 0.025f, 0.025f) }, grill,
+            center + new Vector3(0f, 0f, 0.12f));
+        SceneColorUtility.AddMesh(g, "Chajja", new BoxMesh { Size = new Vector3(size.X + 0.5f, 0.07f, 0.45f) },
+            SurfaceTextures.Create(Surface.Plaster, new Color(0.82f, 0.80f, 0.76f), 0.85f),
+            center + new Vector3(0f, size.Y / 2f + 0.2f, 0.24f));
+    }
+
+    /// <summary>A balcony railing: top rail plus evenly spaced balusters along X.</summary>
+    private static void AddRailing(Node3D g, Vector3 bottomCenter, float length, float height)
+    {
+        var iron = SceneColorUtility.CreatePbrMaterial(new Color(0.12f, 0.14f, 0.14f), 0.45f, 0.6f);
+        SceneColorUtility.AddMesh(g, "RailTop", new BoxMesh { Size = new Vector3(length, 0.05f, 0.05f) }, iron,
+            bottomCenter + new Vector3(0f, height, 0f));
+        var count = (int)(length / 0.14f);
+        for (var i = 0; i <= count; i++)
+            SceneColorUtility.AddMesh(g, "Baluster", new BoxMesh { Size = new Vector3(0.02f, height, 0.02f) }, iron,
+                bottomCenter + new Vector3(-length / 2f + i * length / count, height / 2f, 0f), castShadow: false);
+    }
+
+    /// <summary>An overhead wire from <paramref name="a"/> to <paramref name="b"/>, sagging by <paramref name="sag"/> metres.</summary>
+    private static void AddCable(Node3D g, Vector3 a, Vector3 b, float sag)
+    {
+        var wire = SceneColorUtility.CreatePbrMaterial(new Color(0.05f, 0.05f, 0.05f), 0.6f);
+        const int segments = 12;
+        Vector3 Point(float t) => a.Lerp(b, t) - new Vector3(0f, sag * 4f * t * (1f - t), 0f);
+        for (var i = 0; i < segments; i++)
+        {
+            var p0 = Point(i / (float)segments);
+            var p1 = Point((i + 1) / (float)segments);
+            var dir = p1 - p0;
+            var node = SceneColorUtility.AddMesh(g, "Cable",
+                new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.016f, Height = dir.Length() + 0.01f, RadialSegments = 6, Rings = 1 },
+                wire, (p0 + p1) / 2f, castShadow: true);
+            // Cylinders stand along +Y: build a basis whose Y axis follows the wire.
+            var y = dir.Normalized();
+            var x = y.Cross(MathF.Abs(y.Y) < 0.99f ? Vector3.Up : Vector3.Right).Normalized();
+            node.Basis = new Basis(x, y, x.Cross(y));
         }
     }
 
