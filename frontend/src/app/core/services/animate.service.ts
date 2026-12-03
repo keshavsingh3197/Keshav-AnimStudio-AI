@@ -131,7 +131,7 @@ export interface HardwareDeviceInfo {
 export interface AnimationModelInfo {
   id: string;
   name: string;
-  mode: 'video' | 'image';
+  mode: 'video' | 'image' | '3d';
   engineFamily: string;
   deviceTarget: string;
   available: boolean;
@@ -148,6 +148,30 @@ export interface DeviceAndModelsResponse {
   models: AnimationModelInfo[];
 }
 
+export interface ExtractedSceneFrameDto {
+  index: number;
+  timestampSeconds: number;
+  dataUrl: string;
+}
+
+export interface Extract3DScenesResponse {
+  ticketId: string;
+  sourceType: 'image' | 'video' | 'youtube';
+  title: string | null;
+  durationSeconds: number;
+  hasAudio: boolean;
+  frames: ExtractedSceneFrameDto[];
+}
+
+export interface Scene3DBlueprint {
+  characters: string;
+  objectsAndProps: string;
+  background: string;
+  cameraAndLighting: string;
+  promptSummary: string;
+  analyzedBy: string | null;
+}
+
 export interface AnimatedLabConversionOutput {
   blob: Blob;
   modelId: string;
@@ -158,6 +182,9 @@ export interface AnimatedLabConversionOutput {
   framesGenerated: number;
   durationSeconds: number;
   notes: string[];
+  previewToken?: string | null;
+  previewUrl?: string | null;
+  promptUsed?: string | null;
 }
 
 export interface AnimateCapabilities {
@@ -240,9 +267,31 @@ export class AnimateService {
     }).pipe(map((res) => this.extractConversionOutput(res, fallbackModelId)));
   }
 
+  extract3DScenes(form: FormData): Observable<Extract3DScenesResponse> {
+    return this.http.post<ApiResponse<Extract3DScenesResponse>>(
+      `${this.base}/api/animate/3d-extract`,
+      form
+    ).pipe(map((r) => r.data as Extract3DScenesResponse));
+  }
+
+  analyze3DScene(form: FormData): Observable<Scene3DBlueprint> {
+    return this.http.post<ApiResponse<Scene3DBlueprint>>(
+      `${this.base}/api/animate/3d-analyze`,
+      form
+    ).pipe(map((r) => r.data as Scene3DBlueprint));
+  }
+
+  convertTo3DScene(form: FormData, fallbackModelId: string): Observable<AnimatedLabConversionOutput> {
+    return this.http.post(`${this.base}/api/animate/convert-to-3d`, form, {
+      responseType: 'blob',
+      observe: 'response',
+    }).pipe(map((res) => this.extractConversionOutput(res, fallbackModelId)));
+  }
+
   private extractConversionOutput(res: HttpResponse<Blob>, fallbackModelId: string): AnimatedLabConversionOutput {
     const headers = res.headers;
     const notesRaw = headers.get('X-Conversion-Notes') ?? '';
+    const previewToken = headers.get('X-Preview-Token');
     return {
       blob: res.body as Blob,
       modelId: headers.get('X-Model-Id') ?? fallbackModelId,
@@ -253,6 +302,9 @@ export class AnimateService {
       framesGenerated: Number(headers.get('X-Frames-Generated') ?? 0) || 0,
       durationSeconds: Number(headers.get('X-Video-Duration') ?? 0) || 0,
       notes: notesRaw ? notesRaw.split(' | ').map((s) => s.trim()).filter(Boolean) : [],
+      previewToken,
+      previewUrl: previewToken ? `${this.base}/api/animate/3d-preview/${previewToken}` : null,
+      promptUsed: headers.get('X-Prompt-Used'),
     };
   }
 }

@@ -190,9 +190,45 @@ public sealed class AnimatedMediaLabTests
             runner,
             workspaces,
             new StubImageAnimator(),
+            new StubWebGlDepthRenderer(),
             ai,
             registry,
             NullLogger<AnimatedMediaLabService>.Instance);
+    }
+
+    [Fact]
+    public void Scene3DPromptBuilder_preserves_cycle_and_background_while_swapping_character()
+    {
+        var req = new ConvertTo3DRequest(
+            SourceImageBytes: FakePngBytes,
+            SourceImageExtension: ".png",
+            RealismStyle: "ue5-photoreal",
+            CharacterMode: "replace-vault",
+            VaultCharacterId: "char-hanuman",
+            CharacterInstruction: "3D Bal Hanuman with golden crown",
+            PropRule: "keep-exact-3d",
+            PropInstruction: "Convert vintage black cycle into realistic 3D alloy bicycle",
+            BackgroundMode: "keep-exact-3d",
+            AnalyzedCharacters: "Man in blue shirt",
+            AnalyzedObjects: "Black commuter bicycle",
+            AnalyzedBackground: "Tree-lined village road");
+
+        var prompt = Scene3DPromptBuilder.BuildReconstructionPrompt(req, hasCharacterRefImage: true, hasBackgroundRefImage: false, beatIndex: 0, totalBeats: 2);
+
+        Assert.Contains("Unreal Engine 5", prompt);
+        Assert.Contains("[replacement-3d-character-identity]", prompt);
+        Assert.Contains("Black commuter bicycle", prompt);
+        Assert.Contains("Tree-lined village road", prompt);
+        Assert.Contains("zero direct photographic pixel cloning", prompt);
+    }
+
+    private sealed class StubWebGlDepthRenderer : IWebGl3DDepthRenderer
+    {
+        public bool IsAvailable => true;
+        public Task<byte[]> RenderImageDepthMp4Async(
+            byte[] imageBytes, string mimeType, int width, int height, int fps,
+            int durationSeconds, string cameraMode, double depthScale, CancellationToken ct) =>
+            Task.FromResult(new byte[] { 0, 0, 0, 24, 102, 116, 121, 112 });
     }
 
     private sealed class StubEngineCaps : I3DEngineCapabilitiesProvider

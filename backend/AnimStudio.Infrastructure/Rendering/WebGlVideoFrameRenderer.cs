@@ -129,7 +129,7 @@ internal static class WebGlVideoFrameRenderer
         return new WebGlFrameSession(proc, width * height * 4, logger);
     }
 
-    private static async Task ExtractResourceAsync(string logicalName, string targetPath, CancellationToken ct)
+    internal static async Task ExtractResourceAsync(string logicalName, string targetPath, CancellationToken ct)
     {
         var asm = typeof(WebGlVideoFrameRenderer).Assembly;
         await using var src = asm.GetManifestResourceStream(logicalName)
@@ -138,7 +138,7 @@ internal static class WebGlVideoFrameRenderer
         await src.CopyToAsync(dst, ct).ConfigureAwait(false);
     }
 
-    private static (string? NodeExe, string? BrowserExe) ResolveTools(IConfiguration? config)
+    internal static (string? NodeExe, string? BrowserExe) ResolveTools(IConfiguration? config)
     {
         var (defNode, defBrowser) = DiscoveredTools.Value;
         var node = External3DEngineLocator.FirstExecutable(config?["Render:NodePath"]) ?? defNode;

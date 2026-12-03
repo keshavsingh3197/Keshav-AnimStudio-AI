@@ -20,6 +20,7 @@ internal sealed class AnimatedMediaLabService(
     IFfmpegRunner ffmpeg,
     IRenderWorkspaceFactory workspaces,
     IImageAnimationRenderer imageAnimator,
+    IWebGl3DDepthRenderer webglDepth,
     IAiExecutor ai,
     IAiProviderRegistry aiRegistry,
     ILogger<AnimatedMediaLabService> logger) : IAnimatedMediaLabService
@@ -227,6 +228,51 @@ internal sealed class AnimatedMediaLabService(
                 SpeedTier: "Cloud GPU",
                 Description: "Offloads heavy neural video diffusion to your on-demand GCP L4/T4 GPU instance.",
                 Tags: ["GCP VM", "Neural Video"]),
+
+            // ---- SCENE & ELEMENT-SWAP 3D MODELS (Image / YouTube -> 3D CGI + WebGL2) ----
+            new(
+                Id: "3d-cgi-webgl-recreate",
+                Name: "Realistic 3D CGI + WebGL2 Depth Mesh",
+                Mode: "3d",
+                EngineFamily: "Gemini 3D CGI + WebGL2",
+                DeviceTarget: webglDepth.IsAvailable && imageAiAvailable
+                    ? $"Cloud ({activeAiProvider?.Id.Value ?? "gemini"}) + WebGL2 ({device.GpuName})"
+                    : "Requires AI Image + WebGL2",
+                Available: device.FfmpegAvailable && imageAiAvailable,
+                Status: device.FfmpegAvailable && imageAiAvailable ? "Ready (AI + 3D)" : "Needs AI Key",
+                UnavailableReason: imageAiAvailable ? renderCapabilities.UnavailableReason : "Configure Gemini AI key for 3D CGI re-creation.",
+                SetupHint: imageAiAvailable ? null : "Configure gemini-image in Admin -> AI Providers.",
+                SpeedTier: "Studio 3D (~12-25s)",
+                Description: "Converts any photo or YouTube scene into realistic Pixar/UE5 3D CGI characters, props (cycles/objects) & background while replacing characters on demand, animated in real WebGL2 3D depth space.",
+                Tags: ["3D Characters", "3D Props & BG", "Zero Replication"]),
+            new(
+                Id: "3d-cgi-keyframe-morph",
+                Name: "Realistic 3D CGI Action Sequence",
+                Mode: "3d",
+                EngineFamily: "Gemini Multi-Beat 3D CGI",
+                DeviceTarget: imageAiAvailable
+                    ? $"Cloud ({activeAiProvider?.Id.Value ?? "gemini"}) + {device.CpuName}"
+                    : "No AI image provider configured",
+                Available: device.FfmpegAvailable && imageAiAvailable,
+                Status: device.FfmpegAvailable && imageAiAvailable ? "Cloud Ready" : "Needs AI Key",
+                UnavailableReason: imageAiAvailable ? renderCapabilities.UnavailableReason : "Configure Gemini AI key in Admin.",
+                SetupHint: null,
+                SpeedTier: "Studio 3D (~18-35s)",
+                Description: "Renders sequential continuous 3D CGI motion beats keeping replaced characters, vehicles/cycles & 3D environment locked.",
+                Tags: ["3D Character Swap", "Continuous Action"]),
+            new(
+                Id: "webgl3d-instant-mesh",
+                Name: "WebGL2 3D Depth-Mesh Projector (Local)",
+                Mode: "3d",
+                EngineFamily: webglDepth.IsAvailable ? "Headless Edge WebGL2 GPU" : "FFmpeg Fallback",
+                DeviceTarget: webglDepth.IsAvailable ? $"WebGL2 ({device.GpuName})" : $"{device.CpuName} (FFmpeg)",
+                Available: device.FfmpegAvailable,
+                Status: webglDepth.IsAvailable ? "Local WebGL2 Ready" : "FFmpeg Fallback",
+                UnavailableReason: renderCapabilities.UnavailableReason,
+                SetupHint: null,
+                SpeedTier: "Fast Local (~3-8s)",
+                Description: "Zero AI cost: builds an aligned depth relief mesh (200x200 triangles) inside Edge/Chrome WebGL2 with genuine 3D camera orbit & directional lighting.",
+                Tags: ["Local GPU", "WebGL2 3D", "Free"]),
         };
 
         return new DeviceAndModelsSnapshot(device, models);

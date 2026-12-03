@@ -547,6 +547,186 @@ public sealed class AnimateController(
         return null;
     }
 
+    [HttpPost("3d-extract")]
+    [RequestSizeLimit(MaxVideoLabBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxVideoLabBytes)]
+    public async Task<ActionResult<ApiResponse<Extract3DScenesResponse>>> Extract3DScenes(
+        [FromServices] IScene3DStudioService studio3d,
+        IFormFile? file = null,
+        [FromForm] string? sourceUrl = null,
+        [FromForm] double startSeconds = 0,
+        [FromForm] int maxSeconds = 12,
+        [FromForm] int frameCount = 3,
+        CancellationToken ct = default)
+    {
+        byte[]? bytes = null;
+        if (file is not null && file.Length > 0)
+        {
+            if (file.Length > MaxVideoLabBytes)
+                return Fail(StatusCodes.Status400BadRequest, "file-too-large", "Files up to 150 MB are supported.");
+            bytes = await ReadFormBytesAsync(file, (int)MaxVideoLabBytes, ct);
+        }
+
+        try
+        {
+            var res = await studio3d.ExtractScenesAsync(bytes, file?.FileName, sourceUrl, startSeconds, maxSeconds, frameCount, ct);
+            return Ok(ApiResponse<Extract3DScenesResponse>.Ok(res));
+        }
+        catch (AnimStudio.Application.Media.MediaDownloadException ex)
+        {
+            return Fail(StatusCodes.Status422UnprocessableEntity, ex.Failure.Code, ex.Failure.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Fail(StatusCodes.Status422UnprocessableEntity, "extract-failed", ex.Message);
+        }
+    }
+
+    [HttpPost("3d-analyze")]
+    [RequestSizeLimit(25L * 1024 * 1024)]
+    public async Task<ActionResult<ApiResponse<Scene3DBlueprint>>> Analyze3DScene(
+        [FromServices] IScene3DStudioService studio3d,
+        IFormFile? file = null,
+        [FromForm] string? ticketId = null,
+        [FromForm] int frameIndex = 0,
+        CancellationToken ct = default)
+    {
+        byte[]? bytes = file is not null && file.Length > 0
+            ? await ReadFormBytesAsync(file, (int)ImageAnimation.MaxImageBytes, ct)
+            : null;
+        try
+        {
+            var blueprint = await studio3d.AnalyzeSceneAsync(bytes, ticketId, frameIndex, ct);
+            return Ok(ApiResponse<Scene3DBlueprint>.Ok(blueprint));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Fail(StatusCodes.Status400BadRequest, "analyze-failed", ex.Message);
+        }
+    }
+
+    [HttpGet("3d-preview/{token}")]
+    public IActionResult Get3DPreviewImage(
+        [FromServices] IScene3DStudioService studio3d,
+        string token)
+    {
+        var bytes = studio3d.GetPreviewImage(token, out var mime);
+        return bytes is null ? NotFound() : File(bytes, mime);
+    }
+
+    [HttpPost("convert-to-3d")]
+    [RequestSizeLimit(MaxVideoLabBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxVideoLabBytes)]
+    public async Task<IActionResult> ConvertTo3DScene(
+        [FromServices] IScene3DStudioService studio3d,
+        IFormFile? file = null,
+        IFormFile? replacementCharacterFile = null,
+        IFormFile? replacementBackgroundFile = null,
+        [FromForm] string? ticketId = null,
+        [FromForm] string? frameIndices = null,
+        [FromForm] string? modelId = "3d-cgi-webgl-recreate",
+        [FromForm] string? realismStyle = "pixar-3d",
+        [FromForm] string? characterMode = "keep-convert-3d",
+        [FromForm] string? vaultCharacterId = null,
+        [FromForm] string? characterInstruction = null,
+        [FromForm] string? propRule = "keep-exact-3d",
+        [FromForm] string? propInstruction = null,
+        [FromForm] string? backgroundMode = "keep-exact-3d",
+        [FromForm] string? backgroundInstruction = null,
+        [FromForm] string? extraChanges = null,
+        [FromForm] string? camera3dMotion = "3d-orbit-lr",
+        [FromForm] double depthStrength = 0.65,
+        [FromForm] int durationSeconds = 6,
+        [FromForm] string? format = "landscape",
+        [FromForm] bool keepOriginalAudio = false,
+        [FromForm] string? analyzedCharacters = null,
+        [FromForm] string? analyzedObjects = null,
+        [FromForm] string? analyzedBackground = null,
+        CancellationToken ct = default)
+    {
+        var clampedSeconds = Math.Clamp(durationSeconds, 3, 24);
+        var (allowed, reason) = access.CheckRenderQuota(currentUser, clampedSeconds);
+        if (!allowed)
+            return Fail(StatusCodes.Status403Forbidden, "render-not-allowed", reason ?? "Rendering isn't allowed.");
+
+        byte[]? sourceBytes = null;
+        if (file is not null && file.Length > 0)
+        {
+            if (file.Length > ImageAnimation.MaxImageBytes)
+                return Fail(StatusCodes.Status400BadRequest, "image-too-large", "Source images up to 20 MB are supported.");
+            sourceBytes = await ReadFormBytesAsync(file, (int)ImageAnimation.MaxImageBytes, ct);
+        }
+
+        byte[]? repCharBytes = replacementCharacterFile is not null && replacementCharacterFile.Length > 0
+            ? await ReadFormBytesAsync(replacementCharacterFile, (int)ImageAnimation.MaxImageBytes, ct)
+            : null;
+        byte[]? repBgBytes = replacementBackgroundFile is not null && replacementBackgroundFile.Length > 0
+            ? await ReadFormBytesAsync(replacementBackgroundFile, (int)ImageAnimation.MaxImageBytes, ct)
+            : null;
+
+        IReadOnlyList<int>? parsedIndices = null;
+        if (!string.IsNullOrWhiteSpace(frameIndices))
+        {
+            parsedIndices = frameIndices.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => int.TryParse(s, out var v) ? v : -1)
+                .Where(v => v >= 0)
+                .ToList();
+        }
+
+        if (!await RenderSlots.WaitAsync(TimeSpan.FromSeconds(45), ct))
+            return Fail(StatusCodes.Status429TooManyRequests, "animate-busy", "Other 3D renders are busy right now. Try again shortly.");
+
+        try
+        {
+            var req = new ConvertTo3DRequest(
+                SourceImageBytes: sourceBytes,
+                SourceImageExtension: Path.GetExtension(file?.FileName ?? ".png"),
+                TicketId: string.IsNullOrWhiteSpace(ticketId) ? null : ticketId.Trim(),
+                FrameIndices: parsedIndices,
+                ModelId: modelId ?? "3d-cgi-webgl-recreate",
+                RealismStyle: realismStyle ?? "pixar-3d",
+                CharacterMode: characterMode ?? "keep-convert-3d",
+                VaultCharacterId: string.IsNullOrWhiteSpace(vaultCharacterId) ? null : vaultCharacterId.Trim(),
+                ReplacementCharacterBytes: repCharBytes,
+                ReplacementCharacterExt: Path.GetExtension(replacementCharacterFile?.FileName ?? ".png"),
+                CharacterInstruction: characterInstruction,
+                PropRule: propRule ?? "keep-exact-3d",
+                PropInstruction: propInstruction,
+                BackgroundMode: backgroundMode ?? "keep-exact-3d",
+                ReplacementBackgroundBytes: repBgBytes,
+                ReplacementBackgroundExt: Path.GetExtension(replacementBackgroundFile?.FileName ?? ".png"),
+                BackgroundInstruction: backgroundInstruction,
+                ExtraChanges: extraChanges,
+                Camera3DMotion: camera3dMotion ?? "3d-orbit-lr",
+                DepthStrength: Math.Clamp(depthStrength, 0.15, 1.0),
+                DurationSeconds: clampedSeconds,
+                Format: format ?? "landscape",
+                KeepOriginalAudio: keepOriginalAudio,
+                AnalyzedCharacters: analyzedCharacters,
+                AnalyzedObjects: analyzedObjects,
+                AnalyzedBackground: analyzedBackground);
+
+            var outcome = await studio3d.ConvertTo3DAsync(req, currentUser.UserId, ct);
+            WriteTelemetryHeaders(outcome.VideoResult);
+            if (!string.IsNullOrWhiteSpace(outcome.PreviewImageToken))
+                Response.Headers["X-Preview-Token"] = outcome.PreviewImageToken;
+            if (!string.IsNullOrWhiteSpace(outcome.PromptUsed))
+            {
+                var compactPrompt = outcome.PromptUsed.Replace('\r', ' ').Replace('\n', ' ');
+                Response.Headers["X-Prompt-Used"] = compactPrompt.Length > 450 ? compactPrompt[..450] + "..." : compactPrompt;
+            }
+            return File(outcome.VideoResult.Mp4Bytes, "video/mp4", $"scene-3d-{outcome.VideoResult.ModelId}.mp4");
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Fail(StatusCodes.Status422UnprocessableEntity, "conversion-3d-failed", ex.Message);
+        }
+        finally
+        {
+            RenderSlots.Release();
+        }
+    }
+
     private static AnimatePlanResponse ToResponse(ImageMotionPlan plan, string plannedBy, string? note) => new(
         plan.Motion, plan.Intensity, plan.FocusX, plan.FocusY, plan.Easing, plan.Look,
         plan.Vignette, plan.Grain, plan.CinemaBars, plan.DurationSeconds, plan.Format, plan.Summary,
