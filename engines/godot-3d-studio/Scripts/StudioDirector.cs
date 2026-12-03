@@ -300,7 +300,8 @@ public partial class StudioDirector : Node3D
             if (string.Equals(activeTurn.Slot, "Right", StringComparison.OrdinalIgnoreCase)) rightPos = speakerRig.FocusPos;
             else leftPos = speakerRig.FocusPos;
         }
-        _directorCam?.Update(timeSeconds, Math.Max(1.0, _job.DurationSeconds), activeTurn, _job.HasCharacters, leftPos, rightPos, activeMeme, focusY);
+        _directorCam?.Update(timeSeconds, Math.Max(1.0, _job.DurationSeconds), activeTurn, _job.HasCharacters, leftPos, rightPos, activeMeme, focusY,
+            activeScene?.StartSeconds);
     }
 
     /// <summary>
