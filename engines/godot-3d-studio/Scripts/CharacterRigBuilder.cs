@@ -56,6 +56,7 @@ internal sealed class ArticulatedCharacterRig
     private float _propTilt;
     private Node3D _handSocket;
     private KitCharacterAnimator? _kitAnim;
+    private KitPoseRetargeter? _kitPose;
 
     /// <summary>The project's 3D Kit props by id ("kit:..."), set by the director.</summary>
     public IReadOnlyDictionary<string, JobKitProp>? KitProps { get; set; }
@@ -253,7 +254,9 @@ internal sealed class ArticulatedCharacterRig
         _leftLeg.Apply(pose.LLegX, pose.LKnee);
         _rightLeg.Apply(pose.RLegX, pose.RKnee);
         SwayCloth(t, pose);
-        _kitAnim?.Update(t, act, isSpeaking, mouthOpen01, emo);
+        // An imported model plays its own clip when it has one for this; otherwise it copies the built-in gesture.
+        if (_kitAnim is not null && !_kitAnim.Update(t, act, isSpeaking, mouthOpen01, emo))
+            _kitPose?.Apply();
         LevelHeldProp(baseYaw + pose.Yaw);
 
         // Face: mood and comic beats ease in with the line; eyes go to whoever matters, past where the head points.
@@ -846,6 +849,7 @@ internal sealed class ArticulatedCharacterRig
 
         var skeleton = FindSkeleton(model);
         if (skeleton is null) return;
+        _kitPose = KitPoseRetargeter.TryCreate(skeleton, Root, _bodyPivot, _headPivot, _leftArm, _rightArm, _leftLeg, _rightLeg);
         for (var i = 0; i < skeleton.GetBoneCount(); i++)
         {
             var n = skeleton.GetBoneName(i).ToString().ToLowerInvariant().Replace("_", string.Empty).Replace(".", string.Empty);
