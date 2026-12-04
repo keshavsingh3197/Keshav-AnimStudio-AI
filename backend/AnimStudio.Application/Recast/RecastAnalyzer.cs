@@ -74,26 +74,23 @@ public static partial class RecastAnalyzer
         else if (markerCount >= 2)
         {
             source = RecastSpeakerSource.Markers;
-            var current = 1;
-            var first = true;
-            spoken = [.. pieces.Select(p =>
-            {
-                if (p.TurnMark && !first) current = current == 1 ? 2 : 1;
-                first = false;
-                return (p, $"S{current}");
-            })];
-            warnings.Add("The captions only mark where the speaker changes, so voices are taken to alternate. Check who says what, or use AI to sort the speakers.");
+            var (assigned, names, voices) = AssignTurns(pieces);
+            spoken = assigned;
+            foreach (var (speaker, name) in names) labelOf[speaker] = name;
+            warnings.Add(voices > 2
+                ? $"The captions only mark where the speaker changes, so {voices} voices are worked out from the names people call each other. Check who says what, or use AI to sort the speakers."
+                : "The captions only mark where the speaker changes, so voices are taken to alternate. Check who says what, or use AI to sort the speakers.");
         }
         else if (labelKeys.Count == 0 && GuessTurns(pieces) is { Count: >= MinGuessedTurns } guessed)
         {
             source = RecastSpeakerSource.Guessed;
-            var current = 1;
-            spoken = [.. pieces.Select((p, i) =>
-            {
-                if (guessed.Contains(i)) current = current == 1 ? 2 : 1;
-                return (p with { TurnMark = guessed.Contains(i) }, $"S{current}");
-            })];
-            warnings.Add("The captions don't say who is speaking, so two voices are guessed from questions and replies. Check who says what, or use AI to sort the speakers.");
+            var marked = pieces.Select((p, i) => p with { TurnMark = guessed.Contains(i) }).ToList();
+            var (assigned, names, voices) = AssignTurns(marked);
+            spoken = assigned;
+            foreach (var (speaker, name) in names) labelOf[speaker] = name;
+            warnings.Add(voices > 2
+                ? $"The captions don't say who is speaking, so {voices} voices are guessed from questions, replies and the names people call each other. Check who says what, or use AI to sort the speakers."
+                : "The captions don't say who is speaking, so two voices are guessed from questions and replies. Check who says what, or use AI to sort the speakers.");
         }
         else
         {
@@ -213,6 +210,112 @@ public static partial class RecastAnalyzer
                 turns.Add(i);
         }
         return turns;
+    }
+
+    /// <summary>
+    /// Who speaks each piece, given where turns change (<see cref="Piece.TurnMark"/>). With nobody named, a new turn
+    /// goes back to whoever spoke before, so two people alternate. A turn that calls someone by name ("What do you
+    /// think, Priya?", "Ravi, wait") hands the next turn to that person: someone already in the talk if the name is
+    /// known, otherwise a new voice, up to <see cref="RecastVocabulary.MaxSpeakers"/>. A name in a plain statement
+    /// ("I think so, Ravi.") is taken to be the person being answered, so it names that voice rather than adding one.
+    /// </summary>
+    private static (List<(Piece Piece, string Speaker)> Spoken, Dictionary<string, string> Names, int Voices) AssignTurns(List<Piece> pieces)
+    {
+        var nameOf = new Dictionary<string, string>(StringComparer.Ordinal);
+        var speakerOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var voices = 1;
+        var current = "S1";
+        string? previous = null;
+        (string Name, bool Question)? addressed = null;
+        var spoken = new List<(Piece, string)>(pieces.Count);
+
+        for (var i = 0; i < pieces.Count; i++)
+        {
+            var piece = pieces[i];
+            if (i > 0 && piece.TurnMark)
+            {
+                string next;
+                if (addressed is { } known && speakerOf.TryGetValue(known.Name, out var knownSpeaker) && knownSpeaker != current)
+                {
+                    next = knownSpeaker;
+                }
+                else if (addressed is { } fresh && !speakerOf.ContainsKey(fresh.Name))
+                {
+                    if (!fresh.Question && previous is not null && !nameOf.ContainsKey(previous)) next = previous;
+                    else if (voices < RecastVocabulary.MaxSpeakers) next = $"S{++voices}";
+                    else next = previous ?? "S1";
+                    if (!nameOf.ContainsKey(next))
+                    {
+                        nameOf[next] = fresh.Name;
+                        speakerOf[fresh.Name] = next;
+                    }
+                }
+                else
+                {
+                    next = previous ?? $"S{++voices}";
+                }
+
+                if (next != current)
+                {
+                    previous = current;
+                    current = next;
+                }
+                addressed = null;
+            }
+
+            if (Address(piece.Text) is { } a && !(speakerOf.TryGetValue(a.Name, out var self) && self == current))
+                addressed = a;
+            spoken.Add((piece, current));
+        }
+
+        return (spoken, nameOf, voices);
+    }
+
+    /// <summary>Words that start a sentence capitalised and are followed by a comma, but are not anyone's name.</summary>
+    private static readonly HashSet<string> NotNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "yes", "yeah", "yep", "no", "nope", "nah", "okay", "ok", "sure", "right", "exactly", "really", "well", "so", "oh",
+        "ah", "hey", "hi", "hello", "look", "listen", "wait", "please", "sorry", "thanks", "thank", "now", "then", "see",
+        "come", "and", "but", "because", "alright", "guys", "everyone", "friends", "sir", "madam", "maam", "bro", "dude",
+        "man", "boss", "dear", "hmm", "um", "uh", "what", "why", "how", "who", "where", "when", "you", "we", "they", "he",
+        "she", "it", "this", "that", "god", "bhai", "yaar", "arre", "arey", "dekho", "suno", "chalo", "bas", "haan", "han",
+        "ji", "nahi", "nahin", "accha", "achha", "theek", "thik", "also", "anyway", "first", "finally", "honestly",
+        "seriously", "actually", "basically", "today", "tomorrow", "yesterday", "here", "there", "again", "maybe"
+    };
+
+    [GeneratedRegex(@"^\s*(?:(?:hi|hey|hello|oh|arre|oye)\s+)?(?<name>\p{Lu}\p{Ll}{1,15})(?:\s+(?:ji|bhai|didi|sir))?\s*,",
+        RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex LeadingAddressRegex();
+
+    [GeneratedRegex(@"^(?<before>.*),\s*(?<name>\p{Lu}\p{Ll}{1,15})(?:\s+(?:ji|bhai|didi|sir))?\s*(?<end>[?.!।]*)\s*[""']?\s*$",
+        RegexOptions.CultureInvariant | RegexOptions.Singleline, matchTimeoutMilliseconds: 200)]
+    private static partial Regex TrailingAddressRegex();
+
+    [GeneratedRegex(@"(?<=[.?!।])\s+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex SentenceBreakRegex();
+
+    /// <summary>
+    /// The name a line calls someone by, if any. A name at the end counts in a question or exclamation, or after a
+    /// short reply ("I think so, Ravi."), but not in a statement like "I live in Delhi, India."
+    /// </summary>
+    private static (string Name, bool Question)? Address(string text)
+    {
+        var trimmed = text.Trim();
+        var question = trimmed.TrimEnd('"', '\'', ' ').EndsWith('?');
+        // A name can open any sentence of the line ("Okay. Priya, can you check?"); the last one counts.
+        var sentences = SentenceBreakRegex().Split(trimmed);
+        for (var k = sentences.Length - 1; k >= 0; k--)
+        {
+            var lead = LeadingAddressRegex().Match(sentences[k]);
+            if (lead.Success && !NotNames.Contains(lead.Groups["name"].Value))
+                return (lead.Groups["name"].Value, question);
+        }
+
+        var trail = TrailingAddressRegex().Match(sentences[^1]);
+        if (!trail.Success || NotNames.Contains(trail.Groups["name"].Value)) return null;
+        var end = trail.Groups["end"].Value;
+        var shortReply = trail.Groups["before"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 3;
+        return end.Contains('?') || end.Contains('!') || shortReply ? (trail.Groups["name"].Value, question) : null;
     }
 
     private static bool OpensWithReply(string text)
