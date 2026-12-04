@@ -127,8 +127,10 @@ internal static class CostumeBuilder
     /// Lower-body garment around the hips and legs (dhoti, pyjama-length kurta hem, saree, or a belt over trousers).
     /// Hanging cloth goes on a hem pivot at the hips, returned so the rig can swing and flare it as the legs move.
     /// </summary>
-    public static Node3D? DressLowerBody(Node3D bodyPivot, CostumeSpec c, float torsoScale)
+    /// <param name="extraLeg">How much longer the legs are than the 0.68 m the cloth was first cut for, so skirts still reach the feet.</param>
+    public static Node3D? DressLowerBody(Node3D bodyPivot, CostumeSpec c, float torsoScale, float extraLeg = 0f)
     {
+        var x = MathF.Max(0f, extraLeg);
         var hem = new Node3D { Name = "HemPivot", Position = new Vector3(0f, 0.12f, 0f) };
         bodyPivot.AddChild(hem);
         var y0 = -hem.Position.Y;
@@ -136,11 +138,11 @@ internal static class CostumeBuilder
         if (c.Saree)
         {
             SceneColorUtility.AddMesh(hem, "SareeSkirt",
-                new CylinderMesh { TopRadius = 0.25f * torsoScale, BottomRadius = 0.34f, Height = 0.72f, RadialSegments = 24 },
-                Cloth(c.Garment, 0.6f), new Vector3(0f, y0 - 0.28f, 0f));
+                new CylinderMesh { TopRadius = 0.25f * torsoScale, BottomRadius = 0.34f, Height = 0.72f + x, RadialSegments = 24 },
+                Cloth(c.Garment, 0.6f), new Vector3(0f, y0 - 0.28f - x / 2f, 0f));
             SceneColorUtility.AddMesh(hem, "SareeBorder",
                 new TorusMesh { InnerRadius = 0.31f, OuterRadius = 0.35f, Rings = 24, RingSegments = 8 },
-                SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.3f, 0.8f), new Vector3(0f, y0 - 0.62f, 0f));
+                SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.3f, 0.8f), new Vector3(0f, y0 - 0.62f - x, 0f));
             return hem;
         }
 
@@ -160,25 +162,25 @@ internal static class CostumeBuilder
             // Draped dhoti: a short flared wrap round the hips with a front pleat.
             var mat = Cloth(c.LowerColor, 0.7f);
             SceneColorUtility.AddMesh(hem, "DhotiWrap",
-                new CylinderMesh { TopRadius = 0.25f * torsoScale, BottomRadius = 0.31f * MathF.Max(1f, torsoScale * 0.95f), Height = 0.42f, RadialSegments = 20 },
-                mat, new Vector3(0f, y0 - 0.1f, 0f));
+                new CylinderMesh { TopRadius = 0.25f * torsoScale, BottomRadius = 0.31f * MathF.Max(1f, torsoScale * 0.95f), Height = 0.42f + x * 0.5f, RadialSegments = 20 },
+                mat, new Vector3(0f, y0 - 0.1f - x * 0.25f, 0f));
             SceneColorUtility.AddMesh(hem, "DhotiPleat",
-                new BoxMesh { Size = new Vector3(0.1f, 0.42f, 0.03f) }, mat, new Vector3(0f, y0 - 0.2f, 0.26f * torsoScale), new Vector3(-8f, 0f, 0f));
+                new BoxMesh { Size = new Vector3(0.1f, 0.42f + x * 0.5f, 0.03f) }, mat, new Vector3(0f, y0 - 0.2f - x * 0.25f, 0.26f * torsoScale), new Vector3(-8f, 0f, 0f));
             SceneColorUtility.AddMesh(hem, "DhotiBorder",
                 new TorusMesh { InnerRadius = 0.27f * MathF.Max(1f, torsoScale * 0.95f), OuterRadius = 0.31f * MathF.Max(1f, torsoScale * 0.95f), Rings = 24, RingSegments = 8 },
-                SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.3f, 0.8f), new Vector3(0f, y0 - 0.31f, 0f));
+                SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.3f, 0.8f), new Vector3(0f, y0 - 0.31f - x * 0.5f, 0f));
         }
 
         if (c.Kurta)
         {
             // Knee-length kurta hem over the pyjama.
             SceneColorUtility.AddMesh(hem, "KurtaHem",
-                new CylinderMesh { TopRadius = 0.26f * torsoScale, BottomRadius = 0.3f * torsoScale, Height = 0.36f, RadialSegments = 24 },
-                Cloth(c.Garment, 0.6f), new Vector3(0f, y0 - 0.08f, 0f));
+                new CylinderMesh { TopRadius = 0.26f * torsoScale, BottomRadius = 0.3f * torsoScale, Height = 0.36f + x * 0.5f, RadialSegments = 24 },
+                Cloth(c.Garment, 0.6f), new Vector3(0f, y0 - 0.08f - x * 0.25f, 0f));
             // Side slits: darker strips where the front and back panels part.
             foreach (var sx in new[] { -1f, 1f })
                 SceneColorUtility.AddMesh(hem, $"KurtaSlit_{sx}", new BoxMesh { Size = new Vector3(0.012f, 0.2f, 0.05f) },
-                    SceneColorUtility.CreatePbrMaterial(c.Garment.Darkened(0.35f), 0.7f), new Vector3(sx * 0.287f * torsoScale, y0 - 0.16f, 0f), castShadow: false);
+                    SceneColorUtility.CreatePbrMaterial(c.Garment.Darkened(0.35f), 0.7f), new Vector3(sx * 0.287f * torsoScale, y0 - 0.16f - x * 0.5f, 0f), castShadow: false);
         }
 
         return hem;

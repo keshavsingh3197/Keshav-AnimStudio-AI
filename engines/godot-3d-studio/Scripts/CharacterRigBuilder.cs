@@ -31,6 +31,9 @@ internal sealed class ArticulatedCharacterRig
     /// <summary>World height of the head this frame, for the camera to aim at (lower while lying in bed).</summary>
     public float FocusY { get; private set; } = 1.42f;
 
+    /// <summary>How much higher the hips sit than the 0.68 m the bed poses were first made for.</summary>
+    public float LegExtra { get; init; }
+
     /// <summary>World position of the head this frame (bed position while lying), for close-ups.</summary>
     public Vector3 FocusPos { get; private set; }
 
@@ -92,7 +95,8 @@ internal sealed class ArticulatedCharacterRig
     /// <summary>
     /// One frame of the standing body. Arm angles are in plain terms: <c>Fwd</c> raises the arm forward and up
     /// (1.57 is straight ahead, 3.1 is overhead) and <c>Out</c> swings the hand away from the body (negative brings
-    /// it across the chest or up to the face).
+    /// it across the chest or up to the face). <c>Swing</c> turns the raised arm about the vertical, bringing the elbow
+    /// round in front of the chest so the hand reaches the face without the elbow passing through the body.
     /// </summary>
     private struct Pose
     {
@@ -100,6 +104,9 @@ internal sealed class ArticulatedCharacterRig
 
         /// <summary>Elbow bend, palm turn (0 facing the body, 1 up/out), finger curl and index-finger curl per hand; knee bend per leg.</summary>
         public float LElbow, RElbow, LPalm, RPalm, LCurl, RCurl, LIndex, RIndex, LKnee, RKnee;
+
+        /// <summary>Arm swing about the vertical per arm (see the summary).</summary>
+        public float LSwing, RSwing;
 
         public static Pose Lerp(in Pose a, in Pose b, float w) => new()
         {
@@ -113,7 +120,8 @@ internal sealed class ArticulatedCharacterRig
             LPalm = Mathf.Lerp(a.LPalm, b.LPalm, w), RPalm = Mathf.Lerp(a.RPalm, b.RPalm, w),
             LCurl = Mathf.Lerp(a.LCurl, b.LCurl, w), RCurl = Mathf.Lerp(a.RCurl, b.RCurl, w),
             LIndex = Mathf.Lerp(a.LIndex, b.LIndex, w), RIndex = Mathf.Lerp(a.RIndex, b.RIndex, w),
-            LKnee = Mathf.Lerp(a.LKnee, b.LKnee, w), RKnee = Mathf.Lerp(a.RKnee, b.RKnee, w)
+            LKnee = Mathf.Lerp(a.LKnee, b.LKnee, w), RKnee = Mathf.Lerp(a.RKnee, b.RKnee, w),
+            LSwing = Mathf.Lerp(a.LSwing, b.LSwing, w), RSwing = Mathf.Lerp(a.RSwing, b.RSwing, w)
         };
     }
 
@@ -235,13 +243,13 @@ internal sealed class ArticulatedCharacterRig
         var bedStep = showBed ? 0.95f * BodyScale : 0f;
         Root.Position = HomePos + MarkOffset + new Vector3(IsWalking ? 0f : pose.Lateral, pose.Lift, IsWalking ? 0f : bedStep + pose.Lean);
         Root.Rotation = new Vector3(0f, baseYaw + pose.Yaw, 0f);
-        FocusY = HomePos.Y + 1.29f * BodyScale;
+        FocusY = HomePos.Y + 1.45f * BodyScale;
         FocusPos = Root.Position;
 
         _bodyPivot.Rotation = new Vector3(pose.BodyX, 0f, pose.BodyZ);
         _headPivot.Rotation = new Vector3(pose.HeadX, pose.HeadY, pose.HeadZ);
-        _leftArm.Apply(pose.LFwd, pose.LOut, pose.LElbow, pose.LPalm, pose.LCurl, pose.LIndex);
-        _rightArm.Apply(pose.RFwd, pose.ROut, pose.RElbow, pose.RPalm, pose.RCurl, pose.RIndex);
+        _leftArm.Apply(pose.LFwd, pose.LOut, pose.LElbow, pose.LPalm, pose.LCurl, pose.LIndex, pose.LSwing);
+        _rightArm.Apply(pose.RFwd, pose.ROut, pose.RElbow, pose.RPalm, pose.RCurl, pose.RIndex, pose.RSwing);
         _leftLeg.Apply(pose.LLegX, pose.LKnee);
         _rightLeg.Apply(pose.RLegX, pose.RKnee);
         SwayCloth(t, pose);
@@ -387,9 +395,10 @@ internal sealed class ArticulatedCharacterRig
         {
             // Palm to forehead, head drops into it, then a slow disbelieving shake.
             var shake = Smooth01((e - 0.45f) / 0.3f);
-            p.RFwd = 1.45f;
-            p.ROut = -0.95f;
-            p.RElbow = 2.05f;
+            p.RFwd = 1.3f;
+            p.ROut = 0.28f;
+            p.RSwing = -0.99f;
+            p.RElbow = 1.76f;
             p.RPalm = 0.2f;
             p.RCurl = p.RIndex = 0.12f;
             p.HeadX = 0.26f;
@@ -492,9 +501,10 @@ internal sealed class ArticulatedCharacterRig
         else if (act.Contains("think"))
         {
             // Finger and thumb on the chin, the other arm folded under it.
-            p.RFwd = 0.85f;
-            p.ROut = -0.45f;
-            p.RElbow = 2.25f;
+            p.RFwd = 0.67f;
+            p.ROut = 0.5f;
+            p.RSwing = -1.2f;
+            p.RElbow = 2.17f;
             p.RCurl = 1.2f;
             p.RIndex = 0.5f;
             p.LFwd = 0.2f;
@@ -618,9 +628,10 @@ internal sealed class ArticulatedCharacterRig
             // Glass up to the lips for a moment, then back down to the chest; the head tips back as they drink.
             var cyc = (e + 0.6f) % 3.4f;
             var up = Smooth01((cyc - 0.4f) / 0.35f) * (1f - Smooth01((cyc - 1.7f) / 0.4f));
-            p.RFwd = Mathf.Lerp(0.3f, 0.95f, up);
-            p.ROut = Mathf.Lerp(-0.05f, -0.55f, up);
-            p.RElbow = Mathf.Lerp(1.35f, 2.4f, up);
+            p.RFwd = Mathf.Lerp(0.3f, 1.08f, up);
+            p.ROut = Mathf.Lerp(-0.05f, 0.47f, up);
+            p.RSwing = Mathf.Lerp(0f, -1.15f, up);
+            p.RElbow = Mathf.Lerp(1.35f, 1.78f, up);
             p.RPalm = 0.3f;
             p.RCurl = p.RIndex = 1.1f;
             p.HeadX = Mathf.Lerp(p.HeadX, -0.14f, up);
@@ -628,12 +639,13 @@ internal sealed class ArticulatedCharacterRig
         else if (act.Contains("callingphone"))
         {
             // Phone at the right ear, head tipped toward it, the other hand loose or gesturing on the beats.
-            p.RFwd = 1.05f;
-            p.ROut = -0.1f;
-            p.RElbow = 2.55f;
+            p.RFwd = 2.0f;
+            p.ROut = -0.75f;
+            p.RSwing = 0.82f;
+            p.RElbow = 2.38f;
             p.RPalm = 0.15f;
             p.RCurl = p.RIndex = 1.05f;
-            p.HeadZ = -0.1f;
+            p.HeadZ = -0.18f;
             p.LElbow = 0.6f + 0.4f * Beat(t, 1.1f, 0.2f);
             p.LFwd = 0.15f;
             p.LPalm = 0.6f;
@@ -666,9 +678,10 @@ internal sealed class ArticulatedCharacterRig
         }
         else if (act.Contains("holdingmic"))
         {
-            p.RFwd = 0.5f;
-            p.ROut = -0.38f;
-            p.RElbow = 2.05f;
+            p.RFwd = 0.89f;
+            p.ROut = 0.36f;
+            p.RSwing = -1.0f;
+            p.RElbow = 1.78f;
             p.RCurl = p.RIndex = 1.4f;
             p.LElbow = 0.9f + 0.35f * Beat(t, 1f, 0.3f);
             p.LFwd = 0.2f;
@@ -724,10 +737,12 @@ internal sealed class ArticulatedCharacterRig
         }
         else if (act.Contains("playingflute"))
         {
-            p.RFwd = p.LFwd = 1.05f;
-            p.ROut = -0.15f;
+            p.RFwd = 1.04f;
+            p.LFwd = 1.05f;
+            p.ROut = -0.08f;
+            p.RSwing = -0.44f;
             p.LOut = -0.75f;
-            p.RElbow = 1.9f;
+            p.RElbow = 2.03f;
             p.LElbow = 1.7f;
             p.RCurl = p.LCurl = 0.9f;
             p.RIndex = p.LIndex = 0.5f + MathF.Sin(t * 8f) * 0.3f;
@@ -859,7 +874,7 @@ internal sealed class ArticulatedCharacterRig
         {
             bodyZ = -headSide * 0.2f;
             legZ = -headSide * (MathF.PI / 2f - 0.2f);
-            lift = -0.13f + MathF.Abs(MathF.Sin(t * 9f)) * 0.03f;
+            lift = -0.13f - LegExtra + MathF.Abs(MathF.Sin(t * 9f)) * 0.03f;
             hipX = headSide * 0.35f;
             leftArmX = -2.7f + MathF.Sin(t * 13f) * 0.18f;
             rightArmX = -2.7f - MathF.Sin(t * 13f) * 0.18f;
@@ -875,7 +890,7 @@ internal sealed class ArticulatedCharacterRig
         {
             bodyZ = -headSide * MathF.PI / 2f;
             legZ = 0f;
-            lift = 0.04f + breath;
+            lift = 0.04f - LegExtra + breath;
             hipX = -headSide * 0.285f;
             if (sleep == SleepState.Stirring)
             {
@@ -1071,16 +1086,21 @@ internal static class CharacterRigBuilder
         var root = new Node3D { Name = $"Char_{spec.Name}", Position = homePos, Scale = Vector3.One * costume.Scale };
         parent.AddChild(root);
 
-        var bodyPivot = new Node3D { Name = "BodyPivot", Position = new Vector3(0f, 0.68f, 0f) };
+        // Adult proportions: about six and a half heads tall, legs about half the height, fingertips at mid-thigh.
+        // A child keeps a bigger head and shorter legs.
+        var isChild = role.Equals("ChildDevotee", StringComparison.OrdinalIgnoreCase);
+        var heightScale = isChild ? 0.82f : 1.0f;
+        var legLength = isChild ? 0.8f : 1f;
+        var hipHeight = BodyBuilder.HipHeight(legLength);
+        var bodyPivot = new Node3D { Name = "BodyPivot", Position = new Vector3(0f, hipHeight, 0f) };
         root.AddChild(bodyPivot);
 
         // Legs: hip, knee and ankle, with feet or shoes. Dhoti legs show skin below the knee-length wrap.
-        var leftLeg = BodyBuilder.BuildLeg(bodyPivot, -1f, legMat, legMat, skinMat, footwear, shoeColor);
-        var rightLeg = BodyBuilder.BuildLeg(bodyPivot, 1f, legMat, legMat, skinMat, footwear, shoeColor);
+        var leftLeg = BodyBuilder.BuildLeg(bodyPivot, -1f, legMat, legMat, skinMat, footwear, shoeColor, legLength);
+        var rightLeg = BodyBuilder.BuildLeg(bodyPivot, 1f, legMat, legMat, skinMat, footwear, shoeColor, legLength);
 
-        // Stylized rounded torso, tapered waist & neck (smooth cartoon silhouette)
-        var heightScale = role.Equals("ChildDevotee", StringComparison.OrdinalIgnoreCase) ? 0.82f : 1.0f;
-        var torsoScale = heightScale * costume.TorsoWidth;
+        // Rounded torso with a tapered waist and neck, slimmer than the old toy build.
+        var torsoScale = heightScale * costume.TorsoWidth * 0.86f;
         SceneColorUtility.AddMesh(bodyPivot, "Pelvis",
             new SphereMesh { Radius = 0.24f * torsoScale, Height = 0.28f, RadialSegments = 18, Rings = 8 },
             pelvisMat, new Vector3(0f, 0.08f, 0f));
@@ -1091,9 +1111,9 @@ internal static class CharacterRigBuilder
             SceneColorUtility.AddMesh(bodyPivot, "Belly",
                 new SphereMesh { Radius = 0.3f, Height = 0.56f, RadialSegments = 18, Rings = 10 },
                 robeMat, new Vector3(0f, 0.3f, 0.1f));
-        var hem = CostumeBuilder.DressLowerBody(bodyPivot, costume, torsoScale);
+        var hem = CostumeBuilder.DressLowerBody(bodyPivot, costume, torsoScale, hipHeight - BodyBuilder.HipHeight(0.758f));
         SceneColorUtility.AddMesh(bodyPivot, "Neck",
-            new CylinderMesh { TopRadius = 0.095f, BottomRadius = 0.11f, Height = 0.20f, RadialSegments = 14 },
+            new CylinderMesh { TopRadius = 0.07f, BottomRadius = 0.088f, Height = 0.17f, RadialSegments = 14 },
             skinMat, new Vector3(0f, 0.84f, 0f));
         SceneColorUtility.AddMesh(bodyPivot, "CollarSash",
             new TorusMesh { InnerRadius = 0.17f * torsoScale, OuterRadius = 0.23f * torsoScale, Rings = 24, RingSegments = 10 },
@@ -1110,13 +1130,20 @@ internal static class CharacterRigBuilder
             var bangle = SceneColorUtility.CreatePbrMaterial(new Color(0.96f, 0.76f, 0.24f), 0.24f, 0.88f);
             foreach (var arm in new[] { leftArm, rightArm })
                 SceneColorUtility.AddMesh(arm.Elbow, "Bangles", new TorusMesh { InnerRadius = 0.058f, OuterRadius = 0.072f, Rings = 16, RingSegments = 6 },
-                    bangle, new Vector3(0f, -0.2f, 0f), castShadow: false);
+                    bangle, new Vector3(0f, -0.235f, 0f), castShadow: false);
         }
 
         var palluTail = CostumeBuilder.DressUpperBody(bodyPivot, leftArm.Shoulder, rightArm.Shoulder, costume, torsoScale);
 
-        // Expressive Stylized Head (slightly enlarged animated-film proportions)
-        var headPivot = new Node3D { Name = "HeadPivot", Position = new Vector3(0f, 0.96f, 0f) };
+        // Head at real size: the face is modelled at 0.5 m and scaled to about 0.3 m (a child's a little bigger),
+        // a touch narrower than tall. The chin rests just above the collar.
+        var headSize = isChild ? 0.7f : 0.6f;
+        var headPivot = new Node3D
+        {
+            Name = "HeadPivot",
+            Position = new Vector3(0f, 0.795f + 0.225f * headSize, 0f),
+            Scale = new Vector3(0.93f * headSize, headSize, headSize)
+        };
         bodyPivot.AddChild(headPivot);
 
         var hairOverride = string.IsNullOrWhiteSpace(spec.HairHex) ? (Color?)null : SceneColorUtility.ParseHex(spec.HairHex, Colors.Black);
@@ -1181,7 +1208,8 @@ internal static class CharacterRigBuilder
         {
             HomePos = homePos,
             FacingYawRad = Mathf.DegToRad(facingYawDeg),
-            BodyScale = costume.Scale
+            BodyScale = costume.Scale,
+            LegExtra = hipHeight - BodyBuilder.HipHeight(0.758f)
         };
     }
 }

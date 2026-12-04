@@ -79,6 +79,7 @@ internal sealed class DirectorCameraController
     {
         // Shots below were tuned for a standing head at 1.42; a lying or sitting speaker shifts them.
         var focusShift = speakerFocusY - 1.42f;
+        const float StandingFaceLift = 0.16f;
         var wideZ = _isVertical ? 7.85f : 5.45f;
         var closeZ = _isVertical ? 5.55f : 4.05f;
 
@@ -113,7 +114,8 @@ internal sealed class DirectorCameraController
             var wideLook = new Vector3(0f, 1.35f, 0f);
             var wideFov = _isVertical ? 46f : 42f;
             // Taller speakers (a giant's head is ~0.5 m higher) need the camera further back to stay in frame.
-            var tallBack = MathF.Max(0f, focusShift) * 2.2f;
+            // Adults now stand with their faces 0.16 m above the old 1.42 aim; only taller speakers back the camera off.
+            var tallBack = MathF.Max(0f, focusShift - StandingFaceLift) * 2.2f;
             var speakerLook = new Vector3(speakerPos.X * 0.86f, 1.42f + focusShift, speakerPos.Z);
 
             switch (kind)
@@ -147,7 +149,7 @@ internal sealed class DirectorCameraController
 
                 case ShotKind.LowAngle:
                     targetPos = new Vector3(speakerPos.X * 0.48f, 0.92f, closeZ + 0.35f);
-                    targetLook = new Vector3(speakerPos.X * 0.85f, 1.48f, speakerPos.Z);
+                    targetLook = new Vector3(speakerPos.X * 0.85f, 1.48f + focusShift, speakerPos.Z);
                     targetFov = 38f;
                     break;
 
@@ -196,7 +198,7 @@ internal sealed class DirectorCameraController
                     var zDist = (tight ? closeZ - 0.55f : closeZ) + tallBack;
                     targetPos = new Vector3(speakerPos.X * 0.52f - dirSign * 0.32f, (tight ? 1.56f : 1.66f) + focusShift * 0.8f, zDist);
                     targetLook = speakerLook;
-                    targetFov = tight ? 35f : (_isVertical ? 40f : 37f);
+                    targetFov = tight ? 29f : (_isVertical ? 38f : 34f);
                     break;
                 }
             }
