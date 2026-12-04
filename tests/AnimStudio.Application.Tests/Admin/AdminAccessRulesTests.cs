@@ -35,11 +35,24 @@ public class AdminAccessRulesTests
     [InlineData("127.0.0.1")]
     [InlineData("::1")]
     [InlineData("::ffff:127.0.0.1")]
-    public void In_local_mode_a_caller_on_this_machine_is_admitted(string address)
+    public void In_local_mode_being_on_this_machine_is_not_enough_without_signing_in(string address)
+    {
+        // Every mode needs a signed-in administrator; loopback alone admits nobody.
+        var options = new AdminOptions { Mode = AdminAccessMode.LocalOnly };
+
+        Assert.False(AdminAccessRules.IsAdmitted(options, From(address), Anonymous));
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("::1")]
+    [InlineData("::ffff:127.0.0.1")]
+    public void In_local_mode_a_signed_in_admin_on_this_machine_is_admitted(string address)
     {
         var options = new AdminOptions { Mode = AdminAccessMode.LocalOnly };
 
-        Assert.True(AdminAccessRules.IsAdmitted(options, From(address), Anonymous));
+        Assert.True(AdminAccessRules.IsAdmitted(
+            options, From(address), SignedIn(("sub", "user-1"), ("role", "Admin"))));
     }
 
     [Theory]
@@ -98,6 +111,10 @@ public class AdminAccessRulesTests
     [InlineData("Editor")]
     [InlineData("Viewer")]
     [InlineData("admin")]
+    [InlineData("ADMIN")]
+    [InlineData("NotAdmin")]
+    [InlineData("Administrator")]
+    [InlineData("AdminRequested")]
     public void In_token_mode_another_role_is_not_an_administrator(string role)
     {
         // Case-sensitive on purpose: the role names are a contract shared with the identity
@@ -116,6 +133,29 @@ public class AdminAccessRulesTests
         var options = new AdminOptions { Mode = AdminAccessMode.Jwt };
 
         Assert.False(AdminAccessRules.IsAdmitted(options, From("127.0.0.1"), Anonymous));
+    }
+
+    [Fact]
+    public void A_roles_claim_carrying_exactly_Admin_is_admitted()
+    {
+        // Some identity providers send "roles" rather than "role".
+        var options = new AdminOptions { Mode = AdminAccessMode.Jwt };
+
+        Assert.True(AdminAccessRules.IsAdmitted(
+            options, From("203.0.113.7"), SignedIn(("sub", "user-1"), ("roles", "Admin"))));
+    }
+
+    [Theory]
+    [InlineData("[\"Editor\",\"Admin\"]", true)]
+    [InlineData("[\"Editor\",\"admin\"]", false)]
+    [InlineData("[\"NotAdmin\"]", false)]
+    [InlineData("[not json", false)]
+    public void A_role_list_sent_as_one_json_claim_is_read_exactly(string value, bool admitted)
+    {
+        var options = new AdminOptions { Mode = AdminAccessMode.Jwt };
+
+        Assert.Equal(admitted, AdminAccessRules.IsAdmitted(
+            options, From("203.0.113.7"), SignedIn(("sub", "user-1"), ("role", value))));
     }
 
     [Fact]
