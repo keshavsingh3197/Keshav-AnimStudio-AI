@@ -39,12 +39,14 @@ internal sealed class ArticulatedCharacterRig
 
     private readonly Node3D _bodyPivot;
     private readonly Node3D _headPivot;
-    private readonly Node3D _leftArm;
-    private readonly Node3D _rightArm;
-    private readonly Node3D _leftLeg;
-    private readonly Node3D _rightLeg;
+    private readonly ArmRig _leftArm;
+    private readonly ArmRig _rightArm;
+    private readonly LegRig _leftLeg;
+    private readonly LegRig _rightLeg;
     private readonly FaceRig _face;
     private readonly Node3D _rightPropSocket;
+    private readonly Node3D? _hem;
+    private readonly Node3D? _palluTail;
     private readonly SpotLight3D? _speakerSpot;
     private string _activeProp = "none";
 
@@ -55,11 +57,12 @@ internal sealed class ArticulatedCharacterRig
         Node3D bodyPivot,
         Node3D headPivot,
         FaceRig face,
-        Node3D leftArm,
-        Node3D rightArm,
-        Node3D leftLeg,
-        Node3D rightLeg,
-        Node3D rightPropSocket,
+        ArmRig leftArm,
+        ArmRig rightArm,
+        LegRig leftLeg,
+        LegRig rightLeg,
+        Node3D? hem,
+        Node3D? palluTail,
         SpotLight3D? speakerSpot)
     {
         Name = name;
@@ -72,7 +75,9 @@ internal sealed class ArticulatedCharacterRig
         _rightArm = rightArm;
         _leftLeg = leftLeg;
         _rightLeg = rightLeg;
-        _rightPropSocket = rightPropSocket;
+        _rightPropSocket = rightArm.PropSocket;
+        _hem = hem;
+        _palluTail = palluTail;
         _speakerSpot = speakerSpot;
     }
 
@@ -85,6 +90,9 @@ internal sealed class ArticulatedCharacterRig
     {
         public float BodyX, BodyZ, Yaw, HeadX, HeadY, HeadZ, LFwd, LOut, RFwd, ROut, LLegX, RLegX, Lift, Lateral, Lean;
 
+        /// <summary>Elbow bend, palm turn (0 facing the body, 1 up/out), finger curl and index-finger curl per hand; knee bend per leg.</summary>
+        public float LElbow, RElbow, LPalm, RPalm, LCurl, RCurl, LIndex, RIndex, LKnee, RKnee;
+
         public static Pose Lerp(in Pose a, in Pose b, float w) => new()
         {
             BodyX = Mathf.Lerp(a.BodyX, b.BodyX, w), BodyZ = Mathf.Lerp(a.BodyZ, b.BodyZ, w), Yaw = Mathf.Lerp(a.Yaw, b.Yaw, w),
@@ -92,7 +100,12 @@ internal sealed class ArticulatedCharacterRig
             LFwd = Mathf.Lerp(a.LFwd, b.LFwd, w), LOut = Mathf.Lerp(a.LOut, b.LOut, w),
             RFwd = Mathf.Lerp(a.RFwd, b.RFwd, w), ROut = Mathf.Lerp(a.ROut, b.ROut, w),
             LLegX = Mathf.Lerp(a.LLegX, b.LLegX, w), RLegX = Mathf.Lerp(a.RLegX, b.RLegX, w),
-            Lift = Mathf.Lerp(a.Lift, b.Lift, w), Lateral = Mathf.Lerp(a.Lateral, b.Lateral, w), Lean = Mathf.Lerp(a.Lean, b.Lean, w)
+            Lift = Mathf.Lerp(a.Lift, b.Lift, w), Lateral = Mathf.Lerp(a.Lateral, b.Lateral, w), Lean = Mathf.Lerp(a.Lean, b.Lean, w),
+            LElbow = Mathf.Lerp(a.LElbow, b.LElbow, w), RElbow = Mathf.Lerp(a.RElbow, b.RElbow, w),
+            LPalm = Mathf.Lerp(a.LPalm, b.LPalm, w), RPalm = Mathf.Lerp(a.RPalm, b.RPalm, w),
+            LCurl = Mathf.Lerp(a.LCurl, b.LCurl, w), RCurl = Mathf.Lerp(a.RCurl, b.RCurl, w),
+            LIndex = Mathf.Lerp(a.LIndex, b.LIndex, w), RIndex = Mathf.Lerp(a.RIndex, b.RIndex, w),
+            LKnee = Mathf.Lerp(a.LKnee, b.LKnee, w), RKnee = Mathf.Lerp(a.RKnee, b.RKnee, w)
         };
     }
 
@@ -183,11 +196,18 @@ internal sealed class ArticulatedCharacterRig
             pose = idle;
             var spd = act.Contains("run") ? 11f : 6.2f;
             var stride = act.Contains("run") ? 0.62f : 0.38f;
+            var running = act.Contains("run");
             pose.LLegX = MathF.Sin(t * spd) * stride;
             pose.RLegX = -pose.LLegX;
+            // The knee folds while that leg swings forward (hip angle falling), and stays soft on the planted leg.
+            var swingL = -MathF.Cos(t * spd);
+            pose.LKnee = 0.08f + MathF.Max(0f, swingL) * (running ? 1.2f : 0.65f);
+            pose.RKnee = 0.08f + MathF.Max(0f, -swingL) * (running ? 1.2f : 0.65f);
             pose.RFwd = -pose.LLegX * 0.75f;
             pose.LFwd = pose.LLegX * 0.75f;
             pose.LOut = pose.ROut = 0.08f;
+            pose.LElbow = pose.RElbow = running ? 1.5f : 0.35f;
+            pose.LCurl = pose.RCurl = pose.LIndex = pose.RIndex = running ? 1.3f : 0.6f;
             pose.Lift += MathF.Abs(MathF.Cos(t * spd)) * 0.05f;
             pose.HeadY = Math.Clamp(lookAngle, -0.4f, 0.4f) * 0.5f;
         }
@@ -206,10 +226,11 @@ internal sealed class ArticulatedCharacterRig
 
         _bodyPivot.Rotation = new Vector3(pose.BodyX, 0f, pose.BodyZ);
         _headPivot.Rotation = new Vector3(pose.HeadX, pose.HeadY, pose.HeadZ);
-        _leftArm.Rotation = new Vector3(-pose.LFwd, 0f, -pose.LOut);
-        _rightArm.Rotation = new Vector3(-pose.RFwd, 0f, pose.ROut);
-        _leftLeg.Rotation = new Vector3(pose.LLegX, 0f, 0f);
-        _rightLeg.Rotation = new Vector3(pose.RLegX, 0f, 0f);
+        _leftArm.Apply(pose.LFwd, pose.LOut, pose.LElbow, pose.LPalm, pose.LCurl, pose.LIndex);
+        _rightArm.Apply(pose.RFwd, pose.ROut, pose.RElbow, pose.RPalm, pose.RCurl, pose.RIndex);
+        _leftLeg.Apply(pose.LLegX, pose.LKnee);
+        _rightLeg.Apply(pose.RLegX, pose.RKnee);
+        SwayCloth(t, pose);
 
         // Face: mood and comic beats ease in with the line; eyes go to whoever matters, past where the head points.
         var headTurn = pose.Yaw + pose.HeadY;
@@ -230,7 +251,8 @@ internal sealed class ArticulatedCharacterRig
 
     /// <summary>
     /// Standing still the way people do: slow breathing, weight drifting from foot to foot, the head settling on
-    /// whoever matters, arms hanging loose. Emotion shows in posture (angry leans in, sad droops, proud lifts the chin).
+    /// whoever matters, arms hanging loose with soft elbows and relaxed fingers. Emotion shows in posture (angry
+    /// leans in with fists, sad droops, proud lifts the chin).
     /// </summary>
     private static Pose IdlePose(float t, string emo, float lookAngle, float seed)
     {
@@ -245,12 +267,18 @@ internal sealed class ArticulatedCharacterRig
             HeadX = MathF.Sin(t * 0.63f + seed) * 0.022f + MathF.Sin(t * 1.7f) * 0.006f,
             HeadY = Math.Clamp(lookAngle, -0.75f, 0.75f) * 0.85f + MathF.Sin(t * 0.37f + seed) * 0.035f,
             HeadZ = shift * -0.03f,
-            LFwd = 0.06f + breath * 0.012f,
-            RFwd = 0.06f + breath * 0.012f,
-            LOut = 0.07f + shift * 0.015f,
-            ROut = 0.07f - shift * 0.015f,
+            LFwd = 0.05f + breath * 0.01f,
+            RFwd = 0.05f + breath * 0.01f,
+            LOut = 0.08f + shift * 0.015f,
+            ROut = 0.08f - shift * 0.015f,
+            LElbow = 0.2f,
+            RElbow = 0.2f,
+            LCurl = 0.55f, RCurl = 0.55f, LIndex = 0.45f, RIndex = 0.45f,
             LLegX = shift * 0.02f,
-            RLegX = -shift * 0.02f
+            RLegX = -shift * 0.02f,
+            // The leg taking the weight straightens; the other softens at the knee.
+            LKnee = 0.04f + MathF.Max(0f, shift) * 0.08f,
+            RKnee = 0.04f + MathF.Max(0f, -shift) * 0.08f
         };
 
         if (emo.Contains("ang") || emo.Contains("fury"))
@@ -259,6 +287,8 @@ internal sealed class ArticulatedCharacterRig
             pose.HeadX += 0.07f;
             pose.LOut += 0.14f;
             pose.ROut += 0.14f;
+            pose.LElbow = pose.RElbow = 0.35f;
+            pose.LCurl = pose.RCurl = pose.LIndex = pose.RIndex = 1.55f;
         }
         else if (emo.Contains("sad") || emo.Contains("cry"))
         {
@@ -266,14 +296,16 @@ internal sealed class ArticulatedCharacterRig
             pose.HeadX += 0.24f;
             pose.LOut -= 0.05f;
             pose.ROut -= 0.05f;
+            pose.LElbow = pose.RElbow = 0.1f;
         }
         else if (emo.Contains("scared"))
         {
+            // Hands drawn up to the chest.
             pose.BodyX -= 0.06f;
-            pose.LFwd += 0.35f;
-            pose.RFwd += 0.35f;
-            pose.LOut -= 0.15f;
-            pose.ROut -= 0.15f;
+            pose.LFwd = pose.RFwd = 0.3f;
+            pose.LOut = pose.ROut = -0.12f;
+            pose.LElbow = pose.RElbow = 1.9f;
+            pose.LCurl = pose.RCurl = pose.LIndex = pose.RIndex = 1.0f;
         }
         else if (emo.Contains("proud") || emo.Contains("smug"))
         {
@@ -296,20 +328,28 @@ internal sealed class ArticulatedCharacterRig
         var p = idle;
         var targetSide = Math.Clamp(lookAngle, -0.9f, 0.9f);
 
-        if (act.Contains("pray"))
+        if (act.Contains("pray") || act.Contains("namaste"))
         {
-            p.LFwd = p.RFwd = 1.25f;
-            p.LOut = p.ROut = 0.32f;
+            // Palms pressed together in front of the chest, fingers up.
+            p.LFwd = p.RFwd = 0.45f;
+            p.LOut = p.ROut = -0.68f;
+            p.LElbow = p.RElbow = 1.8f;
+            p.LCurl = p.RCurl = p.LIndex = p.RIndex = 0.05f;
             p.HeadX = 0.16f + MathF.Sin(t * 2f) * 0.03f;
         }
         else if (act.Contains("danc") || act.Contains("jump"))
         {
             // Only for an explicit "(dancing)" / "(jumping)" tag in the script.
-            p.Lift += MathF.Abs(MathF.Sin(t * 6.5f)) * 0.14f;
+            var s = MathF.Sin(t * 6.5f);
+            p.Lift += MathF.Abs(s) * 0.14f;
             p.BodyZ = MathF.Sin(t * 3.25f) * 0.12f;
-            p.LFwd = 1.9f - MathF.Sin(t * 6.5f) * 0.35f;
-            p.RFwd = 1.9f + MathF.Sin(t * 6.5f) * 0.35f;
-            p.LOut = p.ROut = -0.22f;
+            p.LFwd = 1.9f - s * 0.35f;
+            p.RFwd = 1.9f + s * 0.35f;
+            p.LOut = p.ROut = 0.3f;
+            p.LElbow = p.RElbow = 0.9f;
+            p.LCurl = p.RCurl = p.LIndex = p.RIndex = 0.3f;
+            p.LKnee = 0.25f + MathF.Max(0f, s) * 0.35f;
+            p.RKnee = 0.25f + MathF.Max(0f, -s) * 0.35f;
         }
         else if (act.Contains("laugh"))
         {
@@ -318,15 +358,21 @@ internal sealed class ArticulatedCharacterRig
             p.Lift += MathF.Abs(MathF.Sin(t * 10f)) * 0.016f;
             p.HeadX = Mathf.Lerp(-0.2f, 0.12f, fold) + MathF.Sin(t * 10f) * 0.035f;
             p.BodyX = Mathf.Lerp(-0.06f, 0.2f, fold);
-            p.LFwd = p.RFwd = 0.55f;
-            p.LOut = p.ROut = -0.28f;
+            p.LFwd = p.RFwd = 0.22f;
+            p.LOut = p.ROut = -0.18f;
+            p.LElbow = p.RElbow = 1.35f;
+            p.LCurl = p.RCurl = p.LIndex = p.RIndex = 0.25f;
+            p.LKnee = p.RKnee = 0.12f * fold;
         }
         else if (act.Contains("slapforehead") || act.Contains("facepalm"))
         {
             // Palm to forehead, head drops into it, then a slow disbelieving shake.
             var shake = Smooth01((e - 0.45f) / 0.3f);
-            p.RFwd = 2.55f;
-            p.ROut = -0.48f;
+            p.RFwd = 1.45f;
+            p.ROut = -0.95f;
+            p.RElbow = 2.05f;
+            p.RPalm = 0.2f;
+            p.RCurl = p.RIndex = 0.12f;
             p.HeadX = 0.26f;
             p.HeadY = MathF.Sin(e * 3.2f) * 0.12f * shake;
             p.BodyX = 0.1f;
@@ -335,13 +381,15 @@ internal sealed class ArticulatedCharacterRig
         else if (act.Contains("point") || act.Contains("punch") || act.Contains("banging"))
         {
             // Turn a little toward the person and jab at them on the stressed words.
-            var jab = act.Contains("banging") || act.Contains("punch")
-                ? MathF.Sin(t * 14f) * 0.38f
-                : Beat(t, 0.85f, turnSeed * 0.31f) * 0.18f;
+            var strike = act.Contains("banging") || act.Contains("punch");
+            var jab = strike ? MathF.Sin(t * 14f) : Beat(t, 0.85f, turnSeed * 0.31f);
             p.Yaw = targetSide * 0.45f;
             p.HeadY = targetSide * 0.45f;
-            p.RFwd = 1.42f + jab;
+            p.RFwd = 1.42f + (strike ? jab * 0.2f : jab * 0.1f);
             p.ROut = 0.05f + targetSide * 0.35f;
+            p.RElbow = strike ? 0.7f - jab * 0.6f : 0.12f + (1f - jab) * 0.15f;
+            p.RCurl = 1.6f;
+            p.RIndex = strike ? 1.6f : 0f;
             p.BodyX = 0.1f;
             p.LOut = 0.12f;
         }
@@ -349,15 +397,21 @@ internal sealed class ArticulatedCharacterRig
         {
             p.RFwd = 2.35f;
             p.ROut = 0.25f;
+            p.RElbow = 0.35f;
+            p.RCurl = p.RIndex = 0.05f;
             p.HeadX = 0.26f;
         }
         else if (act.Contains("shock") || act.Contains("hit"))
         {
+            // Recoil with hands flung up, fingers spread.
             var recoil = Smooth01(e / 0.18f);
             p.BodyX = -0.24f * recoil;
             p.Lean = -0.08f * recoil;
-            p.LFwd = p.RFwd = 2.1f;
-            p.LOut = p.ROut = -0.55f;
+            p.LFwd = p.RFwd = 1.6f;
+            p.LOut = p.ROut = 0.35f;
+            p.LElbow = p.RElbow = 1.1f;
+            p.LPalm = p.RPalm = 1f;
+            p.LCurl = p.RCurl = p.LIndex = p.RIndex = 0f;
             p.HeadX = -0.18f;
         }
         else if (act.Contains("doubletake"))
@@ -370,24 +424,35 @@ internal sealed class ArticulatedCharacterRig
             p.BodyX = -0.14f * snap;
             p.Lean = -0.06f * snap;
             p.HeadX = -0.1f * snap;
-            p.LFwd = p.RFwd = 0.06f + 0.55f * snap;
-            p.LOut = p.ROut = 0.07f + 0.3f * snap;
+            p.LFwd = p.RFwd = 0.05f + 0.3f * snap;
+            p.LOut = p.ROut = 0.08f + 0.25f * snap;
+            p.LElbow = p.RElbow = 0.2f + 1.1f * snap;
+            p.LPalm = p.RPalm = snap;
+            p.LCurl = p.RCurl = p.LIndex = p.RIndex = 0.55f - 0.5f * snap;
         }
         else if (act.Contains("shrug"))
         {
+            // Forearms out, palms up, head tilted: "what can I do?"
             var up = Smooth01(e / 0.3f);
-            p.LFwd = p.RFwd = 0.35f * up + 0.06f;
-            p.LOut = p.ROut = 0.55f * up + 0.07f;
+            p.LFwd = p.RFwd = 0.12f;
+            p.LOut = p.ROut = 0.08f + 0.35f * up;
+            p.LElbow = p.RElbow = 0.2f + 1.25f * up;
+            p.LPalm = p.RPalm = up;
+            p.LCurl = p.RCurl = p.LIndex = p.RIndex = 0.55f - 0.4f * up;
             p.HeadZ = 0.18f * up;
             p.HeadX = -0.05f * up;
             p.Lift += 0.025f * up;
         }
         else if (act.Contains("headshake"))
         {
+            // "No no no": head shakes, one palm out toward them.
             p.HeadY = idle.HeadY + MathF.Sin(e * 7.5f) * 0.24f;
             p.HeadX = 0.06f;
-            p.RFwd = 0.75f;
+            p.RFwd = 0.55f;
             p.ROut = 0.1f;
+            p.RElbow = 1.1f;
+            p.RPalm = 0.75f;
+            p.RCurl = p.RIndex = 0.05f;
         }
         else if (act.Contains("nod"))
         {
@@ -401,15 +466,22 @@ internal sealed class ArticulatedCharacterRig
             p.HeadZ = 0f;
             p.BodyZ = 0f;
             p.Lateral = 0f;
-            p.LFwd = p.RFwd = 0.04f;
-            p.LOut = p.ROut = 0.05f;
+            p.LFwd = p.RFwd = 0.03f;
+            p.LOut = p.ROut = 0.06f;
+            p.LElbow = p.RElbow = 0.1f;
         }
         else if (act.Contains("think"))
         {
-            p.RFwd = 2.15f;
-            p.ROut = -0.4f;
-            p.LFwd = 0.65f;
-            p.LOut = -0.32f;
+            // Finger and thumb on the chin, the other arm folded under it.
+            p.RFwd = 0.85f;
+            p.ROut = -0.45f;
+            p.RElbow = 2.25f;
+            p.RCurl = 1.2f;
+            p.RIndex = 0.5f;
+            p.LFwd = 0.2f;
+            p.LOut = -0.3f;
+            p.LElbow = 1.55f;
+            p.LCurl = p.LIndex = 0.6f;
             p.HeadZ = 0.12f;
             p.HeadX = -0.08f;
             p.HeadY = idle.HeadY * 0.3f + MathF.Sin(t * 0.5f) * 0.1f;
@@ -417,16 +489,22 @@ internal sealed class ArticulatedCharacterRig
         else if (act.Contains("celebrat"))
         {
             // Fists up with a few pumps, then held high — no hopping.
-            var pump = MathF.Sin(e * 9f) * 0.14f * (1f - Smooth01((e - 1.2f) / 0.4f));
-            p.LFwd = p.RFwd = 2.65f + pump;
-            p.LOut = p.ROut = 0.22f;
+            var pump = MathF.Sin(e * 9f) * (1f - Smooth01((e - 1.2f) / 0.4f));
+            p.LFwd = p.RFwd = 2.65f;
+            p.LOut = p.ROut = 0.25f;
+            p.LElbow = p.RElbow = 0.45f + pump * 0.35f;
+            p.LCurl = p.RCurl = p.LIndex = p.RIndex = 1.6f;
             p.HeadX = -0.12f;
             p.Lift += 0.015f;
         }
         else if (act.Contains("wav"))
         {
-            p.RFwd = 2.35f;
-            p.ROut = -0.35f + MathF.Sin(t * 7f) * 0.28f;
+            // Hand up beside the head, palm out, forearm rocking side to side.
+            p.RFwd = 1.3f;
+            p.ROut = 0.55f + MathF.Sin(t * 7f) * 0.18f;
+            p.RElbow = 1.45f;
+            p.RPalm = 0.9f;
+            p.RCurl = p.RIndex = 0.05f;
             p.HeadY = targetSide * 0.6f;
         }
         else if (isSpeaking)
@@ -438,8 +516,9 @@ internal sealed class ArticulatedCharacterRig
     }
 
     /// <summary>
-    /// Ordinary talking: hands rise on the stressed words and settle between them, with a small nod on each beat.
-    /// The style comes from the line itself (a question opens the palms, an exclamation insists) or the line's seed.
+    /// Ordinary talking: forearms come up in front of the body and the hands rise on the stressed words and settle
+    /// between them, with a small nod on each beat. The style comes from the line itself (a question opens the palms,
+    /// an exclamation points) or the line's seed.
     /// </summary>
     private static Pose TalkingPose(Pose p, float t, float mouthOpen01, float targetSide, string? line, int turnSeed)
     {
@@ -450,6 +529,7 @@ internal sealed class ArticulatedCharacterRig
         var period = 0.95f + (Math.Abs(turnSeed) % 5) * 0.09f;
         var phase = (Math.Abs(turnSeed) % 7) * 0.13f;
         var beat = Beat(t, period, phase) * (0.65f + 0.35f * Math.Clamp(mouthOpen01 * 1.6f, 0f, 1f));
+        var offBeat = Beat(t, period, phase + 0.5f);
 
         p.HeadX += 0.045f * beat;
         p.HeadZ += MathF.Sin(t * 0.8f + phase) * 0.035f;
@@ -459,33 +539,70 @@ internal sealed class ArticulatedCharacterRig
         switch (style)
         {
             case TalkStyle.Explain:
-                p.LFwd = 0.38f + 0.14f * Beat(t, period, phase + 0.5f);
-                p.RFwd = 0.42f + 0.2f * beat;
-                p.LOut = 0.17f;
-                p.ROut = 0.2f;
+                p.LFwd = 0.2f;
+                p.RFwd = 0.22f;
+                p.LOut = p.ROut = 0.16f;
+                p.LElbow = 1.0f + 0.25f * offBeat;
+                p.RElbow = 1.05f + 0.35f * beat;
+                p.LPalm = p.RPalm = 0.55f;
+                p.LCurl = p.RCurl = p.LIndex = p.RIndex = 0.3f;
                 break;
             case TalkStyle.RightHand:
-                p.RFwd = 0.5f + 0.26f * beat;
-                p.ROut = 0.16f + 0.08f * beat;
+                p.RFwd = 0.28f;
+                p.ROut = 0.12f;
+                p.RElbow = 1.15f + 0.4f * beat;
+                p.RPalm = 0.45f;
+                p.RCurl = p.RIndex = 0.35f;
                 break;
             case TalkStyle.LeftHand:
-                p.LFwd = 0.5f + 0.26f * beat;
-                p.LOut = 0.16f + 0.08f * beat;
+                p.LFwd = 0.28f;
+                p.LOut = 0.12f;
+                p.LElbow = 1.15f + 0.4f * beat;
+                p.LPalm = 0.45f;
+                p.LCurl = p.LIndex = 0.35f;
                 break;
             case TalkStyle.OpenPalms:
-                p.LFwd = p.RFwd = 0.3f + 0.1f * beat;
-                p.LOut = p.ROut = 0.42f + 0.1f * beat;
+                p.LFwd = p.RFwd = 0.15f;
+                p.LOut = p.ROut = 0.3f + 0.08f * beat;
+                p.LElbow = p.RElbow = 1.3f + 0.15f * beat;
+                p.LPalm = p.RPalm = 1f;
+                p.LCurl = p.RCurl = p.LIndex = p.RIndex = 0.12f;
                 p.HeadZ += 0.08f;
                 break;
             case TalkStyle.Insist:
+                // Index finger wagging at them on the beats.
                 p.Yaw = targetSide * 0.25f;
-                p.RFwd = 1.05f + 0.3f * beat;
+                p.RFwd = 0.75f;
                 p.ROut = 0.05f + targetSide * 0.25f;
+                p.RElbow = 0.75f + 0.35f * beat;
+                p.RCurl = 1.6f;
+                p.RIndex = 0f;
                 p.BodyX += 0.05f;
                 break;
         }
 
         return p;
+    }
+
+    /// <summary>
+    /// Hanging cloth follows the legs: the hem tips with the average leg swing, flares as the legs part, and the
+    /// saree's loose end sways behind with a slight delay.
+    /// </summary>
+    private void SwayCloth(float t, in Pose pose)
+    {
+        if (_hem is not null)
+        {
+            var spread = MathF.Abs(pose.LLegX - pose.RLegX);
+            _hem.Rotation = new Vector3((pose.LLegX + pose.RLegX) * 0.3f - pose.BodyX * 0.5f + MathF.Sin(t * 1.1f) * 0.012f, 0f, -pose.BodyZ * 0.6f);
+            _hem.Scale = new Vector3(1f + spread * 0.25f, 1f, 1f + spread * 0.45f);
+        }
+
+        if (_palluTail is not null)
+        {
+            var walk = MathF.Abs(pose.LLegX - pose.RLegX);
+            _palluTail.Rotation = new Vector3(0.1f + walk * 0.35f + MathF.Sin(t * 1.3f - 0.6f) * 0.05f - pose.BodyX * 0.8f, 0f,
+                MathF.Sin(t * 0.9f) * 0.04f - pose.BodyZ * 0.8f);
+        }
     }
 
     /// <summary>
@@ -552,10 +669,15 @@ internal sealed class ArticulatedCharacterRig
         Root.Rotation = Vector3.Zero;
         _bodyPivot.Rotation = new Vector3(bodyX, 0f, bodyZ);
         _headPivot.Rotation = new Vector3(headX, 0f, 0f);
-        _leftArm.Rotation = new Vector3(leftArmX, 0f, leftArmZ);
-        _rightArm.Rotation = new Vector3(rightArmX, 0f, rightArmZ);
-        _leftLeg.Rotation = new Vector3(0f, 0f, legZ);
-        _rightLeg.Rotation = new Vector3(0f, 0f, legZ);
+        _leftArm.Apply(-leftArmX, -leftArmZ, 0.3f, 0f, 0.6f, 0.5f);
+        _rightArm.Apply(-rightArmX, rightArmZ, 0.3f, 0f, 0.6f, 0.5f);
+        _leftLeg.Apply(0f, 0.12f, legZ);
+        _rightLeg.Apply(0f, 0.18f, legZ);
+        if (_hem is not null)
+        {
+            _hem.Rotation = Vector3.Zero;
+            _hem.Scale = Vector3.One;
+        }
 
         // Sleep-talking moves the jaw with the voice; otherwise a slow snore.
         var jaw = isSpeaking
@@ -711,16 +833,25 @@ internal static class CharacterRigBuilder
         skinMat.SubsurfScatterStrength = 0.35f;
         skinMat.SubsurfScatterSkinMode = true;
         var darkMat = SceneColorUtility.CreatePbrMaterial(darkTone, 0.52f, 0.1f);
-        var garmentMat = SceneColorUtility.CreatePbrMaterial(costume.Garment, 0.56f, 0.08f);
+        var garmentMat = CostumeBuilder.Cloth(costume.Garment, 0.6f);
         // Bare-chested epic heroes and giants show skin above the dhoti; everyone else wears the garment.
         var robeMat = costume.BareChest ? skinMat : garmentMat;
         var legMat = costume.Dhoti ? skinMat
-            : costume.Kurta ? SceneColorUtility.CreatePbrMaterial(costume.LowerColor, 0.6f)
+            : costume.Kurta || costume.Western ? CostumeBuilder.Cloth(costume.LowerColor, 0.65f)
             : costume.Saree ? garmentMat
             : darkMat;
-        var pelvisMat = costume.Dhoti ? SceneColorUtility.CreatePbrMaterial(costume.LowerColor, 0.7f)
+        var pelvisMat = costume.Dhoti ? CostumeBuilder.Cloth(costume.LowerColor, 0.7f)
+            : costume.Western ? legMat
             : costume.Kurta || costume.Saree ? garmentMat
             : darkMat;
+        var look = spec.Look ?? string.Empty;
+        var footwear = BodyBuilder.ResolveFootwear(look, role, costume);
+        var shoeColor = costume.ShoeColor ?? footwear switch
+        {
+            Footwear.Jutti => new Color(0.62f, 0.12f, 0.16f),
+            Footwear.Sneaker => new Color(0.92f, 0.92f, 0.9f),
+            _ => new Color(0.32f, 0.2f, 0.12f)
+        };
 
         var root = new Node3D { Name = $"Char_{spec.Name}", Position = homePos, Scale = Vector3.One * costume.Scale };
         parent.AddChild(root);
@@ -728,15 +859,9 @@ internal static class CharacterRigBuilder
         var bodyPivot = new Node3D { Name = "BodyPivot", Position = new Vector3(0f, 0.68f, 0f) };
         root.AddChild(bodyPivot);
 
-        // Legs
-        var leftLeg = new Node3D { Name = "LeftLeg", Position = new Vector3(-0.15f, 0.02f, 0f) };
-        var rightLeg = new Node3D { Name = "RightLeg", Position = new Vector3(0.15f, 0.02f, 0f) };
-        bodyPivot.AddChild(leftLeg);
-        bodyPivot.AddChild(rightLeg);
-
-        var legMesh = new CapsuleMesh { Radius = 0.095f, Height = 0.68f, RadialSegments = 12, Rings = 4 };
-        SceneColorUtility.AddMesh(leftLeg, "Mesh", legMesh, legMat, new Vector3(0f, -0.34f, 0f));
-        SceneColorUtility.AddMesh(rightLeg, "Mesh", legMesh, legMat, new Vector3(0f, -0.34f, 0f));
+        // Legs: hip, knee and ankle, with feet or shoes. Dhoti legs show skin below the knee-length wrap.
+        var leftLeg = BodyBuilder.BuildLeg(bodyPivot, -1f, legMat, legMat, skinMat, footwear, shoeColor);
+        var rightLeg = BodyBuilder.BuildLeg(bodyPivot, 1f, legMat, legMat, skinMat, footwear, shoeColor);
 
         // Stylized rounded torso, tapered waist & neck (smooth cartoon silhouette)
         var heightScale = role.Equals("ChildDevotee", StringComparison.OrdinalIgnoreCase) ? 0.82f : 1.0f;
@@ -751,7 +876,7 @@ internal static class CharacterRigBuilder
             SceneColorUtility.AddMesh(bodyPivot, "Belly",
                 new SphereMesh { Radius = 0.3f, Height = 0.56f, RadialSegments = 18, Rings = 10 },
                 robeMat, new Vector3(0f, 0.3f, 0.1f));
-        CostumeBuilder.DressLowerBody(bodyPivot, costume, torsoScale);
+        var hem = CostumeBuilder.DressLowerBody(bodyPivot, costume, torsoScale);
         SceneColorUtility.AddMesh(bodyPivot, "Neck",
             new CylinderMesh { TopRadius = 0.095f, BottomRadius = 0.11f, Height = 0.20f, RadialSegments = 14 },
             skinMat, new Vector3(0f, 0.84f, 0f));
@@ -760,23 +885,20 @@ internal static class CharacterRigBuilder
             costume.Jewellery || costume.BareChest ? goldMat : SceneColorUtility.CreatePbrMaterial(costume.Garment.Darkened(0.3f), 0.6f),
             new Vector3(0f, 0.75f, 0f), new Vector3(12f, 0f, 0f));
 
-        // Arms
-        var leftArm = new Node3D { Name = "LeftArm", Position = new Vector3(-0.34f, 0.70f, 0f) };
-        var rightArm = new Node3D { Name = "RightArm", Position = new Vector3(0.34f, 0.70f, 0f) };
-        bodyPivot.AddChild(leftArm);
-        bodyPivot.AddChild(rightArm);
+        // Arms: shoulder, elbow and wrist with fingered hands; short sleeves leave the forearm bare.
+        var forearmMat = costume.ShortSleeves ? skinMat : robeMat;
+        var leftArm = BodyBuilder.BuildArm(bodyPivot, -1f, robeMat, forearmMat, skinMat, torsoScale);
+        var rightArm = BodyBuilder.BuildArm(bodyPivot, 1f, robeMat, forearmMat, skinMat, torsoScale);
+        if (costume.Saree)
+        {
+            // Bangles at the wrists.
+            var bangle = SceneColorUtility.CreatePbrMaterial(new Color(0.96f, 0.76f, 0.24f), 0.24f, 0.88f);
+            foreach (var arm in new[] { leftArm, rightArm })
+                SceneColorUtility.AddMesh(arm.Elbow, "Bangles", new TorusMesh { InnerRadius = 0.058f, OuterRadius = 0.072f, Rings = 16, RingSegments = 6 },
+                    bangle, new Vector3(0f, -0.2f, 0f), castShadow: false);
+        }
 
-        var armMesh = new CapsuleMesh { Radius = 0.075f, Height = 0.56f, RadialSegments = 10, Rings = 4 };
-        SceneColorUtility.AddMesh(leftArm, "Sleeve", armMesh, robeMat, new Vector3(0f, -0.24f, 0f));
-        SceneColorUtility.AddMesh(rightArm, "Sleeve", armMesh, robeMat, new Vector3(0f, -0.24f, 0f));
-        var handMesh = new SphereMesh { Radius = 0.072f, Height = 0.14f };
-        SceneColorUtility.AddMesh(leftArm, "Hand", handMesh, skinMat, new Vector3(0f, -0.52f, 0f));
-        SceneColorUtility.AddMesh(rightArm, "Hand", handMesh, skinMat, new Vector3(0f, -0.52f, 0f));
-
-        CostumeBuilder.DressUpperBody(bodyPivot, leftArm, rightArm, costume, torsoScale);
-
-        var rightPropSocket = new Node3D { Name = "RightPropSocket", Position = new Vector3(0f, -0.52f, 0.02f) };
-        rightArm.AddChild(rightPropSocket);
+        var palluTail = CostumeBuilder.DressUpperBody(bodyPivot, leftArm.Shoulder, rightArm.Shoulder, costume, torsoScale);
 
         // Expressive Stylized Head (slightly enlarged animated-film proportions)
         var headPivot = new Node3D { Name = "HeadPivot", Position = new Vector3(0f, 0.96f, 0f) };
@@ -837,7 +959,8 @@ internal static class CharacterRigBuilder
             rightArm,
             leftLeg,
             rightLeg,
-            rightPropSocket,
+            hem,
+            palluTail,
             spot)
         {
             HomePos = homePos,
