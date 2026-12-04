@@ -988,13 +988,11 @@ public static partial class DialogueScriptParser
             {
                 action = "adaab";
             }
-            else if (ContainsAnyToken(lower, "चक्कर", "chakkar", "twirl", "spin", "sufi"))
+            // Dancing, jumping and spinning come only from an explicit tag such as "(dancing)": everyday words like
+            // "party", "jump" or "chakkar" in a line made people hop about while they talked.
+            else if (ContainsAnyToken(lower, "hello", "bye bye", "goodbye", "टाटा", "अलविदा", "राम राम", "जय श्री कृष्ण"))
             {
-                action = "sufiSpin";
-            }
-            else if (ContainsAnyToken(lower, "नाच", "dance", "kathak", "party", "कूद", "jump", "bouncy"))
-            {
-                action = "dancing";
+                action = "waving";
             }
             else if (ContainsAnyToken(lower, BrakeSfxTokens))
             {
@@ -1012,16 +1010,16 @@ public static partial class DialogueScriptParser
             {
                 action = emotion switch
                 {
+                    // "none" means ordinary talking: the 3D rig gives it conversational hand gestures.
                     "surprised" => "shockedFall",
                     "scared" => "shockedFall",
                     "angry" => "pointing",
                     "laughing" => "laughing",
-                    "smug" => "pointing",
-                    "confused" => "slapForehead",
-                    "proud" => setting is SceneSetting.Temple or SceneSetting.ForestAshram or SceneSetting.Himalaya ? "praying" : (isComedy ? "celebrate" : "pointing"),
-                    "happy" => "waving",
+                    "smug" => "none",
+                    "confused" => "shrug",
+                    "proud" => setting is SceneSetting.Temple or SceneSetting.ForestAshram or SceneSetting.Himalaya ? "praying" : "none",
                     "sad" => "sitting",
-                    _ => isComedy ? (turnIndex % 2 == 0 ? "pointing" : "waving") : "none"
+                    _ => "none"
                 };
             }
         }
@@ -1479,6 +1477,13 @@ public static partial class DialogueScriptParser
             "adaab" or "aadaab" or "salam" or "अदाब" or "सलाम" => "adaab",
             "spin" or "sufispin" or "chakkar" or "twirl" or "चक्कर" => "sufiSpin",
             "jump" or "jumping" or "hop" or "कूदतेहुए" => "jumping",
+            "shrug" or "shrugging" or "कंधेउचकाकर" => "shrug",
+            "doubletake" or "takeaback" or "lookback" or "दोबारादेखकर" => "doubleTake",
+            "headshake" or "shakinghead" or "no" or "nahi" or "सिरहिलाकर" or "मनाकरते" => "headShake",
+            "nod" or "nodding" or "yes" or "हाँमेंसिरहिलाकर" => "nodding",
+            "stare" or "staring" or "lookatcamera" or "deadpan" or "घूरतेहुए" or "घूरकर" => "deadpanStare",
+            "think" or "thinking" or "pondering" or "सोचतेहुए" => "thinking",
+            "talk" or "talking" or "explain" or "explaining" => "none",
             "wave" or "waving" or "लहरातेहुए" => "waving",
             "punch" or "punching" or "attack" or "attacking" or "fight" or "fighting" or "hit" or "dhishoom"
                 or "मुक्कामारतेहुए" or "घूंसामारतेहुए" or "लड़तेहुए" or "हमला" => "punching",
