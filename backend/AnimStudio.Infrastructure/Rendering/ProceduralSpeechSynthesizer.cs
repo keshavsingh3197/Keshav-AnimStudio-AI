@@ -1023,8 +1023,8 @@ internal static class ProceduralSpeechSynthesizer
 
     internal static (string VoiceA, string VoiceB) SelectGeminiCastVoices(ProceduralDialoguePlan plan, bool isComedy)
     {
-        var leftFemale = IsLikelyFemaleSpeaker(plan.LeftCharacter?.Name, plan.LeftCharacter?.Role);
-        var rightFemale = IsLikelyFemaleSpeaker(plan.RightCharacter?.Name, plan.RightCharacter?.Role);
+        var leftFemale = IsLikelyFemaleSpeaker(plan.LeftCharacter?.Name, plan.LeftCharacter?.Role, plan.LeftCharacter?.Look);
+        var rightFemale = IsLikelyFemaleSpeaker(plan.RightCharacter?.Name, plan.RightCharacter?.Role, plan.RightCharacter?.Look);
 
         var voiceA = leftFemale
             ? "Kore"
@@ -1087,7 +1087,7 @@ internal static class ProceduralSpeechSynthesizer
             {
                 var slotIdx = supIdx >= 0 ? supIdx : Math.Abs(speaker.GetHashCode(StringComparison.OrdinalIgnoreCase));
                 var role = supIdx >= 0 ? plan.Supporting[supIdx].Role : turn.SpeakerRole;
-                if (IsLikelyFemaleSpeaker(speaker, role))
+                if (IsLikelyFemaleSpeaker(speaker, role, supIdx >= 0 ? plan.Supporting[supIdx].Look : null))
                 {
                     var femalePool = new[] { "Aoede", "Leda", "Zephyr", "Kore" };
                     foreach (var v in femalePool)
@@ -1118,8 +1118,17 @@ internal static class ProceduralSpeechSynthesizer
         return !string.IsNullOrWhiteSpace(request.SpeakerAVoiceId) ? request.SpeakerAVoiceId.Trim() : voiceA;
     }
 
-    internal static bool IsLikelyFemaleSpeaker(string? speakerName, CharacterVisualRole? role)
+    /// <summary>
+    /// Whether a speaker should get a woman's voice: a <c>[CAST]</c> woman (role <see cref="CharacterVisualRole.NobleWoman"/>),
+    /// a look that says so ("woman", "saree", "lehenga"...), or a name that does ("didi", "rani", "priya"...).
+    /// A cast character with any name, such as "Celia | woman", used to get a man's voice because only names were read.
+    /// </summary>
+    internal static bool IsLikelyFemaleSpeaker(string? speakerName, CharacterVisualRole? role, string? look = null)
     {
+        if (role == CharacterVisualRole.NobleWoman)
+            return true;
+        if (!string.IsNullOrWhiteSpace(look) && LookSaysWoman(look))
+            return true;
         if (role == CharacterVisualRole.Divine && string.IsNullOrWhiteSpace(speakerName))
             return false;
         if (string.IsNullOrWhiteSpace(speakerName))
@@ -1133,6 +1142,20 @@ internal static class ProceduralSpeechSynthesizer
         }
         return false;
     }
+
+    private static bool LookSaysWoman(string look)
+    {
+        var words = look.ToLowerInvariant().Split([' ', ',', ';', '/', '+', '-', '.', '|'], StringSplitOptions.RemoveEmptyEntries);
+        return words.Any(w => FemaleLookWords.Contains(w));
+    }
+
+    /// <summary>Words in a look that mean a woman or girl, matched as whole words so "grandmotherly" or "sisterhood" style descriptions do not count by accident.</summary>
+    private static readonly HashSet<string> FemaleLookWords = new(StringComparer.Ordinal)
+    {
+        "woman", "women", "girl", "lady", "queen", "princess", "mother", "grandmother", "aunty", "aunt", "sister",
+        "saree", "sari", "lehenga", "salwar", "dupatta", "ghagra",
+        "महिला", "औरत", "लड़की", "रानी", "साड़ी", "लहंगा", "दुपट्टा"
+    };
 
     private static readonly string[] FemaleSpeakerMarkers =
     [
@@ -1988,7 +2011,7 @@ internal static class ProceduralSpeechSynthesizer
                 return (1.0, 1.0, 1.0, 0.0);
 
             var gtRole = speakerProfile?.Role ?? turn.SpeakerRole;
-            if (IsLikelyFemaleSpeaker(turn.SpeakerName, gtRole) || gtRole == CharacterVisualRole.ChildDevotee)
+            if (IsLikelyFemaleSpeaker(turn.SpeakerName, gtRole, speakerProfile?.Look) || gtRole == CharacterVisualRole.ChildDevotee)
                 return (1.03, 1.01, 1.0, 0.0);
             if (gtRole is CharacterVisualRole.Divine or CharacterVisualRole.SageRishi or CharacterVisualRole.KingCrown)
                 return (0.96, 1.0, 1.02, 0.0);
