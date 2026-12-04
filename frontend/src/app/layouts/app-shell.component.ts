@@ -328,7 +328,10 @@ const SHORTS_ATTENTION_MS = 5 * 60 * 1000;
     </header>
 
     <main class="wrap">
-      <app-login-modal></app-login-modal>
+      <!-- Both dialogs render nothing until opened, so their code loads on first open (fetched when idle). -->
+      @defer (when auth.isAuthModalOpen(); prefetch on idle) {
+        <app-login-modal></app-login-modal>
+      }
       <!--
         Both banners share one wrapper so there is a single thing to scroll to, and it
         exists only while there is something to say - which is what lets the effect below
@@ -359,7 +362,9 @@ const SHORTS_ATTENTION_MS = 5 * 60 * 1000;
         </div>
       }
 
-      <app-project-hub-modal [(isOpen)]="showVideoModal"></app-project-hub-modal>
+      @defer (when showVideoModal(); prefetch on idle) {
+        <app-project-hub-modal [(isOpen)]="showVideoModal"></app-project-hub-modal>
+      }
       @for (scope of pageScopes(); track scope.key) {
         <router-outlet></router-outlet>
       }

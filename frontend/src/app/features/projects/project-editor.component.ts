@@ -1,4 +1,3 @@
-import html2canvas from 'html2canvas';
 import { ApiService } from '../../core/services/api.service';
 import { StatusService } from '../../core/services/status.service';
 import { Component, computed, effect, inject, input } from '@angular/core';
@@ -114,11 +113,12 @@ export class ProjectEditorComponent {
 
   captureScreenshot(): void {
     this.status.notify(['Capturing screenshot...']);
-    html2canvas(document.body, {
+    // Loaded on first use: it is a debug tool, and too big to ship with the editor.
+    import('html2canvas').then(({ default: html2canvas }) => html2canvas(document.body, {
       useCORS: true,
       windowWidth: document.body.scrollWidth,
       windowHeight: document.body.scrollHeight,
-    }).then(canvas => {
+    })).then(canvas => {
       const base64Image = canvas.toDataURL('image/jpeg', 0.8);
       const viewName = window.location.pathname.split('/').pop() || 'screenshot';
 

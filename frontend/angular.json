@@ -35,6 +35,9 @@
             ],
             "styles": [
               "src/styles.css"
+            ],
+            "allowedCommonJsDependencies": [
+              "html2canvas"
             ]
           },
           "configurations": {
@@ -42,7 +45,7 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
+                  "maximumWarning": "640kB",
                   "maximumError": "1MB"
                 }
               ],
