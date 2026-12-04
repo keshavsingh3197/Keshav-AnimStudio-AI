@@ -240,6 +240,36 @@ public partial class StudioDirector : Node3D
         _stage?.SetWaterReflections(elapsed is not null);
     }
 
+    private ArticulatedCharacterRig? RigNamed(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : _rigs.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The latest spoken line that has started by <paramref name="timeSeconds"/>, and the one before it.</summary>
+    private (JobTurn? Now, JobTurn? Prev) LatestLines(double timeSeconds)
+    {
+        JobTurn? now = null, prev = null;
+        foreach (var turn in _job.Turns ?? [])
+        {
+            if (turn.IsTitleHook || turn.StartSeconds > timeSeconds) continue;
+            if (now is null || turn.StartSeconds >= now.StartSeconds)
+            {
+                prev = now;
+                now = turn;
+            }
+        }
+        return (now, prev);
+    }
+
+    /// <summary>Body yaw for a line: listeners turn most of the way toward its speaker, keeping the face readable to camera.</summary>
+    private float FacingFor(ArticulatedCharacterRig rig, JobTurn? line)
+    {
+        var speaker = line is null ? null : RigNamed(line.SpeakerName);
+        if (speaker is null || speaker == rig) return rig.FacingYawRad;
+        var me = rig.HomePos + rig.MarkOffset;
+        var them = speaker.HomePos + speaker.MarkOffset;
+        var yaw = MathF.Atan2(them.X - me.X, MathF.Max(0.6f, them.Z - me.Z + 1.2f));
+        return Math.Clamp(yaw, -1.05f, 1.05f);
+    }
+
     private void UpdateSceneAtTime(double timeSeconds, int? explicitFrame = null)
     {
         var fps = Math.Clamp(_job.Fps <= 0 ? 24 : _job.Fps, 12, 30);
@@ -271,23 +301,31 @@ public partial class StudioDirector : Node3D
             if (avoid != Vector3.Zero) displaced++;
             ApplyBlocking(rig, timeSeconds, activeScene, avoid);
         }
-        var speakerNow = activeTurn is null ? null : _rigs.FirstOrDefault(r =>
-            string.Equals(r.Name, activeTurn.SpeakerName, StringComparison.OrdinalIgnoreCase));
+        // Who is facing whom follows the latest line that has started (also through the pause after it), and turns
+        // ease over half a second from the previous line's facing instead of snapping when the speaker changes.
+        var (lineNow, linePrev) = LatestLines(timeSeconds);
+        var turnBlend = lineNow is null ? 1f : Mathf.SmoothStep(0f, 1f, Math.Clamp((float)(timeSeconds - lineNow.StartSeconds) / 0.5f, 0f, 1f));
+        var lineSpeaker = lineNow is null ? null : RigNamed(lineNow.SpeakerName);
+        var answering = linePrev is null ? null : RigNamed(linePrev.SpeakerName);
 
         for (var i = 0; i < _rigs.Count; i++)
         {
             var rig = _rigs[i];
             if (!rig.IsWalking)
             {
-                rig.LookYawRad = null;
-                if (speakerNow is not null && speakerNow != rig)
-                {
-                    var me = rig.HomePos + rig.MarkOffset;
-                    var them = speakerNow.HomePos + speakerNow.MarkOffset;
-                    // Turn most of the way toward the speaker but keep the face readable to camera.
-                    var yaw = MathF.Atan2(them.X - me.X, MathF.Max(0.6f, them.Z - me.Z + 1.2f));
-                    rig.LookYawRad = Math.Clamp(yaw, -1.05f, 1.05f);
-                }
+                var from = FacingFor(rig, linePrev);
+                var to = FacingFor(rig, lineNow);
+                rig.LookYawRad = Mathf.Lerp(from, to, turnBlend);
+            }
+
+            // Eyes: listeners watch the speaker; the speaker talks to whoever spoke last, else the nearest person.
+            Vector3? lookTarget = null;
+            if (lineSpeaker is not null)
+            {
+                var target = lineSpeaker != rig ? lineSpeaker
+                    : answering is not null && answering != rig ? answering
+                    : _rigs.Where(r => r != rig).OrderBy(r => (r.HomePos + r.MarkOffset).DistanceTo(rig.HomePos + rig.MarkOffset)).FirstOrDefault();
+                if (target is not null) lookTarget = target.HomePos + target.MarkOffset;
             }
             var isVisible = true;
             // Only the people in this scene are on set; the rest are somewhere else in the story.
@@ -316,7 +354,12 @@ public partial class StudioDirector : Node3D
                 prop,
                 seedOffset: i * 1.7f,
                 sleep: sleep,
-                showBed: showBed);
+                showBed: showBed,
+                turnElapsed: activeTurn is null ? 999f : (float)(timeSeconds - activeTurn.StartSeconds),
+                turnRemaining: activeTurn is null ? 999f : (float)(activeTurn.EndSeconds - timeSeconds),
+                lookTarget: lookTarget,
+                line: isSpeaking ? activeTurn?.Text : null,
+                turnSeed: activeTurn?.Index ?? 0);
         }
 
         var leftPos = _rigs.Count > 0 ? _rigs[0].FocusPos : new Vector3(-1.2f, 0f, 0f);

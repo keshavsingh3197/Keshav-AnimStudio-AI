@@ -88,6 +88,53 @@ internal sealed class ArticulatedCharacterRig
         _speakerSpot = speakerSpot;
     }
 
+    /// <summary>
+    /// One frame of the standing body. Arm angles are in plain terms: <c>Fwd</c> raises the arm forward and up
+    /// (1.57 is straight ahead, 3.1 is overhead) and <c>Out</c> swings the hand away from the body (negative brings
+    /// it across the chest or up to the face).
+    /// </summary>
+    private struct Pose
+    {
+        public float BodyX, BodyZ, Yaw, HeadX, HeadY, HeadZ, LFwd, LOut, RFwd, ROut, LLegX, RLegX, Lift, Lateral, Lean;
+
+        public static Pose Lerp(in Pose a, in Pose b, float w) => new()
+        {
+            BodyX = Mathf.Lerp(a.BodyX, b.BodyX, w), BodyZ = Mathf.Lerp(a.BodyZ, b.BodyZ, w), Yaw = Mathf.Lerp(a.Yaw, b.Yaw, w),
+            HeadX = Mathf.Lerp(a.HeadX, b.HeadX, w), HeadY = Mathf.Lerp(a.HeadY, b.HeadY, w), HeadZ = Mathf.Lerp(a.HeadZ, b.HeadZ, w),
+            LFwd = Mathf.Lerp(a.LFwd, b.LFwd, w), LOut = Mathf.Lerp(a.LOut, b.LOut, w),
+            RFwd = Mathf.Lerp(a.RFwd, b.RFwd, w), ROut = Mathf.Lerp(a.ROut, b.ROut, w),
+            LLegX = Mathf.Lerp(a.LLegX, b.LLegX, w), RLegX = Mathf.Lerp(a.RLegX, b.RLegX, w),
+            Lift = Mathf.Lerp(a.Lift, b.Lift, w), Lateral = Mathf.Lerp(a.Lateral, b.Lateral, w), Lean = Mathf.Lerp(a.Lean, b.Lean, w)
+        };
+    }
+
+    /// <summary>How a line is spoken with the hands when no particular action is asked for.</summary>
+    private enum TalkStyle { Explain, RightHand, LeftHand, OpenPalms, Insist }
+
+    private static float Smooth01(float x) => Mathf.SmoothStep(0f, 1f, Math.Clamp(x, 0f, 1f));
+
+    /// <summary>A soft rise-and-fall beat (0..1) with the given period, for speech emphasis rather than looping sways.</summary>
+    private static float Beat(float t, float period, float phase)
+    {
+        var p = 0.5f - 0.5f * MathF.Cos((t / period + phase) * MathF.Tau);
+        return p * p;
+    }
+
+    /// <summary>Angle (radians, wrapped to ±π) from the way the body faces to a point, positive toward the right-arm side.</summary>
+    private float AngleTo(Vector3 target, float bodyYaw)
+    {
+        var d = target - (HomePos + MarkOffset);
+        var a = MathF.Atan2(d.X, d.Z) - bodyYaw;
+        while (a > MathF.PI) a -= MathF.Tau;
+        while (a < -MathF.PI) a += MathF.Tau;
+        return a;
+    }
+
+    /// <param name="turnElapsed">Seconds since the current line began; moves ease in from the relaxed stance.</param>
+    /// <param name="turnRemaining">Seconds until the current line ends; moves ease back out before the next one.</param>
+    /// <param name="lookTarget">Who to look at (the speaker, or for the speaker the person they talk to).</param>
+    /// <param name="line">The spoken text, used only to pick a gesture style ("?" opens the palms, "!" insists).</param>
+    /// <param name="turnSeed">Stable per line, so the same line always gets the same gestures in every render chunk.</param>
     public void UpdatePose(
         double timeSeconds,
         bool visible,
@@ -98,7 +145,12 @@ internal sealed class ArticulatedCharacterRig
         string? propKind,
         float seedOffset,
         SleepState sleep = SleepState.None,
-        bool showBed = false)
+        bool showBed = false,
+        float turnElapsed = 999f,
+        float turnRemaining = 999f,
+        Vector3? lookTarget = null,
+        string? line = null,
+        int turnSeed = 0)
     {
         Root.Visible = visible;
         if (showBed) EnsureBed();
@@ -125,105 +177,51 @@ internal sealed class ArticulatedCharacterRig
             ? (IsRunning ? "running" : "walking")
             : (action ?? string.Empty).Trim().ToLowerInvariant();
         var emo = (emotion ?? string.Empty).Trim().ToLowerInvariant();
+        var baseYaw = LookYawRad ?? FacingYawRad;
+        var lookAngle = lookTarget is { } lt ? AngleTo(lt, baseYaw) : -MathF.Sign(HomePos.X) * 0.25f;
+        // The camera sits toward +Z, so this is how far to turn the head to look straight down the lens.
+        var cameraAngle = -baseYaw;
+        while (cameraAngle > MathF.PI) cameraAngle -= MathF.Tau;
+        while (cameraAngle < -MathF.PI) cameraAngle += MathF.Tau;
 
-        // Natural breath & talking bounce
-        var breath = MathF.Sin(t * 2.4f) * 0.022f;
-        var speakBounce = isSpeaking ? MathF.Abs(MathF.Sin(t * 8.5f)) * (0.03f + mouthOpen01 * 0.045f) : 0f;
-        var bodyBob = breath + speakBounce;
+        // Listeners react a beat after the line starts, the way people do; speakers start moving with their words.
+        var elapsed = isSpeaking ? turnElapsed : turnElapsed - 0.25f;
+        var weight = Smooth01(elapsed / 0.35f) * Smooth01(turnRemaining / 0.3f);
 
-        var hipTiltX = 0f;
-        var hipTiltZ = 0f;
-        var yawTurn = 0f;
-        var headNodX = isSpeaking ? MathF.Sin(t * 7.2f) * (0.07f + mouthOpen01 * 0.10f) : MathF.Sin(t * 1.4f) * 0.03f;
-        var headTiltZ = isSpeaking ? MathF.Cos(t * 3.1f) * 0.06f : 0f;
-        var headYawY = isSpeaking ? MathF.Sin(t * 2.1f) * 0.08f : -MathF.Sign(HomePos.X) * 0.12f;
-
-        var leftArmX = -0.15f + MathF.Sin(t * 1.8f) * 0.06f;
-        var leftArmZ = 0.22f;
-        var rightArmX = -0.15f - MathF.Sin(t * 1.8f) * 0.06f;
-        var rightArmZ = -0.22f;
-        var leftLegX = 0f;
-        var rightLegX = 0f;
-
-        if (act.Contains("pray"))
+        var idle = IdlePose(t, emo, lookAngle, seedOffset);
+        Pose pose;
+        if (act.Contains("walk") || act.Contains("run"))
         {
-            leftArmX = -1.25f;
-            rightArmX = -1.25f;
-            leftArmZ = -0.32f;
-            rightArmZ = 0.32f;
-            headNodX = 0.16f + MathF.Sin(t * 2f) * 0.03f;
-        }
-        else if (act.Contains("walk") || act.Contains("run"))
-        {
+            pose = idle;
             var spd = act.Contains("run") ? 11f : 6.2f;
             var stride = act.Contains("run") ? 0.62f : 0.38f;
-            leftLegX = MathF.Sin(t * spd) * stride;
-            rightLegX = -leftLegX;
-            rightArmX = leftLegX * 0.75f;
-            leftArmX = -leftLegX * 0.75f;
-            bodyBob += MathF.Abs(MathF.Cos(t * spd)) * 0.06f;
+            pose.LLegX = MathF.Sin(t * spd) * stride;
+            pose.RLegX = -pose.LLegX;
+            pose.RFwd = -pose.LLegX * 0.75f;
+            pose.LFwd = pose.LLegX * 0.75f;
+            pose.LOut = pose.ROut = 0.08f;
+            pose.Lift += MathF.Abs(MathF.Cos(t * spd)) * 0.05f;
+            pose.HeadY = Math.Clamp(lookAngle, -0.4f, 0.4f) * 0.5f;
         }
-        else if (act.Contains("danc") || act.Contains("jump"))
+        else
         {
-            bodyBob += MathF.Abs(MathF.Sin(t * 6.5f)) * 0.18f;
-            hipTiltZ = MathF.Sin(t * 3.25f) * 0.12f;
-            leftArmX = -1.9f + MathF.Sin(t * 6.5f) * 0.35f;
-            rightArmX = -1.9f - MathF.Sin(t * 6.5f) * 0.35f;
-        }
-        else if (act.Contains("laugh"))
-        {
-            bodyBob += MathF.Abs(MathF.Sin(t * 13f)) * 0.09f;
-            headNodX = -0.22f + MathF.Sin(t * 14f) * 0.12f;
-            leftArmX = -0.75f;
-            rightArmX = -0.75f;
-        }
-        else if (act.Contains("point") || act.Contains("punch") || act.Contains("banging"))
-        {
-            rightArmX = -1.42f + (act.Contains("banging") || act.Contains("punch") ? MathF.Sin(t * 14f) * 0.38f : 0f);
-            rightArmZ = -0.05f;
-            hipTiltX = 0.10f;
-        }
-        else if (act.Contains("slap"))
-        {
-            rightArmX = -2.35f;
-            rightArmZ = 0.25f;
-            headNodX = 0.26f;
-        }
-        else if (act.Contains("shock") || act.Contains("hit"))
-        {
-            hipTiltX = -0.24f;
-            leftArmX = -2.1f;
-            rightArmX = -2.1f;
-            leftArmZ = 0.55f;
-            rightArmZ = -0.55f;
-            headNodX = -0.18f;
-        }
-        else if (act.Contains("wav"))
-        {
-            rightArmX = -2.35f;
-            rightArmZ = -0.35f + MathF.Sin(t * 8f) * 0.30f;
-        }
-        else if (isSpeaking)
-        {
-            var g = 0.35f + mouthOpen01 * 0.65f;
-            rightArmX = -0.68f - MathF.Sin(t * 5.8f) * 0.32f * g;
-            leftArmX = -0.45f - MathF.Cos(t * 4.4f) * 0.22f * g;
+            var acting = ActionPose(idle, act, t, MathF.Max(0f, elapsed), isSpeaking, mouthOpen01, lookAngle, cameraAngle, line, turnSeed);
+            pose = Pose.Lerp(idle, acting, weight);
         }
 
-        // Apply root emphasis when speaking (subtle step forward + spotlight intensity).
         // Awake in a scene with their bed: stand in front of it rather than inside it.
-        var stepForward = (isSpeaking ? 0.22f : 0f) + (showBed ? 0.95f * BodyScale : 0f);
-        Root.Position = HomePos + MarkOffset + new Vector3(0f, bodyBob, IsWalking ? 0f : stepForward);
-        Root.Rotation = new Vector3(0f, (LookYawRad ?? FacingYawRad) + yawTurn, 0f);
+        var bedStep = showBed ? 0.95f * BodyScale : 0f;
+        Root.Position = HomePos + MarkOffset + new Vector3(IsWalking ? 0f : pose.Lateral, pose.Lift, IsWalking ? 0f : bedStep + pose.Lean);
+        Root.Rotation = new Vector3(0f, baseYaw + pose.Yaw, 0f);
         FocusY = HomePos.Y + 1.29f * BodyScale;
         FocusPos = Root.Position;
 
-        _bodyPivot.Rotation = new Vector3(hipTiltX, 0f, hipTiltZ);
-        _headPivot.Rotation = new Vector3(headNodX, headYawY, headTiltZ);
-        _leftArm.Rotation = new Vector3(leftArmX, 0f, leftArmZ);
-        _rightArm.Rotation = new Vector3(rightArmX, 0f, rightArmZ);
-        _leftLeg.Rotation = new Vector3(leftLegX, 0f, 0f);
-        _rightLeg.Rotation = new Vector3(rightLegX, 0f, 0f);
+        _bodyPivot.Rotation = new Vector3(pose.BodyX, 0f, pose.BodyZ);
+        _headPivot.Rotation = new Vector3(pose.HeadX, pose.HeadY, pose.HeadZ);
+        _leftArm.Rotation = new Vector3(-pose.LFwd, 0f, -pose.LOut);
+        _rightArm.Rotation = new Vector3(-pose.RFwd, 0f, pose.ROut);
+        _leftLeg.Rotation = new Vector3(pose.LLegX, 0f, 0f);
+        _rightLeg.Rotation = new Vector3(pose.RLegX, 0f, 0f);
 
         // Hinged jaw lip-sync + natural periodic eye blinks
         var openAmount = isSpeaking ? Math.Clamp(mouthOpen01 * 0.95f + 0.08f, 0.05f, 0.62f) : 0.02f;
@@ -234,13 +232,19 @@ internal sealed class ArticulatedCharacterRig
         _leftLid.Scale = new Vector3(1f, blinkScale, 1f);
         _rightLid.Scale = new Vector3(1f, blinkScale, 1f);
 
-        // Expressive eyebrow tilt from emotion
-        var browZ = emo.Contains("ang") || emo.Contains("fury") || emo.Contains("stern")
-            ? 0.32f
-            : emo.Contains("sad") || emo.Contains("cry") || emo.Contains("shock")
-                ? -0.26f
-                : 0.04f;
-        var browY = emo.Contains("shock") || emo.Contains("happy") || emo.Contains("laugh") ? 0.032f : 0f;
+        // Brows follow the emotion, and some comic beats override it (eyebrows shoot up on a double take).
+        var (browZ, browY) = BrowsFor(emo);
+        var (actBrowZ, actBrowY) = act switch
+        {
+            _ when act.Contains("doubletake") || act.Contains("shock") || act.Contains("hit") => (-0.26f, 0.04f),
+            _ when act.Contains("deadpan") || act.Contains("stare") => (0.10f, -0.01f),
+            _ when act.Contains("shrug") => (-0.12f, 0.03f),
+            _ when act.Contains("slapforehead") || act.Contains("facepalm") => (-0.22f, 0f),
+            _ when act.Contains("think") => (0.14f, 0.02f),
+            _ => (browZ, browY)
+        };
+        browZ = Mathf.Lerp(browZ, actBrowZ, weight);
+        browY = Mathf.Lerp(browY, actBrowY, weight);
         _leftBrow.Rotation = new Vector3(0f, 0f, -browZ);
         _rightBrow.Rotation = new Vector3(0f, 0f, browZ);
         _leftBrow.Position = new Vector3(-0.095f, 0.115f + browY, 0.225f);
@@ -248,6 +252,274 @@ internal sealed class ArticulatedCharacterRig
 
         if (_speakerSpot is not null)
             _speakerSpot.LightEnergy = isSpeaking ? 3.2f : 0.8f;
+    }
+
+    private static (float Z, float Y) BrowsFor(string emo) =>
+        emo.Contains("ang") || emo.Contains("fury") || emo.Contains("stern") ? (0.32f, 0f)
+        : emo.Contains("sad") || emo.Contains("cry") ? (-0.26f, 0f)
+        : emo.Contains("shock") || emo.Contains("surpris") || emo.Contains("scared") ? (-0.26f, 0.032f)
+        : emo.Contains("happy") || emo.Contains("laugh") ? (0.04f, 0.032f)
+        : emo.Contains("confus") ? (-0.14f, 0.015f)
+        : (0.04f, 0f);
+
+    /// <summary>
+    /// Standing still the way people do: slow breathing, weight drifting from foot to foot, the head settling on
+    /// whoever matters, arms hanging loose. Emotion shows in posture (angry leans in, sad droops, proud lifts the chin).
+    /// </summary>
+    private static Pose IdlePose(float t, string emo, float lookAngle, float seed)
+    {
+        var shift = MathF.Sin(t * 0.42f + seed * 2.1f);
+        var breath = MathF.Sin(t * 1.55f);
+        var pose = new Pose
+        {
+            Lift = breath * 0.005f,
+            BodyZ = shift * 0.022f,
+            Lateral = shift * 0.018f,
+            BodyX = breath * 0.006f,
+            HeadX = MathF.Sin(t * 0.63f + seed) * 0.022f + MathF.Sin(t * 1.7f) * 0.006f,
+            HeadY = Math.Clamp(lookAngle, -0.75f, 0.75f) * 0.85f + MathF.Sin(t * 0.37f + seed) * 0.035f,
+            HeadZ = shift * -0.03f,
+            LFwd = 0.06f + breath * 0.012f,
+            RFwd = 0.06f + breath * 0.012f,
+            LOut = 0.07f + shift * 0.015f,
+            ROut = 0.07f - shift * 0.015f,
+            LLegX = shift * 0.02f,
+            RLegX = -shift * 0.02f
+        };
+
+        if (emo.Contains("ang") || emo.Contains("fury"))
+        {
+            pose.BodyX += 0.09f;
+            pose.HeadX += 0.07f;
+            pose.LOut += 0.14f;
+            pose.ROut += 0.14f;
+        }
+        else if (emo.Contains("sad") || emo.Contains("cry"))
+        {
+            pose.BodyX += 0.07f;
+            pose.HeadX += 0.24f;
+            pose.LOut -= 0.05f;
+            pose.ROut -= 0.05f;
+        }
+        else if (emo.Contains("scared"))
+        {
+            pose.BodyX -= 0.06f;
+            pose.LFwd += 0.35f;
+            pose.RFwd += 0.35f;
+            pose.LOut -= 0.15f;
+            pose.ROut -= 0.15f;
+        }
+        else if (emo.Contains("proud") || emo.Contains("smug"))
+        {
+            pose.BodyX -= 0.05f;
+            pose.HeadX -= 0.09f;
+            pose.HeadZ += 0.05f;
+        }
+        else if (emo.Contains("happy"))
+        {
+            pose.HeadX -= 0.04f;
+        }
+
+        return pose;
+    }
+
+    /// <summary>The pose an action or ordinary talking reaches once it has eased in; blended from the idle pose.</summary>
+    private static Pose ActionPose(Pose idle, string act, float t, float e, bool isSpeaking, float mouthOpen01,
+        float lookAngle, float cameraAngle, string? line, int turnSeed)
+    {
+        var p = idle;
+        var targetSide = Math.Clamp(lookAngle, -0.9f, 0.9f);
+
+        if (act.Contains("pray"))
+        {
+            p.LFwd = p.RFwd = 1.25f;
+            p.LOut = p.ROut = 0.32f;
+            p.HeadX = 0.16f + MathF.Sin(t * 2f) * 0.03f;
+        }
+        else if (act.Contains("danc") || act.Contains("jump"))
+        {
+            // Only for an explicit "(dancing)" / "(jumping)" tag in the script.
+            p.Lift += MathF.Abs(MathF.Sin(t * 6.5f)) * 0.14f;
+            p.BodyZ = MathF.Sin(t * 3.25f) * 0.12f;
+            p.LFwd = 1.9f - MathF.Sin(t * 6.5f) * 0.35f;
+            p.RFwd = 1.9f + MathF.Sin(t * 6.5f) * 0.35f;
+            p.LOut = p.ROut = -0.22f;
+        }
+        else if (act.Contains("laugh"))
+        {
+            // Hands on the belly, head thrown back, shoulders shaking — then folding forward with it.
+            var fold = Smooth01((e - 0.9f) / 0.5f) * (0.5f + 0.5f * MathF.Sin(e * 1.3f));
+            p.Lift += MathF.Abs(MathF.Sin(t * 10f)) * 0.016f;
+            p.HeadX = Mathf.Lerp(-0.2f, 0.12f, fold) + MathF.Sin(t * 10f) * 0.035f;
+            p.BodyX = Mathf.Lerp(-0.06f, 0.2f, fold);
+            p.LFwd = p.RFwd = 0.55f;
+            p.LOut = p.ROut = -0.28f;
+        }
+        else if (act.Contains("slapforehead") || act.Contains("facepalm"))
+        {
+            // Palm to forehead, head drops into it, then a slow disbelieving shake.
+            var shake = Smooth01((e - 0.45f) / 0.3f);
+            p.RFwd = 2.55f;
+            p.ROut = -0.48f;
+            p.HeadX = 0.26f;
+            p.HeadY = MathF.Sin(e * 3.2f) * 0.12f * shake;
+            p.BodyX = 0.1f;
+            p.LOut = 0.04f;
+        }
+        else if (act.Contains("point") || act.Contains("punch") || act.Contains("banging"))
+        {
+            // Turn a little toward the person and jab at them on the stressed words.
+            var jab = act.Contains("banging") || act.Contains("punch")
+                ? MathF.Sin(t * 14f) * 0.38f
+                : Beat(t, 0.85f, turnSeed * 0.31f) * 0.18f;
+            p.Yaw = targetSide * 0.45f;
+            p.HeadY = targetSide * 0.45f;
+            p.RFwd = 1.42f + jab;
+            p.ROut = 0.05f + targetSide * 0.35f;
+            p.BodyX = 0.1f;
+            p.LOut = 0.12f;
+        }
+        else if (act.Contains("slap"))
+        {
+            p.RFwd = 2.35f;
+            p.ROut = 0.25f;
+            p.HeadX = 0.26f;
+        }
+        else if (act.Contains("shock") || act.Contains("hit"))
+        {
+            var recoil = Smooth01(e / 0.18f);
+            p.BodyX = -0.24f * recoil;
+            p.Lean = -0.08f * recoil;
+            p.LFwd = p.RFwd = 2.1f;
+            p.LOut = p.ROut = -0.55f;
+            p.HeadX = -0.18f;
+        }
+        else if (act.Contains("doubletake"))
+        {
+            // Glance at them, look away as if nothing happened, then snap back with the whole body.
+            var glance = Smooth01(e / 0.2f) * (1f - Smooth01((e - 0.35f) / 0.15f));
+            var snap = Smooth01((e - 0.7f) / 0.1f);
+            p.HeadY = targetSide * (0.55f * glance + 0.95f * snap) + (1f - snap) * (1f - glance) * -targetSide * 0.25f;
+            p.Yaw = targetSide * 0.3f * snap;
+            p.BodyX = -0.14f * snap;
+            p.Lean = -0.06f * snap;
+            p.HeadX = -0.1f * snap;
+            p.LFwd = p.RFwd = 0.06f + 0.55f * snap;
+            p.LOut = p.ROut = 0.07f + 0.3f * snap;
+        }
+        else if (act.Contains("shrug"))
+        {
+            var up = Smooth01(e / 0.3f);
+            p.LFwd = p.RFwd = 0.35f * up + 0.06f;
+            p.LOut = p.ROut = 0.55f * up + 0.07f;
+            p.HeadZ = 0.18f * up;
+            p.HeadX = -0.05f * up;
+            p.Lift += 0.025f * up;
+        }
+        else if (act.Contains("headshake"))
+        {
+            p.HeadY = idle.HeadY + MathF.Sin(e * 7.5f) * 0.24f;
+            p.HeadX = 0.06f;
+            p.RFwd = 0.75f;
+            p.ROut = 0.1f;
+        }
+        else if (act.Contains("nod"))
+        {
+            p.HeadX = 0.13f * (0.5f - 0.5f * MathF.Cos(e * 7f));
+        }
+        else if (act.Contains("deadpan") || act.Contains("stare"))
+        {
+            // Dead still, looking straight down the lens.
+            p.HeadY = Math.Clamp(cameraAngle, -1.1f, 1.1f);
+            p.HeadX = 0f;
+            p.HeadZ = 0f;
+            p.BodyZ = 0f;
+            p.Lateral = 0f;
+            p.LFwd = p.RFwd = 0.04f;
+            p.LOut = p.ROut = 0.05f;
+        }
+        else if (act.Contains("think"))
+        {
+            p.RFwd = 2.15f;
+            p.ROut = -0.4f;
+            p.LFwd = 0.65f;
+            p.LOut = -0.32f;
+            p.HeadZ = 0.12f;
+            p.HeadX = -0.08f;
+            p.HeadY = idle.HeadY * 0.3f + MathF.Sin(t * 0.5f) * 0.1f;
+        }
+        else if (act.Contains("celebrat"))
+        {
+            // Fists up with a few pumps, then held high — no hopping.
+            var pump = MathF.Sin(e * 9f) * 0.14f * (1f - Smooth01((e - 1.2f) / 0.4f));
+            p.LFwd = p.RFwd = 2.65f + pump;
+            p.LOut = p.ROut = 0.22f;
+            p.HeadX = -0.12f;
+            p.Lift += 0.015f;
+        }
+        else if (act.Contains("wav"))
+        {
+            p.RFwd = 2.35f;
+            p.ROut = -0.35f + MathF.Sin(t * 7f) * 0.28f;
+            p.HeadY = targetSide * 0.6f;
+        }
+        else if (isSpeaking)
+        {
+            p = TalkingPose(p, t, mouthOpen01, targetSide, line, turnSeed);
+        }
+
+        return p;
+    }
+
+    /// <summary>
+    /// Ordinary talking: hands rise on the stressed words and settle between them, with a small nod on each beat.
+    /// The style comes from the line itself (a question opens the palms, an exclamation insists) or the line's seed.
+    /// </summary>
+    private static Pose TalkingPose(Pose p, float t, float mouthOpen01, float targetSide, string? line, int turnSeed)
+    {
+        var text = line ?? string.Empty;
+        var style = text.Contains('?') ? TalkStyle.OpenPalms
+            : text.Contains('!') && turnSeed % 2 == 0 ? TalkStyle.Insist
+            : (TalkStyle)(Math.Abs(turnSeed * 7 + 3) % 3);
+        var period = 0.95f + (Math.Abs(turnSeed) % 5) * 0.09f;
+        var phase = (Math.Abs(turnSeed) % 7) * 0.13f;
+        var beat = Beat(t, period, phase) * (0.65f + 0.35f * Math.Clamp(mouthOpen01 * 1.6f, 0f, 1f));
+
+        p.HeadX += 0.045f * beat;
+        p.HeadZ += MathF.Sin(t * 0.8f + phase) * 0.035f;
+        p.BodyX += 0.03f;
+        p.Lean = 0.05f;
+
+        switch (style)
+        {
+            case TalkStyle.Explain:
+                p.LFwd = 0.38f + 0.14f * Beat(t, period, phase + 0.5f);
+                p.RFwd = 0.42f + 0.2f * beat;
+                p.LOut = 0.17f;
+                p.ROut = 0.2f;
+                break;
+            case TalkStyle.RightHand:
+                p.RFwd = 0.5f + 0.26f * beat;
+                p.ROut = 0.16f + 0.08f * beat;
+                break;
+            case TalkStyle.LeftHand:
+                p.LFwd = 0.5f + 0.26f * beat;
+                p.LOut = 0.16f + 0.08f * beat;
+                break;
+            case TalkStyle.OpenPalms:
+                p.LFwd = p.RFwd = 0.3f + 0.1f * beat;
+                p.LOut = p.ROut = 0.42f + 0.1f * beat;
+                p.HeadZ += 0.08f;
+                break;
+            case TalkStyle.Insist:
+                p.Yaw = targetSide * 0.25f;
+                p.RFwd = 1.05f + 0.3f * beat;
+                p.ROut = 0.05f + targetSide * 0.25f;
+                p.BodyX += 0.05f;
+                break;
+        }
+
+        return p;
     }
 
     /// <summary>

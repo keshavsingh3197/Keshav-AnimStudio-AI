@@ -68,6 +68,51 @@ public sealed class FightActionsAndAmbienceTests
         Assert.DoesNotContain(turns, t => t.Action is "punching" or "kicking");
     }
 
+    [Theory]
+    [InlineData("Aaj raat party hai bhai!")]
+    [InlineData("Diwar se jump mat karna.")]
+    [InlineData("Ye kya chakkar hai?")]
+    [InlineData("मैं तो खुशी से नाच उठा!")]
+    public void Everyday_words_do_not_make_anyone_dance_jump_or_spin(string line)
+    {
+        var turns = Spoken($"[Raju]: Suno.\n[Bablu]: {line}");
+
+        Assert.DoesNotContain(turns, t => t.Action is "dancing" or "jumping" or "sufiSpin");
+    }
+
+    [Fact]
+    public void Plain_comedy_lines_talk_with_gestures_instead_of_pointing_or_waving_by_turn()
+    {
+        var turns = Spoken("""
+            [Raju]: Chalo, kaam shuru karte hain.
+            [Bablu]: Haan, main taiyaar hoon.
+            [Raju]: Pehle chai peete hain.
+            [Bablu]: Theek hai.
+            """);
+
+        Assert.All(turns, t => Assert.Equal("none", t.Action));
+    }
+
+    [Theory]
+    [InlineData("shrug", "shrug")]
+    [InlineData("double take", "doubleTake")]
+    [InlineData("headshake", "headShake")]
+    [InlineData("nod", "nodding")]
+    [InlineData("deadpan", "deadpanStare")]
+    [InlineData("look at camera", "deadpanStare")]
+    [InlineData("thinking", "thinking")]
+    [InlineData("dancing", "dancing")]
+    public void Comedy_acting_tags_set_the_action_and_strip_from_the_text(string tag, string expected)
+    {
+        var turns = Spoken($"""
+            [Raju]: Suno zara.
+            [Bablu]: ({tag}) Mujhe kya pata.
+            """);
+
+        Assert.Equal(expected, turns[1].Action);
+        Assert.DoesNotContain("(", turns[1].Text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Strike_impacts_follow_the_shared_clock_and_stay_inside_the_turn()
     {
