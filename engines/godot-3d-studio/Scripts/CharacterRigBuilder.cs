@@ -49,6 +49,13 @@ internal sealed class ArticulatedCharacterRig
     private readonly Node3D? _palluTail;
     private readonly SpotLight3D? _speakerSpot;
     private string _activeProp = "none";
+    private HeldProp? _held;
+    private float _propTilt;
+    private Node3D _handSocket;
+    private KitCharacterAnimator? _kitAnim;
+
+    /// <summary>The project's 3D Kit props by id ("kit:..."), set by the director.</summary>
+    public IReadOnlyDictionary<string, JobKitProp>? KitProps { get; set; }
 
     public ArticulatedCharacterRig(
         string name,
@@ -76,6 +83,7 @@ internal sealed class ArticulatedCharacterRig
         _leftLeg = leftLeg;
         _rightLeg = rightLeg;
         _rightPropSocket = rightArm.PropSocket;
+        _handSocket = _rightPropSocket;
         _hem = hem;
         _palluTail = palluTail;
         _speakerSpot = speakerSpot;
@@ -217,6 +225,12 @@ internal sealed class ArticulatedCharacterRig
             pose = Pose.Lerp(idle, acting, weight);
         }
 
+        // Whatever is in the right hand is held the way it would be (a glass level at the chest, a bucket at the
+        // side), unless the line is about using it (sipping, sweeping, a phone call), which has its own pose.
+        _propTilt = act.Contains("sweep") ? -0.55f + MathF.Sin(t * 2.6f) * 0.3f : 0f;
+        if (_held is not null && !IsPropUse(act))
+            ApplyHold(ref pose, _held.Grip, t);
+
         // Awake in a scene with their bed: stand in front of it rather than inside it.
         var bedStep = showBed ? 0.95f * BodyScale : 0f;
         Root.Position = HomePos + MarkOffset + new Vector3(IsWalking ? 0f : pose.Lateral, pose.Lift, IsWalking ? 0f : bedStep + pose.Lean);
@@ -231,6 +245,8 @@ internal sealed class ArticulatedCharacterRig
         _leftLeg.Apply(pose.LLegX, pose.LKnee);
         _rightLeg.Apply(pose.RLegX, pose.RKnee);
         SwayCloth(t, pose);
+        _kitAnim?.Update(t, act, isSpeaking, mouthOpen01, emo);
+        LevelHeldProp(baseYaw + pose.Yaw);
 
         // Face: mood and comic beats ease in with the line; eyes go to whoever matters, past where the head points.
         var headTurn = pose.Yaw + pose.HeadY;
@@ -327,6 +343,9 @@ internal sealed class ArticulatedCharacterRig
     {
         var p = idle;
         var targetSide = Math.Clamp(lookAngle, -0.9f, 0.9f);
+
+        if (IsPropUse(act))
+            return PropUsePose(p, act, t, e, targetSide);
 
         if (act.Contains("pray") || act.Contains("namaste"))
         {
@@ -584,6 +603,218 @@ internal sealed class ArticulatedCharacterRig
         return p;
     }
 
+    /// <summary>Actions that are about using the thing in the hand; they set the right arm themselves.</summary>
+    private static bool IsPropUse(string act) =>
+        act.Contains("sip") || act.Contains("drink") || act.Contains("eating") || act.Contains("callingphone")
+        || act.Contains("sweep") || act.Contains("stir") || act.Contains("holdingmic") || act.Contains("aarti")
+        || act.Contains("cutting") || act.Contains("combing") || act.Contains("spraying") || act.Contains("showingkey")
+        || act.Contains("writingboard") || act.Contains("playingflute") || act.Contains("examining") || act.Contains("carry");
+
+    /// <summary>Using a prop: a sip every few seconds, a phone at the ear, sweeping low with the broom, stirring a pot.</summary>
+    private static Pose PropUsePose(Pose p, string act, float t, float e, float targetSide)
+    {
+        if (act.Contains("sip") || act.Contains("drink") || act.Contains("eating"))
+        {
+            // Glass up to the lips for a moment, then back down to the chest; the head tips back as they drink.
+            var cyc = (e + 0.6f) % 3.4f;
+            var up = Smooth01((cyc - 0.4f) / 0.35f) * (1f - Smooth01((cyc - 1.7f) / 0.4f));
+            p.RFwd = Mathf.Lerp(0.3f, 0.95f, up);
+            p.ROut = Mathf.Lerp(-0.05f, -0.55f, up);
+            p.RElbow = Mathf.Lerp(1.35f, 2.4f, up);
+            p.RPalm = 0.3f;
+            p.RCurl = p.RIndex = 1.1f;
+            p.HeadX = Mathf.Lerp(p.HeadX, -0.14f, up);
+        }
+        else if (act.Contains("callingphone"))
+        {
+            // Phone at the right ear, head tipped toward it, the other hand loose or gesturing on the beats.
+            p.RFwd = 1.05f;
+            p.ROut = -0.1f;
+            p.RElbow = 2.55f;
+            p.RPalm = 0.15f;
+            p.RCurl = p.RIndex = 1.05f;
+            p.HeadZ = -0.1f;
+            p.LElbow = 0.6f + 0.4f * Beat(t, 1.1f, 0.2f);
+            p.LFwd = 0.15f;
+            p.LPalm = 0.6f;
+        }
+        else if (act.Contains("sweep"))
+        {
+            // Bent over, both hands low on the broom, swishing side to side.
+            var sw = MathF.Sin(t * 2.6f);
+            p.BodyX = 0.32f;
+            p.HeadX = 0.18f;
+            p.Yaw = sw * 0.18f;
+            p.RFwd = 0.55f;
+            p.ROut = 0.05f + sw * 0.15f;
+            p.RElbow = 0.5f;
+            p.RCurl = p.RIndex = 1.45f;
+            p.LFwd = 0.75f;
+            p.LOut = -0.25f + sw * 0.1f;
+            p.LElbow = 0.75f;
+            p.LCurl = p.LIndex = 1.45f;
+            p.LKnee = p.RKnee = 0.22f;
+        }
+        else if (act.Contains("stir"))
+        {
+            p.BodyX = 0.12f;
+            p.HeadX = 0.2f;
+            p.RFwd = 0.55f + MathF.Cos(t * 4f) * 0.08f;
+            p.ROut = -0.05f + MathF.Sin(t * 4f) * 0.1f;
+            p.RElbow = 1.25f;
+            p.RCurl = p.RIndex = 1.4f;
+        }
+        else if (act.Contains("holdingmic"))
+        {
+            p.RFwd = 0.5f;
+            p.ROut = -0.38f;
+            p.RElbow = 2.05f;
+            p.RCurl = p.RIndex = 1.4f;
+            p.LElbow = 0.9f + 0.35f * Beat(t, 1f, 0.3f);
+            p.LFwd = 0.2f;
+            p.LOut = 0.2f;
+            p.LPalm = 0.8f;
+        }
+        else if (act.Contains("aarti"))
+        {
+            // The plate goes round in slow circles in front of the face; the other hand rings a bell.
+            p.RFwd = 0.75f + MathF.Sin(t * 2.6f) * 0.2f;
+            p.ROut = 0.05f + MathF.Cos(t * 2.6f) * 0.22f;
+            p.RElbow = 1.4f;
+            p.RPalm = 1f;
+            p.RCurl = p.RIndex = 0.3f;
+            p.LFwd = 0.55f;
+            p.LOut = 0.15f;
+            p.LElbow = 1.5f + MathF.Sin(t * 12f) * 0.08f;
+            p.LCurl = p.LIndex = 1.2f;
+            p.HeadX = 0.06f;
+        }
+        else if (act.Contains("cutting") || act.Contains("combing") || act.Contains("spraying") || act.Contains("examining"))
+        {
+            // Working on the person in front: hand out at their head height with small quick movements.
+            var snip = act.Contains("examining") ? 0f : MathF.Sin(t * 9f);
+            p.Yaw = targetSide * 0.4f;
+            p.HeadY = targetSide * 0.35f;
+            p.HeadX = 0.08f;
+            p.RFwd = 1.2f + snip * 0.05f;
+            p.ROut = -0.05f + targetSide * 0.2f;
+            p.RElbow = 0.85f;
+            p.RCurl = p.RIndex = 1.3f;
+            p.LFwd = 1.0f;
+            p.LOut = -0.05f;
+            p.LElbow = 1.0f;
+            p.LCurl = p.LIndex = 0.4f;
+            p.BodyX = 0.08f;
+        }
+        else if (act.Contains("showingkey"))
+        {
+            p.Yaw = targetSide * 0.3f;
+            p.RFwd = 1.15f;
+            p.ROut = 0.1f + MathF.Sin(t * 7f) * 0.05f;
+            p.RElbow = 1.0f;
+            p.RCurl = p.RIndex = 1.2f;
+        }
+        else if (act.Contains("writingboard"))
+        {
+            p.RFwd = 1.9f;
+            p.ROut = 0.2f + MathF.Sin(t * 5f) * 0.15f;
+            p.RElbow = 0.4f;
+            p.RCurl = p.RIndex = 1.3f;
+            p.HeadX = -0.1f;
+        }
+        else if (act.Contains("playingflute"))
+        {
+            p.RFwd = p.LFwd = 1.05f;
+            p.ROut = -0.15f;
+            p.LOut = -0.75f;
+            p.RElbow = 1.9f;
+            p.LElbow = 1.7f;
+            p.RCurl = p.LCurl = 0.9f;
+            p.RIndex = p.LIndex = 0.5f + MathF.Sin(t * 8f) * 0.3f;
+            p.HeadZ = 0.12f;
+        }
+        else
+        {
+            // "carrying": held out a little in front, ready to hand over.
+            p.RFwd = 0.45f;
+            p.ROut = 0.05f;
+            p.RElbow = 1.25f;
+            p.RPalm = 0.6f;
+            p.RCurl = p.RIndex = 1.1f;
+        }
+        return p;
+    }
+
+    /// <summary>The right arm while simply holding something.</summary>
+    private static void ApplyHold(ref Pose p, PropGrip grip, float t)
+    {
+        switch (grip)
+        {
+            case PropGrip.Level:
+                p.RFwd = 0.3f; p.ROut = -0.05f; p.RElbow = 1.35f; p.RPalm = 0.3f; p.RCurl = p.RIndex = 1.1f;
+                break;
+            case PropGrip.Plate:
+                p.RFwd = 0.35f; p.ROut = 0.05f; p.RElbow = 1.5f; p.RPalm = 1f; p.RCurl = p.RIndex = 0.2f;
+                break;
+            case PropGrip.Hang:
+                // Arm straight down, held a little away from the leg by the weight.
+                p.RFwd = 0.02f; p.ROut = 0.2f; p.RElbow = 0.05f; p.RPalm = 0f; p.RCurl = p.RIndex = 1.45f;
+                p.BodyZ += 0.04f;
+                break;
+            case PropGrip.Upright:
+                p.RFwd = 0.2f; p.ROut = 0.14f; p.RElbow = 1.05f; p.RPalm = 0f; p.RCurl = p.RIndex = 1.5f;
+                break;
+            default:
+                p.RFwd = 0.25f; p.ROut = 0f; p.RElbow = 1.2f; p.RPalm = 0.2f; p.RCurl = p.RIndex = 1.3f;
+                break;
+        }
+    }
+
+    /// <summary>Keeps vessels, plates, hanging buckets and poles upright in the world however the wrist turns.</summary>
+    private void LevelHeldProp(float yaw)
+    {
+        if (_held is null || _held.Grip == PropGrip.Hand) return;
+        var scale = _held.Root.GlobalBasis.Scale;
+        var tilt = _held.Grip == PropGrip.Upright ? _propTilt : 0f;
+        _held.Root.GlobalBasis = Basis.FromEuler(new Vector3(tilt, yaw, 0f)).Scaled(scale);
+    }
+
+    /// <summary>
+    /// Swaps the procedural body for an imported model: the procedural body is hidden but still posed (so the
+    /// director's blocking and the camera work the same), and held props move to the model's right-hand bone.
+    /// </summary>
+    public void AttachKitModel(Node3D model)
+    {
+        _bodyPivot.Visible = false;
+        var fitted = KitModels.Fit(model, 1.72f, byLongestSide: false, centreVertically: false);
+        Root.AddChild(fitted);
+        _kitAnim = new KitCharacterAnimator(model);
+
+        var skeleton = FindSkeleton(model);
+        if (skeleton is null) return;
+        for (var i = 0; i < skeleton.GetBoneCount(); i++)
+        {
+            var n = skeleton.GetBoneName(i).ToString().ToLowerInvariant().Replace("_", string.Empty).Replace(".", string.Empty);
+            if (n.EndsWith("righthand") || n == "handr" || n.EndsWith("handright") || n == "rhand")
+            {
+                var attach = new BoneAttachment3D { Name = "KitHandSocket", BoneName = skeleton.GetBoneName(i) };
+                skeleton.AddChild(attach);
+                _handSocket = attach;
+                break;
+            }
+        }
+    }
+
+    private static Skeleton3D? FindSkeleton(Node n)
+    {
+        foreach (var c in n.GetChildren())
+        {
+            if (c is Skeleton3D s) return s;
+            if (FindSkeleton(c) is { } found) return found;
+        }
+        return null;
+    }
+
     /// <summary>
     /// Hanging cloth follows the legs: the hem tips with the average leg swing, flares as the legs part, and the
     /// saree's loose end sways behind with a slight delay.
@@ -743,64 +974,47 @@ internal sealed class ArticulatedCharacterRig
             return;
 
         _activeProp = normalized;
-        foreach (var child in _rightPropSocket.GetChildren())
+        _held = null;
+        foreach (var child in _handSocket.GetChildren())
             child.QueueFree();
 
-        if (string.Equals(normalized, "none", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(normalized, "none", StringComparison.OrdinalIgnoreCase) || normalized.Equals("cape", StringComparison.OrdinalIgnoreCase))
             return;
 
-        var low = normalized.ToLowerInvariant();
-        if (low.Contains("mic"))
+        // A prop from the project's 3D Kit: its imported model, or a built-in prop in its colour.
+        if (KitProps is not null && KitProps.TryGetValue(normalized, out var kit))
         {
-            SceneColorUtility.AddMesh(_rightPropSocket, "MicHandle",
-                new CylinderMesh { TopRadius = 0.022f, BottomRadius = 0.018f, Height = 0.24f },
-                SceneColorUtility.CreatePbrMaterial(new Color(0.14f, 0.15f, 0.18f), 0.3f, 0.7f),
-                new Vector3(0f, -0.06f, 0.08f), new Vector3(70f, 0f, 0f));
-            SceneColorUtility.AddMesh(_rightPropSocket, "MicHead",
-                new SphereMesh { Radius = 0.052f, Height = 0.104f },
-                SceneColorUtility.CreatePbrMaterial(new Color(0.75f, 0.78f, 0.84f), 0.2f, 0.9f),
-                new Vector3(0f, -0.02f, 0.20f));
+            _held = BuildKitProp(kit);
+            if (_held is not null) return;
         }
-        else if (low.Contains("diya"))
+
+        var id = PropLibrary.Normalize(normalized);
+        if (id is not null)
+            _held = PropLibrary.Build(_handSocket, id);
+    }
+
+    private HeldProp? BuildKitProp(JobKitProp kit)
+    {
+        var baseId = PropLibrary.Normalize(kit.BaseProp);
+        var tint = string.IsNullOrWhiteSpace(kit.ColorHex) ? (Color?)null : SceneColorUtility.ParseHex(kit.ColorHex, Colors.White);
+        var model = KitModels.LoadGlb(kit.ModelPath);
+        if (model is not null)
         {
-            SceneColorUtility.AddMesh(_rightPropSocket, "DiyaBowl",
-                new CylinderMesh { TopRadius = 0.075f, BottomRadius = 0.045f, Height = 0.055f },
-                SceneColorUtility.CreatePbrMaterial(new Color(0.76f, 0.42f, 0.18f), 0.5f, 0.3f),
-                new Vector3(0f, -0.04f, 0.16f));
-            SceneColorUtility.AddMesh(_rightPropSocket, "DiyaGlow",
-                new SphereMesh { Radius = 0.036f, Height = 0.085f },
-                SceneColorUtility.CreatePbrMaterial(new Color(1f, 0.82f, 0.2f), 0.1f, emission: new Color(1f, 0.65f, 0.15f), emissionEnergy: 3.5f, unshaded: true),
-                new Vector3(0f, 0.02f, 0.16f), castShadow: false);
+            var grip = Enum.TryParse<PropGrip>(kit.Grip, true, out var g) ? g : PropGrip.Hand;
+            var fitted = KitModels.Fit(model, (float)Math.Clamp(kit.SizeMeters, 0.03, 3.0), byLongestSide: true,
+                centreVertically: grip is PropGrip.Hand or PropGrip.Level or PropGrip.Upright);
+            var root = new Node3D { Name = "Prop_" + kit.Id, Scale = Vector3.One * (float)Math.Clamp(kit.Scale, 0.1, 5.0) };
+            root.AddChild(fitted);
+            fitted.Position = grip switch
+            {
+                PropGrip.Hang => new Vector3(0f, -(float)kit.SizeMeters, 0.02f),
+                PropGrip.Plate => new Vector3(0f, 0.02f, 0.06f),
+                _ => new Vector3(0f, 0f, 0.05f)
+            };
+            _handSocket.AddChild(root);
+            return new HeldProp(root, grip, kit.Id);
         }
-        else if (low.Contains("trishul") || low.Contains("gada") || low.Contains("baton") || low.Contains("umbrella"))
-        {
-            var staffColor = low.Contains("gada") ? new Color(0.95f, 0.75f, 0.2f) : new Color(0.84f, 0.72f, 0.34f);
-            SceneColorUtility.AddMesh(_rightPropSocket, "StaffShaft",
-                new CylinderMesh { TopRadius = 0.022f, BottomRadius = 0.022f, Height = 1.05f },
-                SceneColorUtility.CreatePbrMaterial(staffColor, 0.28f, 0.85f),
-                new Vector3(0f, 0.15f, 0.10f));
-            SceneColorUtility.AddMesh(_rightPropSocket, "StaffHead",
-                new SphereMesh { Radius = low.Contains("gada") ? 0.12f : 0.06f, Height = low.Contains("gada") ? 0.24f : 0.12f },
-                SceneColorUtility.CreatePbrMaterial(staffColor, 0.2f, 0.9f),
-                new Vector3(0f, 0.72f, 0.10f));
-        }
-        else if (low.Contains("tea") || low.Contains("cup") || low.Contains("spray") || low.Contains("phone") || low.Contains("book") || low.Contains("money"))
-        {
-            var boxSize = low.Contains("book")
-                ? new Vector3(0.20f, 0.04f, 0.26f)
-                : low.Contains("phone")
-                    ? new Vector3(0.08f, 0.14f, 0.015f)
-                    : new Vector3(0.09f, 0.11f, 0.09f);
-            var propColor = low.Contains("money")
-                ? new Color(0.24f, 0.68f, 0.34f)
-                : low.Contains("book")
-                    ? new Color(0.65f, 0.20f, 0.18f)
-                    : new Color(0.92f, 0.88f, 0.76f);
-            SceneColorUtility.AddMesh(_rightPropSocket, "HandheldProp",
-                new BoxMesh { Size = boxSize },
-                SceneColorUtility.CreatePbrMaterial(propColor, 0.35f, 0.15f),
-                new Vector3(0f, -0.02f, 0.14f));
-        }
+        return baseId is null ? null : PropLibrary.Build(_handSocket, baseId, tint, (float)Math.Clamp(kit.Scale, 0.1, 5.0));
     }
 }
 
@@ -818,12 +1032,13 @@ internal static class CharacterRigBuilder
         var skinTone = role.Equals("Divine", StringComparison.OrdinalIgnoreCase)
             ? new Color(0.45f, 0.68f, 0.95f)
             : new Color(0.89f, 0.69f, 0.54f);
+        if (!string.IsNullOrWhiteSpace(spec.SkinHex)) skinTone = SceneColorUtility.ParseHex(spec.SkinHex, skinTone);
         var darkTone = robeColor.Darkened(0.48f);
         var goldMat = SceneColorUtility.CreatePbrMaterial(new Color(0.96f, 0.76f, 0.24f), 0.24f, 0.88f,
             emission: new Color(0.96f, 0.72f, 0.16f), emissionEnergy: 0.45f);
         var costume = CostumeBuilder.Resolve(spec, robeColor);
         // Giants (rakshasas) get a deeper skin tone so they read as a different, larger being.
-        if (costume.Scale > 1.3f && !role.Equals("Divine", StringComparison.OrdinalIgnoreCase))
+        if (costume.Scale > 1.3f && !role.Equals("Divine", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(spec.SkinHex))
             skinTone = new Color(0.62f, 0.42f, 0.30f);
         var isWoman = costume.Saree || role.Equals("NobleWoman", StringComparison.OrdinalIgnoreCase);
         var hasCrown = role.Equals("KingCrown", StringComparison.OrdinalIgnoreCase) || role.Equals("Divine", StringComparison.OrdinalIgnoreCase);
@@ -904,7 +1119,8 @@ internal static class CharacterRigBuilder
         var headPivot = new Node3D { Name = "HeadPivot", Position = new Vector3(0f, 0.96f, 0f) };
         bodyPivot.AddChild(headPivot);
 
-        var face = FaceBuilder.Build(headPivot, skinMat, skinTone, costume, spec.Look ?? string.Empty, role, isWoman);
+        var hairOverride = string.IsNullOrWhiteSpace(spec.HairHex) ? (Color?)null : SceneColorUtility.ParseHex(spec.HairHex, Colors.Black);
+        var face = FaceBuilder.Build(headPivot, skinMat, skinTone, costume, spec.Look ?? string.Empty, role, isWoman, hairOverride);
 
         // Glasses if requested
         if (spec.HasGlasses == true)

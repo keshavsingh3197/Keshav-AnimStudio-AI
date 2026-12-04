@@ -5,6 +5,7 @@ using AnimStudio.Domain.Characters;
 using AnimStudio.Domain.Effects;
 using AnimStudio.Domain.Ingest;
 using AnimStudio.Domain.Jobs;
+using AnimStudio.Domain.Kit;
 using AnimStudio.Domain.LiveStreams;
 using AnimStudio.Domain.Projects;
 using AnimStudio.Domain.Planning;
@@ -59,6 +60,7 @@ public static class MongoMappingRegistrar
 
             MapWithStringId<Project>();
             MapWithStringId<Character>();
+            MapWithStringId<KitItem>();
             MapWithStringId<Scene>();
             MapWithStringId<AssetFolder>();
             MapWithStringId<Asset>();

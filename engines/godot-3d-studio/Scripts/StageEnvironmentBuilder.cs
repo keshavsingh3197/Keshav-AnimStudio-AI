@@ -319,7 +319,16 @@ internal sealed class StageEnvironmentBuilder
             || timeOfDay.Contains("dawn", StringComparison.OrdinalIgnoreCase)
             || timeOfDay.Contains("sunrise", StringComparison.OrdinalIgnoreCase);
 
-        var hasSet = StageSetDressing.TryBuild(_settingGroup, setting, isNight, isSunset, _flickerLights);
+        // An imported set from the 3D Kit for this scene replaces the built-in one.
+        var kitSet = job.KitSets?.FirstOrDefault(k =>
+            k.Settings is not { Count: > 0 } || k.Settings.Any(s => string.Equals(s, setting, StringComparison.OrdinalIgnoreCase)));
+        var kitModel = KitModels.LoadGlb(kitSet?.ModelPath);
+        if (kitModel is not null)
+        {
+            kitModel.Scale = Vector3.One * (float)Math.Clamp(kitSet!.Scale, 0.01, 100.0);
+            _settingGroup.AddChild(kitModel);
+        }
+        var hasSet = kitModel is not null || StageSetDressing.TryBuild(_settingGroup, setting, isNight, isSunset, _flickerLights);
         // A real place (gate, bedroom, palace) in daytime gets a natural sky and sun instead of the show-stage palette.
         var isDaylightSet = hasSet && !isNight && !isSunset;
 

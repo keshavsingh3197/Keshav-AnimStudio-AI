@@ -74,7 +74,8 @@ public sealed record ProceduralDialoguePlan(
     IReadOnlyList<ProceduralDialogueTurn> Turns,
     IReadOnlyList<ProceduralCharacterProfile>? SupportingCast = null,
     IReadOnlyList<SceneDirective>? Scenes = null,
-    IReadOnlyList<ProceduralMemeCue>? MemeCues = null)
+    IReadOnlyList<ProceduralMemeCue>? MemeCues = null,
+    AnimStudio.Application.Kit.KitLoadout? Kit = null)
 {
     public IReadOnlyList<ProceduralCharacterProfile> Supporting => SupportingCast ?? [];
     public IReadOnlyList<ProceduralMemeCue> Memes => MemeCues ?? [];

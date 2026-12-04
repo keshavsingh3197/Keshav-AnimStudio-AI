@@ -75,9 +75,15 @@ internal static class ProceduralRenderJobWriter
                 headerBadgeText = palette.HeaderBadgeText
             },
             hasCharacters = dialoguePlan.HasCharacters,
-            leftCharacter = dialoguePlan.LeftCharacter,
-            rightCharacter = dialoguePlan.RightCharacter,
-            supportingCast = dialoguePlan.Supporting,
+            leftCharacter = CharacterJson(dialoguePlan.LeftCharacter, dialoguePlan.Kit),
+            rightCharacter = CharacterJson(dialoguePlan.RightCharacter, dialoguePlan.Kit),
+            supportingCast = dialoguePlan.Supporting.Select(c => CharacterJson(c, dialoguePlan.Kit)),
+            kitProps = dialoguePlan.Kit?.Props.Select(p => new
+            {
+                id = p.Id, baseProp = p.BaseProp, colorHex = p.ColorHex, scale = p.Scale,
+                modelPath = p.ModelPath, sizeMeters = p.SizeMeters, grip = p.Grip
+            }),
+            kitSets = dialoguePlan.Kit?.Sets.Select(s => new { name = s.Name, settings = s.Settings, modelPath = s.ModelPath, scale = s.Scale }),
             turns = dialoguePlan.Turns,
             memeCues = dialoguePlan.Memes,
             sceneRuns = runs.Select(r =>
@@ -166,6 +172,28 @@ internal static class ProceduralRenderJobWriter
             resolvedTheme, request, palette, dialoguePlan, speechEnvelope, backdropCount, startFrame, endFrame);
         await File.WriteAllTextAsync(jobPath, jobJson, ct).ConfigureAwait(false);
         return (jobPath, backdropsDir);
+    }
+
+    /// <summary>A cast member for the 3D engines, with the 3D Kit's model and colours when it has them.</summary>
+    private static object? CharacterJson(ProceduralCharacterProfile? c, AnimStudio.Application.Kit.KitLoadout? kit)
+    {
+        if (c is null) return null;
+        var k = kit?.CharacterFor(c.Name);
+        return new
+        {
+            slot = c.Slot,
+            name = c.Name,
+            role = c.Role,
+            robeHex = c.RobeHex,
+            hasGlasses = c.HasGlasses,
+            voiceId = c.VoiceId,
+            look = c.Look,
+            modelPath = k?.ModelPath,
+            hairHex = k?.HairHex,
+            lowerHex = k?.LowerHex,
+            shoeHex = k?.ShoeHex,
+            skinHex = k?.SkinHex
+        };
     }
 
     private static string ToHex(RgbColor c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";

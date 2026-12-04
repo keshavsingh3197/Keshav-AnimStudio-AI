@@ -5,6 +5,7 @@ public static class MongoCollections
 {
     public const string Projects = "projects";
     public const string Characters = "characters";
+    public const string KitItems = "kitItems";
     public const string Scenes = "scenes";
     public const string Assets = "assets";
     public const string AssetFolders = "assetFolders";

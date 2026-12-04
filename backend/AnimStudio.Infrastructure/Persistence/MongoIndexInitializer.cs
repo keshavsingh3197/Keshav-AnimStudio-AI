@@ -83,6 +83,10 @@ public sealed class MongoIndexInitializer(
                     })
             ], ct).ConfigureAwait(false);
 
+            var kit = mongo.GetCollection<AnimStudio.Domain.Kit.KitItem>(MongoCollections.KitItems);
+            await kit.Indexes.CreateOneAsync(new CreateIndexModel<AnimStudio.Domain.Kit.KitItem>(
+                Builders<AnimStudio.Domain.Kit.KitItem>.IndexKeys.Ascending(i => i.ProjectId)), cancellationToken: ct).ConfigureAwait(false);
+
             // Assets are listed per project newest first (stock pools & media library) and
             // filtered by usability/kind when counting Shorts stock pools across projects.
             var assets = mongo.GetCollection<AnimStudio.Domain.Assets.Asset>(MongoCollections.Assets);
