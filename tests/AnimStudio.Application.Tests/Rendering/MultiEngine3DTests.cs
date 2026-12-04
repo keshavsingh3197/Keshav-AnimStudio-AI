@@ -34,12 +34,25 @@ public sealed class MultiEngine3DTests
     [Fact]
     public void Engine_directories_for_Godot3D_and_Unity3D_are_discoverable_in_workspace()
     {
-        var godotDir = External3DEngineLocator.ResolveEngineDirectory("godot-3d-studio", "AnimStudioGodot3D.csproj", null);
-        var unityDir = External3DEngineLocator.ResolveEngineDirectory("unity-3d-studio", Path.Combine("Assets", "Scripts", "BatchRenderer.cs"), null);
+        // Discovery walks up from the test binaries, which only works when they are built inside the repo (a normal
+        // dotnet test, CI). Built elsewhere (--artifacts-path), there is nothing to discover from, so the engines are
+        // found through the config override instead, from this file's own place in the repo.
+        var repoRoot = RepoRoot();
+        var builtInsideRepo = Path.GetFullPath(AppContext.BaseDirectory)
+            .StartsWith(repoRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        var godotOverride = builtInsideRepo ? null : Path.Combine(repoRoot, "engines", "godot-3d-studio");
+        var unityOverride = builtInsideRepo ? null : Path.Combine(repoRoot, "engines", "unity-3d-studio");
+
+        var godotDir = External3DEngineLocator.ResolveEngineDirectory("godot-3d-studio", "AnimStudioGodot3D.csproj", godotOverride);
+        var unityDir = External3DEngineLocator.ResolveEngineDirectory("unity-3d-studio", Path.Combine("Assets", "Scripts", "BatchRenderer.cs"), unityOverride);
 
         Assert.NotNull(godotDir);
         Assert.NotNull(unityDir);
         Assert.True(File.Exists(Path.Combine(godotDir!, "Main.tscn")));
         Assert.True(File.Exists(Path.Combine(unityDir!, "Packages", "manifest.json")));
     }
+
+    /// <summary>tests/AnimStudio.Application.Tests/Rendering/this file, three folders up.</summary>
+    private static string RepoRoot([System.Runtime.CompilerServices.CallerFilePath] string thisFile = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile)!, "..", "..", ".."));
 }
