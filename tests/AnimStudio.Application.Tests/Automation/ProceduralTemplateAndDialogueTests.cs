@@ -1040,6 +1040,46 @@ public sealed class ProceduralTemplateAndDialogueTests
         Assert.Equal("tada", inferredTurns[1].SfxCue);
     }
 
+    [Theory]
+    [InlineData("fx: water")]
+    [InlineData("sfx: splash")]
+    [InlineData("fx: overflow")]
+    [InlineData("sfx: पानी")]
+    public async Task Water_cue_sets_the_water_sfx_and_synthesizes_an_audible_gush(string cue)
+    {
+        var script = $"""
+            [SCENE]: mohalla gate | day | slapstick
+            [पापा]: गुल्लू, गेट खोलो!
+            [पापा]: ({cue}, shocked) अरे टंकी भर गई, पानी बह रहा है!
+            [गुल्लू]: (sleeping) ज़्ज़्ज़...
+            """;
+
+        var plan = DialogueScriptParser.ParsePlan("Water Gag", script, prompt: null, durationSeconds: 12,
+            enableDialogue: true, eventType: "FunnyComedy");
+        var waterTurn = Assert.Single(plan.Turns, t => t.SfxCue == "water");
+        Assert.DoesNotContain(cue, waterTurn.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("(", waterTurn.Text);
+
+        var events = ProceduralAudioSynthesizer.CollectComedySfxEvents(plan, comedyIntensity: true);
+        Assert.Contains(events, e => e.Kind == ProceduralAudioSynthesizer.ComedySfxKind.WaterGush
+            && Math.Abs(e.Time - waterTurn.StartSeconds) < 0.1);
+
+        var tempDir = Directory.CreateTempSubdirectory("animstudio-water-sfx-");
+        try
+        {
+            var sfxWav = Path.Combine(tempDir.FullName, "sfx.wav");
+            await ProceduralAudioSynthesizer.WriteComedySfxWavAsync(sfxWav, plan, 12, CancellationToken.None, comedyIntensity: true);
+            var env = ProceduralAudioSynthesizer.ComputeFrameEnvelope(sfxWav, 12 * 10, 10);
+            // The gush lasts ~2.4 s: several consecutive 100 ms frames after the cue must carry real energy.
+            var startFrame = (int)(waterTurn.StartSeconds * 10);
+            Assert.True(env.Skip(startFrame + 2).Take(12).Count(v => v > 0.05f) >= 8);
+        }
+        finally
+        {
+            tempDir.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public async Task ProceduralAudioSynthesizer_CollectComedySfxEvents_And_WriteComedySfxWavAsync_Emits_Vehicle_Achievement_And_Office_Sfx()
     {

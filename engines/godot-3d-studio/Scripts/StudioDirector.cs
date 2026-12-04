@@ -11,6 +11,8 @@ public partial class StudioDirector : Node3D
     private Camera3D? _camera;
     private StageEnvironmentBuilder? _stage;
     private DirectorCameraController? _directorCam;
+    private WaterFx? _water;
+    private string? _waterSetting;
     private readonly List<ArticulatedCharacterRig> _rigs = [];
     private AnimStudioRenderJob _job = new();
     private bool _batchMode;
@@ -115,6 +117,7 @@ public partial class StudioDirector : Node3D
     {
         _stage = new StageEnvironmentBuilder(_sceneRoot!);
         _stage.Initialize(_job, _backdropsDir);
+        _water = new WaterFx(_sceneRoot!);
 
         var leftColor = SceneColorUtility.ParseHex(_job.Palette.SpeakerAHex, new Color(0.22f, 0.74f, 0.97f));
         var rightColor = SceneColorUtility.ParseHex(_job.Palette.SpeakerBHex, new Color(0.98f, 0.57f, 0.24f));
@@ -210,6 +213,33 @@ public partial class StudioDirector : Node3D
             await pipeStream.FlushAsync();
     }
 
+    /// <summary>
+    /// The water gag starts on the first line in this scene cued <c>(fx: water)</c> and runs to the scene's end.
+    /// It is derived from the timeline alone, so every render chunk agrees on how far the flood has spread.
+    /// </summary>
+    private void UpdateWater(double timeSeconds, JobSceneRun? activeScene)
+    {
+        if (_water is null) return;
+        var sceneStart = activeScene?.StartSeconds ?? double.NegativeInfinity;
+        var sceneEnd = activeScene?.EndSeconds ?? double.PositiveInfinity;
+        var start = _job.Turns?
+            .Where(t => t.StartSeconds >= sceneStart - 0.02 && t.StartSeconds < sceneEnd
+                && string.Equals(t.SfxCue?.Trim(), "water", StringComparison.OrdinalIgnoreCase))
+            .Select(t => (double?)t.StartSeconds)
+            .Min();
+
+        var setting = !string.IsNullOrWhiteSpace(activeScene?.Setting) ? activeScene!.Setting! : _job.Theme;
+        if (!string.Equals(setting, _waterSetting, StringComparison.Ordinal))
+        {
+            _waterSetting = setting;
+            _water.SetSpout(StageSetDressing.WaterSpoutFor(setting, _job.Height > _job.Width));
+        }
+
+        float? elapsed = start is { } s && timeSeconds >= s ? (float)(timeSeconds - s) : null;
+        _water.Update(elapsed);
+        _stage?.SetWaterReflections(elapsed is not null);
+    }
+
     private void UpdateSceneAtTime(double timeSeconds, int? explicitFrame = null)
     {
         var fps = Math.Clamp(_job.Fps <= 0 ? 24 : _job.Fps, 12, 30);
@@ -226,6 +256,7 @@ public partial class StudioDirector : Node3D
             timeSeconds >= m.StartSeconds && timeSeconds <= m.StartSeconds + Math.Max(0.4, m.Seconds));
 
         _stage?.Update(timeSeconds, activeTurn, activeScene, _job);
+        UpdateWater(timeSeconds, activeScene);
 
         // Blocking first, so listeners can turn toward where the speaker actually stands this frame.
         // Beds in this scene (a sleeper's cot): nobody else may stand inside one.

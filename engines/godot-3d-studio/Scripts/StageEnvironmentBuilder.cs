@@ -46,6 +46,21 @@ internal sealed class StageEnvironmentBuilder
             BuildBackdropCyclorama(job);
     }
 
+    /// <summary>
+    /// Screen-space reflections cost a full-screen ray march, and only mirror-smooth water needs them, so they are on
+    /// only while a puddle is on screen.
+    /// </summary>
+    public void SetWaterReflections(bool on)
+    {
+        if (_worldEnv?.Environment is not { } env || env.SsrEnabled == on)
+            return;
+        env.SsrEnabled = on;
+        env.SsrMaxSteps = 64;
+        env.SsrFadeIn = 0.15f;
+        env.SsrFadeOut = 2.0f;
+        env.SsrDepthTolerance = 0.2f;
+    }
+
     public void Update(double timeSeconds, JobTurn? activeTurn, JobSceneRun? activeScene, AnimStudioRenderJob job)
     {
         var t = (float)timeSeconds;

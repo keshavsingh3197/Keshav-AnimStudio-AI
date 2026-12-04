@@ -1454,6 +1454,7 @@ public static partial class DialogueScriptParser
             "boom" or "vineboom" => "boom",
             "slap" => "slap",
             "bonk" => "bonk",
+            "water" or "splash" or "flood" or "overflow" or "pour" or "leak" or "pani" or "paani" or "पानी" => "water",
             _ => tag.Length > 0 ? tag : null
         };
     }
