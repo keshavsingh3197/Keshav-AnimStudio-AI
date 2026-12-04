@@ -100,6 +100,8 @@ export class CheckupVideoEditorComponent {
   readonly suggest = output<void>();
   /** A new take instead of the cached answer. */
   readonly suggestFresh = output<void>();
+  /** Regenerate ONLY the YouTube title without touching description, tags, or schedule. */
+  readonly suggestTitleOnly = output<void>();
   readonly save = output<{ next: boolean }>();
   readonly reset = output<void>();
   readonly copyPrompt = output<void>();

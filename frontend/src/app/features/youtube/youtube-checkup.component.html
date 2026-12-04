@@ -1069,6 +1069,7 @@
           (draftChange)="setDraft(ov.videoId, $event)"
           (suggest)="suggest(ov)"
           (suggestFresh)="suggest(ov, true)"
+          (suggestTitleOnly)="suggestTitleOnly(ov)"
           (save)="saveFromEditor(ov, $event.next)"
           (reset)="reset(ov)"
           (copyPrompt)="copyPrompt(ov)"

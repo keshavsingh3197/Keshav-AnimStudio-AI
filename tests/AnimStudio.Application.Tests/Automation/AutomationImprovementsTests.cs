@@ -7,6 +7,7 @@ using AnimStudio.Domain.Automation;
 using AnimStudio.Domain.Publishing;
 using AnimStudio.Domain.Rendering;
 using AnimStudio.Domain.Stories;
+using AnimStudio.Infrastructure.Automation;
 using AnimStudio.Infrastructure.Rendering;
 using AnimStudio.Infrastructure.Subtitles;
 
@@ -539,5 +540,37 @@ public class AutomationImprovementsTests
         Assert.Contains(expectedSpokenDomain, spoken, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("https://panchang.example.com", composed.Description, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("https://panchang.example.com", composed.PinnedComment ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void HighSeoThumbnailOverlay_includes_page_domain_and_avoids_duplicate_titles()
+    {
+        var post = new AutomationPost
+        {
+            Id = "post-seo-1",
+            DateKey = "2026-12-04",
+            Language = "hi",
+            SourceType = AutomationSourceType.HinduPanchang,
+            Format = AutomationVideoFormat.Vertical,
+            Title = "आज का पंचांग 2026-12-04",
+            SourceTitle = "Aaj Ka Panchang Shubh Muhurat",
+            SourceSummary = "आज की तिथि, नक्षत्र और शुभ मुहूर्त विवरण",
+            PrimaryDestinationUrl = "https://panchang.keshavsingh.in/today?utm_source=yt",
+            TargetChannelHandle = "@omkarshivbhakti"
+        };
+
+        var pageLabel = EcosystemAutomationService.ResolveThumbnailPageLabel(post, null);
+        Assert.Equal("panchang.keshavsingh.in/today", pageLabel);
+
+        var subtitle = EcosystemAutomationService.BuildHighSeoOverlaySubtitle(post, null, pageLabel);
+        Assert.Contains("panchang.keshavsingh.in/today", subtitle, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("तिथि", subtitle, StringComparison.Ordinal);
+
+        var variant1 = EcosystemAutomationService.BuildFallbackSeoTitleVariant(post, [post.Title]);
+        Assert.NotEqual(post.Title, variant1);
+        Assert.False(string.IsNullOrWhiteSpace(variant1));
+
+        var variant2 = EcosystemAutomationService.BuildFallbackSeoTitleVariant(post, [post.Title, variant1]);
+        Assert.NotEqual(variant1, variant2);
     }
 }

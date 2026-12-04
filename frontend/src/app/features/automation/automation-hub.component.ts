@@ -582,6 +582,11 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                 <option [ngValue]="16">16 / page</option>
                 <option [ngValue]="32">32 / page</option>
               </select>
+              <button type="button" class="btn tiny ghost" [disabled]="busy()"
+                      title="Generate High-SEO poster thumbnails (with headline + page label) for cards missing a thumbnail"
+                      (click)="generateAllMissingThumbnails()">
+                {{ busyAction() === 'gen-missing-thumbs' ? 'Generating Thumbs…' : '🖼 Gen Missing Thumbs' }}
+              </button>
               <button type="button" class="btn tiny ghost" (click)="expandAllQueueCards()">Expand Page</button>
               <button type="button" class="btn tiny ghost" (click)="collapseAllQueueCards()">Collapse All</button>
               @if (highlightedSource()) {
@@ -1439,6 +1444,13 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
                           <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="openVideoPicker(post)">
                             Pick Drive / Render
                           </button>
+                          <label class="btn tiny ghost" [class.disabled]="busy()"
+                                 title="Upload a Google Flow / Veo MP4 clip directly to Google Drive and attach it to this post">
+                            {{ busyAction() === 'drive-up:' + post.id ? 'Uploading…' : '☁ Flow MP4 → Drive' }}
+                            <input type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm,.mkv" hidden
+                                   [disabled]="busy()"
+                                   (change)="onFlowVideoUploadToDrive(post, $event)" />
+                          </label>
                         }
                         @if (post.attachedProjectId) {
                           <a class="btn tiny secondary" [routerLink]="['/projects', post.attachedProjectId, 'clips']">
@@ -2427,10 +2439,17 @@ const FULL_VIDEO_MAX_SECONDS = 3600;
 
             <div class="modal-body">
               <div class="form-2col">
-                <label class="field">
-                  <span>YouTube Title ({{ (draft.title || '').length }}/100 chars)</span>
+                <div class="field">
+                  <div class="sched-input-row" style="justify-content: space-between; margin-bottom: 4px;">
+                    <span>YouTube Title ({{ (draft.title || '').length }}/100 chars)</span>
+                    <button type="button" class="btn tiny ghost" [disabled]="busy()"
+                            title="Rewrite ONLY the YouTube title using AI without changing description, tags, or schedule"
+                            (click)="regenerateTitleOnly(draft)">
+                      {{ busyAction() === 'ai-title:' + draft.id ? 'Rewriting…' : '✨ AI Title Only' }}
+                    </button>
+                  </div>
                   <input type="text" maxlength="100" [(ngModel)]="draft.title" />
-                </label>
+                </div>
                 <label class="field">
                   <span>Target Connected Channel</span>
                   <select [(ngModel)]="draft.targetChannelId">
@@ -5682,6 +5701,50 @@ export class AutomationHubComponent implements OnInit {
       const updated = await firstValueFrom(this.api.autoFillDetails(post.id));
       this.syncUpdatedPostState(updated, true);
       this.status.showNotice(`Auto-filled missing metadata, tags & thumbnail check for "${updated.title}".`);
+      await this.loadOverview(true);
+    });
+  }
+
+  async regenerateTitleOnly(post: AutomationPost): Promise<void> {
+    await this.runAction(`ai-title:${post.id}`, async () => {
+      const updated = await firstValueFrom(this.api.regenerateTitleOnly(post.id, { avoidTitle: post.title }));
+      this.syncUpdatedPostState(updated, true);
+      this.status.showNotice(`AI rewrote ONLY the title to "${updated.title}".`);
+      await this.loadOverview(true);
+    });
+  }
+
+  async generateAllMissingThumbnails(): Promise<void> {
+    await this.runAction('gen-missing-thumbs', async () => {
+      const result = await firstValueFrom(this.api.generateMissingThumbnails({}));
+      for (const updated of result.updatedPosts ?? []) {
+        this.syncUpdatedPostState(updated, false);
+      }
+      this.status.showNotice(
+        `Generated High-SEO text+page thumbnails for ${result.generatedCount} of ${result.scannedCount} missing posts.`
+      );
+      await this.loadOverview(true);
+    });
+  }
+
+  async onFlowVideoUploadToDrive(post: AutomationPost, event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    await this.runAction(`drive-up:${post.id}`, async () => {
+      const result = await firstValueFrom(
+        this.api.uploadVideoToDrive(file, {
+          postId: post.id,
+          channelId: post.targetChannelId ?? null,
+          title: post.title || null,
+        })
+      );
+      if (result.post) {
+        this.syncUpdatedPostState(result.post, true);
+      }
+      this.status.showNotice(`Uploaded "${file.name}" to Google Drive and attached it to "${post.title}".`);
       await this.loadOverview(true);
     });
   }

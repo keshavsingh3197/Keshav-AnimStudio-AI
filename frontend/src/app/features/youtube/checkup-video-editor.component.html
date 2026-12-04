@@ -545,6 +545,10 @@
             <div class="ve-field-header">
               <label for="ve-title-input" class="ve-label">Title</label>
               <div class="ve-field-tools">
+                <button type="button" class="ve-tool-chip" (click)="suggestTitleOnly.emit()" [disabled]="!!st.busy"
+                        title="Rewrite ONLY the video title using AI while keeping description, tags, and schedule intact">
+                  {{ st.busy === 'suggest-title' ? 'Rewriting…' : '✨ AI Title Only' }}
+                </button>
                 @if (titleChanged()) {
                   <button type="button" class="ve-tool-chip" (click)="revertTitle()" title="Back to the title YouTube has now">↺ Original</button>
                 }

@@ -304,7 +304,12 @@ public sealed partial class EcosystemAutomationService
             throw;
         }
 
-        await SaveCustomThumbnailBytesAsync(post, generated.Content, $"AI Generated ({generated.Provenance.ProviderId})", ct)
+        await SaveAiGeneratedThumbnailAsync(
+                post,
+                generated.Content,
+                generated.Provenance.ProviderId,
+                CurrentAiOverlayOptions.Value,
+                ct)
             .ConfigureAwait(false);
         post.UpdatedAtUtc = UtcNow;
         await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
@@ -516,31 +521,20 @@ public sealed partial class EcosystemAutomationService
             {
                 var settings = await GetWorkspaceConfigAsync(ct).ConfigureAwait(false);
                 var (bgBytes, fromAiArt) = await ExtractPosterBackgroundBytesAsync(post, job, settings, ct).ConfigureAwait(false);
-                var isPortrait = post.Format == AutomationVideoFormat.Vertical;
                 var showWatermark = post.ShowWatermark
-                    ?? (post.SourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal
-                        ? settings.PanchangShowWatermark
-                        : false);
-                var titleText = post.Title.Replace('\r', ' ').Replace('\n', ' ').Trim();
-                var subtitleText = !string.IsNullOrWhiteSpace(post.SourceSummary)
-                    ? post.SourceSummary.Trim()
-                    : post.HeaderBannerText;
-                if (subtitleText?.Length > 110)
-                    subtitleText = subtitleText[..107].TrimEnd() + "…";
+                    ?? (!string.IsNullOrWhiteSpace(ResolveThumbnailPageLabel(post, null))
+                        || (post.SourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal
+                            && settings.PanchangShowWatermark));
 
-                var (imgBytes, _) = await fixedThumbnailGenerator.RenderAsync(
-                    new ProceduralFixedThumbnailGenerator.FixedThumbnailSpec(
-                        DateText: post.DateKey,
-                        TitleText: titleText,
-                        SubtitleText: subtitleText,
-                        EventType: post.SourceType.ToString(),
-                        BackgroundImageBytes: bgBytes,
-                        ShowWatermark: showWatermark,
-                        WatermarkText: showWatermark ? post.TrackedFunnelUrls.FirstOrDefault()?.Label : null,
-                        Width: isPortrait ? 720 : post.Format == AutomationVideoFormat.CommunityPost ? 1080 : 1280,
-                        Height: isPortrait ? 1280 : post.Format == AutomationVideoFormat.CommunityPost ? 1080 : 720,
-                        MaskBottomRightWatermark: fromAiArt),
-                    ct).ConfigureAwait(false);
+                var imgBytes = await RenderHighSeoPosterWithOverlayAsync(
+                    post,
+                    bgBytes,
+                    maskBottomRightWatermark: fromAiArt,
+                    titleOverride: null,
+                    subtitleOverride: null,
+                    pageLabelOverride: null,
+                    showWatermark: showWatermark,
+                    ct: ct).ConfigureAwait(false);
 
                 if (imgBytes is { Length: > 0 })
                 {
@@ -1076,5 +1070,293 @@ public sealed partial class EcosystemAutomationService
         var cut = clean[..maxLength];
         var lastSpace = cut.LastIndexOf(' ');
         return (lastSpace >= maxLength / 2 ? cut[..lastSpace] : cut).TrimEnd(' ', '-', ':', '|', ',');
+    }
+
+    public sealed record AiThumbnailOverlayOptions(
+        bool IncludeTextOverlay = true,
+        string? OverlayTitle = null,
+        string? OverlaySubtitle = null,
+        string? PageLabel = null);
+
+    public sealed record BatchThumbnailGenerationResult(
+        int ScannedCount,
+        int GeneratedCount,
+        IReadOnlyList<AutomationPost> UpdatedPosts);
+
+    private static readonly AsyncLocal<AiThumbnailOverlayOptions?> CurrentAiOverlayOptions = new();
+
+    public async Task<AutomationPost> GenerateAiPostThumbnailAsync(
+        string userId,
+        string postId,
+        string? promptOverride,
+        AiThumbnailOverlayOptions? overlayOptions,
+        CancellationToken ct)
+    {
+        var previous = CurrentAiOverlayOptions.Value;
+        CurrentAiOverlayOptions.Value = overlayOptions;
+        try
+        {
+            return await GenerateAiPostThumbnailAsync(userId, postId, promptOverride, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            CurrentAiOverlayOptions.Value = previous;
+        }
+    }
+
+    public async Task<AutomationPost> RegenerateTitleOnlyAsync(
+        string userId,
+        string postId,
+        string? tone = null,
+        string? avoidTitle = null,
+        CancellationToken ct = default)
+    {
+        var post = await LoadOwnedPostAsync(userId, postId, ct).ConfigureAwait(false);
+        if (post.Status == AutomationPostStatus.Publishing)
+            throw EditingException.Conflict("post-locked", "Cannot rewrite the title while this video is uploading to YouTube.");
+
+        var isShort = post.Format == AutomationVideoFormat.Vertical;
+        var lang = string.Equals(post.Language, "hi", StringComparison.OrdinalIgnoreCase) ? "Hindi (natural Devanagari script with high-CTR hook words)" : "English";
+        var avoidList = new[] { post.Title, avoidTitle }
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select(t => t!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        string? aiTitle = null;
+        try
+        {
+            var prompt = $"""
+                Write ONE fresh, high-CTR YouTube {(isShort ? "Short" : "Video")} title in {lang}.
+                Topic / Source: {post.SourceType} ({post.DateKey})
+                Summary: {TrimToWordBoundary(post.SourceSummary ?? post.SourceTitle ?? post.Title, 240)}
+                Website / Page context: {ResolveThumbnailPageLabel(post, null) ?? post.TargetChannelTitle ?? "keshavsingh.in"}
+                Tone: {(string.IsNullOrWhiteSpace(tone) ? "devotional, crisp, curiosity-driven" : tone.Trim())}
+                Forbidden duplicate titles (do NOT repeat or lightly reword): {string.Join(" | ", avoidList)}
+                Rules:
+                - Maximum 65 characters total so search cards never truncate it.
+                - Return ONLY the single title line. No quotes, no hashtags (#), no bullets, no trailing ellipsis.
+                """;
+
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            budget.CancelAfter(TimeSpan.FromSeconds(18));
+            var outcome = await ai.TextAsync(
+                new AiTextRequest { Prompt = prompt, MaxOutputTokens = 120, Temperature = 0.75 },
+                new AiCallContext(UserId: userId),
+                budget.Token).ConfigureAwait(false);
+
+            if (outcome.IsSuccess && !string.IsNullOrWhiteSpace(outcome.Value?.Text))
+            {
+                aiTitle = outcome.Value.Text
+                    .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(line => line.Trim().Trim('"', '\'', '*', '-', '•'))
+                    .FirstOrDefault(line => line.Length >= 8);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogDebug(ex, "AI title rewrite fell back to local variant for post {PostId}.", postId);
+        }
+
+        var candidate = string.IsNullOrWhiteSpace(aiTitle) || avoidList.Contains(aiTitle, StringComparer.OrdinalIgnoreCase)
+            ? BuildFallbackSeoTitleVariant(post, avoidList)
+            : aiTitle!;
+
+        candidate = TrimToWordBoundary(candidate, 68);
+        var sanitized = YouTubePolicyComplianceSanitizer.Sanitize(
+            rawTitle: candidate,
+            rawDescription: post.Description,
+            rawTags: post.Tags,
+            rawPinnedComment: post.PinnedComment,
+            fallbackTopicTitle: post.SourceTitle,
+            primaryDestinationUrl: post.PrimaryDestinationUrl ?? post.TrackedFunnelUrls.FirstOrDefault()?.TrackedUrl,
+            requestedMadeForKids: post.MadeForKids,
+            isShort: isShort,
+            language: post.Language);
+
+        post.Title = TrimToWordBoundary(sanitized.Title, 68);
+        post.UpdatedAtUtc = UtcNow;
+        await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+        await SyncQueuedItemAsync(userId, post, includeSchedule: false, ct).ConfigureAwait(false);
+        return post;
+    }
+
+    public async Task<BatchThumbnailGenerationResult> GenerateMissingThumbnailsAsync(
+        string userId,
+        string? fromDateKey = null,
+        string? toDateKey = null,
+        CancellationToken ct = default)
+    {
+        var posts = await repository.ListPostsAsync(userId, fromDateKey, toDateKey, null, 60, ct).ConfigureAwait(false);
+        var updated = new List<AutomationPost>();
+        var scanned = 0;
+
+        foreach (var post in posts)
+        {
+            if (post.Format == AutomationVideoFormat.CommunityPost
+                || post.Status == AutomationPostStatus.Published
+                || !string.IsNullOrWhiteSpace(post.ThumbnailStorageKey))
+            {
+                continue;
+            }
+
+            scanned++;
+            if (await TryGenerateAndSaveSceneThumbnailAsync(post, ct).ConfigureAwait(false))
+            {
+                post.UpdatedAtUtc = UtcNow;
+                await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+                await SyncQueuedItemAsync(userId, post, includeSchedule: false, ct).ConfigureAwait(false);
+                updated.Add(post);
+            }
+        }
+
+        return new BatchThumbnailGenerationResult(scanned, updated.Count, updated);
+    }
+
+    private async Task SaveAiGeneratedThumbnailAsync(
+        AutomationPost post,
+        byte[] rawAiBytes,
+        string providerId,
+        AiThumbnailOverlayOptions? overlayOptions,
+        CancellationToken ct)
+    {
+        var includeOverlay = overlayOptions?.IncludeTextOverlay ?? true;
+        if (includeOverlay && post.Format != AutomationVideoFormat.CommunityPost)
+        {
+            var overlaid = await RenderHighSeoPosterWithOverlayAsync(
+                post,
+                rawAiBytes,
+                maskBottomRightWatermark: true,
+                titleOverride: overlayOptions?.OverlayTitle,
+                subtitleOverride: overlayOptions?.OverlaySubtitle,
+                pageLabelOverride: overlayOptions?.PageLabel,
+                showWatermark: post.ShowWatermark ?? true,
+                ct: ct).ConfigureAwait(false);
+            if (overlaid is { Length: > 0 })
+            {
+                await SaveCustomThumbnailBytesAsync(post, overlaid, $"AI High-SEO Poster ({providerId})", ct)
+                    .ConfigureAwait(false);
+                return;
+            }
+        }
+
+        await SaveCustomThumbnailBytesAsync(post, rawAiBytes, $"AI Generated ({providerId})", ct)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<byte[]?> RenderHighSeoPosterWithOverlayAsync(
+        AutomationPost post,
+        byte[]? backgroundBytes,
+        bool maskBottomRightWatermark,
+        string? titleOverride,
+        string? subtitleOverride,
+        string? pageLabelOverride,
+        bool showWatermark,
+        CancellationToken ct)
+    {
+        if (fixedThumbnailGenerator is null) return null;
+
+        try
+        {
+            var isPortrait = post.Format == AutomationVideoFormat.Vertical;
+            var pageLabel = ResolveThumbnailPageLabel(post, pageLabelOverride);
+            var titleText = (!string.IsNullOrWhiteSpace(titleOverride) ? titleOverride : post.Title)
+                .Replace('\r', ' ')
+                .Replace('\n', ' ')
+                .Trim();
+            var subtitleText = BuildHighSeoOverlaySubtitle(post, subtitleOverride, pageLabel);
+
+            var (imgBytes, _) = await fixedThumbnailGenerator.RenderAsync(
+                new ProceduralFixedThumbnailGenerator.FixedThumbnailSpec(
+                    DateText: post.DateKey,
+                    TitleText: titleText,
+                    SubtitleText: subtitleText,
+                    EventType: post.SourceType.ToString(),
+                    BackgroundImageBytes: backgroundBytes,
+                    ShowWatermark: showWatermark && !string.IsNullOrWhiteSpace(pageLabel),
+                    WatermarkText: pageLabel,
+                    Width: isPortrait ? 720 : post.Format == AutomationVideoFormat.CommunityPost ? 1080 : 1280,
+                    Height: isPortrait ? 1280 : post.Format == AutomationVideoFormat.CommunityPost ? 1080 : 720,
+                    MaskBottomRightWatermark: maskBottomRightWatermark),
+                ct).ConfigureAwait(false);
+
+            return imgBytes is { Length: > 0 } ? imgBytes : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogDebug(ex, "High-SEO text overlay composition failed for post {PostId}.", post.Id);
+            return null;
+        }
+    }
+
+    internal static string? ResolveThumbnailPageLabel(AutomationPost post, string? overrideLabel)
+    {
+        if (!string.IsNullOrWhiteSpace(overrideLabel))
+            return TrimToWordBoundary(overrideLabel, 42);
+
+        var url = post.PrimaryDestinationUrl
+            ?? post.TrackedFunnelUrls.FirstOrDefault()?.BaseUrl
+            ?? post.TrackedFunnelUrls.FirstOrDefault()?.TrackedUrl;
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host))
+        {
+            var path = uri.AbsolutePath.Trim('/');
+            var pagePart = string.IsNullOrWhiteSpace(path) || path.Length > 20 ? uri.Host : $"{uri.Host}/{path}";
+            return TrimToWordBoundary(pagePart, 42);
+        }
+
+        if (!string.IsNullOrWhiteSpace(post.TrackedFunnelUrls.FirstOrDefault()?.Label))
+            return TrimToWordBoundary(post.TrackedFunnelUrls[0].Label, 42);
+
+        return !string.IsNullOrWhiteSpace(post.TargetChannelHandle)
+            ? post.TargetChannelHandle
+            : post.TargetChannelTitle;
+    }
+
+    internal static string BuildHighSeoOverlaySubtitle(AutomationPost post, string? overrideSubtitle, string? pageLabel)
+    {
+        var baseText = !string.IsNullOrWhiteSpace(overrideSubtitle)
+            ? overrideSubtitle.Trim()
+            : (!string.IsNullOrWhiteSpace(post.SourceSummary) ? post.SourceSummary.Trim() : post.HeaderBannerText ?? string.Empty);
+
+        baseText = baseText.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        if (baseText.Length > 72) baseText = TrimToWordBoundary(baseText, 70) + "…";
+
+        if (!string.IsNullOrWhiteSpace(pageLabel) && !baseText.Contains(pageLabel, StringComparison.OrdinalIgnoreCase))
+        {
+            return string.IsNullOrWhiteSpace(baseText)
+                ? pageLabel
+                : $"{baseText} • {pageLabel}";
+        }
+
+        return baseText;
+    }
+
+    internal static string BuildFallbackSeoTitleVariant(AutomationPost post, IReadOnlyList<string> avoidTitles)
+    {
+        var core = TrimToWordBoundary(
+            (!string.IsNullOrWhiteSpace(post.SourceTitle) ? post.SourceTitle : post.Title)
+                .Replace('\r', ' ').Replace('\n', ' '),
+            44);
+        var isHindi = string.Equals(post.Language, "hi", StringComparison.OrdinalIgnoreCase);
+        var readableDate = string.IsNullOrWhiteSpace(post.DateKey) ? string.Empty : post.DateKey;
+
+        var candidates = isHindi
+            ? new[]
+            {
+                $"{core} | संपूर्ण रहस्य व शुभ फल",
+                $"{readableDate}: {core} — जरूर देखें",
+                $"{core} • आज का विशेष महत्व व कथा",
+                $"क्यों खास है {core}? जानें सच"
+            }
+            : new[]
+            {
+                $"{core} — Full Story & Deep Insights",
+                $"{readableDate}: {core} Explained",
+                $"Why {core} Matters Today | Key Facts",
+                $"{core} • Must-Watch Breakdown"
+            };
+
+        return candidates.FirstOrDefault(c => !avoidTitles.Contains(c, StringComparer.OrdinalIgnoreCase))
+            ?? $"{core} ({readableDate})";
     }
 }
