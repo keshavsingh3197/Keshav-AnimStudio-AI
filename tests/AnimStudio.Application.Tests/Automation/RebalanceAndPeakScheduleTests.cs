@@ -12,8 +12,10 @@ using AnimStudio.Application.Publishing;
 using AnimStudio.Application.Rendering;
 using AnimStudio.Application.Tests.Ai;
 using AnimStudio.Application.Tests.Editing;
+using AnimStudio.Application.Tests.StoryAgent;
 using AnimStudio.Domain.Ai;
 using AnimStudio.Domain.Automation;
+using AnimStudio.Domain.Effects;
 using AnimStudio.Domain.Jobs;
 using AnimStudio.Domain.Planning;
 using AnimStudio.Domain.Projects;
@@ -479,7 +481,9 @@ public sealed class RebalanceAndPeakScheduleTests
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Mongo:ConnectionString"] = "mongodb://localhost:27017",
+                // Nothing here may reach a real database: every repository the services use is faked below. If one is
+                // missed, this address fails in half a second instead of waiting on (or writing to) a local MongoDB.
+                ["Mongo:ConnectionString"] = "mongodb://127.0.0.1:9/?serverSelectionTimeoutMS=500&connectTimeoutMS=500",
                 ["Mongo:Database"] = "AnimStudioTestDb",
                 ["Storage:DataRoot"] = tempRoot,
                 ["Ecosystem:PanchangApiBaseUrl"] = "https://panchang.example.com"
@@ -521,8 +525,31 @@ public sealed class RebalanceAndPeakScheduleTests
         services.AddSingleton<IProceduralVideoGenerator>(new FakeProceduralGen(store, renderRepo, projectRepo));
         services.AddSingleton<IFfmpegRunner, FakeFfmpeg>();
         services.AddSingleton<IHttpClientFactory>(new StubHttpFactory());
+        services.AddSingleton<ICharacterRepository, FakeCharacterRepository>();
+        services.AddSingleton<IAssetRepository, FakeAssetRepository>();
+        services.AddSingleton<IAiUsageRepository, InMemoryAiUsageRepository>();
+        services.AddSingleton<IVoiceProfileRepository, InMemoryVoices>();
+        services.AddSingleton<IAiSettingsRepository, NoAiSettings>();
+        services.AddSingleton<IEffectClipRepository, NoEffects>();
 
         return new TestHarness(services.BuildServiceProvider(), tempRoot);
+    }
+
+    private sealed class NoAiSettings : IAiSettingsRepository
+    {
+        public Task<AiSettings?> GetAsync(CancellationToken ct) => Task.FromResult<AiSettings?>(null);
+        public Task SaveAsync(AiSettings settings, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private sealed class NoEffects : IEffectClipRepository
+    {
+        public Task<EffectClip?> GetAsync(string id, CancellationToken ct) => Task.FromResult<EffectClip?>(null);
+        public Task<IReadOnlyList<EffectClip>> ListByUserAsync(string userId, int limit, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<EffectClip>>([]);
+        public Task<EffectClip?> FindBySourceAssetAsync(string userId, string sourceAssetId, CancellationToken ct) =>
+            Task.FromResult<EffectClip?>(null);
+        public Task UpsertAsync(EffectClip effect, CancellationToken ct) => Task.CompletedTask;
+        public Task<bool> DeleteAsync(string id, CancellationToken ct) => Task.FromResult(false);
     }
 
     private sealed class TestHarness(ServiceProvider provider, string tempRoot) : IDisposable
