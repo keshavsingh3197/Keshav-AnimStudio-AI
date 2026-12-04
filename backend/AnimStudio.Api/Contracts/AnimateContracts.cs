@@ -53,7 +53,8 @@ public sealed record ProceduralVideoGenerationRequest(
     string? SpeakerAName = null,
     string? SpeakerBName = null,
     bool EnableComedySfx = false,
-    bool FollowScriptExactly = false);
+    bool FollowScriptExactly = false,
+    string? TopCategoryLabel = null);
 
 public sealed record ProceduralVideoResponse(
     string? RenderJobId,

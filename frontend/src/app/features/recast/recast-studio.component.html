@@ -1,0 +1,187 @@
+<section class="rc">
+  <header class="rc-head">
+    <div>
+      <h1>Video → our cast</h1>
+      <p class="muted">
+        Turn a video into a 3D scene played by your own characters. Its speakers, scenes, shots, emotions and gestures
+        are found for you; change anything, pick who plays whom, then render.
+      </p>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="rc-error" role="alert">{{ error() }}</div>
+  }
+  @if (busy()) {
+    <div class="rc-busy" role="status"><span class="spinner"></span>{{ busy() }}</div>
+  }
+
+  <!-- Step 1: the video -->
+  <div class="rc-panel">
+    <h2><span class="step">1</span> The video</h2>
+    <div class="rc-two">
+      <div>
+        <label for="rc-url">YouTube link</label>
+        <input id="rc-url" type="url" [(ngModel)]="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" />
+        <label class="check">
+          <input type="checkbox" [(ngModel)]="attest" />
+          I have the right to use this video.
+        </label>
+        <div class="inline">
+          <select aria-label="On what basis?" [(ngModel)]="basisCode">
+            <option value="IOwnTheContent">I own the content</option>
+            <option value="WrittenPermission">I have written permission</option>
+            <option value="PublicDomain">It is public domain</option>
+            <option value="OpenLicense">It has an open licence</option>
+          </select>
+          <button type="button" (click)="importUrl()" [disabled]="!!busy() || !url.trim() || !attest">Import &amp; analyse</button>
+        </div>
+        <p class="muted small">Only the captions are read. A video without captions can be brought in from the
+          <a [routerLink]="['/projects', store.projectId(), 'import']">Import</a> page as a subtitle file or pasted text.</p>
+      </div>
+      <div>
+        <label for="rc-src">…or an imported transcript</label>
+        <select id="rc-src" [ngModel]="scriptId()" (ngModelChange)="scriptId.set($event)">
+          @if (!sources().length) { <option value="">Nothing imported yet</option> }
+          @for (s of sources(); track s.scriptId) {
+            <option [value]="s.scriptId">{{ s.title }} · {{ s.lineCount }} lines · {{ time(s.totalSeconds) }}</option>
+          }
+        </select>
+        <label class="check">
+          <input type="checkbox" [ngModel]="useAi()" (ngModelChange)="useAi.set($event)" />
+          Use AI to sort speakers and direct the acting (falls back to text rules)
+        </label>
+        <button type="button" class="secondary" (click)="analyze()" [disabled]="!!busy() || !scriptId()">Analyse</button>
+      </div>
+    </div>
+  </div>
+
+  @if (draft(); as d) {
+    @if (d.warnings.length) {
+      <ul class="rc-notes">
+        @for (w of d.warnings; track $index) { <li>{{ w }}</li> }
+      </ul>
+    }
+
+    <!-- Step 2: cast -->
+    <div class="rc-panel">
+      <h2><span class="step">2</span> Who plays whom</h2>
+      <p class="muted small">{{ sourceText[d.speakerSource] }}{{ d.usedAi ? ' · directed by AI' : '' }}.
+        Characters come from this project's <a [routerLink]="['/projects', store.projectId(), 'kit']">3D Kit</a>, or type any name.</p>
+      <div class="cast">
+        @for (key of speakerKeys(); track key) {
+          <div class="cast-row">
+            <div class="cast-src">
+              <strong>{{ speakerLabel(key) }}</strong>
+              <small class="muted">{{ speakerCount(key) }} lines</small>
+            </div>
+            <span class="arrow" aria-hidden="true">→</span>
+            <select [attr.aria-label]="'Character for ' + speakerLabel(key)" [ngModel]="pick(key).kitId" (ngModelChange)="setKit(key, $event)">
+              <option value="">Custom name…</option>
+              @for (k of kitCast(); track k.id) { <option [value]="k.id">{{ k.name }}{{ k.hasModel ? ' (model)' : '' }}</option> }
+            </select>
+            <input type="text" [attr.aria-label]="'Name for ' + speakerLabel(key)" maxlength="34" [ngModel]="pick(key).name" (ngModelChange)="setPick(key, 'name', $event)" />
+            <select [attr.aria-label]="'Role for ' + speakerLabel(key)" [ngModel]="pick(key).role" (ngModelChange)="setPick(key, 'role', $event)">
+              <option value="">Role: auto</option>
+              @for (r of vocab()?.roles ?? []; track r) { <option [value]="r">{{ r }}</option> }
+            </select>
+            <input type="text" [attr.aria-label]="'Look for ' + speakerLabel(key)" maxlength="160" placeholder="Look (e.g. blue kurta, grey beard)" [ngModel]="pick(key).look" (ngModelChange)="setPick(key, 'look', $event)" />
+          </div>
+        }
+      </div>
+      <button type="button" class="secondary small" (click)="addSpeaker()" [disabled]="speakerKeys().length >= 8">+ Another voice</button>
+    </div>
+
+    <!-- Step 2b: scenes, shots and acting -->
+    <div class="rc-panel">
+      <h2><span class="step">3</span> Scenes, shots and acting <small class="muted">{{ includedLines() }} of {{ d.lines.length }} lines chosen</small></h2>
+      @for (group of linesByScene(); track group.scene.index) {
+        <div class="scene" [class.off]="!include().has(group.scene.index)">
+          <div class="scene-head">
+            <label class="check">
+              <input type="checkbox" [checked]="include().has(group.scene.index)" (change)="toggleScene(group.scene.index, $any($event.target).checked)" />
+              <strong>Scene {{ group.scene.index + 1 }}</strong>
+            </label>
+            <span class="muted small">{{ time(group.scene.startSeconds) }}–{{ time(group.scene.endSeconds) }} · {{ group.lines.length }} lines</span>
+            <select aria-label="Setting" [(ngModel)]="group.scene.setting" (ngModelChange)="edited()">
+              @for (s of vocab()?.settings ?? []; track s) { <option [value]="s">{{ s === 'Auto' ? 'Setting: auto' : s }}</option> }
+            </select>
+            <select aria-label="Time of day" [(ngModel)]="group.scene.time" (ngModelChange)="edited()">
+              @for (t of vocab()?.times ?? []; track t) { <option [value]="t">{{ t === 'Auto' ? 'Time: auto' : t }}</option> }
+            </select>
+            <input type="text" aria-label="Mood" maxlength="40" placeholder="Mood" [(ngModel)]="group.scene.mood" (ngModelChange)="edited()" />
+            <button type="button" class="secondary small" (click)="openScene.set(openScene() === group.scene.index ? null : group.scene.index)">
+              {{ openScene() === group.scene.index ? 'Hide lines' : 'Edit lines' }}
+            </button>
+          </div>
+          @if (openScene() === group.scene.index) {
+            <div class="lines">
+              @for (line of group.lines; track line.index) {
+                <div class="line">
+                  <span class="t muted">{{ time(line.startSeconds) }}</span>
+                  <select aria-label="Speaker" [(ngModel)]="line.speaker" (ngModelChange)="edited()">
+                    @for (key of speakerKeys(); track key) { <option [value]="key">{{ castName(key) }}</option> }
+                  </select>
+                  <input class="text" type="text" aria-label="Line" maxlength="400" [(ngModel)]="line.text" (ngModelChange)="edited()" />
+                  <select aria-label="Emotion" [(ngModel)]="line.emotion" (ngModelChange)="edited()">
+                    @for (e of vocab()?.emotions ?? []; track e) { <option [value]="e">{{ e }}</option> }
+                  </select>
+                  <select aria-label="Gesture" [(ngModel)]="line.action" (ngModelChange)="edited()">
+                    <option [ngValue]="null">gesture: auto</option>
+                    @for (a of vocab()?.actions ?? []; track a) { <option [ngValue]="a">{{ a }}</option> }
+                  </select>
+                  <select aria-label="Shot" [(ngModel)]="line.shot" (ngModelChange)="edited()">
+                    <option [ngValue]="null">shot: auto</option>
+                    @for (s of vocab()?.shots ?? []; track s) { <option [ngValue]="s">{{ s }}</option> }
+                  </select>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Step 3: script and render -->
+    <div class="rc-panel">
+      <h2><span class="step">4</span> Script and render</h2>
+      <div class="inline wrap">
+        <select aria-label="Format" [(ngModel)]="format">
+          <option value="landscape">Landscape 16:9</option>
+          <option value="vertical">Vertical 9:16</option>
+          <option value="square">Square</option>
+        </select>
+        <select aria-label="Resolution" [(ngModel)]="resolution">
+          <option value="720p">720p</option>
+          <option value="1080p">1080p</option>
+        </select>
+        <select aria-label="Voice language" [(ngModel)]="language">
+          <option value="hi">Hindi voices</option>
+          <option value="en">English voices</option>
+        </select>
+        <label class="check"><input type="checkbox" [(ngModel)]="includeSpeech" /> Speak the lines</label>
+        <button type="button" class="secondary" (click)="compose()" [disabled]="!!busy() || includedLines() === 0">Write script</button>
+        <button type="button" (click)="render()" [disabled]="!!busy() || includedLines() === 0">Render in 3D</button>
+      </div>
+
+      @if (composed(); as c) {
+        <p class="muted small">{{ c.lineCount }} lines in {{ c.sceneCount }} scenes, about {{ time(c.estimatedSeconds) }}. Cast: {{ c.castNames.join(', ') }}.</p>
+        @for (w of c.warnings; track $index) { <p class="rc-note">{{ w }}</p> }
+        <textarea class="script" readonly rows="12" aria-label="3D script">{{ c.script }}</textarea>
+        <button type="button" class="secondary small" (click)="copyScript()">Copy script</button>
+      }
+
+      @if (rendered(); as r) {
+        <div class="result">
+          <p>{{ r.summary }}</p>
+          @if (r.warning) { <p class="rc-note">{{ r.warning }}</p> }
+          @if (r.previewUrl) { <video [src]="r.previewUrl" controls playsinline></video> }
+          <div class="inline">
+            @if (r.downloadUrl) { <a [href]="r.downloadUrl" download>Download MP4</a> }
+            <a [routerLink]="['/projects', store.projectId(), 'render']">All renders</a>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</section>

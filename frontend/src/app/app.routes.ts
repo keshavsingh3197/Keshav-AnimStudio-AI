@@ -49,6 +49,12 @@ export const routes: Routes = [
           import('./features/kit/kit-studio.component').then((m) => m.KitStudioComponent),
       },
       {
+        path: 'recast',
+        title: 'Video to our cast - AnimStudio AI',
+        loadComponent: () =>
+          import('./features/recast/recast-studio.component').then((m) => m.RecastStudioComponent),
+      },
+      {
         path: 'assets',
         title: 'Assets - AnimStudio AI',
         loadComponent: () =>
