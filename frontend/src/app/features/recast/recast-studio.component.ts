@@ -25,6 +25,7 @@ const SOURCE_TEXT: Record<string, string> = {
   Labels: 'Speakers named in the transcript',
   Markers: 'Speaker changes marked in the captions',
   Ai: 'Speakers sorted by AI',
+  Guessed: 'Two voices guessed from questions and replies',
 };
 
 /**

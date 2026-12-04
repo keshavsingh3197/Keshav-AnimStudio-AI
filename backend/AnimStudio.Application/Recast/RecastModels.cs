@@ -27,6 +27,8 @@ public sealed record RecastLine(
 /// <summary>How the speakers were told apart, so the page can say how far to trust it.</summary>
 public enum RecastSpeakerSource
 {
+    // Sent to the page by name; add new values at the end.
+
     /// <summary>Only one voice could be found.</summary>
     Single = 0,
 
@@ -37,7 +39,10 @@ public enum RecastSpeakerSource
     Markers = 2,
 
     /// <summary>A text model read the conversation and said who speaks each line.</summary>
-    Ai = 3
+    Ai = 3,
+
+    /// <summary>No labels or markers: voices are guessed to change after a question and before a reply word ("yes", "no", "haan"), and alternate.</summary>
+    Guessed = 4
 }
 
 /// <summary>What the page edits: the source re-cut into speakers, scenes, shots, emotions and actions.</summary>
