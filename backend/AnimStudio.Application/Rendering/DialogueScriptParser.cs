@@ -32,7 +32,10 @@ public sealed record ProceduralCharacterProfile(
     string? RobeHex = null,
     bool? HasGlasses = null,
     string? VoiceId = null,
-    string? Look = null);
+    string? Look = null,
+    string? HairHex = null,
+    string? LowerHex = null,
+    string? ShoeHex = null);
 
 public sealed record ProceduralDialogueTurn(
     int Index,
@@ -229,6 +232,9 @@ public static partial class DialogueScriptParser
         // The [CAST] look ("giant, big belly, green dhoti") lets 3D engines dress and size the character.
         string? LookOf(string name) =>
             castByName.TryGetValue(name, out var c) && !string.IsNullOrWhiteSpace(c.Look) ? c.Look : null;
+        // The look's other colours ("white hair, blue jeans, brown sandals") dress the rest of the outfit.
+        ProceduralCharacterProfile Dressed(ProceduralCharacterProfile p) =>
+            castByName.TryGetValue(p.Name, out var c) ? p with { HairHex = c.HairHex, LowerHex = c.LowerHex, ShoeHex = c.ShoeHex } : p;
 
         var leftRole = RoleOf(leftName!, DialogueSpeakerSlot.Left);
         var rightRole = RoleOf(rightName!, DialogueSpeakerSlot.Right);
@@ -236,8 +242,8 @@ public static partial class DialogueScriptParser
         var rightRobe = RobeOf(rightName!, DialogueSpeakerSlot.Right);
         if (isComedyContext && leftRole == CharacterVisualRole.Scholar && rightRole == CharacterVisualRole.Scholar)
             leftRole = CharacterVisualRole.ComicBobble;
-        var leftProfile = new ProceduralCharacterProfile(DialogueSpeakerSlot.Left, leftName!, leftRole, leftRobe, VoiceId: VoiceOf(leftName!), Look: LookOf(leftName!));
-        var rightProfile = new ProceduralCharacterProfile(DialogueSpeakerSlot.Right, rightName!, rightRole, rightRobe, VoiceId: VoiceOf(rightName!), Look: LookOf(rightName!));
+        var leftProfile = Dressed(new ProceduralCharacterProfile(DialogueSpeakerSlot.Left, leftName!, leftRole, leftRobe, VoiceId: VoiceOf(leftName!), Look: LookOf(leftName!)));
+        var rightProfile = Dressed(new ProceduralCharacterProfile(DialogueSpeakerSlot.Right, rightName!, rightRole, rightRobe, VoiceId: VoiceOf(rightName!), Look: LookOf(rightName!)));
 
         // Everyone else who speaks, then [CAST] extras, fills the supporting ensemble (up to 5 supporting = 7 cast total!).
         var supporting = parsedLines
@@ -249,7 +255,7 @@ public static partial class DialogueScriptParser
             .Select(n => n!.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(MaxSupportingCast)
-            .Select(n => new ProceduralCharacterProfile(DialogueSpeakerSlot.Narrator, n, RoleOf(n), RobeOf(n), VoiceId: VoiceOf(n), Look: LookOf(n)))
+            .Select(n => Dressed(new ProceduralCharacterProfile(DialogueSpeakerSlot.Narrator, n, RoleOf(n), RobeOf(n), VoiceId: VoiceOf(n), Look: LookOf(n))))
             .ToList();
 
         var resultTurns = new List<ProceduralDialogueTurn>();

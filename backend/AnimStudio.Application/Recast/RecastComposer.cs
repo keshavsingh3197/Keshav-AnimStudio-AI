@@ -47,7 +47,10 @@ public static class RecastComposer
                 throw EditingException.Invalid("cast-name-invalid", "Give every character a name (letters, numbers and spaces).");
             if (!string.IsNullOrWhiteSpace(choice.Role) && RecastVocabulary.Role(choice.Role) is null)
                 throw EditingException.Invalid("role-invalid", "Choose one of the listed roles.");
-            castOf[choice.SpeakerKey] = (name, RecastVocabulary.Role(choice.Role), Look(choice.Look));
+            var look = Look(choice.Look);
+            castOf[choice.SpeakerKey] = (name, RecastVocabulary.Role(choice.Role), look);
+            if (look is not null && !SceneDirectives.ReadLookColours(look).Any)
+                warnings.Add($"{name}'s look names no colour the renderer knows, so the outfit keeps its default colours. Try words like grey, navy, beige, red or dark blue.");
         }
 
         var kept = lines
