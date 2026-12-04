@@ -17,11 +17,15 @@ internal sealed record CostumeSpec(
     bool Jewellery,
     Color Garment,
     Color TurbanColor,
-    Color LowerColor);
+    Color LowerColor,
+    bool Western = false,
+    bool ShortSleeves = false,
+    Color? ShoeColor = null);
 
 /// <summary>
 /// Traditional Indian dress for the procedural rigs: dhoti and angavastram for epic heroes and giants, a royal robe
-/// with jewellery for kings, kurta-pyjama with a pagdi for townsfolk and servants, and a saree for women.
+/// with jewellery for kings, kurta-pyjama with a pagdi for townsfolk and servants, a saree for women, and shirt or
+/// t-shirt with trousers or jeans when the look says so.
 /// Explicit words in the look ("kurta", "saree", "orange turban", "giant") override the role's default.
 /// </summary>
 internal static class CostumeBuilder
@@ -57,17 +61,20 @@ internal static class CostumeBuilder
         var bigBelly = Has("belly", "fat", "round", "chubby", "मोटा", "तोंद");
         var torsoWidth = bigBelly ? 1.22f : Has("skinny", "thin", "dubla", "पतला") ? 0.84f : Has("muscular", "strong") ? 1.12f : 1f;
 
-        var saree = isWoman && !Has("kurta", "salwar");
-        var kurta = !saree && (Has("kurta", "servant", "villager", "shopkeeper", "कुर्ता") || (!isEpicMan && !isWoman));
-        var dhoti = !saree && (Has("dhoti", "धोती") || (isEpicMan && !Has("kurta")) || (kurta && Has("dhoti")));
-        var bareChest = !saree && !kurta && (Has("bare", "giant", "warrior") || IsRole("Warrior", "SageRishi"));
+        var western = Has("shirt", "jeans", "pant", "trouser", "jacket", "hoodie", "कमीज", "पैंट") && !Has("kurta", "dhoti", "saree", "sari");
+        var saree = isWoman && !western && !Has("kurta", "salwar");
+        var kurta = !saree && !western && (Has("kurta", "servant", "villager", "shopkeeper", "कुर्ता") || (!isEpicMan && !isWoman));
+        var dhoti = !saree && !western && (Has("dhoti", "धोती") || (isEpicMan && !Has("kurta")) || (kurta && Has("dhoti")));
+        var bareChest = !saree && !kurta && !western && (Has("bare", "giant", "warrior") || IsRole("Warrior", "SageRishi"));
         var turban = Has("turban", "pagdi", "pagri", "safa", "पगड़ी", "साफा") || (kurta && Has("servant"));
 
-        var garment = ColourBefore(look, "dhoti", "kurta", "saree", "sari", "robe", "dress") ?? robe;
+        var garment = ColourBefore(look, "dhoti", "kurta", "saree", "sari", "robe", "dress", "shirt", "t-shirt", "tshirt", "jacket", "hoodie") ?? robe;
         var turbanColour = ColourBefore(look, "turban", "pagdi", "pagri", "safa") ?? new Color(0.95f, 0.50f, 0.12f);
-        var lower = dhoti ? (ColourBefore(look, "dhoti") ?? (bareChest ? garment : new Color(0.93f, 0.88f, 0.74f)))
+        var lower = western ? (ColourBefore(look, "jeans", "pant", "trouser") ?? (Has("jeans") ? new Color(0.17f, 0.25f, 0.42f) : new Color(0.22f, 0.22f, 0.25f)))
+            : dhoti ? (ColourBefore(look, "dhoti") ?? (bareChest ? garment : new Color(0.93f, 0.88f, 0.74f)))
             : kurta ? new Color(0.94f, 0.93f, 0.88f)
             : garment;
+        var shoeColour = ColourBefore(look, "shoes", "sneakers", "sneaker", "jutti", "chappal", "slippers", "boots");
 
         return new CostumeSpec(
             Scale: scale,
@@ -83,8 +90,15 @@ internal static class CostumeBuilder
             Jewellery: IsRole("KingCrown", "Divine", "Warrior", "NobleWoman") || Has("gold", "jewel", "crown", "queen"),
             Garment: garment,
             TurbanColor: turbanColour,
-            LowerColor: lower);
+            LowerColor: lower,
+            Western: western,
+            ShortSleeves: western && Has("t-shirt", "tshirt", "half sleeve", "half-sleeve", "polo"),
+            ShoeColor: shoeColour);
     }
+
+    /// <summary>Woven cloth that moves with the body (object-space texture, so it doesn't swim as they move).</summary>
+    public static StandardMaterial3D Cloth(Color colour, float roughness = 0.65f) =>
+        SurfaceTextures.Create(Surface.Fabric, colour, roughness, 0f, worldSpace: false);
 
     /// <summary>The colour word just before (up to two words before) any of the given garment words.</summary>
     private static Color? ColourBefore(string look, params string[] items)
@@ -102,46 +116,72 @@ internal static class CostumeBuilder
         return null;
     }
 
-    /// <summary>Lower-body garment around the hips and legs (dhoti, pyjama-length kurta hem, or saree).</summary>
-    public static void DressLowerBody(Node3D bodyPivot, CostumeSpec c, float torsoScale)
+    /// <summary>
+    /// Lower-body garment around the hips and legs (dhoti, pyjama-length kurta hem, saree, or a belt over trousers).
+    /// Hanging cloth goes on a hem pivot at the hips, returned so the rig can swing and flare it as the legs move.
+    /// </summary>
+    public static Node3D? DressLowerBody(Node3D bodyPivot, CostumeSpec c, float torsoScale)
     {
+        var hem = new Node3D { Name = "HemPivot", Position = new Vector3(0f, 0.12f, 0f) };
+        bodyPivot.AddChild(hem);
+        var y0 = -hem.Position.Y;
+
         if (c.Saree)
         {
-            SceneColorUtility.AddMesh(bodyPivot, "SareeSkirt",
-                new CylinderMesh { TopRadius = 0.25f * torsoScale, BottomRadius = 0.34f, Height = 0.72f, RadialSegments = 20 },
-                SceneColorUtility.CreatePbrMaterial(c.Garment, 0.6f), new Vector3(0f, -0.28f, 0f));
-            SceneColorUtility.AddMesh(bodyPivot, "SareeBorder",
+            SceneColorUtility.AddMesh(hem, "SareeSkirt",
+                new CylinderMesh { TopRadius = 0.25f * torsoScale, BottomRadius = 0.34f, Height = 0.72f, RadialSegments = 24 },
+                Cloth(c.Garment, 0.6f), new Vector3(0f, y0 - 0.28f, 0f));
+            SceneColorUtility.AddMesh(hem, "SareeBorder",
                 new TorusMesh { InnerRadius = 0.31f, OuterRadius = 0.35f, Rings = 24, RingSegments = 8 },
-                SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.3f, 0.8f), new Vector3(0f, -0.62f, 0f));
-            return;
+                SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.3f, 0.8f), new Vector3(0f, y0 - 0.62f, 0f));
+            return hem;
+        }
+
+        if (c.Western)
+        {
+            // Belt with a buckle at the waist; trousers are the legs themselves.
+            SceneColorUtility.AddMesh(bodyPivot, "Belt",
+                new TorusMesh { InnerRadius = 0.235f * torsoScale, OuterRadius = 0.27f * torsoScale, Rings = 28, RingSegments = 8 },
+                SceneColorUtility.CreatePbrMaterial(new Color(0.18f, 0.11f, 0.07f), 0.5f, 0.1f), new Vector3(0f, 0.17f, 0f), scale: new Vector3(1f, 0.6f, 1f));
+            SceneColorUtility.AddMesh(bodyPivot, "Buckle", new BoxMesh { Size = new Vector3(0.06f, 0.04f, 0.015f) },
+                SceneColorUtility.CreatePbrMaterial(new Color(0.8f, 0.7f, 0.4f), 0.25f, 0.9f), new Vector3(0f, 0.17f, 0.262f * torsoScale), castShadow: false);
+            return null;
         }
 
         if (c.Dhoti)
         {
             // Draped dhoti: a short flared wrap round the hips with a front pleat.
-            var mat = SceneColorUtility.CreatePbrMaterial(c.LowerColor, 0.7f);
-            SceneColorUtility.AddMesh(bodyPivot, "DhotiWrap",
-                new CylinderMesh { TopRadius = 0.25f * torsoScale, BottomRadius = 0.31f * MathF.Max(1f, torsoScale * 0.95f), Height = 0.42f, RadialSegments = 18 },
-                mat, new Vector3(0f, -0.1f, 0f));
-            SceneColorUtility.AddMesh(bodyPivot, "DhotiPleat",
-                new BoxMesh { Size = new Vector3(0.1f, 0.42f, 0.03f) }, mat, new Vector3(0f, -0.2f, 0.26f * torsoScale), new Vector3(-8f, 0f, 0f));
-            SceneColorUtility.AddMesh(bodyPivot, "DhotiBorder",
+            var mat = Cloth(c.LowerColor, 0.7f);
+            SceneColorUtility.AddMesh(hem, "DhotiWrap",
+                new CylinderMesh { TopRadius = 0.25f * torsoScale, BottomRadius = 0.31f * MathF.Max(1f, torsoScale * 0.95f), Height = 0.42f, RadialSegments = 20 },
+                mat, new Vector3(0f, y0 - 0.1f, 0f));
+            SceneColorUtility.AddMesh(hem, "DhotiPleat",
+                new BoxMesh { Size = new Vector3(0.1f, 0.42f, 0.03f) }, mat, new Vector3(0f, y0 - 0.2f, 0.26f * torsoScale), new Vector3(-8f, 0f, 0f));
+            SceneColorUtility.AddMesh(hem, "DhotiBorder",
                 new TorusMesh { InnerRadius = 0.27f * MathF.Max(1f, torsoScale * 0.95f), OuterRadius = 0.31f * MathF.Max(1f, torsoScale * 0.95f), Rings = 24, RingSegments = 8 },
-                SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.3f, 0.8f), new Vector3(0f, -0.31f, 0f));
+                SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.3f, 0.8f), new Vector3(0f, y0 - 0.31f, 0f));
         }
 
         if (c.Kurta)
         {
             // Knee-length kurta hem over the pyjama.
-            SceneColorUtility.AddMesh(bodyPivot, "KurtaHem",
-                new CylinderMesh { TopRadius = 0.26f * torsoScale, BottomRadius = 0.29f * torsoScale, Height = 0.36f, RadialSegments = 18 },
-                SceneColorUtility.CreatePbrMaterial(c.Garment, 0.6f), new Vector3(0f, -0.08f, 0f));
+            SceneColorUtility.AddMesh(hem, "KurtaHem",
+                new CylinderMesh { TopRadius = 0.26f * torsoScale, BottomRadius = 0.3f * torsoScale, Height = 0.36f, RadialSegments = 24 },
+                Cloth(c.Garment, 0.6f), new Vector3(0f, y0 - 0.08f, 0f));
+            // Side slits: darker strips where the front and back panels part.
+            foreach (var sx in new[] { -1f, 1f })
+                SceneColorUtility.AddMesh(hem, $"KurtaSlit_{sx}", new BoxMesh { Size = new Vector3(0.012f, 0.2f, 0.05f) },
+                    SceneColorUtility.CreatePbrMaterial(c.Garment.Darkened(0.35f), 0.7f), new Vector3(sx * 0.287f * torsoScale, y0 - 0.16f, 0f), castShadow: false);
         }
+
+        return hem;
     }
 
     /// <summary>Chest, shoulder and neck dressing: angavastram sash, necklaces and armbands.</summary>
-    public static void DressUpperBody(Node3D bodyPivot, Node3D leftArm, Node3D rightArm, CostumeSpec c, float torsoScale)
+    /// <summary>Upper-body dressing; returns the saree pallu's hanging end (if any) so the rig can sway it.</summary>
+    public static Node3D? DressUpperBody(Node3D bodyPivot, Node3D leftArm, Node3D rightArm, CostumeSpec c, float torsoScale)
     {
+        Node3D? palluTail = null;
         var gold = SceneColorUtility.CreatePbrMaterial(new Color(0.96f, 0.76f, 0.24f), 0.24f, 0.88f,
             emission: new Color(0.96f, 0.72f, 0.16f), emissionEnergy: 0.35f);
 
@@ -150,16 +190,23 @@ internal static class CostumeBuilder
             // Angavastram: a cloth over one shoulder, across the chest.
             SceneColorUtility.AddMesh(bodyPivot, "Angavastram",
                 new BoxMesh { Size = new Vector3(0.12f, 0.95f, 0.04f) },
-                SceneColorUtility.CreatePbrMaterial(c.Garment.Lightened(0.15f), 0.7f),
+                Cloth(c.Garment.Lightened(0.15f), 0.7f),
                 new Vector3(0f, 0.46f, 0.24f * torsoScale + 0.02f), new Vector3(0f, 0f, 38f));
         }
 
         if (c.Saree)
         {
+            var palluMat = Cloth(c.Garment.Darkened(0.1f), 0.6f);
             SceneColorUtility.AddMesh(bodyPivot, "SareePallu",
-                new BoxMesh { Size = new Vector3(0.16f, 0.9f, 0.04f) },
-                SceneColorUtility.CreatePbrMaterial(c.Garment.Darkened(0.1f), 0.6f),
+                new BoxMesh { Size = new Vector3(0.16f, 0.9f, 0.04f) }, palluMat,
                 new Vector3(0.02f, 0.45f, 0.26f * torsoScale), new Vector3(0f, 0f, -34f));
+            // The loose end falls from the left shoulder down the back and sways.
+            palluTail = new Node3D { Name = "PalluTail", Position = new Vector3(-0.2f * torsoScale, 0.76f, -0.16f * torsoScale) };
+            bodyPivot.AddChild(palluTail);
+            SceneColorUtility.AddMesh(palluTail, "Mesh", new BoxMesh { Size = new Vector3(0.2f, 0.78f, 0.018f) }, palluMat,
+                new Vector3(0f, -0.39f, -0.08f));
+            SceneColorUtility.AddMesh(palluTail, "Border", new BoxMesh { Size = new Vector3(0.21f, 0.05f, 0.022f) },
+                SceneColorUtility.CreatePbrMaterial(new Color(0.95f, 0.74f, 0.25f), 0.3f, 0.8f), new Vector3(0f, -0.77f, -0.08f), castShadow: false);
         }
 
         if (c.Jewellery)
@@ -181,6 +228,29 @@ internal static class CostumeBuilder
                 SceneColorUtility.CreatePbrMaterial(c.Garment.Darkened(0.25f), 0.6f),
                 new Vector3(0f, 0.6f, 0.265f * torsoScale), castShadow: false);
         }
+
+        if (c.Western)
+        {
+            // Shirt collar points and a button line (t-shirts get a plain round neck instead).
+            var trim = SceneColorUtility.CreatePbrMaterial(c.Garment.Darkened(0.2f), 0.6f);
+            if (!c.ShortSleeves)
+            {
+                foreach (var sx in new[] { -1f, 1f })
+                    SceneColorUtility.AddMesh(bodyPivot, $"Collar_{sx}", new BoxMesh { Size = new Vector3(0.09f, 0.06f, 0.012f) }, Cloth(c.Garment, 0.6f),
+                        new Vector3(sx * 0.055f, 0.76f, 0.2f * torsoScale), new Vector3(-30f, sx * 20f, sx * 35f), castShadow: false);
+                var buttonMat = SceneColorUtility.CreatePbrMaterial(new Color(0.92f, 0.9f, 0.86f), 0.3f, 0.1f);
+                for (var i = 0; i < 4; i++)
+                    SceneColorUtility.AddMesh(bodyPivot, "Button", new SphereMesh { Radius = 0.011f, Height = 0.022f }, buttonMat,
+                        new Vector3(0f, 0.66f - i * 0.11f, 0.268f * torsoScale), scale: new Vector3(1f, 1f, 0.5f), castShadow: false);
+            }
+            else
+            {
+                SceneColorUtility.AddMesh(bodyPivot, "Neckband", new TorusMesh { InnerRadius = 0.1f, OuterRadius = 0.125f, Rings = 20, RingSegments = 6 },
+                    trim, new Vector3(0f, 0.78f, 0.02f), new Vector3(14f, 0f, 0f), castShadow: false);
+            }
+        }
+
+        return palluTail;
     }
 
     /// <summary>Pagdi, moustache, tilak, bindi and a hair bun, attached to the head pivot.</summary>
@@ -188,7 +258,7 @@ internal static class CostumeBuilder
     {
         if (c.Turban && !hasCrown)
         {
-            var mat = SceneColorUtility.CreatePbrMaterial(c.TurbanColor, 0.65f);
+            var mat = Cloth(c.TurbanColor, 0.65f);
             SceneColorUtility.AddMesh(headPivot, "PagdiWrap",
                 new TorusMesh { InnerRadius = 0.13f, OuterRadius = 0.29f, Rings = 28, RingSegments = 12 },
                 mat, new Vector3(0f, 0.2f, -0.01f));
