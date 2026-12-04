@@ -3,8 +3,8 @@ using Godot;
 namespace AnimStudio.Godot3D;
 
 /// <summary>
-/// Full sets for scene settings that need a real place instead of the glowing show stage: a bedroom, a palace court
-/// and a gate. Each set brings its own floor, back wall and lights, so the stage centrepiece is hidden while it shows.
+/// Full sets for scene settings that need a real place instead of the glowing show stage: a bedroom, a palace court,
+/// a gate, a research lab and an office. Each set brings its own floor, back wall and lights, so the stage centrepiece is hidden while it shows.
 /// Characters stand at y = 0.13 (the dais top), so every set floor sits at that height.
 /// </summary>
 internal static class StageSetDressing
@@ -22,7 +22,8 @@ internal static class StageSetDressing
         var x = isVertical ? -2.3f : -3.7f;
         if (s.Contains("neighborhood") || s.Contains("mohalla") || s.Contains("colony") || s.Contains("gali"))
             return new Vector3(x, FloorTop + 1.15f, -2.6f);
-        if (s.Contains("bedroom") || s.Contains("livingroom") || s.Contains("palace") || s.Contains("courtroom"))
+        if (s.Contains("bedroom") || s.Contains("livingroom") || s.Contains("palace") || s.Contains("courtroom")
+            || s == "lab" || s.Contains("office"))
             return new Vector3(x, FloorTop + 1.3f, -3.52f);
         if (s.Contains("gate") || s.Contains("doorway"))
             return new Vector3(x, FloorTop + 1.3f, -3.18f);
@@ -54,7 +55,210 @@ internal static class StageSetDressing
             BuildGate(group, isNight, isDawn, flickerLights);
             return true;
         }
+        if (s == "lab")
+        {
+            BuildLab(group, isNight);
+            return true;
+        }
+        if (s.Contains("office"))
+        {
+            BuildOffice(group, isNight);
+            return true;
+        }
         return false;
+    }
+
+    /// <summary>
+    /// A research lab: pale tiled floor and walls, a wall of glowing monitors behind the actors, steel benches with
+    /// screens and flasks of coloured liquid to either side, shelves of glassware, and cool strip lights overhead.
+    /// </summary>
+    private static void BuildLab(Node3D g, bool isNight)
+    {
+        Floor(g, Surface.FloorTile, new Color(0.78f, 0.80f, 0.82f), roughness: 0.35f, metallic: 0.05f);
+        Walls(g, Surface.Plaster, isNight ? new Color(0.30f, 0.34f, 0.40f) : new Color(0.82f, 0.86f, 0.88f),
+            trim: new Color(0.15f, 0.55f, 0.75f));
+
+        var steel = SceneColorUtility.CreatePbrMaterial(new Color(0.72f, 0.74f, 0.77f), 0.28f, 0.85f);
+        var dark = SceneColorUtility.CreatePbrMaterial(new Color(0.08f, 0.09f, 0.11f), 0.4f, 0.3f);
+        var white = SceneColorUtility.CreatePbrMaterial(new Color(0.92f, 0.93f, 0.94f), 0.45f, 0.05f);
+
+        // Monitor wall on the back wall: a 3 x 2 grid of screens showing data in blue and green.
+        Color[] screen = [new(0.15f, 0.55f, 0.95f), new(0.2f, 0.85f, 0.55f), new(0.25f, 0.7f, 1.0f)];
+        for (var col = 0; col < 3; col++)
+            for (var row = 0; row < 2; row++)
+            {
+                var x = -1.25f + col * 1.25f;
+                var y = 2.3f + row * 0.78f;
+                SceneColorUtility.AddMesh(g, $"MonitorBezel_{col}_{row}", new BoxMesh { Size = new Vector3(1.15f, 0.7f, 0.06f) }, dark,
+                    new Vector3(x, y, -3.52f), castShadow: false);
+                var c = screen[(col + row) % screen.Length];
+                SceneColorUtility.AddMesh(g, $"MonitorScreen_{col}_{row}", new BoxMesh { Size = new Vector3(1.05f, 0.6f, 0.01f) },
+                    SceneColorUtility.CreatePbrMaterial(c.Darkened(0.35f), 0.2f, emission: c, emissionEnergy: 1.1f),
+                    new Vector3(x, y, -3.485f), castShadow: false);
+                // A few bright bars so each screen reads as a chart rather than a flat panel.
+                for (var b = 0; b < 4; b++)
+                {
+                    var h = 0.12f + 0.08f * ((col * 3 + row * 5 + b * 7) % 4);
+                    SceneColorUtility.AddMesh(g, $"MonitorBar_{col}_{row}_{b}", new BoxMesh { Size = new Vector3(0.12f, h, 0.005f) },
+                        SceneColorUtility.CreatePbrMaterial(Colors.White, 0.2f, emission: c.Lightened(0.5f), emissionEnergy: 1.6f, unshaded: true),
+                        new Vector3(x - 0.33f + b * 0.22f, y - 0.25f + h / 2f, -3.478f), castShadow: false);
+                }
+            }
+
+        // Lab benches either side of the actors, each with a screen and flasks.
+        Color[] liquid = [new(0.2f, 0.9f, 0.4f), new(0.95f, 0.35f, 0.75f), new(0.3f, 0.6f, 1f), new(1f, 0.75f, 0.2f)];
+        foreach (var sx in new[] { -1f, 1f })
+        {
+            var bx = sx * 3.6f;
+            SceneColorUtility.AddMesh(g, $"BenchTop_{sx}", new BoxMesh { Size = new Vector3(1.8f, 0.06f, 0.85f) }, white,
+                new Vector3(bx, FloorTop + 0.92f, -1.4f));
+            SceneColorUtility.AddMesh(g, $"BenchBody_{sx}", new BoxMesh { Size = new Vector3(1.7f, 0.86f, 0.75f) }, steel,
+                new Vector3(bx, FloorTop + 0.45f, -1.4f));
+            SceneColorUtility.AddMesh(g, $"BenchScreen_{sx}", new BoxMesh { Size = new Vector3(0.62f, 0.4f, 0.04f) }, dark,
+                new Vector3(bx - sx * 0.35f, FloorTop + 1.22f, -1.6f), new Vector3(0f, -sx * 20f, 0f));
+            SceneColorUtility.AddMesh(g, $"BenchScreenGlow_{sx}", new BoxMesh { Size = new Vector3(0.56f, 0.34f, 0.01f) },
+                SceneColorUtility.CreatePbrMaterial(new Color(0.1f, 0.3f, 0.5f), 0.2f, emission: new Color(0.3f, 0.75f, 1f), emissionEnergy: 1.3f),
+                new Vector3(bx - sx * 0.35f + sx * 0.008f, FloorTop + 1.22f, -1.575f), new Vector3(0f, -sx * 20f, 0f), castShadow: false);
+            for (var f = 0; f < 3; f++)
+            {
+                var c = liquid[(f + (sx > 0 ? 1 : 0)) % liquid.Length];
+                var fx = bx + sx * (0.15f + f * 0.22f);
+                SceneColorUtility.AddMesh(g, $"Flask_{sx}_{f}", new CylinderMesh { TopRadius = 0.035f, BottomRadius = 0.075f, Height = 0.22f, RadialSegments = 14 },
+                    SceneColorUtility.CreatePbrMaterial(new Color(0.85f, 0.95f, 1f, 0.35f), 0.05f, 0.1f),
+                    new Vector3(fx, FloorTop + 1.06f, -1.25f), castShadow: false);
+                SceneColorUtility.AddMesh(g, $"FlaskLiquid_{sx}_{f}", new CylinderMesh { TopRadius = 0.05f, BottomRadius = 0.068f, Height = 0.1f, RadialSegments = 14 },
+                    SceneColorUtility.CreatePbrMaterial(c, 0.1f, emission: c, emissionEnergy: 1.2f),
+                    new Vector3(fx, FloorTop + 1.01f, -1.25f), castShadow: false);
+            }
+        }
+
+        // Shelves of glassware on the back wall at the sides.
+        foreach (var sx in new[] { -1f, 1f })
+        {
+            var x = sx * 3.9f;
+            for (var level = 0; level < 3; level++)
+            {
+                var y = 1.4f + level * 0.55f;
+                SceneColorUtility.AddMesh(g, $"Shelf_{sx}_{level}", new BoxMesh { Size = new Vector3(1.6f, 0.04f, 0.35f) }, steel,
+                    new Vector3(x, y, -3.38f), castShadow: false);
+                for (var j = 0; j < 4; j++)
+                {
+                    var c = liquid[(j + level) % liquid.Length];
+                    SceneColorUtility.AddMesh(g, $"Jar_{sx}_{level}_{j}", new CylinderMesh { TopRadius = 0.06f, BottomRadius = 0.06f, Height = 0.2f, RadialSegments = 12 },
+                        SceneColorUtility.CreatePbrMaterial(c.Lerp(Colors.White, 0.35f), 0.15f, emission: c, emissionEnergy: 0.45f),
+                        new Vector3(x - 0.55f + j * 0.36f, y + 0.12f, -3.36f), castShadow: false);
+                }
+            }
+        }
+
+        // Cool strip lights overhead.
+        foreach (var x in new[] { -2.4f, 0f, 2.4f })
+        {
+            SceneColorUtility.AddMesh(g, $"StripLight_{x}", new BoxMesh { Size = new Vector3(1.6f, 0.04f, 0.18f) },
+                SceneColorUtility.CreatePbrMaterial(Colors.White, 0.1f, emission: new Color(0.85f, 0.93f, 1f), emissionEnergy: 2.5f, unshaded: true),
+                new Vector3(x, 4.2f, -1.2f), castShadow: false);
+            g.AddChild(new OmniLight3D
+            {
+                Name = $"StripGlow_{x}",
+                Position = new Vector3(x, 3.9f, -1.0f),
+                LightColor = new Color(0.82f, 0.9f, 1f),
+                LightEnergy = isNight ? 1.4f : 0.9f,
+                OmniRange = 6f
+            });
+        }
+    }
+
+    /// <summary>
+    /// An office: carpet tiles, pale walls, a window with blinds over the city, desks with monitors and chairs to either
+    /// side, a whiteboard with a chart, a potted plant and a water cooler.
+    /// </summary>
+    private static void BuildOffice(Node3D g, bool isNight)
+    {
+        Floor(g, Surface.Fabric, new Color(0.36f, 0.40f, 0.46f), roughness: 0.95f);
+        Walls(g, Surface.Plaster, isNight ? new Color(0.36f, 0.34f, 0.40f) : new Color(0.86f, 0.84f, 0.78f),
+            trim: new Color(0.45f, 0.42f, 0.38f));
+
+        var wood = SurfaceTextures.Create(Surface.WoodPlank, new Color(0.62f, 0.45f, 0.30f), 0.55f);
+        var dark = SceneColorUtility.CreatePbrMaterial(new Color(0.1f, 0.1f, 0.12f), 0.45f, 0.2f);
+        var metal = SceneColorUtility.CreatePbrMaterial(new Color(0.55f, 0.57f, 0.6f), 0.35f, 0.7f);
+
+        // Wide window with blinds: the city by day, lit windows by night.
+        var sky = isNight ? new Color(0.06f, 0.08f, 0.2f) : new Color(0.62f, 0.8f, 0.98f);
+        SceneColorUtility.AddMesh(g, "WindowFrame", new BoxMesh { Size = new Vector3(3.4f, 1.9f, 0.08f) }, metal,
+            new Vector3(0f, 2.75f, -3.53f), castShadow: false);
+        SceneColorUtility.AddMesh(g, "WindowSky", new BoxMesh { Size = new Vector3(3.2f, 1.7f, 0.02f) },
+            SceneColorUtility.CreatePbrMaterial(sky, 0.2f, emission: sky, emissionEnergy: isNight ? 0.6f : 1.2f),
+            new Vector3(0f, 2.75f, -3.49f), castShadow: false);
+        for (var i = 0; i < 7; i++)
+        {
+            var h = 0.45f + 0.22f * ((i * 5) % 4);
+            var tower = isNight ? new Color(0.12f, 0.13f, 0.2f) : new Color(0.55f, 0.62f, 0.7f);
+            SceneColorUtility.AddMesh(g, $"CityTower_{i}", new BoxMesh { Size = new Vector3(0.36f, h, 0.01f) },
+                SceneColorUtility.CreatePbrMaterial(tower, 0.6f, emission: isNight ? new Color(1f, 0.85f, 0.45f) : tower, emissionEnergy: isNight ? 0.35f : 0.6f),
+                new Vector3(-1.4f + i * 0.47f, 1.9f + h / 2f, -3.475f), castShadow: false);
+        }
+        for (var i = 0; i < 9; i++)
+            SceneColorUtility.AddMesh(g, $"Blind_{i}", new BoxMesh { Size = new Vector3(3.2f, 0.035f, 0.03f) },
+                SceneColorUtility.CreatePbrMaterial(new Color(0.92f, 0.92f, 0.9f), 0.5f), new Vector3(0f, 3.5f - i * 0.09f, -3.45f), castShadow: false);
+
+        // Desks with a monitor, keyboard and chair either side of the actors.
+        foreach (var sx in new[] { -1f, 1f })
+        {
+            var x = sx * 3.5f;
+            SceneColorUtility.AddMesh(g, $"DeskTop_{sx}", new BoxMesh { Size = new Vector3(1.6f, 0.05f, 0.8f) }, wood,
+                new Vector3(x, FloorTop + 0.75f, -1.5f));
+            foreach (var lx in new[] { -0.72f, 0.72f })
+                SceneColorUtility.AddMesh(g, $"DeskLeg_{sx}_{lx}", new BoxMesh { Size = new Vector3(0.05f, 0.73f, 0.7f) }, metal,
+                    new Vector3(x + lx, FloorTop + 0.37f, -1.5f));
+            SceneColorUtility.AddMesh(g, $"Monitor_{sx}", new BoxMesh { Size = new Vector3(0.6f, 0.38f, 0.03f) }, dark,
+                new Vector3(x, FloorTop + 1.08f, -1.72f), new Vector3(0f, -sx * 15f, 0f));
+            SceneColorUtility.AddMesh(g, $"MonitorGlow_{sx}", new BoxMesh { Size = new Vector3(0.55f, 0.33f, 0.005f) },
+                SceneColorUtility.CreatePbrMaterial(new Color(0.75f, 0.85f, 0.95f), 0.2f, emission: new Color(0.7f, 0.82f, 1f), emissionEnergy: 0.9f),
+                new Vector3(x + sx * 0.005f, FloorTop + 1.08f, -1.70f), new Vector3(0f, -sx * 15f, 0f), castShadow: false);
+            SceneColorUtility.AddMesh(g, $"MonitorStand_{sx}", new BoxMesh { Size = new Vector3(0.05f, 0.18f, 0.05f) }, dark,
+                new Vector3(x, FloorTop + 0.86f, -1.74f));
+            SceneColorUtility.AddMesh(g, $"Keyboard_{sx}", new BoxMesh { Size = new Vector3(0.45f, 0.02f, 0.15f) }, dark,
+                new Vector3(x, FloorTop + 0.785f, -1.35f));
+            // Swivel chair.
+            SceneColorUtility.AddMesh(g, $"ChairSeat_{sx}", new BoxMesh { Size = new Vector3(0.5f, 0.08f, 0.5f) }, dark,
+                new Vector3(x, FloorTop + 0.48f, -0.75f));
+            SceneColorUtility.AddMesh(g, $"ChairBack_{sx}", new BoxMesh { Size = new Vector3(0.48f, 0.6f, 0.07f) }, dark,
+                new Vector3(x, FloorTop + 0.82f, -0.5f), new Vector3(-8f, 0f, 0f));
+            SceneColorUtility.AddMesh(g, $"ChairPost_{sx}", new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.03f, Height = 0.4f }, metal,
+                new Vector3(x, FloorTop + 0.24f, -0.75f));
+            SceneColorUtility.AddMesh(g, $"ChairBase_{sx}", new CylinderMesh { TopRadius = 0.25f, BottomRadius = 0.27f, Height = 0.04f, RadialSegments = 5 }, metal,
+                new Vector3(x, FloorTop + 0.03f, -0.75f));
+        }
+
+        // Whiteboard with a rising bar chart, left of the window.
+        SceneColorUtility.AddMesh(g, "Whiteboard", new BoxMesh { Size = new Vector3(1.5f, 1.0f, 0.04f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.96f, 0.96f, 0.95f), 0.25f), new Vector3(-3.0f, 2.2f, -3.52f), castShadow: false);
+        Color[] marker = [new(0.85f, 0.2f, 0.2f), new(0.2f, 0.4f, 0.85f), new(0.15f, 0.6f, 0.3f), new(0.85f, 0.2f, 0.2f)];
+        for (var b = 0; b < 4; b++)
+        {
+            var h = 0.18f + b * 0.14f;
+            SceneColorUtility.AddMesh(g, $"ChartBar_{b}", new BoxMesh { Size = new Vector3(0.16f, h, 0.01f) },
+                SceneColorUtility.CreatePbrMaterial(marker[b], 0.4f), new Vector3(-3.45f + b * 0.3f, 1.85f + h / 2f, -3.495f), castShadow: false);
+        }
+
+        // A potted plant in the far left corner and a water cooler on the right, both clear of the actors.
+        SceneColorUtility.AddMesh(g, "PlantPot", new CylinderMesh { TopRadius = 0.22f, BottomRadius = 0.17f, Height = 0.45f, RadialSegments = 16 },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.85f, 0.85f, 0.82f), 0.5f), new Vector3(-5.2f, FloorTop + 0.22f, -3.1f));
+        SceneColorUtility.AddMesh(g, "PlantLeaves", new SphereMesh { Radius = 0.42f, Height = 0.9f, RadialSegments = 14, Rings = 8 },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.2f, 0.5f, 0.22f), 0.8f), new Vector3(-5.2f, FloorTop + 0.85f, -3.1f));
+        SceneColorUtility.AddMesh(g, "CoolerBase", new BoxMesh { Size = new Vector3(0.36f, 0.95f, 0.36f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.9f, 0.9f, 0.88f), 0.4f), new Vector3(4.6f, FloorTop + 0.48f, -3.1f));
+        SceneColorUtility.AddMesh(g, "CoolerBottle", new CylinderMesh { TopRadius = 0.14f, BottomRadius = 0.16f, Height = 0.42f, RadialSegments = 16 },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.55f, 0.75f, 0.95f, 0.55f), 0.05f, 0.1f), new Vector3(4.6f, FloorTop + 1.17f, -3.1f), castShadow: false);
+
+        g.AddChild(new OmniLight3D
+        {
+            Name = "OfficeCeiling",
+            Position = new Vector3(0f, 3.9f, -0.6f),
+            LightColor = new Color(1f, 0.97f, 0.9f),
+            LightEnergy = isNight ? 1.6f : 0.8f,
+            OmniRange = 8f
+        });
     }
 
     private static void BuildBedroom(Node3D g, bool isNight, List<OmniLight3D> flicker)

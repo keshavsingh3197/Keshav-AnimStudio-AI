@@ -71,6 +71,8 @@ public static partial class AutomationBackgroundPromptBuilder
         SceneSetting.Classroom => "traditional Indian school classroom with wooden benches, wide green chalkboard, ceiling fan and sunlit windows",
         SceneSetting.QuizStudio => "vibrant television quiz studio stage with glowing golden circular floor rings, twin podiums and dramatic spotlight beams",
         SceneSetting.NeighborhoodGate => "sunny Indian colony street main gate with brick boundary wall, wrought iron gate, banyan tree shade and street pole",
+        SceneSetting.Lab => "clean modern research laboratory with white benches, glowing monitors, glass flasks on steel shelves and cool ceiling light strips",
+        SceneSetting.Office => "bright modern open-plan office with wooden desks, computer monitors, a whiteboard, potted plants and window blinds over a city view",
         _ => "cinematic Indian landscape with a clear open foreground"
     };
 
