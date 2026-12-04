@@ -9,7 +9,9 @@ namespace AnimStudio.Application.Recast;
 /// Re-cuts an imported transcript into a recast draft with text rules only, so the page works with no AI set up:
 /// <list type="bullet">
 /// <item>speakers come from the transcript's own labels, or from the <c>&gt;&gt;</c> / leading-dash markers
-/// captions put at each change of speaker (voices then alternate);</item>
+/// captions put at each change of speaker (voices then alternate), or failing both are guessed from the talk's
+/// turn-taking: a question is answered by the other voice, and a line that opens with a reply word is a reply;</item>
+/// <item>bleeped words in auto-captions ("[ __ ]", "f***") are dropped, not left as stray letters;</item>
 /// <item>caption fragments are joined back into whole lines;</item>
 /// <item>scenes follow the transcript's segments (pauses and topic breaks), a few lines at least each;</item>
 /// <item>each line gets an emotion from its words, and a shot from the conversation's rhythm.</item>
@@ -81,6 +83,17 @@ public static partial class RecastAnalyzer
                 return (p, $"S{current}");
             })];
             warnings.Add("The captions only mark where the speaker changes, so voices are taken to alternate. Check who says what, or use AI to sort the speakers.");
+        }
+        else if (labelKeys.Count == 0 && GuessTurns(pieces) is { Count: >= MinGuessedTurns } guessed)
+        {
+            source = RecastSpeakerSource.Guessed;
+            var current = 1;
+            spoken = [.. pieces.Select((p, i) =>
+            {
+                if (guessed.Contains(i)) current = current == 1 ? 2 : 1;
+                return (p with { TurnMark = guessed.Contains(i) }, $"S{current}");
+            })];
+            warnings.Add("The captions don't say who is speaking, so two voices are guessed from questions and replies. Check who says what, or use AI to sort the speakers.");
         }
         else
         {
@@ -167,6 +180,52 @@ public static partial class RecastAnalyzer
         if (guess == "calm" && Any(lower, "hate", "idiot", "stupid", "jerk", "shut up", "liar"))
             return "angry";
         return guess;
+    }
+
+    private const int MinGuessedTurns = 2;
+
+    /// <summary>Words that open a reply rather than carry on a speech.</summary>
+    private static readonly string[] ReplyOpeners =
+    [
+        "yes", "yeah", "yep", "no", "nope", "nah", "okay", "ok", "sure", "right", "exactly", "really", "of course",
+        "haan", "han", "ha", "ji", "nahi", "nahin", "accha", "achha", "theek", "thik",
+        "हाँ", "हां", "जी", "नहीं", "अच्छा", "ठीक"
+    ];
+
+    /// <summary>
+    /// Where the speaker probably changes when the captions don't say: after a sentence that ends in a question (the
+    /// next sentence answers it), and at a sentence or pause that opens with a reply word. Within one segment only, so a
+    /// scene break never flips the voice by itself. Returns the indexes of the pieces that start a new turn.
+    /// </summary>
+    private static HashSet<int> GuessTurns(List<Piece> pieces)
+    {
+        var turns = new HashSet<int>();
+        for (var i = 1; i < pieces.Count; i++)
+        {
+            var prev = pieces[i - 1];
+            var piece = pieces[i];
+            if (prev.Segment != piece.Segment) continue;
+            var prevText = prev.Text.TrimEnd('"', '\'', ' ');
+            var asked = prevText.EndsWith('?');
+            var boundary = asked || prevText.EndsWith('.') || prevText.EndsWith('!') || prevText.EndsWith('।')
+                || piece.Start - prev.End >= 0.8;
+            if (asked || (boundary && OpensWithReply(piece.Text)))
+                turns.Add(i);
+        }
+        return turns;
+    }
+
+    private static bool OpensWithReply(string text)
+    {
+        var lower = text.TrimStart().ToLowerInvariant();
+        foreach (var word in ReplyOpeners)
+        {
+            if (!lower.StartsWith(word, StringComparison.Ordinal)) continue;
+            if (lower.Length == word.Length) return true;
+            var next = lower[word.Length];
+            if (!char.IsLetterOrDigit(next)) return true;
+        }
+        return false;
     }
 
     /// <summary>The shot a line opens on: wide for a new place, over-the-shoulder and close-ups as the talk goes back and forth, a reaction zoom for a jolt.</summary>
@@ -279,9 +338,12 @@ public static partial class RecastAnalyzer
     /// <summary>Drops caption sound tags ([Music], (applause), ♪) and anything that could read as a stage direction.</summary>
     public static string StripSounds(string text)
     {
-        var stripped = SoundTagRegex().Replace(text, " ");
+        // Bleeps first, so "[ __ ]" and "f***" go as a whole word rather than leaving a letter behind.
+        var stripped = BleepRegex().Replace(text, " ");
+        stripped = SoundTagRegex().Replace(stripped, " ");
         stripped = stripped.Replace('♪', ' ').Replace('♫', ' ');
-        return Clean(stripped, 400);
+        // A dropped word can leave "oh , the door": pull the punctuation back onto the word before it.
+        return SpaceBeforePunctuationRegex().Replace(Clean(stripped, 400), "$1");
     }
 
     /// <summary>Collapses whitespace, drops control characters and brackets, and clips.</summary>
@@ -332,4 +394,14 @@ public static partial class RecastAnalyzer
 
     [GeneratedRegex(@"[\[\(][^\]\)]{0,40}[\]\)]")]
     private static partial Regex SoundTagRegex();
+
+    /// <summary>
+    /// A bleeped word: YouTube's "[ __ ]" (also with no-break spaces), bare underscores, a word masked with stars or
+    /// hashes ("f***", "s**t", "##", "#$%&amp;"), or a written "*bleep*" / "[bleep]" / "[censored]".
+    /// </summary>
+    [GeneratedRegex(@"[\[\(]\s*(?:_{2,}|bleep(?:ed)?|censored|expletive)\s*[\]\)]|\*\s*bleep\s*\*|\b\p{L}+\*+\p{L}*|\b\w*#{2,}\w*|_{2,}|[#$%&@*]{3,}", RegexOptions.IgnoreCase)]
+    private static partial Regex BleepRegex();
+
+    [GeneratedRegex(@"\s+([,.!?;:।])")]
+    private static partial Regex SpaceBeforePunctuationRegex();
 }

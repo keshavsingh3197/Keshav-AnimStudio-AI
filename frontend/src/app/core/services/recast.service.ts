@@ -8,7 +8,7 @@ interface ApiResponse<T> {
   data?: T;
 }
 
-export type RecastSpeakerSource = 'Single' | 'Labels' | 'Markers' | 'Ai';
+export type RecastSpeakerSource = 'Single' | 'Labels' | 'Markers' | 'Ai' | 'Guessed';
 
 export interface RecastVocabulary {
   emotions: string[];
