@@ -126,9 +126,22 @@ public class CinematicImageGraphTests
     }
 
     [Fact]
-    public void A_video_clip_ignores_image_settings()
+    public void A_video_clip_takes_the_timeline_style_and_move_too()
     {
+        // Timeline style & Fx apply to video clips as well as stills, so a look and a move set
+        // on a video clip are rendered rather than silently dropped.
         var plan = ImagePlan(Settings(look: "noir")) with { SourceIsImage = false, SourceRelativePath = "in/vid.mp4" };
+
+        var graph = NewBuilder().BuildClip(plan).FilterComplex;
+
+        Assert.Contains("zoompan", graph);
+        Assert.Contains("hue=s=0", graph);
+    }
+
+    [Fact]
+    public void A_video_clip_without_style_settings_is_left_ungraded()
+    {
+        var plan = ImagePlan(null) with { SourceIsImage = false, SourceRelativePath = "in/vid.mp4" };
 
         var graph = NewBuilder().BuildClip(plan).FilterComplex;
 

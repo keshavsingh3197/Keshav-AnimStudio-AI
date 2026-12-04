@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Claims;
+using System.Text.Json;
 using AnimStudio.Application.Options;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -78,21 +79,38 @@ public static class AdminAccessRules
                              claim.Type.Equals("role", StringComparison.OrdinalIgnoreCase) ||
                              claim.Type.Equals("roles", StringComparison.OrdinalIgnoreCase);
 
-            if (!isRoleType) return false;
-
-            if (string.Equals(claim.Value, jwt.AdminRole, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(claim.Value, "Admin", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            if (claim.Value.Contains("Admin", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            return false;
+            // Exact and case-sensitive: role names are a contract shared with the identity
+            // provider. Matching loosely ("admin", or any role containing "Admin") is how a
+            // typo or an unrelated role such as "NotAdmin" becomes an escalation.
+            return isRoleType && RoleValues(claim.Value)
+                .Any(role => string.Equals(role, jwt.AdminRole, StringComparison.Ordinal));
         });
+    }
+
+    /// <summary>
+    /// The role names in one claim value: usually a single name, but some tokens carry the
+    /// whole list as a JSON array string, e.g. <c>["Admin","Editor"]</c>.
+    /// </summary>
+    private static IEnumerable<string> RoleValues(string value)
+    {
+        var trimmed = value.Trim();
+        if (!(trimmed.StartsWith('[') && trimmed.EndsWith(']'))) return [trimmed];
+
+        try
+        {
+            using var doc = JsonDocument.Parse(trimmed);
+            return doc.RootElement.ValueKind == JsonValueKind.Array
+                ? doc.RootElement.EnumerateArray()
+                    .Where(item => item.ValueKind == JsonValueKind.String)
+                    .Select(item => item.GetString()!)
+                    .ToList()
+                : [trimmed];
+        }
+        catch (JsonException)
+        {
+            // Not JSON after all: the bracketed text is itself the role name.
+            return [trimmed];
+        }
     }
 }
 
