@@ -229,7 +229,7 @@ internal sealed class ArticulatedCharacterRig
         }
         else
         {
-            var acting = ActionPose(idle, act, t, MathF.Max(0f, elapsed), isSpeaking, mouthOpen01, lookAngle, cameraAngle, line, turnSeed);
+            var acting = ActionPose(idle, act, t, MathF.Max(0f, elapsed), isSpeaking, mouthOpen01, lookAngle, cameraAngle, line, turnSeed, emo);
             pose = Pose.Lerp(idle, acting, weight);
         }
 
@@ -324,11 +324,13 @@ internal sealed class ArticulatedCharacterRig
         }
         else if (emo.Contains("scared"))
         {
-            // Hands drawn up to the chest.
-            pose.BodyX -= 0.06f;
-            pose.LFwd = pose.RFwd = 0.3f;
-            pose.LOut = pose.ROut = -0.12f;
-            pose.LElbow = pose.RElbow = 1.9f;
+            // Hands drawn up together at the chest, shoulders a little hunched.
+            pose.BodyX += 0.04f;
+            pose.HeadX += 0.05f;
+            pose.LFwd = pose.RFwd = 0.03f;
+            pose.LOut = pose.ROut = 0.71f;
+            pose.LSwing = pose.RSwing = -1.15f;
+            pose.LElbow = pose.RElbow = 1.74f;
             pose.LCurl = pose.RCurl = pose.LIndex = pose.RIndex = 1.0f;
         }
         else if (emo.Contains("proud") || emo.Contains("smug"))
@@ -347,7 +349,7 @@ internal sealed class ArticulatedCharacterRig
 
     /// <summary>The pose an action or ordinary talking reaches once it has eased in; blended from the idle pose.</summary>
     private static Pose ActionPose(Pose idle, string act, float t, float e, bool isSpeaking, float mouthOpen01,
-        float lookAngle, float cameraAngle, string? line, int turnSeed)
+        float lookAngle, float cameraAngle, string? line, int turnSeed, string emo = "")
     {
         var p = idle;
         var targetSide = Math.Clamp(lookAngle, -0.9f, 0.9f);
@@ -429,9 +431,46 @@ internal sealed class ArticulatedCharacterRig
             p.RCurl = p.RIndex = 0.05f;
             p.HeadX = 0.26f;
         }
-        else if (act.Contains("shock") || act.Contains("hit"))
+        else if (act.Contains("shock") || act.Contains("startle"))
         {
-            // Recoil with hands flung up, fingers spread.
+            // A real startle, not a pratfall: a fast flinch half a step back with both palms coming up in front of the
+            // chest, then within a second a breath out. Surprise settles with a hand on the heart; fear keeps both
+            // hands at the chest, hunched, with a slight tremble.
+            var scared = emo.Contains("scared") || emo.Contains("fear");
+            var flinch = Smooth01(e / 0.12f);
+            var settle = Smooth01((e - 0.7f) / 0.8f);
+            var jolt = flinch * (1f - settle);
+            p.BodyX = -0.12f * jolt + (scared ? 0.05f : -0.02f) * settle;
+            p.Lean = -0.07f * flinch;
+            p.Lift -= 0.02f * jolt;
+            p.LKnee = p.RKnee = 0.06f + 0.1f * jolt;
+            p.HeadX = -0.15f * jolt + (scared ? 0.06f : -0.03f) * settle;
+
+            // Flinch: palms out in front of the chest, fingers spread (solved for the adult arm).
+            static float To(float from, float flinchTo, float settleTo, float f, float s) => Mathf.Lerp(Mathf.Lerp(from, flinchTo, f), settleTo, s);
+            p.RFwd = To(p.RFwd, 0.43f, scared ? 0.03f : 0.15f, flinch, settle);
+            p.ROut = To(p.ROut, 0.39f, scared ? 0.71f : 0.31f, flinch, settle);
+            p.RSwing = To(p.RSwing, -0.5f, scared ? -1.15f : -0.85f, flinch, settle);
+            p.RElbow = To(p.RElbow, 1.65f, scared ? 1.74f : 1.94f, flinch, settle);
+            p.RPalm = To(p.RPalm, 0.9f, 0.05f, flinch, settle);
+            p.RCurl = p.RIndex = To(p.RCurl, 0.1f, scared ? 1.0f : 0.45f, flinch, settle);
+            p.LFwd = To(p.LFwd, 0.43f, scared ? 0.03f : 0.05f, flinch, settle);
+            p.LOut = To(p.LOut, 0.39f, scared ? 0.71f : 0.08f, flinch, settle);
+            p.LSwing = To(p.LSwing, -0.5f, scared ? -1.15f : 0f, flinch, settle);
+            p.LElbow = To(p.LElbow, 1.65f, scared ? 1.74f : 0.25f, flinch, settle);
+            p.LPalm = To(p.LPalm, 0.9f, 0f, flinch, settle);
+            p.LCurl = p.LIndex = To(p.LCurl, 0.1f, scared ? 1.0f : 0.55f, flinch, settle);
+            if (scared)
+            {
+                var tremble = MathF.Sin(t * 23f) * 0.012f * settle;
+                p.LElbow += tremble;
+                p.RElbow -= tremble;
+                p.HeadZ += MathF.Sin(t * 19f) * 0.01f * settle;
+            }
+        }
+        else if (act.Contains("hit"))
+        {
+            // Recoil from a blow, hands flung up, fingers spread.
             var recoil = Smooth01(e / 0.18f);
             p.BodyX = -0.24f * recoil;
             p.Lean = -0.08f * recoil;
