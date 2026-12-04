@@ -49,7 +49,9 @@ public static class AdminAccessRules
 
         return options.Mode switch
         {
-            AdminAccessMode.LocalOnly => IsLoopback(http) || HasAdminRole(user, options.Jwt),
+            // Both, not either: a signed-in admin, connecting from this machine. An admin
+            // elsewhere uses Jwt mode; local mode must not be a second, unnamed token mode.
+            AdminAccessMode.LocalOnly => IsLoopback(http),
             AdminAccessMode.Jwt => true,
             _ => false
         };

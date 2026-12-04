@@ -498,5 +498,5 @@ and nothing is changed.
 | `npm ci` fails on `@angular/*` peer versions | Node below 22. `node -v`, then use nvm. |
 | WSL: `exec: node: Permission denied` | The Windows npm shim is being used. Install Node **inside** WSL via nvm. |
 | `mongod: command not found` in WSL | MongoDB installed on Windows only. Use Docker, install it inside WSL, or point at Atlas. |
-| `/api/admin` returns 403 | `Admin:Mode` is `LocalOnly` (default) and the request is not from this machine. `LocalOnly` is refused outright in Production — use `Jwt` there. |
+| `/api/admin` returns 403 | `Admin:Mode` is `LocalOnly` (default) and the request is not from this machine, or not signed in with the Admin role. `LocalOnly` is refused outright in Production — use `Jwt` there. |
 | Approving a sign-up fails with *"…has to allow the StudioUser role…"* | The identity service does not list `StudioUser` as an assignable role yet — section 8. |

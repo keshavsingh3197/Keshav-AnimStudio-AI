@@ -189,7 +189,7 @@ public sealed class ServerProfileOptions
 /// </summary>
 /// <remarks>
 /// Default deny is expressed by having no default that trusts anybody remote:
-/// <see cref="AdminAccessMode.LocalOnly"/> admits only a caller on this machine, and it is
+/// <see cref="AdminAccessMode.LocalOnly"/> admits only a signed-in admin on this machine, and it is
 /// rejected at startup in Production, so a deployment cannot inherit the development
 /// answer by omission.
 /// </remarks>
