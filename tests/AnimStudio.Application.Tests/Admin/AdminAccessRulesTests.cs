@@ -66,6 +66,18 @@ public class AdminAccessRulesTests
         Assert.False(AdminAccessRules.IsAdmitted(options, From(address), Anonymous));
     }
 
+    [Theory]
+    [InlineData("203.0.113.7")]
+    [InlineData("192.168.1.20")]
+    public void In_local_mode_a_signed_in_admin_elsewhere_is_refused(string address)
+    {
+        // Local mode means this machine. Remote administration is what Jwt mode is for.
+        var options = new AdminOptions { Mode = AdminAccessMode.LocalOnly };
+
+        Assert.False(AdminAccessRules.IsAdmitted(
+            options, From(address), SignedIn(("sub", "user-1"), ("role", "Admin"))));
+    }
+
     [Fact]
     public void A_forwarded_header_claiming_to_be_local_changes_nothing()
     {
