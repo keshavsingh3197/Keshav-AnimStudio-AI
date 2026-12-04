@@ -887,12 +887,73 @@ export class AutomationService {
     );
   }
 
-  generateAiThumbnail(postId: string, prompt?: string | null): Observable<AutomationPost> {
+  generateAiThumbnail(
+    postId: string,
+    prompt?: string | null,
+    overlay?: {
+      includeTextOverlay?: boolean;
+      overlayTitle?: string | null;
+      overlaySubtitle?: string | null;
+      pageLabel?: string | null;
+    }
+  ): Observable<AutomationPost> {
     return this.unwrap(
       this.http.post<ApiResponse<AutomationPost>>(
         `${this.base}/queue/${encodeURIComponent(postId)}/thumbnail/generate`,
-        { prompt: prompt ?? null },
+        {
+          prompt: prompt ?? null,
+          includeTextOverlay: overlay?.includeTextOverlay ?? true,
+          overlayTitle: overlay?.overlayTitle ?? null,
+          overlaySubtitle: overlay?.overlaySubtitle ?? null,
+          pageLabel: overlay?.pageLabel ?? null,
+        },
         { context: silentHttpContext() }
+      )
+    );
+  }
+
+  regenerateTitleOnly(
+    postId: string,
+    body?: { tone?: string | null; avoidTitle?: string | null }
+  ): Observable<AutomationPost> {
+    return this.unwrap(
+      this.http.post<ApiResponse<AutomationPost>>(
+        `${this.base}/queue/${encodeURIComponent(postId)}/ai-title`,
+        body ?? {}
+      )
+    );
+  }
+
+  generateMissingThumbnails(
+    body?: { fromDateKey?: string | null; toDateKey?: string | null }
+  ): Observable<{ scannedCount: number; generatedCount: number; updatedPosts: AutomationPost[] }> {
+    return this.unwrap(
+      this.http.post<ApiResponse<{ scannedCount: number; generatedCount: number; updatedPosts: AutomationPost[] }>>(
+        `${this.base}/generate-missing-thumbnails`,
+        body ?? {}
+      )
+    );
+  }
+
+  uploadVideoToDrive(
+    file: File,
+    opts?: {
+      postId?: string | null;
+      channelId?: string | null;
+      folderName?: string | null;
+      title?: string | null;
+    }
+  ): Observable<{ handoff: unknown; post: AutomationPost | null; driveUrl: string }> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    if (opts?.postId) form.append('postId', opts.postId);
+    if (opts?.channelId) form.append('channelId', opts.channelId);
+    if (opts?.folderName) form.append('folderName', opts.folderName);
+    if (opts?.title) form.append('title', opts.title);
+    return this.unwrap(
+      this.http.post<ApiResponse<{ handoff: unknown; post: AutomationPost | null; driveUrl: string }>>(
+        `${this.base}/drive/upload`,
+        form
       )
     );
   }

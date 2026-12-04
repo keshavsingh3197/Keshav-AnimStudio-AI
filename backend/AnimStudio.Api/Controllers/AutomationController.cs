@@ -6,6 +6,7 @@ using AnimStudio.Application.Rendering;
 using AnimStudio.Application.Security;
 using AnimStudio.Domain.Automation;
 using AnimStudio.Infrastructure.Automation;
+using AnimStudio.Infrastructure.Publishing;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -75,7 +76,20 @@ public sealed record SetAutomationThumbnailRequest(
     double? FrameAtSeconds = null,
     string? StorageAssetId = null);
 
-public sealed record GenerateAutomationThumbnailRequest(string? Prompt = null);
+public sealed record GenerateAutomationThumbnailRequest(
+    string? Prompt = null,
+    bool IncludeTextOverlay = true,
+    string? OverlayTitle = null,
+    string? OverlaySubtitle = null,
+    string? PageLabel = null);
+
+public sealed record RegenerateAutomationTitleRequest(
+    string? Tone = null,
+    string? AvoidTitle = null);
+
+public sealed record GenerateMissingThumbnailsRequest(
+    string? FromDateKey = null,
+    string? ToDateKey = null);
 
 /// <summary>
 /// Manages ecosystem-driven automated daily content generation (Hindu Panchang, Hindu Festivals,
@@ -511,11 +525,88 @@ public sealed class AutomationController(
         CancellationToken ct = default)
     {
         if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
+        var opts = request is null
+            ? new EcosystemAutomationService.AiThumbnailOverlayOptions()
+            : new EcosystemAutomationService.AiThumbnailOverlayOptions(
+                request.IncludeTextOverlay,
+                request.OverlayTitle,
+                request.OverlaySubtitle,
+                request.PageLabel);
         return Ok(ApiResponse<AutomationPost>.Ok(await automation.GenerateAiPostThumbnailAsync(
             currentUser.UserId,
             id,
             request?.Prompt,
+            opts,
             ct)));
+    }
+
+    [HttpPost("queue/{id}/ai-title")]
+    [RequestSizeLimit(8 * 1024)]
+    public async Task<ActionResult<ApiResponse<AutomationPost>>> RegenerateTitleOnly(
+        string id,
+        [FromBody] RegenerateAutomationTitleRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
+        return Ok(ApiResponse<AutomationPost>.Ok(await automation.RegenerateTitleOnlyAsync(
+            currentUser.UserId,
+            id,
+            request?.Tone,
+            request?.AvoidTitle,
+            ct)));
+    }
+
+    [HttpPost("generate-missing-thumbnails")]
+    [RequestSizeLimit(8 * 1024)]
+    public async Task<ActionResult<ApiResponse<EcosystemAutomationService.BatchThumbnailGenerationResult>>> GenerateMissingThumbnails(
+        [FromBody] GenerateMissingThumbnailsRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<EcosystemAutomationService.BatchThumbnailGenerationResult>() is { } denied) return denied;
+        return Ok(ApiResponse<EcosystemAutomationService.BatchThumbnailGenerationResult>.Ok(
+            await automation.GenerateMissingThumbnailsAsync(
+                currentUser.UserId,
+                request?.FromDateKey,
+                request?.ToDateKey,
+                ct)));
+    }
+
+    [HttpPost("drive/upload")]
+    [RequestSizeLimit(512L * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 512L * 1024 * 1024)]
+    public async Task<ActionResult<ApiResponse<AutomationDriveUploadResult>>> UploadVideoToDrive(
+        IFormFile? file,
+        [FromForm] string? postId = null,
+        [FromForm] string? channelId = null,
+        [FromForm] string? folderName = null,
+        [FromForm] string? title = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationDriveUploadResult>() is { } denied) return denied;
+        if (file is null || file.Length <= 0)
+            return BadRequest(ApiResponse<AutomationDriveUploadResult>.Fail("Attach a non-empty MP4/MOV video file."));
+
+        await using var stream = file.OpenReadStream();
+        try
+        {
+            var uploaded = await automation.UploadVideoToGoogleDriveAsync(
+                currentUser.UserId,
+                stream,
+                file.Length,
+                file.FileName,
+                postId,
+                channelId,
+                folderName,
+                title,
+                ct);
+            return Ok(ApiResponse<AutomationDriveUploadResult>.Ok(uploaded));
+        }
+        catch (YouTubePublishException ex)
+        {
+            return BadRequest(ApiResponse<AutomationDriveUploadResult>.Fail(
+                ex.Message,
+                new ApiError(ex.Code, ex.Message)));
+        }
     }
 
     [HttpDelete("queue/{id}/thumbnail")]

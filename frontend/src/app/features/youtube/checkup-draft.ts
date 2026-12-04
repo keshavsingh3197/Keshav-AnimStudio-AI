@@ -31,7 +31,7 @@ export interface Draft {
 
 export interface RowState {
   draft: Draft | null;
-  busy: 'suggest' | 'save' | null;
+  busy: 'suggest' | 'suggest-title' | 'save' | null;
   error: string | null;
   saved: boolean;
   warnings: string[];

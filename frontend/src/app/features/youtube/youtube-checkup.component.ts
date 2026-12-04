@@ -657,6 +657,46 @@ export class YouTubeCheckupComponent implements OnInit {
     this.runSuggest(v, fresh).subscribe();
   }
 
+  suggestTitleOnly(v: YouTubeCheckupVideo): void {
+    if (!this.state(v.videoId).draft) this.patch(v.videoId, { draft: this.draftFrom(v) });
+    this.patch(v.videoId, { busy: 'suggest-title', error: null });
+    const d = this.state(v.videoId).draft!;
+    const offered = [d.title, ...d.titleOptions].filter((t) => t.trim());
+    this.api.suggestForVideo(this.channelId(), v.videoId, {
+      language: this.language(),
+      fresh: true,
+      tone: this.tone(),
+      brief: `${this.brief().trim() ? this.brief().trim() + ' — ' : ''}Focus ONLY on writing punchy, high-CTR SEO video titles under 65 chars.`,
+      providerId: this.engine() || undefined,
+      avoidTitles: offered.length > 0 ? offered : undefined,
+      topicId: d.topicId || undefined,
+    }).subscribe({
+      next: (s) => {
+        const cur = this.state(v.videoId).draft ?? d;
+        const pool = [s.title, ...(s.titleOptions ?? [])]
+          .map((t) => t.trim())
+          .filter((t) => t.length > 0 && t !== cur.title);
+        const nextTitle = pool[0] || s.title || cur.title;
+        const nextOptions = [s.title, ...(s.titleOptions ?? []), cur.title]
+          .map((t) => t.trim())
+          .filter((t, i, arr) => t.length > 0 && t !== nextTitle && arr.indexOf(t) === i);
+        this.patch(v.videoId, {
+          busy: null,
+          saved: false,
+          draft: {
+            ...cur,
+            title: nextTitle,
+            titleOptions: nextOptions,
+            writtenBy: s.providerId,
+          },
+        });
+      },
+      error: (e: unknown) => {
+        this.patch(v.videoId, { busy: null, error: message(e) });
+      },
+    });
+  }
+
   playlistTitle(id: string): string {
     return this.playlists().find((p) => p.id === id)?.title ?? id;
   }
