@@ -587,6 +587,8 @@ public sealed partial class ProceduralSceneRasterizer
             case SceneSetting.Battlefield: DrawBattlefield(t); break;
             case SceneSetting.Archive: DrawArchive(t); break;
             case SceneSetting.DoctorClinic:
+            case SceneSetting.Lab:
+            case SceneSetting.Office:
             case SceneSetting.Classroom: DrawArchive(t); break;
             case SceneSetting.ModernCity: DrawCitySkyline(t); break;
             case SceneSetting.ChaiStall:

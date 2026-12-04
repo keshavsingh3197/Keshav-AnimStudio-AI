@@ -61,7 +61,7 @@ internal static class CostumeBuilder
         var bigBelly = Has("belly", "fat", "round", "chubby", "मोटा", "तोंद");
         var torsoWidth = bigBelly ? 1.22f : Has("skinny", "thin", "dubla", "पतला") ? 0.84f : Has("muscular", "strong") ? 1.12f : 1f;
 
-        var western = Has("shirt", "jeans", "pant", "trouser", "jacket", "hoodie", "कमीज", "पैंट") && !Has("kurta", "dhoti", "saree", "sari");
+        var western = Has("shirt", "jeans", "pant", "trouser", "jacket", "hoodie", "blazer", "coat", "suit", "sweater", "uniform", "कमीज", "पैंट", "कोट") && !Has("kurta", "dhoti", "saree", "sari", "salwar", "lehenga");
         var saree = isWoman && !western && !Has("kurta", "salwar");
         var kurta = !saree && !western && (Has("kurta", "servant", "villager", "shopkeeper", "कुर्ता") || (!isEpicMan && !isWoman));
         var dhoti = !saree && !western && (Has("dhoti", "धोती") || (isEpicMan && !Has("kurta")) || (kurta && Has("dhoti")));

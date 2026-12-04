@@ -1243,7 +1243,8 @@ public static partial class DialogueScriptParser
         forcedEmotion = null;
         if (setting is SceneSetting.ComedyStage or SceneSetting.BarberShop or SceneSetting.Bedroom or SceneSetting.LivingRoom
             or SceneSetting.Kitchen or SceneSetting.SweetShop or SceneSetting.Courtroom or SceneSetting.DoctorClinic
-            or SceneSetting.Classroom or SceneSetting.QuizStudio or SceneSetting.ChaiStall or SceneSetting.NeighborhoodGate)
+            or SceneSetting.Classroom or SceneSetting.QuizStudio or SceneSetting.ChaiStall or SceneSetting.NeighborhoodGate
+            or SceneSetting.Lab or SceneSetting.Office)
         {
             return false;
         }

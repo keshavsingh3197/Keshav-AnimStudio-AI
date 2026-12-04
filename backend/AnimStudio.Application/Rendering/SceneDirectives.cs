@@ -30,7 +30,9 @@ public enum SceneSetting
     DoctorClinic = 22,
     Classroom = 23,
     QuizStudio = 24,
-    NeighborhoodGate = 25
+    NeighborhoodGate = 25,
+    Lab = 26,
+    Office = 27
 }
 
 /// <summary>Light of a scene: shifts sky colours, sun position and particle kind.</summary>
@@ -95,7 +97,9 @@ public static partial class SceneDirectives
         (SceneSetting.DoorwaySet, ["doorway", "hallway", "corridor", "peek", "pos ronda", "shed door", "दरवाज़ा", "दरवाजा", "गलियारा"]),
         (SceneSetting.ChaiStall, ["chai", "tapri", "tea stall", "nukkad", "dhaba", "gali", "टपरी", "चाय", "नुक्कड़", "ढाबा"]),
         (SceneSetting.ComedyStage, ["comedy", "funny", "meme", "standup", "stage", "roast", "sketch", "prank", "laugh", "joker", "joke", "कॉमेडी", "हंसी", "मज़ाक", "चुटकुला"]),
-        (SceneSetting.ModernCity, ["city", "office", "street", "modern", "tech", "lab", "studio", "शहर", "दफ्तर", "सड़क", "आधुनिक"]),
+        (SceneSetting.ModernCity, ["city", "street", "modern", "tech", "studio", "शहर", "सड़क", "आधुनिक"]),
+        (SceneSetting.Lab, ["lab", "laboratory", "science lab", "research", "scientist", "experiment", "robot", "robotics", "reactor", "spaceship", "space station", "control room", "server room", "prototype", "प्रयोगशाला", "लैब", "वैज्ञानिक", "प्रयोग", "रोबोट"]),
+        (SceneSetting.Office, ["office", "boardroom", "meeting room", "conference room", "cubicle", "desk job", "appraisal", "दफ्तर", "दफ़्तर", "ऑफिस"]),
         (SceneSetting.Temple, ["kashi vishwanath", "temple sanctum", "cosmos temple", "temple aureole", "vishwanath", "shivling", "temple", "mandir", "shrine", "sanctum", "garbhagriha", "aarti", "puja", "काशी विश्वनाथ", "विश्वनाथ", "शिवलिंग", "मंदिर", "देवालय", "गर्भगृह", "आरती", "पूजा"]),
         (SceneSetting.Bedroom, ["bedroom", "bed", "cot", "charpai", "pillow", "blanket", "sleeping", "snoring", "woke up", "alarm", "बेडरूम", "पलंग", "चारपाई", "बिस्तर", "तकिया", "रजाई", "खर्राटे", "सो रहा", "नींद"]),
         (SceneSetting.LivingRoom, ["living room", "drawing room", "sofa", "couch", "tv room", "hallway", "सोफा", "सोफे", "बैठक", "हॉल", "टीवी", "लिविंग रूम"]),
@@ -371,7 +375,7 @@ public static partial class SceneDirectives
         SceneSetting.ChaiStall or SceneSetting.ComedyStage or SceneSetting.SkyGauntlet or SceneSetting.TankArena or SceneSetting.DoorwaySet
             or SceneSetting.Bedroom or SceneSetting.LivingRoom or SceneSetting.Kitchen or SceneSetting.SweetShop
             or SceneSetting.BarberShop or SceneSetting.Courtroom or SceneSetting.DoctorClinic or SceneSetting.Classroom
-            or SceneSetting.QuizStudio or SceneSetting.NeighborhoodGate
+            or SceneSetting.QuizStudio or SceneSetting.NeighborhoodGate or SceneSetting.Lab or SceneSetting.Office
             => ProceduralSceneTheme.ComedyStage3D,
         _ => fallback
     };
