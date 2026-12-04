@@ -144,7 +144,7 @@ internal static class FaceBuilder
             new SphereMesh { Radius = 0.25f, Height = 0.5f, RadialSegments = 32, Rings = 18 },
             skin, new Vector3(0f, 0.04f, 0f), scale: new Vector3(0.96f, 1.06f, 0.98f));
 
-        var cheekMesh = new SphereMesh { Radius = 0.058f, Height = 0.116f, RadialSegments = 16, Rings = 8 };
+        var cheekMesh = new SphereMesh { Radius = 0.05f, Height = 0.1f, RadialSegments = 16, Rings = 8 };
         var cheekL = SceneColorUtility.AddMesh(head, "CheekL", cheekMesh, skin, new Vector3(-0.115f, -0.025f, 0.165f), castShadow: false);
         var cheekR = SceneColorUtility.AddMesh(head, "CheekR", cheekMesh, skin, new Vector3(0.115f, -0.025f, 0.165f), castShadow: false);
 

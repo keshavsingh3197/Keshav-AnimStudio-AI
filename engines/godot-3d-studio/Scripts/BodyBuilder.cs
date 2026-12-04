@@ -27,9 +27,10 @@ internal sealed class ArmRig
     /// <param name="palmUp">Turn the palm from facing the body (0) to facing up/forward (1).</param>
     /// <param name="curl">Finger curl: 0 flat open hand, 0.5 relaxed, 1.6 fist.</param>
     /// <param name="indexCurl">The index finger's own curl, so it can point out of a fist.</param>
-    public void Apply(float fwd, float outward, float elbow, float palmUp, float curl, float indexCurl)
+    /// <param name="swing">Turns the raised arm about the vertical; negative swings the elbow in front of the chest so the hand can reach the face.</param>
+    public void Apply(float fwd, float outward, float elbow, float palmUp, float curl, float indexCurl, float swing = 0f)
     {
-        Shoulder.Rotation = new Vector3(-fwd, 0f, Side * outward);
+        Shoulder.Rotation = new Vector3(-fwd, Side * swing, Side * outward);
         Elbow.Rotation = new Vector3(-Math.Clamp(elbow, 0f, 2.5f), 0f, 0f);
         Wrist.Rotation = new Vector3(0f, Side * Math.Clamp(palmUp, -0.3f, 1.2f) * 1.45f, 0f);
 
@@ -84,23 +85,26 @@ internal static class BodyBuilder
     public static ArmRig BuildArm(Node3D bodyPivot, float side, Material sleeve, Material forearm, Material skin, float torsoScale)
     {
         var name = side < 0f ? "Left" : "Right";
-        var shoulder = new Node3D { Name = $"{name}Arm", Position = new Vector3(side * 0.34f * MathF.Max(1f, torsoScale * 0.96f), 0.70f, 0f) };
+        var shoulder = new Node3D { Name = $"{name}Arm", Position = new Vector3(side * (0.08f + 0.23f * torsoScale), 0.70f, 0f) };
         bodyPivot.AddChild(shoulder);
-        SceneColorUtility.AddMesh(shoulder, "UpperArm", new CapsuleMesh { Radius = 0.076f, Height = 0.32f, RadialSegments = 12, Rings = 4 },
-            sleeve, new Vector3(0f, -0.13f, 0f));
+        SceneColorUtility.AddMesh(shoulder, "UpperArm", new CapsuleMesh { Radius = 0.07f, Height = 0.38f, RadialSegments = 12, Rings = 4 },
+            sleeve, new Vector3(0f, -0.155f, 0f));
 
-        var elbow = new Node3D { Name = "Elbow", Position = new Vector3(0f, -0.28f, 0f) };
+        var elbow = new Node3D { Name = "Elbow", Position = new Vector3(0f, -0.33f, 0f) };
         shoulder.AddChild(elbow);
-        SceneColorUtility.AddMesh(elbow, "ElbowJoint", new SphereMesh { Radius = 0.068f, Height = 0.136f, RadialSegments = 12, Rings = 6 },
+        SceneColorUtility.AddMesh(elbow, "ElbowJoint", new SphereMesh { Radius = 0.062f, Height = 0.124f, RadialSegments = 12, Rings = 6 },
             sleeve, Vector3.Zero);
-        SceneColorUtility.AddMesh(elbow, "Forearm", new CapsuleMesh { Radius = 0.064f, Height = 0.29f, RadialSegments = 12, Rings = 4 },
-            forearm, new Vector3(0f, -0.115f, 0f));
+        SceneColorUtility.AddMesh(elbow, "Forearm", new CapsuleMesh { Radius = 0.058f, Height = 0.33f, RadialSegments = 12, Rings = 4 },
+            forearm, new Vector3(0f, -0.135f, 0f));
 
-        var wrist = new Node3D { Name = "Wrist", Position = new Vector3(0f, -0.235f, 0f) };
+        var wrist = new Node3D { Name = "Wrist", Position = new Vector3(0f, -0.27f, 0f) };
         elbow.AddChild(wrist);
-        var (fingers, thumb) = BuildHand(wrist, side, skin);
+        // The hand is modelled small and scaled up to adult size; props stay on the wrist at their own size.
+        var hand = new Node3D { Name = "Hand", Scale = Vector3.One * 1.2f };
+        wrist.AddChild(hand);
+        var (fingers, thumb) = BuildHand(hand, side, skin);
 
-        var socket = new Node3D { Name = "PropSocket", Position = new Vector3(0f, -0.06f, 0.02f) };
+        var socket = new Node3D { Name = "PropSocket", Position = new Vector3(0f, -0.07f, 0.024f) };
         wrist.AddChild(socket);
         return new ArmRig { Shoulder = shoulder, Elbow = elbow, Wrist = wrist, Fingers = fingers, Thumb = thumb, PropSocket = socket, Side = side };
     }
@@ -134,22 +138,27 @@ internal static class BodyBuilder
     }
 
     /// <summary>Thigh, knee, shin and ankle, ending in a foot or shoe whose sole meets the ground.</summary>
-    public static LegRig BuildLeg(Node3D bodyPivot, float side, Material thigh, Material shin, Material skin, Footwear footwear, Color shoeColor)
+    /// <summary>Height of the body pivot (just above the hip joints) for legs of the given length; 1 is an adult.</summary>
+    public static float HipHeight(float legLength) => 0.055f + 0.825f * legLength;
+
+    public static LegRig BuildLeg(Node3D bodyPivot, float side, Material thigh, Material shin, Material skin, Footwear footwear, Color shoeColor,
+        float legLength = 1f)
     {
         var name = side < 0f ? "Left" : "Right";
-        var hip = new Node3D { Name = $"{name}Leg", Position = new Vector3(side * 0.15f, 0.02f, 0f) };
+        var k = legLength;
+        var hip = new Node3D { Name = $"{name}Leg", Position = new Vector3(side * 0.135f, 0.02f, 0f) };
         bodyPivot.AddChild(hip);
-        SceneColorUtility.AddMesh(hip, "Thigh", new CapsuleMesh { Radius = 0.1f, Height = 0.4f, RadialSegments = 12, Rings = 4 },
-            thigh, new Vector3(0f, -0.16f, 0f));
+        SceneColorUtility.AddMesh(hip, "Thigh", new CapsuleMesh { Radius = 0.095f, Height = 0.5f * k + 0.02f, RadialSegments = 12, Rings = 4 },
+            thigh, new Vector3(0f, -0.21f * k, 0f));
 
-        var knee = new Node3D { Name = "Knee", Position = new Vector3(0f, -0.33f, 0f) };
+        var knee = new Node3D { Name = "Knee", Position = new Vector3(0f, -0.43f * k, 0f) };
         hip.AddChild(knee);
-        SceneColorUtility.AddMesh(knee, "KneeJoint", new SphereMesh { Radius = 0.088f, Height = 0.176f, RadialSegments = 12, Rings = 6 },
+        SceneColorUtility.AddMesh(knee, "KneeJoint", new SphereMesh { Radius = 0.08f, Height = 0.16f, RadialSegments = 12, Rings = 6 },
             shin, Vector3.Zero);
-        SceneColorUtility.AddMesh(knee, "Shin", new CapsuleMesh { Radius = 0.08f, Height = 0.34f, RadialSegments = 12, Rings = 4 },
-            shin, new Vector3(0f, -0.14f, 0f));
+        SceneColorUtility.AddMesh(knee, "Shin", new CapsuleMesh { Radius = 0.072f, Height = 0.44f * k + 0.02f, RadialSegments = 12, Rings = 4 },
+            shin, new Vector3(0f, -0.19f * k, 0f));
 
-        var ankle = new Node3D { Name = "Ankle", Position = new Vector3(0f, -0.295f, 0f) };
+        var ankle = new Node3D { Name = "Ankle", Position = new Vector3(0f, -0.395f * k, 0f) };
         knee.AddChild(ankle);
         BuildFoot(ankle, footwear, skin, shoeColor);
         return new LegRig { Hip = hip, Knee = knee, Ankle = ankle };
