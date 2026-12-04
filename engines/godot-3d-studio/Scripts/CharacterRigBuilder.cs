@@ -39,15 +39,11 @@ internal sealed class ArticulatedCharacterRig
 
     private readonly Node3D _bodyPivot;
     private readonly Node3D _headPivot;
-    private readonly Node3D _jawPivot;
     private readonly Node3D _leftArm;
     private readonly Node3D _rightArm;
     private readonly Node3D _leftLeg;
     private readonly Node3D _rightLeg;
-    private readonly Node3D _leftLid;
-    private readonly Node3D _rightLid;
-    private readonly Node3D _leftBrow;
-    private readonly Node3D _rightBrow;
+    private readonly FaceRig _face;
     private readonly Node3D _rightPropSocket;
     private readonly SpotLight3D? _speakerSpot;
     private string _activeProp = "none";
@@ -58,15 +54,11 @@ internal sealed class ArticulatedCharacterRig
         Node3D root,
         Node3D bodyPivot,
         Node3D headPivot,
-        Node3D jawPivot,
+        FaceRig face,
         Node3D leftArm,
         Node3D rightArm,
         Node3D leftLeg,
         Node3D rightLeg,
-        Node3D leftLid,
-        Node3D rightLid,
-        Node3D leftBrow,
-        Node3D rightBrow,
         Node3D rightPropSocket,
         SpotLight3D? speakerSpot)
     {
@@ -75,15 +67,11 @@ internal sealed class ArticulatedCharacterRig
         Root = root;
         _bodyPivot = bodyPivot;
         _headPivot = headPivot;
-        _jawPivot = jawPivot;
+        _face = face;
         _leftArm = leftArm;
         _rightArm = rightArm;
         _leftLeg = leftLeg;
         _rightLeg = rightLeg;
-        _leftLid = leftLid;
-        _rightLid = rightLid;
-        _leftBrow = leftBrow;
-        _rightBrow = rightBrow;
         _rightPropSocket = rightPropSocket;
         _speakerSpot = speakerSpot;
     }
@@ -223,32 +211,10 @@ internal sealed class ArticulatedCharacterRig
         _leftLeg.Rotation = new Vector3(pose.LLegX, 0f, 0f);
         _rightLeg.Rotation = new Vector3(pose.RLegX, 0f, 0f);
 
-        // Hinged jaw lip-sync + natural periodic eye blinks
-        var openAmount = isSpeaking ? Math.Clamp(mouthOpen01 * 0.95f + 0.08f, 0.05f, 0.62f) : 0.02f;
-        _jawPivot.Rotation = new Vector3(openAmount, 0f, 0f);
-
-        var blinkCycle = (t * 0.42f + seedOffset * 0.37f) % 1f;
-        var blinkScale = blinkCycle > 0.94f ? 1.0f : 0.14f;
-        _leftLid.Scale = new Vector3(1f, blinkScale, 1f);
-        _rightLid.Scale = new Vector3(1f, blinkScale, 1f);
-
-        // Brows follow the emotion, and some comic beats override it (eyebrows shoot up on a double take).
-        var (browZ, browY) = BrowsFor(emo);
-        var (actBrowZ, actBrowY) = act switch
-        {
-            _ when act.Contains("doubletake") || act.Contains("shock") || act.Contains("hit") => (-0.26f, 0.04f),
-            _ when act.Contains("deadpan") || act.Contains("stare") => (0.10f, -0.01f),
-            _ when act.Contains("shrug") => (-0.12f, 0.03f),
-            _ when act.Contains("slapforehead") || act.Contains("facepalm") => (-0.22f, 0f),
-            _ when act.Contains("think") => (0.14f, 0.02f),
-            _ => (browZ, browY)
-        };
-        browZ = Mathf.Lerp(browZ, actBrowZ, weight);
-        browY = Mathf.Lerp(browY, actBrowY, weight);
-        _leftBrow.Rotation = new Vector3(0f, 0f, -browZ);
-        _rightBrow.Rotation = new Vector3(0f, 0f, browZ);
-        _leftBrow.Position = new Vector3(-0.095f, 0.115f + browY, 0.225f);
-        _rightBrow.Position = new Vector3(0.095f, 0.115f + browY, 0.225f);
+        // Face: mood and comic beats ease in with the line; eyes go to whoever matters, past where the head points.
+        var headTurn = pose.Yaw + pose.HeadY;
+        var gaze = (act.Contains("deadpan") || act.Contains("stare") ? cameraAngle : lookAngle) - headTurn;
+        _face.Apply(FaceBuilder.ExpressionFor(emo, act, t, seedOffset, isSpeaking, mouthOpen01, weight, gaze, 0f));
 
         if (_speakerSpot is not null)
             _speakerSpot.LightEnergy = isSpeaking ? 3.2f : 0.8f;
@@ -595,13 +561,13 @@ internal sealed class ArticulatedCharacterRig
         var jaw = isSpeaking
             ? Math.Clamp(mouthOpen01 * 0.9f + 0.06f, 0.05f, 0.6f)
             : 0.06f + MathF.Max(0f, MathF.Sin(t * 1.5f)) * 0.12f;
-        _jawPivot.Rotation = new Vector3(jaw, 0f, 0f);
-        _leftLid.Scale = new Vector3(1f, lids, 1f);
-        _rightLid.Scale = new Vector3(1f, lids, 1f);
-        _leftBrow.Rotation = Vector3.Zero;
-        _rightBrow.Rotation = Vector3.Zero;
-        _leftBrow.Position = new Vector3(-0.095f, 0.115f + browY, 0.225f);
-        _rightBrow.Position = new Vector3(0.095f, 0.115f + browY, 0.225f);
+        _face.Apply(FaceExpression.Neutral with
+        {
+            Jaw = jaw,
+            LidClose = lids > 0.5f ? 1f : -0.9f,
+            BrowRaise = browY > 0f ? 1f : 0f,
+            Smile = 0f
+        });
 
         if (_speakerSpot is not null)
             _speakerSpot.LightEnergy = isSpeaking ? 3.2f : 1.4f;
@@ -739,7 +705,11 @@ internal static class CharacterRigBuilder
             skinTone = new Color(0.62f, 0.42f, 0.30f);
         var isWoman = costume.Saree || role.Equals("NobleWoman", StringComparison.OrdinalIgnoreCase);
         var hasCrown = role.Equals("KingCrown", StringComparison.OrdinalIgnoreCase) || role.Equals("Divine", StringComparison.OrdinalIgnoreCase);
-        var skinMat = SceneColorUtility.CreatePbrMaterial(skinTone, 0.46f, 0.02f);
+        // Skin: fine pore texture that travels with the body, plus a little subsurface scattering so it glows like skin.
+        var skinMat = SurfaceTextures.Create(Surface.Skin, skinTone, 0.5f, 0f, worldSpace: false);
+        skinMat.SubsurfScatterEnabled = true;
+        skinMat.SubsurfScatterStrength = 0.35f;
+        skinMat.SubsurfScatterSkinMode = true;
         var darkMat = SceneColorUtility.CreatePbrMaterial(darkTone, 0.52f, 0.1f);
         var garmentMat = SceneColorUtility.CreatePbrMaterial(costume.Garment, 0.56f, 0.08f);
         // Bare-chested epic heroes and giants show skin above the dhoti; everyone else wears the garment.
@@ -812,52 +782,7 @@ internal static class CharacterRigBuilder
         var headPivot = new Node3D { Name = "HeadPivot", Position = new Vector3(0f, 0.96f, 0f) };
         bodyPivot.AddChild(headPivot);
 
-        SceneColorUtility.AddMesh(headPivot, "HeadSphere",
-            new SphereMesh { Radius = 0.25f, Height = 0.52f, RadialSegments = 20, Rings = 12 },
-            skinMat, new Vector3(0f, 0.04f, 0f));
-
-        // Eyes, Blinks & Brows
-        var whiteEyeMat = SceneColorUtility.CreatePbrMaterial(Colors.White, 0.15f);
-        var pupilMat = SceneColorUtility.CreatePbrMaterial(new Color(0.08f, 0.08f, 0.12f), 0.1f);
-        var browMat = SceneColorUtility.CreatePbrMaterial(new Color(0.14f, 0.10f, 0.08f), 0.6f);
-
-        foreach (var (side, sx) in new[] { ("Left", -0.092f), ("Right", 0.092f) })
-        {
-            SceneColorUtility.AddMesh(headPivot, $"{side}EyeWhite",
-                new SphereMesh { Radius = 0.048f, Height = 0.09f }, whiteEyeMat, new Vector3(sx, 0.06f, 0.21f), castShadow: false);
-            SceneColorUtility.AddMesh(headPivot, $"{side}Pupil",
-                new SphereMesh { Radius = 0.025f, Height = 0.05f }, pupilMat, new Vector3(sx, 0.06f, 0.246f), castShadow: false);
-        }
-
-        var leftLid = SceneColorUtility.AddMesh(headPivot, "LeftLid",
-            new BoxMesh { Size = new Vector3(0.095f, 0.085f, 0.03f) }, skinMat, new Vector3(-0.092f, 0.095f, 0.232f), castShadow: false);
-        var rightLid = SceneColorUtility.AddMesh(headPivot, "RightLid",
-            new BoxMesh { Size = new Vector3(0.095f, 0.085f, 0.03f) }, skinMat, new Vector3(0.092f, 0.095f, 0.232f), castShadow: false);
-
-        var leftBrow = SceneColorUtility.AddMesh(headPivot, "LeftBrow",
-            new BoxMesh { Size = new Vector3(0.095f, 0.024f, 0.03f) }, browMat, new Vector3(-0.095f, 0.125f, 0.225f), castShadow: false);
-        var rightBrow = SceneColorUtility.AddMesh(headPivot, "RightBrow",
-            new BoxMesh { Size = new Vector3(0.095f, 0.024f, 0.03f) }, browMat, new Vector3(0.095f, 0.125f, 0.225f), castShadow: false);
-
-        // Ears & stylized rounded nose
-        SceneColorUtility.AddMesh(headPivot, "Nose",
-            new SphereMesh { Radius = 0.038f, Height = 0.085f }, skinMat, new Vector3(0f, 0.015f, 0.255f), castShadow: false);
-        foreach (var ex in new[] { -0.25f, 0.25f })
-        {
-            SceneColorUtility.AddMesh(headPivot, $"Ear_{ex}",
-                new SphereMesh { Radius = 0.052f, Height = 0.11f }, skinMat, new Vector3(ex, 0.02f, 0.0f));
-        }
-
-        // Hinged Talking Jaw & Smooth Interior Mouth
-        var jawPivot = new Node3D { Name = "JawPivot", Position = new Vector3(0f, -0.068f, 0.165f) };
-        headPivot.AddChild(jawPivot);
-        SceneColorUtility.AddMesh(jawPivot, "MouthCavity",
-            new SphereMesh { Radius = 0.055f, Height = 0.055f },
-            SceneColorUtility.CreatePbrMaterial(new Color(0.45f, 0.08f, 0.12f), 0.35f),
-            new Vector3(0f, -0.010f, 0.045f), scale: new Vector3(1.15f, 0.75f, 0.65f), castShadow: false);
-        SceneColorUtility.AddMesh(jawPivot, "LowerLip",
-            new SphereMesh { Radius = 0.052f, Height = 0.040f }, skinMat,
-            new Vector3(0f, -0.036f, 0.052f), scale: new Vector3(1.2f, 0.7f, 0.7f), castShadow: false);
+        var face = FaceBuilder.Build(headPivot, skinMat, skinTone, costume, spec.Look ?? string.Empty, role, isWoman);
 
         // Glasses if requested
         if (spec.HasGlasses == true)
@@ -865,10 +790,10 @@ internal static class CharacterRigBuilder
             var frameMat = SceneColorUtility.CreatePbrMaterial(new Color(0.12f, 0.12f, 0.16f), 0.2f, 0.8f);
             SceneColorUtility.AddMesh(headPivot, "GlassL",
                 new TorusMesh { InnerRadius = 0.045f, OuterRadius = 0.058f, Rings = 18, RingSegments = 8 },
-                frameMat, new Vector3(-0.092f, 0.06f, 0.252f), rotationDeg: new Vector3(90f, 0f, 0f), castShadow: false);
+                frameMat, new Vector3(-0.085f, 0.055f, 0.256f), rotationDeg: new Vector3(90f, 0f, 0f), castShadow: false);
             SceneColorUtility.AddMesh(headPivot, "GlassR",
                 new TorusMesh { InnerRadius = 0.045f, OuterRadius = 0.058f, Rings = 18, RingSegments = 8 },
-                frameMat, new Vector3(0.092f, 0.06f, 0.252f), rotationDeg: new Vector3(90f, 0f, 0f), castShadow: false);
+                frameMat, new Vector3(0.085f, 0.055f, 0.256f), rotationDeg: new Vector3(90f, 0f, 0f), castShadow: false);
         }
 
         // Role-specific Headgear / Halo
@@ -885,24 +810,6 @@ internal static class CharacterRigBuilder
                     new TorusMesh { InnerRadius = 0.36f, OuterRadius = 0.42f, Rings = 32, RingSegments = 10 },
                     haloMat, new Vector3(0f, 0.08f, -0.14f), rotationDeg: new Vector3(90f, 0f, 0f), castShadow: false);
             }
-        }
-        else if (role.Equals("SageRishi", StringComparison.OrdinalIgnoreCase))
-        {
-            var hairMat = SceneColorUtility.CreatePbrMaterial(new Color(0.22f, 0.15f, 0.11f), 0.75f);
-            SceneColorUtility.AddMesh(headPivot, "JataBun",
-                new SphereMesh { Radius = 0.11f, Height = 0.20f }, hairMat, new Vector3(0f, 0.28f, -0.02f));
-            SceneColorUtility.AddMesh(headPivot, "RishiBeard",
-                new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.01f, Height = 0.26f },
-                SceneColorUtility.CreatePbrMaterial(new Color(0.86f, 0.86f, 0.88f), 0.65f),
-                new Vector3(0f, -0.14f, 0.14f));
-        }
-        else
-        {
-            // Smooth stylized hair crown covering the upper scalp cleanly
-            var hairMat = SceneColorUtility.CreatePbrMaterial(new Color(0.10f, 0.08f, 0.10f), 0.62f);
-            SceneColorUtility.AddMesh(headPivot, "HairCap",
-                new SphereMesh { Radius = 0.265f, Height = 0.46f, RadialSegments = 22, Rings = 12 },
-                hairMat, new Vector3(0f, 0.135f, -0.015f));
         }
 
         CostumeBuilder.DressHead(headPivot, costume, isWoman, hasCrown);
@@ -925,15 +832,11 @@ internal static class CharacterRigBuilder
             root,
             bodyPivot,
             headPivot,
-            jawPivot,
+            face,
             leftArm,
             rightArm,
             leftLeg,
             rightLeg,
-            leftLid,
-            rightLid,
-            leftBrow,
-            rightBrow,
             rightPropSocket,
             spot)
         {
