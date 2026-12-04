@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AnimStudio.Application.Abstractions.Ai;
 using AnimStudio.Application.Abstractions.Persistence;
 using AnimStudio.Application.Abstractions.Rendering;
 using AnimStudio.Application.Abstractions.Storage;
@@ -48,7 +49,8 @@ public sealed class KitService(
     IAssetRepository assets,
     IObjectStore store,
     IImageSampler sampler,
-    TimeProvider clock)
+    TimeProvider clock,
+    IPictureLookDescriber? describer = null)
 {
     public const int MaxItemsPerProject = 300;
     private const int MaxNameLength = 80;
@@ -264,6 +266,36 @@ public sealed class KitService(
         var rgba = await sampler.SampleRgbaAsync(asset.StorageKey, ReferenceColorReader.SampleWidth, ReferenceColorReader.SampleHeight, ct)
             .ConfigureAwait(false);
         return rgba is null ? null : ReferenceColorReader.Read(rgba, ReferenceColorReader.SampleWidth, ReferenceColorReader.SampleHeight);
+    }
+
+    /// <summary>Largest picture sent to be described; a phone photo fits, a raw camera file does not.</summary>
+    public const long MaxDescribedPictureBytes = 8 * 1024 * 1024;
+
+    /// <summary>
+    /// Suggests a look, role and colours for a character from one of the project's pictures.
+    /// The picture is sent to the vision engine, so this runs only when the user asks for it.
+    /// Nothing is saved: the suggestion is for the user to review and apply.
+    /// </summary>
+    public async Task<KitLookSuggestion?> DescribePictureAsync(string projectId, string userId, string assetId, CancellationToken ct)
+    {
+        await LoadProjectAsync(projectId, userId, ct).ConfigureAwait(false);
+        var asset = await assets.GetAsync(assetId, ct).ConfigureAwait(false);
+        if (asset is null || asset.ProjectId != projectId) throw new KeyNotFoundException();
+        if (asset.Kind != AssetKind.Image)
+            throw EditingException.Invalid("reference-not-image", "Reference pictures must be images.");
+        if (asset.FileSizeBytes > MaxDescribedPictureBytes)
+            throw EditingException.Invalid("picture-too-large", "Pictures up to 8 MB can be described.");
+        if (describer is null)
+            throw EditingException.Invalid("picture-describer-unavailable", "Describing pictures needs a Gemini key in Settings.");
+
+        var draft = await describer.DescribeAsync(asset.StorageKey, ct).ConfigureAwait(false)
+            ?? throw EditingException.Invalid("picture-not-described",
+                "The picture could not be described. Check the Gemini key in Settings and try again.");
+
+        var rgba = await sampler.SampleRgbaAsync(asset.StorageKey, ReferenceColorReader.SampleWidth, ReferenceColorReader.SampleHeight, ct)
+            .ConfigureAwait(false);
+        var colors = rgba is null ? null : ReferenceColorReader.Read(rgba, ReferenceColorReader.SampleWidth, ReferenceColorReader.SampleHeight);
+        return PictureLookSanitizer.Clean(draft, colors);
     }
 
     private async Task ApplyAsync(KitItem item, KitItemInput input, CancellationToken ct)

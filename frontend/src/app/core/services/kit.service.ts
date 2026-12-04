@@ -18,6 +18,12 @@ export interface KitColors {
   shoes?: string | null;
 }
 
+export interface KitLookSuggestion {
+  look: string;
+  role?: string | null;
+  colors?: KitColors | null;
+}
+
 export interface KitItem {
   id: string;
   projectId: string;
@@ -128,6 +134,12 @@ export class KitService {
   generate(projectId: string, script: string, includeProps: boolean): Observable<KitItem[]> {
     return this.unwrap(this.http.post<ApiResponse<KitItem[]>>(
       `${this.base}/api/projects/${encodeURIComponent(projectId)}/kit/generate`, { script, includeProps }));
+  }
+
+  /** Sends the picture to Gemini for a look, role and colours to review; nothing is saved. */
+  describePicture(projectId: string, assetId: string): Observable<KitLookSuggestion | null> {
+    return this.unwrap(this.http.post<ApiResponse<KitLookSuggestion | null>>(
+      `${this.base}/api/projects/${encodeURIComponent(projectId)}/kit/describe-picture`, { assetId }));
   }
 
   readColors(projectId: string, assetId: string): Observable<KitColors | null> {

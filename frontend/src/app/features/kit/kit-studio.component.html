@@ -145,7 +145,12 @@
                 </div>
               }
             </div>
-            <button class="secondary small" type="button" (click)="readColors()" [disabled]="busy()">Read colours from picture</button>
+            <div class="row">
+              <button class="secondary small" type="button" (click)="readColors()" [disabled]="busy()">Read colours from picture</button>
+              <button class="secondary small" type="button" (click)="describePicture()" [disabled]="busy()"
+                      title="Sends the picture to Google Gemini to describe hair, clothes and build">Describe look from picture</button>
+            </div>
+            <p class="muted">“Describe look” sends the picture to Google Gemini. Colours are read on this machine.</p>
           </fieldset>
 
           <fieldset>
