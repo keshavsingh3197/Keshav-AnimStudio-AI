@@ -850,6 +850,9 @@ internal sealed class ArticulatedCharacterRig
         var skeleton = FindSkeleton(model);
         if (skeleton is null) return;
         _kitPose = KitPoseRetargeter.TryCreate(skeleton, Root, _bodyPivot, _headPivot, _leftArm, _rightArm, _leftLeg, _rightLeg);
+        GD.Print(_kitPose is null
+            ? $"[AnimStudio] Kit model '{Name}': no arm bones recognised; it plays its own clips only."
+            : $"[AnimStudio] Kit model '{Name}': built-in gestures on, {_kitPose.FingerBoneCount} finger bones.");
         for (var i = 0; i < skeleton.GetBoneCount(); i++)
         {
             var n = skeleton.GetBoneName(i).ToString().ToLowerInvariant().Replace("_", string.Empty).Replace(".", string.Empty);

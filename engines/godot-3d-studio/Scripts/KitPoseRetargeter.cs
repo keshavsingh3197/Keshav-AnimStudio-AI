@@ -31,16 +31,35 @@ internal sealed class KitPoseRetargeter
         public Basis Turn = Basis.Identity;
     }
 
+    /// <summary>One finger joint: bent toward the palm about a fixed axis, by a share of the finger's curl.</summary>
+    private sealed class FingerJoint
+    {
+        public required int Bone;
+        /// <summary>The curl axis in the bone's parent space at rest; a positive turn moves the tip toward the palm.</summary>
+        public required Vector3 Axis;
+        public required Quaternion RestRotation;
+        /// <summary>How much of the finger's curl this joint takes; the three joints add up to a closed fist.</summary>
+        public required float Share;
+        /// <summary>The procedural knuckle (or thumb) whose curl this finger copies.</summary>
+        public required Node3D Source;
+        public required float SourceScale;
+    }
+
     private readonly Skeleton3D _skeleton;
     private readonly Node3D _root;
     private readonly List<Segment> _segments;
+    private readonly List<FingerJoint> _fingers;
 
-    private KitPoseRetargeter(Skeleton3D skeleton, Node3D root, List<Segment> segments)
+    private KitPoseRetargeter(Skeleton3D skeleton, Node3D root, List<Segment> segments, List<FingerJoint> fingers)
     {
         _skeleton = skeleton;
         _root = root;
         _segments = segments;
+        _fingers = fingers;
     }
+
+    /// <summary>Finger bones found on the model, for the log.</summary>
+    public int FingerBoneCount => _fingers.Count;
 
     public static KitPoseRetargeter? TryCreate(Skeleton3D skeleton, Node3D root, Node3D bodyPivot, Node3D headPivot,
         ArmRig leftArm, ArmRig rightArm, LegRig leftLeg, LegRig rightLeg)
@@ -112,7 +131,93 @@ internal sealed class KitPoseRetargeter
         Limb(ra, [rightArm.Shoulder, rightArm.Elbow, rightArm.Wrist, rightArm.Fingers[1]], body);
         Limb(ll, [leftLeg.Hip, leftLeg.Knee, leftLeg.Ankle], null);
         Limb(rl, [rightLeg.Hip, rightLeg.Knee, rightLeg.Ankle], null);
-        return new KitPoseRetargeter(skeleton, root, segments);
+
+        var fingers = new List<FingerJoint>();
+        Hand(skeleton, Find, "l", "left", la[2], leftArm, fingers);
+        Hand(skeleton, Find, "r", "right", ra[2], rightArm, fingers);
+        return new KitPoseRetargeter(skeleton, root, segments, fingers);
+    }
+
+    /// <summary>
+    /// Finds a hand's finger chains and works out, from the rig alone, which way each finger curls: the palm faces
+    /// along <c>side × (across × along)</c>, where "across" runs from the index knuckle to the little finger's and
+    /// "along" runs down the hand. Left and right hands are mirror images, so the side's sign picks the palm side
+    /// whatever the rest pose.
+    /// </summary>
+    private static void Hand(Skeleton3D skeleton, Func<string[], int> find, string s, string side, int hand, ArmRig arm,
+        List<FingerJoint> into)
+    {
+        if (hand < 0) return;
+        int[] Chain(params string[] names)
+        {
+            var chain = new List<int>();
+            for (var j = 1; j <= 3; j++)
+            {
+                var candidates = names.SelectMany(f => new[]
+                {
+                    $"{side}hand{f}{j}", $"{s}hand{f}{j}", $"{s}{f}{j}", $"{f}{j}{s}", $"{f}0{j}{s}", $"f{f}0{j}{s}",
+                    $"finger{f}0{j}{s}", $"{side}{f}{j}"
+                }).ToArray();
+                var bone = find(candidates);
+                if (bone < 0) break;
+                chain.Add(bone);
+            }
+            return [.. chain];
+        }
+
+        var index = Chain("index");
+        var middle = Chain("middle");
+        var ring = Chain("ring");
+        var little = Chain("pinky", "little");
+        var thumb = Chain("thumb");
+
+        var first = index.Length > 0 ? index : middle;
+        var last = little.Length > 0 ? little : ring;
+        if (first.Length == 0 || last.Length == 0 || first[0] == last[0]) return;
+
+        Vector3 Origin(int bone) => skeleton.GetBoneGlobalRest(bone).Origin;
+        var knuckles = (middle.Length > 0 ? Origin(middle[0]) : (Origin(first[0]) + Origin(last[0])) * 0.5f);
+        var along = (knuckles - Origin(hand)).Normalized();
+        var across = (Origin(last[0]) - Origin(first[0])).Normalized();
+        var palm = (arm.Side * across.Cross(along)).Normalized();
+        if (palm.LengthSquared() < 0.5f) return;
+
+        // Index copies the procedural index (so it can point), the others the middle-to-little knuckles.
+        (int[] Chain, Node3D Source, float Scale, float[] Shares)[] plan =
+        [
+            (index, arm.Fingers[0], 1f, [0.55f, 0.65f, 0.45f]),
+            (middle, arm.Fingers[1], 1f, [0.55f, 0.65f, 0.45f]),
+            (ring, arm.Fingers[2], 1f, [0.55f, 0.65f, 0.45f]),
+            (little, arm.Fingers[3], 1f, [0.55f, 0.65f, 0.45f]),
+            // The procedural thumb turns by 0.55 of the hand's curl; scaled back to the curl itself.
+            (thumb, arm.Thumb, 1f / 0.55f, [0.2f, 0.35f, 0.3f]),
+        ];
+
+        foreach (var (chain, source, scale, shares) in plan)
+        {
+            for (var k = 0; k < chain.Length; k++)
+            {
+                var bone = chain[k];
+                var next = k + 1 < chain.Length ? Origin(chain[k + 1]) : (Vector3?)null;
+                var children = skeleton.GetBoneChildren(bone);
+                var tip = next ?? (children.Length > 0 ? Origin(children[0]) : (Vector3?)null);
+                var dir = tip is { } t ? (t - Origin(bone)).Normalized() : along;
+                var axis = dir.Cross(palm);
+                if (axis.LengthSquared() < 1e-4f) continue;
+
+                var parent = skeleton.GetBoneParent(bone);
+                var parentRest = parent >= 0 ? skeleton.GetBoneGlobalRest(parent).Basis.Orthonormalized() : Basis.Identity;
+                into.Add(new FingerJoint
+                {
+                    Bone = bone,
+                    Axis = (parentRest.Inverse() * axis).Normalized(),
+                    RestRotation = skeleton.GetBoneRest(bone).Basis.Orthonormalized().GetRotationQuaternion(),
+                    Share = shares[Math.Min(k, shares.Length - 1)],
+                    Source = source,
+                    SourceScale = scale
+                });
+            }
+        }
     }
 
     /// <summary>Copies this frame's procedural pose onto the skeleton.</summary>
@@ -144,6 +249,13 @@ internal sealed class KitPoseRetargeter
             var parent = _skeleton.GetBoneParent(seg.Bone);
             var parentPose = parent >= 0 ? _skeleton.GetBoneGlobalPose(parent).Basis.Orthonormalized() : Basis.Identity;
             _skeleton.SetBonePoseRotation(seg.Bone, (parentPose.Inverse() * desired).Orthonormalized().GetRotationQuaternion());
+        }
+
+        // Fingers ride on the hand, so each only needs its own bend from rest, in its parent's frame.
+        foreach (var f in _fingers)
+        {
+            var curl = Math.Clamp(Mathf.Abs(f.Source.Rotation.Z) * f.SourceScale, 0f, 1.7f);
+            _skeleton.SetBonePoseRotation(f.Bone, new Quaternion(f.Axis, curl * f.Share) * f.RestRotation);
         }
     }
 
