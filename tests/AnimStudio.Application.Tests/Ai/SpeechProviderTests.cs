@@ -392,8 +392,13 @@ public class PiperLocalSpeechProviderTests : IDisposable
     [Fact]
     public void It_needs_both_a_program_and_somewhere_to_find_voices()
     {
-        Assert.True(Build().IsConfigured);
-        Assert.False(Build(voicesDirectory: " ").IsConfigured);
+        // A file that exists stands in for the program, so this holds whether or not piper is installed here.
+        var program = Path.Combine(_voicesDirectory, "piper-program");
+        File.WriteAllBytes(program, []);
+
+        Assert.True(Build(program).IsConfigured);
+        Assert.False(Build(program, voicesDirectory: " ").IsConfigured);
+        Assert.False(Build(Path.Combine(_voicesDirectory, "not-installed")).IsConfigured);
     }
 
     [Fact]
