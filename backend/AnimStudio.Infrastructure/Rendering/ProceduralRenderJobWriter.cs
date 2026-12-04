@@ -189,9 +189,9 @@ internal static class ProceduralRenderJobWriter
             voiceId = c.VoiceId,
             look = c.Look,
             modelPath = k?.ModelPath,
-            hairHex = k?.HairHex,
-            lowerHex = k?.LowerHex,
-            shoeHex = k?.ShoeHex,
+            hairHex = k?.HairHex ?? c.HairHex,
+            lowerHex = k?.LowerHex ?? c.LowerHex,
+            shoeHex = k?.ShoeHex ?? c.ShoeHex,
             skinHex = k?.SkinHex
         };
     }

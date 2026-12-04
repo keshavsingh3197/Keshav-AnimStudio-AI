@@ -62,12 +62,15 @@ public static partial class KitCasting
             if (p is null) return null;
             var kit = MatchCharacter(characters, p.Name);
             if (kit is null) return p;
+            // Colours picked in the kit win; otherwise the kit look's colour words ("grey hoodie, blue jeans") apply.
+            var lookColours = SceneDirectives.ReadLookColours(kit.Look);
             renderChars.Add(new KitRenderCharacter(p.Name, modelPathOf(kit),
-                Hex(kit.Colors.Hair), Hex(kit.Colors.Lower), Hex(kit.Colors.Shoes), Hex(kit.Colors.Skin)));
+                Hex(kit.Colors.Hair) ?? lookColours.Hair, Hex(kit.Colors.Lower) ?? lookColours.Lower,
+                Hex(kit.Colors.Shoes) ?? lookColours.Shoes, Hex(kit.Colors.Skin)));
             return p with
             {
                 Look = string.IsNullOrWhiteSpace(kit.Look) ? p.Look : kit.Look.Trim(),
-                RobeHex = Hex(kit.Colors.Top) ?? p.RobeHex,
+                RobeHex = Hex(kit.Colors.Top) ?? lookColours.Top ?? p.RobeHex,
                 Role = ParseRole(kit.Role) ?? p.Role
             };
         }

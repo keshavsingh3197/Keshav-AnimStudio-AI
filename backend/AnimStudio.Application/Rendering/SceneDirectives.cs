@@ -47,7 +47,22 @@ public enum SceneTimeOfDay
 public sealed record SceneDirective(SceneSetting Setting, SceneTimeOfDay TimeOfDay, string? Mood, string? ImagePrompt);
 
 /// <summary>One <c>[CAST]</c> directive: a named character with an archetype, outfit colour, and optional Gemini voice.</summary>
-public sealed record CastDirective(string Name, CharacterVisualRole Role, string? RobeHex, string? Look, string? VoiceId = null);
+public sealed record CastDirective(
+    string Name,
+    CharacterVisualRole Role,
+    string? RobeHex,
+    string? Look,
+    string? VoiceId = null,
+    string? HairHex = null,
+    string? LowerHex = null,
+    string? ShoeHex = null);
+
+/// <summary>The colours a <c>[CAST]</c> look names for each part of the outfit ("grey hoodie, blue jeans, white hair").</summary>
+public sealed record LookColours(string? Top, string? Hair, string? Lower, string? Shoes)
+{
+    public static readonly LookColours None = new(null, null, null, null);
+    public bool Any => Top is not null || Hair is not null || Lower is not null || Shoes is not null;
+}
 
 /// <summary>One <c>[MEME]</c> directive: a reaction meme overlay or freeze-frame punchline dropped after a comic line.</summary>
 public sealed record MemeDirective(string Name, string? Caption, double Seconds = 1.6);
@@ -129,8 +144,108 @@ public static partial class SceneDirectives
         ("#D9A62B", ["gold", "golden", "yellow", "mustard", "pitambar", "सुनहरा", "पीला", "पीताम्बर"]),
         ("#6B3FA0", ["purple", "violet", "बैंगनी"]),
         ("#7A5230", ["brown", "earthy", "भूरा"]),
-        ("#3A3A44", ["black", "dark", "काला"])
+        ("#3A3A44", ["black", "dark", "काला"]),
+        ("#8A8D93", ["grey", "gray", "silver", "ash", "slate", "charcoal", "स्लेटी", "धूसर", "सलेटी"]),
+        ("#22305E", ["navy", "navy blue"]),
+        ("#D9C7A3", ["beige", "cream", "off-white", "sand", "tan", "क्रीम"]),
+        ("#A8955E", ["khaki", "खाकी"]),
+        ("#6B6B2F", ["olive", "army green"]),
+        ("#B89AD9", ["lavender", "lilac", "mauve"]),
+        ("#F2A58A", ["peach", "salmon"]),
+        ("#8FD9B6", ["mint"])
     ];
+
+    private static readonly string[] HairWords =
+        ["hair", "haired", "beard", "moustache", "mustache", "bun", "plait", "ponytail", "बाल", "दाढ़ी", "मूंछ", "चोटी"];
+    private static readonly string[] LowerWords =
+        ["dhoti", "pants", "trousers", "jeans", "pajama", "pyjama", "pajamas", "pyjamas", "skirt", "lehenga", "salwar",
+         "shorts", "lungi", "churidar", "leggings", "धोती", "पैंट", "पजामा", "पायजामा", "लहंगा", "सलवार", "लुंगी"];
+    private static readonly string[] ShoeWords =
+        ["shoes", "shoe", "sandals", "sandal", "chappal", "chappals", "boots", "boot", "slippers", "sneakers", "juttis",
+         "jutti", "mojari", "mojaris", "heels", "जूते", "जूता", "चप्पल", "जूती"];
+    /// <summary>Accessories: their colour is not the outfit's ("gold crown", "gold border", "red bindi").</summary>
+    private static readonly string[] AccessoryWords =
+        ["crown", "border", "garland", "mala", "necklace", "jewellery", "jewelry", "tilak", "bindi", "earrings",
+         "bangles", "bracelet", "ring", "watch", "glasses", "spectacles", "veena", "flute", "mukut", "मुकुट", "माला",
+         "बिंदी", "तिलक", "चूड़ियाँ", "किनारी"];
+    private static readonly string[] DarkWords = ["dark", "deep", "गहरा", "गहरे", "गहरी"];
+    private static readonly string[] LightWords = ["light", "pale", "pastel", "हल्का", "हल्के", "हल्की"];
+
+    /// <summary>
+    /// Reads which colour goes where in a look. Each comma (or "and"/"with") part is one item: a colour next to hair
+    /// words colours the hair, next to dhoti/pants words the lower half, next to shoe words the shoes, and anything
+    /// else the top; accessories (crown, border, garland) colour nothing. "dark"/"light" before a colour shade it
+    /// ("dark blue kurta"). The first colour for each part wins, and with no top named the lower colour dresses it too.
+    /// </summary>
+    public static LookColours ReadLookColours(string? look)
+    {
+        if (string.IsNullOrWhiteSpace(look)) return LookColours.None;
+        string? top = null, hair = null, lower = null, shoes = null;
+        var parts = look.ToLowerInvariant()
+            .Replace(" and ", ",", StringComparison.Ordinal)
+            .Replace(" with ", ",", StringComparison.Ordinal)
+            .Replace(" & ", ",", StringComparison.Ordinal)
+            .Replace(" और ", ",", StringComparison.Ordinal)
+            .Split([',', ';', '/', '+'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var part in parts)
+        {
+            var hex = ShadedColour(part);
+            if (hex is null || HasAnyWord(part, AccessoryWords)) continue;
+            if (HasAnyWord(part, HairWords)) hair ??= hex;
+            else if (HasAnyWord(part, LowerWords)) lower ??= hex;
+            else if (HasAnyWord(part, ShoeWords)) shoes ??= hex;
+            else top ??= hex;
+        }
+        // A dhoti or lungi with no top named is the whole outfit ("saffron dhoti").
+        return new LookColours(top ?? lower, hair, lower, shoes);
+    }
+
+    /// <summary>The colour a phrase names, darkened or lightened by "dark"/"light" in front of it.</summary>
+    private static string? ShadedColour(string phrase)
+    {
+        var dark = false;
+        var light = false;
+        var rest = phrase;
+        foreach (var word in DarkWords)
+        {
+            var at = IndexOfWord(rest, word);
+            if (at < 0) continue;
+            var after = rest[(at + word.Length)..];
+            if (MatchColour(after) is null) continue;   // "dark" alone still means black
+            dark = true;
+            rest = after;
+            break;
+        }
+        if (!dark)
+        {
+            foreach (var word in LightWords)
+            {
+                var at = IndexOfWord(rest, word);
+                if (at < 0) continue;
+                light = true;
+                rest = rest[(at + word.Length)..];
+                break;
+            }
+        }
+        var hex = MatchColour(rest);
+        if (hex is null) return null;
+        return dark ? Shade(hex, 0.6) : light ? Tint(hex, 0.45) : hex;
+    }
+
+    private static bool HasAnyWord(string text, string[] words) => words.Any(w => IndexOfWord(text, w) >= 0);
+
+    private static string Shade(string hex, double factor) => MapRgb(hex, c => (int)Math.Round(c * factor));
+
+    private static string Tint(string hex, double amount) => MapRgb(hex, c => (int)Math.Round(c + (255 - c) * amount));
+
+    private static string MapRgb(string hex, Func<int, int> map)
+    {
+        var r = Convert.ToInt32(hex.Substring(1, 2), 16);
+        var g = Convert.ToInt32(hex.Substring(3, 2), 16);
+        var b = Convert.ToInt32(hex.Substring(5, 2), 16);
+        static int Clamp(int v) => Math.Clamp(v, 0, 255);
+        return $"#{Clamp(map(r)):X2}{Clamp(map(g)):X2}{Clamp(map(b)):X2}";
+    }
 
     /// <summary>True when the bracket tag names a stage direction rather than a speaker.</summary>
     public static bool IsDirectiveTag(string tag) => IsSceneTag(tag) || IsCastTag(tag);
@@ -216,8 +331,10 @@ public static partial class SceneDirectives
 
         var look = Clip(string.Join(' ', lookSegments), 160);
         var role = MatchRole(roleText) ?? MatchRole(look) ?? DialogueScriptParser.InferRole(name);
-        var robe = MatchColour(look) ?? MatchColour(roleText);
-        return new CastDirective(name, role, robe, string.IsNullOrWhiteSpace(look) ? null : look, voiceId);
+        var colours = ReadLookColours(look);
+        var robe = colours.Top ?? MatchColour(roleText);
+        return new CastDirective(name, role, robe, string.IsNullOrWhiteSpace(look) ? null : look, voiceId,
+            colours.Hair, colours.Lower, colours.Shoes);
     }
 
     private static readonly string[] AllowedCastVoices =

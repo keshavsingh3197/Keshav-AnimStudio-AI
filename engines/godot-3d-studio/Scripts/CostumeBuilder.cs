@@ -68,7 +68,11 @@ internal static class CostumeBuilder
         var bareChest = !saree && !kurta && !western && (Has("bare", "giant", "warrior") || IsRole("Warrior", "SageRishi"));
         var turban = Has("turban", "pagdi", "pagri", "safa", "पगड़ी", "साफा") || (kurta && Has("servant"));
 
-        var garment = ColourBefore(look, "dhoti", "kurta", "saree", "sari", "robe", "dress", "shirt", "t-shirt", "tshirt", "jacket", "hoodie") ?? robe;
+        // The studio reads the look's colours first (it knows more words - grey, navy, beige - and shades like
+        // "dark blue"), so a colour it sends wins; the look's own words only fill in when none was sent.
+        var garment = !string.IsNullOrWhiteSpace(spec.RobeHex)
+            ? robe
+            : ColourBefore(look, "dhoti", "kurta", "saree", "sari", "robe", "dress", "shirt", "t-shirt", "tshirt", "jacket", "hoodie") ?? robe;
         var turbanColour = ColourBefore(look, "turban", "pagdi", "pagri", "safa") ?? new Color(0.95f, 0.50f, 0.12f);
         var lower = western ? (ColourBefore(look, "jeans", "pant", "trouser") ?? (Has("jeans") ? new Color(0.17f, 0.25f, 0.42f) : new Color(0.22f, 0.22f, 0.25f)))
             : dhoti ? (ColourBefore(look, "dhoti") ?? (bareChest ? garment : new Color(0.93f, 0.88f, 0.74f)))

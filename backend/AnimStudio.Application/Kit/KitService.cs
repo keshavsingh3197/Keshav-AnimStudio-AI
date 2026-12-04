@@ -225,7 +225,7 @@ public sealed class KitService(
                 Name = c.Name,
                 Look = c.Look,
                 Role = c.Role.ToString(),
-                Colors = new KitColorsInput(null, null, KitCasting.Hex(c.RobeHex), null, null)
+                Colors = new KitColorsInput(KitCasting.Hex(c.HairHex), null, KitCasting.Hex(c.RobeHex), KitCasting.Hex(c.LowerHex), KitCasting.Hex(c.ShoeHex))
             }, ct).ConfigureAwait(false);
             created.Add(item);
         }
