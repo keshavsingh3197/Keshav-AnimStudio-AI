@@ -1,0 +1,91 @@
+name: CI
+
+# Runs the backend and frontend test suites on every pull request and on master, so a change
+# that breaks a test is caught before it is merged rather than at the next local run.
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The private KeshavSingh.* packages are owned by this repo's owner, so the job's own
+      # token can read them; a PACKAGES_READ_TOKEN secret takes precedence when one is set.
+      PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # The render integration tests skip without ffmpeg and a font; install both so they run.
+      - name: Install ffmpeg and fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+
+      # No sibling package checkouts exist here, so restore the published KeshavSingh.* packages.
+      - name: Restore
+        run: dotnet restore AnimStudio.slnx -p:UseLocalProjectReferences=false
+
+      - name: Build
+        run: dotnet build AnimStudio.slnx --no-restore -c Release -p:UseLocalProjectReferences=false
+
+      - name: Test
+        run: dotnet test AnimStudio.slnx --no-build -c Release -p:UseLocalProjectReferences=false --logger "trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: TestResults
+          retention-days: 7
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npx ng test --watch=false
+
+      # ng build directly, not npm run build: the prebuild step downloads the Camera Studio
+      # models, which a type-and-template check does not need.
+      - name: Production build
+        run: npx ng build --configuration production
