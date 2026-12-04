@@ -12,7 +12,9 @@ internal enum Surface
     FloorTile,
     WoodPlank,
     Fabric,
-    Marble
+    Marble,
+    Hair,
+    Skin
 }
 
 /// <summary>
@@ -30,7 +32,11 @@ internal static class SurfaceTextures
 
     private static readonly Dictionary<Surface, Generated> Cache = [];
 
-    public static StandardMaterial3D Create(Surface surface, Color tint, float roughness, float metallic = 0.02f)
+    /// <param name="worldSpace">
+    /// True for the fixed set (texture stays put in the world); false for anything that moves, such as a character's
+    /// skin or hair, so the texture travels with the mesh instead of swimming across it.
+    /// </param>
+    public static StandardMaterial3D Create(Surface surface, Color tint, float roughness, float metallic = 0.02f, bool worldSpace = true)
     {
         var tex = Get(surface);
         var mat = SceneColorUtility.CreatePbrMaterial(tint, roughness, metallic);
@@ -39,7 +45,7 @@ internal static class SurfaceTextures
         mat.NormalTexture = tex.Normal;
         mat.NormalScale = tex.NormalScale;
         mat.Uv1Triplanar = true;
-        mat.Uv1WorldTriplanar = true;
+        mat.Uv1WorldTriplanar = worldSpace;
         mat.Uv1TriplanarSharpness = 6f;
         var repeat = 1f / tex.MetersPerTile;
         mat.Uv1Scale = new Vector3(repeat, repeat, repeat);
@@ -62,6 +68,8 @@ internal static class SurfaceTextures
             Surface.WoodPlank => (WoodPlank, 1.8f, 0.7f),
             Surface.Fabric => (Fabric, 0.25f, 0.6f),
             Surface.Marble => (Marble, 2.4f, 0.4f),
+            Surface.Hair => (Hair, 0.16f, 0.9f),
+            Surface.Skin => (Skin, 0.3f, 0.22f),
             _ => (Plaster, 2.0f, 0.6f)
         };
 
@@ -117,6 +125,24 @@ internal static class SurfaceTextures
         var albedo = tone * (0.90f + 0.10f * grain) * (0.94f + 0.06f * Fbm(u, v, 32, 2, 65));
         var gap = MathF.Min(Edge(fu, 0.02f, 0.02f), Edge(fv, 0.004f, 0.006f));
         return (Mix(0.35f, albedo, gap), (0.25f * grain + 0.75f) * gap);
+    }
+
+    /// <summary>Combed strands: fine streaks along one direction with slow clumping across them.</summary>
+    private static (float, float) Hair(float u, float v)
+    {
+        var strands = Fbm(u, 0.37f, 128, 2, 91);
+        var clumps = Fbm(u, 0.71f, 16, 2, 92);
+        var along = Fbm(u, v, 8, 2, 93);
+        var h = 0.6f * strands + 0.4f * clumps;
+        return (0.62f + 0.3f * h + 0.08f * along, h);
+    }
+
+    /// <summary>Skin: fine pores and faint blotches; subtle, so faces read as skin rather than plastic.</summary>
+    private static (float, float) Skin(float u, float v)
+    {
+        var pores = Fbm(u, v, 128, 2, 101);
+        var blotch = Fbm(u, v, 8, 3, 102);
+        return (0.92f + 0.08f * blotch, pores);
     }
 
     private static (float, float) Fabric(float u, float v)

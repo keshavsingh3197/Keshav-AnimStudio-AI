@@ -198,31 +198,16 @@ internal static class CostumeBuilder
                 new BoxMesh { Size = new Vector3(0.1f, 0.24f, 0.03f) }, mat, new Vector3(0.17f, 0.12f, -0.2f), new Vector3(0f, 0f, -18f));
         }
 
-        if (c.Moustache)
-        {
-            var hair = SceneColorUtility.CreatePbrMaterial(new Color(0.08f, 0.06f, 0.06f), 0.7f);
-            foreach (var sx in new[] { -1f, 1f })
-                SceneColorUtility.AddMesh(headPivot, $"Moustache_{sx}",
-                    new CapsuleMesh { Radius = 0.022f, Height = 0.13f }, hair,
-                    new Vector3(sx * 0.045f, -0.035f, 0.245f), new Vector3(0f, 0f, sx * -70f), castShadow: false);
-        }
-
         if (c.Tilak)
         {
             var vermilion = SceneColorUtility.CreatePbrMaterial(new Color(0.85f, 0.10f, 0.08f), 0.4f,
                 emission: new Color(0.85f, 0.10f, 0.08f), emissionEnergy: 0.3f);
             if (isWoman)
                 SceneColorUtility.AddMesh(headPivot, "Bindi", new SphereMesh { Radius = 0.016f, Height = 0.032f }, vermilion,
-                    new Vector3(0f, 0.12f, 0.248f), castShadow: false);
+                    new Vector3(0f, 0.12f, 0.236f), castShadow: false);
             else
                 SceneColorUtility.AddMesh(headPivot, "Tilak", new BoxMesh { Size = new Vector3(0.022f, 0.07f, 0.01f) }, vermilion,
-                    new Vector3(0f, 0.15f, 0.245f), castShadow: false);
-        }
-
-        if (isWoman)
-        {
-            SceneColorUtility.AddMesh(headPivot, "HairBun", new SphereMesh { Radius = 0.11f, Height = 0.2f },
-                SceneColorUtility.CreatePbrMaterial(new Color(0.08f, 0.06f, 0.07f), 0.6f), new Vector3(0f, 0.08f, -0.26f));
+                    new Vector3(0f, 0.15f, 0.226f), castShadow: false);
         }
     }
 }
