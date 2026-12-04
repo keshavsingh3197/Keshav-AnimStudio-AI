@@ -65,6 +65,10 @@ export interface ProceduralVideoGenerationRequest {
   speakerBName?: string | null;
   enableComedySfx?: boolean;
   followScriptExactly?: boolean;
+  /** Renders inside this project, so its 3D Kit characters, props and sets apply. */
+  projectId?: string | null;
+  /** Header badge text; without it the badge comes from the event palette. */
+  topCategoryLabel?: string | null;
 }
 
 export interface ProceduralVideoResponse {

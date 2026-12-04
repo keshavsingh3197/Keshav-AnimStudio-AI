@@ -181,6 +181,8 @@ public static class DependencyInjection
         services.AddScoped<ProjectHierarchyService>();
         services.AddScoped<CharacterEditingService>();
         services.AddScoped<AnimStudio.Application.Kit.KitService>();
+        services.AddScoped<AnimStudio.Application.Recast.RecastAiDirector>();
+        services.AddScoped<AnimStudio.Application.Recast.RecastService>();
         services.AddScoped<IImageSampler, AnimStudio.Infrastructure.Rendering.FfmpegImageSampler>();
         services.AddScoped<SceneEditingService>();
         services.AddScoped<AssetLibraryService>();

@@ -328,6 +328,18 @@ public sealed class AnimateController(
     private ObjectResult Fail(int status, string code, string message) =>
         StatusCode(status, ApiResponse<EmptyPayload>.Fail(message, new ApiError(code, message)));
 
+    /// <summary>
+    /// The header badge text (e.g. "VIDEO RECAST"): letters, digits, spaces and a few separators, at most 40 characters.
+    /// Without it the badge comes from the event palette, which defaults to the Panchang header.
+    /// </summary>
+    private static string? CategoryLabel(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var kept = new string([.. value.Trim().Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '&' or '•' or '.')]);
+        kept = string.Join(' ', kept.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return kept.Length == 0 ? null : kept.Length <= 40 ? kept : kept[..40].TrimEnd();
+    }
+
     /// <summary>Form numbers are read invariantly: a server in a comma-decimal locale must not read "0.15" as 15.</summary>
     private static double Number(string? value, double fallback) =>
         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) && double.IsFinite(n)
@@ -362,6 +374,7 @@ public sealed class AnimateController(
         SpeakerBName = string.IsNullOrWhiteSpace(request?.SpeakerBName) ? null : request.SpeakerBName.Trim(),
         EnableComedySfx = request?.EnableComedySfx ?? false,
         FollowScriptExactly = request?.FollowScriptExactly ?? false,
+        TopCategoryLabel = CategoryLabel(request?.TopCategoryLabel),
         Language = string.IsNullOrWhiteSpace(request?.Language) ? "hi" : request.Language.Trim(),
         FooterLabel = request?.FooterLabel,
         ProjectId = request?.ProjectId,

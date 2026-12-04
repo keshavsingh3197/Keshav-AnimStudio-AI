@@ -1,0 +1,136 @@
+.rc {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0.5rem 0.5rem 4rem;
+  box-sizing: border-box;
+}
+
+.rc-head {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border, #21293a);
+  margin-bottom: 1rem;
+}
+.rc-head h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
+.rc-head p { margin: 0; max-width: 75ch; }
+
+.muted { color: var(--muted, #8b93a7); }
+.small { font-size: 0.85rem; }
+
+.rc-error {
+  background: var(--err-dim, rgba(239, 68, 68, 0.12));
+  border: 1px solid var(--err, #ef4444);
+  border-radius: var(--radius-sm, 6px);
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 1rem;
+}
+.rc-busy {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border-bright, #33405a);
+  border-radius: var(--radius-sm, 6px);
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-bright, #33405a);
+  border-top-color: var(--brand, #ea580c);
+  border-radius: 50%;
+  animation: rc-spin 0.8s linear infinite;
+}
+@keyframes rc-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+.rc-notes, .rc-note {
+  border-left: 3px solid var(--warn, #f59e0b);
+  background: var(--surface-1, #182032);
+  padding: 0.5rem 0.75rem;
+  margin: 0 0 1rem;
+  border-radius: 0 var(--radius-sm, 6px) var(--radius-sm, 6px) 0;
+  font-size: 0.9rem;
+}
+.rc-notes { padding-left: 1.75rem; }
+
+.rc-panel {
+  background: var(--panel, #131a27);
+  border: 1px solid var(--border, #21293a);
+  border-radius: var(--radius, 10px);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+.rc-panel h2 { margin: 0 0 0.75rem; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.rc-panel h2 small { font-weight: 400; font-size: 0.85rem; }
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--brand-dim, rgba(234, 88, 12, 0.18));
+  border: 1px solid var(--brand, #ea580c);
+  font-size: 0.85rem;
+}
+
+.rc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+@media (max-width: 800px) { .rc-two { grid-template-columns: 1fr; } }
+.rc-two > div { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.rc-two input[type='url'], .rc-two select { width: 100%; box-sizing: border-box; }
+
+.inline { display: flex; align-items: center; gap: 0.5rem; }
+.inline.wrap { flex-wrap: wrap; }
+label.check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+
+.cast { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+.cast-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) auto minmax(140px, 1fr) minmax(120px, 1fr) minmax(120px, 0.9fr) minmax(160px, 1.5fr);
+  gap: 0.5rem;
+  align-items: center;
+}
+.cast-row > * { min-width: 0; }
+.cast-src { display: flex; flex-direction: column; }
+.arrow { color: var(--muted, #8b93a7); }
+@media (max-width: 900px) {
+  .cast-row { grid-template-columns: 1fr 1fr; }
+  .arrow { display: none; }
+}
+
+.scene {
+  border: 1px solid var(--border, #21293a);
+  border-radius: var(--radius-sm, 6px);
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.scene.off { opacity: 0.55; }
+.scene-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.scene-head input[type='text'] { width: 9rem; }
+
+.lines { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.6rem; }
+.line {
+  display: grid;
+  grid-template-columns: 3rem minmax(110px, 0.8fr) minmax(200px, 3fr) minmax(90px, 0.7fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr);
+  gap: 0.35rem;
+  align-items: center;
+}
+.line > * { min-width: 0; }
+.line .t { font-variant-numeric: tabular-nums; font-size: 0.8rem; }
+@media (max-width: 900px) {
+  .line { grid-template-columns: 1fr 1fr; }
+  .line .text { grid-column: 1 / -1; }
+}
+
+.script {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  margin: 0.5rem 0;
+}
+
+.result { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.result video { width: 100%; max-width: 820px; border-radius: var(--radius-sm, 6px); background: #000; }
+
+button.small { padding: 0.2rem 0.6rem; font-size: 0.8rem; }
