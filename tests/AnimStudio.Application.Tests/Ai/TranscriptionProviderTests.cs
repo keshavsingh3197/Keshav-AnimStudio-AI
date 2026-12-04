@@ -176,10 +176,14 @@ public class WhisperCppLocalTranscriptionProviderTests : IDisposable
     public void It_needs_a_program_a_models_folder_and_a_model()
     {
         AddModel("ggml-base.en");
+        // A file that exists stands in for the program, so this holds whether or not whisper.cpp is installed here.
+        var program = Path.Combine(_modelsDirectory, "whisper-program");
+        File.WriteAllBytes(program, []);
 
-        Assert.True(Build().IsConfigured);
-        Assert.False(Build(modelsDirectory: " ").IsConfigured);
-        Assert.False(Build(model: null).IsConfigured);
+        Assert.True(Build(program).IsConfigured);
+        Assert.False(Build(program, modelsDirectory: " ").IsConfigured);
+        Assert.False(Build(program, model: null).IsConfigured);
+        Assert.False(Build(Path.Combine(_modelsDirectory, "not-installed")).IsConfigured);
     }
 
     [Fact]

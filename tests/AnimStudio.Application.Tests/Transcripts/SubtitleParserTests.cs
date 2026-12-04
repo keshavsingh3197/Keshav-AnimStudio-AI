@@ -35,7 +35,9 @@ public class SubtitleParserTests
     {
         // A file re-saved by some editors carries two BOMs, which breaks header detection
         // unless they are stripped in a loop.
-        var awkward = "﻿﻿" + SimpleVtt.Replace("\n", "\r\n");
+        var awkward = "﻿﻿" + SimpleVtt.ReplaceLineEndings("\r\n");
+        // ReplaceLineEndings, not Replace("\n", "\r\n"): a Windows checkout already gives this file CRLF line
+        // endings, and doubling them to "\r\r\n" really is a blank line after every cue timing.
 
         var result = NewParser().Parse(awkward);
 
