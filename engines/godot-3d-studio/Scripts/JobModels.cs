@@ -35,6 +35,12 @@ public sealed class AnimStudioRenderJob
     public int BackdropCount { get; set; }
     public JobStageLayout? StageLayout { get; set; }
 
+    /// <summary>Props from the project's 3D Kit, referenced by id from turns' SpeakerProp/ListenerProp.</summary>
+    public List<JobKitProp>? KitProps { get; set; }
+
+    /// <summary>Imported set models from the 3D Kit, used in place of the built-in set for matching scenes.</summary>
+    public List<JobKitSet>? KitSets { get; set; }
+
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = true,
@@ -65,6 +71,43 @@ public sealed class JobCharacter
 
     /// <summary>Free-text look from the script's [CAST] line, e.g. "giant, big belly, green dhoti".</summary>
     public string? Look { get; set; }
+
+    /// <summary>Absolute path of an imported .glb that replaces the procedural body (from the 3D Kit).</summary>
+    public string? ModelPath { get; set; }
+
+    /// <summary>Colour overrides from the 3D Kit (picked by hand or read from reference pictures).</summary>
+    public string? HairHex { get; set; }
+    public string? LowerHex { get; set; }
+    public string? ShoeHex { get; set; }
+    public string? SkinHex { get; set; }
+}
+
+public sealed class JobKitProp
+{
+    /// <summary>The id turns use, e.g. "kit:golden-lota".</summary>
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>A built-in prop to build when there is no model (or the model fails to load).</summary>
+    public string? BaseProp { get; set; }
+    public string? ColorHex { get; set; }
+    public double Scale { get; set; } = 1.0;
+    public string? ModelPath { get; set; }
+
+    /// <summary>Size of an imported model along its longest side, metres.</summary>
+    public double SizeMeters { get; set; } = 0.25;
+
+    /// <summary>Hand, Level, Plate, Hang or Upright; null uses the base prop's grip (or Hand).</summary>
+    public string? Grip { get; set; }
+}
+
+public sealed class JobKitSet
+{
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Scene settings (e.g. "Kitchen") this set is used for; empty means every scene.</summary>
+    public List<string>? Settings { get; set; }
+    public string? ModelPath { get; set; }
+    public double Scale { get; set; } = 1.0;
 }
 
 public sealed class JobTurn

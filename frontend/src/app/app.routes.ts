@@ -43,6 +43,12 @@ export const routes: Routes = [
             .then((m) => m.CharacterManagerComponent),
       },
       {
+        path: 'kit',
+        title: '3D Kit - AnimStudio AI',
+        loadComponent: () =>
+          import('./features/kit/kit-studio.component').then((m) => m.KitStudioComponent),
+      },
+      {
         path: 'assets',
         title: 'Assets - AnimStudio AI',
         loadComponent: () =>

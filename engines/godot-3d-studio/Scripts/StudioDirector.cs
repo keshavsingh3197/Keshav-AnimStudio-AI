@@ -148,6 +148,21 @@ public partial class StudioDirector : Node3D
             }
         }
 
+        // The project's 3D Kit: imported character models replace the procedural bodies, and kit props are
+        // available to every character by id.
+        var kitProps = (_job.KitProps ?? [])
+            .Where(k => !string.IsNullOrWhiteSpace(k.Id))
+            .GroupBy(k => k.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var specs = new[] { _job.LeftCharacter, _job.RightCharacter }.Concat(_job.SupportingCast ?? []).Where(c => c is not null).ToList();
+        foreach (var rig in _rigs)
+        {
+            rig.KitProps = kitProps;
+            var spec = specs.FirstOrDefault(c => string.Equals(c!.Name, rig.Name, StringComparison.OrdinalIgnoreCase));
+            if (KitModels.LoadGlb(spec?.ModelPath) is { } model)
+                rig.AttachKitModel(model);
+        }
+
         _directorCam = new DirectorCameraController(_camera!, _job);
     }
 

@@ -127,13 +127,14 @@ internal static class FaceBuilder
         return new Color(0.075f, 0.058f, 0.052f);
     }
 
-    public static FaceRig Build(Node3D head, Material skin, Color skinTone, CostumeSpec costume, string look, string role, bool isWoman)
+    public static FaceRig Build(Node3D head, Material skin, Color skinTone, CostumeSpec costume, string look, string role, bool isWoman,
+        Color? hairOverride = null)
     {
         var lipColor = skinTone.Lerp(new Color(0.6f, 0.3f, 0.3f), 0.32f);
         var lipMat = SceneColorUtility.CreatePbrMaterial(lipColor, 0.42f, 0f);
         var lidMat = SceneColorUtility.CreatePbrMaterial(skinTone.Darkened(0.1f), 0.5f, 0f);
         var innerEarMat = SceneColorUtility.CreatePbrMaterial(skinTone.Darkened(0.28f), 0.55f, 0f);
-        var hairColor = ResolveHairColor(look, role);
+        var hairColor = hairOverride ?? ResolveHairColor(look, role);
         var hairStyle = ResolveHair(look, role, isWoman, costume.Turban);
         var hairMat = HairMaterial(hairColor, HairStyle.Covered);
         bool Has(params string[] words) => words.Any(w => look.Contains(w, StringComparison.OrdinalIgnoreCase));

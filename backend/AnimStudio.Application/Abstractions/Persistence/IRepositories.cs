@@ -2,6 +2,7 @@ using AnimStudio.Domain.Assets;
 using AnimStudio.Domain.Characters;
 using AnimStudio.Domain.Ingest;
 using AnimStudio.Domain.Jobs;
+using AnimStudio.Domain.Kit;
 using AnimStudio.Domain.Projects;
 using AnimStudio.Domain.Scenes;
 using AnimStudio.Domain.Scripts;
@@ -80,6 +81,16 @@ public interface IAssetFolderRepository
     Task<IReadOnlyList<AssetFolder>> ListByProjectAsync(string projectId, CancellationToken ct);
     Task InsertAsync(AssetFolder folder, CancellationToken ct);
     Task ReplaceAsync(AssetFolder folder, CancellationToken ct);
+    Task DeleteAsync(string id, CancellationToken ct);
+}
+
+/// <summary>A project's 3D Kit: characters, props and sets for the 3D renderer.</summary>
+public interface IKitItemRepository
+{
+    Task<KitItem?> GetAsync(string id, CancellationToken ct);
+    Task<IReadOnlyList<KitItem>> ListByProjectAsync(string projectId, CancellationToken ct);
+    Task InsertAsync(KitItem item, CancellationToken ct);
+    Task ReplaceAsync(KitItem item, CancellationToken ct);
     Task DeleteAsync(string id, CancellationToken ct);
 }
 

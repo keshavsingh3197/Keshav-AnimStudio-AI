@@ -6,6 +6,7 @@ using AnimStudio.Application.Abstractions.Persistence;
 using AnimStudio.Application.Abstractions.Rendering;
 using AnimStudio.Application.Abstractions.Storage;
 using AnimStudio.Application.Ai;
+using AnimStudio.Application.Kit;
 using AnimStudio.Application.Rendering;
 using AnimStudio.Application.StoryAgent;
 using AnimStudio.Application.Voices;
@@ -48,7 +49,8 @@ public sealed class ProceduralVideoGeneratorService(
     IConfiguration? configuration = null,
     IEffectClipRepository? effects = null,
     IVoiceProfileRepository? voiceProfiles = null,
-    IStudioVoiceRenderer? studioVoiceRenderer = null) : IProceduralVideoGenerator
+    IStudioVoiceRenderer? studioVoiceRenderer = null,
+    IKitItemRepository? kitItems = null) : IProceduralVideoGenerator
 {
     private const string DefaultProjectName = "Procedural 3D Studio Renders";
     private const string TopCategoryStyleCharId = "top-category";
@@ -230,6 +232,9 @@ public sealed class ProceduralVideoGeneratorService(
             userId, request, dialoguePlan, workspace, ffmpegExe, width, height, durationSeconds, ct).ConfigureAwait(false);
         if (effectiveMemeCues.Count > 0 && dialoguePlan.Memes.Count == 0)
             dialoguePlan = dialoguePlan with { MemeCues = effectiveMemeCues };
+
+        // 2.55 The project's 3D Kit: its characters, props and sets (with imported models copied into this render).
+        dialoguePlan = await ApplyProjectKitAsync(userId, request.ProjectId, dialoguePlan, workspace, ct).ConfigureAwait(false);
 
         // 2.6 Deterministic cartoon & situational action SFX layer (comedy + multi-scene story renders)
         var hasActions = dialoguePlan.Turns.Any(t => !t.IsTitleHook && !string.IsNullOrWhiteSpace(t.Action) && t.Action != "none");
@@ -1454,6 +1459,40 @@ public sealed class ProceduralVideoGeneratorService(
             if (decoded is not null) result.Add(decoded);
         }
         return result;
+    }
+
+    /// <summary>
+    /// Applies the project's 3D Kit to the plan. Only the owner's project is read; a kit that cannot be loaded is
+    /// logged and the render carries on with the built-in looks rather than failing.
+    /// </summary>
+    private async Task<ProceduralDialoguePlan> ApplyProjectKitAsync(
+        string userId, string? projectId, ProceduralDialoguePlan plan, IRenderWorkspace workspace, CancellationToken ct)
+    {
+        if (kitItems is null || string.IsNullOrWhiteSpace(projectId) || !plan.HasCharacters) return plan;
+        try
+        {
+            var project = await projects.GetAsync(projectId.Trim(), ct).ConfigureAwait(false);
+            if (project is null || !string.Equals(project.UserId, userId, StringComparison.Ordinal)) return plan;
+            var kit = await kitItems.ListByProjectAsync(project.Id, ct).ConfigureAwait(false);
+            if (kit.Count == 0) return plan;
+
+            var paths = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var item in kit.Where(i => !string.IsNullOrWhiteSpace(i.ModelStorageKey)))
+            {
+                var rel = await workspace.MaterializeAsync(item.ModelStorageKey!, $"kit/{item.Id}.glb", ct).ConfigureAwait(false);
+                paths[item.Id] = Path.GetFullPath(workspace.Resolve(rel));
+            }
+
+            var (applied, loadout) = KitCasting.Apply(plan, kit, i => paths.GetValueOrDefault(i.Id));
+            logger.LogInformation("3D Kit applied: {Characters} characters, {Props} props, {Sets} sets.",
+                loadout.Characters.Count, loadout.Props.Count, loadout.Sets.Count);
+            return applied with { Kit = loadout };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "The project's 3D Kit could not be applied; rendering with built-in looks.");
+            return plan;
+        }
     }
 
     private async Task<IReadOnlyDictionary<string, ProceduralCharacterSpriteSet>> DecodeCharacterSpritesAsync(

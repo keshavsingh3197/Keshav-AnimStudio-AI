@@ -75,6 +75,9 @@ internal static class CostumeBuilder
             : kurta ? new Color(0.94f, 0.93f, 0.88f)
             : garment;
         var shoeColour = ColourBefore(look, "shoes", "sneakers", "sneaker", "jutti", "chappal", "slippers", "boots");
+        // Colours picked in the 3D Kit (by hand or from reference pictures) win over words in the look.
+        if (!string.IsNullOrWhiteSpace(spec.LowerHex)) lower = SceneColorUtility.ParseHex(spec.LowerHex, lower);
+        if (!string.IsNullOrWhiteSpace(spec.ShoeHex)) shoeColour = SceneColorUtility.ParseHex(spec.ShoeHex, Colors.Black);
 
         return new CostumeSpec(
             Scale: scale,

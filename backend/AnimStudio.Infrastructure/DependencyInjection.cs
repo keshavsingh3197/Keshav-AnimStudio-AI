@@ -119,6 +119,7 @@ public static class DependencyInjection
 
         services.AddScoped<IProjectRepository, MongoProjectRepository>();
         services.AddScoped<ICharacterRepository, MongoCharacterRepository>();
+        services.AddScoped<IKitItemRepository, MongoKitItemRepository>();
         services.AddScoped<ISceneRepository, MongoSceneRepository>();
         services.AddScoped<IAssetRepository, MongoAssetRepository>();
         services.AddScoped<IAssetFolderRepository, MongoAssetFolderRepository>();
@@ -179,6 +180,8 @@ public static class DependencyInjection
         services.AddScoped<ProjectEditingService>();
         services.AddScoped<ProjectHierarchyService>();
         services.AddScoped<CharacterEditingService>();
+        services.AddScoped<AnimStudio.Application.Kit.KitService>();
+        services.AddScoped<IImageSampler, AnimStudio.Infrastructure.Rendering.FfmpegImageSampler>();
         services.AddScoped<SceneEditingService>();
         services.AddScoped<AssetLibraryService>();
         services.AddScoped<AssetSearchService>();
