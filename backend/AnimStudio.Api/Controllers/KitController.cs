@@ -45,6 +45,8 @@ public sealed record KitGenerateRequest(string Script, bool IncludeProps = true)
 
 public sealed record KitReadColorsRequest(string AssetId);
 
+public sealed record KitLookSuggestionResponse(string Look, string? Role, KitColorsResponse? Colors);
+
 /// <summary>
 /// The 3D Kit page: a project's characters, props and sets for the 3D renderer, with .glb model import/export,
 /// portable character cards, generation from a script's cast and colours read from reference pictures.
@@ -147,6 +149,19 @@ public sealed class KitController(KitService kit, ICurrentUser currentUser) : Co
         var colors = await kit.ReadColorsAsync(projectId, currentUser.UserId, request.AssetId ?? string.Empty, ct);
         return Ok(ApiResponse<KitColorsResponse?>.Ok(colors is null ? null
             : new KitColorsResponse(colors.Hair, colors.Skin, colors.Top, colors.Lower, colors.Shoes)));
+    }
+
+    /// <summary>
+    /// Suggests a look, role and colours from a picture of a person in the project. The picture is sent to
+    /// Gemini, so the page asks for it explicitly; nothing is saved until the user applies the suggestion.
+    /// </summary>
+    [HttpPost("api/projects/{projectId}/kit/describe-picture")]
+    public async Task<ActionResult<ApiResponse<KitLookSuggestionResponse?>>> DescribePicture(string projectId, [FromBody] KitReadColorsRequest request, CancellationToken ct)
+    {
+        var s = await kit.DescribePictureAsync(projectId, currentUser.UserId, request.AssetId ?? string.Empty, ct);
+        return Ok(ApiResponse<KitLookSuggestionResponse?>.Ok(s is null ? null
+            : new KitLookSuggestionResponse(s.Look, s.Role, s.Colors is null ? null
+                : new KitColorsResponse(s.Colors.Hair, s.Colors.Skin, s.Colors.Top, s.Colors.Lower, s.Colors.Shoes))));
     }
 
     private static string SafeFileName(string name)

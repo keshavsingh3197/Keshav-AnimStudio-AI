@@ -282,6 +282,38 @@ export class KitStudioComponent {
     });
   }
 
+  /** The picture to read from: the front view first, then a turnaround, then any. */
+  private referencePicture(): string | undefined {
+    const refs = this.draft()?.referenceAssetIds ?? {};
+    return refs['front'] ?? refs['360'] ?? Object.values(refs)[0];
+  }
+
+  /**
+   * Fills the look, role and colours from a reference picture described by Gemini. The picture leaves this
+   * machine, which the button says; the result only fills the form, for the user to adjust and save.
+   */
+  async describePicture(): Promise<void> {
+    const pid = this.projectId();
+    if (!this.draft() || !pid) return;
+    const assetId = this.referencePicture();
+    if (!assetId) {
+      this.error.set('Add a reference picture first (a full-body front view works best).');
+      return;
+    }
+    await this.run(async () => {
+      const s = await firstValueFrom(this.kit.describePicture(pid, assetId));
+      if (!s) {
+        this.error.set('Could not describe that picture. Try a clearer, full-body picture.');
+        return;
+      }
+      const cur = this.draft();
+      if (!cur) return;
+      const colors = Object.fromEntries(Object.entries(s.colors ?? {}).filter(([, v]) => !!v));
+      this.draft.set({ ...cur, look: s.look, role: s.role ?? cur.role, colors: { ...cur.colors, ...colors } });
+      this.status.notify(['Look, role and colours filled in from the picture. Check them, then save.']);
+    });
+  }
+
   /** Fills the colours from a reference picture (front view first), leaving the user to adjust them. */
   async readColors(): Promise<void> {
     const d = this.draft();
