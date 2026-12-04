@@ -107,11 +107,17 @@ internal sealed class KitCharacterAnimator
 
     public bool HasClips => _clips.Length > 0;
 
-    public void Update(float t, string act, bool speaking, float mouthOpen01, string emo)
+    /// <summary>
+    /// Poses the model for this frame and says whether its own clips covered it: a clip made for the action, or for a
+    /// plain line an idle or talking clip. When they didn't, the caller lays the built-in gesture on top.
+    /// </summary>
+    public bool Update(float t, string act, bool speaking, float mouthOpen01, string emo)
     {
+        var covered = false;
         if (_player is not null && _clips.Length > 0)
         {
-            var clip = PickClip(act, speaking);
+            var (clip, fits) = PickClip(act, speaking);
+            covered = fits;
             if (_player.CurrentAnimation != clip)
                 _player.Play(clip);
             var len = (float)_player.GetAnimation(clip).Length;
@@ -125,9 +131,10 @@ internal sealed class KitCharacterAnimator
         foreach (var (m, i) in _blink) m.SetBlendShapeValue(i, blink);
         var smile = emo.Contains("happy") || emo.Contains("laugh") || act.Contains("laugh") ? 0.7f : 0f;
         foreach (var (m, i) in _smile) m.SetBlendShapeValue(i, smile);
+        return covered;
     }
 
-    private string PickClip(string act, bool speaking)
+    private (string Clip, bool Fits) PickClip(string act, bool speaking)
     {
         string? Find(params string[] words)
         {
@@ -151,10 +158,10 @@ internal sealed class KitCharacterAnimator
         else if (act.Contains("danc")) byAction = Find("dance");
         else if (act.Contains("sit")) byAction = Find("sit");
 
-        return byAction
-            ?? (speaking ? Find("talk", "speak", "convers", "explain") : null)
-            ?? Find("idle", "stand", "breath")
-            ?? _clips[0];
+        if (byAction is not null) return (byAction, true);
+        var plain = act.Length == 0 || act == "none" || act.Contains("idle") || act.Contains("talk");
+        var general = (speaking ? Find("talk", "speak", "convers", "explain") : null) ?? Find("idle", "stand", "breath");
+        return (general ?? _clips[0], plain && general is not null);
     }
 
     private static T? FindFirst<T>(Node n) where T : Node
