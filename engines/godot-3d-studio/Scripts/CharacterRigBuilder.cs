@@ -1282,7 +1282,8 @@ internal static class CharacterRigBuilder
         JobCharacter spec,
         Color fallbackColor,
         Vector3 homePos,
-        float facingYawDeg)
+        float facingYawDeg,
+        float size = 1f)
     {
         var robeColor = SceneColorUtility.ParseHex(spec.RobeHex, fallbackColor);
         var role = (spec.Role ?? "ComicBobble").Trim();
@@ -1297,6 +1298,8 @@ internal static class CharacterRigBuilder
         // Giants (rakshasas) get a deeper skin tone so they read as a different, larger being.
         if (costume.Scale > 1.3f && !role.Equals("Divine", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(spec.SkinHex))
             skinTone = new Color(0.62f, 0.42f, 0.30f);
+        // A size chosen in the placement editor scales the whole figure, and with it reach, walks and framing.
+        if (size is > 0f and not 1f) costume = costume with { Scale = costume.Scale * size };
         var isWoman = costume.Saree || role.Equals("NobleWoman", StringComparison.OrdinalIgnoreCase);
         var headwear = LookDressing.ReadHeadwear(spec.Headwear);
         var roleCrown = role.Equals("KingCrown", StringComparison.OrdinalIgnoreCase) || role.Equals("Divine", StringComparison.OrdinalIgnoreCase);
