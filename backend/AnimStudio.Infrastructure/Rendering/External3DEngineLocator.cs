@@ -63,9 +63,12 @@ internal static class External3DEngineLocator
                 _cachedUnity = defUnity;
         }
         var exe = FirstExecutable(config?["Render:UnityPath"]) ?? defUnity;
-        var projectDir = ResolveEngineDirectory("unity-3d-studio", Path.Combine("Assets", "Scripts", "BatchRenderer.cs"), config?["Render:UnityProjectPath"]);
+        var projectDir = ResolveEngineDirectory(UnityEngineFolder, Path.Combine("Assets", "Scripts", "BatchRenderer.cs"), config?["Render:UnityProjectPath"]);
         return (exe, projectDir);
     }
+
+    /// <summary>Unity is kept as an experimental engine, apart from Godot, the main one; relative to <c>engines/</c>.</summary>
+    public static readonly string UnityEngineFolder = Path.Combine("experimental", "unity-3d-studio");
 
     public static string? ResolveEngineDirectory(string engineFolder, string sentinelRelativePath, string? configOverride)
     {
@@ -232,7 +235,7 @@ internal static class External3DEngineLocator
                 unityExe,
                 unityOk ? null : string.IsNullOrWhiteSpace(unityExe)
                     ? "Unity Editor is not installed on this computer (or set Render:UnityPath in appsettings)."
-                    : "The engines/unity-3d-studio folder was not found.",
+                    : "The engines/experimental/unity-3d-studio folder was not found.",
                 unityOk ? null : "winget install --exact --id Unity.UnityHub (sign in, install the Editor, then run scripts/setup-3d-engines.ps1)")
         ];
     }
