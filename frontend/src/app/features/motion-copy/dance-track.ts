@@ -9,7 +9,8 @@
  *
  * Also finds the song's beat grid so cuts, camera punches and the leg groove land on the beat.
  */
-import { BodyPose, MotionPoint, POSE, WorldPoint } from '../live-camera/motion';
+import { BodyPose, MotionPoint, WorldPoint } from '../live-camera/motion';
+import { leadPeople, trackPeople } from './person-tracker';
 
 const LANDMARKS = 33;
 /** Gaps in tracking shorter than this are bridged by interpolation; longer ones count as lost. */
@@ -150,16 +151,6 @@ export async function rewind(video: HTMLVideoElement): Promise<void> {
   await waitForSeek(video);
 }
 
-function hipX(body: BodyPose): number {
-  const l = body.points[POSE.leftHip];
-  const r = body.points[POSE.rightHip];
-  const ls = body.points[POSE.leftShoulder];
-  const rs = body.points[POSE.rightShoulder];
-  if (l && r) return (l.x + r.x) / 2;
-  if (ls && rs) return (ls.x + rs.x) / 2;
-  return 0.5;
-}
-
 function buildTrack(raw: readonly RawSample[], duration: number, maxPeople: number): DanceTrack {
   const n = raw.length;
   const times = new Float64Array(n);
@@ -174,30 +165,26 @@ function buildTrack(raw: readonly RawSample[], duration: number, maxPeople: numb
     });
   }
 
-  // Keep each dancer in the same slot: sort left-to-right, and when only one body is seen in a
-  // duo, give it to whichever slot it was closest to last time.
-  const lastX = [0.3, 0.7];
+  // Keep each dancer in the same slot for the whole video: the tracker gives every body a stable
+  // person id (through crossings, exits and camera cuts), and each slot follows one person, the
+  // slots going left to right by where those people usually stand.
+  const frames = raw.map((r) => ({ t: r.t, bodies: r.bodies.filter((b) => b.world && b.world.length >= LANDMARKS) }));
+  const tracking = trackPeople(frames);
+  const slotOf = new Map(leadPeople(tracking.people, slotCount).map((p, s) => [p.id, s]));
+
   for (let i = 0; i < n; i++) {
     times[i] = raw[i].t;
-    const bodies = raw[i].bodies.filter((b) => b.world && b.world.length >= LANDMARKS);
-    let assigned: (BodyPose | undefined)[];
-    if (slotCount === 1) {
-      assigned = [bodies[0]];
-    } else if (bodies.length >= 2) {
-      assigned = [...bodies].sort((a, b) => hipX(a) - hipX(b)).slice(0, 2);
-    } else if (bodies.length === 1) {
-      const x = hipX(bodies[0]);
-      assigned = Math.abs(x - lastX[0]) <= Math.abs(x - lastX[1]) ? [bodies[0], undefined] : [undefined, bodies[0]];
-    } else {
-      assigned = [];
-    }
+    const assigned: (BodyPose | undefined)[] = [];
+    frames[i].bodies.forEach((body, b) => {
+      const s = slotOf.get(tracking.ids[i][b]);
+      if (s !== undefined) assigned[s] = body;
+    });
 
     for (let s = 0; s < slotCount; s++) {
       const body = assigned[s];
       if (!body?.world) continue;
       const slot = slots[s];
       slot.present[i] = 1;
-      lastX[s] = hipX(body);
       for (let k = 0; k < LANDMARKS; k++) {
         const w = body.world[k];
         const p = body.points[k];
