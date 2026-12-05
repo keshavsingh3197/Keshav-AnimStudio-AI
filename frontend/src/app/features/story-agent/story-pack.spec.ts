@@ -1,6 +1,6 @@
 import {
   autoFixStoryPack, backgroundPrompts, buildPackPrompt, buildPackTemplate, characterPrompts, episodeFiles, memeCaption,
-  PackCharacter, PackLibrary, PackMeme, PackSettings, parseStoryPack, reviewStoryPack, StoryPack, STORY_PACK_KIND,
+  PackCharacter, PackLibrary, PackMeme, PackSettings, parseStoryPack, readSingleStory, readStoryFile, reviewStoryPack, StoryPack, STORY_PACK_KIND,
   STORY_PACK_MAX_EPISODES,
 } from './story-pack';
 import { STORY_FILE_MAX_BYTES } from './story-agent.utils';
@@ -433,5 +433,42 @@ describe('memeCaption', () => {
     expect(memeCaption('')).toBeNull();
     expect(memeCaption('___')).toBeNull();
     expect(memeCaption('!!!')).toBeNull();
+  });
+});
+
+describe('readSingleStory, the one story import', () => {
+  it('reads an exported story file as it is', () => {
+    const file = readSingleStory(JSON.stringify(episode()), 'ep.story.json');
+    expect(file.kind).toBe('animstudio-story');
+    expect(file.story.title).toBe('Ep');
+    expect(scriptOf(file).scenes).toHaveLength(2);
+  });
+
+  it('accepts a pasted reply with a code fence and chatter around it', () => {
+    const file = readSingleStory('Here it is:\n```json\n' + JSON.stringify(episode()) + '\n```');
+    expect(scriptOf(file).scenes).toHaveLength(2);
+  });
+
+  it('accepts a one-episode pack', () => {
+    expect(readSingleStory(JSON.stringify(pack())).kind).toBe('animstudio-story');
+  });
+
+  it('points a multi-episode pack at the Story Template page', () => {
+    expect(() => readSingleStory(JSON.stringify(pack({ episodes: [episode(), episode()] })), 'two.json'))
+      .toThrow(/"two\.json" holds 2 episodes\. Import it on the Story Template page/);
+  });
+
+  it('says why a story without scenes is not one', () => {
+    expect(() => readSingleStory(JSON.stringify(episode([])))).toThrow();
+  });
+
+  it('refuses a picked file that is too big before reading it', async () => {
+    const big = new File(['x'.repeat(STORY_FILE_MAX_BYTES + 1)], 'big.json');
+    await expect(readStoryFile(big)).rejects.toThrow(/too big/);
+  });
+
+  it('reads a picked file', async () => {
+    const file = await readStoryFile(new File([JSON.stringify(episode())], 'ep.json'));
+    expect(file.story.title).toBe('Ep');
   });
 });

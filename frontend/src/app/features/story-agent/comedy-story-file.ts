@@ -1,10 +1,11 @@
 import { StoryExportFile } from '../../core/models/story-agent.models';
-import { readStoryFile, STORY_FILE_MAX_BYTES } from './story-agent.utils';
+import { STORY_FILE_MAX_BYTES } from './story-agent.utils';
+import { readSingleStory } from './story-pack';
 
-export async function parseComedyStory(text: string, name = 'comedy.story.json'): Promise<StoryExportFile> {
-  const json = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-  if (!json) throw new Error('Paste the complete JSON response first.');
-  return readStoryFile(new File([json], name, { type: 'application/json' }));
+/** A pasted reply, read by the same parser as every other story import. */
+export async function parseComedyStory(text: string, name?: string): Promise<StoryExportFile> {
+  if (!text.trim()) throw new Error('Paste the complete JSON response first.');
+  return readSingleStory(text, name);
 }
 
 export async function readComedyStoryUpload(file: File): Promise<{ story: StoryExportFile; text: string }> {
