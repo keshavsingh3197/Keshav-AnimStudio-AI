@@ -435,10 +435,10 @@ public sealed class SystemController(
             ],
             QuickStarts =
             [
-                new() { Id = "qs-blank", Icon = "âœ¨", Label = "Blank Project", Tooltip = "Start a clean project on a 1080p canvas" },
-                new() { Id = "qs-script", Icon = "ðŸ“", Label = "From Script / SRT", Tooltip = "Generate timed scenes from a transcript or subtitle file" },
-                new() { Id = "qs-shorts", Icon = "âš¡", Label = "Auto Shorts Batch", Tooltip = "Cut vertical shorts from existing clips and hooks" },
-                new() { Id = "qs-bundle", Icon = "ðŸ“¦", Label = "Import ZIP Bundle", Tooltip = "Build an entire project from a single ZIP bundle" }
+                new() { Id = "qs-blank", Icon = "✨", Label = "Blank Project", Tooltip = "Start a clean project on a 1080p canvas" },
+                new() { Id = "qs-script", Icon = "📝", Label = "From Script / SRT", Tooltip = "Generate timed scenes from a transcript or subtitle file" },
+                new() { Id = "qs-shorts", Icon = "⚡", Label = "Auto Shorts Batch", Tooltip = "Cut vertical shorts from existing clips and hooks" },
+                new() { Id = "qs-bundle", Icon = "📦", Label = "Import ZIP Bundle", Tooltip = "Build an entire project from a single ZIP bundle" }
             ]
         };
 
