@@ -9,7 +9,7 @@ import { ApiService } from '../../core/services/api.service';
 import { KitItem, KitService } from '../../core/services/kit.service';
 import { ProjectStore } from '../../core/services/project-store';
 import {
-  RecastComposeResult, RecastDraft, RecastLine, RecastScene, RecastService, RecastSource, RecastVocabulary,
+  MAX_RECAST_SPEAKERS, RecastComposeResult, RecastDraft, RecastLine, RecastScene, RecastService, RecastSource, RecastVocabulary,
 } from '../../core/services/recast.service';
 import { effectLabel, toggleEffect } from './recast-effects';
 
@@ -220,7 +220,7 @@ export class RecastStudioComponent {
     const d = this.draft();
     if (!d) return;
     const keys = this.speakerKeys();
-    if (keys.length >= 8) return;
+    if (keys.length >= MAX_RECAST_SPEAKERS) return;
     let n = 1;
     while (keys.includes(`S${n}`)) n++;
     const key = `S${n}`;
@@ -243,6 +243,7 @@ export class RecastStudioComponent {
   }
 
   readonly effectLabel = effectLabel;
+  readonly maxSpeakers = MAX_RECAST_SPEAKERS;
 
   hasEffect(scene: RecastScene, effect: string): boolean {
     return scene.effects?.includes(effect) ?? false;

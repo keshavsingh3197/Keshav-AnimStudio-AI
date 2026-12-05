@@ -75,10 +75,19 @@ namespace AnimStudio.UnityStudio
                 rigs.Add(UnityCharacterRig.Build(root.transform, job.rightCharacter, rightColor, new Vector3(-spread, floorY, 0.18f), 22f, isActionDrama));
                 if (job.supportingCast != null)
                 {
-                    for (var i = 0; i < Mathf.Min(3, job.supportingCast.Count); i++)
+                    // Up to ten supporting characters (the script parser's limit): five across a back row, the rest
+                    // in a far row set in its gaps.
+                    var count = Mathf.Min(10, job.supportingCast.Count);
+                    var nearCount = Mathf.Min(5, count);
+                    var farCount = count - nearCount;
+                    var spacing = isVertical ? (nearCount > 3 ? 0.78f : 1.05f) : (nearCount > 3 ? 1.1f : 1.35f);
+                    for (var i = 0; i < count; i++)
                     {
-                        var sx = (i - 1) * (isVertical ? 1.05f : 1.35f);
-                        rigs.Add(UnityCharacterRig.Build(root.transform, job.supportingCast[i], Color.Lerp(leftColor, rightColor, 0.5f), new Vector3(sx, floorY, -0.95f), 0f, isActionDrama));
+                        var far = i >= nearCount;
+                        var k = far ? i - nearCount : i;
+                        var sx = far ? (k - (farCount - 1) / 2f) * spacing : (k - (nearCount - 1) / 2f) * spacing;
+                        var sz = far ? -2.15f : nearCount > 3 && i % 2 == 1 ? -1.55f : -0.95f;
+                        rigs.Add(UnityCharacterRig.Build(root.transform, job.supportingCast[i], Color.Lerp(leftColor, rightColor, 0.5f), new Vector3(sx, floorY, sz), 0f, isActionDrama));
                     }
                 }
             }
@@ -166,8 +175,12 @@ namespace AnimStudio.UnityStudio
                     {
                         var rig = rigs[i];
                         var visible = true;
+                        // With a big cast, a supporting character who isn't in this scene stays off set.
+                        if (i >= 2 && activeScene?.activeCharacters != null && activeScene.activeCharacters.Count > 0
+                            && !activeScene.activeCharacters.Exists(n => string.Equals(n, rig.Name, StringComparison.OrdinalIgnoreCase)))
+                            visible = false;
                         if (activeScene?.characterEntryAt != null && activeScene.characterEntryAt.TryGetValue(rig.Name, out var enterAt))
-                            visible = timeSec >= enterAt - 0.05;
+                            visible = visible && timeSec >= enterAt - 0.05;
                         var speaking = activeTurn != null && string.Equals(activeTurn.speakerName, rig.Name, StringComparison.OrdinalIgnoreCase);
                         rig.UpdatePose(timeSec, visible, speaking, mouth,
                             speaking ? activeTurn?.action : activeTurn?.listenerAction,

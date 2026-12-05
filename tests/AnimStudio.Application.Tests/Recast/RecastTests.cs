@@ -198,7 +198,7 @@ public sealed class RecastTests
         Assert.Equal("emotion-invalid", Assert.Throws<EditingException>(() => RecastComposer.Compose(With(Line("furious")))).Code);
         Assert.Equal("action-invalid", Assert.Throws<EditingException>(() => RecastComposer.Compose(With(Line(action: "dancing")))).Code);
         Assert.Equal("shot-invalid", Assert.Throws<EditingException>(() => RecastComposer.Compose(With(Line(shot: "dutch")))).Code);
-        Assert.Equal("speaker-invalid", Assert.Throws<EditingException>(() => RecastComposer.Compose(With(Line(speaker: "S9")))).Code);
+        Assert.Equal("speaker-invalid", Assert.Throws<EditingException>(() => RecastComposer.Compose(With(Line(speaker: "S13")))).Code);
         Assert.Equal("setting-invalid", Assert.Throws<EditingException>(() => RecastComposer.Compose(With(Line(), "Mars"))).Code);
     }
 
@@ -230,7 +230,7 @@ public sealed class RecastTests
             {"speakers":[{"key":"S1","label":"Customer]: x"},{"key":"S2","label":"Chaiwala"}],
              "lines":[{"i":0,"speaker":"S1","emotion":"confused","action":"pointing","shot":"closeUpSpeaker"},
                       {"i":1,"speaker":"S2","emotion":"furious","action":"dancing","shot":"auto"},
-                      {"i":2,"speaker":"S9","emotion":"surprised","action":"none"},
+                      {"i":2,"speaker":"S13","emotion":"surprised","action":"none"},
                       {"i":99,"speaker":"S2"}],
              "scenes":[{"startLine":0,"setting":"ChaiStall","time":"Evening"}]}
             ```

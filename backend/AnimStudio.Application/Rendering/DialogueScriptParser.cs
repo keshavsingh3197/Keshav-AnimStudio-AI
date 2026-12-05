@@ -67,7 +67,7 @@ public sealed record ProceduralMemeCue(
     double Seconds,
     double StartSeconds);
 
-/// <param name="SupportingCast">Up to three extra characters shown in the back row; they step forward when they speak.</param>
+/// <param name="SupportingCast">Up to <see cref="DialogueScriptParser.MaxSupportingCast"/> extra characters behind the main pair (two back rows when there are many); they step forward when they speak.</param>
 /// <param name="Scenes">The <c>[SCENE]</c> directions in script order (setting, time, image prompt).</param>
 /// <param name="MemeCues">Mid-video and climax reaction meme cues anchored to dialogue turns.</param>
 public sealed record ProceduralDialoguePlan(
@@ -394,7 +394,10 @@ public static partial class DialogueScriptParser
         return new ProceduralDialoguePlan(true, leftProfile, rightProfile, resultTurns, supporting, sceneDirectives, memeCues);
     }
 
-    public const int MaxSupportingCast = 5;
+    public const int MaxSupportingCast = 10;
+
+    /// <summary>Most <c>[CAST]</c> lines read: the main pair plus every supporting character.</summary>
+    public const int MaxCast = 2 + MaxSupportingCast;
     public const int MaxMemeCues = 4;
 
     /// <summary>A spoken line is kept whole up to this length (about 120 words); captions split it into readable chunks.</summary>
@@ -606,7 +609,7 @@ public static partial class DialogueScriptParser
             }
             if (speakerMatch.Success && SceneDirectives.IsCastTag(speakerMatch.Groups[1].Value))
             {
-                if (SceneDirectives.ParseCast(speakerMatch.Groups[2].Value) is { } member && cast.Count < 8)
+                if (SceneDirectives.ParseCast(speakerMatch.Groups[2].Value) is { } member && cast.Count < MaxCast)
                     cast.Add(member);
                 continue;
             }

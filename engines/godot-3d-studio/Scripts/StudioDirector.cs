@@ -133,15 +133,20 @@ public partial class StudioDirector : Node3D
 
             if (_job.SupportingCast is { Count: > 0 })
             {
-                // Up to five supporting characters (the script parser's limit), spread across a back row; with more
-                // than three, every other one stands a step further back so nobody fully hides a neighbour.
-                var count = Math.Min(5, _job.SupportingCast.Count);
-                var spacing = isVertical ? (count > 3 ? 0.78f : 1.05f) : (count > 3 ? 1.1f : 1.35f);
+                // Up to ten supporting characters (the script parser's limit). The first five spread across a back
+                // row (with more than three, every other one a step further back so nobody fully hides a neighbour);
+                // the rest form a far row set in the gaps of the first.
+                var count = Math.Min(10, _job.SupportingCast.Count);
+                var nearCount = Math.Min(5, count);
+                var farCount = count - nearCount;
+                var spacing = isVertical ? (nearCount > 3 ? 0.78f : 1.05f) : (nearCount > 3 ? 1.1f : 1.35f);
                 for (var i = 0; i < count; i++)
                 {
                     var sup = _job.SupportingCast[i];
-                    var sx = (i - (count - 1) / 2f) * spacing;
-                    var sz = count > 3 && i % 2 == 1 ? -1.55f : -0.95f;
+                    var far = i >= nearCount;
+                    var k = far ? i - nearCount : i;
+                    var sx = far ? (k - (farCount - 1) / 2f) * spacing : (k - (nearCount - 1) / 2f) * spacing;
+                    var sz = far ? -2.15f : nearCount > 3 && i % 2 == 1 ? -1.55f : -0.95f;
                     var rig = CharacterRigBuilder.Build(_sceneRoot!, sup, rightColor.Lerp(leftColor, 0.5f), new Vector3(sx, 0.13f, sz), sx >= 0 ? -10f : 10f);
                     _rigs.Add(rig);
                 }

@@ -169,8 +169,8 @@ internal static class ProceduralCharacterRenderer
     }
 
     /// <summary>
-    /// Up to three supporting characters stand further back (smaller, slightly hazed by depth). The one speaking
-    /// steps forward with an aura so viewers always see who talks.
+    /// Supporting characters stand further back (smaller, slightly hazed by depth), in two rows when there are many
+    /// (<see cref="CastLayout"/>). The one speaking steps forward with an aura so viewers always see who talks.
     /// </summary>
     private static void DrawSupportingCast(
         ProceduralSceneRasterizer canvas,
@@ -184,22 +184,20 @@ internal static class ProceduralCharacterRenderer
     {
         if (supporting.Count == 0) return;
         var w = canvas.Width;
-        float[] slots = supporting.Count switch
-        {
-            1 => [0.5f],
-            2 => isLandscape ? [0.42f, 0.58f] : [0.5f, 0.12f],
-            _ => isLandscape ? [0.5f, 0.38f, 0.62f] : [0.5f, 0.11f, 0.89f]
-        };
+        var slots = CastLayout.Slots(supporting.Count, isLandscape);
         var accent = ParseHexRgb(palette.SpeakerBHex, palette.SecondaryRgb);
-        for (var i = 0; i < supporting.Count && i < slots.Length; i++)
+        // Far row first, so the nearer row is painted over it.
+        foreach (var i in Enumerable.Range(0, slots.Count).OrderByDescending(i => slots[i].Row))
         {
             var member = supporting[i];
             var speaking = i == activeIndex;
-            var depthScale = scale * (speaking ? 0.74f : 0.6f) * (member.Role == CharacterVisualRole.ChildDevotee ? 0.85f : 1f);
-            var baseY = stageY - scale * (speaking ? 0.2f : 0.3f);
-            var x = w * slots[i];
+            var far = slots[i].Row > 0 && !speaking;
+            var depthScale = scale * (speaking ? 0.74f : far ? 0.5f : 0.6f) * (member.Role == CharacterVisualRole.ChildDevotee ? 0.85f : 1f);
+            var baseY = stageY - scale * (speaking ? 0.2f : far ? 0.38f : 0.3f);
+            var x = w * slots[i].X;
             DrawCharacterFigure(canvas, x, baseY, depthScale, facingRight: x < w * 0.5f || (x == w * 0.5f && i % 2 == 0), timeSeconds,
-                member.Name, member.Role, speaking, accent, seedOffset: 3.1 + i * 1.3, robeHex: member.RobeHex, depthDim: speaking ? 0f : 0.28f);
+                member.Name, member.Role, speaking, accent, seedOffset: 3.1 + i * 1.3, robeHex: member.RobeHex,
+                depthDim: speaking ? 0f : far ? 0.4f : 0.28f);
         }
     }
 

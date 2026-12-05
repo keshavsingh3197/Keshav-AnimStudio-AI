@@ -314,14 +314,19 @@ async function run(): Promise<void> {
             : job.supportingCast.length === 3 ? [0, -0.68, 0.68]
             : [-0.36, 0.36, -0.96, 0.96, 0]);
         const supZ = setting === 'BarberShop' ? (isPortrait ? -1.62 : -1.48) : -0.86;
+        // A big cast (more than 5 extras) gets a second, further row set in the gaps of the first.
+        const farRowX = [-0.66, 0.66, 0, -1.26, 1.26];
         nextSupporting = job.supportingCast.slice(0, 16).map((sup, i) => {
+          const farRow = i >= 5 && setting !== 'BarberShop';
           // Slot table covers the first few extras; spread any further cast alternately left/right
           // (an undefined slot used to leave x = NaN forever, hiding the character and breaking the camera).
-          const slotX = supSlots[i] ?? ((i % 2 === 0 ? -1 : 1) * (0.6 + 0.42 * Math.floor(i / 2)));
+          const slotX = farRow
+            ? (farRowX[i - 5] ?? ((i % 2 === 0 ? -1 : 1) * (0.9 + 0.42 * Math.floor((i - 5) / 2))))
+            : (supSlots[i] ?? ((i % 2 === 0 ? -1 : 1) * (0.6 + 0.42 * Math.floor(i / 2))));
           const rig = createCharacterRig(sup, job.palette.secondaryHex, setting, slotX <= 0 ? 1 : -1, 3.1 + i * 1.4);
-          const rowBack = i >= 3 ? -0.34 : 0;
-          rig.root.position.set(slotX, stageY + (setting === 'BarberShop' ? 0.36 : 0.05), supZ + rowBack);
-          rig.root.scale.setScalar(i >= 3 ? 0.72 : 0.76);
+          const rowBack = farRow ? -0.82 : i >= 3 ? -0.34 : 0;
+          rig.root.position.set(slotX, stageY + (setting === 'BarberShop' ? 0.36 : farRow ? 0.09 : 0.05), supZ + rowBack);
+          rig.root.scale.setScalar(farRow ? 0.66 : i >= 3 ? 0.72 : 0.76);
           nextScene.add(rig.root);
           return rig;
         });
@@ -950,11 +955,29 @@ async function run(): Promise<void> {
             tx = vIdx === 0 ? -spreadX : spreadX;
             tz = 0.16;
             troty = vIdx === 0 ? 0.42 : -0.42;
-          } else {
+          } else if (nVis === 3) {
             const slots3 = [-spreadX * 1.15, 0.04, spreadX * 1.15];
-            tx = slots3[vIdx] ?? ((vIdx - 1) * 0.65);
+            tx = slots3[vIdx];
             tz = vIdx === 1 ? -0.18 : 0.16;
             troty = tx < -0.1 ? 0.44 : tx > 0.1 ? -0.44 : 0.08;
+          } else {
+            // Four or more in one scene: up to five across the front in a shallow arc, the rest a row behind in the
+            // gaps, so nobody stands off frame or hidden behind someone else.
+            const front = Math.min(nVis, 5);
+            const width = spreadX * (isPortrait ? 1.3 : 1.5);
+            if (vIdx < front) {
+              const u = front === 1 ? 0.5 : vIdx / (front - 1);
+              tx = -width + 2 * width * u;
+              tz = 0.16 - 0.22 * Math.abs(u - 0.5) * 2;
+            } else {
+              const back = nVis - front;
+              const k = vIdx - front;
+              const step = (2 * width) / Math.max(1, front - 1);
+              const span = Math.max(0, back - 1) * step;
+              tx = -span / 2 + k * step;
+              tz = -0.62;
+            }
+            troty = tx < -0.1 ? 0.38 : tx > 0.1 ? -0.38 : 0.06;
           }
 
           const appearAge = Math.max(0, t - entryAt);

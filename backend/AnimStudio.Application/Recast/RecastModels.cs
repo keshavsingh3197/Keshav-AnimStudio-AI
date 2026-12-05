@@ -3,7 +3,7 @@ using AnimStudio.Application.Rendering;
 
 namespace AnimStudio.Application.Recast;
 
-/// <summary>One voice found in the source video. <see cref="Key"/> is always <c>S1</c>..<c>S8</c>.</summary>
+/// <summary>One voice found in the source video. <see cref="Key"/> is always <c>S1</c>..<c>S12</c> (<see cref="RecastVocabulary.MaxSpeakers"/>).</summary>
 public sealed record RecastSpeaker(string Key, string Label, int LineCount, int WordCount, string? Sample);
 
 /// <summary>
@@ -137,7 +137,8 @@ public static class RecastVocabulary
     public static readonly IReadOnlyList<string> Times = Enum.GetNames<SceneTimeOfDay>();
     public static IReadOnlyList<string> Roles => KitCatalog.Roles;
 
-    public const int MaxSpeakers = 8;
+    /// <summary>Voices a recast keeps apart: one per character the 3D stage can show.</summary>
+    public const int MaxSpeakers = DialogueScriptParser.MaxCast;
 
     public static string? Emotion(string? value) => Pick(Emotions, value);
     public static string? Action(string? value) => Pick(Actions, value);
