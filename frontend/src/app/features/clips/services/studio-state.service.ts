@@ -3,7 +3,7 @@ import { Observable, catchError, concatMap, finalize, forkJoin, from, map, merge
 
 import {
   AutoShortsPreview, AutoShortsResult,
-  AutoShortsBody, Clip, ClipAudioBody, ClipFit, ClipOrder, ClipSlotBody, ClipStudio, ExportQuality, ImageCameraMotion, ImageLook, RenderJob, ExportTimelineFormat,
+  AutoShortsBody, Clip, ClipAudioBody, ClipFit, ClipMergeBody, ClipOrder, ClipSlotBody, ClipStudio, ExportQuality, ImageCameraMotion, ImageLook, RenderJob, ExportTimelineFormat,
   SHORTS_MAX_SECONDS, TRANSITIONS, OverlayMotion, WatermarkBody, WatermarkKind, WatermarkPosition,
   aspectRatioLabel, isTerminal, videoFormat, OutroBody,
   TimelineItem, TimelineItemType, TrackControlState, TimelineItemTransform, TimelineItemTextStyle,
@@ -114,6 +114,15 @@ type InspectorTab = 'clip' | 'color' | 'audio' | 'text' | 'layout' | 'effects' |
 type DraftData = Partial<ReturnType<StudioStateService['buildDraftData']>> & {
   v1AudioMode?: string;
   videoDuckLevel?: number;
+};
+
+/** Output size of each export resolution the Export dialog offers. */
+const EXPORT_SIZES: Record<'1080p' | '720p' | '4k' | 'short_9_16' | 'square_1_1', { width: number; height: number }> = {
+  '4k': { width: 3840, height: 2160 },
+  '1080p': { width: 1920, height: 1080 },
+  '720p': { width: 1280, height: 720 },
+  short_9_16: { width: 1080, height: 1920 },
+  square_1_1: { width: 1080, height: 1080 },
 };
 
 @Injectable()
@@ -9955,122 +9964,65 @@ export class StudioStateService implements OnDestroy {
   }
 
   build(): void {
-    const projectId = this.loadedProjectId;
-    const editId = this.loadedEditId;
-    if (!this.ownsCurrentProject(projectId) || this.blockedReason() !== null) return;
-
-    const includedClips = this.included().map((r) => r.clip.id);
     if (!this.hasCutContent()) {
       this.status.notify(['Add a clip, picture, title or music to the timeline first.']);
       return;
     }
-
-    this.saveDraft();
-    this.running.set(true);
-
-    const wm: WatermarkBody = this.effectiveWatermark();
-
-    let outW: number | undefined = undefined;
-    let outH: number | undefined = undefined;
     const res = this.exportResolution();
-    if (res === '4k') { outW = 3840; outH = 2160; }
-    else if (res === '720p') { outW = 1280; outH = 720; }
-    else if (res === 'short_9_16') { outW = 1080; outH = 1920; }
-    else if (res === 'square_1_1') { outW = 1080; outH = 1080; }
-    else if (res === '1080p') { outW = 1920; outH = 1080; }
-
-    const framing = this.exportFraming(
-      res === 'short_9_16' && this.fit() === 'Contain' ? 'BlurredBackdrop' : this.fit());
-    const fitMode = framing.fit;
-
-    const override = this.exportOverrideTransitions();
-    const globalTrans = override ? this.transition() : 'None';
-    const globalSecs = override && globalTrans !== 'None' ? this.transitionSeconds() : 0;
-
-    this.status.run(
-      this.api.mergeClips(projectId, {
-        exportName: this.exportName() || this.defaultExportName(),
-        topicId: this.exportTopicId(),
-        saveToDrive: this.exportSaveToDrive(),
-        driveChannelId: this.exportSaveToDrive() ? this.exportDriveChannelId() : null,
-        driveFolderName: this.exportSaveToDrive() ? this.exportDriveFolderName() : null,
-        assetIds: includedClips,
-        fit: fitMode,
-        backgroundColor: framing.backgroundColor,
-        outputWidth: outW,
-        outputHeight: outH,
-        quality: this.exportQuality(),
-        transition: globalTrans,
-        transitionSeconds: globalSecs,
-        junctions: this.junctionsList().map((j, k) => {
-          const sched = this.clipSchedule();
-          const tr = override && !j.slotted ? this.transition() : j.transition;
-          const trSec = override && !j.slotted
-            ? (this.transition() === 'None' ? 0 : this.transitionSeconds())
-            : (j.transition === 'None' ? 0 : j.seconds);
-          return {
-            transition: tr,
-            transitionSeconds: trSec,
-            tailOutSeconds: sched[k]?.tailOutSeconds ?? 0,
-            leadInSeconds: sched[k + 1]?.leadInSeconds ?? 0,
-            freezeTail: sched[k]?.freezeTail ?? false,
-            freezeHead: sched[k + 1]?.freezeHead ?? false,
-          };
-        }),
-        muteClipAudio: this.trackV1Muted(),
-        backgroundMusicAssetId: this.musicAssetId() || null,
-        backgroundMusicVolume: Math.max(0, Math.min(2.0, Number(this.musicVolume()) || 0)),
-        musicTracks: this.musicTracksPayload(),
-        timelineItems: this.timelineItemsPayload(),
-        clipAudio: this.clipAudioPayload(),
-        musicDuckWindows: this.musicDuckWindowsPayload(),
-        watermark: this.exportIncludeWatermark() ? wm : { ...wm, kind: 'None' as const },
-        includeOutro: this.exportIncludeOutro(),
-        outroHoldSeconds: this.outroHoldSeconds(),
-        youTubeLoudness: this.exportYouTubeLoudness(),
-        slots: this.slotsPayload(),
-      }),
-      (job: RenderJob) => {
-        this.job.set(job);
-        this.running.set(true);
-        this.startExportTimer();
-        this.startPolling(job.jobId);
-        this.trackExport(job);
-        if (this.exportSaveToDrive() || this.exportTopicId()) this.activity.resumeServerWork();
-        this.recordExportOnEdit(projectId, editId, job);
-        this.openExportProgress();
-        this.status.notify(['Export started successfully.']);
-      }
-    );
+    const size = EXPORT_SIZES[res];
+    this.queueExport({
+      assetIds: this.included().map((r) => r.clip.id),
+      framing: this.exportFraming(res === 'short_9_16' && this.fit() === 'Contain' ? 'BlurredBackdrop' : this.fit()),
+      width: size.width,
+      height: size.height,
+      slots: this.slotsPayload(),
+      started: 'Export started successfully.',
+    });
   }
 
+  /** A 9:16 Short of the cut, or of just the clips given (a hand-picked list is another cut, so it has no slots). */
   buildShort(clipIds?: string[]): void {
-    const projectId = this.loadedProjectId;
-    const editId = this.loadedEditId;
-    if (!this.ownsCurrentProject(projectId) || this.blockedReason() !== null) return;
-
-    const ids = clipIds && clipIds.length > 0
-      ? clipIds
-      : this.included().map((r) => r.clip.id);
-
+    const picked = !!clipIds && clipIds.length > 0;
+    const ids = picked ? clipIds : this.included().map((r) => r.clip.id);
     if (ids.length === 0 && !this.hasCutContent()) {
       this.status.notify(['Add a clip, picture, title or music to the timeline first.']);
       return;
     }
+    const fit = this.fit();
+    this.queueExport({
+      assetIds: ids,
+      framing: this.exportFraming(fit === 'BlurredBackdrop' ? 'BlurredBackdrop' : (fit === 'Contain' ? 'Contain' : 'Cover')),
+      width: 1080,
+      height: 1920,
+      slots: picked ? null : this.slotsPayload(),
+      started: 'Started building vertical Short (9:16) video!',
+    });
+  }
+
+  /**
+   * The one export of the cut: the Export dialog and the Short button differ only in the clips, size and framing
+   * passed here. Everything else (transitions, music, captions, watermark, outro, Drive) comes from the dialog.
+   */
+  private queueExport(cut: {
+    assetIds: string[];
+    framing: { fit: ClipFit; backgroundColor: string | null };
+    width: number;
+    height: number;
+    slots: ClipMergeBody['slots'];
+    started: string;
+  }): void {
+    const projectId = this.loadedProjectId;
+    const editId = this.loadedEditId;
+    if (!this.ownsCurrentProject(projectId) || this.blockedReason() !== null) return;
 
     this.saveDraft();
     this.running.set(true);
 
-    const framing = this.exportFraming(this.fit() === 'BlurredBackdrop'
-      ? 'BlurredBackdrop'
-      : (this.fit() === 'Contain' ? 'Contain' : 'Cover'));
-    const fitMode: ClipFit = framing.fit;
-
     const wm: WatermarkBody = this.effectiveWatermark();
-
     const override = this.exportOverrideTransitions();
     const globalTrans = override ? this.transition() : 'None';
     const globalSecs = override && globalTrans !== 'None' ? this.transitionSeconds() : 0;
+    const sched = this.clipSchedule();
 
     this.status.run(
       this.api.mergeClips(projectId, {
@@ -10079,16 +10031,15 @@ export class StudioStateService implements OnDestroy {
         saveToDrive: this.exportSaveToDrive(),
         driveChannelId: this.exportSaveToDrive() ? this.exportDriveChannelId() : null,
         driveFolderName: this.exportSaveToDrive() ? this.exportDriveFolderName() : null,
-        assetIds: ids,
-        fit: fitMode,
-        backgroundColor: framing.backgroundColor,
-        outputWidth: 1080,
-        outputHeight: 1920,
+        assetIds: cut.assetIds,
+        fit: cut.framing.fit,
+        backgroundColor: cut.framing.backgroundColor,
+        outputWidth: cut.width,
+        outputHeight: cut.height,
         quality: this.exportQuality(),
         transition: globalTrans,
         transitionSeconds: globalSecs,
         junctions: this.junctionsList().map((j, k) => {
-          const sched = this.clipSchedule();
           const tr = override && !j.slotted ? this.transition() : j.transition;
           const trSec = override && !j.slotted
             ? (this.transition() === 'None' ? 0 : this.transitionSeconds())
@@ -10113,8 +10064,7 @@ export class StudioStateService implements OnDestroy {
         includeOutro: this.exportIncludeOutro(),
         outroHoldSeconds: this.outroHoldSeconds(),
         youTubeLoudness: this.exportYouTubeLoudness(),
-        // The slots are positions in the cut; a hand-picked list of clips is another cut.
-        slots: clipIds && clipIds.length > 0 ? null : this.slotsPayload(),
+        slots: cut.slots,
       }),
       (job: RenderJob) => {
         this.job.set(job);
@@ -10125,7 +10075,7 @@ export class StudioStateService implements OnDestroy {
         if (this.exportSaveToDrive() || this.exportTopicId()) this.activity.resumeServerWork();
         this.recordExportOnEdit(projectId, editId, job);
         this.openExportProgress();
-        this.status.notify(['Started building vertical Short (9:16) video!']);
+        this.status.notify([cut.started]);
       }
     );
   }
