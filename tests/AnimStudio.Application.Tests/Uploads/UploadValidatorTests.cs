@@ -123,6 +123,15 @@ public class UploadValidatorTests
         Assert.True(result.IsValid);
     }
 
+    [Theory]
+    [InlineData(@"C:\fakepath\whoosh_fast.mp3")]
+    [InlineData("/home/me/whoosh_fast.mp3")]
+    [InlineData(@"folder/sub\whoosh_fast.mp3")]
+    public void A_display_name_drops_the_folders_whichever_separator_they_use(string fileName)
+    {
+        Assert.Equal("whoosh_fast.mp3", UploadValidator.SanitizeDisplayName(fileName));
+    }
+
     [Fact]
     public async Task Still_rejects_an_unknown_extension()
     {

@@ -83,11 +83,13 @@ public sealed class LiveStreamArgumentsTests : IDisposable
             Assert.Contains("codec_name=aac", Probe(segment, "-select_streams a:0 -show_entries stream=codec_name"));
         }
 
+        // The run written out in order: every segment once per pass, for each of the two passes.
         var segments = Enumerable.Range(0, 3).Select(LiveStreamArguments.SegmentFile).ToList();
+        int[] program = [.. Enumerable.Range(0, settings.Loops).SelectMany(_ => Enumerable.Range(0, segments.Count))];
         await File.WriteAllTextAsync(Path.Combine(_root, LiveStreamArguments.PlaylistFile),
-            LiveStreamArguments.PlaylistContent(segments, startItem: 0, remainingFullLoops: settings.Loops - 1), Ct);
+            LiveStreamArguments.PlaylistContent(segments, program, start: 0), Ct);
 
-        await ShouldSucceed(LiveStreamArguments.Push(loopForever: false, Output));
+        await ShouldSucceed(LiveStreamArguments.Push(Output));
 
         // Two passes of 1.5 + 1.0 + 1.5 s, sent as FLV with both tracks.
         Assert.Contains("codec_name=h264", Probe(Output, "-select_streams v:0 -show_entries stream=codec_name"));
@@ -123,9 +125,9 @@ public sealed class LiveStreamArgumentsTests : IDisposable
         // Dropped during item 1 of the only pass: items 1 and 2 remain.
         var segments = Enumerable.Range(0, 3).Select(LiveStreamArguments.SegmentFile).ToList();
         await File.WriteAllTextAsync(Path.Combine(_root, LiveStreamArguments.PlaylistFile),
-            LiveStreamArguments.PlaylistContent(segments, startItem: 1, remainingFullLoops: 0), Ct);
+            LiveStreamArguments.PlaylistContent(segments, [0, 1, 2], start: 1), Ct);
 
-        await ShouldSucceed(LiveStreamArguments.Push(loopForever: false, Output));
+        await ShouldSucceed(LiveStreamArguments.Push(Output));
         Assert.InRange(Duration(Output), 1.6, 2.6);
     }
 }
