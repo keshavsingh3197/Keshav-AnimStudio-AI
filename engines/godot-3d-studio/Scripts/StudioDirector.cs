@@ -125,9 +125,11 @@ public partial class StudioDirector : Node3D
         if (_job.HasCharacters && _job.LeftCharacter is not null && _job.RightCharacter is not null)
         {
             var isVertical = _job.Height > _job.Width;
-            var spreadX = isVertical ? 0.92f : 1.50f;
-            var left = CharacterRigBuilder.Build(_sceneRoot!, _job.LeftCharacter, leftColor, new Vector3(-spreadX, 0.13f, 0.18f), 20f);
-            var right = CharacterRigBuilder.Build(_sceneRoot!, _job.RightCharacter, rightColor, new Vector3(spreadX, 0.13f, 0.18f), -20f);
+            // The spots chosen in the placement editor, or the usual pair positions without one.
+            var (leftPos, leftSize) = StagePlacement.Resolve(_job.StageLayout?.Left, isLeft: true, isVertical);
+            var (rightPos, rightSize) = StagePlacement.Resolve(_job.StageLayout?.Right, isLeft: false, isVertical);
+            var left = CharacterRigBuilder.Build(_sceneRoot!, _job.LeftCharacter, leftColor, leftPos, 20f, leftSize);
+            var right = CharacterRigBuilder.Build(_sceneRoot!, _job.RightCharacter, rightColor, rightPos, -20f, rightSize);
             _rigs.Add(left);
             _rigs.Add(right);
 
