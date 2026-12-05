@@ -199,7 +199,8 @@ internal static class ProceduralRenderJobWriter
             capeHex = traits.CapeHex,
             sashHex = traits.SashHex,
             carry = traits.Carry,
-            scar = traits.Scar ? true : (bool?)null
+            scar = traits.Scar ? true : (bool?)null,
+            armour = traits.Armour ? true : (bool?)null
         };
     }
 

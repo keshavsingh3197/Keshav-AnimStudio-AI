@@ -54,4 +54,43 @@ public sealed class CastLookTraitsTests
         Assert.Same(CastLookTraits.None, SceneDirectives.ReadLookTraits("  "));
         Assert.Same(CastLookTraits.None, SceneDirectives.ReadLookTraits(null));
     }
+
+    [Fact]
+    public void Armour_is_read_from_the_look()
+    {
+        Assert.True(SceneDirectives.ReadLookTraits("black armour with gold crown").Armour);
+        Assert.True(SceneDirectives.ReadLookTraits("कवच, तलवार").Armour);
+        Assert.False(SceneDirectives.ReadLookTraits("soot-dark kurta").Armour);
+    }
+
+    [Fact]
+    public void Two_leads_in_the_same_colour_are_pulled_apart_and_different_colours_are_left_alone()
+    {
+        var lighter = SceneDirectives.SeparateColour("#3A3A44", "#3A3A44");
+        Assert.NotEqual("#3A3A44", lighter);
+        Assert.True(Distance("#3A3A44", lighter!) >= SceneDirectives.SameColourDistance);
+        var deeper = SceneDirectives.SeparateColour("#F2F2F2", "#EEEEEE");
+        Assert.True(Distance("#F2F2F2", deeper!) >= SceneDirectives.SameColourDistance);
+        Assert.Equal("#2F5FC9", SceneDirectives.SeparateColour("#A3243A", "#2F5FC9"));
+        Assert.Equal("#2F5FC9", SceneDirectives.SeparateColour(null, "#2F5FC9"));
+        Assert.Null(SceneDirectives.SeparateColour("#2F5FC9", null));
+    }
+
+    [Fact]
+    public void The_parser_keeps_a_hero_and_a_king_both_in_black_apart()
+    {
+        const string script = "[CAST]: Kalsen | king | black armour, gold crown\n[CAST]: Rudra | warrior | dark kurta, hammer\n"
+            + "[Kalsen]: (angry) Sab mera hai.\n[Rudra]: (calm) Kabhi nahi.";
+        var plan = DialogueScriptParser.ParsePlan("Gaon", script, null, 12, true);
+        var left = plan.LeftCharacter!.RobeHex!;
+        var right = plan.RightCharacter!.RobeHex!;
+        Assert.True(Distance(left, right) >= SceneDirectives.SameColourDistance, $"{left} vs {right}");
+    }
+
+    private static double Distance(string a, string b)
+    {
+        int C(string h, int i) => Convert.ToInt32(h.Substring(i, 2), 16);
+        double dr = C(a, 1) - C(b, 1), dg = C(a, 3) - C(b, 3), db = C(a, 5) - C(b, 5);
+        return Math.Sqrt(dr * dr + dg * dg + db * db);
+    }
 }

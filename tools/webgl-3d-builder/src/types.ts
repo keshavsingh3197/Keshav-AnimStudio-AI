@@ -239,6 +239,8 @@ export interface CharacterProfileJson {
   carry?: string | null;
   /** From the look: a scar on the cheek. */
   scar?: boolean | null;
+  /** From the look: armour, drawn as a breastplate and shoulder guards over the robe. */
+  armour?: boolean | null;
 }
 
 export interface SpotPlacementJson {
