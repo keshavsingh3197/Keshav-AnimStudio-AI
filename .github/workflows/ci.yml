@@ -21,7 +21,7 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     env:
       # The private KeshavSingh.* packages are owned by this repo's owner, so the job's own
       # token can read them; a PACKAGES_READ_TOKEN secret takes precedence when one is set.
@@ -38,25 +38,61 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      # The render integration tests skip without ffmpeg and a font; install both so they run.
-      - name: Install ffmpeg and fonts
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
-
       # No sibling package checkouts exist here, so restore the published KeshavSingh.* packages.
       - name: Restore
-        run: dotnet restore AnimStudio.slnx -p:UseLocalProjectReferences=false
+        run: dotnet restore tests/AnimStudio.Application.Tests/AnimStudio.Application.Tests.csproj -p:UseLocalProjectReferences=false
 
       - name: Build
-        run: dotnet build AnimStudio.slnx --no-restore -c Release -p:UseLocalProjectReferences=false
+        run: dotnet build tests/AnimStudio.Application.Tests/AnimStudio.Application.Tests.csproj --no-restore -c Release -p:UseLocalProjectReferences=false
 
+      # The fast unit suite only; the render tests run in their own job alongside this one.
       - name: Test
-        run: dotnet test AnimStudio.slnx --no-build -c Release -p:UseLocalProjectReferences=false --logger "trx" --results-directory TestResults
+        run: dotnet test tests/AnimStudio.Application.Tests/AnimStudio.Application.Tests.csproj --no-build -c Release -p:UseLocalProjectReferences=false --logger "trx" --results-directory TestResults
 
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: backend-test-results
+          path: TestResults
+          retention-days: 7
+
+  integration:
+    name: Backend integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # The render integration tests skip without ffmpeg and a font; install both so they run.
+      - name: Install ffmpeg and fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core && ffmpeg -hide_banner -version | head -n 1
+
+      - name: Restore
+        run: dotnet restore tests/AnimStudio.Integration.Tests/AnimStudio.Integration.Tests.csproj -p:UseLocalProjectReferences=false
+
+      - name: Build
+        run: dotnet build tests/AnimStudio.Integration.Tests/AnimStudio.Integration.Tests.csproj --no-restore -c Release -p:UseLocalProjectReferences=false
+
+      - name: Test
+        run: dotnet test tests/AnimStudio.Integration.Tests/AnimStudio.Integration.Tests.csproj --no-build -c Release -p:UseLocalProjectReferences=false --logger "trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-results
           path: TestResults
           retention-days: 7
 
