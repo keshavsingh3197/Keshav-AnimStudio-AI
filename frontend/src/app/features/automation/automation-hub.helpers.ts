@@ -197,6 +197,10 @@ export interface PostReadiness {
   summary: string;
 }
 
+/** More hashtags than this and YouTube ignores them all and may treat the video as spam. */
+export const MAX_HASHTAGS = 15;
+const SPAM_BAIT = /(sub4sub|sub 4 sub|sub for sub|subscribe back|watch4watch|buy views|free views|bit\.ly\/|tinyurl\.com\/)/i;
+
 /** The readiness checklist for a post. categoryLabel is the YouTube category's name; hasThumbnail whether one is set. */
 export function postReadiness(post: AutomationPost, categoryLabel: string, hasThumbnail: boolean): PostReadiness {
   const titleOk = !!post.title?.trim() && post.title.trim().length <= 100;
@@ -208,6 +212,9 @@ export function postReadiness(post: AutomationPost, categoryLabel: string, hasTh
   const schedOk = !!post.scheduledAtUtc;
   const videoOk = !!(post.attachedRenderJobId || post.attachedHandoffId);
   const thumbOk = hasThumbnail;
+  const hashtags = (post.description?.match(/#[^\s#]+/g) ?? []).length;
+  const hashtagsOk = hashtags <= MAX_HASHTAGS;
+  const spamOk = !SPAM_BAIT.test(`${post.title ?? ''} ${post.description ?? ''}`);
 
   const items = [
     { label: 'Title', ok: titleOk, hint: titleOk ? 'Title within 100 chars' : 'Title required (<= 100 chars)' },
@@ -218,6 +225,14 @@ export function postReadiness(post: AutomationPost, categoryLabel: string, hasTh
     { label: 'Schedule', ok: schedOk, hint: schedOk ? formatLocalSchedule(post.scheduledAtUtc) : 'Pick scheduled upload time' },
     { label: 'Video', ok: videoOk, hint: videoOk ? (post.attachedVideoSourceLabel || 'Video attached') : 'Generate or attach video' },
     { label: 'Thumbnail', ok: thumbOk, hint: thumbOk ? (post.thumbnailSource || 'Thumbnail set') : 'Upload or AI-generate a thumbnail' },
+    {
+      label: 'Hashtags', ok: hashtagsOk,
+      hint: hashtagsOk ? `${hashtags} of at most ${MAX_HASHTAGS}` : `${hashtags} hashtags: keep 3–8, more than ${MAX_HASHTAGS} is treated as spam`,
+    },
+    {
+      label: 'No spam bait', ok: spamOk,
+      hint: spamOk ? 'No sub-for-sub, view-buying or link-shortener text' : 'Remove sub-for-sub, view-buying or bit.ly/tinyurl links',
+    },
   ];
   const readyCount = items.filter((i) => i.ok).length;
   const missing = items.filter((i) => !i.ok).map((i) => i.label);
