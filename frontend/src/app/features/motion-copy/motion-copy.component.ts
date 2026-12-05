@@ -17,6 +17,7 @@ import { BeatGrid, DanceAnalysis, DanceTrack, beatAt, castTrack, detectBeats, re
 import { CastPerson, NO_ROLE, castCandidates, defaultCast, resolveCast } from './motion-copy-cast';
 import { BackgroundMode, Figure, prepareFigure } from './figure-prep';
 import { checkFetchedVideo, checkVideoLink, MAX_LINK_LENGTH } from './motion-copy-link';
+import { NO_SLOT, VoiceLine, defaultVoiceCast, lineAt, mouthAt, parseSubtitles } from './motion-copy-voice';
 import type {
   CameraAngleMode,
   CharacterRole3D,
@@ -254,6 +255,32 @@ interface MotionCopyExportResponse {
                 <input type="checkbox" [ngModel]="muteSourceAudio()" (ngModelChange)="muteSourceAudio.set($event)" [disabled]="busy()" />
                 Mute driving video audio (keep SFX only / avoid song copyright)
               </label>
+              <label class="mc-field" style="margin-top:8px;">
+                <span>🗣 Subtitles (.srt or .vtt, optional): characters speak their lines on time</span>
+                <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" (change)="pickSubtitles($event)" [disabled]="busy()" />
+              </label>
+              @if (voiceError()) {
+                <span style="color:#f87171;">{{ voiceError() }}</span>
+              }
+              @if (voiceSpeakers().length) {
+                <div class="mc-field" style="border:1px solid rgba(108,140,255,0.45); border-radius:10px; padding:10px;">
+                  <span>{{ voiceLines().length }} lines from {{ voiceSpeakers().length }} speakers. Who says each speaker's lines?</span>
+                  @for (s of voiceSpeakers(); track s) {
+                    <label class="mc-field" style="margin:6px 0 0;">
+                      <span>{{ s || 'Unnamed lines' }}</span>
+                      <select [ngModel]="voiceCast()[s] ?? noSlot" (ngModelChange)="setVoicePick(s, +$event)" [disabled]="busy()">
+                        <option [ngValue]="0">Character A (left)</option>
+                        <option [ngValue]="1">Character B (right)</option>
+                        <option [ngValue]="noSlot">Nobody on stage</option>
+                      </select>
+                    </label>
+                  }
+                  <button type="button" class="mc-btn" style="margin-top:8px;" (click)="clearSubtitles()" [disabled]="busy()">Remove subtitles</button>
+                </div>
+              }
+              @if (nowSpeaking()) {
+                <span style="opacity:0.8; font-size:0.85rem;">Now speaking: {{ nowSpeaking() }}</span>
+              }
             </div>
           } @else if (mode() === 'real') {
             <label class="mc-field">
@@ -455,6 +482,14 @@ export class MotionCopyComponent {
   readonly castPeople = signal<CastPerson[]>([]);
   readonly castPicks = signal<Record<number, string>>({});
   readonly castError = signal<string | null>(null);
+  /** Subtitle lines that drive the characters' mouths; empty when none were given. */
+  readonly voiceLines = signal<VoiceLine[]>([]);
+  readonly voiceSpeakers = signal<string[]>([]);
+  /** Speaker name → character slot (0 = A, 1 = B) or NO_SLOT. */
+  readonly voiceCast = signal<Record<string, number>>({});
+  readonly voiceError = signal<string | null>(null);
+  readonly nowSpeaking = signal<string | null>(null);
+  readonly noSlot = NO_SLOT;
   private castDecision: ((cast: { personIds: number[]; roles: string[] } | null) => void) | null = null;
   readonly sourceLink = signal('');
   readonly rightsConfirmed = signal(false);
@@ -702,6 +737,38 @@ export class MotionCopyComponent {
     this.finishCasting(null);
   }
 
+  async pickSubtitles(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      this.voiceError.set('That subtitle file is too large.');
+      return;
+    }
+    const parsed = parseSubtitles(await file.text());
+    if (!parsed.ok) {
+      this.voiceError.set(parsed.message);
+      return;
+    }
+    this.voiceError.set(null);
+    this.voiceLines.set(parsed.lines);
+    this.voiceSpeakers.set(parsed.speakers);
+    this.voiceCast.set(defaultVoiceCast(parsed.speakers));
+  }
+
+  setVoicePick(speaker: string, slot: number): void {
+    this.voiceCast.update((cast) => ({ ...cast, [speaker]: slot }));
+  }
+
+  clearSubtitles(): void {
+    this.voiceLines.set([]);
+    this.voiceSpeakers.set([]);
+    this.voiceCast.set({});
+    this.voiceError.set(null);
+    this.nowSpeaking.set(null);
+  }
+
   setCastPick(personId: number, role: string): void {
     this.castPicks.update((picks) => ({ ...picks, [personId]: role }));
     this.castError.set(null);
@@ -877,6 +944,10 @@ export class MotionCopyComponent {
     // 3D remix, pass 1: extract beat grid + read any visible dancers in video (or pure beat-driven choreography for songs/closeups).
     let track: DanceTrack | null = null;
     let beats: BeatGrid | null = null;
+    // The voice timeline is fixed for the whole run: the lines and who says them when Start was pressed.
+    const voiceLines = this.voiceLines();
+    const voiceCast = this.voiceCast();
+    this.nowSpeaking.set(null);
     let stage3dHandle: Motion3DStageHandle | null = null;
     if (is3d) {
       let analysisCancelled = false;
@@ -912,28 +983,28 @@ export class MotionCopyComponent {
         track = castTrack(analysis, cast.personIds);
       }
 
-      this.status.set('Starting Real 3D WebGL stage...');
-      const { createMotion3DStage } = await import('./motion-3d-stage');
-      stage3dHandle = createMotion3DStage(canvas, {
-        width: canvas.width,
-        height: canvas.height,
-        primaryRole: this.roleA(),
-        secondaryRole: this.roleB(),
-        primaryColor: this.colorA(),
-        secondaryColor: this.colorB(),
-        troupeCount: this.troupeCount(),
-        troupeRole: this.stage3D() === 'PalaceCourt' ? 'NobleWoman' : this.roleB() !== 'None' ? this.roleB() as CharacterRole3D : this.roleA(),
-        troupeColor: this.stage3D() === 'PalaceCourt' ? '#7F1D1D' : this.colorB(),
-        choreographyStyle: this.choreoStyle(),
-        setting: this.stage3D(),
-        vfxStyle: this.vfx3D(),
-        cameraAngle: this.cameraAngle(),
-        customImageUrl: this.customBackdropUrl,
-        solidBgHex: this.background(),
-        seed: Math.floor(Math.random() * 10000),
-        dynamicZoom: this.dynamicZoom(),
-      });
-
+      this.status.set('Starting Real 3D WebGL stage...');
+      const { createMotion3DStage } = await import('./motion-3d-stage');
+      stage3dHandle = createMotion3DStage(canvas, {
+        width: canvas.width,
+        height: canvas.height,
+        primaryRole: this.roleA(),
+        secondaryRole: this.roleB(),
+        primaryColor: this.colorA(),
+        secondaryColor: this.colorB(),
+        troupeCount: this.troupeCount(),
+        troupeRole: this.stage3D() === 'PalaceCourt' ? 'NobleWoman' : this.roleB() !== 'None' ? this.roleB() as CharacterRole3D : this.roleA(),
+        troupeColor: this.stage3D() === 'PalaceCourt' ? '#7F1D1D' : this.colorB(),
+        choreographyStyle: this.choreoStyle(),
+        setting: this.stage3D(),
+        vfxStyle: this.vfx3D(),
+        cameraAngle: this.cameraAngle(),
+        customImageUrl: this.customBackdropUrl,
+        solidBgHex: this.background(),
+        seed: Math.floor(Math.random() * 10000),
+        dynamicZoom: this.dynamicZoom(),
+      });
+
       const share = track ? trackedShare(track) : 0;
       const modeLabel = !hasVideoFrames || share < 0.05 ? 'choreographed beat-sync' : 'motion-copied';
       this.status.set(beats
@@ -1007,12 +1078,24 @@ export class MotionCopyComponent {
         const lead = sampled[0] ?? sampled[1] ?? null;
         const second = sampled[0] ? sampled[1] ?? null : null;
         const poses3d: ExternalBodyPose[] = [];
+        // The cast slot each pose came from: slot 0 is character A, slot 1 character B.
+        const slotOfPose: number[] = [];
         let energy = 0;
         if (lead) {
           const p0 = sampleToPose3D(lead, trackerA, this.travel(), t);
           poses3d.push(p0.pose);
+          slotOfPose.push(sampled[0] ? 0 : 1);
           energy = p0.kineticEnergy;
-          if (second) poses3d.push(sampleToPose3D(second, trackerB, this.travel(), t).pose);
+          if (second) {
+            poses3d.push(sampleToPose3D(second, trackerB, this.travel(), t).pose);
+            slotOfPose.push(1);
+          }
+          if (voiceLines.length) {
+            for (let k = 0; k < poses3d.length; k++) {
+              const open = mouthAt(voiceLines, voiceCast, slotOfPose[k], t);
+              if (open !== null) poses3d[k] = { ...poses3d[k], mouthOpen: open };
+            }
+          }
           if (this.remixSfx() && energy > 0.65 && (nowMs - (trackerA.lastSfxAtMs ?? 0)) > 900) {
             trackerA.lastSfxAtMs = nowMs;
             playComedyStinger(audio, sink, energy > 0.78);
@@ -1025,6 +1108,10 @@ export class MotionCopyComponent {
         if (frames % 15 === 0) {
           const total = video.duration || 1;
           this.status.set(`Pass 2 of 2: rendering 3D remix... ${Math.min(99, Math.round((t / total) * 100))}%`);
+          if (voiceLines.length) {
+            const line = lineAt(voiceLines, t);
+            this.nowSpeaking.set(line ? `${line.speaker || 'Unnamed'}: ${line.text}` : null);
+          }
         }
         next();
         return;
