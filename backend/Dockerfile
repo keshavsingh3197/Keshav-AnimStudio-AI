@@ -42,11 +42,22 @@ USER root
 
 # ffmpeg/ffprobe do every render (the app requires 6.0+). DejaVu is the subtitle font named in
 # appsettings and the face the watermark auto-detect finds; fontconfig lets drawtext resolve it.
+# A failed install fails the build: an image without ffmpeg would deploy and then fail every
+# render. The version goes into the build log, since render behaviour differs between majors.
+# SKIP_OPTIONAL_TOOLS=true is the deliberate opt-out for an API-only image.
 ARG SKIP_OPTIONAL_TOOLS=false
 RUN if [ "$SKIP_OPTIONAL_TOOLS" != "true" ]; then \
         apt-get update \
-        && (apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core fontconfig || true) \
-        && rm -rf /var/lib/apt/lists/*; \
+        && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core fontconfig \
+        && rm -rf /var/lib/apt/lists/* \
+        && ffprobe -hide_banner -version > /dev/null \
+        && version="$(ffmpeg -hide_banner -version | head -n 1)" \
+        && echo "Installed: $version" \
+        && major="$(echo "$version" | sed -nE 's/^ffmpeg version n?([0-9]+)\..*/\1/p')" \
+        && if [ -n "$major" ] && [ "$major" -lt 6 ]; then \
+               echo "ffmpeg 6.0 or newer is required; this base image has: $version" >&2; \
+               exit 1; \
+           fi; \
     fi
 
 WORKDIR /app
