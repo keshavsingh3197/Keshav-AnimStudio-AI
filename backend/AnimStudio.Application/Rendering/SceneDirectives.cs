@@ -88,6 +88,15 @@ public static partial class SceneDirectives
     public static readonly string[] CastTags = ["cast", "पात्र", "character", "characters"];
     public static readonly string[] MemeTags = ["meme", "मीम", "reaction", "रिएक्शन"];
 
+    /// <summary>Tags of the line that sets the small header badge at the top of the video.</summary>
+    public static readonly string[] HeaderTags = ["header", "badge", "हेडर"];
+
+    /// <summary>Header words that mean "show no header badge".</summary>
+    private static readonly string[] NoHeaderWords = ["none", "off", "no", "-", "कोई नहीं"];
+
+    /// <summary>Longest header badge kept, in characters.</summary>
+    public const int MaxHeaderLength = 60;
+
     private static readonly (SceneSetting Setting, string[] Tokens)[] SettingTokens =
     [
         (SceneSetting.ForestAshram, ["forest", "ashram", "jungle", "woods", "tapovan", "वन", "जंगल", "आश्रम", "तपोवन", "कुटिया"]),
@@ -259,6 +268,30 @@ public static partial class SceneDirectives
 
     /// <summary>True when the bracket tag names a stage direction rather than a speaker.</summary>
     public static bool IsDirectiveTag(string tag) => IsSceneTag(tag) || IsCastTag(tag);
+
+    public static bool IsHeaderTag(string? tag) =>
+        !string.IsNullOrWhiteSpace(tag) && HeaderTags.Any(t => string.Equals(tag.Trim(), t, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// The script's <c>[HEADER]: text</c> line: null when there is none, "" when it says <c>none</c> (hide the badge),
+    /// otherwise the badge text on one line, trimmed to <see cref="MaxHeaderLength"/>. The first header line wins.
+    /// </summary>
+    public static string? ReadHeader(string? script)
+    {
+        if (string.IsNullOrWhiteSpace(script)) return null;
+        foreach (var raw in script.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (!line.StartsWith('[')) continue;
+            var close = line.IndexOf(']');
+            if (close < 2 || !IsHeaderTag(line[1..close])) continue;
+            var body = line[(close + 1)..].TrimStart().TrimStart(':', '=').Trim();
+            body = string.Join(' ', body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            if (body.Length == 0 || NoHeaderWords.Any(w => string.Equals(body, w, StringComparison.OrdinalIgnoreCase))) return string.Empty;
+            return body.Length > MaxHeaderLength ? body[..MaxHeaderLength].TrimEnd() : body;
+        }
+        return null;
+    }
 
     public static bool IsMemeTag(string? tag) =>
         !string.IsNullOrWhiteSpace(tag) && MemeTags.Any(t => string.Equals(tag.Trim(), t, StringComparison.OrdinalIgnoreCase));
