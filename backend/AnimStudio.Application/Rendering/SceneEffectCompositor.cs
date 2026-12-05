@@ -5,6 +5,8 @@ namespace AnimStudio.Application.Rendering;
 /// frame. It runs on the frame after the engine made it and before it goes to FFmpeg, so the CPU rasterizer, WebGL,
 /// Godot and Unity all get the same effects with no engine changes. Everything is a function of the frame time, so a
 /// frame always looks the same however the render is chunked. Not thread-safe: one instance per render.
+/// The per-pixel grade runs in row bands on all cores when given the frame as an array; every row is independent,
+/// so the result is byte-for-byte the same as on one thread.
 /// </summary>
 public sealed class SceneEffectCompositor
 {
@@ -15,6 +17,14 @@ public sealed class SceneEffectCompositor
     private readonly double[] _columnWave;
     private readonly double[] _waterTop;
     private byte[]? _scratch;
+    private double _waterTopMin;
+
+    /// <summary>Rows per band at minimum, so a band is worth a thread.</summary>
+    private const int MinRowsPerBand = 16;
+    private static readonly int MaxBands = Math.Max(1, Environment.ProcessorCount * 2);
+
+    /// <summary>The frame-wide inputs of the grade pass.</summary>
+    private readonly record struct GradeFrame(double Rain, double Dust, double Smoke, double Fog, double Flood, double Flash);
 
     private SceneEffectCompositor(SceneEffectTimeline timeline, int width, int height)
     {
@@ -34,8 +44,21 @@ public sealed class SceneEffectCompositor
         return new SceneEffectCompositor(timeline, width, height);
     }
 
-    /// <summary>Draws the effects active at <paramref name="t"/> into <paramref name="rgba"/>. True when the frame changed.</summary>
-    public bool Apply(Span<byte> rgba, double t)
+    /// <summary>
+    /// Draws the effects active at <paramref name="t"/> into <paramref name="rgba"/>, grading rows on all cores.
+    /// True when the frame changed.
+    /// </summary>
+    public bool Apply(byte[] rgba, double t)
+    {
+        ArgumentNullException.ThrowIfNull(rgba);
+        return Apply(rgba, rgba, t);
+    }
+
+    /// <summary>Draws the effects active at <paramref name="t"/> into <paramref name="rgba"/> on this thread. True when the frame changed.</summary>
+    public bool Apply(Span<byte> rgba, double t) => Apply(rgba, null, t);
+
+    /// <summary><paramref name="array"/> is the same frame as <paramref name="rgba"/> when the grade may run in parallel.</summary>
+    private bool Apply(Span<byte> rgba, byte[]? array, double t)
     {
         if (rgba.Length < _width * _height * 4) throw new ArgumentException("The frame is smaller than width × height × 4.", nameof(rgba));
 
@@ -60,7 +83,7 @@ public sealed class SceneEffectCompositor
 
         if (rain > 0 || dust > 0 || smoke > 0 || fog > 0 || flood > 0 || flash > 0)
         {
-            Grade(rgba, t, rain, dust, smoke, fog, flood, flash);
+            Grade(rgba, array, t, new GradeFrame(rain, dust, smoke, fog, flood, flash));
             changed = true;
         }
 
@@ -97,59 +120,106 @@ public sealed class SceneEffectCompositor
     }
 
     /// <summary>The per-pixel pass: rain darkening, fog, dust tint, smoke haze, flood water and the lightning flash.</summary>
-    private void Grade(Span<byte> rgba, double t, double rain, double dust, double smoke, double fog, double flood, double flash)
+    private void Grade(Span<byte> rgba, byte[]? array, double t, GradeFrame g)
     {
+        _waterTopMin = double.MaxValue;
         for (var x = 0; x < _width; x++)
         {
             _columnWave[x] = 0.65 + 0.35 * Math.Sin(x * 0.011 / _scale + t * 0.7) * Math.Sin(x * 0.0043 / _scale - t * 0.33);
-            _waterTop[x] = _height * (1.0 - 0.17 * flood)
+            _waterTop[x] = _height * (1.0 - 0.17 * g.Flood)
                 + Math.Sin(x * 0.020 / _scale + t * 2.4) * _height * 0.006
                 + Math.Sin(x * 0.057 / _scale - t * 1.7) * _height * 0.003;
+            _waterTopMin = Math.Min(_waterTopMin, _waterTop[x]);
         }
 
-        var darken = 1.0 - 0.18 * rain;
+        var bands = array is null ? 1 : Math.Min(MaxBands, _height / MinRowsPerBand);
+        if (bands <= 1)
+        {
+            GradeRows(rgba, 0, _height, g);
+            return;
+        }
+        Parallel.For(0, bands, band =>
+            GradeRows(array, (int)((long)_height * band / bands), (int)((long)_height * (band + 1) / bands), g));
+    }
+
+    /// <summary>
+    /// Grades rows <c>[y0, y1)</c>. Rain, fog, dust and the flash change every pixel of a row the same way, so a row
+    /// without smoke or flood water goes through a 256-entry table per channel; only smoke and water rows do the
+    /// per-pixel maths.
+    /// </summary>
+    private void GradeRows(Span<byte> rgba, int y0, int y1, GradeFrame g)
+    {
+        Span<byte> lut = stackalloc byte[768];
+        var darken = 1.0 - 0.18 * g.Rain;
+        var flashK = 0.72 * g.Flash;
         var edge = 3.0 * _scale;
-        for (var y = 0; y < _height; y++)
+        for (var y = y0; y < y1; y++)
         {
             var yn = y / (double)(_height - 1);
-            var fogMix = 0.30 * fog * (0.55 + 0.45 * yn);
-            var dustMix = dust * (0.10 + 0.22 * yn);
-            var smokeRow = smoke * 0.45 * Math.Pow(yn, 1.6);
+            var fogMix = 0.30 * g.Fog * (0.55 + 0.45 * yn);
+            var dustMix = g.Dust * (0.10 + 0.22 * yn);
+            var smokeRow = g.Smoke * 0.45 * Math.Pow(yn, 1.6);
+
+            // Rain, then fog, then dust, folded into one v * s + o per channel.
+            double s = 1, oR = 0, oG = 0, oB = 0;
+            if (g.Rain > 0)
+            {
+                s = darken;
+                oR = 150 * 0.07 * g.Rain;
+                oG = 168 * 0.07 * g.Rain;
+                oB = 200 * 0.07 * g.Rain;
+            }
+            if (fogMix > 0) Fold(ref s, ref oR, ref oG, ref oB, 202, 208, 214, fogMix);
+            if (dustMix > 0) Fold(ref s, ref oR, ref oG, ref oB, 196, 160, 112, dustMix);
+
             var row = rgba.Slice(y * _width * 4, _width * 4);
+            var water = g.Flood > 0 && y >= _waterTopMin;
+            if (smokeRow <= 0 && !water)
+            {
+                if (s == 1 && oR == 0 && oG == 0 && oB == 0 && flashK <= 0) continue;
+                for (var v = 0; v < 256; v++)
+                {
+                    lut[v] = ToByte(Flash(v * s + oR, 235, flashK));
+                    lut[256 + v] = ToByte(Flash(v * s + oG, 242, flashK));
+                    lut[512 + v] = ToByte(Flash(v * s + oB, 255, flashK));
+                }
+                for (var o = 0; o < row.Length; o += 4)
+                {
+                    row[o] = lut[row[o]];
+                    row[o + 1] = lut[256 + row[o + 1]];
+                    row[o + 2] = lut[512 + row[o + 2]];
+                }
+                continue;
+            }
+
             for (var x = 0; x < _width; x++)
             {
                 var o = x * 4;
-                double r = row[o], g = row[o + 1], b = row[o + 2];
-
-                if (rain > 0)
-                {
-                    r = r * darken + 150 * 0.07 * rain;
-                    g = g * darken + 168 * 0.07 * rain;
-                    b = b * darken + 200 * 0.07 * rain;
-                }
-                if (fogMix > 0) Mix(ref r, ref g, ref b, 202, 208, 214, fogMix);
-                if (dustMix > 0) Mix(ref r, ref g, ref b, 196, 160, 112, dustMix);
-                if (smokeRow > 0) Mix(ref r, ref g, ref b, 92, 89, 86, smokeRow * _columnWave[x]);
-                if (flood > 0 && y >= _waterTop[x])
+                double r = row[o] * s + oR, gr = row[o + 1] * s + oG, b = row[o + 2] * s + oB;
+                if (smokeRow > 0) Mix(ref r, ref gr, ref b, 92, 89, 86, smokeRow * _columnWave[x]);
+                if (water && y >= _waterTop[x])
                 {
                     var depth = y - _waterTop[x];
-                    if (depth < edge) Mix(ref r, ref g, ref b, 196, 228, 236, 0.55 * flood);
-                    else Mix(ref r, ref g, ref b, 38, 92, 118, Math.Min(0.72, 0.5 + depth / _height) * flood);
+                    if (depth < edge) Mix(ref r, ref gr, ref b, 196, 228, 236, 0.55 * g.Flood);
+                    else Mix(ref r, ref gr, ref b, 38, 92, 118, Math.Min(0.72, 0.5 + depth / _height) * g.Flood);
                 }
-                if (flash > 0)
-                {
-                    var k = 0.72 * flash;
-                    r += (235 - r) * k;
-                    g += (242 - g) * k;
-                    b += (255 - b) * k;
-                }
-
-                row[o] = ToByte(r);
-                row[o + 1] = ToByte(g);
-                row[o + 2] = ToByte(b);
+                row[o] = ToByte(Flash(r, 235, flashK));
+                row[o + 1] = ToByte(Flash(gr, 242, flashK));
+                row[o + 2] = ToByte(Flash(b, 255, flashK));
             }
         }
     }
+
+    /// <summary>Folds a mix towards a colour into the running <c>v * s + o</c> of a row.</summary>
+    private static void Fold(ref double s, ref double oR, ref double oG, ref double oB, double tr, double tg, double tb, double k)
+    {
+        s *= 1 - k;
+        oR = oR * (1 - k) + tr * k;
+        oG = oG * (1 - k) + tg * k;
+        oB = oB * (1 - k) + tb * k;
+    }
+
+    private static double Flash(double v, double target, double k) => k > 0 ? v + (target - v) * k : v;
 
     private void DrawRain(Span<byte> rgba, double t, double strength)
     {
