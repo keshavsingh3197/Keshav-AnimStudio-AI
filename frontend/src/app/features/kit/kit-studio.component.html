@@ -210,6 +210,8 @@
           @if (!d.id) {
             <p class="muted">Save first, then import a model.</p>
           } @else if (editingItem()?.hasModel) {
+            <app-kit-model-preview [itemId]="editingItem()!.id"
+                                   [version]="editingItem()!.modelFileName + ':' + editingItem()!.modelSizeBytes" />
             <p>{{ editingItem()?.modelFileName }} <small class="muted">{{ formatSize(editingItem()!.modelSizeBytes) }}</small></p>
             <div class="row">
               <button class="secondary small" type="button" (click)="downloadModel(editingItem()!)">Export .glb</button>
