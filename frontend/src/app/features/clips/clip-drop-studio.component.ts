@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { Asset, ClipFit, RenderJob } from '../../core/models/api.models';
+import { Asset, ClipFit, RenderJob, quickMergeBody } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { StatusService } from '../../core/services/status.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
@@ -276,32 +276,18 @@ export class ClipDropStudioComponent {
           })
         : null;
 
-      const job = await firstValueFrom(this.api.mergeClips(project.id, {
+      const job = await firstValueFrom(this.api.mergeClips(project.id, quickMergeBody(orderedIds, {
         exportName: title,
-        assetIds: orderedIds,
         fit: this.fitMode(),
-        backgroundColor: null,
         outputWidth: dims.width,
         outputHeight: dims.height,
-        quality: 'High',
         transition: trans,
         transitionSeconds: transSecs,
         muteClipAudio: !!musicAssetId && this.muteClipAudio(),
         backgroundMusicAssetId: musicAssetId,
         backgroundMusicVolume: musicAssetId ? this.musicVolume() : 0.25,
-        musicTracks: [],
         timelineItems,
-        watermark: {
-          kind: 'None',
-          position: 'BottomRight',
-          opacity: 0.7,
-          heightFraction: 0.04,
-          marginFraction: 0.03,
-          backplateOpacity: 0.35,
-        },
-        includeOutro: false,
-        youTubeLoudness: true,
-      }));
+      })));
 
       this.renderJob.set(job);
       this.progressMessage.set('Rendering final video…');
