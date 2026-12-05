@@ -16,7 +16,7 @@ using Microsoft.Extensions.Options;
 
 namespace AnimStudio.Integration.Tests;
 
-public sealed class ProceduralVideoGenerationTests : IAsyncLifetime
+public sealed partial class ProceduralVideoGenerationTests : IAsyncLifetime
 {
     private string _root = string.Empty;
 
