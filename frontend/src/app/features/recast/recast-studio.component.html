@@ -95,6 +95,10 @@
     <!-- Step 2b: scenes, shots and acting -->
     <div class="rc-panel">
       <h2><span class="step">3</span> Scenes, shots and acting <small class="muted">{{ includedLines() }} of {{ d.lines.length }} lines chosen</small></h2>
+      <p class="muted">
+        <button type="button" class="secondary small" (click)="downloadVtt()" [disabled]="!includedLines()">Download subtitles (.vtt)</button>
+        Who says what and when, with your cast's names. Give it to Motion Copy with the same video and the characters speak on time.
+      </p>
       @for (group of linesByScene(); track group.scene.index) {
         <div class="scene" [class.off]="!include().has(group.scene.index)">
           <div class="scene-head">
