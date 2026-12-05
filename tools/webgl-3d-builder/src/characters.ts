@@ -349,6 +349,35 @@ function attachCape(torsoGroup: THREE.Group, hex: number): void {
   torsoGroup.add(clasp);
 }
 
+/** A metal breastplate and shoulder guards over the robe, gold-trimmed for a king. */
+function attachArmour(torsoGroup: THREE.Group, royal: boolean): void {
+  const plateMat = new THREE.MeshStandardMaterial({ color: royal ? 0x3f3f46 : 0x9ca3af, metalness: 0.82, roughness: 0.3 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: royal ? 0xf5b82e : 0x6b7280, metalness: 0.85, roughness: 0.25 });
+  const plate = new THREE.Mesh(new THREE.SphereGeometry(0.255, 22, 16, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.18, Math.PI * 0.5), plateMat);
+  plate.scale.set(1.12, 1.05, 1.04);
+  plate.position.set(0, 0.36, 0.035);
+  plate.castShadow = true;
+  torsoGroup.add(plate);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.016, 8, 24, Math.PI * 0.84), trimMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.rotation.z = Math.PI * 0.08;
+  rim.position.set(0, 0.25, 0.03);
+  torsoGroup.add(rim);
+  for (const side of [-1, 1]) {
+    const guard = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), plateMat);
+    guard.scale.set(1.15, 0.8, 1.05);
+    guard.position.set(side * 0.255, 0.56, 0);
+    guard.rotation.z = -side * 0.42;
+    guard.castShadow = true;
+    torsoGroup.add(guard);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.012, 6, 18), trimMat);
+    band.rotation.x = Math.PI / 2;
+    band.rotation.z = -side * 0.42;
+    band.position.set(side * 0.255, 0.535, 0);
+    torsoGroup.add(band);
+  }
+}
+
 /** A healed scar across the right cheek. */
 function attachScar(headPivot: THREE.Group, headR: number): void {
   const scar = new THREE.Mesh(
@@ -1715,6 +1744,7 @@ export function createCharacterRig(
     const capeHex = hexOf(profile.capeHex);
     if (capeHex !== null) attachCape(torsoGroup, capeHex);
     if (profile.scar) attachScar(headPivot, headR);
+    if (profile.armour) attachArmour(torsoGroup, role === 'KingCrown');
     if (archetype === 'asuraKing') {
       attachAsuraKingDetails(headPivot, torsoGroup, headR, goldMat);
     }

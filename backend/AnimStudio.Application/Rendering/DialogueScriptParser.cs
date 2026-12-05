@@ -242,6 +242,9 @@ public static partial class DialogueScriptParser
         var rightRobe = RobeOf(rightName!, DialogueSpeakerSlot.Right);
         if (isComedyContext && leftRole == CharacterVisualRole.Scholar && rightRole == CharacterVisualRole.Scholar)
             leftRole = CharacterVisualRole.ComicBobble;
+        // Two leads in the same colour (a hero in a dark kurta facing a king in black armour) would look like one
+        // person twice; the second is lightened or deepened just enough to tell them apart.
+        rightRobe = SceneDirectives.SeparateColour(leftRobe, rightRobe);
         var leftProfile = Dressed(new ProceduralCharacterProfile(DialogueSpeakerSlot.Left, leftName!, leftRole, leftRobe, VoiceId: VoiceOf(leftName!), Look: LookOf(leftName!)));
         var rightProfile = Dressed(new ProceduralCharacterProfile(DialogueSpeakerSlot.Right, rightName!, rightRole, rightRobe, VoiceId: VoiceOf(rightName!), Look: LookOf(rightName!)));
 

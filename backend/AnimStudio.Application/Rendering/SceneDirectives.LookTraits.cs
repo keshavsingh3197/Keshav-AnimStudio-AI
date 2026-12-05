@@ -17,7 +17,8 @@ public enum CastHeadwear
 /// the shoulder, the prop the character always carries, and a scar.
 /// </summary>
 /// <param name="Carry">Prop held whenever a line names none (hammer, sword, spear, staff...), or null.</param>
-public sealed record CastLookTraits(CastHeadwear Headwear, string? CapeHex, string? SashHex, string? Carry, bool Scar)
+/// <param name="Armour">The look names armour: the engines put a breastplate and shoulder guards over the robe.</param>
+public sealed record CastLookTraits(CastHeadwear Headwear, string? CapeHex, string? SashHex, string? Carry, bool Scar, bool Armour = false)
 {
     public static readonly CastLookTraits None = new(CastHeadwear.Auto, null, null, null, false);
 }
@@ -98,6 +99,40 @@ public static partial class SceneDirectives
             }
         }
 
-        return new CastLookTraits(headwear, cape, sash, carry, HasAnyWord(text, ScarWords));
+        return new CastLookTraits(headwear, cape, sash, carry, HasAnyWord(text, ScarWords), HasAnyWord(text, ArmourWords));
+    }
+
+    /// <summary>Colours closer than this (straight RGB distance) read as the same outfit on screen.</summary>
+    public const double SameColourDistance = 70;
+
+    /// <summary>
+    /// Keeps the main pair apart: when <paramref name="second"/> is about the same colour as <paramref name="first"/>,
+    /// it comes back lighter (a dark colour) or deeper (a light one), so two characters in "black" still read as two
+    /// people. Otherwise <paramref name="second"/> is returned unchanged. Pure.
+    /// </summary>
+    public static string? SeparateColour(string? first, string? second)
+    {
+        if (!TryRgb(first, out var a) || !TryRgb(second, out var b)) return second;
+        var dr = a.R - b.R;
+        var dg = a.G - b.G;
+        var db = a.B - b.B;
+        if (Math.Sqrt(dr * dr + dg * dg + db * db) >= SameColourDistance) return second;
+        var luma = 0.299 * b.R + 0.587 * b.G + 0.114 * b.B;
+        return luma < 128 ? Tint(second!, 0.38) : Shade(second!, 0.58);
+    }
+
+    private static bool TryRgb(string? hex, out (int R, int G, int B) rgb)
+    {
+        rgb = default;
+        if (hex is null || hex.Length != 7 || hex[0] != '#') return false;
+        try
+        {
+            rgb = (Convert.ToInt32(hex.Substring(1, 2), 16), Convert.ToInt32(hex.Substring(3, 2), 16), Convert.ToInt32(hex.Substring(5, 2), 16));
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 }
