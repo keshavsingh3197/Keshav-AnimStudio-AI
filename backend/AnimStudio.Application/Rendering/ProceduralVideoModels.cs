@@ -33,7 +33,8 @@ public sealed record EngineCapabilityInfo(
     string? ExecutablePath,
     string? UnavailableReason,
     string? SetupHint,
-    bool IsRecommended = false);
+    bool IsRecommended = false,
+    bool IsDefault = false);
 
 public enum ProceduralVfxStyle
 {

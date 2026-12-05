@@ -166,7 +166,7 @@
       <h2><span class="step">4</span> Script and render</h2>
       <div class="rc-engine">
         <strong>Video engine</strong>
-        <app-engine-picker [rememberChoice]="false" [value]="renderEngine" (valueChange)="setRenderEngine($event)" />
+        <app-engine-picker [openOnDefault]="false" [value]="renderEngine" (valueChange)="setRenderEngine($event)" />
         @if (renderEngine !== 'Godot3D') {
           <p class="muted small">Your 3D Kit characters only appear with Godot 3D; other engines draw their own characters.</p>
         }
