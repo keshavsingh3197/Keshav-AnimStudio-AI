@@ -38,6 +38,11 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # A few application tests render with the real ffmpeg too (the automation thumbnail),
+      # so this job needs it as well as the integration one.
+      - name: Install ffmpeg and fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+
       # No sibling package checkouts exist here, so restore the published KeshavSingh.* packages.
       - name: Restore
         run: dotnet restore tests/AnimStudio.Application.Tests/AnimStudio.Application.Tests.csproj -p:UseLocalProjectReferences=false
@@ -45,7 +50,7 @@ jobs:
       - name: Build
         run: dotnet build tests/AnimStudio.Application.Tests/AnimStudio.Application.Tests.csproj --no-restore -c Release -p:UseLocalProjectReferences=false
 
-      # The fast unit suite only; the render tests run in their own job alongside this one.
+      # The unit suite only; the render integration tests run in their own job alongside this one.
       - name: Test
         run: dotnet test tests/AnimStudio.Application.Tests/AnimStudio.Application.Tests.csproj --no-build -c Release -p:UseLocalProjectReferences=false --logger "trx" --results-directory TestResults
 
