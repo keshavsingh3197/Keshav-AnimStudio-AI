@@ -7,7 +7,7 @@ import { MonitorEraseRegion, MonitorFrameMedia, MonitorTextBlock, StudioStateSer
 import { FrameImage, TEXT_REFERENCE_SHORT_SIDE, hexToRgba, parseAccentRuns } from '../../services/text-overlay-layout';
 import { erasePatchOrigin } from '../../services/erase-geometry';
 import { watermarkMarkStyle } from '../../../../shared/watermark-preview.component';
-import { ERASE_DEFAULT_STRENGTH, TimelineItemTransform } from '../../../../core/models/api.models';
+import { ERASE_DEFAULT_STRENGTH } from '../../../../core/models/api.models';
 import { MusicTrackRow, isCutEffectTrack, isVoiceoverTrack } from '../../models/clip-studio.models';
 import { cameraTransformCentered, lookFilter } from '../../services/cinematic-image';
 import { transitionPreviewFrame } from '../../services/transition-preview';

@@ -77,7 +77,6 @@ export function sanitizeDesign(raw: unknown): CharacterDesign {
   if (!raw || typeof raw !== 'object') return d;
   const r = raw as Record<string, unknown>;
   return {
-    // eslint-disable-next-line no-control-regex
     name: typeof r['name'] === 'string' ? r['name'].replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 24) : d.name,
     head: pick(r['head'], HEADS, d.head),
     skin: color(r['skin'], d.skin),

@@ -103,7 +103,7 @@ export class CheckupVideoEditorComponent {
   /** Regenerate ONLY the YouTube title without touching description, tags, or schedule. */
   readonly suggestTitleOnly = output<void>();
   readonly save = output<{ next: boolean }>();
-  readonly reset = output<void>();
+  readonly resetRequested = output<void>();
   readonly copyPrompt = output<void>();
   readonly move = output<-1 | 1>();
   readonly closed = output<void>();

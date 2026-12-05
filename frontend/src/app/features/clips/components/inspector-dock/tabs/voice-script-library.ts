@@ -170,7 +170,6 @@ function uniqueName(name: string, taken: string[]): string {
 }
 
 function cleanName(name: string): string {
-  // eslint-disable-next-line no-control-regex
   return name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_SCRIPT_NAME);
 }
 

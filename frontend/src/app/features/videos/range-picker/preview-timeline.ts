@@ -67,10 +67,31 @@ function isVideoClip(clip: Clip, studio: ClipStudio): boolean {
   return !AUDIO_EXT.test(clip.name) && !IMAGE_EXT.test(clip.name);
 }
 
-function parseDraft(json: string | null | undefined): any | null {
+/** The slice of a saved draft the preview reads. The JSON is untrusted, so every field is optional. */
+interface PreviewDraft {
+  rows?: ({ clip: Clip; included: boolean } | null)[];
+  timelineItems?: TimelineItem[];
+  musicTracks?: (PreviewDraftMusicTrack | null)[];
+  trackA1Volume?: unknown;
+  musicAssetId?: unknown;
+  musicVolume?: unknown;
+  fit?: unknown;
+}
+
+interface PreviewDraftMusicTrack {
+  key?: string;
+  assetId?: string;
+  muted?: boolean;
+  startSeconds?: unknown;
+  trimStartSeconds?: unknown;
+  trimEndSeconds?: unknown;
+  volume?: unknown;
+}
+
+function parseDraft(json: string | null | undefined): PreviewDraft | null {
   if (!json) return null;
   try {
-    const d = JSON.parse(json);
+    const d: PreviewDraft | null = JSON.parse(json);
     return d && typeof d === 'object' ? d : null;
   } catch {
     return null;
@@ -88,7 +109,8 @@ export function buildPreviewTimeline(edit: ProjectEdit, studio: ClipStudio): Pre
   // with every project clip; any other cut starts empty.
   let rows: { clip: Clip; included: boolean }[];
   if (draft && Array.isArray(draft.rows)) {
-    rows = draft.rows.filter((r: any) => r?.clip && isVideoClip(r.clip, studio));
+    rows = draft.rows.filter(
+      (r): r is { clip: Clip; included: boolean } => !!r?.clip && isVideoClip(r.clip, studio));
   } else {
     const fill = edit.id.startsWith('main-') || !!edit.sourceEditId;
     rows = studio.clips.filter((c) => isVideoClip(c, studio)).map((clip) => ({ clip, included: fill }));
@@ -129,7 +151,7 @@ export function buildPreviewTimeline(edit: ProjectEdit, studio: ClipStudio): Pre
   }
 
   const trackVolume = num(draft?.trackA1Volume, 1);
-  const tracks: any[] = draft && Array.isArray(draft.musicTracks) ? draft.musicTracks : [];
+  const tracks: (PreviewDraftMusicTrack | null)[] = draft && Array.isArray(draft.musicTracks) ? draft.musicTracks : [];
   for (const t of tracks) {
     if (!t?.assetId || t.muted) continue;
     const asset = studio.musicCandidates?.find((m) => m.id === t.assetId);

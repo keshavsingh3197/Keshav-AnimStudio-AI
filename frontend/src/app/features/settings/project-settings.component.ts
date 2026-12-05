@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { Component, OnDestroy, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 
@@ -21,7 +21,7 @@ import { FileDropDirective } from '../../shared/file-drop.directive';
   templateUrl: './project-settings.component.html',
   styleUrls: ['./project-settings.component.css'],
 })
-export class ProjectSettingsComponent {
+export class ProjectSettingsComponent implements OnDestroy {
   readonly api = inject(ApiService);
   private readonly router = inject(Router);
 

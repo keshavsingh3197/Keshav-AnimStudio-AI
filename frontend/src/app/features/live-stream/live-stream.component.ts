@@ -40,6 +40,7 @@ import { MediaPreview, MediaPreviewDialogComponent } from '../../shared/media-pr
 import { SelectedYouTubeBroadcast, YouTubeLiveSetupComponent, expandBroadcastTokens } from '../../shared/youtube-live-setup.component';
 import { LiveQuizPanelComponent } from './live-quiz-panel.component';
 import { LiveThumbnailStudioComponent } from './live-thumbnail-studio.component';
+import { omitKeys } from '../../shared/omit-keys';
 
 type AddMode = 'upload' | 'renders' | 'assets' | 'links';
 type KeyMode = LiveStreamKeyMode;
@@ -683,7 +684,7 @@ export class LiveStreamComponent {
     if (!name || name === preset.name) return;
     this.presetBusy.set(preset.id);
     try {
-      const { id: _id, createdAt: _c, updatedAt: _u, lastUsedAt: _l, uses: _n, ...request } = preset;
+      const request = omitKeys(preset, 'id', 'createdAt', 'updatedAt', 'lastUsedAt', 'uses');
       const saved = await firstValueFrom(this.live.updatePreset(preset.id, { ...request, name }));
       this.presets.update((list) => list.map((p) => (p.id === preset.id ? saved : p)));
     } catch (err: unknown) {

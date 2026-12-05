@@ -24,7 +24,7 @@ export class SessionTimeoutService {
 
   private lastActivityTime = Date.now();
   private lastRecordedTime = 0;
-  private timerInterval: any = null;
+  private timerInterval: ReturnType<typeof setInterval> | null = null;
   private isRefreshingToken = false;
   private wasAuthenticated = false;
 

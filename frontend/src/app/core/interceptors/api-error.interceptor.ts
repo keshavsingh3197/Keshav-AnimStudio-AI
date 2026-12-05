@@ -1,7 +1,15 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 
-import { ApiResponse } from '../models/api.models';
+import { ApiError } from '../models/api.models';
+
+/** The shapes an error body can take: ApiResponse, ValidationProblemDetails or ProblemDetails. */
+interface ErrorBody {
+  errors?: Partial<ApiError>[] | Record<string, unknown>;
+  message?: string;
+  title?: string;
+  detail?: string;
+}
 
 /** A failed call, already reduced to something worth showing a user. */
 export class ApiFailure extends Error {
@@ -57,28 +65,29 @@ function describe(error: unknown): ApiFailure {
       'Could not reach the API. Is the backend running?', 'offline', 0);
   }
 
-  const body = error.error as ApiResponse<unknown> | any;
+  const body: unknown = error.error;
 
   if (body && typeof body === 'object') {
+    const o = body as ErrorBody;
     // Standard ApiResponse<T> where errors is an array of { message, code }
-    if (Array.isArray(body.errors) && body.errors.length > 0) {
-      const first = body.errors[0];
+    if (Array.isArray(o.errors) && o.errors.length > 0) {
+      const first = o.errors[0];
       return new ApiFailure(
         first.message || 'Request failed.', first.code || 'error', error.status,
         first.hint || undefined, first.detail || undefined);
     }
     // Standard ASP.NET Core ValidationProblemDetails: { errors: { field: [msg, ...] } }
-    if (body.errors && typeof body.errors === 'object' && !Array.isArray(body.errors)) {
-      const entries = Object.entries(body.errors);
+    if (o.errors && typeof o.errors === 'object' && !Array.isArray(o.errors)) {
+      const entries = Object.entries(o.errors);
       if (entries.length > 0) {
         const [, val] = entries[0];
         const msg = Array.isArray(val) && val.length > 0 ? val[0] : String(val);
         return new ApiFailure(msg, 'validation_error', error.status);
       }
     }
-    if (body.message) return new ApiFailure(body.message, 'error', error.status);
-    if (body.title) return new ApiFailure(body.title, 'error', error.status);
-    if (body.detail) return new ApiFailure(body.detail, 'error', error.status);
+    if (o.message) return new ApiFailure(o.message, 'error', error.status);
+    if (o.title) return new ApiFailure(o.title, 'error', error.status);
+    if (o.detail) return new ApiFailure(o.detail, 'error', error.status);
   }
 
   if (typeof body === 'string' && body.trim()) {

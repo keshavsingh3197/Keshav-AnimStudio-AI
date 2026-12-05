@@ -32,7 +32,7 @@ export interface Project {
   updatedAt: string;
   isPinned?: boolean;
   customThumbnail?: string | null;
-  defaultWatermark?: any;
+  defaultWatermark?: WatermarkBody | null;
   defaultOutro?: OutroBody | null;
   /** The brand channel (YouTube channel) this project publishes under; null = default. */
   brandChannelId?: string | null;

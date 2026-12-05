@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "ng": "ng",
+    "lint": "eslint .",
     "vision:models": "node scripts/fetch-vision-models.mjs",
     "prestart": "node scripts/fetch-vision-models.mjs",
     "start": "ng serve",
@@ -31,8 +32,11 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "angular-eslint": "22.8.0",
+    "eslint": "10.15.0",
     "jsdom": "31.0.1",
     "typescript": "~6.0.2",
+    "typescript-eslint": "8.73.0",
     "vitest": "5.1.1"
   }
 }
