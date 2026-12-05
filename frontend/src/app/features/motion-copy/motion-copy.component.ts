@@ -13,7 +13,8 @@ import { CharacterDesign } from '../live-camera/character-designer';
 import { MotionSmoother, VISIBLE } from '../live-camera/motion';
 import { P, PuppetLook, drawPuppetBody, lookFor, skeletonFromPose } from '../live-camera/puppet';
 import { VisionEngine } from '../live-camera/vision-engine';
-import { BeatGrid, DanceTrack, analyzeDance, beatAt, detectBeats, rewind, sampleDance, trackedShare } from './dance-track';
+import { BeatGrid, DanceAnalysis, DanceTrack, beatAt, castTrack, detectBeats, readDancers, rewind, sampleDance, trackedShare } from './dance-track';
+import { CastPerson, NO_ROLE, castCandidates, defaultCast, resolveCast } from './motion-copy-cast';
 import { BackgroundMode, Figure, prepareFigure } from './figure-prep';
 import { checkFetchedVideo, checkVideoLink, MAX_LINK_LENGTH } from './motion-copy-link';
 import type {
@@ -317,6 +318,27 @@ interface MotionCopyExportResponse {
             <input type="color" [value]="background()" (input)="background.set($any($event.target).value)" [disabled]="busy()" />
           </label>
 
+          @if (castPeople().length) {
+            <div class="mc-field" style="border:1px solid rgba(108,140,255,0.45); border-radius:10px; padding:10px;">
+              <span>🎭 Cast: {{ castPeople().length }} people found. Pick a character for each (up to 2 animated).</span>
+              @for (p of castPeople(); track p.id) {
+                <label class="mc-field" style="margin:6px 0 0;">
+                  <span>{{ p.label }}</span>
+                  <select [ngModel]="castPicks()[p.id] ?? noRole" (ngModelChange)="setCastPick(p.id, $event)">
+                    <option [value]="noRole">Not animated</option>
+                    @for (r of roles3D; track r.id) {
+                      <option [value]="r.id">{{ r.label }}</option>
+                    }
+                  </select>
+                </label>
+              }
+              @if (castError()) {
+                <span style="color:#f87171;">{{ castError() }}</span>
+              }
+              <button type="button" class="mc-btn" style="margin-top:8px;" (click)="confirmCast()">🎬 Render with this cast</button>
+            </div>
+          }
+
           <div class="mc-actions">
             <button type="button" class="mc-btn" (click)="start()" [disabled]="busy() || !videoUrl()">
               {{ busy() ? 'Rendering 3D Remix...' : (mode() === '3d-remix' ? '✨ Generate 3D Remix Video' : 'Copy the motion') }}
@@ -428,6 +450,12 @@ export class MotionCopyComponent {
   private readonly media = inject(MediaToolsService);
 
   readonly maxLinkLength = MAX_LINK_LENGTH;
+  readonly noRole = NO_ROLE;
+  /** People found in pass 1, waiting to be cast; empty when no cast is being picked. */
+  readonly castPeople = signal<CastPerson[]>([]);
+  readonly castPicks = signal<Record<number, string>>({});
+  readonly castError = signal<string | null>(null);
+  private castDecision: ((cast: { personIds: number[]; roles: string[] } | null) => void) | null = null;
   readonly sourceLink = signal('');
   readonly rightsConfirmed = signal(false);
   readonly linkBusy = signal(false);
@@ -506,6 +534,7 @@ export class MotionCopyComponent {
 
     inject(DestroyRef).onDestroy(() => {
       this.stopRun?.();
+      this.finishCasting(null);
       this.engine.close();
       void this.audio?.close();
       for (const url of [this.videoUrl(), this.resultUrl(), this.faceUrl, this.figureUrl, this.customBackdropUrl]) {
@@ -670,6 +699,44 @@ export class MotionCopyComponent {
 
   cancel(): void {
     this.stopRun?.();
+    this.finishCasting(null);
+  }
+
+  setCastPick(personId: number, role: string): void {
+    this.castPicks.update((picks) => ({ ...picks, [personId]: role }));
+    this.castError.set(null);
+  }
+
+  confirmCast(): void {
+    const result = resolveCast(this.castPeople(), this.castPicks());
+    if (!result.ok) {
+      this.castError.set(result.message);
+      return;
+    }
+    this.finishCasting({ personIds: result.personIds, roles: result.roles });
+  }
+
+  private finishCasting(cast: { personIds: number[]; roles: string[] } | null): void {
+    const decide = this.castDecision;
+    this.castDecision = null;
+    this.castPeople.set([]);
+    this.castError.set(null);
+    decide?.(cast);
+  }
+
+  /**
+   * Shows the people pass 1 found and waits for the user's cast. Resolves to the cast, or null
+   * when the run was stopped. With one person (or nobody) there is nothing to choose: that person
+   * drives the first character and the chosen roles stay as they are (so Duo Sync keeps its partner).
+   */
+  private async pickCast(analysis: DanceAnalysis): Promise<{ personIds: number[]; roles: string[] } | null> {
+    const people = castCandidates(analysis.tracking.people, analysis.frames.length);
+    const picks = defaultCast(people, this.roleA(), this.roleB() === 'None' ? null : this.roleB());
+    if (people.length < 2) return { personIds: people.map((p) => p.id), roles: [] };
+    this.castPicks.set(picks);
+    this.castPeople.set(people);
+    this.status.set(`Found ${people.length} people. Pick who becomes which character, then render.`);
+    return new Promise((resolve) => (this.castDecision = resolve));
   }
 
   async start(): Promise<void> {
@@ -692,7 +759,7 @@ export class MotionCopyComponent {
       if (!this.isAudioTrack()) {
         this.status.set('Loading body tracking...');
         await this.engine.loadMotion();
-        const maxPeople = this.mode() === '3d-remix' && this.roleB() !== 'None' ? 2 : 1;
+        const maxPeople = this.mode() === '3d-remix' ? 3 : 1;
         await this.engine.configureMotion(maxPeople);
       }
 
@@ -784,30 +851,6 @@ export class MotionCopyComponent {
     this.lastWidth = canvas.width;
     this.lastHeight = canvas.height;
 
-    let stage3dHandle: Motion3DStageHandle | null = null;
-    if (is3d) {
-      this.status.set('Starting Real 3D WebGL stage...');
-      const { createMotion3DStage } = await import('./motion-3d-stage');
-      stage3dHandle = createMotion3DStage(canvas, {
-        width: canvas.width,
-        height: canvas.height,
-        primaryRole: this.roleA(),
-        secondaryRole: this.roleB(),
-        primaryColor: this.colorA(),
-        secondaryColor: this.colorB(),
-        troupeCount: this.troupeCount(),
-        troupeRole: this.stage3D() === 'PalaceCourt' ? 'NobleWoman' : this.roleB() !== 'None' ? this.roleB() as CharacterRole3D : this.roleA(),
-        troupeColor: this.stage3D() === 'PalaceCourt' ? '#7F1D1D' : this.colorB(),
-        choreographyStyle: this.choreoStyle(),
-        setting: this.stage3D(),
-        vfxStyle: this.vfx3D(),
-        cameraAngle: this.cameraAngle(),
-        customImageUrl: this.customBackdropUrl,
-        solidBgHex: this.background(),
-        seed: Math.floor(Math.random() * 10000),
-        dynamicZoom: this.dynamicZoom(),
-      });
-    }
 
     let renderer: SpriteRenderer | null = null;
     let view: View | null = null;
@@ -834,30 +877,63 @@ export class MotionCopyComponent {
     // 3D remix, pass 1: extract beat grid + read any visible dancers in video (or pure beat-driven choreography for songs/closeups).
     let track: DanceTrack | null = null;
     let beats: BeatGrid | null = null;
-    if (stage3dHandle) {
+    let stage3dHandle: Motion3DStageHandle | null = null;
+    if (is3d) {
       let analysisCancelled = false;
       this.stopRun = () => { analysisCancelled = true; };
       this.status.set(hasVideoFrames ? 'Pass 1 of 2: reading the dance and the beat...' : 'Detecting music beat grid...');
       const beatsPromise = detectBeats(url, audio);
-      try {
-        if (hasVideoFrames) {
-          track = await analyzeDance(video, (v) => this.engine.detectBodies(v), {
-            maxPeople: this.roleB() !== 'None' ? 2 : 1,
-            onProgress: (f) => this.status.set(`Pass 1 of 2: reading the dance... ${Math.round(f * 100)}%`),
-            isCancelled: () => analysisCancelled,
-          });
-          if (!analysisCancelled) await rewind(video);
-        }
-        beats = await beatsPromise;
-      } catch (err) {
-        stage3dHandle.dispose();
-        throw err;
+      let analysis: DanceAnalysis | null = null;
+      if (hasVideoFrames) {
+        analysis = await readDancers(video, (v) => this.engine.detectBodies(v), {
+          maxPeople: 3,
+          onProgress: (f) => this.status.set(`Pass 1 of 2: reading the dance... ${Math.round(f * 100)}%`),
+          isCancelled: () => analysisCancelled,
+        });
+        if (!analysisCancelled) await rewind(video);
       }
+      beats = await beatsPromise;
       if (analysisCancelled) {
-        stage3dHandle.dispose();
         this.status.set('Stopped.');
         return;
       }
+
+      // Casting: who in the video becomes which character. The stage is built after it, with the cast.
+      if (analysis) {
+        const cast = await this.pickCast(analysis);
+        if (!cast) {
+          this.status.set('Stopped.');
+          return;
+        }
+        if (cast.roles.length) {
+          this.roleA.set(cast.roles[0] as CharacterRole3D);
+          this.roleB.set((cast.roles[1] as CharacterRole3D | undefined) ?? 'None');
+        }
+        track = castTrack(analysis, cast.personIds);
+      }
+
+      this.status.set('Starting Real 3D WebGL stage...');
+      const { createMotion3DStage } = await import('./motion-3d-stage');
+      stage3dHandle = createMotion3DStage(canvas, {
+        width: canvas.width,
+        height: canvas.height,
+        primaryRole: this.roleA(),
+        secondaryRole: this.roleB(),
+        primaryColor: this.colorA(),
+        secondaryColor: this.colorB(),
+        troupeCount: this.troupeCount(),
+        troupeRole: this.stage3D() === 'PalaceCourt' ? 'NobleWoman' : this.roleB() !== 'None' ? this.roleB() as CharacterRole3D : this.roleA(),
+        troupeColor: this.stage3D() === 'PalaceCourt' ? '#7F1D1D' : this.colorB(),
+        choreographyStyle: this.choreoStyle(),
+        setting: this.stage3D(),
+        vfxStyle: this.vfx3D(),
+        cameraAngle: this.cameraAngle(),
+        customImageUrl: this.customBackdropUrl,
+        solidBgHex: this.background(),
+        seed: Math.floor(Math.random() * 10000),
+        dynamicZoom: this.dynamicZoom(),
+      });
+
       const share = track ? trackedShare(track) : 0;
       const modeLabel = !hasVideoFrames || share < 0.05 ? 'choreographed beat-sync' : 'motion-copied';
       this.status.set(beats
