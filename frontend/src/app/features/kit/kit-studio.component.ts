@@ -7,6 +7,7 @@ import { ApiService } from '../../core/services/api.service';
 import { BuiltInProp, KitCatalog, KitColors, KitItem, KitItemInput, KitKind, KitService } from '../../core/services/kit.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
+import { KitModelPreviewComponent } from './kit-model-preview.component';
 
 type Tab = 'Character' | 'Prop' | 'Set';
 
@@ -43,7 +44,7 @@ const COLOR_KEYS: { key: keyof KitColors; label: string }[] = [
  */
 @Component({
   selector: 'app-kit-studio',
-  imports: [FormsModule],
+  imports: [FormsModule, KitModelPreviewComponent],
   templateUrl: './kit-studio.component.html',
   styleUrls: ['./kit-studio.component.css'],
 })
