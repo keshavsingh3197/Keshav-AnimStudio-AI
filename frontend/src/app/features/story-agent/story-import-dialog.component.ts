@@ -6,7 +6,8 @@ import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { StoryExportFile, StoryGenreOption } from '../../core/models/story-agent.models';
 import { StoryAgentService } from '../../core/services/story-agent.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
-import { STORY_FILE_ACCEPT, readStoryFile } from './story-agent.utils';
+import { STORY_FILE_ACCEPT } from './story-agent.utils';
+import { readStoryFile } from './story-pack';
 
 /**
  * Starts a new story from a story file exported earlier - here or on another server. The file is looked at before

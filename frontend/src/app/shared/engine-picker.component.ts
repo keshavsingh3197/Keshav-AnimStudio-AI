@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, input, model, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 
 import { EngineCapabilityInfo, ProceduralRenderEngine } from '../core/services/animate.service';
 import { RenderEnginesService, isRenderEngine } from '../core/services/render-engines.service';
@@ -9,9 +9,9 @@ import { RenderEnginesService, isRenderEngine } from '../core/services/render-en
  * install when it isn't. The list comes from {@link RenderEnginesService}, so every screen shows the same engines
  * with the same names.
  *
- * Bind the engine with `[(value)]`. A fresh "make a video" box opens on the engine last picked on this browser;
- * an editor for something already saved (a rule, a queued post) passes `[rememberChoice]="false"` so opening it
- * never changes what was saved.
+ * Bind the engine with `[(value)]`. A fresh "make a video" box opens on the default engine (Settings → Video
+ * engine); picking another card changes this video only. An editor for something already saved (a rule, a queued
+ * post) passes `[openOnDefault]="false"` so opening it never changes what was saved.
  */
 @Component({
   selector: 'app-engine-picker',
@@ -104,8 +104,8 @@ export class EnginePickerComponent implements OnInit {
   readonly value = model<string | null | undefined>(null);
   /** Smaller cards with the description under the row, for editors with little room. */
   readonly compact = input(false);
-  /** Open on, and remember, the engine last picked on this browser. Off for editors of saved settings. */
-  readonly rememberChoice = input(true);
+  /** Open on the default engine. Off for editors of saved settings, and for the settings page itself. */
+  readonly openOnDefault = input(true);
   readonly label = input('Video engine');
 
   readonly engines = this.svc.engines;
@@ -118,17 +118,31 @@ export class EnginePickerComponent implements OnInit {
     return isRenderEngine(v) ? v : 'Auto';
   });
   readonly selected = computed<EngineCapabilityInfo | undefined>(() => this.svc.find(this.current()));
+  /** Set once the box has its engine: the default arrived, or a card was picked first. */
+  private settled = false;
+
+  constructor() {
+    // The default comes with the server's engine list, so a fresh box takes it when the list arrives, unless a card
+    // was already picked. A saved setting's editor never changes what was saved.
+    effect(() => {
+      if (!this.svc.loaded()) return;
+      const engine = this.svc.defaultEngine();
+      untracked(() => {
+        if (this.settled || !this.openOnDefault()) return;
+        this.settled = true;
+        if (this.value() !== engine) this.value.set(engine);
+      });
+    });
+  }
 
   ngOnInit(): void {
     this.svc.load();
-    // A saved setting with no engine stays empty (it already means Auto), so opening its editor changes nothing.
-    if (this.rememberChoice() && !isRenderEngine(this.value())) this.value.set(this.svc.rememberedChoice());
   }
 
   pick(engine: ProceduralRenderEngine): void {
+    this.settled = true;
     this.value.set(engine);
     this.copied.set(false);
-    if (this.rememberChoice()) this.svc.remember(engine);
   }
 
   pictureFor(eng: EngineCapabilityInfo): string {

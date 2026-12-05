@@ -298,6 +298,27 @@ export function parseStoryPack(text: string): StoryPack {
   };
 }
 
+/**
+ * The one way a single story comes in, whether it is a file picked in the Story Agent's import dialog or a reply pasted
+ * into Comedy: read by the same parser as the Story Template page (code fences and chatter around the JSON are fine),
+ * as one story file the import endpoint takes. A pack of several episodes is pointed at the Story Template page, which
+ * imports them all. Throws an Error whose message says what is wrong.
+ */
+export function readSingleStory(text: string, name?: string): StoryExportFile {
+  const pack = parseStoryPack(text);
+  if (pack.episodes.length > 1) {
+    const what = name ? `"${name}"` : 'This reply';
+    throw new Error(`${what} holds ${pack.episodes.length} episodes. Import it on the Story Template page, which brings in every episode.`);
+  }
+  return episodeFiles(pack, { characters: [], memes: [] })[0];
+}
+
+/** A picked story file, read by {@link readSingleStory}. */
+export async function readStoryFile(file: File): Promise<StoryExportFile> {
+  if (file.size > STORY_FILE_MAX_BYTES) throw new Error(`"${file.name}" is too big to be a story file.`);
+  return readSingleStory(await file.text(), file.name);
+}
+
 function asEpisode(value: unknown, number: number): StoryExportFile {
   if (!isObject(value) || !isObject(value['story'])) throw new Error(`Episode ${number} has no "story" object.`);
   const script = value['script'];

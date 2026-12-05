@@ -176,7 +176,7 @@ describe('postReadiness', () => {
 
   it('is all ready when every detail is set', () => {
     const r = postReadiness(ready, 'People & Blogs', true);
-    expect(r.readyCount).toBe(8);
+    expect(r.readyCount).toBe(10);
     expect(r.missingCount).toBe(0);
     expect(r.summary).toBe('All details ready');
     expect(r.items.find((i) => i.label === 'Category')?.hint).toBe('People & Blogs');
@@ -184,9 +184,16 @@ describe('postReadiness', () => {
 
   it('lists what is missing, in checklist order', () => {
     const r = postReadiness(post({ ...ready, title: 'x'.repeat(101), tags: ['one'] }), 'People & Blogs', false);
-    expect(r.totalCount).toBe(8);
+    expect(r.totalCount).toBe(10);
     expect(r.missingCount).toBe(3);
     expect(r.summary).toBe('Missing: Title, Tags, Thumbnail');
+  });
+
+  it('flags more than 15 hashtags and spam bait', () => {
+    const tags = Array.from({ length: 16 }, (_, i) => `#t${i}`).join(' ');
+    const r = postReadiness(post({ ...ready, title: 'Sub4sub today', description: `${ready.description} ${tags}` }), 'x', true);
+    expect(r.summary).toBe('Missing: Hashtags, No spam bait');
+    expect(postReadiness(post({ ...ready, description: `${ready.description} #a #b` }), 'x', true).missingCount).toBe(0);
   });
 
   it('counts an attached handoff as a video', () => {
