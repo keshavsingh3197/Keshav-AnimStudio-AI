@@ -68,8 +68,8 @@ async function main() {
     }
   }
   await assert.rejects(parseComedyStory(''), /Paste the complete JSON/);
-  await assert.rejects(parseComedyStory('{bad json'), /isn't JSON/);
-  await assert.rejects(parseComedyStory('{"kind":"animstudio-story","version":1,"story":{},"script":{"scenes":[]}}'), /no script/);
+  await assert.rejects(parseComedyStory('{bad json'), /not valid JSON/);
+  await assert.rejects(parseComedyStory('{"kind":"animstudio-story","version":1,"story":{},"script":{"scenes":[]}}'), /no "script.scenes"/);
   await assert.rejects(parseComedyStory('x'.repeat(STORY_FILE_MAX_BYTES + 1)), /too big/);
   await assert.rejects(readComedyStoryUpload(new File(['x'.repeat(STORY_FILE_MAX_BYTES + 1)], 'big.json')), /too big/);
   const scene = [{ headline: 'Joke', videoPrompt: 'A character reacts', imagePrompt: 'A stall', context: null, seconds: 12 }];
