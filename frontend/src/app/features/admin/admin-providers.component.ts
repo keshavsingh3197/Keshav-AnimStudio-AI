@@ -634,7 +634,8 @@ export class AdminProvidersComponent {
         this.now.set(Date.now());
         this.notes.update((all) => ({ ...all, [scope]: note }));
         setTimeout(() => this.notes.update((all) => {
-          const { [scope]: _, ...rest } = all;
+          const rest = { ...all };
+          delete rest[scope];
           return rest;
         }), 3000);
         done?.();
@@ -658,7 +659,8 @@ export class AdminProvidersComponent {
   private setError(scope: string, message: string | null): void {
     this.errors.update((all) => {
       if (message === null) {
-        const { [scope]: _, ...rest } = all;
+        const rest = { ...all };
+        delete rest[scope];
         return rest;
       }
       return { ...all, [scope]: message };

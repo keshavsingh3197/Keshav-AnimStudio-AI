@@ -901,7 +901,7 @@
       <!-- Dialog Footer -->
       <footer class="ve-foot">
         <div class="ve-foot-left">
-          <button type="button" class="ve-btn-ghost" (click)="reset.emit()" [disabled]="!!st.busy || !dirty()">
+          <button type="button" class="ve-btn-ghost" (click)="resetRequested.emit()" [disabled]="!!st.busy || !dirty()">
             ↺ Revert Changes
           </button>
           <span class="ve-foot-hint">Esc closes · Ctrl+Enter saves · Alt+←/→ switches video · drafts are kept</span>

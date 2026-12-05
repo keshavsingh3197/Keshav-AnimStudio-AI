@@ -410,7 +410,6 @@ function bool(value: unknown, fallback: boolean): boolean {
 /** Plain text for an overlay: no control characters, bounded length. It is drawn on a canvas, never inserted as HTML. */
 function text(value: unknown, max: number, fallback: string): string {
   if (typeof value !== 'string') return fallback;
-  // eslint-disable-next-line no-control-regex
   return value.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, max);
 }
 
@@ -425,7 +424,7 @@ function color(value: unknown, fallback: string): string {
 export function sanitizeSettings(raw: unknown): StudioSettings {
   const d = defaultSettings();
   if (!raw || typeof raw !== 'object') return d;
-  const r = raw as Record<string, any>;
+  const r = raw as Record<string, unknown>;
   const i = (r['identity'] ?? {}) as Record<string, unknown>;
   const v = (r['voice'] ?? {}) as Record<string, unknown>;
   const p = (r['picture'] ?? {}) as Record<string, unknown>;

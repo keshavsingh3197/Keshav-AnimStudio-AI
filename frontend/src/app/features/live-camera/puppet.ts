@@ -397,7 +397,7 @@ export function mascotSkeleton(box: { x: number; y: number; w: number; h: number
 
   let l = hang(ls, -1, 0);
   let r = hang(rs, 1, 1.4);
-  let lShape: HandShape = 'open';
+  const lShape: HandShape = 'open';
   let rShape: HandShape = 'open';
   let lAngle = Math.PI; // pointing down
   let rAngle = Math.PI;

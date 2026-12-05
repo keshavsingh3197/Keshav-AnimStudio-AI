@@ -4,7 +4,7 @@ import { Subject, catchError, debounceTime, forkJoin, map, of, switchMap } from 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  AUTO_SHORT_ATMOSPHERES, AUTO_SHORT_STYLES, AutoShortAtmosphere, AutoShortLanguage, AutoShortLayout,
+  AUTO_SHORT_STYLES, AutoShortAtmosphere, AutoShortLanguage, AutoShortLayout,
   AutoShortOrder, AutoShortPackagingBody, AutoShortPartLabel, AutoShortStyle, AutoShortTextMode,
   AutoShortTopMode, AutoShortsBody, AutoShortsPreview, AutoShortsResult, Clip, ClipFit, ExportQuality,
 } from '../../../../core/models/api.models';

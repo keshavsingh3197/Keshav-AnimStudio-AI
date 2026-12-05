@@ -4,7 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ApiService } from '../core/services/api.service';
 import { AuthService } from '../core/services/auth.service';
-import { Project, BrandChannel, StorageSummary, WatermarkBody, DEFAULT_BRAND_CHANNEL, formatBytes } from '../core/models/api.models';
+import { Project, BrandChannel, HubPreset, HubQuickStart, HubTemplate, StorageSummary, WatermarkBody, DEFAULT_BRAND_CHANNEL, formatBytes } from '../core/models/api.models';
 import { StatusService } from '../core/services/status.service';
 import { FileDropDirective } from '../shared/file-drop.directive';
 import { optimizeThumbnailImage } from '../core/utils/image-utils';
@@ -862,8 +862,8 @@ export class ProjectHubModalComponent {
   readonly activeSort = signal<'recent' | 'created' | 'alpha'>('recent');
   readonly viewMode = signal<'list' | 'grid'>('list');
 
-  readonly hubTemplates = signal<any[]>([]);
-  readonly hubQuickStarts = signal<any[]>([]);
+  readonly hubTemplates = signal<HubTemplate[]>([]);
+  readonly hubQuickStarts = signal<HubQuickStart[]>([]);
   readonly Math = Math;
   readonly bytes = formatBytes;
 
@@ -905,8 +905,8 @@ export class ProjectHubModalComponent {
   readonly newProjectName = signal('');
   
   // Enhanced Presets: Replacing duplicate 16:9 with 4:5 Portrait
-  readonly presets = signal<any[]>([]);
-  readonly selectedPreset = signal<any>(null);
+  readonly presets = signal<HubPreset[]>([]);
+  readonly selectedPreset = signal<HubPreset | null>(null);
 
   readonly filteredProjects = computed(() => {
     let list = this.projects().filter(p => !p.parentProjectId);
@@ -1129,7 +1129,8 @@ export class ProjectHubModalComponent {
   createAndOpen() {
     const name = this.newProjectName().trim() || 'Untitled Project';
     const preset = this.selectedPreset();
-    
+    if (!preset) return;
+
     const open = (project: Project) => {
       this.close();
       this.router.navigate(['/projects', project.id, 'clips']);

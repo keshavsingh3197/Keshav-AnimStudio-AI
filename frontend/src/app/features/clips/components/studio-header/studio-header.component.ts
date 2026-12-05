@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StudioStateService } from '../../services/studio-state.service';
-import { EditFormat, ProjectEdit, editStatusBadge } from '../../../../core/models/api.models';
+import { EditFormat, editStatusBadge } from '../../../../core/models/api.models';
 
 @Component({
   selector: 'app-studio-header',

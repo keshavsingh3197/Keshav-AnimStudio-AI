@@ -28,6 +28,7 @@ import {
   takesTurns,
   voiceHeard,
 } from './collab-layout';
+import { omitKeys } from '../../shared/omit-keys';
 import { CollabMixer, MixLevels } from './collab-mixer';
 
 type RecState = 'idle' | 'countdown' | 'recording' | 'rendering' | 'saving' | 'voicing';
@@ -125,8 +126,7 @@ function pickFormat(formats: readonly string[] = FORMATS): string | null {
 
 /** Everything that changes how the mix looks or sounds. */
 function lookOf(s: CollabSettings): string {
-  const { countdown: _countdown, ...look } = s;
-  return JSON.stringify(look);
+  return JSON.stringify(omitKeys(s, 'countdown'));
 }
 
 function once(target: EventTarget, event: string): Promise<void> {

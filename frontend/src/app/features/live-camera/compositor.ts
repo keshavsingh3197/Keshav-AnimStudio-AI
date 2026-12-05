@@ -208,7 +208,7 @@ export class Compositor {
    * the program canvas.
    */
   private drawCameraLayer(input: FrameInput, rect: Rect, round = false): void {
-    const { settings, camera, faces, mask, privacy } = input;
+    const { settings, camera, mask, privacy } = input;
     const video = camera!;
     const identity = settings.identity;
     const picture = settings.picture;

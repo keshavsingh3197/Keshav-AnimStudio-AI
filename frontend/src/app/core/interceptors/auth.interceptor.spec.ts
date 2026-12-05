@@ -16,7 +16,7 @@ class FakeAuth {
   refresh: () => Observable<{ accessToken: string }> = () => of({ accessToken: 'fresh-token' });
   cleared = 0;
 
-  isTokenExpired = (_token: string) => this.expired;
+  isTokenExpired = () => this.expired;
   refreshSession = () => this.refresh();
   isAuthRejection = (err: unknown) => err instanceof HttpErrorResponse && err.status === 401;
   clearLocalSession = () => { this.cleared++; };

@@ -161,7 +161,10 @@ export class RenderComponent implements OnDestroy {
     const clear = this.pageAllSelected();
     this.selectedIds.update((s) => {
       const next = new Set(s);
-      for (const j of page) clear ? next.delete(j.jobId) : next.add(j.jobId);
+      for (const j of page) {
+        if (clear) next.delete(j.jobId);
+        else next.add(j.jobId);
+      }
       return next;
     });
   }
@@ -1032,7 +1035,7 @@ export class RenderComponent implements OnDestroy {
     });
   }
 
-  private timerHandle: any = null;
+  private timerHandle: ReturnType<typeof setInterval> | null = null;
 
   private startTimer(): void {
     this.stopTimer();

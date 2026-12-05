@@ -1,6 +1,5 @@
 import { CommonModule, DecimalPipe } from '@angular/common';
 import {
-  AfterViewInit,
   Component,
   ElementRef,
   OnInit,
@@ -81,7 +80,7 @@ const DEFAULT_FOLDER_NAME = 'Downloads';
   templateUrl: './media-tools.component.html',
   styleUrls: ['./media-tools.component.css'],
 })
-export class MediaToolsComponent implements OnInit, AfterViewInit {
+export class MediaToolsComponent implements OnInit {
   private readonly mediaTools = inject(MediaToolsService);
   private readonly activity = inject(ActivityService);
   private readonly api = inject(ApiService);
@@ -458,8 +457,6 @@ export class MediaToolsComponent implements OnInit, AfterViewInit {
       }
     });
   }
-
-  ngAfterViewInit(): void {}
 
   // --- Downloader actions ---
   probe(): void {

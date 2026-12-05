@@ -29,7 +29,7 @@ export class MediaDockComponent implements OnDestroy {
 
   onReuseClosed(): void {
     this.reuseOpen.set(false);
-    if (this.urlImported) this.state.reload(false);
+    if (this.urlImported) this.state.reload();
     this.urlImported = false;
   }
 
@@ -65,7 +65,7 @@ export class MediaDockComponent implements OnDestroy {
 
   onUrlImportClosed(): void {
     this.urlImportOpen.set(false);
-    if (this.urlImported) this.state.reload(false);
+    if (this.urlImported) this.state.reload();
     this.urlImported = false;
   }
 

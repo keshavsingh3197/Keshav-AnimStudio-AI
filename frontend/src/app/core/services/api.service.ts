@@ -14,7 +14,7 @@ import {
   CreateSceneBody, DialogueBody, IngestCapabilities, IngestResult, IngestSummary,
   PlacementBody, Project, RenderJob, ExportTimelineFormat, RendererStatus, Scene, SceneAudioBody, SceneDetail, SceneTimeline,
   SceneGenerationResult, ScriptDetail, ScriptSummary, UpdateAdminApiKeyBody, UpdateProjectBody, UpdateSceneBody,
-  WatermarkBody, OutroBody, BrandChannel, BrandChannelSyncResult, DEFAULT_BRAND_CHANNEL, StorageSummary, StorageDetail,
+  WatermarkBody, OutroBody, HubConfig, BrandChannel, BrandChannelSyncResult, DEFAULT_BRAND_CHANNEL, StorageSummary, StorageDetail,
   ProjectEdit, CreateEditBody, UpdateEditBody, SaveEditDraftBody,
 } from '../models/api.models';
 import {
@@ -26,6 +26,9 @@ import {
 } from '../models/auth.models';
 import { MediaTicketService } from './media-ticket.service';
 
+/** What the hub reads from the hub-config endpoint (and from the static fallback). */
+type HubConfigBody = Pick<HubConfig, 'presets' | 'templates' | 'quickStarts'>;
+
 /**
  * Typed wrapper over the API.
  *
@@ -35,9 +38,10 @@ import { MediaTicketService } from './media-ticket.service';
 @Injectable({ providedIn: 'root' })
 export class ApiService {
     public getHubConfig() {
-    return this.http.get<ApiResponse<any>>(`${this.base}/api/system/hub-config`).pipe(
-      map(r => r.data),
-      catchError(err => {
+    return this.http.get<ApiResponse<HubConfigBody>>(`${this.base}/api/system/hub-config`).pipe(
+      // The endpoint always answers with its data; the static fallback below covers a failed call.
+      map(r => r.data as HubConfigBody),
+      catchError(() => {
         console.warn('Could not fetch HubConfig from backend. Using static fallbacks.');
         return of({
           presets: [

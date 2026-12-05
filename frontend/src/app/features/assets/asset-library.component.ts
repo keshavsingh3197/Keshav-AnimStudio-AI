@@ -506,7 +506,7 @@ export class AssetLibraryComponent {
     this.dragOverIndex.set(index);
   }
 
-  onDragLeave(event: DragEvent): void {
+  onDragLeave(): void {
     this.dragTargetFolder.set(null);
     this.dragOverIndex.set(null);
   }

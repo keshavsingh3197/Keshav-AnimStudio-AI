@@ -940,7 +940,7 @@ export class MotionCopyComponent {
 
     if (useVideoFrames) video.cancelVideoFrameCallback(handle);
     else cancelAnimationFrame(handle);
-    recorder.state !== 'inactive' && recorder.stop();
+    if (recorder.state !== 'inactive') recorder.stop();
     await recorded;
     try { this.audioSource.disconnect(sink); } catch { /* muted */ }
     renderer?.dispose();

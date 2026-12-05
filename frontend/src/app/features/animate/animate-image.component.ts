@@ -27,6 +27,7 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { StudioVaultService, VaultCharacterDto } from '../../core/services/studio-vault.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+import { omitKeys } from '../../shared/omit-keys';
 
 const DEFAULT_ENGINE_CAPABILITIES: readonly EngineCapabilityInfo[] = [
   { engine: 'Auto', id: 'Auto', name: 'Smart Auto (Real 3D + CPU)', badge: 'Ready', description: 'Uses WebGL2 Three.js 3D automatically with CPU fallback.', isAvailable: true },
@@ -494,8 +495,7 @@ export class AnimateImageComponent implements OnInit {
         this.planning.set(false);
         this.plannedBy.set(result.plannedBy);
         this.note.set(result.note);
-        const { plannedBy: _by, note: _note, ...plan } = result;
-        this.plan.set(plan);
+        this.plan.set(omitKeys(result, 'plannedBy', 'note'));
       },
       error: (err) => {
         this.planning.set(false);

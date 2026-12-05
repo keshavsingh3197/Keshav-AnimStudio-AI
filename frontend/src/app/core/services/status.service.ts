@@ -26,7 +26,7 @@ export class StatusService {
   
   // Transient toast notification for the top bar (only shows the most recent one)
   readonly latestNotice = signal<string | null>(null);
-  private noticeTimeout: any = null;
+  private noticeTimeout: ReturnType<typeof setTimeout> | null = null;
 
   // Persistent logs for the dedicated logs page
   readonly logEntries = signal<AppLogEntry[]>([]);
