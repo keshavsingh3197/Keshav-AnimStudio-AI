@@ -1,0 +1,155 @@
+import { Component, OnInit, computed, inject, input, model, signal } from '@angular/core';
+
+import { EngineCapabilityInfo, ProceduralRenderEngine } from '../core/services/animate.service';
+import { RenderEnginesService, isRenderEngine } from '../core/services/render-engines.service';
+
+/**
+ * The one "which engine draws this video?" choice, used by every screen that makes a video. Each engine is a card
+ * with a sample frame (the same scene drawn by that engine), whether it is ready on this computer, and what to
+ * install when it isn't. The list comes from {@link RenderEnginesService}, so every screen shows the same engines
+ * with the same names.
+ *
+ * Bind the engine with `[(value)]`. A fresh "make a video" box opens on the engine last picked on this browser;
+ * an editor for something already saved (a rule, a queued post) passes `[rememberChoice]="false"` so opening it
+ * never changes what was saved.
+ */
+@Component({
+  selector: 'app-engine-picker',
+  template: `
+    <div class="ep" [class.compact]="compact()" role="radiogroup" [attr.aria-label]="label()">
+      @for (eng of engines(); track eng.engine) {
+        <button type="button" class="ep-card" role="radio"
+                [attr.aria-checked]="current() === eng.engine"
+                [class.active]="current() === eng.engine"
+                [class.unavailable]="!eng.isAvailable && loaded()"
+                (click)="pick(eng.engine)">
+          <span class="ep-pic">
+            @if (!missingPictures().has(eng.engine)) {
+              <img [src]="pictureFor(eng)" alt="" loading="lazy" (error)="markMissing(eng.engine)">
+            } @else {
+              <span class="ep-pic-none">{{ eng.engine === 'Auto' ? 'Picks for you' : 'No sample yet' }}</span>
+            }
+            @if (eng.isRecommended) { <span class="ep-rec">Recommended</span> }
+          </span>
+          <span class="ep-head">
+            <strong>{{ eng.name }}</strong>
+            <span class="ep-status" [class.ok]="eng.isAvailable" [class.warn]="!eng.isAvailable && loaded()">
+              {{ statusOf(eng) }}
+            </span>
+          </span>
+          @if (!compact()) { <small class="ep-desc">{{ eng.description }}</small> }
+        </button>
+      }
+    </div>
+    @if (selected(); as sel) {
+      @if (compact()) { <p class="ep-desc ep-desc-below">{{ sel.description }}</p> }
+      @if (!sel.isAvailable && loaded()) {
+        <div class="ep-setup" role="note">
+          <span>{{ sel.unavailableReason || 'This engine is not set up on this computer.' }}
+            @if (sel.engine !== 'CpuFast') { If you go ahead, the video will fail to start. }
+          </span>
+          @if (sel.setupHint) {
+            <code>{{ sel.setupHint }}</code>
+            <button type="button" class="ep-copy" (click)="copy(sel.setupHint)">{{ copied() ? 'Copied' : 'Copy command' }}</button>
+          }
+        </div>
+      }
+    }
+  `,
+  styles: [`
+    :host { display: grid; gap: .5rem; }
+    .ep { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .5rem; }
+    .ep.compact { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+    .ep-card {
+      display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 6px 6px 8px;
+      border-radius: var(--radius-sm, 7px); border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); cursor: pointer; min-width: 0;
+    }
+    .ep-card:hover { border-color: color-mix(in oklab, var(--brand) 50%, var(--border)); }
+    .ep-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .ep-card.active { border-color: var(--brand); background: var(--brand-subtle); box-shadow: 0 0 0 1px var(--brand); }
+    .ep-card.unavailable .ep-pic img { filter: grayscale(.85); opacity: .7; }
+    .ep-pic {
+      position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: 5px; overflow: hidden;
+      background: linear-gradient(135deg, color-mix(in oklab, var(--brand) 22%, var(--surface-2)), var(--surface-2));
+    }
+    .ep-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .ep-pic-none { font-size: .7rem; color: var(--text-dim); }
+    .ep-rec {
+      position: absolute; top: 4px; left: 4px; font-size: .62rem; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+      background: var(--brand); color: #fff;
+    }
+    .ep-head { display: flex; justify-content: space-between; align-items: center; gap: .3rem; padding: 0 2px; }
+    .ep-head strong { font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .ep-status { font-size: .64rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; white-space: nowrap; border: 1px solid var(--border); color: var(--text-dim); }
+    .ep-status.ok { color: #10b981; border-color: color-mix(in oklab, #10b981 45%, transparent); background: color-mix(in oklab, #10b981 12%, transparent); }
+    .ep-status.warn { color: var(--warn); border-color: color-mix(in oklab, var(--warn) 45%, transparent); background: var(--warn-dim); }
+    .ep-desc { font-size: .72rem; color: var(--text-dim); line-height: 1.35; padding: 0 2px; margin: 0; }
+    .ep-desc-below { padding: 0; }
+    .ep-setup {
+      display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: 8px 10px;
+      border-radius: var(--radius-sm, 7px); background: var(--warn-dim); font-size: .78rem; color: var(--warn);
+    }
+    .ep-setup code { font-size: .74rem; background: rgba(0, 0, 0, .28); padding: 2px 6px; border-radius: 4px; color: var(--text); overflow-wrap: anywhere; }
+    .ep-copy {
+      font-size: .72rem; padding: 3px 8px; border-radius: 5px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); cursor: pointer;
+    }
+  `],
+})
+export class EnginePickerComponent implements OnInit {
+  private readonly svc = inject(RenderEnginesService);
+
+  /** The chosen engine. Null or an unknown value is shown as Auto. */
+  readonly value = model<string | null | undefined>(null);
+  /** Smaller cards with the description under the row, for editors with little room. */
+  readonly compact = input(false);
+  /** Open on, and remember, the engine last picked on this browser. Off for editors of saved settings. */
+  readonly rememberChoice = input(true);
+  readonly label = input('Video engine');
+
+  readonly engines = this.svc.engines;
+  readonly loaded = this.svc.loaded;
+  readonly missingPictures = signal<ReadonlySet<string>>(new Set());
+  readonly copied = signal(false);
+  /** The engine shown as chosen: the bound value, or Auto when it is empty or unknown. */
+  readonly current = computed<ProceduralRenderEngine>(() => {
+    const v = this.value();
+    return isRenderEngine(v) ? v : 'Auto';
+  });
+  readonly selected = computed<EngineCapabilityInfo | undefined>(() => this.svc.find(this.current()));
+
+  ngOnInit(): void {
+    this.svc.load();
+    // A saved setting with no engine stays empty (it already means Auto), so opening its editor changes nothing.
+    if (this.rememberChoice() && !isRenderEngine(this.value())) this.value.set(this.svc.rememberedChoice());
+  }
+
+  pick(engine: ProceduralRenderEngine): void {
+    this.value.set(engine);
+    this.copied.set(false);
+    if (this.rememberChoice()) this.svc.remember(engine);
+  }
+
+  pictureFor(eng: EngineCapabilityInfo): string {
+    return `engine-previews/${eng.id}.jpg`;
+  }
+
+  markMissing(engine: string): void {
+    this.missingPictures.update((s) => new Set([...s, engine]));
+  }
+
+  statusOf(eng: EngineCapabilityInfo): string {
+    if (eng.isAvailable) return 'Ready';
+    return this.loaded() ? 'Needs setup' : 'Checking…';
+  }
+
+  copy(text: string): void {
+    const done = () => this.copied.set(true);
+    try {
+      navigator.clipboard?.writeText(text).then(done, () => this.copied.set(false));
+    } catch {
+      this.copied.set(false);
+    }
+  }
+}

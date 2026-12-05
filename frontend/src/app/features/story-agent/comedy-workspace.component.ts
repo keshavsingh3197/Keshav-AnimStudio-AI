@@ -26,8 +26,11 @@ import {
   AutomationStorageCatalog,
   AutomationVideoFormat,
   AutomationVisualEngine,
+  ProceduralRenderEngine,
   SubtitleMotionPreset,
 } from '../../core/services/automation.service';
+import { isRenderEngine } from '../../core/services/render-engines.service';
+import { EnginePickerComponent } from '../../shared/engine-picker.component';
 import { EffectsService } from '../../core/services/effects.service';
 import { Song, SongsService } from '../../core/services/songs.service';
 import { StatusService } from '../../core/services/status.service';
@@ -61,7 +64,7 @@ const ALLOWED_BG_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 @Component({
   selector: 'app-comedy-workspace',
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, EnginePickerComponent],
   templateUrl: './comedy-workspace.component.html',
   styleUrl: './comedy-workspace.component.css',
 })
@@ -93,6 +96,8 @@ export class ComedyWorkspaceComponent {
   readonly language = signal<'hi' | 'en'>('hi');
   readonly style = signal<'2D' | '3D'>('3D');
   readonly visualEngine = signal<AutomationVisualEngine>('Procedural3D');
+  /** Which engine draws the 3D video. */
+  readonly renderEngine = signal<ProceduralRenderEngine>('Auto');
   readonly format = signal<AutomationVideoFormat>('Vertical');
   readonly narrativeMode = signal<AutomationNarrativeMode>('ShortReel');
   readonly targetSeconds = signal(30);
@@ -724,6 +729,10 @@ export class ComedyWorkspaceComponent {
 
   // ---------------------------------------------------------------- Direct 3D / AI MP4 Creation & Rendering
 
+  setRenderEngine(engine: string | null | undefined): void {
+    this.renderEngine.set(isRenderEngine(engine) ? engine : 'Auto');
+  }
+
   async createOrRenderPost(action: 'draft' | 'render3d' | 'renderAi'): Promise<void> {
     if (!this.requireSignIn('create and render 3D Comedy MP4 videos')) return;
     if (this.title().trim().length < 3) {
@@ -763,6 +772,7 @@ export class ComedyWorkspaceComponent {
             speakerBName: this.speakerBName().trim() || null,
             narrativeMode: this.narrativeMode(),
             attachedAssetIds: this.selectedStorageAssetIds(),
+            renderEngine: this.renderEngine(),
           }));
         } else if (action === 'renderAi') {
           await firstValueFrom(this.automation.generateVideo(postId, {
@@ -796,6 +806,7 @@ export class ComedyWorkspaceComponent {
           targetChannelId: this.selectedChannel()?.channelId ?? null,
           attachedAssetIds: this.selectedStorageAssetIds(),
           renderAction: action,
+          renderEngine: action === 'render3d' ? this.renderEngine() : undefined,
         }));
         this.activePostId.set(created.id);
         postId = created.id;

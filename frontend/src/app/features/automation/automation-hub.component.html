@@ -1792,16 +1792,11 @@
                     </p>
                   }
                   @if (wz.engine === 'Procedural3D') {
+                    <div class="field" style="margin-top: 10px;">
+                      <span>Video engine</span>
+                      <app-engine-picker [value]="wp.preferredRenderEngine" (valueChange)="wp.preferredRenderEngine = $event ?? null" />
+                    </div>
                     <div class="form-2col" style="margin-top: 10px;">
-                      <label class="field">
-                        <span>3D Movie Renderer Engine</span>
-                        <select [ngModel]="wp.preferredRenderEngine || 'Auto'" (ngModelChange)="wp.preferredRenderEngine = $event">
-                          @for (eng of renderEngineSelectOptions(); track eng.engine) {
-                            <option [value]="eng.engine">{{ eng.name }} ({{ eng.badge }})</option>
-                          }
-                        </select>
-                        <small class="muted-note">Choose Godot 4 .NET (Forward+), Three.js WebGL2, Unity .NET Batchmode, or Fast CPU.</small>
-                      </label>
                       <label class="field">
                         <span>Automatic Voice Provider</span>
                         <select [ngModel]="wp.speechProviderId ?? ''" (ngModelChange)="wp.speechProviderId = $event || null">
@@ -1813,9 +1808,6 @@
                         <small class="muted-note">Automatically casts distinct voices per speaker/character using your AnimStudio AI instance.</small>
                       </label>
                     </div>
-                    @if (engineSetupNote(wp.preferredRenderEngine); as note) {
-                      <p class="muted-note" style="color: var(--warn);">{{ note }}</p>
-                    }
                   }
                 }
 
@@ -2463,14 +2455,11 @@
                     }
                   </select>
                 </label>
-                <label class="field">
-                  <span>3D Renderer (Godot 4 .NET / Unity / WebGL / CPU)</span>
-                  <select [ngModel]="draft.preferredRenderEngine || 'Auto'" (ngModelChange)="draft.preferredRenderEngine = $event">
-                    @for (eng of renderEngineSelectOptions(); track eng.engine) {
-                      <option [value]="eng.engine">{{ eng.name }} ({{ eng.badge }})</option>
-                    }
-                  </select>
-                </label>
+                <div class="field field-wide">
+                  <span>Video engine (for 3D videos)</span>
+                  <app-engine-picker [compact]="true" [rememberChoice]="false"
+                                     [value]="draft.preferredRenderEngine" (valueChange)="draft.preferredRenderEngine = $event ?? null" />
+                </div>
                 <label class="field">
                   <span>Automatic Voice Provider</span>
                   <select [ngModel]="draft.speechProviderId ?? ''" (ngModelChange)="draft.speechProviderId = $event || null">
@@ -2997,14 +2986,11 @@
                   </select>
                 </label>
 
-                <label class="field">
-                  <span>3D Renderer (Godot 4 .NET / Unity / WebGL / CPU)</span>
-                  <select [ngModel]="rDraft.preferredRenderEngine || 'Auto'" (ngModelChange)="rDraft.preferredRenderEngine = $event">
-                    @for (eng of renderEngineSelectOptions(); track eng.engine) {
-                      <option [value]="eng.engine">{{ eng.name }} ({{ eng.badge }})</option>
-                    }
-                  </select>
-                </label>
+                <div class="field field-wide">
+                  <span>Video engine (for 3D videos)</span>
+                  <app-engine-picker [compact]="true" [rememberChoice]="false"
+                                     [value]="rDraft.preferredRenderEngine" (valueChange)="rDraft.preferredRenderEngine = $event ?? null" />
+                </div>
 
                 <label class="field">
                   <span>Automatic Voice Provider</span>

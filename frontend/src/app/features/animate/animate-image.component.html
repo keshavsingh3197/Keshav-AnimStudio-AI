@@ -726,34 +726,8 @@
         </div>
 
         <div class="an-field">
-          <label>3D Movie &amp; Animation Engine</label>
-          <div class="an-engine-grid">
-            @for (eng of engineOptions(); track eng.engine) {
-              <button type="button" class="an-engine-card"
-                      [class.active]="procEngine() === eng.engine"
-                      [class.unavailable]="!eng.isAvailable"
-                      (click)="procEngine.set(eng.engine)">
-                <div class="an-engine-head">
-                  <strong>{{ eng.name }}</strong>
-                  <span class="an-badge" [class.ok]="eng.isAvailable" [class.warn]="!eng.isAvailable">
-                    {{ eng.badge }}
-                  </span>
-                </div>
-                <small>{{ eng.description }}</small>
-              </button>
-            }
-          </div>
-          @if (selectedEngineInfo(); as sel) {
-            @if (!sel.isAvailable && sel.unavailableReason) {
-              <div class="an-setup-hint">
-                <span>{{ sel.unavailableReason }}</span>
-                @if (sel.setupHint) {
-                  <code>{{ sel.setupHint }}</code>
-                  <button type="button" class="an-btn tiny" (click)="copySetupHint(sel.setupHint!)">Copy setup command</button>
-                }
-              </div>
-            }
-          }
+          <label>Video engine</label>
+          <app-engine-picker [value]="procEngine()" (valueChange)="setEngine($event)" />
         </div>
 
         <div class="an-sliders">

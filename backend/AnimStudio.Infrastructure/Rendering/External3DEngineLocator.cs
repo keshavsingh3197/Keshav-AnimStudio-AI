@@ -168,14 +168,16 @@ internal static class External3DEngineLocator
         var (unityExe, unityProject) = ResolveUnity(config);
         var unityOk = !string.IsNullOrWhiteSpace(unityExe) && !string.IsNullOrWhiteSpace(unityProject);
 
+        // One list for every screen that makes a video, in the order people should consider them. Names and
+        // descriptions are written for the person choosing, not for developers.
         return
         [
             new EngineCapabilityInfo(
                 ProceduralRenderEngine.Auto,
                 "Auto",
-                "Smart Auto (Real 3D + CPU Fallback)",
-                webGlOk ? "Ready • WebGL2" : "Ready • CPU",
-                "Uses hardware/WebGL2 Three.js 3D automatically and falls back cleanly to pure-C# rendering if a browser renderer is unavailable.",
+                "Auto",
+                "Ready",
+                "Uses a 3D engine that is ready on this computer, or the fast CPU renderer if none is.",
                 true,
                 null,
                 null,
@@ -183,47 +185,48 @@ internal static class External3DEngineLocator
             new EngineCapabilityInfo(
                 ProceduralRenderEngine.Godot3D,
                 "Godot3D",
-                "Godot 4 .NET Cinema (Forward+ / Movie Maker)",
-                godotOk ? "Ready • Godot 4 .NET" : "Needs Setup",
-                "Renders stylized PBR 3D movies off the clock with Forward+ lighting, glow/bloom, volumetric fog, articulated C# rigs & synced jaw animation.",
+                "Godot 3D",
+                godotOk ? "Ready" : "Needs setup",
+                "The richest 3D: natural acting, soft lighting and fog, and the only engine that uses your own 3D characters from the 3D Kit.",
                 godotOk,
                 godotExe,
                 godotOk ? null : string.IsNullOrWhiteSpace(godotExe)
-                    ? "Godot 4 .NET (Mono) executable was not found on Windows."
-                    : "engines/godot-3d-studio project folder was not found.",
-                godotOk ? null : "winget install --exact --id GodotEngine.GodotEngine.Mono"),
+                    ? "Godot 4 .NET is not installed on this computer."
+                    : "The engines/godot-3d-studio folder was not found.",
+                godotOk ? null : "winget install --exact --id GodotEngine.GodotEngine.Mono",
+                IsRecommended: true),
             new EngineCapabilityInfo(
                 ProceduralRenderEngine.WebGl3D,
                 "WebGl3D",
-                "Three.js Real 3D WebGL (Shadows + VFX)",
-                webGlOk ? "Ready • Edge/Chrome" : "Needs Node/Browser",
-                "Built-in Three.js 3D stages, dynamic speaker camera cuts, anime/comedy gags, props & particle VFX via headless Chromium.",
+                "WebGL 3D",
+                webGlOk ? "Ready" : "Needs setup",
+                "Quick 3D drawn in a hidden browser: camera cuts, comedy gags, props and particles.",
                 webGlOk,
                 null,
-                webGlOk ? null : "Requires Node.js plus Microsoft Edge or Google Chrome.",
+                webGlOk ? null : "Needs Node.js plus Microsoft Edge or Google Chrome on this computer.",
+                null),
+            new EngineCapabilityInfo(
+                ProceduralRenderEngine.CpuFast,
+                "CpuFast",
+                "Fast 2D",
+                "Ready",
+                "The quickest and simplest look, with nothing to install. Good for daily Panchang and Rashifal batches.",
+                true,
+                null,
+                null,
                 null),
             new EngineCapabilityInfo(
                 ProceduralRenderEngine.Unity3D,
                 "Unity3D",
-                "Unity .NET Batchmode Studio (URP)",
-                unityOk ? "Ready • Unity" : "Needs Unity + License",
-                "Drives Unity Editor (-batchmode) against engines/unity-3d-studio C# URP scenes for custom Unity assets, characters & Timeline lighting.",
+                "Unity 3D (experimental)",
+                unityOk ? "Ready" : "Needs setup",
+                "Renders through the Unity Editor. Needs Unity and a signed-in (free Personal) licence on this computer.",
                 unityOk,
                 unityExe,
                 unityOk ? null : string.IsNullOrWhiteSpace(unityExe)
-                    ? "Unity Editor is not installed yet (or set Render:UnityPath in appsettings)."
-                    : "engines/unity-3d-studio project folder was not found.",
-                unityOk ? null : "winget install --exact --id Unity.UnityHub (sign in & install Unity Editor, then run scripts/setup-3d-engines.ps1)"),
-            new EngineCapabilityInfo(
-                ProceduralRenderEngine.CpuFast,
-                "CpuFast",
-                "Fast CPU 2D/3D Motion",
-                "Ready • Pure C#",
-                "Ultra-fast deterministic C# rasterizer with zero external process startup; ideal for rapid daily Panchang & Rashifal batches.",
-                true,
-                null,
-                null,
-                null)
+                    ? "Unity Editor is not installed on this computer (or set Render:UnityPath in appsettings)."
+                    : "The engines/unity-3d-studio folder was not found.",
+                unityOk ? null : "winget install --exact --id Unity.UnityHub (sign in, install the Editor, then run scripts/setup-3d-engines.ps1)")
         ];
     }
 }

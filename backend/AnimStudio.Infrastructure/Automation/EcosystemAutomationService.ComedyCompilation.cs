@@ -38,7 +38,8 @@ public sealed record CreateComedyStudioPostDto(
     string? AttachedSongId = null,
     string? TargetChannelId = null,
     IReadOnlyList<string>? AttachedAssetIds = null,
-    string RenderAction = "draft");
+    string RenderAction = "draft",
+    ProceduralRenderEngine? RenderEngine = null);
 
 public sealed record DualComedyBootstrapResult(
     IReadOnlyList<AutomationRule> Rules,
@@ -381,7 +382,8 @@ public sealed partial class EcosystemAutomationService
                 speakerAName: tempRule.SpeakerAName,
                 speakerBName: tempRule.SpeakerBName,
                 narrativeMode: request.NarrativeMode,
-                attachedAssetIds: post.AttachedAssetIds).ConfigureAwait(false);
+                attachedAssetIds: post.AttachedAssetIds,
+                renderEngine: request.RenderEngine).ConfigureAwait(false);
         }
 
         if (string.Equals(request.RenderAction, "renderAi", StringComparison.OrdinalIgnoreCase))

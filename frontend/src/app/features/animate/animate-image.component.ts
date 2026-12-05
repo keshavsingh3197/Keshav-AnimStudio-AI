@@ -13,7 +13,6 @@ import {
   AnimatedLabConversionOutput,
   AnimationModelInfo,
   DeviceAndModelsResponse,
-  EngineCapabilityInfo,
   Extract3DScenesResponse,
   ExtractedSceneFrameDto,
   ProceduralRenderEngine,
@@ -26,16 +25,10 @@ import {
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { StudioVaultService, VaultCharacterDto } from '../../core/services/studio-vault.service';
+import { EnginePickerComponent } from '../../shared/engine-picker.component';
+import { isRenderEngine } from '../../core/services/render-engines.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { omitKeys } from '../../shared/omit-keys';
-
-const DEFAULT_ENGINE_CAPABILITIES: readonly EngineCapabilityInfo[] = [
-  { engine: 'Auto', id: 'Auto', name: 'Smart Auto (Real 3D + CPU)', badge: 'Ready', description: 'Uses WebGL2 Three.js 3D automatically with CPU fallback.', isAvailable: true },
-  { engine: 'Godot3D', id: 'Godot3D', name: 'Godot 4 .NET Cinema', badge: 'Godot 4 .NET', description: 'Stylized PBR 3D movies via Forward+ lighting, glow/bloom, volumetric fog & synced jaw rigs.', isAvailable: false },
-  { engine: 'WebGl3D', id: 'WebGl3D', name: 'Three.js Real 3D WebGL', badge: 'Three.js', description: 'Hardware/WebGL2 3D characters, dynamic speaker camera cuts & VFX particles.', isAvailable: true },
-  { engine: 'Unity3D', id: 'Unity3D', name: 'Unity .NET Batchmode Studio', badge: 'Unity URP', description: 'Drives Unity Editor (-batchmode) C# URP scenes & custom Unity assets.', isAvailable: false },
-  { engine: 'CpuFast', id: 'CpuFast', name: 'Fast CPU 2D/3D', badge: 'Pure C#', description: 'Ultra-fast zero-setup C# rasterizer.', isAvailable: true },
-];
 
 const DEFAULT_PROCEDURAL_THEMES: readonly ProceduralThemePreset[] = [
   { id: 'auto', theme: 'Auto', name: 'Smart Auto-Match', bestFor: 'Panchang, Katha, History & Tech', accentHex: '#F59E0B', description: 'Automatically selects 3D geometry, lighting and soundtrack from your title & prompt.' },
@@ -155,7 +148,7 @@ export interface LabRunCard {
 
 @Component({
   selector: 'app-animate-image',
-  imports: [FormsModule, FileDropDirective, RouterLink],
+  imports: [FormsModule, FileDropDirective, RouterLink, EnginePickerComponent],
   templateUrl: './animate-image.component.html',
   styleUrl: './animate-image.component.css',
 })
@@ -299,12 +292,6 @@ export class AnimateImageComponent implements OnInit {
   readonly proceduralIdeas = PROCEDURAL_IDEAS;
   readonly isAuthenticated = computed(() => this.auth.isAuthenticated());
   readonly proceduralThemes = computed(() => this.caps()?.proceduralThemes ?? DEFAULT_PROCEDURAL_THEMES);
-  readonly engineOptions = computed(() =>
-    this.caps()?.engines?.length ? this.caps()!.engines! : DEFAULT_ENGINE_CAPABILITIES
-  );
-  readonly selectedEngineInfo = computed(() =>
-    this.engineOptions().find((e) => e.engine === this.procEngine()) ?? this.engineOptions()[0]
-  );
   readonly availableSpeechEngines = computed(() => this.voiceCatalog()?.engines ?? []);
   readonly availableVoices = computed(() => this.voiceCatalog()?.voices ?? []);
   readonly procMinSeconds = computed(() => this.caps()?.proceduralMinSeconds ?? 5);
@@ -462,10 +449,8 @@ export class AnimateImageComponent implements OnInit {
     this.loadVoiceOptions(engineId);
   }
 
-  copySetupHint(text: string): void {
-    void navigator.clipboard?.writeText(text);
-    this.procCopiedNotice.set('Setup command copied!');
-    setTimeout(() => this.procCopiedNotice.set(null), 2500);
+  setEngine(engine: string | null | undefined): void {
+    this.procEngine.set(isRenderEngine(engine) ? engine : 'Auto');
   }
 
   onFileInput(event: Event): void {
