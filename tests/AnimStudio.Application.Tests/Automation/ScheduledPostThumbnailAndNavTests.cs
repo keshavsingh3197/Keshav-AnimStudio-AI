@@ -40,18 +40,14 @@ public sealed class ScheduledPostThumbnailAndNavTests
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
     [Fact]
-    public void UiNavigationSettings_CreateDefault_and_Reconcile_remove_redundant_youtube_subtabs_and_add_comedy()
+    public void UiNavigationSettings_CreateDefault_and_Reconcile_remove_redundant_youtube_subtabs_and_comedy()
     {
         var defaults = UiNavigationSettings.CreateDefault();
         Assert.Equal(UiNavigationSettings.CurrentSchemaVersion, defaults.SchemaVersion);
         Assert.DoesNotContain(defaults.Tabs, t => t.Id is "queue" or "details");
         Assert.Contains(defaults.Tabs, t => t.Id == "youtube" && t.Path == "/youtube");
-        Assert.Contains(defaults.Tabs, t => t.Id == "comedy" && t.Path == "/comedy");
+        Assert.DoesNotContain(defaults.Tabs, t => t.Id == "comedy");
         Assert.Contains(defaults.Tabs, t => t.Id == "songs" && t.Path == "/songs");
-
-        var storyIdx = defaults.Tabs.FindIndex(t => t.Id == "story-agent");
-        var comedyIdx = defaults.Tabs.FindIndex(t => t.Id == "comedy");
-        Assert.Equal(storyIdx + 1, comedyIdx);
 
         // Simulate an older persisted Admin:UiNavigation:Json document from before schema v2.
         var legacy = new UiNavigationSettings
@@ -62,6 +58,7 @@ public sealed class ScheduledPostThumbnailAndNavTests
             [
                 new UiNavigationItemConfig { Id = "projects", Label = "Projects", Path = "/projects", Enabled = true },
                 new UiNavigationItemConfig { Id = "story-agent", Label = "Story Agent", Path = "/story-agent", Enabled = true },
+                new UiNavigationItemConfig { Id = "comedy", Label = "Comedy", Path = "/comedy", Enabled = true },
                 new UiNavigationItemConfig { Id = "youtube", Label = "YouTube", Path = "/youtube", Enabled = true, VisibleToAnonymous = false, VisibleToMembers = true, RequiresAuth = true, IsSensitive = true },
                 new UiNavigationItemConfig { Id = "queue", Label = "Publishing", Path = "/youtube/queue", Enabled = true },
                 new UiNavigationItemConfig { Id = "details", Label = "Video Details", Path = "/youtube/details", Enabled = true },
@@ -73,9 +70,18 @@ public sealed class ScheduledPostThumbnailAndNavTests
 
         Assert.Equal(UiNavigationSettings.CurrentSchemaVersion, legacy.SchemaVersion);
         Assert.DoesNotContain(legacy.Tabs, t => t.Id is "queue" or "details");
-        Assert.Contains(legacy.Tabs, t => t.Id == "comedy" && t.Path == "/comedy");
+        Assert.DoesNotContain(legacy.Tabs, t => t.Id == "comedy");
         // Custom admin settings on surviving tabs remain untouched.
         Assert.False(legacy.Tabs.Single(t => t.Id == "automation").Enabled);
+
+        // A current-schema document saved with the Comedy tab loses it too: the page lives under Auto Post now.
+        var current = new UiNavigationSettings
+        {
+            SchemaVersion = UiNavigationSettings.CurrentSchemaVersion,
+            Tabs = [new UiNavigationItemConfig { Id = "Comedy", Label = "Comedy", Path = "/comedy", Enabled = true }],
+        };
+        UiNavigationSettings.Reconcile(current);
+        Assert.DoesNotContain(current.Tabs, t => t.Id.Equals("comedy", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

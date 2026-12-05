@@ -126,10 +126,10 @@ export const routes: Routes = [
   },
 
   {
+    // Comedy is part of Auto Post now; old links and YouTube/Drive sign-in returns keep their query.
     path: 'comedy',
-    title: 'Comedy workspace - AnimStudio AI',
-    loadComponent: () =>
-      import('./features/story-agent/comedy-workspace.component').then((m) => m.ComedyWorkspaceComponent),
+    pathMatch: 'full',
+    redirectTo: ({ queryParams }) => inject(Router).createUrlTree(['/automation', 'comedy'], { queryParams }),
   },
 
   {
@@ -284,6 +284,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/youtube/publish-board.component')
         .then((m) => m.PublishBoardComponent),
+  },
+
+  {
+    // Open to guests, like the old /comedy page: it has an offline preview and asks to sign in where it must.
+    path: 'automation/comedy',
+    title: 'Comedy studio - AnimStudio AI',
+    loadComponent: () =>
+      import('./features/story-agent/comedy-workspace.component').then((m) => m.ComedyWorkspaceComponent),
   },
 
   {

@@ -227,7 +227,7 @@ const SHORTS_ATTENTION_MS = 5 * 60 * 1000;
                   <span class="nav-pop-sub-lbl">Quick Tools:</span>
                   <a routerLink="/studio-vault" class="nav-pop-chip" (click)="allTabsMenuOpen.set(false)">🎨 Creative Vault</a>
                   <a routerLink="/drop-studio" class="nav-pop-chip" (click)="allTabsMenuOpen.set(false)">🎞️ Drop Clips Studio</a>
-                  <a routerLink="/comedy" class="nav-pop-chip" (click)="allTabsMenuOpen.set(false)">😂 Comedy Converter</a>
+                  <a routerLink="/automation/comedy" class="nav-pop-chip" (click)="allTabsMenuOpen.set(false)">😂 Comedy Converter</a>
                   <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" class="nav-pop-chip" (click)="allTabsMenuOpen.set(false)">🎭 Memes &amp; Reactions</a>
                   <a routerLink="/story-template" class="nav-pop-chip" (click)="allTabsMenuOpen.set(false)">🧩 Story Template</a>
                   @if (uiNav.canAccess('/youtube')) {

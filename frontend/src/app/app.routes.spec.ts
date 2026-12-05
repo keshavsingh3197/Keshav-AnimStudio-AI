@@ -45,4 +45,14 @@ describe('old addresses of merged pages', () => {
     ]);
     expect(url).toBe('/projects/p1/import?mode=ai');
   });
+
+  it('/comedy opens the Comedy studio inside Auto Post, keeping a sign-in return query', async () => {
+    const url = await landsOn('/comedy?youtube=connected', [route('comedy'), { path: 'automation/comedy', component: PageStub }]);
+    expect(url).toBe('/automation/comedy?youtube=connected');
+  });
+
+  it('the Comedy studio stays open to guests, unlike the rest of Auto Post', () => {
+    expect(route('automation/comedy').canActivate).toBeUndefined();
+    expect(route('automation').canActivate?.length).toBe(1);
+  });
 });
