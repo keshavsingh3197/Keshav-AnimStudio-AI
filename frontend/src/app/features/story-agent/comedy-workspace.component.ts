@@ -20,7 +20,6 @@ import {
   AutomationNarrativeMode,
   AutomationOverview,
   AutomationPost,
-  AutomationPublishAdvice,
   AutomationService,
   AutomationStageSettings,
   AutomationStorageCatalog,
@@ -53,11 +52,6 @@ import {
 import { saveBlob, saveStoryFile } from './story-agent.utils';
 
 export type ComedyAudienceTrack = 'local' | 'international';
-
-export interface PolicyCheckResult {
-  readyToPublish: boolean;
-  checks: { label: string; ok: boolean; hint?: string }[];
-}
 
 const MAX_BG_BYTES = 25 * 1024 * 1024;
 const ALLOWED_BG_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -137,34 +131,7 @@ export class ComedyWorkspaceComponent {
   readonly songs = signal<Song[]>([]);
   readonly loadingWorkspace = signal(false);
 
-  // UI Collapsibility, Filtering & Pagination (handles large libraries smoothly; cards & policy collapsed by default)
   readonly showStudioSection = signal(true);
-  readonly showCompilePanel = signal(false);
-  readonly expandedCardIds = signal<Record<string, boolean>>({});
-  readonly expandedPolicyIds = signal<Record<string, boolean>>({});
-  readonly autoConfirmPolicy = signal(true);
-  readonly queueQuery = signal('');
-  readonly queueFilter = signal<'all' | 'ready' | 'removed' | 'published' | 'rendering' | 'failed'>('all');
-  readonly queuePageSize = signal(6);
-  readonly queuePage = signal(0);
-
-  // Peak Time & Cross-Promotion Suggestions
-  readonly publishAdvice = signal<AutomationPublishAdvice | null>(null);
-  readonly bestPublishSlot = computed(() => this.publishAdvice()?.slots?.[0] ?? null);
-  readonly loadingAdvice = signal(false);
-
-  // Inline post editor & Policy / Publishing controls
-  readonly expandedPostId = signal<string | null>(null);
-  readonly policyConfirmedByPost = signal<Record<string, boolean>>({});
-  readonly editDraftTitle = signal('');
-  readonly editDraftDescription = signal('');
-  readonly editDraftTags = signal('');
-  readonly editDraftScheduledAt = signal('');
-  readonly editDraftMadeForKids = signal(false);
-  readonly editDraftTargetChannelId = signal('');
-  readonly compileSelectedIds = signal<string[]>([]);
-  readonly compileTitle = signal('Best 3D Comedy Highlights Compilation 😂');
-  readonly compileMaxSeconds = signal(150);
 
   // Legacy JSON Story Converter & Prompt Exporter state (preserved in collapsible panel)
   readonly prompt = signal('');
@@ -173,7 +140,7 @@ export class ComedyWorkspaceComponent {
   readonly videoPrompt = signal('');
 
   // Global busy / status signals
-  readonly activeTab = signal<'setup' | 'script' | 'queue' | 'advanced'>('setup');
+  readonly activeTab = signal<'setup' | 'script' | 'advanced'>('setup');
   readonly busy = signal(false);
   readonly busyAction = signal<string | null>(null);
   readonly error = signal<string | null>(null);
@@ -207,51 +174,6 @@ export class ComedyWorkspaceComponent {
     return [...byId.values()]
       .sort((a, b) => new Date(b.updatedAtUtc).getTime() - new Date(a.updatedAtUtc).getTime());
   });
-
-  readonly queueReadyCount = computed(() =>
-    this.comedyPosts().filter((p) => p.status === 'VideoReadyForReview' || p.status === 'Approved').length,
-  );
-  readonly queueRenderingCount = computed(() =>
-    this.comedyPosts().filter((p) => p.status === 'GeneratingVideo').length,
-  );
-  readonly queuePublishedCount = computed(() =>
-    this.comedyPosts().filter((p) => p.status === 'Published').length,
-  );
-
-  readonly filteredComedyPosts = computed(() => {
-    const q = this.queueQuery().trim().toLowerCase();
-    const filter = this.queueFilter();
-    return this.comedyPosts().filter((p) => {
-      if (filter === 'ready' && !(p.status === 'VideoReadyForReview' || p.status === 'Approved' || p.status === 'PreparedPreview')) return false;
-      if (filter === 'removed' && !(p.removedVideos && p.removedVideos.length > 0 && !p.publishedVideoId)) return false;
-      if (filter === 'published' && p.status !== 'Published') return false;
-      if (filter === 'rendering' && !(p.status === 'GeneratingVideo' || p.status === 'Publishing')) return false;
-      if (filter === 'failed' && p.status !== 'Failed') return false;
-      if (q) {
-        const hay = `${p.title} ${p.targetChannelHandle ?? ''} ${p.targetChannelTitle ?? ''} ${p.language}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  });
-
-  readonly totalQueuePages = computed(() =>
-    Math.max(1, Math.ceil(this.filteredComedyPosts().length / Math.max(1, this.queuePageSize())))
-  );
-
-  readonly clampedQueuePage = computed(() =>
-    Math.min(this.queuePage(), Math.max(0, this.totalQueuePages() - 1))
-  );
-
-  readonly pagedComedyPosts = computed(() => {
-    const size = Math.max(1, this.queuePageSize());
-    const start = this.clampedQueuePage() * size;
-    return this.filteredComedyPosts().slice(start, start + size);
-  });
-
-  readonly renderedComedyPosts = computed(() =>
-    this.comedyPosts().filter((p) => !!p.attachedRenderJobId)
-  );
 
   readonly hasActiveRenders = computed(() =>
     this.comedyPosts().some((p) => p.status === 'GeneratingVideo' || p.status === 'Publishing')
@@ -400,9 +322,6 @@ export class ComedyWorkspaceComponent {
       }
       if (!this.selectedChannelId() && ov.connectedChannels.length > 0) {
         this.pickDefaultChannelForTrack(this.audienceTrack(), ov.connectedChannels);
-      }
-      if (!this.publishAdvice()) {
-        void this.loadPublishAdvice(true);
       }
       if (this.songs().length === 0 || !background) {
         try {
@@ -687,31 +606,6 @@ export class ComedyWorkspaceComponent {
     this.error.set(null);
   }
 
-  loadPostIntoStudio(post: AutomationPost): void {
-    this.activePostId.set(post.id);
-    this.title.set(post.title);
-    this.material.set(post.script);
-    this.selectAudienceTrack(post.language === 'en' ? 'international' : 'local');
-    this.format.set(post.format === 'Wide' ? 'Wide' : 'Vertical');
-    this.visualEngine.set(post.visualEngine && post.visualEngine !== 'Auto' ? post.visualEngine : 'Procedural3D');
-    this.narrativeMode.set(post.narrativeMode ?? 'ShortReel');
-    this.targetSeconds.set(post.targetSeconds ?? 30);
-    this.subtitlePreset.set((post.subtitlePreset as SubtitleMotionPreset) || 'karaoke-pulse');
-    this.speakerAName.set(post.speakerAName || (post.language === 'en' ? 'Woody Buddy' : 'पप्पू भैया'));
-    this.speakerBName.set(post.speakerBName || (post.language === 'en' ? 'Cuppy Mug' : 'बबलू यार'));
-    if (post.targetChannelId) this.selectedChannelId.set(post.targetChannelId);
-    const stage = post.stage;
-    this.backgroundTemplateAssetId.set(stage?.backgroundTemplateAssetId ?? null);
-    this.useCustomBackground.set(!!stage?.backgroundTemplateAssetId);
-    this.backgroundMotion.set(stage?.backgroundMotion ?? 'Still');
-    if (stage?.locationPrompt) this.locationPrompt.set(stage.locationPrompt);
-    this.includeBackgroundMusic.set(stage?.includeBackgroundMusic ?? true);
-    this.attachedSongId.set(stage?.attachedSongId ?? '');
-    this.selectedStorageAssetIds.set([...(post.attachedAssetIds ?? [])]);
-    this.notice.set(`Loaded "${post.title}" into the 3D Comedy editor.`);
-    this.error.set(null);
-  }
-
   // ---------------------------------------------------------------- Dual Local + International Autopilot Setup
 
   async bootstrapDualPipelines(): Promise<void> {
@@ -813,12 +707,11 @@ export class ComedyWorkspaceComponent {
       }
 
       await this.loadWorkspaceData(false);
-      if (postId) this.openPostEditor(postId);
       this.notice.set(
         action === 'draft'
-          ? 'Saved Comedy episode draft + SEO metadata below! Review or generate background/thumbnail.'
+          ? 'Saved the Comedy episode draft. Review, publish or schedule it in the Automation Hub.'
           : action === 'render3d'
-            ? '3D Comedy MP4 render completed/started! Preview, check policy & publish below.'
+            ? '3D Comedy render started. Preview, check and publish it in the Automation Hub.'
             : 'AI Video generation triggered! Live status updates automatically every 5 seconds.',
       );
     });
@@ -966,148 +859,6 @@ export class ComedyWorkspaceComponent {
     this.notice.set('Switched back to built-in dynamic 3D cartoon comedy stage.');
   }
 
-  // ---------------------------------------------------------------- Queue Editor, SEO, Policy & YouTube Publishing
-
-  isCardExpanded(postId: string): boolean {
-    return !!this.expandedCardIds()[postId];
-  }
-
-  toggleCardExpanded(postId: string): void {
-    const cur = this.expandedCardIds();
-    this.expandedCardIds.set({ ...cur, [postId]: !cur[postId] });
-  }
-
-  expandAllQueueCards(): void {
-    const next: Record<string, boolean> = {};
-    for (const p of this.pagedComedyPosts()) next[p.id] = true;
-    this.expandedCardIds.set(next);
-  }
-
-  collapseAllQueueCards(): void {
-    this.expandedCardIds.set({});
-    this.expandedPolicyIds.set({});
-  }
-
-  isPolicyExpanded(postId: string): boolean {
-    return !!this.expandedPolicyIds()[postId];
-  }
-
-  togglePolicyExpanded(postId: string): void {
-    const cur = this.expandedPolicyIds();
-    this.expandedPolicyIds.set({ ...cur, [postId]: !cur[postId] });
-  }
-
-  setQueueFilter(filter: 'all' | 'ready' | 'removed' | 'published' | 'rendering' | 'failed'): void {
-    this.queueFilter.set(filter);
-    this.queuePage.set(0);
-  }
-
-  setQueuePageSize(size: number): void {
-    this.queuePageSize.set(Math.max(1, Number(size) || 6));
-    this.queuePage.set(0);
-  }
-
-  prevQueuePage(): void {
-    this.queuePage.set(Math.max(0, this.clampedQueuePage() - 1));
-  }
-
-  nextQueuePage(): void {
-    this.queuePage.set(Math.min(this.totalQueuePages() - 1, this.clampedQueuePage() + 1));
-  }
-
-  async loadPublishAdvice(quiet = false): Promise<void> {
-    if (!this.auth.isAuthenticated()) return;
-    if (!quiet) this.loadingAdvice.set(true);
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
-      const advice = await firstValueFrom(
-        this.automation.getPublishAdvice('FunnyComedy', this.format(), this.selectedChannel()?.channelId ?? null, tz),
-      );
-      this.publishAdvice.set(advice);
-    } catch {
-      /* advice optional */
-    } finally {
-      if (!quiet) this.loadingAdvice.set(false);
-    }
-  }
-
-  async schedulePostAtPeakSlot(post: AutomationPost, atUtc: string, scheduleOnYouTube: boolean): Promise<void> {
-    if (!this.requireSignIn('schedule videos to YouTube')) return;
-    const report = this.policyReport(post);
-    if (!report.readyToPublish) {
-      const missing = report.checks.filter((c) => !c.ok).map((c) => c.label).join('; ');
-      this.error.set(`Resolve before scheduling: ${missing}`);
-      return;
-    }
-    await this.runBusy(`pub-${post.id}`, async () => {
-      await firstValueFrom(this.automation.publishPost(post.id, {
-        publishNow: false,
-        scheduledAtUtc: atUtc,
-        scheduleOnYouTube,
-      }));
-      await this.loadWorkspaceData(false);
-      await this.loadPublishAdvice(true);
-      const localLabel = new Date(atUtc).toLocaleString();
-      this.notice.set(
-        scheduleOnYouTube
-          ? `Uploaded "${post.title}" as Private to YouTube — YouTube will auto-publish it at peak time (${localLabel})!`
-          : `Queued "${post.title}" for automated upload at peak time (${localLabel}).`,
-      );
-    });
-  }
-
-  /**
-   * One click from "rendered" to "Private scheduled on YouTube": fills SEO, tags and a 3D thumbnail,
-   * re-checks the policy list, selects the next non-colliding peak day on that channel, and ALWAYS uploads
-   * Private so YouTube releases it publicly at the scheduled peak time.
-   */
-  async autoReadyAndPublishAtPeak(post: AutomationPost): Promise<void> {
-    if (!this.requireSignIn('publish videos to YouTube')) return;
-    await this.runBusy(`auto-${post.id}`, async () => {
-      const filled = await firstValueFrom(this.automation.autoFillDetails(post.id));
-      const report = this.policyReport(filled);
-      if (!report.readyToPublish) {
-        await this.loadWorkspaceData(false);
-        const missing = report.checks.filter((c) => !c.ok).map((c) => c.label).join('; ');
-        throw new Error(`Auto-filled SEO & thumbnail, but still needs: ${missing}`);
-      }
-
-      const targetChannelId = filled.targetChannelId ?? this.selectedChannel()?.channelId ?? null;
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
-      const advice = await firstValueFrom(
-        this.automation.getPublishAdvice('FunnyComedy', filled.format ?? this.format(), targetChannelId, tz),
-      );
-      this.publishAdvice.set(advice);
-
-      const minLeadMs = 20 * 60_000;
-      const candidateSlots = (advice.slots ?? [])
-        .map((s) => s.atUtc)
-        .filter((at) => new Date(at).getTime() - Date.now() >= minLeadMs)
-        .sort();
-      const slot = candidateSlots[0]
-        ?? (advice.recommendedAtUtc && new Date(advice.recommendedAtUtc).getTime() - Date.now() >= minLeadMs
-          ? advice.recommendedAtUtc
-          : new Date(Date.now() + 24 * 60 * 60_000).toISOString());
-
-      await firstValueFrom(this.automation.publishPost(filled.id, {
-        publishNow: false,
-        scheduledAtUtc: slot,
-        scheduleOnYouTube: true,
-      }));
-      await this.loadWorkspaceData(false);
-      await this.loadPublishAdvice(true);
-      this.notice.set(
-        `Uploaded "${filled.title}" to YouTube as Private (Scheduled) — auto-publishes at next open peak time (${new Date(slot).toLocaleString()}).`,
-      );
-    });
-  }
-
-  isFutureSchedule(post: AutomationPost): boolean {
-    if (!post.scheduledAtUtc) return false;
-    const ms = new Date(post.scheduledAtUtc).getTime();
-    return Number.isFinite(ms) && ms > Date.now();
-  }
-
   readonly voiceDeliverySummary = computed(() =>
     this.comedyStyle() === 'FamilyClean'
       ? '🎙️ Expressive Family Voices: playful warm dialogue pacing & clean slapstick timing.'
@@ -1156,195 +907,6 @@ export class ComedyWorkspaceComponent {
     });
   }
 
-  async markDeletedAndSwitchChannel(post: AutomationPost, newChannelId?: string | null, republishNow = false): Promise<void> {
-    if (!this.requireSignIn('manage YouTube uploads')) return;
-    await this.runBusy(`switch-${post.id}`, async () => {
-      await firstValueFrom(this.automation.removeFromYouTube(post.id, {
-        deleteOnYouTube: false,
-        targetChannelId: newChannelId || null,
-        republishNow,
-      }));
-      await this.loadWorkspaceData(false);
-      this.notice.set(
-        republishNow
-          ? `Reset removed video & re-uploading "${post.title}" now!`
-          : `Re-enabled upload for "${post.title}". Pick a channel & click Publish / Schedule below.`,
-      );
-    });
-  }
-
-  openPostEditor(postId: string): void {
-    const post = this.comedyPosts().find((p) => p.id === postId);
-    if (!post) return;
-    if (this.expandedPostId() === postId) {
-      this.expandedPostId.set(null);
-      return;
-    }
-    this.expandedCardIds.set({ ...this.expandedCardIds(), [postId]: true });
-    this.expandedPostId.set(postId);
-    this.editDraftTitle.set(post.title);
-    this.editDraftDescription.set(post.description);
-    this.editDraftTags.set((post.tags ?? []).join(', '));
-    this.editDraftMadeForKids.set(!!post.madeForKids);
-    this.editDraftTargetChannelId.set(post.targetChannelId ?? this.selectedChannel()?.channelId ?? '');
-    this.editDraftScheduledAt.set(post.scheduledAtUtc ? post.scheduledAtUtc.slice(0, 16) : '');
-  }
-
-  async savePostDetails(post: AutomationPost): Promise<void> {
-    await this.runBusy(`save-${post.id}`, async () => {
-      const tags = this.editDraftTags()
-        .split(',')
-        .map((t) => t.trim())
-        .filter((t) => !!t);
-      await firstValueFrom(this.automation.updatePost(post.id, {
-        title: this.editDraftTitle().trim() || post.title,
-        description: this.editDraftDescription().trim() || post.description,
-        tags,
-        madeForKids: this.editDraftMadeForKids(),
-        targetChannelId: this.editDraftTargetChannelId() || post.targetChannelId || null,
-        scheduledAtUtc: this.editDraftScheduledAt()
-          ? new Date(this.editDraftScheduledAt()).toISOString()
-          : post.scheduledAtUtc ?? null,
-      }));
-      await this.loadWorkspaceData(false);
-      this.notice.set(`Saved metadata & channel for "${this.editDraftTitle().trim() || post.title}".`);
-    });
-  }
-
-  async autoFillPostSeo(post: AutomationPost): Promise<void> {
-    await this.runBusy(`seo-${post.id}`, async () => {
-      const updated = await firstValueFrom(this.automation.autoFillDetails(post.id));
-      await this.loadWorkspaceData(false);
-      if (this.expandedPostId() === post.id) {
-        this.editDraftTitle.set(updated.title);
-        this.editDraftDescription.set(updated.description);
-        this.editDraftTags.set((updated.tags ?? []).join(', '));
-      }
-      this.notice.set('Auto-filled title, tags, description & keshavsingh.in attribution link.');
-    });
-  }
-
-  async generatePostThumbnail(post: AutomationPost): Promise<void> {
-    await this.runBusy(`thumb-${post.id}`, async () => {
-      const promptOverride = post.attachedRenderJobId ? null : post.aiThumbnailPrompt;
-      const updated = await firstValueFrom(this.automation.generateAiThumbnail(post.id, promptOverride));
-      await this.loadWorkspaceData(false);
-      this.notice.set(`Generated 3D YouTube thumbnail (${updated.thumbnailSource || '3D Scene Thumbnail'})!`);
-    });
-  }
-
-  async verifyPostCompliance(post: AutomationPost): Promise<void> {
-    await this.runBusy(`verify-${post.id}`, async () => {
-      const updated = await firstValueFrom(this.automation.verifyPost(post.id));
-      await this.loadWorkspaceData(false);
-      if (post.publishedVideoId && !updated.publishedVideoId) {
-        this.notice.set(`Detected "${updated.title}" was deleted from YouTube — upload options have been re-enabled!`);
-      } else {
-        this.notice.set(
-          updated.publishedVideoId
-            ? `Verified: "${updated.title}" is still live on YouTube & compliant.`
-            : 'Completed policy & fact verification check on post.',
-        );
-      }
-    });
-  }
-
-  policyReport(post: AutomationPost): PolicyCheckResult {
-    const channel = this.connectedChannels().find((c) => c.channelId === post.targetChannelId) ?? this.selectedChannel();
-    const tagsLen = (post.tags ?? []).join(',').length;
-    const hashtagsCount = (post.description.match(/#[^\s#]+/g) ?? []).length;
-    const hasSpamBait = /(sub4sub|sub 4 sub|sub for sub|subscribe back|watch4watch|buy views|free views|bit\.ly\/|tinyurl\.com\/)/i
-      .test(`${post.title} ${post.description}`);
-    const confirmed = this.isPolicyConfirmed(post.id);
-    const checks: { label: string; ok: boolean; hint?: string }[] = [
-      { label: `Title <= 100 chars (${post.title.length}/100)`, ok: post.title.trim().length >= 3 && post.title.trim().length <= 100 },
-      { label: 'Original description & hub link present', ok: post.description.trim().length >= 20, hint: 'Auto-populated via Policy Sanitizer' },
-      { label: `Hashtag hygiene <= 15 (${hashtagsCount}/15)`, ok: hashtagsCount <= 15, hint: 'Keep 3–8 focused hashtags; >15 triggers YouTube spam rejection' },
-      { label: 'Zero engagement-bait / URL-shortener spam', ok: !hasSpamBait, hint: 'Remove sub4sub, view-exchange bait, or bit.ly/tinyurl links' },
-      { label: `YouTube tags limit <= 500 chars (${tagsLen}/500)`, ok: tagsLen <= 500 },
-      { label: 'Non-Made-For-Kids classification checked', ok: !post.madeForKids, hint: 'Roast/satire comedy should stay general audience (not Made for Kids)' },
-      { label: 'Rendered MP4 attached', ok: !!post.attachedRenderJobId || !!post.attachedHandoffId, hint: 'Click Generate 3D Comedy Video above' },
-      {
-        label: channel ? `YouTube channel ready (${channel.channelHandle || channel.channelTitle})` : 'YouTube channel connected',
-        ok: !!channel && !channel.needsReconnect,
-        hint: channel?.needsReconnect ? 'Reconnect channel on /youtube' : 'Connect channel on /youtube',
-      },
-      {
-        label: 'Originality, Ad Policy & Invalid-Traffic (no self-watch on own account/device/Wi-Fi) confirmed',
-        ok: confirmed,
-        hint: 'Confirm once (or leave Standing Policy Attestation enabled)',
-      },
-    ];
-    return {
-      readyToPublish: checks.every((c) => c.ok),
-      checks,
-    };
-  }
-
-  isPolicyConfirmed(postId: string): boolean {
-    const explicit = this.policyConfirmedByPost()[postId];
-    return explicit !== undefined ? explicit : this.autoConfirmPolicy();
-  }
-
-  setPolicyConfirmed(postId: string, val: boolean): void {
-    this.policyConfirmedByPost.set({ ...this.policyConfirmedByPost(), [postId]: val });
-  }
-
-  async publishPostToYouTube(post: AutomationPost, publishNow: boolean, scheduleOnYouTube = false): Promise<void> {
-    if (!this.requireSignIn('publish videos to YouTube')) return;
-    const report = this.policyReport(post);
-    if (!report.readyToPublish) {
-      const missing = report.checks.filter((c) => !c.ok).map((c) => c.label).join('; ');
-      this.error.set(`Please resolve before publishing: ${missing}`);
-      return;
-    }
-    const chosenSlot = publishNow
-      ? null
-      : (post.scheduledAtUtc ?? this.publishAdvice()?.recommendedAtUtc ?? null);
-    await this.runBusy(`pub-${post.id}`, async () => {
-      await firstValueFrom(this.automation.publishPost(post.id, {
-        publishNow,
-        scheduledAtUtc: chosenSlot,
-        scheduleOnYouTube,
-      }));
-      await this.loadWorkspaceData(false);
-      this.notice.set(
-        publishNow
-          ? `Uploading "${post.title}" directly to ${post.targetChannelHandle || post.targetChannelTitle || 'YouTube'}!`
-          : scheduleOnYouTube
-            ? `Uploaded "${post.title}" Private -> YouTube will auto-publish at peak slot!`
-            : `Scheduled "${post.title}" on your YouTube publishing queue.`,
-      );
-    });
-  }
-
-  toggleCompilePost(postId: string): void {
-    const cur = this.compileSelectedIds();
-    this.compileSelectedIds.set(cur.includes(postId) ? cur.filter((x) => x !== postId) : [...cur, postId]);
-  }
-
-  async compileBestOfVideo(): Promise<void> {
-    if (!this.requireSignIn('compile multiple comedy clips')) return;
-    const ids = this.compileSelectedIds();
-    if (ids.length < 2) {
-      this.error.set('Select at least 2 rendered comedy videos to compile.');
-      return;
-    }
-    await this.runBusy('compile', async () => {
-      const res = await firstValueFrom(this.automation.compileComedy({
-        postIds: ids,
-        title: this.compileTitle().trim() || undefined,
-        maxSeconds: this.compileMaxSeconds(),
-        targetChannelId: this.selectedChannel()?.channelId ?? null,
-      }));
-      this.compileSelectedIds.set([]);
-      await this.loadWorkspaceData(false);
-      this.notice.set(
-        `Compiled ${res.clipCount} comedy clips (${Math.round(res.durationSeconds)}s) into "${res.post.title}"! Preview & publish below.`,
-      );
-    });
-  }
-
   // URL helpers
   assetThumbUrl(assetId: string): string {
     return this.automation.storageAssetThumbnailUrl(assetId);
@@ -1352,18 +914,6 @@ export class ComedyWorkspaceComponent {
 
   bgPreviewUrl(assetId: string): string {
     return this.studioApi.assetUrl(assetId);
-  }
-
-  postThumbUrl(post: AutomationPost): string {
-    return this.automation.postThumbnailUrl(post.id, post.updatedAtUtc);
-  }
-
-  previewVideoUrl(jobId: string): string {
-    return this.studioApi.previewUrl(jobId);
-  }
-
-  downloadVideoUrl(jobId: string): string {
-    return this.studioApi.downloadUrl(jobId);
   }
 
   async copyText(text: string, feedback = 'Copied!'): Promise<void> {
