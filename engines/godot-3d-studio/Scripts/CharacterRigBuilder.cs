@@ -1441,7 +1441,8 @@ internal static class CharacterRigBuilder
             LightColor = robeColor.Lerp(Colors.White, 0.65f),
             LightEnergy = 1.6f,
             SpotAngle = 28f,
-            SpotRange = 7f
+            SpotRange = 7f,
+            LightCullMask = ~StageEnvironmentBuilder.ShadowCatcherLayer
         };
         root.AddChild(spot);
 

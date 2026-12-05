@@ -273,12 +273,20 @@ public sealed class ProceduralVideoGeneratorService(
 
         if (request.BackgroundImagePaths is { Count: > 0 })
             progress?.Report(new ProceduralRenderProgress(ProceduralRenderStages.Backdrops, "Loading backdrop images"));
-        var backdropFrames = await DecodeBackdropFramesAsync(
+        var backdrops = await DecodeBackdropListAsync(
             request.BackgroundImagePaths,
             ffmpegExe,
             width,
             height,
             ct).ConfigureAwait(false);
+        var backdropFrames = backdrops.Select(b => b.Frame).ToList();
+        if (request.RenderEngine != ProceduralRenderEngine.CpuFast && backdrops.Count > 0)
+        {
+            // The CPU renderer keeps the flat crop; the 3D engines get the whole 360° picture to wrap round the scene.
+            var panoramas = await PreparePanoramasAsync(backdrops.Select(b => b.Source).ToList(), workspace, ffmpegExe, ct)
+                .ConfigureAwait(false);
+            if (panoramas is not null) dialoguePlan = dialoguePlan with { Panoramas = panoramas };
+        }
         var characterSprites = await DecodeCharacterSpritesAsync(
             request.CharacterSprites,
             ffmpegExe,
@@ -1445,22 +1453,15 @@ public sealed class ProceduralVideoGeneratorService(
         }
     }
 
-    private Task<List<byte[]>> DecodeBackdropFramesAsync(
-        IReadOnlyList<string>? paths,
-        string ffmpegExe,
-        int width,
-        int height,
-        CancellationToken ct) =>
-        DecodeBackdropListAsync(paths, ffmpegExe, width, height, ct);
-
-    private async Task<List<byte[]>> DecodeBackdropListAsync(
+    /// <summary>Each background picture cropped to the frame, with the file it came from (pictures that fail are left out).</summary>
+    private async Task<List<(byte[] Frame, string Source)>> DecodeBackdropListAsync(
         IReadOnlyList<string>? paths,
         string ffmpegExe,
         int width,
         int height,
         CancellationToken ct)
     {
-        var result = new List<byte[]>();
+        var result = new List<(byte[] Frame, string Source)>();
         if (paths is null || paths.Count == 0) return result;
 
         var expectedBytes = width * height * 4;
@@ -1468,9 +1469,75 @@ public sealed class ProceduralVideoGeneratorService(
         foreach (var path in paths.Take(20))
         {
             var decoded = await DecodeImageFileRgbaAsync(path, expectedBytes, vf, ffmpegExe, "backdrop", ct).ConfigureAwait(false);
-            if (decoded is not null) result.Add(decoded);
+            if (decoded is not null) result.Add((decoded, path));
         }
         return result;
+    }
+
+    /// <summary>Widest 360° picture handed to the 3D engines, inside every GPU's texture limit.</summary>
+    private const int MaxPanoramaWidth = 8192;
+
+    /// <summary>
+    /// For each background, a JPEG copy of a 360° picture (at most <see cref="MaxPanoramaWidth"/> wide) that the 3D
+    /// engines load as the sky, or null for an ordinary photo; null overall when none is 360°. A picture that cannot be
+    /// converted stays a flat backdrop.
+    /// </summary>
+    private async Task<IReadOnlyList<string?>?> PreparePanoramasAsync(
+        IReadOnlyList<string> sources, IRenderWorkspace workspace, string ffmpegExe, CancellationToken ct)
+    {
+        var result = new string?[sources.Count];
+        var any = false;
+        for (var i = 0; i < sources.Count; i++)
+        {
+            if (!PanoramaImage.IsEquirectangularFile(sources[i])) continue;
+            var outPath = Path.GetFullPath(workspace.Resolve($"in/panorama-{i}.jpg"));
+            if (await ConvertPanoramaAsync(sources[i], outPath, ffmpegExe, ct).ConfigureAwait(false))
+            {
+                result[i] = outPath;
+                any = true;
+            }
+        }
+        if (any) logger.LogInformation("{Count} of {Total} background pictures are 360° and wrap round the 3D scene.",
+            result.Count(r => r is not null), sources.Count);
+        return any ? result : null;
+    }
+
+    private async Task<bool> ConvertPanoramaAsync(string source, string outPath, string ffmpegExe, CancellationToken ct)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
+            using var convertCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            convertCts.CancelAfter(TimeSpan.FromSeconds(30));
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = ffmpegExe,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            foreach (var arg in new[]
+            {
+                "-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", source,
+                "-vf", $"scale='min({MaxPanoramaWidth},iw)':-2", "-frames:v", "1", "-q:v", "2", outPath
+            })
+                startInfo.ArgumentList.Add(arg);
+
+            using var proc = Process.Start(startInfo);
+            if (proc is null) return false;
+            var errTask = proc.StandardError.ReadToEndAsync(convertCts.Token);
+            await proc.WaitForExitAsync(convertCts.Token).ConfigureAwait(false);
+            var err = await errTask.ConfigureAwait(false);
+            if (proc.ExitCode == 0 && File.Exists(outPath)) return true;
+            logger.LogWarning("A 360° background could not be prepared (ffmpeg exit {Code}): {Error}", proc.ExitCode, err.Trim());
+            return false;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Preparing a 360° background timed out; it stays a flat backdrop.");
+            return false;
+        }
     }
 
     /// <summary>

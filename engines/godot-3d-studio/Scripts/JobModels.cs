@@ -33,6 +33,9 @@ public sealed class AnimStudioRenderJob
     public List<JobSceneRun>? SceneRuns { get; set; }
     public float[]? SpeechEnvelope { get; set; }
     public int BackdropCount { get; set; }
+
+    /// <summary>Per backdrop, a 360° picture's file to wrap round the scene as the sky, or null for a flat photo.</summary>
+    public List<string?>? PanoramaPaths { get; set; }
     public JobStageLayout? StageLayout { get; set; }
 
     /// <summary>Props from the project's 3D Kit, referenced by id from turns' SpeakerProp/ListenerProp.</summary>

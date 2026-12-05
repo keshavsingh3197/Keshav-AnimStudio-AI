@@ -5,12 +5,45 @@ namespace AnimStudio.Godot3D;
 
 internal sealed class StageEnvironmentBuilder
 {
+    /// <summary>
+    /// Render layer of the shadow-only floor under a 360° picture. Only the sun lights it, so its shadows are the only
+    /// dark there: the rim light and the actors' spotlights leave this layer out of their cull masks, because outside a
+    /// spotlight's cone the floor would read "no light" as a shadow.
+    /// </summary>
+    public const uint ShadowCatcherLayer = 1u << 10;
+
+    /// <summary>
+    /// Clear where the sun reaches and a soft dark where something blocks it, so only the actors' shadows land on the
+    /// photo's ground. (StandardMaterial3D's shadow-to-opacity mode drew nothing here.)
+    /// </summary>
+    private const string ShadowCatcherShader = """
+        shader_type spatial;
+        render_mode blend_mix, depth_draw_never, cull_back, specular_disabled, ambient_light_disabled;
+
+        uniform float strength : hint_range(0.0, 1.0) = 0.55;
+
+        void fragment() {
+            ALBEDO = vec3(0.0);
+            ALPHA = 0.0;
+        }
+
+        void light() {
+            ALPHA = max(ALPHA, strength * (1.0 - ATTENUATION));
+            DIFFUSE_LIGHT = vec3(0.0);
+        }
+        """;
+
     private readonly Node3D _root;
     private readonly List<Node3D> _spinners = [];
     private readonly List<(Node3D Node, Vector3 BasePos, float Speed, float Amp)> _floaters = [];
     private readonly List<OmniLight3D> _flickerLights = [];
     private readonly List<ImageTexture> _backdropTextures = [];
     private MeshInstance3D? _backdropPlane;
+    private readonly Dictionary<int, Texture2D> _panoramas = [];
+    private Texture2D? _activePanorama;
+    private ProceduralSkyMaterial? _proceduralSky;
+    private MeshInstance3D? _stageGround;
+    private MeshInstance3D? _shadowCatcher;
     private StandardMaterial3D? _backdropMat;
     private DirectionalLight3D? _sunLight;
     private WorldEnvironment? _worldEnv;
@@ -72,13 +105,20 @@ internal sealed class StageEnvironmentBuilder
             ? activeScene!.TimeOfDay!
             : "day";
 
+        var backdropIndex = activeScene is not null ? Math.Clamp(activeScene.SceneIndex, 0, Math.Max(0, job.BackdropCount - 1)) : 0;
+        var panorama = _panoramas.GetValueOrDefault(backdropIndex);
+
         if (!string.Equals(wantedSetting, _activeSetting, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(wantedTime, _activeTimeOfDay, StringComparison.OrdinalIgnoreCase))
+            || !string.Equals(wantedTime, _activeTimeOfDay, StringComparison.OrdinalIgnoreCase)
+            || !ReferenceEquals(panorama, _activePanorama))
         {
-            ApplySceneMood(wantedSetting, wantedTime, job);
+            ApplySceneMood(wantedSetting, wantedTime, job, panorama);
         }
 
-        if (_backdropPlane is not null && _backdropMat is not null && _backdropTextures.Count > 0)
+        if (_backdropPlane is not null)
+            _backdropPlane.Visible = _activePanorama is null;
+
+        if (_backdropPlane is not null && _backdropMat is not null && _backdropTextures.Count > 0 && _activePanorama is null)
         {
             var idx = activeScene is not null
                 ? Math.Clamp(activeScene.SceneIndex, 0, _backdropTextures.Count - 1)
@@ -110,6 +150,7 @@ internal sealed class StageEnvironmentBuilder
 
     private void LoadBackdrops(AnimStudioRenderJob job, string? backdropsDir)
     {
+        LoadPanoramas(job);
         if (string.IsNullOrWhiteSpace(backdropsDir) || !Directory.Exists(backdropsDir) || job.BackdropCount <= 0)
             return;
 
@@ -123,6 +164,27 @@ internal sealed class StageEnvironmentBuilder
                 continue;
             var img = Image.CreateFromData(job.Width, job.Height, false, Image.Format.Rgba8, raw);
             _backdropTextures.Add(ImageTexture.CreateFromImage(img));
+        }
+    }
+
+    /// <summary>360° pictures of the place, keyed by backdrop index; one that cannot be read stays a flat backdrop.</summary>
+    private void LoadPanoramas(AnimStudioRenderJob job)
+    {
+        if (job.PanoramaPaths is not { Count: > 0 } paths)
+            return;
+        for (var i = 0; i < paths.Count; i++)
+        {
+            var path = paths[i];
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+                continue;
+            var img = Image.LoadFromFile(path);
+            if (img is null || img.IsEmpty())
+            {
+                GD.PushWarning($"360° picture {i} could not be read; it stays a flat backdrop.");
+                continue;
+            }
+            img.GenerateMipmaps();
+            _panoramas[i] = ImageTexture.CreateFromImage(img);
         }
     }
 
@@ -173,6 +235,7 @@ internal sealed class StageEnvironmentBuilder
             SsilIntensity = 0.8f
         };
 
+        _proceduralSky = skyMat;
         _skyTop = skyMat.SkyTopColor;
         _skyHorizon = skyMat.SkyHorizonColor;
         _groundHorizon = skyMat.GroundHorizonColor;
@@ -206,7 +269,8 @@ internal sealed class StageEnvironmentBuilder
             LightColor = secondary.Lerp(Colors.White, 0.35f),
             LightEnergy = 0.85f,
             ShadowEnabled = false,
-            RotationDegrees = new Vector3(-25f, -148f, 0f)
+            RotationDegrees = new Vector3(-25f, -148f, 0f),
+            LightCullMask = ~ShadowCatcherLayer
         };
         _root.AddChild(_rimLight);
         _rimColor = _rimLight.LightColor;
@@ -217,12 +281,23 @@ internal sealed class StageEnvironmentBuilder
         var primary = SceneColorUtility.ParseHex(job.Palette.PrimaryHex, new Color(0.9f, 0.45f, 0.1f));
         var floorColor = SceneColorUtility.ParseHex(job.Palette.BotBackdropHex, new Color(0.08f, 0.07f, 0.14f)).Lightened(0.12f);
 
-        SceneColorUtility.AddMesh(
+        _stageGround = SceneColorUtility.AddMesh(
             _root,
             "StageGround",
             new CylinderMesh { TopRadius = 18f, BottomRadius = 18f, Height = 0.35f, RadialSegments = 48 },
             SceneColorUtility.CreatePbrMaterial(floorColor, roughness: 0.28f, metallic: 0.22f),
             new Vector3(0f, -0.18f, 0f));
+
+        // Over a 360° picture the ground is the photo's own; this invisible floor only catches the actors' shadows.
+        _shadowCatcher = SceneColorUtility.AddMesh(
+            _root,
+            "ShadowCatcher",
+            new PlaneMesh { Size = new Vector2(40f, 40f) },
+            new ShaderMaterial { Shader = new Shader { Code = ShadowCatcherShader } },
+            new Vector3(0f, 0.132f, 0f),
+            castShadow: false);
+        _shadowCatcher.Layers = ShadowCatcherLayer;
+        _shadowCatcher.Visible = false;
 
         // Glowing ceremonial/stage ring platform under characters
         _stageDais = SceneColorUtility.AddMesh(
@@ -287,6 +362,42 @@ internal sealed class StageEnvironmentBuilder
         _spinners.Add(spinnerRoot);
     }
 
+    /// <summary>
+    /// Wraps a 360° picture round the scene as the sky. It also lights the actors (ambient light comes from the sky), so
+    /// they take on the photo's colours; the stage, its glow and haze are hidden, and only the actors' shadows are drawn
+    /// on the photo's ground.
+    /// </summary>
+    private void ApplyPanorama(Texture2D panorama, bool isNight, bool isSunset)
+    {
+        if (_worldEnv?.Environment is { } env && env.Sky is { } sky)
+        {
+            sky.SkyMaterial = new PanoramaSkyMaterial { Panorama = panorama, Filter = true };
+            // Godot puts the picture's left/right seam in front; turn it so the picture's centre faces the camera.
+            env.SkyRotation = new Vector3(0f, MathF.PI, 0f);
+            env.FogEnabled = false;
+            env.VolumetricFogEnabled = false;
+            env.GlowIntensity = 0.25f;
+            env.AmbientLightEnergy = isNight ? 0.6f : 1.0f;
+        }
+
+        if (_sunLight is not null)
+        {
+            _sunLight.LightEnergy = isNight ? 0.45f : isSunset ? 1.2f : 1.5f;
+            _sunLight.LightColor = isNight
+                ? new Color(0.60f, 0.72f, 1.0f)
+                : isSunset ? new Color(1.0f, 0.75f, 0.5f) : new Color(1.0f, 0.95f, 0.88f);
+            _sunLight.RotationDegrees = new Vector3(-50f, 30f, 0f);
+        }
+        if (_rimLight is not null)
+            _rimLight.LightEnergy = 0.3f;
+
+        if (_heroGroup is not null) _heroGroup.Visible = false;
+        if (_stageGlowRim is not null) _stageGlowRim.Visible = false;
+        if (_stageDais is not null) _stageDais.Visible = false;
+        if (_stageGround is not null) _stageGround.Visible = false;
+        if (_shadowCatcher is not null) _shadowCatcher.Visible = true;
+    }
+
     private void BuildBackdropCyclorama(AnimStudioRenderJob job)
     {
         var aspect = (float)job.Width / Math.Max(1, job.Height);
@@ -307,10 +418,11 @@ internal sealed class StageEnvironmentBuilder
             castShadow: false);
     }
 
-    private void ApplySceneMood(string setting, string timeOfDay, AnimStudioRenderJob job)
+    private void ApplySceneMood(string setting, string timeOfDay, AnimStudioRenderJob job, Texture2D? panorama)
     {
         _activeSetting = setting;
         _activeTimeOfDay = timeOfDay;
+        _activePanorama = panorama;
         _settingGroup?.QueueFree();
         _settingGroup = new Node3D { Name = "DynamicSettingProps" };
         _root.AddChild(_settingGroup);
@@ -320,6 +432,15 @@ internal sealed class StageEnvironmentBuilder
         var isSunset = timeOfDay.Contains("sunset", StringComparison.OrdinalIgnoreCase)
             || timeOfDay.Contains("dawn", StringComparison.OrdinalIgnoreCase)
             || timeOfDay.Contains("sunrise", StringComparison.OrdinalIgnoreCase);
+
+        // A 360° picture is the place itself, so no set is built in front of it.
+        if (panorama is not null)
+        {
+            ApplyPanorama(panorama, isNight, isSunset);
+            return;
+        }
+        if (_shadowCatcher is not null) _shadowCatcher.Visible = false;
+        if (_stageGround is not null) _stageGround.Visible = true;
 
         // An imported set from the 3D Kit for this scene replaces the built-in one.
         var kitSet = job.KitSets?.FirstOrDefault(k =>
@@ -353,6 +474,15 @@ internal sealed class StageEnvironmentBuilder
             // Outdoors the "rim" is just sky bounce: neutral and weak, not a coloured stage light.
             _rimLight.LightColor = isDaylightSet ? new Color(0.78f, 0.86f, 1.0f) : _rimColor;
             _rimLight.LightEnergy = isDaylightSet ? 0.35f : 0.85f;
+        }
+
+        if (_worldEnv?.Environment is { } skyEnv && _proceduralSky is not null && skyEnv.Sky is { } stageSky)
+        {
+            // Back from a 360° scene: the stage sky, its haze and its glow return.
+            stageSky.SkyMaterial = _proceduralSky;
+            skyEnv.SkyRotation = Vector3.Zero;
+            skyEnv.FogEnabled = true;
+            skyEnv.VolumetricFogEnabled = true;
         }
 
         if (_worldEnv?.Environment is { } env && env.Sky?.SkyMaterial is ProceduralSkyMaterial psm)

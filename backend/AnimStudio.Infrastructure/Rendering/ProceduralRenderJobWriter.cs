@@ -126,6 +126,7 @@ internal static class ProceduralRenderJobWriter
             }),
             speechEnvelope,
             backdropCount,
+            panoramaPaths = dialoguePlan.Panoramas,
             stageLayout = request.StageLayout
         };
 
