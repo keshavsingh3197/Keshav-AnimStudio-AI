@@ -107,7 +107,6 @@ public sealed record AddGeminiVoiceoverRequest(
 [Route("api/automation")]
 public sealed class AutomationController(
     EcosystemAutomationService automation,
-    I3DEngineCapabilitiesProvider engineCapabilities,
     ICurrentUser currentUser) : ControllerBase
 {
     private ActionResult<ApiResponse<T>>? RequireAuthenticatedUser<T>()
@@ -115,13 +114,6 @@ public sealed class AutomationController(
         if (currentUser.IsAuthenticated) return null;
         const string msg = "Sign in to access ecosystem auto-post pipelines and YouTube publishing.";
         return StatusCode(403, ApiResponse<T>.Fail(msg, new ApiError("auth-required", msg)));
-    }
-
-    [HttpGet("engines")]
-    public ActionResult<ApiResponse<IReadOnlyList<EngineCapabilityInfo>>> GetRenderEngines()
-    {
-        if (RequireAuthenticatedUser<IReadOnlyList<EngineCapabilityInfo>>() is { } denied) return denied;
-        return Ok(ApiResponse<IReadOnlyList<EngineCapabilityInfo>>.Ok(engineCapabilities.DescribeEngines()));
     }
 
     [HttpGet("palettes")]

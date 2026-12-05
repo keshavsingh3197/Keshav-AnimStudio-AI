@@ -1075,3 +1075,6 @@ button.cw-auto-btn {
 .cast-member-fields label.full {
   grid-column: 1 / -1;
 }
+
+.engine-choice { display: grid; gap: 6px; margin-bottom: 12px; }
+.engine-choice > strong { font-size: .85rem; }

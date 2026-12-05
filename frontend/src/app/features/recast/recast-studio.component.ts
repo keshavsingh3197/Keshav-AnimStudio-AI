@@ -4,7 +4,9 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
-import { AnimateFormat, AnimateService, ProceduralResolution } from '../../core/services/animate.service';
+import { AnimateFormat, AnimateService, ProceduralRenderEngine, ProceduralResolution } from '../../core/services/animate.service';
+import { isRenderEngine } from '../../core/services/render-engines.service';
+import { EnginePickerComponent } from '../../shared/engine-picker.component';
 import { ApiService } from '../../core/services/api.service';
 import { KitItem, KitService } from '../../core/services/kit.service';
 import { ProjectStore } from '../../core/services/project-store';
@@ -36,7 +38,7 @@ const SOURCE_TEXT: Record<string, string> = {
  */
 @Component({
   selector: 'app-recast-studio',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, EnginePickerComponent],
   templateUrl: './recast-studio.component.html',
   styleUrls: ['./recast-studio.component.css'],
 })
@@ -75,6 +77,8 @@ export class RecastStudioComponent {
   resolution: ProceduralResolution = '720p';
   language = 'hi';
   includeSpeech = true;
+  /** Opens on Godot: it is the engine that draws the 3D Kit characters a recast is cast with. */
+  renderEngine: ProceduralRenderEngine = 'Godot3D';
   readonly rendered = signal<{ jobId: string | null; previewUrl: string | null; downloadUrl: string | null; summary: string; warning: string | null } | null>(null);
 
   readonly linesByScene = computed(() => {
@@ -306,6 +310,10 @@ export class RecastStudioComponent {
     return result;
   }
 
+  setRenderEngine(engine: string | null | undefined): void {
+    this.renderEngine = isRenderEngine(engine) ? engine : 'Godot3D';
+  }
+
   async render(): Promise<void> {
     const pid = this.store.projectId();
     const script = this.composed() ?? (await this.compose());
@@ -324,7 +332,7 @@ export class RecastStudioComponent {
         includeSpeech: this.includeSpeech,
         language: this.language,
         saveAsRenderJob: true,
-        renderEngine: 'Godot3D',
+        renderEngine: this.renderEngine,
         enableDynamicCamera: true,
         enableCharacterDialogue: true,
         followScriptExactly: true,

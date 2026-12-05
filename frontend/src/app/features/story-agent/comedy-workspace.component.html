@@ -553,6 +553,11 @@
         }
       </div>
 
+      <div class="engine-choice">
+        <strong>Video engine for the 3D video</strong>
+        <app-engine-picker [value]="renderEngine()" (valueChange)="setRenderEngine($event)" />
+      </div>
+
       <!-- PRIMARY RENDER / SAVE ACTIONS -->
       <div class="cta-bar">
         <button type="button" class="cta-main" [disabled]="busy() || title().trim().length < 3" (click)="createOrRenderPost('render3d')">

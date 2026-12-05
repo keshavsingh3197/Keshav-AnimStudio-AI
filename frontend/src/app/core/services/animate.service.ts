@@ -28,6 +28,8 @@ export interface EngineCapabilityInfo {
   executablePath?: string | null;
   unavailableReason?: string | null;
   setupHint?: string | null;
+  /** The engine to suggest first. */
+  isRecommended?: boolean | null;
 }
 
 export interface ProceduralThemePreset {

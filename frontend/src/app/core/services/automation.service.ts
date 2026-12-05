@@ -1113,12 +1113,6 @@ export class AutomationService {
     );
   }
 
-  getRenderEngines(): Observable<EngineCapabilityInfo[]> {
-    return this.unwrap(
-      this.http.get<ApiResponse<EngineCapabilityInfo[]>>(`${this.base}/engines`, { context: silentHttpContext() })
-    );
-  }
-
   generateAnimatedVideo(
     postId: string,
     body?: {
@@ -1453,6 +1447,8 @@ export interface CreateComedyPostRequest {
   targetChannelId?: string | null;
   attachedAssetIds?: string[];
   renderAction?: 'draft' | 'render3d' | 'renderAi';
+  /** Which engine draws the 3D video; omitted means Auto. */
+  renderEngine?: ProceduralRenderEngine;
 }
 
 export interface DualComedyBootstrapResult {

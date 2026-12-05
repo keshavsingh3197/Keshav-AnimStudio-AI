@@ -29,7 +29,6 @@ import {
   AutomationYouTubeRemoval,
   ComedyToneStyle,
   DailyRashifalReport,
-  EngineCapabilityInfo,
   ProceduralRenderEngine,
   SubtitleMotionPreset,
   WeeklyBufferSummary,
@@ -43,6 +42,7 @@ import { StoryRun } from '../../core/models/story-agent.models';
 import { StoryAgentService } from '../../core/services/story-agent.service';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { EnginePickerComponent } from '../../shared/engine-picker.component';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { StoryScriptEditorComponent } from '../story-agent/story-script-editor.component';
 import {
@@ -89,7 +89,7 @@ import {
 @Component({
   selector: 'app-automation-hub',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LoadingStateComponent, FileDropDirective, StoryScriptEditorComponent],
+  imports: [CommonModule, FormsModule, RouterLink, LoadingStateComponent, FileDropDirective, StoryScriptEditorComponent, EnginePickerComponent],
   host: { '(document:keydown.escape)': 'onEscape()' },
   templateUrl: './automation-hub.component.html',
   styleUrl: './automation-hub.component.css',
@@ -271,20 +271,8 @@ export class AutomationHubComponent implements OnInit {
 
   readonly wizardEngineOptions = WIZARD_ENGINE_OPTIONS;
   readonly deityFocusOptions = DEITY_FOCUS_OPTIONS;
-  readonly renderEngines = signal<EngineCapabilityInfo[]>([]);
   readonly speechEngineOptions = signal<{ id: string; name: string }[]>([]);
   readonly myVoices = signal<MyVoice[]>([]);
-  readonly renderEngineSelectOptions = computed<EngineCapabilityInfo[]>(() => {
-    const loaded = this.renderEngines();
-    if (loaded.length > 0) return loaded;
-    return [
-      { engine: 'Auto', id: 'Auto', name: 'Smart Auto (Real 3D + CPU)', badge: 'Ready', description: '', isAvailable: true },
-      { engine: 'Godot3D', id: 'Godot3D', name: 'Godot 4 .NET Cinema', badge: 'Godot 4 .NET', description: '', isAvailable: true },
-      { engine: 'WebGl3D', id: 'WebGl3D', name: 'Three.js Real 3D WebGL', badge: 'WebGL2', description: '', isAvailable: true },
-      { engine: 'Unity3D', id: 'Unity3D', name: 'Unity .NET Batchmode Studio', badge: 'Unity URP', description: '', isAvailable: false },
-      { engine: 'CpuFast', id: 'CpuFast', name: 'Fast CPU 2D/3D', badge: 'Pure C#', description: '', isAvailable: true },
-    ];
-  });
   readonly preferredCustomVoice = computed(() =>
     this.myVoices().find((v) => !!v.googleEngine) ?? this.myVoices()[0] ?? null
   );
@@ -637,19 +625,6 @@ export class AutomationHubComponent implements OnInit {
     } catch {
       // Optional
     }
-    try {
-      const engines = await firstValueFrom(this.api.getRenderEngines());
-      this.renderEngines.set(engines ?? []);
-    } catch {
-      // Optional
-    }
-  }
-
-  engineSetupNote(engine: string | null | undefined): string | null {
-    if (!engine) return null;
-    const match = this.renderEngines().find((e) => e.engine === engine);
-    if (!match || match.isAvailable) return null;
-    return [match.unavailableReason, match.setupHint ? `Setup: ${match.setupHint}` : null].filter(Boolean).join(' ');
   }
 
   async retryVideo(post: AutomationPost): Promise<void> {
