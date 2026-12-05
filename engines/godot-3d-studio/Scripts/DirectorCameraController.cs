@@ -227,13 +227,19 @@ internal sealed class DirectorCameraController
             swayX += MathF.Sin(t * 42f) * 0.055f;
             swayY += MathF.Cos(t * 37f) * 0.045f;
         }
-        else if (activeTurn is not null &&
-                 (string.Equals(activeTurn.Action, "punching", StringComparison.OrdinalIgnoreCase)
-                  || string.Equals(activeTurn.Action, "hitReact", StringComparison.OrdinalIgnoreCase)
-                  || string.Equals(activeTurn.Action, "bangingGavel", StringComparison.OrdinalIgnoreCase)))
+        else if (activeTurn is not null && string.Equals(activeTurn.Action, "bangingGavel", StringComparison.OrdinalIgnoreCase))
         {
             swayX += MathF.Sin(t * 48f) * 0.04f;
             swayY += MathF.Cos(t * 44f) * 0.03f;
+        }
+        else if (activeTurn is not null
+                 && StrikeTiming.SinceImpactFor(activeTurn.Action, (float)(timeSeconds - activeTurn.StartSeconds)) is >= 0f and var sinceHit)
+        {
+            // The frame jolts as each punch or kick lands and settles within a third of a second, instead of
+            // shaking the whole line.
+            var jolt = 0.06f * MathF.Exp(-sinceHit * 11f);
+            swayX += MathF.Sin(t * 53f) * jolt;
+            swayY += MathF.Cos(t * 47f) * jolt * 0.8f;
         }
 
         // Edit like a film: a new line in a different kind of shot is a hard cut, so the camera jumps straight to its
