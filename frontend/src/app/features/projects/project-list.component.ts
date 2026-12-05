@@ -546,6 +546,8 @@ export class ProjectListComponent {
           void this.router.navigate(['/projects', project.id, 'clips']);
         } else if (point === 'scenes') {
           void this.router.navigate(['/projects', project.id, 'scenes']);
+        } else if (point === 'prompt') {
+          void this.router.navigate(['/projects', project.id, 'import'], { queryParams: { mode: 'ai' } });
         } else {
           void this.router.navigate(['/projects', project.id, point]);
         }

@@ -6,7 +6,7 @@
       give it to ChatGPT or any AI tool, paste the filled template back, check every scene, and create the stories.
       <strong>Nothing on this page uses AI credits.</strong></p>
     <nav class="st-links">
-      <a routerLink="/memes">Manage memes &amp; reactions</a>
+      <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">Manage memes &amp; reactions</a>
       <a routerLink="/comedy">Comedy workspace</a>
     </nav>
   </header>
@@ -179,7 +179,7 @@
         }
       </div>
     } @else if (!loading()) {
-      <p class="muted">Your library has no memes yet. <a routerLink="/memes">Add some</a>, then come back.</p>
+      <p class="muted">Your library has no memes yet. <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">Add some</a>, then come back.</p>
     }
   </section>
 

@@ -312,7 +312,7 @@
                       <input type="checkbox" [checked]="autoInsertMemes()" (change)="autoInsertMemes.set($any($event.target).checked)" />
                       <span>Auto-insert my in-app Reaction Memes in mid-video &amp; climax beats</span>
                     </label>
-                    <p class="sa-help">Picks matching memes from <a routerLink="/memes">your Memes &amp; Reactions library</a> automatically (or holds a comic zoom freeze-frame).
+                    <p class="sa-help">Picks matching memes from <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">your Memes &amp; Reactions library</a> automatically (or holds a comic zoom freeze-frame).
                     </p>
                   </div>
                 }

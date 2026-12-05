@@ -275,7 +275,7 @@
       <p class="muted">Already have one in a project? Use <strong>Save to effects</strong> on it in the editor's media panel.</p>
     </div>
   } @else if (visible().length === 0) {
-    <p class="muted">Nothing matches those filters. @if (reactionsPage) { Upload a reaction or change an existing effect's category to Memes &amp; reactions. } <button type="button" class="link" (click)="clearFilters()">Clear filters</button></p>
+    <p class="muted">Nothing matches those filters. @if (reactionsPage()) { Upload a reaction or change an existing effect's category to Memes &amp; reactions. } <button type="button" class="link" (click)="clearFilters()">Clear filters</button></p>
   } @else {
     <ul class="fx-grid">
       @for (e of visible(); track e.id) {
