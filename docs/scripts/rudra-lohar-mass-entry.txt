@@ -1,0 +1,20 @@
+[SCENE]: village | night | fierce | IMAGE: dusty village square at night lit by burning torches, heavy monsoon rain, red embers flying from a blacksmith forge, broken cart wheel, cinematic smoke and orange glow
+[CAST]: रुद्र लोहार | warrior | soot-dark kurta, iron kada on wrist, long hammer, scar on cheek, saffron gamchha
+[CAST]: राजा कालसेन | king | black armour with gold crown, crimson cape, cruel smile
+[CAST]: गुड्डू | child | torn blue vest, bare feet, holding a small diya
+[CAST]: बाबा भैरवनाथ | sage | ash-grey beard, rudraksha mala, wooden staff
+[सूत्रधार]: (walking, wide) रामपुर में बारिश हर साल आती थी, पर उस रात आसमान से पानी नहीं, डर बरस रहा था। और गाँव के आख़िरी कोने में एक भट्टी अब भी जल रही थी।
+[राजा कालसेन]: (angry, pointing, lowDramatic) सुनो रामपुर वालो! आधा अनाज मेरे गोदाम में जाएगा, वरना कल सुबह ये गाँव सिर्फ़ नक़्शे में बचेगा!
+[रुद्र लोहार]: (calm, thinking, closeup) लोहा जितना तपता है, उतना ही चुप रहता है। पर जिस दिन उस पर चोट पड़ती है, उस दिन उसकी आवाज़ पूरा गाँव सुनता है।
+[गुड्डू]: (scared, running, closeup) बाबा! वो लोहार चाचा तो बस हथौड़ा चलाते रहते हैं, कुछ करते क्यों नहीं? क्या वो भी डर गए?
+[बाबा भैरवनाथ]: (calm, thinking, twoShot) बेटा, जो आदमी बारह साल से चुप है, उसकी चुप्पी डर नहीं होती। वो तूफ़ान से पहले की ख़ामोशी होती है।
+[SCENE]: temple | night | fierce | IMAGE: ancient stone temple steps in pouring rain at night, huge brass bell swinging, lightning cracking across the sky, scattered marigold petals, firelight reflecting on wet stone
+[राजा कालसेन]: (proud, pointing, sword, closeup) मंदिर की घंटी बजाने से भगवान नहीं आते, बूढ़े! इस गाँव का भगवान अब मैं हूँ!
+[सूत्रधार]: (pushIn) तभी भट्टी की आग अचानक बुझ गई। और अँधेरे में सिर्फ़ एक आवाज़ गूँजी — लोहे पर लोहे की आख़िरी चोट।
+[रुद्र लोहार]: (calm, walking, lowDramatic) कालसेन, मैंने बारह साल हथौड़ा सिर्फ़ हल बनाने के लिए उठाया। आज पहली बार इसे ये याद दिलाना पड़ेगा कि ये हथियार भी है।
+[राजा कालसेन]: (surprised, doubleTake, reaction) रुद्र? नहीं... तू तो उस युद्ध में मर गया था! सबने तेरी चिता जलते देखी थी!
+[रुद्र लोहार]: (angry, punching, crashPunch) चिता शरीर की जली थी, कालसेन। वादा ज़िंदा रह गया था। और आज वो वादा पूरा होगा!
+[SCENE]: battlefield | dawn | glowing | IMAGE: misty open field at dawn after a storm, broken spears in wet earth, golden sun rays through dark clouds, smoke drifting, a lone banner flapping in the wind
+[गुड्डू]: (happy, jumping, wide) लोहार चाचा जीत गए! अब कोई हमारा अनाज नहीं छीनेगा, अब कोई हमें नहीं डराएगा!
+[बाबा भैरवनाथ]: (blessing, baton, twoShot) रुद्र, तूने आज सिर्फ़ गाँव नहीं बचाया। तूने हर डरे हुए आदमी को याद दिलाया कि उसके अंदर भी एक लोहार है।
+[सूत्रधार]: (praying, wide) जीवन सूत्र: ताक़त शोर में नहीं, सब्र में पलती है। और जब सब्र का बाँध टूटता है, तब ज़ुल्म का किला सबसे पहले गिरता है।
