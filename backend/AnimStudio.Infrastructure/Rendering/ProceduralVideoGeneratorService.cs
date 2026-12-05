@@ -654,8 +654,10 @@ public sealed class ProceduralVideoGeneratorService(
         CancellationToken ct,
         int startFrame,
         int endFrame) =>
-        request.RenderEngine switch
+        (request.RenderEngine == ProceduralRenderEngine.Auto ? External3DEngineLocator.ResolveAuto(configuration) : request.RenderEngine) switch
         {
+            // Auto with no 3D engine on this machine starts no session, so the frame comes from the CPU renderer.
+            ProceduralRenderEngine.CpuFast => Task.FromResult<IFrameRendererSession?>(null),
             ProceduralRenderEngine.Godot3D => GodotVideoFrameRenderer.TryStartSessionAsync(
                 workDir, width, height, fps, durationSeconds, totalFrames, seed,
                 resolvedTheme, request, palette, dialoguePlan, speechEnvelope, backdropFrames,

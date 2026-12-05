@@ -32,6 +32,19 @@ public sealed class MultiEngine3DTests
     }
 
     [Fact]
+    public void Auto_uses_Godot_when_it_is_set_up_and_the_cpu_renderer_otherwise()
+    {
+        var noGodot = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Render:EnableGodot3D"] = "false" })
+            .Build();
+        Assert.Equal(ProceduralRenderEngine.CpuFast, External3DEngineLocator.ResolveAuto(noGodot));
+
+        var expected = GodotVideoFrameRenderer.IsAvailable() ? ProceduralRenderEngine.Godot3D : ProceduralRenderEngine.CpuFast;
+        Assert.Equal(expected, External3DEngineLocator.ResolveAuto(null));
+        Assert.NotEqual(ProceduralRenderEngine.WebGl3D, External3DEngineLocator.ResolveAuto(null));
+    }
+
+    [Fact]
     public void Engine_directories_for_Godot3D_and_Unity3D_are_discoverable_in_workspace()
     {
         // Discovery walks up from the test binaries, which only works when they are built inside the repo (a normal

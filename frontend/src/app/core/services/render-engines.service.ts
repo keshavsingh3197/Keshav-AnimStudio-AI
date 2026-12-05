@@ -11,7 +11,7 @@ import { EngineCapabilityInfo, ProceduralRenderEngine } from './animate.service'
  * ready on this computer always comes from the server, so nothing but Auto and Fast 2D claims to be ready here.
  */
 export const FALLBACK_RENDER_ENGINES: readonly EngineCapabilityInfo[] = [
-  { engine: 'Auto', id: 'Auto', name: 'Auto', badge: 'Ready', description: 'Uses a 3D engine that is ready on this computer, or the fast CPU renderer if none is.', isAvailable: true },
+  { engine: 'Auto', id: 'Auto', name: 'Auto', badge: 'Ready', description: 'Uses Godot 3D when it is set up on this computer, otherwise the fast CPU renderer.', isAvailable: true },
   { engine: 'Godot3D', id: 'Godot3D', name: 'Godot 3D', badge: 'Checking…', description: 'The richest 3D: natural acting, soft lighting and fog, and the only engine that uses your own 3D characters from the 3D Kit.', isAvailable: false, isRecommended: true },
   { engine: 'WebGl3D', id: 'WebGl3D', name: 'WebGL 3D', badge: 'Checking…', description: 'Quick 3D drawn in a hidden browser: camera cuts, comedy gags, props and particles.', isAvailable: false },
   { engine: 'CpuFast', id: 'CpuFast', name: 'Fast 2D', badge: 'Ready', description: 'The quickest and simplest look, with nothing to install. Good for daily Panchang and Rashifal batches.', isAvailable: true },
