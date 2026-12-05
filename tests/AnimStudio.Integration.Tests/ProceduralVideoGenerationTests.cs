@@ -954,13 +954,9 @@ public sealed class ProceduralVideoGenerationTests : IAsyncLifetime
         Assert.Equal("h264,1280,720", FfmpegLocator.Probe(
             $"-v error -select_streams v:0 -show_entries stream=codec_name,width,height -of csv=p=0 \"{outMp4}\""));
 
-        // Save rendered showcase MP4 into workspace renders/ and verification frames into scratch/.
-        var scratchDir = @"C:\Users\DEV01\.gemini\antigravity\brain\7201c182-54e0-4a04-994f-510015c69cb9\scratch";
-        Directory.CreateDirectory(scratchDir);
-        File.Copy(outMp4, Path.Combine(scratchDir, "palace_dance_169.mp4"), overwrite: true);
-        var repoRendersDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "renders"));
-        Directory.CreateDirectory(repoRendersDir);
-        File.Copy(outMp4, Path.Combine(repoRendersDir, "guzarish_animstudio_3d_dance.mp4"), overwrite: true);
+        // Pull a few frames out to prove the file decodes at the key beats. They go in this
+        // test's own temp folder, so the test writes nothing outside it.
+        var scratchDir = _root;
         foreach (var (ts, name) in new[] { ("1.2", "palace_dance_adaab.png"), ("4.2", "palace_dance_troupe.png"), ("7.2", "palace_dance_spin.png") })
         {
             var pngOut = Path.Combine(scratchDir, name);

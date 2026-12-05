@@ -262,7 +262,10 @@ public static class UploadValidator
     {
         if (string.IsNullOrWhiteSpace(fileName)) return "upload";
 
-        var name = Path.GetFileName(fileName);
+        // Browsers and clients may send a full path with either separator ("C:\\fakepath\\a.mp3").
+        // Path.GetFileName only splits on the host's separators, so on Linux a Windows path
+        // would keep its folders; take what follows the last separator of either kind.
+        var name = fileName[(fileName.LastIndexOfAny(['/', '\\']) + 1)..];
         var builder = new StringBuilder(name.Length);
 
         foreach (var ch in name)
