@@ -91,6 +91,11 @@ public sealed record GenerateMissingThumbnailsRequest(
     string? FromDateKey = null,
     string? ToDateKey = null);
 
+public sealed record AddGeminiVoiceoverRequest(
+    string? SpokenScript = null,
+    string? VoiceId = null,
+    string? StyleInstruction = null);
+
 /// <summary>
 /// Manages ecosystem-driven automated daily content generation (Hindu Panchang, Hindu Festivals,
 /// Daily Vedic Katha, Aaj Ka Itihaas, Pratiyogita/Ecosystem Spotlights), preview queues,
@@ -553,6 +558,23 @@ public sealed class AutomationController(
             id,
             request?.Tone,
             request?.AvoidTitle,
+            ct)));
+    }
+
+    [HttpPost("queue/{id}/add-gemini-voice")]
+    [RequestSizeLimit(32 * 1024)]
+    public async Task<ActionResult<ApiResponse<AutomationPost>>> AddGeminiVoice(
+        string id,
+        [FromBody] AddGeminiVoiceoverRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
+        return Ok(ApiResponse<AutomationPost>.Ok(await automation.AddGeminiVoiceoverToPostAsync(
+            currentUser.UserId,
+            id,
+            request?.SpokenScript,
+            request?.VoiceId,
+            request?.StyleInstruction,
             ct)));
     }
 

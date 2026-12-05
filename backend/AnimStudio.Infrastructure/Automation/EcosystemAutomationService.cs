@@ -142,7 +142,8 @@ public sealed partial class EcosystemAutomationService(
     ProceduralComedyThumbnailService? comedyThumbnailService = null,
     IYouTubeChannelAnalysisRepository? channelAnalyses = null,
     IVoiceProfileRepository? voiceProfiles = null,
-    AnimStudio.Application.StudioVault.IStudioReferenceVaultService? referenceVault = null)
+    AnimStudio.Application.StudioVault.IStudioReferenceVaultService? referenceVault = null,
+    FlowShortVoiceoverEnricher? shortVoiceoverEnricher = null)
 {
     private const string WorkspaceConfigKey = "Automation:Workspace:Config";
     private const string StagingFolderName = "automation-staging";
