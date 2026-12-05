@@ -101,6 +101,53 @@ jobs:
           path: TestResults
           retention-days: 7
 
+  docker:
+    name: API image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+
+    # A throwaway database for the start-up check: the API refuses to start without one.
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # The same build Render does (render.yaml: rootDir backend, ./Dockerfile), so a broken
+      # Dockerfile or a base image without a usable ffmpeg is caught before it deploys.
+      - name: Build the image
+        run: docker build --secret id=PACKAGES_READ_TOKEN,env=PACKAGES_READ_TOKEN -t animstudio-api:ci backend
+
+      - name: ffmpeg and ffprobe run inside the image
+        run: |
+          docker run --rm --entrypoint ffmpeg animstudio-api:ci -hide_banner -version | head -n 1
+          docker run --rm --entrypoint ffprobe animstudio-api:ci -hide_banner -version | head -n 1
+
+      - name: The API starts and answers /health
+        run: |
+          # Configured like production (Admin:Mode=Jwt), but the signing and data keys are
+          # random for this run only, so nothing here is a real secret.
+          docker run -d --name api --network host \
+            -e Mongo__ConnectionString=mongodb://localhost:27017 \
+            -e Admin__Mode=Jwt \
+            -e Admin__Jwt__SigningKey="$(openssl rand -base64 48)" \
+            -e Encryption__DataKey="$(openssl rand -base64 32)" \
+            animstudio-api:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health; then echo; exit 0; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' api)" != "true" ]; then break; fi
+            sleep 2
+          done
+          echo "The API did not answer /health; its log:" >&2
+          docker logs api 2>&1 | tail -n 60
+          exit 1
+
   frontend:
     name: Frontend tests and build
     runs-on: ubuntu-latest
