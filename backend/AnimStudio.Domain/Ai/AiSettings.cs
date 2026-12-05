@@ -155,6 +155,12 @@ public sealed class AiSettings
     public double DefaultChunkDurationSeconds { get; set; } = 10.0;
 
     /// <summary>
+    /// The engine every new "make a video" box opens on, by its name (Auto, Godot3D, CpuFast, ...). Auto means
+    /// Godot when it is set up, otherwise the CPU renderer.
+    /// </summary>
+    public string DefaultRenderEngine { get; set; } = "Auto";
+
+    /// <summary>
     /// How long an image plays when it is added to the timeline, unless the project sets its own.
     /// </summary>
     public double DefaultImageDurationSeconds { get; set; } = Projects.ImageDurationLimits.Default;

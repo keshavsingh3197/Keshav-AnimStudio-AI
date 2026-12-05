@@ -30,6 +30,8 @@ export interface EngineCapabilityInfo {
   setupHint?: string | null;
   /** The engine to suggest first. */
   isRecommended?: boolean | null;
+  /** The engine new "make a video" boxes open on, set in Settings → Video engine. */
+  isDefault?: boolean | null;
 }
 
 export interface ProceduralThemePreset {
