@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using AnimStudio.Api.Common;
 using AnimStudio.Application.Ingest;
@@ -27,6 +28,10 @@ public sealed partial class YouTubeAnalysisController(
 
     [GeneratedRegex("^UC[A-Za-z0-9_-]{22}$")]
     private static partial Regex ChannelIdPattern();
+
+    /// <summary>True for a YouTube channel id (UC plus 22 characters); null or anything else is false.</summary>
+    private static bool IsChannelId([NotNullWhen(true)] string? channelId) =>
+        channelId is not null && ChannelIdPattern().IsMatch(channelId);
 
     /// <summary>Every connected channel with what was last found out about it. Calls nothing outside the app.</summary>
     [HttpGet]
@@ -62,7 +67,7 @@ public sealed partial class YouTubeAnalysisController(
     public async Task<ActionResult<ApiResponse<YouTubeVideoLookupResponse>>> Lookup(
         string channelId, [FromBody] YouTubeVideoLookupRequest request, CancellationToken ct)
     {
-        if (!ChannelIdPattern().IsMatch(channelId ?? string.Empty))
+        if (!IsChannelId(channelId))
             return LookupNotFound();
         if (VideoIdFrom(request.Link) is not { } videoId)
         {
@@ -100,7 +105,7 @@ public sealed partial class YouTubeAnalysisController(
     [HttpGet("{channelId}/videos/{videoId}")]
     public async Task<ActionResult<ApiResponse<YouTubeVideoLookupResponse>>> GetLookup(string channelId, string videoId, CancellationToken ct)
     {
-        if (!ChannelIdPattern().IsMatch(channelId ?? string.Empty) || !YouTubeRelatedVideos.IsVideoId(videoId))
+        if (!IsChannelId(channelId) || !YouTubeRelatedVideos.IsVideoId(videoId))
             return LookupNotFound();
         try
         {
@@ -117,7 +122,7 @@ public sealed partial class YouTubeAnalysisController(
     [HttpDelete("{channelId}/videos/{videoId}")]
     public async Task<ActionResult<ApiResponse<object?>>> RemoveLookup(string channelId, string videoId, CancellationToken ct)
     {
-        if (!ChannelIdPattern().IsMatch(channelId ?? string.Empty) || !YouTubeRelatedVideos.IsVideoId(videoId))
+        if (!IsChannelId(channelId) || !YouTubeRelatedVideos.IsVideoId(videoId))
             return NotFound(ApiResponse<object?>.Fail("Not found.", new ApiError("not-found", "Not found.")));
         try
         {
@@ -149,7 +154,7 @@ public sealed partial class YouTubeAnalysisController(
     private async Task<ActionResult<ApiResponse<YouTubeChannelAnalysisResponse>>> RunAsync(
         string channelId, Func<Task<YouTubeChannelAnalysisView>> work, bool limited, CancellationToken ct)
     {
-        if (!ChannelIdPattern().IsMatch(channelId ?? string.Empty))
+        if (!IsChannelId(channelId))
             return Problem404();
 
         if (limited && !await Slots.WaitAsync(TimeSpan.FromSeconds(20), ct))
