@@ -160,6 +160,13 @@ internal static class External3DEngineLocator
         return null;
     }
 
+    /// <summary>
+    /// What Auto renders with: Godot when it is set up on this machine (the main engine), otherwise the CPU renderer,
+    /// which needs nothing installed. WebGL and Unity are only used when picked by name.
+    /// </summary>
+    public static ProceduralRenderEngine ResolveAuto(IConfiguration? config) =>
+        GodotVideoFrameRenderer.IsAvailable(config) ? ProceduralRenderEngine.Godot3D : ProceduralRenderEngine.CpuFast;
+
     public static IReadOnlyList<EngineCapabilityInfo> BuildCatalog(IConfiguration? config)
     {
         var webGlOk = WebGlVideoFrameRenderer.IsAvailable(config);
@@ -177,7 +184,7 @@ internal static class External3DEngineLocator
                 "Auto",
                 "Auto",
                 "Ready",
-                "Uses a 3D engine that is ready on this computer, or the fast CPU renderer if none is.",
+                godotOk ? "Uses Godot 3D on this computer, and the fast CPU renderer if Godot can't start." : "Godot isn't set up on this computer, so Auto uses the fast CPU renderer.",
                 true,
                 null,
                 null,
