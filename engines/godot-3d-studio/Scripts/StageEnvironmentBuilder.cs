@@ -84,7 +84,9 @@ internal sealed class StageEnvironmentBuilder
                 ? Math.Clamp(activeScene.SceneIndex, 0, _backdropTextures.Count - 1)
                 : 0;
             _backdropMat.AlbedoTexture = _backdropTextures[idx];
-            var motion = job.StageLayout?.BackgroundMotion ?? "AutoSmooth";
+            // A user's template picture keeps the motion they chose (still by default, so placed actors stay on their spot);
+            // generated backdrops without a layout drift gently.
+            var motion = job.StageLayout is { } layout ? layout.TemplateMotion ?? "Still" : "AutoSmooth";
             if (!string.Equals(motion, "Still", StringComparison.OrdinalIgnoreCase))
             {
                 _backdropPlane.Position = new Vector3(
@@ -328,7 +330,8 @@ internal sealed class StageEnvironmentBuilder
             kitModel.Scale = Vector3.One * (float)Math.Clamp(kitSet!.Scale, 0.01, 100.0);
             _settingGroup.AddChild(kitModel);
         }
-        var hasSet = kitModel is not null || StageSetDressing.TryBuild(_settingGroup, setting, isNight, isSunset, _flickerLights);
+        var hasSet = kitModel is not null || StageSetDressing.TryBuild(_settingGroup, setting, isNight, isSunset, _flickerLights)
+            || StageOutdoorSets.TryBuild(_settingGroup, setting, isNight, isSunset, _flickerLights);
         // A real place (gate, bedroom, palace) in daytime gets a natural sky and sun instead of the show-stage palette.
         var isDaylightSet = hasSet && !isNight && !isSunset;
 
@@ -393,7 +396,8 @@ internal sealed class StageEnvironmentBuilder
             }
         }
 
-        if (_heroGroup is not null) _heroGroup.Visible = !hasSet;
+        // A user's template picture is the place, so the theme's abstract geometry stays hidden over it, as on the CPU renderer.
+        if (_heroGroup is not null) _heroGroup.Visible = !hasSet && job.StageLayout?.TemplateBackdrop != true;
         if (_stageGlowRim is not null) _stageGlowRim.Visible = !hasSet;
         if (_stageDais is not null) _stageDais.Visible = !hasSet;
         if (hasSet) return;
