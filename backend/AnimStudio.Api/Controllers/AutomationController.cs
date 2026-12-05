@@ -578,6 +578,122 @@ public sealed class AutomationController(
             ct)));
     }
 
+    [HttpPost("queue/{id}/generate-from-templates")]
+    [RequestSizeLimit(32 * 1024)]
+    public async Task<ActionResult<ApiResponse<AutomationPost>>> GenerateFromTemplates(
+        string id,
+        [FromBody] GenerateFromClipTemplatesRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
+        return Ok(ApiResponse<AutomationPost>.Ok(await automation.GenerateFromClipTemplatesAsync(
+            currentUser.UserId,
+            id,
+            request,
+            ct)));
+    }
+
+    [HttpGet("video-templates")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<AutomationVideoTemplate>>>> ListVideoTemplates(
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<IReadOnlyList<AutomationVideoTemplate>>() is { } denied) return denied;
+        return Ok(ApiResponse<IReadOnlyList<AutomationVideoTemplate>>.Ok(
+            await automation.ListVideoTemplatesAsync(currentUser.UserId, ct)));
+    }
+
+    [HttpPost("video-templates/upload")]
+    [RequestSizeLimit(512L * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 512L * 1024 * 1024)]
+    public async Task<ActionResult<ApiResponse<AutomationVideoTemplate>>> UploadVideoTemplate(
+        IFormFile? file,
+        [FromForm] string? name = null,
+        [FromForm] List<AutomationSourceType>? sourceTypes = null,
+        [FromForm] AutomationVideoFormat? format = null,
+        [FromForm] string? preferredVoiceId = null,
+        [FromForm] string? bgmTheme = null,
+        [FromForm] string? openingSfxFile = null,
+        [FromForm] string? description = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationVideoTemplate>() is { } denied) return denied;
+        if (file is null || file.Length <= 0)
+            return BadRequest(ApiResponse<AutomationVideoTemplate>.Fail("Choose a non-empty MP4, MOV, or WebM video clip."));
+
+        var resolvedName = string.IsNullOrWhiteSpace(name)
+            ? Path.GetFileNameWithoutExtension(file.FileName).Replace('_', ' ').Replace('-', ' ').Trim()
+            : name.Trim();
+        await using var stream = file.OpenReadStream();
+        var created = await automation.CreateVideoTemplateFromUploadAsync(
+            currentUser.UserId,
+            stream,
+            file.Length,
+            file.FileName,
+            new AutomationVideoTemplateUpsertRequest(
+                Name: resolvedName,
+                SourceTypes: sourceTypes,
+                Format: format,
+                PreferredVoiceId: preferredVoiceId,
+                BgmTheme: bgmTheme,
+                OpeningSfxFile: openingSfxFile,
+                Description: description),
+            ct);
+        return Ok(ApiResponse<AutomationVideoTemplate>.Ok(created));
+    }
+
+    [HttpPost("video-templates/from-source")]
+    public async Task<ActionResult<ApiResponse<AutomationVideoTemplate>>> CreateVideoTemplateFromSource(
+        [FromBody] CreateVideoTemplateFromSourceRequest request,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationVideoTemplate>() is { } denied) return denied;
+        return Ok(ApiResponse<AutomationVideoTemplate>.Ok(
+            await automation.CreateVideoTemplateFromSourceAsync(currentUser.UserId, request, ct)));
+    }
+
+    [HttpPost("video-templates/seed-starters")]
+    public async Task<ActionResult<ApiResponse<SeedVideoTemplatesResult>>> SeedStarterVideoTemplates(
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<SeedVideoTemplatesResult>() is { } denied) return denied;
+        return Ok(ApiResponse<SeedVideoTemplatesResult>.Ok(
+            await automation.SeedStarterVideoTemplatesAsync(currentUser.UserId, ct)));
+    }
+
+    [HttpPut("video-templates/{id}")]
+    public async Task<ActionResult<ApiResponse<AutomationVideoTemplate>>> UpdateVideoTemplate(
+        string id,
+        [FromBody] AutomationVideoTemplateUpsertRequest request,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationVideoTemplate>() is { } denied) return denied;
+        return Ok(ApiResponse<AutomationVideoTemplate>.Ok(
+            await automation.UpdateVideoTemplateAsync(currentUser.UserId, id, request, ct)));
+    }
+
+    [HttpDelete("video-templates/{id}")]
+    public async Task<ActionResult<ApiResponse<EmptyPayload>>> DeleteVideoTemplate(
+        string id,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<EmptyPayload>() is { } denied) return denied;
+        await automation.DeleteVideoTemplateAsync(currentUser.UserId, id, ct);
+        return Ok(ApiResponse<EmptyPayload>.Ok(EmptyPayload.Value));
+    }
+
+    [AllowMediaTicket]
+    [HttpGet("video-templates/{id}/stream")]
+    [HttpHead("video-templates/{id}/stream")]
+    public async Task<IActionResult> StreamVideoTemplate(
+        string id,
+        CancellationToken ct = default)
+    {
+        if (!currentUser.IsAuthenticated) return Forbid();
+        var opened = await automation.OpenVideoTemplateStreamAsync(currentUser.UserId, id, ct);
+        if (opened is null) return NotFound();
+        return File(opened.Value.Stream, "video/mp4", opened.Value.FileName, enableRangeProcessing: true);
+    }
+
     [HttpPost("generate-missing-thumbnails")]
     [RequestSizeLimit(8 * 1024)]
     public async Task<ActionResult<ApiResponse<EcosystemAutomationService.BatchThumbnailGenerationResult>>> GenerateMissingThumbnails(

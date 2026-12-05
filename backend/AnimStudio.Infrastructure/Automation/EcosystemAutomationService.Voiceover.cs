@@ -75,54 +75,16 @@ public sealed partial class EcosystemAutomationService
                 TargetHeight: outHeight,
                 UserId: userId), ct).ConfigureAwait(false);
 
-            var projectId = await EnsureVoiceoverProjectAsync(userId, post.AttachedProjectId, outWidth, outHeight, ct).ConfigureAwait(false);
-            var jobId = Guid.NewGuid().ToString("N");
-            var storageKey = $"renders/{jobId}.mp4";
-
-            await using (var fs = new FileStream(voicedOutPath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true))
-                await objectStore.SaveAsync(storageKey, fs, "video/mp4", ct).ConfigureAwait(false);
-
-            var now = UtcNow;
-            var jobTitle = string.IsNullOrWhiteSpace(post.Title) ? "Voiced Short" : post.Title.Trim();
-            if (jobTitle.Length > 90)
-                jobTitle = jobTitle[..90].TrimEnd();
-
-            await renderJobs.InsertAsync(new RenderJob
-            {
-                Id = jobId,
-                ProjectId = projectId,
-                UserId = userId,
-                Name = jobTitle,
-                Kind = RenderJobKind.ProceduralAnimated,
-                TopicId = string.IsNullOrWhiteSpace(post.TopicId) ? null : post.TopicId.Trim(),
-                Status = RenderJobStatus.Completed,
-                Progress = 100,
-                Message = $"Gemini Voice ({enriched.ProviderId}/{enriched.VoiceId}) • {enriched.DurationSeconds:0.0}s",
-                CurrentStage = RenderStage.Completed,
-                ScenesTotal = 1,
-                ScenesDone = 1,
-                OutputStorageKey = storageKey,
-                OutputSizeBytes = enriched.OutputSizeBytes,
-                OutputDurationFrames = Math.Max(1, (int)Math.Round(enriched.DurationSeconds * 30.0)),
-                Width = outWidth,
-                Height = outHeight,
-                TargetFormat = outHeight > outWidth ? "Short" : outHeight == outWidth ? "Square" : "Video",
-                CreatedAt = now,
-                StartedAt = now,
-                CompletedAt = now
-            }, ct).ConfigureAwait(false);
-
-            post.AttachedProjectId = projectId;
-            post.AttachedRenderJobId = jobId;
-            post.AttachedHandoffId = null;
-            post.AttachedHandoffTitle = $"Gemini Voice ({enriched.VoiceId}) • {enriched.DurationSeconds:0.0}s";
-            post.AttachedVideoSourceLabel = $"Gemini Voiceover ({enriched.ProviderId}/{enriched.VoiceId})";
-            post.Status = AutomationPostStatus.VideoReadyForReview;
-            post.LastError = null;
-            post.UpdatedAtUtc = now;
-
-            await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
-            await SyncQueuedItemAsync(userId, post, includeSchedule: false, ct).ConfigureAwait(false);
+            var jobId = await PersistVoicedRenderAsync(
+                userId,
+                post,
+                voicedOutPath,
+                enriched,
+                outWidth,
+                outHeight,
+                labelPrefix: "Gemini Voice",
+                sourceLabel: $"Gemini Voiceover ({enriched.ProviderId}/{enriched.VoiceId})",
+                ct).ConfigureAwait(false);
 
             logger.LogInformation(
                 "Attached Gemini voiceover ({Provider}/{Voice}, {Duration:0.0}s) to automation post {PostId} as RenderJob {JobId}.",
@@ -134,6 +96,68 @@ public sealed partial class EcosystemAutomationService
         {
             try { Directory.Delete(workDir, recursive: true); } catch { }
         }
+    }
+
+    private async Task<string> PersistVoicedRenderAsync(
+        string userId,
+        AutomationPost post,
+        string voicedOutPath,
+        ShortVoiceoverResult enriched,
+        int outWidth,
+        int outHeight,
+        string labelPrefix,
+        string sourceLabel,
+        CancellationToken ct)
+    {
+        var projectId = await EnsureVoiceoverProjectAsync(userId, post.AttachedProjectId, outWidth, outHeight, ct).ConfigureAwait(false);
+        var jobId = Guid.NewGuid().ToString("N");
+        var storageKey = $"renders/{jobId}.mp4";
+
+        await using (var fs = new FileStream(voicedOutPath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, useAsync: true))
+            await objectStore.SaveAsync(storageKey, fs, "video/mp4", ct).ConfigureAwait(false);
+
+        var now = UtcNow;
+        var jobTitle = string.IsNullOrWhiteSpace(post.Title) ? "Voiced Short" : post.Title.Trim();
+        if (jobTitle.Length > 90)
+            jobTitle = jobTitle[..90].TrimEnd();
+
+        await renderJobs.InsertAsync(new RenderJob
+        {
+            Id = jobId,
+            ProjectId = projectId,
+            UserId = userId,
+            Name = jobTitle,
+            Kind = RenderJobKind.ProceduralAnimated,
+            TopicId = string.IsNullOrWhiteSpace(post.TopicId) ? null : post.TopicId.Trim(),
+            Status = RenderJobStatus.Completed,
+            Progress = 100,
+            Message = $"{labelPrefix} ({enriched.ProviderId}/{enriched.VoiceId}) • {enriched.DurationSeconds:0.0}s",
+            CurrentStage = RenderStage.Completed,
+            ScenesTotal = 1,
+            ScenesDone = 1,
+            OutputStorageKey = storageKey,
+            OutputSizeBytes = enriched.OutputSizeBytes,
+            OutputDurationFrames = Math.Max(1, (int)Math.Round(enriched.DurationSeconds * 30.0)),
+            Width = outWidth,
+            Height = outHeight,
+            TargetFormat = outHeight > outWidth ? "Short" : outHeight == outWidth ? "Square" : "Video",
+            CreatedAt = now,
+            StartedAt = now,
+            CompletedAt = now
+        }, ct).ConfigureAwait(false);
+
+        post.AttachedProjectId = projectId;
+        post.AttachedRenderJobId = jobId;
+        post.AttachedHandoffId = null;
+        post.AttachedHandoffTitle = $"{labelPrefix} ({enriched.VoiceId}) • {enriched.DurationSeconds:0.0}s";
+        post.AttachedVideoSourceLabel = sourceLabel;
+        post.Status = AutomationPostStatus.VideoReadyForReview;
+        post.LastError = null;
+        post.UpdatedAtUtc = now;
+
+        await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+        await SyncQueuedItemAsync(userId, post, includeSchedule: false, ct).ConfigureAwait(false);
+        return jobId;
     }
 
     private async Task MaterializePostSourceVideoAsync(

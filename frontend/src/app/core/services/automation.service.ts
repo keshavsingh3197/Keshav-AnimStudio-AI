@@ -33,7 +33,8 @@ export type AutomationVideoStrategy =
   | 'PreferFinishedRenderJob'
   | 'AutoGenerateStoryVideo'
   | 'ManualAttachOnly'
-  | 'AutoGenerateAnimated3DVideo';
+  | 'AutoGenerateAnimated3DVideo'
+  | 'PreferClipTemplatesWithGeminiVoice';
 
 export type ProceduralSceneTheme =
   | 'Auto'
@@ -50,7 +51,8 @@ export type AutomationVisualEngine =
   | 'AiRealisticStory'
   | 'StorageImagesStory'
   | 'Procedural3D'
-  | 'DevotionalImageReel';
+  | 'DevotionalImageReel'
+  | 'ClipTemplateVoiceover';
 
 export type AutomationNarrativeMode = 'Auto' | 'ShortReel' | 'FullStory';
 
@@ -508,6 +510,7 @@ export interface AutomationWorkspaceConfig {
   panchangThumbnailSubtitleTemplate?: string | null;
   advanceBufferDays?: number;
   autoFillBufferInBackground?: boolean;
+  useClipTemplatesForAutomation?: boolean;
   updatedAtUtc: string;
 }
 
@@ -710,6 +713,38 @@ export interface AutomationOverview {
   unusedDriveClipsCount: number;
   finishedRendersCount: number;
   weeklyBuffer?: WeeklyBufferSummary | null;
+  videoTemplatesCount?: number;
+}
+
+export interface AutomationVideoTemplate {
+  id: string;
+  userId: string;
+  name: string;
+  description?: string | null;
+  sourceTypes: AutomationSourceType[];
+  format: AutomationVideoFormat;
+  storageKey: string;
+  sourceClipLabel: string;
+  durationSeconds: number;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  preferredVoiceId?: string | null;
+  bgmTheme: string;
+  openingSfxFile?: string | null;
+  enabled: boolean;
+  sortOrder: number;
+  useCount: number;
+  lastUsedAtUtc?: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
+export interface SeedVideoTemplatesResult {
+  createdCount: number;
+  skippedExistingCount: number;
+  templates: AutomationVideoTemplate[];
+  notes: string[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -1282,6 +1317,104 @@ export class AutomationService {
       this.http.post<ApiResponse<AutomationPost>>(`${this.base}/comedy/create-post`, body, {
         context: silentHttpContext(),
       })
+    );
+  }
+
+  listVideoTemplates(): Observable<AutomationVideoTemplate[]> {
+    return this.unwrap(
+      this.http.get<ApiResponse<AutomationVideoTemplate[]>>(`${this.base}/video-templates`)
+    );
+  }
+
+  videoTemplateStreamUrl(templateId: string): string {
+    return this.media.sign(`${this.base}/video-templates/${encodeURIComponent(templateId)}/stream`);
+  }
+
+  uploadVideoTemplate(
+    file: File,
+    opts: {
+      name: string;
+      sourceTypes: AutomationSourceType[];
+      format?: AutomationVideoFormat;
+      preferredVoiceId?: string | null;
+      bgmTheme?: string | null;
+      openingSfxFile?: string | null;
+      description?: string | null;
+    }
+  ): Observable<AutomationVideoTemplate> {
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    if (opts.name) fd.append('name', opts.name);
+    for (const st of opts.sourceTypes) fd.append('sourceTypes', st);
+    if (opts.format) fd.append('format', opts.format);
+    if (opts.preferredVoiceId) fd.append('preferredVoiceId', opts.preferredVoiceId);
+    if (opts.bgmTheme) fd.append('bgmTheme', opts.bgmTheme);
+    if (opts.openingSfxFile) fd.append('openingSfxFile', opts.openingSfxFile);
+    if (opts.description) fd.append('description', opts.description);
+    return this.unwrap(
+      this.http.post<ApiResponse<AutomationVideoTemplate>>(`${this.base}/video-templates/upload`, fd)
+    );
+  }
+
+  createVideoTemplateFromSource(body: {
+    name?: string | null;
+    renderJobId?: string | null;
+    handoffId?: string | null;
+    sourceTypes?: AutomationSourceType[];
+    format?: AutomationVideoFormat;
+    preferredVoiceId?: string | null;
+    bgmTheme?: string | null;
+    openingSfxFile?: string | null;
+    description?: string | null;
+  }): Observable<AutomationVideoTemplate> {
+    return this.unwrap(
+      this.http.post<ApiResponse<AutomationVideoTemplate>>(`${this.base}/video-templates/from-source`, body)
+    );
+  }
+
+  seedStarterVideoTemplates(): Observable<SeedVideoTemplatesResult> {
+    this.invalidateOverviewCache();
+    return this.unwrap(
+      this.http.post<ApiResponse<SeedVideoTemplatesResult>>(`${this.base}/video-templates/seed-starters`, {})
+    );
+  }
+
+  updateVideoTemplate(
+    id: string,
+    body: {
+      name: string;
+      sourceTypes?: AutomationSourceType[];
+      format?: AutomationVideoFormat;
+      preferredVoiceId?: string | null;
+      bgmTheme?: string | null;
+      openingSfxFile?: string | null;
+      description?: string | null;
+      enabled?: boolean;
+      sortOrder?: number;
+    }
+  ): Observable<AutomationVideoTemplate> {
+    return this.unwrap(
+      this.http.put<ApiResponse<AutomationVideoTemplate>>(`${this.base}/video-templates/${encodeURIComponent(id)}`, body)
+    );
+  }
+
+  deleteVideoTemplate(id: string): Observable<void> {
+    this.invalidateOverviewCache();
+    return this.unwrap(
+      this.http.delete<ApiResponse<unknown>>(`${this.base}/video-templates/${encodeURIComponent(id)}`)
+    ).pipe(map(() => undefined));
+  }
+
+  generateFromClipTemplates(
+    postId: string,
+    body?: { templateIds?: string[] | null; spokenScript?: string | null; voiceId?: string | null }
+  ): Observable<AutomationPost> {
+    return this.unwrap(
+      this.http.post<ApiResponse<AutomationPost>>(
+        `${this.base}/queue/${encodeURIComponent(postId)}/generate-from-templates`,
+        body ?? {},
+        { context: silentHttpContext() }
+      )
     );
   }
 

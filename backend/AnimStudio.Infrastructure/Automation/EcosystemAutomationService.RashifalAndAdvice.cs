@@ -327,15 +327,29 @@ public sealed partial class EcosystemAutomationService
             {
                 try
                 {
-                    await AttachProceduralAnimatedVideoAsync(
-                        userId,
-                        post,
-                        synthRule,
-                        ProceduralSceneTheme.CosmosSacred3D,
-                        26,
-                        "720p",
-                        ct,
-                        trackProgress: false).ConfigureAwait(false);
+                    var usedTemplate = settings.UseClipTemplatesForAutomation
+                        && await TryAttachClipTemplateVoiceoverAsync(
+                            userId,
+                            post,
+                            synthRule,
+                            explicitTemplateIds: null,
+                            spokenScriptOverride: null,
+                            voiceIdOverride: null,
+                            styleInstruction: null,
+                            throwIfNoTemplates: false,
+                            ct).ConfigureAwait(false);
+                    if (!usedTemplate)
+                    {
+                        await AttachProceduralAnimatedVideoAsync(
+                            userId,
+                            post,
+                            synthRule,
+                            ProceduralSceneTheme.CosmosSacred3D,
+                            26,
+                            "720p",
+                            ct,
+                            trackProgress: false).ConfigureAwait(false);
+                    }
                     rendered++;
                     await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
                 }
