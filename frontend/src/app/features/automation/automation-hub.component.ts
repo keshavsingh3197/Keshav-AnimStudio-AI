@@ -82,8 +82,8 @@ import {
 import {
   backdropMotionHint, characterName, checkPictureFile, formatDisplay, formatLocalSchedule, fromLocalDateTimeInput, isAwaitingReview,
   isAwaitingScript, isGlobalEnglishChannelHint, isProceduralWizard, isSingleStoragePicker, matchReasonLabel,
-  maxSecondsFor, pct, PostReadiness, postReadiness, privacyDisplay, promptBasisLabel, readErr, removalActionLabel, reviewTarget,
-  toLocalDateTimeInput, youtubeCommunityUrl, youtubeTagsLength,
+  maxSecondsFor, pct, PostReadiness, postReadiness, privacyDisplay, promptBasisLabel, readErr, removalActionLabel, replacePostInList,
+  reviewTarget, toLocalDateTimeInput, youtubeCommunityUrl, youtubeTagsLength,
 } from './automation-hub.helpers';
 
 @Component({
@@ -1632,6 +1632,9 @@ export class AutomationHubComponent implements OnInit {
       this.overview.set(ov);
       this.settingsForm.set({ ...ov.settings });
       this.errorMessage.set(null);
+      if (this.showAllDates()) {
+        await this.refreshAllDatesPosts(ov);
+      }
       if (this.myVoices().length === 0) void this.loadMyVoicesSilent();
       if (!silent || this.drives().length === 0) {
         this.youtube.driveConnections().subscribe({
@@ -1679,6 +1682,10 @@ export class AutomationHubComponent implements OnInit {
     if (!checked) return;
     const ov = this.overview();
     if (!ov) return;
+    await this.refreshAllDatesPosts(ov);
+  }
+
+  private async refreshAllDatesPosts(ov: AutomationOverview): Promise<void> {
     try {
       const from = ov.weeklyBuffer?.currentWeekStart ?? ov.dateKey;
       const to = ov.weeklyBuffer?.nextWeekEnd ?? undefined;
@@ -1860,10 +1867,9 @@ export class AutomationHubComponent implements OnInit {
       }
     }
     this.overview.update((ov) =>
-      ov
-        ? { ...ov, posts: ov.posts.map((p) => (p.id === updated.id ? updated : p)) }
-        : ov
+      ov ? { ...ov, posts: replacePostInList(ov.posts, updated) ?? ov.posts } : ov
     );
+    this.allDatesPosts.update((list) => replacePostInList(list, updated));
   }
 
   async onPostThumbnailFile(post: AutomationPost, event: Event): Promise<void> {
@@ -3110,6 +3116,7 @@ export class AutomationHubComponent implements OnInit {
   async generatePostFromClipTemplates(post: AutomationPost): Promise<void> {
     await this.runAction(`tpl-gen:${post.id}`, async () => {
       const updated = await firstValueFrom(this.api.generateFromClipTemplates(post.id));
+      this.syncUpdatedPostState(updated, true);
       this.status.showNotice(`Rendered voiced video from Clip Templates: ${updated.attachedVideoSourceLabel ?? 'Ready'}`);
       await this.loadOverview(true);
     });

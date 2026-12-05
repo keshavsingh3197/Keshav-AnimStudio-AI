@@ -179,6 +179,15 @@ export function readErr(err: unknown, fallback: string): string {
   return typeof message === 'string' && message.trim() ? message : fallback;
 }
 
+/** Replaces a matching post inside a loaded queue snapshot while leaving other entries intact. */
+export function replacePostInList(
+  list: ReadonlyArray<AutomationPost> | null,
+  updated: AutomationPost,
+): AutomationPost[] | null {
+  if (!list) return null;
+  return list.map((p) => (p.id === updated.id ? updated : p));
+}
+
 /** What a post still needs before it can go out, as the post card's checklist shows it. */
 export interface PostReadiness {
   items: ReadonlyArray<{ label: string; ok: boolean; hint?: string }>;
