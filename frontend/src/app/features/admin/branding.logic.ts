@@ -197,13 +197,16 @@ export function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds)) return '-';
   const s = Math.max(0, seconds);
   if (s < 60) return `${trimNumber(s)} s`;
-  if (s < 3600) {
-    const m = Math.floor(s / 60);
-    const rest = Math.round(s - m * 60);
+  // Round the whole value first, so 119.6 s reads "2 min", not "1 min 60 s".
+  const whole = Math.round(s);
+  if (whole < 3600) {
+    const m = Math.floor(whole / 60);
+    const rest = whole % 60;
     return rest ? `${m} min ${rest} s` : `${m} min`;
   }
-  const h = Math.floor(s / 3600);
-  const m = Math.round((s - h * 3600) / 60);
+  const minutes = Math.round(s / 60);
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
