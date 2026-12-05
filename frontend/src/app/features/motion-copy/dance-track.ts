@@ -10,7 +10,7 @@
  * Also finds the song's beat grid so cuts, camera punches and the leg groove land on the beat.
  */
 import { BodyPose, MotionPoint, WorldPoint } from '../live-camera/motion';
-import { leadPeople, trackPeople } from './person-tracker';
+import { TrackerFrame, TrackingResult, leadPeople, trackPeople } from './person-tracker';
 
 const LANDMARKS = 33;
 /** Gaps in tracking shorter than this are bridged by interpolation; longer ones count as lost. */
@@ -53,15 +53,32 @@ interface RawSample {
   bodies: BodyPose[];
 }
 
-/**
- * Plays the (muted) video once, slowed down as far as the pose model needs so no frame is
- * skipped, and records every detected body against the frame's media time.
- */
+/** Everyone the pass-1 read found, before any of them is cast onto a character. */
+export interface DanceAnalysis {
+  readonly duration: number;
+  readonly frames: readonly TrackerFrame[];
+  readonly tracking: TrackingResult;
+}
+
+/** Reads the video and builds the track for the people seen most (up to two, left to right). */
 export async function analyzeDance(
   video: HTMLVideoElement,
   detect: DetectBodies,
   opts: AnalyzeOptions,
 ): Promise<DanceTrack> {
+  const analysis = await readDancers(video, detect, opts);
+  return castTrack(analysis, leadPeople(analysis.tracking.people, Math.min(2, opts.maxPeople)).map((p) => p.id));
+}
+
+/**
+ * Plays the (muted) video once, slowed down as far as the pose model needs so no frame is
+ * skipped, records every detected body against the frame's media time, and tracks who is who.
+ */
+export async function readDancers(
+  video: HTMLVideoElement,
+  detect: DetectBodies,
+  opts: AnalyzeOptions,
+): Promise<DanceAnalysis> {
   const raw: RawSample[] = [];
   const wasMuted = video.muted;
   video.muted = true;
@@ -137,7 +154,12 @@ export async function analyzeDance(
     video.muted = wasMuted;
   }
 
-  return buildTrack(raw, video.duration || (raw.length ? raw[raw.length - 1].t : 0), opts.maxPeople);
+  const frames = raw.map((r) => ({ t: r.t, bodies: r.bodies.filter((b) => b.world && b.world.length >= LANDMARKS) }));
+  return {
+    duration: video.duration || (raw.length ? raw[raw.length - 1].t : 0),
+    frames,
+    tracking: trackPeople(frames, { maxPeople: Math.max(1, opts.maxPeople) }),
+  };
 }
 
 function waitForSeek(video: HTMLVideoElement): Promise<void> {
@@ -151,10 +173,15 @@ export async function rewind(video: HTMLVideoElement): Promise<void> {
   await waitForSeek(video);
 }
 
-function buildTrack(raw: readonly RawSample[], duration: number, maxPeople: number): DanceTrack {
-  const n = raw.length;
+/**
+ * The track the 3D stage plays: slot s follows person personIds[s] (ids from the analysis), so
+ * whoever was cast as the first character drives it for the whole video.
+ */
+export function castTrack(analysis: DanceAnalysis, personIds: readonly number[]): DanceTrack {
+  const { frames, tracking, duration } = analysis;
+  const n = frames.length;
   const times = new Float64Array(n);
-  const slotCount = Math.max(1, Math.min(2, maxPeople));
+  const slotCount = Math.max(1, Math.min(2, personIds.length));
   const slots: SlotTrack[] = [];
   for (let s = 0; s < slotCount; s++) {
     slots.push({
@@ -165,15 +192,12 @@ function buildTrack(raw: readonly RawSample[], duration: number, maxPeople: numb
     });
   }
 
-  // Keep each dancer in the same slot for the whole video: the tracker gives every body a stable
-  // person id (through crossings, exits and camera cuts), and each slot follows one person, the
-  // slots going left to right by where those people usually stand.
-  const frames = raw.map((r) => ({ t: r.t, bodies: r.bodies.filter((b) => b.world && b.world.length >= LANDMARKS) }));
-  const tracking = trackPeople(frames);
-  const slotOf = new Map(leadPeople(tracking.people, slotCount).map((p, s) => [p.id, s]));
+  // Keep each dancer in the same slot for the whole video: the tracker gave every body a stable
+  // person id (through crossings, exits and camera cuts), and each slot follows one person.
+  const slotOf = new Map(personIds.slice(0, slotCount).map((id, s) => [id, s]));
 
   for (let i = 0; i < n; i++) {
-    times[i] = raw[i].t;
+    times[i] = frames[i].t;
     const assigned: (BodyPose | undefined)[] = [];
     frames[i].bodies.forEach((body, b) => {
       const s = slotOf.get(tracking.ids[i][b]);

@@ -1461,6 +1461,9 @@ public static partial class DialogueScriptParser
             "slap" => "slap",
             "bonk" => "bonk",
             "water" or "splash" or "flood" or "overflow" or "pour" or "leak" or "pani" or "paani" or "पानी" => "water",
+            "thunder" or "lightning" or "thunderclap" or "bijli" or "बिजली" or "गड़गड़ाहट" => "thunder",
+            "explosion" or "blast" or "explode" or "dhamaka" or "धमाका" => "explosion",
+            "impact" or "thud" or "smash" or "crash" or "hit" => "impact",
             _ => tag.Length > 0 ? tag : null
         };
     }

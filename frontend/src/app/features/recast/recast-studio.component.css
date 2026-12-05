@@ -107,6 +107,17 @@ label.check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem
 .scene.off { opacity: 0.55; }
 .scene-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .scene-head input[type='text'] { width: 9rem; }
+.effects { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.4rem; }
+.chip {
+  padding: 0.15rem 0.55rem;
+  font-size: 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--rc-border, rgba(127, 127, 127, 0.45));
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.chip.on { background: rgba(108, 140, 255, 0.25); border-color: rgba(108, 140, 255, 0.85); }
 
 .lines { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.6rem; }
 .line {
