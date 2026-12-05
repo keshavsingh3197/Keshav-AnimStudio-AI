@@ -158,7 +158,9 @@ public sealed class JobStageLayout
 {
     public JobPlacement? Left { get; set; }
     public JobPlacement? Right { get; set; }
-    public string? BackgroundMotion { get; set; }
+    /// <summary>The backend's <c>TemplateBackdropMotion</c> name (Still, GentleZoom, SlowPan, OrbitRound, ...).</summary>
+    public string? TemplateMotion { get; set; }
+    public bool TemplateBackdrop { get; set; }
     public bool DevotionalReelFrame { get; set; }
 }
 
