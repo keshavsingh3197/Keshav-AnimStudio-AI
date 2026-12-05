@@ -54,14 +54,20 @@ public sealed class ImageAnimationRenderTests : IAsyncLifetime
     public async Task Every_move_renders_vertical()
     {
         var bytes = await StillAsync();
+        var failures = new List<string>();
         foreach (var motion in ImageAnimation.Motions)
         {
             var plan = ImageAnimation.FromWords("x", null) with { Motion = motion, CinemaBars = true, Vignette = true };
-            var video = await Renderer().RenderAsync(
-                bytes, ".png", ImageAnimation.Settings(plan), SmallVertical, 2, CancellationToken.None);
-
-            Assert.True(video.Length > 1000, $"{motion} produced no video.");
+            try
+            {
+                var video = await Renderer().RenderAsync(
+                    bytes, ".png", ImageAnimation.Settings(plan), SmallVertical, 2, CancellationToken.None);
+                if (video.Length <= 1000) failures.Add($"{motion}: no video");
+            }
+            catch (Exception ex) { failures.Add($"{motion}: {ex}"); }
         }
+        // Every move is tried, so one failure report names all the moves ffmpeg refused.
+        Assert.Empty(failures);
     }
 
     private async Task<byte[]> StillAsync()
