@@ -1,0 +1,126 @@
+name: Snyk
+
+# Security scanning with Snyk, as the organisation's baseline asks: open-source dependencies
+# (SCA) for the backend and frontend, the source itself (SAST), and the API container image.
+# High and critical findings fail the job. It needs a SNYK_TOKEN repository secret; until one
+# is added every scan is skipped with a notice instead of failing.
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+  schedule:
+    # Weekly, so a new advisory against an unchanged dependency is still noticed.
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: snyk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The CLI from npm, pinned to an exact release rather than a moving action tag.
+  SNYK_VERSION: '1.1309.0'
+  SEVERITY: high
+
+jobs:
+  token:
+    name: Snyk token present
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - id: check
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          if [ -n "$SNYK_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Snyk skipped::Add a SNYK_TOKEN repository secret to run the Snyk scans."
+          fi
+
+  dependencies:
+    name: Dependencies (SCA)
+    needs: token
+    if: needs.token.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      # Snyk reads the resolved .NET graph from obj/project.assets.json, so restore first.
+      - name: Restore the backend
+        run: dotnet restore AnimStudio.slnx -p:UseLocalProjectReferences=false
+
+      - name: Backend packages
+        run: npx --yes "snyk@${SNYK_VERSION}" test --all-projects --exclude=frontend --severity-threshold="$SEVERITY"
+
+      - name: Frontend packages
+        if: success() || failure()
+        run: npx --yes "snyk@${SNYK_VERSION}" test --file=frontend/package-lock.json --severity-threshold="$SEVERITY"
+
+  code:
+    name: Source code (SAST)
+    needs: token
+    if: needs.token.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Snyk Code
+        run: npx --yes "snyk@${SNYK_VERSION}" code test --severity-threshold="$SEVERITY"
+
+  container:
+    name: API container image
+    needs: token
+    if: needs.token.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+
+      - name: Build the image
+        run: docker build --secret id=PACKAGES_READ_TOKEN,env=PACKAGES_READ_TOKEN -t animstudio-api:snyk backend
+
+      - name: Snyk Container
+        run: npx --yes "snyk@${SNYK_VERSION}" container test animstudio-api:snyk --file=backend/Dockerfile --severity-threshold="$SEVERITY"
