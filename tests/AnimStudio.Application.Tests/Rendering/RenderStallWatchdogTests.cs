@@ -11,12 +11,15 @@ public sealed class RenderStallWatchdogTests
     [Fact]
     public async Task A_render_that_keeps_making_progress_is_never_stopped_however_long_it_takes()
     {
-        using var watchdog = new RenderStallWatchdog(Limit, CancellationToken.None);
+        // Its own, longer limit: on a busy CI machine a 60 ms delay can stretch past a 250 ms limit, which would read as
+        // a stall although progress was reported. With 1.5 s and a report every 100 ms, only a 1.4 s pause would.
+        var limit = TimeSpan.FromMilliseconds(1500);
+        using var watchdog = new RenderStallWatchdog(limit, CancellationToken.None);
 
-        // Run for four times the stall limit, reporting progress well inside it each time.
-        for (var i = 0; i < 16; i++)
+        // Run for three times the stall limit, reporting progress well inside it each time.
+        for (var i = 0; i < 45; i++)
         {
-            await Task.Delay(Limit / 4);
+            await Task.Delay(TimeSpan.FromMilliseconds(100));
             watchdog.Touch();
         }
 
