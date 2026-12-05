@@ -1,12 +1,11 @@
-using System.Diagnostics;
-using System.Globalization;
-using System.Text;
-using System.Text.Json;
 using AnimStudio.Application.Automation;
+using AnimStudio.Application.Clips;
 using AnimStudio.Application.Common;
 using AnimStudio.Application.Rendering;
 using AnimStudio.Application.Songs;
+using AnimStudio.Domain.Assets;
 using AnimStudio.Domain.Automation;
+using AnimStudio.Domain.Errors;
 using AnimStudio.Domain.Jobs;
 using AnimStudio.Domain.Projects;
 using AnimStudio.Domain.Publishing;
@@ -432,6 +431,17 @@ public sealed partial class EcosystemAutomationService
         }
     }
 
+    /// <summary>Longest a compilation may take to render before the request gives up on it.</summary>
+    private static readonly TimeSpan CompilationRenderTimeout = TimeSpan.FromMinutes(10);
+
+    private const string ComedyCompilationsProjectName = "Comedy Compilations";
+
+    /// <summary>
+    /// Joins already-rendered comedy posts into one "best of" video and saves it as a new post ready for review. The
+    /// video is an ordinary clip-merge export (the same job and renderer as the Video editor's Export): each post's
+    /// render is copied into the user's "Comedy Compilations" project as a clip, then merged whole, letterboxed to Full
+    /// HD in the first clip's orientation and levelled for YouTube.
+    /// </summary>
     public async Task<ComedyCompilationResult> BuildComedyCompilationAsync(
         string userId,
         CompileComedyRequestDto request,
@@ -439,13 +449,15 @@ public sealed partial class EcosystemAutomationService
     {
         if (request?.PostIds is not { Count: >= 2 })
             throw EditingException.Invalid("postIds", "Select at least 2 rendered comedy posts to compile.");
+        if (clipMerge is null || mediaProbe is null || assets is null)
+            throw new RenderException(RenderErrorCode.RendererUnavailable, "Video rendering is not configured on this server.");
 
-        var maxTotalSeconds = Math.Clamp(request.MaxSeconds, 30, 180);
+        var maxTotalSeconds = ComedyCompilationPlan.ClampLength(request.MaxSeconds);
         var dedupIds = request.PostIds
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Select(id => id.Trim())
             .Distinct(StringComparer.Ordinal)
-            .Take(12)
+            .Take(ComedyCompilationPlan.MaxClips)
             .ToList();
 
         var selectedPosts = new List<(AutomationPost Post, RenderJob Job)>();
@@ -461,289 +473,194 @@ public sealed partial class EcosystemAutomationService
         if (selectedPosts.Count < 2)
             throw EditingException.Invalid("postIds", "At least 2 selected posts must already have a rendered MP4 video attached.");
 
-        var workDir = Path.Combine(Path.GetTempPath(), $"animstudio-comedy-comp-{Guid.NewGuid():n}");
-        Directory.CreateDirectory(workDir);
-
-        try
+        var projectId = await EnsureComedyCompilationsProjectAsync(userId, ct).ConfigureAwait(false);
+        var included = new List<(AutomationPost Post, Asset Clip, double Seconds)>();
+        double totalDuration = 0;
+        var copied = (await assets.ListByProjectAsync(projectId, ct).ConfigureAwait(false))
+            .ToDictionary(a => a.StorageKey, StringComparer.Ordinal);
+        foreach (var (post, job) in selectedPosts)
         {
-            var ffprobeExe = string.IsNullOrWhiteSpace(ffmpegOptions?.Value.FfprobePath) ? "ffprobe" : ffmpegOptions!.Value.FfprobePath;
-            var ffmpegExe = string.IsNullOrWhiteSpace(ffmpegOptions?.Value.FfmpegPath) ? "ffmpeg" : ffmpegOptions!.Value.FfmpegPath;
+            // Measured before copying, so a render that will not fit is never copied in.
+            var key = CompilationClipKey(projectId, job.Id);
+            var probe = copied.TryGetValue(key, out var known)
+                ? known.Probe
+                : await mediaProbe.ProbeAsync(job.OutputStorageKey!, ct).ConfigureAwait(false);
+            var seconds = probe.DurationSeconds is > 0.5 and var d ? d : Math.Max(5.0, (job.OutputDurationFrames ?? 300) / 30.0);
+            if (!ComedyCompilationPlan.Fits(included.Count, totalDuration, seconds, maxTotalSeconds)) break;
 
-            var included = new List<(AutomationPost Post, string Path, double DurationSec, int Width, int Height, bool HasAudio)>();
-            double totalDuration = 0;
-
-            foreach (var (post, job) in selectedPosts)
-            {
-                await using var stream = await objectStore.OpenAsync(job.OutputStorageKey!, ct).ConfigureAwait(false);
-                if (stream is null) continue;
-
-                var clipPath = Path.Combine(workDir, $"clip_{included.Count:D2}.mp4");
-                await using (var fs = File.Create(clipPath))
-                {
-                    await stream.CopyToAsync(fs, ct).ConfigureAwait(false);
-                }
-
-                var probe = await ProbeClipAsync(ffprobeExe, clipPath, ct).ConfigureAwait(false);
-                var clipDur = probe.DurationSec > 0.5 ? probe.DurationSec : Math.Max(5.0, (job.OutputDurationFrames ?? 300) / 30.0);
-
-                if (included.Count >= 2 && totalDuration + clipDur > maxTotalSeconds)
-                    break;
-
-                included.Add((post, clipPath, clipDur,
-                    probe.Width > 0 ? probe.Width : (job.Width ?? 1080),
-                    probe.Height > 0 ? probe.Height : (job.Height ?? 1920),
-                    probe.HasAudio));
-                totalDuration += clipDur;
-
-                if (totalDuration >= maxTotalSeconds)
-                    break;
-            }
-
-            if (included.Count < 2)
-                throw EditingException.Invalid("postIds", "Could not download at least 2 rendered MP4 clips for compilation.");
-
-            var first = included[0];
-            var outW = first.Width >= first.Height ? 1920 : 1080;
-            var outH = first.Width >= first.Height ? 1080 : 1920;
-            var outPath = Path.Combine(workDir, "compiled_comedy.mp4");
-
-            var filter = new StringBuilder();
-            var args = new List<string> { "-hide_banner", "-loglevel", "error", "-y" };
-
-            for (var i = 0; i < included.Count; i++)
-            {
-                args.Add("-i");
-                args.Add(included[i].Path);
-
-                filter.Append(CultureInfo.InvariantCulture,
-                    $"[{i}:v]scale={outW}:{outH}:force_original_aspect_ratio=decrease,pad={outW}:{outH}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=yuv420p[v{i}];");
-
-                if (included[i].HasAudio)
-                {
-                    filter.Append(CultureInfo.InvariantCulture,
-                        $"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo,asetpts=PTS-STARTPTS[a{i}];");
-                }
-                else
-                {
-                    filter.Append(CultureInfo.InvariantCulture,
-                        $"aevalsrc=0:channel_layout=stereo:sample_rate=48000:d={included[i].DurationSec.ToString("0.###", CultureInfo.InvariantCulture)}[a{i}];");
-                }
-            }
-
-            for (var i = 0; i < included.Count; i++)
-                filter.Append(CultureInfo.InvariantCulture, $"[v{i}][a{i}]");
-
-            filter.Append(CultureInfo.InvariantCulture,
-                $"concat=n={included.Count}:v=1:a=1[vcat][acat];[acat]loudnorm=I=-16:TP=-1.5:LRA=11[aout]");
-
-            args.AddRange([
-                "-filter_complex", filter.ToString(),
-                "-map", "[vcat]",
-                "-map", "[aout]",
-                "-c:v", "libx264",
-                "-preset", "veryfast",
-                "-crf", "20",
-                "-c:a", "aac",
-                "-b:a", "192k",
-                "-movflags", "+faststart",
-                "-t", maxTotalSeconds.ToString(CultureInfo.InvariantCulture),
-                outPath
-            ]);
-
-            await RunFfmpegProcessAsync(ffmpegExe, args, TimeSpan.FromMinutes(10), ct).ConfigureAwait(false);
-            if (!File.Exists(outPath))
-                throw new InvalidOperationException("Comedy compilation FFmpeg encode did not produce an MP4 output.");
-
-            var finalProbe = await ProbeClipAsync(ffprobeExe, outPath, ct).ConfigureAwait(false);
-            var finalDuration = finalProbe.DurationSec > 0 ? Math.Min(maxTotalSeconds, finalProbe.DurationSec) : Math.Min(maxTotalSeconds, totalDuration);
-
-            var chapters = new List<string>(included.Count);
-            double cursor = 0;
-            foreach (var item in included)
-            {
-                var ts = TimeSpan.FromSeconds(cursor);
-                var label = item.Post.Title.Length > 55 ? item.Post.Title[..55].TrimEnd() + "..." : item.Post.Title;
-                chapters.Add($"{(int)ts.TotalMinutes:D2}:{ts.Seconds:D2} {label}");
-                cursor += item.DurationSec;
-            }
-
-            var jobId = Guid.NewGuid().ToString("N");
-            var storageKey = $"renders/{jobId}.mp4";
-            var bytes = await File.ReadAllBytesAsync(outPath, ct).ConfigureAwait(false);
-            await using (var ms = new MemoryStream(bytes, writable: false))
-                await objectStore.SaveAsync(storageKey, ms, "video/mp4", ct).ConfigureAwait(false);
-
-            var userProjects = await projects.ListAsync(userId, ct).ConfigureAwait(false);
-            var projectId = userProjects.FirstOrDefault()?.Id ?? string.Empty;
-            var now = UtcNow;
-            var customTitle = string.IsNullOrWhiteSpace(request.Title)
-                ? $"Best of Comedy Shorts 😂 ({included.Count} Clips • {(int)Math.Ceiling(finalDuration)}s)"
-                : request.Title.Trim();
-
-            await renderJobs.InsertAsync(new RenderJob
-            {
-                Id = jobId,
-                ProjectId = projectId,
-                UserId = userId,
-                Name = customTitle.Length > 90 ? customTitle[..90].TrimEnd() : customTitle,
-                Kind = RenderJobKind.ProceduralAnimated,
-                Status = RenderJobStatus.Completed,
-                Progress = 100,
-                Message = $"3D Comedy Compilation ({included.Count} clips, {finalDuration:0.#}s)",
-                CurrentStage = RenderStage.Completed,
-                ScenesTotal = included.Count,
-                ScenesDone = included.Count,
-                OutputStorageKey = storageKey,
-                OutputSizeBytes = bytes.Length,
-                OutputDurationFrames = (int)Math.Round(finalDuration * 30.0),
-                Width = outW,
-                Height = outH,
-                TargetFormat = outH > outW ? "Short" : "Video",
-                CreatedAt = now,
-                StartedAt = now,
-                CompletedAt = now
-            }, ct).ConfigureAwait(false);
-
-            var targetChannel = string.IsNullOrWhiteSpace(request.TargetChannelId)
-                ? null
-                : await connections.GetAsync(userId, request.TargetChannelId.Trim(), ct).ConfigureAwait(false);
-
-            var anchor = included[0].Post;
-            var chapterBlock = string.Join('\n', chapters);
-            var sanitizedComp = AnimStudio.Application.Publishing.YouTubePolicyComplianceSanitizer.Sanitize(
-                rawTitle: customTitle,
-                rawDescription: $"😂 Non-stop 3D comedy punchlines compilation ({included.Count} skits under 3 minutes)!\n\nChapters:\n{chapterBlock}\n\n#ComedyShorts #KeshavAnimFF #Funny3D",
-                rawTags: anchor.Tags.Count > 0 ? anchor.Tags : ["Comedy Shorts", "KESHAV-ANIM-FF", "Compilation"],
-                rawPinnedComment: anchor.PinnedComment,
-                fallbackTopicTitle: customTitle,
-                primaryDestinationUrl: anchor.PrimaryDestinationUrl,
-                requestedMadeForKids: false,
-                isShort: anchor.Format == AutomationVideoFormat.Vertical,
-                language: anchor.Language);
-
-            var compiledPost = new AutomationPost
-            {
-                Id = $"ap_comp_{Guid.NewGuid():n}"[..24],
-                UserId = userId,
-                RuleId = anchor.RuleId,
-                RuleName = "Comedy Best-Of Compilation (<3m)",
-                DateKey = anchor.DateKey,
-                SourceType = AutomationSourceType.FunnyComedy,
-                Language = anchor.Language,
-                Format = anchor.Format,
-                NarrativeMode = AutomationNarrativeMode.FullStory,
-                TargetChannelId = targetChannel?.ChannelId ?? anchor.TargetChannelId,
-                TargetChannelTitle = targetChannel?.ChannelTitle ?? anchor.TargetChannelTitle,
-                TargetChannelHandle = targetChannel?.ChannelHandle ?? anchor.TargetChannelHandle,
-                Privacy = anchor.Privacy,
-                CategoryId = "23",
-                MadeForKids = false,
-                Title = sanitizedComp.Title,
-                Description = sanitizedComp.Description,
-                PinnedComment = sanitizedComp.PinnedComment,
-                Script = string.Join("\n\n", included.Select((c, idx) => $"[Clip {idx + 1}: {c.Post.Title}]\n{c.Post.Script}")),
-                AiVideoPrompt = anchor.AiVideoPrompt,
-                AiThumbnailPrompt = anchor.AiThumbnailPrompt,
-                Tags = [.. sanitizedComp.Tags],
-                PrimaryDestinationUrl = anchor.PrimaryDestinationUrl,
-                TrackedFunnelUrls = anchor.TrackedFunnelUrls,
-                AttachedRenderJobId = jobId,
-                Status = AutomationPostStatus.VideoReadyForReview,
-                StoryStageSummary = $"Compiled {included.Count} comedy clips ({finalDuration:0.#}s) ready to preview & publish.",
-                Fingerprint = $"comedy-comp:{string.Join(':', included.Select(c => c.Post.Id))}:{now.Ticks}",
-                CreatedAtUtc = now,
-                UpdatedAtUtc = now
-            };
-
-            await repository.UpsertPostAsync(compiledPost, ct).ConfigureAwait(false);
-            return new ComedyCompilationResult(compiledPost, jobId, Math.Round(finalDuration, 1), included.Count, chapters);
+            var clip = known ?? await CopyRenderAsClipAsync(projectId, job, post.Title, probe, ct).ConfigureAwait(false);
+            if (clip is null) continue;
+            included.Add((post, clip, seconds));
+            totalDuration += seconds;
+            if (totalDuration >= maxTotalSeconds) break;
         }
-        finally
+
+        if (included.Count < 2)
+            throw EditingException.Invalid("postIds", "Could not read at least 2 rendered MP4 clips for compilation.");
+
+        var first = included[0].Clip.Probe;
+        var (outW, outH) = ComedyCompilationPlan.OutputSize(first.Width ?? 1080, first.Height ?? 1920);
+        var customTitle = string.IsNullOrWhiteSpace(request.Title)
+            ? $"Best of Comedy Shorts 😂 ({included.Count} Clips • {(int)Math.Ceiling(totalDuration)}s)"
+            : request.Title.Trim();
+
+        var queued = await clipMerge.QueueAsync(projectId, new ClipMergeCommand
         {
-            try { Directory.Delete(workDir, recursive: true); } catch { }
-        }
-    }
+            ExportName = customTitle.Length > 90 ? customTitle[..90].TrimEnd() : customTitle,
+            AssetIds = [.. included.Select(c => c.Clip.Id)],
+            Fit = ClipFit.Contain,
+            OutputWidth = outW,
+            OutputHeight = outH,
+            Quality = ExportQuality.High,
+            Transition = SceneTransition.None,
+            YouTubeLoudness = true,
+        }, ct).ConfigureAwait(false);
 
-    private sealed record ClipProbeInfo(double DurationSec, int Width, int Height, bool HasAudio);
+        var rendered = await WaitForRenderAsync(queued.Id, CompilationRenderTimeout, ct).ConfigureAwait(false);
+        // Whole clips joined by cuts: the video is exactly as long as its clips.
+        var finalDuration = totalDuration;
+        var jobId = rendered.Id;
+        var chapters = ComedyCompilationPlan.Chapters(included.Select(c => (c.Post.Title, c.Seconds)));
+        var now = UtcNow;
 
-    private static async Task<ClipProbeInfo> ProbeClipAsync(string ffprobeExe, string path, CancellationToken ct)
-    {
-        try
+        var targetChannel = string.IsNullOrWhiteSpace(request.TargetChannelId)
+            ? null
+            : await connections.GetAsync(userId, request.TargetChannelId.Trim(), ct).ConfigureAwait(false);
+
+        var anchor = included[0].Post;
+        var chapterBlock = string.Join('\n', chapters);
+        var sanitizedComp = AnimStudio.Application.Publishing.YouTubePolicyComplianceSanitizer.Sanitize(
+            rawTitle: customTitle,
+            rawDescription: $"😂 Non-stop 3D comedy punchlines compilation ({included.Count} skits under 3 minutes)!\n\nChapters:\n{chapterBlock}\n\n#ComedyShorts #KeshavAnimFF #Funny3D",
+            rawTags: anchor.Tags.Count > 0 ? anchor.Tags : ["Comedy Shorts", "KESHAV-ANIM-FF", "Compilation"],
+            rawPinnedComment: anchor.PinnedComment,
+            fallbackTopicTitle: customTitle,
+            primaryDestinationUrl: anchor.PrimaryDestinationUrl,
+            requestedMadeForKids: false,
+            isShort: anchor.Format == AutomationVideoFormat.Vertical,
+            language: anchor.Language);
+
+        var compiledPost = new AutomationPost
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = ffprobeExe,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-            foreach (var arg in new[] { "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path })
-                psi.ArgumentList.Add(arg);
-
-            using var proc = Process.Start(psi);
-            if (proc is null) return new ClipProbeInfo(0, 0, 0, true);
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(15));
-            var json = await proc.StandardOutput.ReadToEndAsync(timeoutCts.Token).ConfigureAwait(false);
-            await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
-            if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(json)) return new ClipProbeInfo(0, 0, 0, true);
-
-            using var doc = JsonDocument.Parse(json);
-            double dur = 0;
-            if (doc.RootElement.TryGetProperty("format", out var fmt)
-                && fmt.TryGetProperty("duration", out var dEl)
-                && double.TryParse(dEl.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedDur))
-            {
-                dur = parsedDur;
-            }
-
-            int w = 0, h = 0;
-            bool hasAudio = false;
-            if (doc.RootElement.TryGetProperty("streams", out var streams) && streams.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var st in streams.EnumerateArray())
-                {
-                    var codecType = st.TryGetProperty("codec_type", out var ctEl) ? ctEl.GetString() : null;
-                    if (codecType == "video" && w == 0)
-                    {
-                        if (st.TryGetProperty("width", out var wEl) && wEl.TryGetInt32(out var pw)) w = pw;
-                        if (st.TryGetProperty("height", out var hEl) && hEl.TryGetInt32(out var ph)) h = ph;
-                    }
-                    else if (codecType == "audio")
-                    {
-                        hasAudio = true;
-                    }
-                }
-            }
-            return new ClipProbeInfo(dur, w, h, hasAudio);
-        }
-        catch
-        {
-            return new ClipProbeInfo(0, 0, 0, true);
-        }
-    }
-
-    private static async Task RunFfmpegProcessAsync(string ffmpegExe, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct)
-    {
-        var psi = new ProcessStartInfo
-        {
-            FileName = ffmpegExe,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
+            Id = $"ap_comp_{Guid.NewGuid():n}"[..24],
+            UserId = userId,
+            RuleId = anchor.RuleId,
+            RuleName = "Comedy Best-Of Compilation (<3m)",
+            DateKey = anchor.DateKey,
+            SourceType = AutomationSourceType.FunnyComedy,
+            Language = anchor.Language,
+            Format = anchor.Format,
+            NarrativeMode = AutomationNarrativeMode.FullStory,
+            TargetChannelId = targetChannel?.ChannelId ?? anchor.TargetChannelId,
+            TargetChannelTitle = targetChannel?.ChannelTitle ?? anchor.TargetChannelTitle,
+            TargetChannelHandle = targetChannel?.ChannelHandle ?? anchor.TargetChannelHandle,
+            Privacy = anchor.Privacy,
+            CategoryId = "23",
+            MadeForKids = false,
+            Title = sanitizedComp.Title,
+            Description = sanitizedComp.Description,
+            PinnedComment = sanitizedComp.PinnedComment,
+            Script = string.Join("\n\n", included.Select((c, idx) => $"[Clip {idx + 1}: {c.Post.Title}]\n{c.Post.Script}")),
+            AiVideoPrompt = anchor.AiVideoPrompt,
+            AiThumbnailPrompt = anchor.AiThumbnailPrompt,
+            Tags = [.. sanitizedComp.Tags],
+            PrimaryDestinationUrl = anchor.PrimaryDestinationUrl,
+            TrackedFunnelUrls = anchor.TrackedFunnelUrls,
+            AttachedRenderJobId = jobId,
+            Status = AutomationPostStatus.VideoReadyForReview,
+            StoryStageSummary = $"Compiled {included.Count} comedy clips ({finalDuration:0.#}s) ready to preview & publish.",
+            Fingerprint = $"comedy-comp:{string.Join(':', included.Select(c => c.Post.Id))}:{now.Ticks}",
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
         };
-        foreach (var a in args) psi.ArgumentList.Add(a);
 
-        using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Could not start ffmpeg for compilation.");
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(timeout);
-        var errTask = proc.StandardError.ReadToEndAsync(timeoutCts.Token);
-        _ = proc.StandardOutput.ReadToEndAsync(timeoutCts.Token);
-        await proc.WaitForExitAsync(timeoutCts.Token).ConfigureAwait(false);
-        var err = await errTask.ConfigureAwait(false);
-        if (proc.ExitCode != 0)
-            throw new InvalidOperationException($"FFmpeg compilation failed (exit {proc.ExitCode}): {(err.Length > 400 ? err[^400..] : err)}");
+        await repository.UpsertPostAsync(compiledPost, ct).ConfigureAwait(false);
+        return new ComedyCompilationResult(compiledPost, jobId, Math.Round(finalDuration, 1), included.Count, chapters);
+    }
+
+    /// <summary>The user's project that holds the clips of their comedy compilations, created on first use.</summary>
+    private async Task<string> EnsureComedyCompilationsProjectAsync(string userId, CancellationToken ct)
+    {
+        var userProjects = await projects.ListAsync(userId, ct).ConfigureAwait(false);
+        var existing = userProjects.FirstOrDefault(p =>
+            string.Equals(p.Name, ComedyCompilationsProjectName, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null) return existing.Id;
+
+        var created = new Project
+        {
+            Id = $"proj_comedycomp_{Guid.NewGuid():n}",
+            UserId = userId,
+            Name = ComedyCompilationsProjectName,
+            Description = "Rendered comedy posts copied in as clips for best-of compilations, and the compilations themselves.",
+            Status = ProjectStatus.Draft,
+            Settings = new ProjectSettings(),
+            CreatedAt = UtcNow,
+            UpdatedAt = UtcNow
+        };
+        await projects.InsertAsync(created, ct).ConfigureAwait(false);
+        return created.Id;
+    }
+
+    /// <summary>Server-composed from ids only, so the same render always lands on the same key and is copied in once.</summary>
+    private static string CompilationClipKey(string projectId, string renderJobId) =>
+        $"projects/{projectId}/assets/render-{renderJobId}.mp4";
+
+    /// <summary>
+    /// A post's finished render as a video clip of the compilations project. The file is copied rather than shared, so
+    /// deleting the clip never deletes the post's own video.
+    /// </summary>
+    private async Task<Asset?> CopyRenderAsClipAsync(
+        string projectId, RenderJob job, string title, MediaProbe probe, CancellationToken ct)
+    {
+        var storageKey = CompilationClipKey(projectId, job.Id);
+        long size;
+        await using (var content = await objectStore.OpenAsync(job.OutputStorageKey!, ct).ConfigureAwait(false))
+        {
+            if (content is null) return null;
+            await objectStore.SaveAsync(storageKey, content, "video/mp4", ct).ConfigureAwait(false);
+            size = job.OutputSizeBytes ?? 0;
+        }
+
+        var clip = new Asset
+        {
+            ProjectId = projectId,
+            Name = title.Length > 120 ? title[..120].TrimEnd() : title,
+            DisplayFileName = "render.mp4",
+            StorageKey = storageKey,
+            Kind = AssetKind.Video,
+            MimeType = "video/mp4",
+            FileSizeBytes = size,
+            Probe = probe,
+            CreatedAt = UtcNow
+        };
+        await assets!.InsertAsync(clip, ct).ConfigureAwait(false);
+        return clip;
+    }
+
+    /// <summary>Waits for a queued render to finish; throws with its own message if it fails or takes too long.</summary>
+    private async Task<RenderJob> WaitForRenderAsync(string jobId, TimeSpan timeout, CancellationToken ct)
+    {
+        var deadline = clock.GetUtcNow() + timeout;
+        while (true)
+        {
+            var job = await renderJobs.GetAsync(jobId, ct).ConfigureAwait(false)
+                ?? throw new InvalidOperationException("The compilation render disappeared before it finished.");
+            switch (job.Status)
+            {
+                case RenderJobStatus.Completed or RenderJobStatus.CompletedWithWarnings when !string.IsNullOrWhiteSpace(job.OutputStorageKey):
+                    return job;
+                case RenderJobStatus.Completed or RenderJobStatus.CompletedWithWarnings:
+                case RenderJobStatus.Failed:
+                case RenderJobStatus.Cancelled:
+                    // The job's own error can name files and paths: it goes to the log, the person gets a plain message.
+                    logger.LogWarning("Comedy compilation render {JobId} ended {Status}: {Error}", job.Id, job.Status, job.ErrorMessage);
+                    throw new RenderException(RenderErrorCode.FfmpegError,
+                        "The compilation could not be rendered. Check the clips play, then try again.");
+            }
+            if (clock.GetUtcNow() >= deadline)
+                throw new RenderException(RenderErrorCode.Timeout,
+                    "The compilation is still rendering. It will appear in the Video library when it finishes.");
+            await Task.Delay(TimeSpan.FromSeconds(2), clock, ct).ConfigureAwait(false);
+        }
     }
 }

@@ -8,10 +8,12 @@ using AnimStudio.Application.Automation;
 using AnimStudio.Application.Common;
 using AnimStudio.Application.Ecosystem;
 using AnimStudio.Application.Rendering;
+using AnimStudio.Application.Security;
 using AnimStudio.Application.Tests.Ai;
 using AnimStudio.Application.Tests.Editing;
 using AnimStudio.Domain.Ai;
 using AnimStudio.Domain.Automation;
+using AnimStudio.Domain.Errors;
 using AnimStudio.Domain.Jobs;
 using AnimStudio.Domain.Planning;
 using AnimStudio.Domain.Publishing;
@@ -520,11 +522,175 @@ public sealed class AutomationServiceSafetyTests
         public Task<bool> DeleteAsync(string id, CancellationToken ct) => Task.FromResult(_items.RemoveAll(p => p.Id == id) > 0);
     }
 
+    [Fact]
+    public async Task BuildComedyCompilationAsync_queues_one_clip_merge_of_the_posts_renders_and_saves_the_compilation_post()
+    {
+        var (repo, projects, assets, store, jobs) = await ComedyRendersAsync(fail: false);
+
+        using var harness = CompilationHarness(repo, projects, assets, store, jobs);
+        using var scope = harness.Provider.CreateScope();
+        var svc = scope.ServiceProvider.GetRequiredService<EcosystemAutomationService>();
+
+        // 3 × 40s against a 90s limit: the third clip would pass it, so two go in, whole.
+        var result = await svc.BuildComedyCompilationAsync(ComedyOwner,
+            new CompileComedyRequestDto(["post0", "post1", "post2"], MaxSeconds: 90), CancellationToken.None);
+
+        var merge = Assert.Single(jobs.Items.Values, j => j.Kind == RenderJobKind.ClipMerge);
+        Assert.Equal(merge.Id, result.RenderJobId);
+        Assert.Equal(2, result.ClipCount);
+        Assert.Equal(80, result.DurationSeconds);
+        Assert.Equal(["00:00 Barber roast", "00:40 Gate guard prank"], result.Chapters);
+
+        // The renders were copied into the user's compilations project as clips; the posts keep their own files.
+        var project = Assert.Single(projects.Items, p => p.Name == "Comedy Compilations");
+        Assert.Equal(project.Id, merge.ProjectId);
+        var clips = assets.Items.Where(a => a.ProjectId == project.Id).ToList();
+        Assert.Equal(2, clips.Count);
+        Assert.All(clips, c => Assert.Equal(AnimStudio.Domain.Assets.AssetKind.Video, c.Kind));
+        Assert.Equal([1, 2, 3, 0], store.Contents[clips[0].StorageKey]);
+        Assert.True(store.Contents.ContainsKey("renders/src0.mp4"));
+
+        // Portrait clips make a portrait Full HD compilation.
+        Assert.Equal(1080, merge.Width);
+        Assert.Equal(1920, merge.Height);
+        Assert.Equal(AnimStudio.Domain.Rendering.ClipFit.Contain, merge.ClipMerge!.Fit);
+        Assert.Equal(clips.Select(c => c.Id), merge.ClipMerge.AssetIds);
+
+        var saved = await repo.GetPostAsync(result.Post.Id, CancellationToken.None);
+        Assert.NotNull(saved);
+        Assert.Equal(merge.Id, saved.AttachedRenderJobId);
+        Assert.Equal(AutomationPostStatus.VideoReadyForReview, saved.Status);
+        Assert.Contains("00:40 Gate guard prank", saved.Description);
+
+        // Compiling again reuses the copied clips instead of storing the files twice.
+        await svc.BuildComedyCompilationAsync(ComedyOwner,
+            new CompileComedyRequestDto(["post0", "post1"], MaxSeconds: 90), CancellationToken.None);
+        Assert.Equal(2, assets.Items.Count(a => a.ProjectId == project.Id));
+    }
+
+    private const string ComedyOwner = "owner-1";
+
+    private static async Task<(FakeAutomationRepository, FakeProjectRepository, FakeAssetRepository, FakeObjectStore, WorkerRenderJobs)>
+        ComedyRendersAsync(bool fail)
+    {
+        const string userId = ComedyOwner;
+        var repo = new FakeAutomationRepository();
+        var projects = new FakeProjectRepository();
+        var assets = new FakeAssetRepository();
+        var store = new FakeObjectStore();
+        var jobs = new WorkerRenderJobs(store, fail);
+        projects.Items.Add(new AnimStudio.Domain.Projects.Project { Id = "proj-src", UserId = userId, Name = "Comedy renders" });
+        string[] titles = ["Barber roast", "Gate guard prank", "Tea stall argument"];
+        for (var i = 0; i < titles.Length; i++)
+        {
+            store.Put($"renders/src{i}.mp4", [1, 2, 3, (byte)i]);
+            jobs.Items[$"src{i}"] = new RenderJob
+            {
+                Id = $"src{i}", ProjectId = "proj-src", UserId = userId, Status = RenderJobStatus.Completed,
+                OutputStorageKey = $"renders/src{i}.mp4", OutputSizeBytes = 4,
+            };
+            await repo.UpsertPostAsync(new AutomationPost
+            {
+                Id = $"post{i}", UserId = userId, Title = titles[i], SourceType = AutomationSourceType.FunnyComedy,
+                Format = AutomationVideoFormat.Vertical, Language = "hi", AttachedRenderJobId = $"src{i}",
+                Status = AutomationPostStatus.VideoReadyForReview,
+            }, CancellationToken.None);
+        }
+        return (repo, projects, assets, store, jobs);
+    }
+
+    private static TestHarness CompilationHarness(FakeAutomationRepository repo, FakeProjectRepository projects,
+        FakeAssetRepository assets, FakeObjectStore store, WorkerRenderJobs jobs) =>
+        BuildHarness(repo, new DelayedSignalsClient(TimeSpan.Zero), _ => new HttpResponseMessage(HttpStatusCode.OK),
+            configure: services =>
+            {
+                services.AddSingleton<IProjectRepository>(projects);
+                services.AddSingleton<IAssetRepository>(assets);
+                services.AddSingleton<IObjectStore>(store);
+                services.AddSingleton<IRenderJobRepository>(jobs);
+                services.AddSingleton<IMediaProbeService>(new PortraitProbe(seconds: 40));
+                services.AddSingleton<IRenderCapabilities>(new AnimStudio.Application.Tests.Rendering.FakeCapabilities());
+                services.AddSingleton<ICurrentUser>(new Owner(ComedyOwner));
+            });
+
+    [Fact]
+    public async Task BuildComedyCompilationAsync_reports_a_failed_render_without_its_paths_and_saves_no_post()
+    {
+        var (repo, projects, assets, store, jobs) = await ComedyRendersAsync(fail: true);
+        using var harness = CompilationHarness(repo, projects, assets, store, jobs);
+        using var scope = harness.Provider.CreateScope();
+        var svc = scope.ServiceProvider.GetRequiredService<EcosystemAutomationService>();
+
+        var error = await Assert.ThrowsAsync<RenderException>(() => svc.BuildComedyCompilationAsync(ComedyOwner,
+            new CompileComedyRequestDto(["post0", "post1"], MaxSeconds: 90), CancellationToken.None));
+
+        Assert.DoesNotContain("clip_00", error.UserMessage);
+        Assert.Equal(3, repo.Posts.Count);
+    }
+
+
+    /// <summary>Every probed file is a portrait clip of the given length with sound.</summary>
+    private sealed class PortraitProbe(double seconds) : IMediaProbeService
+    {
+        public Task<AnimStudio.Domain.Assets.MediaProbe> ProbeAsync(string storageKey, CancellationToken ct) =>
+            Task.FromResult(new AnimStudio.Domain.Assets.MediaProbe
+            {
+                Width = 1080, Height = 1920, DurationSeconds = seconds, VideoCodec = "h264", AudioCodec = "aac",
+            });
+    }
+
+    private sealed class Owner(string id) : ICurrentUser
+    {
+        public string UserId => id;
+        public string? DisplayName => null;
+        public string? Email => null;
+        public bool IsAuthenticated => true;
+        public bool IsAdmin => false;
+        public IReadOnlyList<string> Roles => [];
+    }
+
+    /// <summary>Render jobs in memory, where a queued clip merge is finished at once, as the render worker would.</summary>
+    private sealed class WorkerRenderJobs(FakeObjectStore store, bool fail = false) : IRenderJobRepository
+    {
+        public Dictionary<string, RenderJob> Items { get; } = new(StringComparer.Ordinal);
+
+        public Task<RenderJob?> GetAsync(string id, CancellationToken ct) => Task.FromResult(Items.GetValueOrDefault(id));
+        public Task<IReadOnlyList<RenderJob>> ListByProjectAsync(string projectId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<RenderJob>>([.. Items.Values.Where(j => j.ProjectId == projectId)]);
+        public Task InsertAsync(RenderJob job, CancellationToken ct)
+        {
+            if (job.Id.Length == 0) job.Id = Guid.NewGuid().ToString("n");
+            if (job.Kind == RenderJobKind.ClipMerge && fail)
+            {
+                job.Status = RenderJobStatus.Failed;
+                job.ErrorMessage = @"ffmpeg exited 1 reading D:\work\clip_00.mp4";
+            }
+            else if (job.Kind == RenderJobKind.ClipMerge)
+            {
+                job.Status = RenderJobStatus.Completed;
+                job.OutputStorageKey = $"renders/{job.Id}.mp4";
+                store.Put(job.OutputStorageKey, [9]);
+            }
+            Items[job.Id] = job;
+            return Task.CompletedTask;
+        }
+        public Task<RenderJob?> ClaimNextAsync(string leaseOwner, TimeSpan leaseDuration, int maxAttempts, CancellationToken ct) => Task.FromResult<RenderJob?>(null);
+        public Task<JobHeartbeatResult> ReportProgressAsync(string jobId, string leaseOwner, int progress, string? message, RenderStage stage, int scenesDone, TimeSpan leaseDuration, CancellationToken ct) => Task.FromResult(new JobHeartbeatResult(false, false));
+        public Task CompleteAsync(RenderJob job, CancellationToken ct) => Task.CompletedTask;
+        public Task RequestCancelAsync(string jobId, CancellationToken ct) => Task.CompletedTask;
+        public Task DeleteAsync(string jobId, CancellationToken ct) => Task.CompletedTask;
+        public Task<IReadOnlyList<string>> ListActiveJobIdsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<IReadOnlyList<RenderJob>> ListRecentAsync(int limit, CancellationToken ct) => Task.FromResult<IReadOnlyList<RenderJob>>([]);
+        public Task<bool> RequeueAsync(string jobId, CancellationToken ct) => Task.FromResult(false);
+        public Task<bool> RenameAsync(string jobId, string name, CancellationToken ct) => Task.FromResult(false);
+    }
+
     private static TestHarness BuildHarness(
         IAutomationRepository repo,
         IEcosystemSignalsClient signals,
         Func<HttpRequestMessage, HttpResponseMessage> httpResponder,
-        IYouTubePublicationRepository? publications = null)
+        IYouTubePublicationRepository? publications = null,
+        Action<IServiceCollection>? configure = null)
     {
         var tempRoot = Path.Combine(Path.GetTempPath(), "animstudio-auto-tests-" + Guid.NewGuid().ToString("n"));
         Directory.CreateDirectory(tempRoot);
@@ -565,6 +731,7 @@ public sealed class AutomationServiceSafetyTests
         services.AddSingleton<IObjectStore, InMemoryObjectStore>();
         services.AddSingleton<IHttpClientFactory>(new StubHttpClientFactory(httpResponder));
         services.AddSingleton<IYouTubePublicationRepository>(publications ?? new FakePublicationRepository());
+        configure?.Invoke(services);
 
         return new TestHarness(services.BuildServiceProvider(), tempRoot);
     }
