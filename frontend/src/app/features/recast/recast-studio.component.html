@@ -89,7 +89,7 @@
           </div>
         }
       </div>
-      <button type="button" class="secondary small" (click)="addSpeaker()" [disabled]="speakerKeys().length >= 8">+ Another voice</button>
+      <button type="button" class="secondary small" (click)="addSpeaker()" [disabled]="speakerKeys().length >= maxSpeakers">+ Another voice</button>
     </div>
 
     <!-- Step 2b: scenes, shots and acting -->

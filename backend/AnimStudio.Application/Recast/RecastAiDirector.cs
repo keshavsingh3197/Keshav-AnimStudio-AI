@@ -59,7 +59,7 @@ public sealed class RecastAiDirector(IAiExecutor ai, ILogger<RecastAiDirector> l
     {
         var sb = new StringBuilder();
         sb.AppendLine("Read the numbered transcript lines. For each line decide:");
-        sb.AppendLine("- speaker: who says it, as S1..S8 (the same person keeps the same key; start with S1).");
+        sb.AppendLine($"- speaker: who says it, as S1..S{RecastVocabulary.MaxSpeakers} (the same person keeps the same key; start with S1).");
         sb.AppendLine($"- emotion: one of {string.Join(", ", RecastVocabulary.Emotions)}.");
         sb.AppendLine($"- action: a natural, grounded gesture, one of {string.Join(", ", RecastVocabulary.Actions)}, or \"none\". No dancing or jumping.");
         sb.AppendLine($"- shot: one of {string.Join(", ", RecastVocabulary.Shots.Keys)}, or \"auto\".");

@@ -8,6 +8,9 @@ interface ApiResponse<T> {
   data?: T;
 }
 
+/** Voices a recast keeps apart, matching the server's limit (one per character the 3D stage shows). */
+export const MAX_RECAST_SPEAKERS = 12;
+
 export type RecastSpeakerSource = 'Single' | 'Labels' | 'Markers' | 'Ai' | 'Guessed';
 
 export interface RecastVocabulary {

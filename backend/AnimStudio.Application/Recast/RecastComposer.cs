@@ -41,7 +41,7 @@ public static class RecastComposer
         foreach (var choice in input.Cast ?? [])
         {
             if (!RecastVocabulary.IsSpeakerKey(choice.SpeakerKey))
-                throw EditingException.Invalid("speaker-invalid", "Each cast choice must name a source speaker (S1 to S8).");
+                throw EditingException.Invalid("speaker-invalid", $"Each cast choice must name a source speaker (S1 to S{RecastVocabulary.MaxSpeakers}).");
             var name = Name(choice.Name);
             if (name.Length == 0)
                 throw EditingException.Invalid("cast-name-invalid", "Give every character a name (letters, numbers and spaces).");
@@ -70,7 +70,7 @@ public static class RecastComposer
         foreach (var line in kept)
         {
             if (!RecastVocabulary.IsSpeakerKey(line.Speaker))
-                throw EditingException.Invalid("speaker-invalid", "Every line must be spoken by S1 to S8.");
+                throw EditingException.Invalid("speaker-invalid", $"Every line must be spoken by S1 to S{RecastVocabulary.MaxSpeakers}.");
 
             var text = Spoken(line.Text);
             if (text.Length == 0) continue;
@@ -128,8 +128,8 @@ public static class RecastComposer
         var estimated = (int)Math.Ceiling(seconds);
         if (estimated > ProceduralVideoRequest.MaxSeconds)
             warnings.Add($"This runs about {estimated / 60} minutes, longer than one render allows. Choose fewer scenes.");
-        if (usedNames.Count > 7)
-            warnings.Add("The 3D stage shows up to 7 characters; the rest will share bodies.");
+        if (usedNames.Count > DialogueScriptParser.MaxCast)
+            warnings.Add($"The 3D stage shows up to {DialogueScriptParser.MaxCast} characters; the rest will share bodies.");
 
         var title = Name(input.Title, 120);
         return new RecastComposeResult(
