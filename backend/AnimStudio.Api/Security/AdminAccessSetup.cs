@@ -176,7 +176,9 @@ public static class AdminAccessSetup
             return;
         }
 
-        if (!environment.IsProduction()) return;
+        // Disabled admits nobody, so it is safe anywhere - it is the setting this method's
+        // own message recommends for a production server nobody administers.
+        if (options.Mode == AdminAccessMode.Disabled || !environment.IsProduction()) return;
 
         // Reached only by a deployment that left the development default in place. Behind a
         // reverse proxy the TCP peer is the proxy, which can be loopback - so LocalOnly in
