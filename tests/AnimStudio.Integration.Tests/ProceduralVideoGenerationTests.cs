@@ -246,10 +246,9 @@ public sealed class ProceduralVideoGenerationTests : IAsyncLifetime
         Assert.Equal(ProceduralSceneTheme.VedicTempleSunrise3D, hindiKathaVideo.ResolvedTheme);
         Assert.NotNull(hindiKathaVideo.InlineMp4Bytes);
         Assert.True(hindiKathaVideo.SizeBytes > 5_000);
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Contains("voice=", hindiKathaVideo.Summary);
-        }
+        // This harness has no AI services, and the renderer no longer falls back to the OS's offline
+        // voices, so no voice is used and none may be claimed.
+        Assert.DoesNotContain("voice=", hindiKathaVideo.Summary);
         var hindiPath = Path.Combine(_root, "verified-hindi-katha.mp4");
         await File.WriteAllBytesAsync(hindiPath, hindiKathaVideo.InlineMp4Bytes!);
         Assert.Equal("h264,720,1280", FfmpegLocator.Probe(

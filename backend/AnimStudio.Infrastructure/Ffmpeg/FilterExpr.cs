@@ -64,13 +64,14 @@ internal static class FilterExpr
 
     /// <summary>
     /// Normalized progress across the scene as a function of the output frame index.
-    /// Uses "on" (absolute output frame) which is only meaningful because zoompan runs
-    /// with d=1, one output frame per input frame.
+    /// Uses "on" (absolute output frame) by default, which is only meaningful because zoompan
+    /// runs with d=1, one output frame per input frame. Other filters name the frame counter
+    /// differently (rotate, for one, only knows "n"), so pass theirs as <paramref name="frameVariable"/>.
     /// </summary>
-    public static string Progress(int totalFrames, Domain.Rendering.Easing easing)
+    public static string Progress(int totalFrames, Domain.Rendering.Easing easing, string frameVariable = "on")
     {
         var last = Math.Max(totalFrames - 1, 1);
-        var linear = $"on/{N(last)}";
+        var linear = $"{frameVariable}/{N(last)}";
         return easing == Domain.Rendering.Easing.EaseInOut
             // Smoothstep: p*p*(3-2p).
             ? $"({linear})*({linear})*(3-2*({linear}))"
