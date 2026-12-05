@@ -348,6 +348,75 @@ export function buildCharacterHandProps(
   rightGroup.add(gada);
   rightMeshes['gada'] = gada;
 
+  // Weapons and tools a [CAST] look can name ("long hammer", "sword", "spear", "staff", "axe").
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, metalness: 0.7, roughness: 0.35 });
+
+  const hammer = new THREE.Group();
+  const hHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.78, 10), woodMat);
+  hHandle.position.y = 0.30;
+  hammer.add(hHandle);
+  const hHead = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 0.10), ironMat);
+  hHead.position.y = 0.70;
+  hHead.castShadow = true;
+  hammer.add(hHead);
+  hammer.rotation.x = Math.PI * 0.22;
+  hammer.visible = false;
+  rightGroup.add(hammer);
+  rightMeshes['hammer'] = hammer;
+
+  const sword = new THREE.Group();
+  const sBlade = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.66, 0.012), chromeMat);
+  sBlade.position.y = 0.42;
+  sBlade.castShadow = true;
+  sword.add(sBlade);
+  const sTip = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.08, 4), chromeMat);
+  sTip.position.y = 0.79;
+  sword.add(sTip);
+  const sGuard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 0.04), brassMat);
+  sGuard.position.y = 0.08;
+  sword.add(sGuard);
+  const sHilt = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 8), darkMat);
+  sHilt.position.y = 0.01;
+  sword.add(sHilt);
+  sword.rotation.x = Math.PI * 0.28;
+  sword.visible = false;
+  rightGroup.add(sword);
+  rightMeshes['sword'] = sword;
+
+  const spear = new THREE.Group();
+  const spShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.4, 8), woodMat);
+  spShaft.position.y = 0.36;
+  spear.add(spShaft);
+  const spTip = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 8), chromeMat);
+  spTip.position.y = 1.13;
+  spear.add(spTip);
+  spear.visible = false;
+  rightGroup.add(spear);
+  rightMeshes['spear'] = spear;
+
+  const staff = new THREE.Group();
+  const stRod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 1.3, 8), woodMat);
+  stRod.position.y = 0.32;
+  staff.add(stRod);
+  const stKnob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), woodMat);
+  stKnob.position.y = 0.98;
+  staff.add(stKnob);
+  staff.visible = false;
+  rightGroup.add(staff);
+  rightMeshes['staff'] = staff;
+
+  const axe = new THREE.Group();
+  const aHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 0.62, 10), woodMat);
+  aHandle.position.y = 0.26;
+  axe.add(aHandle);
+  const aHead = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.02), chromeMat);
+  aHead.position.set(0.07, 0.52, 0);
+  axe.add(aHead);
+  axe.rotation.x = Math.PI * 0.24;
+  axe.visible = false;
+  rightGroup.add(axe);
+  rightMeshes['axe'] = axe;
+
   const money = new THREE.Group();
   const cash = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.025), new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.45 }));
   cash.position.set(0, 0.05, 0.04);
