@@ -37,7 +37,7 @@ internal static class PropLibrary
         "lota", "thali", "steelGlass", "teacup", "kulhad", "pressureCooker", "broom", "bucket", "phone", "stick",
         "ladle", "sweetplate", "mic", "diya", "book", "money", "scissors", "comb", "key", "gavel", "syringe",
         "stethoscope", "chalk", "flute", "umbrella", "trishul", "gada", "sword", "axe", "bow", "lotus", "chakra",
-        "sprayBottle", "towel", "newspaper", "kettle"
+        "sprayBottle", "towel", "newspaper", "kettle", "hammer", "spear", "staff"
     ];
 
     private static StandardMaterial3D Steel() =>
@@ -76,7 +76,11 @@ internal static class PropLibrary
             "scroll" or "file" => "book",
             "cash" or "note" or "notes" => "money",
             "mace" => "gada",
-            "blade" or "machete" => "sword",
+            "blade" or "machete" or "talwar" or "तलवार" => "sword",
+            "hathoda" or "hathauda" or "sledgehammer" or "हथौड़ा" or "हथोड़ा" => "hammer",
+            "bhala" or "lance" or "भाला" => "spear",
+            "walkingstick" or "lakdi" => "staff",
+            "kulhadi" or "kulhari" or "कुल्हाड़ी" => "axe",
             "rod" or "pipe" => "axe",
             "spray" => "sprayBottle",
             "akhbar" or "paper" or "अखबार" => "newspaper",
@@ -123,6 +127,9 @@ internal static class PropLibrary
             "gada" => Gada(root),
             "sword" => Sword(root),
             "axe" => Axe(root),
+            "hammer" => Hammer(root),
+            "spear" => Spear(root),
+            "staff" => Staff(root),
             "bow" => Bow(root),
             "lotus" => Lotus(root),
             "chakra" => Chakra(root),
@@ -432,6 +439,34 @@ internal static class PropLibrary
     {
         SceneColorUtility.AddMesh(r, "Handle", new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.018f, Height = 0.6f, RadialSegments = 10 }, Wood(new Color(0.5f, 0.32f, 0.16f)), new Vector3(0f, 0f, 0.2f), new Vector3(90f, 0f, 0f));
         SceneColorUtility.AddMesh(r, "Head", new BoxMesh { Size = new Vector3(0.02f, 0.16f, 0.1f) }, Steel(), new Vector3(0f, -0.06f, 0.46f));
+        return PropGrip.Hand;
+    }
+
+    private static PropGrip Hammer(Node3D r)
+    {
+        // A blacksmith's long hammer: ash handle, heavy iron head across the far end.
+        var iron = SceneColorUtility.CreatePbrMaterial(new Color(0.3f, 0.31f, 0.33f), 0.45f, 0.85f);
+        SceneColorUtility.AddMesh(r, "Handle", new CylinderMesh { TopRadius = 0.016f, BottomRadius = 0.019f, Height = 0.62f, RadialSegments = 10 }, Wood(new Color(0.55f, 0.38f, 0.2f)), new Vector3(0f, 0f, 0.2f), new Vector3(90f, 0f, 0f));
+        SceneColorUtility.AddMesh(r, "Head", new BoxMesh { Size = new Vector3(0.07f, 0.2f, 0.08f) }, iron, new Vector3(0f, 0f, 0.5f));
+        SceneColorUtility.AddMesh(r, "Band", new CylinderMesh { TopRadius = 0.021f, BottomRadius = 0.021f, Height = 0.04f, RadialSegments = 10 }, iron, new Vector3(0f, 0f, 0.44f), new Vector3(90f, 0f, 0f));
+        return PropGrip.Hand;
+    }
+
+    private static PropGrip Spear(Node3D r)
+    {
+        // Held a third of the way up: a long shaft mostly above the hand, a leaf blade at the top.
+        SceneColorUtility.AddMesh(r, "Shaft", new CylinderMesh { TopRadius = 0.014f, BottomRadius = 0.016f, Height = 1.7f, RadialSegments = 10 }, Wood(new Color(0.48f, 0.32f, 0.17f)), new Vector3(0f, 0f, 0.35f), new Vector3(90f, 0f, 0f));
+        SceneColorUtility.AddMesh(r, "Blade", new CylinderMesh { TopRadius = 0f, BottomRadius = 0.035f, Height = 0.22f, RadialSegments = 4 }, Steel(), new Vector3(0f, 0f, 1.31f), new Vector3(90f, 0f, 0f), new Vector3(1f, 1f, 0.35f));
+        SceneColorUtility.AddMesh(r, "Collar", new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.02f, Height = 0.05f, RadialSegments = 10 }, Brass(), new Vector3(0f, 0f, 1.19f), new Vector3(90f, 0f, 0f));
+        return PropGrip.Hand;
+    }
+
+    private static PropGrip Staff(Node3D r)
+    {
+        // A sage's wooden staff, knotted, taller than the hand by a good arm's length.
+        var wood = Wood(new Color(0.42f, 0.28f, 0.15f));
+        SceneColorUtility.AddMesh(r, "Staff", new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.024f, Height = 1.6f, RadialSegments = 10 }, wood, new Vector3(0f, 0f, 0.3f), new Vector3(90f, 0f, 0f));
+        SceneColorUtility.AddMesh(r, "Knot", new SphereMesh { Radius = 0.04f, Height = 0.08f }, wood, new Vector3(0f, 0f, 1.1f));
         return PropGrip.Hand;
     }
 

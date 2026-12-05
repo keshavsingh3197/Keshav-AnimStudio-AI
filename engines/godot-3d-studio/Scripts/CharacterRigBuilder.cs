@@ -61,6 +61,9 @@ internal sealed class ArticulatedCharacterRig
     /// <summary>The project's 3D Kit props by id ("kit:..."), set by the director.</summary>
     public IReadOnlyDictionary<string, JobKitProp>? KitProps { get; set; }
 
+    /// <summary>The prop the look gives this character, held whenever a line names none; null for empty hands.</summary>
+    public string? CarryProp { get; init; }
+
     public ArticulatedCharacterRig(
         string name,
         string slot,
@@ -1030,6 +1033,8 @@ internal sealed class ArticulatedCharacterRig
 
     private void EnsureHeldProp(string? propKind)
     {
+        // A line that names no prop keeps the one the look gives the character (Rudra and his hammer).
+        if (string.IsNullOrWhiteSpace(propKind) && !string.IsNullOrWhiteSpace(CarryProp)) propKind = CarryProp;
         var normalized = string.IsNullOrWhiteSpace(propKind) ? "none" : propKind.Trim();
         if (string.Equals(normalized, _activeProp, StringComparison.OrdinalIgnoreCase))
             return;
@@ -1102,7 +1107,12 @@ internal static class CharacterRigBuilder
         if (costume.Scale > 1.3f && !role.Equals("Divine", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(spec.SkinHex))
             skinTone = new Color(0.62f, 0.42f, 0.30f);
         var isWoman = costume.Saree || role.Equals("NobleWoman", StringComparison.OrdinalIgnoreCase);
-        var hasCrown = role.Equals("KingCrown", StringComparison.OrdinalIgnoreCase) || role.Equals("Divine", StringComparison.OrdinalIgnoreCase);
+        var headwear = LookDressing.ReadHeadwear(spec.Headwear);
+        var roleCrown = role.Equals("KingCrown", StringComparison.OrdinalIgnoreCase) || role.Equals("Divine", StringComparison.OrdinalIgnoreCase);
+        var hasCrown = LookDressing.WearsCrown(roleCrown, headwear);
+        // The look's headwear wins: a turban when it names one, none under a helmet or a bare head.
+        if (headwear == LookDressing.Headwear.Turban && !costume.Turban) costume = costume with { Turban = true };
+        if (headwear is LookDressing.Headwear.Helmet or LookDressing.Headwear.None && costume.Turban) costume = costume with { Turban = false };
         // Skin: fine pore texture that travels with the body, plus a little subsurface scattering so it glows like skin.
         var skinMat = SurfaceTextures.Create(Surface.Skin, skinTone, 0.5f, 0f, worldSpace: false);
         skinMat.SubsurfScatterEnabled = true;
@@ -1180,6 +1190,14 @@ internal static class CharacterRigBuilder
         }
 
         var palluTail = CostumeBuilder.DressUpperBody(bodyPivot, leftArm.Shoulder, rightArm.Shoulder, costume, torsoScale);
+        if (spec.Armour == true)
+        {
+            // The shoulder cloth would cut across the breastplate.
+            bodyPivot.GetNodeOrNull<Node3D>("Angavastram")?.QueueFree();
+            LookDressing.AttachArmour(bodyPivot, leftArm.Shoulder, rightArm.Shoulder, roleCrown, torsoScale);
+        }
+        if (LookDressing.HexOrNull(spec.CapeHex) is { } capeColour) LookDressing.AttachCape(bodyPivot, capeColour, torsoScale);
+        if (LookDressing.HexOrNull(spec.SashHex) is { } scarfColour) LookDressing.AttachScarf(bodyPivot, scarfColour, torsoScale);
 
         // Head at real size: the face is modelled at 0.5 m and scaled to about 0.3 m (a child's a little bigger),
         // a touch narrower than tall. The chin rests just above the collar.
@@ -1207,12 +1225,11 @@ internal static class CharacterRigBuilder
                 frameMat, new Vector3(0.085f, 0.055f, 0.256f), rotationDeg: new Vector3(90f, 0f, 0f), castShadow: false);
         }
 
-        // Role-specific Headgear / Halo
-        if (role.Equals("KingCrown", StringComparison.OrdinalIgnoreCase) || role.Equals("Divine", StringComparison.OrdinalIgnoreCase))
+        // Headgear: the crown (the role's, unless the look says otherwise), a helmet, and a deity's halo.
+        if (hasCrown) LookDressing.AttachCrown(headPivot, goldMat);
+        if (headwear == LookDressing.Headwear.Helmet) LookDressing.AttachHelmet(headPivot);
+        if (spec.Scar == true) LookDressing.AttachScar(headPivot);
         {
-            SceneColorUtility.AddMesh(headPivot, "MukutCrown",
-                new CylinderMesh { TopRadius = 0.09f, BottomRadius = 0.20f, Height = 0.24f },
-                goldMat, new Vector3(0f, 0.29f, 0f));
             if (role.Equals("Divine", StringComparison.OrdinalIgnoreCase))
             {
                 var haloMat = SceneColorUtility.CreatePbrMaterial(new Color(1f, 0.82f, 0.30f), 0.1f, 0.9f,
@@ -1255,7 +1272,8 @@ internal static class CharacterRigBuilder
             HomePos = homePos,
             FacingYawRad = Mathf.DegToRad(facingYawDeg),
             BodyScale = costume.Scale,
-            LegExtra = hipHeight - BodyBuilder.HipHeight(0.758f)
+            LegExtra = hipHeight - BodyBuilder.HipHeight(0.758f),
+            CarryProp = string.IsNullOrWhiteSpace(spec.Carry) ? null : spec.Carry.Trim()
         };
     }
 }
