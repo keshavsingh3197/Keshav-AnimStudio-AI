@@ -12,6 +12,7 @@ import {
   MAX_RECAST_SPEAKERS, RecastComposeResult, RecastDraft, RecastLine, RecastScene, RecastService, RecastSource, RecastVocabulary,
 } from '../../core/services/recast.service';
 import { effectLabel, toggleEffect } from './recast-effects';
+import { toWebVtt, vttFileName } from './recast-vtt';
 
 /** Who plays one source speaker: a 3D Kit character (by id) or a typed name. */
 interface CastPick {
@@ -208,6 +209,23 @@ export class RecastStudioComponent {
   speakerCount(key: string): number {
     this.edits();
     return this.draft()?.lines.filter((l) => l.speaker === key).length ?? 0;
+  }
+
+  /**
+   * Downloads the chosen scenes' lines as a WebVTT subtitle file, each line under the name its speaker is cast as.
+   * Motion Copy reads it to make the characters speak on time over the same video.
+   */
+  downloadVtt(): void {
+    const d = this.draft();
+    if (!d) return;
+    const inc = this.include();
+    const vtt = toWebVtt(d.lines.filter((l) => inc.has(l.scene)), (key) => this.castName(key));
+    const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = vttFileName(d.title);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   castName(key: string): string {

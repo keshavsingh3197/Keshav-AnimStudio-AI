@@ -33,12 +33,21 @@ function seconds(stamp: string): number | null {
   return (h ? Number(h) * 3600 : 0) + Number(min) * 60 + Number(s) + Number(frac.padEnd(3, '0')) / 1000;
 }
 
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lrm: '', rlm: '' };
+
+/** WebVTT's escaped characters back to plain text (unknown entities are left as written). */
+function decodeEntities(s: string): string {
+  return s.replace(/&(amp|lt|gt|quot|apos|nbsp|lrm|rlm);/g, (_, name: string) => ENTITIES[name]);
+}
+
 /** A cue's speaker and words: WebVTT `<v Name>` voice tags, or a leading `Name:` / `[Name]` label. Tags are dropped. */
 function speakerAndText(raw: string): { speaker: string; text: string } {
   let speaker = '';
   const voice = /<v(?:\.[^\s>]+)?\s+([^>]{1,40})>/i.exec(raw);
   if (voice) speaker = voice[1].trim();
-  let text = raw.replace(/<[^>]{0,80}>/g, ' ').replace(/\{[^}]{0,80}\}/g, ' ').replace(/\s+/g, ' ').trim();
+  let text = decodeEntities(raw.replace(/<[^>]{0,80}>/g, ' ').replace(/\{[^}]{0,80}\}/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!speaker) {
     const label = /^(?:\[([^\]]{1,30})\]|([\p{L}][\p{L}\p{M}0-9 .'-]{0,29}):)\s+(.+)$/u.exec(text);
     if (label) {
