@@ -32,7 +32,8 @@ public static class KitCatalog
         new("comb", "Comb", "कंघी", "Hand", "Work"),
         new("scissors", "Scissors", "कैंची", "Hand", "Work"),
         new("sprayBottle", "Spray bottle", "स्प्रे", "Level", "Work"),
-        new("gavel", "Gavel", "हथौड़ा", "Hand", "Work"),
+        new("gavel", "Gavel", "हथौड़ी", "Hand", "Work"),
+        new("hammer", "Hammer", "हथौड़ा", "Hand", "Work"),
         new("stethoscope", "Stethoscope", "स्टेथोस्कोप", "Hand", "Work"),
         new("syringe", "Syringe", "सुई", "Hand", "Work"),
         new("chalk", "Chalk", "चॉक", "Hand", "Work"),
@@ -45,7 +46,9 @@ public static class KitCatalog
         new("chakra", "Sudarshan chakra", "चक्र", "Upright", "Devotional"),
         new("bow", "Bow", "धनुष", "Hand", "Devotional"),
         new("sword", "Sword", "तलवार", "Hand", "Devotional"),
-        new("axe", "Axe", "कुल्हाड़ी", "Hand", "Devotional")
+        new("axe", "Axe", "कुल्हाड़ी", "Hand", "Devotional"),
+        new("spear", "Spear", "भाला", "Upright", "Devotional"),
+        new("staff", "Staff", "दंड", "Upright", "Devotional")
     ];
 
     public static readonly IReadOnlyList<string> Grips = ["Hand", "Level", "Plate", "Hang", "Upright"];
