@@ -630,7 +630,7 @@ public sealed class ProceduralVideoGeneratorService(
             outputBytesCount,
             storageKey,
             inlineMp4Bytes,
-            $"Rendered {durationSeconds}s {width}x{height} 3D animated MP4 ({preset.Name}{summaryVoice}, engine={engineLabel}) in {swTotal.Elapsed.TotalSeconds:0.1}s.",
+            $"Rendered {durationSeconds}s {width}x{height} 3D animated MP4 ({preset.Name}{summaryVoice}, engine={engineLabel}) in {swTotal.Elapsed.TotalSeconds:0.0}s.",
             SpeechWarning: speechWarning,
             EngineUsed: engineLabel);
     }
@@ -728,24 +728,24 @@ public sealed class ProceduralVideoGeneratorService(
         // 1. Safe-zoned cover header & opening poster title (skipped in DevotionalImageReel so the top dark area
         // belongs cleanly to spoken prarthana/katha captions above the rounded deity frame).
         var posterCopy = ThumbnailPosterCopy.Build(request.EventType, title, request.Prompt, request.TopCategoryLabel, isPortrait);
-        var categoryText = !isComedyEvent && isPortrait && !string.IsNullOrWhiteSpace(posterCopy.CategoryPill)
-            ? posterCopy.CategoryPill
-            : string.IsNullOrWhiteSpace(request.TopCategoryLabel)
-                ? palette.HeaderBadgeText
-                : request.TopCategoryLabel.Trim();
+        var categoryText = HeaderBadge.Choose(
+            request.Script, request.EventType, request.TopCategoryLabel, palette.HeaderBadgeText, posterCopy.CategoryPill, isComedyEvent, isPortrait);
         var coverEndFrame = Math.Clamp((int)Math.Round(2.5 * fps), 2, Math.Max(2, endFrame));
 
         if (!isDevotionalReel && !isComedyEvent && isPortrait)
         {
-            lines.Add(new DialogueLine
+            if (categoryText.Length > 0)
             {
-                Index = index++,
-                SpeakerLabel = "Banner",
-                SpeakerCharacterId = TopCategoryStyleCharId,
-                Text = categoryText,
-                RelativeStartFrame = 0,
-                RelativeEndFrame = endFrame
-            });
+                lines.Add(new DialogueLine
+                {
+                    Index = index++,
+                    SpeakerLabel = "Banner",
+                    SpeakerCharacterId = TopCategoryStyleCharId,
+                    Text = categoryText,
+                    RelativeStartFrame = 0,
+                    RelativeEndFrame = endFrame
+                });
+            }
             lines.Add(new DialogueLine
             {
                 Index = index++,
@@ -770,15 +770,18 @@ public sealed class ProceduralVideoGeneratorService(
         }
         else if (!isDevotionalReel)
         {
-            lines.Add(new DialogueLine
+            if (categoryText.Length > 0)
             {
-                Index = index++,
-                SpeakerLabel = "Banner",
-                SpeakerCharacterId = TopCategoryStyleCharId,
-                Text = $"* {categoryText} *",
-                RelativeStartFrame = 0,
-                RelativeEndFrame = endFrame
-            });
+                lines.Add(new DialogueLine
+                {
+                    Index = index++,
+                    SpeakerLabel = "Banner",
+                    SpeakerCharacterId = TopCategoryStyleCharId,
+                    Text = $"* {categoryText} *",
+                    RelativeStartFrame = 0,
+                    RelativeEndFrame = endFrame
+                });
+            }
 
             var headerTitle = WrapLinesForAss(title, isPortrait ? 34 : 56, maxLines: 2);
             lines.Add(new DialogueLine
