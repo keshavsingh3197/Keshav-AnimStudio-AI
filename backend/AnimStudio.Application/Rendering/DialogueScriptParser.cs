@@ -70,6 +70,8 @@ public sealed record ProceduralMemeCue(
 /// <param name="SupportingCast">Up to <see cref="DialogueScriptParser.MaxSupportingCast"/> extra characters behind the main pair (two back rows when there are many); they step forward when they speak.</param>
 /// <param name="Scenes">The <c>[SCENE]</c> directions in script order (setting, time, image prompt).</param>
 /// <param name="MemeCues">Mid-video and climax reaction meme cues anchored to dialogue turns.</param>
+/// <param name="Panoramas">For each background picture, in order, a copy the 3D engines can wrap round the scene as its
+/// sky when the picture is a 360° one (see <see cref="PanoramaImage"/>), or null when it is an ordinary photo.</param>
 public sealed record ProceduralDialoguePlan(
     bool HasCharacters,
     ProceduralCharacterProfile? LeftCharacter,
@@ -78,7 +80,8 @@ public sealed record ProceduralDialoguePlan(
     IReadOnlyList<ProceduralCharacterProfile>? SupportingCast = null,
     IReadOnlyList<SceneDirective>? Scenes = null,
     IReadOnlyList<ProceduralMemeCue>? MemeCues = null,
-    AnimStudio.Application.Kit.KitLoadout? Kit = null)
+    AnimStudio.Application.Kit.KitLoadout? Kit = null,
+    IReadOnlyList<string?>? Panoramas = null)
 {
     public IReadOnlyList<ProceduralCharacterProfile> Supporting => SupportingCast ?? [];
     public IReadOnlyList<ProceduralMemeCue> Memes => MemeCues ?? [];
