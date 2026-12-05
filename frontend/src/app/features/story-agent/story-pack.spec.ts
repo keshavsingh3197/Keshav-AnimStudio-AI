@@ -449,6 +449,13 @@ describe('readSingleStory, the one story import', () => {
     expect(scriptOf(file).scenes).toHaveLength(2);
   });
 
+  it('keeps a single story exactly as written, cast and unknown fields included', () => {
+    const story = episode();
+    story.script['cast'] = [{ name: 'Anu', gender: 'female', voice: 'custom-voice' }];
+    story.script['extra'] = 'kept';
+    expect(readSingleStory(JSON.stringify(story))).toEqual(story);
+  });
+
   it('accepts a one-episode pack', () => {
     expect(readSingleStory(JSON.stringify(pack())).kind).toBe('animstudio-story');
   });
