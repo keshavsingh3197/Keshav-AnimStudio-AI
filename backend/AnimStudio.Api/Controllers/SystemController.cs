@@ -373,6 +373,28 @@ public sealed class SystemController(
     }
 
     /// <summary>
+    /// Sets the engine every new "make a video" box opens on. Saved posts and rules keep the engine they chose.
+    /// </summary>
+    [HttpPut("render-engine")]
+    [Microsoft.AspNetCore.Authorization.Authorize(Policy = AnimStudio.Api.Security.AdminAccess.Policy)]
+    public async Task<ActionResult<ApiResponse<string>>> UpdateDefaultRenderEngine(
+        [FromBody] UpdateDefaultRenderEngineRequest request, CancellationToken ct)
+    {
+        if (!AnimStudio.Application.Rendering.DefaultRenderEngine.TryParse(request.Engine, out var engine))
+        {
+            const string message = "Pick one of the listed engines.";
+            return BadRequest(ApiResponse<string>.Fail(message, new ApiError("invalid-engine", message, Field: "engine")));
+        }
+
+        var settings = await aiSettingsRepo.GetAsync(ct) ?? new AnimStudio.Domain.Ai.AiSettings();
+        settings.DefaultRenderEngine = engine.ToString();
+        settings.UpdatedAt = DateTime.UtcNow;
+        await aiSettingsRepo.SaveAsync(settings, ct);
+
+        return Ok(ApiResponse<string>.Ok(settings.DefaultRenderEngine));
+    }
+
+    /// <summary>
     /// Updates the global default chunk duration in seconds.
     /// </summary>
     // A server-wide default: changing it is administration, like every other global setting.
@@ -606,6 +628,8 @@ public sealed record MediaSystemSettingsResponse(
     double DefaultImageDurationSeconds = ImageDurationLimits.Default);
 
 public sealed record UpdateChunkDurationRequest(double DefaultChunkDurationSeconds);
+
+public sealed record UpdateDefaultRenderEngineRequest([property: System.ComponentModel.DataAnnotations.StringLength(32)] string? Engine);
 
 public sealed record UpdateImageDurationRequest(double DefaultImageDurationSeconds);
 

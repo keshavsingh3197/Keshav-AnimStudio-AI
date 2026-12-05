@@ -465,6 +465,12 @@ export const routes: Routes = [
             .then((m) => m.AdminBrandingComponent),
       },
       {
+        path: 'video-engine',
+        title: 'Video engine - AnimStudio AI',
+        loadComponent: () =>
+          import('./features/admin/admin-video-engine.component').then((m) => m.AdminVideoEngineComponent),
+      },
+      {
         path: 'storage',
         title: 'Storage - AnimStudio AI',
         loadComponent: () =>

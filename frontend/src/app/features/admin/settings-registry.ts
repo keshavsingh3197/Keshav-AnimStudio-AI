@@ -49,6 +49,11 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     keywords: ['youtube', 'publish', 'upload', 'privacy', 'visibility', 'category', 'tags', 'footer', 'kids', 'connect', 'oauth'],
   },
   {
+    id: 'video-engine', group: 'Media', label: 'Video engine', icon: '🎥', route: 'video-engine',
+    description: 'The engine every new video starts with: Godot 3D, Fast 2D, WebGL 3D or Auto.',
+    keywords: ['engine', 'render', 'renderer', 'godot', '3d', '2d', 'cpu', 'webgl', 'unity', 'default', 'auto', 'video'],
+  },
+  {
     id: 'storage', group: 'Media', label: 'Storage', icon: '💾', route: 'storage',
     description: 'Space used by media and renders, by folder, and the storage quota.',
     keywords: ['disk', 'space', 'quota', 'gb', 'folder', 'usage', 'size', 'free'],
