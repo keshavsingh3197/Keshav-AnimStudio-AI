@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { Project, RenderJob, TimedMusicClipBody, TimelineItem, VoiceoverVoice, isTerminal } from '../../core/models/api.models';
+import { Project, RenderJob, TimedMusicClipBody, TimelineItem, VoiceoverVoice, isTerminal, quickMergeBody } from '../../core/models/api.models';
 import { EffectClip } from '../../core/models/effects.models';
 import { GoogleDriveStatus, YouTubeChannel } from '../../core/models/youtube.models';
 import { ActivityService } from '../../core/services/activity.service';
@@ -1609,30 +1609,16 @@ export class AnimalStudioComponent implements OnInit {
       this.renderStatus.set(`Stage 5/5: Rendering ${this.aspect} MP4 (${uploadedIds.length} scenes, ${musicTracks.length} audio tracks)…`);
 
       let job = await firstValueFrom(
-        this.api.mergeClips(proj.id, {
+        this.api.mergeClips(proj.id, quickMergeBody(uploadedIds, {
           exportName: this.customTitle,
-          assetIds: uploadedIds,
-          fit: 'Cover',
           outputWidth: outW,
           outputHeight: outH,
-          quality: 'High',
-          transition: 'None',
-          transitionSeconds: 0,
           muteClipAudio: this.muteGoogleFlowAudio,
           backgroundMusicAssetId: bgMusicAssetId,
           backgroundMusicVolume: bgMusicAssetId ? 0.25 : 0.75,
           musicTracks,
           timelineItems,
-          watermark: {
-            kind: 'None',
-            position: 'BottomRight',
-            opacity: 0.85,
-            heightFraction: 0.05,
-            marginFraction: 0.03,
-            backplateOpacity: 0.4,
-          },
-          youTubeLoudness: true,
-        }),
+        })),
       );
       this.renderJob.set(job);
       this.activity.trackRenderJob(job, this.customTitle, ['/projects', proj.id, 'videos']);

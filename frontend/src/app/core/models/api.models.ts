@@ -1229,6 +1229,35 @@ export interface ClipMergeBody {
   slots?: ClipSlotBody[] | null;
 }
 
+/** No watermark: what quick, one-click exports (Drop Studio, Animals) send. */
+export const NO_WATERMARK: WatermarkBody = {
+  kind: 'None', position: 'BottomRight', opacity: 0.85, heightFraction: 0.05, marginFraction: 0.03, backplateOpacity: 0.4,
+};
+
+/**
+ * The merge request of a one-click export, which has no Export dialog: clips played back to back at High quality,
+ * cover-framed, no watermark or outro, levelled for YouTube. A screen passes only what it chooses itself; the clip
+ * editor's Export dialog builds the full request instead.
+ */
+export function quickMergeBody(assetIds: string[], choices: Partial<ClipMergeBody> = {}): ClipMergeBody {
+  return {
+    assetIds,
+    fit: 'Cover',
+    backgroundColor: null,
+    quality: 'High',
+    transition: 'None',
+    transitionSeconds: 0,
+    muteClipAudio: false,
+    backgroundMusicAssetId: null,
+    backgroundMusicVolume: 0.25,
+    musicTracks: [],
+    watermark: NO_WATERMARK,
+    includeOutro: false,
+    youTubeLoudness: true,
+    ...choices,
+  };
+}
+
 /** A blank stretch in the cut, played before clip `beforeClipIndex` (the clip count = after the last). */
 export interface ClipSlotBody {
   beforeClipIndex: number;
