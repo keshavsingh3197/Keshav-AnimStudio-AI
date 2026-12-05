@@ -46,7 +46,13 @@ public enum SceneTimeOfDay
 }
 
 /// <summary>One <c>[SCENE]</c> directive: where and when the following lines take place, plus an image prompt.</summary>
-public sealed record SceneDirective(SceneSetting Setting, SceneTimeOfDay TimeOfDay, string? Mood, string? ImagePrompt);
+/// <param name="Effects">Weather and atmosphere from <c>FX: rain, lightning</c>; null when the scene asks for none.</param>
+public sealed record SceneDirective(
+    SceneSetting Setting,
+    SceneTimeOfDay TimeOfDay,
+    string? Mood,
+    string? ImagePrompt,
+    IReadOnlyList<SceneEffect>? Effects = null);
 
 /// <summary>One <c>[CAST]</c> directive: a named character with an archetype, outfit colour, and optional Gemini voice.</summary>
 public sealed record CastDirective(
@@ -282,7 +288,7 @@ public static partial class SceneDirectives
     public static bool IsCastTag(string tag) =>
         CastTags.Contains(tag.Trim(), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary><c>setting | time | mood | IMAGE: prompt</c>; any part may be missing or in any order.</summary>
+    /// <summary><c>setting | time | mood | FX: rain, lightning | IMAGE: prompt</c>; any part may be missing or in any order.</summary>
     public static SceneDirective ParseScene(string body)
     {
         var text = body ?? string.Empty;
@@ -294,6 +300,16 @@ public static partial class SceneDirectives
             text = text[..imageMatch.Index];
         }
 
+        // FX: is taken out before the place and light are read, so "FX: flood" can't turn a temple into a river ghat.
+        IReadOnlyList<SceneEffect>? effects = null;
+        var fxMatch = SceneEffectsRegex().Match(text);
+        if (fxMatch.Success)
+        {
+            var parsed = SceneEffectTimeline.Parse(fxMatch.Groups[1].Value);
+            effects = parsed.Count > 0 ? parsed : null;
+            text = text.Remove(fxMatch.Index, fxMatch.Length);
+        }
+
         var parts = text.Split(['|', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var setting = InferSetting(text);
         var time = InferTime(text);
@@ -301,7 +317,7 @@ public static partial class SceneDirectives
             .Where(p => MatchSetting(p) == SceneSetting.Auto && MatchTime(p) == SceneTimeOfDay.Auto)
             .Select(p => Clip(p, 60))
             .FirstOrDefault(p => p is { Length: > 0 });
-        return new SceneDirective(setting, time, mood, imagePrompt);
+        return new SceneDirective(setting, time, mood, imagePrompt, effects);
     }
 
     /// <summary><c>Name | role | look | voice=VoiceId</c>. Null when there is no usable name.</summary>
@@ -509,4 +525,7 @@ public static partial class SceneDirectives
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex MultiSpaceRegex();
+
+    [GeneratedRegex(@"(?:^|(?<=[|;]))\s*(?:fx|vfx|effects?|प्रभाव)\s*[:=]\s*([^|;]*)", RegexOptions.IgnoreCase)]
+    private static partial Regex SceneEffectsRegex();
 }

@@ -343,15 +343,40 @@ public static class ProceduralAudioSynthesizer
         GavelBang, PhoneRing, DoorKnock, Snore, TeacupClink, SpraySfx, AngrySteam,
         LaughChuckle, SadTrombone, ElectricZap, HornHonk, SnakeHiss,
         TireBrakeScreech, VehicleEngineRev, AchievementChime, CoinCashDing,
-        RimshotPunch, SlideWhistleUp, SlideWhistleDown, DramaticGasp, PaperOfficeFlip, CricketChirp, WaterGush
+        RimshotPunch, SlideWhistleUp, SlideWhistleDown, DramaticGasp, PaperOfficeFlip, CricketChirp, WaterGush,
+        Thunder, Explosion, ImpactThud
     }
 
     internal static IReadOnlyList<(double Time, ComedySfxKind Kind, double Gain)> CollectComedySfxEvents(
         ProceduralDialoguePlan plan,
-        bool comedyIntensity)
+        bool comedyIntensity,
+        double? durationSeconds = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         var events = new List<(double Time, ComedySfxKind Kind, double Gain)>();
+
+        // Scene effects are cinematic, not comedy: thunder follows every lightning flash, and explicit impact and
+        // explosion cues land in any kind of video, timed with the frame shake the compositor draws.
+        var total = durationSeconds ?? (plan.Turns.Count > 0 ? plan.Turns[^1].EndSeconds + 1.0 : 0.0);
+        var effects = SceneEffectTimeline.Build(plan, total);
+        for (var i = 0; i < effects.LightningFlashes.Count; i++)
+        {
+            // Sound travels slower than light: a short, varying gap before the rumble.
+            events.Add((effects.LightningFlashes[i] + 0.22 + 0.18 * (i % 3), ComedySfxKind.Thunder, 0.74));
+        }
+        foreach (var turn in plan.Turns)
+        {
+            if (turn.IsTitleHook) continue;
+            switch (turn.SfxCue?.Trim().ToLowerInvariant())
+            {
+                case "explosion":
+                    events.Add((turn.StartSeconds + 0.05, ComedySfxKind.Explosion, 0.82));
+                    break;
+                case "impact":
+                    events.Add((turn.StartSeconds + 0.08, ComedySfxKind.ImpactThud, 0.74));
+                    break;
+            }
+        }
 
         foreach (var meme in plan.Memes)
         {
@@ -588,7 +613,7 @@ public static class ProceduralAudioSynthesizer
     {
         ArgumentNullException.ThrowIfNull(plan);
         var totalSamples = Math.Max((long)SampleRate, (long)durationSeconds * SampleRate);
-        var events = CollectComedySfxEvents(plan, comedyIntensity);
+        var events = CollectComedySfxEvents(plan, comedyIntensity, durationSeconds);
 
         // Precompute sound effects into a window-streamed PCM file (5s window = 240,000 samples = <2 MB RAM even for 60 min!).
         var dir = Path.GetDirectoryName(outputPath);
@@ -652,6 +677,9 @@ public static class ProceduralAudioSynthesizer
     private static double SfxDurationSeconds(ComedySfxKind kind) => kind switch
     {
         ComedySfxKind.WaterGush => 2.4,
+        ComedySfxKind.Thunder => 2.8,
+        ComedySfxKind.Explosion => 1.6,
+        ComedySfxKind.ImpactThud => 0.42,
         ComedySfxKind.VineBoom or ComedySfxKind.TankCannon => 0.75,
         ComedySfxKind.TempleBell or ComedySfxKind.ComicGong or ComedySfxKind.SadTrombone => 0.95,
         ComedySfxKind.AchievementChime => 0.84,
@@ -771,6 +799,42 @@ public static class ProceduralAudioSynthesizer
             var hp = white - lpNoise;
             lpNoise = 0.28 * white + 0.72 * lpNoise;
             return Math.Tanh(hp * 1.65) * Math.Sin(Math.PI * Math.Min(1.0, u / sfxDur)) * 0.62;
+        }
+
+        if (kind == ComedySfxKind.Thunder)
+        {
+            // A sharp crack, then a long rolling low rumble that swells and dies away. lpNoise holds the rumble's
+            // low-pass state and phase2 the crack's.
+            var white = rng.NextDouble() * 2.0 - 1.0;
+            lpNoise += 0.012 * (white - lpNoise);
+            phase2 += 0.35 * (white - phase2);
+            var crack = (white - phase2) * Math.Exp(-u * 18.0) * 0.9;
+            var roll = 0.65 + 0.35 * Math.Sin(2.0 * Math.PI * 1.7 * u) * Math.Sin(2.0 * Math.PI * 0.6 * u + 0.8);
+            var rumble = lpNoise * 9.0 * roll * Math.Min(1.0, u / 0.12) * Math.Exp(-u * 1.25);
+            return Math.Tanh((crack + rumble) * 1.3) * 0.8;
+        }
+
+        if (kind == ComedySfxKind.Explosion)
+        {
+            // A deep falling boom under a burst of debris noise.
+            var white = rng.NextDouble() * 2.0 - 1.0;
+            lpNoise += 0.04 * (white - lpNoise);
+            var freqBoom = 32.0 + 90.0 * Math.Exp(-u * 6.0);
+            phase += 2.0 * Math.PI * freqBoom / SampleRate;
+            var envBoom = Math.Min(1.0, u / 0.004) * Math.Exp(-u * 2.6);
+            var debris = lpNoise * 6.0 * Math.Exp(-u * 3.2) + white * 0.25 * Math.Exp(-u * 22.0);
+            return Math.Tanh((Math.Sin(phase) * 1.6 + debris) * envBoom * 1.4) * 0.85;
+        }
+
+        if (kind == ComedySfxKind.ImpactThud)
+        {
+            // A heavy body hit: a dropping low thump with a short dull crack on top.
+            var freqThud = 48.0 + 95.0 * Math.Exp(-u * 22.0);
+            phase += 2.0 * Math.PI * freqThud / SampleRate;
+            var white = rng.NextDouble() * 2.0 - 1.0;
+            lpNoise += 0.2 * (white - lpNoise);
+            var envThud = Math.Min(1.0, u / 0.002) * Math.Exp(-u * 11.0);
+            return Math.Tanh((Math.Sin(phase) * 2.2 + lpNoise * 1.6 * Math.Exp(-u * 40.0)) * envThud) * 0.8;
         }
 
         if (kind == ComedySfxKind.WaterGush)
@@ -1017,7 +1081,25 @@ public static class ProceduralAudioSynthesizer
     }
 
     [Flags]
-    internal enum PlaceAmbience { None = 0, Wind = 1, Water = 2, Birds = 4, Crickets = 8, City = 16 }
+    internal enum PlaceAmbience { None = 0, Wind = 1, Water = 2, Birds = 4, Crickets = 8, City = 16, Rain = 32, Fire = 64 }
+
+    /// <summary>The sound bed a scene's effects add: rain hiss, fire crackle, flood water, wind for dust and snow.</summary>
+    internal static PlaceAmbience AmbienceFor(IReadOnlyList<SceneEffect>? effects)
+    {
+        var bed = PlaceAmbience.None;
+        foreach (var effect in effects ?? [])
+        {
+            bed |= effect switch
+            {
+                SceneEffect.Rain => PlaceAmbience.Rain,
+                SceneEffect.Embers => PlaceAmbience.Fire,
+                SceneEffect.Flood => PlaceAmbience.Water,
+                SceneEffect.Dust or SceneEffect.Snow => PlaceAmbience.Wind,
+                _ => PlaceAmbience.None
+            };
+        }
+        return bed;
+    }
 
     internal static PlaceAmbience AmbienceFor(SceneSetting setting, SceneTimeOfDay time)
     {
@@ -1046,11 +1128,19 @@ public static class ProceduralAudioSynthesizer
         double totalSeconds)
     {
         var turns = plan.Turns;
+        var scenes = plan.Scenes ?? [];
         var segments = new List<(double Start, double End, PlaceAmbience Bed, int SeedIdx)>();
         for (var i = 0; i < turns.Count; i++)
         {
             var (setting, time) = SceneDirectives.FromCue(turns[i].SceneBackdropCue);
             var bed = AmbienceFor(setting, time);
+            if (SceneDirectives.SceneNumber(turns[i].SceneBackdropCue) is { } n && n <= scenes.Count)
+            {
+                var fxBed = AmbienceFor(scenes[n - 1].Effects);
+                // Rain drowns out birdsong.
+                if ((fxBed & PlaceAmbience.Rain) != 0) bed &= ~PlaceAmbience.Birds;
+                bed |= fxBed;
+            }
             var start = i == 0 ? 0.0 : turns[i].StartSeconds;
             var end = i + 1 < turns.Count ? turns[i + 1].StartSeconds : totalSeconds;
             if (segments.Count > 0 && segments[^1].Bed == bed)
@@ -1079,7 +1169,7 @@ public static class ProceduralAudioSynthesizer
             if (from >= to) continue;
 
             var rng = new Random(0xA4B1E + s * 7919 + (int)(from / SampleRate));
-            double windLp = 0, waterHi = 0, waterLo = 0, cityLp = 0, birdPhase = 0, cricketPhase = 0;
+            double windLp = 0, waterHi = 0, waterLo = 0, cityLp = 0, birdPhase = 0, cricketPhase = 0, rainLp = 0, fireLp = 0, crackle = 0;
             var nextChirpAt = (from / (double)SampleRate) + 0.4 + rng.NextDouble();
             double chirpStart = -1, chirpBaseHz = 3200;
             var chirpSyllables = 0;
@@ -1104,6 +1194,21 @@ public static class ProceduralAudioSynthesizer
                     waterLo += 0.035 * (white - waterLo);
                     var babble = 0.6 + 0.4 * Math.Sin(2 * Math.PI * (1.7 + 0.6 * Math.Sin(tt * 0.7)) * tt);
                     sample += (waterHi - waterLo) * babble * 0.15;
+                }
+                if ((bed & PlaceAmbience.Rain) != 0)
+                {
+                    // Steady bright hiss of falling rain plus scattered drops hitting the ground.
+                    rainLp += 0.45 * (white - rainLp);
+                    var drop = rng.NextDouble() < 0.0009 ? (rng.NextDouble() * 2.0 - 1.0) * 0.35 : 0.0;
+                    sample += (white - rainLp) * 0.16 + drop;
+                }
+                if ((bed & PlaceAmbience.Fire) != 0)
+                {
+                    // Low roar of the flames with sharp wood crackles.
+                    fireLp += 0.01 * (white - fireLp);
+                    if (rng.NextDouble() < 0.0006) crackle = 0.5 + rng.NextDouble() * 0.4;
+                    crackle *= 0.985;
+                    sample += fireLp * 1.6 * 0.30 + white * crackle * 0.35;
                 }
                 if ((bed & PlaceAmbience.City) != 0)
                 {
