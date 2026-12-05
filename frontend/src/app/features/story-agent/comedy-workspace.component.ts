@@ -244,7 +244,7 @@ export class ComedyWorkspaceComponent {
   reconnectSelectedChannel(): void {
     if (!this.requireSignIn('reconnect your YouTube channel')) return;
     this.reconnectingOAuth.set('channel');
-    this.youtube.startConnect('/comedy').subscribe({
+    this.youtube.startConnect('/automation/comedy').subscribe({
       next: (url) => { window.location.href = url; },
       error: (e: Error) => { this.reconnectingOAuth.set(null); this.error.set(e.message); },
     });
@@ -253,7 +253,7 @@ export class ComedyWorkspaceComponent {
   reconnectDrive(): void {
     if (!this.requireSignIn('connect Google Drive')) return;
     this.reconnectingOAuth.set('drive');
-    this.youtube.startDriveConnect('/comedy', this.selectedChannelId() || null).subscribe({
+    this.youtube.startDriveConnect('/automation/comedy', this.selectedChannelId() || null).subscribe({
       next: (url) => { window.location.href = url; },
       error: (e: Error) => { this.reconnectingOAuth.set(null); this.error.set(e.message); },
     });

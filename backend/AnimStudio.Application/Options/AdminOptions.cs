@@ -107,6 +107,8 @@ public sealed class UiNavigationSettings
     public int SchemaVersion { get; set; }
     public List<UiNavigationItemConfig> Tabs { get; set; } = new();
 
+    private static readonly HashSet<string> RetiredTabIds = new(StringComparer.OrdinalIgnoreCase) { "comedy" };
+
     public static void Reconcile(UiNavigationSettings nav)
     {
         ArgumentNullException.ThrowIfNull(nav);
@@ -119,13 +121,16 @@ public sealed class UiNavigationSettings
                 || string.Equals(t.Id, "details", StringComparison.OrdinalIgnoreCase));
         }
 
+        // Tabs whose page now lives inside another tab: Comedy is part of Auto Post (/automation/comedy).
+        nav.Tabs.RemoveAll(t => RetiredTabIds.Contains(t.Id));
+
         var existing = nav.Tabs.Select(t => t.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < defaults.Count; i++)
         {
             var def = defaults[i];
             if (!existing.Add(def.Id)) continue;
 
-            // Keep newly introduced tabs like "comedy" next to their natural neighbor.
+            // Keep newly introduced tabs next to their natural neighbor.
             if (i > 0)
             {
                 var prevId = defaults[i - 1].Id;
@@ -150,7 +155,6 @@ public sealed class UiNavigationSettings
         {
             new() { Id = "projects", Label = "Projects", Path = "/projects", Icon = "folder", VisibleToAnonymous = true, VisibleToMembers = true, RequiresAuth = false, IsSensitive = false, Description = "Personal video projects and timeline workspace" },
             new() { Id = "story-agent", Label = "Story Agent", Path = "/story-agent", Icon = "book", VisibleToAnonymous = true, VisibleToMembers = true, RequiresAuth = false, IsSensitive = false, Description = "Give a title; get a researched, narrated video and its YouTube details" },
-            new() { Id = "comedy", Label = "Comedy", Path = "/comedy", Icon = "comedy", VisibleToAnonymous = true, VisibleToMembers = true, RequiresAuth = false, IsSensitive = false, Description = "Comedy story converter, funny Khadi-Bhasha / Tu-Tadak creator and short video scripts with memes" },
             new() { Id = "shorts", Label = "Shorts", Path = "/shorts", Icon = "video", VisibleToAnonymous = true, VisibleToMembers = true, RequiresAuth = false, IsSensitive = false, Description = "Vertical video clips and batch shorts generator" },
             new() { Id = "calendar", Label = "Calendar", Path = "/calendar", Icon = "calendar", VisibleToAnonymous = false, VisibleToMembers = true, RequiresAuth = true, IsSensitive = false, Description = "Social media scheduling and release planning" },
             new() { Id = "effects", Label = "Effects", Path = "/effects", Icon = "sparkles", VisibleToAnonymous = true, VisibleToMembers = true, RequiresAuth = false, IsSensitive = false, Description = "Stingers, overlays, sound effects and visual elements" },
