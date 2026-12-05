@@ -25,6 +25,8 @@ export interface CharacterRig {
   rightKnee?: THREE.Group;
   snackProp?: THREE.Group;
   handProps?: HeldPropRig;
+  /** The prop the [CAST] look says this character always carries; shown whenever a line names none. */
+  carryProp?: string | null;
   headY: number;
   leftEyelid: THREE.Mesh;
   rightEyelid: THREE.Mesh;
@@ -314,6 +316,56 @@ function createLotusPedestal(accentColor: THREE.Color): { group: THREE.Group; gl
   return { group, glowMesh };
 }
 
+/** A steel helmet with a red crest. */
+function attachWarriorHelmet(headPivot: THREE.Group, headR: number): void {
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xa1a8b5, metalness: 0.78, roughness: 0.28 });
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(headR * 1.05, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.47), steelMat);
+  helmet.scale.set(1.02, 1.12, 1.0);
+  helmet.rotation.x = -0.32;
+  headPivot.add(helmet);
+  const crest = new THREE.Mesh(
+    new THREE.TorusGeometry(headR * 0.7, headR * 0.12, 8, 16, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 }),
+  );
+  crest.rotation.y = Math.PI / 2;
+  crest.position.y = headR * 0.86;
+  headPivot.add(crest);
+}
+
+/** A cape hanging behind the shoulders, flaring out a little at the hem. */
+function attachCape(torsoGroup: THREE.Group, hex: number): void {
+  const capeMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.7, side: THREE.DoubleSide });
+  const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.42, 0.86, 18, 1, true, Math.PI * 0.62, Math.PI * 0.76), capeMat);
+  cape.position.set(0, 0.16, -0.02);
+  cape.castShadow = true;
+  torsoGroup.add(cape);
+  const clasp = new THREE.Mesh(
+    new THREE.TorusGeometry(0.16, 0.018, 8, 18, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xf5b82e, metalness: 0.85, roughness: 0.22 }),
+  );
+  clasp.rotation.x = Math.PI / 2;
+  clasp.rotation.z = Math.PI;
+  clasp.position.set(0, 0.58, -0.02);
+  torsoGroup.add(clasp);
+}
+
+/** A healed scar across the right cheek. */
+function attachScar(headPivot: THREE.Group, headR: number): void {
+  const scar = new THREE.Mesh(
+    new THREE.CapsuleGeometry(headR * 0.022, headR * 0.26, 4, 8),
+    new THREE.MeshStandardMaterial({ color: 0x8b3a3a, roughness: 0.8 }),
+  );
+  scar.position.set(headR * 0.46, -headR * 0.08, headR * 0.86);
+  scar.rotation.z = 0.85;
+  headPivot.add(scar);
+}
+
+function hexOf(value: string | null | undefined): number | null {
+  if (!value || !/^#?[0-9a-fA-F]{6}$/.test(value.trim())) return null;
+  const v = value.trim();
+  return new THREE.Color(v.startsWith('#') ? v : `#${v}`).getHex();
+}
+
 function createCrownOrHair(
   headPivot: THREE.Group,
   role: CharacterRole,
@@ -324,6 +376,7 @@ function createCrownOrHair(
   attire?: 'auto' | 'turban' | 'anarkali' | null,
   hairStyle?: string | null,
   hairHex?: string | null,
+  headwear?: string | null,
 ): { hairFullGroup?: THREE.Group; hairShavedGroup?: THREE.Group } | undefined {
   const hairMat = new THREE.MeshStandardMaterial({
     color: hairHex && /^#?[0-9a-fA-F]{6}$/.test(hairHex.trim()) ? new THREE.Color(hairHex.startsWith('#') ? hairHex : `#${hairHex}`) : 0x1e1924,
@@ -335,7 +388,29 @@ function createCrownOrHair(
   const isNarada = role === 'SageRishi' && (lower.includes('narad') || lower.includes('नारद'));
   const isGoddess = role === 'NobleWoman' && GODDESS_TOKENS.some((t) => lower.includes(t));
   const isMythicKingOrAsura = /hiranyakashipu|hiranyakashyap|ravan|kansa|kans|mahishasur|asur|daitya|harishchandra|dashrath|yudhishthir|duryodhan|bali|bhasmasur|हिरण्यकशिपु|हिरण्यकश्यप|रावण|कंस|महिषासुर|असुर|दैत्य|हरिश्चंद्र|दशरथ|युधिष्ठिर|दुर्योधन|बलि/i.test(lower);
-  const useTurban = role === 'KingCrown' && !isMythicKingOrAsura && (
+  const plainHairCap = (): void => {
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(headR * 1.03, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.48), hairMat);
+    hair.scale.set(1.01, 1.11, 0.99);
+    hair.rotation.x = -0.34;
+    headPivot.add(hair);
+  };
+  // The [CAST] look decides the headwear over the role: a blacksmith-warrior in a kurta wears no helmet, a sage
+  // the look calls "crowned" wears a crown.
+  if (headwear === 'helmet' && role !== 'Warrior') {
+    plainHairCap();
+    attachWarriorHelmet(headPivot, headR);
+    return undefined;
+  }
+  if (headwear === 'crown' && role !== 'KingCrown' && role !== 'Divine') {
+    plainHairCap();
+    attachScallopedMukutCrown(headPivot, headR, goldMat, 'sacred');
+    return undefined;
+  }
+  if (headwear === 'none' && (role === 'Warrior' || role === 'KingCrown')) {
+    plainHairCap();
+    return undefined;
+  }
+  const useTurban = (headwear === 'turban' && role === 'KingCrown') || role === 'KingCrown' && !isMythicKingOrAsura && (
     attire === 'turban'
     || setting === 'PalaceCourt'
     || /sartaaj|sufi|shayar|prince|dulha|singer/i.test(lower)
@@ -538,18 +613,7 @@ function createCrownOrHair(
   }
 
   if (role === 'Warrior') {
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0xa1a8b5, metalness: 0.78, roughness: 0.28 });
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(headR * 1.05, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.47), steelMat);
-    helmet.scale.set(1.02, 1.12, 1.0);
-    helmet.rotation.x = -0.32;
-    headPivot.add(helmet);
-    const crest = new THREE.Mesh(
-      new THREE.TorusGeometry(headR * 0.7, headR * 0.12, 8, 16, Math.PI),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 }),
-    );
-    crest.rotation.y = Math.PI / 2;
-    crest.position.y = headR * 0.86;
-    headPivot.add(crest);
+    attachWarriorHelmet(headPivot, headR);
     return undefined;
   }
 
@@ -1061,6 +1125,8 @@ export function createCharacterRig(
     // Per-character skin tone so a cast never looks cloned
     basePalette.skin = new THREE.Color(profile.skinHex.startsWith('#') ? profile.skinHex : `#${profile.skinHex}`).getHex();
   }
+  const lookSash = hexOf(profile.sashHex);
+  if (lookSash !== null) basePalette.sash = lookSash; // the look's gamchha or dupatta colour
   const { isDivine } = basePalette;
   const accentColor = new THREE.Color(accentHex);
 
@@ -1074,10 +1140,20 @@ export function createCharacterRig(
 
   const isComedyEnv = isDomesticOrComedySetting(setting);
   const isModernComedy = isComedyEnv;
-  const archetype = detectMythicArchetype(role, profile.name, setting, isModernComedy);
+  // A [CAST] look dresses the character as written: a village child isn't turned into Prahlad, nor a village woman
+  // into a goddess, just by their role. Those two archetypes still apply when the name says who they are.
+  const detected = detectMythicArchetype(role, profile.name, setting, isModernComedy);
+  const castName = (profile.name || '').toLowerCase();
+  const hasLook = !!profile.look && profile.look.trim().length > 0;
+  const namedChildDevotee = /prahlad|prahalad|dhruv|प्रह्लाद|प्रहलाद|ध्रुव/.test(castName);
+  const namedGoddess = GODDESS_TOKENS.some((t) => castName.includes(t));
+  const archetype = hasLook && ((detected === 'prahladChild' && !namedChildDevotee) || (detected === 'devi' && !namedGoddess))
+    ? null
+    : detected;
   const mythicPalette = getMythicPaletteOverride(archetype, basePalette);
-  const robe = mythicPalette.robe;
-  const sash = mythicPalette.sash;
+  // The colours the look names win over the archetype's own.
+  const robe = hexOf(profile.robeHex) ?? mythicPalette.robe;
+  const sash = lookSash ?? mythicPalette.sash;
   const skin = mythicPalette.skin;
   const modelScale = profile.scale && profile.scale > 0
     ? profile.scale
@@ -1335,7 +1411,7 @@ export function createCharacterRig(
     veena.add(gourdTop);
     veena.position.set(0, 0.34, 0.28);
     torsoGroup.add(veena);
-  } else if (role === 'Warrior') {
+  } else if (role === 'Warrior' && (!profile.carry || profile.carry === 'spear')) {
     const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.04, 20), goldMat);
     shield.rotation.x = Math.PI / 2;
     shield.position.set(-0.34, 0.28, 0.08);
@@ -1635,7 +1711,10 @@ export function createCharacterRig(
     }
 
     // Hair / Crown
-    hairParts = createCrownOrHair(headPivot, role, profile.name, setting, headR, robe, profile.attire, profile.hairStyle, profile.hairHex);
+    hairParts = createCrownOrHair(headPivot, role, profile.name, setting, headR, robe, profile.attire, profile.hairStyle, profile.hairHex, profile.headwear);
+    const capeHex = hexOf(profile.capeHex);
+    if (capeHex !== null) attachCape(torsoGroup, capeHex);
+    if (profile.scar) attachScar(headPivot, headR);
     if (archetype === 'asuraKing') {
       attachAsuraKingDetails(headPivot, torsoGroup, headR, goldMat);
     }
@@ -1692,6 +1771,7 @@ export function createCharacterRig(
     rightKnee,
     snackProp,
     handProps,
+    carryProp: profile.carry && !(role === 'Warrior' && profile.carry === 'spear') ? profile.carry : null,
     headY: computedHeadY,
     leftEyelid: face.leftEye.eyelid,
     rightEyelid: face.rightEye.eyelid,
@@ -1761,7 +1841,8 @@ export function updateCharacterRig(
   if (rig.snackProp) {
     rig.snackProp.visible = act === 'eating' && (!heldProp || heldProp === 'none');
   }
-  updateHandPropAnimation(rig.handProps, heldProp, act, lt, isSpeaking, showCape);
+  const lineProp = heldProp && heldProp !== 'none' ? heldProp : null;
+  updateHandPropAnimation(rig.handProps, lineProp ?? rig.carryProp ?? null, act, lt, isSpeaking, showCape);
 
   // Progressive Barber haircut transformation (0 = full hair, 1 = uneven chopped trim during snipping, 2 = shiny shaved "katora / maidan saaf" Takla dome!)
   if (rig.hairFullGroup && rig.hairShavedGroup) {

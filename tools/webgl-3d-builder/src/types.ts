@@ -218,6 +218,8 @@ export interface CharacterProfileJson {
   name: string;
   role: CharacterRole;
   robeHex?: string | null;
+  /** The [CAST] look as written ("torn blue vest, bare feet, holding a small diya"). */
+  look?: string | null;
   hasGlasses?: boolean | null;
   attire?: 'auto' | 'turban' | 'anarkali' | null;
   shirtPattern?: 'solid' | 'colorful' | 'striped' | 'checked' | null;
@@ -227,6 +229,16 @@ export interface CharacterProfileJson {
   skinHex?: string | null;
   scale?: number | null;
   defaultSpot?: string | null;
+  /** From the [CAST] look: 'none' (bare head even for a warrior or king), 'crown', 'helmet' or 'turban'. */
+  headwear?: 'none' | 'crown' | 'helmet' | 'turban' | null;
+  /** From the look: a cape's colour, or null for no cape. */
+  capeHex?: string | null;
+  /** From the look: the sash or gamchha colour over the shoulder. */
+  sashHex?: string | null;
+  /** From the look: the prop held whenever a line names none (hammer, sword, spear, staff...). */
+  carry?: string | null;
+  /** From the look: a scar on the cheek. */
+  scar?: boolean | null;
 }
 
 export interface SpotPlacementJson {

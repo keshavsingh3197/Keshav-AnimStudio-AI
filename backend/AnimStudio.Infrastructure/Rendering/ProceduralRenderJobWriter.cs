@@ -179,6 +179,7 @@ internal static class ProceduralRenderJobWriter
     {
         if (c is null) return null;
         var k = kit?.CharacterFor(c.Name);
+        var traits = SceneDirectives.ReadLookTraits(c.Look);
         return new
         {
             slot = c.Slot,
@@ -192,7 +193,13 @@ internal static class ProceduralRenderJobWriter
             hairHex = k?.HairHex ?? c.HairHex,
             lowerHex = k?.LowerHex ?? c.LowerHex,
             shoeHex = k?.ShoeHex ?? c.ShoeHex,
-            skinHex = k?.SkinHex
+            skinHex = k?.SkinHex,
+            // The look's dressing beyond colours: headwear, cape, sash or gamchha, carried prop and a scar.
+            headwear = traits.Headwear == CastHeadwear.Auto ? null : traits.Headwear.ToString().ToLowerInvariant(),
+            capeHex = traits.CapeHex,
+            sashHex = traits.SashHex,
+            carry = traits.Carry,
+            scar = traits.Scar ? true : (bool?)null
         };
     }
 
