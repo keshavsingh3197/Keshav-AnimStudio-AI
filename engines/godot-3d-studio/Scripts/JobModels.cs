@@ -80,6 +80,19 @@ public sealed class JobCharacter
     public string? LowerHex { get; set; }
     public string? ShoeHex { get; set; }
     public string? SkinHex { get; set; }
+
+    /// <summary>From the look: "none", "crown", "helmet" or "turban"; null keeps the role's own headwear.</summary>
+    public string? Headwear { get; set; }
+    /// <summary>From the look: a cape in this colour.</summary>
+    public string? CapeHex { get; set; }
+    /// <summary>From the look: a scarf or gamchha in this colour.</summary>
+    public string? SashHex { get; set; }
+    /// <summary>From the look: the prop held whenever a line names none (hammer, sword, spear, staff, axe, diya...).</summary>
+    public string? Carry { get; set; }
+    /// <summary>From the look: a scar on the cheek.</summary>
+    public bool? Scar { get; set; }
+    /// <summary>From the look: a breastplate and shoulder guards.</summary>
+    public bool? Armour { get; set; }
 }
 
 public sealed class JobKitProp
