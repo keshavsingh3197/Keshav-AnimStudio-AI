@@ -305,11 +305,14 @@ export function parseStoryPack(text: string): StoryPack {
  * imports them all. Throws an Error whose message says what is wrong.
  */
 export function readSingleStory(text: string, name?: string): StoryExportFile {
+  if (text.length > STORY_FILE_MAX_BYTES) throw new Error(`${name ? `"${name}"` : 'This reply'} is too big to be a story file.`);
   const pack = parseStoryPack(text);
   if (pack.episodes.length > 1) {
     const what = name ? `"${name}"` : 'This reply';
     throw new Error(`${what} holds ${pack.episodes.length} episodes. Import it on the Story Template page, which brings in every episode.`);
   }
+  // A story read on its own comes back exactly as written; only a pack has a shared cast to fold into its episode.
+  if (pack.characters.length === 0) return { ...pack.episodes[0], kind: 'animstudio-story', version: 1 };
   return episodeFiles(pack, { characters: [], memes: [] })[0];
 }
 
