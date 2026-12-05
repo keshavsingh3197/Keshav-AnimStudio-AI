@@ -245,9 +245,13 @@ public sealed class ProceduralVideoGeneratorService(
             var (setting, time) = SceneDirectives.FromCue(t.SceneBackdropCue);
             return ProceduralAudioSynthesizer.AmbienceFor(setting, time) != ProceduralAudioSynthesizer.PlaceAmbience.None;
         });
+        // Scene effects (FX: rain, lightning...) and impact shakes: drawn over every engine's frames below, and heard
+        // as rain, thunder and fire beds in the SFX layer.
+        var effectTimeline = SceneEffectTimeline.Build(dialoguePlan, durationSeconds);
+        var hasSceneEffects = !effectTimeline.IsEmpty;
         var hasSfx = false;
-        if ((isComedy || (request.IncludeAmbientAudio && (hasActions || hasPlaceBed)))
-            && ((isComedy && dialoguePlan.Turns.Count >= 1) || dialoguePlan.Memes.Count > 0 || dialoguePlan.Turns.Count > 1 || hasPlaceBed))
+        if ((isComedy || (request.IncludeAmbientAudio && (hasActions || hasPlaceBed || hasSceneEffects)))
+            && ((isComedy && dialoguePlan.Turns.Count >= 1) || dialoguePlan.Memes.Count > 0 || dialoguePlan.Turns.Count > 1 || hasPlaceBed || hasSceneEffects))
         {
             var sfxDst = workspace.Resolve("in/sfx.wav");
             await ProceduralAudioSynthesizer.WriteComedySfxWavAsync(sfxDst, dialoguePlan, durationSeconds, ct, comedyIntensity: isComedy).ConfigureAwait(false);
@@ -288,6 +292,7 @@ public sealed class ProceduralVideoGeneratorService(
             ? PickPeakCleanThumbnailFrame(dialoguePlan, fps, totalFrames, speechEnvelope)
             : -1;
         var cleanThumbRgba = request.SaveAsRenderJob ? new byte[frameBytes] : null;
+        var effectCompositor = SceneEffectCompositor.For(effectTimeline, width, height);
         var hasCleanThumbRgba = false;
 
         // Prefer external 3D renderer when requested or in Auto mode; verify frame 0 BEFORE starting FFmpeg so
@@ -474,6 +479,8 @@ public sealed class ProceduralVideoGeneratorService(
                         var timeSeconds = (double)frameIndex / fps;
                         rasterizer!.RenderFrame(timeSeconds, durationSeconds).CopyTo(buffer);
                     }
+
+                    effectCompositor?.Apply(buffer, (double)frameIndex / fps);
 
                     if (cleanThumbRgba is not null && (frameIndex == cleanThumbFrameIdx || (!hasCleanThumbRgba && frameIndex == totalFrames - 1)))
                     {

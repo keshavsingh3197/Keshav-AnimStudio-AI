@@ -10,4 +10,11 @@ The format: `[SCENE]: setting | time | mood | IMAGE: prompt`, `[CAST]: Name | ro
 `[Name]: (emotion, action, prop, shot) line`. Shot names the parser reads: `wide`, `closeup`,
 `twoShot`, `lowDramatic`, `reaction`, `crashPunch`, `pushIn`, `overShoulder`, `drone`.
 
+**Effects.** Add `| FX: ...` to a `[SCENE]` line for weather and atmosphere in that scene, drawn the same way on
+every render engine: `rain`, `storm` (rain + lightning), `lightning`, `dust`, `smoke`, `fire` (embers + smoke),
+`embers`, `flood`, `snow`, `fog` (up to 4 per scene). Each brings its sound too: rain hiss, thunder after every
+flash, fire crackle, flood water, wind. On a dialogue line, `sfx:thunder` flashes lightning on that line,
+`sfx:explosion` and `sfx:impact` shake the frame with a boom or a thud, and a strike (`punching`, `kicking`) on a
+`crashPunch` shot shakes on each hit. Sound effects need ambient audio switched on.
+
 Use your own music (Suno tracks or the Shorts background music), not film songs.
