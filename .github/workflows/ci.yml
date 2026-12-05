@@ -71,9 +71,21 @@ jobs:
           retention-days: 7
 
   integration:
-    name: Backend integration tests
+    name: Backend integration tests (${{ matrix.shard.name }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
+    # Three runners side by side, split by test class on measured run time. The last shard
+    # takes everything the others don't name, so a new test class always runs somewhere.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - name: procedural
+            filter: FullyQualifiedName~ProceduralVideoGenerationTests
+          - name: clip merge
+            filter: FullyQualifiedName~ClipMergeRenderTests
+          - name: the rest
+            filter: FullyQualifiedName!~ProceduralVideoGenerationTests&FullyQualifiedName!~ClipMergeRenderTests
     env:
       PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
       DOTNET_NOLOGO: 'true'
@@ -107,13 +119,13 @@ jobs:
         run: dotnet build tests/AnimStudio.Integration.Tests/AnimStudio.Integration.Tests.csproj --no-restore -c Release -p:UseLocalProjectReferences=false
 
       - name: Test
-        run: dotnet test tests/AnimStudio.Integration.Tests/AnimStudio.Integration.Tests.csproj --no-build -c Release -p:UseLocalProjectReferences=false --logger "trx" --results-directory TestResults
+        run: dotnet test tests/AnimStudio.Integration.Tests/AnimStudio.Integration.Tests.csproj --no-build -c Release -p:UseLocalProjectReferences=false --filter "${{ matrix.shard.filter }}" --logger "trx" --results-directory TestResults
 
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: integration-test-results
+          name: integration-test-results-${{ strategy.job-index }}
           path: TestResults
           retention-days: 7
 
