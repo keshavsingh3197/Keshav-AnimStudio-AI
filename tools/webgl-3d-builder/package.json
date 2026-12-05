@@ -9,11 +9,11 @@
     "build:motion": "esbuild src/motion-stage.ts --bundle --format=esm --minify --outfile=../../frontend/src/app/features/motion-copy/motion-3d-stage.js"
   },
   "dependencies": {
-    "three": "^0.175.0"
+    "three": "0.175.0"
   },
   "devDependencies": {
-    "@types/three": "^0.175.0",
-    "esbuild": "^0.25.0",
-    "typescript": "^5.8.0"
+    "@types/three": "0.175.0",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
   }
 }
