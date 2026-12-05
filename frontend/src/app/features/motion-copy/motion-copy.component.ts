@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../../core/models/api.models';
 import { YouTubeChannel } from '../../core/models/youtube.models';
+import { MediaToolsService } from '../../core/services/media-tools.service';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import { CharacterDesign } from '../live-camera/character-designer';
 import { MotionSmoother, VISIBLE } from '../live-camera/motion';
@@ -14,6 +15,7 @@ import { P, PuppetLook, drawPuppetBody, lookFor, skeletonFromPose } from '../liv
 import { VisionEngine } from '../live-camera/vision-engine';
 import { BeatGrid, DanceTrack, analyzeDance, beatAt, detectBeats, rewind, sampleDance, trackedShare } from './dance-track';
 import { BackgroundMode, Figure, prepareFigure } from './figure-prep';
+import { checkFetchedVideo, checkVideoLink, MAX_LINK_LENGTH } from './motion-copy-link';
 import type {
   CameraAngleMode,
   CharacterRole3D,
@@ -100,6 +102,21 @@ interface MotionCopyExportResponse {
             <span>1. Driving video or song audio (MP4, WebM, MP3, WAV)</span>
             <input type="file" accept="video/*,audio/*" (change)="pickVideo($event)" [disabled]="busy()" />
           </label>
+          <div class="mc-field">
+            <span>…or paste a video link (YouTube, Instagram and the other sites Media Studio supports)</span>
+            <input type="url" placeholder="https://…" [attr.maxlength]="maxLinkLength"
+                   [ngModel]="sourceLink()" (ngModelChange)="sourceLink.set($event)" [disabled]="busy() || linkBusy()" />
+            <label style="display:flex; gap:6px; align-items:flex-start; font-size:0.82rem;">
+              <input type="checkbox" [ngModel]="rightsConfirmed()" (ngModelChange)="rightsConfirmed.set($event)"
+                     [disabled]="busy() || linkBusy()" />
+              <span>This is my own video, or I have the rights to remix it. Someone else's video, and above all
+                its music, can get a copyright claim even with the people replaced.</span>
+            </label>
+            <button type="button" class="mc-btn mc-btn-quiet" style="font-size:0.82rem; padding:7px 12px;"
+                    (click)="importLink()" [disabled]="busy() || linkBusy() || !rightsConfirmed() || !sourceLink().trim()">
+              {{ linkBusy() ? '⏳ Fetching video…' : '⬇ Fetch video from link' }}
+            </button>
+          </div>
           <button type="button" class="mc-btn mc-btn-quiet" style="font-size:0.82rem; padding:7px 12px;"
                   (click)="loadBuiltInSufiTrack()" [disabled]="busy()">
             🎵 Use Built-in 92 BPM Royal Sufi Music Track (16s — Ready Now)
@@ -408,6 +425,12 @@ interface MotionCopyExportResponse {
 export class MotionCopyComponent {
   private readonly http = inject(HttpClient);
   private readonly youtube = inject(YouTubePublishService);
+  private readonly media = inject(MediaToolsService);
+
+  readonly maxLinkLength = MAX_LINK_LENGTH;
+  readonly sourceLink = signal('');
+  readonly rightsConfirmed = signal(false);
+  readonly linkBusy = signal(false);
 
   private readonly stage = viewChild.required<ElementRef<HTMLCanvasElement>>('stage');
   private readonly source = viewChild.required<ElementRef<HTMLVideoElement>>('source');
@@ -555,7 +578,44 @@ export class MotionCopyComponent {
 
   pickVideo(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0];
-    if (!file) return;
+    if (file) this.useVideoFile(file);
+  }
+
+  /**
+   * Fetches a pasted link through the server's media download (the same URL checks and site
+   * list as Media Studio), then loads it exactly like a picked file.
+   */
+  async importLink(): Promise<void> {
+    const check = checkVideoLink(this.sourceLink());
+    if (!check.ok) {
+      this.error.set(check.message);
+      return;
+    }
+    if (!this.rightsConfirmed()) {
+      this.error.set('Confirm you have the rights to remix this video first.');
+      return;
+    }
+    this.linkBusy.set(true);
+    this.error.set(null);
+    this.status.set('Fetching the video from the link…');
+    try {
+      const fetched = await firstValueFrom(this.media.downloadMedia({ url: check.url, format: 'mp4', resolution: '720p' }));
+      const refusal = checkFetchedVideo(fetched);
+      if (refusal) throw new Error(refusal);
+      const response = await fetch(fetched.streamUrl);
+      if (!response.ok) throw new Error('The fetched video could not be loaded. Try again.');
+      const blob = await response.blob();
+      this.useVideoFile(new File([blob], fetched.fileName || 'linked-video.mp4', { type: fetched.mimeType || blob.type || 'video/mp4' }));
+    } catch (err: unknown) {
+      const message = err instanceof Error && err.message ? err.message : 'The video could not be fetched from that link.';
+      this.error.set(message);
+      this.status.set('');
+    } finally {
+      this.linkBusy.set(false);
+    }
+  }
+
+  private useVideoFile(file: File): void {
     const old = this.videoUrl();
     if (old) URL.revokeObjectURL(old);
     this.videoUrl.set(URL.createObjectURL(file));
