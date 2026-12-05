@@ -13,7 +13,9 @@ public sealed record RecastVocabularyResponse(
     IReadOnlyList<string> Shots,
     IReadOnlyList<string> Settings,
     IReadOnlyList<string> Times,
-    IReadOnlyList<string> Roles);
+    IReadOnlyList<string> Roles,
+    IReadOnlyList<string> Effects,
+    IReadOnlyList<string> Sounds);
 
 /// <summary>
 /// "Video → our cast": recasts a transcript imported into the project (from a YouTube link, a subtitle file or
@@ -31,7 +33,9 @@ public sealed class RecastController(RecastService recast, ICurrentUser currentU
             [.. RecastVocabulary.Shots.Keys],
             RecastVocabulary.Settings,
             RecastVocabulary.Times,
-            RecastVocabulary.Roles)));
+            RecastVocabulary.Roles,
+            RecastVocabulary.Effects,
+            RecastVocabulary.Sounds)));
 
     [HttpGet("api/projects/{projectId}/recast/sources")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<RecastSource>>>> Sources(string projectId, CancellationToken ct)

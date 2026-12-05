@@ -9,8 +9,8 @@ namespace AnimStudio.Application.Recast;
 /// Writes a recast draft as a 3D script, with the user's characters in place of the source speakers:
 /// <code>
 /// [CAST]: Bunty | ComicBobble | yellow kurta
-/// [SCENE]: Kitchen | Day | happy
-/// [Bunty]: Chai ready hai? (happy, pointing, shot: closeup)
+/// [SCENE]: Kitchen | Day | happy | FX: rain
+/// [Bunty]: Chai ready hai? (happy, pointing, shot: closeup, sfx: thunder)
 /// </code>
 /// Every value is checked against the same allowlists the script parser uses, and spoken text loses brackets and
 /// parentheses, so nothing typed on the page (or said in the video) can smuggle in a direction. Pure.
@@ -100,6 +100,10 @@ public static class RecastComposer
             if (shot is not null) cues.Add("shot: " + RecastVocabulary.Shots[shot]);
             else if (!string.IsNullOrWhiteSpace(line.Shot)) throw EditingException.Invalid("shot-invalid", "Choose one of the listed shots.");
 
+            var sfx = RecastVocabulary.Sound(line.Sfx);
+            if (sfx is not null) cues.Add("sfx: " + sfx);
+            else if (!string.IsNullOrWhiteSpace(line.Sfx)) throw EditingException.Invalid("sfx-invalid", "Choose one of the listed sounds.");
+
             body.Append('[').Append(name).Append("]: ").Append(text);
             if (cues.Count > 0) body.Append(" (").Append(string.Join(", ", cues)).Append(')');
             body.Append('\n');
@@ -151,6 +155,17 @@ public static class RecastComposer
         if (time != nameof(SceneTimeOfDay.Auto)) parts.Add(time.ToLowerInvariant());
         var mood = Mood(scene.Mood);
         if (mood.Length > 0) parts.Add(mood);
+
+        var effects = new List<string>();
+        foreach (var e in scene.Effects ?? [])
+        {
+            var effect = RecastVocabulary.Effect(e)
+                ?? throw EditingException.Invalid("effect-invalid", "Choose one of the listed scene effects.");
+            if (!effects.Contains(effect)) effects.Add(effect);
+        }
+        if (effects.Count > SceneEffectTimeline.MaxPerScene)
+            throw EditingException.Invalid("too-many-effects", $"A scene holds at most {SceneEffectTimeline.MaxPerScene} effects.");
+        if (effects.Count > 0) parts.Add("FX: " + string.Join(", ", effects));
         return parts.Count == 0 ? "auto" : string.Join(" | ", parts);
     }
 

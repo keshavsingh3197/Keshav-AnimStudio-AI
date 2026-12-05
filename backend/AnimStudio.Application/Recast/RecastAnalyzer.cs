@@ -25,7 +25,14 @@ public static partial class RecastAnalyzer
     private const int MaxLineChars = 180;
     private const double JoinGapSeconds = 1.0;
 
-    private sealed record Piece(string Text, string? LabelKey, string? Label, bool TurnMark, int Segment, double Start, double End);
+    private sealed record Piece(string Text, string? LabelKey, string? Label, bool TurnMark, int Segment, double Start, double End)
+    {
+        /// <summary>Effects the caption's sound tags called for (rain, lightning...).</summary>
+        public IReadOnlyList<string> Effects { get; init; } = [];
+
+        /// <summary>A sound cue from the caption's tags (thunder, explosion...).</summary>
+        public string? Sfx { get; init; }
+    }
 
     private sealed class Utterance
     {
@@ -34,6 +41,15 @@ public static partial class RecastAnalyzer
         public int Segment;
         public double Start;
         public double End;
+        public string? Sfx;
+        public readonly List<string> Effects = [];
+
+        public void TakeSounds(Piece piece)
+        {
+            Sfx ??= piece.Sfx;
+            foreach (var e in piece.Effects)
+                if (!Effects.Contains(e)) Effects.Add(e);
+        }
     }
 
     public static RecastDraft Analyze(Script script, string title)
@@ -123,7 +139,8 @@ public static partial class RecastAnalyzer
             var emotion = InferEmotion(text);
             var scene = sceneOfLine[i];
             lines.Add(new RecastLine(i, scene, u.Speaker, text, emotion, null,
-                PlanShot(scene != previousScene, u.Speaker != previousSpeaker, emotion, i), Round(u.Start), Round(u.End)));
+                PlanShot(scene != previousScene, u.Speaker != previousSpeaker, emotion, i), Round(u.Start), Round(u.End), u.Sfx,
+                u.Effects.Count > 0 ? [.. u.Effects] : null));
             previousSpeaker = u.Speaker;
             previousScene = scene;
         }
@@ -132,7 +149,9 @@ public static partial class RecastAnalyzer
         {
             var sceneLines = lines.Where(l => l.Scene == s.Index).ToList();
             var mood = sceneLines.GroupBy(l => l.Emotion).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
-            return s with { Mood = mood };
+            // The scene keeps every effect its lines' sound tags called for: a [thunder] anywhere makes it a stormy scene.
+            var effects = RecastSounds.Merge(sceneLines.Select(l => l.Effects));
+            return s with { Mood = mood, Effects = effects.Count > 0 ? effects : null };
         }).ToList();
 
         var speakers = lines.GroupBy(l => l.Speaker)
@@ -345,6 +364,9 @@ public static partial class RecastAnalyzer
     private static List<Piece> Pieces(Script script)
     {
         var pieces = new List<Piece>();
+        // A cue that is only a sound tag ("[thunder]") has no words to keep: its sound rides on the next spoken piece.
+        IReadOnlyList<string> pendingEffects = [];
+        string? pendingSfx = null;
         foreach (var segment in script.Segments.OrderBy(s => s.Order))
         {
             foreach (var line in segment.Lines.OrderBy(l => l.SourceStart))
@@ -358,13 +380,18 @@ public static partial class RecastAnalyzer
 
                 for (var p = 0; p < parts.Length; p++)
                 {
+                    var (effects, sfx) = RecastSounds.Read(parts[p]);
+                    pendingEffects = RecastSounds.Merge([pendingEffects, effects]);
+                    pendingSfx ??= sfx;
                     var text = StripSounds(parts[p]);
                     // A marker sits before every part but the first, and before the first when the cue opens with one.
                     var mark = p > 0 || LeadingMarkRegex().IsMatch(raw);
                     text = LeadingDashRegex().Replace(text, string.Empty).Trim();
                     if (text.Length == 0) continue;
                     pieces.Add(new Piece(text, labelKey, line.SpeakerLabel, mark, segment.Order,
-                        start + span * p, start + span * (p + 1)));
+                        start + span * p, start + span * (p + 1)) { Effects = pendingEffects, Sfx = pendingSfx });
+                    pendingEffects = [];
+                    pendingSfx = null;
                 }
             }
         }
@@ -390,6 +417,7 @@ public static partial class RecastAnalyzer
             {
                 current!.Text.Append(' ').Append(piece.Text);
                 current.End = piece.End;
+                current.TakeSounds(piece);
                 continue;
             }
 
@@ -401,6 +429,7 @@ public static partial class RecastAnalyzer
                 Start = piece.Start,
                 End = piece.End
             };
+            current.TakeSounds(piece);
             result.Add(current);
         }
         return result;

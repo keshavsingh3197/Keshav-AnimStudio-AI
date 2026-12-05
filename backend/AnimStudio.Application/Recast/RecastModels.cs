@@ -6,12 +6,24 @@ namespace AnimStudio.Application.Recast;
 /// <summary>One voice found in the source video. <see cref="Key"/> is always <c>S1</c>..<c>S8</c>.</summary>
 public sealed record RecastSpeaker(string Key, string Label, int LineCount, int WordCount, string? Sample);
 
-/// <summary>A stretch of the video that plays in one place. Setting and time are <see cref="SceneSetting"/> / <see cref="SceneTimeOfDay"/> names.</summary>
-public sealed record RecastScene(int Index, double StartSeconds, double EndSeconds, string Setting, string Time, string? Mood);
+/// <summary>
+/// A stretch of the video that plays in one place. Setting and time are <see cref="SceneSetting"/> / <see cref="SceneTimeOfDay"/>
+/// names; <see cref="Effects"/> are <see cref="RecastVocabulary.Effects"/> words (rain, lightning...), null for none.
+/// </summary>
+public sealed record RecastScene(
+    int Index,
+    double StartSeconds,
+    double EndSeconds,
+    string Setting,
+    string Time,
+    string? Mood,
+    IReadOnlyList<string>? Effects = null);
 
 /// <summary>
 /// One spoken line, re-cut from caption fragments. <see cref="Action"/> and <see cref="Shot"/> are null for "let the
-/// renderer choose"; when set they are names from <see cref="RecastVocabulary"/>.
+/// renderer choose"; when set they are names from <see cref="RecastVocabulary"/>. <see cref="Sfx"/> is a sound cue
+/// from <see cref="RecastVocabulary.Sounds"/> (thunder, explosion...) played on the line, or null. <see cref="Effects"/>
+/// are the scene effects the line's caption sound tags called for; its scene shows them.
 /// </summary>
 public sealed record RecastLine(
     int Index,
@@ -22,7 +34,9 @@ public sealed record RecastLine(
     string? Action,
     string? Shot,
     double StartSeconds,
-    double EndSeconds);
+    double EndSeconds,
+    string? Sfx = null,
+    IReadOnlyList<string>? Effects = null);
 
 /// <summary>How the speakers were told apart, so the page can say how far to trust it.</summary>
 public enum RecastSpeakerSource
@@ -113,6 +127,12 @@ public static class RecastVocabulary
         ["lowDramatic"] = "lowdramatic"
     };
 
+    /// <summary>Scene effects, as the words a <c>[SCENE]</c> line's <c>FX:</c> reads.</summary>
+    public static readonly IReadOnlyList<string> Effects = [.. Enum.GetValues<SceneEffect>().Select(SceneEffectTimeline.Word)];
+
+    /// <summary>Sound cues a line can carry, as the words the script parser reads after <c>sfx:</c>.</summary>
+    public static readonly IReadOnlyList<string> Sounds = ["thunder", "explosion", "impact", "water", "gasp", "horn", "brake", "engine"];
+
     public static readonly IReadOnlyList<string> Settings = Enum.GetNames<SceneSetting>();
     public static readonly IReadOnlyList<string> Times = Enum.GetNames<SceneTimeOfDay>();
     public static IReadOnlyList<string> Roles => KitCatalog.Roles;
@@ -125,6 +145,8 @@ public static class RecastVocabulary
     public static string? Setting(string? value) => Pick(Settings, value);
     public static string? Time(string? value) => Pick(Times, value);
     public static string? Role(string? value) => Pick(Roles, value);
+    public static string? Effect(string? value) => Pick(Effects, value);
+    public static string? Sound(string? value) => Pick(Sounds, value);
 
     public static bool IsSpeakerKey(string? value) =>
         value is { Length: 2 or 3 } && value[0] == 'S'

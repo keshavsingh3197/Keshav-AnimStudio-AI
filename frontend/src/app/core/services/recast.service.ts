@@ -17,6 +17,10 @@ export interface RecastVocabulary {
   settings: string[];
   times: string[];
   roles: string[];
+  /** Scene effects (rain, lightning, dust...). Missing from an older server. */
+  effects?: string[];
+  /** Sound cues a line can carry (thunder, explosion...). Missing from an older server. */
+  sounds?: string[];
 }
 
 export interface RecastSource {
@@ -44,6 +48,8 @@ export interface RecastScene {
   setting: string;
   time: string;
   mood: string | null;
+  /** Weather and atmosphere for the scene; null for a calm scene. */
+  effects?: string[] | null;
 }
 
 export interface RecastLine {
@@ -56,6 +62,10 @@ export interface RecastLine {
   shot: string | null;
   startSeconds: number;
   endSeconds: number;
+  /** A sound played on the line (thunder, explosion...), or null. */
+  sfx?: string | null;
+  /** Effects the line's caption sound tags called for; read only, its scene shows them. */
+  effects?: string[] | null;
 }
 
 export interface RecastDraft {

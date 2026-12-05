@@ -114,6 +114,15 @@
               {{ openScene() === group.scene.index ? 'Hide lines' : 'Edit lines' }}
             </button>
           </div>
+          @if (vocab()?.effects?.length) {
+            <div class="effects" role="group" [attr.aria-label]="'Scene ' + (group.scene.index + 1) + ' effects'">
+              <span class="muted small">Effects:</span>
+              @for (e of vocab()!.effects!; track e) {
+                <button type="button" class="chip" [class.on]="hasEffect(group.scene, e)" [attr.aria-pressed]="hasEffect(group.scene, e)"
+                  (click)="toggleSceneEffect(group.scene, e)">{{ effectLabel(e) }}</button>
+              }
+            </div>
+          }
           @if (openScene() === group.scene.index) {
             <div class="lines">
               @for (line of group.lines; track line.index) {
@@ -134,6 +143,12 @@
                     <option [ngValue]="null">shot: auto</option>
                     @for (s of vocab()?.shots ?? []; track s) { <option [ngValue]="s">{{ s }}</option> }
                   </select>
+                  @if (vocab()?.sounds?.length) {
+                    <select aria-label="Sound" [(ngModel)]="line.sfx" (ngModelChange)="edited()">
+                      <option [ngValue]="null">sound: none</option>
+                      @for (s of vocab()!.sounds!; track s) { <option [ngValue]="s">{{ s }}</option> }
+                    </select>
+                  }
                 </div>
               }
             </div>
