@@ -60,6 +60,39 @@ jobs:
           path: TestResults
           retention-days: 7
 
+  docker:
+    name: API image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # The same build Render does (render.yaml: rootDir backend, ./Dockerfile), so a broken
+      # Dockerfile or a base image without a usable ffmpeg is caught before it deploys.
+      - name: Build the image
+        run: docker build --secret id=PACKAGES_READ_TOKEN,env=PACKAGES_READ_TOKEN -t animstudio-api:ci backend
+
+      - name: ffmpeg and ffprobe run inside the image
+        run: |
+          docker run --rm --entrypoint ffmpeg animstudio-api:ci -hide_banner -version | head -n 1
+          docker run --rm --entrypoint ffprobe animstudio-api:ci -hide_banner -version | head -n 1
+
+      - name: The API starts and answers /health
+        run: |
+          docker run -d --name api -p 8080:8080 animstudio-api:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health; then echo; exit 0; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' api)" != "true" ]; then break; fi
+            sleep 2
+          done
+          echo "The API did not answer /health; its log:" >&2
+          docker logs api 2>&1 | tail -n 60
+          exit 1
+
   frontend:
     name: Frontend tests and build
     runs-on: ubuntu-latest
