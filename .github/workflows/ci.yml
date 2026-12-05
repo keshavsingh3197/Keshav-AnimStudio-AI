@@ -67,6 +67,13 @@ jobs:
     env:
       PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
 
+    # A throwaway database for the start-up check: the API refuses to start without one.
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -83,7 +90,13 @@ jobs:
 
       - name: The API starts and answers /health
         run: |
-          docker run -d --name api -p 8080:8080 animstudio-api:ci
+          # Admin:Mode=Disabled switches the admin API off, so no signing key is needed; the
+          # data key is random per run. Nothing here is a real secret.
+          docker run -d --name api --network host \
+            -e Mongo__ConnectionString=mongodb://localhost:27017 \
+            -e Admin__Mode=Disabled \
+            -e Encryption__DataKey="$(openssl rand -base64 32)" \
+            animstudio-api:ci
           for i in $(seq 1 30); do
             if curl -fsS http://localhost:8080/health; then echo; exit 0; fi
             if [ "$(docker inspect -f '{{.State.Running}}' api)" != "true" ]; then break; fi
