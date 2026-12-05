@@ -56,7 +56,7 @@ jobs:
         run: dotnet restore tests/AnimStudio.Application.Tests/AnimStudio.Application.Tests.csproj -p:UseLocalProjectReferences=false
 
       - name: Build
-        run: dotnet build tests/AnimStudio.Application.Tests/AnimStudio.Application.Tests.csproj --no-restore -c Release -p:UseLocalProjectReferences=false
+        run: dotnet build tests/AnimStudio.Application.Tests/AnimStudio.Application.Tests.csproj --no-restore -c Release -p:UseLocalProjectReferences=false -warnaserror
 
       # The unit suite only; the render integration tests run in their own job alongside this one.
       - name: Test
