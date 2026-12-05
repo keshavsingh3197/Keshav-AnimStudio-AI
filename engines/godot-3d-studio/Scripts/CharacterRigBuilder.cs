@@ -106,6 +106,9 @@ internal sealed class ArticulatedCharacterRig
     {
         public float BodyX, BodyZ, Yaw, HeadX, HeadY, HeadZ, LFwd, LOut, RFwd, ROut, LLegX, RLegX, Lift, Lateral, Lean;
 
+        /// <summary>A step toward the person they are facing (positive) or knocked away from them (negative), in metres.</summary>
+        public float Advance;
+
         /// <summary>Elbow bend, palm turn (0 facing the body, 1 up/out), finger curl and index-finger curl per hand; knee bend per leg.</summary>
         public float LElbow, RElbow, LPalm, RPalm, LCurl, RCurl, LIndex, RIndex, LKnee, RKnee;
 
@@ -120,6 +123,7 @@ internal sealed class ArticulatedCharacterRig
             RFwd = Mathf.Lerp(a.RFwd, b.RFwd, w), ROut = Mathf.Lerp(a.ROut, b.ROut, w),
             LLegX = Mathf.Lerp(a.LLegX, b.LLegX, w), RLegX = Mathf.Lerp(a.RLegX, b.RLegX, w),
             Lift = Mathf.Lerp(a.Lift, b.Lift, w), Lateral = Mathf.Lerp(a.Lateral, b.Lateral, w), Lean = Mathf.Lerp(a.Lean, b.Lean, w),
+            Advance = Mathf.Lerp(a.Advance, b.Advance, w),
             LElbow = Mathf.Lerp(a.LElbow, b.LElbow, w), RElbow = Mathf.Lerp(a.RElbow, b.RElbow, w),
             LPalm = Mathf.Lerp(a.LPalm, b.LPalm, w), RPalm = Mathf.Lerp(a.RPalm, b.RPalm, w),
             LCurl = Mathf.Lerp(a.LCurl, b.LCurl, w), RCurl = Mathf.Lerp(a.RCurl, b.RCurl, w),
@@ -246,6 +250,17 @@ internal sealed class ArticulatedCharacterRig
         // Awake in a scene with their bed: stand in front of it rather than inside it.
         var bedStep = showBed ? 0.95f * BodyScale : 0f;
         Root.Position = HomePos + MarkOffset + new Vector3(IsWalking ? 0f : pose.Lateral, pose.Lift, IsWalking ? 0f : bedStep + pose.Lean);
+        // A striker first closes in to arm's (or leg's) reach of the person they hit, then steps into each blow.
+        var striking = isSpeaking && (StrikeTiming.IsPunch(act) || StrikeTiming.IsKick(act));
+        if (!IsWalking && (pose.Advance != 0f || striking))
+        {
+            var toward = lookTarget is { } aim ? new Vector3(aim.X - Root.Position.X, 0f, aim.Z - Root.Position.Z) : Vector3.Zero;
+            var gap = toward.Length();
+            if (gap < 0.01f) toward = new Vector3(MathF.Sin(baseYaw), 0f, MathF.Cos(baseYaw));
+            var reach = (StrikeTiming.IsKick(act) ? 1.3f : 1.15f) * BodyScale;
+            var close = striking && gap > reach ? (gap - reach) * weight : 0f;
+            Root.Position += toward.Normalized() * (close + pose.Advance * BodyScale);
+        }
         Root.Rotation = new Vector3(0f, baseYaw + pose.Yaw, 0f);
         FocusY = HomePos.Y + 1.45f * BodyScale;
         FocusPos = Root.Position;
@@ -256,6 +271,7 @@ internal sealed class ArticulatedCharacterRig
         _rightArm.Apply(pose.RFwd, pose.ROut, pose.RElbow, pose.RPalm, pose.RCurl, pose.RIndex, pose.RSwing);
         _leftLeg.Apply(pose.LLegX, pose.LKnee);
         _rightLeg.Apply(pose.RLegX, pose.RKnee);
+        UpdateImpactFlash(act, isSpeaking ? turnElapsed : -1f);
         SwayCloth(t, pose);
         // An imported model plays its own clip when it has one for this; otherwise it copies the built-in gesture.
         if (_kitAnim is not null && !_kitAnim.Update(t, act, isSpeaking, mouthOpen01, emo))
@@ -414,10 +430,22 @@ internal sealed class ArticulatedCharacterRig
             p.BodyX = 0.1f;
             p.LOut = 0.04f;
         }
-        else if (act.Contains("point") || act.Contains("punch") || act.Contains("banging"))
+        else if (StrikeTiming.IsPunch(act))
+        {
+            p = PunchPose(p, e, targetSide);
+        }
+        else if (StrikeTiming.IsKick(act))
+        {
+            p = KickPose(p, e, targetSide);
+        }
+        else if (act.Contains("shockedfall") && !isSpeaking)
+        {
+            p = KnockedDownPose(p, e + 0.25f, targetSide);
+        }
+        else if (act.Contains("point") || act.Contains("banging"))
         {
             // Turn a little toward the person and jab at them on the stressed words.
-            var strike = act.Contains("banging") || act.Contains("punch");
+            var strike = act.Contains("banging");
             var jab = strike ? MathF.Sin(t * 14f) : Beat(t, 0.85f, turnSeed * 0.31f);
             p.Yaw = targetSide * 0.45f;
             p.HeadY = targetSide * 0.45f;
@@ -473,6 +501,12 @@ internal sealed class ArticulatedCharacterRig
                 p.RElbow -= tremble;
                 p.HeadZ += MathF.Sin(t * 19f) * 0.01f * settle;
             }
+        }
+        else if (act.Contains("hit") && !isSpeaking)
+        {
+            // Hit by the speaker's punches: the listener's clock runs 0.25 s behind the line, so add it back to land
+            // each recoil on the frame the fist arrives.
+            p = HitByPunchesPose(p, e + 0.25f, targetSide);
         }
         else if (act.Contains("hit"))
         {
@@ -666,6 +700,163 @@ internal sealed class ArticulatedCharacterRig
         || act.Contains("writingboard") || act.Contains("playingflute") || act.Contains("examining") || act.Contains("carry");
 
     /// <summary>Using a prop: a sip every few seconds, a phone at the ear, sweeping low with the broom, stirring a pot.</summary>
+    /// <summary>Fists up at the chin, elbows in: the stance between strikes.</summary>
+    private static void Guard(ref Pose p)
+    {
+        p.LFwd = p.RFwd = 0.55f;
+        p.LOut = p.ROut = 0.42f;
+        p.LSwing = p.RSwing = -0.7f;
+        p.LElbow = p.RElbow = 2.0f;
+        p.LPalm = p.RPalm = 0.2f;
+        p.LCurl = p.RCurl = p.LIndex = p.RIndex = 1.6f;
+    }
+
+    /// <summary>
+    /// A straight right punch on the strike clock: draw the fist back with the shoulder, then step in and drive it
+    /// out toward the other person in a tenth of a second, and come back to guard. Up to three, then hold the guard.
+    /// </summary>
+    private static Pose PunchPose(Pose p, float e, float targetSide)
+    {
+        var u = StrikeTiming.Phase(e, StrikeTiming.PunchPeriod, StrikeTiming.MaxPunches);
+        var draw = Smooth01(u / 0.26f);
+        var drive = Smooth01((u - 0.28f) / 0.12f);
+        var back = Smooth01((u - 0.52f) / 0.34f);
+        var extend = drive * (1f - back);
+        var cock = draw * (1f - drive);
+
+        Guard(ref p);
+        p.RFwd = Mathf.Lerp(0.55f - 0.35f * cock, 1.5f, extend);
+        p.ROut = Mathf.Lerp(0.42f, 0.05f + targetSide * 0.3f, extend);
+        p.RSwing = Mathf.Lerp(-0.7f, 0f, extend);
+        p.RElbow = Mathf.Lerp(2.0f + 0.15f * cock, 0.08f, extend);
+        p.Yaw = targetSide * (0.5f - 0.18f * cock + 0.22f * extend);
+        p.HeadY = targetSide * 0.4f;
+        p.HeadX = 0.06f;
+        p.BodyX = 0.08f + 0.12f * extend;
+        p.Advance = 0.24f * extend;
+        p.LLegX = -0.22f * extend;
+        p.RLegX = 0.2f * extend;
+        p.LKnee = 0.12f + 0.25f * extend;
+        p.RKnee = 0.12f;
+        return p;
+    }
+
+    /// <summary>A front kick: knee up to the chest, snap the foot out at them leaning back for balance, set it down.</summary>
+    private static Pose KickPose(Pose p, float e, float targetSide)
+    {
+        var u = StrikeTiming.Phase(e, StrikeTiming.KickPeriod, 1);
+        var chamber = Smooth01(u / 0.3f);
+        var snap = Smooth01((u - 0.32f) / 0.13f);
+        var down = Smooth01((u - 0.62f) / 0.4f);
+        var lift = chamber * (1f - down);
+        var extend = snap * (1f - down);
+
+        Guard(ref p);
+        p.Yaw = targetSide * 0.75f;
+        p.HeadY = targetSide * 0.2f;
+        p.RLegX = -1.0f * lift - 0.4f * extend;
+        p.RKnee = Mathf.Lerp(1.5f * lift, 0.08f, extend);
+        p.LKnee = 0.18f * lift;
+        p.BodyX = 0.05f * lift - 0.24f * extend;
+        p.HeadX = 0.12f * extend;
+        p.Advance = 0.1f * extend;
+        p.Lift -= 0.02f * lift;
+        return p;
+    }
+
+    /// <summary>
+    /// Taking the speaker's punches: on each impact the head snaps back and away, the body rocks back and they are
+    /// knocked a little further back each time, hands half up in a broken guard.
+    /// </summary>
+    private static Pose HitByPunchesPose(Pose p, float lineElapsed, float targetSide)
+    {
+        var since = StrikeTiming.SinceImpact(lineElapsed, StrikeTiming.PunchPeriod, StrikeTiming.PunchImpact, StrikeTiming.MaxPunches);
+        var landed = StrikeTiming.Landed(lineElapsed, StrikeTiming.PunchPeriod, StrikeTiming.PunchImpact, StrikeTiming.MaxPunches);
+        var recoil = since < 0f ? 0f : Smooth01(since / 0.05f) * MathF.Exp(-since * 4.5f);
+        var pushed = since < 0f ? 0f : (landed - 1) + Smooth01(since / 0.15f);
+
+        Guard(ref p);
+        p.LFwd = p.RFwd = Mathf.Lerp(0.55f, 1.1f, recoil);
+        p.LElbow = p.RElbow = Mathf.Lerp(2.0f, 1.0f, recoil);
+        p.LPalm = p.RPalm = recoil;
+        p.LCurl = p.RCurl = p.LIndex = p.RIndex = Mathf.Lerp(1.6f, 0.1f, recoil);
+        p.Yaw = targetSide * 0.35f;
+        p.HeadX = -0.32f * recoil;
+        p.HeadY = targetSide * (0.35f - 0.75f * recoil);
+        p.HeadZ = 0.12f * recoil * MathF.Sign(targetSide == 0f ? 1f : targetSide);
+        p.BodyX = -0.26f * recoil + 0.04f;
+        p.Advance = -0.07f * pushed - 0.1f * recoil;
+        p.LKnee = p.RKnee = 0.12f + 0.22f * recoil;
+        p.Lift -= 0.03f * recoil;
+        return p;
+    }
+
+    /// <summary>Kicked (or thrown by a fright): knocked back hard on the impact, then dropping into a crouch, one hand down.</summary>
+    private static Pose KnockedDownPose(Pose p, float lineElapsed, float targetSide)
+    {
+        var since = lineElapsed - StrikeTiming.KickImpact;
+        if (since < 0f) return p;
+        var knock = Smooth01(since / 0.12f);
+        var fall = Smooth01((since - 0.1f) / 0.45f);
+        p.Yaw = targetSide * 0.3f;
+        p.Advance = -0.5f * knock;
+        p.BodyX = Mathf.Lerp(-0.35f * knock, 0.35f, fall);
+        p.HeadX = Mathf.Lerp(-0.3f * knock, 0.2f, fall);
+        p.LLegX = p.RLegX = -0.95f * fall;
+        p.LKnee = p.RKnee = 0.2f * knock + 1.7f * fall;
+        p.Lift -= 0.3f * fall;
+        p.LFwd = p.RFwd = Mathf.Lerp(1.4f, 0.7f, fall);
+        p.LOut = p.ROut = 0.35f;
+        p.LElbow = p.RElbow = Mathf.Lerp(1.0f, 0.15f, fall);
+        p.LPalm = p.RPalm = 1f;
+        p.LCurl = p.RCurl = p.LIndex = p.RIndex = 0.1f;
+        return p;
+    }
+
+    private MeshInstance3D? _punchFlash;
+    private MeshInstance3D? _kickFlash;
+
+    /// <summary>A burst of light at the fist or foot for a tenth of a second as each strike lands.</summary>
+    private void UpdateImpactFlash(string act, float lineElapsed)
+    {
+        var since = lineElapsed < 0f ? -1f : StrikeTiming.SinceImpactFor(StrikeTiming.IsKick(act) ? "kicking" : act, lineElapsed);
+        var punch = StrikeTiming.IsPunch(act) && since is >= 0f and < 0.14f;
+        var kick = StrikeTiming.IsKick(act) && since is >= 0f and < 0.14f;
+        if (punch) _punchFlash ??= MakeFlash(_rightArm.Wrist, new Vector3(0f, -0.1f, 0f));
+        if (kick) _kickFlash ??= MakeFlash(_rightLeg.Ankle, new Vector3(0f, -0.06f, 0.12f));
+        ShowFlash(_punchFlash, punch, since);
+        ShowFlash(_kickFlash, kick, since);
+    }
+
+    private static MeshInstance3D MakeFlash(Node3D parent, Vector3 offset)
+    {
+        var mat = SceneColorUtility.CreatePbrMaterial(new Color(1f, 0.95f, 0.75f, 0.85f), 0.1f,
+            emission: new Color(1f, 0.85f, 0.45f), emissionEnergy: 4f, unshaded: true);
+        mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+        var flash = new MeshInstance3D
+        {
+            Name = "ImpactFlash",
+            Mesh = new SphereMesh { Radius = 0.09f, Height = 0.18f, RadialSegments = 8, Rings = 4 },
+            MaterialOverride = mat,
+            Position = offset,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Visible = false
+        };
+        parent.AddChild(flash);
+        return flash;
+    }
+
+    private static void ShowFlash(MeshInstance3D? flash, bool on, float since)
+    {
+        if (flash is null) return;
+        flash.Visible = on;
+        if (!on) return;
+        var grow = 0.6f + since * 9f;
+        flash.Scale = new Vector3(grow * 1.4f, grow, grow);
+        if (flash.MaterialOverride is StandardMaterial3D m)
+            m.AlbedoColor = new Color(1f, 0.95f, 0.75f, 0.9f * (1f - since / 0.14f));
+    }
+
     private static Pose PropUsePose(Pose p, string act, float t, float e, float targetSide)
     {
         if (act.Contains("sip") || act.Contains("drink") || act.Contains("eating"))
