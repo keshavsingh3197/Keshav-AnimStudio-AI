@@ -15,7 +15,6 @@ import {
   AutomationRule,
   AutomationService,
   AutomationSourceType,
-  AutomationStagePresentation,
   AutomationBackdropMotion,
   AutomationBackgroundPrompt,
   AutomationScenePicturePlan,
@@ -28,7 +27,6 @@ import {
   AutomationWorkspaceConfig,
   AutomationYouTubeRemoval,
   ComedyToneStyle,
-  DailyRashiForecast,
   DailyRashifalReport,
   EngineCapabilityInfo,
   ProceduralRenderEngine,
@@ -49,7 +47,6 @@ import { StoryScriptEditorComponent } from '../story-agent/story-script-editor.c
 import {
   formatSceneBatchPrompt,
   planScenePictureUploads,
-  ScenePictureMatchReason,
   suggestedSceneFileName,
   summarizeSceneUploadPlan,
 } from '../../shared/scene-batch-media';
@@ -74,17 +71,19 @@ import {
   DEFAULT_STAGE,
   MAX_TEMPLATE_BYTES,
   TEMPLATE_TYPES,
-  AWAITING_SCRIPT_SUMMARIES,
-  REVIEW_SUMMARY_PREFIX,
   TEMPLATE_POLL_MS,
   RENDER_POLL_MS,
   RENDER_STEPS,
   WIZARD_ENGINE_OPTIONS,
   VISUAL_ENGINE_OPTIONS,
   NARRATIVE_MODE_OPTIONS,
-  SHORT_MAX_SECONDS,
-  FULL_VIDEO_MAX_SECONDS,
 } from './automation-hub.options';
+import {
+  backdropMotionHint, characterName, checkPictureFile, formatDisplay, formatLocalSchedule, fromLocalDateTimeInput, isAwaitingReview,
+  isAwaitingScript, isGlobalEnglishChannelHint, isProceduralWizard, isSingleStoragePicker, matchReasonLabel,
+  maxSecondsFor, pct, PostReadiness, postReadiness, privacyDisplay, promptBasisLabel, readErr, removalActionLabel, reviewTarget,
+  toLocalDateTimeInput, youtubeCommunityUrl, youtubeTagsLength,
+} from './automation-hub.helpers';
 
 @Component({
   selector: 'app-automation-hub',
@@ -123,7 +122,7 @@ export class AutomationHubComponent implements OnInit {
       next: (url) => { window.location.href = url; },
       error: (err: unknown) => {
         this.reconnectingOAuth.set(null);
-        this.errorMessage.set(this.readErr(err, 'Could not start YouTube reconnect.'));
+        this.errorMessage.set(readErr(err, 'Could not start YouTube reconnect.'));
       },
     });
   }
@@ -134,7 +133,7 @@ export class AutomationHubComponent implements OnInit {
       next: (url) => { window.location.href = url; },
       error: (err: unknown) => {
         this.reconnectingOAuth.set(null);
-        this.errorMessage.set(this.readErr(err, 'Could not start Google Drive connect.'));
+        this.errorMessage.set(readErr(err, 'Could not start Google Drive connect.'));
       },
     });
   }
@@ -424,9 +423,7 @@ export class AutomationHubComponent implements OnInit {
   ];
   private readonly postDurationMap = new Map<string, number>();
 
-  maxSecondsFor(format: AutomationVideoFormat | null | undefined): number {
-    return format === 'Wide' ? FULL_VIDEO_MAX_SECONDS : SHORT_MAX_SECONDS;
-  }
+  readonly maxSecondsFor = maxSecondsFor;
 
   durationOptionsFor(format: AutomationVideoFormat | null | undefined): ReadonlyArray<{ value: number; label: string }> {
     return format === 'Wide' ? this.fullVideoDurationOptions : this.shortDurationOptions;
@@ -435,7 +432,7 @@ export class AutomationHubComponent implements OnInit {
   /** The picked length, or 0 (Auto) when it is longer than the post's current format allows (e.g. switched back to Short). */
   postDurationSeconds(postId: string): number {
     const seconds = this.postDurationMap.get(postId) ?? 0;
-    return seconds > this.maxSecondsFor(this.findPost(postId)?.format) ? 0 : seconds;
+    return seconds > maxSecondsFor(this.findPost(postId)?.format) ? 0 : seconds;
   }
 
   postDurationLabel(postId: string): string {
@@ -541,28 +538,18 @@ export class AutomationHubComponent implements OnInit {
     else if (this.detailPostId()) this.closePostDetail();
   }
 
-  /** The post's story paused for a listen or a look (the wizard's "Let me review each step"). */
-  isAwaitingReview(post: AutomationPost): boolean {
-    return post.status === 'GeneratingVideo'
-      && !!post.attachedStoryRunId
-      && (post.storyStageSummary ?? '').startsWith(REVIEW_SUMMARY_PREFIX);
-  }
+  readonly isAwaitingReview = isAwaitingReview;
 
-  /** "the voices", "the music" or "the finished video", from the server's summary. */
-  reviewTarget(post: AutomationPost): string {
-    return (post.storyStageSummary ?? '').slice(REVIEW_SUMMARY_PREFIX.length);
-  }
+  readonly reviewTarget = reviewTarget;
 
   /** A story run that failed or was stopped can carry on from its failed step instead of starting over. */
   canRetryVideo(post: AutomationPost): boolean {
     return post.status === 'Failed'
       && !!post.attachedStoryRunId
-      && !this.isProceduralWizard(post.visualEngine);
+      && !isProceduralWizard(post.visualEngine);
   }
 
-  isProceduralWizard(engine?: AutomationVisualEngine | null): boolean {
-    return engine === 'Procedural3D' || engine === 'DevotionalImageReel';
-  }
+  readonly isProceduralWizard = isProceduralWizard;
 
   myVoiceLabel(v: MyVoice): string {
     return v.googleEngine ? `🎙️ ${v.name} ✓ Google Voice` : `🎙️ ${v.name} (Local Voice)`;
@@ -631,18 +618,14 @@ export class AutomationHubComponent implements OnInit {
     });
   }
 
-  isAwaitingScript(post: AutomationPost): boolean {
-    return post.status === 'GeneratingVideo'
-      && !!post.attachedStoryRunId
-      && AWAITING_SCRIPT_SUMMARIES.has(post.storyStageSummary ?? '');
-  }
+  readonly isAwaitingScript = isAwaitingScript;
 
   isStoryDraftReady(post: AutomationPost): boolean {
-    return !this.isProceduralWizard(post.visualEngine)
+    return !isProceduralWizard(post.visualEngine)
       && !!post.attachedStoryRunId
       && post.status === 'PreparedPreview'
-      && !this.isAwaitingScript(post)
-      && !this.isAwaitingReview(post);
+      && !isAwaitingScript(post)
+      && !isAwaitingReview(post);
   }
 
   async openDraftClipsStep(post: AutomationPost): Promise<void> {
@@ -675,7 +658,7 @@ export class AutomationHubComponent implements OnInit {
       this.draftMatchClipDuration.set(run.options?.matchClipDuration ?? true);
       this.draftKeepClipAudio.set(run.options?.keepClipAudio ?? false);
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'Could not load saved story draft scenes.'));
+      this.status.showError(readErr(err, 'Could not load saved story draft scenes.'));
     } finally {
       this.wizardStoryLoading.set(false);
     }
@@ -768,14 +751,14 @@ export class AutomationHubComponent implements OnInit {
       { key: 'engine', label: 'Engine' },
       { key: 'source', label: 'Script' },
     ];
-    if (this.isProceduralWizard(wz?.engine)) {
+    if (isProceduralWizard(wz?.engine)) {
       steps.push({ key: 'background', label: wz?.engine === 'DevotionalImageReel' ? 'Images & Motion' : 'Background' }, { key: 'audio', label: 'Music & voice' });
     } else {
       steps.push({ key: 'audio', label: 'Music & voice' });
     }
     if (wz?.source === 'template' || wz?.step === 'template' || wz?.step === 'clips') {
       steps.push({ key: 'template', label: 'Template & Paste' });
-      if (!this.isProceduralWizard(wz.engine)) {
+      if (!isProceduralWizard(wz.engine)) {
         steps.push({ key: 'clips', label: 'Clips & Build' });
       }
     }
@@ -853,30 +836,13 @@ export class AutomationHubComponent implements OnInit {
     { value: 'Still', label: 'Still' },
   ];
 
-  backdropMotionHint(motion: AutomationBackdropMotion | undefined): string {
-    switch (motion) {
-      case 'AutoSmooth': return 'Silky non-shaking cycle alternating smoothly across Zoom In, Orbit Round, Zoom Out, Slow Pan, and Gentle Rotate.';
-      case 'OrbitRound': return 'Smooth circular orbital camera sweep around the deity/subject with zero shake.';
-      case 'GentleRotate': return 'Silky continuous small-angle camera tilt combined with a subtle zoom breath — completely shake-free.';
-      case 'ZoomOut': return 'Starts pushed slightly closer on the subject and smoothly pulls back across the frame.';
-      case 'GentleZoom': return 'A calm breathing push-in and pull-back (~7%) with zero camera jitter.';
-      case 'SlowPan': return 'Glides smoothly side-to-side across the artwork without any shake.';
-      default: return 'The picture stays still, so elements stand exactly where placed.';
-    }
-  }
+  readonly backdropMotionHint = backdropMotionHint;
 
   setStageMotion(motion: AutomationBackdropMotion): void {
     this.updateStage({ backgroundMotion: motion });
   }
 
-  promptBasisLabel(basis: string): string {
-    switch (basis) {
-      case 'location': return 'your location';
-      case 'script': return "the script's first scene";
-      case 'topic': return 'the post topic';
-      default: return 'the event type';
-    }
-  }
+  readonly promptBasisLabel = promptBasisLabel;
 
   setBackgroundPromptText(value: string): void {
     this.bgPromptText.set((value ?? '').slice(0, 2000));
@@ -896,7 +862,7 @@ export class AutomationHubComponent implements OnInit {
       this.bgPromptText.set(built.prompt);
       this.bgPromptEdited = false;
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'Could not build the picture prompt.'));
+      this.status.showError(readErr(err, 'Could not build the picture prompt.'));
     } finally {
       this.bgPromptLoading.set(false);
     }
@@ -1001,7 +967,7 @@ export class AutomationHubComponent implements OnInit {
       this.storageCatalog.set(await firstValueFrom(this.api.getStorageMediaCatalog()));
     } catch (err: unknown) {
       this.showTemplateLibrary.set(false);
-      this.status.showError(this.readErr(err, 'Could not load your Studio Storage images.'));
+      this.status.showError(readErr(err, 'Could not load your Studio Storage images.'));
     }
   }
 
@@ -1103,14 +1069,9 @@ export class AutomationHubComponent implements OnInit {
     this.setPlacement(side, { ...p, x: p.x + move[0], y: p.y + move[1] });
   }
 
-  characterName(post: AutomationPost, side: StageSide): string {
-    const name = side === 'left' ? post.speakerAName : post.speakerBName;
-    return name?.trim() || (side === 'left' ? 'Character A' : 'Character B');
-  }
+  readonly characterName = characterName;
 
-  pct(value: number): string {
-    return `${Math.round(value * 100)}%`;
-  }
+  readonly pct = pct;
 
   /** Saves the stage draft to the post so every render path (AI, template paste, autopilot) uses it. */
   private async saveWizardStage(): Promise<boolean> {
@@ -1162,7 +1123,7 @@ export class AutomationHubComponent implements OnInit {
 
     if (wz.source === 'ai') {
       // The ai path closes the wizard only when the request went through; a failure stays visible in the banner.
-      if (this.isProceduralWizard(wz.engine)) {
+      if (isProceduralWizard(wz.engine)) {
         await this.triggerAnimated3DVideo(post, wz.engine);
       } else {
         post.visualEngine = wz.engine;
@@ -1174,7 +1135,7 @@ export class AutomationHubComponent implements OnInit {
 
     // A template fetched for an earlier length/engine choice must not show while the new one loads.
     this.templateState.set(null);
-    if (this.isProceduralWizard(wz.engine)) {
+    if (isProceduralWizard(wz.engine)) {
       this.wizard.set({ ...wz, step: 'template' });
       this.pollTemplate();
       return;
@@ -1203,7 +1164,7 @@ export class AutomationHubComponent implements OnInit {
       },
       (err: unknown) => {
         if (!this.wizard()) return;
-        this.templateState.set({ ready: false, message: this.readErr(err, 'Could not load the template.') });
+        this.templateState.set({ ready: false, message: readErr(err, 'Could not load the template.') });
       }
     );
   }
@@ -1236,7 +1197,7 @@ export class AutomationHubComponent implements OnInit {
   /** Scene pictures apply to Enhanced 3D without a single background picture (that one covers the whole video). */
   showScenePictures(): boolean {
     const wz = this.wizard();
-    return !!wz && this.isProceduralWizard(wz.engine) && wz.backdrop !== 'picture';
+    return !!wz && isProceduralWizard(wz.engine) && wz.backdrop !== 'picture';
   }
 
   onTemplateReplyChange(value: string): void {
@@ -1270,7 +1231,7 @@ export class AutomationHubComponent implements OnInit {
       this.scenePicMeta.set(plan.scenes.map((_, i) => (nextPics[i] ? currentMeta[i] ?? null : null)));
     } catch (err: unknown) {
       this.scenePlan.set(null);
-      this.status.showError(this.readErr(err, 'Could not read the scenes of this script.'));
+      this.status.showError(readErr(err, 'Could not read the scenes of this script.'));
     } finally {
       this.scenePlanLoading.set(false);
     }
@@ -1306,15 +1267,6 @@ export class AutomationHubComponent implements OnInit {
     });
   }
 
-  private checkPictureFile(file: File): string | null {
-    // Quick checks for a clear message; the server validates the real file type and size again.
-    if (!TEMPLATE_TYPES.includes(file.type) && !/\.(png|jpe?g|webp)$/i.test(file.name)) {
-      return `${file.name}: pick a PNG, JPG or WebP picture.`;
-    }
-    if (file.size > MAX_TEMPLATE_BYTES) return `${file.name} is larger than 25 MB.`;
-    return null;
-  }
-
   suggestedFileLabel(scene: { number: number; setting: string }, count: number): string {
     return suggestedSceneFileName(scene.number, count, scene.setting);
   }
@@ -1337,14 +1289,6 @@ export class AutomationHubComponent implements OnInit {
       text,
       `All ${plan.scenes.length} picture prompts copied (with filenames & avoid rules)! Paste into your AI image tool.`,
     );
-  }
-
-  private matchReasonLabel(reason: ScenePictureMatchReason): string {
-    switch (reason) {
-      case 'number': return 'by number';
-      case 'setting': return 'by setting';
-      default: return 'by order';
-    }
   }
 
   private async uploadSceneSlotAsset(
@@ -1376,7 +1320,7 @@ export class AutomationHubComponent implements OnInit {
     const plan = this.scenePlan();
     if (!wz || !plan || files.length === 0) return;
 
-    const bad = files.map((f) => this.checkPictureFile(f)).find((m) => m);
+    const bad = files.map((f) => checkPictureFile(f)).find((m) => m);
     if (bad) {
       this.status.showError(bad);
       return;
@@ -1397,7 +1341,7 @@ export class AutomationHubComponent implements OnInit {
         this.sceneBusy.set(item.sceneIndex);
         const ok = await this.uploadSceneSlotAsset(projectId, wz.postId, item.sceneIndex, item.file, {
           name: item.file.name,
-          reasonText: this.matchReasonLabel(item.reason),
+          reasonText: matchReasonLabel(item.reason),
         });
         if (!ok) return;
         completed.push(item);
@@ -1407,7 +1351,7 @@ export class AutomationHubComponent implements OnInit {
       const skipNote = matchPlan.skipped[0]?.reason ? ` First skipped: ${matchPlan.skipped[0].file.name} (${matchPlan.skipped[0].reason})` : '';
       this.status.showNotice(`${summary}${skipNote}`);
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'A picture could not be uploaded. The ones before it are kept.'));
+      this.status.showError(readErr(err, 'A picture could not be uploaded. The ones before it are kept.'));
     } finally {
       this.sceneBusy.set(null);
     }
@@ -1423,7 +1367,7 @@ export class AutomationHubComponent implements OnInit {
   async uploadSceneFile(index: number, file: File | undefined): Promise<void> {
     const wz = this.wizard();
     if (!wz || !file) return;
-    const bad = this.checkPictureFile(file);
+    const bad = checkPictureFile(file);
     if (bad) {
       this.status.showError(bad);
       return;
@@ -1437,7 +1381,7 @@ export class AutomationHubComponent implements OnInit {
       });
       this.storageCatalog.set(null);
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'Could not upload that picture.'));
+      this.status.showError(readErr(err, 'Could not upload that picture.'));
     } finally {
       this.sceneBusy.set(null);
     }
@@ -1456,7 +1400,7 @@ export class AutomationHubComponent implements OnInit {
       this.storageCatalog.set(null);
       return true;
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, `Could not make the picture for scene ${index + 1}.`));
+      this.status.showError(readErr(err, `Could not make the picture for scene ${index + 1}.`));
       return false;
     } finally {
       this.sceneBusy.set(null);
@@ -1483,7 +1427,7 @@ export class AutomationHubComponent implements OnInit {
     const post = this.wizardPost();
     const reply = this.templateReply().trim();
     if (!wz || !post || !reply) return;
-    const is3d = this.isProceduralWizard(wz.engine);
+    const is3d = isProceduralWizard(wz.engine);
 
     // Scene pictures are all-or-nothing: a gap would move every later scene onto the wrong picture.
     if (is3d && this.showScenePictures()) {
@@ -1521,7 +1465,7 @@ export class AutomationHubComponent implements OnInit {
     const wz = this.wizard();
     const post = this.wizardPost();
     const reply = this.templateReply().trim();
-    if (!wz || !post || !reply || this.isProceduralWizard(wz.engine)) return;
+    if (!wz || !post || !reply || isProceduralWizard(wz.engine)) return;
 
     await this.runAction(`ai-draft:${post.id}`, async () => {
       const updated = await firstValueFrom(this.api.submitScriptTemplate(post.id, wz.engine, reply, {
@@ -1544,7 +1488,7 @@ export class AutomationHubComponent implements OnInit {
     const wz = this.wizard();
     const post = this.wizardPost();
     const reply = this.templateReply().trim();
-    if (!wz || !post || !reply || this.isProceduralWizard(wz.engine)) return;
+    if (!wz || !post || !reply || isProceduralWizard(wz.engine)) return;
 
     await this.runAction(`ai-video:${post.id}`, async () => {
       await firstValueFrom(this.api.submitScriptTemplate(post.id, wz.engine, reply, {
@@ -1599,12 +1543,7 @@ export class AutomationHubComponent implements OnInit {
     return this.api.communityCardUrl(postId);
   }
 
-  youtubeCommunityUrl(post: AutomationPost): string {
-    if (post.targetChannelId && post.targetChannelId.startsWith('UC')) {
-      return `https://www.youtube.com/channel/${encodeURIComponent(post.targetChannelId)}/community`;
-    }
-    return 'https://studio.youtube.com/';
-  }
+  readonly youtubeCommunityUrl = youtubeCommunityUrl;
 
   copyCommunityPost(post: AutomationPost): void {
     const body = (post.communityPostText || post.script || '').trim();
@@ -1660,7 +1599,7 @@ export class AutomationHubComponent implements OnInit {
       }
     } catch (err: unknown) {
       if (!silent) {
-        this.errorMessage.set(this.readErr(err, 'Failed to load Auto-Post workspace overview.'));
+        this.errorMessage.set(readErr(err, 'Failed to load Auto-Post workspace overview.'));
       }
     } finally {
       if (!silent) this.loading.set(false);
@@ -1716,10 +1655,7 @@ export class AutomationHubComponent implements OnInit {
     this.showWeeklyBufferDetails.set(!this.isWeeklyChannelsExpanded(wb));
   }
 
-  isGlobalEnglishChannelHint(handle?: string | null, title?: string | null): boolean {
-    const combined = `${handle ?? ''} ${title ?? ''}`.toLowerCase();
-    return combined.includes('keshavsinghworld') || combined.includes('keshav singh world') || combined.includes('global') || combined.includes('international');
-  }
+  readonly isGlobalEnglishChannelHint = isGlobalEnglishChannelHint;
 
   async bootstrapStarterRules(): Promise<void> {
     await this.runAction('bootstrap', async () => {
@@ -1792,7 +1728,7 @@ export class AutomationHubComponent implements OnInit {
       attachedAssetIds: [...(post.attachedAssetIds ?? [])],
     });
     this.editingTagsCsv = post.tags.join(', ');
-    this.editingScheduledLocal = this.toLocalDateTimeInput(post.scheduledAtUtc);
+    this.editingScheduledLocal = toLocalDateTimeInput(post.scheduledAtUtc);
 
     const cfg = this.overview()?.settings;
     this.templateDateText.set(post.dateKey);
@@ -1814,7 +1750,7 @@ export class AutomationHubComponent implements OnInit {
       .split(',')
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
-    const parsedSchedule = this.fromLocalDateTimeInput(this.editingScheduledLocal);
+    const parsedSchedule = fromLocalDateTimeInput(this.editingScheduledLocal);
     if (parsedSchedule) {
       draft.scheduledAtUtc = parsedSchedule;
     }
@@ -1838,107 +1774,24 @@ export class AutomationHubComponent implements OnInit {
     return this.youtubeCategories.find((c) => c.id === categoryId)?.name ?? (categoryId || 'People & Blogs');
   }
 
-  youtubeTagsLength(tags: readonly string[]): number {
-    let total = 0;
-    let count = 0;
-    for (const raw of tags) {
-      const t = raw.trim();
-      if (!t) continue;
-      total += t.length + (t.includes(' ') ? 2 : 0);
-      count++;
-    }
-    return total + Math.max(0, count - 1);
-  }
+  readonly youtubeTagsLength = youtubeTagsLength;
 
   editingTagsCount(): number {
     return this.editingTagsCsv.split(',').map((t) => t.trim()).filter((t) => t.length > 0).length;
   }
 
   editingTagsLength(): number {
-    return this.youtubeTagsLength(this.editingTagsCsv.split(','));
+    return youtubeTagsLength(this.editingTagsCsv.split(','));
   }
 
-  formatLocalSchedule(utcIso?: string | null): string {
-    if (!utcIso) return 'Not scheduled';
-    const d = new Date(utcIso);
-    if (Number.isNaN(d.getTime())) return utcIso;
-    return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  }
+  readonly formatLocalSchedule = formatLocalSchedule;
 
-  formatDisplay(format?: string | null): string {
-    if (format === 'Wide') return '📺 Video (16:9)';
-    if (format === 'Vertical') return '📱 Short (9:16)';
-    if (format === 'CommunityPost') return '🖼 Community (1:1)';
-    return format || 'Video';
-  }
+  readonly formatDisplay = formatDisplay;
 
-  isFutureUtc(utcIso?: string | null): boolean {
-    if (!utcIso) return false;
-    const d = new Date(utcIso);
-    return !Number.isNaN(d.getTime()) && d.getTime() > Date.now();
-  }
+  readonly privacyDisplay = privacyDisplay;
 
-  privacyDisplay(post: AutomationPost): string {
-    if (post.status === 'Published' && this.isFutureUtc(post.scheduledAtUtc)) {
-      return '🔒 Private (Releases at Scheduled Time)';
-    }
-    const p = (post.privacy ?? '').toLowerCase();
-    if (p === 'private') return '🔒 Private';
-    if (p === 'unlisted') return '🔗 Unlisted';
-    return `👁 ${post.privacy || 'Public'}`;
-  }
-
-  toLocalDateTimeInput(utcIso?: string | null): string {
-    if (!utcIso) return '';
-    const d = new Date(utcIso);
-    if (Number.isNaN(d.getTime())) return '';
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }
-
-  fromLocalDateTimeInput(localStr: string): string | null {
-    const trimmed = (localStr ?? '').trim();
-    if (!trimmed) return null;
-    const d = new Date(trimmed);
-    return Number.isNaN(d.getTime()) ? null : d.toISOString();
-  }
-
-  postReadiness(post: AutomationPost): {
-    items: ReadonlyArray<{ label: string; ok: boolean; hint?: string }>;
-    readyCount: number;
-    totalCount: number;
-    missingCount: number;
-    summary: string;
-  } {
-    const titleOk = !!post.title?.trim() && post.title.trim().length <= 100;
-    const descOk = (post.description?.trim().length ?? 0) >= 30;
-    const tagsLen = this.youtubeTagsLength(post.tags ?? []);
-    const tagsOk = (post.tags?.length ?? 0) >= 3 && tagsLen <= 500;
-    const catOk = !!post.categoryId?.trim();
-    const channelOk = !!post.targetChannelId?.trim();
-    const schedOk = !!post.scheduledAtUtc;
-    const videoOk = !!(post.attachedRenderJobId || post.attachedHandoffId);
-    const thumbOk = this.hasPostThumbnail(post);
-
-    const items = [
-      { label: 'Title', ok: titleOk, hint: titleOk ? 'Title within 100 chars' : 'Title required (<= 100 chars)' },
-      { label: 'Description', ok: descOk, hint: descOk ? 'SEO description ready' : 'Add a detailed description (30+ chars)' },
-      { label: 'Tags', ok: tagsOk, hint: tagsOk ? `${post.tags.length} tags` : 'Add at least 3 tags (<= 500 chars total)' },
-      { label: 'Category', ok: catOk, hint: catOk ? this.categoryName(post.categoryId) : 'Pick a YouTube category' },
-      { label: 'Channel', ok: channelOk, hint: channelOk ? (post.targetChannelTitle || 'Channel assigned') : 'Assign a target channel' },
-      { label: 'Schedule', ok: schedOk, hint: schedOk ? this.formatLocalSchedule(post.scheduledAtUtc) : 'Pick scheduled upload time' },
-      { label: 'Video', ok: videoOk, hint: videoOk ? (post.attachedVideoSourceLabel || 'Video attached') : 'Generate or attach video' },
-      { label: 'Thumbnail', ok: thumbOk, hint: thumbOk ? (post.thumbnailSource || 'Thumbnail set') : 'Upload or AI-generate a thumbnail' },
-    ];
-    const readyCount = items.filter((i) => i.ok).length;
-    const missing = items.filter((i) => !i.ok).map((i) => i.label);
-    return {
-      items,
-      readyCount,
-      totalCount: items.length,
-      missingCount: missing.length,
-      summary: missing.length === 0 ? 'All details ready' : `Missing: ${missing.join(', ')}`,
-    };
+  postReadiness(post: AutomationPost): PostReadiness {
+    return postReadiness(post, this.categoryName(post.categoryId), this.hasPostThumbnail(post));
   }
 
   private syncUpdatedPostState(updated: AutomationPost, refreshFullEditor = false): void {
@@ -1952,7 +1805,7 @@ export class AutomationHubComponent implements OnInit {
           attachedAssetIds: [...(updated.attachedAssetIds ?? [])],
         });
         this.editingTagsCsv = updated.tags.join(', ');
-        this.editingScheduledLocal = this.toLocalDateTimeInput(updated.scheduledAtUtc);
+        this.editingScheduledLocal = toLocalDateTimeInput(updated.scheduledAtUtc);
       } else {
         this.editingPost.set({
           ...editing,
@@ -2006,7 +1859,7 @@ export class AutomationHubComponent implements OnInit {
       this.status.showNotice(`Thumbnail uploaded for "${updated.title}".`);
       await this.loadOverview(true);
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'Thumbnail upload failed.'));
+      this.status.showError(readErr(err, 'Thumbnail upload failed.'));
     } finally {
       this.thumbnailBusyId.set(null);
     }
@@ -2020,7 +1873,7 @@ export class AutomationHubComponent implements OnInit {
       this.status.showNotice(`Generated AI thumbnail for "${updated.title}".`);
       await this.loadOverview(true);
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'AI thumbnail generation failed.'));
+      this.status.showError(readErr(err, 'AI thumbnail generation failed.'));
     } finally {
       this.thumbnailBusyId.set(null);
     }
@@ -2035,7 +1888,7 @@ export class AutomationHubComponent implements OnInit {
       this.status.showNotice(`Thumbnail set to video frame at ${secs}s.`);
       await this.loadOverview(true);
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'Could not pick video frame for thumbnail.'));
+      this.status.showError(readErr(err, 'Could not pick video frame for thumbnail.'));
     } finally {
       this.thumbnailBusyId.set(null);
     }
@@ -2049,7 +1902,7 @@ export class AutomationHubComponent implements OnInit {
       this.status.showNotice('Custom thumbnail cleared.');
       await this.loadOverview(true);
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'Could not remove thumbnail.'));
+      this.status.showError(readErr(err, 'Could not remove thumbnail.'));
     } finally {
       this.thumbnailBusyId.set(null);
     }
@@ -2154,7 +2007,7 @@ export class AutomationHubComponent implements OnInit {
       const list = await firstValueFrom(this.api.getVideoCandidates(post.id));
       this.videoCandidates.set(list);
     } catch (err: unknown) {
-      this.errorMessage.set(this.readErr(err, 'Could not load video candidates.'));
+      this.errorMessage.set(readErr(err, 'Could not load video candidates.'));
     } finally {
       this.loadingCandidates.set(false);
     }
@@ -2189,7 +2042,7 @@ export class AutomationHubComponent implements OnInit {
       );
       if (useTemplateScript) {
         this.status.showNotice('Template story started. Researching the topic, then your template will be ready to copy.');
-      } else if (this.isProceduralWizard(engine)) {
+      } else if (isProceduralWizard(engine)) {
         this.status.showNotice(`Rendered video: ${updated.attachedVideoSourceLabel ?? 'Ready to review'}.`);
       } else {
         this.status.showNotice('Started multi-scene Story Agent render (cast + voice + visuals + BGM). Live progress will update automatically.');
@@ -2239,21 +2092,7 @@ export class AutomationHubComponent implements OnInit {
     await this.savePostAnimationPrefs(post);
   }
 
-  isSingleStoragePicker(
-    target:
-      | { kind: 'post'; post: AutomationPost }
-      | { kind: 'rule'; rule: AutomationRule }
-      | { kind: 'thumbnail'; post: AutomationPost }
-      | { kind: 'settings-thumb' | 'settings-bg' | 'template-thumb'; post?: AutomationPost }
-      | null
-  ): boolean {
-    return !!target && (
-      target.kind === 'thumbnail'
-      || target.kind === 'settings-thumb'
-      || target.kind === 'settings-bg'
-      || target.kind === 'template-thumb'
-    );
-  }
+  readonly isSingleStoragePicker = isSingleStoragePicker;
 
   async openStoragePicker(
     target:
@@ -2282,7 +2121,7 @@ export class AutomationHubComponent implements OnInit {
       const cat = await firstValueFrom(this.api.getStorageMediaCatalog());
       this.storageCatalog.set(cat);
     } catch (err: unknown) {
-      this.errorMessage.set(this.readErr(err, 'Could not load Studio Storage image library.'));
+      this.errorMessage.set(readErr(err, 'Could not load Studio Storage image library.'));
     } finally {
       this.loadingStorageCatalog.set(false);
     }
@@ -2293,7 +2132,7 @@ export class AutomationHubComponent implements OnInit {
   }
 
   toggleStorageAsset(assetId: string): void {
-    if (this.isSingleStoragePicker(this.storagePickerTarget())) {
+    if (isSingleStoragePicker(this.storagePickerTarget())) {
       this.storageSelectedIds.set([assetId]);
       return;
     }
@@ -2341,7 +2180,7 @@ export class AutomationHubComponent implements OnInit {
         this.status.showNotice(`Thumbnail set from Studio Storage for "${updated.title}".`);
         await this.loadOverview(true);
       } catch (err: unknown) {
-        this.status.showError(this.readErr(err, 'Could not apply storage image as thumbnail.'));
+        this.status.showError(readErr(err, 'Could not apply storage image as thumbnail.'));
       } finally {
         this.thumbnailBusyId.set(null);
       }
@@ -2487,11 +2326,7 @@ export class AutomationHubComponent implements OnInit {
     if (current) this.removalForm.set({ ...current, ...patch });
   }
 
-  removalActionLabel(form: AutomationYouTubeRemoval): string {
-    const first = form.deleteOnYouTube ? 'Delete on YouTube' : 'Mark as removed';
-    if (!form.republishNow) return form.targetChannelId ? `${first} & move card` : first;
-    return form.targetChannelId ? `${first} & publish to new channel` : `${first} & publish again`;
-  }
+  readonly removalActionLabel = removalActionLabel;
 
   async confirmYouTubeRemoval(): Promise<void> {
     const post = this.removalPost();
@@ -2884,7 +2719,7 @@ export class AutomationHubComponent implements OnInit {
   async saveRule(): Promise<void> {
     const draft = this.editingRule();
     if (!draft) return;
-    draft.targetSeconds = Math.min(this.maxSecondsFor(draft.videoFormat), Math.max(25, Number(draft.targetSeconds || 55)));
+    draft.targetSeconds = Math.min(maxSecondsFor(draft.videoFormat), Math.max(25, Number(draft.targetSeconds || 55)));
     await this.runAction('save-rule', async () => {
       if (this.editingRuleIsNew()) {
         await firstValueFrom(this.api.createRule(draft));
@@ -2989,7 +2824,7 @@ export class AutomationHubComponent implements OnInit {
       );
       this.rashifalReport.set(report);
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'Could not load Daily Rashifal report.'));
+      this.status.showError(readErr(err, 'Could not load Daily Rashifal report.'));
     } finally {
       this.loadingRashifal.set(false);
     }
@@ -3033,7 +2868,7 @@ export class AutomationHubComponent implements OnInit {
       const adv = await firstValueFrom(this.api.getPublishAdvice(sourceType, format, channelId, null, targetDate));
       this.publishAdvice.set(adv);
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'Could not compute peak publish slots.'));
+      this.status.showError(readErr(err, 'Could not compute peak publish slots.'));
     } finally {
       this.loadingAdvice.set(false);
     }
@@ -3043,11 +2878,11 @@ export class AutomationHubComponent implements OnInit {
     const draft = this.editingPost();
     if (!draft) return;
     draft.scheduledAtUtc = atUtc;
-    this.editingScheduledLocal = this.toLocalDateTimeInput(atUtc);
+    this.editingScheduledLocal = toLocalDateTimeInput(atUtc);
   }
 
   async schedulePostOnYouTube(post: AutomationPost, atUtc?: string | null): Promise<void> {
-    const targetUtc = atUtc ?? this.fromLocalDateTimeInput(this.editingScheduledLocal) ?? post.scheduledAtUtc ?? null;
+    const targetUtc = atUtc ?? fromLocalDateTimeInput(this.editingScheduledLocal) ?? post.scheduledAtUtc ?? null;
     await this.runAction(`yt-schedule:${post.id}`, async () => {
       await firstValueFrom(
         this.api.publishPost(post.id, {
@@ -3079,7 +2914,7 @@ export class AutomationHubComponent implements OnInit {
       this.status.showNotice(`Rendered instant Fixed 2D Template thumbnail for "${updated.title}".`);
       await this.loadOverview(true);
     } catch (err: unknown) {
-      this.status.showError(this.readErr(err, 'Fixed 2D template thumbnail generation failed.'));
+      this.status.showError(readErr(err, 'Fixed 2D template thumbnail generation failed.'));
     } finally {
       this.thumbnailBusyId.set(null);
     }
@@ -3093,7 +2928,7 @@ export class AutomationHubComponent implements OnInit {
     try {
       await work();
     } catch (err: unknown) {
-      const msg = this.readErr(err, 'Action failed.');
+      const msg = readErr(err, 'Action failed.');
       this.errorMessage.set(msg);
       this.status.showError(msg);
     } finally {
@@ -3102,11 +2937,4 @@ export class AutomationHubComponent implements OnInit {
     }
   }
 
-  private readErr(err: unknown, fallback: string): string {
-    if (err instanceof Error && err.message) return err.message;
-    if (typeof err === 'object' && err && 'message' in err && typeof (err as { message: unknown }).message === 'string') {
-      return (err as { message: string }).message;
-    }
-    return fallback;
-  }
 }
