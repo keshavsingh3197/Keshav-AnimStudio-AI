@@ -44,13 +44,13 @@ appsettings.Local.json
 
 # 3D Engines (Godot 4 .NET & Unity Batchmode) build / editor caches
 engines/**/.godot/
-engines/unity-3d-studio/[Ll]ibrary/
-engines/unity-3d-studio/[Tt]emp/
-engines/unity-3d-studio/[Ll]ogs/
-engines/unity-3d-studio/[Uu]serSettings/
-engines/unity-3d-studio/Packages/packages-lock.json
-engines/unity-3d-studio/ProjectSettings/*.asset
-engines/unity-3d-studio/Assets/**/*.meta
-engines/unity-3d-studio/Assets/*.meta
-engines/unity-3d-studio/Assets/*.asset
-engines/unity-3d-studio/Assets/*.asset.meta
+engines/experimental/unity-3d-studio/[Ll]ibrary/
+engines/experimental/unity-3d-studio/[Tt]emp/
+engines/experimental/unity-3d-studio/[Ll]ogs/
+engines/experimental/unity-3d-studio/[Uu]serSettings/
+engines/experimental/unity-3d-studio/Packages/packages-lock.json
+engines/experimental/unity-3d-studio/ProjectSettings/*.asset
+engines/experimental/unity-3d-studio/Assets/**/*.meta
+engines/experimental/unity-3d-studio/Assets/*.meta
+engines/experimental/unity-3d-studio/Assets/*.asset
+engines/experimental/unity-3d-studio/Assets/*.asset.meta

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace AnimStudio.Infrastructure.Rendering;
 
 /// <summary>
-/// Drives Unity Editor in <c>-batchmode</c> against <c>engines/unity-3d-studio</c> to render URP 3D scenes
+/// Drives Unity Editor in <c>-batchmode</c> against <c>engines/experimental/unity-3d-studio</c> to render URP 3D scenes
 /// with Timeline/character rigs &amp; synced voice lips over a loopback RGBA socket into FFmpeg.
 /// </summary>
 internal static class UnityVideoFrameRenderer

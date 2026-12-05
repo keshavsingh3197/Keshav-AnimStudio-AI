@@ -41,10 +41,10 @@ public sealed class MultiEngine3DTests
         var builtInsideRepo = Path.GetFullPath(AppContext.BaseDirectory)
             .StartsWith(repoRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
         var godotOverride = builtInsideRepo ? null : Path.Combine(repoRoot, "engines", "godot-3d-studio");
-        var unityOverride = builtInsideRepo ? null : Path.Combine(repoRoot, "engines", "unity-3d-studio");
+        var unityOverride = builtInsideRepo ? null : Path.Combine(repoRoot, "engines", External3DEngineLocator.UnityEngineFolder);
 
         var godotDir = External3DEngineLocator.ResolveEngineDirectory("godot-3d-studio", "AnimStudioGodot3D.csproj", godotOverride);
-        var unityDir = External3DEngineLocator.ResolveEngineDirectory("unity-3d-studio", Path.Combine("Assets", "Scripts", "BatchRenderer.cs"), unityOverride);
+        var unityDir = External3DEngineLocator.ResolveEngineDirectory(External3DEngineLocator.UnityEngineFolder, Path.Combine("Assets", "Scripts", "BatchRenderer.cs"), unityOverride);
 
         Assert.NotNull(godotDir);
         Assert.NotNull(unityDir);

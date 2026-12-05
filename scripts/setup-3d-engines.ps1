@@ -56,7 +56,7 @@ $unityExe = $unityPaths | ForEach-Object { Get-Item $_ -ErrorAction SilentlyCont
     Select-Object -First 1 -ExpandProperty FullName
 if ($unityExe) {
     Write-Host "[OK] Unity Editor found: $unityExe" -ForegroundColor Green
-    Write-Host "     Unity project path: $(Join-Path $repoRoot 'engines\unity-3d-studio')" -ForegroundColor Gray
+    Write-Host "     Unity project path: $(Join-Path $repoRoot 'engines\experimental\unity-3d-studio')" -ForegroundColor Gray
 } else {
     Write-Host "[INFO] Unity Editor not installed. Run: .\scripts\setup-3d-engines.ps1 -InstallUnityHub (or install Unity 2022/6000 via Hub)" -ForegroundColor Yellow
 }

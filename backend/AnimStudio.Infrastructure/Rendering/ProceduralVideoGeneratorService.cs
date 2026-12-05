@@ -680,7 +680,7 @@ public sealed class ProceduralVideoGeneratorService(
     private static string MissingEngineMessage(ProceduralRenderEngine engine) => engine switch
     {
         ProceduralRenderEngine.Godot3D => "Godot 4 .NET (Mono) or engines/godot-3d-studio was not found on this machine. Run winget install GodotEngine.GodotEngine.Mono or check Render:GodotPath.",
-        ProceduralRenderEngine.Unity3D => "Unity Editor or engines/unity-3d-studio was not found on this machine. Install Unity Hub + Editor (with an active license) or set Render:UnityPath.",
+        ProceduralRenderEngine.Unity3D => "Unity Editor or engines/experimental/unity-3d-studio was not found on this machine. Install Unity Hub + Editor (with an active license) or set Render:UnityPath.",
         _ => "WebGL 3D engine requires Node.js and Microsoft Edge or Chrome installed on this machine."
     };
 
