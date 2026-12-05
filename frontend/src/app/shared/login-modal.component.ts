@@ -914,8 +914,8 @@ export class LoginModalComponent {
       } else {
         this.errorMessage.set(res.error || 'Passkey sign-in failed.');
       }
-    } catch (err: any) {
-      if (err?.name === 'SecurityError') {
+    } catch (err: unknown) {
+      if (typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'SecurityError') {
         this.openPasskeyPopup();
         return;
       }

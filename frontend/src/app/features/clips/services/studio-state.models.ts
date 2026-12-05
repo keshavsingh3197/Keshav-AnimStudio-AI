@@ -1,4 +1,4 @@
-import { ClipFit, EditFormat, EraseRegion, ExportQuality, TimelineItemTextStyle } from '../../../core/models/api.models';
+import { ClipFit, EditFormat, EraseRegion, ExportQuality } from '../../../core/models/api.models';
 import { AudioOverlapRule, AudioOverlapSource } from '../models/clip-studio.models';
 import { CelebrationKind } from './celebration';
 import { CinematicImage } from './cinematic-image';

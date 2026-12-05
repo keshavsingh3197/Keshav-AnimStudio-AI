@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -244,7 +244,7 @@ const MAX_TITLE_IN_NAME = 80;
     .ui-msg { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
   `],
 })
-export class UrlImportDialogComponent {
+export class UrlImportDialogComponent implements OnInit {
   private readonly media = inject(MediaToolsService);
   private readonly activity = inject(ActivityService);
   private readonly api = inject(ApiService);

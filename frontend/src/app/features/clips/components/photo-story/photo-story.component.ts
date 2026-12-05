@@ -1,5 +1,6 @@
 import { Component, ElementRef, HostListener, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { omitKeys } from '../../../../shared/omit-keys';
 import { DecimalPipe } from '@angular/common';
 import { ClipFit, ExportQuality, ImageCameraMotion, TRANSITIONS } from '../../../../core/models/api.models';
 import { PhotoStorySlide, StudioStateService, photoStoryCelebrationId } from '../../services/studio-state.service';
@@ -930,7 +931,7 @@ export class PhotoStoryComponent implements OnDestroy {
   /** Puts each slide's move and look on the same picture in the edit, so the monitor plays it. */
   applyToTimeline(): void {
     this.stop();
-    const applied = this.state.applyShotsToTimeline(this.slides().map(({ id: _id, ...s }) => s));
+    const applied = this.state.applyShotsToTimeline(this.slides().map((s) => omitKeys(s, 'id')));
     this.state.status.notify([applied > 0
       ? `Applied camera and look to ${applied} picture(s) in your edit - play it in the editor to see them.`
       : 'None of these pictures are in your edit yet. Add them to the timeline first.']);
@@ -943,7 +944,7 @@ export class PhotoStoryComponent implements OnDestroy {
     const f = this.format();
     this.stop();
     this.state.buildPhotoStory(
-      this.slides().map(({ id: _id, ...s }) => s),
+      this.slides().map((s) => omitKeys(s, 'id')),
       {
         name: this.name(),
         width: f.width,

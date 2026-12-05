@@ -101,7 +101,7 @@ export class ClipStudioComponent implements OnDestroy {
     effect(() => {
       // Sync frame preview when split point changes
       const prompt = this.state.splitPrompt();
-      const sec = this.state.splitPromptSeconds();
+      this.state.splitPromptSeconds();
       if (prompt) {
         setTimeout(() => this.updateSplitVideoFrames(), 30);
       }

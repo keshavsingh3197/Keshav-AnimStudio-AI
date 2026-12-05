@@ -4,7 +4,7 @@ import { Observable, catchError, concatMap, finalize, forkJoin, from, map, merge
 import {
   AutoShortsPreview, AutoShortsResult,
   AutoShortsBody, Clip, ClipAudioBody, ClipFit, ClipOrder, ClipSlotBody, ClipStudio, ExportQuality, ImageCameraMotion, ImageLook, RenderJob, ExportTimelineFormat,
-  SHORTS_MAX_SECONDS, TRANSITIONS, WatermarkBody, WatermarkKind, WatermarkPosition,
+  SHORTS_MAX_SECONDS, TRANSITIONS, OverlayMotion, WatermarkBody, WatermarkKind, WatermarkPosition,
   aspectRatioLabel, isTerminal, videoFormat, OutroBody,
   TimelineItem, TimelineItemType, TrackControlState, TimelineItemTransform, TimelineItemTextStyle,
   EraseRegion, EraseSource, EraseStyle, MAX_ERASE_REGIONS, MIN_ERASE_SIZE,
@@ -52,6 +52,7 @@ import {
   MAX_BORDER_WIDTH, MAX_MOTION_SECONDS, measureMediaAspect, mediaMotion, shapeRadius, textMotion, textReveal,
 } from './frame-media';
 import { ApplyTimelineStyleOptions, STUDIO_STYLE_PRESETS } from './studio-style-presets';
+import { omitKeys } from '../../../shared/omit-keys';
 import {
   FrameMediaCandidate, MediaUsagePlace, MonitorEraseRegion, MonitorFrameMedia, MonitorShot, MonitorTextBlock, MonitorTextCard,
   PhotoStoryOptions, PhotoStorySlide, ResolvedOverlap, ShotTarget, photoStoryCelebrationId,
@@ -105,6 +106,15 @@ function chunkIntoWordPops(line: string): string[] {
   }
   return chunks.slice(0, 12);
 }
+
+/** The tabs the inspector shows. */
+type InspectorTab = 'clip' | 'color' | 'audio' | 'text' | 'layout' | 'effects' | 'transitions';
+
+/** What a saved draft holds; older drafts may also carry the two legacy audio fields. */
+type DraftData = Partial<ReturnType<StudioStateService['buildDraftData']>> & {
+  v1AudioMode?: string;
+  videoDuckLevel?: number;
+};
 
 @Injectable()
 export class StudioStateService implements OnDestroy {
@@ -854,7 +864,7 @@ export class StudioStateService implements OnDestroy {
   readonly selectedTimelineClipIndex = signal<number | null>(null);
   readonly selectedTimelineItemId = signal<string | null>(null);
   readonly selectedTimelineItemIds = signal<Set<string>>(new Set<string>());
-  readonly activeInspectorTab = signal<'clip' | 'color' | 'audio' | 'text' | 'layout' | 'effects' | 'transitions'>('clip');
+  readonly activeInspectorTab = signal<InspectorTab>('clip');
   readonly targetScope = signal<'auto' | 'selected' | 'all' | 'current' | 'under_music' | 'under_selected_music'>('selected');
   readonly scopeDropdownOpen = signal<boolean>(false);
   readonly toolDropdownOpen = signal<boolean>(false);
@@ -3604,7 +3614,7 @@ export class StudioStateService implements OnDestroy {
       this.confirmingDelete.set(false);
       this.selectedLibraryIds.set(new Set());
       this.store.refreshAssets();
-      this.reload(false);
+      this.reload();
     });
   }
 
@@ -4254,7 +4264,7 @@ export class StudioStateService implements OnDestroy {
   }
 
   setInspectorTab(tab: 'clip' | 'effects' | 'audio' | 'export' | 'color' | 'text' | 'layout' | 'transitions'): void {
-    this.activeInspectorTab.set(tab as any);
+    this.activeInspectorTab.set(tab as InspectorTab);
     this.toolDropdownOpen.set(false);
   }
 
@@ -4385,12 +4395,12 @@ export class StudioStateService implements OnDestroy {
   }>(() => {
     const selItem = this.selectedTimelineItem();
     if (selItem && (selItem.type === 'image' || selItem.trackId === 'IMG1' || selItem.trackId === 'IMG')) {
-      const t = selItem.transform ?? { scale: 1, x: 0, y: 0, opacity: 1, transitionIn: 'fade', transitionInDuration: 0.5, transitionOut: 'fade', transitionOutDuration: 0.5 };
+      const t: TimelineItemTransform = selItem.transform ?? { scale: 1, x: 0, y: 0, opacity: 1, transitionIn: 'fade', transitionInDuration: 0.5, transitionOut: 'fade', transitionOutDuration: 0.5 };
       return {
         scale: t.scale ?? 1,
         x: t.x ?? 0,
         y: t.y ?? 0,
-        rotation: (t as any).rotation ?? 0,
+        rotation: t.rotation ?? 0,
         cropLeft: t.cropLeft ?? 0,
         cropRight: t.cropRight ?? 0,
         cropTop: t.cropTop ?? 0,
@@ -4474,7 +4484,7 @@ export class StudioStateService implements OnDestroy {
     this._setScopeTransformField({ rotation: 0 });
   }
 
-  setScopeTransformTransitionIn(trans: any): void {
+  setScopeTransformTransitionIn(trans: OverlayMotion): void {
     this._setScopeTransformField({ transitionIn: trans });
   }
 
@@ -4482,7 +4492,7 @@ export class StudioStateService implements OnDestroy {
     this._setScopeTransformField({ transitionInDuration: dur });
   }
 
-  setScopeTransformTransitionOut(trans: any): void {
+  setScopeTransformTransitionOut(trans: OverlayMotion): void {
     this._setScopeTransformField({ transitionOut: trans });
   }
 
@@ -6833,7 +6843,7 @@ export class StudioStateService implements OnDestroy {
     }
 
     const detected = this.getClipType(row.clip);
-    let assetType: TimelineItemType = detected === 'image' ? 'image' : (detected === 'audio' ? 'audio' : 'video');
+    const assetType: TimelineItemType = detected === 'image' ? 'image' : (detected === 'audio' ? 'audio' : 'video');
     const assetName = row.clip.name;
     const defaultDuration = assetType === 'image' ? this.imageDurationSeconds() : (row.clip.durationSeconds ?? 5.0);
 
@@ -7928,7 +7938,7 @@ export class StudioStateService implements OnDestroy {
             { detail: formatBytes(file.size), reportsProgress: true },
           ).pipe(
             map(() => ({ ok: true })),
-            catchError((err: unknown) => {
+            catchError(() => {
               this.status.error.set(`Failed to upload ${file.name}`);
               return of({ ok: false });
             }),
@@ -8208,7 +8218,7 @@ export class StudioStateService implements OnDestroy {
   readonly canRedo = signal<boolean>(false);
 
   private historySnapshot(): string {
-    const { savedAt: _savedAt, ...doc } = this.buildDraftData();
+    const doc = omitKeys(this.buildDraftData(), 'savedAt');
     return JSON.stringify(doc);
   }
 
@@ -8453,7 +8463,7 @@ export class StudioStateService implements OnDestroy {
     }, 2500);
   }
 
-  buildDraftData(): any {
+  buildDraftData() {
     return {
       rows: this.rows(),
       timelineItems: this.timelineItems(),
@@ -8495,9 +8505,9 @@ export class StudioStateService implements OnDestroy {
     };
   }
 
-  applyDraft(draft: any): void {
+  applyDraft(draft: DraftData): void {
     this.resetSlotTracking();
-    let draftItems: TimelineItem[] = Array.isArray(draft.timelineItems) ? [...draft.timelineItems] : [];
+    const draftItems: TimelineItem[] = Array.isArray(draft.timelineItems) ? [...draft.timelineItems] : [];
 
     if (draft.rows && Array.isArray(draft.rows)) {
       // Strictly keep ONLY video clips in rows (V1) sequence
@@ -9413,7 +9423,7 @@ export class StudioStateService implements OnDestroy {
     return `Laid out from the scenes: ${parts.join(', ')}.${missing}`;
   }
 
-  reload(firstLoad = false, then?: () => void): void {
+  reload(then?: () => void): void {
     this.loadStudio();
     if (then) then();
   }
@@ -9739,8 +9749,8 @@ export class StudioStateService implements OnDestroy {
     return merged;
   }
 
-  private pollHandle: any = null;
-  private exportTimerHandle: any = null;
+  private pollHandle: ReturnType<typeof setInterval> | null = null;
+  private exportTimerHandle: ReturnType<typeof setInterval> | null = null;
   private currentStageTracked: string = 'Preparing';
 
   private startExportTimer(): void {
@@ -10014,7 +10024,7 @@ export class StudioStateService implements OnDestroy {
         timelineItems: this.timelineItemsPayload(),
         clipAudio: this.clipAudioPayload(),
         musicDuckWindows: this.musicDuckWindowsPayload(),
-        watermark: this.exportIncludeWatermark() ? wm : { ...wm, kind: "None" as any },
+        watermark: this.exportIncludeWatermark() ? wm : { ...wm, kind: 'None' as const },
         includeOutro: this.exportIncludeOutro(),
         outroHoldSeconds: this.outroHoldSeconds(),
         youTubeLoudness: this.exportYouTubeLoudness(),
@@ -10099,7 +10109,7 @@ export class StudioStateService implements OnDestroy {
         timelineItems: this.timelineItemsPayload(),
         clipAudio: this.clipAudioPayload(),
         musicDuckWindows: this.musicDuckWindowsPayload(),
-        watermark: this.exportIncludeWatermark() ? wm : { ...wm, kind: "None" as any },
+        watermark: this.exportIncludeWatermark() ? wm : { ...wm, kind: 'None' as const },
         includeOutro: this.exportIncludeOutro(),
         outroHoldSeconds: this.outroHoldSeconds(),
         youTubeLoudness: this.exportYouTubeLoudness(),

@@ -198,8 +198,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint
+        run: npm run lint
+
       - name: Unit tests
         run: npx ng test --watch=false
+
+      # Standalone checks that compile a few modules with the TypeScript API and assert on them;
+      # they live outside ng test, so run them here or they can break unnoticed.
+      - name: Script tests
+        run: |
+          npm run test:transitions
+          npm run test:comedy-story
+          npm run test:scene-batch
 
       # ng build directly, not npm run build: the prebuild step downloads the Camera Studio
       # models, which a type-and-template check does not need.

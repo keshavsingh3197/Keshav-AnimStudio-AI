@@ -24,8 +24,6 @@ export const MAX_IMPORT_CHARS = 6_000_000;
 
 const MAX_TITLE = 100;
 const MAX_DESCRIPTION_BYTES = 5000;
-/** YouTube's own limit for the comma-joined tags; drafts aim at TAGS_BUDGET below it. */
-const MAX_TAGS_CHARS = 500;
 const MAX_TAG = 60;
 const MAX_PLAYLISTS = 10;
 

@@ -28,6 +28,51 @@ const DEFAULT_ANONYMOUS_POLICY: AnonymousAccessPolicy = {
   allowCloudSave: false,
 };
 
+/**
+ * The IdP's sign-in and session payloads are loosely shaped: camelCase or PascalCase, bare or
+ * wrapped in `data`, with the tokens at the top or under `tokens` / `session`. Every field is
+ * therefore optional and read defensively.
+ */
+interface IdpUser {
+  id?: string;
+  Id?: string;
+  userId?: string;
+  UserId?: string;
+  email?: string;
+  Email?: string;
+  displayName?: string;
+  DisplayName?: string;
+  username?: string;
+  Username?: string;
+  name?: string;
+  isAdmin?: boolean;
+  roles?: string[];
+  Roles?: string[];
+}
+
+interface IdpSession {
+  accessToken?: string;
+  AccessToken?: string;
+  user?: IdpUser;
+  User?: IdpUser;
+}
+
+interface IdpPayload extends IdpSession {
+  tokens?: IdpSession;
+  session?: IdpSession;
+  Session?: IdpSession;
+  twoFactorRequired?: boolean;
+  twoFactorToken?: string;
+  requiresSessionConfirmation?: boolean;
+  sessionConfirmationTicket?: string;
+  error?: string;
+  message?: string;
+}
+
+interface IdpEnvelope extends IdpPayload {
+  data?: IdpPayload;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -59,7 +104,7 @@ export class AuthService {
   });
 
   private refreshInProgress$: Observable<{ accessToken: string }> | null = null;
-  private refreshTimer: any = null;
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     this.scheduleAutoRefresh(this.accessToken());
@@ -182,7 +227,7 @@ export class AuthService {
   private listenForExternalSessionCompletion(): void {
     if (typeof window === 'undefined') return;
 
-    let debounceTimer: any = null;
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const handleRecheck = () => {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
@@ -332,7 +377,7 @@ export class AuthService {
             localStorage.removeItem(USER_KEY);
           }
         }),
-        catchError((err) => {
+        catchError(() => {
           const fallbackSession: StudioSession = {
             isAuthenticated: false,
             userId: this.guestId(),
@@ -358,7 +403,7 @@ export class AuthService {
     }
 
     return this.http
-      .post<any>(`${this.base}/api/auth/login`, credentials, {
+      .post<IdpEnvelope>(`${this.base}/api/auth/login`, credentials, {
         withCredentials: true,
         headers: { 'X-Guest-Id': this.guestId() },
       })
@@ -422,7 +467,7 @@ export class AuthService {
 
   verifyTwoFactor(credentials: TwoFactorVerifyCredentials): Observable<LoginResult> {
     return this.http
-      .post<any>(`${this.base}/api/auth/2fa/verify`, credentials, {
+      .post<IdpEnvelope>(`${this.base}/api/auth/2fa/verify`, credentials, {
         withCredentials: true,
         headers: { 'X-Guest-Id': this.guestId() },
       })
@@ -469,7 +514,7 @@ export class AuthService {
 
   confirmSession(ticket: string): Observable<LoginResult> {
     return this.http
-      .post<any>(`${this.base}/api/auth/session/confirm`, {
+      .post<IdpEnvelope>(`${this.base}/api/auth/session/confirm`, {
         sessionConfirmationTicket: ticket,
         revokeAllOthers: true,
       }, {
@@ -495,7 +540,7 @@ export class AuthService {
       );
   }
 
-  private extractSessionUser(data: any): { token: string; user: StudioUser } | null {
+  private extractSessionUser(data: IdpPayload): { token: string; user: StudioUser } | null {
     if (!data) return null;
 
     const token =
@@ -533,8 +578,8 @@ export class AuthService {
     return { token, user: studioUser };
   }
 
-  passkeyLoginBegin(): Observable<{ handle: string; options: any }> {
-    return this.http.post<{ handle: string; options: any }>(
+  passkeyLoginBegin(): Observable<{ handle: string; options: unknown }> {
+    return this.http.post<{ handle: string; options: unknown }>(
       `${this.base}/api/auth/passkeys/login/begin`,
       {},
       { withCredentials: true }
@@ -543,7 +588,7 @@ export class AuthService {
 
   passkeyLoginComplete(handle: string, response: unknown): Observable<LoginResult> {
     return this.http
-      .post<any>(
+      .post<IdpEnvelope>(
         `${this.base}/api/auth/passkeys/login/complete`,
         { handle, response },
         { withCredentials: true }
@@ -604,7 +649,7 @@ export class AuthService {
     }
 
     const request$ = this.http
-      .post<any>(
+      .post<IdpEnvelope>(
         `${this.base}/api/auth/session`,
         {},
         {
@@ -629,7 +674,7 @@ export class AuthService {
             if (userInfo) {
               const roles: string[] = Array.isArray(userInfo.roles) ? userInfo.roles : [];
               const studioUser: StudioUser = {
-                userId: userInfo.id || userInfo.userId,
+                userId: (userInfo.id || userInfo.userId) as string,
                 email: userInfo.email,
                 displayName: userInfo.displayName || userInfo.username || userInfo.email,
                 isAuthenticated: true,

@@ -91,6 +91,9 @@ function readValue(event: Event): string {
  * the baseline too, so they never read as unsaved changes.
  * </p>
  */
+/** Any one of the page's three draft stores. */
+type AnyDraftStore = DraftStore<WatermarkDraft> | DraftStore<OutroDraft> | DraftStore<ChunkDraft>;
+
 @Component({
   selector: 'app-admin-branding',
   imports: [
@@ -193,7 +196,7 @@ export class AdminBrandingComponent {
   readonly chunk = new DraftStore<ChunkDraft>(() => ({ chunkSeconds: 10, imageSeconds: 5 }), CHUNK_FIELDS);
 
   private readonly visibleStores = computed(() => {
-    const stores: DraftStore<any>[] = [];
+    const stores: AnyDraftStore[] = [];
     if (this.shows('watermark')) stores.push(this.wm);
     if (this.shows('outro')) stores.push(this.outro);
     if (this.shows('chunking')) stores.push(this.chunk);
@@ -201,7 +204,7 @@ export class AdminBrandingComponent {
   });
 
   /** Undo and redo act on the page's own form. */
-  readonly activeStore = computed<DraftStore<any>>(() =>
+  readonly activeStore = computed<AnyDraftStore>(() =>
     this.section() === 'outro' ? this.outro : this.section() === 'chunking' ? this.chunk : this.wm);
 
   readonly hasUnsaved = computed(() => this.visibleStores().some((s) => s.dirty()));

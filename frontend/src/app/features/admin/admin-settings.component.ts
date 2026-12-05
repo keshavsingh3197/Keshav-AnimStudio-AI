@@ -166,7 +166,8 @@ export class AdminSettingsComponent {
     this.clearNote(s.key);
     this.drafts.update((d) => {
       if (value === (s.effectiveValue ?? '')) {
-        const { [s.key]: _, ...rest } = d;
+        const rest = { ...d };
+        delete rest[s.key];
         return rest;
       }
       return { ...d, [s.key]: value };
@@ -174,7 +175,11 @@ export class AdminSettingsComponent {
   }
 
   revert(s: WebSetting): void {
-    this.drafts.update(({ [s.key]: _, ...rest }) => rest);
+    this.drafts.update((d) => {
+      const rest = { ...d };
+      delete rest[s.key];
+      return rest;
+    });
     this.clearNote(s.key);
   }
 
@@ -388,7 +393,8 @@ export class AdminSettingsComponent {
   private clearNote(key: string, only?: Note): void {
     this.notes.update((all) => {
       if (!all[key] || (only && all[key] !== only)) return all;
-      const { [key]: _, ...rest } = all;
+      const rest = { ...all };
+      delete rest[key];
       return rest;
     });
   }
