@@ -17,4 +17,8 @@ flash, fire crackle, flood water, wind. On a dialogue line, `sfx:thunder` flashe
 `sfx:explosion` and `sfx:impact` shake the frame with a boom or a thud, and a strike (`punching`, `kicking`) on a
 `crashPunch` shot shakes on each hit. Sound effects need ambient audio switched on.
 
+**Header.** A `[HEADER]: text` line sets the small badge at the top of the video (`[HEADER]: none` hides it). Without
+one, the badge appears only when the video names its genre (event type), so a story no longer wears a badge like
+"AAJ KA ITIHAAS • ON THIS DAY" just because its theme came from the history palette.
+
 Use your own music (Suno tracks or the Shorts background music), not film songs.

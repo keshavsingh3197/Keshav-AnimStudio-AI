@@ -613,6 +613,8 @@ public static partial class DialogueScriptParser
                     cast.Add(member);
                 continue;
             }
+            // The header badge is read by the renderer from the script itself; it is never spoken.
+            if (speakerMatch.Success && SceneDirectives.IsHeaderTag(speakerMatch.Groups[1].Value)) continue;
             if (speakerMatch.Success && SceneDirectives.IsMemeTag(speakerMatch.Groups[1].Value))
             {
                 if (SceneDirectives.ParseMeme(speakerMatch.Groups[2].Value) is { } meme && memes.Count < MaxMemeCues)
