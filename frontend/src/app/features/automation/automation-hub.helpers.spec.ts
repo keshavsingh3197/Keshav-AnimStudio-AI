@@ -1,8 +1,8 @@
 import { AutomationPost, AutomationYouTubeRemoval } from '../../core/services/automation.service';
 import {
   characterName, checkPictureFile, formatDisplay, fromLocalDateTimeInput, isAwaitingReview, isAwaitingScript, isFutureUtc,
-  isSingleStoragePicker, maxSecondsFor, pct, postReadiness, privacyDisplay, readErr, removalActionLabel, reviewTarget,
-  toLocalDateTimeInput, youtubeCommunityUrl, youtubeTagsLength,
+  isSingleStoragePicker, maxSecondsFor, pct, postReadiness, privacyDisplay, readErr, removalActionLabel, replacePostInList,
+  reviewTarget, toLocalDateTimeInput, youtubeCommunityUrl, youtubeTagsLength,
 } from './automation-hub.helpers';
 import { FULL_VIDEO_MAX_SECONDS, REVIEW_SUMMARY_PREFIX, SHORT_MAX_SECONDS } from './automation-hub.options';
 
@@ -192,5 +192,21 @@ describe('postReadiness', () => {
   it('counts an attached handoff as a video', () => {
     const r = postReadiness(post({ ...ready, attachedRenderJobId: undefined, attachedHandoffId: 'h1' }), 'x', true);
     expect(r.items.find((i) => i.label === 'Video')?.ok).toBe(true);
+  });
+});
+
+describe('replacePostInList', () => {
+  it('returns null when no all-dates snapshot is loaded', () => {
+    expect(replacePostInList(null, post({ id: 'p1', title: 'Updated' }))).toBeNull();
+  });
+
+  it('replaces the matching post without mutating unrelated items', () => {
+    const a = post({ id: 'a', title: 'Old A' });
+    const b = post({ id: 'b', title: 'Keep B' });
+    const next = replacePostInList([a, b], post({ id: 'a', title: 'New A', status: 'VideoReadyForReview' }));
+    expect(next?.map((x) => `${x.id}:${x.title}:${x.status ?? ''}`)).toEqual([
+      'a:New A:VideoReadyForReview',
+      'b:Keep B:',
+    ]);
   });
 });
