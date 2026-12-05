@@ -1,8 +1,9 @@
-import { Component, Input, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Input, OnDestroy, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import {
@@ -56,7 +57,14 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   private readonly api = inject(EffectsService);
   private readonly media = inject(MediaToolsService);
   private readonly status = inject(StatusService);
-  readonly reactionsPage = inject(ActivatedRoute).snapshot.data['reactions'] === true;
+  /**
+   * Showing reactions (memes): /effects?show=reactions, which the old /memes address redirects to. It follows the
+   * address, because a link to reactions from the effects page reuses this page instead of opening a new one.
+   */
+  readonly reactionsPage = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((q) => q.get('show') === 'reactions')),
+    { initialValue: false },
+  );
 
   readonly categories = EFFECT_CATEGORIES;
   readonly accept = EFFECT_ACCEPT;
@@ -67,7 +75,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
 
-  readonly category = signal<EffectCategory | 'all'>(this.reactionsPage ? 'Reaction' : 'all');
+  readonly category = signal<EffectCategory | 'all'>(this.reactionsPage() ? 'Reaction' : 'all');
   readonly kind = signal<EffectKind | ''>('');
   readonly query = signal('');
   readonly favoritesOnly = signal(false);
@@ -84,7 +92,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   });
 
   /** Category for the next upload; empty lets the server file it by type. */
-  readonly uploadCategory = signal<EffectCategory | ''>(this.reactionsPage ? 'Reaction' : '');
+  readonly uploadCategory = signal<EffectCategory | ''>(this.reactionsPage() ? 'Reaction' : '');
   readonly uploadGreen = signal(false);
   readonly uploading = signal(false);
   readonly uploadDone = signal(0);
@@ -96,8 +104,18 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   readonly videoPresets = STUDIO_VIDEO_PRESETS;
 
   readonly generatorTab = signal<'graphics' | 'reactions' | 'audioVideo'>(
-    this.reactionsPage ? 'reactions' : 'graphics',
+    this.reactionsPage() ? 'reactions' : 'graphics',
   );
+
+  /** Switching between all effects and reactions in the address sets the filter, upload category and maker tab. */
+  private readonly followAddress = effect(() => {
+    const reactions = this.reactionsPage();
+    untracked(() => {
+      this.category.set(reactions ? 'Reaction' : 'all');
+      this.uploadCategory.set(reactions ? 'Reaction' : '');
+      this.generatorTab.set(reactions ? 'reactions' : 'graphics');
+    });
+  });
   readonly studioTemplate = signal<StudioGraphicTemplateId>('subscribe-pill');
   readonly studioTheme = signal<StudioThemeId>('royal-gold');
   readonly studioAspect = signal<'16:9' | '9:16'>('16:9');
