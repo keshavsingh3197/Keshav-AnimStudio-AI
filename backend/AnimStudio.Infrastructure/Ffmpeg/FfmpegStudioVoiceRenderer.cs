@@ -83,29 +83,21 @@ public sealed class FfmpegStudioVoiceRenderer(
             arguments.AddRange(["-filter_complex", built.FilterComplex]);
         }
 
+        // Two passes: the new voice track on its own, then that track joined to the untouched
+        // picture by stream copy. In one pass, ffmpeg 8 stalls for good when it copies the
+        // picture while the voice graph also reads a second file (an AI part).
+        const string track = "voice.mka";
+        arguments.AddRange(["-map", "[out]"]);
+        arguments.AddRange(webm ? ["-c:a", "libopus", "-b:a", "160k"] : ["-c:a", "aac", "-b:a", "192k"]);
+        arguments.AddRange(["-f", "matroska", track]);
+        var result = await RunStepAsync(workspace, arguments, track, ct).ConfigureAwait(false);
+
         // "0:v?" keeps the picture when there is one: a dub recorded with the microphone only has none.
-        arguments.AddRange(["-map", "0:v?", "-map", "[out]", "-c:v", "copy"]);
-        arguments.AddRange(webm
-            ? ["-c:a", "libopus", "-b:a", "160k", "-f", "webm"]
-            : ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-f", "mp4"]);
-        arguments.Add(output);
-
-        var result = await runner.RunAsync(new FfmpegInvocation
-        {
-            Tool = FfmpegTool.Ffmpeg,
-            WorkingDirectory = workspace.RootPath,
-            Arguments = arguments,
-            Timeout = Timeout
-        }, progress: null, ct).ConfigureAwait(false);
-
+        List<string> join = ["-hide_banner", "-nostdin", "-y", "-i", input, "-i", track, "-map", "0:v?", "-map", "1:a", "-c", "copy"];
+        join.AddRange(webm ? ["-f", "webm"] : ["-movflags", "+faststart", "-f", "mp4"]);
+        join.Add(output);
+        var joined = await RunStepAsync(workspace, join, output, ct).ConfigureAwait(false);
         var produced = workspace.Resolve(output);
-        if (result.ExitCode != 0 || !File.Exists(produced) || new FileInfo(produced).Length == 0)
-        {
-            workspace.MarkFailed($"ffmpeg exited {result.ExitCode}");
-            logger.LogWarning("Studio voice render failed (exit {ExitCode}): {Stderr}",
-                result.ExitCode, LogSanitizer.Sanitize(result.StderrTail, 1000));
-            throw new StudioVoiceException("The studio voice couldn't be made from that recording.");
-        }
 
         // Moved out of the workspace (which is deleted on dispose) into a file that deletes
         // itself once the response has been sent.
@@ -115,8 +107,31 @@ public sealed class FfmpegStudioVoiceRenderer(
             81920, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
 
         logger.LogInformation("Studio voice rendered: {Segments} part(s), {Bytes} bytes in {Elapsed}.",
-            segments.Count, stream.Length, result.Elapsed);
+            segments.Count, stream.Length, result.Elapsed + joined.Elapsed);
         return new StudioVoiceOutput(stream, webm ? "video/webm" : "video/mp4");
+    }
+
+    /// <summary>Runs one step of the render; a failure, or no output file, fails the whole render.</summary>
+    private async Task<FfmpegResult> RunStepAsync(
+        IRenderWorkspace workspace, IReadOnlyList<string> arguments, string expected, CancellationToken ct)
+    {
+        var result = await runner.RunAsync(new FfmpegInvocation
+        {
+            Tool = FfmpegTool.Ffmpeg,
+            WorkingDirectory = workspace.RootPath,
+            Arguments = arguments,
+            Timeout = Timeout
+        }, progress: null, ct).ConfigureAwait(false);
+
+        var produced = workspace.Resolve(expected);
+        if (result.ExitCode != 0 || !File.Exists(produced) || new FileInfo(produced).Length == 0)
+        {
+            workspace.MarkFailed($"ffmpeg exited {result.ExitCode}");
+            logger.LogWarning("Studio voice render failed (exit {ExitCode}): {Stderr}",
+                result.ExitCode, LogSanitizer.Sanitize(result.StderrTail, 1000));
+            throw new StudioVoiceException("The studio voice couldn't be made from that recording.");
+        }
+        return result;
     }
 
     public bool CanReVoice => _ffmpeg is { IsAvailable: true } && converter.IsAvailable;

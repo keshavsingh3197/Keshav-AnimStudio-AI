@@ -78,8 +78,12 @@ internal static class CinematicImageFilters
 
         if (settings.Motion == ImageMotion.GentleRotate)
         {
+            // rotate counts frames as "n"; zoompan's "on" means nothing to it, and ffmpeg refuses the
+            // whole graph. Both count from 0 one frame at a time here, so the sway keeps pace with the zoom.
+            var rotateProgress = FilterExpr.Progress(Math.Max(frames, 1), settings.Easing, frameVariable: "n");
             filter += $",scale=trunc(iw*1.12/2)*2:trunc(ih*1.12/2)*2:flags=bilinear,"
-                    + $"rotate=0.036*sin(2*PI*({p})):ow={canvas.Width}:oh={canvas.Height}:fillcolor=black";
+                    + $"rotate={FilterExpr.Quote($"0.036*sin(2*PI*({rotateProgress}))")}"
+                    + $":ow={canvas.Width}:oh={canvas.Height}:fillcolor=black";
         }
 
         return filter;
