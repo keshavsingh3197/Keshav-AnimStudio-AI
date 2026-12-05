@@ -2,6 +2,7 @@ using System.Globalization;
 using AnimStudio.Api.Common;
 using AnimStudio.Api.Contracts;
 using AnimStudio.Application.Abstractions.Ai;
+using AnimStudio.Application.Abstractions.Persistence;
 using AnimStudio.Application.Abstractions.Rendering;
 using AnimStudio.Application.Ai;
 using AnimStudio.Application.Rendering;
@@ -26,6 +27,7 @@ public sealed class AnimateController(
     IPromptLibrary prompts,
     IStudioAccessEvaluator access,
     ICurrentUser currentUser,
+    IAiSettingsRepository aiSettings,
     ILogger<AnimateController> logger) : ControllerBase
 {
     /// <summary>The picture plus the form fields.</summary>
@@ -35,7 +37,7 @@ public sealed class AnimateController(
     private static readonly SemaphoreSlim RenderSlots = new(2, 2);
 
     [HttpGet("capabilities")]
-    public ActionResult<ApiResponse<AnimateCapabilitiesResponse>> Capabilities() =>
+    public async Task<ActionResult<ApiResponse<AnimateCapabilitiesResponse>>> Capabilities(CancellationToken ct) =>
         Ok(ApiResponse<AnimateCapabilitiesResponse>.Ok(new AnimateCapabilitiesResponse(
             capabilities.IsAvailable && capabilities.Supports(RenderFeature.KenBurns),
             capabilities.UnavailableReason,
@@ -48,11 +50,18 @@ public sealed class AnimateController(
             ProceduralVideoPlanner.Presets,
             ProceduralVideoRequest.MinSeconds,
             ProceduralVideoRequest.MaxSeconds,
-            engineCapabilities.DescribeEngines())));
+            await EnginesWithDefaultAsync(ct))));
 
+    /// <summary>Every engine, whether it is ready here, and which one new "make a video" boxes open on.</summary>
     [HttpGet("engines")]
-    public ActionResult<ApiResponse<IReadOnlyList<EngineCapabilityInfo>>> Engines() =>
-        Ok(ApiResponse<IReadOnlyList<EngineCapabilityInfo>>.Ok(engineCapabilities.DescribeEngines()));
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<EngineCapabilityInfo>>>> Engines(CancellationToken ct) =>
+        Ok(ApiResponse<IReadOnlyList<EngineCapabilityInfo>>.Ok(await EnginesWithDefaultAsync(ct)));
+
+    private async Task<IReadOnlyList<EngineCapabilityInfo>> EnginesWithDefaultAsync(CancellationToken ct)
+    {
+        var settings = await aiSettings.GetAsync(ct);
+        return DefaultRenderEngine.Mark(engineCapabilities.DescribeEngines(), settings?.DefaultRenderEngine);
+    }
 
     /// <summary>Turns "slowly zoom into her face, warm sunset look" into settings the page shows and can adjust.</summary>
     [HttpPost("plan")]

@@ -286,7 +286,7 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
       <header class="card as-head">
         <div class="as-top-links">
           <a routerLink="/comedy" class="as-pill-link">← 3D Comedy Studio</a>
-          <a routerLink="/memes" class="as-pill-link">🎭 Memes &amp; SFX Library ↗</a>
+          <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" class="as-pill-link">🎭 Memes &amp; SFX Library ↗</a>
           <a routerLink="/automation" class="as-pill-link as-devotional-link">🪷 Devotional / Bhakti Reels (Auto Post Hub) ↗</a>
           <a routerLink="/youtube" class="as-pill-link">📺 YouTube Connect ↗</a>
         </div>

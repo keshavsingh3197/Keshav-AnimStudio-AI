@@ -65,7 +65,8 @@ export class ImportComponent {
   private historyLoadedFor: string | null = null;
 
   constructor() {
-    if (this.route.snapshot.data['mode'] === 'ai') {
+    // /import?mode=ai (the old /prompt address redirects here) opens with the AI helper showing.
+    if (this.route.snapshot.queryParamMap.get('mode') === 'ai') {
       this.showAiHelper.set(true);
     }
 

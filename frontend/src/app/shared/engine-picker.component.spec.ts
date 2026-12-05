@@ -9,7 +9,7 @@ import { EnginePickerComponent } from './engine-picker.component';
 
 const SERVER_ENGINES: EngineCapabilityInfo[] = [
   { engine: 'Auto', id: 'Auto', name: 'Auto', badge: 'Ready', description: 'Picks a ready engine.', isAvailable: true },
-  { engine: 'Godot3D', id: 'Godot3D', name: 'Godot 3D', badge: 'Ready', description: 'Rich 3D.', isAvailable: true, isRecommended: true },
+  { engine: 'Godot3D', id: 'Godot3D', name: 'Godot 3D', badge: 'Ready', description: 'Rich 3D.', isAvailable: true, isRecommended: true, isDefault: true },
   { engine: 'WebGl3D', id: 'WebGl3D', name: 'WebGL 3D', badge: 'Ready', description: 'Quick 3D.', isAvailable: true },
   { engine: 'CpuFast', id: 'CpuFast', name: 'Fast 2D', badge: 'Ready', description: 'Simple.', isAvailable: true },
   {
@@ -23,7 +23,6 @@ describe('EnginePickerComponent', () => {
   let backend: HttpTestingController;
 
   beforeEach(() => {
-    try { localStorage.removeItem('animstudio.renderEngine'); } catch { /* storage blocked */ }
     TestBed.configureTestingModule({
       imports: [EnginePickerComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -52,10 +51,10 @@ describe('EnginePickerComponent', () => {
       .toEqual(['Auto', 'Godot 3D', 'WebGL 3D', 'Fast 2D', 'Unity 3D (experimental)']);
     expect(cards(el)[1].querySelector('.ep-rec')?.textContent).toContain('Recommended');
     expect(cards(el)[4].querySelector('.ep-status')!.textContent!.trim()).toBe('Needs setup');
-    expect(cards(el)[0].getAttribute('aria-checked')).toBe('true');
+    expect(cards(el)[1].getAttribute('aria-checked')).toBe('true');
   });
 
-  it('explains what to install for an engine that is not ready, and remembers the pick', () => {
+  it('explains what to install for an engine that is not ready, and keeps the pick for this video only', () => {
     const fixture = render();
     const el: HTMLElement = fixture.nativeElement;
     cards(el)[4].click();
@@ -64,21 +63,42 @@ describe('EnginePickerComponent', () => {
     expect(fixture.componentInstance.value()).toBe('Unity3D');
     expect(el.querySelector('.ep-setup')!.textContent).toContain('Unity Editor is not installed');
     expect(el.querySelector('.ep-setup code')!.textContent).toBe('winget install Unity.UnityHub');
-    expect(TestBed.inject(RenderEnginesService).rememberedChoice()).toBe('Unity3D');
+    expect(TestBed.inject(RenderEnginesService).defaultEngine()).toBe('Godot3D');
   });
 
-  it('opens a fresh box on the remembered engine, but leaves a saved setting alone', () => {
-    TestBed.inject(RenderEnginesService).remember('Godot3D');
-    const fresh = render();
+  it('opens a fresh box on the default engine, but leaves a saved setting alone', () => {
+    const fresh = render({ value: 'Auto' });
     expect(fresh.componentInstance.value()).toBe('Godot3D');
 
     const editor = TestBed.createComponent(EnginePickerComponent);
-    editor.componentRef.setInput('rememberChoice', false);
+    editor.componentRef.setInput('openOnDefault', false);
     editor.componentRef.setInput('value', null);
     editor.detectChanges();
     expect(editor.componentInstance.value()).toBeNull();
     expect(editor.componentInstance.current()).toBe('Auto');
     expect(editor.nativeElement.querySelector('.ep-card.active strong').textContent.trim()).toBe('Auto');
+  });
+
+  it('keeps a card picked before the engine list arrives', () => {
+    const fixture = TestBed.createComponent(EnginePickerComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.pick('CpuFast');
+    backend.expectOne(ENGINES_URL).flush({ success: true, data: SERVER_ENGINES, errors: [] });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.value()).toBe('CpuFast');
+  });
+
+  it('saves a new default and marks it in the shared list', async () => {
+    render();
+    const svc = TestBed.inject(RenderEnginesService);
+    const saving = svc.setDefault('CpuFast');
+    const req = backend.expectOne(`${environment.apiUrl}/api/system/render-engine`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual({ engine: 'CpuFast' });
+    req.flush({ success: true, data: 'CpuFast', errors: [] });
+    await saving;
+    expect(svc.defaultEngine()).toBe('CpuFast');
+    expect(svc.engines().filter((e) => e.isDefault).map((e) => e.engine)).toEqual(['CpuFast']);
   });
 
   it('only accepts the five engine ids', () => {

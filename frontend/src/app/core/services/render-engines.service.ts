@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/api.models';
@@ -19,7 +20,6 @@ export const FALLBACK_RENDER_ENGINES: readonly EngineCapabilityInfo[] = [
 ];
 
 const ENGINE_IDS: readonly ProceduralRenderEngine[] = ['Auto', 'Godot3D', 'WebGl3D', 'CpuFast', 'Unity3D'];
-const CHOICE_KEY = 'animstudio.renderEngine';
 
 /** True for one of the five engine ids; anything else (an old value, a typo) is not an engine. */
 export function isRenderEngine(value: unknown): value is ProceduralRenderEngine {
@@ -27,8 +27,8 @@ export function isRenderEngine(value: unknown): value is ProceduralRenderEngine 
 }
 
 /**
- * The one list of video engines every screen shows, read once from the server and shared. Also remembers the
- * engine last picked on this browser, so each "make a video" box opens on it.
+ * The one list of video engines every screen shows, read once from the server and shared. The server also says
+ * which engine is the default (set once in Settings → Video engine), and every "make a video" box opens on it.
  */
 @Injectable({ providedIn: 'root' })
 export class RenderEnginesService {
@@ -40,6 +40,10 @@ export class RenderEnginesService {
   readonly engines = computed(() => this.loadedEngines() ?? FALLBACK_RENDER_ENGINES);
   /** True once the server has said which engines are ready. */
   readonly loaded = computed(() => this.loadedEngines() !== null);
+  /** The engine new boxes open on; Auto until the server answers or when it names none. */
+  readonly defaultEngine = computed<ProceduralRenderEngine>(
+    () => this.loadedEngines()?.find((e) => e.isDefault)?.engine ?? 'Auto',
+  );
 
   /** Asks the server once per page load; later calls are free. A failed request may be retried by the next call. */
   load(): void {
@@ -63,23 +67,12 @@ export class RenderEnginesService {
     return this.engines().find((e) => e.engine === engine);
   }
 
-  /** The engine last picked on this browser, or Auto. */
-  rememberedChoice(): ProceduralRenderEngine {
-    try {
-      const saved = localStorage.getItem(CHOICE_KEY);
-      return isRenderEngine(saved) ? saved : 'Auto';
-    } catch {
-      return 'Auto';
-    }
-  }
-
-  /** Keeps the pick for the next box that opens; a browser that blocks storage just doesn't remember it. */
-  remember(engine: ProceduralRenderEngine): void {
-    if (!isRenderEngine(engine)) return;
-    try {
-      localStorage.setItem(CHOICE_KEY, engine);
-    } catch {
-      // Storage blocked (private window): the choice still applies to this render.
-    }
+  /** Saves the default engine for everyone (admins only) and shows it at once in every open box's list. */
+  async setDefault(engine: ProceduralRenderEngine): Promise<void> {
+    const res = await firstValueFrom(
+      this.http.put<ApiResponse<string>>(`${environment.apiUrl}/api/system/render-engine`, { engine }),
+    );
+    const saved = isRenderEngine(res?.data) ? res.data : engine;
+    this.loadedEngines.update((list) => list?.map((e) => ({ ...e, isDefault: e.engine === saved })) ?? list);
   }
 }

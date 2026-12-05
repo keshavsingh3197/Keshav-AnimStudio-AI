@@ -2457,7 +2457,7 @@
                 </label>
                 <div class="field field-wide">
                   <span>Video engine (for 3D videos)</span>
-                  <app-engine-picker [compact]="true" [rememberChoice]="false"
+                  <app-engine-picker [compact]="true" [openOnDefault]="false"
                                      [value]="draft.preferredRenderEngine" (valueChange)="draft.preferredRenderEngine = $event ?? null" />
                 </div>
                 <label class="field">
@@ -2988,7 +2988,7 @@
 
                 <div class="field field-wide">
                   <span>Video engine (for 3D videos)</span>
-                  <app-engine-picker [compact]="true" [rememberChoice]="false"
+                  <app-engine-picker [compact]="true" [openOnDefault]="false"
                                      [value]="rDraft.preferredRenderEngine" (valueChange)="rDraft.preferredRenderEngine = $event ?? null" />
                 </div>
 

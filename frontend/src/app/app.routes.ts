@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { adminGuard, memberGuard, sensitiveFeatureGuard } from './core/guards/auth.guard';
 
 /**
@@ -78,12 +79,13 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/ingest/import.component').then((m) => m.ImportComponent),
       },
+      // The import page with its AI helper open; one page, kept as an address so old links work.
+      // (A redirect string drops its query, so the address is built here.)
       {
         path: 'prompt',
-        title: 'AI Prompt & Script Studio - AnimStudio AI',
-        data: { mode: 'ai' },
-        loadComponent: () =>
-          import('./features/ingest/import.component').then((m) => m.ImportComponent),
+        pathMatch: 'full',
+        redirectTo: ({ params }) =>
+          inject(Router).createUrlTree(['/projects', params['projectId'], 'import'], { queryParams: { mode: 'ai' } }),
       },
       { path: 'storyboard', pathMatch: 'full', redirectTo: 'scenes' },
       {
@@ -210,13 +212,11 @@ export const routes: Routes = [
         .then((m) => m.EffectsLibraryComponent),
   },
 
+  // The effects library opened on reactions; one page, kept as an address so old links work.
   {
     path: 'memes',
-    title: 'Effects & reactions - AnimStudio AI',
-    data: { reactions: true },
-    loadComponent: () =>
-      import('./features/effects/effects-library.component')
-        .then((m) => m.EffectsLibraryComponent),
+    pathMatch: 'full',
+    redirectTo: () => inject(Router).createUrlTree(['/effects'], { queryParams: { show: 'reactions' } }),
   },
 
   {
@@ -463,6 +463,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/admin/admin-branding.component')
             .then((m) => m.AdminBrandingComponent),
+      },
+      {
+        path: 'video-engine',
+        title: 'Video engine - AnimStudio AI',
+        loadComponent: () =>
+          import('./features/admin/admin-video-engine.component').then((m) => m.AdminVideoEngineComponent),
       },
       {
         path: 'storage',
