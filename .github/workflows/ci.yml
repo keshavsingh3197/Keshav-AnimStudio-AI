@@ -90,11 +90,12 @@ jobs:
 
       - name: The API starts and answers /health
         run: |
-          # Admin:Mode=Disabled switches the admin API off, so no signing key is needed; the
-          # data key is random per run. Nothing here is a real secret.
+          # Configured like production (Admin:Mode=Jwt), but the signing and data keys are
+          # random for this run only, so nothing here is a real secret.
           docker run -d --name api --network host \
             -e Mongo__ConnectionString=mongodb://localhost:27017 \
-            -e Admin__Mode=Disabled \
+            -e Admin__Mode=Jwt \
+            -e Admin__Jwt__SigningKey="$(openssl rand -base64 48)" \
             -e Encryption__DataKey="$(openssl rand -base64 32)" \
             animstudio-api:ci
           for i in $(seq 1 30); do
