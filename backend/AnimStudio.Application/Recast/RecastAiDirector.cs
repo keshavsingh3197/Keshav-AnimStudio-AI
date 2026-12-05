@@ -63,10 +63,12 @@ public sealed class RecastAiDirector(IAiExecutor ai, ILogger<RecastAiDirector> l
         sb.AppendLine($"- emotion: one of {string.Join(", ", RecastVocabulary.Emotions)}.");
         sb.AppendLine($"- action: a natural, grounded gesture, one of {string.Join(", ", RecastVocabulary.Actions)}, or \"none\". No dancing or jumping.");
         sb.AppendLine($"- shot: one of {string.Join(", ", RecastVocabulary.Shots.Keys)}, or \"auto\".");
+        sb.AppendLine($"- sfx: a sound the line clearly calls for, one of {string.Join(", ", RecastVocabulary.Sounds)}, or \"none\" (most lines have none).");
         sb.AppendLine("Then name each speaker with a short role-like label (e.g. Shopkeeper, Mother, Host), and split the talk into scenes");
         sb.AppendLine($"where the place changes: setting is one of {string.Join(", ", RecastVocabulary.Settings)}; time is one of {string.Join(", ", RecastVocabulary.Times)}.");
+        sb.AppendLine($"Give a scene effects only when the talk or a [sound tag] shows weather or action in the air: up to 3 of {string.Join(", ", RecastVocabulary.Effects)}; otherwise an empty list.");
         sb.AppendLine("JSON shape:");
-        sb.AppendLine("{\"speakers\":[{\"key\":\"S1\",\"label\":\"Shopkeeper\"}],\"lines\":[{\"i\":0,\"speaker\":\"S1\",\"emotion\":\"happy\",\"action\":\"waving\",\"shot\":\"wideEstablishing\"}],\"scenes\":[{\"startLine\":0,\"setting\":\"ChaiStall\",\"time\":\"Day\",\"mood\":\"cheerful\"}]}");
+        sb.AppendLine("{\"speakers\":[{\"key\":\"S1\",\"label\":\"Shopkeeper\"}],\"lines\":[{\"i\":0,\"speaker\":\"S1\",\"emotion\":\"happy\",\"action\":\"waving\",\"shot\":\"wideEstablishing\",\"sfx\":\"none\"}],\"scenes\":[{\"startLine\":0,\"setting\":\"ChaiStall\",\"time\":\"Day\",\"mood\":\"cheerful\",\"effects\":[]}]}");
         sb.AppendLine("Transcript (index | current guess of speaker | text):");
         foreach (var line in draft.Lines.Take(MaxLines))
         {
@@ -93,6 +95,8 @@ public sealed class RecastAiDirector(IAiExecutor ai, ILogger<RecastAiDirector> l
 
             var lines = draft.Lines.ToList();
             var touched = 0;
+            // Effects the captions' sound tags put on each line, kept whatever the model does with the cut.
+            var captionEffects = draft.Lines.Select(l => l.Effects ?? []).ToArray();
             if (root.TryGetProperty("lines", out var lineArray) && lineArray.ValueKind == JsonValueKind.Array)
             {
                 foreach (var item in lineArray.EnumerateArray().Take(MaxLines * 2))
@@ -105,13 +109,16 @@ public sealed class RecastAiDirector(IAiExecutor ai, ILogger<RecastAiDirector> l
                     var speaker = Str(item, "speaker");
                     var action = Str(item, "action");
                     var shot = Str(item, "shot");
+                    var sfx = Str(item, "sfx");
                     lines[i] = line with
                     {
                         // Speakers the transcript named stay as named; otherwise the model sorts the voices.
                         Speaker = draft.SpeakerSource != RecastSpeakerSource.Labels && RecastVocabulary.IsSpeakerKey(speaker) ? speaker! : line.Speaker,
                         Emotion = RecastVocabulary.Emotion(Str(item, "emotion")) ?? line.Emotion,
                         Action = action is "none" ? null : RecastVocabulary.Action(action) ?? line.Action,
-                        Shot = shot is "auto" ? null : RecastVocabulary.Shot(shot) ?? line.Shot
+                        Shot = shot is "auto" ? null : RecastVocabulary.Shot(shot) ?? line.Shot,
+                        // A sound from the captions wins: it was really heard in the video.
+                        Sfx = line.Sfx ?? (sfx is "none" ? null : RecastVocabulary.Sound(sfx))
                     };
                     touched++;
                 }
@@ -134,18 +141,19 @@ public sealed class RecastAiDirector(IAiExecutor ai, ILogger<RecastAiDirector> l
             var sceneOfLine = lines.Select(l => l.Scene).ToArray();
             if (root.TryGetProperty("scenes", out var sceneArray) && sceneArray.ValueKind == JsonValueKind.Array)
             {
-                var cuts = new List<(int Start, string Setting, string Time, string? Mood)>();
+                var cuts = new List<(int Start, string Setting, string Time, string? Mood, IReadOnlyList<string> Effects)>();
                 foreach (var item in sceneArray.EnumerateArray().Take(RecastAnalyzer.MaxScenes))
                 {
                     if (item.ValueKind != JsonValueKind.Object) continue;
                     if (!item.TryGetProperty("startLine", out var sProp) || !sProp.TryGetInt32(out var start)) continue;
                     if (start < 0 || start >= lines.Count) continue;
                     if (cuts.Count > 0 && start <= cuts[^1].Start) continue;
-                    if (cuts.Count == 0 && start != 0) cuts.Add((0, "Auto", "Auto", null));
+                    if (cuts.Count == 0 && start != 0) cuts.Add((0, "Auto", "Auto", null, []));
                     cuts.Add((start,
                         RecastVocabulary.Setting(Str(item, "setting")) ?? "Auto",
                         RecastVocabulary.Time(Str(item, "time")) ?? "Auto",
-                        RecastComposer.Name(Str(item, "mood"), 40) is { Length: > 0 } m ? m : null));
+                        RecastComposer.Name(Str(item, "mood"), 40) is { Length: > 0 } m ? m : null,
+                        Strings(item, "effects")));
                 }
 
                 // Only scenes covering lines the model saw are re-cut; anything after keeps the text-rule cut.
@@ -157,7 +165,9 @@ public sealed class RecastAiDirector(IAiExecutor ai, ILogger<RecastAiDirector> l
                         var start = cuts[c].Start;
                         var end = c + 1 < cuts.Count ? cuts[c + 1].Start - 1 : lines.Count - 1;
                         for (var j = start; j <= end; j++) sceneOfLine[j] = c;
-                        scenes.Add(new RecastScene(c, lines[start].StartSeconds, lines[end].EndSeconds, cuts[c].Setting, cuts[c].Time, cuts[c].Mood));
+                        var effects = RecastSounds.Merge([.. captionEffects[start..(end + 1)], cuts[c].Effects]);
+                        scenes.Add(new RecastScene(c, lines[start].StartSeconds, lines[end].EndSeconds, cuts[c].Setting, cuts[c].Time, cuts[c].Mood,
+                            effects.Count > 0 ? effects : null));
                     }
                     lines = [.. lines.Select((l, j) => l with { Scene = sceneOfLine[j] })];
                 }
@@ -173,7 +183,8 @@ public sealed class RecastAiDirector(IAiExecutor ai, ILogger<RecastAiDirector> l
                         {
                             Setting = cut.Setting == "Auto" ? scene.Setting : cut.Setting,
                             Time = cut.Time == "Auto" ? scene.Time : cut.Time,
-                            Mood = cut.Mood ?? scene.Mood
+                            Mood = cut.Mood ?? scene.Mood,
+                            Effects = RecastSounds.Merge([scene.Effects, cut.Effects]) is { Count: > 0 } fx ? fx : null
                         };
                     }
                 }
@@ -209,6 +220,16 @@ public sealed class RecastAiDirector(IAiExecutor ai, ILogger<RecastAiDirector> l
                 Warnings = warnings
             };
         }
+    }
+
+    private static IReadOnlyList<string> Strings(JsonElement item, string name)
+    {
+        if (!item.TryGetProperty(name, out var prop) || prop.ValueKind != JsonValueKind.Array) return [];
+        return [.. prop.EnumerateArray().Take(8)
+            .Where(e => e.ValueKind == JsonValueKind.String)
+            .Select(e => RecastVocabulary.Effect(e.GetString()))
+            .Where(e => e is not null)
+            .Select(e => e!)];
     }
 
     private static string? Str(JsonElement item, string name) =>

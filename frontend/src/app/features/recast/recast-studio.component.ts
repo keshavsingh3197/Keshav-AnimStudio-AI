@@ -11,6 +11,7 @@ import { ProjectStore } from '../../core/services/project-store';
 import {
   RecastComposeResult, RecastDraft, RecastLine, RecastScene, RecastService, RecastSource, RecastVocabulary,
 } from '../../core/services/recast.service';
+import { effectLabel, toggleEffect } from './recast-effects';
 
 /** Who plays one source speaker: a 3D Kit character (by id) or a typed name. */
 interface CastPick {
@@ -239,6 +240,24 @@ export class RecastStudioComponent {
   edited(): void {
     this.edits.update((n) => n + 1);
     this.composed.set(null);
+  }
+
+  readonly effectLabel = effectLabel;
+
+  hasEffect(scene: RecastScene, effect: string): boolean {
+    return scene.effects?.includes(effect) ?? false;
+  }
+
+  /** Turns a scene effect on or off; a full scene says so instead of dropping one silently. */
+  toggleSceneEffect(scene: RecastScene, effect: string): void {
+    const result = toggleEffect(scene.effects, effect);
+    if (!result.ok) {
+      this.error.set(result.message);
+      return;
+    }
+    scene.effects = result.effects;
+    this.error.set(null);
+    this.edited();
   }
 
   time(seconds: number): string {
