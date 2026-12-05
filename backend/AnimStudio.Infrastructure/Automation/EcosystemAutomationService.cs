@@ -66,7 +66,8 @@ public sealed record AutomationOverview(
     IReadOnlyList<AutomationPost> Posts,
     int UnusedDriveClipsCount,
     int FinishedRendersCount,
-    WeeklyBufferSummary? WeeklyBuffer = null);
+    WeeklyBufferSummary? WeeklyBuffer = null,
+    int VideoTemplatesCount = 0);
 
 public sealed record AutomationStorageImageItem(
     string Id,
@@ -254,8 +255,9 @@ public sealed partial class EcosystemAutomationService(
             ct));
         var unusedDriveTask = MeasureAsync(handoffs.CountUnusedDriveAsync(userId, ct));
         var projectsTask = MeasureAsync(projects.ListIdsByUserAsync(userId, 40, ct));
+        var videoTemplatesTask = MeasureAsync(repository.ListVideoTemplatesAsync(userId, ct));
 
-        await Task.WhenAll(ecosystemTask, signalsTask, channelsTask, topicsTask, rulesTask, postsTask, bufferSlotsTask, unusedDriveTask, projectsTask)
+        await Task.WhenAll(ecosystemTask, signalsTask, channelsTask, topicsTask, rulesTask, postsTask, bufferSlotsTask, unusedDriveTask, projectsTask, videoTemplatesTask)
             .ConfigureAwait(false);
         var afterFetchMs = swTotal.ElapsedMilliseconds;
 
@@ -328,7 +330,8 @@ public sealed partial class EcosystemAutomationService(
             posts,
             unusedDriveCount,
             finishedRenders,
-            weeklyBuffer);
+            weeklyBuffer,
+            videoTemplatesTask.Result.Value.Count);
     }
 
     public Task<IReadOnlyList<AutomationRule>> ListRulesAsync(string userId, CancellationToken ct) =>
@@ -840,7 +843,8 @@ public sealed partial class EcosystemAutomationService(
                 var hasVideo = !string.IsNullOrWhiteSpace(post.AttachedHandoffId) || !string.IsNullOrWhiteSpace(post.AttachedRenderJobId);
                 if (!hasVideo)
                 {
-                    var (attached, startedAi) = await TryResolveVideoAsync(userId, rule, post, userHandoffs, usedHandoffIds, userRenders, ct).ConfigureAwait(false);
+                    var (attached, startedAi) = await TryResolveVideoAsync(
+                        userId, rule, post, userHandoffs, usedHandoffIds, userRenders, settings.UseClipTemplatesForAutomation, ct).ConfigureAwait(false);
                     if (startedAi) autoVideosStarted++;
                     if (attached && post.AttachedHandoffId is not null) usedHandoffIds.Add(post.AttachedHandoffId);
                 }
@@ -1329,6 +1333,23 @@ public sealed partial class EcosystemAutomationService(
         var effectiveEngine = post.VisualEngine != AutomationVisualEngine.Auto
             ? post.VisualEngine
             : rule?.VisualEngine ?? AutomationVisualEngine.Auto;
+
+        if (effectiveEngine == AutomationVisualEngine.ClipTemplateVoiceover)
+        {
+            var ok = await TryAttachClipTemplateVoiceoverAsync(
+                userId,
+                post,
+                rule,
+                explicitTemplateIds: null,
+                spokenScriptOverride: null,
+                voiceIdOverride: null,
+                styleInstruction: null,
+                throwIfNoTemplates: true,
+                ct).ConfigureAwait(false);
+            if (!ok)
+                throw EditingException.Invalid("clip-templates-missing", "Add at least one Video Clip Template in the Clip Templates tab first.");
+            return post;
+        }
 
         if (IsProceduralVisualEngine(effectiveEngine))
         {

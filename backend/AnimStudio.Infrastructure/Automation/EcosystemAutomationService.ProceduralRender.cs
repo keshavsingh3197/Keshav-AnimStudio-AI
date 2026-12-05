@@ -76,10 +76,33 @@ public sealed partial class EcosystemAutomationService
         IReadOnlyList<PhoneHandoff> userHandoffs,
         HashSet<string> alreadyReservedHandoffs,
         IReadOnlyList<RenderJob> userRenders,
-        CancellationToken ct)
+        bool useClipTemplates = true,
+        CancellationToken ct = default)
     {
         if (rule.VideoStrategy == AutomationVideoStrategy.ManualAttachOnly)
             return (false, false);
+
+        var effectiveStrategyEngine = post.VisualEngine != AutomationVisualEngine.Auto
+            ? post.VisualEngine
+            : rule.VisualEngine;
+
+        if ((rule.VideoStrategy == AutomationVideoStrategy.PreferClipTemplatesWithGeminiVoice
+                || effectiveStrategyEngine == AutomationVisualEngine.ClipTemplateVoiceover)
+            && rule.Mode != AutomationPostMode.PreviewOnly)
+        {
+            try
+            {
+                if (await TryAttachClipTemplateVoiceoverAsync(
+                        userId, post, rule, null, null, null, null, throwIfNoTemplates: false, ct).ConfigureAwait(false))
+                {
+                    return (true, false);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                post.Notes = $"Clip template voiceover deferred: {ex.Message}";
+            }
+        }
 
         if (rule.VideoStrategy is AutomationVideoStrategy.PreferUnusedDriveClipThenAiRender or AutomationVideoStrategy.PreferUnusedDriveClipOnly)
         {
@@ -112,6 +135,25 @@ public sealed partial class EcosystemAutomationService
             }
         }
 
+        if (useClipTemplates
+            && rule.Mode != AutomationPostMode.PreviewOnly
+            && effectiveStrategyEngine == AutomationVisualEngine.Auto
+            && rule.VideoStrategy is AutomationVideoStrategy.PreferUnusedDriveClipThenAiRender or AutomationVideoStrategy.AutoGenerateAnimated3DVideo)
+        {
+            try
+            {
+                if (await TryAttachClipTemplateVoiceoverAsync(
+                        userId, post, rule, null, null, null, null, throwIfNoTemplates: false, ct).ConfigureAwait(false))
+                {
+                    return (true, false);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                post.Notes = $"Auto clip template voiceover deferred: {ex.Message}";
+            }
+        }
+
         if (rule.VideoStrategy == AutomationVideoStrategy.PreferFinishedRenderJob)
         {
             var render = userRenders
@@ -126,9 +168,6 @@ public sealed partial class EcosystemAutomationService
             }
         }
 
-        var effectiveStrategyEngine = post.VisualEngine != AutomationVisualEngine.Auto
-            ? post.VisualEngine
-            : rule.VisualEngine;
         if ((rule.VideoStrategy == AutomationVideoStrategy.AutoGenerateAnimated3DVideo
                 || (IsProceduralVisualEngine(effectiveStrategyEngine)
                     && rule.VideoStrategy is AutomationVideoStrategy.PreferUnusedDriveClipThenAiRender or AutomationVideoStrategy.AutoGenerateStoryVideo))

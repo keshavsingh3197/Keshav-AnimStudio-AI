@@ -23,6 +23,7 @@ import {
   AutomationVideoCandidate,
   AutomationVideoFormat,
   AutomationVideoStrategy,
+  AutomationVideoTemplate,
   AutomationVisualEngine,
   AutomationWorkspaceConfig,
   AutomationYouTubeRemoval,
@@ -342,6 +343,7 @@ export class AutomationHubComponent implements OnInit {
   ];
   readonly modes: AutomationPostMode[] = ['PreviewOnly', 'AutoVideoAndPreview', 'FullAutopilot'];
   readonly strategies: AutomationVideoStrategy[] = [
+    'PreferClipTemplatesWithGeminiVoice',
     'AutoGenerateAnimated3DVideo',
     'PreferUnusedDriveClipThenAiRender',
     'PreferUnusedDriveClipOnly',
@@ -349,6 +351,46 @@ export class AutomationHubComponent implements OnInit {
     'AutoGenerateStoryVideo',
     'ManualAttachOnly',
   ];
+
+  readonly videoTemplates = signal<AutomationVideoTemplate[]>([]);
+  readonly loadingVideoTemplates = signal(false);
+  readonly templateFilterSource = signal<AutomationSourceType | 'All'>('All');
+  readonly templateFilterFormat = signal<AutomationVideoFormat | 'All'>('All');
+  readonly templateUploadFile = signal<File | null>(null);
+  readonly templateUploadName = signal('');
+  readonly templateUploadFormat = signal<AutomationVideoFormat>('Vertical');
+  readonly templateUploadVoice = signal<string>('Orus');
+  readonly templateUploadBgm = signal<string>('Auto');
+  readonly templateUploadSfx = signal<string>('om_chime.wav');
+  readonly templateUploadDesc = signal('');
+  readonly templateUploadSources = signal<AutomationSourceType[]>(['HinduPanchang', 'DailyRashifal']);
+  readonly templateSourcePromoteId = signal<string>('');
+  readonly templateSourceCandidates = signal<AutomationVideoCandidate[]>([]);
+  readonly templateGeminiVoices: ReadonlyArray<{ id: string; label: string }> = [
+    { id: 'Orus', label: 'Orus (Warm Hindi / Male Anchor)' },
+    { id: 'Kore', label: 'Kore (Serene Hindi / Female Devotional)' },
+    { id: 'Charon', label: 'Charon (Documentary English Narrator)' },
+    { id: 'Fenrir', label: 'Fenrir (Bold Historical / Action)' },
+    { id: 'Puck', label: 'Puck (Upbeat Modern Creator)' },
+  ];
+  readonly templateSfxOptions: ReadonlyArray<{ file: string; label: string }> = [
+    { file: 'om_chime.wav', label: 'Sacred Om Chime (Panchang)' },
+    { file: 'temple_bell.wav', label: 'Dawn Temple Bell (Vrat / Bhakti)' },
+    { file: 'shankh_blow.wav', label: 'Shankh Blow (Ekadashi / Katha)' },
+    { file: 'aarti_cymbal.wav', label: 'Aarti Cymbal (Amavasya / Puja)' },
+    { file: 'dramatic_thud.wav', label: 'Dramatic Impact (History)' },
+    { file: 'break_whoosh.wav', label: 'Modern Whoosh (Tech / Promo)' },
+    { file: '', label: 'None' },
+  ];
+  readonly filteredVideoTemplates = computed(() => {
+    const src = this.templateFilterSource();
+    const fmt = this.templateFilterFormat();
+    return this.videoTemplates().filter((tpl) => {
+      if (fmt !== 'All' && tpl.format !== fmt) return false;
+      if (src !== 'All' && tpl.sourceTypes.length > 0 && !tpl.sourceTypes.includes(src)) return false;
+      return true;
+    });
+  });
 
   readonly postsForSelectedDate = computed(() => {
     const ov = this.overview();
@@ -671,7 +713,7 @@ export class AutomationHubComponent implements OnInit {
   // ---------------------------------------------------------------- generate wizard
 
   openGenerateWizard(post: AutomationPost): void {
-    const current = post.visualEngine && post.visualEngine !== 'Auto'
+    const current: WizardEngine = post.visualEngine && post.visualEngine !== 'Auto' && post.visualEngine !== 'ClipTemplateVoiceover'
       ? post.visualEngine
       : (post.sourceType === 'DevotionalPrarthana' ? 'DevotionalImageReel' : 'AiRealisticStory');
     this.resetTemplate();
@@ -2042,6 +2084,8 @@ export class AutomationHubComponent implements OnInit {
       );
       if (useTemplateScript) {
         this.status.showNotice('Template story started. Researching the topic, then your template will be ready to copy.');
+      } else if (engine === 'ClipTemplateVoiceover') {
+        this.status.showNotice(`Rendered voiced clip template: ${updated.attachedVideoSourceLabel ?? 'Ready to review'}.`);
       } else if (isProceduralWizard(engine)) {
         this.status.showNotice(`Rendered video: ${updated.attachedVideoSourceLabel ?? 'Ready to review'}.`);
       } else {
@@ -2918,6 +2962,157 @@ export class AutomationHubComponent implements OnInit {
     } finally {
       this.thumbnailBusyId.set(null);
     }
+  }
+
+  async loadVideoTemplates(): Promise<void> {
+    this.loadingVideoTemplates.set(true);
+    try {
+      const list = await firstValueFrom(this.api.listVideoTemplates());
+      this.videoTemplates.set(list ?? []);
+      const firstPost = this.overview()?.posts?.[0];
+      if (firstPost && this.templateSourceCandidates().length === 0) {
+        this.api.getVideoCandidates(firstPost.id).subscribe({
+          next: (cands) => this.templateSourceCandidates.set(cands ?? []),
+          error: () => { /* optional */ },
+        });
+      }
+    } catch (err: unknown) {
+      this.status.showError(readErr(err, 'Could not load video clip templates.'));
+    } finally {
+      this.loadingVideoTemplates.set(false);
+    }
+  }
+
+  videoTemplateStreamUrl(templateId: string): string {
+    return this.api.videoTemplateStreamUrl(templateId);
+  }
+
+  hasTemplateSource(src: AutomationSourceType): boolean {
+    return this.templateUploadSources().includes(src);
+  }
+
+  toggleTemplateSource(src: AutomationSourceType): void {
+    const cur = this.templateUploadSources();
+    if (cur.includes(src)) {
+      this.templateUploadSources.set(cur.filter((s) => s !== src));
+    } else {
+      this.templateUploadSources.set([...cur, src]);
+    }
+  }
+
+  onTemplateClipSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.templateUploadFile.set(file);
+    if (file && !this.templateUploadName().trim()) {
+      const clean = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+      this.templateUploadName.set(clean);
+    }
+  }
+
+  async uploadNewVideoTemplate(): Promise<void> {
+    const file = this.templateUploadFile();
+    if (!file) {
+      this.status.showError('Choose an MP4, MOV, or WebM clip file first.');
+      return;
+    }
+    const name = this.templateUploadName().trim() || file.name.replace(/\.[^.]+$/, '');
+    await this.runAction('upload-template', async () => {
+      const created = await firstValueFrom(
+        this.api.uploadVideoTemplate(file, {
+          name,
+          sourceTypes: this.templateUploadSources(),
+          format: this.templateUploadFormat(),
+          preferredVoiceId: this.templateUploadVoice() || null,
+          bgmTheme: this.templateUploadBgm() || 'Auto',
+          openingSfxFile: this.templateUploadSfx() || null,
+          description: this.templateUploadDesc().trim() || null,
+        }),
+      );
+      this.videoTemplates.update((cur) => [created, ...cur]);
+      this.templateUploadFile.set(null);
+      this.templateUploadName.set('');
+      this.templateUploadDesc.set('');
+      this.status.showNotice(`Saved reusable clip template "${created.name}" (${created.width}x${created.height}).`);
+      await this.loadOverview(true);
+    });
+  }
+
+  async promoteExistingSourceToTemplate(): Promise<void> {
+    const picked = this.templateSourcePromoteId().trim();
+    if (!picked) {
+      this.status.showError('Select an existing Studio Render or Drive clip first.');
+      return;
+    }
+    const [kind, id] = picked.split(':', 2);
+    const cand = this.templateSourceCandidates().find((c) => c.id === id && c.kind === kind);
+    await this.runAction('promote-template', async () => {
+      const created = await firstValueFrom(
+        this.api.createVideoTemplateFromSource({
+          name: this.templateUploadName().trim() || cand?.title || null,
+          renderJobId: kind === 'render' ? id : null,
+          handoffId: kind === 'drive' ? id : null,
+          sourceTypes: this.templateUploadSources(),
+          format: this.templateUploadFormat(),
+          preferredVoiceId: this.templateUploadVoice() || null,
+          bgmTheme: this.templateUploadBgm() || 'Auto',
+          openingSfxFile: this.templateUploadSfx() || null,
+        }),
+      );
+      this.videoTemplates.update((cur) => [created, ...cur]);
+      this.templateSourcePromoteId.set('');
+      this.status.showNotice(`Promoted "${created.name}" to reusable Clip Templates library.`);
+      await this.loadOverview(true);
+    });
+  }
+
+  async seedStarterVideoTemplates(): Promise<void> {
+    await this.runAction('seed-templates', async () => {
+      const res = await firstValueFrom(this.api.seedStarterVideoTemplates());
+      this.videoTemplates.set(res.templates ?? []);
+      const extra = res.notes?.length ? ` (${res.notes[0]})` : '';
+      this.status.showNotice(
+        `Added ${res.createdCount} starter Flow template(s) • ${res.skippedExistingCount} already present${extra}`,
+      );
+      await this.loadOverview(true);
+    });
+  }
+
+  async toggleVideoTemplateEnabled(tpl: AutomationVideoTemplate): Promise<void> {
+    await this.runAction(`tpl-toggle:${tpl.id}`, async () => {
+      const updated = await firstValueFrom(
+        this.api.updateVideoTemplate(tpl.id, {
+          name: tpl.name,
+          sourceTypes: tpl.sourceTypes,
+          format: tpl.format,
+          preferredVoiceId: tpl.preferredVoiceId ?? null,
+          bgmTheme: tpl.bgmTheme,
+          openingSfxFile: tpl.openingSfxFile ?? null,
+          description: tpl.description ?? null,
+          enabled: !tpl.enabled,
+          sortOrder: tpl.sortOrder,
+        }),
+      );
+      this.videoTemplates.update((cur) => cur.map((x) => (x.id === updated.id ? updated : x)));
+      this.status.showNotice(`${updated.name}: ${updated.enabled ? 'Enabled' : 'Paused'}.`);
+    });
+  }
+
+  async removeVideoTemplate(tpl: AutomationVideoTemplate): Promise<void> {
+    await this.runAction(`tpl-del:${tpl.id}`, async () => {
+      await firstValueFrom(this.api.deleteVideoTemplate(tpl.id));
+      this.videoTemplates.update((cur) => cur.filter((x) => x.id !== tpl.id));
+      this.status.showNotice(`Deleted template "${tpl.name}".`);
+      await this.loadOverview(true);
+    });
+  }
+
+  async generatePostFromClipTemplates(post: AutomationPost): Promise<void> {
+    await this.runAction(`tpl-gen:${post.id}`, async () => {
+      const updated = await firstValueFrom(this.api.generateFromClipTemplates(post.id));
+      this.status.showNotice(`Rendered voiced video from Clip Templates: ${updated.attachedVideoSourceLabel ?? 'Ready'}`);
+      await this.loadOverview(true);
+    });
   }
 
   private async runAction(actionName: string, work: () => Promise<void>): Promise<void> {

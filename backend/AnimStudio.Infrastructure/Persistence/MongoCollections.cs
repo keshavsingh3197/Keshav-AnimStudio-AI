@@ -42,4 +42,5 @@ public static class MongoCollections
     public const string EffectClips = "effectClips";
     public const string AutomationRules = "automationRules";
     public const string AutomationPosts = "automationPosts";
+    public const string AutomationVideoTemplates = "automationVideoTemplates";
 }

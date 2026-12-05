@@ -4,7 +4,7 @@
  */
 import type { AutomationNarrativeMode, AutomationPostMode, AutomationPostStatus, AutomationSourceType, AutomationStageSettings, AutomationVideoFormat, AutomationVideoStrategy, AutomationVisualEngine, SubtitleMotionPreset } from '../../core/services/automation.service';
 
-export type HubTab = 'queue' | 'dailyBatch' | 'rashifal' | 'rules' | 'settings';
+export type HubTab = 'queue' | 'dailyBatch' | 'rashifal' | 'clipTemplates' | 'rules' | 'settings';
 export type QueueStatusFilter = 'all' | 'pending' | 'ready' | 'generating' | 'published' | 'failed';
 
 export const SOURCE_LABELS: Record<AutomationSourceType, { label: string; icon: string; badge: string; color: string; banner: string }> = {
@@ -49,8 +49,9 @@ export const MODE_LABELS: Record<AutomationPostMode, string> = {
 };
 
 export const STRATEGY_LABELS: Record<AutomationVideoStrategy, string> = {
+  PreferClipTemplatesWithGeminiVoice: 'Reusable Clip Templates + Gemini Voice + Captions',
   AutoGenerateAnimated3DVideo: 'Built-in 3D Animated Engine (Auto & Free)',
-  PreferUnusedDriveClipThenAiRender: 'Unused Drive Clip -> Else AI Story / 3D Auto',
+  PreferUnusedDriveClipThenAiRender: 'Unused Drive Clip -> Else Clip Templates / AI Auto',
   PreferUnusedDriveClipOnly: 'Unused Drive Clip Only',
   PreferFinishedRenderJob: 'Finished Studio Render Only',
   AutoGenerateStoryVideo: 'Always Generate AI Story Video',
@@ -70,7 +71,7 @@ export const STATUS_BADGE: Record<AutomationPostStatus, { label: string; tone: s
 
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export type WizardEngine = Exclude<AutomationVisualEngine, 'Auto'>;
+export type WizardEngine = Exclude<AutomationVisualEngine, 'Auto' | 'ClipTemplateVoiceover'>;
 export type WizardStep = 'engine' | 'source' | 'background' | 'audio' | 'template' | 'clips';
 export type StageSide = 'left' | 'right';
 export interface ScenePicMeta {
@@ -156,6 +157,7 @@ export const WIZARD_ENGINE_OPTIONS: { value: WizardEngine; icon: string; label: 
 
 export const VISUAL_ENGINE_OPTIONS: { value: AutomationVisualEngine; label: string; hint: string }[] = [
   { value: 'Auto', label: 'Auto Engine', hint: 'Follow rule strategy' },
+  { value: 'ClipTemplateVoiceover', label: 'Clip Templates + Gemini Voice', hint: 'Reusable Flow/Studio video clips stitched with Gemini voiceover, BGM & synced captions' },
   { value: 'AiRealisticStory', label: 'AI Realistic Story', hint: 'Multi-scene AI visuals + characters + TTS + BGM' },
   { value: 'StorageImagesStory', label: 'Storage Images + Story', hint: 'Animate your Studio Storage pictures with AI voice & cast' },
   { value: 'Procedural3D', label: 'Enhanced 3D Animated', hint: 'Fast local multi-act 3D stage + optional storage backdrops' },

@@ -13,6 +13,9 @@ public sealed class MongoAutomationRepository(MongoDbService mongo) : IAutomatio
     private IMongoCollection<AutomationPost> Posts =>
         mongo.GetCollection<AutomationPost>(MongoCollections.AutomationPosts);
 
+    private IMongoCollection<AutomationVideoTemplate> VideoTemplates =>
+        mongo.GetCollection<AutomationVideoTemplate>(MongoCollections.AutomationVideoTemplates);
+
     public async Task<IReadOnlyList<AutomationRule>> ListRulesAsync(string userId, CancellationToken ct) =>
         await Rules.Find(r => r.UserId == userId)
             .SortBy(r => r.SortOrder)
@@ -146,4 +149,22 @@ public sealed class MongoAutomationRepository(MongoDbService mongo) : IAutomatio
 
     public async Task<bool> DeletePostAsync(string id, CancellationToken ct) =>
         (await Posts.DeleteOneAsync(p => p.Id == id, ct).ConfigureAwait(false)).DeletedCount > 0;
+
+    public async Task<IReadOnlyList<AutomationVideoTemplate>> ListVideoTemplatesAsync(string userId, CancellationToken ct) =>
+        await VideoTemplates.Find(t => t.UserId == userId)
+            .SortBy(t => t.SortOrder)
+            .ThenBy(t => t.UseCount)
+            .ThenByDescending(t => t.CreatedAtUtc)
+            .Limit(500)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+    public async Task<AutomationVideoTemplate?> GetVideoTemplateAsync(string id, CancellationToken ct) =>
+        await VideoTemplates.Find(t => t.Id == id).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+
+    public Task UpsertVideoTemplateAsync(AutomationVideoTemplate template, CancellationToken ct) =>
+        VideoTemplates.ReplaceOneAsync(t => t.Id == template.Id, template, new ReplaceOptions { IsUpsert = true }, ct);
+
+    public async Task<bool> DeleteVideoTemplateAsync(string id, CancellationToken ct) =>
+        (await VideoTemplates.DeleteOneAsync(t => t.Id == id, ct).ConfigureAwait(false)).DeletedCount > 0;
 }

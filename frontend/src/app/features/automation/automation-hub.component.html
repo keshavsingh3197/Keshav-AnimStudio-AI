@@ -309,6 +309,9 @@
           <button type="button" role="tab" [class.active]="activeTab() === 'rashifal'" (click)="activeTab.set('rashifal'); loadRashifal()">
             ♈ Daily Rashifal &amp; 2D Panchang (12 Rashis)
           </button>
+          <button type="button" role="tab" [class.active]="activeTab() === 'clipTemplates'" (click)="activeTab.set('clipTemplates'); loadVideoTemplates()">
+            🎬 Clip Templates ({{ ov.videoTemplatesCount ?? videoTemplates().length }})
+          </button>
           <button type="button" role="tab" [class.active]="activeTab() === 'rules'" (click)="activeTab.set('rules')">
             Channel Routing Pipelines ({{ ov.rules.length }})
           </button>
@@ -547,6 +550,11 @@
                       } @else {
                         <button type="button" class="btn tiny primary" [disabled]="busy()" (click)="openGenerateWizard(post)">🎬 Generate Video</button>
                       }
+                      <button type="button" class="btn tiny secondary" [disabled]="busy()"
+                              title="Automatically stitch saved Video Clip Templates for this category + synthesize Gemini TTS voice + Lyria BGM + ASS captions"
+                              (click)="generatePostFromClipTemplates(post)">
+                        {{ busyAction() === 'tpl-gen:' + post.id ? 'Voicing…' : '🎙️ Templates + Gemini' }}
+                      </button>
                     }
                     @if (post.attachedProjectId) {
                       <a class="btn tiny ghost" [routerLink]="['/projects', post.attachedProjectId, 'clips']"
@@ -978,7 +986,14 @@
                   <input type="checkbox" [(ngModel)]="settingsForm()!.panchangUseFast2DAnimation" name="panchangUseFast2DAnimation" />
                   <div>
                     <strong>Ultra-Fast 2D Motion Animation (CpuFast)</strong>
-                    <small>Skips heavy 3D frame queues so daily Panchang &amp; 12-Rashi Shorts render in seconds.</small>
+                    <small>Skips heavy 3D frame queues so daily Panchang &amp; 12-Rashi Shorts render in seconds when no clip template is used.</small>
+                  </div>
+                </label>
+                <label class="check-tile">
+                  <input type="checkbox" [(ngModel)]="settingsForm()!.useClipTemplatesForAutomation" name="useClipTemplatesForAutomation" />
+                  <div>
+                    <strong>Auto-Use Reusable Clip Templates + Gemini Voiceover</strong>
+                    <small>Automatically stitches matching Video Clip Templates with Gemini TTS narration, ducked BGM &amp; synced captions for Panchang, Vrat, Katha, Rashifal &amp; History.</small>
                   </div>
                 </label>
               </div>
@@ -1018,6 +1033,173 @@
               <button type="submit" class="btn primary" [disabled]="busy()">Save Global Settings</button>
             </div>
           </form>
+        } @else if (activeTab() === 'clipTemplates') {
+          <section class="panel-section tpl-library-panel">
+            <div class="section-head">
+              <div>
+                <h2>🎬 Reusable Video Clip Templates (Auto-Voiced with Gemini TTS)</h2>
+                <p class="muted-note">
+                  Add Flow / Studio MP4 clip templates per category &amp; format. When Daily Panchang, Vrat, Katha, Rashifal, or History automations prepare a post, AnimStudio automatically rotates matching clip templates, stitches them seamlessly, adds Gemini human voiceover + ducked BGM + SFX + synced subtitles.
+                </p>
+              </div>
+              <div class="toolbar-right">
+                <button type="button" class="btn primary" [disabled]="busy()" (click)="seedStarterVideoTemplates()">
+                  {{ busyAction() === 'seed-templates' ? 'Importing…' : '✨ Seed / Import Starter Flow Templates' }}
+                </button>
+                <button type="button" class="btn ghost" [disabled]="loadingVideoTemplates()" (click)="loadVideoTemplates()">
+                  ↻ Refresh
+                </button>
+              </div>
+            </div>
+
+            <div class="tpl-upload-grid">
+              <div class="verify-detail-box tpl-upload-card">
+                <strong>➕ Upload New Video Clip Template (.mp4 / .mov / .webm)</strong>
+                <div class="form-2col" style="margin-top: 8px;">
+                  <label class="field">
+                    <span>Template Name</span>
+                    <input type="text" [ngModel]="templateUploadName()" (ngModelChange)="templateUploadName.set($event)"
+                           placeholder="e.g. Sacred Temple Zodiac Wheel (9:16)" />
+                  </label>
+                  <label class="field">
+                    <span>Video File</span>
+                    <input type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+                           (change)="onTemplateClipSelected($event)" />
+                  </label>
+                  <label class="field">
+                    <span>Aspect Format</span>
+                    <select [ngModel]="templateUploadFormat()" (ngModelChange)="templateUploadFormat.set($event)">
+                      <option value="Vertical">9:16 Vertical (Shorts)</option>
+                      <option value="Wide">16:9 Wide (Full Video)</option>
+                      <option value="CommunityPost">1:1 Square</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Preferred Gemini Voice</span>
+                    <select [ngModel]="templateUploadVoice()" (ngModelChange)="templateUploadVoice.set($event)">
+                      @for (v of templateGeminiVoices; track v.id) {
+                        <option [value]="v.id">{{ v.label }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Opening Studio SFX</span>
+                    <select [ngModel]="templateUploadSfx()" (ngModelChange)="templateUploadSfx.set($event)">
+                      @for (sfx of templateSfxOptions; track sfx.file) {
+                        <option [value]="sfx.file">{{ sfx.label }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Notes / Scene Description (optional)</span>
+                    <input type="text" [ngModel]="templateUploadDesc()" (ngModelChange)="templateUploadDesc.set($event)"
+                           placeholder="Rotating zodiac above temple spire..." />
+                  </label>
+                </div>
+
+                <div class="field" style="margin-top: 8px;">
+                  <span>Use Automatically For Content Categories:</span>
+                  <div class="tpl-source-chips">
+                    @for (src of sourceTypes; track src) {
+                      <label class="tpl-source-chip" [class.active]="hasTemplateSource(src)">
+                        <input type="checkbox" [checked]="hasTemplateSource(src)" (change)="toggleTemplateSource(src)" />
+                        <span>{{ sourceInfo(src).icon }} {{ sourceInfo(src).label }}</span>
+                      </label>
+                    }
+                  </div>
+                </div>
+
+                <div class="toolbar-right" style="margin-top: 10px;">
+                  <button type="button" class="btn primary" [disabled]="busy() || !templateUploadFile()" (click)="uploadNewVideoTemplate()">
+                    {{ busyAction() === 'upload-template' ? 'Uploading…' : '💾 Save Uploaded Clip Template' }}
+                  </button>
+                  @if (templateSourceCandidates().length > 0) {
+                    <div class="sched-input-row">
+                      <select [ngModel]="templateSourcePromoteId()" (ngModelChange)="templateSourcePromoteId.set($event)">
+                        <option value="">-- Promote existing Drive / Render clip --</option>
+                        @for (cand of templateSourceCandidates(); track cand.id) {
+                          <option [value]="cand.kind + ':' + cand.id">[{{ cand.kind }}] {{ cand.title }}</option>
+                        }
+                      </select>
+                      <button type="button" class="btn secondary" [disabled]="busy() || !templateSourcePromoteId()" (click)="promoteExistingSourceToTemplate()">
+                        {{ busyAction() === 'promote-template' ? 'Adding…' : '+ Promote to Template' }}
+                      </button>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="toolbar-row" style="margin-top: 12px;">
+              <div class="filter-pills">
+                <button type="button" [class.active]="templateFilterSource() === 'All'" (click)="templateFilterSource.set('All')">All Categories</button>
+                @for (src of sourceTypes.slice(0, 7); track src) {
+                  <button type="button" [class.active]="templateFilterSource() === src" (click)="templateFilterSource.set(src)">
+                    {{ sourceInfo(src).icon }} {{ sourceInfo(src).label }}
+                  </button>
+                }
+              </div>
+              <div class="toolbar-right">
+                <select [ngModel]="templateFilterFormat()" (ngModelChange)="templateFilterFormat.set($event)">
+                  <option value="All">All Formats</option>
+                  <option value="Vertical">9:16 Vertical</option>
+                  <option value="Wide">16:9 Wide</option>
+                  <option value="CommunityPost">1:1 Square</option>
+                </select>
+              </div>
+            </div>
+
+            @if (loadingVideoTemplates()) {
+              <app-loading-state mode="cards" [count]="3" title="Loading reusable video clip templates…" />
+            } @else if (filteredVideoTemplates().length === 0) {
+              <div class="empty-state">
+                <h3>No Video Clip Templates saved yet</h3>
+                <p>Click <strong>Seed / Import Starter Flow Templates</strong> above to import your existing Flow clips automatically, or upload any MP4/MOV/WebM clip above.</p>
+              </div>
+            } @else {
+              <div class="tpl-grid">
+                @for (tpl of filteredVideoTemplates(); track tpl.id) {
+                  <article class="post-card compact tpl-card" [class.is-disabled]="!tpl.enabled">
+                    <div class="template-banner">
+                      <span class="banner-text">{{ tpl.format === 'Wide' ? '16:9 Wide' : tpl.format === 'CommunityPost' ? '1:1 Square' : '9:16 Short' }} • {{ tpl.width }}×{{ tpl.height }} • {{ tpl.durationSeconds | number:'1.1-1' }}s</span>
+                      <span class="date-tag">Used {{ tpl.useCount }}×</span>
+                    </div>
+                    <video class="tpl-video-preview" [class.portrait]="tpl.format === 'Vertical'"
+                           [src]="videoTemplateStreamUrl(tpl.id)" controls preload="metadata" muted></video>
+                    <h3 class="post-title">{{ tpl.name }}</h3>
+                    @if (tpl.description) {
+                      <p class="muted-note clamp-2">{{ tpl.description }}</p>
+                    }
+                    <div class="badges-wrap">
+                      @for (st of tpl.sourceTypes; track st) {
+                        <span class="pill subtle">{{ sourceInfo(st).icon }} {{ sourceInfo(st).label }}</span>
+                      }
+                      @if (tpl.sourceTypes.length === 0) {
+                        <span class="pill subtle">🌐 Universal Template</span>
+                      }
+                      @if (tpl.preferredVoiceId) {
+                        <span class="pill info">🎙️ Gemini {{ tpl.preferredVoiceId }}</span>
+                      }
+                      @if (tpl.openingSfxFile) {
+                        <span class="pill subtle">🔔 {{ tpl.openingSfxFile }}</span>
+                      }
+                      <span class="pill" [class.ok]="tpl.enabled" [class.tone-warn]="!tpl.enabled">
+                        {{ tpl.enabled ? 'Active' : 'Paused' }}
+                      </span>
+                    </div>
+                    <div class="post-actions">
+                      <button type="button" class="btn tiny secondary" [disabled]="busy()" (click)="toggleVideoTemplateEnabled(tpl)">
+                        {{ tpl.enabled ? 'Pause' : 'Enable' }}
+                      </button>
+                      <button type="button" class="btn tiny danger-ghost" [disabled]="busy()" (click)="removeVideoTemplate(tpl)">
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+          </section>
         }
       } @else if (loading()) {
         <app-loading-state mode="cards" [count]="4" title="Loading live Panchang, History, Funnel &amp; Pipeline overview…" subtitle="Connecting ecosystem content &amp; channel signals…" />

@@ -42,4 +42,16 @@ public interface IAutomationRepository
     /// </summary>
     Task<bool> TryReplacePostIfStatusAsync(AutomationPost post, AutomationPostStatus expectedStatus, CancellationToken ct);
     Task<bool> DeletePostAsync(string id, CancellationToken ct);
+
+    Task<IReadOnlyList<AutomationVideoTemplate>> ListVideoTemplatesAsync(string userId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<AutomationVideoTemplate>>([]);
+
+    Task<AutomationVideoTemplate?> GetVideoTemplateAsync(string id, CancellationToken ct) =>
+        Task.FromResult<AutomationVideoTemplate?>(null);
+
+    Task UpsertVideoTemplateAsync(AutomationVideoTemplate template, CancellationToken ct) =>
+        Task.CompletedTask;
+
+    Task<bool> DeleteVideoTemplateAsync(string id, CancellationToken ct) =>
+        Task.FromResult(false);
 }

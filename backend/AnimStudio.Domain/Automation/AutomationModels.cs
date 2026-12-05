@@ -40,7 +40,10 @@ public enum AutomationVideoStrategy
     ManualAttachOnly = 4,
 
     /// <summary>Generates a 2D/3D procedural animated MP4 directly on this machine with zero GPU or external AI keys required.</summary>
-    AutoGenerateAnimated3DVideo = 5
+    AutoGenerateAnimated3DVideo = 5,
+
+    /// <summary>Automatically pairs reusable Video Clip Templates (uploaded/Drive/Flow clips) with Gemini TTS human voiceover, ducked BGM, SFX, and synced ASS captions.</summary>
+    PreferClipTemplatesWithGeminiVoice = 6
 }
 
 /// <summary>Orientation/shape or surface type for prepared content & Story Agent / Procedural 3D renders.</summary>
@@ -70,7 +73,10 @@ public enum AutomationVisualEngine
     /// Devotional Image Reel: rounded-vignette deity images centered on a clean dark canvas with smooth non-shaking
     /// camera motion (zoom, pan, rounding/orbit, gentle tilt), synced top captions, custom voiceover, and quiet BGM.
     /// </summary>
-    DevotionalImageReel = 4
+    DevotionalImageReel = 4,
+
+    /// <summary>Reusable Video Clip Templates stitched cleanly with Gemini TTS voiceover, ducked BGM, SFX, and burned captions.</summary>
+    ClipTemplateVoiceover = 5
 }
 
 /// <summary>Story pacing/depth target for automation posts.</summary>
@@ -562,5 +568,38 @@ public sealed class AutomationWorkspaceConfig
     /// <summary>When true, background worker gently pre-fills missing days across the advance buffer window.</summary>
     public bool AutoFillBufferInBackground { get; set; } = true;
 
+    /// <summary>When true, daily Panchang, Rashifal, Festival, Katha, History, and Promo automations automatically use enabled reusable Video Clip Templates + Gemini TTS voiceover whenever matching templates exist.</summary>
+    public bool UseClipTemplatesForAutomation { get; set; } = true;
+
+    public DateTime UpdatedAtUtc { get; set; }
+}
+
+/// <summary>
+/// A reusable video clip template stored in Studio storage and tagged by content category and aspect format,
+/// used automatically by Panchang/Festival/Katha/History automations together with Gemini human voiceover,
+/// ducked BGM, opening SFX, and burned subtitles.
+/// </summary>
+public sealed class AutomationVideoTemplate
+{
+    public string Id { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public List<AutomationSourceType> SourceTypes { get; set; } = [];
+    public AutomationVideoFormat Format { get; set; } = AutomationVideoFormat.Vertical;
+    public string StorageKey { get; set; } = string.Empty;
+    public string SourceClipLabel { get; set; } = string.Empty;
+    public double DurationSeconds { get; set; }
+    public int Width { get; set; } = 1080;
+    public int Height { get; set; } = 1920;
+    public long SizeBytes { get; set; }
+    public string? PreferredVoiceId { get; set; }
+    public string BgmTheme { get; set; } = "Auto";
+    public string? OpeningSfxFile { get; set; }
+    public bool Enabled { get; set; } = true;
+    public int SortOrder { get; set; }
+    public int UseCount { get; set; }
+    public DateTime? LastUsedAtUtc { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 }
