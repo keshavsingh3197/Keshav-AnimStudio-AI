@@ -287,12 +287,14 @@
       }
 
       // Privacy badge
-      fillRoundRect(cardX + (cardW - 430) / 2, cardY + cardH - 36, 430, 52, 26, '#0F172A', '#22C55E', 2);
-      ctx.fillStyle = '#86EFAC';
+      const privText = 'Live UI Walkthrough • Personal Email Masked';
       ctx.font = '700 22px "Segoe UI", Arial, sans-serif';
+      const privW = Math.min(cardW - 40, ctx.measureText(privText).width + 64);
+      fillRoundRect(cardX + (cardW - privW) / 2, cardY + cardH - 36, privW, 52, 26, '#0F172A', '#22C55E', 2);
+      ctx.fillStyle = '#86EFAC';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Live UI Walkthrough • Personal Email Masked', badgeCx, cardY + cardH - 10);
+      ctx.fillText(privText, badgeCx, cardY + cardH - 10);
       ctx.restore();
     }
 
@@ -394,8 +396,8 @@
 
       const frameX = isPortrait ? 44 : 80;
       const frameW = isPortrait ? width - 88 : width - 440;
-      const frameY = contentY + (isPortrait ? 52 : 44);
-      const frameH = isPortrait ? 650 : 540;
+      const frameY = contentY + (isPortrait ? 50 : 44);
+      const frameH = isPortrait ? 860 : 540;
       const chromeH = 44;
 
       fillRoundRect(frameX, frameY, frameW, frameH, 22, '#0F172A', 'rgba(56, 189, 248, 0.45)', 2.5);
@@ -444,8 +446,8 @@
         const targetOffsetX = clamp(viewW / 2 - focusCenterX * drawnW, Math.min(0, viewW - drawnW), 0);
         const targetOffsetY = clamp(viewH / 2 - focusCenterY * drawnH, Math.min(0, viewH - drawnH), 0);
 
-        const drawX = lerp(fullCenterOffsetX, targetOffsetX, zoomProgress);
-        const drawY = lerp(fullCenterOffsetY, targetOffsetY, zoomProgress);
+        const drawX = viewX + lerp(fullCenterOffsetX, targetOffsetX, zoomProgress);
+        const drawY = viewY + lerp(fullCenterOffsetY, targetOffsetY, zoomProgress);
 
         ctx.drawImage(shot, drawX, drawY, drawnW, drawnH);
 
@@ -547,7 +549,10 @@
         cy += isPortrait ? 104 : 78;
       }
 
-      const btnW = Math.min(cardW - 80, 560);
+      const ctaText = job.ctaSubline || 'Follow @KeshavSinghWorld';
+      const ctaFont = `800 ${isPortrait ? 23 : 20}px "Segoe UI", Arial, sans-serif`;
+      ctx.font = ctaFont;
+      const btnW = clamp(ctx.measureText(ctaText).width + 68, 420, cardW - 40);
       const btnX = cardX + (cardW - btnW) / 2;
       const btnY = cardY + cardH - (isPortrait ? 96 : 74);
       const ctaGrad = ctx.createLinearGradient(btnX, btnY, btnX + btnW, btnY);
@@ -555,10 +560,10 @@
       ctaGrad.addColorStop(1, '#F43F5E');
       fillRoundRect(btnX, btnY, btnW, 64, 32, ctaGrad, '#FFFFFF', 2);
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `800 ${isPortrait ? 26 : 22}px "Segoe UI", Arial, sans-serif`;
+      ctx.font = ctaFont;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(job.ctaSubline || 'Follow @KeshavSinghWorld', cardX + cardW / 2, btnY + 32);
+      ctx.fillText(ctaText, cardX + cardW / 2, btnY + 32);
       ctx.restore();
     }
 

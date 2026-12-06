@@ -352,9 +352,9 @@ public sealed class CreatorTutorialVideoRenderer(
     private static List<SceneSlice> BuildTimelineScenes(DailyCreatorTipEntry entry, double totalDuration, double speechEnd)
     {
         var scenes = new List<SceneSlice>();
-        var hookEnd = Math.Min(5.8, Math.Max(4.0, totalDuration * 0.13));
-        var statsEnd = Math.Min(hookEnd + 9.2, Math.Max(hookEnd + 5.5, totalDuration * 0.33));
-        var ctaStart = Math.Max(statsEnd + 4.0, speechEnd - 4.8);
+        var hookEnd = Math.Clamp(totalDuration * 0.11, 3.8, 5.5);
+        var statsEnd = Math.Clamp(totalDuration * 0.30, hookEnd + 5.5, 17.5);
+        var ctaStart = Math.Max(statsEnd + 4.0, speechEnd - 5.2);
         if (ctaStart > totalDuration - 3.5) ctaStart = Math.Max(statsEnd + 2.0, totalDuration - 4.0);
 
         scenes.Add(new("hook", 0.0, hookEnd, -1));
