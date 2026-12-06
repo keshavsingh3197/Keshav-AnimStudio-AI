@@ -23,7 +23,8 @@ export type AutomationSourceType =
   | 'CustomPrompt'
   | 'FunnyComedy'
   | 'DailyRashifal'
-  | 'DevotionalPrarthana';
+  | 'DevotionalPrarthana'
+  | 'CreatorTips';
 
 export type AutomationPostMode = 'PreviewOnly' | 'AutoVideoAndPreview' | 'FullAutopilot';
 
@@ -52,7 +53,8 @@ export type AutomationVisualEngine =
   | 'StorageImagesStory'
   | 'Procedural3D'
   | 'DevotionalImageReel'
-  | 'ClipTemplateVoiceover';
+  | 'ClipTemplateVoiceover'
+  | 'CreatorTutorialStudio';
 
 export type AutomationNarrativeMode = 'Auto' | 'ShortReel' | 'FullStory';
 
@@ -511,6 +513,7 @@ export interface AutomationWorkspaceConfig {
   advanceBufferDays?: number;
   autoFillBufferInBackground?: boolean;
   useClipTemplatesForAutomation?: boolean;
+  creatorPresenterCharacterId?: string | null;
   updatedAtUtc: string;
 }
 
@@ -1311,6 +1314,21 @@ export class AutomationService {
       this.http.post<ApiResponse<AutomationPost>>(`${this.base}/comedy/create-post`, body, {
         context: silentHttpContext(),
       })
+    );
+  }
+
+  createCreatorTipPost(body?: { slug?: string | null; dateKey?: string | null; format?: AutomationVideoFormat | null }): Observable<AutomationPost> {
+    return this.unwrap(
+      this.http.post<ApiResponse<AutomationPost>>(`${this.base}/creator-tips/create-post`, body ?? {})
+    );
+  }
+
+  renderCreatorTutorial(
+    postId: string,
+    body?: { slug?: string | null; spokenScript?: string | null; voiceId?: string | null; styleInstruction?: string | null }
+  ): Observable<AutomationPost> {
+    return this.unwrap(
+      this.http.post<ApiResponse<AutomationPost>>(`${this.base}/queue/${encodeURIComponent(postId)}/render-creator-tutorial`, body ?? {})
     );
   }
 

@@ -84,32 +84,9 @@ public sealed class FlowShortVoiceoverEnricher(
 
         try
         {
-            var providerId = ResolveGeminiSpeechProviderId();
-            var modelOverride = ResolvePreferredGeminiTtsModel(providerId);
-            var voiceId = string.IsNullOrWhiteSpace(request.VoiceId)
-                ? (string.Equals(request.Language, "en", StringComparison.OrdinalIgnoreCase) ? "Charon" : "Orus")
-                : request.VoiceId.Trim();
-
-            var speechOutcome = await SynthesizeGeminiSpeechAsync(
-                spokenText, voiceId, modelOverride, providerId, request.Language, request.StyleInstruction, request.UserId, ct)
+            var (speechPath, speechSeconds, actualProviderId, voiceId) = await SynthesizeSpeechToFileAsync(
+                workDir, spokenText, request.Language, request.VoiceId, request.StyleInstruction, request.UserId, ct)
                 .ConfigureAwait(false);
-
-            if (!speechOutcome.IsSuccess || speechOutcome.Value is not { Content.Length: > 0 } speech)
-            {
-                throw new InvalidOperationException(
-                    $"Gemini speech synthesis failed ({speechOutcome.ErrorCode ?? "unknown"}): {speechOutcome.Message ?? "no audio returned"}");
-            }
-
-            var speechExt = speech.MimeType.Contains("wav", StringComparison.OrdinalIgnoreCase) ? ".wav"
-                : speech.MimeType.Contains("mpeg", StringComparison.OrdinalIgnoreCase) || speech.MimeType.Contains("mp3", StringComparison.OrdinalIgnoreCase) ? ".mp3"
-                : ".wav";
-            var speechPath = Path.Combine(workDir, $"speech{speechExt}");
-            await File.WriteAllBytesAsync(speechPath, speech.Content, ct).ConfigureAwait(false);
-
-            var probedSpeechDur = await ProbeDurationSecondsAsync(speechPath, ct).ConfigureAwait(false);
-            var speechSeconds = speech.DurationSeconds > 0.4
-                ? speech.DurationSeconds.Value
-                : (probedSpeechDur > 0.4 ? probedSpeechDur : Math.Max(6.0, spokenText.Length / 13.0));
 
             var totalClipDur = 0.0;
             foreach (var clip in request.SourceVideoPaths)
@@ -166,13 +143,13 @@ public sealed class FlowShortVoiceoverEnricher(
 
             logger.LogInformation(
                 "Enriched {OutPath} with Gemini speech ({Provider}/{Voice}, {SpeechSec:0.0}s) + BGM ({Bgm}) + subtitles ({Duration:0.0}s, {Bytes} bytes).",
-                request.OutputMp4Path, speech.Provenance.ProviderId, voiceId, speechSeconds, bgmSource, finalDuration, finalBytes);
+                request.OutputMp4Path, actualProviderId, voiceId, speechSeconds, bgmSource, finalDuration, finalBytes);
 
             return new ShortVoiceoverResult(
                 OutputMp4Path: request.OutputMp4Path,
                 DurationSeconds: finalDuration > 0 ? finalDuration : targetDuration,
                 SpeechDurationSeconds: speechSeconds,
-                ProviderId: speech.Provenance.ProviderId,
+                ProviderId: actualProviderId,
                 VoiceId: voiceId,
                 BgmSource: bgmSource,
                 OutputSizeBytes: finalBytes);
@@ -182,6 +159,53 @@ public sealed class FlowShortVoiceoverEnricher(
             try { Directory.Delete(workDir, recursive: true); } catch { }
         }
     }
+
+    internal async Task<(string SpeechPath, double SpeechSeconds, string ProviderId, string VoiceId)> SynthesizeSpeechToFileAsync(
+        string workDir,
+        string spokenText,
+        string language,
+        string voiceId,
+        string? styleInstruction,
+        string userId,
+        CancellationToken ct)
+    {
+        var providerId = ResolveGeminiSpeechProviderId();
+        var modelOverride = ResolvePreferredGeminiTtsModel(providerId);
+        var resolvedVoice = string.IsNullOrWhiteSpace(voiceId)
+            ? (string.Equals(language, "en", StringComparison.OrdinalIgnoreCase) ? "Charon" : "Orus")
+            : voiceId.Trim();
+
+        var speechOutcome = await SynthesizeGeminiSpeechAsync(
+            spokenText, resolvedVoice, modelOverride, providerId, language, styleInstruction, userId, ct)
+            .ConfigureAwait(false);
+
+        if (!speechOutcome.IsSuccess || speechOutcome.Value is not { Content.Length: > 0 } speech)
+        {
+            throw new InvalidOperationException(
+                $"Gemini speech synthesis failed ({speechOutcome.ErrorCode ?? "unknown"}): {speechOutcome.Message ?? "no audio returned"}");
+        }
+
+        var speechExt = speech.MimeType.Contains("wav", StringComparison.OrdinalIgnoreCase) ? ".wav"
+            : speech.MimeType.Contains("mpeg", StringComparison.OrdinalIgnoreCase) || speech.MimeType.Contains("mp3", StringComparison.OrdinalIgnoreCase) ? ".mp3"
+            : ".wav";
+        var speechPath = Path.Combine(workDir, $"speech{speechExt}");
+        await File.WriteAllBytesAsync(speechPath, speech.Content, ct).ConfigureAwait(false);
+
+        var probedSpeechDur = await ProbeDurationSecondsAsync(speechPath, ct).ConfigureAwait(false);
+        var speechSeconds = speech.DurationSeconds > 0.4
+            ? speech.DurationSeconds.Value
+            : (probedSpeechDur > 0.4 ? probedSpeechDur : Math.Max(6.0, spokenText.Length / 13.0));
+
+        return (speechPath, speechSeconds, speech.Provenance.ProviderId, resolvedVoice);
+    }
+
+    internal Task<double> ProbeMediaDurationAsync(string filePath, CancellationToken ct) =>
+        ProbeDurationSecondsAsync(filePath, ct);
+
+    internal string GetFfmpegExe() => ResolveFfmpegExe();
+
+    internal Task RunFfmpegAsync(IReadOnlyList<string> arguments, string workingDir, CancellationToken ct) =>
+        RunProcessAsync(ResolveFfmpegExe(), arguments, workingDir, ct);
 
     private string? ResolveGeminiSpeechProviderId()
     {

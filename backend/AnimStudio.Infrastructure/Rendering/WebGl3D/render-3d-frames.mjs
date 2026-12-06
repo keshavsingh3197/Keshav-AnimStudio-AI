@@ -137,6 +137,21 @@ async function main() {
         res.end();
         return;
       }
+      if (req.method === 'GET' && urlPath.startsWith('/asset/') && backdropsDir) {
+        const rawName = decodeURIComponent(urlPath.slice('/asset/'.length));
+        const safeName = path.basename(rawName);
+        const file = safeName && safeName === rawName ? path.join(backdropsDir, safeName) : '';
+        if (file && fs.existsSync(file)) {
+          const ext = path.extname(safeName).toLowerCase();
+          const mime = ext === '.png' ? 'image/png' : (ext === '.jpg' || ext === '.jpeg') ? 'image/jpeg' : 'application/octet-stream';
+          res.writeHead(200, { 'Content-Type': mime });
+          fs.createReadStream(file).pipe(res);
+          return;
+        }
+        res.writeHead(404);
+        res.end();
+        return;
+      }
       if (req.method === 'POST' && urlPath.startsWith('/frame/')) {
         const body = await readRequestBody(req);
         if (body.length !== expectedFrameBytes) {
@@ -144,12 +159,16 @@ async function main() {
           res.end(`Expected ${expectedFrameBytes} bytes, got ${body.length}`);
           return;
         }
-        // Flip WebGL bottom-up rows to FFmpeg top-down raw RGBA row order
-        for (let y = 0; y < height; y++) {
-          const srcOffset = (height - 1 - y) * rowBytes;
-          body.copy(flipped, y * rowBytes, srcOffset, srcOffset + rowBytes);
+        if (job.topDown) {
+          await writeStdoutChunk(body);
+        } else {
+          // Flip WebGL bottom-up rows to FFmpeg top-down raw RGBA row order
+          for (let y = 0; y < height; y++) {
+            const srcOffset = (height - 1 - y) * rowBytes;
+            body.copy(flipped, y * rowBytes, srcOffset, srcOffset + rowBytes);
+          }
+          await writeStdoutChunk(flipped);
         }
-        await writeStdoutChunk(flipped);
         framesWritten++;
         lastActivityMs = Date.now();
         res.writeHead(204);

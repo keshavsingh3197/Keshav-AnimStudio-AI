@@ -222,7 +222,7 @@ public static class ChannelAudiencePeakAnalyzer
         AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal => (5, 11),
         AutomationSourceType.DailyKatha or AutomationSourceType.DevotionalPrarthana => (6, 22),
         AutomationSourceType.HinduFestival => (6, 21),
-        AutomationSourceType.AajKaItihaas or AutomationSourceType.Pratiyogita or AutomationSourceType.EcosystemSpotlight => (8, 22),
+        AutomationSourceType.AajKaItihaas or AutomationSourceType.Pratiyogita or AutomationSourceType.EcosystemSpotlight or AutomationSourceType.CreatorTips => (8, 22),
         _ => (6, 22)
     };
 
@@ -255,7 +255,7 @@ public static class ChannelAudiencePeakAnalyzer
                 (12, 30, "Midday break Shorts & GK facts surge", "Peak A"),
                 (9, 30, "Sunday/morning reading & UPSC history wave", "Peak B+"),
             ],
-            AutomationSourceType.Pratiyogita or AutomationSourceType.EcosystemSpotlight =>
+            AutomationSourceType.Pratiyogita or AutomationSourceType.EcosystemSpotlight or AutomationSourceType.CreatorTips =>
             [
                 (18, 45, "Evening learner & creator engagement wave", "Peak A+"),
                 (13, 0, "Afternoon break & quiz discovery wave", "Peak A"),

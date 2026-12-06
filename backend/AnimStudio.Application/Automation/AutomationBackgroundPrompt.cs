@@ -187,7 +187,7 @@ public static partial class AutomationBackgroundPromptBuilder
         AutomationSourceType.HinduPanchang or AutomationSourceType.HinduFestival or AutomationSourceType.DevotionalPrarthana => SceneSetting.Temple,
         AutomationSourceType.DailyKatha => SceneSetting.ForestAshram,
         AutomationSourceType.AajKaItihaas or AutomationSourceType.Pratiyogita => SceneSetting.Archive,
-        AutomationSourceType.EcosystemSpotlight => SceneSetting.ModernCity,
+        AutomationSourceType.EcosystemSpotlight or AutomationSourceType.CreatorTips => SceneSetting.ModernCity,
         AutomationSourceType.FunnyComedy => SceneSetting.ChaiStall,
         _ => SceneSetting.Auto
     };
@@ -196,7 +196,7 @@ public static partial class AutomationBackgroundPromptBuilder
     {
         AutomationSourceType.HinduPanchang => SceneTimeOfDay.Dawn,
         AutomationSourceType.HinduFestival or AutomationSourceType.DevotionalPrarthana => SceneTimeOfDay.Sunset,
-        AutomationSourceType.EcosystemSpotlight => SceneTimeOfDay.Night,
+        AutomationSourceType.EcosystemSpotlight or AutomationSourceType.CreatorTips => SceneTimeOfDay.Night,
         _ => SceneTimeOfDay.Day
     };
 
@@ -218,6 +218,7 @@ public static partial class AutomationBackgroundPromptBuilder
         AutomationSourceType.AajKaItihaas => "sepia and antique gold",
         AutomationSourceType.Pratiyogita => "deep royal blue and gold",
         AutomationSourceType.EcosystemSpotlight => "teal and violet neon",
+        AutomationSourceType.CreatorTips => "modern slate blue and electric cyan creator dashboard lighting",
         AutomationSourceType.FunnyComedy => "bright, warm and playful",
         _ => "natural cinematic"
     };

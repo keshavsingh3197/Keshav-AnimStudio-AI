@@ -272,7 +272,7 @@ public sealed partial class EcosystemAutomationService
             AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal => ProceduralSceneTheme.CosmosSacred3D,
             AutomationSourceType.HinduFestival or AutomationSourceType.DailyKatha or AutomationSourceType.DevotionalPrarthana => ProceduralSceneTheme.VedicTempleSunrise3D,
             AutomationSourceType.AajKaItihaas => ProceduralSceneTheme.HistoryChronicle3D,
-            AutomationSourceType.Pratiyogita or AutomationSourceType.EcosystemSpotlight => ProceduralSceneTheme.NeonCyberGrid3D,
+            AutomationSourceType.Pratiyogita or AutomationSourceType.EcosystemSpotlight or AutomationSourceType.CreatorTips => ProceduralSceneTheme.NeonCyberGrid3D,
             AutomationSourceType.FunnyComedy => ProceduralSceneTheme.ComedyStage3D,
             _ => ProceduralSceneTheme.VedicTempleSunrise3D
         };
@@ -285,7 +285,7 @@ public sealed partial class EcosystemAutomationService
             AutomationSourceType.HinduFestival or AutomationSourceType.DevotionalPrarthana => "temple_bell.wav",
             AutomationSourceType.DailyKatha => "shankh_blow.wav",
             AutomationSourceType.AajKaItihaas => "dramatic_thud.wav",
-            AutomationSourceType.Pratiyogita or AutomationSourceType.EcosystemSpotlight => "break_whoosh.wav",
+            AutomationSourceType.Pratiyogita or AutomationSourceType.EcosystemSpotlight or AutomationSourceType.CreatorTips => "break_whoosh.wav",
             AutomationSourceType.FunnyComedy => "boing_spring.wav",
             _ => null
         };

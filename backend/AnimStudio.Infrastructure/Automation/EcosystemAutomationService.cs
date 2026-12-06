@@ -146,7 +146,8 @@ public sealed partial class EcosystemAutomationService(
     AnimStudio.Application.StudioVault.IStudioReferenceVaultService? referenceVault = null,
     FlowShortVoiceoverEnricher? shortVoiceoverEnricher = null,
     AnimStudio.Application.Clips.ClipMergeService? clipMerge = null,
-    IMediaProbeService? mediaProbe = null)
+    IMediaProbeService? mediaProbe = null,
+    CreatorTutorialVideoRenderer? creatorTutorialRenderer = null)
 {
     private const string WorkspaceConfigKey = "Automation:Workspace:Config";
     private const string StagingFolderName = "automation-staging";
@@ -544,6 +545,15 @@ public sealed partial class EcosystemAutomationService(
             spotlightRule.Location = "Global (English)";
         }
 
+        var creatorTipsTopic = await EnsureTopicAsync(userId, topics, "YouTuber & Creator Tips", worldChannel?.ChannelId, worldChannel?.Title, ct).ConfigureAwait(false);
+        var creatorTipsRule = BuildStarterRule(userId, 9, "Daily YouTuber & Creator Tips", "Daily masked live YouTube Studio tutorials, animated creator growth stats & talking-head presenter PIP routed to global English channel.",
+            AutomationSourceType.CreatorTips, worldChannel, creatorTipsTopic, "19:00", settings, ["studio", "hub", "social"], "28", now);
+        creatorTipsRule.Mode = AutomationPostMode.PreviewOnly;
+        creatorTipsRule.VideoFormat = AutomationVideoFormat.Vertical;
+        creatorTipsRule.VisualEngine = AutomationVisualEngine.CreatorTutorialStudio;
+        creatorTipsRule.Language = "en";
+        creatorTipsRule.Location = "Global (English)";
+
         var defaults = new[]
         {
             panchangRule,
@@ -552,6 +562,7 @@ public sealed partial class EcosystemAutomationService(
             kathaRule,
             historyRule,
             spotlightRule,
+            creatorTipsRule,
             await BuildFunnyComedyStarterRuleAsync(userId, 8, worldChannel, settings, now, ct).ConfigureAwait(false),
             rashifalRule
         };
@@ -1351,6 +1362,12 @@ public sealed partial class EcosystemAutomationService(
             if (!ok)
                 throw EditingException.Invalid("clip-templates-missing", "Add at least one Video Clip Template in the Clip Templates tab first.");
             return post;
+        }
+
+        if (effectiveEngine == AutomationVisualEngine.CreatorTutorialStudio
+            || (post.SourceType == AutomationSourceType.CreatorTips && effectiveEngine == AutomationVisualEngine.Auto))
+        {
+            return await RenderCreatorTutorialForPostAsync(userId, post.Id, null, ct).ConfigureAwait(false);
         }
 
         if (IsProceduralVisualEngine(effectiveEngine))

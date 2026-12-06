@@ -92,6 +92,9 @@ public static class AutomationContentComposer
             AutomationSourceType.DevotionalPrarthana =>
                 [ComposeDevotionalPrarthana(rule, dateKey, links, primaryLink, baseTags, baseHashtags, ratioLabel, isHindi)],
 
+            AutomationSourceType.CreatorTips =>
+                [ComposeCreatorTips(rule, dateKey, links, primaryLink, baseTags, baseHashtags, isHindi)],
+
             _ => []
         };
 
@@ -914,6 +917,40 @@ public static class AutomationContentComposer
             entry.DeityEnglish,
             entry.Mantra,
             title, script.Trim(), prompt, thumbPrompt, description, comment, tags, primaryLink, links);
+    }
+
+    private static ComposedAutomationContent ComposeCreatorTips(
+        AutomationRule rule,
+        string dateKey,
+        IReadOnlyList<AutomationWebsiteLink> links,
+        string? primaryLink,
+        IReadOnlyList<string> baseTags,
+        IReadOnlyList<string> baseHashtags,
+        bool isHindi)
+    {
+        var entry = DailyCreatorTipsCatalog.ResolveForDate(dateKey, rule.CustomTopicPrompt);
+        var title = Truncate(entry.Title, MaxTitleLength);
+        var script = entry.SpokenScript.Trim();
+        var prompt = ApplyPromptOverride(rule, entry.AiVideoPrompt);
+        var thumbPrompt = entry.AiThumbnailPrompt;
+        var tags = MergeTags(entry.Tags, baseTags, baseHashtags);
+
+        var statsSummary = string.Join(" • ", entry.Stats.Select(s => $"{s.Value}{s.Suffix} {s.Label}"));
+        var bodyCore = isHindi
+            ? $"🎬 YouTube Creator Workflow ({dateKey}): {entry.Title}\n\n{entry.Summary}\n\n📊 Key Stats: {statsSummary}\n🔒 Note: Live UI examples keep personal email addresses & private channel info masked."
+            : $"🎬 YouTube Creator Workflow ({dateKey}): {entry.Title}\n\n{entry.Summary}\n\n📊 Key Numbers: {statsSummary}\n🔒 Privacy Note: Personal email addresses and private channel data stay masked in every UI step.";
+        var description = BuildDescription(rule, bodyCore, links, tags);
+        var comment = rule.IncludePinnedComment
+            ? BuildPinnedComment(
+                $"🚀 Trying {entry.Title}? Drop your next YouTube Studio question below! Checklist & tools 👇\n🔗 {primaryLink}",
+                links)
+            : null;
+
+        return new ComposedAutomationContent(
+            $"creator-tips:{entry.Slug}",
+            entry.Title,
+            entry.Summary,
+            title, script, prompt, thumbPrompt, description, comment, tags, primaryLink, links);
     }
 
     private static ComposedAutomationContent ComposeFunnyComedy(
@@ -2042,6 +2079,8 @@ public static class AutomationContentComposer
             AutomationSourceType.DailyKatha or AutomationSourceType.DevotionalPrarthana => isHindi
                 ? new[] { "हर हर महादेव / जय श्री राम 🙏", "मन को बहुत शांति मिली ✨", "कल किस भगवान की प्रार्थना लाएँ? 🌸" }
                 : new[] { "Feeling peaceful & blessed 🙏", "Daily devotion keeps us grounded ✨", "Share your favorite deity prayer 🌸" },
+            AutomationSourceType.CreatorTips =>
+                new[] { "Set this up in YouTube Studio today! ⚡", "Need another creator tutorial next 📊", "Masking personal info is a must 🔒" },
             AutomationSourceType.AajKaItihaas => isHindi
                 ? new[] { "इतिहास से अनजानी जानकारी 📚", "एग्जाम GK के लिए उपयोगी ✅", "पूरी टाइमलाइन वेबसाइट पर पढ़ें 🔗" }
                 : new[] { "Did not know this event! 📚", "Great for GK & Exam prep ✅", "Read full timeline 🔗" },

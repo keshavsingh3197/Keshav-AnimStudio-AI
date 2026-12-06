@@ -358,6 +358,11 @@
                 <option [ngValue]="32">32 / page</option>
               </select>
               <button type="button" class="btn tiny ghost" [disabled]="busy()"
+                      title="Create a YouTuber Creator Tips tutorial draft for KeshavSinghWorld (Upload Defaults walkthrough)"
+                      (click)="createCreatorTipEpisode('upload-defaults')">
+                {{ busyAction() === 'create-creator-tip' ? 'Preparing Tip…' : '🎬 + Creator Tip' }}
+              </button>
+              <button type="button" class="btn tiny ghost" [disabled]="busy()"
                       title="Generate High-SEO poster thumbnails (with headline + page label) for cards missing a thumbnail"
                       (click)="generateAllMissingThumbnails()">
                 {{ busyAction() === 'gen-missing-thumbs' ? 'Generating Thumbs…' : '🖼 Gen Missing Thumbs' }}
@@ -558,6 +563,13 @@
                               (click)="generatePostFromClipTemplates(post)">
                         {{ busyAction() === 'tpl-gen:' + post.id ? 'Voicing…' : '🎙️ Templates + Gemini' }}
                       </button>
+                      @if (post.sourceType === 'CreatorTips' || post.visualEngine === 'CreatorTutorialStudio') {
+                        <button type="button" class="btn tiny primary" [disabled]="busy()"
+                                title="Render animated stats + privacy-masked live UI walkthrough + talking-head presenter PIP + Gemini voice & SFX"
+                                (click)="renderPostCreatorTutorial(post)">
+                          {{ busyAction() === 'tut-render:' + post.id ? 'Rendering Tutorial…' : '📊 Render Tutorial' }}
+                        </button>
+                      }
                     }
                     @if (post.attachedProjectId) {
                       <a class="btn tiny ghost" [routerLink]="['/projects', post.attachedProjectId, 'clips']"

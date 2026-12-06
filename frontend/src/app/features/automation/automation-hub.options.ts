@@ -18,6 +18,7 @@ export const SOURCE_LABELS: Record<AutomationSourceType, { label: string; icon: 
   CustomPrompt: { label: 'Custom AI Prompt', icon: '✨', badge: 'Custom Pipeline', color: '#10B981', banner: 'CONTENT OF THE DAY • SPOTLIGHT' },
   FunnyComedy: { label: 'Comedy Shorts', icon: '😂', badge: 'Comedy / Memes', color: '#F97316', banner: 'KESHAV-ANIM-FF • COMEDY SHORT' },
   DevotionalPrarthana: { label: 'Daily Devotional Reels (Shiv/Krishna/Ram)', icon: '🪷', badge: 'Bhakti + Custom Voice', color: '#F59E0B', banner: 'DAILY DEVOTIONAL PRARTHANA' },
+  CreatorTips: { label: 'YouTuber & Creator Tips', icon: '🎬', badge: 'Creator Tutorials', color: '#38BDF8', banner: 'YOUTUBE CREATOR WORKFLOW' },
 };
 
 export const DEITY_FOCUS_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
@@ -71,7 +72,7 @@ export const STATUS_BADGE: Record<AutomationPostStatus, { label: string; tone: s
 
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export type WizardEngine = Exclude<AutomationVisualEngine, 'Auto' | 'ClipTemplateVoiceover'>;
+export type WizardEngine = Exclude<AutomationVisualEngine, 'Auto' | 'ClipTemplateVoiceover' | 'CreatorTutorialStudio'>;
 export type WizardStep = 'engine' | 'source' | 'background' | 'audio' | 'template' | 'clips';
 export type StageSide = 'left' | 'right';
 export interface ScenePicMeta {
@@ -162,6 +163,7 @@ export const VISUAL_ENGINE_OPTIONS: { value: AutomationVisualEngine; label: stri
   { value: 'StorageImagesStory', label: 'Storage Images + Story', hint: 'Animate your Studio Storage pictures with AI voice & cast' },
   { value: 'Procedural3D', label: 'Enhanced 3D Animated', hint: 'Fast local multi-act 3D stage + optional storage backdrops' },
   { value: 'DevotionalImageReel', label: 'Devotional Image Reel', hint: 'Dark rounded-vignette photo motion + top captions + custom voice' },
+  { value: 'CreatorTutorialStudio', label: 'Creator Tutorial Studio', hint: 'Animated metrics, privacy-masked Studio walkthrough & talking-head presenter PIP' },
 ];
 
 export const NARRATIVE_MODE_OPTIONS: { value: AutomationNarrativeMode; label: string; shortLabel: string }[] = [
