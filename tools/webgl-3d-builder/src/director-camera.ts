@@ -44,6 +44,16 @@ interface ShotPlan {
   fixedLook?: THREE.Vector3;
   pushIn: number;
   punch: boolean;
+  /** Vertical field of view for this shot when it needs a wider lens than the rig's default. */
+  fov?: number;
+}
+
+/**
+ * Lenses a two-person shot may use. A 9:16 frame is narrow, so inside a classroom-sized room the default lens cannot
+ * get far enough back to fit two people side by side; portrait shots may open up to a wider lens instead.
+ */
+function twoPersonLenses(fov: number, aspect: number): number[] {
+  return aspect < 1 ? [fov, fov * 1.3, fov * 1.6, fov * 1.9] : [fov];
 }
 
 export interface DirectorState {
@@ -161,6 +171,8 @@ interface Acceptance {
   relaxed?: CharacterRig[];
   /** Maximum downward look angle onto the subject (radians). */
   maxElevation?: number;
+  /** Subjects' whole heads (plus a body-width margin) must sit inside the frame, not just their centres. */
+  wholeInFrame?: boolean;
 }
 
 /** Returns a score (higher is better) or null when the candidate camera is unusable. */
@@ -192,8 +204,15 @@ function evaluate(
 
   let facingScore = 0;
   let subjectDist = Infinity;
+  const tanHalfV = Math.tan(THREE.MathUtils.degToRad(fov * 0.5));
   for (const s of subjects) {
     if (!frustum.containsPoint(s.center)) return null;
+    if (opts.wholeInFrame) {
+      // Cartoon bodies are about as wide as the head, so keep a head's width of room either side.
+      const ndc = s.center.clone().project(probeCam);
+      const rad = s.radius / Math.max(1e-3, pos.distanceTo(s.center)) / tanHalfV;
+      if (Math.abs(ndc.x) + (rad * 1.2) / input.aspect > 0.95 || Math.abs(ndc.y) + rad > 0.95) return null;
+    }
     const toCam = pos.clone().sub(s.center);
     const d = toCam.length();
     if (opts.maxElevation !== undefined) {
@@ -240,7 +259,9 @@ function evaluate(
 
 function planSingle(input: DirectorShotInput, head: HeadInfo, heads: HeadInfo[], framing: number, heightBias: number, fov: number): ShotPlan | null {
   const r = head.radius;
-  const tanHalf = Math.tan(THREE.MathUtils.degToRad(fov * 0.5));
+  // Fit the head to the frame's narrower side: in a 9:16 frame the width is the tight one, so sizing from the
+  // vertical angle alone pushed big cartoon heads past both edges.
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(fov * 0.5)) * Math.min(1, input.aspect);
   const baseDist = (framing * r) / tanHalf;
   const yaw0 = facingYaw(head.rig);
   // Look slightly below the head centre so shoulders read and the crown keeps headroom.
@@ -278,27 +299,34 @@ function planTwoShot(input: DirectorShotInput, a: HeadInfo, b: HeadInfo, heads: 
   const perp = sepLen > 1e-3 ? new THREE.Vector3(-sep.z, 0, sep.x).divideScalar(sepLen) : facingDir(a.rig);
   if (perp.dot(facingDir(a.rig)) + perp.dot(facingDir(b.rig)) < 0) perp.negate();
   const r = Math.max(a.radius, b.radius);
-  const tanV = Math.tan(THREE.MathUtils.degToRad(fov * 0.5));
-  const tanH = tanV * input.aspect;
-  const dist = Math.max((sepLen * 0.5 + r * 2.4) / tanH, (Math.abs(a.center.y - b.center.y) * 0.5 + r * 2.6) / tanV);
   const look = mid.clone().addScaledVector(UP, -r * 0.6);
-  let best = null as { pos: THREE.Vector3; score: number } | null;
-  for (const swing of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75]) {
-    for (const ds of [1, 1.15, 0.9]) {
-      for (const lift of [r * 0.5, r * 1.6, r * 2.8]) {
-        const dir = perp.clone().applyAxisAngle(UP, swing);
-        const pos = look.clone().addScaledVector(dir, dist * ds);
-        pos.y += lift;
-        const score = evaluate(input, pos, look, [a, b], heads, fov, { minFacing: -0.05 });
-        if (score === null) continue;
-        const adjusted = score - Math.abs(swing) * 0.2;
-        if (!best || adjusted > best.score) best = { pos, score: adjusted };
+  for (const lens of twoPersonLenses(fov, input.aspect)) {
+    const tanV = Math.tan(THREE.MathUtils.degToRad(lens * 0.5));
+    const tanH = tanV * input.aspect;
+    const dist = Math.max((sepLen * 0.5 + r * 2.4) / tanH, (Math.abs(a.center.y - b.center.y) * 0.5 + r * 2.6) / tanV);
+    let best = null as { pos: THREE.Vector3; score: number } | null;
+    for (const swing of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75]) {
+      for (const ds of [1, 1.15, 0.9]) {
+        for (const lift of [r * 0.5, r * 1.6, r * 2.8]) {
+          const dir = perp.clone().applyAxisAngle(UP, swing);
+          const pos = look.clone().addScaledVector(dir, dist * ds);
+          pos.y += lift;
+          const score = evaluate(input, pos, look, [a, b], heads, lens, { minFacing: -0.05, wholeInFrame: true });
+          if (score === null) continue;
+          const adjusted = score - Math.abs(swing) * 0.2;
+          if (!best || adjusted > best.score) best = { pos, score: adjusted };
+        }
       }
+      if (best && best.score > 0.5) break;
     }
-    if (best && best.score > 0.5) break;
+    if (best) {
+      return {
+        offset: best.pos.sub(a.center), lookOffset: look.clone().sub(a.center), pushIn: 0.03, punch: false,
+        fov: lens === fov ? undefined : lens,
+      };
+    }
   }
-  if (!best) return null;
-  return { offset: best.pos.sub(a.center), lookOffset: look.sub(a.center), pushIn: 0.03, punch: false };
+  return null;
 }
 
 function planOverShoulder(input: DirectorShotInput, spk: HeadInfo, lst: HeadInfo, heads: HeadInfo[], fov: number): ShotPlan | null {
@@ -332,22 +360,48 @@ function planMaster(input: DirectorShotInput, spk: HeadInfo, heads: HeadInfo[], 
   ];
   // Aim between the speaker and the middle of the cast so the room composition stays balanced.
   const centroid = heads.reduce((acc, h) => acc.add(h.center), new THREE.Vector3()).divideScalar(Math.max(1, heads.length));
-  let best = null as { pos: THREE.Vector3; look: THREE.Vector3; score: number } | null;
-  for (const pos of candidates) {
-    const look = spk.center.clone().multiplyScalar(0.6).add(centroid.clone().multiplyScalar(0.4));
-    look.y = Math.min(spk.center.y, 1.05);
-    const score = evaluate(input, pos, look, [spk], heads, fov, { minFacing: 0.2, master: true });
-    if (score === null) continue;
-    // Prefer seeing the speaker's face square-on.
-    if (!best || score > best.score) best = { pos, look, score };
+  let best = null as { pos: THREE.Vector3; look: THREE.Vector3; score: number; lens: number } | null;
+  // A master shows the scene, so the listener should be in it too: first corners that see both whole, aiming
+  // between them (a 9:16 frame may open up to a wider lens for that), then a two-shot built from where they stand,
+  // and only then the speaker alone.
+  const lst = input.listener ? heads.find((h) => h.rig === input.listener) : undefined;
+  if (lst) {
+    const focus = spk.center.clone().add(lst.center).multiplyScalar(0.5);
+    for (const lens of twoPersonLenses(fov, input.aspect)) {
+      for (const pos of candidates) {
+        const look = focus.clone().multiplyScalar(0.6).add(centroid.clone().multiplyScalar(0.4));
+        look.y = Math.min(spk.center.y, 1.05);
+        const score = evaluate(input, pos, look, [spk, lst], heads, lens, { minFacing: 0, master: true, wholeInFrame: true });
+        if (score === null) continue;
+        if (!best || score > best.score) best = { pos, look, score, lens };
+      }
+      if (best) break;
+    }
+    if (!best) {
+      const two = planTwoShot(input, spk, lst, heads, fov);
+      if (two) return two;
+    }
+  }
+  if (!best) {
+    for (const pos of candidates) {
+      const look = spk.center.clone().multiplyScalar(0.6).add(centroid.clone().multiplyScalar(0.4));
+      look.y = Math.min(spk.center.y, 1.05);
+      const score = evaluate(input, pos, look, [spk], heads, fov, { minFacing: 0.2, master: true });
+      if (score === null) continue;
+      // Prefer seeing the speaker's face square-on.
+      if (!best || score > best.score) best = { pos, look, score, lens: fov };
+    }
   }
   if (!best) {
     const pos = candidates[0];
     const look = spk.center.clone();
     look.y = 1.0;
-    best = { pos, look, score: 0 };
+    best = { pos, look, score: 0, lens: fov };
   }
-  return { offset: new THREE.Vector3(), lookOffset: new THREE.Vector3(), fixedPos: best.pos, fixedLook: best.look, pushIn: 0.025, punch: false };
+  return {
+    offset: new THREE.Vector3(), lookOffset: new THREE.Vector3(), fixedPos: best.pos, fixedLook: best.look, pushIn: 0.025, punch: false,
+    fov: best.lens === fov ? undefined : best.lens,
+  };
 }
 
 export function updateDirectorCamera(rig: CameraRig, state: DirectorState, job: RenderJobJson, input: DirectorShotInput): void {
@@ -410,7 +464,7 @@ export function updateDirectorCamera(rig: CameraRig, state: DirectorState, job: 
     rig.currentPos.lerp(pos, alpha);
     rig.currentLook.lerp(look, alpha);
   }
-  rig.camera.fov = fov;
+  rig.camera.fov = plan.fov ?? fov;
   rig.camera.updateProjectionMatrix();
   rig.camera.position.copy(rig.currentPos);
   rig.camera.up.copy(UP);
