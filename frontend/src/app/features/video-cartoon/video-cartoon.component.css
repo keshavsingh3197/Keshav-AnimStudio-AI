@@ -9,6 +9,8 @@
 .vc-count { min-width: 20px; padding: 0 6px; border-radius: 10px; background: rgba(255,255,255,0.2); font-size: 0.75rem; line-height: 20px; text-align: center; }
 
 .vc-grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 24px; align-items: start; }
+/* The Create page stays in the DOM (a render keeps going) but out of sight on My cartoons. */
+.vc-grid[hidden] { display: none; }
 @media (max-width: 840px) { .vc-grid { grid-template-columns: minmax(0, 1fr); } }
 .vc-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .vc-card { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; background: var(--ov-2, rgba(255,255,255,0.04)); border: 1px solid var(--ov-4, rgba(255,255,255,0.1)); min-width: 0; }
