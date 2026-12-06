@@ -1,0 +1,154 @@
+<section class="vc">
+  <header class="vc-head">
+    <h1>🎭 Video → Cartoon</h1>
+    <p>
+      Upload a video. Everyone in it is replaced by your channel's cartoon cast: the person on screen longest
+      becomes the main character, and each character's mouth moves whenever that person talks. The original
+      sound is kept as it is.
+    </p>
+  </header>
+
+  <div class="vc-grid">
+    <div class="vc-panel">
+      <div class="vc-card">
+        <label class="vc-field">
+          <span>Channel</span>
+          <select [ngModel]="channelId() ?? ''" (ngModelChange)="pickChannel($event)" [disabled]="busy()">
+            @if (channels().length === 0) {
+              <option value="">No channels (using all Creative Vault characters)</option>
+            }
+            @for (ch of channels(); track ch.id) {
+              <option [value]="ch.id">{{ ch.name }}</option>
+            }
+          </select>
+        </label>
+        @if (drawable().length === 0) {
+          <p class="vc-warn">
+            Your Creative Vault has no characters with pictures yet.
+            <a routerLink="/studio-vault">Add characters in the Creative Vault →</a>
+          </p>
+        } @else if (!usingChannelCast()) {
+          <p class="vc-note">
+            This channel has no cast yet, so all your Creative Vault characters are offered.
+            <a routerLink="/studio-vault">Pick the channel's cast →</a>
+          </p>
+        } @else {
+          <p class="vc-note">Cast: {{ characterName(mainId()) }} (main){{ offered().length > 1 ? ' and ' + (offered().length - 1) + ' more' : '' }}.</p>
+        }
+      </div>
+
+      <div class="vc-card">
+        <label class="vc-field">
+          <span>Video</span>
+          <input type="file" accept="video/*" (change)="onFile($event)" [disabled]="busy()" />
+        </label>
+        @if (fileName()) { <p class="vc-note">{{ fileName() }}</p> }
+      </div>
+
+      @if (tracks().length > 0) {
+        <div class="vc-card">
+          <div class="vc-card-head">
+            <strong>Cast</strong>
+            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="applyAutoCast()" [disabled]="busy()">Auto-cast again</button>
+          </div>
+          @for (t of tracks(); track t.id; let i = $index) {
+            <label class="vc-person">
+              <span>
+                Person {{ i + 1 }}
+                <small>{{ t.meanX < 0.4 ? 'left' : t.meanX > 0.6 ? 'right' : 'centre' }} · {{ t.screenTime.toFixed(1) }}s on screen</small>
+              </span>
+              <select [ngModel]="pickFor(t.id)" (ngModelChange)="setPick(t.id, $event)" [disabled]="busy()">
+                <option value="">Keep as they are</option>
+                @for (c of offered(); track c.id) {
+                  <option [value]="c.id">{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+
+        <div class="vc-card">
+          <strong>Look</strong>
+          <div class="vc-seg" role="group" aria-label="Background">
+            <button type="button" [class.on]="background() === 'blur'" (click)="setBackground('blur')" [disabled]="busy()">Soft original</button>
+            <button type="button" [class.on]="background() === 'vault'" (click)="setBackground('vault')" [disabled]="busy() || backgrounds().length === 0">Vault background</button>
+            <button type="button" [class.on]="background() === 'original'" (click)="setBackground('original')" [disabled]="busy()">Original</button>
+          </div>
+          @if (background() === 'vault') {
+            <label class="vc-field">
+              <span>Background</span>
+              <select [ngModel]="backdropId() ?? ''" (ngModelChange)="setBackdrop($event)" [disabled]="busy()">
+                @for (b of backgrounds(); track b.assetId) {
+                  <option [value]="b.assetId">{{ b.name }}</option>
+                }
+              </select>
+            </label>
+          }
+          <label class="vc-check">
+            <input type="checkbox" [ngModel]="showBanner()" (ngModelChange)="showBanner.set($event); refreshPreview()" [disabled]="busy()" />
+            Title banner at the top
+          </label>
+          @if (showBanner()) {
+            <label class="vc-field">
+              <span>Title</span>
+              <input type="text" maxlength="100" [ngModel]="title()" (ngModelChange)="title.set($event)" (blur)="refreshPreview()" [disabled]="busy()" />
+            </label>
+            <label class="vc-field">
+              <span>Line under it</span>
+              <input type="text" maxlength="60" [ngModel]="tagline()" (ngModelChange)="tagline.set($event)" (blur)="refreshPreview()" [disabled]="busy()" />
+            </label>
+          }
+        </div>
+      }
+
+      <div class="vc-actions">
+        @if (phase() === 'ready') {
+          <button type="button" class="vc-btn" (click)="render()">🎬 Render cartoon</button>
+        }
+        @if (busy()) {
+          <button type="button" class="vc-btn vc-btn-quiet" (click)="stop()">Stop</button>
+        }
+      </div>
+      @if (busy()) {
+        <progress class="vc-progress" max="1" [value]="progress()"></progress>
+      }
+      <p class="vc-status" aria-live="polite">{{ status() }}</p>
+      @if (error()) { <p class="vc-error" role="alert">{{ error() }}</p> }
+    </div>
+
+    <div class="vc-stage">
+      <canvas #stage class="vc-canvas" width="720" height="1280" [class.vc-hidden-canvas]="phase() === 'idle' || phase() === 'done'"></canvas>
+      @if (phase() === 'ready' && duration() > 0) {
+        <label class="vc-field vc-scrub">
+          <span>Preview at {{ previewT().toFixed(1) }}s</span>
+          <input type="range" min="0" [max]="duration()" step="0.1" [ngModel]="previewT()" (change)="setPreviewT(+$any($event.target).value)" />
+        </label>
+      }
+      @if (phase() === 'idle') {
+        <div class="vc-empty">Upload a video to start. Faces facing the camera work best.</div>
+      }
+      @if (resultUrl()) {
+        <div class="vc-result">
+          <video [src]="resultUrl()" controls playsinline></video>
+          <div class="vc-actions">
+            <a class="vc-btn" [href]="resultUrl()" [download]="'video-cartoon.' + resultExt()">Download</a>
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="backToCast()">Change cast or look</button>
+          </div>
+          <div class="vc-card vc-export">
+            <label class="vc-check">
+              <input type="checkbox" [ngModel]="sendToAutoPost()" (ngModelChange)="sendToAutoPost.set($event)" [disabled]="exporting()" />
+              Queue in {{ channel()?.name ?? 'the' }} Auto-Post
+            </label>
+            <button type="button" class="vc-btn" (click)="save()" [disabled]="exporting()">
+              {{ exporting() ? 'Saving…' : 'Save to Studio' }}
+            </button>
+            @if (exported()) {
+              <p class="vc-ok">{{ exported() }} <a routerLink="/automation">Open Auto-Post →</a></p>
+            }
+          </div>
+        </div>
+      }
+      <video #source class="vc-hidden" playsinline muted preload="auto"></video>
+    </div>
+  </div>
+</section>

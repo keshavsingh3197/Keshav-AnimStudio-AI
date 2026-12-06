@@ -1,0 +1,231 @@
+/**
+ * Video → Cartoon, step 1: turns the faces found in each frame of the uploaded video into people
+ * ("tracks") that each keep one id from start to end, with where their face is and how open their
+ * mouth is over time.
+ *
+ * The per-frame matching is the Camera Studio's {@link FaceTracker}. On top of that this joins the
+ * pieces of one person that the matcher split (the face was lost for a moment, or the head turned
+ * away): a piece that starts shortly after another ended, in about the same place and at about the
+ * same size, is the same person.
+ *
+ * The mouth is what makes the character talk. No speech separation is needed: each person's own
+ * mouth movement (the face model's jawOpen) says when *they* are talking, so the character on that
+ * person opens its mouth at the same moments, in time with the original audio.
+ *
+ * Pure: no DOM, no model. Tested in cartoon-track.spec.ts.
+ */
+import { FaceObservation, FaceTracker } from '../live-camera/face-tracker';
+
+export interface FaceFrame {
+  /** Media time of the frame, seconds. */
+  readonly t: number;
+  readonly faces: readonly FaceObservation[];
+}
+
+/** One person's face in one frame, in 0-1 picture coordinates. */
+export interface FaceSample {
+  readonly t: number;
+  readonly cx: number;
+  readonly cy: number;
+  readonly w: number;
+  readonly h: number;
+  readonly roll: number;
+  /** The face model's jawOpen, 0-1. */
+  readonly mouthOpen: number;
+}
+
+export interface FaceTrack {
+  readonly id: number;
+  readonly samples: readonly FaceSample[];
+  /** Per sample: is the character's mouth open (the person talking), with hysteresis so it doesn't flicker. */
+  readonly talking: readonly boolean[];
+  readonly firstT: number;
+  readonly lastT: number;
+  /** Seconds this person is on screen. */
+  readonly screenTime: number;
+  /** Mean horizontal position, 0 left – 1 right. */
+  readonly meanX: number;
+}
+
+export interface TrackOptions {
+  /** How long the frame matcher keeps a face it lost, seconds. */
+  readonly holdSec?: number;
+  /** A piece starting at most this long after another ended can be the same person. Seconds. */
+  readonly rejoinSec?: number;
+  /** People on screen for less than this share of the video (a false detection, a passer-by) are dropped. */
+  readonly minShare?: number;
+  /** ...and for less than this many seconds. */
+  readonly minSeconds?: number;
+}
+
+const DEFAULT_HOLD_SEC = 0.3;
+const DEFAULT_REJOIN_SEC = 1.5;
+const DEFAULT_MIN_SHARE = 0.04;
+const DEFAULT_MIN_SECONDS = 0.5;
+/** Two pieces this far apart (in face widths) are not rejoined. */
+const REJOIN_DISTANCE = 1.2;
+/** ...nor when one face is this many times bigger than the other. */
+const REJOIN_SIZE_RATIO = 1.8;
+/** Longest gap between samples that still counts as on screen; beyond it the person was away. */
+const MAX_SAMPLE_GAP = 0.12;
+/** A gap this long or shorter between two samples is bridged when drawing (missed detections). */
+const BRIDGE_SEC = 0.5;
+/** Held at the last known spot for this long past a track's ends. */
+const EDGE_HOLD_SEC = 0.2;
+
+export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions = {}): FaceTrack[] {
+  const holdMs = (opts.holdSec ?? DEFAULT_HOLD_SEC) * 1000;
+  const tracker = new FaceTracker();
+  const pieces = new Map<number, FaceSample[]>();
+
+  for (const frame of frames) {
+    for (const face of tracker.update(frame.faces, frame.t * 1000, holdMs)) {
+      if (!face.visible) continue;
+      const list = pieces.get(face.id) ?? [];
+      list.push({ t: frame.t, cx: face.cx, cy: face.cy, w: face.w, h: face.h, roll: face.roll, mouthOpen: face.mouthOpen });
+      pieces.set(face.id, list);
+    }
+  }
+
+  const joined = rejoin([...pieces.values()], opts.rejoinSec ?? DEFAULT_REJOIN_SEC);
+  const duration = frames.length ? frames[frames.length - 1].t - frames[0].t : 0;
+  const minTime = Math.max(opts.minSeconds ?? DEFAULT_MIN_SECONDS, duration * (opts.minShare ?? DEFAULT_MIN_SHARE));
+
+  return joined
+    .map((samples) => ({ samples, screenTime: screenTime(samples) }))
+    .filter((p) => p.screenTime >= minTime)
+    .sort((a, b) => a.samples[0].t - b.samples[0].t)
+    .map((p, i) => ({
+      id: i + 1,
+      samples: p.samples,
+      talking: talkingStates(p.samples),
+      firstT: p.samples[0].t,
+      lastT: p.samples[p.samples.length - 1].t,
+      screenTime: p.screenTime,
+      meanX: p.samples.reduce((s, x) => s + x.cx, 0) / p.samples.length,
+    }));
+}
+
+/** Joins each piece onto the best earlier piece that ended just before it started, nearby and alike in size. */
+function rejoin(pieces: readonly FaceSample[][], rejoinSec: number): FaceSample[][] {
+  const ordered = pieces.filter((p) => p.length > 0).sort((a, b) => a[0].t - b[0].t);
+  const chains: FaceSample[][] = [];
+  for (const piece of ordered) {
+    const first = piece[0];
+    let best: FaceSample[] | null = null;
+    let bestScore = Infinity;
+    for (const chain of chains) {
+      const last = chain[chain.length - 1];
+      const gap = first.t - last.t;
+      if (gap <= 0 || gap > rejoinSec) continue;
+      const size = Math.max(first.w, last.w);
+      const distance = Math.hypot(first.cx - last.cx, first.cy - last.cy) / Math.max(0.01, size);
+      const ratio = Math.max(first.w, last.w) / Math.max(0.001, Math.min(first.w, last.w));
+      if (distance > REJOIN_DISTANCE || ratio > REJOIN_SIZE_RATIO) continue;
+      const score = distance + gap / rejoinSec;
+      if (score < bestScore) {
+        bestScore = score;
+        best = chain;
+      }
+    }
+    if (best) best.push(...piece);
+    else chains.push([...piece]);
+  }
+  return chains;
+}
+
+function screenTime(samples: readonly FaceSample[]): number {
+  let total = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const next = samples[i + 1];
+    total += next ? Math.min(MAX_SAMPLE_GAP, next.t - samples[i].t) : 1 / 30;
+  }
+  return total;
+}
+
+/**
+ * When the person is talking, judged against their own resting mouth: a mouth that hangs a little
+ * open all the time should not make the character chatter. Opens above `rest + 0.1` (at least
+ * 0.15) and closes again below a lower line, so small wobbles around one line don't flicker.
+ */
+export function talkingStates(samples: readonly FaceSample[]): boolean[] {
+  if (samples.length === 0) return [];
+  const sorted = samples.map((s) => s.mouthOpen).sort((a, b) => a - b);
+  const rest = sorted[Math.floor(sorted.length * 0.2)];
+  const open = Math.max(0.15, rest + 0.1);
+  const close = Math.max(0.08, open - 0.06);
+  let talking = false;
+  return samples.map((s) => {
+    talking = talking ? s.mouthOpen > close : s.mouthOpen >= open;
+    return talking;
+  });
+}
+
+export interface TrackPose {
+  readonly cx: number;
+  readonly cy: number;
+  readonly w: number;
+  readonly h: number;
+  readonly roll: number;
+  readonly talking: boolean;
+}
+
+/**
+ * Where the person's face is at time `t`, between samples when the detector missed a few frames,
+ * or null when the person is not on screen then.
+ */
+export function poseAt(track: FaceTrack, t: number): TrackPose | null {
+  const s = track.samples;
+  if (s.length === 0 || t < track.firstT - EDGE_HOLD_SEC || t > track.lastT + EDGE_HOLD_SEC) return null;
+
+  // First sample at or after t.
+  let lo = 0;
+  let hi = s.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (s[mid].t < t) lo = mid + 1;
+    else hi = mid;
+  }
+  const after = lo < s.length ? lo : -1;
+  const before = lo > 0 ? lo - 1 : -1;
+
+  if (before >= 0 && after >= 0) {
+    const a = s[before];
+    const b = s[after];
+    const gap = b.t - a.t;
+    if (gap <= BRIDGE_SEC) {
+      const k = gap > 0 ? (t - a.t) / gap : 0;
+      const mix = (x: number, y: number) => x + (y - x) * k;
+      return {
+        cx: mix(a.cx, b.cx), cy: mix(a.cy, b.cy), w: mix(a.w, b.w), h: mix(a.h, b.h), roll: mix(a.roll, b.roll),
+        talking: k < 0.5 ? track.talking[before] : track.talking[after],
+      };
+    }
+    // The person was away in between: show them only right next to a sample.
+    const near = t - a.t <= b.t - t ? before : after;
+    return Math.abs(s[near].t - t) <= EDGE_HOLD_SEC ? pose(track, near) : null;
+  }
+  const only = before >= 0 ? before : after;
+  return pose(track, only);
+}
+
+function pose(track: FaceTrack, i: number): TrackPose {
+  const x = track.samples[i];
+  return { cx: x.cx, cy: x.cy, w: x.w, h: x.h, roll: x.roll, talking: track.talking[i] };
+}
+
+/** The time with the most people on screen at once (the first such moment), for the preview still. */
+export function busiestMoment(tracks: readonly FaceTrack[], duration: number): number {
+  let bestT = tracks[0]?.firstT ?? 0;
+  let best = -1;
+  const steps = Math.max(1, Math.min(200, Math.round(duration * 4)));
+  for (let i = 0; i <= steps; i++) {
+    const t = (duration * i) / steps;
+    const n = tracks.filter((tr) => t >= tr.firstT && t <= tr.lastT).length;
+    if (n > best) {
+      best = n;
+      bestT = t;
+    }
+  }
+  return bestT;
+}
