@@ -30,12 +30,14 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
           <path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>
         </svg>
         <span>Analysis &amp; plan</span>
+        <span class="studio-badge studio-badge--ai">AI</span>
       </a>
       <a routerLink="/youtube/checkup" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="Audit and fix video details with AI">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/>
         </svg>
         <span>Checkup</span>
+        <span class="studio-badge studio-badge--ai">AI</span>
       </a>
       <a routerLink="/youtube/details" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="Captions, music, chapters and SEO from video IDs or links">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -46,32 +48,33 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     </nav>
   `,
   styles: `
-    :host { display: block; margin-bottom: 1.15rem; }
+    :host { display: block; margin-bottom: 1.05rem; }
     .ytn {
-      display: flex; align-items: center; gap: 0.35rem; padding: 0.35rem; overflow-x: auto; scrollbar-width: none;
-      background: color-mix(in srgb, var(--surface) 88%, transparent);
-      border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--inner-highlight);
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.42rem;
+      padding-bottom: 0.72rem; border-bottom: 1px solid var(--border);
     }
-    .ytn::-webkit-scrollbar { display: none; }
     .ytn a {
-      display: inline-flex; align-items: center; gap: 0.5rem; flex: none; padding: 0.5rem 0.95rem;
-      border-radius: var(--radius-sm); border: 1px solid transparent;
-      color: var(--muted); font-size: 0.86rem; font-weight: 600; text-decoration: none; white-space: nowrap;
-      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      display: inline-flex; align-items: center; gap: 0.42rem; flex: none;
+      padding: 0.4rem 0.85rem; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text-dim); font-size: 0.82rem; font-weight: 650; text-decoration: none; white-space: nowrap;
+      transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.16s ease;
     }
-    .ytn a svg { flex-shrink: 0; opacity: 0.82; transition: opacity 0.15s ease, color 0.15s ease; }
-    .ytn a:hover { color: var(--text); background: var(--ov-2); }
+    .ytn a svg { flex-shrink: 0; opacity: 0.82; transition: opacity 0.14s ease, color 0.14s ease; }
+    .ytn a:hover { color: var(--text); background: var(--surface-3); border-color: var(--border-bright); }
     .ytn a:hover svg { opacity: 1; }
     .ytn a.active {
-      color: var(--text);
-      background: linear-gradient(135deg, rgba(108, 140, 255, 0.22), rgba(80, 110, 240, 0.12));
-      border-color: rgba(108, 140, 255, 0.42);
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      color: var(--brand-bright);
+      background: var(--brand-subtle);
+      border-color: color-mix(in srgb, var(--brand) 52%, transparent);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 22%, transparent);
     }
     .ytn a.active svg { opacity: 1; color: var(--brand-bright); }
-    .ytn a:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
-    @media (max-width: 640px) {
-      .ytn a { padding: 0.45rem 0.75rem; font-size: 0.8rem; }
+    .ytn a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    @media (max-width: 720px) {
+      .ytn { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+      .ytn::-webkit-scrollbar { display: none; }
+      .ytn a { padding: 0.38rem 0.74rem; font-size: 0.79rem; }
     }
   `,
 })

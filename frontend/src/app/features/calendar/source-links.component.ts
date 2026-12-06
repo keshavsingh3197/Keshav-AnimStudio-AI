@@ -5,9 +5,24 @@ import { RouterLink } from '@angular/router';
 
 import { ContentSourceLink, ContentTopic } from '../../core/models/calendar.models';
 import { ContentCalendarService } from '../../core/services/content-calendar.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { YtNavComponent } from '../youtube/yt-nav.component';
 import { copyText, errorText, safeHttps } from './calendar-helpers';
 
+type LinkSort = 'newest' | 'oldest' | 'title' | 'downloads';
+
 const TOPIC_KEY = 'animstudio.links.topic';
+const LINK_SORTS: readonly UiSortOption[] = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'title', label: 'Title (A–Z)' },
+  { value: 'downloads', label: 'Most downloaded' },
+];
 
 /**
  * Every link downloaded in Media Studio or saved by hand, by topic - built for the phone:
@@ -15,12 +30,25 @@ const TOPIC_KEY = 'animstudio.links.topic';
  */
 @Component({
   selector: 'app-source-links',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    YtNavComponent,
+    LoadingStateComponent,
+    UiFilterBarComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
+    UiPaginationComponent,
+  ],
   templateUrl: './source-links.component.html',
   styleUrl: './source-links.component.css',
 })
 export class SourceLinksComponent implements OnInit {
   private readonly api = inject(ContentCalendarService);
+  private readonly marks = inject(UiMarksService);
+
+  readonly sortOptions = LINK_SORTS;
 
   readonly topics = signal<ContentTopic[]>([]);
   readonly links = signal<ContentSourceLink[]>([]);
@@ -30,9 +58,14 @@ export class SourceLinksComponent implements OnInit {
   readonly busyId = signal<string | null>(null);
 
   readonly topicFilter = signal<string>(readTopic());
+  readonly platformFilter = signal<string>('all');
   readonly query = signal('');
+  readonly sort = signal<LinkSort>('newest');
+  readonly markedOnly = signal(false);
   readonly unusedOnly = signal(false);
   readonly showAdd = signal(false);
+  readonly page = signal(1);
+  readonly pageSize = signal(12);
 
   readonly canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
@@ -43,17 +76,72 @@ export class SourceLinksComponent implements OnInit {
 
   readonly topicById = computed(() => new Map(this.topics().map((t) => [t.id, t])));
 
+  readonly platformChips = computed<readonly UiFilterChip[]>(() => {
+    const counts = new Map<string, number>();
+    for (const l of this.links()) {
+      const p = l.platformName || 'Other';
+      counts.set(p, (counts.get(p) ?? 0) + 1);
+    }
+    const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return [
+      { id: 'all', label: 'All platforms', count: this.links().length },
+      ...sorted.map(([name, count]) => ({ id: name, label: name, count })),
+    ];
+  });
+
+  readonly markedCount = computed(() =>
+    this.links().filter((l) => this.marks.hasAnyMark('source-links', l.id)).length);
+
+  readonly activeFilterTags = computed<readonly string[]>(() => {
+    const tags: string[] = [];
+    const topic = this.topicFilter();
+    if (topic === 'none') tags.push('Topic: No topic');
+    else if (topic !== 'all') tags.push(`Topic: ${this.topicName(topic) ?? topic}`);
+    if (this.unusedOnly()) tags.push('Not used yet');
+    return tags;
+  });
+
+  readonly hasActiveFilters = computed(
+    () =>
+      this.topicFilter() !== 'all' ||
+      this.platformFilter() !== 'all' ||
+      this.unusedOnly() ||
+      this.markedOnly() ||
+      this.query().trim().length > 0,
+  );
+
   readonly visible = computed(() => {
     const q = this.query().trim().toLowerCase();
     const topic = this.topicFilter();
-    return this.links().filter((l) => {
+    const platform = this.platformFilter();
+    const onlyMarked = this.markedOnly();
+    const filtered = this.links().filter((l) => {
       if (topic === 'none' && l.topicId) return false;
       if (topic !== 'all' && topic !== 'none' && l.topicId !== topic) return false;
+      if (platform !== 'all' && (l.platformName || 'Other') !== platform) return false;
       if (this.unusedOnly() && l.used) return false;
+      if (onlyMarked && !this.marks.hasAnyMark('source-links', l.id)) return false;
       if (!q) return true;
       return l.title.toLowerCase().includes(q) || l.url.toLowerCase().includes(q)
         || (l.note ?? '').toLowerCase().includes(q) || l.platformName.toLowerCase().includes(q);
     });
+    const sortBy = this.sort();
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'title') return a.title.localeCompare(b.title);
+      if (sortBy === 'downloads') return (b.downloadCount ?? 0) - (a.downloadCount ?? 0) || a.title.localeCompare(b.title);
+      const aTime = Date.parse(a.lastCapturedAt || a.createdAt);
+      const bTime = Date.parse(b.lastCapturedAt || b.createdAt);
+      return sortBy === 'oldest' ? aTime - bTime : bTime - aTime;
+    });
+  });
+
+  readonly pagedVisible = computed(() => {
+    const all = this.visible();
+    const size = Math.max(1, this.pageSize());
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const p = Math.min(Math.max(1, this.page()), totalPages);
+    const start = (p - 1) * size;
+    return all.slice(start, start + size);
   });
 
   ngOnInit(): void {
@@ -77,7 +165,43 @@ export class SourceLinksComponent implements OnInit {
 
   setTopic(id: string): void {
     this.topicFilter.set(id);
+    this.page.set(1);
     try { localStorage.setItem(TOPIC_KEY, id); } catch { /* per-viewer convenience only */ }
+  }
+
+  setQuery(q: string): void {
+    this.query.set(q);
+    this.page.set(1);
+  }
+
+  setPlatform(platform: string): void {
+    this.platformFilter.set(platform);
+    this.page.set(1);
+  }
+
+  setSort(value: string): void {
+    const valid: LinkSort[] = ['newest', 'oldest', 'title', 'downloads'];
+    this.sort.set(valid.includes(value as LinkSort) ? (value as LinkSort) : 'newest');
+    this.page.set(1);
+  }
+
+  setMarkedOnly(only: boolean): void {
+    this.markedOnly.set(only);
+    this.page.set(1);
+  }
+
+  setUnusedOnly(unused: boolean): void {
+    this.unusedOnly.set(unused);
+    this.page.set(1);
+  }
+
+  resetFilters(): void {
+    this.query.set('');
+    this.platformFilter.set('all');
+    this.setTopic('all');
+    this.markedOnly.set(false);
+    this.unusedOnly.set(false);
+    this.page.set(1);
   }
 
   openAdd(): void {

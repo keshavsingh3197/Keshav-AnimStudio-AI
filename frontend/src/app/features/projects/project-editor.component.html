@@ -55,18 +55,14 @@
           }
 
           @if (isRenderPage()) {
-            <a [routerLink]="['/projects', project.id, 'clips']" class="pw-btn-link">
-              <button type="button" class="pw-render-cta">
-                <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-                Open Video Editor
-              </button>
+            <a [routerLink]="['/projects', project.id, 'clips']" class="pw-btn-link pw-render-cta">
+              <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+              Open Video Editor
             </a>
           } @else {
-            <a [routerLink]="['/projects', project.id, 'render']" class="pw-btn-link">
-              <button type="button" class="pw-render-cta">
-                <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.2" fill="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                Render &amp; Publish
-              </button>
+            <a [routerLink]="['/projects', project.id, 'render']" class="pw-btn-link pw-render-cta">
+              <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.2" fill="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Render &amp; Publish
             </a>
           }
         </div>
@@ -98,6 +94,9 @@
         <a [routerLink]="['/projects', project.id, 'videos']" [class.active]="activeGroup() === 'outputs'" class="pw-tab">
           <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
           <span>Videos &amp; Renders</span>
+          @if ((renderCount() ?? 0) > 0) {
+            <span class="pw-tab-count">{{ renderCount() }}</span>
+          }
         </a>
 
         <a [routerLink]="['/projects', project.id, 'settings']" [class.active]="activeGroup() === 'settings'" class="pw-tab">
@@ -110,40 +109,58 @@
       @if (activeGroup() === 'storyboard') {
         <nav class="pw-subtabs" aria-label="Storyboard views">
           <a [routerLink]="['/projects', project.id, 'scenes']" routerLinkActive="active" class="pw-subtab">
-            Scenes ({{ store.scenes().length }})
+            <span>Scenes</span>
+            @if (store.scenes().length > 0) {
+              <span class="pw-subtab-count">{{ store.scenes().length }}</span>
+            }
           </a>
           <a [routerLink]="['/projects', project.id, 'import']" routerLinkActive="active" class="pw-subtab">
-            Import Script &amp; AI
+            <span>Import Script &amp; AI</span>
           </a>
           <a [routerLink]="['/projects', project.id, 'bundle']" routerLinkActive="active" class="pw-subtab">
-            Bundle (.zip / CSV)
+            <span>Bundle (.zip / CSV)</span>
           </a>
         </nav>
       } @else if (activeGroup() === 'library') {
         <nav class="pw-subtabs" aria-label="Cast and assets views">
           <a [routerLink]="['/projects', project.id, 'assets']" routerLinkActive="active" class="pw-subtab">
-            Media Assets ({{ store.assets().length }})
+            <span>Media Assets</span>
+            @if (store.assets().length > 0) {
+              <span class="pw-subtab-count">{{ store.assets().length }}</span>
+            }
           </a>
           <a [routerLink]="['/projects', project.id, 'characters']" routerLinkActive="active" class="pw-subtab">
-            Characters ({{ store.characters().length }})
+            <span>Characters</span>
+            @if (store.characters().length > 0) {
+              <span class="pw-subtab-count">{{ store.characters().length }}</span>
+            }
           </a>
           <a [routerLink]="['/projects', project.id, 'music']" routerLinkActive="active" class="pw-subtab">
-            Music Library
+            <span>Music Library</span>
+            @if (store.audioOnly().length > 0) {
+              <span class="pw-subtab-count">{{ store.audioOnly().length }}</span>
+            }
           </a>
           <a [routerLink]="['/projects', project.id, 'kit']" routerLinkActive="active" class="pw-subtab">
-            3D Kit
+            <span>3D Kit</span>
           </a>
           <a [routerLink]="['/projects', project.id, 'recast']" routerLinkActive="active" class="pw-subtab">
-            Video → Cast
+            <span>Video → Cast</span>
           </a>
         </nav>
       } @else if (activeGroup() === 'outputs') {
         <nav class="pw-subtabs" aria-label="Videos and renders views">
           <a [routerLink]="['/projects', project.id, 'videos']" routerLinkActive="active" class="pw-subtab">
-            Videos &amp; Shorts
+            <span>Videos &amp; Shorts</span>
+            @if (store.videos().length > 0) {
+              <span class="pw-subtab-count">{{ store.videos().length }}</span>
+            }
           </a>
           <a [routerLink]="['/projects', project.id, 'render']" routerLinkActive="active" class="pw-subtab">
-            Render &amp; Publish
+            <span>Render &amp; Publish</span>
+            @if ((renderCount() ?? 0) > 0) {
+              <span class="pw-subtab-count">{{ renderCount() }}</span>
+            }
           </a>
         </nav>
       }
@@ -151,6 +168,36 @@
   }
 
   <router-outlet />
+
+  @if (renaming()) {
+    <app-dialog
+      title="Rename Project"
+      [subtitle]="'Current name: ' + project.name"
+      size="sm"
+      [busy]="renameBusy()"
+      (dismissed)="cancelRename()">
+      <div class="pe-rename-field">
+        <label for="projectEditorRenameInput">Project Name</label>
+        <input
+          id="projectEditorRenameInput"
+          type="text"
+          data-autofocus
+          [(ngModel)]="renameDraft"
+          placeholder="Enter project name..."
+          (keyup.enter)="submitRename()" />
+      </div>
+      <div dialogActions class="pe-dlg-actions">
+        <button type="button" class="ui-btn ui-btn-sm" [disabled]="renameBusy()" (click)="cancelRename()">Cancel</button>
+        <button
+          type="button"
+          class="ui-btn ui-btn-primary ui-btn-sm"
+          [disabled]="renameBusy() || !renameDraft.trim()"
+          (click)="submitRename()">
+          {{ renameBusy() ? 'Saving…' : 'Save Name' }}
+        </button>
+      </div>
+    </app-dialog>
+  }
 } @else {
   <div class="card muted" style="display:flex;align-items:center;gap:12px;padding:32px;justify-content:center;">
     <span class="spinner"></span> Loading studio workspace&hellip;

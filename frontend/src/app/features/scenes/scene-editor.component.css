@@ -1,0 +1,112 @@
+.se-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.se-search-wrap {
+  position: relative;
+  flex: 1 1 13rem;
+  min-width: min(100%, 11rem);
+  display: flex;
+  align-items: center;
+}
+
+.se-search-ico {
+  position: absolute;
+  left: 0.65rem;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.se-search-input {
+  width: 100%;
+  padding: 0.38rem 1.9rem 0.38rem 2rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.se-search-clear {
+  position: absolute;
+  right: 0.3rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.se-search-clear:hover {
+  background: var(--ov-2);
+  color: var(--text);
+}
+
+.se-speaker-select {
+  width: auto;
+  min-width: 9rem;
+  padding: 0.38rem 0.65rem;
+  font-size: 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.se-mark-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.36rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.se-mark-pill.active {
+  background: var(--warn-dim);
+  border-color: color-mix(in srgb, var(--warn) 50%, transparent);
+  color: var(--warn);
+}
+
+.se-mark-pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  padding: 0.04rem 0.32rem;
+  border-radius: 999px;
+  background: var(--ov-2);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.se-inline-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-bright);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.82rem;
+}

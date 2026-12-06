@@ -254,7 +254,7 @@
             <tr><th>Started</th><th>Started by</th><th>{{ ephemeral() ? 'Ended by' : 'Stopped by' }}</th><th>Zone</th><th>Outcome</th><th>Ran</th><th>Est. cost</th></tr>
           </thead>
           <tbody>
-            @for (x of s.recentSessions; track x.id) {
+            @for (x of pagedSessions(); track x.id) {
               <tr>
                 <td><time [attr.datetime]="x.startedAt" [title]="whenLong(x.startedAt)">{{ when(x.startedAt) }}</time></td>
                 <td>{{ actor(x.startedBy) }}@if (x.reason) { <span class="muted"> · {{ x.reason }}</span> }</td>
@@ -268,6 +268,15 @@
           </tbody>
         </table>
       </div>
+      <app-pagination
+        [page]="sessionsPage()"
+        [pageSize]="sessionsPageSize()"
+        [total]="s.recentSessions.length"
+        [pageSizeOptions]="[5, 10, 20, 50]"
+        [compact]="true"
+        itemLabel="sessions"
+        (pageChange)="sessionsPage.set($event)"
+        (pageSizeChange)="sessionsPageSize.set($event); sessionsPage.set(1)" />
     }
   </section>
 
@@ -276,7 +285,5 @@
     <a [href]="s.billingUrl" target="_blank" rel="noopener noreferrer">Billing ↗</a>
   </p>
 } @else if (loading()) {
-  <div class="card muted" style="display: flex; align-items: center; gap: 0.65rem">
-    <span class="spinner"></span> Loading&hellip;
-  </div>
+  <app-loading-state mode="cards" [count]="3" title="Loading Cloud GPU status…" />
 }

@@ -29,7 +29,13 @@ import {
   voiceHeard,
 } from './collab-layout';
 import { omitKeys } from '../../shared/omit-keys';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiMarksService } from '../../core/services/ui-marks.service';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiSortOption } from '../../shared/ui/filter-bar.component';
 import { LiveHubNavComponent } from '../../shared/ui/live-hub-nav.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { CollabMixer, MixLevels } from './collab-mixer';
 
 type RecState = 'idle' | 'countdown' | 'recording' | 'rendering' | 'saving' | 'voicing';
@@ -144,7 +150,17 @@ function once(target: EventTarget, event: string): Promise<void> {
  */
 @Component({
   selector: 'app-collab-studio',
-  imports: [FormsModule, DecimalPipe, RouterLink, LiveHubNavComponent],
+  imports: [
+    FormsModule,
+    DecimalPipe,
+    RouterLink,
+    LiveHubNavComponent,
+    LoadingStateComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
+  ],
   templateUrl: './collab-studio.component.html',
   styleUrls: ['./collab-studio.component.css'],
   host: { '(document:keydown)': 'onKey($event)' },
@@ -153,6 +169,7 @@ export class CollabStudioComponent {
   private readonly api = inject(ApiService);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
+  readonly marks = inject(UiMarksService);
 
   readonly layouts = LAYOUTS;
   readonly aspects = ASPECTS;
@@ -180,6 +197,41 @@ export class CollabStudioComponent {
   readonly loadingProjects = signal(true);
   readonly projectVideos = signal<Asset[]>([]);
   readonly loadingVideos = signal(false);
+  readonly videoQuery = signal('');
+  readonly videoMarkedOnly = signal(false);
+  readonly videoSort = signal<'order' | 'name' | 'longest'>('order');
+  readonly videoPage = signal(1);
+  readonly videoPageSize = 8;
+  readonly videoSortOptions: readonly UiSortOption[] = [
+    { value: 'order', label: 'Project order' },
+    { value: 'name', label: 'Name A–Z' },
+    { value: 'longest', label: 'Longest first' },
+  ];
+  readonly videoMarkedCount = computed(() =>
+    this.projectVideos().filter((a) => this.marks.hasAnyMark('collab-videos', a.id)).length);
+  readonly filteredProjectVideos = computed(() => {
+    const q = this.videoQuery().trim().toLowerCase();
+    const markedOnly = this.videoMarkedOnly();
+    const sort = this.videoSort();
+    const filtered = this.projectVideos().filter((a) => {
+      if (markedOnly && !this.marks.hasAnyMark('collab-videos', a.id)) return false;
+      if (q && !a.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    return [...filtered].sort((a, b) => {
+      if (sort === 'name') return a.name.localeCompare(b.name);
+      if (sort === 'longest') return (b.durationSeconds ?? 0) - (a.durationSeconds ?? 0);
+      return (a.orderIndex ?? 0) - (b.orderIndex ?? 0);
+    });
+  });
+  readonly pagedProjectVideos = computed(() => {
+    const list = this.filteredProjectVideos();
+    const totalPages = Math.max(1, Math.ceil(list.length / this.videoPageSize));
+    const page = Math.min(Math.max(1, this.videoPage()), totalPages);
+    const start = (page - 1) * this.videoPageSize;
+    return list.slice(start, start + this.videoPageSize);
+  });
+  readonly hasVideoFilters = computed(() => !!this.videoQuery().trim() || this.videoMarkedOnly());
   projectId = '';
 
   // Camera
@@ -393,9 +445,32 @@ export class CollabStudioComponent {
   }
 
   onProjectChange(): void {
+    this.videoPage.set(1);
     this.scheduleRemember();
     if (this.sourceTab() === 'project') void this.loadProjectVideos();
     if (!this.busy()) void this.loadSpeakers();
+  }
+
+  onVideoQueryChange(q: string): void {
+    this.videoQuery.set(q);
+    this.videoPage.set(1);
+  }
+
+  onVideoMarkedOnlyChange(markedOnly: boolean): void {
+    this.videoMarkedOnly.set(markedOnly);
+    this.videoPage.set(1);
+  }
+
+  onVideoSortChange(sort: string): void {
+    this.videoSort.set(sort === 'name' || sort === 'longest' ? sort : 'order');
+    this.videoPage.set(1);
+  }
+
+  clearVideoFilters(): void {
+    this.videoQuery.set('');
+    this.videoMarkedOnly.set(false);
+    this.videoSort.set('order');
+    this.videoPage.set(1);
   }
 
   // ------------------------------------------------------------------ speaking as a character

@@ -806,7 +806,6 @@ audio { height: 2.2rem; vertical-align: middle; }
 
 .section-head {
   display: flex;
-  align-items: baseline;
   align-items: center;
   justify-content: space-between;
   gap: .8rem;
@@ -818,10 +817,8 @@ audio { height: 2.2rem; vertical-align: middle; }
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: .5rem;
   gap: .45rem;
   align-items: center;
-  margin-bottom: .9rem;
   margin-bottom: .85rem;
 }
 
@@ -3885,36 +3882,52 @@ audio { height: 2.2rem; vertical-align: middle; }
 .form-control {
   display: block;
   width: 100%;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.8rem;
-  background-color: var(--surface-2, #161b27);
-  color: var(--text, #e2e8f0);
-  border: 1px solid var(--border, #1e2433);
-  border-radius: 4px;
+  padding: 0.34rem 0.62rem;
+  font: inherit;
+  font-size: 0.82rem;
+  background-color: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   box-sizing: border-box;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+.form-control:hover {
+  border-color: var(--border-bright);
 }
 .form-control:focus {
   outline: none;
-  border-color: var(--brand, #6c8cff);
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-subtle);
 }
 
 .form-select {
   display: block;
-  padding: 0.2rem 1.4rem 0.2rem 0.5rem;
-  font-size: 0.75rem;
-  background-color: var(--surface-2, #161b27);
-  color: var(--text, #e2e8f0);
-  border: 1px solid var(--border, #1e2433);
-  border-radius: 4px;
+  padding: 0.3rem 1.55rem 0.3rem 0.6rem;
+  font: inherit;
+  font-size: 0.8rem;
+  background-color: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   appearance: auto;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.form-select:hover {
+  border-color: var(--border-bright);
+}
+.form-select:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-subtle);
 }
 .form-select-sm {
-  padding-top: 0.2rem;
-  padding-bottom: 0.2rem;
-  padding-left: 0.4rem;
-  font-size: 0.75rem;
-  border-radius: 4px;
+  padding-top: 0.22rem;
+  padding-bottom: 0.22rem;
+  padding-left: 0.48rem;
+  font-size: 0.76rem;
+  border-radius: 6px;
 }
 
 .form-check-input {
@@ -3922,10 +3935,10 @@ audio { height: 2.2rem; vertical-align: middle; }
   height: 14px;
   margin-top: 0;
   vertical-align: top;
-  background-color: var(--surface-2, #161b27);
-  border: 1px solid var(--border, #1e2433);
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 3px;
-  accent-color: var(--brand, #6c8cff);
+  accent-color: var(--brand);
   cursor: pointer;
 }
 
@@ -3944,67 +3957,83 @@ audio { height: 2.2rem; vertical-align: middle; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-weight: 500;
+  gap: 0.35rem;
+  font: inherit;
+  font-weight: 600;
   text-align: center;
   text-decoration: none;
   vertical-align: middle;
   cursor: pointer;
   user-select: none;
-  border: 1px solid transparent;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
-  border-radius: 4px;
-  transition: all 0.15s ease-in-out;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  background-image: none !important;
+  color: var(--text);
+  padding: 0.32rem 0.65rem;
+  font-size: 0.78rem;
+  border-radius: var(--radius-sm);
+  box-shadow: none !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.btn:hover:not(:disabled) {
+  transform: none;
 }
 .btn-sm {
-  padding: 0.2rem 0.45rem;
-  font-size: 0.72rem;
-  border-radius: 3px;
+  padding: 0.24rem 0.52rem;
+  font-size: 0.74rem;
+  border-radius: 6px;
 }
 .btn-primary {
-  color: #fff !important;
-  background-color: var(--brand, #6c8cff) !important;
-  border-color: var(--brand, #6c8cff) !important;
+  color: var(--brand-ink, #fff) !important;
+  background-color: var(--brand) !important;
+  border-color: var(--brand) !important;
 }
-.btn-primary:hover {
-  background-color: color-mix(in srgb, var(--brand, #6c8cff) 85%, white) !important;
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--brand-bright) !important;
+  border-color: var(--brand-bright) !important;
 }
 .btn-secondary {
   color: var(--text) !important;
-  background-color: var(--surface-3, #222a3d) !important;
-  border-color: var(--border, #1e2433) !important;
+  background-color: var(--surface-3) !important;
+  border-color: var(--border) !important;
+}
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--border-bright) !important;
 }
 .btn-outline-primary {
-  color: var(--brand, #6c8cff) !important;
-  border-color: var(--brand, #6c8cff) !important;
-  background-color: transparent !important;
+  color: var(--brand-bright) !important;
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--border)) !important;
+  background-color: var(--brand-subtle) !important;
 }
-.btn-outline-primary.active, .btn-outline-primary:hover {
+.btn-outline-primary.active, .btn-outline-primary:hover:not(:disabled) {
   color: #fff !important;
-  background-color: var(--brand, #6c8cff) !important;
+  background-color: var(--brand) !important;
+  border-color: var(--brand) !important;
 }
 .btn-outline-secondary {
-  color: var(--text-secondary, #8892a4) !important;
-  border-color: var(--border, #1e2433) !important;
-  background-color: transparent !important;
+  color: var(--text-dim) !important;
+  border-color: var(--border) !important;
+  background-color: var(--surface-2) !important;
 }
-.btn-outline-secondary:hover {
-  color: var(--text, #e2e8f0) !important;
-  background-color: var(--surface-2, #161b27) !important;
+.btn-outline-secondary:hover:not(:disabled) {
+  color: var(--text) !important;
+  background-color: var(--surface-3) !important;
+  border-color: var(--border-bright) !important;
 }
 .btn-outline-danger {
-  color: var(--err, #ef4444) !important;
-  border-color: var(--err, #ef4444) !important;
-  background-color: transparent !important;
+  color: var(--err) !important;
+  border-color: color-mix(in srgb, var(--err) 52%, var(--border)) !important;
+  background-color: var(--err-dim) !important;
 }
-.btn-outline-danger:hover {
+.btn-outline-danger:hover:not(:disabled) {
   color: #fff !important;
-  background-color: var(--err, #ef4444) !important;
+  background-color: var(--err) !important;
+  border-color: var(--err) !important;
 }
 .btn-danger {
   color: #fff !important;
-  background-color: var(--err, #ef4444) !important;
-  border-color: var(--err, #ef4444) !important;
+  background-color: var(--err) !important;
+  border-color: var(--err) !important;
 }
 
 .badge {
@@ -4114,25 +4143,8 @@ audio { height: 2.2rem; vertical-align: middle; }
 
 
 /* ============================================================
-   Fix button gradient override & 2-column media grid
+   2-column media grid
    ============================================================ */
-
-.btn {
-  background-image: none !important;
-}
-
-.btn-outline-secondary {
-  background: var(--surface-2, #161b27) !important;
-  background-image: none !important;
-  color: var(--text, #e2e8f0) !important;
-  border: 1px solid var(--border, #1e2433) !important;
-}
-
-.btn-outline-secondary:hover {
-  background: var(--surface-3, #222a3d) !important;
-  background-image: none !important;
-  color: var(--text) !important;
-}
 
 .media-card-grid {
   display: grid !important;
@@ -6331,4 +6343,130 @@ tr.is-drag-over td {
 @keyframes animStudioShimmer {
   0%   { background-position: 200% 0; }
   100% { background-position: -200% 0; }
+}
+
+/* ============================================================
+   Obsidian Studio 2.0 — Feature Badges & Surface Helpers
+   ============================================================ */
+
+.studio-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.46rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  line-height: 1.35;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid var(--border-bright);
+  background: var(--ov-2);
+  color: var(--text-dim);
+}
+
+.studio-badge--ai {
+  color: var(--c-violet);
+  background: color-mix(in srgb, var(--accent-purple) 15%, transparent);
+  border-color: color-mix(in srgb, var(--accent-purple) 40%, transparent);
+}
+
+.studio-badge--live {
+  color: var(--c-red);
+  background: var(--err-dim);
+  border-color: color-mix(in srgb, var(--err) 44%, transparent);
+}
+
+.studio-badge--auto {
+  color: var(--c-teal);
+  background: color-mix(in srgb, var(--accent-cyan) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent-cyan) 38%, transparent);
+}
+
+.studio-badge--new {
+  color: var(--c-green);
+  background: var(--ok-dim);
+  border-color: color-mix(in srgb, var(--ok) 42%, transparent);
+}
+
+.studio-badge--pro,
+.studio-badge--warn {
+  color: var(--warn);
+  background: var(--warn-dim);
+  border-color: color-mix(in srgb, var(--warn) 44%, transparent);
+}
+
+.studio-badge--vault {
+  color: var(--c-sky);
+  background: color-mix(in srgb, var(--c-sky) 14%, transparent);
+  border-color: color-mix(in srgb, var(--c-sky) 38%, transparent);
+}
+
+.studio-badge--studio {
+  color: var(--brand-bright);
+  background: var(--brand-subtle);
+  border-color: color-mix(in srgb, var(--brand) 40%, transparent);
+}
+
+.studio-badge--ok {
+  color: var(--ok);
+  background: var(--ok-dim);
+  border-color: color-mix(in srgb, var(--ok) 44%, transparent);
+}
+
+.studio-badge--err {
+  color: var(--err);
+  background: var(--err-dim);
+  border-color: color-mix(in srgb, var(--err) 44%, transparent);
+}
+
+.studio-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.studio-card-hover {
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.18s ease, background-color 0.16s ease;
+}
+
+.studio-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--brand) 52%, var(--border-bright));
+  box-shadow: var(--shadow-md), 0 0 0 1px color-mix(in srgb, var(--brand) 18%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-card-hover:hover {
+    transform: none;
+  }
+}
+
+.studio-sticky-bar {
+  position: sticky;
+  top: 58px;
+  z-index: 40;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(16px) saturate(1.35);
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm), var(--inner-highlight);
+}
+
+.studio-section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: var(--muted);
 }

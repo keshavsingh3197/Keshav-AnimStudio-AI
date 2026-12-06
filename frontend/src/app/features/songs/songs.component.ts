@@ -6,7 +6,14 @@ import { firstValueFrom } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { Song, SongSeed, SongsService } from '../../core/services/songs.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { MusicHubNavComponent } from '../../shared/ui/music-hub-nav.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { saveBlob } from '../story-agent/story-agent.utils';
 
 const STYLES: ReadonlyArray<{ value: string; label: string }> = [
@@ -65,13 +72,25 @@ export function parsePastedSong(reply: string): PastedSong {
 
 @Component({
   selector: 'app-songs',
-  imports: [FormsModule, RouterLink, DatePipe, MusicHubNavComponent],
+  imports: [
+    FormsModule,
+    RouterLink,
+    DatePipe,
+    MusicHubNavComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiMarkButtonComponent,
+    UiEmptyStateComponent,
+    LoadingStateComponent,
+    UiConfirmDialogComponent,
+  ],
   templateUrl: './songs.component.html',
   styleUrl: './songs.component.css',
 })
 export class SongsComponent implements OnInit, OnDestroy {
   private readonly api = inject(SongsService);
   private readonly router = inject(Router);
+  private readonly marks = inject(UiMarksService);
 
   readonly styles = STYLES;
 
@@ -115,6 +134,111 @@ export class SongsComponent implements OnInit, OnDestroy {
   /** Object URLs of fetched audio, by song id; revoked when the page closes. */
   readonly audioUrls = signal<Record<string, string>>({});
   readonly expanded = signal<string | null>(null);
+
+  /** My songs library search, filter, sort, pagination & confirmation dialog state. */
+  readonly songQuery = signal('');
+  readonly songChip = signal<'all' | 'full' | 'clip' | 'marked'>('all');
+  readonly songSort = signal<'newest' | 'title'>('newest');
+  readonly songPage = signal(1);
+  readonly songPageSize = signal(10);
+  readonly songPageSizeOptions: readonly number[] = [10, 20, 40];
+  readonly songSortOptions: readonly UiSortOption[] = [
+    { value: 'newest', label: 'Newest' },
+    { value: 'title', label: 'Title A–Z' },
+  ];
+
+  readonly confirmState = signal<
+    | { kind: 'replace-lyrics'; title: string; message: string; confirmLabel: string; tone: 'warn' | 'danger' }
+    | { kind: 'replace-pasted'; parsed: PastedSong; title: string; message: string; confirmLabel: string; tone: 'warn' | 'danger' }
+    | { kind: 'delete-song'; song: Song; title: string; message: string; confirmLabel: string; tone: 'warn' | 'danger' }
+    | null
+  >(null);
+  readonly confirmBusy = signal(false);
+
+  isClipSong(song: Song): boolean {
+    if ((song.model || '').toLowerCase().includes('clip')) return true;
+    const dur = song.durationSeconds ?? 0;
+    return dur > 0 && dur <= 45;
+  }
+
+  readonly songChips = computed<readonly UiFilterChip[]>(() => {
+    const list = this.songs();
+    const clip = list.filter((s) => this.isClipSong(s)).length;
+    const full = list.length - clip;
+    const marked = list.filter((s) => this.marks.hasAnyMark('songs', s.id)).length;
+    return [
+      { id: 'all', label: 'All', count: list.length },
+      { id: 'full', label: 'Full', count: full, tone: 'brand' },
+      { id: 'clip', label: 'Clip', count: clip, tone: 'ok' },
+      { id: 'marked', label: 'Marked', count: marked, icon: '★', tone: 'warn' },
+    ];
+  });
+
+  readonly filteredSongs = computed(() => {
+    const q = this.songQuery().trim().toLowerCase();
+    const chip = this.songChip();
+    const sort = this.songSort();
+    const list = this.songs().filter((song) => {
+      if (chip === 'full' && this.isClipSong(song)) return false;
+      if (chip === 'clip' && !this.isClipSong(song)) return false;
+      if (chip === 'marked' && !this.marks.hasAnyMark('songs', song.id)) return false;
+      if (!q) return true;
+      const hay = [
+        song.title,
+        song.style,
+        this.styleLabel(song.style),
+        song.mood,
+        song.lyrics,
+        song.theme,
+        song.language === 'hi' ? 'hindi hi' : 'english en',
+        song.instrumental ? 'instrumental' : '',
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+    return [...list].sort((a, b) => {
+      if (sort === 'title') return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+      return (b.createdAtUtc ?? '').localeCompare(a.createdAtUtc ?? '');
+    });
+  });
+
+  readonly pagedSongs = computed(() => {
+    const list = this.filteredSongs();
+    const size = Math.max(1, this.songPageSize());
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(Math.max(1, this.songPage()), totalPages);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
+  });
+
+  onSongQueryChange(q: string): void {
+    this.songQuery.set(q);
+    this.songPage.set(1);
+  }
+
+  onSongChipChange(chip: string): void {
+    if (chip === 'all' || chip === 'full' || chip === 'clip' || chip === 'marked') {
+      this.songChip.set(chip);
+      this.songPage.set(1);
+    }
+  }
+
+  onSongSortChange(sort: string): void {
+    if (sort === 'newest' || sort === 'title') {
+      this.songSort.set(sort);
+      this.songPage.set(1);
+    }
+  }
+
+  onSongPageSizeChange(size: number): void {
+    this.songPageSize.set(size);
+    this.songPage.set(1);
+  }
+
+  resetSongFilters(): void {
+    this.songQuery.set('');
+    this.songChip.set('all');
+    this.songPage.set(1);
+  }
 
   /** 'ai' drafts here with the configured text model; 'template' gives a prompt for any outside AI tool. */
   readonly lyricsSource = signal<'ai' | 'template'>('ai');
@@ -180,9 +304,23 @@ export class SongsComponent implements OnInit, OnDestroy {
     }
   }
 
-  async writeLyrics(): Promise<void> {
+  writeLyrics(): void {
     if (!this.canWriteLyrics()) return;
-    if (this.lyrics().trim() && !confirm('Replace the lyrics you have with a new AI draft?')) return;
+    if (this.lyrics().trim()) {
+      this.confirmState.set({
+        kind: 'replace-lyrics',
+        title: 'Replace current lyrics?',
+        message: 'Replace the lyrics you have with a new AI draft?',
+        confirmLabel: 'Replace lyrics',
+        tone: 'warn',
+      });
+      return;
+    }
+    void this.runWriteLyrics();
+  }
+
+  private async runWriteLyrics(): Promise<void> {
+    if (!this.canWriteLyrics()) return;
     this.busy.set('lyrics');
     this.clearMessages();
     try {
@@ -219,7 +357,21 @@ export class SongsComponent implements OnInit, OnDestroy {
       this.error.set('No TITLE or LYRICS found in that answer. Paste the full reply of your AI tool.');
       return;
     }
-    if (this.lyrics().trim() && parsed.lyrics && !confirm('Replace the lyrics you have with the pasted ones?')) return;
+    if (this.lyrics().trim() && parsed.lyrics) {
+      this.confirmState.set({
+        kind: 'replace-pasted',
+        parsed,
+        title: 'Replace current lyrics?',
+        message: 'Replace the lyrics you have with the pasted ones?',
+        confirmLabel: 'Replace lyrics',
+        tone: 'warn',
+      });
+      return;
+    }
+    this.applyPastedSong(parsed);
+  }
+
+  private applyPastedSong(parsed: PastedSong): void {
     if (parsed.title) this.title.set(parsed.title.slice(0, 120));
     if (parsed.musicStyle) this.mood.set(parsed.musicStyle.slice(0, 80));
     if (parsed.lyrics) {
@@ -329,15 +481,42 @@ export class SongsComponent implements OnInit, OnDestroy {
     }
   }
 
-  async remove(song: Song): Promise<void> {
-    if (!confirm(`Delete "${song.title}"? This cannot be undone.`)) return;
+  remove(song: Song): void {
+    this.confirmState.set({
+      kind: 'delete-song',
+      song,
+      title: 'Delete song?',
+      message: `Delete “${song.title}”? This cannot be undone.`,
+      confirmLabel: 'Delete song',
+      tone: 'danger',
+    });
+  }
+
+  async onConfirmAction(): Promise<void> {
+    const state = this.confirmState();
+    if (!state) return;
+    if (state.kind === 'replace-lyrics') {
+      this.confirmState.set(null);
+      await this.runWriteLyrics();
+      return;
+    }
+    if (state.kind === 'replace-pasted') {
+      this.confirmState.set(null);
+      this.applyPastedSong(state.parsed);
+      return;
+    }
+    this.confirmBusy.set(true);
     try {
-      await firstValueFrom(this.api.delete(song.id));
-      const url = this.audioUrls()[song.id];
+      await firstValueFrom(this.api.delete(state.song.id));
+      const url = this.audioUrls()[state.song.id];
       if (url) URL.revokeObjectURL(url);
-      this.songs.update((list) => list.filter((s) => s.id !== song.id));
+      this.songs.update((list) => list.filter((s) => s.id !== state.song.id));
+      this.confirmState.set(null);
     } catch (failure: unknown) {
       this.error.set(this.message(failure, 'The song could not be deleted.'));
+      this.confirmState.set(null);
+    } finally {
+      this.confirmBusy.set(false);
     }
   }
 

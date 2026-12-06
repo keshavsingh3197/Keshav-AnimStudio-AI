@@ -17,7 +17,12 @@ import {
 } from '../../core/models/story-agent.models';
 import { StatusService } from '../../core/services/status.service';
 import { StoryAgentService } from '../../core/services/story-agent.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip } from '../../shared/ui/filter-bar.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import {
   CLIP_ACCEPT,
   MAX_SHOTS,
@@ -106,7 +111,15 @@ const MIN_SCENES = 2;
  */
 @Component({
   selector: 'app-story-script-editor',
-  imports: [FormsModule, DecimalPipe, FileDropDirective],
+  imports: [
+    FormsModule,
+    DecimalPipe,
+    FileDropDirective,
+    UiFilterBarComponent,
+    UiMarkButtonComponent,
+    UiEmptyStateComponent,
+    UiConfirmDialogComponent,
+  ],
   templateUrl: './story-script-editor.component.html',
   styleUrls: ['./story-script-editor.component.css'],
   host: { '(window:beforeunload)': 'onLeave($event)' },
@@ -114,6 +127,7 @@ const MIN_SCENES = 2;
 export class StoryScriptEditorComponent {
   private readonly stories = inject(StoryAgentService);
   private readonly status = inject(StatusService);
+  private readonly marks = inject(UiMarksService);
 
   readonly run = input.required<StoryRun>();
   readonly view = input<StoryEditorView>('script');
@@ -158,6 +172,142 @@ export class StoryScriptEditorComponent {
   readonly withPicture = computed(() => (this.run().script?.scenes ?? []).filter((scene) => scene.hasImage && scene.imageSource !== 'placeholder').length);
   readonly canAdd = computed(() => this.draft().length < MAX_SCENES);
   readonly canRemove = computed(() => this.draft().length > MIN_SCENES);
+
+  /** Child scene search, quick chips, collapse state, and confirmation dialogs. */
+  readonly sceneQuery = signal('');
+  readonly sceneChip = signal<'all' | 'missing-pic' | 'unverified' | 'warnings' | 'marked'>('all');
+  readonly collapsedKeys = signal<ReadonlySet<number>>(new Set());
+  private readonly draftRevision = signal(0);
+  readonly pendingRemove = signal<
+    | { kind: 'scene'; index: number; message: string }
+    | { kind: 'shot'; scene: DraftScene; shot: DraftShot; message: string }
+    | null
+  >(null);
+
+  readonly sceneChips = computed<readonly UiFilterChip[]>(() => {
+    this.draftRevision();
+    const list = this.draft();
+    let missingPic = 0;
+    let unverified = 0;
+    let warnings = 0;
+    let marked = 0;
+    list.forEach((scene, index) => {
+      if (!this.hasOwnPicture(scene.number)) missingPic++;
+      if (this.isSceneUnverified(scene)) unverified++;
+      if (this.hasSceneWarning(scene, index)) warnings++;
+      if (this.marks.hasAnyMark('story-scenes', this.sceneMarkId(scene))) marked++;
+    });
+    return [
+      { id: 'all', label: 'All', count: list.length },
+      { id: 'missing-pic', label: 'Missing Picture', count: missingPic, tone: 'warn' },
+      { id: 'unverified', label: 'Unverified', count: unverified, tone: 'warn' },
+      { id: 'warnings', label: 'Warnings', count: warnings, tone: 'err' },
+      { id: 'marked', label: 'Marked', count: marked, icon: '★', tone: 'brand' },
+    ];
+  });
+
+  readonly filteredScenes = computed(() => {
+    this.draftRevision();
+    const q = this.sceneQuery().trim().toLowerCase();
+    const chip = this.sceneChip();
+    const out: { scene: DraftScene; index: number }[] = [];
+    this.draft().forEach((scene, index) => {
+      if (chip === 'missing-pic' && this.hasOwnPicture(scene.number)) return;
+      if (chip === 'unverified' && !this.isSceneUnverified(scene)) return;
+      if (chip === 'warnings' && !this.hasSceneWarning(scene, index)) return;
+      if (chip === 'marked' && !this.marks.hasAnyMark('story-scenes', this.sceneMarkId(scene))) return;
+      if (q) {
+        const staged = this.stagingOf(scene.number);
+        const hay = [
+          `scene ${index + 1}`,
+          scene.headline,
+          scene.narration,
+          scene.english,
+          scene.imagePrompt,
+          scene.videoPrompt,
+          ...scene.imageKeywords,
+          ...scene.lines.flatMap((l) => [l.speaker, l.text]),
+          ...scene.sources.flatMap((s) => [s.text, s.ref, s.note]),
+          staged?.background,
+          staged?.action,
+          ...(staged?.onScreen ?? []),
+          staged?.meme?.name,
+          staged?.meme?.caption,
+        ].filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(q)) return;
+      }
+      out.push({ scene, index });
+    });
+    return out;
+  });
+
+  readonly allScenesCollapsed = computed(() => {
+    const visible = this.filteredScenes();
+    if (visible.length === 0) return false;
+    const collapsed = this.collapsedKeys();
+    return visible.every((item) => collapsed.has(item.scene.key));
+  });
+
+  sceneMarkId(scene: DraftScene): string {
+    return `${this.run().id}:${scene.number > 0 ? scene.number : 'draft-' + scene.key}`;
+  }
+
+  isSceneUnverified(scene: DraftScene): boolean {
+    if (scene.basis === 'Text' && scene.sources.length === 0) return true;
+    return scene.sources.some((src) => {
+      const server = this.checked(src);
+      return !server || this.badge(server).tone !== 'ok';
+    });
+  }
+
+  hasSceneWarning(scene: DraftScene, index: number): boolean {
+    if (!scene.narration.trim() || scene.narration.length > 1400) return true;
+    if (scene.basis === 'Text' && scene.sources.length === 0) return true;
+    const num = scene.number || index + 1;
+    const pattern = new RegExp(`\\bscene\\s*#?${num}\\b`, 'i');
+    return (this.run().scriptWarnings ?? []).some((w) => pattern.test(w));
+  }
+
+  onSceneChipChange(chip: string): void {
+    if (chip === 'all' || chip === 'missing-pic' || chip === 'unverified' || chip === 'warnings' || chip === 'marked') {
+      this.sceneChip.set(chip);
+    }
+  }
+
+  clearSceneFilters(): void {
+    this.sceneQuery.set('');
+    this.sceneChip.set('all');
+  }
+
+  isSceneCollapsed(key: number): boolean {
+    return this.collapsedKeys().has(key);
+  }
+
+  toggleSceneCollapsed(key: number): void {
+    this.collapsedKeys.update((set) => {
+      const next = new Set(set);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  toggleCollapseAllScenes(): void {
+    const visible = this.filteredScenes();
+    if (this.allScenesCollapsed()) {
+      this.collapsedKeys.update((set) => {
+        const next = new Set(set);
+        visible.forEach((item) => next.delete(item.scene.key));
+        return next;
+      });
+    } else {
+      this.collapsedKeys.update((set) => {
+        const next = new Set(set);
+        visible.forEach((item) => next.add(item.scene.key));
+        return next;
+      });
+    }
+  }
 
   private nextKey = 0;
   private signature = '';
@@ -271,6 +421,7 @@ export class StoryScriptEditorComponent {
   touch(): void {
     this.dirty.set(true);
     this.error.set(null);
+    this.draftRevision.update((n) => n + 1);
   }
 
   setMeta(field: keyof DraftMeta, value: string): void {
@@ -293,9 +444,30 @@ export class StoryScriptEditorComponent {
   remove(index: number): void {
     const scene = this.draft()[index];
     if (!scene || !this.canRemove()) return;
-    if (scene.narration.trim() && !confirm(`Remove scene ${index + 1}? Its picture and narration are deleted when you save.`)) return;
+    if (scene.narration.trim()) {
+      this.pendingRemove.set({
+        kind: 'scene',
+        index,
+        message: `Remove scene ${index + 1}? Its picture and narration are deleted when you save.`,
+      });
+      return;
+    }
     this.draft.update((list) => list.filter((_, at) => at !== index));
     this.touch();
+  }
+
+  confirmPendingRemove(): void {
+    const pending = this.pendingRemove();
+    this.pendingRemove.set(null);
+    if (!pending) return;
+    if (pending.kind === 'scene') {
+      if (!this.canRemove()) return;
+      this.draft.update((list) => list.filter((_, at) => at !== pending.index));
+      this.touch();
+    } else {
+      pending.scene.shots = pending.scene.shots.filter((s) => s !== pending.shot);
+      this.touch();
+    }
   }
 
   move(index: number, by: -1 | 1): void {
@@ -669,7 +841,15 @@ export class StoryScriptEditorComponent {
   }
 
   removeShot(scene: DraftScene, shot: DraftShot): void {
-    if (this.shotOn(scene.number, shot.picture)?.hasImage && !confirm('Remove this picture from the scene? It is deleted when you save.')) return;
+    if (this.shotOn(scene.number, shot.picture)?.hasImage) {
+      this.pendingRemove.set({
+        kind: 'shot',
+        scene,
+        shot,
+        message: 'Remove this picture from the scene? It is deleted when you save.',
+      });
+      return;
+    }
     scene.shots = scene.shots.filter((s) => s !== shot);
     this.touch();
   }

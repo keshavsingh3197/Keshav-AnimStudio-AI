@@ -13,8 +13,14 @@ import { AuthService } from '../../core/services/auth.service';
 import { EffectsService } from '../../core/services/effects.service';
 import { Song, SongsService } from '../../core/services/songs.service';
 import { StatusService } from '../../core/services/status.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
 
 export type AnimalPresetId = 'duck-leopard' | 'honey-badger';
 export type StudioTab = 'prompts' | 'media' | 'audio' | 'render';
@@ -279,9 +285,21 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
 @Component({
   selector: 'app-animal-studio',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, FileDropDirective],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    FileDropDirective,
+    StoryHubNavComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
+  ],
   template: `
     <section class="as-page studio-wide-page">
+      <app-story-hub-nav />
+
       <!-- CLEAN WORKSPACE HEADER -->
       <header class="card as-head">
         <div class="as-top-links">
@@ -371,11 +389,12 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
             <label>Clone Channel Actions or Custom Idea (use <code>-&gt;</code> between shots to lock every shot)
               <input type="text" [(ngModel)]="customIdeaInput" placeholder="e.g. 2 Ducks peek bushes -> Sprint fast -> Shaktiman dust tornado -> Snatch rabbit -> Leopard shock" />
             </label>
-            <label>Google Flow Model (Verified Credit Saver)
+            <label>External Google Flow Model (Dynamic · Selectable in Flow)
               <select [(ngModel)]="flowModel">
-                <option value="nano-banana-0cr">Nano Banana 2.1 · Image (0 Credits · Lowest Cost)</option>
-                <option value="omni-1.2-flash-3cr">Omni 1.2 Flash · 360p · 3s Clip (3 Credits · Lowest Video)</option>
-                <option value="veo-3.1-lite-10cr">Veo 3.1 Lite · Video Clip (10 Credits)</option>
+                <option value="auto-latest">Auto / Latest Google Flow Model (Recommended · Dynamic)</option>
+                <option value="nano-banana-0cr">Low-Cost Image Tier (e.g. Nano Banana / latest image · 0 Credits)</option>
+                <option value="omni-1.2-flash-3cr">Fast Low-Credit Video Tier (e.g. Flash 360p 3s · ~3 Credits)</option>
+                <option value="veo-3.1-lite-10cr">Standard Video Tier (e.g. Veo Lite / latest video · ~10 Credits)</option>
               </select>
             </label>
             <label>Aspect Ratio
@@ -704,20 +723,66 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
             <button type="button" class="btn small secondary" (click)="loadGeneratedReels()">🔄 Refresh Library</button>
           </div>
           @if (generatedReels().length === 0) {
-            <p class="muted">No reels saved yet. Complete Checks above and click Render to create your first MP4!</p>
+            <app-empty-state
+              icon="🦆"
+              title="No saved animal reels yet"
+              description="Complete the Pre-Flight Checks above and click Render to build your first MP4 reel."
+              [compact]="true" />
           } @else {
-            <div class="as-grid">
-              @for (proj of generatedReels(); track proj.id) {
-                <article class="as-scene-card">
-                  <strong>{{ proj.name }}</strong>
-                  <small class="muted">{{ proj.width }}×{{ proj.height }} · {{ proj.updatedAt | date:'medium' }}</small>
-                  <div class="as-actions">
-                    <a class="btn small primary" [routerLink]="['/projects', proj.id, 'clips']">🎬 Video Editor</a>
-                    <a class="btn small secondary" [routerLink]="['/projects', proj.id, 'videos']">▶ Watch / Shorts</a>
-                  </div>
-                </article>
-              }
-            </div>
+            <app-filter-bar
+              [query]="reelsQuery()"
+              placeholder="Search saved reels by title or resolution…"
+              searchLabel="Search saved animal reels"
+              [chips]="reelsChips()"
+              [activeChip]="reelsChip()"
+              [sortOptions]="reelsSortOptions"
+              [sort]="reelsSort()"
+              [showMarkedToggle]="true"
+              [markedOnly]="reelsMarkedOnly()"
+              [markedCount]="markedReelsCount()"
+              [shownCount]="filteredReels().length"
+              [totalCount]="generatedReels().length"
+              itemLabel="reels"
+              (queryChange)="onReelsQueryChange($event)"
+              (chipChange)="onReelsChipChange($event)"
+              (sortChange)="onReelsSortChange($event)"
+              (markedOnlyChange)="onReelsMarkedOnlyChange($event)"
+              (clearFilters)="resetReelsFilters()" />
+
+            @if (filteredReels().length === 0) {
+              <app-empty-state
+                icon="🔎"
+                title="No saved reels match your filters"
+                description="Try another search query or reset the format / Marked filters."
+                [filtered]="true"
+                [compact]="true"
+                (resetFilters)="resetReelsFilters()" />
+            } @else {
+              <div class="as-grid">
+                @for (proj of pagedReels(); track proj.id) {
+                  <article class="as-scene-card">
+                    <div class="as-scene-top">
+                      <strong>{{ proj.name }}</strong>
+                      <app-mark-button scope="animal-reels" [itemId]="proj.id" [showStatus]="true" />
+                    </div>
+                    <small class="muted">{{ proj.width }}×{{ proj.height }} · {{ proj.updatedAt | date:'medium' }}</small>
+                    <div class="as-actions">
+                      <a class="btn small primary" [routerLink]="['/projects', proj.id, 'clips']">🎬 Video Editor</a>
+                      <a class="btn small secondary" [routerLink]="['/projects', proj.id, 'videos']">▶ Watch / Shorts</a>
+                    </div>
+                  </article>
+                }
+              </div>
+
+              <app-pagination
+                [page]="reelsPage()"
+                [pageSize]="reelsPageSize()"
+                [total]="filteredReels().length"
+                [pageSizeOptions]="reelsPageSizeOptions"
+                itemLabel="reels"
+                (pageChange)="reelsPage.set($event)"
+                (pageSizeChange)="onReelsPageSizeChange($event)" />
+            }
           }
 
           <div class="as-step-footer">
@@ -798,6 +863,7 @@ export class AnimalStudioComponent implements OnInit {
   private readonly youtube = inject(YouTubePublishService);
   private readonly route = inject(ActivatedRoute);
   private readonly status = inject(StatusService);
+  private readonly marks = inject(UiMarksService);
   readonly auth = inject(AuthService);
 
   readonly preset = signal<AnimalPresetId>('duck-leopard');
@@ -815,6 +881,17 @@ export class AnimalStudioComponent implements OnInit {
   readonly currentSetting = signal<string>('sunny jungle clearing with green bushes');
   readonly customTitleOverride = signal<string | null>(null);
   readonly generatedReels = signal<Project[]>([]);
+  readonly reelsQuery = signal('');
+  readonly reelsChip = signal<'all' | 'vertical' | 'wide'>('all');
+  readonly reelsSort = signal<'newest' | 'title'>('newest');
+  readonly reelsMarkedOnly = signal(false);
+  readonly reelsPage = signal(1);
+  readonly reelsPageSize = signal(9);
+  readonly reelsPageSizeOptions: readonly number[] = [6, 9, 18, 36];
+  readonly reelsSortOptions: readonly UiSortOption[] = [
+    { value: 'newest', label: 'Newest' },
+    { value: 'title', label: 'Title A–Z' },
+  ];
   readonly voices = signal<VoiceoverVoice[]>([]);
   readonly songs = signal<Song[]>([]);
   readonly youtubeChannels = signal<YouTubeChannel[]>([]);
@@ -825,7 +902,7 @@ export class AnimalStudioComponent implements OnInit {
   customIdeaInput = '';
   customTitle = '2 Ducks vs Leopard — Shaktiman Rescue 🦆🌪️ #Shorts';
   aspect: '9:16' | '16:9' = '9:16';
-  flowModel: 'nano-banana-0cr' | 'omni-1.2-flash-3cr' | 'veo-3.1-lite-10cr' = 'nano-banana-0cr';
+  flowModel: 'auto-latest' | 'nano-banana-0cr' | 'omni-1.2-flash-3cr' | 'veo-3.1-lite-10cr' = 'auto-latest';
   selectedVoiceId = '';
   attachedSongId = '';
   useOurVoiceover = true;
@@ -841,6 +918,83 @@ export class AnimalStudioComponent implements OnInit {
   readonly readyCount = computed(() => this.scenes().filter((s) => s.status === 'ready').length);
   readonly voicedCount = computed(() => this.scenes().filter((s) => !!s.voiceLine?.trim()).length);
   readonly totalSeconds = computed(() => this.scenes().reduce((sum, s) => sum + s.durationSeconds, 0));
+
+  readonly markedReelsCount = computed(() =>
+    this.generatedReels().filter((p) => this.marks.hasAnyMark('animal-reels', p.id)).length);
+
+  readonly reelsChips = computed<readonly UiFilterChip[]>(() => {
+    const list = this.generatedReels();
+    const vertical = list.filter((p) => (p.height ?? 0) > (p.width ?? 0)).length;
+    const wide = list.filter((p) => (p.width ?? 0) >= (p.height ?? 0)).length;
+    return [
+      { id: 'all', label: 'All', count: list.length },
+      { id: 'vertical', label: '9:16 Vertical', count: vertical, tone: 'brand' },
+      { id: 'wide', label: '16:9 Wide', count: wide, tone: 'ok' },
+    ];
+  });
+
+  readonly filteredReels = computed(() => {
+    const q = this.reelsQuery().trim().toLowerCase();
+    const chip = this.reelsChip();
+    const marked = this.reelsMarkedOnly();
+    const sort = this.reelsSort();
+    const list = this.generatedReels().filter((p) => {
+      if (chip === 'vertical' && !((p.height ?? 0) > (p.width ?? 0))) return false;
+      if (chip === 'wide' && !((p.width ?? 0) >= (p.height ?? 0))) return false;
+      if (marked && !this.marks.hasAnyMark('animal-reels', p.id)) return false;
+      if (!q) return true;
+      return `${p.name} ${p.width}x${p.height}`.toLowerCase().includes(q);
+    });
+    return [...list].sort((a, b) => {
+      if (sort === 'title') return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
+    });
+  });
+
+  readonly pagedReels = computed(() => {
+    const list = this.filteredReels();
+    const size = Math.max(1, this.reelsPageSize());
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(Math.max(1, this.reelsPage()), totalPages);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
+  });
+
+  onReelsQueryChange(q: string): void {
+    this.reelsQuery.set(q);
+    this.reelsPage.set(1);
+  }
+
+  onReelsChipChange(chip: string): void {
+    if (chip === 'all' || chip === 'vertical' || chip === 'wide') {
+      this.reelsChip.set(chip);
+      this.reelsPage.set(1);
+    }
+  }
+
+  onReelsSortChange(sort: string): void {
+    if (sort === 'newest' || sort === 'title') {
+      this.reelsSort.set(sort);
+      this.reelsPage.set(1);
+    }
+  }
+
+  onReelsMarkedOnlyChange(next: boolean): void {
+    this.reelsMarkedOnly.set(next);
+    this.reelsPage.set(1);
+  }
+
+  onReelsPageSizeChange(size: number): void {
+    this.reelsPageSize.set(size);
+    this.reelsPage.set(1);
+  }
+
+  resetReelsFilters(): void {
+    this.reelsQuery.set('');
+    this.reelsChip.set('all');
+    this.reelsMarkedOnly.set(false);
+    this.reelsPage.set(1);
+  }
 
   readonly overallProgress = computed(() => {
     const total = this.scenes().length || 1;
@@ -1264,11 +1418,13 @@ export class AnimalStudioComponent implements OnInit {
   }
 
   copyAllPrompts(): void {
-    const modelLabel = this.flowModel === 'nano-banana-0cr'
-      ? 'Nano Banana 2.1 · Image · 0 credits per scene'
-      : this.flowModel === 'omni-1.2-flash-3cr'
-        ? 'Omni 1.2 Flash · 360p · 3s Clip (3 credits per clip)'
-        : 'Veo 3.1 Lite · Video Clip (10 credits per clip)';
+    const modelLabel = this.flowModel === 'auto-latest'
+      ? 'Auto / Latest Google Flow model (choose active low-cost tier in Flow)'
+      : this.flowModel === 'nano-banana-0cr'
+        ? 'Low-Cost Image Tier (Nano Banana / latest image · 0 credits per scene)'
+        : this.flowModel === 'omni-1.2-flash-3cr'
+          ? 'Fast Low-Credit Video Tier (Flash 360p 3s · ~3 credits per clip)'
+          : 'Standard Video Tier (Veo Lite / latest video · ~10 credits per clip)';
     const text = [
       `GOOGLE FLOW BATCH (${modelLabel} · Aspect: ${this.aspect} · STRICTLY NO HUMAN SPEAKING):`,
       '',

@@ -7,6 +7,13 @@ import { ApiService } from '../../core/services/api.service';
 import { BuiltInProp, KitCatalog, KitColors, KitItem, KitItemInput, KitKind, KitService } from '../../core/services/kit.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { KitModelPreviewComponent } from './kit-model-preview.component';
 
 type Tab = 'Character' | 'Prop' | 'Set';
@@ -44,7 +51,16 @@ const COLOR_KEYS: { key: keyof KitColors; label: string }[] = [
  */
 @Component({
   selector: 'app-kit-studio',
-  imports: [FormsModule, KitModelPreviewComponent],
+  imports: [
+    FormsModule,
+    KitModelPreviewComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiMarkButtonComponent,
+    UiEmptyStateComponent,
+    LoadingStateComponent,
+    UiConfirmDialogComponent,
+  ],
   templateUrl: './kit-studio.component.html',
   styleUrls: ['./kit-studio.component.css'],
 })
@@ -53,6 +69,7 @@ export class KitStudioComponent {
   private readonly api = inject(ApiService);
   readonly store = inject(ProjectStore);
   private readonly status = inject(StatusService);
+  private readonly marks = inject(UiMarksService);
 
   readonly colorKeys = COLOR_KEYS;
   readonly tab = signal<Tab>('Character');
@@ -66,8 +83,119 @@ export class KitStudioComponent {
   readonly generateScript = signal('');
   readonly generateProps = signal(true);
   readonly propFilter = signal('');
+  readonly query = signal('');
+  readonly modelChip = signal<'all' | 'glb' | 'procedural'>('all');
+  readonly markedOnly = signal(false);
+  readonly sortBy = signal<'name' | 'model'>('name');
+  readonly page = signal(1);
+  readonly pageSize = signal(12);
+  readonly pageSizeOptions: readonly number[] = [12, 24, 48];
+  readonly sortOptions: readonly UiSortOption[] = [
+    { value: 'name', label: 'Name A–Z' },
+    { value: 'model', label: '3D .glb first' },
+  ];
+  readonly deleteTarget = signal<KitItem | null>(null);
 
-  readonly visible = computed(() => this.items().filter((i) => i.kind === this.tab()));
+  readonly tabItemLabel = computed(() => {
+    switch (this.tab()) {
+      case 'Prop': return 'props';
+      case 'Set': return 'sets';
+      default: return 'characters';
+    }
+  });
+
+  readonly tabItems = computed(() => this.items().filter((i) => i.kind === this.tab()));
+
+  readonly filterChips = computed<readonly UiFilterChip[]>(() => {
+    const list = this.tabItems();
+    const glb = list.filter((i) => i.hasModel).length;
+    return [
+      { id: 'all', label: 'All', count: list.length },
+      { id: 'glb', label: 'With .glb model', count: glb, tone: 'ok' },
+      { id: 'procedural', label: 'Built-in / procedural', count: list.length - glb, tone: 'brand' },
+    ];
+  });
+
+  readonly markedTabCount = computed(() =>
+    this.tabItems().filter((i) => this.marks.hasAnyMark('kit-items', i.id)).length);
+
+  readonly visible = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    const chip = this.modelChip();
+    const marked = this.markedOnly();
+    const sort = this.sortBy();
+    const filtered = this.tabItems().filter((item) => {
+      if (chip === 'glb' && !item.hasModel) return false;
+      if (chip === 'procedural' && item.hasModel) return false;
+      if (marked && !this.marks.hasAnyMark('kit-items', item.id)) return false;
+      if (!q) return true;
+      const hay = [
+        item.name,
+        item.role,
+        item.look,
+        item.baseProp,
+        this.propLabel(item.baseProp),
+        item.modelFileName,
+        ...item.keywords,
+        ...item.settings,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+    return [...filtered].sort((a, b) => {
+      if (sort === 'model') return (Number(b.hasModel) - Number(a.hasModel)) || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    });
+  });
+
+  readonly pagedVisible = computed(() => {
+    const list = this.visible();
+    const size = Math.max(1, this.pageSize());
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(Math.max(1, this.page()), totalPages);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
+  });
+
+  switchTab(next: Tab): void {
+    this.tab.set(next);
+    this.page.set(1);
+  }
+
+  onQueryChange(q: string): void {
+    this.query.set(q);
+    this.page.set(1);
+  }
+
+  onModelChipChange(chip: string): void {
+    if (chip === 'all' || chip === 'glb' || chip === 'procedural') {
+      this.modelChip.set(chip);
+      this.page.set(1);
+    }
+  }
+
+  onSortChange(sort: string): void {
+    if (sort === 'name' || sort === 'model') {
+      this.sortBy.set(sort);
+      this.page.set(1);
+    }
+  }
+
+  onMarkedOnlyChange(next: boolean): void {
+    this.markedOnly.set(next);
+    this.page.set(1);
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+  }
+
+  clearFilters(): void {
+    this.query.set('');
+    this.modelChip.set('all');
+    this.markedOnly.set(false);
+    this.page.set(1);
+  }
   readonly counts = computed(() => {
     const all = this.items();
     return {
@@ -216,12 +344,18 @@ export class KitStudioComponent {
     });
   }
 
-  async remove(item: KitItem): Promise<void> {
-    if (!confirm(`Delete "${item.name}" from the 3D Kit? Its imported model is deleted too.`)) return;
+  remove(item: KitItem): void {
+    this.deleteTarget.set(item);
+  }
+
+  async confirmDelete(): Promise<void> {
+    const item = this.deleteTarget();
+    if (!item) return;
     await this.run(async () => {
       await firstValueFrom(this.kit.remove(item.id));
       this.items.set(this.items().filter((i) => i.id !== item.id));
       if (this.draft()?.id === item.id) this.draft.set(null);
+      this.deleteTarget.set(null);
     });
   }
 

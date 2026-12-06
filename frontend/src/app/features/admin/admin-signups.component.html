@@ -57,9 +57,19 @@
     </button>
   </div>
 
-  <div class="sg-search">
-    <input type="search" placeholder="{{ tab() === 'requests' ? 'Search name, email or note…' : 'Search members…' }}" aria-label="Search"
-           [ngModel]="query()" (ngModelChange)="query.set($event)" maxlength="100" />
+  <div class="sg-tools">
+    <div class="sg-search">
+      <input type="search" placeholder="{{ tab() === 'requests' ? 'Search name, email or note…' : 'Search members…' }}" aria-label="Search"
+             [ngModel]="query()" (ngModelChange)="setQuery($event)" (keydown.escape)="setQuery('')" maxlength="100" />
+      @if (query().length > 0) {
+        <button type="button" class="sg-search-clear" aria-label="Clear search" title="Clear search" (click)="setQuery('')">&#10005;</button>
+      }
+    </div>
+    <select class="sg-sort" aria-label="Sort by" [ngModel]="sort()" (ngModelChange)="setSort($event)">
+      <option value="newest">Sort: Newest</option>
+      <option value="name">Sort: Name</option>
+      <option value="status">Sort: Status</option>
+    </select>
   </div>
 </div>
 
@@ -122,7 +132,7 @@
     </div>
   } @else {
     <ul class="sg-list">
-      @for (r of rows(); track r.id) {
+      @for (r of pagedRows(); track r.id) {
         <li class="sg-item" [class.is-selected]="selected().has(r.id)" [class.is-deciding]="isDeciding(r.id)">
           @if (r.status === 'Pending') {
             <label class="sg-pick" title="Select"><input type="checkbox" [checked]="selected().has(r.id)" (change)="toggle(r.id)" [attr.aria-label]="'Select ' + r.displayName" /></label>
@@ -157,6 +167,14 @@
         </li>
       }
     </ul>
+    <app-pagination
+      [page]="reqPage()"
+      [pageSize]="reqPageSize()"
+      [total]="rows().length"
+      [pageSizeOptions]="[12, 24, 48]"
+      itemLabel="requests"
+      (pageChange)="reqPage.set($event)"
+      (pageSizeChange)="reqPageSize.set($event); reqPage.set(1)" />
   }
 } @else {
   <!-- Approved accounts: AnimStudio-only, nothing else -->
@@ -175,7 +193,7 @@
         <table>
           <thead><tr><th>Member</th><th>Status</th><th>2-step</th><th>Last sign-in</th><th>Joined</th><th></th></tr></thead>
           <tbody>
-            @for (m of memberRows(); track m.id) {
+            @for (m of pagedMembers(); track m.id) {
               <tr [class.is-off]="!m.isActive">
                 <td>
                   <div class="sg-member">
@@ -203,6 +221,14 @@
           </tbody>
         </table>
       </div>
+      <app-pagination
+        [page]="memberPage()"
+        [pageSize]="memberPageSize()"
+        [total]="memberRows().length"
+        [pageSizeOptions]="[12, 24, 48]"
+        itemLabel="members"
+        (pageChange)="memberPage.set($event)"
+        (pageSizeChange)="memberPageSize.set($event); memberPage.set(1)" />
       <p class="hint" style="margin-top: 0.75rem">
         Switching someone off ends their sessions straight away and stops them signing in; their projects are kept.
         Only accounts that hold the AnimStudio-only role and nothing else are shown - every other account is managed in the identity service.

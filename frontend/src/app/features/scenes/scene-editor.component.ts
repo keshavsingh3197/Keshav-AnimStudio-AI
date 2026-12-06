@@ -11,7 +11,10 @@ import {
 import { ApiService } from '../../core/services/api.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 
 /**
  * Interactive Studio Workbench for a single scene.
@@ -22,8 +25,16 @@ import { LoadingStateComponent } from '../../shared/loading-state.component';
  */
 @Component({
   selector: 'app-scene-editor',
-  imports: [DecimalPipe, FormsModule, RouterLink, LoadingStateComponent],
+  imports: [
+    DecimalPipe,
+    FormsModule,
+    RouterLink,
+    LoadingStateComponent,
+    UiMarkButtonComponent,
+    UiPaginationComponent,
+  ],
   templateUrl: './scene-editor.component.html',
+  styleUrl: './scene-editor.component.css',
 })
 export class SceneEditorComponent implements OnDestroy {
   readonly sceneId = input.required<string>();
@@ -34,6 +45,7 @@ export class SceneEditorComponent implements OnDestroy {
 
   readonly store = inject(ProjectStore);
   readonly status = inject(StatusService);
+  readonly marks = inject(UiMarksService);
 
   readonly effects = BACKGROUND_EFFECTS;
   readonly easings = EASINGS;
@@ -53,6 +65,16 @@ export class SceneEditorComponent implements OnDestroy {
   readonly isPlaying = signal<boolean>(false);
   readonly currentTime = signal<number>(0);
   private playbackTimer: ReturnType<typeof setInterval> | null = null;
+
+  // Child pickers search & pagination: Background images
+  readonly bgSearchQuery = signal<string>('');
+  readonly bgPage = signal<number>(1);
+  readonly bgPageSize = signal<number>(16);
+
+  // Child list search, speaker filter & bookmarking: Dialogue lines
+  readonly dialogueSearchQuery = signal<string>('');
+  readonly dialogueSpeakerFilter = signal<string>('all');
+  readonly dialogueMarkedOnly = signal<boolean>(false);
 
   // Direct canvas drag-to-position state
   isDragging = false;
@@ -124,11 +146,106 @@ export class SceneEditorComponent implements OnDestroy {
     return detail.dialogue.find((d) => time >= d.startSeconds && time <= d.endSeconds) ?? null;
   });
 
+  readonly filteredBgImages = computed(() => {
+    const q = this.bgSearchQuery().trim().toLowerCase();
+    const all = this.store.images();
+    if (!q) return all;
+    return all.filter((a) => a.name.toLowerCase().includes(q));
+  });
+
+  readonly safeBgPage = computed(() => {
+    const totalPages = Math.max(1, Math.ceil(this.filteredBgImages().length / this.bgPageSize()));
+    return Math.min(Math.max(1, this.bgPage()), totalPages);
+  });
+
+  readonly paginatedBgImages = computed(() => {
+    const list = this.filteredBgImages();
+    const start = (this.safeBgPage() - 1) * this.bgPageSize();
+    return list.slice(start, start + this.bgPageSize());
+  });
+
+  readonly dialogueMarkScope = computed(() => `scene-dialogue:${this.sceneId()}`);
+
+  dialogueLineKey(item: DialogueLine): string {
+    return `${item.index}:${Math.round(item.startSeconds * 100)}`;
+  }
+
+  readonly dialogueSpeakers = computed(() => {
+    const detail = this.scene();
+    if (!detail) return [];
+    const seen = new Map<string, string>();
+    for (const d of detail.dialogue) {
+      const id = d.speakerCharacterId || '__unattributed__';
+      if (!seen.has(id)) {
+        seen.set(id, d.speakerCharacterId ? this.characterName(d.speakerCharacterId) : 'Unattributed');
+      }
+    }
+    return Array.from(seen.entries()).map(([id, label]) => ({ id, label }));
+  });
+
+  readonly markedDialogueCount = computed(() => {
+    const detail = this.scene();
+    if (!detail) return 0;
+    const scope = this.dialogueMarkScope();
+    return detail.dialogue.filter((d) => this.marks.hasAnyMark(scope, this.dialogueLineKey(d))).length;
+  });
+
+  readonly hasDialogueFilters = computed(() =>
+    this.dialogueSearchQuery().trim().length > 0 ||
+    this.dialogueSpeakerFilter() !== 'all' ||
+    this.dialogueMarkedOnly()
+  );
+
+  readonly filteredDialogue = computed(() => {
+    const detail = this.scene();
+    if (!detail) return [];
+    const q = this.dialogueSearchQuery().trim().toLowerCase();
+    const speaker = this.dialogueSpeakerFilter();
+    const markedOnly = this.dialogueMarkedOnly();
+    const scope = this.dialogueMarkScope();
+
+    return detail.dialogue.filter((item) => {
+      if (speaker !== 'all') {
+        const itemSpeaker = item.speakerCharacterId || '__unattributed__';
+        if (itemSpeaker !== speaker) return false;
+      }
+      if (markedOnly && !this.marks.hasAnyMark(scope, this.dialogueLineKey(item))) {
+        return false;
+      }
+      if (q.length > 0) {
+        const speakerLabel = this.characterName(item.speakerCharacterId).toLowerCase();
+        const textMatch = item.text.toLowerCase().includes(q);
+        const spMatch = speakerLabel.includes(q);
+        if (!textMatch && !spMatch) return false;
+      }
+      return true;
+    });
+  });
+
+  onBgSearchChange(q: string): void {
+    this.bgSearchQuery.set(q);
+    this.bgPage.set(1);
+  }
+
+  onBgPageSizeChange(size: number): void {
+    this.bgPageSize.set(size);
+    this.bgPage.set(1);
+  }
+
+  clearDialogueFilters(): void {
+    this.dialogueSearchQuery.set('');
+    this.dialogueSpeakerFilter.set('all');
+    this.dialogueMarkedOnly.set(false);
+  }
+
   constructor() {
     effect(() => {
       const id = this.sceneId();
       this.pause();
       this.currentTime.set(0);
+      this.dialogueSearchQuery.set('');
+      this.dialogueSpeakerFilter.set('all');
+      this.dialogueMarkedOnly.set(false);
       this.status.run(this.api.getScene(id), (detail) => {
         // Moving to the next scene before this one answered must not show this one.
         if (this.sceneId() === id) this.apply(detail);

@@ -139,6 +139,23 @@
         @for (p of projects(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
       </select>
     }
+    <select class="sb-select" [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)" aria-label="Sort shorts">
+      <option value="newest">Sort: Newest</option>
+      <option value="oldest">Sort: Oldest</option>
+      <option value="title">Sort: Title A–Z</option>
+      <option value="longest">Sort: Longest</option>
+    </select>
+    <button
+      type="button"
+      class="sb-chip"
+      [class.on]="markedOnly()"
+      [attr.aria-pressed]="markedOnly()"
+      (click)="markedOnly.set(!markedOnly())">
+      {{ markedOnly() ? '★' : '☆' }} Marked <span class="sb-chip-n">{{ markedCount() }}</span>
+    </button>
+    @if (hasActiveFilters()) {
+      <button type="button" class="sb-link" (click)="resetFilters()">✕ Reset filters</button>
+    }
     <label class="sb-check" title="Also list landscape and square renders, not just shorts">
       <input type="checkbox" [ngModel]="scope() === 'all'" (ngModelChange)="scope.set($event ? 'all' : 'shorts')" /> All renders
     </label>
@@ -273,13 +290,19 @@
 
   <!-- Batches -->
   @if (groups().length === 0) {
-    <p class="sb-empty">
-      @if ((o.shorts.length) === 0) {
-        No shorts yet. Open the Video editor in a project and use <strong>Auto Shorts</strong> to make a batch.
-      } @else {
-        Nothing matches these filters.
-      }
-    </p>
+    @if ((o.shorts.length) === 0) {
+      <app-empty-state
+        icon="⚡"
+        title="No shorts yet"
+        description="Open the Video editor in a project and use Auto Shorts to create a batch." />
+    } @else {
+      <app-empty-state
+        icon="🔎"
+        title="No shorts match these filters"
+        description="Try clearing the search box, status chip, or Marked filter to view all batches."
+        [filtered]="true"
+        (resetFilters)="resetFilters()" />
+    }
   }
   @if (groups().length > 0) {
     <p class="sb-muted sb-range">Showing {{ visibleGroups().length }} of {{ groups().length }} batches · {{ rows().length }} shorts</p>
@@ -347,6 +370,7 @@
                   @else { <span [class]="'sb-pill sb-' + ys.tone" [title]="ys.title">{{ ys.label }}</span> }
                 </td>
                 <td class="sb-col-actions">
+                  <app-mark-button scope="shorts-board" [itemId]="r.job.jobId" [showStatus]="true" />
                   @if (r.job.hasOutput) { <a class="sb-icon" [href]="downloadUrl(r)" title="Download MP4" aria-label="Download MP4">⬇</a> }
                   <a class="sb-icon" [routerLink]="['/projects', r.job.projectId, 'render']" title="Open on the Render page (preview, rename, publish with full details)" aria-label="Open on the Render page">↗</a>
                 </td>

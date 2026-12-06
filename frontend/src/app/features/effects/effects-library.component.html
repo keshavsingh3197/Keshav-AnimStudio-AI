@@ -15,18 +15,47 @@
         <a routerLink="/studio-vault">🎭 Open Creative Vault (Characters, Backgrounds &amp; Effects)</a> · <a routerLink="/automation/comedy">Open comedy workspace</a> · <a routerLink="/story-template">Use memes in story template</a>
       </div>
     </div>
-    <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="installStarterPack()">
-      @if (studioBusy()) {
-        Installing effects…
-      } @else if (reactionsPage()) {
-        🚀 Install Reactions Kit ({{ missingAllReactions().length > 0 ? missingAllReactions().length + ' New' : 'All Saved' }})
-      } @else {
-        🚀 Install Starter Kit (8 Effects)
-      }
-    </button>
+    <div class="fx-head-actions">
+      <button type="button" class="fx-btn" [class.primary]="!showStudioPanel()" (click)="toggleStudioPanel()">
+        {{ showStudioPanel() ? 'Hide Generator & Upload Studio ▴' : '＋ Add / Generate Effect' }}
+      </button>
+      <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="installStarterPack()">
+        @if (studioBusy()) {
+          Installing effects…
+        } @else if (reactionsPage()) {
+          🚀 Install Reactions Kit ({{ missingAllReactions().length > 0 ? missingAllReactions().length + ' New' : 'All Saved' }})
+        } @else {
+          🚀 Install Starter Kit (8 Effects)
+        }
+      </button>
+    </div>
   </header>
+  } @else {
+    <div class="fx-embedded-bar">
+      <div class="fx-embedded-title">
+        <strong>✨ Effects, Overlays &amp; Sound Effects</strong>
+        <span class="muted">({{ effects().length }} saved)</span>
+      </div>
+      <div class="fx-head-actions">
+        <button type="button" class="fx-btn" [class.primary]="!showStudioPanel()" (click)="toggleStudioPanel()">
+          {{ showStudioPanel() ? 'Hide Generator & Upload Studio ▴' : '＋ Add / Generate Effect' }}
+        </button>
+        <button type="button" class="fx-btn" [disabled]="studioBusy() || uploading()" (click)="installStarterPack()">
+          @if (studioBusy()) {
+            Installing effects…
+          } @else if (reactionsPage()) {
+            🚀 Install Reactions Kit ({{ missingAllReactions().length > 0 ? missingAllReactions().length + ' New' : 'All Saved' }})
+          } @else {
+            🚀 Install Starter Kit (8 Effects)
+          }
+        </button>
+      </div>
+    </div>
   }
 
+  <!-- Collapsible Creation / Generator / Upload Studio Panel -->
+  @if (showStudioPanel()) {
+  <div class="fx-studio-drawer">
   <section class="card fx-create">
     <div class="fx-gen-head">
       <div>
@@ -34,17 +63,6 @@
         <p class="muted" style="margin:0;">Create transparent overlays, lower thirds, love &amp; comedy reactions with details/scopes/tags, synthesized SFX, and animated WebM clips — zero copyright issues.</p>
       </div>
       <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
-        @if (embedded) {
-          <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="installStarterPack()">
-            @if (studioBusy()) {
-              Installing effects…
-            } @else if (reactionsPage()) {
-              🚀 Install Reactions Kit ({{ missingAllReactions().length > 0 ? missingAllReactions().length + ' New' : 'All Saved' }})
-            } @else {
-              🚀 Install Starter Kit (8 Effects)
-            }
-          </button>
-        }
         <div class="fx-chips" role="tablist">
           <button type="button" [class.active]="generatorTab() === 'graphics'" (click)="generatorTab.set('graphics')">🎨 Overlays &amp; Frames</button>
           <button type="button" [class.active]="generatorTab() === 'reactions'" (click)="generatorTab.set('reactions')">😂 {{ reactionPresets.length }} Reactions</button>
@@ -341,6 +359,8 @@
       </div>
     </section>
   }
+  </div>
+  }
 
   <!-- Filters -->
   <nav class="fx-chips" aria-label="Categories">
@@ -353,28 +373,45 @@
   </nav>
 
   <nav class="fx-chips" aria-label="Genre &amp; Meme Tags">
-    <button type="button" [class.active]="selectedTag() === ''" (click)="selectedTag.set('')">All tags</button>
+    <button type="button" [class.active]="selectedTag() === ''" (click)="setSelectedTag('')">All tags</button>
     @for (t of quickTags; track t) {
-      <button type="button" [class.active]="selectedTag() === t" (click)="selectedTag.set(selectedTag() === t ? '' : t)">#{{ t }}</button>
+      <button type="button" [class.active]="selectedTag() === t" (click)="setSelectedTag(selectedTag() === t ? '' : t)">#{{ t }}</button>
     }
   </nav>
 
   <div class="fx-filters">
-    <input type="search" class="fx-search" placeholder="Search names, details, scopes and tags…" maxlength="100"
-           [ngModel]="query()" (ngModelChange)="query.set($event)" aria-label="Search effects" />
-    <select class="form-select" [ngModel]="selectedScope()" (ngModelChange)="selectedScope.set($event)" aria-label="Scope">
+    <div class="fx-search-wrap">
+      <input type="search" class="fx-search" placeholder="Search names, details, scopes and tags…" maxlength="100"
+             [ngModel]="query()" (ngModelChange)="setQuery($event)" aria-label="Search effects" />
+      @if (query()) {
+        <button type="button" class="fx-search-clear" aria-label="Clear search" title="Clear search" (click)="setQuery('')">✕</button>
+      }
+    </div>
+    <select class="form-select" [ngModel]="selectedScope()" (ngModelChange)="setSelectedScope($event)" aria-label="Scope">
       <option value="">All scopes</option>
       @for (s of scopes; track s.id) { <option [value]="s.id">{{ s.icon }} {{ s.label }}</option> }
     </select>
-    <select class="form-select" [ngModel]="kind()" (ngModelChange)="kind.set($event)" aria-label="Type">
+    <select class="form-select" [ngModel]="kind()" (ngModelChange)="setKind($event)" aria-label="Type">
       <option value="">Any type</option>
       <option value="Video">Videos</option>
       <option value="Image">Stills</option>
       <option value="Audio">Sounds</option>
     </select>
-    <label class="fx-check"><input type="checkbox" [ngModel]="favoritesOnly()" (ngModelChange)="favoritesOnly.set($event)" /> ★ Favourites only</label>
+    <select class="form-select" [ngModel]="sortBy()" (ngModelChange)="setSortBy($event)" aria-label="Sort effects">
+      <option value="favorites">Sort: Favorites first</option>
+      <option value="mostUsed">Sort: Most used</option>
+      <option value="name">Sort: Name A–Z</option>
+      <option value="newest">Sort: Newest</option>
+      <option value="size">Sort: File size</option>
+    </select>
+    <label class="fx-check"><input type="checkbox" [ngModel]="favoritesOnly()" (ngModelChange)="setFavoritesOnly($event)" /> ★ Favourites only</label>
     @if (filtersActive()) {
       <button type="button" class="link" (click)="clearFilters()">Clear filters</button>
+    }
+    @if (effects().length > 0) {
+      <span class="muted fx-result-count">
+        {{ filtersActive() ? ('Showing ' + visible().length + ' of ' + effects().length) : (effects().length + ' effects') }}
+      </span>
     }
   </div>
 
@@ -383,25 +420,27 @@
   } @else if (loadError(); as err) {
     <div class="card fx-error"><p>{{ err }}</p><button type="button" (click)="load()">Try again</button></div>
   } @else if (effects().length === 0) {
-    <div class="card fx-empty">
-      <h3>Build your effects &amp; reactions kit</h3>
-      <p class="muted">Use the <strong>Install Reactions Kit</strong> button above to add all {{ reactionPresets.length }} comedy, love &amp; story reactions with proper names, details, comedy scopes and tags — or upload your own media:</p>
-      <ul>
-        <li><strong>😂 Memes &amp; reactions</strong> - love, laugh, shock, roast, Desi Khadi/MJO, Honey Badger &amp; slapstick cutaways</li>
-        <li><strong>🔔 Subscribe &amp; like</strong> - a button animation on a transparent (WebM/MOV) or green background</li>
-        <li><strong>⚡ Transitions</strong> - a whoosh stinger between two scenes</li>
-        <li><strong>🏁 End screens</strong> - your outro card; "Add at end" lines it up with the last second</li>
-        <li><strong>🏷 Lower thirds</strong> - a name bar or a PNG title strip</li>
-        <li><strong>🔊 Sound effects</strong> - whoosh, ding, pop, romantic harp, applause, bonk &amp; bandook</li>
-        <li><strong>🟩 Green screen</strong> - animated love hearts, laugh bursts or reaction clips keyed out in export</li>
-      </ul>
-      <p class="muted">Already have one in a project? Use <strong>Save to effects</strong> on it in the editor's media panel.</p>
-    </div>
+    <app-empty-state
+      icon="✨"
+      title="Build your effects &amp; reactions kit"
+      description="Install the starter kit or open the generator &amp; upload studio to add subscribe overlays, transitions, SFX, lower thirds, and comedy/love reactions."
+      actionLabel="＋ Add / Generate Effect"
+      (action)="showStudioPanel.set(true)">
+      <button type="button" class="ui-btn" [disabled]="studioBusy() || uploading()" (click)="installStarterPack()">
+        🚀 {{ reactionsPage() ? 'Install Reactions Kit' : 'Install Starter Kit' }}
+      </button>
+    </app-empty-state>
   } @else if (visible().length === 0) {
-    <p class="muted">Nothing matches those filters. @if (reactionsPage()) { Click <strong>⚡ Add New</strong> in the Reactions panel above, upload a reaction, or change an existing effect's category to Memes &amp; reactions. } <button type="button" class="link" (click)="clearFilters()">Clear filters</button></p>
+    <app-empty-state
+      icon="🔍"
+      title="No effects match these filters"
+      [description]="reactionsPage() ? 'Try clearing your filters, or open Add / Generate Effect to create a new reaction.' : 'Try adjusting your search query, category, scope, or favourites filter.'"
+      [filtered]="true"
+      resetLabel="Clear filters"
+      (resetFilters)="clearFilters()" />
   } @else {
     <ul class="fx-grid">
-      @for (e of visible(); track e.id) {
+      @for (e of paginatedVisible(); track e.id) {
         <li class="fx-card" [class.busy]="busyId() === e.id">
           <div class="fx-thumb" [attr.data-kind]="e.kind"
                (mouseenter)="startPreview(e)" (mouseleave)="stopPreview(e)" (click)="togglePreview(e)">
@@ -498,5 +537,14 @@
         </li>
       }
     </ul>
+
+    <app-pagination
+      [page]="safePage()"
+      [pageSize]="pageSize()"
+      [total]="visible().length"
+      [pageSizeOptions]="[12, 16, 32, 48]"
+      itemLabel="effects"
+      (pageChange)="currentPage.set($event)"
+      (pageSizeChange)="setPageSize($event)" />
   }
 </section>

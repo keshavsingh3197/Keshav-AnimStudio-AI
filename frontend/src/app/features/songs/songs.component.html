@@ -103,10 +103,10 @@
         <h2>3. Compose</h2>
         <div class="choice-row" role="radiogroup" aria-label="Song length">
           <button type="button" class="choice" [class.selected]="fullLength()" (click)="fullLength.set(true)" role="radio" [attr.aria-checked]="fullLength()">
-            <strong>Full song</strong><small>Lyria 3 Pro · intro, verses, chorus, outro</small>
+            <strong>Google Lyria Full Song</strong><small>Full arrangement · intro, verses, chorus, outro</small>
           </button>
           <button type="button" class="choice" [class.selected]="!fullLength()" (click)="fullLength.set(false)" role="radio" [attr.aria-checked]="!fullLength()">
-            <strong>30-second clip</strong><small>Lyria 3 Clip · good for a Short</small>
+            <strong>Google Lyria 30s Clip</strong><small>Fast 30-second clip · good for a Short</small>
           </button>
         </div>
         <div class="sg-actions">
@@ -127,43 +127,99 @@
     <aside class="card sg-section sg-list">
       <h2>My songs @if (songs().length) { <span class="muted">({{ songs().length }})</span> }</h2>
       @if (loading()) {
-        <p class="muted"><span class="btn-spin" aria-hidden="true"></span> Loading…</p>
+        <app-loading-state title="Loading songs…" mode="list" [count]="4" [compact]="true" />
       } @else if (songs().length === 0) {
-        <p class="muted">No songs yet. Your composed songs appear here.</p>
+        <app-empty-state
+          icon="🎵"
+          title="No songs yet"
+          description="Compose your first AI song on the left and it will appear here ready to play, mark, or send to the Release Kit."
+          [compact]="true" />
       } @else {
-        <ul>
-          @for (song of songs(); track song.id) {
-            <li class="sg-song" [class.open]="expanded() === song.id">
-              <button type="button" class="sg-song-head" (click)="toggle(song)" [attr.aria-expanded]="expanded() === song.id">
-                <strong>{{ song.title }}</strong>
-                <small>
-                  {{ styleLabel(song.style) }} · {{ song.language === 'hi' ? 'Hindi' : 'English' }}
-                  @if (song.instrumental) { · Instrumental }
-                  @if (song.durationSeconds) { · {{ duration(song.durationSeconds) }} }
-                  · {{ song.createdAtUtc | date: 'd MMM, HH:mm' }}
-                </small>
-              </button>
-              @if (expanded() === song.id) {
-                <div class="sg-song-body">
-                  @if (audioUrls()[song.id]; as url) {
-                    <audio controls preload="metadata" [src]="url"></audio>
-                  } @else {
-                    <p class="muted"><span class="btn-spin" aria-hidden="true"></span> Loading audio…</p>
-                  }
-                  @if (song.lyrics) { <pre class="sg-lyrics-view">{{ song.lyrics }}</pre> }
-                  <div class="sg-actions">
-                    <button type="button" class="secondary" (click)="download(song)">⬇ Download</button>
-                    <button type="button" class="secondary" (click)="sendToReleaseKit(song)">💿 Send to Release Kit &rarr;</button>
-                    <button type="button" class="secondary" (click)="reuse(song)">↺ Edit &amp; compose again</button>
-                    <button type="button" class="secondary danger" (click)="remove(song)">Delete</button>
+        <app-filter-bar
+          [query]="songQuery()"
+          placeholder="Search songs by title, style, mood, or lyrics…"
+          searchLabel="Search my songs"
+          [chips]="songChips()"
+          [activeChip]="songChip()"
+          [sortOptions]="songSortOptions"
+          [sort]="songSort()"
+          [shownCount]="filteredSongs().length"
+          [totalCount]="songs().length"
+          itemLabel="songs"
+          (queryChange)="onSongQueryChange($event)"
+          (chipChange)="onSongChipChange($event)"
+          (sortChange)="onSongSortChange($event)"
+          (clearFilters)="resetSongFilters()" />
+
+        @if (filteredSongs().length === 0) {
+          <app-empty-state
+            icon="🔎"
+            title="No songs match your filters"
+            description="Try a different search term or reset the Full / Clip / Marked filter."
+            [filtered]="true"
+            [compact]="true"
+            (resetFilters)="resetSongFilters()" />
+        } @else {
+          <ul>
+            @for (song of pagedSongs(); track song.id) {
+              <li class="sg-song" [class.open]="expanded() === song.id">
+                <div class="sg-song-top">
+                  <button type="button" class="sg-song-head" (click)="toggle(song)" [attr.aria-expanded]="expanded() === song.id">
+                    <strong>{{ song.title }}</strong>
+                    <small>
+                      {{ styleLabel(song.style) }} · {{ song.language === 'hi' ? 'Hindi' : 'English' }}
+                      @if (song.instrumental) { · Instrumental }
+                      @if (song.durationSeconds) { · {{ duration(song.durationSeconds) }} }
+                      · {{ song.createdAtUtc | date: 'd MMM, HH:mm' }}
+                    </small>
+                  </button>
+                  <div class="sg-song-mark">
+                    <app-mark-button scope="songs" [itemId]="song.id" [showStatus]="true" />
                   </div>
-                  <small class="muted">{{ song.model }}@if (song.sourcePostId) { · from an auto post }</small>
                 </div>
-              }
-            </li>
-          }
-        </ul>
+                @if (expanded() === song.id) {
+                  <div class="sg-song-body">
+                    @if (audioUrls()[song.id]; as url) {
+                      <audio controls preload="metadata" [src]="url"></audio>
+                    } @else {
+                      <p class="muted"><span class="btn-spin" aria-hidden="true"></span> Loading audio…</p>
+                    }
+                    @if (song.lyrics) { <pre class="sg-lyrics-view">{{ song.lyrics }}</pre> }
+                    <div class="sg-actions">
+                      <button type="button" class="secondary" (click)="download(song)">⬇ Download</button>
+                      <button type="button" class="secondary" (click)="sendToReleaseKit(song)">💿 Send to Release Kit &rarr;</button>
+                      <button type="button" class="secondary" (click)="reuse(song)">↺ Edit &amp; compose again</button>
+                      <button type="button" class="secondary danger" (click)="remove(song)">Delete</button>
+                    </div>
+                    <small class="muted">{{ song.model }}@if (song.sourcePostId) { · from an auto post }</small>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+
+          <app-pagination
+            [page]="songPage()"
+            [pageSize]="songPageSize()"
+            [total]="filteredSongs().length"
+            [pageSizeOptions]="songPageSizeOptions"
+            [compact]="true"
+            itemLabel="songs"
+            (pageChange)="songPage.set($event)"
+            (pageSizeChange)="onSongPageSizeChange($event)" />
+        }
       }
     </aside>
   </div>
+
+  @if (confirmState(); as dlg) {
+    <app-confirm-dialog
+      [title]="dlg.title"
+      [message]="dlg.message"
+      [confirmLabel]="dlg.confirmLabel"
+      [tone]="dlg.tone"
+      [busy]="confirmBusy()"
+      (confirmed)="onConfirmAction()"
+      (cancelled)="confirmState.set(null)" />
+  }
 </section>

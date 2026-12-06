@@ -49,22 +49,22 @@
           <span class="pb-muted">Nothing scheduled</span>
         }
       </div>
-      <button type="button" class="pb-tile" [class.on]="filter() === 'today'" (click)="filter.set('today')">
+      <button type="button" class="pb-tile" [class.on]="filter() === 'today'" (click)="setFilter('today')">
         <span class="pb-tile-n">{{ stats().today }}</span><span class="pb-tile-l">Due today</span>
       </button>
-      <button type="button" class="pb-tile" [class.on]="filter() === 'upcoming'" (click)="filter.set('upcoming')">
+      <button type="button" class="pb-tile" [class.on]="filter() === 'upcoming'" (click)="setFilter('upcoming')">
         <span class="pb-tile-n">{{ stats().week }}</span><span class="pb-tile-l">Next 7 days</span>
       </button>
-      <button type="button" class="pb-tile" [class.on]="filter() === 'uploading'" (click)="filter.set('uploading')">
+      <button type="button" class="pb-tile" [class.on]="filter() === 'uploading'" (click)="setFilter('uploading')">
         <span class="pb-tile-n" [class.pb-brand-text]="stats().uploading > 0">{{ stats().uploading }}</span><span class="pb-tile-l">Uploading</span>
       </button>
-      <button type="button" class="pb-tile" [class.on]="filter() === 'held'" (click)="filter.set('held')">
+      <button type="button" class="pb-tile" [class.on]="filter() === 'held'" (click)="setFilter('held')">
         <span class="pb-tile-n">{{ stats().held }}</span><span class="pb-tile-l">Held</span>
       </button>
-      <button type="button" class="pb-tile" [class.on]="filter() === 'attention'" (click)="filter.set('attention')">
+      <button type="button" class="pb-tile" [class.on]="filter() === 'attention'" (click)="setFilter('attention')">
         <span class="pb-tile-n" [class.pb-err-text]="stats().attention > 0">{{ stats().attention }}</span><span class="pb-tile-l">Needs attention</span>
       </button>
-      <button type="button" class="pb-tile" [class.on]="filter() === 'published'" (click)="filter.set('published')">
+      <button type="button" class="pb-tile" [class.on]="filter() === 'published'" (click)="setFilter('published')">
         <span class="pb-tile-n pb-ok-text">{{ stats().published }}</span><span class="pb-tile-l">Published</span>
       </button>
     </div>
@@ -78,7 +78,7 @@
       <div class="pb-toolbar-right">
         @if (view() === 'timeline') {
           <div class="pb-select-wrap">
-            <select class="pb-select" [ngModel]="filter()" (ngModelChange)="filter.set($event)" aria-label="Show">
+            <select class="pb-select" [ngModel]="filter()" (ngModelChange)="setFilter($event)" aria-label="Show">
               <option value="upcoming">Coming up</option>
               <option value="today">Due today</option>
               <option value="attention">Needs attention</option>
@@ -91,21 +91,28 @@
           </div>
         }
         <div class="pb-select-wrap">
-          <select class="pb-select" [ngModel]="channelFilter()" (ngModelChange)="channelFilter.set($event)" aria-label="Channel">
+          <select class="pb-select" [ngModel]="channelFilter()" (ngModelChange)="setChannelFilter($event)" aria-label="Channel">
             <option value="">All channels</option>
             @for (c of channels(); track c.channelId) { <option [value]="c.channelId">{{ c.channelTitle }}</option> }
           </select>
           <span class="pb-chevron" aria-hidden="true">▾</span>
         </div>
+        <button type="button" class="secondary small pb-mark-toggle" [class.on]="markedOnly()" [attr.aria-pressed]="markedOnly()"
+                (click)="toggleMarkedOnly()" title="Show bookmarked or marked videos only">
+          {{ markedOnly() ? '★' : '☆' }} Marked ({{ markedCount() }})
+        </button>
         <div class="pb-search-wrap">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pb-search-icon" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
           </svg>
-          <input type="search" class="pb-search" placeholder="Search titles, projects, tags…" [ngModel]="search()" (ngModelChange)="search.set($event)" aria-label="Search" />
+          <input type="search" class="pb-search" placeholder="Search titles, projects, tags…" [ngModel]="search()" (ngModelChange)="setSearch($event)" (keydown.escape)="setSearch('')" aria-label="Search" />
           @if (search()) {
-            <button type="button" class="pb-search-clear" (click)="search.set('')" aria-label="Clear search">✕</button>
+            <button type="button" class="pb-search-clear" (click)="setSearch('')" aria-label="Clear search">✕</button>
           }
         </div>
+        @if (hasActiveFilters()) {
+          <button type="button" class="secondary small" (click)="resetFilters()">Reset filters</button>
+        }
       </div>
     </div>
 
@@ -124,6 +131,9 @@
             <span class="pb-state" [attr.data-state]="i.state">{{ stateLabel(i) }}</span>
             @if (i.scheduledAt) { <span class="pb-when" [title]="when(i.scheduledAt)">🕒 {{ time(i.scheduledAt) }}</span> }
             <span class="pb-chip" [title]="modeLabel(i.effectiveMode)">{{ i.effectiveMode === 'ReleaseOnYouTube' ? '⏫ YouTube releases' : '⬆ At time' }}</span>
+            <span style="margin-left: auto">
+              <app-mark-button scope="publish-board" [itemId]="i.id" [showStatus]="true" />
+            </span>
           </div>
           <button type="button" class="pb-title" (click)="open(i)" [title]="i.title">{{ i.title }}</button>
           <div class="pb-meta">
@@ -193,6 +203,14 @@
             </div>
           </section>
         }
+        <app-pagination
+          [page]="timelinePage()"
+          [pageSize]="timelinePageSize()"
+          [total]="orderedTimelineItems().length"
+          [pageSizeOptions]="[10, 15, 30, 60]"
+          itemLabel="videos"
+          (pageChange)="timelinePage.set($event)"
+          (pageSizeChange)="timelinePageSize.set($event); timelinePage.set(1)" />
       }
       @case ('columns') {
         <div class="pb-columns">
@@ -378,8 +396,8 @@
         <div class="pb-modal-body">
           <section class="pb-pick">
             <div class="pb-pick-tools">
-              <input type="search" placeholder="Search renders or projects…" [ngModel]="candidateQuery()" (ngModelChange)="candidateQuery.set($event)" aria-label="Search renders" />
-              <label class="pb-inline-one"><input type="checkbox" [ngModel]="showUsed()" (ngModelChange)="showUsed.set($event)" /> Show ones already on YouTube or the board</label>
+              <input type="search" placeholder="Search renders or projects…" [ngModel]="candidateQuery()" (ngModelChange)="setCandidateQuery($event)" aria-label="Search renders" />
+              <label class="pb-inline-one"><input type="checkbox" [ngModel]="showUsed()" (ngModelChange)="setShowUsed($event)" /> Show ones already on YouTube or the board</label>
               <button type="button" class="link" (click)="pickAllShown()">Select all shown</button>
             </div>
             @if (candidatesLoading()) {
@@ -388,7 +406,7 @@
               <p class="pb-muted">No finished renders waiting to be published. Render a video first, or tick "Show ones already…".</p>
             } @else {
               <ul class="pb-cands">
-                @for (c of shownCandidates(); track c.jobId) {
+                @for (c of pagedCandidates(); track c.jobId) {
                   <li>
                     <label class="pb-cand" [class.on]="picked().has(c.jobId)">
                       <input type="checkbox" [checked]="picked().has(c.jobId)" (change)="togglePick(c.jobId)" />
@@ -403,6 +421,15 @@
                   </li>
                 }
               </ul>
+              <app-pagination
+                [page]="candidatePage()"
+                [pageSize]="candidatePageSize()"
+                [total]="shownCandidates().length"
+                [pageSizeOptions]="[12, 24, 48]"
+                [compact]="true"
+                itemLabel="exports"
+                (pageChange)="candidatePage.set($event)"
+                (pageSizeChange)="candidatePageSize.set($event); candidatePage.set(1)" />
             }
           </section>
 
@@ -489,6 +516,17 @@
         </footer>
       </div>
     </div>
+  }
+
+  @if (pendingConfirm(); as dlg) {
+    <app-confirm-dialog
+      [title]="dlg.title"
+      [message]="dlg.message"
+      [confirmLabel]="dlg.confirmLabel"
+      [tone]="dlg.tone"
+      [busy]="busyId() !== null"
+      (confirmed)="acceptConfirm()"
+      (cancelled)="pendingConfirm.set(null)" />
   }
 
   @if (toast(); as t) {

@@ -9,10 +9,18 @@ import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { ApiService } from '../../core/services/api.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { CharacterVoice, VOICE_PRESETS, describeVoice, sanitizeVoice, voiceFromPreset } from '../../shared/voice/character-voice';
 import { TEST_LINE_SECONDS, VoiceTester } from '../../shared/voice/voice-tester';
+
+export type CharacterFilterChipId = 'all' | 'image' | 'voice' | 'lipsync' | 'marked';
+export type CharacterSortKey = 'name' | 'newest';
 
 export interface ArchetypePreset {
   id: string;
@@ -33,7 +41,17 @@ export interface ArchetypePreset {
 /** The cast: who appears, what they look like, and what colour their subtitles are. */
 @Component({
   selector: 'app-character-manager',
-  imports: [FormsModule, DecimalPipe, RouterLink, FileDropDirective, LoadingStateComponent],
+  imports: [
+    FormsModule,
+    DecimalPipe,
+    RouterLink,
+    FileDropDirective,
+    LoadingStateComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
+  ],
   templateUrl: './character-manager.component.html',
   styleUrls: ['./character-manager.component.css'],
 })
@@ -42,12 +60,22 @@ export class CharacterManagerComponent implements OnDestroy {
 
   readonly store = inject(ProjectStore);
   readonly status = inject(StatusService);
+  readonly marks = inject(UiMarksService);
 
   readonly editing = signal<string | null>(null);
   readonly confirming = signal<string | null>(null);
   readonly searchQuery = signal<string>('');
   readonly viewMode = signal<'grid' | 'table'>('grid');
-  readonly filterType = signal<'all' | 'animated' | 'static' | 'narrator'>('all');
+  readonly filterType = signal<CharacterFilterChipId>('all');
+  readonly sortBy = signal<CharacterSortKey>('name');
+  readonly sortDir = signal<'asc' | 'desc'>('asc');
+  readonly currentPage = signal<number>(1);
+  readonly pageSize = signal<number>(12);
+
+  readonly sortOptions: readonly UiSortOption[] = [
+    { value: 'name', label: 'Name' },
+    { value: 'newest', label: 'Newest' },
+  ];
 
   // Lip-Flap animation test in card list
   readonly testingFlapCharacterId = signal<string | null>(null);
@@ -197,17 +225,47 @@ export class CharacterManagerComponent implements OnDestroy {
     voice: null as CharacterVoice | null,
   };
 
-  // Filtered characters list computed from store and current active filters
+  readonly hasImageCount = computed(() =>
+    this.store.characters().filter((c) => !!c.closedMouthAssetId || !!c.openMouthAssetId).length
+  );
+  readonly hasVoiceCount = computed(() =>
+    this.store.characters().filter((c) => !!c.voice).length
+  );
+  readonly markedCount = computed(() =>
+    this.store.characters().filter((c) => this.marks.hasAnyMark('characters', c.id)).length
+  );
+
+  readonly filterChips = computed<readonly UiFilterChip[]>(() => {
+    const all = this.store.characters();
+    return [
+      { id: 'all', label: 'All', count: all.length },
+      { id: 'image', label: 'Has Image', count: this.hasImageCount(), tone: 'brand' },
+      { id: 'voice', label: 'Has Voice', count: this.hasVoiceCount(), tone: 'ok' },
+      { id: 'lipsync', label: 'Lip-Sync Ready', count: this.animatedCount(), tone: 'ok' },
+      { id: 'marked', label: 'Marked', count: this.markedCount(), tone: 'warn', icon: '★' },
+    ];
+  });
+
+  readonly hasActiveFilters = computed(() =>
+    this.searchQuery().trim().length > 0 || this.filterType() !== 'all'
+  );
+
+  // Filtered & sorted characters list computed from store and active filters
   readonly filteredCharacters = computed(() => {
-    let list = this.store.characters();
+    const indexed = this.store.characters().map((c, idx) => ({ c, idx }));
     const query = this.searchQuery().trim().toLowerCase();
     const filter = this.filterType();
+    const sortKey = this.sortBy();
+    const dir = this.sortDir() === 'asc' ? 1 : -1;
+
+    let list = indexed;
 
     if (query) {
-      list = list.filter((c) => {
+      list = list.filter(({ c }) => {
         const matchName = c.name.toLowerCase().includes(query);
         const matchDesc = (c.description ?? '').toLowerCase().includes(query);
         const matchAliases = c.aliases.some((a) => a.toLowerCase().includes(query));
+        const matchVoice = c.voice ? describeVoice(c.voice).toLowerCase().includes(query) : false;
         const matchLook = (
           (c.appearance.gender ?? '') +
           ' ' +
@@ -218,20 +276,71 @@ export class CharacterManagerComponent implements OnDestroy {
           (c.appearance.additionalDetails ?? '')
         ).toLowerCase().includes(query);
 
-        return matchName || matchDesc || matchAliases || matchLook;
+        return matchName || matchDesc || matchAliases || matchVoice || matchLook;
       });
     }
 
-    if (filter === 'animated') {
-      list = list.filter((c) => !!c.closedMouthAssetId && !!c.openMouthAssetId);
-    } else if (filter === 'static') {
-      list = list.filter((c) => !c.closedMouthAssetId || !c.openMouthAssetId);
-    } else if (filter === 'narrator') {
-      list = list.filter((c) => c.isNarrator);
+    if (filter === 'image') {
+      list = list.filter(({ c }) => !!c.closedMouthAssetId || !!c.openMouthAssetId);
+    } else if (filter === 'voice') {
+      list = list.filter(({ c }) => !!c.voice);
+    } else if (filter === 'lipsync') {
+      list = list.filter(({ c }) => !!c.closedMouthAssetId && !!c.openMouthAssetId);
+    } else if (filter === 'marked') {
+      list = list.filter(({ c }) => this.marks.hasAnyMark('characters', c.id));
     }
 
-    return list;
+    const sorted = [...list].sort((a, b) => {
+      if (sortKey === 'newest') {
+        return (b.idx - a.idx) * dir;
+      }
+      return a.c.name.localeCompare(b.c.name) * dir;
+    });
+
+    return sorted.map((x) => x.c);
   });
+
+  readonly safePage = computed(() => {
+    const totalPages = Math.max(1, Math.ceil(this.filteredCharacters().length / this.pageSize()));
+    return Math.min(Math.max(1, this.currentPage()), totalPages);
+  });
+
+  readonly paginatedCharacters = computed(() => {
+    const list = this.filteredCharacters();
+    const start = (this.safePage() - 1) * this.pageSize();
+    return list.slice(start, start + this.pageSize());
+  });
+
+  onSearchChange(q: string): void {
+    this.searchQuery.set(q);
+    this.currentPage.set(1);
+  }
+
+  onChipChange(chipId: string): void {
+    this.filterType.set(chipId as CharacterFilterChipId);
+    this.currentPage.set(1);
+  }
+
+  onSortChange(sort: string): void {
+    this.sortBy.set(sort as CharacterSortKey);
+    this.currentPage.set(1);
+  }
+
+  onSortDirChange(dir: 'asc' | 'desc'): void {
+    this.sortDir.set(dir);
+    this.currentPage.set(1);
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.currentPage.set(1);
+  }
+
+  clearFilters(): void {
+    this.searchQuery.set('');
+    this.filterType.set('all');
+    this.currentPage.set(1);
+  }
 
   // Summary counts
   readonly animatedCount = computed(() =>

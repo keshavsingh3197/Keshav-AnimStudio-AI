@@ -9,11 +9,14 @@ import {
   ContentPlanItem, ContentPlanStatus, ContentTopic, STATUS_LABELS, worstAttention,
 } from '../../core/models/calendar.models';
 import { ContentCalendarService } from '../../core/services/content-calendar.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { cadenceLabel, errorText, localDayKey } from './calendar-helpers';
 import { DayPanelComponent } from './day-panel.component';
 import { PlanItemPanelComponent } from './plan-item-panel.component';
 import { TopicEditorComponent } from './topic-editor.component';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { YtNavComponent } from '../youtube/yt-nav.component';
 
 type CalendarView = 'agenda' | 'month' | 'progress';
@@ -72,12 +75,24 @@ const VIEW_KEY = 'animstudio.calendar.view';
  */
 @Component({
   selector: 'app-content-calendar',
-  imports: [DatePipe, FormsModule, RouterLink, DayPanelComponent, PlanItemPanelComponent, TopicEditorComponent, LoadingStateComponent, YtNavComponent],
+  imports: [
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    DayPanelComponent,
+    PlanItemPanelComponent,
+    TopicEditorComponent,
+    LoadingStateComponent,
+    UiMarkButtonComponent,
+    UiPaginationComponent,
+    YtNavComponent,
+  ],
   templateUrl: './content-calendar.component.html',
   styleUrl: './content-calendar.component.css',
 })
 export class ContentCalendarComponent implements OnInit {
   private readonly api = inject(ContentCalendarService);
+  private readonly marks = inject(UiMarksService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private itemsRequest = 0;
@@ -96,9 +111,16 @@ export class ContentCalendarComponent implements OnInit {
   readonly view = signal<CalendarView>(readView());
   readonly filter = signal<QuickFilter>('all');
   readonly topicFilter = signal<string>('all');
+  readonly searchQuery = signal('');
+  readonly markedOnly = signal(false);
   readonly showArchived = signal(false);
   /** First day of the month shown in month view. */
   readonly monthStart = signal(startOfMonth(new Date()));
+
+  readonly agendaPage = signal(1);
+  readonly agendaPageSize = signal(15);
+  readonly prepPage = signal(1);
+  readonly prepPageSize = signal(10);
 
   readonly editingTopic = signal<ContentTopic | null | undefined>(undefined);
   readonly panelItem = signal<ContentPlanItem | null | undefined>(undefined);
@@ -111,14 +133,34 @@ export class ContentCalendarComponent implements OnInit {
   readonly topicById = computed(() => new Map(this.topics().map((t) => [t.id, t])));
   readonly visibleTopics = computed(() => this.topics().filter((t) => this.showArchived() || !t.archived));
 
+  readonly markedCount = computed(() =>
+    this.items().filter((i) => this.marks.hasAnyMark('calendar-posts', i.id)).length);
+
+  readonly hasActiveFilters = computed(
+    () =>
+      this.filter() !== 'all' ||
+      this.topicFilter() !== 'all' ||
+      this.markedOnly() ||
+      this.searchQuery().trim().length > 0,
+  );
+
   readonly filtered = computed(() => {
     const topic = this.topicFilter();
     const f = this.filter();
+    const q = this.searchQuery().trim().toLowerCase();
+    const onlyMarked = this.markedOnly();
+    const topicsMap = this.topicById();
     return this.items().filter((i) => {
       if (topic !== 'all' && i.topicId !== topic) return false;
-      if (f === 'attention') return worstAttention(i) === 'Problem' || worstAttention(i) === 'Warning';
-      if (f === 'todo') return i.status === 'Idea' || i.status === 'InProgress';
-      if (f === 'ready') return i.status === 'Ready' || i.status === 'Scheduled';
+      if (onlyMarked && !this.marks.hasAnyMark('calendar-posts', i.id)) return false;
+      if (f === 'attention' && !(worstAttention(i) === 'Problem' || worstAttention(i) === 'Warning')) return false;
+      if (f === 'todo' && !(i.status === 'Idea' || i.status === 'InProgress')) return false;
+      if (f === 'ready' && !(i.status === 'Ready' || i.status === 'Scheduled')) return false;
+      if (q) {
+        const topicName = topicsMap.get(i.topicId)?.name ?? '';
+        const hay = `${i.title} ${topicName} ${i.notes ?? ''} ${this.statusLabels[i.status] ?? i.status}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
   });
@@ -135,14 +177,30 @@ export class ContentCalendarComponent implements OnInit {
     };
   });
 
-  /** Agenda: today onwards by day, with anything overdue from the past week on top. */
+  /** Flat sorted list of agenda items for pagination. */
+  readonly agendaItems = computed<ContentPlanItem[]>(() => {
+    const todayKey = localDayKey(new Date());
+    return this.filtered()
+      .filter((item) => {
+        const key = localDayKey(item.publishAt);
+        const done = item.status === 'Published' || item.status === 'Skipped';
+        return !(key < todayKey && done);
+      })
+      .sort((a, b) => a.publishAt.localeCompare(b.publishAt));
+  });
+
+  /** Agenda page grouped by day: today onwards, with anything overdue from the past week on top. */
   readonly agenda = computed<DayGroup[]>(() => {
+    const all = this.agendaItems();
+    const size = Math.max(1, this.agendaPageSize());
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, this.agendaPage()), totalPages);
+    const slice = all.slice((page - 1) * size, page * size);
+
     const todayKey = localDayKey(new Date());
     const groups = new Map<string, DayGroup>();
-    for (const item of this.filtered()) {
+    for (const item of slice) {
       const key = localDayKey(item.publishAt);
-      const done = item.status === 'Published' || item.status === 'Skipped';
-      if (key < todayKey && done) continue; // the past only shows what still needs attention
       let g = groups.get(key);
       if (!g) {
         g = { key, date: new Date(item.publishAt), isToday: key === todayKey, items: [] };
@@ -247,11 +305,54 @@ export class ContentCalendarComponent implements OnInit {
   readonly prepQueue = computed(() => {
     const now = Date.now();
     const ids = new Set(this.progress().map((r) => r.topic.id));
+    const q = this.searchQuery().trim().toLowerCase();
+    const onlyMarked = this.markedOnly();
+    const topicsMap = this.topicById();
     return this.items()
-      .filter((i) => ids.has(i.topicId) && (i.status === 'Idea' || i.status === 'InProgress') && new Date(i.publishAt).getTime() > now)
-      .sort((a, b) => a.prepareBy.localeCompare(b.prepareBy))
-      .slice(0, 10);
+      .filter((i) => {
+        if (!ids.has(i.topicId)) return false;
+        if (!(i.status === 'Idea' || i.status === 'InProgress')) return false;
+        if (new Date(i.publishAt).getTime() <= now) return false;
+        if (onlyMarked && !this.marks.hasAnyMark('calendar-posts', i.id)) return false;
+        if (q) {
+          const topicName = topicsMap.get(i.topicId)?.name ?? '';
+          const hay = `${i.title} ${topicName} ${i.notes ?? ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => a.prepareBy.localeCompare(b.prepareBy));
   });
+
+  readonly pagedPrepQueue = computed(() => {
+    const all = this.prepQueue();
+    const size = Math.max(1, this.prepPageSize());
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, this.prepPage()), totalPages);
+    const start = (page - 1) * size;
+    return all.slice(start, start + size);
+  });
+
+  setSearchQuery(value: string): void {
+    this.searchQuery.set(value);
+    this.agendaPage.set(1);
+    this.prepPage.set(1);
+  }
+
+  toggleMarkedOnly(): void {
+    this.markedOnly.update((v) => !v);
+    this.agendaPage.set(1);
+    this.prepPage.set(1);
+  }
+
+  resetFilters(): void {
+    this.filter.set('all');
+    this.topicFilter.set('all');
+    this.searchQuery.set('');
+    this.markedOnly.set(false);
+    this.agendaPage.set(1);
+    this.prepPage.set(1);
+  }
 
   readonly progressLabel = computed(() => {
     const [from, to] = this.progressRange();

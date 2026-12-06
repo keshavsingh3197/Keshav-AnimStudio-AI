@@ -1,6 +1,6 @@
 @if (loading()) {
   <div class="sr-page">
-    <div class="empty sr-center"><span class="spinner" role="status" aria-label="Loading the story"></span> Opening the story…</div>
+    <app-loading-state title="Loading story run…" mode="cards" [count]="3" />
   </div>
 } @else if (loadError(); as problem) {
   <div class="sr-page">
@@ -727,5 +727,16 @@
       [prefill]="prefill()"
       (published)="onPublished($event)"
       (closed)="publishing.set(false)" />
+  }
+
+  @if (confirmDialog(); as dlg) {
+    <app-confirm-dialog
+      [title]="dlg.title"
+      [message]="dlg.message"
+      [confirmLabel]="dlg.confirmLabel"
+      [tone]="dlg.tone"
+      [busy]="busy() === 'delete' || busy() === 'rewrite'"
+      (confirmed)="confirmAction()"
+      (cancelled)="confirmDialog.set(null)" />
   }
 }

@@ -62,7 +62,7 @@
   <div class="notice rp-blocked">
     <span>{{ reason }}</span>
     @if (store.scenesMissingBackground().length > 0) {
-      <a routerLink="../scenes"><button class="secondary" type="button">Fix scenes</button></a>
+      <a routerLink="../scenes" class="ui-btn ui-btn-sm">Fix scenes</a>
     }
   </div>
 }
@@ -78,8 +78,8 @@
       }
     </p>
     <div class="row">
-      <a routerLink="../clips"><button type="button">Go to Video Studio &rarr;</button></a>
-      <a routerLink="../scenes"><button class="secondary" type="button">Create storyboard scenes</button></a>
+      <a routerLink="../clips" class="ui-btn ui-btn-primary">Go to Video Studio &rarr;</a>
+      <a routerLink="../scenes" class="ui-btn">Create storyboard scenes</a>
     </div>
   </div>
 }
@@ -104,7 +104,7 @@
           </div>
           <div class="rp-issue-actions">
             @if (p.health !== 'Removed') {
-              <a [href]="p.studioUrl" target="_blank" rel="noopener noreferrer"><button class="secondary small" type="button">Open in Studio ↗</button></a>
+              <a [href]="p.studioUrl" target="_blank" rel="noopener noreferrer" class="ui-btn ui-btn-sm">Open in Studio ↗</a>
             }
             <button class="secondary small" type="button" (click)="showJobById(p.jobId)">Show render</button>
             <button class="secondary small" type="button" (click)="forgetPublication(p)" title="Remove the saved link; the video on YouTube is untouched">Dismiss</button>
@@ -221,13 +221,11 @@
         <!-- Actions, YouTube and stats -->
         <div class="rp-side">
           <div class="rp-primary-actions">
-            <a [href]="downloadUrl(current.jobId)" download class="rp-btn-link">
-              <button type="button" style="display: inline-flex; align-items: center; gap: 6px; justify-content: center;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-                </svg>
-                Download MP4
-              </button>
+            <a [href]="downloadUrl(current.jobId)" download class="ui-btn ui-btn-primary rp-btn-link">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Download MP4
             </a>
             <button type="button" class="rp-yt-btn" (click)="openPublish(current.jobId)"
                     [title]="isMusicProject() ? 'Upload to your channel in the Music category, so it is on YouTube and YouTube Music' : 'Upload this video to your YouTube channel'">
@@ -284,12 +282,12 @@
           </div>
 
           <div class="rp-more-actions">
-            <a routerLink="/live" [queryParams]="{ renderJobId: current.jobId }" class="rp-btn-link">
-              <button class="secondary small" type="button" title="Stream this video to YouTube Live">● Go live</button>
+            <a routerLink="/live" [queryParams]="{ renderJobId: current.jobId }" class="ui-btn ui-btn-sm rp-btn-link" title="Stream this video to YouTube Live">
+              ● Go live
             </a>
             @if (subtitlesUrl(); as srtUrl) {
-              <a [href]="srtUrl" download="subtitles.srt" class="rp-btn-link">
-                <button class="secondary small" type="button">Subtitles (.srt)</button>
+              <a [href]="srtUrl" download="subtitles.srt" class="ui-btn ui-btn-sm rp-btn-link">
+                Subtitles (.srt)
               </a>
             }
             @if (jobFormat(current) !== 'Short') {
@@ -387,10 +385,14 @@
     }
 
     @if (pagedJobs().length === 0) {
-      <div class="rp-empty">
-        <p>No renders match these filters.</p>
-        <button type="button" class="secondary small" (click)="clearFilters()">Clear filters</button>
-      </div>
+      <app-empty-state
+        icon="🔍"
+        title="No renders match these filters"
+        description="Try clearing your search, status, format, or YouTube filter."
+        [filtered]="true"
+        [compact]="true"
+        resetLabel="Clear filters"
+        (resetFilters)="clearFilters()" />
     } @else {
       <label class="rp-selectall">
         <input type="checkbox" [checked]="pageAllSelected()" (change)="togglePage()" aria-label="Select all renders on this page" />
@@ -442,9 +444,7 @@
 
             <div class="rp-row-actions">
               @if (item.hasOutput) {
-                <a [href]="downloadUrl(item.jobId)" download class="rp-btn-link">
-                  <button type="button" class="rp-icon-btn" title="Download MP4" aria-label="Download MP4">⬇</button>
-                </a>
+                <a [href]="downloadUrl(item.jobId)" download class="rp-icon-btn rp-btn-link" title="Download MP4" aria-label="Download MP4">⬇</a>
               }
               <div class="rp-menu-wrap">
                 <button type="button" class="rp-icon-btn" (click)="toggleMenu(item.jobId, $event)"
@@ -475,28 +475,27 @@
       </ul>
     }
 
-    <footer class="rp-pager">
-      <span class="muted">{{ rangeLabel() }}</span>
-      <label class="rp-page-size">
-        <span class="muted">Per page</span>
-        <select [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)" aria-label="Renders per page">
-          @for (size of pageSizes; track size) { <option [ngValue]="size">{{ size }}</option> }
-        </select>
-      </label>
-      <nav class="rp-pages" aria-label="Pages">
-        <button type="button" class="secondary small" (click)="goToPage(currentPage() - 1)" [disabled]="currentPage() <= 1" aria-label="Previous page">‹</button>
-        @for (n of pageNumbers(); track $index) {
-          @if (n === 0) {
-            <span class="rp-gap">…</span>
-          } @else {
-            <button type="button" class="secondary small" [class.active]="n === currentPage()" (click)="goToPage(n)"
-                    [attr.aria-current]="n === currentPage() ? 'page' : null">{{ n }}</button>
-          }
-        }
-        <button type="button" class="secondary small" (click)="goToPage(currentPage() + 1)" [disabled]="currentPage() >= totalPages()" aria-label="Next page">›</button>
-      </nav>
-    </footer>
+    <app-pagination
+      [page]="currentPage()"
+      [pageSize]="pageSize()"
+      [total]="filteredJobs().length"
+      [pageSizeOptions]="pageSizes"
+      itemLabel="renders"
+      (pageChange)="goToPage($event)"
+      (pageSizeChange)="setPageSize($event)" />
   </section>
+}
+
+@if (pendingConfirm(); as pc) {
+  <app-confirm-dialog
+    [title]="pc.title"
+    [message]="pc.message"
+    [confirmLabel]="pc.confirmLabel"
+    cancelLabel="Cancel"
+    [tone]="pc.tone"
+    [busy]="status.busy()"
+    (confirmed)="executePendingConfirm()"
+    (cancelled)="cancelPendingConfirm()" />
 }
 
 @if (publishJobId(); as publishId) {

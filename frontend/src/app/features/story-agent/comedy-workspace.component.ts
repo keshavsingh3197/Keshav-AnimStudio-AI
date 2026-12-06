@@ -30,6 +30,9 @@ import {
 } from '../../core/services/automation.service';
 import { isRenderEngine } from '../../core/services/render-engines.service';
 import { EnginePickerComponent } from '../../shared/engine-picker.component';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
 import { EffectsService } from '../../core/services/effects.service';
 import { Song, SongsService } from '../../core/services/songs.service';
 import { StatusService } from '../../core/services/status.service';
@@ -58,7 +61,15 @@ const ALLOWED_BG_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 @Component({
   selector: 'app-comedy-workspace',
-  imports: [CommonModule, FormsModule, RouterLink, EnginePickerComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    EnginePickerComponent,
+    StoryHubNavComponent,
+    UiPaginationComponent,
+    LoadingStateComponent,
+  ],
   templateUrl: './comedy-workspace.component.html',
   styleUrl: './comedy-workspace.component.css',
 })
@@ -121,10 +132,18 @@ export class ComedyWorkspaceComponent {
   readonly storageCatalog = signal<AutomationStorageCatalog | null>(null);
   readonly loadingStorage = signal(false);
   readonly selectedStorageAssetIds = signal<string[]>([]);
+  readonly storageQuery = signal('');
+  readonly storagePage = signal(1);
+  readonly storagePageSize = signal(12);
+  readonly storagePageSizeOptions: readonly number[] = [12, 24, 48];
 
   // Effects, songs, channels & Comedy Queue
   readonly memeLibrary = signal<EffectClip[]>([]);
   readonly selectedMemeNames = signal<string[]>([]);
+  readonly memeQuery = signal('');
+  readonly memePage = signal(1);
+  readonly memePageSize = signal(24);
+  readonly memePageSizeOptions: readonly number[] = [12, 24, 48];
   readonly comedyToneOptions = COMEDY_TONE_OPTIONS;
   readonly overview = signal<AutomationOverview | null>(null);
   readonly recentComedyPosts = signal<AutomationPost[]>([]);
@@ -176,6 +195,70 @@ export class ComedyWorkspaceComponent {
   readonly hasActiveRenders = computed(() =>
     this.comedyPosts().some((p) => p.status === 'GeneratingVideo' || p.status === 'Publishing')
   );
+
+  readonly filteredMemes = computed(() => {
+    const q = this.memeQuery().trim().toLowerCase();
+    const list = this.memeLibrary();
+    if (!q) return list;
+    return list.filter((m) =>
+      [m.name, m.description, m.category, ...(m.tags ?? []), ...(m.scopes ?? [])]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  });
+
+  readonly pagedMemes = computed(() => {
+    const list = this.filteredMemes();
+    const size = Math.max(1, this.memePageSize());
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(Math.max(1, this.memePage()), totalPages);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
+  });
+
+  readonly filteredStorageImages = computed(() => {
+    const images = this.storageCatalog()?.images ?? [];
+    const q = this.storageQuery().trim().toLowerCase();
+    if (!q) return images;
+    return images.filter((img) =>
+      [img.name, img.id]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  });
+
+  readonly pagedStorageImages = computed(() => {
+    const list = this.filteredStorageImages();
+    const size = Math.max(1, this.storagePageSize());
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(Math.max(1, this.storagePage()), totalPages);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
+  });
+
+  onMemeQueryChange(q: string): void {
+    this.memeQuery.set(q);
+    this.memePage.set(1);
+  }
+
+  onMemePageSizeChange(size: number): void {
+    this.memePageSize.set(size);
+    this.memePage.set(1);
+  }
+
+  onStorageQueryChange(q: string): void {
+    this.storageQuery.set(q);
+    this.storagePage.set(1);
+  }
+
+  onStoragePageSizeChange(size: number): void {
+    this.storagePageSize.set(size);
+    this.storagePage.set(1);
+  }
 
   /** Live 3D Director Radar: scans script + location to preview which 3D Set & Interactive Hand Props will render. */
   readonly directorRadar = computed(() => {

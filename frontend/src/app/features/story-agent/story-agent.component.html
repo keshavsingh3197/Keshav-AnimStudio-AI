@@ -1,4 +1,6 @@
 <div class="sa-page">
+  <app-story-hub-nav />
+
   <div class="page-head sb-studio-bar">
     <div class="sa-head-left">
       <div class="studio-icon-badge purple" aria-hidden="true">
@@ -63,13 +65,8 @@
       </button>
     </div>
     <div class="sa-bar-actions">
-      <a routerLink="/story-agent/board" class="sa-bar-link">▦ Pipeline</a>
-      <a routerLink="/story-agent/series" class="sa-bar-link">📚 Series</a>
-      <a routerLink="/story-template" class="sa-bar-link">🧩 Batch Pack</a>
-      <a routerLink="/automation/comedy" class="sa-bar-link">😂 Comedy</a>
-      <a routerLink="/animals" class="sa-bar-link">🦆 Animal Reels</a>
       <button type="button" class="secondary small" [disabled]="!caps()?.enabled" (click)="importing.set(true)"
-              title="Start a new story from a story file you exported">⬆ Import</button>
+              title="Start a new story from a story file you exported">⬆ Import story file</button>
     </div>
   </div>
 
@@ -83,41 +80,69 @@
           }
           @if (runs(); as list) {
             @if (list.length === 0) {
-              <div class="empty sa-empty sa-empty-big">
-                <p>No stories yet. Start one, or try the built-in Diwali story to see the whole thing work.</p>
-                <div class="row">
-                  <button type="button" (click)="setView('new')">✨ Start a story</button>
-                  <button type="button" class="secondary" (click)="importing.set(true)">⬆ Import a story file</button>
-                </div>
-              </div>
+              <app-empty-state
+                icon="📖"
+                title="No stories yet"
+                description="Start a new story, or try the built-in Diwali story to see the full AI production pipeline in action."
+                actionLabel="✨ Start a story"
+                (action)="setView('new')">
+                <button type="button" class="ui-btn" (click)="importing.set(true)">⬆ Import a story file</button>
+              </app-empty-state>
             } @else {
-              <div class="sa-tools">
-                <input type="search" class="sa-search" placeholder="Find a story by its title…" aria-label="Find a story"
-                       [value]="query()" (input)="query.set(text($event))" />
-                <div class="sa-filters" role="radiogroup" aria-label="Show">
-                  @for (f of filters; track f.id) {
-                    <label class="sa-filter" [class.selected]="filter() === f.id">
-                      <input type="radio" name="sa-filter" [checked]="filter() === f.id" (change)="filter.set(f.id)" />
-                      {{ f.label }} <span class="sa-filter-n">{{ counts()[f.id] }}</span>
-                    </label>
-                  }
+              <app-filter-bar
+                [query]="query()"
+                placeholder="Search stories by title, series, language, or status…"
+                searchLabel="Search your stories"
+                [chips]="filterChips()"
+                [activeChip]="filter()"
+                [sortOptions]="sortOptions"
+                [sort]="sortBy()"
+                [showMarkedToggle]="true"
+                [markedOnly]="markedOnly()"
+                [markedCount]="markedStoriesCount()"
+                [shownCount]="shown().length"
+                [totalCount]="list.length"
+                [activeFilterTags]="activeExtraTags()"
+                itemLabel="stories"
+                (queryChange)="onQueryChange($event)"
+                (chipChange)="onFilterChipChange($event)"
+                (sortChange)="onSortChange($event)"
+                (markedOnlyChange)="onMarkedOnlyChange($event)"
+                (clearFilters)="clearListFilters()">
+                <div filterExtra class="sa-filter-extra">
+                  <select class="sa-mini-select" aria-label="Filter by language" [value]="langFilter()" (change)="onLangFilterChange(text($event))">
+                    <option value="all" [selected]="langFilter() === 'all'">All languages</option>
+                    <option value="hi" [selected]="langFilter() === 'hi'">Hindi</option>
+                    <option value="en" [selected]="langFilter() === 'en'">English</option>
+                  </select>
+                  <select class="sa-mini-select" aria-label="Filter by format" [value]="formatFilter()" (change)="onFormatFilterChange(text($event))">
+                    <option value="all" [selected]="formatFilter() === 'all'">All formats</option>
+                    <option value="Wide" [selected]="formatFilter() === 'Wide'">16:9 Wide</option>
+                    <option value="Vertical" [selected]="formatFilter() === 'Vertical'">9:16 Shorts</option>
+                  </select>
                 </div>
-              </div>
+              </app-filter-bar>
 
               @if (shown().length === 0) {
-                <div class="empty sa-empty">
-                  No stories match.
-                  <button type="button" class="link small" (click)="query.set(''); filter.set('all')">Show them all</button>
-                </div>
+                <app-empty-state
+                  icon="🔎"
+                  title="No stories match your filters"
+                  description="Adjust your search query, status chip, or language/format filters to see your stories."
+                  [filtered]="true"
+                  (resetFilters)="clearListFilters()" />
               } @else {
                 <ul class="sa-runs">
-                  @for (run of shown(); track run.id) {
+                  @for (run of pagedShown(); track run.id) {
                     <li class="sa-run" [class.sa-run-working]="run.working">
                       <div class="sa-run-main">
                         <a class="sa-run-title" lang="hi" [routerLink]="['/story-agent', run.id]">{{ run.title }}</a>
                         <div class="sa-run-meta">
                           <span class="pill" [class]="tone(run.status)">{{ label[run.status] }}</span>
-                          <span class="muted">{{ ago(run.updatedAtUtc) }}</span>
+                          <span class="muted">{{ run.language === 'en' ? 'English' : 'Hindi' }} · {{ run.format === 'Vertical' ? '9:16' : '16:9' }}</span>
+                          @if (run.sceneCount > 0) {
+                            <span class="muted">· {{ run.sceneCount }} scenes</span>
+                          }
+                          <span class="muted">· {{ ago(run.updatedAtUtc) }}</span>
                           @if (run.publication) {
                             <span class="muted">· ▶ on YouTube</span>
                           } @else if (run.hasKit) {
@@ -132,6 +157,7 @@
                         @if (run.message && (run.working || run.status === 'Failed')) { <div class="muted sa-run-msg">{{ run.message }}</div> }
                       </div>
                       <div class="sa-run-actions">
+                        <app-mark-button scope="stories" [itemId]="run.id" [showStatus]="true" />
                         <a class="sa-run-open" [routerLink]="['/story-agent', run.id]" [attr.aria-label]="'Open ' + run.title">Open</a>
                         <button type="button" class="icon" [disabled]="exporting() === run.id" (click)="exportRun(run)"
                                 [attr.aria-label]="'Export ' + run.title" title="Export this story as a file">
@@ -143,10 +169,19 @@
                     </li>
                   }
                 </ul>
+
+                <app-pagination
+                  [page]="page()"
+                  [pageSize]="pageSize()"
+                  [total]="shown().length"
+                  [pageSizeOptions]="pageSizeOptions"
+                  itemLabel="stories"
+                  (pageChange)="page.set($event)"
+                  (pageSizeChange)="onPageSizeChange($event)" />
               }
             }
           } @else if (!listError()) {
-            <div class="empty sa-empty"><span class="spinner" role="status" aria-label="Loading"></span></div>
+            <app-loading-state title="Loading stories…" mode="list" [count]="5" />
           }
           @if (caps(); as c) {
             @if (working() >= c.maxActiveRuns) {
@@ -478,12 +513,23 @@
       }
 
       @default {
-        <div class="empty sa-empty"><span class="spinner" role="status" aria-label="Loading"></span></div>
+        <app-loading-state title="Loading stories…" mode="list" [count]="4" />
       }
     }
   </div>
 
   @if (importing()) {
     <app-story-import-dialog [genres]="genres()" (closed)="importing.set(false)" />
+  }
+
+  @if (deleteTarget(); as run) {
+    <app-confirm-dialog
+      title="Delete story?"
+      [message]="'Delete “' + run.title + '”, with its script, pictures and narration?' + (run.hasProject ? ' The project and video it made are kept.' : '')"
+      confirmLabel="Delete story"
+      tone="danger"
+      [busy]="deleting() === run.id"
+      (confirmed)="confirmDelete()"
+      (cancelled)="deleteTarget.set(null)" />
   }
 </div>

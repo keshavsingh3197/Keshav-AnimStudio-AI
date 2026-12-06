@@ -8,6 +8,7 @@ import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { BrandChannel, ChannelCastMember } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { EffectsService } from '../../core/services/effects.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import {
   StudioVaultService,
   VaultBackgroundDto,
@@ -19,11 +20,19 @@ import {
 } from '../../core/services/studio-vault.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { VOICE_PRESETS } from '../../shared/voice/character-voice';
 import { EffectsLibraryComponent } from '../effects/effects-library.component';
 import { MAX_CHANNEL_CAST, castCharacters, sameCast, setCastMain, toggleCastMember } from './channel-cast';
 
 type VaultTab = 'characters' | 'backgrounds' | 'effects' | 'casts';
+type VaultCharChipId = 'all' | 'lipsync' | 'image' | 'marked';
+type VaultBgChipId = 'all' | 'global' | 'channel' | 'marked';
+type VaultSortKey = 'name' | 'newest';
+type CastFilterMode = 'all' | 'in' | 'available';
 
 export interface EffectExternalTemplate {
   id: string;
@@ -85,6 +94,10 @@ export const EFFECT_EXTERNAL_TEMPLATES: readonly EffectExternalTemplate[] = [
     FileDropDirective,
     LoadingStateComponent,
     EffectsLibraryComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
   ],
   templateUrl: './studio-vault.component.html',
   styleUrl: './studio-vault.component.css',
@@ -95,6 +108,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly api = inject(ApiService);
+  readonly marks = inject(UiMarksService);
 
   // --- Channel casts: each channel's fixed characters, reused in every video it makes ---
   readonly maxCast = MAX_CHANNEL_CAST;
@@ -178,13 +192,323 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   readonly charChannelFilter = signal('');
   /** New characters made in the form join this channel's cast; '' joins none. */
   readonly charTargetChannel = signal('');
-  readonly shownCharacters = computed(() => {
+
+  // Collapsible designer drawers (collapsed by default once items exist)
+  private initializedCollapseState = false;
+  readonly showCharDesigner = signal(false);
+  readonly showBgDesigner = signal(false);
+
+  // --- Tab 1: Characters filter, sort & pagination ---
+  readonly charSearchQuery = signal('');
+  readonly charChip = signal<VaultCharChipId>('all');
+  readonly charSort = signal<VaultSortKey>('newest');
+  readonly charSortDir = signal<'asc' | 'desc'>('desc');
+  readonly charPage = signal(1);
+  readonly charPageSize = signal(12);
+
+  readonly vaultSortOptions: readonly UiSortOption[] = [
+    { value: 'newest', label: 'Newest' },
+    { value: 'name', label: 'Name' },
+  ];
+
+  readonly channelScopedCharacters = computed(() => {
     const channel = this.castChannels().find((c) => c.id === this.charChannelFilter());
     return channel ? castCharacters(this.characters(), channel.cast ?? []) : this.characters();
   });
+
+  readonly charFilterChips = computed<readonly UiFilterChip[]>(() => {
+    const base = this.channelScopedCharacters();
+    return [
+      { id: 'all', label: 'All', count: base.length },
+      {
+        id: 'lipsync',
+        label: 'Lip-Sync Ready',
+        count: base.filter((c) => !!c.closedMouthAssetId && !!c.openMouthAssetId).length,
+        tone: 'ok',
+      },
+      {
+        id: 'image',
+        label: 'With Image',
+        count: base.filter((c) => !!c.closedMouthUrl || !!c.openMouthUrl).length,
+        tone: 'brand',
+      },
+      {
+        id: 'marked',
+        label: 'Marked',
+        count: base.filter((c) => this.marks.hasAnyMark('vault-characters', c.id)).length,
+        tone: 'warn',
+        icon: '★',
+      },
+    ];
+  });
+
+  readonly charHasActiveFilters = computed(() =>
+    this.charSearchQuery().trim().length > 0 ||
+    this.charChip() !== 'all' ||
+    this.charChannelFilter() !== ''
+  );
+
+  readonly charActiveTags = computed<readonly string[]>(() => {
+    const chId = this.charChannelFilter();
+    if (!chId) return [];
+    const name = this.castChannels().find((c) => c.id === chId)?.name;
+    return name ? [`Channel: ${name}`] : [];
+  });
+
+  readonly shownCharacters = computed(() => {
+    const base = this.channelScopedCharacters();
+    const q = this.charSearchQuery().trim().toLowerCase();
+    const chip = this.charChip();
+    const sortKey = this.charSort();
+    const dir = this.charSortDir() === 'asc' ? 1 : -1;
+
+    const filtered = base.filter((c) => {
+      if (chip === 'lipsync' && !(c.closedMouthAssetId && c.openMouthAssetId)) return false;
+      if (chip === 'image' && !(c.closedMouthUrl || c.openMouthUrl)) return false;
+      if (chip === 'marked' && !this.marks.hasAnyMark('vault-characters', c.id)) return false;
+
+      if (q) {
+        const hay = [
+          c.name,
+          c.description ?? '',
+          c.projectName ?? '',
+          c.gender ?? '',
+          c.hair ?? '',
+          c.clothes ?? '',
+          c.additionalDetails ?? '',
+          c.voicePreset ?? '',
+          ...c.aliases,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortKey === 'name') {
+        return a.name.localeCompare(b.name) * dir;
+      }
+      return (new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()) * dir;
+    });
+  });
+
+  readonly safeCharPage = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.shownCharacters().length / this.charPageSize()));
+    return Math.min(Math.max(1, this.charPage()), pages);
+  });
+
+  readonly paginatedCharacters = computed(() => {
+    const list = this.shownCharacters();
+    const start = (this.safeCharPage() - 1) * this.charPageSize();
+    return list.slice(start, start + this.charPageSize());
+  });
+
+  // --- Tab 2: Backgrounds filter, sort & pagination ---
   readonly backgrounds = computed(() => this.overview()?.backgrounds ?? []);
+  readonly bgSearchQuery = signal('');
+  readonly bgChip = signal<VaultBgChipId>('all');
+  readonly bgSort = signal<VaultSortKey>('newest');
+  readonly bgSortDir = signal<'asc' | 'desc'>('desc');
+  readonly bgPage = signal(1);
+  readonly bgPageSize = signal(12);
+
+  readonly bgFilterChips = computed<readonly UiFilterChip[]>(() => {
+    const all = this.backgrounds();
+    return [
+      { id: 'all', label: 'All', count: all.length },
+      { id: 'global', label: 'Global', count: all.filter((b) => b.isSharedVault).length, tone: 'ok' },
+      { id: 'channel', label: 'Channel', count: all.filter((b) => !b.isSharedVault).length, tone: 'brand' },
+      {
+        id: 'marked',
+        label: 'Marked',
+        count: all.filter((b) => this.marks.hasAnyMark('vault-backgrounds', b.assetId)).length,
+        tone: 'warn',
+        icon: '★',
+      },
+    ];
+  });
+
+  readonly bgHasActiveFilters = computed(() =>
+    this.bgSearchQuery().trim().length > 0 || this.bgChip() !== 'all'
+  );
+
+  readonly filteredBackgrounds = computed(() => {
+    const all = this.backgrounds();
+    const q = this.bgSearchQuery().trim().toLowerCase();
+    const chip = this.bgChip();
+    const sortKey = this.bgSort();
+    const dir = this.bgSortDir() === 'asc' ? 1 : -1;
+
+    const filtered = all.filter((bg) => {
+      if (chip === 'global' && !bg.isSharedVault) return false;
+      if (chip === 'channel' && bg.isSharedVault) return false;
+      if (chip === 'marked' && !this.marks.hasAnyMark('vault-backgrounds', bg.assetId)) return false;
+
+      if (q) {
+        const hay = [
+          bg.name,
+          bg.settingTag ?? '',
+          bg.projectName ?? '',
+          bg.sourceProvider ?? '',
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortKey === 'name') {
+        return a.name.localeCompare(b.name) * dir;
+      }
+      return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
+    });
+  });
+
+  readonly safeBgPage = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.filteredBackgrounds().length / this.bgPageSize()));
+    return Math.min(Math.max(1, this.bgPage()), pages);
+  });
+
+  readonly paginatedBackgrounds = computed(() => {
+    const list = this.filteredBackgrounds();
+    const start = (this.safeBgPage() - 1) * this.bgPageSize();
+    return list.slice(start, start + this.bgPageSize());
+  });
+
+  // --- Tab 4: Channel Casts search & pagination ---
+  readonly castSearchQuery = signal('');
+  readonly castFilterMode = signal<CastFilterMode>('all');
+  readonly castPage = signal(1);
+  readonly castPageSize = signal(16);
+
+  readonly filteredCastCandidates = computed(() => {
+    const q = this.castSearchQuery().trim().toLowerCase();
+    const mode = this.castFilterMode();
+    return this.characters().filter((c) => {
+      const picked = this.inCast(c.id);
+      if (mode === 'in' && !picked) return false;
+      if (mode === 'available' && picked) return false;
+      if (q) {
+        const hay = [c.name, c.description ?? '', ...c.aliases, c.clothes ?? ''].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  });
+
+  readonly safeCastPage = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.filteredCastCandidates().length / this.castPageSize()));
+    return Math.min(Math.max(1, this.castPage()), pages);
+  });
+
+  readonly paginatedCastCandidates = computed(() => {
+    const list = this.filteredCastCandidates();
+    const start = (this.safeCastPage() - 1) * this.castPageSize();
+    return list.slice(start, start + this.castPageSize());
+  });
+
   readonly charPresets = computed(() => this.overview()?.characterPresets ?? []);
   readonly bgPresets = computed(() => this.overview()?.backgroundPresets ?? []);
+
+  onCharSearchChange(q: string): void {
+    this.charSearchQuery.set(q);
+    this.charPage.set(1);
+  }
+
+  onCharChipChange(id: string): void {
+    this.charChip.set(id as VaultCharChipId);
+    this.charPage.set(1);
+  }
+
+  onCharSortChange(sort: string): void {
+    const s = sort as VaultSortKey;
+    this.charSort.set(s);
+    this.charSortDir.set(s === 'name' ? 'asc' : 'desc');
+    this.charPage.set(1);
+  }
+
+  onCharSortDirChange(dir: 'asc' | 'desc'): void {
+    this.charSortDir.set(dir);
+    this.charPage.set(1);
+  }
+
+  onCharPageSizeChange(size: number): void {
+    this.charPageSize.set(size);
+    this.charPage.set(1);
+  }
+
+  clearCharFilters(): void {
+    this.charSearchQuery.set('');
+    this.charChip.set('all');
+    this.charChannelFilter.set('');
+    this.charTargetChannel.set('');
+    this.charPage.set(1);
+  }
+
+  onBgSearchChange(q: string): void {
+    this.bgSearchQuery.set(q);
+    this.bgPage.set(1);
+  }
+
+  onBgChipChange(id: string): void {
+    this.bgChip.set(id as VaultBgChipId);
+    this.bgPage.set(1);
+  }
+
+  onBgSortChange(sort: string): void {
+    const s = sort as VaultSortKey;
+    this.bgSort.set(s);
+    this.bgSortDir.set(s === 'name' ? 'asc' : 'desc');
+    this.bgPage.set(1);
+  }
+
+  onBgSortDirChange(dir: 'asc' | 'desc'): void {
+    this.bgSortDir.set(dir);
+    this.bgPage.set(1);
+  }
+
+  onBgPageSizeChange(size: number): void {
+    this.bgPageSize.set(size);
+    this.bgPage.set(1);
+  }
+
+  clearBgFilters(): void {
+    this.bgSearchQuery.set('');
+    this.bgChip.set('all');
+    this.bgPage.set(1);
+  }
+
+  onCastSearchChange(q: string): void {
+    this.castSearchQuery.set(q);
+    this.castPage.set(1);
+  }
+
+  onCastFilterModeChange(mode: CastFilterMode): void {
+    this.castFilterMode.set(mode);
+    this.castPage.set(1);
+  }
+
+  onCastPageSizeChange(size: number): void {
+    this.castPageSize.set(size);
+    this.castPage.set(1);
+  }
+
+  toggleCharDesigner(): void {
+    this.showCharDesigner.update((v) => !v);
+  }
+
+  openNewCharacterForm(): void {
+    this.startCustomCharacter();
+    this.showCharDesigner.set(true);
+  }
+
+  toggleBgDesigner(): void {
+    this.showBgDesigner.update((v) => !v);
+  }
 
   ngOnInit(): void {
     const qTab = this.route.snapshot.queryParamMap.get('tab');
@@ -200,6 +524,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   filterCharacters(channelId: string): void {
     this.charChannelFilter.set(channelId);
     this.charTargetChannel.set(channelId);
+    this.charPage.set(1);
   }
 
   channelCastSize(channel: BrandChannel): number {
@@ -304,6 +629,11 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
       next: (data) => {
         this.overview.set(data);
         this.loading.set(false);
+        if (!this.initializedCollapseState) {
+          this.initializedCollapseState = true;
+          this.showCharDesigner.set(data.characters.length === 0);
+          this.showBgDesigner.set(data.backgrounds.length === 0);
+        }
         if (!this.pasteTargetCharId() && data.characters.length > 0) {
           this.pasteTargetCharId.set(data.characters[0].id);
         }
@@ -392,6 +722,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   }
 
   loadCharacterForEdit(c: VaultCharacterDto): void {
+    this.showCharDesigner.set(true);
     this.charEditingId.set(c.id);
     this.charPresetId.set('');
     this.charName.set(c.name);

@@ -298,3 +298,150 @@
 .vp-shorts-all { font-size: 0.82rem; font-weight: 600; color: var(--brand-bright, var(--brand)); text-decoration: none; }
 .vp-shorts-all:hover { text-decoration: underline; }
 .vp-shorts > p { margin: 4px 0 14px; font-size: 0.82rem; }
+
+/* ── Search Clear, Marked Chip, Reset & Grid/List View ─────────────────────── */
+.vp-search-wrap {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 360px;
+  display: flex;
+  align-items: center;
+}
+
+.vp-search-wrap .vp-search {
+  width: 100%;
+  max-width: none;
+  padding-right: 2rem;
+}
+
+.vp-search-clear {
+  position: absolute;
+  right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.vp-search-clear:hover {
+  background: var(--ov-2);
+  color: var(--text);
+}
+
+.vp-mark-chip.on {
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  background: var(--warn-dim);
+  color: var(--warn);
+}
+
+.vp-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+  padding: 2px;
+  gap: 2px;
+}
+
+.vp-view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.vp-view-btn:hover {
+  color: var(--text);
+}
+
+.vp-view-btn.on {
+  background: var(--brand-subtle);
+  color: var(--brand-bright);
+}
+
+.vp-reset-btn {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.vp-reset-btn:hover {
+  background: var(--ov-2);
+  border-color: var(--border-bright);
+  color: var(--text);
+}
+
+.vp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vcard.is-list {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.vcard.is-list .vthumb {
+  width: 210px;
+  height: auto;
+  min-height: 122px;
+  flex-shrink: 0;
+  border-bottom: 0;
+  border-right: 1px solid var(--ov-2);
+}
+
+.vcard.is-list .vframe {
+  height: 98px;
+}
+
+.vcard.is-list .vactions {
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  margin-top: 0;
+  border-top: 0;
+  border-left: 1px solid var(--ov-2);
+  min-width: 150px;
+}
+
+@media (max-width: 760px) {
+  .vcard.is-list {
+    flex-direction: column;
+  }
+  .vcard.is-list .vthumb {
+    width: 100%;
+    height: 164px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ov-2);
+  }
+  .vcard.is-list .vactions {
+    flex-direction: row;
+    border-left: 0;
+    border-top: 1px solid var(--ov-2);
+  }
+}

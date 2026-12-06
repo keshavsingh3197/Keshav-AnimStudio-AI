@@ -299,7 +299,7 @@
 .sb-table tbody tr:hover td { background: rgba(108, 140, 255, 0.04); }
 .sb-table tr.on td { background: color-mix(in srgb, var(--brand) 11%, transparent); }
 .sb-col-check { width: 28px; }
-.sb-col-actions { width: 64px; text-align: right; white-space: nowrap; }
+.sb-col-actions { width: 175px; text-align: right; white-space: nowrap; }
 .sb-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 420px; }
 .sb-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .sb-result { font-size: 0.74rem; }

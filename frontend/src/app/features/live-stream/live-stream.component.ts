@@ -40,8 +40,31 @@ import { MediaPreview, MediaPreviewDialogComponent } from '../../shared/media-pr
 import { SelectedYouTubeBroadcast, YouTubeLiveSetupComponent, expandBroadcastTokens } from '../../shared/youtube-live-setup.component';
 import { LiveQuizPanelComponent } from './live-quiz-panel.component';
 import { LiveThumbnailStudioComponent } from './live-thumbnail-studio.component';
+import { UiMarksService } from '../../core/services/ui-marks.service';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
+import { DialogTone, UiDialogComponent } from '../../shared/ui/dialog.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip } from '../../shared/ui/filter-bar.component';
 import { LiveHubNavComponent } from '../../shared/ui/live-hub-nav.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { omitKeys } from '../../shared/omit-keys';
+
+interface PendingConfirm {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  tone: DialogTone;
+  resolve: (ok: boolean) => void;
+}
+
+interface PendingRename {
+  title: string;
+  label: string;
+  value: string;
+  maxLength: number;
+  resolve: (value: string | null) => void;
+}
 
 type AddMode = 'upload' | 'renders' | 'assets' | 'links';
 type KeyMode = LiveStreamKeyMode;
@@ -90,7 +113,25 @@ function youTubeVideoIdOf(url: string | undefined): string | undefined {
 
 @Component({
   selector: 'app-live-stream',
-  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, FileDropDirective, MediaPreviewDialogComponent, YouTubeLiveSetupComponent, LoadingStateComponent, LiveQuizPanelComponent, LiveThumbnailStudioComponent, LiveHubNavComponent],
+  imports: [
+    FormsModule,
+    DatePipe,
+    DecimalPipe,
+    RouterLink,
+    FileDropDirective,
+    MediaPreviewDialogComponent,
+    YouTubeLiveSetupComponent,
+    LoadingStateComponent,
+    LiveQuizPanelComponent,
+    LiveThumbnailStudioComponent,
+    LiveHubNavComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
+    UiDialogComponent,
+    UiConfirmDialogComponent,
+  ],
   templateUrl: './live-stream.component.html',
   styleUrls: ['./live-stream.component.css'],
 })
@@ -102,6 +143,7 @@ export class LiveStreamComponent {
   private readonly status = inject(StatusService);
   private readonly route = inject(ActivatedRoute);
   private readonly youtube = inject(YouTubePublishService);
+  readonly marks = inject(UiMarksService);
   private readonly youTubeSetup = viewChild(YouTubeLiveSetupComponent);
 
   readonly mediaAccept = MEDIA_ACCEPT;
@@ -132,9 +174,30 @@ export class LiveStreamComponent {
   readonly renders = signal<RenderJob[]>([]);
   readonly assets = signal<Asset[]>([]);
   readonly pickerLoading = signal(false);
+  readonly renderQuery = signal('');
+  readonly renderPage = signal(1);
+  readonly pickerPageSize = 8;
+  readonly assetQuery = signal('');
+  readonly assetKindFilter = signal<'all' | 'Video' | 'Audio'>('all');
+  readonly assetPage = signal(1);
   readonly linkText = signal('');
   readonly linkAudioOnly = signal(false);
   readonly linkChecks = signal<LinkCheck[]>([]);
+
+  // Shared modal dialogs (replaces native confirm/prompt)
+  readonly confirmModal = signal<PendingConfirm | null>(null);
+  readonly renameModal = signal<PendingRename | null>(null);
+  renameDraft = '';
+
+  // Presets & history filters/pagination
+  readonly presetQuery = signal('');
+  readonly presetMarkedOnly = signal(false);
+  readonly presetPage = signal(1);
+  readonly presetPageSize = 8;
+  readonly historyQuery = signal('');
+  readonly historyStateFilter = signal('all');
+  readonly historyPage = signal(1);
+  readonly historyPageSize = 10;
 
   /** Held only in this component's memory: never in storage, never sent anywhere but go-live. */
   streamKey = '';
@@ -184,6 +247,96 @@ export class LiveStreamComponent {
   readonly activeCount = computed(() => this.streams().filter((s) => BUSY_STATES.includes(s.state)).length);
   readonly liveCount = computed(() => this.streams().filter((s) => SENDING_STATES.includes(s.state)).length);
   readonly readyCount = computed(() => this.streams().filter((s) => s.canGoLive).length);
+
+  readonly filteredRenders = computed(() => {
+    const q = this.renderQuery().trim().toLowerCase();
+    const list = this.renders();
+    if (!q) return list;
+    return list.filter((j) => {
+      const hay = `${j.kind} ${j.jobId} ${this.pictureLabel(j.width, j.height) ?? ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+  });
+
+  readonly pagedRenders = computed(() => {
+    const list = this.filteredRenders();
+    const totalPages = Math.max(1, Math.ceil(list.length / this.pickerPageSize));
+    const page = Math.min(Math.max(1, this.renderPage()), totalPages);
+    return list.slice((page - 1) * this.pickerPageSize, page * this.pickerPageSize);
+  });
+
+  readonly assetKindChips = computed<readonly UiFilterChip[]>(() => {
+    const all = this.streamableAssets();
+    return [
+      { id: 'all', label: 'All', count: all.length },
+      { id: 'Video', label: 'Videos', count: all.filter((a) => a.kind === 'Video').length },
+      { id: 'Audio', label: 'Songs', count: all.filter((a) => a.kind === 'Audio').length },
+    ];
+  });
+
+  readonly filteredStreamableAssets = computed(() => {
+    const q = this.assetQuery().trim().toLowerCase();
+    const kind = this.assetKindFilter();
+    return this.streamableAssets().filter((a) => {
+      if (kind !== 'all' && a.kind !== kind) return false;
+      if (q && !a.name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  });
+
+  readonly pagedStreamableAssets = computed(() => {
+    const list = this.filteredStreamableAssets();
+    const totalPages = Math.max(1, Math.ceil(list.length / this.pickerPageSize));
+    const page = Math.min(Math.max(1, this.assetPage()), totalPages);
+    return list.slice((page - 1) * this.pickerPageSize, page * this.pickerPageSize);
+  });
+
+  readonly presetMarkedCount = computed(() =>
+    this.presets().filter((p) => this.marks.hasAnyMark('live-presets', p.id)).length);
+
+  readonly filteredPresets = computed(() => {
+    const q = this.presetQuery().trim().toLowerCase();
+    const markedOnly = this.presetMarkedOnly();
+    return this.presets().filter((p) => {
+      if (markedOnly && !this.marks.hasAnyMark('live-presets', p.id)) return false;
+      if (!q) return true;
+      return `${p.name} ${this.presetSummary(p)}`.toLowerCase().includes(q);
+    });
+  });
+
+  readonly pagedPresets = computed(() => {
+    const list = this.filteredPresets();
+    const totalPages = Math.max(1, Math.ceil(list.length / this.presetPageSize));
+    const page = Math.min(Math.max(1, this.presetPage()), totalPages);
+    return list.slice((page - 1) * this.presetPageSize, page * this.presetPageSize);
+  });
+
+  readonly historyChips = computed<readonly UiFilterChip[]>(() => {
+    const all = this.history();
+    return [
+      { id: 'all', label: 'All', count: all.length },
+      { id: 'Ended', label: 'Ended', count: all.filter((h) => h.state === 'Ended' || h.state === 'Stopped').length },
+      { id: 'Failed', label: 'Failed', count: all.filter((h) => h.state === 'Failed').length, tone: 'err' },
+    ];
+  });
+
+  readonly filteredHistory = computed(() => {
+    const q = this.historyQuery().trim().toLowerCase();
+    const st = this.historyStateFilter();
+    return this.history().filter((h) => {
+      if (st === 'Ended' && h.state !== 'Ended' && h.state !== 'Stopped') return false;
+      if (st === 'Failed' && h.state !== 'Failed') return false;
+      if (!q) return true;
+      return `${h.name} ${h.destinationName} ${h.state} ${h.itemTitles.join(' ')}`.toLowerCase().includes(q);
+    });
+  });
+
+  readonly pagedHistory = computed(() => {
+    const list = this.filteredHistory();
+    const totalPages = Math.max(1, Math.ceil(list.length / this.historyPageSize));
+    const page = Math.min(Math.max(1, this.historyPage()), totalPages);
+    return list.slice((page - 1) * this.historyPageSize, page * this.historyPageSize);
+  });
   /** YouTube videos in the playlist, so the broadcast's description can link viewers to the originals. */
   readonly sourceVideos = computed(() => {
     const seen = new Set<string>();
@@ -299,8 +452,52 @@ export class LiveStreamComponent {
     this.playlist.update((list) => list.map((e) => (e.key === entry.key ? { ...e, title: title.slice(0, 200) } : e)));
   }
 
-  clearPlaylist(): void {
-    if (this.playlist().length > 1 && !confirm('Remove every item from the playlist?')) return;
+  private askConfirm(title: string, message: string, confirmLabel = 'Confirm', tone: DialogTone = 'warn'): Promise<boolean> {
+    this.confirmModal()?.resolve(false);
+    return new Promise((resolve) => {
+      this.confirmModal.set({ title, message, confirmLabel, tone, resolve });
+    });
+  }
+
+  resolveConfirm(ok: boolean): void {
+    const current = this.confirmModal();
+    this.confirmModal.set(null);
+    current?.resolve(ok);
+  }
+
+  private askRename(title: string, label: string, current: string, maxLength = 80): Promise<string | null> {
+    this.renameModal()?.resolve(null);
+    this.renameDraft = current;
+    return new Promise((resolve) => {
+      this.renameModal.set({ title, label, value: current, maxLength, resolve });
+    });
+  }
+
+  submitRename(): void {
+    const current = this.renameModal();
+    if (!current) return;
+    const trimmed = this.renameDraft.trim();
+    if (!trimmed) return;
+    this.renameModal.set(null);
+    current.resolve(trimmed);
+  }
+
+  cancelRename(): void {
+    const current = this.renameModal();
+    this.renameModal.set(null);
+    current?.resolve(null);
+  }
+
+  async clearPlaylist(): Promise<void> {
+    if (this.playlist().length > 1) {
+      const ok = await this.askConfirm(
+        'Clear playlist',
+        'Remove every item from the playlist?',
+        'Clear playlist',
+        'danger',
+      );
+      if (!ok) return;
+    }
     this.playlist.set([]);
   }
 
@@ -324,6 +521,8 @@ export class LiveStreamComponent {
 
   async pickProject(projectId: string): Promise<void> {
     this.pickerProject.set(projectId);
+    this.renderPage.set(1);
+    this.assetPage.set(1);
     await this.loadPicker();
   }
 
@@ -522,7 +721,15 @@ export class LiveStreamComponent {
       this.error.set({ message: `Choose ${key} under "Stream key" first.`, keyProblem: this.form.keyMode === 'channel' });
       return;
     }
-    if (stream.state !== 'Ready' && !confirm(`Send "${stream.label}" again with ${this.keyChoiceLabel()}?`)) return;
+    if (stream.state !== 'Ready') {
+      const ok = await this.askConfirm(
+        'Go live again',
+        `Send "${stream.label}" again with ${this.keyChoiceLabel()}?`,
+        'Go live',
+        'warn',
+      );
+      if (!ok) return;
+    }
 
     this.busyStream.set(stream.id);
     this.error.set(null);
@@ -541,7 +748,13 @@ export class LiveStreamComponent {
 
   async stop(stream: LiveStreamStatus): Promise<void> {
     const sending = SENDING_STATES.includes(stream.state);
-    if (!confirm(sending ? `Stop "${stream.label}"? Viewers will see the stream end.` : `Stop preparing "${stream.label}"?`)) return;
+    const ok = await this.askConfirm(
+      sending ? 'Stop live stream' : 'Stop preparing',
+      sending ? `Stop "${stream.label}"? Viewers will see the stream end.` : `Stop preparing "${stream.label}"?`,
+      sending ? 'Stop stream' : 'Stop',
+      'danger',
+    );
+    if (!ok) return;
 
     this.busyStream.set(stream.id);
     try {
@@ -555,7 +768,13 @@ export class LiveStreamComponent {
   }
 
   async discard(stream: LiveStreamStatus): Promise<void> {
-    if (!confirm(`Delete "${stream.label}" and its prepared files?`)) return;
+    const ok = await this.askConfirm(
+      'Delete stream',
+      `Delete "${stream.label}" and its prepared files?`,
+      'Delete',
+      'danger',
+    );
+    if (!ok) return;
 
     this.busyStream.set(stream.id);
     try {
@@ -602,8 +821,16 @@ export class LiveStreamComponent {
     if (!request) return;
 
     const uploads = this.uploadsInPlaylist();
-    if (uploads > 0 && !confirm(`${uploads} file${uploads === 1 ? '' : 's'} uploaded from this computer can't be kept in a preset and will be left out. `
-        + 'To keep them, add them to a project\'s media and pick them from "Project media". Save without them?')) return;
+    if (uploads > 0) {
+      const ok = await this.askConfirm(
+        'Save preset without local uploads?',
+        `${uploads} file${uploads === 1 ? '' : 's'} uploaded from this computer can't be kept in a preset and will be left out. `
+          + 'To keep them, add them to a project\'s media and pick them from "Project media". Save without them?',
+        'Save preset',
+        'warn',
+      );
+      if (!ok) return;
+    }
 
     const id = asNew ? null : this.activePresetId();
     this.presetBusy.set(id ?? 'new');
@@ -622,9 +849,16 @@ export class LiveStreamComponent {
   }
 
   /** Fills the page from a preset, ready to check and send. */
-  loadPreset(preset: LiveStreamPreset): void {
-    if (this.playlist().length > 0 && this.activePresetId() !== preset.id
-        && !confirm(`Replace the current playlist with "${preset.name}"?`)) return;
+  async loadPreset(preset: LiveStreamPreset): Promise<void> {
+    if (this.playlist().length > 0 && this.activePresetId() !== preset.id) {
+      const ok = await this.askConfirm(
+        'Replace playlist?',
+        `Replace the current playlist with "${preset.name}"?`,
+        'Replace',
+        'warn',
+      );
+      if (!ok) return;
+    }
     this.applyPreset(preset);
     this.status.notify([`Loaded "${preset.name}" - check it, confirm the rights, then go live`]);
   }
@@ -640,9 +874,15 @@ export class LiveStreamComponent {
       this.error.set({ message: `"${preset.name}" uses a pasted stream key. Paste it under "Stream key", then press Prepare & go live.` });
       return;
     }
-    if (!confirm(`Go live now with "${preset.name}"?\n\nA new stream is prepared and sent as soon as it's ready`
-        + (preset.keyMode === 'youtube' ? ', on a new YouTube broadcast' : '') + '.\n\n'
-        + 'By continuing you confirm you own, or are licensed to broadcast, everything in it.')) return;
+    const ok = await this.askConfirm(
+      `Go live with "${preset.name}"?`,
+      `A new stream is prepared and sent as soon as it's ready`
+        + (preset.keyMode === 'youtube' ? ', on a new YouTube broadcast' : '') + '. '
+        + 'By continuing you confirm you own, or are licensed to broadcast, everything in it.',
+      'Go live now',
+      'warn',
+    );
+    if (!ok) return;
 
     this.applyPreset(preset);
     this.form.rightsConfirmed = true;
@@ -667,7 +907,13 @@ export class LiveStreamComponent {
   }
 
   async deletePreset(preset: LiveStreamPreset): Promise<void> {
-    if (!confirm(`Delete the preset "${preset.name}"? Streams already made from it aren't affected.`)) return;
+    const ok = await this.askConfirm(
+      'Delete preset',
+      `Delete the preset "${preset.name}"? Streams already made from it aren't affected.`,
+      'Delete',
+      'danger',
+    );
+    if (!ok) return;
     this.presetBusy.set(preset.id);
     try {
       await firstValueFrom(this.live.deletePreset(preset.id));
@@ -681,7 +927,7 @@ export class LiveStreamComponent {
   }
 
   async renamePreset(preset: LiveStreamPreset): Promise<void> {
-    const name = prompt('Rename preset', preset.name)?.trim();
+    const name = await this.askRename('Rename preset', 'Preset name', preset.name, 80);
     if (!name || name === preset.name) return;
     this.presetBusy.set(preset.id);
     try {
@@ -706,7 +952,7 @@ export class LiveStreamComponent {
   }
 
   async renameHistory(entry: LiveStreamHistoryEntry): Promise<void> {
-    const name = prompt('Rename this stream', entry.name)?.trim();
+    const name = await this.askRename('Rename stream', 'Stream name', entry.name, 120);
     if (!name || name === entry.name) return;
     this.historyBusy.set(entry.id);
     try {
@@ -720,7 +966,13 @@ export class LiveStreamComponent {
   }
 
   async deleteHistory(entry: LiveStreamHistoryEntry): Promise<void> {
-    if (!confirm(`Remove "${entry.name}" from your history? This doesn't touch anything on YouTube.`)) return;
+    const ok = await this.askConfirm(
+      'Remove history entry',
+      `Remove "${entry.name}" from your history? This doesn't touch anything on YouTube.`,
+      'Remove',
+      'danger',
+    );
+    if (!ok) return;
     this.historyBusy.set(entry.id);
     try {
       await firstValueFrom(this.live.deleteHistory(entry.id));
@@ -733,7 +985,13 @@ export class LiveStreamComponent {
   }
 
   async clearHistory(): Promise<void> {
-    if (!confirm('Remove all of your stream history? This doesn\'t touch anything on YouTube.')) return;
+    const ok = await this.askConfirm(
+      'Clear all stream history',
+      'Remove all of your stream history? This doesn\'t touch anything on YouTube.',
+      'Clear history',
+      'danger',
+    );
+    if (!ok) return;
     this.historyBusy.set('*');
     try {
       await firstValueFrom(this.live.clearHistory());

@@ -206,3 +206,94 @@
 
 .sv-channel-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.88rem; margin: 6px 0; }
 .sv-channel-filter select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--ov-4, rgba(255,255,255,0.14)); background: var(--ov-2, rgba(255,255,255,0.06)); color: inherit; }
+
+/* Collapsible designer layout & marks */
+.sv-split.is-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sv-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.sv-filter-select {
+  width: auto !important;
+  min-width: 10rem;
+  padding: 0.4rem 0.65rem !important;
+  font-size: 0.8rem !important;
+  font-weight: 600;
+  border-radius: var(--radius-sm, 7px) !important;
+  background: var(--surface) !important;
+}
+
+.sv-card-mark-top {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+}
+
+.sv-cast-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 72%, var(--surface));
+}
+
+.sv-cast-search-wrap {
+  position: relative;
+  flex: 1 1 14rem;
+  min-width: min(100%, 12rem);
+  display: flex;
+  align-items: center;
+}
+
+.sv-cast-search {
+  width: 100%;
+  padding: 0.4rem 1.9rem 0.4rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+  font-size: 0.84rem;
+}
+
+.sv-cast-search-clear {
+  position: absolute;
+  right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.sv-cast-search-clear:hover {
+  background: var(--ov-2);
+  color: var(--text);
+}
+
+.sv-cast-filter-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.sv-cast-count {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 600;
+}

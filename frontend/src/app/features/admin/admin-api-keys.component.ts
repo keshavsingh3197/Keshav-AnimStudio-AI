@@ -11,7 +11,12 @@ import {
 } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { StatusService } from '../../core/services/status.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip } from '../../shared/ui/filter-bar.component';
 import { parseUtc, relativeTime } from './admin-format';
+
+type KeyStatusFilter = 'all' | 'ready' | 'cooldown' | 'disabled';
 
 interface KeyDraft {
   label: string;
@@ -30,7 +35,7 @@ interface KeyDraft {
  */
 @Component({
   selector: 'app-admin-api-keys',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, LoadingStateComponent, UiFilterBarComponent, UiEmptyStateComponent],
   templateUrl: './admin-api-keys.component.html',
   styleUrls: ['./admin-ui.css', './admin-api-keys.component.css'],
 })
@@ -55,7 +60,53 @@ export class AdminApiKeysComponent implements OnInit {
   readonly testResults = signal<Record<string, AdminApiKeyTest & { testedAt: number }>>({});
   readonly highlightedProvider = signal<string | null>(null);
 
+  readonly query = signal('');
+  readonly statusFilter = signal<KeyStatusFilter>('all');
+
   readonly vendors = computed(() => this.data()?.vendors ?? []);
+  readonly isFiltered = computed(() => !!this.query().trim() || this.statusFilter() !== 'all');
+  readonly disabledKeys = computed(() =>
+    this.vendors().reduce((sum, v) => sum + v.keys.filter((k) => !k.enabled || k.status === 'Disabled').length, 0),
+  );
+  readonly filterChips = computed<readonly UiFilterChip[]>(() => [
+    { id: 'all', label: 'All', count: this.totalKeys() },
+    { id: 'ready', label: 'Ready', count: this.readyKeys(), tone: 'ok' },
+    { id: 'cooldown', label: 'Cooldown / Issues', count: this.cooldownKeys(), tone: 'warn' },
+    { id: 'disabled', label: 'Disabled', count: this.disabledKeys() },
+  ]);
+  readonly visibleVendors = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    const st = this.statusFilter();
+    const vendors = this.vendors();
+    if (!q && st === 'all') {
+      return vendors.map((vendor) => ({ vendor, keys: vendor.keys }));
+    }
+    return vendors
+      .map((vendor) => {
+        const vendorMatches =
+          !!q &&
+          (vendor.displayName.toLowerCase().includes(q) ||
+            vendor.vendor.toLowerCase().includes(q) ||
+            vendor.description.toLowerCase().includes(q) ||
+            vendor.providers.some(
+              (p) => p.id.toLowerCase().includes(q) || p.displayName.toLowerCase().includes(q),
+            ));
+        const keys = vendor.keys.filter((k) => {
+          if (!this.matchesStatus(k, st)) return false;
+          if (!q || vendorMatches) return true;
+          const hay = [k.label, k.notes ?? '', k.masked, k.status, ...k.providerIds]
+            .join(' ')
+            .toLowerCase();
+          return hay.includes(q);
+        });
+        const keepVendor = st === 'all' ? vendorMatches || keys.length > 0 : keys.length > 0;
+        return keepVendor ? { vendor, keys } : null;
+      })
+      .filter((entry): entry is { vendor: AdminApiKeyVendor; keys: AdminApiKey[] } => entry !== null);
+  });
+  readonly shownKeyCount = computed(() =>
+    this.visibleVendors().reduce((sum, v) => sum + v.keys.length, 0),
+  );
   readonly googleVendor = computed(() =>
     this.vendors().find((v) => v.vendor === 'google') ?? null,
   );
@@ -112,11 +163,43 @@ export class AdminApiKeysComponent implements OnInit {
   }
 
   isVendorCollapsed(vendor: AdminApiKeyVendor): boolean {
+    if (this.isFiltered()) return false;
     const state = this.collapsed()[vendor.vendor];
     if (state !== undefined) return state;
     const focused = this.highlightedProvider();
     if (focused && vendor.providers.some((p) => p.id === focused)) return false;
     return !vendor.expandedByDefault;
+  }
+
+  setStatusFilter(chipId: string): void {
+    const valid: KeyStatusFilter[] = ['all', 'ready', 'cooldown', 'disabled'];
+    this.statusFilter.set(valid.includes(chipId as KeyStatusFilter) ? (chipId as KeyStatusFilter) : 'all');
+  }
+
+  clearFilters(): void {
+    this.query.set('');
+    this.statusFilter.set('all');
+  }
+
+  keyRank(vendor: AdminApiKeyVendor, key: AdminApiKey): number {
+    const idx = vendor.keys.findIndex((k) => k.id === key.id);
+    return idx >= 0 ? idx + 1 : 1;
+  }
+
+  private matchesStatus(key: AdminApiKey, filter: KeyStatusFilter): boolean {
+    switch (filter) {
+      case 'ready':
+        return key.enabled && key.status === 'Ready';
+      case 'cooldown':
+        return (
+          key.enabled &&
+          (key.status === 'Cooldown' || key.status === 'QuotaExhausted' || key.status === 'Rejected')
+        );
+      case 'disabled':
+        return !key.enabled || key.status === 'Disabled';
+      default:
+        return true;
+    }
   }
 
   toggleVendor(vendor: AdminApiKeyVendor): void {

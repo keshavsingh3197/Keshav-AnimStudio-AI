@@ -6,9 +6,11 @@ import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { AdminMember, AdminSignupItem, SignupStatus } from '../../core/models/signup.models';
 import { SignupService } from '../../core/services/signup.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 
 type Tab = 'requests' | 'members';
 type Filter = 'pending' | 'approved' | 'rejected' | 'all';
+type SortBy = 'newest' | 'name' | 'status';
 
 interface Deciding {
   ids: string[];
@@ -26,7 +28,7 @@ interface Deciding {
  */
 @Component({
   selector: 'app-admin-signups',
-  imports: [DatePipe, FormsModule, LoadingStateComponent],
+  imports: [DatePipe, FormsModule, LoadingStateComponent, UiPaginationComponent],
   templateUrl: './admin-signups.component.html',
   styleUrl: './admin-signups.component.css',
 })
@@ -36,6 +38,12 @@ export class AdminSignupsComponent implements OnInit {
   readonly tab = signal<Tab>('requests');
   readonly filter = signal<Filter>('pending');
   readonly query = signal('');
+  readonly sort = signal<SortBy>('newest');
+
+  readonly reqPage = signal(1);
+  readonly reqPageSize = signal(12);
+  readonly memberPage = signal(1);
+  readonly memberPageSize = signal(12);
 
   readonly items = signal<AdminSignupItem[]>([]);
   readonly members = signal<AdminMember[]>([]);
@@ -69,7 +77,9 @@ export class AdminSignupsComponent implements OnInit {
 
   readonly rows = computed(() => {
     const f = this.filter();
+    const s = this.sort();
     const words = this.query().trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const statusRank = (st: SignupStatus) => (st === 'Pending' ? 0 : st === 'Approved' ? 1 : 2);
     return this.items()
       .filter((i) => f === 'all' || i.status.toLowerCase() === f)
       .filter((i) => {
@@ -77,18 +87,52 @@ export class AdminSignupsComponent implements OnInit {
         const text = `${i.displayName} ${i.email} ${i.reason ?? ''}`.toLowerCase();
         return words.every((w) => text.includes(w));
       })
-      // Waiting requests oldest first - the one waiting longest is the next to answer - and decided ones newest first.
-      .sort((a, b) => (this.filter() === 'pending'
-        ? Date.parse(a.createdAt) - Date.parse(b.createdAt)
-        : Date.parse(b.decidedAt ?? b.createdAt) - Date.parse(a.decidedAt ?? a.createdAt)));
+      .sort((a, b) => {
+        if (s === 'name') {
+          return (a.displayName || a.email).localeCompare(b.displayName || b.email);
+        }
+        if (s === 'status') {
+          return statusRank(a.status) - statusRank(b.status) || Date.parse(b.createdAt) - Date.parse(a.createdAt);
+        }
+        return Date.parse(b.decidedAt ?? b.createdAt) - Date.parse(a.decidedAt ?? a.createdAt);
+      });
+  });
+
+  readonly pagedRows = computed(() => {
+    const all = this.rows();
+    const size = this.reqPageSize();
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, this.reqPage()), totalPages);
+    const start = (page - 1) * size;
+    return all.slice(start, start + size);
   });
 
   readonly memberRows = computed(() => {
+    const s = this.sort();
     const words = this.query().trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return this.members().filter((m) => {
-      if (words.length === 0) return true;
-      return words.every((w) => `${m.displayName} ${m.email}`.toLowerCase().includes(w));
-    });
+    return this.members()
+      .filter((m) => {
+        if (words.length === 0) return true;
+        return words.every((w) => `${m.displayName} ${m.email}`.toLowerCase().includes(w));
+      })
+      .sort((a, b) => {
+        if (s === 'name') {
+          return (a.displayName || a.email).localeCompare(b.displayName || b.email);
+        }
+        if (s === 'status') {
+          return Number(b.isActive) - Number(a.isActive) || (a.displayName || a.email).localeCompare(b.displayName || b.email);
+        }
+        return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      });
+  });
+
+  readonly pagedMembers = computed(() => {
+    const all = this.memberRows();
+    const size = this.memberPageSize();
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, this.memberPage()), totalPages);
+    const start = (page - 1) * size;
+    return all.slice(start, start + size);
   });
 
   readonly pendingShown = computed(() => this.rows().filter((r) => r.status === 'Pending'));
@@ -117,7 +161,21 @@ export class AdminSignupsComponent implements OnInit {
 
   setFilter(filter: Filter): void {
     this.filter.set(filter);
+    this.reqPage.set(1);
     this.deciding.set(null);
+  }
+
+  setQuery(value: string): void {
+    this.query.set(value);
+    this.reqPage.set(1);
+    this.memberPage.set(1);
+  }
+
+  setSort(value: string): void {
+    const valid: SortBy[] = ['newest', 'name', 'status'];
+    this.sort.set(valid.includes(value as SortBy) ? (value as SortBy) : 'newest');
+    this.reqPage.set(1);
+    this.memberPage.set(1);
   }
 
   reload(): void {

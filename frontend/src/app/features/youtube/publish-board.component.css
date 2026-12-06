@@ -75,6 +75,7 @@ button.pb-tile:hover:not(:disabled) { border-color: var(--border-bright); transf
   background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 0.2rem; box-shadow: none;
 }
 .pb-search-clear:hover:not(:disabled) { color: var(--text); background: transparent; box-shadow: none; transform: none; }
+.pb-mark-toggle.on { border-color: var(--warn); background: var(--warn-dim); color: var(--warn); }
 
 /* Timeline */
 .pb-day h3, .pb-col h3 { font-size: .9rem; font-weight: 700; margin: .4rem 0 .5rem; display: flex; align-items: center; gap: .4rem; }

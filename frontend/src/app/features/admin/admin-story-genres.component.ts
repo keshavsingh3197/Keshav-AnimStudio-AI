@@ -12,7 +12,11 @@ import {
   StoryGenreTopic,
 } from '../../core/models/story-genre.models';
 import { StoryGenresService } from '../../core/services/story-genres.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
 import { parseUtc, relativeTime } from './admin-format';
+
+type PendingSwitch = { kind: 'open'; genre: StoryGenre } | { kind: 'new' };
 
 type Note = { tone: 'ok' | 'err'; text: string };
 type ListField = 'moods' | 'tags' | 'hashtags';
@@ -47,6 +51,7 @@ function splitList(text: string): string[] {
  */
 @Component({
   selector: 'app-admin-story-genres',
+  imports: [LoadingStateComponent, UiConfirmDialogComponent],
   templateUrl: './admin-story-genres.component.html',
   styleUrls: ['./admin-ui.css', './admin-story-genres.component.css'],
 })
@@ -74,6 +79,8 @@ export class AdminStoryGenresComponent {
   readonly note = signal<Note | null>(null);
   readonly openTopic = signal<number | null>(null);
   readonly query = signal('');
+  readonly topicQuery = signal('');
+  readonly pendingSwitch = signal<PendingSwitch | null>(null);
 
   private original = '';
 
@@ -82,6 +89,18 @@ export class AdminStoryGenresComponent {
     if (!q) return this.genres();
     return this.genres().filter((g) =>
       [g.id, g.name, g.nameHindi ?? '', g.description].some((v) => v.toLowerCase().includes(q)));
+  });
+
+  readonly filteredTopics = computed(() => {
+    const topics = this.draft()?.topics ?? [];
+    const q = this.topicQuery().trim().toLowerCase();
+    return topics
+      .map((topic, index) => ({ topic, index }))
+      .filter(({ topic }) => {
+        if (!q) return true;
+        const hay = [topic.id, topic.name, topic.hindi ?? '', topic.summary, ...topic.keywords].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
   });
 
   readonly dirty = computed(() => {
@@ -132,13 +151,35 @@ export class AdminStoryGenresComponent {
   // ------------------------------------------------------------------------------------------------ choosing
 
   open(genre: StoryGenre): void {
-    if (this.dirty() && !confirm('Discard the changes to this genre?')) return;
+    if (this.dirty()) {
+      this.pendingSwitch.set({ kind: 'open', genre });
+      return;
+    }
+    this.applyOpen(genre);
+  }
+
+  startNew(): void {
+    if (this.dirty()) {
+      this.pendingSwitch.set({ kind: 'new' });
+      return;
+    }
+    this.applyStartNew();
+  }
+
+  confirmPendingSwitch(): void {
+    const pending = this.pendingSwitch();
+    this.pendingSwitch.set(null);
+    if (!pending) return;
+    if (pending.kind === 'open') this.applyOpen(pending.genre);
+    else this.applyStartNew();
+  }
+
+  private applyOpen(genre: StoryGenre): void {
     this.creating.set(false);
     this.setDraft(clone(genre));
   }
 
-  startNew(): void {
-    if (this.dirty() && !confirm('Discard the changes to this genre?')) return;
+  private applyStartNew(): void {
     const order = Math.max(0, ...this.genres().map((g) => g.order)) + 10;
     this.creating.set(true);
     this.setDraft(blankGenre(order));
@@ -175,6 +216,7 @@ export class AdminStoryGenresComponent {
     this.draft.set(genre);
     this.original = JSON.stringify(genre);
     this.openTopic.set(null);
+    this.topicQuery.set('');
     this.confirmDelete.set(false);
     this.note.set(null);
   }

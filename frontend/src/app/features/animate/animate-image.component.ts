@@ -30,6 +30,9 @@ import { isRenderEngine } from '../../core/services/render-engines.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { omitKeys } from '../../shared/omit-keys';
 import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 
 const DEFAULT_PROCEDURAL_THEMES: readonly ProceduralThemePreset[] = [
   { id: 'auto', theme: 'Auto', name: 'Smart Auto-Match', bestFor: 'Panchang, Katha, History & Tech', accentHex: '#F59E0B', description: 'Automatically selects 3D geometry, lighting and soundtrack from your title & prompt.' },
@@ -149,7 +152,16 @@ export interface LabRunCard {
 
 @Component({
   selector: 'app-animate-image',
-  imports: [FormsModule, FileDropDirective, RouterLink, EnginePickerComponent, AiLabNavComponent],
+  imports: [
+    FormsModule,
+    FileDropDirective,
+    RouterLink,
+    EnginePickerComponent,
+    AiLabNavComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+  ],
   templateUrl: './animate-image.component.html',
   styleUrl: './animate-image.component.css',
 })
@@ -242,6 +254,12 @@ export class AnimateImageComponent implements OnInit {
   readonly videoError = signal<string | null>(null);
   readonly videoRuns = signal<LabRunCard[]>([]);
   readonly creatingSampleVideo = signal(false);
+  readonly videoModelFilter = signal<'all' | 'ready' | 'local' | 'cloud'>('all');
+  readonly videoRunsQuery = signal('');
+  readonly videoRunsChip = signal<'all' | 'best' | 'succeeded' | 'failed'>('all');
+  readonly videoRunsSort = signal<'newest' | 'fastest' | 'smallest'>('newest');
+  readonly videoRunsPage = signal(1);
+  readonly videoRunsPageSize = signal(6);
 
   // --- Image -> Animated Multi-Model Lab extensions
   readonly imagePrompt = signal('Preserve subject identity, transform into crisp anime animation with subtle wind & glowing rim light');
@@ -252,8 +270,38 @@ export class AnimateImageComponent implements OnInit {
   readonly imageBatchProgress = signal<string | null>(null);
   readonly imageRuns = signal<LabRunCard[]>([]);
   readonly creatingSampleImage = signal(false);
+  readonly imageModelFilter = signal<'all' | 'ready' | 'local' | 'cloud'>('all');
+  readonly imageRunsQuery = signal('');
+  readonly imageRunsChip = signal<'all' | 'best' | 'succeeded' | 'failed'>('all');
+  readonly imageRunsSort = signal<'newest' | 'fastest' | 'smallest'>('newest');
+  readonly imageRunsPage = signal(1);
+  readonly imageRunsPageSize = signal(6);
+
+  readonly runsPageSizeOptions: readonly number[] = [6, 12, 24];
+  readonly runsSortOptions: readonly UiSortOption[] = [
+    { value: 'newest', label: 'Newest' },
+    { value: 'fastest', label: 'Fastest' },
+    { value: 'smallest', label: 'Smallest' },
+  ];
+
+  readonly filteredVideoModels = computed(() => this.filterModelList(this.videoModels(), this.videoModelFilter()));
+  readonly filteredImageModels = computed(() => this.filterModelList(this.imageModels(), this.imageModelFilter()));
+
+  readonly videoRunsChips = computed<readonly UiFilterChip[]>(() => this.buildRunChips(this.videoRuns()));
+  readonly imageRunsChips = computed<readonly UiFilterChip[]>(() => this.buildRunChips(this.imageRuns()));
+
+  readonly filteredVideoRuns = computed(() =>
+    this.filterAndSortRuns(this.videoRuns(), this.videoRunsQuery(), this.videoRunsChip(), this.videoRunsSort()));
+  readonly pagedVideoRuns = computed(() =>
+    this.sliceRuns(this.filteredVideoRuns(), this.videoRunsPage(), this.videoRunsPageSize()));
+
+  readonly filteredImageRuns = computed(() =>
+    this.filterAndSortRuns(this.imageRuns(), this.imageRunsQuery(), this.imageRunsChip(), this.imageRunsSort()));
+  readonly pagedImageRuns = computed(() =>
+    this.sliceRuns(this.filteredImageRuns(), this.imageRunsPage(), this.imageRunsPageSize()));
 
   // --- Procedural 3D Animated Video Generator state
+  readonly showAdvancedProcedural = signal(false);
   readonly procTitle = signal('आज का शुभ पंचांग एवं प्रेरणा');
   readonly procPrompt = signal('Sacred 3D Vedic sunrise with rotating golden Sri Yantra geometry, temple horizon and floating diya lights');
   readonly procScript = signal('हर हर महादेव! शुभ प्रभात। आज के पावन दिन की शुरुआत सकारात्मक ऊर्जा और शुभ मुहूर्त के साथ करें।');
@@ -348,6 +396,101 @@ export class AnimateImageComponent implements OnInit {
   });
   readonly lookFilter = computed(() => LOOK_FILTERS[this.plan().look] ?? 'none');
   readonly canRender = computed(() => !!this.file() && !this.rendering() && this.caps()?.rendererAvailable !== false);
+
+  isCloudModel(m: AnimationModelInfo): boolean {
+    const hay = `${m.id} ${m.name} ${m.engineFamily} ${m.deviceTarget} ${(m.tags ?? []).join(' ')}`;
+    return /(cloud|gemini|google|vertex|gcp|api|remote|openai|veo|runway)/i.test(hay);
+  }
+
+  private filterModelList(models: readonly AnimationModelInfo[], filter: 'all' | 'ready' | 'local' | 'cloud'): AnimationModelInfo[] {
+    if (filter === 'ready') return models.filter((m) => m.available);
+    if (filter === 'local') return models.filter((m) => !this.isCloudModel(m));
+    if (filter === 'cloud') return models.filter((m) => this.isCloudModel(m));
+    return [...models];
+  }
+
+  private buildRunChips(runs: readonly LabRunCard[]): readonly UiFilterChip[] {
+    const best = runs.filter((r) => r.isBest).length;
+    const failed = runs.filter((r) => !!r.error).length;
+    const succeeded = runs.length - failed;
+    return [
+      { id: 'all', label: 'All', count: runs.length },
+      { id: 'best', label: '★ Best', count: best, tone: 'warn' },
+      { id: 'succeeded', label: 'Succeeded', count: succeeded, tone: 'ok' },
+      { id: 'failed', label: 'Failed', count: failed, tone: 'err' },
+    ];
+  }
+
+  private filterAndSortRuns(
+    runs: readonly LabRunCard[],
+    query: string,
+    chip: 'all' | 'best' | 'succeeded' | 'failed',
+    sort: 'newest' | 'fastest' | 'smallest',
+  ): LabRunCard[] {
+    const q = query.trim().toLowerCase();
+    const filtered = runs.filter((r) => {
+      if (chip === 'best' && !r.isBest) return false;
+      if (chip === 'succeeded' && !!r.error) return false;
+      if (chip === 'failed' && !r.error) return false;
+      if (!q) return true;
+      const hay = [r.modelName, r.modelId, r.deviceUsed, r.encoderUsed, r.settingsSummary, r.promptUsed, r.error]
+        .filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+    return [...filtered].sort((a, b) => {
+      if (sort === 'fastest') return (a.elapsedMs || Number.MAX_SAFE_INTEGER) - (b.elapsedMs || Number.MAX_SAFE_INTEGER);
+      if (sort === 'smallest') return (a.sizeBytes || Number.MAX_SAFE_INTEGER) - (b.sizeBytes || Number.MAX_SAFE_INTEGER);
+      return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+    });
+  }
+
+  private sliceRuns(runs: readonly LabRunCard[], page: number, pageSize: number): LabRunCard[] {
+    const size = Math.max(1, pageSize);
+    const totalPages = Math.max(1, Math.ceil(runs.length / size));
+    const safe = Math.min(Math.max(1, page), totalPages);
+    const start = (safe - 1) * size;
+    return runs.slice(start, start + size);
+  }
+
+  onVideoRunsChip(chip: string): void {
+    if (chip === 'all' || chip === 'best' || chip === 'succeeded' || chip === 'failed') {
+      this.videoRunsChip.set(chip);
+      this.videoRunsPage.set(1);
+    }
+  }
+
+  onVideoRunsSort(sort: string): void {
+    if (sort === 'newest' || sort === 'fastest' || sort === 'smallest') {
+      this.videoRunsSort.set(sort);
+      this.videoRunsPage.set(1);
+    }
+  }
+
+  resetVideoRunsFilters(): void {
+    this.videoRunsQuery.set('');
+    this.videoRunsChip.set('all');
+    this.videoRunsPage.set(1);
+  }
+
+  onImageRunsChip(chip: string): void {
+    if (chip === 'all' || chip === 'best' || chip === 'succeeded' || chip === 'failed') {
+      this.imageRunsChip.set(chip);
+      this.imageRunsPage.set(1);
+    }
+  }
+
+  onImageRunsSort(sort: string): void {
+    if (sort === 'newest' || sort === 'fastest' || sort === 'smallest') {
+      this.imageRunsSort.set(sort);
+      this.imageRunsPage.set(1);
+    }
+  }
+
+  resetImageRunsFilters(): void {
+    this.imageRunsQuery.set('');
+    this.imageRunsChip.set('all');
+    this.imageRunsPage.set(1);
+  }
   readonly minSeconds = computed(() => this.caps()?.minSeconds ?? 2);
   readonly maxSeconds = computed(() => this.caps()?.maxSeconds ?? 20);
 

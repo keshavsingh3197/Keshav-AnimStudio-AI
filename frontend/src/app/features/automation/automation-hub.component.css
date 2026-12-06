@@ -362,10 +362,19 @@
   padding: 8px 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border);
 }
 .ssb-left { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.search-clear-wrap {
+  position: relative; display: inline-flex; align-items: center;
+}
 .queue-search-input {
-  padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+  padding: 6px 26px 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border);
   background: var(--sunk-2); color: var(--text); font-size: 12.5px; min-width: 190px;
 }
+.search-clear-btn {
+  position: absolute; right: 4px; display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; padding: 0; border-radius: 5px; border: 0; background: transparent;
+  color: var(--muted); font-size: 11px; box-shadow: none; cursor: pointer;
+}
+.search-clear-btn:hover { background: var(--ov-2); color: var(--text); transform: none; box-shadow: none; }
 .queue-page-size {
   padding: 6px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border);
   background: var(--surface-2); color: var(--text); font-size: 12px;

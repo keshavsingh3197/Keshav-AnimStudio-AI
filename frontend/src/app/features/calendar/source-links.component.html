@@ -1,4 +1,5 @@
 <div class="links">
+  <app-yt-nav />
   <header class="links-head">
     <div>
       <a routerLink="/calendar" class="back small">← Calendar</a>
@@ -39,60 +40,98 @@
     </section>
   }
 
-  <div class="filters">
-    <select [ngModel]="topicFilter()" (ngModelChange)="setTopic($event)" aria-label="Topic">
-      <option value="all">All topics</option>
-      @for (t of topics(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
-      <option value="none">No topic</option>
-    </select>
-    <input type="search" [ngModel]="query()" (ngModelChange)="query.set($event)" placeholder="Search links" aria-label="Search links" />
-    <label class="check">
-      <input type="checkbox" [ngModel]="unusedOnly()" (ngModelChange)="unusedOnly.set($event)" /> not used yet
-    </label>
-  </div>
+  <app-filter-bar
+    [query]="query()"
+    placeholder="Search saved links, URLs, notes or platform…"
+    searchLabel="Search saved source links"
+    [chips]="platformChips()"
+    [activeChip]="platformFilter()"
+    [sortOptions]="sortOptions"
+    [sort]="sort()"
+    [showMarkedToggle]="true"
+    [markedOnly]="markedOnly()"
+    [markedCount]="markedCount()"
+    [shownCount]="visible().length"
+    [totalCount]="links().length"
+    itemLabel="links"
+    [hasActiveFilters]="hasActiveFilters()"
+    [activeFilterTags]="activeFilterTags()"
+    (queryChange)="setQuery($event)"
+    (chipChange)="setPlatform($event)"
+    (sortChange)="setSort($event)"
+    (markedOnlyChange)="setMarkedOnly($event)"
+    (clearFilters)="resetFilters()">
+    <div filterExtra class="links-extra-filters">
+      <select class="links-topic-select" [ngModel]="topicFilter()" (ngModelChange)="setTopic($event)" aria-label="Filter by topic">
+        <option value="all">All topics</option>
+        @for (t of topics(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+        <option value="none">No topic</option>
+      </select>
+      <label class="check small">
+        <input type="checkbox" [ngModel]="unusedOnly()" (ngModelChange)="setUnusedOnly($event)" /> not used yet
+      </label>
+    </div>
+  </app-filter-bar>
 
   @if (error()) { <p class="cal-error" role="alert">{{ error() }}</p> }
   @if (notice()) { <p class="cal-notice" role="status">{{ notice() }}</p> }
 
   @if (loading()) {
-    <p class="muted">Loading…</p>
+    <app-loading-state mode="list" [count]="5" title="Loading saved source links…" />
   } @else if (visible().length === 0) {
-    <p class="muted empty">No links here yet. Download something in Media Studio, choosing a topic, or save a link above.</p>
-  }
-
-  <ul class="list">
-    @for (l of visible(); track l.id) {
-      <li class="item" [class.used]="l.used" [style.border-left-color]="topicColor(l.topicId)">
-        <div class="item-top">
-          <span class="tag">{{ l.platformName }}</span>
-          @if (topicName(l.topicId); as name) { <span class="tag topic">{{ name }}</span> }
-          @if (l.origin === 'Download') {
-            <span class="muted small">downloaded {{ l.downloadCount }}× · {{ l.lastCapturedAt | date: 'd MMM' }}</span>
-          } @else {
-            <span class="muted small">saved {{ l.createdAt | date: 'd MMM' }}</span>
+    <app-empty-state
+      icon="🔗"
+      [title]="hasActiveFilters() ? 'No links match these filters' : 'No saved source links yet'"
+      [description]="hasActiveFilters() ? 'Try clearing search, platform, topic, or marked filters.' : 'Download something in Media Studio with a topic, or save a reference link right here.'"
+      [filtered]="hasActiveFilters()"
+      actionLabel="＋ Save a link"
+      (resetFilters)="resetFilters()"
+      (action)="openAdd()" />
+  } @else {
+    <ul class="list">
+      @for (l of pagedVisible(); track l.id) {
+        <li class="item" [class.used]="l.used" [style.border-left-color]="topicColor(l.topicId)">
+          <div class="item-top">
+            <span class="tag">{{ l.platformName }}</span>
+            @if (topicName(l.topicId); as name) { <span class="tag topic">{{ name }}</span> }
+            @if (l.origin === 'Download') {
+              <span class="muted small">downloaded {{ l.downloadCount }}× · {{ l.lastCapturedAt | date: 'd MMM' }}</span>
+            } @else {
+              <span class="muted small">saved {{ l.createdAt | date: 'd MMM' }}</span>
+            }
+            <span class="spacer"></span>
+            <app-mark-button scope="source-links" [itemId]="l.id" [showStatus]="true" />
+          </div>
+          @if (href(l.url); as u) {
+            <a class="title" [href]="u" target="_blank" rel="noopener noreferrer">{{ l.title }}</a>
+            <span class="url">{{ l.url }}</span>
           }
-        </div>
-        @if (href(l.url); as u) {
-          <a class="title" [href]="u" target="_blank" rel="noopener noreferrer">{{ l.title }}</a>
-          <span class="url">{{ l.url }}</span>
-        }
-        @if (l.note) { <p class="note">{{ l.note }}</p> }
-        <div class="item-actions">
-          <button type="button" class="small" (click)="copy(l)">Copy</button>
-          @if (canShare) { <button type="button" class="secondary small" (click)="share(l)">Share</button> }
-          @if (href(l.url); as u) { <a class="button-like small" [href]="u" target="_blank" rel="noopener noreferrer">Open</a> }
-          <label class="check small">
-            <input type="checkbox" [checked]="l.used" (change)="toggleUsed(l)" [disabled]="busyId() === l.id" /> used
-          </label>
-          <span class="spacer"></span>
-          <select class="small move" [ngModel]="l.topicId ?? ''" (ngModelChange)="moveTo(l, $event)" aria-label="Move to topic"
-                  [disabled]="busyId() === l.id">
-            <option value="">No topic</option>
-            @for (t of topics(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
-          </select>
-          <button type="button" class="danger small" (click)="remove(l)" [disabled]="busyId() === l.id" aria-label="Delete link">✕</button>
-        </div>
-      </li>
-    }
-  </ul>
+          @if (l.note) { <p class="note">{{ l.note }}</p> }
+          <div class="item-actions">
+            <button type="button" class="small" (click)="copy(l)">Copy</button>
+            @if (canShare) { <button type="button" class="secondary small" (click)="share(l)">Share</button> }
+            @if (href(l.url); as u) { <a class="button-like small" [href]="u" target="_blank" rel="noopener noreferrer">Open</a> }
+            <label class="check small">
+              <input type="checkbox" [checked]="l.used" (change)="toggleUsed(l)" [disabled]="busyId() === l.id" /> used
+            </label>
+            <span class="spacer"></span>
+            <select class="small move" [ngModel]="l.topicId ?? ''" (ngModelChange)="moveTo(l, $event)" aria-label="Move to topic"
+                    [disabled]="busyId() === l.id">
+              <option value="">No topic</option>
+              @for (t of topics(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+            </select>
+            <button type="button" class="danger small" (click)="remove(l)" [disabled]="busyId() === l.id" aria-label="Delete link">✕</button>
+          </div>
+        </li>
+      }
+    </ul>
+    <app-pagination
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [total]="visible().length"
+      [pageSizeOptions]="[12, 24, 48]"
+      itemLabel="links"
+      (pageChange)="page.set($event)"
+      (pageSizeChange)="pageSize.set($event); page.set(1)" />
+  }
 </div>

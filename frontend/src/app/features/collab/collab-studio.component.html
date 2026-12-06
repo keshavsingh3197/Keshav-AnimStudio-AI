@@ -236,18 +236,55 @@
           @for (p of projects(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
         </select>
         @if (loadingVideos()) {
-          <p class="muted">Loading videos…</p>
+          <app-loading-state mode="cards" [count]="4" [compact]="true" title="Loading project videos…" />
         } @else if (!projectVideos().length) {
-          <p class="muted">No videos in this project yet.</p>
+          <app-empty-state icon="🎞️" title="No videos in this project yet" description="Upload a video or import one from Media Studio." [compact]="true" />
         } @else {
-          <div class="co-assets">
-            @for (a of projectVideos(); track a.id) {
-              <button type="button" class="co-asset" (click)="pickAsset(a)" [disabled]="busy() || loadingSource()" [title]="a.name">
-                <img [src]="thumbnail(a)" alt="" loading="lazy" />
-                <span class="co-ellipsis">{{ a.name }}</span>
-              </button>
-            }
+          <div class="co-video-toolbar">
+            <app-filter-bar
+              [query]="videoQuery()"
+              placeholder="Search project videos…"
+              searchLabel="Search project videos"
+              [enableSlashShortcut]="false"
+              [sortOptions]="videoSortOptions"
+              [sort]="videoSort()"
+              [showMarkedToggle]="true"
+              [markedOnly]="videoMarkedOnly()"
+              [markedCount]="videoMarkedCount()"
+              [shownCount]="filteredProjectVideos().length"
+              [totalCount]="projectVideos().length"
+              itemLabel="videos"
+              [hasActiveFilters]="hasVideoFilters()"
+              (queryChange)="onVideoQueryChange($event)"
+              (sortChange)="onVideoSortChange($event)"
+              (markedOnlyChange)="onVideoMarkedOnlyChange($event)"
+              (clearFilters)="clearVideoFilters()" />
           </div>
+          @if (!filteredProjectVideos().length) {
+            <app-empty-state icon="🔍" title="No matching videos" description="Try another search term or clear filters." [filtered]="true" [compact]="true" (resetFilters)="clearVideoFilters()" />
+          } @else {
+            <div class="co-assets">
+              @for (a of pagedProjectVideos(); track a.id) {
+                <div class="co-asset-card">
+                  <button type="button" class="co-asset" (click)="pickAsset(a)" [disabled]="busy() || loadingSource()" [title]="a.name">
+                    <img [src]="thumbnail(a)" alt="" loading="lazy" />
+                    <span class="co-ellipsis">{{ a.name }}</span>
+                  </button>
+                  <div class="co-asset-mark">
+                    <app-mark-button scope="collab-videos" [itemId]="a.id" size="sm" />
+                  </div>
+                </div>
+              }
+            </div>
+            <app-pagination
+              [page]="videoPage()"
+              [pageSize]="videoPageSize"
+              [total]="filteredProjectVideos().length"
+              [showPageSize]="false"
+              [compact]="true"
+              itemLabel="videos"
+              (pageChange)="videoPage.set($event)" />
+          }
         }
       }
       @if (loadingSource()) { <p class="muted">Loading the video…</p> }

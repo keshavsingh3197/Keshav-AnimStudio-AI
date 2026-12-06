@@ -14,13 +14,30 @@ import { optimizeThumbnailImage } from '../../core/utils/image-utils';
 import { AssetThumbnailPickerComponent } from '../../shared/asset-thumbnail-picker.component';
 import { AuthService } from '../../core/services/auth.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiMarksService } from '../../core/services/ui-marks.service';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
 import { UiDialogComponent } from '../../shared/ui/dialog.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 
 export type StartingPoint = 'prompt' | 'bundle' | 'import' | 'clips' | 'scenes';
 
 @Component({
   selector: 'app-project-list',
-  imports: [DatePipe, FormsModule, RouterLink, FileDropDirective, AssetThumbnailPickerComponent, LoadingStateComponent, UiDialogComponent],
+  imports: [
+    DatePipe,
+    FormsModule,
+    RouterLink,
+    FileDropDirective,
+    AssetThumbnailPickerComponent,
+    LoadingStateComponent,
+    UiDialogComponent,
+    UiConfirmDialogComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
+  ],
   templateUrl: './project-list.component.html',
   styleUrl: './project-list.component.css'
 })
@@ -28,6 +45,7 @@ export class ProjectListComponent {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  readonly marks = inject(UiMarksService);
 
   readonly status = inject(StatusService);
   readonly projects = signal<Project[]>([]);
@@ -61,6 +79,14 @@ export class ProjectListComponent {
   readonly sortBy = signal<'updated' | 'name' | 'newest'>('updated');
   readonly currentPage = signal<number>(1);
   readonly pageSize = signal<number>(12);
+  readonly pinnedOrMarkedOnly = signal<boolean>(false);
+
+  // Rename & Bulk Delete Dialog State
+  readonly renamingProject = signal<Project | null>(null);
+  renameDraft = '';
+  readonly renameBusy = signal(false);
+  readonly confirmingBulkDelete = signal(false);
+  readonly bulkDeleteBusy = signal(false);
 
   name = '';
   presetIndex = 0;
@@ -147,21 +173,34 @@ export class ProjectListComponent {
   }
 
   get totalCount(): number {
-    return this.projects().length;
+    return this.projects().filter((p) => !p.parentProjectId).length;
   }
 
   get totalRendered(): number {
-    return this.projects().filter(p => {
+    return this.projects().filter((p) => {
+      if (p.parentProjectId) return false;
       const s = (p.status || '').toLowerCase();
       return s === 'rendered' || s === 'completed';
     }).length;
   }
 
   get totalDrafts(): number {
-    return this.projects().filter(p => {
+    return this.projects().filter((p) => {
+      if (p.parentProjectId) return false;
       const s = (p.status || '').toLowerCase();
       return s !== 'rendered' && s !== 'completed';
     }).length;
+  }
+
+  isMarkedOrPinned(p: Project): boolean {
+    if (this.isPinned(p.id) || this.marks.hasAnyMark('projects', p.id)) return true;
+    return this.getSubProjects(p.id).some(
+      (sub) => this.isPinned(sub.id) || this.marks.hasAnyMark('projects', sub.id),
+    );
+  }
+
+  get pinnedOrMarkedCount(): number {
+    return this.projects().filter((p) => !p.parentProjectId && this.isMarkedOrPinned(p)).length;
   }
 
   get hasActiveFilters(): boolean {
@@ -169,7 +208,52 @@ export class ProjectListComponent {
       this.statusFilter !== 'All' ||
       this.aspectFilter !== 'All' ||
       this.contentFilter !== 'All' ||
-      this.channelFilter !== 'All';
+      this.channelFilter !== 'All' ||
+      this.pinnedOrMarkedOnly();
+  }
+
+  channelFilterLabel(id: string): string {
+    return this.channels().find((c) => c.id === id)?.name ?? 'Channel';
+  }
+
+  onSearchChange(value: string): void {
+    this.searchTerm = value;
+    this.currentPage.set(1);
+  }
+
+  clearSearch(): void {
+    this.searchTerm = '';
+    this.currentPage.set(1);
+  }
+
+  setStatusFilter(status: string): void {
+    this.statusFilter = status;
+    this.currentPage.set(1);
+  }
+
+  setAspectFilter(aspect: string): void {
+    this.aspectFilter = aspect;
+    this.currentPage.set(1);
+  }
+
+  setContentFilter(content: string): void {
+    this.contentFilter = content;
+    this.currentPage.set(1);
+  }
+
+  setChannelFilter(channel: string): void {
+    this.channelFilter = channel;
+    this.currentPage.set(1);
+  }
+
+  setSortBy(sort: 'updated' | 'name' | 'newest'): void {
+    this.sortBy.set(sort);
+    this.currentPage.set(1);
+  }
+
+  togglePinnedOrMarkedOnly(): void {
+    this.pinnedOrMarkedOnly.update((v) => !v);
+    this.currentPage.set(1);
   }
 
   clearFilters(): void {
@@ -178,6 +262,7 @@ export class ProjectListComponent {
     this.aspectFilter = 'All';
     this.contentFilter = 'All';
     this.channelFilter = 'All';
+    this.pinnedOrMarkedOnly.set(false);
     this.currentPage.set(1);
   }
 
@@ -198,6 +283,39 @@ export class ProjectListComponent {
 
   getSubProjects(parentId: string): Project[] {
     return this.projects().filter(p => p.parentProjectId === parentId);
+  }
+
+  matchesProjectSearch(p: Project, q: string): boolean {
+    return (
+      p.name.toLowerCase().includes(q) ||
+      (p.description ? p.description.toLowerCase().includes(q) : false)
+    );
+  }
+
+  getMatchingSubProjects(parentId: string): Project[] {
+    const q = this.searchTerm.trim().toLowerCase();
+    if (!q) return [];
+    return this.getSubProjects(parentId).filter((sub) => this.matchesProjectSearch(sub, q));
+  }
+
+  hasMatchedSubProjects(parentId: string): boolean {
+    return this.getMatchingSubProjects(parentId).length > 0;
+  }
+
+  shouldShowSubProjects(parentId: string): boolean {
+    return this.isExpanded(parentId) || this.hasMatchedSubProjects(parentId);
+  }
+
+  getVisibleSubProjects(parentId: string): Project[] {
+    if (this.isExpanded(parentId)) {
+      return this.getSubProjects(parentId);
+    }
+    return this.getMatchingSubProjects(parentId);
+  }
+
+  isSubProjectMatched(sub: Project): boolean {
+    const q = this.searchTerm.trim().toLowerCase();
+    return q.length > 0 && this.matchesProjectSearch(sub, q);
   }
 
   subProjectsCount(project: Project): number {
@@ -384,18 +502,16 @@ export class ProjectListComponent {
     let list = this.projects().filter((p) => !p.parentProjectId);
 
     if (this.searchTerm.trim()) {
-      const q = this.searchTerm.toLowerCase();
+      const q = this.searchTerm.trim().toLowerCase();
       list = list.filter((p) => {
-        const selfMatch =
-          p.name.toLowerCase().includes(q) ||
-          (p.description && p.description.toLowerCase().includes(q));
-        const subMatch = this.getSubProjects(p.id).some(
-          (sub) =>
-            sub.name.toLowerCase().includes(q) ||
-            (sub.description && sub.description.toLowerCase().includes(q))
-        );
+        const selfMatch = this.matchesProjectSearch(p, q);
+        const subMatch = this.getSubProjects(p.id).some((sub) => this.matchesProjectSearch(sub, q));
         return selfMatch || subMatch;
       });
+    }
+
+    if (this.pinnedOrMarkedOnly()) {
+      list = list.filter((p) => this.isMarkedOrPinned(p));
     }
 
     if (this.statusFilter !== 'All') {
@@ -445,24 +561,14 @@ export class ProjectListComponent {
 
   get paginatedProjects(): Project[] {
     const list = this.filteredAndSortedProjects;
-    const start = (this.currentPage() - 1) * this.pageSize();
+    const pages = Math.max(1, Math.ceil(list.length / this.pageSize()));
+    const safePage = Math.min(Math.max(1, this.currentPage()), pages);
+    const start = (safePage - 1) * this.pageSize();
     return list.slice(start, start + this.pageSize());
   }
 
   get totalPages(): number {
     return Math.ceil(this.filteredAndSortedProjects.length / this.pageSize()) || 1;
-  }
-
-  /** Dynamic sliding window of up to 7 page numbers centered on the current page. */
-  get visiblePages(): number[] {
-    const total = this.totalPages;
-    const cur = this.currentPage();
-    if (total <= 7) {
-      return Array.from({ length: total }, (_, i) => i + 1);
-    }
-    const start = Math.max(1, Math.min(cur - 3, total - 6));
-    const end = Math.min(total, start + 6);
-    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }
 
   setPage(page: number): void {
@@ -471,16 +577,9 @@ export class ProjectListComponent {
     }
   }
 
-  prevPage(): void {
-    if (this.currentPage() > 1) {
-      this.currentPage.update(p => p - 1);
-    }
-  }
-
-  nextPage(): void {
-    if (this.currentPage() < this.totalPages) {
-      this.currentPage.update(p => p + 1);
-    }
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.currentPage.set(1);
   }
 
   toggleSelection(id: string, event?: Event): void {
@@ -612,25 +711,46 @@ export class ProjectListComponent {
   renameProject(p: Project, event?: Event): void {
     if (event) event.stopPropagation();
     this.closeMenus();
-    const newName = prompt('Enter new project name:', p.name);
-    if (newName && newName.trim() && newName !== p.name) {
-      this.status.run(
-        this.api.updateProject(p.id, {
-          name: newName.trim(),
-          width: p.width,
-          height: p.height,
-          fps: p.fps,
-          distributionIntent: (p.distributionIntent && p.distributionIntent !== 'Social Media') ? p.distributionIntent : 'Public',
-          acceptShareAlikeObligation: p.acceptShareAlikeObligation,
-          backgroundMusicVolume: p.backgroundMusicVolume,
-          customThumbnail: p.customThumbnail
-        }),
-        (updated) => {
-          this.projects.update(list => list.map(x => x.id === p.id ? updated : x));
-          this.status.notify(['Project renamed to "' + newName.trim() + '".']);
-        }
-      );
+    this.renamingProject.set(p);
+    this.renameDraft = p.name;
+  }
+
+  cancelRenameProject(): void {
+    if (this.renameBusy()) return;
+    this.renamingProject.set(null);
+  }
+
+  submitRenameProject(): void {
+    const p = this.renamingProject();
+    const nextName = this.renameDraft.trim();
+    if (!p || !nextName || this.renameBusy()) return;
+    if (nextName === p.name) {
+      this.renamingProject.set(null);
+      return;
     }
+
+    this.renameBusy.set(true);
+    this.status.run(
+      this.api.updateProject(p.id, {
+        name: nextName,
+        description: p.description,
+        width: p.width,
+        height: p.height,
+        fps: p.fps,
+        isPinned: p.isPinned,
+        distributionIntent: (p.distributionIntent && p.distributionIntent !== 'Social Media') ? p.distributionIntent : 'Public',
+        acceptShareAlikeObligation: p.acceptShareAlikeObligation,
+        backgroundMusicAssetId: p.backgroundMusicAssetId,
+        backgroundMusicVolume: p.backgroundMusicVolume,
+        customThumbnail: p.customThumbnail,
+        brandChannelId: p.brandChannelId ?? null,
+      }).pipe(finalize(() => this.renameBusy.set(false))),
+      (updated) => {
+        this.projects.update(list => list.map(x => x.id === p.id ? updated : x));
+        this.renamingProject.set(null);
+        this.status.notify([`Project renamed to "${nextName}".`]);
+      }
+    );
   }
 
   duplicateProject(p: Project, event?: Event): void {
@@ -684,15 +804,49 @@ export class ProjectListComponent {
 
   deleteSelected(): void {
     if (this.selectedProjectIds.size === 0) return;
-    const count = this.selectedProjectIds.size;
-    if (confirm(`Are you sure you want to delete ${count} selected project(s)?`)) {
-      const ids = [...this.selectedProjectIds];
-      ids.forEach(id => {
-        this.status.run(this.api.deleteProject(id), () => {
-          this.selectedProjectIds.delete(id);
-          this.projects.update(list => list.filter(p => p.id !== id));
+    this.confirmingBulkDelete.set(true);
+  }
+
+  cancelBulkDelete(): void {
+    if (this.bulkDeleteBusy()) return;
+    this.confirmingBulkDelete.set(false);
+  }
+
+  async confirmBulkDelete(): Promise<void> {
+    const ids = [...this.selectedProjectIds];
+    if (ids.length === 0 || this.bulkDeleteBusy()) return;
+
+    this.bulkDeleteBusy.set(true);
+    let deleted = 0;
+    try {
+      for (const id of ids) {
+        const target = this.projects().find((p) => p.id === id);
+        await firstValueFrom(this.api.deleteProject(id));
+        deleted++;
+        this.selectedProjectIds.delete(id);
+        this.projects.update((list) => {
+          let updated = list.filter((p) => p.id !== id);
+          if (target?.parentProjectId) {
+            updated = updated.map((p) =>
+              p.id === target.parentProjectId
+                ? { ...p, subProjectCount: Math.max(0, (p.subProjectCount ?? 1) - 1) }
+                : p,
+            );
+          }
+          return updated;
         });
-      });
+      }
+      this.confirmingBulkDelete.set(false);
+    } catch (err) {
+      this.status.showError(
+        `Deleted ${deleted} of ${ids.length} project(s): ${(err as { message?: string })?.message ?? 'request failed'}`,
+      );
+    } finally {
+      this.bulkDeleteBusy.set(false);
+    }
+
+    if (deleted > 0) {
+      this.status.notify([`Deleted ${deleted} project${deleted === 1 ? '' : 's'}.`]);
     }
   }
 

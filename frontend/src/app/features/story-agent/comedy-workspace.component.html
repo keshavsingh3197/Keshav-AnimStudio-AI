@@ -1,4 +1,6 @@
 <section class="cw studio-wide-page">
+  <app-story-hub-nav />
+
   <header class="card cw-hero">
     <div class="cw-top-links">
       <a routerLink="/story-agent" class="cw-pill">← Stories</a>
@@ -421,14 +423,42 @@
       </div>
 
       @if (includeMidMemes() && memeLibrary().length > 0) {
-        <div class="chips-wrap">
-          @for (meme of memeLibrary().slice(0, 24); track meme.id) {
-            <button type="button" class="secondary small chip-btn"
-                    [class.active]="selectedMemeNames().includes(meme.name)"
-                    [title]="(meme.description || meme.name) + (meme.scopes?.length ? ' · Scope: ' + meme.scopes.join(', ') : '')"
-                    (click)="toggleMemeName(meme.name)">
-              {{ selectedMemeNames().includes(meme.name) ? '✓' : '+' }} {{ meme.name }}
-            </button>
+        <div class="cw-picker-box">
+          <div class="cw-picker-bar">
+            <input
+              type="search"
+              class="cw-picker-search"
+              [ngModel]="memeQuery()"
+              (ngModelChange)="onMemeQueryChange($event)"
+              placeholder="Search {{ memeLibrary().length }} memes &amp; reactions…"
+              aria-label="Search reaction memes" />
+            @if (memeQuery().trim()) {
+              <button type="button" class="secondary small" (click)="onMemeQueryChange('')">Clear</button>
+            }
+            <span class="muted">{{ selectedMemeNames().length }} selected · {{ filteredMemes().length }} of {{ memeLibrary().length }} memes</span>
+          </div>
+          @if (filteredMemes().length === 0) {
+            <p class="muted">No memes match “{{ memeQuery() }}”.</p>
+          } @else {
+            <div class="chips-wrap">
+              @for (meme of pagedMemes(); track meme.id) {
+                <button type="button" class="secondary small chip-btn"
+                        [class.active]="selectedMemeNames().includes(meme.name)"
+                        [title]="(meme.description || meme.name) + (meme.scopes?.length ? ' · Scope: ' + meme.scopes.join(', ') : '')"
+                        (click)="toggleMemeName(meme.name)">
+                  {{ selectedMemeNames().includes(meme.name) ? '✓' : '+' }} {{ meme.name }}
+                </button>
+              }
+            </div>
+            <app-pagination
+              [page]="memePage()"
+              [pageSize]="memePageSize()"
+              [total]="filteredMemes().length"
+              [pageSizeOptions]="memePageSizeOptions"
+              [compact]="true"
+              itemLabel="memes"
+              (pageChange)="memePage.set($event)"
+              (pageSizeChange)="onMemePageSizeChange($event)" />
           }
         </div>
       }
@@ -516,23 +546,51 @@
 
         @if (showStoragePicker()) {
           @if (loadingStorage()) {
-            <p class="muted"><span class="btn-spin" aria-hidden="true"></span> Loading Studio Storage catalog…</p>
+            <app-loading-state mode="inline" [compact]="true" title="Loading Studio Storage catalog…" />
           } @else if (storageCatalog(); as cat) {
             @if (cat.images.length === 0) {
               <p class="muted">No images found in Studio Storage yet. Upload one or click Generate AI Background above.</p>
             } @else {
-              <div class="storage-grid">
-                @for (img of cat.images; track img.id) {
-                  <div class="storage-item" [class.selected]="backgroundTemplateAssetId() === img.id || selectedStorageAssetIds().includes(img.id)">
-                    <img [src]="assetThumbUrl(img.id)" [alt]="img.name" loading="lazy" />
-                    <small class="clamp-1" [title]="img.name">{{ img.name }}</small>
-                    <div class="storage-item-btns">
-                      <button type="button" class="secondary small" (click)="selectStorageBackground(img.id)">Use BG</button>
-                      <button type="button" class="secondary small" (click)="toggleAttachedStoryAsset(img.id)">
-                        {{ selectedStorageAssetIds().includes(img.id) ? '✓ Pic' : '+ Pic' }}
-                      </button>
-                    </div>
+              <div class="cw-picker-box">
+                <div class="cw-picker-bar">
+                  <input
+                    type="search"
+                    class="cw-picker-search"
+                    [ngModel]="storageQuery()"
+                    (ngModelChange)="onStorageQueryChange($event)"
+                    placeholder="Search {{ cat.images.length }} storage images…"
+                    aria-label="Search storage images" />
+                  @if (storageQuery().trim()) {
+                    <button type="button" class="secondary small" (click)="onStorageQueryChange('')">Clear</button>
+                  }
+                  <span class="muted">{{ filteredStorageImages().length }} of {{ cat.images.length }} images</span>
+                </div>
+                @if (filteredStorageImages().length === 0) {
+                  <p class="muted">No storage images match “{{ storageQuery() }}”.</p>
+                } @else {
+                  <div class="storage-grid">
+                    @for (img of pagedStorageImages(); track img.id) {
+                      <div class="storage-item" [class.selected]="backgroundTemplateAssetId() === img.id || selectedStorageAssetIds().includes(img.id)">
+                        <img [src]="assetThumbUrl(img.id)" [alt]="img.name" loading="lazy" />
+                        <small class="clamp-1" [title]="img.name">{{ img.name }}</small>
+                        <div class="storage-item-btns">
+                          <button type="button" class="secondary small" (click)="selectStorageBackground(img.id)">Use BG</button>
+                          <button type="button" class="secondary small" (click)="toggleAttachedStoryAsset(img.id)">
+                            {{ selectedStorageAssetIds().includes(img.id) ? '✓ Pic' : '+ Pic' }}
+                          </button>
+                        </div>
+                      </div>
+                    }
                   </div>
+                  <app-pagination
+                    [page]="storagePage()"
+                    [pageSize]="storagePageSize()"
+                    [total]="filteredStorageImages().length"
+                    [pageSizeOptions]="storagePageSizeOptions"
+                    [compact]="true"
+                    itemLabel="images"
+                    (pageChange)="storagePage.set($event)"
+                    (pageSizeChange)="onStoragePageSizeChange($event)" />
                 }
               </div>
             }

@@ -37,6 +37,7 @@ import { MyVoice } from '../../core/models/api.models';
 import { GoogleDriveStatus } from '../../core/models/youtube.models';
 import { StatusService } from '../../core/services/status.service';
 import { ApiService } from '../../core/services/api.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { Song, SongsService } from '../../core/services/songs.service';
 import { StoryRun } from '../../core/models/story-agent.models';
 import { StoryAgentService } from '../../core/services/story-agent.service';
@@ -44,6 +45,10 @@ import { YouTubePublishService } from '../../core/services/youtube-publish.servi
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { EnginePickerComponent } from '../../shared/engine-picker.component';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { StoryScriptEditorComponent } from '../story-agent/story-script-editor.component';
 import {
   formatSceneBatchPrompt,
@@ -86,10 +91,29 @@ import {
   reviewTarget, toLocalDateTimeInput, youtubeCommunityUrl, youtubeTagsLength,
 } from './automation-hub.helpers';
 
+type QueueSort = 'newest' | 'scheduled' | 'status' | 'title';
+type RuleStatusFilter = 'all' | 'enabled' | 'paused';
+type AutomationConfirm =
+  | { kind: 'remove-panchang'; post: AutomationPost; title: string; message: string; confirmLabel: string; tone: 'warn' | 'danger' }
+  | { kind: 'delete-yt'; post: AutomationPost; form: AutomationYouTubeRemoval; title: string; message: string; confirmLabel: string; tone: 'warn' | 'danger' }
+  | { kind: 'remove-published-post'; post: AutomationPost; title: string; message: string; confirmLabel: string; tone: 'warn' | 'danger' };
+
 @Component({
   selector: 'app-automation-hub',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, LoadingStateComponent, FileDropDirective, StoryScriptEditorComponent, EnginePickerComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    LoadingStateComponent,
+    FileDropDirective,
+    StoryScriptEditorComponent,
+    EnginePickerComponent,
+    UiConfirmDialogComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
+    UiPaginationComponent,
+  ],
   host: { '(document:keydown.escape)': 'onEscape()' },
   templateUrl: './automation-hub.component.html',
   styleUrl: './automation-hub.component.css',
@@ -103,6 +127,7 @@ export class AutomationHubComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly status = inject(StatusService);
+  private readonly marks = inject(UiMarksService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly drives = signal<GoogleDriveStatus[]>([]);
@@ -194,15 +219,33 @@ export class AutomationHubComponent implements OnInit {
   >(null);
   readonly storageSelectedIds = signal<string[]>([]);
 
-  // UI Scalability (collapse by default + search + pagination)
+  // UI Scalability (collapse by default + search + pagination + confirm dialog)
   readonly showVerificationDetails = signal(false);
   readonly showSignalsCards = signal(false);
   readonly showWeeklyBufferDetails = signal<boolean | null>(null);
   readonly allDatesPosts = signal<AutomationPost[] | null>(null);
   readonly expandedQueueCardIds = signal<Record<string, boolean>>({});
   readonly queueSearchQuery = signal('');
+  readonly queueChannelFilter = signal<string>('all');
+  readonly queueSort = signal<QueueSort>('newest');
+  readonly queueMarkedOnly = signal(false);
   readonly queuePageSize = signal(8);
   readonly queuePage = signal(0);
+
+  // Reusable Clip Templates search, bookmarks & pagination
+  readonly templateSearchQuery = signal('');
+  readonly templateMarkedOnly = signal(false);
+  readonly templatePage = signal(1);
+  readonly templatePageSize = signal(9);
+
+  // Channel Routing Pipelines search, status, channel & pagination
+  readonly ruleSearchQuery = signal('');
+  readonly ruleStatusFilter = signal<RuleStatusFilter>('all');
+  readonly ruleChannelFilter = signal<string>('all');
+  readonly rulePage = signal(1);
+  readonly rulePageSize = signal(8);
+
+  readonly pendingConfirm = signal<AutomationConfirm | null>(null);
 
   // Daily Rashifal & 2D Fixed Thumbnail Template + Peak Publish Advice
   readonly rashifalReport = signal<DailyRashifalReport | null>(null);
@@ -370,15 +413,51 @@ export class AutomationHubComponent implements OnInit {
     { file: 'break_whoosh.wav', label: 'Modern Whoosh (Tech / Promo)' },
     { file: '', label: 'None' },
   ];
+  readonly templateMarkedCount = computed(() =>
+    this.videoTemplates().filter((tpl) => this.marks.hasAnyMark('clip-templates', tpl.id)).length
+  );
+
   readonly filteredVideoTemplates = computed(() => {
     const src = this.templateFilterSource();
     const fmt = this.templateFilterFormat();
+    const q = this.templateSearchQuery().trim().toLowerCase();
+    const onlyMarked = this.templateMarkedOnly();
     return this.videoTemplates().filter((tpl) => {
       if (fmt !== 'All' && tpl.format !== fmt) return false;
       if (src !== 'All' && tpl.sourceTypes.length > 0 && !tpl.sourceTypes.includes(src)) return false;
+      if (onlyMarked && !this.marks.hasAnyMark('clip-templates', tpl.id)) return false;
+      if (q) {
+        const hay = [
+          tpl.name,
+          tpl.description ?? '',
+          tpl.preferredVoiceId ?? '',
+          tpl.openingSfxFile ?? '',
+          ...tpl.sourceTypes,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
   });
+
+  readonly pagedVideoTemplates = computed(() => {
+    const all = this.filteredVideoTemplates();
+    const size = Math.max(1, this.templatePageSize());
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, this.templatePage()), totalPages);
+    const start = (page - 1) * size;
+    return all.slice(start, start + size);
+  });
+
+  readonly hasTemplateFilters = computed(
+    () =>
+      this.templateFilterSource() !== 'All' ||
+      this.templateFilterFormat() !== 'All' ||
+      this.templateMarkedOnly() ||
+      this.templateSearchQuery().trim().length > 0
+  );
 
   readonly postsForSelectedDate = computed(() => {
     const ov = this.overview();
@@ -389,6 +468,41 @@ export class AutomationHubComponent implements OnInit {
     }
     return ov.posts.filter((p) => p.dateKey === target);
   });
+
+  readonly queueChannelOptions = computed<readonly { id: string; label: string }[]>(() => {
+    const map = new Map<string, string>();
+    for (const ch of this.overview()?.connectedChannels ?? []) {
+      map.set(ch.channelId, ch.channelTitle || ch.channelHandle || ch.channelId);
+    }
+    let hasUnassigned = false;
+    for (const p of this.postsForSelectedDate()) {
+      if (p.targetChannelId) {
+        if (!map.has(p.targetChannelId)) {
+          map.set(p.targetChannelId, p.targetChannelTitle || p.targetChannelHandle || p.targetChannelId);
+        }
+      } else {
+        hasUnassigned = true;
+      }
+    }
+    const items = Array.from(map.entries())
+      .map(([id, label]) => ({ id, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    if (hasUnassigned) items.push({ id: '__unassigned__', label: 'Unassigned channel' });
+    return items;
+  });
+
+  readonly queueMarkedCount = computed(() =>
+    this.postsForSelectedDate().filter((p) => this.marks.hasAnyMark('automation-queue', p.id)).length
+  );
+
+  readonly hasQueueFilters = computed(
+    () =>
+      this.statusFilter() !== 'all' ||
+      this.queueChannelFilter() !== 'all' ||
+      this.queueMarkedOnly() ||
+      !!this.highlightedSource() ||
+      this.queueSearchQuery().trim().length > 0
+  );
 
   readonly filteredPosts = computed(() => {
     const base = this.postsForSelectedDate();
@@ -402,13 +516,121 @@ export class AutomationHubComponent implements OnInit {
     else if (f === 'published') byStatus = afterSrc.filter((p) => p.status === 'Published');
     else if (f === 'failed') byStatus = afterSrc.filter((p) => p.status === 'Failed' || p.status === 'Skipped');
 
+    const ch = this.queueChannelFilter();
+    let byChannel = byStatus;
+    if (ch === '__unassigned__') byChannel = byStatus.filter((p) => !p.targetChannelId);
+    else if (ch !== 'all') byChannel = byStatus.filter((p) => p.targetChannelId === ch);
+
+    const byMarked = this.queueMarkedOnly()
+      ? byChannel.filter((p) => this.marks.hasAnyMark('automation-queue', p.id))
+      : byChannel;
+
     const q = this.queueSearchQuery().trim().toLowerCase();
-    if (!q) return byStatus;
-    return byStatus.filter((p) =>
-      `${p.title} ${p.sourceTitle ?? ''} ${p.targetChannelTitle ?? ''} ${p.targetChannelHandle ?? ''} ${p.sourceType}`
-        .toLowerCase()
-        .includes(q));
+    const searched = !q
+      ? [...byMarked]
+      : byMarked.filter((p) =>
+          `${p.title} ${p.sourceTitle ?? ''} ${p.targetChannelTitle ?? ''} ${p.targetChannelHandle ?? ''} ${p.sourceType}`
+            .toLowerCase()
+            .includes(q));
+
+    const sortBy = this.queueSort();
+    const statusOrder: Record<string, number> = {
+      GeneratingVideo: 0,
+      Publishing: 1,
+      VideoReadyForReview: 2,
+      Approved: 3,
+      PreparedPreview: 4,
+      Failed: 5,
+      Skipped: 6,
+      Published: 7,
+    };
+    return searched.sort((a, b) => {
+      if (sortBy === 'scheduled') {
+        const at = a.scheduledAtUtc ? Date.parse(a.scheduledAtUtc) : Number.MAX_SAFE_INTEGER;
+        const bt = b.scheduledAtUtc ? Date.parse(b.scheduledAtUtc) : Number.MAX_SAFE_INTEGER;
+        return at - bt || a.title.localeCompare(b.title);
+      }
+      if (sortBy === 'status') {
+        return (statusOrder[a.status] ?? 99) - (statusOrder[b.status] ?? 99) || a.title.localeCompare(b.title);
+      }
+      if (sortBy === 'title') {
+        return a.title.localeCompare(b.title);
+      }
+      return Date.parse(b.updatedAtUtc || b.createdAtUtc) - Date.parse(a.updatedAtUtc || a.createdAtUtc);
+    });
   });
+
+  readonly ruleChannelOptions = computed<readonly { id: string; label: string }[]>(() => {
+    const map = new Map<string, string>();
+    let hasUnassigned = false;
+    for (const r of this.overview()?.rules ?? []) {
+      if (r.targetChannelId) {
+        map.set(r.targetChannelId, r.targetChannelTitle || r.targetChannelHandle || r.targetChannelId);
+      } else {
+        hasUnassigned = true;
+      }
+    }
+    const items = Array.from(map.entries())
+      .map(([id, label]) => ({ id, label }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    if (hasUnassigned) items.push({ id: '__unassigned__', label: 'Unassigned channel' });
+    return items;
+  });
+
+  readonly ruleStatusCounts = computed(() => {
+    const all = this.overview()?.rules ?? [];
+    let enabled = 0;
+    let paused = 0;
+    for (const r of all) {
+      if (r.enabled) enabled++;
+      else paused++;
+    }
+    return { all: all.length, enabled, paused };
+  });
+
+  readonly filteredRules = computed(() => {
+    const all = this.overview()?.rules ?? [];
+    const st = this.ruleStatusFilter();
+    const ch = this.ruleChannelFilter();
+    const q = this.ruleSearchQuery().trim().toLowerCase();
+    return all.filter((r) => {
+      if (st === 'enabled' && !r.enabled) return false;
+      if (st === 'paused' && r.enabled) return false;
+      if (ch === '__unassigned__' && r.targetChannelId) return false;
+      if (ch !== 'all' && ch !== '__unassigned__' && r.targetChannelId !== ch) return false;
+      if (q) {
+        const hay = [
+          r.name,
+          r.description ?? '',
+          r.sourceType,
+          r.targetChannelTitle ?? '',
+          r.targetChannelHandle ?? '',
+          r.topicName ?? '',
+          r.mode,
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  });
+
+  readonly pagedRules = computed(() => {
+    const all = this.filteredRules();
+    const size = Math.max(1, this.rulePageSize());
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, this.rulePage()), totalPages);
+    const start = (page - 1) * size;
+    return all.slice(start, start + size);
+  });
+
+  readonly hasRuleFilters = computed(
+    () =>
+      this.ruleStatusFilter() !== 'all' ||
+      this.ruleChannelFilter() !== 'all' ||
+      this.ruleSearchQuery().trim().length > 0
+  );
 
   readonly totalQueuePages = computed(() =>
     Math.max(1, Math.ceil(this.filteredPosts().length / Math.max(1, this.queuePageSize())))
@@ -559,7 +781,8 @@ export class AutomationHubComponent implements OnInit {
 
   /** Escape closes the top-most pop-up only. */
   onEscape(): void {
-    if (this.storagePickerTarget()) this.storagePickerTarget.set(null);
+    if (this.pendingConfirm()) this.pendingConfirm.set(null);
+    else if (this.storagePickerTarget()) this.storagePickerTarget.set(null);
     else if (this.previewingPost()) this.previewingPost.set(null);
     else if (this.pickingPost()) this.pickingPost.set(null);
     else if (this.editingPost()) this.editingPost.set(null);
@@ -2275,8 +2498,18 @@ export class AutomationHubComponent implements OnInit {
     });
   }
 
-  async removeFromPanchangHub(post: AutomationPost): Promise<void> {
-    if (!window.confirm(`Take "${post.title}" off the Panchang Videos Hub? It stays on YouTube.`)) return;
+  removeFromPanchangHub(post: AutomationPost): void {
+    this.pendingConfirm.set({
+      kind: 'remove-panchang',
+      post,
+      title: 'Unlist from Panchang Videos Hub?',
+      message: `Take "${post.title}" off the Panchang Videos Hub? The video will remain published on YouTube.`,
+      confirmLabel: 'Unlist from Panchang',
+      tone: 'warn',
+    });
+  }
+
+  private async executeRemoveFromPanchangHub(post: AutomationPost): Promise<void> {
     await this.runAction(`unsync:${post.id}`, async () => {
       try {
         await firstValueFrom(this.api.removeFromPanchang(post.id));
@@ -2361,12 +2594,22 @@ export class AutomationHubComponent implements OnInit {
     const form = this.removalForm();
     if (!post || !form) return;
     if (form.deleteOnYouTube) {
-      const ok = window.confirm(
-        `Permanently delete ${post.publishedVideoUrl ?? 'this video'} from YouTube?\n\nViews, likes and comments on it are lost. This cannot be undone.`
-      );
-      if (!ok) return;
+      this.pendingConfirm.set({
+        kind: 'delete-yt',
+        post,
+        form: { ...form },
+        title: 'Permanently delete video from YouTube?',
+        message: `Permanently delete ${post.publishedVideoUrl ?? 'this video'} from YouTube? Views, likes and comments on it will be lost. This cannot be undone.`,
+        confirmLabel: 'Delete from YouTube',
+        tone: 'danger',
+      });
+      return;
     }
 
+    await this.executeYouTubeRemoval(post, form);
+  }
+
+  private async executeYouTubeRemoval(post: AutomationPost, form: AutomationYouTubeRemoval): Promise<void> {
     await this.runAction('yt-removal', async () => {
       const updated = await firstValueFrom(this.api.removeFromYouTube(post.id, form));
       this.closeYouTubeRemoval();
@@ -2383,17 +2626,39 @@ export class AutomationHubComponent implements OnInit {
   async removePost(post: AutomationPost): Promise<void> {
     if (post.status === 'Published') {
       const refUrl = post.publishedVideoUrl ? ` (${post.publishedVideoUrl})` : '';
-      const confirmed = window.confirm(
-        `Remove this Auto Post card${refUrl} from AnimStudio?\n\nThis only removes the card here; the video stays on YouTube. To delete the video on YouTube or publish it to another channel, use "Remove / Move" instead.`
-      );
-      if (!confirmed) return;
+      this.pendingConfirm.set({
+        kind: 'remove-published-post',
+        post,
+        title: 'Remove Auto Post card?',
+        message: `Remove this Auto Post card${refUrl} from AnimStudio? This only removes the card here; the video stays on YouTube. To delete the video on YouTube or move channels, use "Remove / Move" instead.`,
+        confirmLabel: 'Remove card',
+        tone: 'warn',
+      });
+      return;
     }
 
+    await this.executeRemovePost(post);
+  }
+
+  private async executeRemovePost(post: AutomationPost): Promise<void> {
     await this.runAction('delete-post', async () => {
       await firstValueFrom(this.api.deletePost(post.id));
       this.status.showNotice('Prepared post removed.');
       await this.loadOverview(true);
     });
+  }
+
+  async acceptPendingConfirm(): Promise<void> {
+    const dlg = this.pendingConfirm();
+    this.pendingConfirm.set(null);
+    if (!dlg) return;
+    if (dlg.kind === 'remove-panchang') {
+      await this.executeRemoveFromPanchangHub(dlg.post);
+    } else if (dlg.kind === 'delete-yt') {
+      await this.executeYouTubeRemoval(dlg.post, dlg.form);
+    } else {
+      await this.executeRemovePost(dlg.post);
+    }
   }
 
   openNewRuleModal(): void {
@@ -2829,6 +3094,85 @@ export class AutomationHubComponent implements OnInit {
   setQueueSearchQuery(q: string): void {
     this.queueSearchQuery.set(q);
     this.queuePage.set(0);
+  }
+
+  setQueueChannelFilter(channelId: string): void {
+    this.queueChannelFilter.set(channelId);
+    this.queuePage.set(0);
+  }
+
+  setQueueSort(sort: QueueSort): void {
+    this.queueSort.set(sort);
+    this.queuePage.set(0);
+  }
+
+  setStatusFilter(status: QueueStatusFilter): void {
+    this.statusFilter.set(status);
+    this.queuePage.set(0);
+  }
+
+  toggleQueueMarkedOnly(): void {
+    this.queueMarkedOnly.update((v) => !v);
+    this.queuePage.set(0);
+  }
+
+  resetQueueFilters(): void {
+    this.statusFilter.set('all');
+    this.queueChannelFilter.set('all');
+    this.queueSearchQuery.set('');
+    this.queueMarkedOnly.set(false);
+    this.highlightedSource.set(null);
+    this.queuePage.set(0);
+  }
+
+  setTemplateFilterSource(src: AutomationSourceType | 'All'): void {
+    this.templateFilterSource.set(src);
+    this.templatePage.set(1);
+  }
+
+  setTemplateFilterFormat(fmt: AutomationVideoFormat | 'All'): void {
+    this.templateFilterFormat.set(fmt);
+    this.templatePage.set(1);
+  }
+
+  setTemplateSearchQuery(q: string): void {
+    this.templateSearchQuery.set(q);
+    this.templatePage.set(1);
+  }
+
+  toggleTemplateMarkedOnly(): void {
+    this.templateMarkedOnly.update((v) => !v);
+    this.templatePage.set(1);
+  }
+
+  resetTemplateFilters(): void {
+    this.templateFilterSource.set('All');
+    this.templateFilterFormat.set('All');
+    this.templateSearchQuery.set('');
+    this.templateMarkedOnly.set(false);
+    this.templatePage.set(1);
+  }
+
+  setRuleSearchQuery(q: string): void {
+    this.ruleSearchQuery.set(q);
+    this.rulePage.set(1);
+  }
+
+  setRuleStatusFilter(status: RuleStatusFilter): void {
+    this.ruleStatusFilter.set(status);
+    this.rulePage.set(1);
+  }
+
+  setRuleChannelFilter(channelId: string): void {
+    this.ruleChannelFilter.set(channelId);
+    this.rulePage.set(1);
+  }
+
+  resetRuleFilters(): void {
+    this.ruleSearchQuery.set('');
+    this.ruleStatusFilter.set('all');
+    this.ruleChannelFilter.set('all');
+    this.rulePage.set(1);
   }
 
   setQueuePageSize(size: number): void {

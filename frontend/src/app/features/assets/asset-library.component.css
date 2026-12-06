@@ -957,3 +957,257 @@ button.upload-btn:disabled {
 
 /* Actions the asset library adds under the inspector's player. */
 .inspector-extra-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── Sort Direction, Marked Filter, Active Chips & Bulk Bar ─────── */
+.toolbar-right {
+  flex-wrap: wrap;
+}
+
+.sort-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.sort-dir-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--border, #21293a);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sort-dir-btn:hover {
+  border-color: var(--brand, #6c8cff);
+  color: var(--text);
+}
+
+.al-marked-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.34rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid var(--border, #21293a);
+  background: var(--surface);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.al-marked-toggle:hover {
+  border-color: var(--border-bright);
+  color: var(--text);
+}
+
+.al-marked-toggle.active {
+  background: var(--warn-dim);
+  border-color: color-mix(in srgb, var(--warn) 52%, transparent);
+  color: var(--warn);
+}
+
+.al-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  padding: 0.04rem 0.32rem;
+  border-radius: 999px;
+  background: var(--ov-2);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.al-subbar {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.85rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border-subtle, #141926);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.al-subbar-left {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.al-select-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  color: var(--text-dim);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.al-select-page input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--brand);
+}
+
+.al-result-count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.al-active-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.al-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brand-subtle);
+  border: 1px solid color-mix(in srgb, var(--brand) 36%, transparent);
+  color: var(--brand-bright);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.al-filter-chip.is-warn {
+  background: var(--warn-dim);
+  border-color: color-mix(in srgb, var(--warn) 44%, transparent);
+  color: var(--warn);
+}
+
+.al-chip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.65rem;
+  cursor: pointer;
+}
+
+.al-chip-x:hover {
+  background: var(--ov-2);
+}
+
+.al-clear-all {
+  padding: 0.16rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.al-clear-all:hover {
+  background: var(--ov-2);
+  color: var(--text);
+}
+
+.al-bulk-bar {
+  position: sticky;
+  top: 0.5rem;
+  z-index: var(--z-sticky, 200);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-bottom: 1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--brand) 55%, var(--border));
+  background: color-mix(in srgb, var(--brand) 14%, var(--surface-2));
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(8px);
+}
+
+.al-bulk-info,
+.al-bulk-actions,
+.al-bulk-move {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.al-bulk-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 6px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.al-bulk-select {
+  width: auto;
+  min-width: 8.5rem;
+  padding: 0.28rem 0.55rem;
+  font-size: 0.78rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.asset-select-check {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 8;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--brand);
+  cursor: pointer;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7));
+}
+
+.asset-card .card-drag-handle {
+  left: 30px;
+}
+
+.asset-card .res-tag {
+  top: 32px;
+}
+
+.asset-card.is-selected {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 45%, transparent);
+}
+
+.data-table tr.is-selected {
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+}

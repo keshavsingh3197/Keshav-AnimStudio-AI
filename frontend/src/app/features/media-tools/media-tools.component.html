@@ -463,18 +463,37 @@
 
     @if (recentDownloads().length > 1) {
       <div class="recent">
-        <h4>Recent downloads (this session)</h4>
-        <ul>
-          @for (r of recentDownloads(); track r.result.ticket) {
-            <li>
-              <span class="platform-pill">{{ r.platformName }}</span>
-              <span class="recent-title" [title]="r.title">{{ r.title }}</span>
-              <span class="muted small">{{ formatBytes(r.result.fileSizeBytes) }}</span>
-              @if (r.projectName) { <span class="muted small">→ {{ r.projectName }}</span> }
-              <a [href]="r.result.streamUrl" [download]="r.result.fileName">⬇</a>
-            </li>
-          }
-        </ul>
+        <div class="recent-head">
+          <h4>Recent downloads (this session · {{ recentDownloads().length }})</h4>
+          <div class="recent-tools">
+            <input
+              type="search"
+              class="recent-search"
+              [ngModel]="recentQuery()"
+              (ngModelChange)="recentQuery.set($event)"
+              placeholder="Search recent downloads…"
+              aria-label="Search recent downloads" />
+            @if (recentQuery().trim()) {
+              <button type="button" class="secondary small" (click)="recentQuery.set('')">Clear search</button>
+            }
+            <button type="button" class="secondary small" (click)="clearRecentDownloads()">Clear list</button>
+          </div>
+        </div>
+        @if (filteredRecentDownloads().length === 0) {
+          <p class="muted small">No recent downloads match “{{ recentQuery() }}”.</p>
+        } @else {
+          <ul>
+            @for (r of filteredRecentDownloads(); track r.result.ticket) {
+              <li>
+                <span class="platform-pill">{{ r.platformName }}</span>
+                <span class="recent-title" [title]="r.title">{{ r.title }}</span>
+                <span class="muted small">{{ formatBytes(r.result.fileSizeBytes) }}</span>
+                @if (r.projectName) { <span class="muted small">→ {{ r.projectName }}</span> }
+                <a [href]="r.result.streamUrl" [download]="r.result.fileName">⬇</a>
+              </li>
+            }
+          </ul>
+        }
       </div>
     }
   </div>
@@ -852,56 +871,99 @@
             </div>
           </div>
 
-          @if (isPlaying()) {
+          @if (isPlaying() && activeChunk(); as playing) {
             <div class="now-playing-bar">
-              🎵 Now playing: <strong>Clip {{ activeChunkIndex() + 1 }}</strong>
-              ({{ result.chunks[activeChunkIndex()].startFormatted }} → {{ result.chunks[activeChunkIndex()].endFormatted }})
+              🎵 Now playing: <strong>Part {{ playing.index }}</strong>
+              ({{ playing.startFormatted }} → {{ playing.endFormatted }})
             </div>
           }
         </div>
 
-        <!-- Chunks Grid with Preview Players -->
-        <div class="chunk-grid">
-          @for (chunk of result.chunks; track chunk.index) {
-            <div class="chunk-card" [class.active-chunk]="activeChunkIndex() === chunk.index">
-              <div class="chunk-card-head">
-                <span class="chunk-idx">
-                  Part {{ chunk.index }}
-                  @if (activeChunkIndex() === chunk.index && isPlaying()) {
-                    <span class="playing-indicator">▶ Playing</span>
-                  }
-                </span>
-                <span class="chunk-dur">{{ chunk.startFormatted }} &rarr; {{ chunk.endFormatted }} ({{ chunk.durationSeconds | number:'1.1-1' }}s)</span>
-              </div>
-
-              <video #chunkPlayer
-                     [src]="chunk.streamUrl"
-                     controls
-                     class="chunk-video-player"
-                     preload="metadata"
-                     (play)="onChunkPlay(chunk.index)"
-                     (pause)="onChunkPause(chunk.index)"
-                     (ended)="onChunkEnded(chunk.index)">
-              </video>
-
-              <div class="chunk-footer">
-                <div class="chunk-size-badge">
-                  <span class="size-icon">💾</span>
-                  <strong>{{ chunk.fileSizeBytes / (1024 * 1024) | number:'1.2-2' }} MB</strong>
-                </div>
-                <div class="chunk-actions">
-                  <button type="button" class="pill-option" (click)="playFromChunk(chunk.index)">
-                    ▶ Play
-                  </button>
-                  <a [href]="chunk.streamUrl" [download]="chunk.fileName"
-                     class="pill-option active" style="text-decoration: none; font-size: 0.75rem; padding: 0.25rem 0.6rem;">
-                    ⬇️ Save
-                  </a>
-                </div>
-              </div>
-            </div>
-          }
+        <!-- Chunk keeper marks & page toolbar -->
+        <div class="chunk-toolbar">
+          <div class="chunk-toolbar-left">
+            <button
+              type="button"
+              class="pill-option"
+              [class.active]="chunkMarkedOnly()"
+              [attr.aria-pressed]="chunkMarkedOnly()"
+              (click)="toggleChunkMarkedOnly()">
+              {{ chunkMarkedOnly() ? '★' : '☆' }} Marked keepers ({{ markedChunksCount() }})
+            </button>
+            @if (pagedChunks().length > 0) {
+              <button type="button" class="pill-option" (click)="toggleMarkAllOnChunkPage()">
+                {{ allChunksOnPageMarked() ? '✕ Unstar all on page' : '★ Star all on page' }}
+              </button>
+            }
+          </div>
+          <span class="muted small">Showing {{ pagedChunks().length }} on page · {{ filteredChunks().length }} of {{ result.chunks.length }} chunks</span>
         </div>
+
+        <!-- Chunks Grid with Preview Players (paginated so long splits never mount 100+ video tags) -->
+        @if (filteredChunks().length === 0) {
+          <app-empty-state
+            icon="★"
+            title="No marked keeper chunks yet"
+            description="Star or mark chunks you want to keep, or switch back to view all chunks."
+            [filtered]="true"
+            [compact]="true"
+            (resetFilters)="chunkMarkedOnly.set(false)" />
+        } @else {
+          <div class="chunk-grid">
+            @for (chunk of pagedChunks(); track chunk.index) {
+              <div class="chunk-card" [class.active-chunk]="activeChunkIndex() === chunk.index">
+                <div class="chunk-card-head">
+                  <span class="chunk-idx">
+                    Part {{ chunk.index }}
+                    @if (activeChunkIndex() === chunk.index && isPlaying()) {
+                      <span class="playing-indicator">▶ Playing</span>
+                    }
+                  </span>
+                  <div class="chunk-head-right">
+                    <span class="chunk-dur">{{ chunk.startFormatted }} &rarr; {{ chunk.endFormatted }} ({{ chunk.durationSeconds | number:'1.1-1' }}s)</span>
+                    <app-mark-button scope="media-chunks" [itemId]="chunkMarkId(result.jobId, chunk.index)" [showStatus]="true" />
+                  </div>
+                </div>
+
+                <video #chunkPlayer
+                       [attr.data-chunk-index]="chunk.index"
+                       [src]="chunk.streamUrl"
+                       controls
+                       class="chunk-video-player"
+                       preload="metadata"
+                       (play)="onChunkPlay(chunk.index)"
+                       (pause)="onChunkPause(chunk.index)"
+                       (ended)="onChunkEnded(chunk.index)">
+                </video>
+
+                <div class="chunk-footer">
+                  <div class="chunk-size-badge">
+                    <span class="size-icon">💾</span>
+                    <strong>{{ chunk.fileSizeBytes / (1024 * 1024) | number:'1.2-2' }} MB</strong>
+                  </div>
+                  <div class="chunk-actions">
+                    <button type="button" class="pill-option" (click)="playFromChunk(chunk.index)">
+                      ▶ Play
+                    </button>
+                    <a [href]="chunk.streamUrl" [download]="chunk.fileName"
+                       class="pill-option active" style="text-decoration: none; font-size: 0.75rem; padding: 0.25rem 0.6rem;">
+                      ⬇️ Save
+                    </a>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <app-pagination
+            [page]="chunkPage()"
+            [pageSize]="chunkPageSize()"
+            [total]="filteredChunks().length"
+            [pageSizeOptions]="chunkPageSizeOptions"
+            itemLabel="chunks"
+            (pageChange)="chunkPage.set($event)"
+            (pageSizeChange)="onChunkPageSizeChange($event)" />
+        }
       </div>
     }
   </div>

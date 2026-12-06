@@ -44,7 +44,7 @@
                         {{ site.shortLabel || site.name }}
                       </strong>
                       @if (site.key === 'studio') {
-                        <span class="shell-menu-tag">Current</span>
+                        <span class="studio-badge studio-badge--studio">Current</span>
                       }
                     </span>
                     @if (site.tagline || site.description) {
@@ -96,6 +96,7 @@
 
               @if (openMenu() === group.id) {
                 <div class="shell-menu" role="menu" [attr.aria-label]="group.fallbackLabel">
+                  <div class="shell-menu-head">{{ locale.t(group.labelKey, group.fallbackLabel) }}</div>
                   @for (item of group.items; track item.id) {
                     <a
                       [routerLink]="item.path"
@@ -105,10 +106,20 @@
                       role="menuitem"
                       (click)="closeAllMenus()">
                       <span class="shell-menu-row">
-                        <strong>{{ locale.tabLabel(item.id, item.label) }}</strong>
-                        @if (item.id === 'shorts' && shortsAttention() > 0) {
-                          <span class="shell-badge warn">{{ shortsAttention() }}</span>
-                        }
+                        <strong>
+                          @if (item.emoji) {
+                            <span class="shell-menu-emoji" aria-hidden="true">{{ item.emoji }}</span>
+                          }
+                          <span>{{ locale.tabLabel(item.id, item.label) }}</span>
+                        </strong>
+                        <span class="shell-menu-pills">
+                          @if (item.badge) {
+                            <span [class]="badgeClass(item.badgeTone)">{{ item.badge }}</span>
+                          }
+                          @if (item.id === 'shorts' && shortsAttention() > 0) {
+                            <span class="shell-badge warn">{{ shortsAttention() }}</span>
+                          }
+                        </span>
                       </span>
                       @if (item.description) {
                         <small>{{ item.description }}</small>
@@ -124,25 +135,46 @@
 
       <!-- Right Utility Controls -->
       <div class="shell-end">
-        @if (activity.items().length > 0) {
-          <button
-            type="button"
-            class="shell-util-btn"
-            [class.is-running]="activity.running().length > 0"
-            (click)="activityPanel()?.toggle()"
-            title="Uploads, renders, exports and downloads">
-            @if (activity.running().length > 0) {
-              <span class="shell-busy-dot"></span>
-              <span>{{ activity.running().length }} running</span>
-            } @else {
-              <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.4" fill="none" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-              <span>Tasks</span>
-            }
-          </button>
-        }
+        <!-- Global Ctrl+K Command Palette Trigger -->
+        <button
+          type="button"
+          class="shell-search-btn"
+          (click)="openCommandPalette()"
+          aria-label="Search studio tools and pages (Ctrl+K)"
+          title="Search studio tools, AI labs, hubs & settings (Ctrl+K)">
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <span class="shell-search-text">Search studio&hellip;</span>
+          <kbd class="shell-search-kbd">Ctrl K</kbd>
+        </button>
+
+        <!-- Activity Bell with Live Running Count Badge -->
+        <button
+          type="button"
+          class="shell-activity-btn"
+          [class.is-running]="activeJobCount() > 0"
+          [class.has-failed]="activeJobCount() === 0 && failedJobCount() > 0"
+          (click)="toggleActivityPanel()"
+          [attr.aria-label]="activeJobCount() > 0 ? activeJobCount() + ' active background tasks' : 'Background activity'"
+          title="Uploads, renders, exports and downloads">
+          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          @if (activeJobCount() > 0) {
+            <span class="shell-busy-dot" aria-hidden="true"></span>
+            <span class="shell-badge live">{{ activeJobCount() }}</span>
+          } @else if (failedJobCount() > 0) {
+            <span class="shell-badge err">{{ failedJobCount() }}</span>
+          } @else if (activity.items().length > 0) {
+            <span class="shell-badge">{{ activity.items().length }}</span>
+          }
+        </button>
 
         @if (status.busy()) {
-          <span class="shell-working" role="status" aria-live="polite">
+          <span class="shell-working shell-hide-md" role="status" aria-live="polite">
             <span class="shell-busy-dot"></span>
             <span>Working&hellip;</span>
           </span>
@@ -185,10 +217,18 @@
                     role="menuitem"
                     (click)="closeAllMenus()">
                     <span class="shell-menu-row">
-                      <strong>{{ locale.tabLabel(item.id, item.label) }}</strong>
-                      @if (item.id === 'logs' && status.logEntries().length > 0) {
-                        <span class="shell-badge">{{ status.logEntries().length }}</span>
-                      }
+                      <strong>
+                        @if (item.emoji) { <span class="shell-menu-emoji" aria-hidden="true">{{ item.emoji }}</span> }
+                        <span>{{ locale.tabLabel(item.id, item.label) }}</span>
+                      </strong>
+                      <span class="shell-menu-pills">
+                        @if (item.badge) {
+                          <span [class]="badgeClass(item.badgeTone)">{{ item.badge }}</span>
+                        }
+                        @if (item.id === 'logs' && status.logEntries().length > 0) {
+                          <span class="shell-badge">{{ status.logEntries().length }}</span>
+                        }
+                      </span>
                     </span>
                     @if (item.description) {
                       <small>{{ item.description }}</small>
@@ -231,7 +271,7 @@
                     <small>{{ auth.user()?.email }}</small>
                   </div>
                   @if (auth.isAdmin()) {
-                    <span class="shell-role-badge">Admin</span>
+                    <span class="studio-badge studio-badge--pro">Admin</span>
                   }
                 </div>
 
@@ -329,6 +369,15 @@
     @if (mobileNavOpen()) {
       <nav id="studio-mobile-nav" class="shell-mobile-drawer" aria-label="Mobile Studio Navigation">
         <div class="wrap shell-mobile-inner">
+          <div class="shell-mob-search-row">
+            <button type="button" class="shell-mob-search-btn" (click)="openCommandPalette()">
+              <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.1" fill="none" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <span>Search studio tools, AI labs &amp; settings&hellip;</span>
+            </button>
+          </div>
+
           @for (group of uiNav.workspaceGroups(); track group.id) {
             <div class="shell-mob-group">
               <div class="shell-mob-heading">{{ locale.t(group.labelKey, group.fallbackLabel) }}</div>
@@ -340,10 +389,23 @@
                     [routerLinkActiveOptions]="{ exact: item.path === '/live' }"
                     class="shell-mob-link"
                     (click)="closeAllMenus()">
-                    <span>{{ locale.tabLabel(item.id, item.label) }}</span>
-                    @if (item.id === 'shorts' && shortsAttention() > 0) {
-                      <span class="shell-badge warn">{{ shortsAttention() }}</span>
-                    }
+                    <span class="shell-mob-link-main">
+                      <span class="shell-mob-link-title">
+                        @if (item.emoji) { <span aria-hidden="true">{{ item.emoji }}</span> }
+                        <span>{{ locale.tabLabel(item.id, item.label) }}</span>
+                      </span>
+                      @if (item.description) {
+                        <small class="shell-mob-link-desc">{{ item.description }}</small>
+                      }
+                    </span>
+                    <span class="shell-menu-pills">
+                      @if (item.badge) {
+                        <span [class]="badgeClass(item.badgeTone)">{{ item.badge }}</span>
+                      }
+                      @if (item.id === 'shorts' && shortsAttention() > 0) {
+                        <span class="shell-badge warn">{{ shortsAttention() }}</span>
+                      }
+                    </span>
                   </a>
                 }
               </div>
@@ -356,7 +418,13 @@
               <div class="shell-mob-links">
                 @for (item of uiNav.adminNavItems(); track item.id) {
                   <a [routerLink]="item.path" routerLinkActive="active" class="shell-mob-link" (click)="closeAllMenus()">
-                    <span>{{ locale.tabLabel(item.id, item.label) }}</span>
+                    <span class="shell-mob-link-title">
+                      @if (item.emoji) { <span aria-hidden="true">{{ item.emoji }}</span> }
+                      <span>{{ locale.tabLabel(item.id, item.label) }}</span>
+                    </span>
+                    @if (item.badge) {
+                      <span [class]="badgeClass(item.badgeTone)">{{ item.badge }}</span>
+                    }
                   </a>
                 }
               </div>
@@ -401,7 +469,15 @@
     }
   </main>
 
-  <app-activity-panel></app-activity-panel>
+  @defer (when activity.items().length > 0 || activityToggleTick() > 0; prefetch on idle) {
+    <app-activity-panel [toggleTick]="activityToggleTick()" />
+  }
+  @defer (when commandPaletteOpen(); prefetch on idle) {
+    <app-command-palette
+      [open]="commandPaletteOpen()"
+      [recentRoutesInput]="recentRoutes()"
+      (closed)="commandPaletteOpen.set(false)" />
+  }
 
   <footer class="app-footer">
     <div class="wrap app-footer-inner">

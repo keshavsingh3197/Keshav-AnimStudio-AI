@@ -6,7 +6,10 @@ import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { AdminJob } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { csvCell } from '../../core/utils/csv';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import {
   copyText, downloadText, fileStamp, formatDuration, longDate, parseUtc, relativeTime,
 } from './admin-format';
@@ -77,12 +80,13 @@ function groupOf(job: AdminJob): Group {
  */
 @Component({
   selector: 'app-admin-jobs',
-  imports: [DecimalPipe, RouterLink],
+  imports: [DecimalPipe, RouterLink, UiMarkButtonComponent, UiPaginationComponent],
   templateUrl: './admin-jobs.component.html',
   styleUrls: ['./admin-ui.css', './admin-jobs.component.css'],
 })
 export class AdminJobsComponent {
   private readonly api = inject(ApiService);
+  private readonly marks = inject(UiMarksService);
   private readonly prefs = loadPrefs();
   private requestSeq = 0;
   private tick = 0;
@@ -114,6 +118,9 @@ export class AdminJobsComponent {
   readonly sort = signal<Sort>(this.prefs.sort);
   readonly live = signal(this.prefs.live);
   readonly query = signal('');
+  readonly markedOnly = signal(false);
+  readonly page = signal(1);
+  readonly pageSize = signal(20);
 
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly open = signal<ReadonlySet<string>>(new Set());
@@ -122,7 +129,9 @@ export class AdminJobsComponent {
   readonly flash = signal<{ tone: 'ok' | 'err'; text: string } | null>(null);
   readonly copied = signal<string | null>(null);
 
-  readonly hasFilters = computed(() => !!this.query().trim() || this.state() !== 'all');
+  readonly markedCount = computed(() =>
+    this.rows().filter((r) => this.marks.hasAnyMark('admin-jobs', r.job.id)).length);
+  readonly hasFilters = computed(() => !!this.query().trim() || this.state() !== 'all' || this.markedOnly());
 
   readonly visible = computed(() => {
     const rows = this.rows().filter((row) => this.passes(row, false));
@@ -134,6 +143,15 @@ export class AdminJobsComponent {
           (a.job.projectName ?? '').localeCompare(b.job.projectName ?? '') || b.created - a.created);
       default: return rows.sort((a, b) => b.created - a.created);
     }
+  });
+
+  readonly pagedVisible = computed(() => {
+    const all = this.visible();
+    const size = this.pageSize();
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, this.page()), totalPages);
+    const start = (page - 1) * size;
+    return all.slice(start, start + size);
   });
 
   /** What each state chip would show, with the search applied. */
@@ -246,6 +264,28 @@ export class AdminJobsComponent {
   clearFilters(): void {
     this.query.set('');
     this.state.set('all');
+    this.markedOnly.set(false);
+    this.page.set(1);
+  }
+
+  setQuery(value: string): void {
+    this.query.set(value);
+    this.page.set(1);
+  }
+
+  setState(next: StateFilter): void {
+    this.state.set(next);
+    this.page.set(1);
+  }
+
+  setSort(next: Sort): void {
+    this.sort.set(next);
+    this.page.set(1);
+  }
+
+  toggleMarkedOnly(): void {
+    this.markedOnly.update((v) => !v);
+    this.page.set(1);
   }
 
   /** Only a render that ended badly is worth queueing again. */
@@ -444,6 +484,7 @@ export class AdminJobsComponent {
   }
 
   private passes(row: JobRow, ignoreState: boolean): boolean {
+    if (this.markedOnly() && !this.marks.hasAnyMark('admin-jobs', row.job.id)) return false;
     const terms = this.query().trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (terms.length && !terms.every((term) => row.haystack.includes(term))) return false;
     return ignoreState || this.state() === 'all' || row.group === this.state();

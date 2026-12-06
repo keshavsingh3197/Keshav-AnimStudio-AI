@@ -74,8 +74,19 @@
       </div>
     }
     <span class="spacer"></span>
-    @if (filter() !== 'all' || topicFilter() !== 'all') {
-      <button type="button" class="secondary small" (click)="filter.set('all'); topicFilter.set('all')">Reset filters</button>
+    <div class="cal-search-wrap">
+      <input type="search" class="cal-search" placeholder="Search posts or topics…" aria-label="Search posts or topics"
+             [ngModel]="searchQuery()" (ngModelChange)="setSearchQuery($event)" (keydown.escape)="setSearchQuery('')" />
+      @if (searchQuery().length > 0) {
+        <button type="button" class="cal-search-clear" aria-label="Clear search" title="Clear search" (click)="setSearchQuery('')">&#10005;</button>
+      }
+    </div>
+    <button type="button" class="secondary small cal-mark-filter" [class.on]="markedOnly()" [attr.aria-pressed]="markedOnly()"
+            (click)="toggleMarkedOnly()" title="Show bookmarked or marked posts only">
+      {{ markedOnly() ? '★' : '☆' }} Marked ({{ markedCount() }})
+    </button>
+    @if (hasActiveFilters()) {
+      <button type="button" class="secondary small" (click)="resetFilters()">Reset filters</button>
     }
     <button type="button" class="secondary small" (click)="refresh()" [disabled]="loading() || topicsLoading()">
       @if (loading() || topicsLoading()) { <span class="btn-spin" aria-hidden="true"></span> Loading… } @else { Refresh }
@@ -127,6 +138,7 @@
                 </span>
               </span>
               <span class="status" [class]="'status ' + statusClass(item.status)">{{ statusLabels[item.status] }}</span>
+              <app-mark-button scope="calendar-posts" [itemId]="item.id" [showStatus]="true" />
               @if (item.status === 'Idea' || item.status === 'InProgress') {
                 <button type="button" class="small ready-btn" [disabled]="pendingStatus().has(item.id)" (click)="quickStatus(item, 'Ready', $event)" title="Mark ready">✓ Ready</button>
               }
@@ -135,6 +147,14 @@
         </section>
       }
     </div>
+    <app-pagination
+      [page]="agendaPage()"
+      [pageSize]="agendaPageSize()"
+      [total]="agendaItems().length"
+      [pageSizeOptions]="[10, 15, 30, 60]"
+      itemLabel="posts"
+      (pageChange)="agendaPage.set($event)"
+      (pageSizeChange)="agendaPageSize.set($event); agendaPage.set(1)" />
   } @else if (view() === 'progress') {
     @if (progressTotals(); as t) {
       <div class="prog-tiles">
@@ -215,11 +235,11 @@
     </section>
 
     <section class="prog card">
-      <h2>Prepare next</h2>
+      <h2>Prepare next <span class="muted small">({{ prepQueue().length }})</span></h2>
       @if (prepQueue().length === 0) {
         <p class="muted">Nothing waiting - every upcoming post in this period is ready, scheduled or live.</p>
       }
-      @for (i of prepQueue(); track i.id) {
+      @for (i of pagedPrepQueue(); track i.id) {
         <article class="post" [class]="'post lvl-' + level(i)" (click)="openPost(i)">
           <span class="bar" [style.background]="topicOf(i)?.color ?? 'var(--brand)'"></span>
           <span class="post-main">
@@ -232,9 +252,19 @@
             </span>
           </span>
           <span [class]="'status ' + statusClass(i.status)">{{ statusLabels[i.status] }}</span>
+          <app-mark-button scope="calendar-posts" [itemId]="i.id" [showStatus]="true" />
           <button type="button" class="small ready-btn" [disabled]="pendingStatus().has(i.id)" (click)="quickStatus(i, 'Ready', $event)" title="Mark ready">✓ Ready</button>
         </article>
       }
+      <app-pagination
+        [page]="prepPage()"
+        [pageSize]="prepPageSize()"
+        [total]="prepQueue().length"
+        [pageSizeOptions]="[10, 20, 40]"
+        [compact]="true"
+        itemLabel="upcoming posts"
+        (pageChange)="prepPage.set($event)"
+        (pageSizeChange)="prepPageSize.set($event); prepPage.set(1)" />
     </section>
   } @else {
     <p class="month-help muted small">Select a day for details or a post to open it. Scroll sideways on small screens.</p>

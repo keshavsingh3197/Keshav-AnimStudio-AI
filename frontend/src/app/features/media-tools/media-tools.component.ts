@@ -34,8 +34,12 @@ import { ApiService } from '../../core/services/api.service';
 import { MediaToolsService } from '../../core/services/media-tools.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 
 /** What the pasted link looks like before the API has seen it. */
 type DetectedSource =
@@ -77,7 +81,16 @@ const DEFAULT_FOLDER_NAME = 'Downloads';
 
 @Component({
   selector: 'app-media-tools',
-  imports: [CommonModule, FormsModule, DecimalPipe, FileDropDirective, AiLabNavComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    DecimalPipe,
+    FileDropDirective,
+    AiLabNavComponent,
+    UiPaginationComponent,
+    UiMarkButtonComponent,
+    UiEmptyStateComponent,
+  ],
   templateUrl: './media-tools.component.html',
   styleUrls: ['./media-tools.component.css'],
 })
@@ -89,6 +102,7 @@ export class MediaToolsComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly marks = inject(UiMarksService);
   readonly status = inject(StatusService);
 
   // Optional project context if accessed under /projects/:projectId/...
@@ -188,6 +202,19 @@ export class MediaToolsComponent implements OnInit {
   });
 
   readonly recentDownloads = signal<RecentDownload[]>([]);
+  readonly recentQuery = signal<string>('');
+  readonly filteredRecentDownloads = computed(() => {
+    const q = this.recentQuery().trim().toLowerCase();
+    const list = this.recentDownloads();
+    if (!q) return list;
+    return list.filter((r) =>
+      [r.title, r.platformName, r.projectName, r.result.fileName]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  });
   readonly downloadStartedAt = signal<number | null>(null);
   readonly elapsedSeconds = signal<number>(0);
   private elapsedTimer: ReturnType<typeof setInterval> | null = null;
@@ -245,6 +272,77 @@ export class MediaToolsComponent implements OnInit {
   readonly activeChunkIndex = signal<number>(0);
   readonly isPlaying = signal<boolean>(false);
   readonly playFromChunkIndex = signal<number>(0);
+
+  // --- Chunks pagination & keeper marking ---
+  readonly chunkPage = signal<number>(1);
+  readonly chunkPageSize = signal<number>(8);
+  readonly chunkPageSizeOptions: readonly number[] = [8, 16, 24];
+  readonly chunkMarkedOnly = signal<boolean>(false);
+
+  readonly activeChunk = computed<ChunkItemResponse | null>(() => {
+    const res = this.chunkResult();
+    if (!res) return null;
+    const idx = this.activeChunkIndex();
+    return res.chunks.find((c) => c.index === idx) ?? res.chunks[idx] ?? null;
+  });
+
+  readonly markedChunksCount = computed(() => {
+    const res = this.chunkResult();
+    if (!res) return 0;
+    return res.chunks.filter((c) => this.marks.hasAnyMark('media-chunks', this.chunkMarkId(res.jobId, c.index))).length;
+  });
+
+  readonly filteredChunks = computed<ChunkItemResponse[]>(() => {
+    const res = this.chunkResult();
+    if (!res) return [];
+    if (!this.chunkMarkedOnly()) return res.chunks;
+    return res.chunks.filter((c) => this.marks.hasAnyMark('media-chunks', this.chunkMarkId(res.jobId, c.index)));
+  });
+
+  readonly pagedChunks = computed<ChunkItemResponse[]>(() => {
+    const list = this.filteredChunks();
+    const size = Math.max(1, this.chunkPageSize());
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const page = Math.min(Math.max(1, this.chunkPage()), totalPages);
+    const start = (page - 1) * size;
+    return list.slice(start, start + size);
+  });
+
+  readonly allChunksOnPageMarked = computed(() => {
+    const res = this.chunkResult();
+    const pageItems = this.pagedChunks();
+    if (!res || pageItems.length === 0) return false;
+    return pageItems.every((c) => this.marks.isStarred('media-chunks', this.chunkMarkId(res.jobId, c.index)));
+  });
+
+  chunkMarkId(jobId: string, index: number): string {
+    return `${jobId}:${index}`;
+  }
+
+  toggleChunkMarkedOnly(): void {
+    this.chunkMarkedOnly.update((v) => !v);
+    this.chunkPage.set(1);
+  }
+
+  onChunkPageSizeChange(size: number): void {
+    this.chunkPageSize.set(size);
+    this.chunkPage.set(1);
+  }
+
+  toggleMarkAllOnChunkPage(): void {
+    const res = this.chunkResult();
+    const pageItems = this.pagedChunks();
+    if (!res || pageItems.length === 0) return;
+    const target = !this.allChunksOnPageMarked();
+    for (const c of pageItems) {
+      this.marks.setStarred('media-chunks', this.chunkMarkId(res.jobId, c.index), target);
+    }
+  }
+
+  clearRecentDownloads(): void {
+    this.recentDownloads.set([]);
+    this.recentQuery.set('');
+  }
 
   // --- Source video player ---
   readonly sourceVideoUrl = signal<string | null>(null);
@@ -892,6 +990,8 @@ export class MediaToolsComponent implements OnInit {
         this.stopProgressSimulation(true);
         this.chunking.set(false);
         this.chunkResult.set(res);
+        this.chunkPage.set(1);
+        this.chunkMarkedOnly.set(false);
         this.status.notify([`Generated ${res.totalChunks} clips (${res.chunkDurationSeconds}s each)`]);
         if (this.importAsClips() && projectId) {
           this.store?.refreshAssets?.();
@@ -981,36 +1081,52 @@ export class MediaToolsComponent implements OnInit {
   // --- Synchronized chunk playback ---
   playFromChunk(index: number): void {
     const result = this.chunkResult();
-    if (!result || index < 0 || index >= result.chunks.length) return;
+    if (!result) return;
+    const exists = result.chunks.some((c) => c.index === index);
+    if (!exists) return;
+
+    // Ensure the requested chunk is visible in the current pagination window.
+    let list = this.filteredChunks();
+    let pos = list.findIndex((c) => c.index === index);
+    if (pos < 0 && this.chunkMarkedOnly()) {
+      this.chunkMarkedOnly.set(false);
+      list = result.chunks;
+      pos = list.findIndex((c) => c.index === index);
+    }
+    if (pos >= 0) {
+      const targetPage = Math.floor(pos / Math.max(1, this.chunkPageSize())) + 1;
+      if (this.chunkPage() !== targetPage) {
+        this.chunkPage.set(targetPage);
+      }
+    }
 
     this.activeChunkIndex.set(index);
     this.playFromChunkIndex.set(index);
 
-    // Pause all other players, play this one
+    // Pause all other mounted players, play this one once Angular renders its page.
     setTimeout(() => {
-      const players = this.chunkPlayers.toArray();
-      players.forEach((ref, i) => {
+      const players = this.chunkPlayers?.toArray() ?? [];
+      players.forEach((ref) => {
         const el = ref.nativeElement;
-        if (i === index) {
+        const chunkIdx = Number(el.dataset['chunkIndex']);
+        if (chunkIdx === index) {
           el.currentTime = 0;
           el.play().catch(() => {});
-          // Scroll chunk card into view
           el.closest('.chunk-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } else {
           el.pause();
         }
       });
-    }, 50);
+    }, 60);
   }
 
   onChunkEnded(index: number): void {
-    const result = this.chunkResult();
-    if (!result) return;
-    const next = index + 1;
-    if (next < result.chunks.length) {
-      this.playFromChunk(next);
+    const list = this.filteredChunks();
+    const pos = list.findIndex((c) => c.index === index);
+    const nextChunk = pos >= 0 ? list[pos + 1] : undefined;
+    if (nextChunk) {
+      this.playFromChunk(nextChunk.index);
     } else {
-      // Playback finished all chunks
       this.activeChunkIndex.set(0);
       this.isPlaying.set(false);
     }
@@ -1020,10 +1136,11 @@ export class MediaToolsComponent implements OnInit {
     this.activeChunkIndex.set(index);
     this.isPlaying.set(true);
     // Pause all others
-    const players = this.chunkPlayers.toArray();
-    players.forEach((ref, i) => {
-      if (i !== index) {
-        ref.nativeElement.pause();
+    const players = this.chunkPlayers?.toArray() ?? [];
+    players.forEach((ref) => {
+      const el = ref.nativeElement;
+      if (Number(el.dataset['chunkIndex']) !== index) {
+        el.pause();
       }
     });
   }

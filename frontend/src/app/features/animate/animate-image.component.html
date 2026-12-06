@@ -485,8 +485,15 @@
           <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('video')">Select All Ready</button>
         </div>
 
+        <div class="an-chips" role="group" aria-label="Filter video models">
+          <button type="button" [class.active]="videoModelFilter() === 'all'" (click)="videoModelFilter.set('all')">All ({{ videoModels().length }})</button>
+          <button type="button" [class.active]="videoModelFilter() === 'ready'" (click)="videoModelFilter.set('ready')">Ready ({{ readyVideoModelCount() }})</button>
+          <button type="button" [class.active]="videoModelFilter() === 'local'" (click)="videoModelFilter.set('local')">Local</button>
+          <button type="button" [class.active]="videoModelFilter() === 'cloud'" (click)="videoModelFilter.set('cloud')">Cloud</button>
+        </div>
+
         <div class="an-model-list">
-          @for (m of videoModels(); track m.id) {
+          @for (m of filteredVideoModels(); track m.id) {
             <label class="an-model-row" [class.selected]="isVideoModelSelected(m.id)" [class.disabled]="!m.available">
               <input type="checkbox" [checked]="isVideoModelSelected(m.id)" [disabled]="!m.available || videoBatchBusy()"
                 (change)="toggleVideoModel(m)" />
@@ -530,47 +537,80 @@
           <h3>Video Model Comparison Results ({{ videoRuns().length }})</h3>
           <button type="button" class="an-btn tiny" (click)="clearLabRuns('video')">Clear Results</button>
         </div>
-        <div class="an-runs-grid">
-          @for (run of videoRuns(); track run.id) {
-            <div class="an-run-card" [class.best]="run.isBest">
-              <div class="an-engine-head">
-                <strong>{{ run.modelName }}</strong>
-                @if (run.isBest) {
-                  <span class="an-badge ok">★ Best Run</span>
-                } @else if (run.error) {
-                  <span class="an-badge warn">Failed</span>
-                } @else {
-                  <span class="an-badge ok">{{ (run.elapsedMs / 1000).toFixed(2) }}s</span>
+        <app-filter-bar
+          [query]="videoRunsQuery()"
+          placeholder="Filter runs by model, device, encoder, or settings…"
+          searchLabel="Filter video model runs"
+          [chips]="videoRunsChips()"
+          [activeChip]="videoRunsChip()"
+          [sortOptions]="runsSortOptions"
+          [sort]="videoRunsSort()"
+          [shownCount]="filteredVideoRuns().length"
+          [totalCount]="videoRuns().length"
+          itemLabel="runs"
+          (queryChange)="videoRunsQuery.set($event); videoRunsPage.set(1)"
+          (chipChange)="onVideoRunsChip($event)"
+          (sortChange)="onVideoRunsSort($event)"
+          (clearFilters)="resetVideoRunsFilters()" />
+        @if (filteredVideoRuns().length === 0) {
+          <app-empty-state
+            icon="🔎"
+            title="No video runs match your filter"
+            description="Try a different search or switch back to All runs."
+            [filtered]="true"
+            [compact]="true"
+            (resetFilters)="resetVideoRunsFilters()" />
+        } @else {
+          <div class="an-runs-grid">
+            @for (run of pagedVideoRuns(); track run.id) {
+              <div class="an-run-card" [class.best]="run.isBest">
+                <div class="an-engine-head">
+                  <strong>{{ run.modelName }}</strong>
+                  @if (run.isBest) {
+                    <span class="an-badge ok">★ Best Run</span>
+                  } @else if (run.error) {
+                    <span class="an-badge warn">Failed</span>
+                  } @else {
+                    <span class="an-badge ok">{{ (run.elapsedMs / 1000).toFixed(2) }}s</span>
+                  }
+                </div>
+                <div class="an-run-stats">
+                  <span>Device: <strong>{{ run.deviceUsed }}</strong></span>
+                  <span>Encoder: {{ run.encoderUsed }}</span>
+                  <span>Size: {{ formatBytes(run.sizeBytes) }}</span>
+                </div>
+                @if (run.settingsSummary) {
+                  <small class="text-dim">{{ run.settingsSummary }}</small>
                 }
-              </div>
-              <div class="an-run-stats">
-                <span>Device: <strong>{{ run.deviceUsed }}</strong></span>
-                <span>Encoder: {{ run.encoderUsed }}</span>
-                <span>Size: {{ formatBytes(run.sizeBytes) }}</span>
-              </div>
-              @if (run.settingsSummary) {
-                <small class="text-dim">{{ run.settingsSummary }}</small>
-              }
-              @if (run.notes.length > 0) {
-                <small style="color:var(--warn);">{{ run.notes.join(' ') }}</small>
-              }
-              @if (run.error; as err) {
-                <div class="an-alert">{{ err }}</div>
-              } @else if (run.videoUrl; as url) {
-                <video [src]="url" controls loop playsinline></video>
-              }
-              <div class="an-run-actions">
-                @if (run.videoUrl; as url) {
-                  <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">Download MP4</a>
-                  <button type="button" class="an-btn tiny" (click)="markBestRun('video', run.id)">
-                    {{ run.isBest ? '★ Marked Best' : '☆ Mark Best' }}
-                  </button>
+                @if (run.notes.length > 0) {
+                  <small style="color:var(--warn);">{{ run.notes.join(' ') }}</small>
                 }
-                <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ Iterate Settings</button>
+                @if (run.error; as err) {
+                  <div class="an-alert">{{ err }}</div>
+                } @else if (run.videoUrl; as url) {
+                  <video [src]="url" controls loop playsinline></video>
+                }
+                <div class="an-run-actions">
+                  @if (run.videoUrl; as url) {
+                    <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">Download MP4</a>
+                    <button type="button" class="an-btn tiny" (click)="markBestRun('video', run.id)">
+                      {{ run.isBest ? '★ Marked Best' : '☆ Mark Best' }}
+                    </button>
+                  }
+                  <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ Iterate Settings</button>
+                </div>
               </div>
-            </div>
-          }
-        </div>
+            }
+          </div>
+          <app-pagination
+            [page]="videoRunsPage()"
+            [pageSize]="videoRunsPageSize()"
+            [total]="filteredVideoRuns().length"
+            [pageSizeOptions]="runsPageSizeOptions"
+            itemLabel="runs"
+            (pageChange)="videoRunsPage.set($event)"
+            (pageSizeChange)="videoRunsPageSize.set($event); videoRunsPage.set(1)" />
+        }
       </div>
     }
   } @else if (studioMode() === 'procedural') {
@@ -736,35 +776,50 @@
           <app-engine-picker [value]="procEngine()" (valueChange)="setEngine($event)" />
         </div>
 
-        <div class="an-sliders">
-          <label class="an-field">
-            <span>3D VFX &amp; Particles</span>
-            <select class="an-input" [ngModel]="procVfxStyle()" (ngModelChange)="procVfxStyle.set($event)">
-              <option value="Auto">Auto-Match Emotion &amp; World</option>
-              <option value="DivineAura">Divine Aura, Petals &amp; God Rays</option>
-              <option value="ComedyBurst">Comedy Burst &amp; Sparkle Confetti</option>
-              <option value="CinematicDrama">Cinematic Embers &amp; Drama</option>
-              <option value="CyberNeon">Cyber Neon Rays &amp; Pulses</option>
-            </select>
-          </label>
-          <label class="an-field">
-            <span>Optional Website / Brand Tag</span>
-            <input id="proc-footer" type="text" class="an-input" maxlength="80"
-                   [ngModel]="procFooter()" (ngModelChange)="procFooter.set($event)"
-                   placeholder="e.g. panchang.keshavsingh.in" />
-          </label>
+        <div class="an-runs-head">
+          <span class="text-dim">VFX, Brand Tag &amp; Advanced Audio / Caption Options</span>
+          <button
+            type="button"
+            class="an-btn tiny"
+            [attr.aria-expanded]="showAdvancedProcedural()"
+            (click)="showAdvancedProcedural.set(!showAdvancedProcedural())">
+            {{ showAdvancedProcedural() ? 'Hide Advanced Audio & VFX ▲' : 'Advanced Audio & VFX Settings ▼' }}
+          </button>
         </div>
 
-        <div class="an-row wrap">
-          <label class="an-check"><input type="checkbox" [ngModel]="procDynamicCamera()" (ngModelChange)="procDynamicCamera.set($event)" /> Dynamic Speaker 3D Camera Cuts</label>
-          <label class="an-check"><input type="checkbox" [ngModel]="procIncludeCaptions()" (ngModelChange)="procIncludeCaptions.set($event)" /> Burn Hindi/English Subtitles</label>
-          <label class="an-check"><input type="checkbox" [ngModel]="procIncludeAudio()" (ngModelChange)="procIncludeAudio.set($event)" /> Generate Ambient Music</label>
-          <label class="an-check"><input type="checkbox" [ngModel]="procEnableComedySfx()" (ngModelChange)="procEnableComedySfx.set($event)" /> Comedy SFX Hits</label>
-          <label class="an-check"><input type="checkbox" [ngModel]="procFollowScript()" (ngModelChange)="procFollowScript.set($event)" /> Speak Full Script As Written</label>
-          @if (isAuthenticated()) {
-            <label class="an-check"><input type="checkbox" [ngModel]="procSaveToLibrary()" (ngModelChange)="procSaveToLibrary.set($event)" /> Save to Studio Renders (for YouTube Publish)</label>
-          }
-        </div>
+        @if (showAdvancedProcedural()) {
+          <div class="an-subbox">
+            <div class="an-sliders">
+              <label class="an-field">
+                <span>3D VFX &amp; Particles</span>
+                <select class="an-input" [ngModel]="procVfxStyle()" (ngModelChange)="procVfxStyle.set($event)">
+                  <option value="Auto">Auto-Match Emotion &amp; World</option>
+                  <option value="DivineAura">Divine Aura, Petals &amp; God Rays</option>
+                  <option value="ComedyBurst">Comedy Burst &amp; Sparkle Confetti</option>
+                  <option value="CinematicDrama">Cinematic Embers &amp; Drama</option>
+                  <option value="CyberNeon">Cyber Neon Rays &amp; Pulses</option>
+                </select>
+              </label>
+              <label class="an-field">
+                <span>Optional Website / Brand Tag</span>
+                <input id="proc-footer" type="text" class="an-input" maxlength="80"
+                       [ngModel]="procFooter()" (ngModelChange)="procFooter.set($event)"
+                       placeholder="e.g. panchang.keshavsingh.in" />
+              </label>
+            </div>
+
+            <div class="an-row wrap" style="margin-top:.55rem;">
+              <label class="an-check"><input type="checkbox" [ngModel]="procDynamicCamera()" (ngModelChange)="procDynamicCamera.set($event)" /> Dynamic Speaker 3D Camera Cuts</label>
+              <label class="an-check"><input type="checkbox" [ngModel]="procIncludeCaptions()" (ngModelChange)="procIncludeCaptions.set($event)" /> Burn Hindi/English Subtitles</label>
+              <label class="an-check"><input type="checkbox" [ngModel]="procIncludeAudio()" (ngModelChange)="procIncludeAudio.set($event)" /> Generate Ambient Music</label>
+              <label class="an-check"><input type="checkbox" [ngModel]="procEnableComedySfx()" (ngModelChange)="procEnableComedySfx.set($event)" /> Comedy SFX Hits</label>
+              <label class="an-check"><input type="checkbox" [ngModel]="procFollowScript()" (ngModelChange)="procFollowScript.set($event)" /> Speak Full Script As Written</label>
+              @if (isAuthenticated()) {
+                <label class="an-check"><input type="checkbox" [ngModel]="procSaveToLibrary()" (ngModelChange)="procSaveToLibrary.set($event)" /> Save to Studio Renders (for YouTube Publish)</label>
+              }
+            </div>
+          </div>
+        }
 
         @if (procSpeechWarning(); as warn) { <div class="an-note">Voice warning: {{ warn }}</div> }
 
@@ -933,8 +988,15 @@
         <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('image')">Select All Ready</button>
       </div>
 
+      <div class="an-chips" role="group" aria-label="Filter image models">
+        <button type="button" [class.active]="imageModelFilter() === 'all'" (click)="imageModelFilter.set('all')">All ({{ imageModels().length }})</button>
+        <button type="button" [class.active]="imageModelFilter() === 'ready'" (click)="imageModelFilter.set('ready')">Ready ({{ readyImageModelCount() }})</button>
+        <button type="button" [class.active]="imageModelFilter() === 'local'" (click)="imageModelFilter.set('local')">Local</button>
+        <button type="button" [class.active]="imageModelFilter() === 'cloud'" (click)="imageModelFilter.set('cloud')">Cloud</button>
+      </div>
+
       <div class="an-model-list">
-        @for (m of imageModels(); track m.id) {
+        @for (m of filteredImageModels(); track m.id) {
           <label class="an-model-row" [class.selected]="isImageModelSelected(m.id)" [class.disabled]="!m.available">
             <input type="checkbox" [checked]="isImageModelSelected(m.id)" [disabled]="!m.available || imageBatchBusy()"
               (change)="toggleImageModel(m)" />
@@ -981,47 +1043,80 @@
         <h3>Image Model Comparison Results ({{ imageRuns().length }})</h3>
         <button type="button" class="an-btn tiny" (click)="clearLabRuns('image')">Clear Results</button>
       </div>
-      <div class="an-runs-grid">
-        @for (run of imageRuns(); track run.id) {
-          <div class="an-run-card" [class.best]="run.isBest">
-            <div class="an-engine-head">
-              <strong>{{ run.modelName }}</strong>
-              @if (run.isBest) {
-                <span class="an-badge ok">★ Best Run</span>
-              } @else if (run.error) {
-                <span class="an-badge warn">Failed</span>
-              } @else {
-                <span class="an-badge ok">{{ (run.elapsedMs / 1000).toFixed(2) }}s</span>
+      <app-filter-bar
+        [query]="imageRunsQuery()"
+        placeholder="Filter runs by model, device, encoder, or settings…"
+        searchLabel="Filter image model runs"
+        [chips]="imageRunsChips()"
+        [activeChip]="imageRunsChip()"
+        [sortOptions]="runsSortOptions"
+        [sort]="imageRunsSort()"
+        [shownCount]="filteredImageRuns().length"
+        [totalCount]="imageRuns().length"
+        itemLabel="runs"
+        (queryChange)="imageRunsQuery.set($event); imageRunsPage.set(1)"
+        (chipChange)="onImageRunsChip($event)"
+        (sortChange)="onImageRunsSort($event)"
+        (clearFilters)="resetImageRunsFilters()" />
+      @if (filteredImageRuns().length === 0) {
+        <app-empty-state
+          icon="🔎"
+          title="No image runs match your filter"
+          description="Try a different search or switch back to All runs."
+          [filtered]="true"
+          [compact]="true"
+          (resetFilters)="resetImageRunsFilters()" />
+      } @else {
+        <div class="an-runs-grid">
+          @for (run of pagedImageRuns(); track run.id) {
+            <div class="an-run-card" [class.best]="run.isBest">
+              <div class="an-engine-head">
+                <strong>{{ run.modelName }}</strong>
+                @if (run.isBest) {
+                  <span class="an-badge ok">★ Best Run</span>
+                } @else if (run.error) {
+                  <span class="an-badge warn">Failed</span>
+                } @else {
+                  <span class="an-badge ok">{{ (run.elapsedMs / 1000).toFixed(2) }}s</span>
+                }
+              </div>
+              <div class="an-run-stats">
+                <span>Device: <strong>{{ run.deviceUsed }}</strong></span>
+                <span>Frames: {{ run.framesGenerated }}</span>
+                <span>Size: {{ formatBytes(run.sizeBytes) }}</span>
+              </div>
+              @if (run.settingsSummary) {
+                <small class="text-dim">{{ run.settingsSummary }}</small>
               }
-            </div>
-            <div class="an-run-stats">
-              <span>Device: <strong>{{ run.deviceUsed }}</strong></span>
-              <span>Frames: {{ run.framesGenerated }}</span>
-              <span>Size: {{ formatBytes(run.sizeBytes) }}</span>
-            </div>
-            @if (run.settingsSummary) {
-              <small class="text-dim">{{ run.settingsSummary }}</small>
-            }
-            @if (run.notes.length > 0) {
-              <small style="color:var(--warn);">{{ run.notes.join(' ') }}</small>
-            }
-            @if (run.error; as err) {
-              <div class="an-alert">{{ err }}</div>
-            } @else if (run.videoUrl; as url) {
-              <video [src]="url" controls loop playsinline></video>
-            }
-            <div class="an-run-actions">
-              @if (run.videoUrl; as url) {
-                <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">Download MP4</a>
-                <button type="button" class="an-btn tiny" (click)="markBestRun('image', run.id)">
-                  {{ run.isBest ? '★ Marked Best' : '☆ Mark Best' }}
-                </button>
+              @if (run.notes.length > 0) {
+                <small style="color:var(--warn);">{{ run.notes.join(' ') }}</small>
               }
-              <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ Iterate Settings</button>
+              @if (run.error; as err) {
+                <div class="an-alert">{{ err }}</div>
+              } @else if (run.videoUrl; as url) {
+                <video [src]="url" controls loop playsinline></video>
+              }
+              <div class="an-run-actions">
+                @if (run.videoUrl; as url) {
+                  <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">Download MP4</a>
+                  <button type="button" class="an-btn tiny" (click)="markBestRun('image', run.id)">
+                    {{ run.isBest ? '★ Marked Best' : '☆ Mark Best' }}
+                  </button>
+                }
+                <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ Iterate Settings</button>
+              </div>
             </div>
-          </div>
-        }
-      </div>
+          }
+        </div>
+        <app-pagination
+          [page]="imageRunsPage()"
+          [pageSize]="imageRunsPageSize()"
+          [total]="filteredImageRuns().length"
+          [pageSizeOptions]="runsPageSizeOptions"
+          itemLabel="runs"
+          (pageChange)="imageRunsPage.set($event)"
+          (pageSizeChange)="imageRunsPageSize.set($event); imageRunsPage.set(1)" />
+      }
     </div>
   }
 
@@ -1041,8 +1136,8 @@
     <p>
       <strong>Local FFmpeg CPU / Intel QSV models</strong> restyle every frame cleanly into Anime Cel, 3D Cartoon Bloom,
       Comic Bold Ink, or Devotional Aura right on your CPU or QuickSync GPU in seconds.
-      <strong>Gemini Multimodal Keyframe Morph</strong> sends your uploaded picture to <code>gemini-2.5-flash-image</code>
-      to paint multiple continuous animation keyframes and morphs them with smooth camera motion.
+      <strong>Gemini Multimodal Keyframe Morph</strong> sends your uploaded picture to the active Google Gemini image model
+      (auto-selected in Admin → AI Providers) to paint multiple continuous animation keyframes and morphs them with smooth camera motion.
       <strong>ComfyUI (:8188)</strong> and <strong>GCP Cloud GPU</strong> unlock full local/remote neural diffusion when connected.
     </p>
   </details>

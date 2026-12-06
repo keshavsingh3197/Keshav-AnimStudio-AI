@@ -402,6 +402,24 @@ button.engine-card small {
   align-items: center;
 }
 
+.cw-picker-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.cw-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cw-picker-search {
+  flex: 1 1 200px;
+  min-width: 180px;
+}
+
 button.chip-btn {
   box-shadow: none;
 }

@@ -158,25 +158,46 @@
                 </p>
               }
             }
+            @if (backgroundOptions().length > 0) {
+              <div class="vc-quick-search">
+                <input
+                  class="vc-search"
+                  type="search"
+                  placeholder="Search vault backgrounds…"
+                  [ngModel]="bgQuickQuery()"
+                  (ngModelChange)="bgQuickQuery.set($event)"
+                  [disabled]="busy()"
+                  aria-label="Search vault backgrounds" />
+                @if (bgQuickQuery().trim()) {
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgQuickQuery.set('')">Clear</button>
+                }
+              </div>
+            }
             <div class="vc-bgs">
-              <button type="button" class="vc-bg" [class.on]="background() === 'blur'" (click)="setBackground('blur')" [disabled]="busy()">
-                <span class="vc-bg-art soft" aria-hidden="true"></span><span>Soft original</span>
-              </button>
-              <button type="button" class="vc-bg" [class.on]="background() === 'original'" (click)="setBackground('original')" [disabled]="busy()">
-                <span class="vc-bg-art orig" aria-hidden="true"></span><span>Original</span>
-              </button>
-              @for (o of topBackgrounds(); track o.background.assetId) {
+              @if (!bgQuickQuery().trim()) {
+                <button type="button" class="vc-bg" [class.on]="background() === 'blur'" (click)="setBackground('blur')" [disabled]="busy()">
+                  <span class="vc-bg-art soft" aria-hidden="true"></span><span>Soft original</span>
+                </button>
+                <button type="button" class="vc-bg" [class.on]="background() === 'original'" (click)="setBackground('original')" [disabled]="busy()">
+                  <span class="vc-bg-art orig" aria-hidden="true"></span><span>Original</span>
+                </button>
+              }
+              @for (o of visibleStepBackgrounds(); track o.background.assetId) {
                 <button type="button" class="vc-bg" [class.on]="background() === 'vault' && backdropId() === o.background.assetId"
                         (click)="useBackdrop(o.background.assetId)" [disabled]="busy()" [title]="o.background.name">
                   @if (backgroundUrl(o.background); as src) { <img [src]="src" alt="" loading="lazy" /> }
                   @if (o.match) { <span class="vc-badge">Match</span> }
                   <span>{{ bgName(o.background.name) }}</span>
                 </button>
+              } @empty {
+                @if (bgQuickQuery().trim()) {
+                  <p class="vc-note vc-bg-empty">No vault backgrounds match “{{ bgQuickQuery() }}”.</p>
+                }
               }
             </div>
             @if (backgroundOptions().length > topBackgrounds().length) {
               <div class="vc-actions">
-                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgQuery.set(''); bgPage.set(0); bgBrowseOpen.set(true)" [disabled]="busy()">
+                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgQuery.set(bgQuickQuery()); bgPage.set(0); bgBrowseOpen.set(true)" [disabled]="busy()">
                   Browse all {{ backgroundOptions().length }} backgrounds
                 </button>
               </div>
@@ -328,33 +349,78 @@
         <button type="button" class="vc-btn vc-btn-quiet sm" (click)="loadLibrary()" [disabled]="libraryLoading()">Refresh</button>
       </div>
       @if (libraryLoading()) {
-        <p class="vc-note">Loading…</p>
+        <app-loading-state title="Loading your cartoons…" mode="cards" [count]="6" />
       } @else if (libraryError()) {
         <p class="vc-error">{{ libraryError() }}</p>
       } @else if (library().length === 0) {
-        <div class="vc-empty wide">
-          <div>
-            <p class="vc-empty-big">📚</p>
-            <p>No cartoons yet.</p>
-            <button type="button" class="vc-btn" (click)="view.set('create')">Make your first one</button>
-          </div>
-        </div>
+        <app-empty-state
+          icon="📚"
+          title="No cartoons yet"
+          description="Render your first Video → Cartoon clip and it will appear here ready to preview, mark, and download."
+          actionLabel="Make your first one"
+          (action)="view.set('create')" />
       } @else {
-        <div class="vc-lib-grid">
-          @for (job of library(); track job.jobId) {
-            <article class="vc-lib-card">
-              <video [src]="previewUrl(job)" controls playsinline preload="metadata"></video>
-              <div class="vc-lib-meta">
-                <strong [title]="job.name ?? ''">{{ job.name || 'Cartoon' }}</strong>
-                <small>{{ job.createdAt | date: 'd MMM y, HH:mm' }}{{ job.outputDurationSeconds ? ' · ' + job.outputDurationSeconds.toFixed(0) + 's' : '' }}</small>
-              </div>
-              <div class="vc-actions">
-                <a class="vc-btn sm" [href]="downloadUrl(job)">Download</a>
-                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="deleting.set(job)">Delete</button>
-              </div>
-            </article>
-          }
-        </div>
+        <app-filter-bar
+          [query]="libQuery()"
+          placeholder="Search cartoons by title, style, cast, or notes…"
+          searchLabel="Search saved cartoons"
+          [chips]="libChips()"
+          [activeChip]="libChip()"
+          [sortOptions]="libSortOptions"
+          [sort]="libSort()"
+          [shownCount]="filteredLibrary().length"
+          [totalCount]="library().length"
+          itemLabel="cartoons"
+          (queryChange)="onLibQueryChange($event)"
+          (chipChange)="onLibChipChange($event)"
+          (sortChange)="onLibSortChange($event)"
+          (clearFilters)="resetLibraryFilters()" />
+
+        @if (filteredLibrary().length === 0) {
+          <app-empty-state
+            icon="🔎"
+            title="No cartoons match your filters"
+            description="Try a different search term or switch back to All cartoons."
+            [filtered]="true"
+            (resetFilters)="resetLibraryFilters()" />
+        } @else {
+          <div class="vc-lib-grid">
+            @for (job of pagedLibrary(); track job.jobId) {
+              <article class="vc-lib-card">
+                @if (job.hasOutput) {
+                  <video [src]="previewUrl(job)" controls playsinline preload="metadata"></video>
+                } @else {
+                  <div class="vc-lib-rendering">
+                    <span>⏳ Rendering…</span>
+                    <small>{{ job.currentStage || job.status }}</small>
+                  </div>
+                }
+                <div class="vc-lib-meta">
+                  <div class="vc-lib-title-row">
+                    <strong [title]="job.name ?? ''">{{ job.name || 'Cartoon' }}</strong>
+                    <app-mark-button scope="cartoons" [itemId]="job.jobId" [showStatus]="true" />
+                  </div>
+                  <small>{{ job.createdAt | date: 'd MMM y, HH:mm' }}{{ job.outputDurationSeconds ? ' · ' + job.outputDurationSeconds.toFixed(0) + 's' : '' }}</small>
+                </div>
+                <div class="vc-actions">
+                  @if (job.hasOutput) {
+                    <a class="vc-btn sm" [href]="downloadUrl(job)">Download</a>
+                  }
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="deleting.set(job)">Delete</button>
+                </div>
+              </article>
+            }
+          </div>
+
+          <app-pagination
+            [page]="libPage()"
+            [pageSize]="libPageSize()"
+            [total]="filteredLibrary().length"
+            [pageSizeOptions]="libPageSizeOptions"
+            itemLabel="cartoons"
+            (pageChange)="onLibPageChange($event)"
+            (pageSizeChange)="onLibPageSizeChange($event)" />
+        }
       }
     </div>
   }
@@ -362,6 +428,19 @@
   @if (castOpen()) {
     <app-dialog title="Who plays whom?" subtitle="Picked automatically. The person on screen longest plays the main role. Change any of them." size="xl" (dismissed)="closeCast()">
       <div class="vc-cast-dlg">
+        <div class="vc-quick-search">
+          <input
+            class="vc-search"
+            type="search"
+            placeholder="Search cast characters by name, role, or voice…"
+            [ngModel]="castQuery()"
+            (ngModelChange)="castQuery.set($event)"
+            aria-label="Search cast characters" />
+          @if (castQuery().trim()) {
+            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="castQuery.set('')">Clear</button>
+          }
+          <span class="vc-note">{{ filteredOfferedCast().length }} of {{ offered().length }} characters</span>
+        </div>
         @for (t of tracks(); track t.id; let i = $index) {
           <section class="vc-cast-person">
             <div class="vc-cast-who">
@@ -372,11 +451,13 @@
               </div>
             </div>
             <div class="vc-cast-choices" role="radiogroup" [attr.aria-label]="'Character for person ' + (i + 1)">
-              @for (c of offered(); track c.id) {
+              @for (c of filteredOfferedCast(); track c.id) {
                 <button type="button" class="vc-choice" role="radio" [attr.aria-checked]="pickFor(t.id) === c.id" [class.on]="pickFor(t.id) === c.id" (click)="setPick(t.id, c.id)">
                   @if (thumb(c); as src) { <img [src]="src" alt="" loading="lazy" /> }
                   <span>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</span>
                 </button>
+              } @empty {
+                <p class="vc-note vc-bg-empty">No characters match “{{ castQuery() }}”.</p>
               }
               <button type="button" class="vc-choice none" role="radio" [attr.aria-checked]="!pickFor(t.id)" [class.on]="!pickFor(t.id)" (click)="setPick(t.id, null)">
                 <span class="vc-none-art" aria-hidden="true">🚫</span><span>Leave out</span>

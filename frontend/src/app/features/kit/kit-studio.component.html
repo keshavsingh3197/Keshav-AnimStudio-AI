@@ -36,49 +36,95 @@
   }
 
   <nav class="kit-tabs" role="tablist">
-    <button role="tab" type="button" [class.active]="tab() === 'Character'" (click)="tab.set('Character')">Characters <span>{{ counts().Character }}</span></button>
-    <button role="tab" type="button" [class.active]="tab() === 'Prop'" (click)="tab.set('Prop')">Utensils &amp; props <span>{{ counts().Prop }}</span></button>
-    <button role="tab" type="button" [class.active]="tab() === 'Set'" (click)="tab.set('Set')">Sets <span>{{ counts().Set }}</span></button>
+    <button role="tab" type="button" [class.active]="tab() === 'Character'" (click)="switchTab('Character')">Characters <span>{{ counts().Character }}</span></button>
+    <button role="tab" type="button" [class.active]="tab() === 'Prop'" (click)="switchTab('Prop')">Utensils &amp; props <span>{{ counts().Prop }}</span></button>
+    <button role="tab" type="button" [class.active]="tab() === 'Set'" (click)="switchTab('Set')">Sets <span>{{ counts().Set }}</span></button>
   </nav>
 
   <div class="kit-body">
     <div class="kit-list">
       @if (loading()) {
-        <p class="muted">Loading…</p>
-      } @else if (visible().length === 0) {
-        <div class="empty">
-          @switch (tab()) {
-            @case ('Character') { <p>No kit characters yet. Generate them from a script, or add one by hand.</p> }
-            @case ('Prop') { <p>No kit props yet. Pick a built-in one below to recolour it, or import a .glb model.</p> }
-            @case ('Set') { <p>No kit sets yet. Import a .glb set (for example a kitchen made in Blender) and choose the scenes it replaces.</p> }
+        <app-loading-state title="Loading Studio Kit…" mode="list" [count]="4" />
+      } @else if (tabItems().length === 0) {
+        <app-empty-state
+          [icon]="tab() === 'Character' ? '🧑' : tab() === 'Prop' ? '🫖' : '🏛️'"
+          [title]="'No kit ' + tabItemLabel() + ' yet'"
+          [description]="tab() === 'Character'
+            ? 'Generate characters from a script, or add one by hand.'
+            : tab() === 'Prop'
+              ? 'Pick a built-in prop below to recolour it, or import a .glb model.'
+              : 'Import a .glb set (for example a kitchen made in Blender) and choose the scenes it replaces.'"
+          [actionLabel]="'+ New ' + (tab() === 'Prop' ? 'prop' : tab().toLowerCase())"
+          [compact]="true"
+          (action)="newItem(tab())" />
+      } @else {
+        <app-filter-bar
+          [query]="query()"
+          [placeholder]="'Search ' + tabItemLabel() + ' by name, keywords, role, or look…'"
+          [searchLabel]="'Search kit ' + tabItemLabel()"
+          [chips]="filterChips()"
+          [activeChip]="modelChip()"
+          [sortOptions]="sortOptions"
+          [sort]="sortBy()"
+          [showMarkedToggle]="true"
+          [markedOnly]="markedOnly()"
+          [markedCount]="markedTabCount()"
+          [shownCount]="visible().length"
+          [totalCount]="tabItems().length"
+          [itemLabel]="tabItemLabel()"
+          (queryChange)="onQueryChange($event)"
+          (chipChange)="onModelChipChange($event)"
+          (sortChange)="onSortChange($event)"
+          (markedOnlyChange)="onMarkedOnlyChange($event)"
+          (clearFilters)="clearFilters()" />
+
+        @if (visible().length === 0) {
+          <app-empty-state
+            icon="🔎"
+            [title]="'No ' + tabItemLabel() + ' match your filters'"
+            description="Try a different keyword or clear the active filter chips."
+            [filtered]="true"
+            [compact]="true"
+            (resetFilters)="clearFilters()" />
+        } @else {
+          @for (item of pagedVisible(); track item.id) {
+            <article class="kit-card" [class.selected]="draft()?.id === item.id" (click)="edit(item)">
+              <div class="swatches">
+                @if (item.kind === 'Character') {
+                  @for (c of colorKeys; track c.key) {
+                    <span class="sw" [style.background]="item.colors[c.key] || 'transparent'" [title]="c.label"></span>
+                  }
+                } @else {
+                  <span class="sw big" [style.background]="item.colorHex || 'var(--surface-2)'"></span>
+                }
+              </div>
+              <div class="card-main">
+                <strong>{{ item.name }}</strong>
+                <small class="muted">
+                  @if (item.kind === 'Character') { {{ item.role || 'Default role' }} · {{ item.look || 'look from the script' }} }
+                  @if (item.kind === 'Prop') { {{ item.hasModel ? 'Imported model' : propLabel(item.baseProp) }} · {{ scriptTag(item) }} }
+                  @if (item.kind === 'Set') { {{ item.settings.length ? item.settings.join(', ') : 'Every scene' }} }
+                </small>
+              </div>
+              @if (item.hasModel) { <span class="badge">.glb</span> }
+              <div class="card-actions" (click)="$event.stopPropagation()">
+                <app-mark-button scope="kit-items" [itemId]="item.id" [showStatus]="true" />
+                <button class="icon" type="button" title="Export card" (click)="exportCard(item)">⇩</button>
+                <button class="icon danger" type="button" title="Delete" (click)="remove(item)">✕</button>
+              </div>
+            </article>
           }
-        </div>
-      }
-      @for (item of visible(); track item.id) {
-        <article class="kit-card" [class.selected]="draft()?.id === item.id" (click)="edit(item)">
-          <div class="swatches">
-            @if (item.kind === 'Character') {
-              @for (c of colorKeys; track c.key) {
-                <span class="sw" [style.background]="item.colors[c.key] || 'transparent'" [title]="c.label"></span>
-              }
-            } @else {
-              <span class="sw big" [style.background]="item.colorHex || 'var(--surface-2)'"></span>
-            }
-          </div>
-          <div class="card-main">
-            <strong>{{ item.name }}</strong>
-            <small class="muted">
-              @if (item.kind === 'Character') { {{ item.role || 'Default role' }} · {{ item.look || 'look from the script' }} }
-              @if (item.kind === 'Prop') { {{ item.hasModel ? 'Imported model' : propLabel(item.baseProp) }} · {{ scriptTag(item) }} }
-              @if (item.kind === 'Set') { {{ item.settings.length ? item.settings.join(', ') : 'Every scene' }} }
-            </small>
-          </div>
-          @if (item.hasModel) { <span class="badge">.glb</span> }
-          <div class="card-actions" (click)="$event.stopPropagation()">
-            <button class="icon" type="button" title="Export card" (click)="exportCard(item)">⇩</button>
-            <button class="icon danger" type="button" title="Delete" (click)="remove(item)">✕</button>
-          </div>
-        </article>
+
+          <app-pagination
+            [page]="page()"
+            [pageSize]="pageSize()"
+            [total]="visible().length"
+            [pageSizeOptions]="pageSizeOptions"
+            [compact]="true"
+            [itemLabel]="tabItemLabel()"
+            (pageChange)="page.set($event)"
+            (pageSizeChange)="onPageSizeChange($event)" />
+        }
       }
 
       @if (tab() === 'Prop') {
@@ -246,4 +292,15 @@
       }
     </aside>
   </div>
+
+  @if (deleteTarget(); as item) {
+    <app-confirm-dialog
+      title="Delete kit item?"
+      [message]="'Delete “' + item.name + '” from the 3D Kit? Its imported model is deleted too.'"
+      confirmLabel="Delete"
+      tone="danger"
+      [busy]="busy()"
+      (confirmed)="confirmDelete()"
+      (cancelled)="deleteTarget.set(null)" />
+  }
 </section>

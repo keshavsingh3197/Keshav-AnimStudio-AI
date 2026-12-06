@@ -155,15 +155,18 @@ kbd {
 .co-file input { position: absolute; opacity: 0; width: 0; height: 0; }
 .co-chosen { display: flex; gap: .4rem; margin: .7rem 0 0; font-weight: 600; min-width: 0; }
 
+.co-video-toolbar { margin-top: .65rem; }
 .co-assets {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: .5rem;
-  max-height: 260px; overflow-y: auto; margin-top: .65rem;
+  margin-top: .55rem;
 }
+.co-asset-card { position: relative; min-width: 0; }
 .co-asset {
-  display: grid; gap: .25rem; padding: .35rem; text-align: left; font-size: .75rem; font-weight: 500;
+  display: grid; gap: .25rem; padding: .35rem; text-align: left; font-size: .75rem; font-weight: 500; width: 100%;
   background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--text); border: 1px solid var(--border); min-width: 0;
 }
 .co-asset img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: #000; }
+.co-asset-mark { position: absolute; top: .25rem; right: .25rem; z-index: 2; }
 
 .co-layouts { display: grid; grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: .45rem; }
 .co-layout {

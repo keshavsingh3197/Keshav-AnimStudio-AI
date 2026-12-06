@@ -7,6 +7,7 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SignupService } from '../../core/services/signup.service';
 import { StatusService } from '../../core/services/status.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { ADMIN_WORKSPACES, SETTINGS_PAGES, searchSettings } from './settings-registry';
 
 /**
@@ -21,7 +22,7 @@ import { ADMIN_WORKSPACES, SETTINGS_PAGES, searchSettings } from './settings-reg
  */
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, LoadingStateComponent],
   templateUrl: './admin-shell.component.html',
   styleUrl: './admin-shell.component.css',
 })

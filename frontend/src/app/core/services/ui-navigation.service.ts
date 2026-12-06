@@ -9,31 +9,180 @@ import { AuthService } from './auth.service';
 
 export type NavWorkspaceGroupId = 'projects' | 'create' | 'lab' | 'library' | 'publish';
 
+export type StudioBadgeTone =
+  | 'ai'
+  | 'live'
+  | 'auto'
+  | 'new'
+  | 'pro'
+  | 'vault'
+  | 'studio'
+  | 'warn'
+  | 'ok'
+  | 'err';
+
+export interface StudioNavItem extends UiNavigationItemConfig {
+  badge?: string;
+  badgeTone?: StudioBadgeTone;
+  emoji?: string;
+  keywords?: readonly string[];
+}
+
 export interface NavWorkspaceGroup {
   id: NavWorkspaceGroupId;
   labelKey: string;
   fallbackLabel: string;
-  items: UiNavigationItemConfig[];
+  items: StudioNavItem[];
 }
 
-export const DEFAULT_UI_NAVIGATION_TABS: UiNavigationItemConfig[] = [
-  { id: 'projects', label: 'Projects', path: '/projects', icon: 'projects', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Personal video projects and timeline workspace' },
-  { id: 'story-agent', label: 'Story Agent', path: '/story-agent', icon: 'story-agent', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Stories, Series, Pipeline, Comedy & Animal Reel presets' },
-  { id: 'shorts', label: 'Shorts', path: '/shorts', icon: 'shorts', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Vertical video clips and batch shorts manager' },
-  { id: 'drop-studio', label: 'Drop Clips', path: '/drop-studio', icon: 'drop-studio', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Drop clips or images directly to Make Final Video or Create Editable Project' },
-  { id: 'songs', label: 'Music Studio', path: '/songs', icon: 'songs', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Compose AI songs with Google Lyria and prepare master Release Kits' },
-  { id: 'animate', label: 'Animate Lab', path: '/animate', icon: 'animate', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Turn images or videos into animated MP4s' },
-  { id: 'motion-copy', label: 'Motion Copy', path: '/motion-copy', icon: 'motion-copy', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Pose estimation and motion transfer to avatars' },
-  { id: 'video-cartoon', label: 'Video → Cartoon', path: '/video-cartoon', icon: 'video-cartoon', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: "Turn an uploaded video's people into your channel's cartoon cast" },
-  { id: 'tools', label: 'Media Studio', path: '/tools', icon: 'media-studio', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Audio/video downloading, chunking, extraction, and format conversions' },
-  { id: 'studio-vault', label: 'Creative Vault', path: '/studio-vault', icon: 'palette', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Reusable Characters, Channel Casts, Backgrounds, Effects & SFX' },
-  { id: 'youtube', label: 'YouTube', path: '/youtube', icon: 'youtube', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: true, enabled: true, description: 'YouTube channel dashboard, publishing board, analytics and SEO checkup' },
-  { id: 'calendar', label: 'Calendar', path: '/calendar', icon: 'calendar', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Content schedule, topics, and saved links' },
-  { id: 'automation', label: 'Auto Post', path: '/automation', icon: 'sparkles', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Automated daily pipelines, Comedy Studio, and channel routing' },
-  { id: 'live', label: 'Go Live', path: '/live', icon: 'live', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: true, enabled: true, description: '24/7 YouTube live stream broadcaster & live quiz' },
-  { id: 'camera', label: 'Camera Studio', path: '/live/camera', icon: 'camera', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Local camera capture, face masks, and privacy streaming' },
-  { id: 'collab', label: 'Duet & Reaction', path: '/collab', icon: 'collab', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Record side-by-side duets, reactions, stitch, and commentary videos' },
-  { id: 'admin', label: 'Admin', path: '/admin', icon: 'settings', visibleToAnonymous: false, visibleToMembers: false, requiresAuth: true, isSensitive: true, enabled: true, description: 'Platform administration, channels, AI keys, quotas & server logs' },
+interface NavItemMetadata {
+  readonly badge?: string;
+  readonly badgeTone?: StudioBadgeTone;
+  readonly emoji: string;
+  readonly description: string;
+  readonly keywords: readonly string[];
+}
+
+const NAV_ITEM_METADATA: Readonly<Record<string, NavItemMetadata>> = {
+  projects: {
+    emoji: '🎬',
+    badge: 'Studio',
+    badgeTone: 'studio',
+    description: 'Personal video projects, scenes, and timeline workspace',
+    keywords: ['projects', 'timeline', 'workspace', 'video', 'dashboard', 'home', 'editor'],
+  },
+  'story-agent': {
+    emoji: '📖',
+    badge: 'AI',
+    badgeTone: 'ai',
+    description: 'AI Stories, Series, Pipeline, Comedy & Animal Reel presets',
+    keywords: ['story', 'stories', 'agent', 'script', 'series', 'pipeline', 'episodes', 'ai'],
+  },
+  shorts: {
+    emoji: '⚡',
+    badge: 'Studio',
+    badgeTone: 'studio',
+    description: 'Vertical video clips, batch shorts manager & Drive handoff',
+    keywords: ['shorts', 'reels', 'vertical', 'clips', 'batch', 'youtube shorts'],
+  },
+  'drop-studio': {
+    emoji: '🎞️',
+    badge: 'New',
+    badgeTone: 'new',
+    description: 'Drop clips or images directly to Make Final Video or Create Editable Project',
+    keywords: ['drop', 'clips', 'quick', 'merge', 'images', 'fast video', 'builder'],
+  },
+  songs: {
+    emoji: '🎵',
+    badge: 'AI',
+    badgeTone: 'ai',
+    description: 'Compose AI songs with Google Lyria and prepare master Release Kits',
+    keywords: ['music', 'songs', 'lyria', 'audio', 'compose', 'release kit', 'soundtrack'],
+  },
+  animate: {
+    emoji: '✨',
+    badge: 'AI',
+    badgeTone: 'ai',
+    description: 'Turn images or videos into animated MP4s with AI motion',
+    keywords: ['animate', 'image to video', 'motion', 'mp4', 'ai lab', 'veo'],
+  },
+  'motion-copy': {
+    emoji: '🕺',
+    badge: 'AI',
+    badgeTone: 'ai',
+    description: 'Pose estimation and 3D motion transfer to avatars',
+    keywords: ['motion', 'pose', 'avatar', '3d', 'transfer', 'dance', 'skeleton'],
+  },
+  'video-cartoon': {
+    emoji: '🎭',
+    badge: 'AI',
+    badgeTone: 'ai',
+    description: "Turn an uploaded video's people into your channel's cartoon cast",
+    keywords: ['cartoon', 'recast', 'toon', 'character', 'cast', 'stylize', 'video to cartoon'],
+  },
+  tools: {
+    emoji: '✂️',
+    badge: 'Studio',
+    badgeTone: 'studio',
+    description: 'Audio/video downloading, chunking, extraction, and format conversions',
+    keywords: ['media', 'tools', 'download', 'chunker', 'split', 'convert', 'extract', 'ffmpeg'],
+  },
+  'studio-vault': {
+    emoji: '🎨',
+    badge: 'Vault',
+    badgeTone: 'vault',
+    description: 'Reusable Characters, Channel Casts, Backgrounds, Effects & SFX',
+    keywords: ['vault', 'characters', 'cast', 'backgrounds', 'effects', 'sfx', 'memes', 'library'],
+  },
+  youtube: {
+    emoji: '▶️',
+    badge: 'Studio',
+    badgeTone: 'studio',
+    description: 'YouTube channel dashboard, publishing board, analytics and SEO checkup',
+    keywords: ['youtube', 'channel', 'upload', 'publish', 'analytics', 'seo', 'checkup'],
+  },
+  calendar: {
+    emoji: '📅',
+    badge: 'Studio',
+    badgeTone: 'studio',
+    description: 'Content schedule, topics, and saved inspiration links',
+    keywords: ['calendar', 'schedule', 'plan', 'topics', 'links', 'content'],
+  },
+  automation: {
+    emoji: '🤖',
+    badge: 'Auto',
+    badgeTone: 'auto',
+    description: 'Automated daily pipelines, Comedy Studio, and channel routing',
+    keywords: ['automation', 'auto post', 'daily', 'pipeline', 'comedy', 'routing', 'schedule'],
+  },
+  live: {
+    emoji: '🔴',
+    badge: 'Live',
+    badgeTone: 'live',
+    description: '24/7 YouTube live stream broadcaster & interactive live quiz',
+    keywords: ['live', 'stream', 'broadcast', '24/7', 'quiz', 'obs', 'rtmp'],
+  },
+  camera: {
+    emoji: '📷',
+    badge: 'Live',
+    badgeTone: 'live',
+    description: 'Local camera capture, face masks, and privacy streaming',
+    keywords: ['camera', 'webcam', 'masks', 'privacy', 'capture', 'record'],
+  },
+  collab: {
+    emoji: '🎬',
+    badge: 'Studio',
+    badgeTone: 'studio',
+    description: 'Record side-by-side duets, reactions, stitch, and commentary videos',
+    keywords: ['duet', 'reaction', 'stitch', 'commentary', 'collab', 'side by side'],
+  },
+  admin: {
+    emoji: '⚙️',
+    badge: 'Admin',
+    badgeTone: 'pro',
+    description: 'Platform administration, channels, AI keys, quotas & server logs',
+    keywords: ['admin', 'settings', 'channels', 'api keys', 'quotas', 'logs', 'server', 'gpu'],
+  },
+};
+
+export const DEFAULT_UI_NAVIGATION_TABS: StudioNavItem[] = [
+  { id: 'projects', label: 'Projects', path: '/projects', icon: 'projects', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['projects'] },
+  { id: 'story-agent', label: 'Story Agent', path: '/story-agent', icon: 'story-agent', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['story-agent'] },
+  { id: 'shorts', label: 'Shorts', path: '/shorts', icon: 'shorts', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['shorts'] },
+  { id: 'drop-studio', label: 'Drop Clips', path: '/drop-studio', icon: 'drop-studio', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['drop-studio'] },
+  { id: 'songs', label: 'Music Studio', path: '/songs', icon: 'songs', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['songs'] },
+  { id: 'animate', label: 'Animate Lab', path: '/animate', icon: 'animate', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['animate'] },
+  { id: 'motion-copy', label: 'Motion Copy', path: '/motion-copy', icon: 'motion-copy', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['motion-copy'] },
+  { id: 'video-cartoon', label: 'Video → Cartoon', path: '/video-cartoon', icon: 'video-cartoon', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['video-cartoon'] },
+  { id: 'tools', label: 'Media Studio', path: '/tools', icon: 'media-studio', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['tools'] },
+  { id: 'studio-vault', label: 'Creative Vault', path: '/studio-vault', icon: 'palette', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['studio-vault'] },
+  { id: 'youtube', label: 'YouTube', path: '/youtube', icon: 'youtube', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: true, enabled: true, ...NAV_ITEM_METADATA['youtube'] },
+  { id: 'calendar', label: 'Calendar', path: '/calendar', icon: 'calendar', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['calendar'] },
+  { id: 'automation', label: 'Auto Post', path: '/automation', icon: 'sparkles', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['automation'] },
+  { id: 'live', label: 'Go Live', path: '/live', icon: 'live', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: true, enabled: true, ...NAV_ITEM_METADATA['live'] },
+  { id: 'camera', label: 'Camera Studio', path: '/live/camera', icon: 'camera', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['camera'] },
+  { id: 'collab', label: 'Duet & Reaction', path: '/collab', icon: 'collab', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['collab'] },
+  { id: 'admin', label: 'Admin', path: '/admin', icon: 'settings', visibleToAnonymous: false, visibleToMembers: false, requiresAuth: true, isSensitive: true, enabled: true, ...NAV_ITEM_METADATA['admin'] },
 ];
 
 const WORKSPACE_GROUP_DEFS: ReadonlyArray<{
@@ -51,6 +200,20 @@ const WORKSPACE_GROUP_DEFS: ReadonlyArray<{
 
 const RETIRED_IDS = new Set(['comedy', 'clips', 'effects', 'animals', 'release', 'logs']);
 
+function enrichNavItem(item: UiNavigationItemConfig): StudioNavItem {
+  const existing = item as StudioNavItem;
+  const meta = NAV_ITEM_METADATA[item.id];
+  if (!meta) return existing;
+  return {
+    ...existing,
+    badge: existing.badge ?? meta.badge,
+    badgeTone: existing.badgeTone ?? meta.badgeTone,
+    emoji: existing.emoji ?? meta.emoji,
+    description: existing.description || meta.description,
+    keywords: existing.keywords ?? meta.keywords,
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class UiNavigationService {
   private readonly http = inject(HttpClient);
@@ -67,29 +230,31 @@ export class UiNavigationService {
    * Dynamically filters which navigation items are visible based on the current user's role
    * (Guest vs Authenticated Member vs Admin) and platform administrative policies.
    */
-  readonly visibleNavItems = computed<UiNavigationItemConfig[]>(() => {
+  readonly visibleNavItems = computed<StudioNavItem[]>(() => {
     const isAuthed = this.auth.isAuthenticated();
     const isAdmin = this.auth.isAdmin();
     const tabs = this.settings()?.tabs || DEFAULT_UI_NAVIGATION_TABS;
 
-    return tabs.filter((item) => {
-      if (!item.enabled) return false;
-      if (RETIRED_IDS.has(item.id)) return false;
+    return tabs
+      .filter((item) => {
+        if (!item.enabled) return false;
+        if (RETIRED_IDS.has(item.id)) return false;
 
-      if (item.id === 'admin' || item.id === 'logs') {
-        return isAdmin;
-      }
-
-      if (!isAuthed) {
-        if (!item.visibleToAnonymous) return false;
-        if (item.isSensitive && !this.auth.anonymousPolicy().allowYouTubePublish) {
-          return false;
+        if (item.id === 'admin' || item.id === 'logs') {
+          return isAdmin;
         }
-        return true;
-      }
 
-      return item.visibleToMembers;
-    });
+        if (!isAuthed) {
+          if (!item.visibleToAnonymous) return false;
+          if (item.isSensitive && !this.auth.anonymousPolicy().allowYouTubePublish) {
+            return false;
+          }
+          return true;
+        }
+
+        return item.visibleToMembers;
+      })
+      .map(enrichNavItem);
   });
 
   /** Grouped top-level workspaces (5 creator groups; admin controls sit in the right utility area). */
@@ -100,7 +265,7 @@ export class UiNavigationService {
 
     const groups: NavWorkspaceGroup[] = [];
     for (const def of WORKSPACE_GROUP_DEFS) {
-      const items: UiNavigationItemConfig[] = [];
+      const items: StudioNavItem[] = [];
       for (const id of def.itemIds) {
         const item = byId.get(id);
         if (item) {
@@ -133,7 +298,7 @@ export class UiNavigationService {
   });
 
   /** Admin-only items shown in the topbar utility area. */
-  readonly adminNavItems = computed<UiNavigationItemConfig[]>(() =>
+  readonly adminNavItems = computed<StudioNavItem[]>(() =>
     this.visibleNavItems().filter((t) => t.id === 'admin' || t.id === 'logs'),
   );
 
@@ -154,18 +319,18 @@ export class UiNavigationService {
               .filter((t) => !RETIRED_IDS.has(t.id))
               .filter((t) => !needsV2Cleanup || !retiredV2Ids.has(t.id));
 
-            const merged: UiNavigationItemConfig[] = [];
+            const merged: StudioNavItem[] = [];
             const seen = new Set<string>();
             for (const t of baseTabs) {
               if (!seen.has(t.id)) {
                 seen.add(t.id);
-                merged.push(t);
+                merged.push(enrichNavItem(t));
               }
             }
             for (const def of DEFAULT_UI_NAVIGATION_TABS) {
               if (!seen.has(def.id)) {
                 seen.add(def.id);
-                merged.push(def);
+                merged.push(enrichNavItem(def));
               }
             }
             this.settings.set({ ...cfg, schemaVersion: 2, tabs: merged });
@@ -184,7 +349,11 @@ export class UiNavigationService {
     if (isAdmin) return true;
 
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-    if (normalizedPath === '/youtube/details' || normalizedPath.startsWith('/youtube/details?')) {
+    if (
+      normalizedPath === '/youtube/details' ||
+      normalizedPath.startsWith('/youtube/details?') ||
+      normalizedPath === '/automation/comedy'
+    ) {
       return true;
     }
 

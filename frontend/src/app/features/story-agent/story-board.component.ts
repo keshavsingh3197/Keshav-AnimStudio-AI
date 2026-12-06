@@ -5,6 +5,9 @@ import { lastValueFrom } from 'rxjs';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { StoryRunSummary } from '../../core/models/story-agent.models';
 import { StoryAgentService } from '../../core/services/story-agent.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
 import { StoryTab } from './story-run.component';
 import { STATUS_LABEL, Tone, clock, publicationState, statusTone, timeAgo, whenLabel } from './story-agent.utils';
 
@@ -58,7 +61,7 @@ function columnOf(run: StoryRunSummary, now: number): ColumnId {
  */
 @Component({
   selector: 'app-story-board',
-  imports: [RouterLink],
+  imports: [RouterLink, StoryHubNavComponent, LoadingStateComponent, UiMarkButtonComponent],
   templateUrl: './story-board.component.html',
   styleUrls: ['./story-board.component.css'],
 })

@@ -75,7 +75,7 @@
     <strong>{{ e.message }}</strong>
     @if (e.hint) { <p>{{ e.hint }}</p> }
     @if (e.keyProblem && setup()?.canManageKeys) {
-      <a routerLink="/admin/channels" [queryParams]="{ keys: form.channelId || null }"><button type="button" class="secondary">🔑 Set the channel's stream key</button></a>
+      <a class="btn secondary" routerLink="/admin/channels" [queryParams]="{ keys: form.channelId || null }">🔑 Set the channel's stream key</a>
     }
   </section>
 }
@@ -120,10 +120,23 @@
               @for (p of projects(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
             </select>
             @if (pickerLoading()) {
-              <p class="muted">Loading…</p>
+              <app-loading-state mode="list" [count]="3" [compact]="true" title="Loading renders &amp; exports…" />
             } @else {
+              @if (renders().length > 0) {
+                <app-filter-bar
+                  [query]="renderQuery()"
+                  placeholder="Filter renders by kind or size…"
+                  searchLabel="Filter renders"
+                  [enableSlashShortcut]="false"
+                  [shownCount]="filteredRenders().length"
+                  [totalCount]="renders().length"
+                  itemLabel="renders"
+                  [hasActiveFilters]="!!renderQuery().trim()"
+                  (queryChange)="renderQuery.set($event); renderPage.set(1)"
+                  (clearFilters)="renderQuery.set(''); renderPage.set(1)" />
+              }
               <ul class="ls-pick-list">
-                @for (job of renders(); track job.jobId) {
+                @for (job of pagedRenders(); track job.jobId) {
                   <li>
                     <span>
                       <strong>{{ job.kind === 'ClipMerge' ? '✂️ Clip Studio export' : '🎞️ Project render' }}</strong>
@@ -137,9 +150,17 @@
                     </span>
                   </li>
                 } @empty {
-                  <li class="muted">No finished renders or exports in this project yet.</li>
+                  <li class="muted">{{ renderQuery().trim() ? 'No renders match that search.' : 'No finished renders or exports in this project yet.' }}</li>
                 }
               </ul>
+              <app-pagination
+                [page]="renderPage()"
+                [pageSize]="pickerPageSize"
+                [total]="filteredRenders().length"
+                [showPageSize]="false"
+                [compact]="true"
+                itemLabel="renders"
+                (pageChange)="renderPage.set($event)" />
             }
           </div>
         }
@@ -149,10 +170,26 @@
               @for (p of projects(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
             </select>
             @if (pickerLoading()) {
-              <p class="muted">Loading…</p>
+              <app-loading-state mode="list" [count]="3" [compact]="true" title="Loading project media…" />
             } @else {
+              @if (streamableAssets().length > 0) {
+                <app-filter-bar
+                  [query]="assetQuery()"
+                  placeholder="Search project videos &amp; songs…"
+                  searchLabel="Search project media"
+                  [enableSlashShortcut]="false"
+                  [chips]="assetKindChips()"
+                  [activeChip]="assetKindFilter()"
+                  [shownCount]="filteredStreamableAssets().length"
+                  [totalCount]="streamableAssets().length"
+                  itemLabel="media items"
+                  [hasActiveFilters]="!!assetQuery().trim() || assetKindFilter() !== 'all'"
+                  (queryChange)="assetQuery.set($event); assetPage.set(1)"
+                  (chipChange)="assetKindFilter.set($any($event)); assetPage.set(1)"
+                  (clearFilters)="assetQuery.set(''); assetKindFilter.set('all'); assetPage.set(1)" />
+              }
               <ul class="ls-pick-list">
-                @for (a of streamableAssets(); track a.id) {
+                @for (a of pagedStreamableAssets(); track a.id) {
                   <li>
                     <span>
                       <strong>{{ a.kind === 'Audio' ? '🎵' : '🎬' }} {{ a.name }}</strong>
@@ -166,9 +203,17 @@
                     </span>
                   </li>
                 } @empty {
-                  <li class="muted">No video or audio in this project. Downloads from Media Studio land here when imported.</li>
+                  <li class="muted">{{ assetQuery().trim() || assetKindFilter() !== 'all' ? 'No media items match that filter.' : 'No video or audio in this project. Downloads from Media Studio land here when imported.' }}</li>
                 }
               </ul>
+              <app-pagination
+                [page]="assetPage()"
+                [pageSize]="pickerPageSize"
+                [total]="filteredStreamableAssets().length"
+                [showPageSize]="false"
+                [compact]="true"
+                itemLabel="media items"
+                (pageChange)="assetPage.set($event)" />
             }
           </div>
         }
@@ -447,7 +492,7 @@
               reset. Copy the current key from YouTube Studio and save it once for the channel - every stream after that uses it.
             </p>
             @if (setup()?.canManageKeys) {
-              <a routerLink="/admin/channels" [queryParams]="{ keys: form.channelId || null }"><button type="button">🔑 Set the channel's stream key</button></a>
+              <a class="btn" routerLink="/admin/channels" [queryParams]="{ keys: form.channelId || null }">🔑 Set the channel's stream key</a>
             } @else {
               <p class="muted">Ask an admin to set it, or paste a key for this stream instead.</p>
             }
@@ -562,7 +607,7 @@
             <div class="ls-reconfigure">
               <strong>The stream key needs attention.</strong>
               @if (setup()?.canManageKeys) {
-                <a routerLink="/admin/channels" [queryParams]="{ keys: s.channelId || form.channelId || null }"><button type="button" class="secondary">🔑 Set the channel's stream key</button></a>
+                <a class="btn secondary" routerLink="/admin/channels" [queryParams]="{ keys: s.channelId || form.channelId || null }">🔑 Set the channel's stream key</a>
               } @else {
                 <span class="muted">Ask an admin to set it again, or paste a key and press Go live.</span>
               }
@@ -668,35 +713,66 @@
       @if (!presetsLoaded()) {
         <app-loading-state mode="list" [count]="2" [compact]="true" title="Loading saved presets…" />
       } @else {
-        <ul class="ls-preset-list">
-          @for (p of presets(); track p.id) {
-            <li class="ls-preset" [class.ls-preset-active]="activePresetId() === p.id">
-              <div class="ls-preset-main">
-                <strong class="ls-ellipsis">{{ p.name }}</strong>
-                <span class="muted ls-ellipsis">{{ presetSummary(p) }}</span>
-                <span class="muted ls-small-print">
-                  @if (p.lastUsedAt) { Last played {{ p.lastUsedAt | date: 'medium' }} · {{ p.uses }}× } @else { Not played yet }
+        @if (presets().length > 0) {
+          <app-filter-bar
+            [query]="presetQuery()"
+            placeholder="Search saved presets…"
+            searchLabel="Search saved presets"
+            [enableSlashShortcut]="false"
+            [showMarkedToggle]="true"
+            [markedOnly]="presetMarkedOnly()"
+            [markedCount]="presetMarkedCount()"
+            [shownCount]="filteredPresets().length"
+            [totalCount]="presets().length"
+            itemLabel="presets"
+            [hasActiveFilters]="!!presetQuery().trim() || presetMarkedOnly()"
+            (queryChange)="presetQuery.set($event); presetPage.set(1)"
+            (markedOnlyChange)="presetMarkedOnly.set($event); presetPage.set(1)"
+            (clearFilters)="presetQuery.set(''); presetMarkedOnly.set(false); presetPage.set(1)" />
+        }
+        @if (filteredPresets().length === 0) {
+          <app-empty-state
+            icon="⭐"
+            [title]="presets().length ? 'No presets match your filters' : 'No saved presets yet'"
+            [description]="presets().length ? 'Try another search term or clear filters.' : 'Set up a stream in the Playlist tab, then save it here for 1-click launching.'"
+            [filtered]="presets().length > 0"
+            [compact]="true"
+            (resetFilters)="presetQuery.set(''); presetMarkedOnly.set(false); presetPage.set(1)" />
+        } @else {
+          <ul class="ls-preset-list">
+            @for (p of pagedPresets(); track p.id) {
+              <li class="ls-preset" [class.ls-preset-active]="activePresetId() === p.id">
+                <div class="ls-preset-main">
+                  <strong class="ls-ellipsis">{{ p.name }}</strong>
+                  <span class="muted ls-ellipsis">{{ presetSummary(p) }}</span>
+                  <span class="muted ls-small-print">
+                    @if (p.lastUsedAt) { Last played {{ p.lastUsedAt | date: 'medium' }} · {{ p.uses }}× } @else { Not played yet }
+                  </span>
+                </div>
+                <span class="ls-pick-actions">
+                  <app-mark-button scope="live-presets" [itemId]="p.id" [showStatus]="true" size="sm" />
+                  <button type="button" class="ls-go" (click)="playPreset(p)" [disabled]="!!presetBusy() || !!submitting()"
+                          [title]="canPlayDirectly(p) ? 'Prepare a new stream from this preset and go live' : 'Fills the page; paste the key, then go live'">
+                    {{ presetBusy() === p.id ? 'Starting…' : (canPlayDirectly(p) ? '▶ Play' : '▶ Fill') }}
+                  </button>
+                  <button type="button" class="secondary ls-small" (click)="loadPreset(p)" [disabled]="!!presetBusy()">✎ Load</button>
+                  <button type="button" class="secondary ls-icon" (click)="renamePreset(p)" [disabled]="!!presetBusy()"
+                          [attr.aria-label]="'Rename preset ' + p.name" title="Rename">Aa</button>
+                  <button type="button" class="secondary ls-icon" (click)="deletePreset(p)" [disabled]="!!presetBusy()"
+                          [attr.aria-label]="'Delete preset ' + p.name">🗑</button>
                 </span>
-              </div>
-              <span class="ls-pick-actions">
-                <button type="button" class="ls-go" (click)="playPreset(p)" [disabled]="!!presetBusy() || !!submitting()"
-                        [title]="canPlayDirectly(p) ? 'Prepare a new stream from this preset and go live' : 'Fills the page; paste the key, then go live'">
-                  {{ presetBusy() === p.id ? 'Starting…' : (canPlayDirectly(p) ? '▶ Play' : '▶ Fill') }}
-                </button>
-                <button type="button" class="secondary ls-small" (click)="loadPreset(p)" [disabled]="!!presetBusy()">✎ Load</button>
-                <button type="button" class="secondary ls-icon" (click)="renamePreset(p)" [disabled]="!!presetBusy()"
-                        [attr.aria-label]="'Rename preset ' + p.name" title="Rename">Aa</button>
-                <button type="button" class="secondary ls-icon" (click)="deletePreset(p)" [disabled]="!!presetBusy()"
-                        [attr.aria-label]="'Delete preset ' + p.name">🗑</button>
-              </span>
-            </li>
-          } @empty {
-            <li class="muted">
-              No presets yet. Set up a stream below, then save it here: next time, one click on ▶ Play makes a new
-              stream - and a new YouTube broadcast - without filling anything in again.
-            </li>
-          }
-        </ul>
+              </li>
+            }
+          </ul>
+          <app-pagination
+            [page]="presetPage()"
+            [pageSize]="presetPageSize"
+            [total]="filteredPresets().length"
+            [showPageSize]="false"
+            [compact]="true"
+            itemLabel="presets"
+            (pageChange)="presetPage.set($event)" />
+        }
       }
 
       <div class="ls-preset-save">
@@ -737,29 +813,61 @@
       @if (!historyLoaded()) {
         <app-loading-state mode="list" [count]="2" [compact]="true" title="Loading stream history…" />
       } @else {
-        <ul class="ls-preset-list">
-          @for (h of history(); track h.id) {
-            <li class="ls-preset">
-              <div class="ls-preset-main">
-                <strong class="ls-ellipsis">{{ h.name }}</strong>
-                <span class="muted ls-ellipsis">
-                  <span class="ls-hist-badge" [class]="'ls-hist-badge ' + h.state.toLowerCase()">{{ h.state }}</span>
-                  {{ h.destinationName }} · {{ h.itemTitles.length }} item{{ h.itemTitles.length === 1 ? '' : 's' }}
-                  @if (h.streamedSeconds > 0) { · {{ formatClock(h.streamedSeconds) }} sent }
+        @if (history().length > 0) {
+          <app-filter-bar
+            [query]="historyQuery()"
+            placeholder="Search stream history…"
+            searchLabel="Search stream history"
+            [enableSlashShortcut]="false"
+            [chips]="historyChips()"
+            [activeChip]="historyStateFilter()"
+            [shownCount]="filteredHistory().length"
+            [totalCount]="history().length"
+            itemLabel="streams"
+            [hasActiveFilters]="!!historyQuery().trim() || historyStateFilter() !== 'all'"
+            (queryChange)="historyQuery.set($event); historyPage.set(1)"
+            (chipChange)="historyStateFilter.set($event); historyPage.set(1)"
+            (clearFilters)="historyQuery.set(''); historyStateFilter.set('all'); historyPage.set(1)" />
+        }
+        @if (filteredHistory().length === 0) {
+          <app-empty-state
+            icon="🕘"
+            [title]="history().length ? 'No matching stream history' : 'No stream history yet'"
+            [description]="history().length ? 'Try another search term or clear filters.' : 'Streams you prepare are saved here, so you can find them after a restart.'"
+            [filtered]="history().length > 0"
+            [compact]="true"
+            (resetFilters)="historyQuery.set(''); historyStateFilter.set('all'); historyPage.set(1)" />
+        } @else {
+          <ul class="ls-preset-list">
+            @for (h of pagedHistory(); track h.id) {
+              <li class="ls-preset">
+                <div class="ls-preset-main">
+                  <strong class="ls-ellipsis">{{ h.name }}</strong>
+                  <span class="muted ls-ellipsis">
+                    <span class="ls-hist-badge" [class]="'ls-hist-badge ' + h.state.toLowerCase()">{{ h.state }}</span>
+                    {{ h.destinationName }} · {{ h.itemTitles.length }} item{{ h.itemTitles.length === 1 ? '' : 's' }}
+                    @if (h.streamedSeconds > 0) { · {{ formatClock(h.streamedSeconds) }} sent }
+                  </span>
+                  <span class="muted ls-small-print">{{ h.createdAtUtc | date: 'medium' }}</span>
+                </div>
+                <span class="ls-pick-actions">
+                  <button type="button" class="secondary ls-icon" (click)="renameHistory(h)" [disabled]="!!historyBusy()"
+                          [attr.aria-label]="'Rename ' + h.name" title="Rename">Aa</button>
+                  <button type="button" class="secondary ls-icon" (click)="deleteHistory(h)" [disabled]="!!historyBusy()"
+                          [attr.aria-label]="'Remove ' + h.name + ' from history'">🗑</button>
                 </span>
-                <span class="muted ls-small-print">{{ h.createdAtUtc | date: 'medium' }}</span>
-              </div>
-              <span class="ls-pick-actions">
-                <button type="button" class="secondary ls-icon" (click)="renameHistory(h)" [disabled]="!!historyBusy()"
-                        [attr.aria-label]="'Rename ' + h.name" title="Rename">Aa</button>
-                <button type="button" class="secondary ls-icon" (click)="deleteHistory(h)" [disabled]="!!historyBusy()"
-                        [attr.aria-label]="'Remove ' + h.name + ' from history'">🗑</button>
-              </span>
-            </li>
-          } @empty {
-            <li class="muted">Streams you prepare are saved here, so you can find them after a restart.</li>
-          }
-        </ul>
+              </li>
+            }
+          </ul>
+          <app-pagination
+            [page]="historyPage()"
+            [pageSize]="historyPageSize"
+            [total]="filteredHistory().length"
+            [showPageSize]="false"
+            [compact]="true"
+            itemLabel="streams"
+            (pageChange)="historyPage.set($event)" />
+        }
       }
     </section>
 </div>
@@ -801,4 +909,28 @@
 @if (sourcePreview(); as sp) {
   <app-media-preview-dialog [preview]="sp.preview" [canAdd]="!!sp.add"
                             (add)="addFromPreview()" (measured)="onPreviewMeasured($event)" (closed)="closeSourcePreview()" />
+}
+
+@if (confirmModal(); as cm) {
+  <app-confirm-dialog
+    [title]="cm.title"
+    [message]="cm.message"
+    [confirmLabel]="cm.confirmLabel"
+    [tone]="cm.tone"
+    (confirmed)="resolveConfirm(true)"
+    (cancelled)="resolveConfirm(false)" />
+}
+
+@if (renameModal(); as rm) {
+  <app-dialog [title]="rm.title" size="sm" (dismissed)="cancelRename()">
+    <form (ngSubmit)="submitRename()" style="display: grid; gap: .6rem">
+      <label for="ls-rename-input">{{ rm.label }}</label>
+      <input id="ls-rename-input" name="renameDraft" type="text" [attr.maxlength]="rm.maxLength"
+             [(ngModel)]="renameDraft" data-autofocus autocomplete="off" />
+    </form>
+    <div dialogActions style="display: flex; gap: .55rem; justify-content: flex-end; width: 100%">
+      <button type="button" class="secondary" (click)="cancelRename()">Cancel</button>
+      <button type="button" [disabled]="!renameDraft.trim()" (click)="submitRename()">Save name</button>
+    </div>
+  </app-dialog>
 }

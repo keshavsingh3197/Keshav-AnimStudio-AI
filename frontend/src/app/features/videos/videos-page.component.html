@@ -39,47 +39,82 @@
   <!-- Filters -->
   <div class="vp-filter-panel">
     <div class="vp-toolbar">
-      <input type="text" class="vp-search" placeholder="Search name, category or tag…"
-             [value]="search()" (input)="search.set($any($event.target).value)" aria-label="Search videos" />
+      <div class="vp-search-wrap">
+        <input type="search" class="vp-search" placeholder="Search name, category or tag…"
+               [value]="search()" (input)="setSearch($any($event.target).value)" aria-label="Search videos" />
+        @if (search()) {
+          <button type="button" class="vp-search-clear" aria-label="Clear search" title="Clear search" (click)="setSearch('')">✕</button>
+        }
+      </div>
 
       <div class="chips" role="group" aria-label="Format">
-        <button type="button" class="chip" [class.on]="formatFilter() === 'All'" (click)="formatFilter.set('All')">
+        <button type="button" class="chip" [class.on]="formatFilter() === 'All'" (click)="setFormatFilter('All')">
           All <span>{{ formatCounts()['All'] }}</span>
         </button>
         @for (f of formats; track f.value) {
-          <button type="button" class="chip" [class.on]="formatFilter() === f.value" (click)="formatFilter.set(f.value)">
+          <button type="button" class="chip" [class.on]="formatFilter() === f.value" (click)="setFormatFilter(f.value)">
             {{ f.label }} <span>{{ formatCounts()[f.value] }}</span>
           </button>
         }
       </div>
 
-      <select class="vp-sort" [value]="sort()" (change)="sort.set($any($event.target).value)" aria-label="Sort">
+      <button type="button" class="chip vp-mark-chip" [class.on]="markedOnly()" [attr.aria-pressed]="markedOnly()"
+              title="Show bookmarked or status-marked videos only"
+              (click)="toggleMarkedOnly()">
+        {{ markedOnly() ? '★' : '☆' }} Marked
+        @if (markedCount() > 0) { <span>{{ markedCount() }}</span> }
+      </button>
+
+      <select class="vp-sort" [value]="sort()" (change)="setSort($any($event.target).value)" aria-label="Sort">
         <option value="recent">Recently edited</option>
         <option value="number">Order (#) newest first</option>
         <option value="name">Name</option>
         <option value="longest">Longest first</option>
       </select>
+
+      <div class="vp-view-toggle" role="group" aria-label="View mode">
+        <button type="button" class="vp-view-btn" [class.on]="viewMode() === 'grid'"
+                [attr.aria-pressed]="viewMode() === 'grid'" aria-label="Grid view" title="Grid view"
+                (click)="viewMode.set('grid')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+          </svg>
+        </button>
+        <button type="button" class="vp-view-btn" [class.on]="viewMode() === 'list'"
+                [attr.aria-pressed]="viewMode() === 'list'" aria-label="List view" title="List view"
+                (click)="viewMode.set('list')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
+            <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+            <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="chips cats" role="group" aria-label="Status">
       <span class="chips-label">Status</span>
-      <button type="button" class="chip small" [class.on]="statusFilter() === 'All'" (click)="statusFilter.set('All')">Any</button>
-      <button type="button" class="chip small" [class.on]="statusFilter() === 'NotUploaded'" (click)="statusFilter.set('NotUploaded')"
+      <button type="button" class="chip small" [class.on]="statusFilter() === 'All'" (click)="setStatusFilter('All')">Any</button>
+      <button type="button" class="chip small" [class.on]="statusFilter() === 'NotUploaded'" (click)="setStatusFilter('NotUploaded')"
               title="Not on YouTube yet, exported or not">Not on YouTube <span>{{ statusCounts().NotUploaded }}</span></button>
-      <button type="button" class="chip small" [class.on]="statusFilter() === 'NotExported'" (click)="statusFilter.set('NotExported')">
+      <button type="button" class="chip small" [class.on]="statusFilter() === 'NotExported'" (click)="setStatusFilter('NotExported')">
         Not exported <span>{{ statusCounts().NotExported }}</span></button>
-      <button type="button" class="chip small" [class.on]="statusFilter() === 'ExportedOnly'" (click)="statusFilter.set('ExportedOnly')"
+      <button type="button" class="chip small" [class.on]="statusFilter() === 'ExportedOnly'" (click)="setStatusFilter('ExportedOnly')"
               title="Exported but not uploaded">Exported, not uploaded <span>{{ statusCounts().ExportedOnly }}</span></button>
-      <button type="button" class="chip small" [class.on]="statusFilter() === 'OnYouTube'" (click)="statusFilter.set('OnYouTube')">
+      <button type="button" class="chip small" [class.on]="statusFilter() === 'OnYouTube'" (click)="setStatusFilter('OnYouTube')">
         On YouTube <span>{{ statusCounts().OnYouTube }}</span></button>
+
+      @if (hasActiveFilters()) {
+        <button type="button" class="vp-reset-btn" (click)="resetFilters()">Reset filters</button>
+      }
     </div>
 
     @if (categories().length > 0) {
       <div class="chips cats" role="group" aria-label="Category">
         <span class="chips-label">Category</span>
-        <button type="button" class="chip small" [class.on]="!categoryFilter()" (click)="categoryFilter.set(null)">Any</button>
+        <button type="button" class="chip small" [class.on]="!categoryFilter()" (click)="setCategoryFilter(null)">Any</button>
         @for (c of categories(); track c) {
-          <button type="button" class="chip small" [class.on]="categoryFilter() === c" (click)="categoryFilter.set(c)">{{ c }}</button>
+          <button type="button" class="chip small" [class.on]="categoryFilter() === c" (click)="setCategoryFilter(c)">{{ c }}</button>
         }
       </div>
     }
@@ -87,16 +122,26 @@
 
   @if (loading()) {
     <app-loading-state mode="cards" [count]="4" title="Loading project videos &amp; shorts…" />
+  } @else if (edits().length === 0) {
+    <app-empty-state
+      icon="🎬"
+      title="No videos or Shorts yet"
+      description="Create a new timeline or carve a 9:16 Short from your project assets."
+      actionLabel="+ New video or Short"
+      (action)="openCreate()" />
   } @else if (visible().length === 0) {
-    <div class="card vp-empty">
-      <div class="muted">No videos match these filters.</div>
-      <button type="button" class="secondary" (click)="search.set(''); formatFilter.set('All'); categoryFilter.set(null); statusFilter.set('All')">Clear filters</button>
-    </div>
+    <app-empty-state
+      icon="🔍"
+      title="No videos match these filters"
+      description="Try clearing your search, format, status, or marked filter to see your project timelines."
+      [filtered]="true"
+      resetLabel="Reset filters"
+      (resetFilters)="resetFilters()" />
   } @else {
-    <div class="vp-grid">
-      @for (e of visible(); track e.id) {
+    <div [class]="viewMode() === 'list' ? 'vp-list' : 'vp-grid'">
+      @for (e of paginatedVisible(); track e.id) {
         @let b = badge(e);
-        <article class="vcard">
+        <article class="vcard" [class.is-list]="viewMode() === 'list'">
           <button type="button" class="vthumb" (click)="open(e)" [title]="'Open ' + e.name + ' in the editor'">
             <div class="vframe" [class]="'vframe f-' + e.format.toLowerCase()">
               @if (thumbUrl(e); as url) {
@@ -114,6 +159,7 @@
           <div class="vbody">
             <div class="vtitle-row">
               <h3 class="vtitle" [title]="e.name">{{ e.name }}</h3>
+              <app-mark-button scope="videos" [itemId]="e.id" [showStatus]="true" size="sm" />
               <button type="button" class="icon" title="Rename, format, category and tags" (click)="openDetails(e)">✎</button>
             </div>
             <div class="vmeta">
@@ -177,6 +223,15 @@
         </article>
       }
     </div>
+
+    <app-pagination
+      [page]="safePage()"
+      [pageSize]="pageSize()"
+      [total]="visible().length"
+      [pageSizeOptions]="[12, 24, 48]"
+      itemLabel="videos"
+      (pageChange)="currentPage.set($event)"
+      (pageSizeChange)="setPageSize($event)" />
   }
 
   <!-- Auto Shorts batches and upright exports of this project: what was made, and where it went. -->
