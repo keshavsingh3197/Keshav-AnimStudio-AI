@@ -1,22 +1,23 @@
-import { ApiService } from '../../core/services/api.service';
-import { StatusService } from '../../core/services/status.service';
-import { Component, computed, effect, inject, input } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import { aspectRatioLabel, videoFormat } from '../../core/models/api.models';
+import { ApiService } from '../../core/services/api.service';
 import { ProjectStore } from '../../core/services/project-store';
+import { StatusService } from '../../core/services/status.service';
+
+export type ProjectTabGroup = 'clips' | 'storyboard' | 'library' | 'outputs' | 'settings';
 
 /**
- * The frame around one project: its header, its tabs and the outlet the feature screens
- * render into. Loading happens here so a child screen can assume the cast, the files and
- * the scene list are already in hand.
+ * The frame around one project: a compact header, 5 focused workspace tabs (with
+ * contextual sub-pills where a workspace holds sub-views), and the child outlet.
  */
 @Component({
   selector: 'app-project-editor',
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   templateUrl: './project-editor.component.html',
-  // Owned by this component, so the open project's state lives exactly as long as the editor
-  // for that project - every routed screen below the outlet shares this one instance.
+  // Owned by this component so the open project's state lives exactly as long as this project.
   providers: [ProjectStore],
 })
 export class ProjectEditorComponent {
@@ -28,8 +29,10 @@ export class ProjectEditorComponent {
   private readonly router = inject(Router);
   private readonly status = inject(StatusService);
 
+  readonly currentUrl = signal(this.router.url);
+
   readonly totalDurationSeconds = computed(() =>
-    this.store.scenes().reduce((acc, s) => acc + (s.durationSeconds || 0), 0)
+    this.store.scenes().reduce((acc, s) => acc + (s.durationSeconds || 0), 0),
   );
 
   readonly totalDurationFormatted = computed(() => {
@@ -40,26 +43,30 @@ export class ProjectEditorComponent {
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
   });
 
-  get isVideoEditor(): boolean {
-    return this.router.url.includes('/clips');
-  }
+  readonly isVideoEditor = computed(() => this.activeGroup() === 'clips');
+  readonly isRenderPage = computed(() => /\/render(?:[/?#]|$)/.test(this.currentUrl()));
+
+  readonly activeGroup = computed<ProjectTabGroup>(() => {
+    const path = this.currentUrl().split(/[?#]/)[0];
+    if (/\/clips(?:\/|$)/.test(path)) return 'clips';
+    if (/\/(assets|characters|music|kit|recast)(?:\/|$)/.test(path)) return 'library';
+    if (/\/(videos|render)(?:\/|$)/.test(path)) return 'outputs';
+    if (/\/settings(?:\/|$)/.test(path)) return 'settings';
+    return 'storyboard';
+  });
 
   constructor() {
-    // Re-runs if the route swaps to another project without destroying the component.
     effect(() => this.store.load(this.projectId()));
+
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((ev) => {
+      if (ev instanceof NavigationEnd) {
+        this.currentUrl.set(ev.urlAfterRedirects);
+      }
+    });
   }
 
-  /**
-   * Draft until every scene has a background, then Ready; Rendered once a video has come
-   * out of it, which stays true even after later edits.
-   */
-  /** Short / Video / Square, derived from the canvas so it can never be out of date. */
   format(width: number, height: number): string {
     return videoFormat(width, height);
-  }
-
-  formatClass(width: number, height: number): string {
-    return videoFormat(width, height) === 'Short' ? 'pill ok' : 'pill';
   }
 
   aspect(width: number, height: number): string {
@@ -67,9 +74,8 @@ export class ProjectEditorComponent {
   }
 
   statusClass(status: string): string {
-    if (status === 'Rendered') return 'pill ok';
+    if (status === 'Rendered' || status === 'Ready') return 'pill ok';
     if (status === 'Rendering') return 'pill warn';
-    if (status === 'Ready') return 'pill ok';
     return 'pill';
   }
 
@@ -79,9 +85,10 @@ export class ProjectEditorComponent {
     const next = prompt('Rename project:', p.name);
     if (!next || !next.trim() || next.trim() === p.name) return;
 
-    const intent = (p.distributionIntent && p.distributionIntent !== 'Social Media')
-      ? p.distributionIntent
-      : 'Public';
+    const intent =
+      p.distributionIntent && p.distributionIntent !== 'Social Media'
+        ? p.distributionIntent
+        : 'Public';
 
     this.status.run(
       this.api.updateProject(p.id, {
@@ -101,33 +108,7 @@ export class ProjectEditorComponent {
       (updated) => {
         this.store.project.set(updated);
         this.status.notify([`Project renamed to "${updated.name}".`]);
-      }
+      },
     );
   }
-
-  exportBundle(): void {
-    const p = this.store.project();
-    if (!p) return;
-    window.open(this.api.bundleExportUrl(p.id, false), '_blank');
-  }
-
-  captureScreenshot(): void {
-    this.status.notify(['Capturing screenshot...']);
-    // Loaded on first use: it is a debug tool, and too big to ship with the editor.
-    import('html2canvas').then(({ default: html2canvas }) => html2canvas(document.body, {
-      useCORS: true,
-      windowWidth: document.body.scrollWidth,
-      windowHeight: document.body.scrollHeight,
-    })).then(canvas => {
-      const base64Image = canvas.toDataURL('image/jpeg', 0.8);
-      const viewName = window.location.pathname.split('/').pop() || 'screenshot';
-
-      this.status.run(this.api.saveDebugScreenshot(base64Image, viewName), () => {
-        this.status.notify(['Screenshot saved to App_Data/screenshots']);
-      });
-    }).catch(err => {
-      this.status.error.set('Capture failed: ' + err.message);
-    });
-  }
 }
-

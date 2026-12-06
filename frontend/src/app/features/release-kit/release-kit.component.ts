@@ -15,6 +15,7 @@ import { ReleaseKitService } from '../../core/services/release-kit.service';
 import { StatusService } from '../../core/services/status.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { ImageCropDialogComponent } from '../../shared/image-crop-dialog.component';
+import { MusicHubNavComponent } from '../../shared/ui/music-hub-nav.component';
 import { YouTubePublishDialogComponent } from '../../shared/youtube-publish-dialog.component';
 
 const AUDIO_ACCEPT = '.wav,.wave,.flac,.aif,.aiff,.mp3,.m4a';
@@ -59,7 +60,7 @@ interface KitError {
 
 @Component({
   selector: 'app-release-kit',
-  imports: [FormsModule, DecimalPipe, FileDropDirective, ImageCropDialogComponent, RouterLink, YouTubePublishDialogComponent],
+  imports: [FormsModule, DecimalPipe, FileDropDirective, ImageCropDialogComponent, MusicHubNavComponent, RouterLink, YouTubePublishDialogComponent],
   templateUrl: './release-kit.component.html',
   styleUrls: ['./release-kit.component.css'],
 })
@@ -154,6 +155,7 @@ export class ReleaseKitComponent {
 
   constructor() {
     this.restoreDetails();
+    this.applySongSeed();
     this.restoreKit();
     inject(DestroyRef).onDestroy(() => {
       this.stopTimer();
@@ -161,6 +163,18 @@ export class ReleaseKitComponent {
       const cover = this.coverPreview();
       if (cover) URL.revokeObjectURL(cover);
     });
+  }
+
+  private applySongSeed(): void {
+    const seed = history.state?.songSeed as
+      | { title?: string; lyrics?: string; language?: string; instrumental?: boolean; genre?: string }
+      | undefined;
+    if (!seed) return;
+    if (seed.title) this.form.title = seed.title;
+    if (seed.lyrics) this.form.lyrics = seed.lyrics;
+    if (seed.language) this.form.language = seed.language;
+    if (typeof seed.instrumental === 'boolean') this.form.instrumental = seed.instrumental;
+    if (seed.genre && !this.form.genre) this.form.genre = seed.genre;
   }
 
   /** The reasons the Build button is disabled, so the page can say what's missing. */

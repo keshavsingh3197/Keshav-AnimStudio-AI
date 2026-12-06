@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { AdminUsage, AdminUsageRow } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
-import { csvCell } from '../youtube/csv';
+import { csvCell } from '../../core/utils/csv';
 import { downloadText, fileStamp } from './admin-format';
 
 type SortKey = 'name' | 'requests' | 'fresh' | 'cache' | 'failed' | 'rate';

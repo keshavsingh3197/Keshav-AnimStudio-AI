@@ -55,25 +55,42 @@
           }
         </div>
       } @else {
-        @for (g of groups; track g.name) {
-          <div class="settings-group">
-            <span class="settings-group-name">{{ g.name }}</span>
-            @for (p of g.pages; track p.id) {
-              <a class="settings-link" [routerLink]="p.route" routerLinkActive="active" [title]="p.description">
-                <span class="ico">{{ p.icon }}</span>
-                <span class="lbl">{{ p.label }}</span>
-                @if (p.id === 'signups' && pendingSignups() > 0) {
-                  <span class="settings-badge" [title]="pendingSignups() + ' waiting for a decision'">{{ pendingSignups() }}</span>
-                }
-              </a>
-            }
-          </div>
-        }
+        <div class="settings-group">
+          <span class="settings-group-name">Admin Workspaces</span>
+          @for (w of workspaces; track w.group) {
+            <a
+              class="settings-link"
+              [routerLink]="w.defaultRoute"
+              [class.active]="activeWorkspace().group === w.group"
+              [title]="w.pages.length > 1 ? (w.pages.length + ' sections') : w.pages[0].description">
+              <span class="ico">{{ w.icon }}</span>
+              <span class="lbl">{{ w.group }}</span>
+              @if (w.group === 'Access & Users' && pendingSignups() > 0) {
+                <span class="settings-badge" [title]="pendingSignups() + ' waiting for a decision'">{{ pendingSignups() }}</span>
+              } @else if (w.pages.length > 1) {
+                <span class="settings-count">{{ w.pages.length }}</span>
+              }
+            </a>
+          }
+        </div>
       }
       </div>
     </aside>
 
     <main class="settings-main">
+      @if (activeWorkspace().pages.length > 1) {
+        <nav class="admin-subtabs" [attr.aria-label]="activeWorkspace().group + ' sections'">
+          @for (p of activeWorkspace().pages; track p.id) {
+            <a class="admin-subtab" [routerLink]="p.route" routerLinkActive="active" [title]="p.description">
+              <span aria-hidden="true">{{ p.icon }}</span>
+              <span>{{ p.label }}</span>
+              @if (p.id === 'signups' && pendingSignups() > 0) {
+                <span class="settings-badge">{{ pendingSignups() }}</span>
+              }
+            </a>
+          }
+        </nav>
+      }
       <router-outlet />
     </main>
   </div>

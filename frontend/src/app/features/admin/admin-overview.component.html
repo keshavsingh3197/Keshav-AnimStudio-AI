@@ -252,23 +252,3 @@
     }
   </section>
 </div>
-
-<section class="ov-directory" aria-label="All settings pages">
-  <h3>Everything in this console</h3>
-  @for (g of directory; track g.group) {
-    <div class="ov-dir-group">
-      <span class="ov-dir-name">{{ g.group }}</span>
-      <div class="ov-dir-grid">
-        @for (p of g.pages; track p.id) {
-          <a class="ov-dir-card" [routerLink]="'/admin/' + p.route">
-            <span class="ov-dir-ico" aria-hidden="true">{{ p.icon }}</span>
-            <span class="ov-dir-text">
-              <strong>{{ p.label }}</strong>
-              <span>{{ p.description }}</span>
-            </span>
-          </a>
-        }
-      </div>
-    </div>
-  }
-</section>

@@ -62,6 +62,8 @@ export class ClipStudioComponent implements OnDestroy {
   private readonly router = inject(Router);
   private readonly editParam = toSignal(
     this.route.queryParamMap.pipe(map((p) => p.get('edit'))), { initialValue: null });
+  private readonly openParam = toSignal(
+    this.route.queryParamMap.pipe(map((p) => p.get('open'))), { initialValue: null });
 
   readonly splitPreviewingPart = signal<number | null>(null);
   @ViewChild('part1Video') part1VideoRef?: ElementRef<HTMLVideoElement>;
@@ -77,6 +79,9 @@ export class ClipStudioComponent implements OnDestroy {
       const editId = this.editParam();
       if (!projectId) return;
       untracked(() => {
+        if (this.openParam() === 'auto-shorts') {
+          this.state.autoShortsOpen.set(true);
+        }
         if (editId) {
           this.state.loadStudio(editId);
           this.setEndCardPreview(null);

@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, signal } from '@angula
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { ApiService } from '../../core/services/api.service';
-import { csvCell } from '../youtube/csv';
+import { csvCell } from '../../core/utils/csv';
 import { AUDIT_CATEGORIES, AuditCategory, AuditRow, shortActor, toAuditRows } from './admin-audit-catalog';
 import {
   copyText, dayKey, dayLabel, downloadText, fileStamp, longDate, relativeTime,

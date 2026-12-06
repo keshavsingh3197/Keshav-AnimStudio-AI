@@ -14,12 +14,13 @@ import { optimizeThumbnailImage } from '../../core/utils/image-utils';
 import { AssetThumbnailPickerComponent } from '../../shared/asset-thumbnail-picker.component';
 import { AuthService } from '../../core/services/auth.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiDialogComponent } from '../../shared/ui/dialog.component';
 
 export type StartingPoint = 'prompt' | 'bundle' | 'import' | 'clips' | 'scenes';
 
 @Component({
   selector: 'app-project-list',
-  imports: [DatePipe, FormsModule, RouterLink, FileDropDirective, AssetThumbnailPickerComponent, LoadingStateComponent],
+  imports: [DatePipe, FormsModule, RouterLink, FileDropDirective, AssetThumbnailPickerComponent, LoadingStateComponent, UiDialogComponent],
   templateUrl: './project-list.component.html',
   styleUrl: './project-list.component.css'
 })
@@ -450,6 +451,18 @@ export class ProjectListComponent {
 
   get totalPages(): number {
     return Math.ceil(this.filteredAndSortedProjects.length / this.pageSize()) || 1;
+  }
+
+  /** Dynamic sliding window of up to 7 page numbers centered on the current page. */
+  get visiblePages(): number[] {
+    const total = this.totalPages;
+    const cur = this.currentPage();
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const start = Math.max(1, Math.min(cur - 3, total - 6));
+    const end = Math.min(total, start + 6);
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }
 
   setPage(page: number): void {

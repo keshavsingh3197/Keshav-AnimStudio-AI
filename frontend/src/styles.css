@@ -85,11 +85,23 @@
   --c-violet: #c4b5fd;
   --c-pink: #f9a8d4;
 
+  /* Typography & Layering */
+  --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --z-sticky: 200;
+  --z-dropdown: 600;
+  --z-panel: 900;
+  --z-modal: 1100;
+  --z-toast: 1300;
+  --z-loader: 2000;
+
   /* Aliases that components already reference. */
   --text-muted: var(--muted);
+  --text-secondary: var(--text-dim);
   --panel: var(--surface);
   --surface-1: var(--surface);
   --brand-2: var(--accent-purple);
+  --accent: var(--brand);
+  --danger: var(--err);
 }
 
 [data-theme='light'] {
@@ -136,6 +148,16 @@
   --ov-3: rgba(17, 26, 46, 0.08);
   --ov-4: rgba(17, 26, 46, 0.12);
   --ov-5: rgba(17, 26, 46, 0.2);
+  --scrim: rgba(17, 26, 46, 0.45);
+
+  /* Timeline overrides for light mode */
+  --tl-bg: #eef2fa;
+  --tl-track: #e4eaf6;
+  --tl-clip: #dbe4ff;
+  --tl-clip-border: #6c8cff;
+  --tl-music: #d8f5e5;
+  --tl-music-border: #2f9e66;
+  --tl-needle: #dc2626;
 
   --sunk-1: rgba(17, 26, 46, 0.04);
   --sunk-2: rgba(17, 26, 46, 0.07);
@@ -815,31 +837,67 @@ audio { height: 2.2rem; vertical-align: middle; }
 }
 
 
-/* --- admin ------------------------------------------------------------------ */
-
-/* Nav within the console. Pills rather than the project tabs, so the two levels of
-   navigation never look like the same thing. */
-.subtabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.2rem; }
-
-.subtabs > a {
-  padding: .42rem .9rem;
-  border-radius: 99px;
+/* --- Shared semantic buttons (progressive migration off bare button styles) --- */
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding: .46rem .85rem;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface-2);
-  color: var(--muted);
-  text-decoration: none;
+  color: var(--text);
+  font: inherit;
+  font-size: .84rem;
   font-weight: 600;
-  font-size: .85rem;
-  transition: all 0.15s ease;
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background .14s ease, border-color .14s ease, color .14s ease;
 }
-
-.subtabs > a:hover { color: var(--text); border-color: var(--border-bright); }
-.subtabs > a.active {
+.ui-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--border-bright);
+  box-shadow: none;
+  transform: none;
+}
+.ui-btn:disabled { opacity: .5; cursor: not-allowed; }
+.ui-btn-primary {
   background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dim) 100%);
-  border-color: var(--ov-4);
+  border-color: color-mix(in srgb, var(--brand) 60%, transparent);
   color: #fff;
-  box-shadow: 0 2px 10px rgba(61, 98, 230, 0.3);
 }
+.ui-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--brand-bright) 0%, var(--brand) 100%);
+  border-color: var(--brand-bright);
+  color: #fff;
+}
+.ui-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
+}
+.ui-btn-ghost:hover:not(:disabled) {
+  background: var(--ov-2);
+  border-color: var(--border);
+  color: var(--text);
+}
+.ui-btn-danger {
+  background: var(--err-dim);
+  border-color: color-mix(in srgb, var(--err) 45%, transparent);
+  color: var(--c-red);
+}
+.ui-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--err) 26%, transparent);
+  border-color: var(--err);
+  color: var(--c-red);
+}
+.ui-btn-sm { padding: .3rem .62rem; font-size: .78rem; }
+.ui-btn-icon { padding: .36rem; min-width: 2rem; min-height: 2rem; }
+
+/* --- admin ------------------------------------------------------------------ */
 
 /* One provider. The header stays readable when the row wraps on a narrow window. */
 .provider-head {
@@ -5823,6 +5881,41 @@ audio { height: 2.2rem; vertical-align: middle; }
 .pw-tab.active .pw-tab-count {
   background: rgba(108, 140, 255, 0.22);
   color: var(--brand);
+}
+
+.pw-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0 0.1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pw-subtab {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.pw-subtab:hover {
+  color: var(--text);
+  border-color: var(--border-bright);
+  background: var(--surface-3);
+}
+
+.pw-subtab.active {
+  color: var(--brand-bright);
+  background: var(--brand-subtle);
+  border-color: color-mix(in srgb, var(--brand) 48%, transparent);
 }
 
 /* ============================================================================

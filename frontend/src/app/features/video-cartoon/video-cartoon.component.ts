@@ -17,6 +17,7 @@ import { titleFromFileName } from './cartoon-layout';
 import { disposeFigure, rigCharacter } from './cartoon-rig';
 import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, pickBackground } from './cartoon-scene';
 import { FaceTrack, buildFaceTracks, busiestMoment } from './cartoon-track';
+import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
 
 interface MotionCopyExportResponse {
   renderJobId: string;
@@ -41,7 +42,7 @@ const DEFAULT_TAGLINE = 'Wait for End 😂🤣';
 @Component({
   selector: 'app-video-cartoon',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AiLabNavComponent],
   templateUrl: './video-cartoon.component.html',
   styleUrl: './video-cartoon.component.css',
 })

@@ -1,15 +1,8 @@
 <section class="cw studio-wide-page">
   <header class="card cw-hero">
     <div class="cw-top-links">
-      <a routerLink="/story-agent" class="cw-pill">← Story Agent</a>
-      <a routerLink="/animals" class="cw-pill">🦆 Animal &amp; Action Clips ↗</a>
-      <a routerLink="/automation" class="cw-pill">🤖 Auto Post Hub ↗</a>
-      <a routerLink="/youtube" class="cw-pill">📺 YouTube Connect ↗</a>
-      <a routerLink="/youtube/analysis" class="cw-pill">📊 Channel Analytics ↗</a>
-      <a routerLink="/studio-vault" class="cw-pill">🎨 Creative Vault ↗</a>
-      <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" class="cw-pill">🎭 Memes &amp; Effects ↗</a>
-      <a routerLink="/privacy" class="cw-pill">🔒 Privacy Policy</a>
-      <a routerLink="/terms" class="cw-pill">📜 Terms</a>
+      <a routerLink="/story-agent" class="cw-pill">← Stories</a>
+      <a routerLink="/automation" [queryParams]="{ source: 'FunnyComedy' }" class="cw-pill">⚡ Auto Post Queue ({{ comedyPosts().length }}) ↗</a>
     </div>
 
     <div class="cw-hero-row">
@@ -91,9 +84,6 @@
             <span class="pill cw-info-pill">Editing Draft: {{ draftId }}</span>
             <button type="button" class="secondary small" (click)="startNewEpisode()">+ New Episode</button>
           }
-          <button type="button" class="secondary small" (click)="showStudioSection.set(!showStudioSection())">
-            {{ showStudioSection() ? 'Hide 3D Studio ▲' : 'Show 3D Studio ▼' }}
-          </button>
         </div>
       </div>
     }
@@ -116,13 +106,8 @@
       <span>✍️ 2. Script, SFX &amp; Generate</span>
       <span class="cw-tab-badge" [class.ok]="ready()">{{ ready() ? 'Ready' : 'Draft' }}</span>
     </button>
-    <a class="cw-tab" routerLink="/automation" [queryParams]="{ source: 'FunnyComedy' }"
-       title="Comedy videos are queued, checked and published in the Automation Hub, with every other video">
-      <span>🎬 3. Queue &amp; Publish ↗</span>
-      <span class="cw-tab-badge">{{ comedyPosts().length }}</span>
-    </a>
     <button type="button" role="tab" class="cw-tab" [class.active]="activeTab() === 'advanced'" (click)="activeTab.set('advanced')">
-      <span>🧩 4. External AI &amp; JSON</span>
+      <span>🧩 3. External AI &amp; JSON</span>
     </button>
   </nav>
 

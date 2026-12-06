@@ -1,5 +1,5 @@
 @if (store.project(); as project) {
-  @if (!isVideoEditor) {
+  @if (!isVideoEditor()) {
     <header class="pw-studio-header">
       <div class="pw-header-top">
         <div class="pw-brand-col">
@@ -30,20 +30,13 @@
 
           <div class="pw-meta-strip">
             <span class="pw-meta-chip">
-              <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
               {{ project.width }}&times;{{ project.height }} &middot; {{ project.fps }}fps
             </span>
             <span class="pw-meta-chip">
-              <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
               {{ store.scenes().length }} scenes ({{ totalDurationFormatted() }})
             </span>
             <span class="pw-meta-chip">
-              <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-              {{ store.characters().length }} characters
-            </span>
-            <span class="pw-meta-chip">
-              <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-              {{ store.assets().length }} assets
+              {{ store.characters().length }} cast &middot; {{ store.assets().length }} assets
             </span>
           </div>
         </div>
@@ -61,94 +54,99 @@
             }
           }
 
-          <a [routerLink]="['/projects', project.id, 'clips']" class="pw-btn-link">
-            <button type="button" class="secondary pw-action-btn">
-              <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-              Video Timeline
-            </button>
-          </a>
-
-          <button type="button" class="secondary pw-action-btn" title="Download Project Bundle (.zip)" (click)="exportBundle()">
-            <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            Bundle
-          </button>
-
-          <button type="button" class="secondary pw-action-btn" title="Capture Studio Screenshot" (click)="captureScreenshot()">
-            <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-          </button>
-
-          <a [routerLink]="['/projects', project.id, 'render']" class="pw-btn-link">
-            <button type="button" class="pw-render-cta">
-              <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.2" fill="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-              Render &amp; Publish
-            </button>
-          </a>
+          @if (isRenderPage()) {
+            <a [routerLink]="['/projects', project.id, 'clips']" class="pw-btn-link">
+              <button type="button" class="pw-render-cta">
+                <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+                Open Video Editor
+              </button>
+            </a>
+          } @else {
+            <a [routerLink]="['/projects', project.id, 'render']" class="pw-btn-link">
+              <button type="button" class="pw-render-cta">
+                <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.2" fill="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                Render &amp; Publish
+              </button>
+            </a>
+          }
         </div>
       </div>
 
+      <!-- 5 Focused Workspace Tabs -->
       <nav class="pw-nav-tabs" aria-label="Project workspace navigation">
-        <a [routerLink]="['/projects', project.id, 'scenes']" routerLinkActive="active" class="pw-tab">
+        <a [routerLink]="['/projects', project.id, 'clips']" [class.active]="activeGroup() === 'clips'" class="pw-tab">
+          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <span>Editor</span>
+        </a>
+
+        <a [routerLink]="['/projects', project.id, 'scenes']" [class.active]="activeGroup() === 'storyboard'" class="pw-tab">
           <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
           <span>Storyboard</span>
           @if (store.scenes().length > 0) {
             <span class="pw-tab-count">{{ store.scenes().length }}</span>
           }
         </a>
-        <a [routerLink]="['/projects', project.id, 'characters']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span>Characters</span>
-          @if (store.characters().length > 0) {
-            <span class="pw-tab-count">{{ store.characters().length }}</span>
+
+        <a [routerLink]="['/projects', project.id, 'assets']" [class.active]="activeGroup() === 'library'" class="pw-tab">
+          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>Cast &amp; Assets</span>
+          @if (store.assets().length + store.characters().length > 0) {
+            <span class="pw-tab-count">{{ store.assets().length + store.characters().length }}</span>
           }
         </a>
-        <a [routerLink]="['/projects', project.id, 'kit']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-          <span>3D Kit</span>
+
+        <a [routerLink]="['/projects', project.id, 'videos']" [class.active]="activeGroup() === 'outputs'" class="pw-tab">
+          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+          <span>Videos &amp; Renders</span>
         </a>
-        <a [routerLink]="['/projects', project.id, 'recast']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-          <span>Video → Cast</span>
-        </a>
-        <a [routerLink]="['/projects', project.id, 'assets']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-          <span>Assets</span>
-          @if (store.assets().length > 0) {
-            <span class="pw-tab-count">{{ store.assets().length }}</span>
-          }
-        </a>
-        <a [routerLink]="['/projects', project.id, 'videos']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
-          <span>Videos &amp; Shorts</span>
-        </a>
-        <a [routerLink]="['/projects', project.id, 'clips']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-          <span>Video Editor</span>
-        </a>
-        <a [routerLink]="['/projects', project.id, 'media-tools']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
-          <span>Media Tools</span>
-        </a>
-        <a [routerLink]="['/projects', project.id, 'music']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-          <span>Music</span>
-        </a>
-        <a [routerLink]="['/projects', project.id, 'import']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-          <span>Script &amp; AI</span>
-        </a>
-        <a [routerLink]="['/projects', project.id, 'bundle']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-          <span>Bundle</span>
-        </a>
-        <a [routerLink]="['/projects', project.id, 'render']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          <span>Render</span>
-        </a>
-        <a [routerLink]="['/projects', project.id, 'settings']" routerLinkActive="active" class="pw-tab">
-          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+
+        <a [routerLink]="['/projects', project.id, 'settings']" [class.active]="activeGroup() === 'settings'" class="pw-tab">
+          <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>Settings</span>
         </a>
       </nav>
+
+      <!-- Contextual Sub-Pills (shown only for grouped workspaces) -->
+      @if (activeGroup() === 'storyboard') {
+        <nav class="pw-subtabs" aria-label="Storyboard views">
+          <a [routerLink]="['/projects', project.id, 'scenes']" routerLinkActive="active" class="pw-subtab">
+            Scenes ({{ store.scenes().length }})
+          </a>
+          <a [routerLink]="['/projects', project.id, 'import']" routerLinkActive="active" class="pw-subtab">
+            Import Script &amp; AI
+          </a>
+          <a [routerLink]="['/projects', project.id, 'bundle']" routerLinkActive="active" class="pw-subtab">
+            Bundle (.zip / CSV)
+          </a>
+        </nav>
+      } @else if (activeGroup() === 'library') {
+        <nav class="pw-subtabs" aria-label="Cast and assets views">
+          <a [routerLink]="['/projects', project.id, 'assets']" routerLinkActive="active" class="pw-subtab">
+            Media Assets ({{ store.assets().length }})
+          </a>
+          <a [routerLink]="['/projects', project.id, 'characters']" routerLinkActive="active" class="pw-subtab">
+            Characters ({{ store.characters().length }})
+          </a>
+          <a [routerLink]="['/projects', project.id, 'music']" routerLinkActive="active" class="pw-subtab">
+            Music Library
+          </a>
+          <a [routerLink]="['/projects', project.id, 'kit']" routerLinkActive="active" class="pw-subtab">
+            3D Kit
+          </a>
+          <a [routerLink]="['/projects', project.id, 'recast']" routerLinkActive="active" class="pw-subtab">
+            Video → Cast
+          </a>
+        </nav>
+      } @else if (activeGroup() === 'outputs') {
+        <nav class="pw-subtabs" aria-label="Videos and renders views">
+          <a [routerLink]="['/projects', project.id, 'videos']" routerLinkActive="active" class="pw-subtab">
+            Videos &amp; Shorts
+          </a>
+          <a [routerLink]="['/projects', project.id, 'render']" routerLinkActive="active" class="pw-subtab">
+            Render &amp; Publish
+          </a>
+        </nav>
+      }
     </header>
   }
 
@@ -158,4 +156,3 @@
     <span class="spinner"></span> Loading studio workspace&hellip;
   </div>
 }
-

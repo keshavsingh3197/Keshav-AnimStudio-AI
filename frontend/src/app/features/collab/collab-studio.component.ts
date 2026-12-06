@@ -29,6 +29,7 @@ import {
   voiceHeard,
 } from './collab-layout';
 import { omitKeys } from '../../shared/omit-keys';
+import { LiveHubNavComponent } from '../../shared/ui/live-hub-nav.component';
 import { CollabMixer, MixLevels } from './collab-mixer';
 
 type RecState = 'idle' | 'countdown' | 'recording' | 'rendering' | 'saving' | 'voicing';
@@ -143,7 +144,7 @@ function once(target: EventTarget, event: string): Promise<void> {
  */
 @Component({
   selector: 'app-collab-studio',
-  imports: [FormsModule, DecimalPipe, RouterLink],
+  imports: [FormsModule, DecimalPipe, RouterLink, LiveHubNavComponent],
   templateUrl: './collab-studio.component.html',
   styleUrls: ['./collab-studio.component.css'],
   host: { '(document:keydown)': 'onKey($event)' },

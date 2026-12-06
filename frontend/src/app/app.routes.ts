@@ -108,12 +108,14 @@ export const routes: Routes = [
           import('./features/settings/project-settings.component')
             .then((m) => m.ProjectSettingsComponent),
       },
+      // Media Studio lives at /tools; old per-project links forward the projectId in the query.
       {
         path: 'media-tools',
-        title: 'Media Tools & Chunker - AnimStudio AI',
-        loadComponent: () =>
-          import('./features/media-tools/media-tools.component')
-            .then((m) => m.MediaToolsComponent),
+        pathMatch: 'full',
+        redirectTo: ({ params, queryParams }) =>
+          inject(Router).createUrlTree(['/tools'], {
+            queryParams: { ...queryParams, projectId: params['projectId'] },
+          }),
       },
       {
         path: 'music',
@@ -169,7 +171,7 @@ export const routes: Routes = [
 
   {
     path: 'story-agent/board',
-    title: 'Storyboard - AnimStudio AI',
+    title: 'Story Pipeline - AnimStudio AI',
     loadComponent: () =>
       import('./features/story-agent/story-board.component').then((m) => m.StoryBoardComponent),
   },
@@ -204,24 +206,29 @@ export const routes: Routes = [
       import('./features/shorts/shorts-library-page.component').then((m) => m.ShortsLibraryPageComponent),
   },
 
+  // Effects & Memes now live inside Creative Vault; legacy links redirect with their query preserved.
   {
     path: 'effects',
-    title: 'Effects & overlays - AnimStudio AI',
-    loadComponent: () =>
-      import('./features/effects/effects-library.component')
-        .then((m) => m.EffectsLibraryComponent),
+    pathMatch: 'full',
+    redirectTo: ({ queryParams }) =>
+      inject(Router).createUrlTree(['/studio-vault'], {
+        queryParams: { ...queryParams, tab: 'effects' },
+      }),
   },
 
-  // The effects library opened on reactions; one page, kept as an address so old links work.
   {
     path: 'memes',
     pathMatch: 'full',
-    redirectTo: () => inject(Router).createUrlTree(['/effects'], { queryParams: { show: 'reactions' } }),
+    redirectTo: () =>
+      inject(Router).createUrlTree(['/studio-vault'], {
+        queryParams: { tab: 'effects', show: 'reactions' },
+      }),
   },
 
   {
     path: 'calendar',
     title: 'Content calendar - AnimStudio AI',
+    canActivate: [memberGuard],
     loadComponent: () =>
       import('./features/calendar/content-calendar.component')
         .then((m) => m.ContentCalendarComponent),
@@ -230,6 +237,7 @@ export const routes: Routes = [
   {
     path: 'calendar/links',
     title: 'Saved links - AnimStudio AI',
+    canActivate: [memberGuard],
     loadComponent: () =>
       import('./features/calendar/source-links.component')
         .then((m) => m.SourceLinksComponent),
@@ -246,6 +254,7 @@ export const routes: Routes = [
   {
     path: 'songs',
     title: 'Songs - AnimStudio AI',
+    canActivate: [memberGuard],
     loadComponent: () =>
       import('./features/songs/songs.component').then((m) => m.SongsComponent),
   },
@@ -253,7 +262,7 @@ export const routes: Routes = [
   {
     path: 'release',
     title: 'Music Release Kit - AnimStudio AI',
-    canActivate: [sensitiveFeatureGuard],
+    canActivate: [memberGuard],
     loadComponent: () =>
       import('./features/release-kit/release-kit.component')
         .then((m) => m.ReleaseKitComponent),
@@ -348,6 +357,7 @@ export const routes: Routes = [
   {
     path: 'live/quiz-overlay',
     title: 'Live Quiz Overlay - AnimStudio AI',
+    data: { chromeless: true },
     loadComponent: () =>
       import('./features/live-stream/live-quiz-overlay.component')
         .then((m) => m.LiveQuizOverlayComponent),
@@ -370,24 +380,26 @@ export const routes: Routes = [
 
   {
     path: 'animate',
-    title: 'Animate Image - AnimStudio AI',
+    title: 'Animate Lab - AnimStudio AI',
     loadComponent: () =>
       import('./features/animate/animate-image.component').then((m) => m.AnimateImageComponent),
   },
 
   {
     path: 'collab',
-    title: 'Collab Studio - AnimStudio AI',
+    title: 'Duet & Reaction Studio - AnimStudio AI',
+    canActivate: [memberGuard],
     loadComponent: () =>
       import('./features/collab/collab-studio.component')
         .then((m) => m.CollabStudioComponent),
   },
 
+  // Server Logs now live inside Admin → Operations & Logs; keep /logs redirecting cleanly.
   {
     path: 'logs',
-    title: 'Application Logs - AnimStudio AI',
-    loadComponent: () =>
-      import('./features/logs/app-logs.component').then((m) => m.AppLogsComponent),
+    pathMatch: 'full',
+    canActivate: [adminGuard],
+    redirectTo: '/admin/logs',
   },
 
   {
@@ -528,6 +540,13 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/admin/admin-activity.component')
             .then((m) => m.AdminActivityComponent),
+      },
+      {
+        path: 'logs',
+        title: 'Server logs - AnimStudio AI',
+        loadComponent: () =>
+          import('./features/logs/app-logs.component')
+            .then((m) => m.AppLogsComponent),
       },
     ],
   },

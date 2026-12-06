@@ -1,3 +1,5 @@
+<app-live-hub-nav />
+
 <div class="page-head studio-wide-page">
   <div>
     <div style="display: flex; align-items: center; gap: 0.75rem">
@@ -15,7 +17,6 @@
       encoder - no OBS needed, and the stream keeps running after you close this tab.
     </p>
   </div>
-  <a routerLink="/live/camera" class="secondary">📷 Go live from your camera instead →</a>
 </div>
 
 <div class="ls-kpis" role="list" aria-label="Overview">
@@ -60,6 +61,9 @@
     📡 Control room
     @if (liveCount() > 0) { <span class="ls-badge live">{{ liveCount() }} live</span> }
     @else if (streams().length > 0) { <span class="ls-badge">{{ streams().length }}</span> }
+  </button>
+  <button type="button" role="tab" [class.active]="tab() === 'quiz'" [attr.aria-selected]="tab() === 'quiz'" (click)="setTab('quiz')">
+    🎯 Live Quiz
   </button>
   <button type="button" role="tab" [class.active]="tab() === 'library'" [attr.aria-selected]="tab() === 'library'" (click)="setTab('library')">
     ⭐ Presets &amp; history @if (presets().length > 0) { <span class="ls-badge">{{ presets().length }}</span> }
@@ -760,7 +764,16 @@
     </section>
 </div>
 
-@if (tab() !== 'control' && tab() !== 'library') {
+@if (tab() === 'quiz') {
+  <div class="ls-panel" role="tabpanel">
+    <app-live-quiz-panel
+      [broadcastId]="youTubeBroadcast()?.broadcast?.broadcastId"
+      [youTubeChannelId]="youTubeBroadcast()?.channelId"
+      (applyLaunchPreset)="onApplyPlaybookPreset($event)" />
+  </div>
+}
+
+@if (tab() !== 'control' && tab() !== 'library' && tab() !== 'quiz') {
   <div class="ls-launchbar" role="region" aria-label="Launch">
     <div class="ls-launch-status">
       @if (submitting()) {
@@ -789,8 +802,3 @@
   <app-media-preview-dialog [preview]="sp.preview" [canAdd]="!!sp.add"
                             (add)="addFromPreview()" (measured)="onPreviewMeasured($event)" (closed)="closeSourcePreview()" />
 }
-
-<app-live-quiz-panel
-  [broadcastId]="youTubeBroadcast()?.broadcast?.broadcastId"
-  [youTubeChannelId]="youTubeBroadcast()?.channelId"
-  (applyLaunchPreset)="onApplyPlaybookPreset($event)" />

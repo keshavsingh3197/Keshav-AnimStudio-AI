@@ -131,8 +131,6 @@ export class ComedyWorkspaceComponent {
   readonly songs = signal<Song[]>([]);
   readonly loadingWorkspace = signal(false);
 
-  readonly showStudioSection = signal(true);
-
   // Legacy JSON Story Converter & Prompt Exporter state (preserved in collapsible panel)
   readonly prompt = signal('');
   readonly reply = signal('');

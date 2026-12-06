@@ -93,7 +93,7 @@ const KIND_ICON: Record<ActivityKind, string> = {
       position: fixed;
       right: 1.25rem;
       bottom: 1.25rem;
-      z-index: 1200;
+      z-index: var(--z-panel, 900);
       width: min(380px, calc(100vw - 2rem));
       background: color-mix(in srgb, var(--surface) 94%, transparent);
       backdrop-filter: blur(20px) saturate(1.4);

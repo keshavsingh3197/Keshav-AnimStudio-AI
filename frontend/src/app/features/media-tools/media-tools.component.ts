@@ -35,6 +35,7 @@ import { MediaToolsService } from '../../core/services/media-tools.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
 
 /** What the pasted link looks like before the API has seen it. */
 type DetectedSource =
@@ -76,7 +77,7 @@ const DEFAULT_FOLDER_NAME = 'Downloads';
 
 @Component({
   selector: 'app-media-tools',
-  imports: [CommonModule, FormsModule, DecimalPipe, FileDropDirective],
+  imports: [CommonModule, FormsModule, DecimalPipe, FileDropDirective, AiLabNavComponent],
   templateUrl: './media-tools.component.html',
   styleUrls: ['./media-tools.component.css'],
 })
@@ -429,8 +430,8 @@ export class MediaToolsComponent implements OnInit {
     this.api.listProjects().subscribe({
       next: (list) => {
         this.projects.set(list);
-        // Opened inside a project: default to filing the download there.
-        const current = this.store?.projectId?.();
+        // Opened inside a project or via ?projectId=...: default to filing the download there.
+        const current = this.store?.projectId?.() || this.route.snapshot.queryParamMap.get('projectId') || '';
         if (current && list.some((p) => p.id === current)) {
           this.addToProject.set(true);
           this.saveToComputer.set(false);
@@ -865,7 +866,10 @@ export class MediaToolsComponent implements OnInit {
     form.append('showPartBadge', this.chunkShowPartBadge().toString());
     form.append('subtleZoom', this.chunkSubtleZoom().toString());
 
-    const projectId = this.store?.projectId?.();
+    const projectId =
+      this.store?.projectId?.() ||
+      this.route.snapshot.queryParamMap.get('projectId') ||
+      (this.addToProject() && this.projectChoice() && this.projectChoice() !== NEW_PROJECT ? this.projectChoice() : undefined);
     if (projectId) {
       form.append('projectId', projectId);
       form.append('importAsClips', this.importAsClips().toString());
@@ -910,7 +914,10 @@ export class MediaToolsComponent implements OnInit {
   }
 
   openInClipStudio(): void {
-    const projectId = this.store?.projectId?.();
+    const projectId =
+      this.store?.projectId?.() ||
+      this.route.snapshot.queryParamMap.get('projectId') ||
+      (this.addToProject() && this.projectChoice() && this.projectChoice() !== NEW_PROJECT ? this.projectChoice() : undefined);
     if (projectId) {
       this.router.navigate(['/projects', projectId, 'clips']);
     }

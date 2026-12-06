@@ -37,6 +37,7 @@ import {
   sampleToPose3D,
 } from './pose-to-3d';
 import { BoneXform, SpriteRenderer, V2, View, readJoints, skin } from './sprite-rig';
+import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
 
 const FIGURE_PROMPT =
   'Full-body image of [describe your character], standing straight and facing the camera, arms held slightly away ' +
@@ -72,14 +73,13 @@ interface MotionCopyExportResponse {
 
 @Component({
   selector: 'app-motion-copy',
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink, FormsModule, AiLabNavComponent],
   template: `
     <section class="mc">
+      <app-ai-lab-nav />
+
       <header class="mc-head">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.75rem;">
-          <h1>Motion Copy &amp; 3D Character Remix</h1>
-          <a routerLink="/animate" class="mc-btn mc-btn-quiet" style="text-decoration:none; padding:6px 12px; font-size:.82rem;">🎬 Open Video/Image Animated Model Lab →</a>
-        </div>
+        <h1>Motion Copy &amp; 3D Character Remix</h1>
         <p>
           Upload any dance, comedy or challenge video and replace every person with our unique 3D characters,
           3D stages, dynamic camera angles &amp; comedy VFX — ready to publish straight to YouTube or Auto-Post.
