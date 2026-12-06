@@ -1,6 +1,7 @@
 using AnimStudio.Api.Common;
 using AnimStudio.Application.Security;
 using AnimStudio.Application.StudioVault;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AnimStudio.Api.Controllers;
@@ -95,6 +96,31 @@ public sealed class StudioVaultController(
         [FromBody] VaultBackgroundGenerateRequest request,
         CancellationToken ct = default) =>
         Ok(ApiResponse<VaultBackgroundDto>.Ok(await vault.GenerateBackgroundAsync(currentUser.UserId, request, ct)));
+
+    /// <summary>
+    /// Which background setting a video frame shows (Video -> Cartoon). Signed-in users only, because it
+    /// spends the operator's vision AI; the browser blanks the people out before sending the frame.
+    /// </summary>
+    [HttpPost("backgrounds/read-scene")]
+    [Authorize]
+    [RequestSizeLimit(VideoSceneRules.MaxFrameBytes + 64 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = VideoSceneRules.MaxFrameBytes + 64 * 1024)]
+    public async Task<ActionResult<ApiResponse<VideoSceneSuggestion>>> ReadScene(
+        IFormFile frame,
+        [FromServices] IVideoSceneReader reader,
+        CancellationToken ct = default)
+    {
+        if (frame is null || frame.Length == 0 || frame.Length > VideoSceneRules.MaxFrameBytes)
+            return BadRequest(ApiResponse<VideoSceneSuggestion>.Fail("Send one JPEG frame of at most 1 MB.", new ApiError("frame-invalid", "Send one JPEG frame.")));
+
+        using var buffer = new MemoryStream();
+        await using (var stream = frame.OpenReadStream()) await stream.CopyToAsync(buffer, ct);
+        var bytes = buffer.ToArray();
+        if (!VideoSceneRules.IsAcceptableFrame(bytes))
+            return BadRequest(ApiResponse<VideoSceneSuggestion>.Fail("Send one JPEG frame of at most 1 MB.", new ApiError("frame-invalid", "Send one JPEG frame.")));
+
+        return Ok(ApiResponse<VideoSceneSuggestion>.Ok(VideoSceneRules.Clean(await reader.ReadAsync(bytes, ct))));
+    }
 
     [HttpPost("backgrounds/upload")]
     [RequestSizeLimit(MaxImageUploadBytes)]

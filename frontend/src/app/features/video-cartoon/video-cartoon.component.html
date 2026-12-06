@@ -2,9 +2,11 @@
   <header class="vc-head">
     <h1>🎭 Video → Cartoon</h1>
     <p>
-      Upload a video. Everyone in it is replaced by your channel's cartoon cast: the person on screen longest
-      becomes the main character, and each character's mouth moves whenever that person talks. The original
-      sound is kept as it is.
+      Upload a video and everything happens automatically. The app finds where it takes place and puts your
+      channel's cast in a matching Creative Vault background (or offers to create one). It replaces everyone
+      with your 2D cartoon cast, and the person on screen longest becomes the main character. Each character
+      talks when that person talks, blinks, and moves their arms and legs with them. The original sound is
+      kept, in sync.
     </p>
   </header>
 
@@ -34,6 +36,12 @@
           </p>
         } @else {
           <p class="vc-note">Cast: {{ characterName(mainId()) }} (main){{ offered().length > 1 ? ' and ' + (offered().length - 1) + ' more' : '' }}.</p>
+        }
+        @if (phase() === 'ready' || phase() === 'done') {
+          <p class="vc-note">
+            {{ bodiesTracked() ? '🕺 Arms and legs follow each person.' : '🕺 No bodies in view, so the characters gesture by themselves.' }}
+            {{ riggedCount() > 0 ? riggedCount() + ' character' + (riggedCount() === 1 ? '' : 's') + ' rigged for movement.' : 'Use full-body 2D characters (head to shoes) so their arms and legs can move.' }}
+          </p>
         }
       </div>
 
@@ -69,6 +77,28 @@
 
         <div class="vc-card">
           <strong>Look</strong>
+          @switch (sceneState()) {
+            @case ('reading') { <p class="vc-note">🔎 Looking at where the video takes place…</p> }
+            @case ('matched') {
+              <p class="vc-ok">
+                🏠 Scene: {{ scene()?.settingLabel ?? 'your background' }}{{ scene()?.place ? ' (' + scene()?.place + ')' : '' }}.
+                Using “{{ sceneBackgroundName() }}”.
+              </p>
+            }
+            @case ('missing') {
+              <div class="vc-scene">
+                <p class="vc-note">
+                  🏠 Scene: {{ scene()?.settingLabel }}{{ scene()?.place ? ' (' + scene()?.place + ')' : '' }}.
+                  Your Creative Vault has no background for it yet.
+                </p>
+                <button type="button" class="vc-btn sm" (click)="createSceneBackground()" [disabled]="busy()">✨ Create this background</button>
+              </div>
+            }
+            @case ('creating') { <p class="vc-note">✨ Creating a 2D cartoon background in your Creative Vault… (about a minute)</p> }
+            @case ('unavailable') {
+              <p class="vc-note">The scene could not be read (sign in, and set up Gemini in Admin → AI). Pick a background below.</p>
+            }
+          }
           <div class="vc-seg" role="group" aria-label="Background">
             <button type="button" [class.on]="background() === 'blur'" (click)="setBackground('blur')" [disabled]="busy()">Soft original</button>
             <button type="button" [class.on]="background() === 'vault'" (click)="setBackground('vault')" [disabled]="busy() || backgrounds().length === 0">Vault background</button>

@@ -2,7 +2,7 @@ import { autoCast, castOrder, recast } from './cartoon-cast';
 import { FaceTrack } from './cartoon-track';
 
 const track = (id: number, screenTime: number, firstT = 0): FaceTrack => ({
-  id, screenTime, firstT, lastT: firstT + screenTime, samples: [], talking: [], meanX: 0.5,
+  id, screenTime, firstT, lastT: firstT + screenTime, samples: [], talking: [], shut: [], meanX: 0.5,
 });
 const chars = ['bunty', 'masterji', 'mummy', 'papa'].map((id) => ({ id, name: id }));
 

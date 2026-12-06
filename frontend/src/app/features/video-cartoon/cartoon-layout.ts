@@ -48,7 +48,7 @@ const MAX_HEIGHT = 0.8;
  * `pose` is in 0-1 source coordinates; `fit` maps the source onto the output.
  */
 export function characterRect(
-  pose: TrackPose, fit: Fit, srcW: number, srcH: number, outH: number, pictureAspect: number,
+  pose: Pick<TrackPose, 'cx' | 'cy' | 'h'>, fit: Fit, srcW: number, srcH: number, outH: number, pictureAspect: number,
 ): CharacterRect {
   const framing = pictureAspect < FULL_BODY_MAX_ASPECT ? FULL_BODY : PORTRAIT;
   const faceH = pose.h * srcH * fit.scale;

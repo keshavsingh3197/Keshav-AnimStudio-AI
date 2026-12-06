@@ -1,11 +1,11 @@
 /**
- * Plays the uploaded video once (muted, slowed down as far as the face model needs so no frame is
- * skipped) and records the faces of every frame against its media time.
+ * Plays the uploaded video once (muted, slowed down as far as the models need so no frame is
+ * skipped) and records the faces and bodies of every frame against its media time.
  */
-import { FaceObservation } from '../live-camera/face-tracker';
 import { FaceFrame } from './cartoon-track';
 
-export type DetectFaces = (video: HTMLVideoElement) => readonly FaceObservation[] | null;
+/** The faces (and, when the pose model is loaded, the bodies) in the video's current frame. */
+export type DetectFaces = (video: HTMLVideoElement) => Omit<FaceFrame, 't'> | null;
 
 export interface ReadFacesOptions {
   readonly onProgress?: (share: number) => void;
@@ -51,10 +51,10 @@ export async function readFaces(video: HTMLVideoElement, detect: DetectFaces, op
           if (lastTime >= 0) frameGap = frameGap * 0.9 + Math.min(0.1, mediaTime - lastTime) * 0.1;
           lastTime = mediaTime;
           const started = performance.now();
-          const faces = detect(video);
+          const found = detect(video);
           detectMs += performance.now() - started;
           detections++;
-          if (faces) frames.push({ t: mediaTime, faces });
+          if (found) frames.push({ t: mediaTime, ...found });
 
           // As fast as the model allows while every frame still gets a detection.
           if (detections % 20 === 0) {
