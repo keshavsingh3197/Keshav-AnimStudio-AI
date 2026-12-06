@@ -38,14 +38,14 @@ public sealed class RecastService(
     public async Task<RecastDraft> AnalyzeAsync(
         string projectId, string userId, string scriptId, bool useAi, string? providerId, CancellationToken ct)
     {
-        await RequireProjectAsync(projectId, userId, ct).ConfigureAwait(false);
+        var project = await RequireProjectAsync(projectId, userId, ct).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(scriptId)) throw new KeyNotFoundException();
 
         var script = await scripts.GetAsync(scriptId, ct).ConfigureAwait(false);
         if (script is null || script.ProjectId != projectId) throw new KeyNotFoundException();
 
         var ingest = string.IsNullOrEmpty(script.IngestId) ? null : await ingests.GetAsync(script.IngestId, ct).ConfigureAwait(false);
-        var title = ingest is null || ingest.ProjectId != projectId ? "Recast" : TitleOf(ingest, script.CreatedAt);
+        var title = DraftTitle(ingest is not null && ingest.ProjectId == projectId ? ingest.SourceTitle : null, project.Name);
 
         var draft = RecastAnalyzer.Analyze(script, title);
         return useAi ? await director.DirectAsync(draft, projectId, userId, providerId, ct).ConfigureAwait(false) : draft;
@@ -61,10 +61,20 @@ public sealed class RecastService(
         !string.IsNullOrWhiteSpace(ingest.SourceTitle) ? RecastAnalyzer.Clean(ingest.SourceTitle, 120)
         : $"{ingest.SourceKind} import {createdAt:yyyy-MM-dd HH:mm}";
 
-    private async Task RequireProjectAsync(string projectId, string userId, CancellationToken ct)
+    /// <summary>
+    /// The title the video is rendered under: the source's own title (a YouTube video's name, say), else the project's
+    /// name. The "PastedText import 2026-12-06 05:44" label only tells sources apart in the picker; it never goes on screen.
+    /// </summary>
+    public static string DraftTitle(string? sourceTitle, string? projectName) =>
+        !string.IsNullOrWhiteSpace(sourceTitle) ? RecastAnalyzer.Clean(sourceTitle, 120)
+        : !string.IsNullOrWhiteSpace(projectName) ? RecastAnalyzer.Clean(projectName, 120)
+        : "Recast";
+
+    private async Task<AnimStudio.Domain.Projects.Project> RequireProjectAsync(string projectId, string userId, CancellationToken ct)
     {
         var project = await projects.GetAsync(projectId, ct).ConfigureAwait(false) ?? throw new KeyNotFoundException();
         if (!string.Equals(project.UserId, userId, StringComparison.Ordinal))
             throw new UnauthorizedAccessException();
+        return project;
     }
 }
