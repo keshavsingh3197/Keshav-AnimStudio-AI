@@ -358,9 +358,14 @@
                 <option [ngValue]="32">32 / page</option>
               </select>
               <button type="button" class="btn tiny ghost" [disabled]="busy()"
-                      title="Create a YouTuber Creator Tips tutorial draft for KeshavSinghWorld (Upload Defaults walkthrough)"
-                      (click)="createCreatorTipEpisode('upload-defaults')">
+                      title="Create a 9:16 Vertical YouTuber Creator Tips tutorial draft for KeshavSinghWorld"
+                      (click)="createCreatorTipEpisode('upload-defaults', 'Vertical')">
                 {{ busyAction() === 'create-creator-tip' ? 'Preparing Tip…' : '🎬 + Creator Tip' }}
+              </button>
+              <button type="button" class="btn tiny ghost" [disabled]="busy()"
+                      title="Create a 16:9 Widescreen Full Creator Tutorial draft for KeshavSinghWorld"
+                      (click)="createCreatorTipEpisode('upload-defaults', 'Wide')">
+                {{ busyAction() === 'create-creator-tip-wide' ? 'Preparing 16:9…' : '🖥 + 16:9 Tip' }}
               </button>
               <button type="button" class="btn tiny ghost" [disabled]="busy()"
                       title="Generate High-SEO poster thumbnails (with headline + page label) for cards missing a thumbnail"

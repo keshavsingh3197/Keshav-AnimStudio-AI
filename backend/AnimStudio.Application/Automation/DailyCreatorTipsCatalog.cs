@@ -2,6 +2,9 @@ using AnimStudio.Domain.Automation;
 
 namespace AnimStudio.Application.Automation;
 
+/// <summary>Normalized 0..1 privacy redaction rectangle applied inside a tutorial UI capture or video clip.</summary>
+public sealed record CreatorMaskRect(double X, double Y, double W, double H);
+
 /// <summary>An animated statistic metric card rendered inside Creator Tutorial videos.</summary>
 public sealed record CreatorStatItem(
     string Label,
@@ -12,8 +15,9 @@ public sealed record CreatorStatItem(
     string AccentHex);
 
 /// <summary>
-/// A guided UI walkthrough step referencing a privacy-masked live YouTube Studio screenshot
-/// with spotlight focus coordinates (0..1 fractions of the screenshot), cursor callout, and SFX cue.
+/// A guided UI walkthrough step referencing a privacy-masked live YouTube Studio screenshot,
+/// multi-frame capture sequence, or recorded video clip with spotlight focus coordinates (0..1),
+/// cursor callout, device frame ("browser" or "mobile"), optional extra privacy masks, and SFX cue.
 /// </summary>
 public sealed record CreatorUiStep(
     string Badge,
@@ -25,7 +29,11 @@ public sealed record CreatorUiStep(
     double FocusW,
     double FocusH,
     string CursorLabel,
-    string SfxFile);
+    string SfxFile,
+    string? VideoClipFileName = null,
+    string FrameDevice = "browser",
+    IReadOnlyList<CreatorMaskRect>? MaskRects = null,
+    IReadOnlyList<string>? SubFrameFileNames = null);
 
 /// <summary>One daily YouTuber/creator tip episode in the rotating creator growth catalog.</summary>
 public sealed record DailyCreatorTipEntry(
@@ -60,20 +68,20 @@ public static class DailyCreatorTipsCatalog
         new(
             Slug: "upload-defaults",
             HookBadge: "CREATOR HACK #1 • SAVE 30+ HRS/YR",
-            Title: "Stop Retyping YouTube Descriptions! Set Upload Defaults in 45 Seconds",
-            Summary: "Configure YouTube Studio Upload Defaults once so every desktop and mobile upload automatically fills your description template, SEO tags, and safe visibility while protecting private account info.",
+            Title: "Stop Retyping YouTube Descriptions! Set Upload Defaults Once",
+            Summary: "Configure YouTube Studio Upload Defaults once so browser uploads (desktop & mobile Chrome Desktop Site) automatically fill your description template, SEO tags, category, language, and safe Unlisted visibility — plus 1-tap Gboard pinning for the native YouTube app.",
             SpokenScript: """
-                Still typing your YouTube description, hashtags, and video tags from scratch on every single upload?
-                Here is how top creators cut upload setup time by eighty-five percent and save over thirty hours a year.
-                In fact, one setup works automatically whether you upload from desktop or straight from your mobile phone!
-                Open YouTube Studio — with your private email kept hidden — and click Settings in the bottom left menu.
-                Next, open Upload Defaults under Basic Info.
-                Paste your reusable description template once, including your channel links and niche hashtags, and set Visibility to Unlisted so you can review before going live.
-                Then add your core channel tags like YouTube Tips and Shorts, switch to Advanced Settings for Category and Language, and hit Save.
-                Want my exact Upload Defaults checklist? Check the link in description and follow KeshavSinghWorld for daily creator tips!
+                Still typing your YouTube description, tags, and settings from scratch on every single upload?
+                Top creators cut upload setup time by eighty-five percent and save over thirty hours a year!
+                Open YouTube Studio with your private email kept hidden, click Settings, and open Upload Defaults.
+                Leave Title blank for each hook, paste your reusable description with channel links, set Visibility to Unlisted, and add your core tags.
+                Switch to Advanced Settings to lock your Category and Language, and click Save until All changes saved appears.
+                Now every browser upload auto-fills description, tags, and Unlisted visibility automatically!
+                Important mobile tip: the native YouTube app ignores Upload Defaults, so open studio.youtube.com in Chrome Desktop Site for auto-fill, or pin your template in Gboard Clipboard for one-tap paste.
+                Follow KeshavSinghWorld for daily creator tutorials!
                 """,
-            AiVideoPrompt: "Sleek modern YouTube creator dashboard dark studio reel (9:16), animated glowing bar statistics (85% less typing, 30+ hrs saved), privacy-masked live YouTube Studio Upload Defaults walkthrough with glowing cursor click highlights, talking founder PIP in bottom-right corner, sharp neon cyan & crimson accents.",
-            AiThumbnailPrompt: "High-CTR YouTube creator tutorial poster, bold 'AUTO-FILL YOUTUBE UPLOADS' headline, clean dark studio gradient with YouTube Settings Upload Defaults UI card and cyan glow, 'KeshavSinghWorld' badge, crisp 4K.",
+            AiVideoPrompt: "Sleek modern YouTube creator dashboard dark studio reel (9:16 & 16:9), animated glowing bar statistics (85% less typing, 30+ hrs saved), privacy-masked live YouTube Studio Upload Defaults walkthrough, live upload auto-fill proof, Smartphone frame showing Chrome Desktop Site vs YouTube app workflow, and talking founder PIP in bottom-right corner.",
+            AiThumbnailPrompt: "High-CTR YouTube creator tutorial poster, bold 'AUTO-FILL YOUTUBE UPLOADS' headline, clean dark studio gradient with YouTube Settings Upload Defaults & Mobile phone UI cards with cyan glow, 'KeshavSinghWorld' badge, crisp 4K.",
             Tags:
             [
                 "YouTube Tips", "YouTube Upload Defaults", "YouTube Studio Tutorial", "Creator Workflow",
@@ -84,14 +92,22 @@ public static class DailyCreatorTipsCatalog
             [
                 new("Less Upload Typing", 85, "%", "Auto-filled links, description & tags", 0.85, "#38BDF8"),
                 new("Saved Every Year", 30, "+ hrs", "For daily Shorts & long videos", 0.78, "#F43F5E"),
-                new("Desktop + Mobile", 100, "%", "Synced automatically across devices", 1.00, "#22C55E")
+                new("Browser Auto-Fill", 100, "%", "Desktop + mobile Chrome Desktop Site", 1.00, "#22C55E")
             ],
             UiSteps:
             [
-                new("STEP 1 • STUDIO SETTINGS", "Open YouTube Studio → Settings", "Always keep personal email masked on screen", "step1_studio_settings.png", 0.004, 0.870, 0.146, 0.062, "Click Settings", "break_whoosh.wav"),
-                new("STEP 2 • BASIC INFO", "Select Upload Defaults → Basic Info", "Configure your reusable video template once", "step2_upload_defaults_basic.png", 0.175, 0.245, 0.640, 0.640, "Open Upload Defaults", "punch_pop.wav"),
-                new("STEP 3 • TEMPLATE & TAGS", "Auto-Fill Description, Unlisted & Tags", "Syncs automatically to mobile & desktop uploads", "step3_upload_defaults_filled.png", 0.365, 0.395, 0.445, 0.460, "Paste Template", "punch_pop.wav"),
-                new("STEP 4 • CATEGORY & SAVE", "Set Category & Language → Hit Save", "Category, language & comments lock in permanently", "step4_upload_defaults_advanced.png", 0.365, 0.245, 0.475, 0.695, "Click Save", "bell_sting.wav")
+                new("STEP 1 • STUDIO SETTINGS", "Open YouTube Studio → Settings", "Email & analytics masked • Tap Upload Defaults", "01_dashboard.png", 0.008, 0.855, 0.145, 0.072, "Click Settings", "break_whoosh.wav",
+                    SubFrameFileNames: ["01_dashboard.png", "02_settings_general.png", "03_upload_defaults_empty.png"]),
+                new("STEP 2 • BASIC INFO TEMPLATE", "Paste Description, Unlisted & Tags", "Leave Title blank • Add links, hashtags & core tags", "07_tags_filled.png", 0.370, 0.310, 0.420, 0.480, "Fill Template", "punch_pop.wav",
+                    SubFrameFileNames: ["04_description_filled.png", "07_tags_filled.png"]),
+                new("STEP 3 • ADVANCED & SAVE", "Lock Category & Language → Hit Save", "Saved defaults persist across future sessions", "11_persistence_verified.png", 0.375, 0.270, 0.430, 0.630, "Settings Saved!", "bell_sting.wav",
+                    SubFrameFileNames: ["08_advanced_initial.png", "09_advanced_saved_ready.png", "10_post_save_studio.png", "11_persistence_verified.png"]),
+                new("STEP 4 • LIVE AUTO-FILL PROOF", "New Upload Auto-Fills Automatically!", "Description, 6 tags, English & Unlisted pre-loaded", "13_autofilled_details.png", 0.200, 0.220, 0.590, 0.660, "Zero Retyping!", "punch_pop.wav",
+                    SubFrameFileNames: ["12_upload_dropzone.png", "13_autofilled_details.png", "14_autofilled_tags.png", "14b_autofilled_category.png", "15_autofilled_visibility_unlisted.png", "16_draft_saved.png"]),
+                new("STEP 5 • MOBILE WORKFLOW", "Mobile Chrome vs Native YouTube App", "Chrome Desktop Site auto-fills • App = Gboard Pin", "17_mobile_dashboard.png", 0.05, 0.14, 0.90, 0.72, "Mobile Auto-Fill", "punch_pop.wav",
+                    VideoClipFileName: "mobile_upload.mp4",
+                    FrameDevice: "mobile",
+                    SubFrameFileNames: ["17_mobile_dashboard.png", "18_mobile_settings.png"])
             ],
             BeforeLabel: "Manual Upload",
             BeforeMetric: "5m 00s / video",
@@ -100,7 +116,7 @@ public static class DailyCreatorTipsCatalog
             AfterMetric: "0m 30s / video",
             AfterRatio: 0.18,
             CtaHeadline: "Set Upload Defaults Once — Create Faster Daily!",
-            CtaSubline: "Full checklist linked below • Subscribe @KeshavSinghWorld"),
+            CtaSubline: "Desktop + Mobile guide below • Subscribe @KeshavSinghWorld"),
         new(
             Slug: "channel-keywords-seo",
             HookBadge: "CREATOR HACK #2 • CHANNEL DISCOVERY",
