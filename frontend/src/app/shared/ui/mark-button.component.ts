@@ -189,7 +189,7 @@ export class UiMarkButtonComponent {
   readonly stopPropagation = input<boolean>(true);
   readonly ariaLabel = input<string>('');
 
-  readonly toggle = output<boolean>();
+  readonly starChange = output<boolean>();
   readonly markChange = output<UiItemMark | null>();
 
   readonly isStarred = computed(() => {
@@ -227,11 +227,11 @@ export class UiMarkButtonComponent {
     if (this.stopPropagation()) event.stopPropagation();
     const controlled = this.starred();
     if (controlled !== null) {
-      this.toggle.emit(!controlled);
+      this.starChange.emit(!controlled);
       return;
     }
     const next = this.marks.toggleStar(this.scope(), this.itemId());
-    this.toggle.emit(next);
+    this.starChange.emit(next);
   }
 
   protected onStatusClick(event: MouseEvent): void {
