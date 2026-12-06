@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text;
+using AnimStudio.Application.Abstractions.Persistence;
 using AnimStudio.Application.Publishing;
+using AnimStudio.Domain.Publishing;
 using AnimStudio.Infrastructure.Publishing;
+using KeshavSingh.Security;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -121,6 +124,70 @@ public class YouTubePublishingTests
             new SyncProgress(_ => { }), CancellationToken.None));
 
         Assert.Equal("youtube-upload-failed", ex.Code);
+    }
+
+    [Fact]
+    public async Task VerifyChannelOwnershipAsync_refuses_upload_and_revokes_when_oauth_answers_for_sibling_channel()
+    {
+        var keyBytes = new byte[32];
+        Random.Shared.NextBytes(keyBytes);
+        var protector = new Lazy<DataProtector>(() => new DataProtector(
+            Microsoft.Extensions.Options.Options.Create(new EncryptionOptions { DataKey = Convert.ToBase64String(keyBytes) })));
+        var cipher = protector.Value.Encrypt("refresh-token");
+
+        var opts = new StaticOptions(new YouTubePublishOptions
+        {
+            ClientId = "cid",
+            ClientSecret = "secret",
+            RedirectUri = "http://localhost:4200/youtube/callback"
+        });
+        var handler = new StubHandler(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (url.Contains("oauth2.googleapis.com/token", StringComparison.Ordinal))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"access_token":"tok-1","expires_in":3600,"scope":"https://www.googleapis.com/auth/youtube.upload"}""", Encoding.UTF8, "application/json")
+                };
+            }
+            // Google answers for OMKAR SHIV Bhakti even though connection row claims KeshavSinghWorld
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"items":[{"id":"UChEkPFnexqQTL0aPqcmwlMw","snippet":{"title":"OMKAR SHIV Bhakti"}}]}""", Encoding.UTF8, "application/json")
+            };
+        });
+
+        using var oauth = new YouTubeOAuthClient(opts, NullLogger<YouTubeOAuthClient>.Instance, handler);
+        var repo = new MemoryChannelRepo(new YouTubeChannelConnection
+        {
+            Id = YouTubeChannelConnection.IdFor("u1", "UCVP_DbP7xIOc_LFQTqaLbyg"),
+            UserId = "u1",
+            ChannelId = "UCVP_DbP7xIOc_LFQTqaLbyg",
+            ChannelTitle = "KeshavSinghWorld",
+            RefreshTokenCipher = cipher,
+            RevokedAt = null
+        });
+        var store = new YouTubeConnectionStore(repo, oauth, new YouTubeOAuthStateCache(TimeProvider.System), protector, TimeProvider.System, NullLogger<YouTubeConnectionStore>.Instance);
+
+        var ex = await Assert.ThrowsAsync<YouTubePublishException>(() =>
+            store.VerifyChannelOwnershipAsync("u1", "UCVP_DbP7xIOc_LFQTqaLbyg", CancellationToken.None));
+
+        Assert.Equal("youtube-channel-mismatch", ex.Code);
+        Assert.NotNull(repo.Current?.RevokedAt);
+    }
+
+    private sealed class MemoryChannelRepo(YouTubeChannelConnection? initial) : IYouTubeConnectionRepository
+    {
+        public YouTubeChannelConnection? Current { get; private set; } = initial;
+        public Task<YouTubeChannelConnection?> GetAsync(string id, CancellationToken ct) =>
+            Task.FromResult(Current is not null && Current.Id == id ? Current : null);
+        public Task<IReadOnlyList<YouTubeChannelConnection>> ListByUserAsync(string userId, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<YouTubeChannelConnection>>(Current is not null ? [Current] : []);
+        public Task<IReadOnlyList<YouTubeChannelConnection>> ListAllAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<YouTubeChannelConnection>>(Current is not null ? [Current] : []);
+        public Task UpsertAsync(YouTubeChannelConnection connection, CancellationToken ct) { Current = connection; return Task.CompletedTask; }
+        public Task<bool> DeleteAsync(string id, CancellationToken ct) { Current = null; return Task.FromResult(true); }
     }
 
     private static NormalizedYouTubeMetadata Metadata() =>

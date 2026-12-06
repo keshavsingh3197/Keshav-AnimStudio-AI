@@ -165,4 +165,19 @@ public class CreatorTutorialTests
             EcosystemAutomationService.SlotKeyOf(verticalPost),
             EcosystemAutomationService.SlotKeyOf(widePost));
     }
+
+    [Fact]
+    public void ThumbnailPosterCopy_uses_english_date_for_creator_tips_titles()
+    {
+        var copy = AnimStudio.Application.Rendering.ThumbnailPosterCopy.Build(
+            "CreatorTips",
+            "SET UPLOAD DEFAULTS ONCE!",
+            "LIVE STUDIO + MOBILE GUIDE",
+            "2026-12-06",
+            isPortrait: false);
+
+        Assert.Contains("06 Dec 2026", copy.CategoryPill, StringComparison.Ordinal);
+        Assert.DoesNotContain("दिसंबर", copy.CategoryPill, StringComparison.Ordinal);
+        Assert.DoesNotContain("दिसम्बर", copy.CategoryPill, StringComparison.Ordinal);
+    }
 }
