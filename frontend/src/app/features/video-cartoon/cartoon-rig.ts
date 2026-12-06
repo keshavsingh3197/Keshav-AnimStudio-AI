@@ -3,13 +3,15 @@
  * the (full-body, cut-out) picture once, and the picture becomes a skinned mesh that bends at the
  * shoulders, elbows, hips and knees, as Motion Copy does. Also finds the eyes, for blinking.
  *
- * A picture whose whole body the model can't find (a chest-up portrait) gets no rig and is drawn
+ * Cartoon characters the model doesn't see as a body (big heads, short bodies) are rigged from their
+ * cut-out shape instead. A picture neither can read (a chest-up portrait) gets no rig and is drawn
  * flat, as before, but still blinks when its eyes were found.
  */
 import { VisionEngine } from '../live-camera/vision-engine';
 import { MotionPoint } from '../live-camera/motion';
-import { BoneXform, Mesh, SpriteRenderer, SpriteRig, V2, buildMesh, readJoints } from '../motion-copy/sprite-rig';
+import { BoneXform, FullJoints, Mesh, SpriteRenderer, SpriteRig, V2, buildMesh, readJoints } from '../motion-copy/sprite-rig';
 import { POSE_EYES } from './cartoon-body';
+import { silhouetteJoints } from './cartoon-silhouette';
 
 /**
  * Where a character's eyes are on its picture (0-1 of its width and height, so it fits both mouth
@@ -70,10 +72,9 @@ export function rigCharacter(
   } catch {
     points = null;
   }
-  if (!points) return { rig: null, eyes: null };
-
-  const eyes = findEyes(points, pixels, w, h);
-  const full = SpriteRig.complete(readJoints(points, w, h, 0.3));
+  const eyes = points ? findEyes(points, pixels, w, h) : null;
+  let full: FullJoints | null = points ? SpriteRig.complete(readJoints(points, w, h, 0.3)) : null;
+  full ??= silhouetteJoints(pixels.data, w, h);
   if (!full) return { rig: null, eyes };
 
   try {

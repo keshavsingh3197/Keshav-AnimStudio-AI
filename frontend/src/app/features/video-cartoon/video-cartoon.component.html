@@ -2,148 +2,258 @@
   <app-ai-lab-nav />
 
   <header class="vc-head">
-    <h1>🎭 Video → Cartoon</h1>
-    <p>
-      Upload a video and everything happens automatically. The app finds where it takes place and puts your
-      channel's cast in a matching Creative Vault background (or offers to create one). It replaces everyone
-      with your 2D cartoon cast, and the person on screen longest becomes the main character. Each character
-      talks when that person talks, blinks, and moves their arms and legs with them. The original sound is
-      kept, in sync.
-    </p>
+    <div>
+      <h1>🎭 Video → Cartoon</h1>
+      <p>
+        Upload a video and the app does the rest. It finds the people, gives each one of your channel's cartoon
+        characters, puts them in a matching background, and keeps the original sound in sync. Characters talk,
+        blink and move their arms and legs like the real people.
+      </p>
+    </div>
+    <div class="vc-tabs" role="tablist" aria-label="Video to Cartoon">
+      <button type="button" role="tab" [attr.aria-selected]="view() === 'create'" [class.on]="view() === 'create'" (click)="view.set('create')">🎬 Create</button>
+      <button type="button" role="tab" [attr.aria-selected]="view() === 'library'" [class.on]="view() === 'library'" (click)="view.set('library'); loadLibrary()">
+        📚 My cartoons @if (library().length) { <span class="vc-count">{{ library().length }}</span> }
+      </button>
+    </div>
   </header>
 
-  <div class="vc-grid">
+  <!-- Create: kept in the page (hidden) while the library shows, so a render keeps going. -->
+  <div class="vc-grid" [hidden]="view() !== 'create'">
     <div class="vc-panel">
-      <div class="vc-card">
-        <label class="vc-field">
-          <span>Channel</span>
-          <select [ngModel]="channelId() ?? ''" (ngModelChange)="pickChannel($event)" [disabled]="busy()">
-            @if (channels().length === 0) {
-              <option value="">No channels (using all Creative Vault characters)</option>
-            }
-            @for (ch of channels(); track ch.id) {
-              <option [value]="ch.id">{{ ch.name }}</option>
-            }
-          </select>
-        </label>
-        @if (drawable().length === 0) {
-          <p class="vc-warn">
-            Your Creative Vault has no characters with pictures yet.
-            <a routerLink="/studio-vault">Add characters in the Creative Vault →</a>
-          </p>
-        } @else if (!usingChannelCast()) {
-          <p class="vc-note">
-            This channel has no cast yet, so all your Creative Vault characters are offered.
-            <a routerLink="/studio-vault">Pick the channel's cast →</a>
-          </p>
-        } @else {
-          <p class="vc-note">Cast: {{ characterName(mainId()) }} (main){{ offered().length > 1 ? ' and ' + (offered().length - 1) + ' more' : '' }}.</p>
+      <ol class="vc-wizard" aria-label="Steps">
+        @for (w of wizardSteps; track w.key; let i = $index) {
+          <li>
+            <button type="button" [class.on]="wizard() === w.key" [class.done]="hasResult() && i < wizardIndex()"
+                    [disabled]="busy() || (w.key !== 'upload' && !hasResult())" (click)="goTo(w.key)"
+                    [attr.aria-current]="wizard() === w.key ? 'step' : null">
+              <span class="vc-wiz-num">{{ hasResult() && i < wizardIndex() ? '✓' : i + 1 }}</span>
+              <span>{{ w.label }}</span>
+            </button>
+          </li>
         }
-        @if (phase() === 'ready' || phase() === 'done') {
-          <p class="vc-note">
-            {{ bodiesTracked() ? '🕺 Arms and legs follow each person.' : '🕺 No bodies in view, so the characters gesture by themselves.' }}
-            {{ riggedCount() > 0 ? riggedCount() + ' character' + (riggedCount() === 1 ? '' : 's') + ' rigged for movement.' : 'Use full-body 2D characters (head to shoes) so their arms and legs can move.' }}
-          </p>
-        }
-      </div>
+      </ol>
 
-      <div class="vc-card">
-        <label class="vc-field">
-          <span>Video</span>
-          <input type="file" accept="video/*" (change)="onFile($event)" [disabled]="busy()" />
-        </label>
-        @if (fileName()) { <p class="vc-note">{{ fileName() }}</p> }
-      </div>
-
-      @if (tracks().length > 0) {
-        <div class="vc-card">
-          <div class="vc-card-head">
-            <strong>Cast</strong>
-            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="applyAutoCast()" [disabled]="busy()">Auto-cast again</button>
-          </div>
-          @for (t of tracks(); track t.id; let i = $index) {
-            <label class="vc-person">
-              <span>
-                Person {{ i + 1 }}
-                <small>{{ t.meanX < 0.4 ? 'left' : t.meanX > 0.6 ? 'right' : 'centre' }} · {{ t.screenTime.toFixed(1) }}s on screen</small>
-              </span>
-              <select [ngModel]="pickFor(t.id)" (ngModelChange)="setPick(t.id, $event)" [disabled]="busy()">
-                <option value="">Keep as they are</option>
-                @for (c of offered(); track c.id) {
-                  <option [value]="c.id">{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</option>
+      @switch (wizard()) {
+        @case ('upload') {
+          <div class="vc-card">
+            <label class="vc-field">
+              <span>Channel</span>
+              <select [ngModel]="channelId() ?? ''" (ngModelChange)="pickChannel($event)" [disabled]="busy()">
+                @if (channels().length === 0) {
+                  <option value="">No channels (using all Creative Vault characters)</option>
+                }
+                @for (ch of channels(); track ch.id) {
+                  <option [value]="ch.id">{{ ch.name }}</option>
                 }
               </select>
             </label>
-          }
-        </div>
-
-        <div class="vc-card">
-          <strong>Look</strong>
-          @switch (sceneState()) {
-            @case ('reading') { <p class="vc-note">🔎 Looking at where the video takes place…</p> }
-            @case ('matched') {
-              <p class="vc-ok">
-                🏠 Scene: {{ scene()?.settingLabel ?? 'your background' }}{{ scene()?.place ? ' (' + scene()?.place + ')' : '' }}.
-                Using “{{ sceneBackgroundName() }}”.
+            @if (drawable().length === 0) {
+              <p class="vc-warn">
+                Your Creative Vault has no characters with pictures yet.
+                <a routerLink="/studio-vault">Add characters in the Creative Vault →</a>
               </p>
+            } @else {
+              <div class="vc-strip" aria-label="Cast">
+                @for (c of offered(); track c.id) {
+                  <figure class="vc-mini" [class.main]="c.id === mainId()">
+                    @if (thumb(c); as src) { <img [src]="src" [alt]="c.name" loading="lazy" /> }
+                    <figcaption>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</figcaption>
+                  </figure>
+                }
+              </div>
+              @if (!usingChannelCast()) {
+                <p class="vc-note">This channel has no cast yet, so all your characters are offered. <a routerLink="/studio-vault">Pick the channel's cast →</a></p>
+              }
             }
-            @case ('missing') {
-              <div class="vc-scene">
-                <p class="vc-note">
-                  🏠 Scene: {{ scene()?.settingLabel }}{{ scene()?.place ? ' (' + scene()?.place + ')' : '' }}.
-                  Your Creative Vault has no background for it yet.
-                </p>
-                <button type="button" class="vc-btn sm" (click)="createSceneBackground()" [disabled]="busy()">✨ Create this background</button>
+          </div>
+
+          <label class="vc-drop" [class.over]="dragging()" [class.disabled]="busy()"
+                 (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+            <input type="file" accept="video/*" (change)="onFile($event)" [disabled]="busy()" />
+            <span class="vc-drop-icon" aria-hidden="true">⬆️</span>
+            @if (fileName()) {
+              <strong>{{ fileName() }}</strong>
+              <small>Drop another video, or click to choose</small>
+            } @else {
+              <strong>Drop a video here, or click to choose</strong>
+              <small>MP4 or WebM · Shorts templates with a footage box work too</small>
+            }
+          </label>
+
+          @if (phase() !== 'idle' || error()) {
+            <div class="vc-card">
+              <strong>What the app did</strong>
+              <ol class="vc-steps">
+                @for (s of steps(); track s.key) {
+                  <li [attr.data-state]="s.state">
+                    <span class="vc-step-dot" aria-hidden="true">{{ s.state === 'done' ? '✓' : s.state === 'skip' ? '–' : s.state === 'run' ? '…' : '' }}</span>
+                    <span>{{ s.label }}@if (s.note) { <small>{{ s.note }}</small> }</span>
+                  </li>
+                }
+              </ol>
+              @if (busy()) {
+                <progress class="vc-progress" max="1" [value]="progress()"></progress>
+                <div class="vc-actions"><button type="button" class="vc-btn vc-btn-quiet sm" (click)="stop()">Stop</button></div>
+              }
+              @if (hasResult() && !busy()) {
+                <div class="vc-actions"><button type="button" class="vc-btn" (click)="goTo('cast')">Next: cast →</button></div>
+              }
+            </div>
+          }
+        }
+
+        @case ('cast') {
+          <div class="vc-card">
+            <div class="vc-card-head">
+              <strong>Who plays whom</strong>
+              <button type="button" class="vc-btn vc-btn-quiet sm" (click)="openCast()" [disabled]="busy()">Change cast</button>
+            </div>
+            @for (t of tracks(); track t.id; let i = $index) {
+              <div class="vc-castrow">
+                @if (thumbs().get(t.id); as p) { <img class="vc-person-img" [src]="p" alt="" /> } @else { <span class="vc-person-img"></span> }
+                <span class="vc-arrow" aria-hidden="true">→</span>
+                @if (character(pickFor(t.id)); as c) {
+                  @if (thumb(c); as src) { <img class="vc-char-img" [src]="src" [alt]="c.name" /> }
+                  <span><strong>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</strong><small>Person {{ i + 1 }} · {{ side(t) }} · talks {{ (talkShare(t) * 100).toFixed(0) }}%</small></span>
+                } @else {
+                  <span><strong>Left out</strong><small>Person {{ i + 1 }} · {{ side(t) }}</small></span>
+                }
               </div>
             }
-            @case ('creating') { <p class="vc-note">✨ Creating a 2D cartoon background in your Creative Vault… (about a minute)</p> }
-            @case ('unavailable') {
-              <p class="vc-note">The scene could not be read (sign in, and set up Gemini in Admin → AI). Pick a background below.</p>
-            }
-          }
-          <div class="vc-seg" role="group" aria-label="Background">
-            <button type="button" [class.on]="background() === 'blur'" (click)="setBackground('blur')" [disabled]="busy()">Soft original</button>
-            <button type="button" [class.on]="background() === 'vault'" (click)="setBackground('vault')" [disabled]="busy() || backgrounds().length === 0">Vault background</button>
-            <button type="button" [class.on]="background() === 'original'" (click)="setBackground('original')" [disabled]="busy()">Original</button>
+            <p class="vc-note">
+              {{ bodiesTracked() ? '🕺 Arms and legs follow each person.' : '🕺 No bodies in view, so the characters gesture by themselves.' }}
+              {{ riggedCount() > 0 ? riggedCount() + ' character' + (riggedCount() === 1 ? '' : 's') + ' rigged for movement.' : '' }}
+            </p>
           </div>
-          @if (background() === 'vault') {
-            <label class="vc-field">
-              <span>Background</span>
-              <select [ngModel]="backdropId() ?? ''" (ngModelChange)="setBackdrop($event)" [disabled]="busy()">
-                @for (b of backgrounds(); track b.assetId) {
-                  <option [value]="b.assetId">{{ b.name }}</option>
-                }
-              </select>
+          <div class="vc-actions vc-nav">
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('upload')">← Video</button>
+            <button type="button" class="vc-btn" (click)="goTo('look')">Next: background →</button>
+          </div>
+        }
+
+        @case ('look') {
+          <div class="vc-card">
+            <div class="vc-card-head">
+              <strong>Background</strong>
+              @if (imageAi()) {
+                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="openGenerate()" [disabled]="busy() || sceneState() === 'creating'">✨ Generate new</button>
+              }
+            </div>
+            @switch (sceneState()) {
+              @case ('reading') { <p class="vc-note">🔎 Looking at where the video takes place…</p> }
+              @case ('creating') { <p class="vc-note">✨ Creating a 2D cartoon background in your Creative Vault… (about a minute)</p> }
+              @case ('missing') {
+                <p class="vc-note">
+                  🏠 {{ scene()?.settingLabel }}{{ scene()?.place ? ': ' + scene()?.place : '' }}. Your Creative Vault has no background for it yet.
+                  @if (imageAi()) { <button type="button" class="vc-link" (click)="openGenerate()">Create one</button> }
+                </p>
+              }
+              @case ('matched') { <p class="vc-ok">🏠 {{ scene()?.settingLabel ?? 'Scene' }}{{ scene()?.place ? ': ' + scene()?.place : '' }}</p> }
+              @case ('unavailable') {
+                <p class="vc-note">
+                  The place could not be read automatically (sign in, and set up Gemini in Admin → AI). Pick a background, or
+                  <button type="button" class="vc-link" (click)="rereadScene()" [disabled]="busy()">read it again</button>.
+                </p>
+              }
+            }
+            <div class="vc-bgs">
+              <button type="button" class="vc-bg" [class.on]="background() === 'blur'" (click)="setBackground('blur')" [disabled]="busy()">
+                <span class="vc-bg-art soft" aria-hidden="true"></span><span>Soft original</span>
+              </button>
+              <button type="button" class="vc-bg" [class.on]="background() === 'original'" (click)="setBackground('original')" [disabled]="busy()">
+                <span class="vc-bg-art orig" aria-hidden="true"></span><span>Original</span>
+              </button>
+              @for (o of backgroundOptions(); track o.background.assetId) {
+                <button type="button" class="vc-bg" [class.on]="background() === 'vault' && backdropId() === o.background.assetId"
+                        (click)="useBackdrop(o.background.assetId)" [disabled]="busy()" [title]="o.background.name">
+                  @if (backgroundUrl(o.background); as src) { <img [src]="src" alt="" loading="lazy" /> }
+                  @if (o.match) { <span class="vc-badge">Match</span> }
+                  <span>{{ o.background.name }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="vc-card">
+            <div class="vc-card-head">
+              <strong>Cut-aways and memes</strong>
+              <a class="vc-link" routerLink="/effects" [queryParams]="{ show: 'reactions' }">Add memes →</a>
+            </div>
+            @if (cutaways().length === 0) {
+              <p class="vc-note">The people are on screen the whole time, so there are no cut-aways.</p>
+            } @else {
+              <p class="vc-note">
+                Moments with nobody on screen (a meme or a cut to something else). Keep the original clip, show one of your
+                memes, or stay in the cartoon scene.
+              </p>
+              @for (c of cutaways(); track c.start; let i = $index) {
+                <div class="vc-cut">
+                  <button type="button" class="vc-link" (click)="showCutaway(c)" [disabled]="busy()">{{ c.start.toFixed(1) }}s – {{ c.end.toFixed(1) }}s</button>
+                  <select [ngModel]="cutawayValue(c)" (ngModelChange)="setCutaway(i, $event)" [disabled]="busy()" [attr.aria-label]="'Cut-away at ' + c.start.toFixed(1) + 's'">
+                    <option value="footage">Keep the original clip</option>
+                    <option value="scene">Cartoon scene (no one)</option>
+                    @if (memes().length) {
+                      <optgroup label="Your memes">
+                        @for (m of memes(); track m.id) {
+                          <option [value]="m.id">{{ m.kind === 'Video' ? '🎞️' : '🖼️' }} {{ m.name }}</option>
+                        }
+                      </optgroup>
+                    }
+                  </select>
+                </div>
+              }
+              @if (memes().length === 0) {
+                <p class="vc-note">Your Effects library has no memes yet. <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">Add some</a> to use them here.</p>
+              }
+            }
+          </div>
+          <div class="vc-actions vc-nav">
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('cast')">← Cast</button>
+            <button type="button" class="vc-btn" (click)="goTo('finish')">Next: finish →</button>
+          </div>
+        }
+
+        @case ('finish') {
+          <div class="vc-card">
+            <label class="vc-check">
+              <input type="checkbox" [ngModel]="showBanner()" (ngModelChange)="showBanner.set($event); refreshPreview()" [disabled]="busy()" />
+              Title banner at the top
             </label>
-          }
-          <label class="vc-check">
-            <input type="checkbox" [ngModel]="showBanner()" (ngModelChange)="showBanner.set($event); refreshPreview()" [disabled]="busy()" />
-            Title banner at the top
-          </label>
-          @if (showBanner()) {
-            <label class="vc-field">
-              <span>Title</span>
-              <input type="text" maxlength="100" [ngModel]="title()" (ngModelChange)="title.set($event)" (blur)="refreshPreview()" [disabled]="busy()" />
+            @if (showBanner()) {
+              <label class="vc-field">
+                <span>Title</span>
+                <input type="text" maxlength="100" [ngModel]="title()" (ngModelChange)="title.set($event)" (blur)="refreshPreview()" [disabled]="busy()" />
+              </label>
+              <label class="vc-field">
+                <span>Line under it</span>
+                <input type="text" maxlength="60" [ngModel]="tagline()" (ngModelChange)="tagline.set($event)" (blur)="refreshPreview()" [disabled]="busy()" />
+              </label>
+            }
+          </div>
+
+          <div class="vc-card">
+            <label class="vc-check">
+              <input type="checkbox" [ngModel]="sendToAutoPost()" (ngModelChange)="sendToAutoPost.set($event)" [disabled]="busy()" />
+              Also queue it in {{ channel()?.name ?? 'the channel' }}'s Auto-Post
             </label>
-            <label class="vc-field">
-              <span>Line under it</span>
-              <input type="text" maxlength="60" [ngModel]="tagline()" (ngModelChange)="tagline.set($event)" (blur)="refreshPreview()" [disabled]="busy()" />
-            </label>
-          }
-        </div>
+            <div class="vc-actions">
+              @if (phase() === 'ready') {
+                <button type="button" class="vc-btn" (click)="render()">🎬 Render and save</button>
+              }
+              @if (phase() === 'rendering') {
+                <progress class="vc-progress" max="1" [value]="progress()"></progress>
+                <button type="button" class="vc-btn vc-btn-quiet" (click)="stop()">Stop rendering</button>
+              }
+            </div>
+            <p class="vc-note">Renders play through once in real time and are saved to My cartoons.</p>
+          </div>
+          <div class="vc-actions vc-nav">
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('look')" [disabled]="busy()">← Background</button>
+          </div>
+        }
       }
 
-      <div class="vc-actions">
-        @if (phase() === 'ready') {
-          <button type="button" class="vc-btn" (click)="render()">🎬 Render cartoon</button>
-        }
-        @if (busy()) {
-          <button type="button" class="vc-btn vc-btn-quiet" (click)="stop()">Stop</button>
-        }
-      </div>
-      @if (busy()) {
-        <progress class="vc-progress" max="1" [value]="progress()"></progress>
-      }
       <p class="vc-status" aria-live="polite">{{ status() }}</p>
       @if (error()) { <p class="vc-error" role="alert">{{ error() }}</p> }
     </div>
@@ -157,30 +267,135 @@
         </label>
       }
       @if (phase() === 'idle') {
-        <div class="vc-empty">Upload a video to start. Faces facing the camera work best.</div>
+        <div class="vc-empty">
+          <div>
+            <p class="vc-empty-big">🎭</p>
+            <p>Your cartoon appears here.</p>
+            <p class="vc-note">Upload a video on the left: people facing the camera or standing side-on both work.</p>
+          </div>
+        </div>
       }
       @if (resultUrl()) {
         <div class="vc-result">
           <video [src]="resultUrl()" controls playsinline></video>
+          @if (exported()) { <p class="vc-ok">✅ {{ exported() }}</p> }
           <div class="vc-actions">
             <a class="vc-btn" [href]="resultUrl()" [download]="'video-cartoon.' + resultExt()">Download</a>
-            <button type="button" class="vc-btn vc-btn-quiet" (click)="backToCast()">Change cast or look</button>
-          </div>
-          <div class="vc-card vc-export">
-            <label class="vc-check">
-              <input type="checkbox" [ngModel]="sendToAutoPost()" (ngModelChange)="sendToAutoPost.set($event)" [disabled]="exporting()" />
-              Queue in {{ channel()?.name ?? 'the' }} Auto-Post
-            </label>
-            <button type="button" class="vc-btn" (click)="save()" [disabled]="exporting()">
-              {{ exporting() ? 'Saving…' : 'Save to Studio' }}
-            </button>
-            @if (exported()) {
-              <p class="vc-ok">{{ exported() }} <a routerLink="/automation">Open Auto-Post →</a></p>
+            @if (!exported()) {
+              <button type="button" class="vc-btn" (click)="save()" [disabled]="exporting()">{{ exporting() ? 'Saving…' : 'Save to My cartoons' }}</button>
             }
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="view.set('library')">Open My cartoons</button>
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="backToCast()">Change cast or look</button>
           </div>
         </div>
       }
-      <video #source class="vc-hidden" playsinline muted preload="auto"></video>
     </div>
   </div>
+
+  @if (view() === 'library') {
+    <div class="vc-library">
+      <div class="vc-card-head">
+        <p class="vc-note">Every cartoon you render is saved here (Studio project “Video Cartoons”).</p>
+        <button type="button" class="vc-btn vc-btn-quiet sm" (click)="loadLibrary()" [disabled]="libraryLoading()">Refresh</button>
+      </div>
+      @if (libraryLoading()) {
+        <p class="vc-note">Loading…</p>
+      } @else if (libraryError()) {
+        <p class="vc-error">{{ libraryError() }}</p>
+      } @else if (library().length === 0) {
+        <div class="vc-empty wide">
+          <div>
+            <p class="vc-empty-big">📚</p>
+            <p>No cartoons yet.</p>
+            <button type="button" class="vc-btn" (click)="view.set('create')">Make your first one</button>
+          </div>
+        </div>
+      } @else {
+        <div class="vc-lib-grid">
+          @for (job of library(); track job.jobId) {
+            <article class="vc-lib-card">
+              <video [src]="previewUrl(job)" controls playsinline preload="metadata"></video>
+              <div class="vc-lib-meta">
+                <strong [title]="job.name ?? ''">{{ job.name || 'Cartoon' }}</strong>
+                <small>{{ job.createdAt | date: 'd MMM y, HH:mm' }}{{ job.outputDurationSeconds ? ' · ' + job.outputDurationSeconds.toFixed(0) + 's' : '' }}</small>
+              </div>
+              <div class="vc-actions">
+                <a class="vc-btn sm" [href]="downloadUrl(job)">Download</a>
+                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="deleting.set(job)">Delete</button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  @if (castOpen()) {
+    <app-dialog title="Who plays whom?" subtitle="Picked automatically. The person on screen longest plays the main role. Change any of them." size="xl" (dismissed)="closeCast()">
+      <div class="vc-cast-dlg">
+        @for (t of tracks(); track t.id; let i = $index) {
+          <section class="vc-cast-person">
+            <div class="vc-cast-who">
+              @if (thumbs().get(t.id); as p) { <img [src]="p" alt="" /> }
+              <div>
+                <strong>Person {{ i + 1 }}</strong>
+                <small>{{ side(t) }} · {{ t.screenTime.toFixed(1) }}s on screen · talks {{ (talkShare(t) * 100).toFixed(0) }}%</small>
+              </div>
+            </div>
+            <div class="vc-cast-choices" role="radiogroup" [attr.aria-label]="'Character for person ' + (i + 1)">
+              @for (c of offered(); track c.id) {
+                <button type="button" class="vc-choice" role="radio" [attr.aria-checked]="pickFor(t.id) === c.id" [class.on]="pickFor(t.id) === c.id" (click)="setPick(t.id, c.id)">
+                  @if (thumb(c); as src) { <img [src]="src" alt="" loading="lazy" /> }
+                  <span>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</span>
+                </button>
+              }
+              <button type="button" class="vc-choice none" role="radio" [attr.aria-checked]="!pickFor(t.id)" [class.on]="!pickFor(t.id)" (click)="setPick(t.id, null)">
+                <span class="vc-none-art" aria-hidden="true">🚫</span><span>Leave out</span>
+              </button>
+            </div>
+          </section>
+        }
+      </div>
+      <div dialogActions class="vc-actions">
+        <button type="button" class="vc-btn vc-btn-quiet" (click)="applyAutoCast()">Auto-cast again</button>
+        <button type="button" class="vc-btn" (click)="closeCast()">Looks good</button>
+      </div>
+    </app-dialog>
+  }
+
+  @if (genOpen()) {
+    <app-dialog title="Generate a background" subtitle="A flat 2D cartoon background, saved to your Creative Vault and used right away." size="md" (dismissed)="genOpen.set(false)">
+      <div class="vc-gen">
+        <label class="vc-field">
+          <span>Setting</span>
+          <select [ngModel]="genSetting()" (ngModelChange)="genSetting.set($event)">
+            @for (p of presets(); track p.settingKey) {
+              <option [value]="p.settingKey">{{ p.label }}{{ p.settingKey === scene()?.setting ? ' (detected)' : '' }}</option>
+            }
+          </select>
+        </label>
+        <label class="vc-field">
+          <span>Describe the place (optional)</span>
+          <input type="text" maxlength="160" [ngModel]="genPlace()" (ngModelChange)="genPlace.set($event)" placeholder="e.g. a school classroom with a green chalkboard" />
+        </label>
+      </div>
+      <div dialogActions class="vc-actions">
+        <button type="button" class="vc-btn vc-btn-quiet" (click)="genOpen.set(false)">Cancel</button>
+        <button type="button" class="vc-btn" (click)="createSceneBackground()" [disabled]="!genSetting()">✨ Generate</button>
+      </div>
+    </app-dialog>
+  }
+
+  @if (deleting(); as job) {
+    <app-confirm-dialog
+      title="Delete this cartoon?"
+      [message]="'“' + (job.name || 'Cartoon') + '” will be removed from My cartoons and the Studio. This cannot be undone.'"
+      confirmLabel="Delete"
+      tone="danger"
+      [busy]="deleteBusy()"
+      (confirmed)="confirmDelete()"
+      (cancelled)="deleting.set(null)" />
+  }
+
+  <video #source class="vc-hidden" playsinline muted preload="auto"></video>
 </section>

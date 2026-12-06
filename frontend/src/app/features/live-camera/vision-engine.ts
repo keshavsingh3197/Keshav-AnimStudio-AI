@@ -44,6 +44,11 @@ export class VisionEngine {
   private faceLandmarker: FaceLandmarker | null = null;
   private segmenter: ImageSegmenter | null = null;
   private pose: PoseLandmarker | null = null;
+  /**
+   * A second body model in image mode, for still pictures. The video-mode one tracks: after
+   * following people in footage it keeps looking where they were and misses a body in a picture.
+   */
+  private stillPose: PoseLandmarker | null = null;
   private gestures: GestureRecognizer | null = null;
   private fileset: Awaited<ReturnType<typeof import('@mediapipe/tasks-vision').FilesetResolver.forVisionTasks>> | null = null;
   private loading: Promise<void> | null = null;
@@ -143,6 +148,14 @@ export class VisionEngine {
         outputSegmentationMasks: false,
       });
       this.configuredPoses = 2;
+      this.stillPose = await vision.PoseLandmarker.createFromOptions(this.fileset!, {
+        baseOptions: { modelAssetPath: new URL(POSE_MODEL, document.baseURI).href, delegate },
+        runningMode: 'IMAGE',
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.5,
+        minPosePresenceConfidence: 0.5,
+        outputSegmentationMasks: false,
+      });
       this.gestures = await vision.GestureRecognizer.createFromOptions(this.fileset!, {
         baseOptions: { modelAssetPath: new URL(GESTURE_MODEL, document.baseURI).href, delegate },
         runningMode: 'VIDEO',
@@ -156,8 +169,10 @@ export class VisionEngine {
       this.motionError = null;
     } catch (err) {
       this.pose?.close();
+      this.stillPose?.close();
       this.gestures?.close();
       this.pose = null;
+      this.stillPose = null;
       this.gestures = null;
       this.motionState = 'failed';
       this.loadingMotion = null;
@@ -255,6 +270,30 @@ export class VisionEngine {
   }
 
   /**
+   * Faces and (when the motion models are loaded) bodies in a canvas, e.g. a zoomed-in crop of a
+   * video frame, in the canvas's own 0-1 coordinates. For offline video analysis, where small
+   * people in a corner of the frame need to be enlarged before the models can see them.
+   */
+  detectCanvas(canvas: HTMLCanvasElement, withBodies: boolean): { faces: FaceObservation[]; bodies: BodyPose[] } | null {
+    if (!this.faceLandmarker || !canvas.width || !canvas.height) return null;
+    const next = () => {
+      const now = performance.now();
+      this.lastTimestamp = now <= this.lastTimestamp ? this.lastTimestamp + 1 : now;
+      return this.lastTimestamp;
+    };
+    const aspect = canvas.width / canvas.height;
+    const found = this.faceLandmarker.detectForVideo(canvas, next());
+    const faces = found.faceLandmarks.map((landmarks, i) =>
+      toObservation(landmarks, found.faceBlendshapes[i]?.categories ?? [], aspect));
+    let bodies: BodyPose[] = [];
+    if (withBodies && this.pose) {
+      const result = this.pose.detectForVideo(canvas, next());
+      bodies = result.landmarks.map((points) => ({ points: points.map((p) => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) }));
+    }
+    return { faces, bodies };
+  }
+
+  /**
    * Finds the body (and optionally the person mask) in one still picture, so a character can be
    * rigged from a single image. Needs the motion models loaded; the mask needs the base models.
    */
@@ -269,8 +308,8 @@ export class VisionEngine {
     };
 
     let body: BodyPose | null = null;
-    if (this.pose) {
-      const found = this.pose.detectForVideo(image, next()).landmarks[0];
+    if (this.stillPose) {
+      const found = this.stillPose.detect(image).landmarks[0];
       if (found) body = { points: found.map((p) => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) };
     }
 
@@ -304,10 +343,12 @@ export class VisionEngine {
     this.faceLandmarker?.close();
     this.segmenter?.close();
     this.pose?.close();
+    this.stillPose?.close();
     this.gestures?.close();
     this.faceLandmarker = null;
     this.segmenter = null;
     this.pose = null;
+    this.stillPose = null;
     this.gestures = null;
     this.loading = null;
     this.loadingMotion = null;

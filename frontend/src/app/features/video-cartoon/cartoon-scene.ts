@@ -30,24 +30,30 @@ export interface BackgroundLike {
  * in portrait (a Shorts frame) are preferred. Null when nothing fits the setting.
  */
 export function pickBackground<T extends BackgroundLike>(backgrounds: readonly T[], setting: string | null, mainName: string | null): T | null {
-  if (!setting) return null;
-  const key = normalise(setting);
+  const best = rankBackgrounds(backgrounds, setting, mainName)[0];
+  return best?.match ? best.background : null;
+}
+
+/**
+ * Every background, best first for the scene: the ones that fit the setting (marked `match`),
+ * then the channel's own (named for the main character), then portrait ones, then the rest.
+ */
+export function rankBackgrounds<T extends BackgroundLike>(
+  backgrounds: readonly T[], setting: string | null, mainName: string | null,
+): { background: T; match: boolean }[] {
+  const key = setting ? normalise(setting) : '';
   const main = mainName ? normalise(mainName) : '';
-  let best: T | null = null;
-  let bestScore = 0;
-  for (const bg of backgrounds) {
-    const tagged = bg.settingTag ? normalise(bg.settingTag) === key : false;
-    const named = normalise(bg.name).includes(key);
-    if (!tagged && !named) continue;
-    let score = tagged ? 3 : 2;
-    if (main && normalise(bg.name).includes(main)) score += 1;
-    if (bg.width && bg.height && bg.height > bg.width) score += 0.5;
-    if (score > bestScore) {
-      bestScore = score;
-      best = bg;
-    }
-  }
-  return best;
+  return backgrounds
+    .map((bg, i) => {
+      const tagged = !!key && !!bg.settingTag && normalise(bg.settingTag) === key;
+      const named = !!key && normalise(bg.name).includes(key);
+      let score = tagged ? 3 : named ? 2 : 0;
+      if (main && normalise(bg.name).includes(main)) score += 1;
+      if (bg.width && bg.height && bg.height > bg.width) score += 0.5;
+      return { background: bg, match: tagged || named, score, i };
+    })
+    .sort((a, b) => b.score - a.score || a.i - b.i)
+    .map(({ background, match }) => ({ background, match }));
 }
 
 /** Lower case, letters and digits only, so "Living Room", "living-room" and "LivingRoom" match. */
@@ -81,18 +87,26 @@ const FRAME_SIDE = 640;
  * The current video frame as a small JPEG with every person painted over in grey, so only the place
  * leaves the browser. Null when the person mask isn't available (then nothing is sent).
  */
-export async function blankedFrame(video: HTMLVideoElement, mask: PersonMask | null): Promise<Blob | null> {
+export async function blankedFrame(
+  video: HTMLVideoElement, mask: PersonMask | null, region?: { x: number; y: number; w: number; h: number },
+): Promise<Blob | null> {
   if (!mask || !video.videoWidth) return null;
-  const scale = Math.min(1, FRAME_SIDE / Math.max(video.videoWidth, video.videoHeight));
-  const w = Math.max(2, Math.round(video.videoWidth * scale));
-  const h = Math.max(2, Math.round(video.videoHeight * scale));
+  const r = region ?? { x: 0, y: 0, w: video.videoWidth, h: video.videoHeight };
+  const scale = Math.min(2, FRAME_SIDE / Math.max(r.w, r.h));
+  const w = Math.max(2, Math.round(r.w * scale));
+  const h = Math.max(2, Math.round(r.h * scale));
+  // Where the mask (made for the whole frame) lands on the cropped picture.
+  const mx = -r.x * scale;
+  const my = -r.y * scale;
+  const mw = video.videoWidth * scale;
+  const mh = video.videoHeight * scale;
 
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
-  ctx.drawImage(video, 0, 0, w, h);
+  ctx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, w, h);
 
   // The mask is white where a person is; tint it grey, grow it a little, and lay it over the frame.
   const people = document.createElement('canvas');
@@ -101,8 +115,8 @@ export async function blankedFrame(video: HTMLVideoElement, mask: PersonMask | n
   const pctx = people.getContext('2d');
   if (!pctx) return null;
   pctx.filter = 'blur(6px)';
-  pctx.drawImage(mask.canvas, 0, 0, w, h);
-  pctx.drawImage(mask.canvas, 0, 0, w, h);
+  pctx.drawImage(mask.canvas, mx, my, mw, mh);
+  pctx.drawImage(mask.canvas, mx, my, mw, mh);
   pctx.filter = 'none';
   pctx.globalCompositeOperation = 'source-in';
   pctx.fillStyle = '#808080';

@@ -18,6 +18,7 @@ import { FaceObservation, FaceTracker } from '../live-camera/face-tracker';
 import { BodyPose } from '../live-camera/motion';
 import { Joints } from '../motion-copy/sprite-rig';
 import { blinkStates, bodyForFace, bodyJoints, mixJoints, smoothJoints } from './cartoon-body';
+import { faceFromBody } from './cartoon-voice';
 
 export interface FaceFrame {
   /** Media time of the frame, seconds. */
@@ -41,6 +42,8 @@ export interface FaceSample {
   readonly blink: number;
   /** This person's body joints in aspect units (see cartoon-body.ts), when the pose model saw them. */
   readonly body: Joints | null;
+  /** True when the face model saw this face; false for a stand-in from the body (a side-on person). */
+  readonly seenFace: boolean;
 }
 
 export interface FaceTrack {
@@ -56,6 +59,8 @@ export interface FaceTrack {
   readonly screenTime: number;
   /** Mean horizontal position, 0 left – 1 right. */
   readonly meanX: number;
+  /** Share of the samples where the face model saw the face; low means the mouth comes from the sound. */
+  readonly faceShare: number;
 }
 
 export interface TrackOptions {
@@ -79,6 +84,14 @@ const DEFAULT_MIN_SECONDS = 0.5;
 const REJOIN_DISTANCE = 1.2;
 /** ...nor when one face is this many times bigger than the other. */
 const REJOIN_SIZE_RATIO = 1.8;
+/**
+ * A second, looser pass: a person who was out of view for a few seconds (turned away, covered by
+ * the other person, or just missed) comes back about where they left. Pieces that never overlap in
+ * time and start near where another ended are one person.
+ */
+const LONG_REJOIN_SEC = 8;
+const LONG_REJOIN_DISTANCE = 2.5;
+const LONG_REJOIN_SIZE_RATIO = 2.2;
 /** Longest gap between samples that still counts as on screen; beyond it the person was away. */
 const MAX_SAMPLE_GAP = 0.12;
 /** A gap this long or shorter between two samples is bridged when drawing (missed detections). */
@@ -93,20 +106,31 @@ export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions
   const pieces = new Map<number, FaceSample[]>();
 
   for (const frame of frames) {
-    for (const face of tracker.update(frame.faces, frame.t * 1000, holdMs)) {
+    // People the face model missed (side-on, far away) are followed by their bodies instead.
+    const bodies = frame.bodies ?? [];
+    const standIns = bodies
+      .filter((b) => !frame.faces.some((f) => bodyForFace(f, [b], aspect)))
+      .map((b) => faceFromBody(b.points, aspect))
+      .filter((f): f is FaceObservation => !!f);
+    for (const face of tracker.update([...frame.faces, ...standIns], frame.t * 1000, holdMs)) {
       if (!face.visible) continue;
-      const body = frame.bodies?.length ? bodyForFace(face, frame.bodies, aspect) : null;
+      const body = bodies.length ? bodyForFace(face, bodies, aspect) : null;
+      const seenFace = frame.faces.some((f) => Math.hypot(f.cx - face.cx, f.cy - face.cy) < Math.max(0.01, face.w) * 0.6);
       const list = pieces.get(face.id) ?? [];
       list.push({
         t: frame.t, cx: face.cx, cy: face.cy, w: face.w, h: face.h, roll: face.roll, mouthOpen: face.mouthOpen,
         blink: Math.max(face.blinkLeft, face.blinkRight),
         body: body ? bodyJoints(body.points, aspect) : null,
+        seenFace,
       });
       pieces.set(face.id, list);
     }
   }
 
-  const joined = rejoin([...pieces.values()], opts.rejoinSec ?? DEFAULT_REJOIN_SEC);
+  const joined = rejoin(
+    rejoin([...pieces.values()], opts.rejoinSec ?? DEFAULT_REJOIN_SEC, REJOIN_DISTANCE, REJOIN_SIZE_RATIO),
+    LONG_REJOIN_SEC, LONG_REJOIN_DISTANCE, LONG_REJOIN_SIZE_RATIO,
+  );
   const duration = frames.length ? frames[frames.length - 1].t - frames[0].t : 0;
   const minTime = Math.max(opts.minSeconds ?? DEFAULT_MIN_SECONDS, duration * (opts.minShare ?? DEFAULT_MIN_SHARE));
 
@@ -124,11 +148,12 @@ export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions
       lastT: p.samples[p.samples.length - 1].t,
       screenTime: p.screenTime,
       meanX: p.samples.reduce((s, x) => s + x.cx, 0) / p.samples.length,
+      faceShare: p.samples.filter((x) => x.seenFace).length / p.samples.length,
     }));
 }
 
 /** Joins each piece onto the best earlier piece that ended just before it started, nearby and alike in size. */
-function rejoin(pieces: readonly FaceSample[][], rejoinSec: number): FaceSample[][] {
+function rejoin(pieces: readonly FaceSample[][], rejoinSec: number, maxDistance: number, maxRatio: number): FaceSample[][] {
   const ordered = pieces.filter((p) => p.length > 0).sort((a, b) => a[0].t - b[0].t);
   const chains: FaceSample[][] = [];
   for (const piece of ordered) {
@@ -142,7 +167,7 @@ function rejoin(pieces: readonly FaceSample[][], rejoinSec: number): FaceSample[
       const size = Math.max(first.w, last.w);
       const distance = Math.hypot(first.cx - last.cx, first.cy - last.cy) / Math.max(0.01, size);
       const ratio = Math.max(first.w, last.w) / Math.max(0.001, Math.min(first.w, last.w));
-      if (distance > REJOIN_DISTANCE || ratio > REJOIN_SIZE_RATIO) continue;
+      if (distance > maxDistance || ratio > maxRatio) continue;
       const score = distance + gap / rejoinSec;
       if (score < bestScore) {
         bestScore = score;
@@ -260,4 +285,9 @@ export function busiestMoment(tracks: readonly FaceTrack[], duration: number): n
     }
   }
   return bestT;
+}
+
+/** The same track with its talking replaced (e.g. by the sound, for a person whose mouth can't be read). */
+export function withTalking(track: FaceTrack, talking: readonly boolean[]): FaceTrack {
+  return talking.length === track.samples.length ? { ...track, talking } : track;
 }
