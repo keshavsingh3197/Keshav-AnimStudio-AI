@@ -327,35 +327,53 @@
         @if (activeTab() === 'queue') {
           <div class="toolbar-row">
             <div class="filter-pills">
-              <button type="button" [class.active]="statusFilter() === 'all'" (click)="statusFilter.set('all')">
+              <button type="button" [class.active]="statusFilter() === 'all'" (click)="setStatusFilter('all')">
                 All ({{ postsForSelectedDate().length }})
               </button>
-              <button type="button" [class.active]="statusFilter() === 'pending'" (click)="statusFilter.set('pending')">
+              <button type="button" [class.active]="statusFilter() === 'pending'" (click)="setStatusFilter('pending')">
                 Preview Only
               </button>
-              <button type="button" [class.active]="statusFilter() === 'ready'" (click)="statusFilter.set('ready')">
+              <button type="button" [class.active]="statusFilter() === 'ready'" (click)="setStatusFilter('ready')">
                 Video Ready
               </button>
-              <button type="button" [class.active]="statusFilter() === 'generating'" (click)="statusFilter.set('generating')">
+              <button type="button" [class.active]="statusFilter() === 'generating'" (click)="setStatusFilter('generating')">
                 AI Rendering
               </button>
-              <button type="button" [class.active]="statusFilter() === 'published'" (click)="statusFilter.set('published')">
+              <button type="button" [class.active]="statusFilter() === 'published'" (click)="setStatusFilter('published')">
                 Published
               </button>
-              <button type="button" [class.active]="statusFilter() === 'failed'" (click)="statusFilter.set('failed')">
+              <button type="button" [class.active]="statusFilter() === 'failed'" (click)="setStatusFilter('failed')">
                 Failed
+              </button>
+              <button type="button" [class.active]="queueMarkedOnly()" (click)="toggleQueueMarkedOnly()"
+                      title="Show starred or workflow-marked posts only">
+                {{ queueMarkedOnly() ? '★' : '☆' }} Marked ({{ queueMarkedCount() }})
               </button>
             </div>
 
             <div class="toolbar-right">
-              <input type="search" class="queue-search-input"
-                     placeholder="Search title, channel, category…"
-                     [ngModel]="queueSearchQuery()"
-                     (ngModelChange)="setQueueSearchQuery($event)" />
-              <select class="queue-page-size" [ngModel]="queuePageSize()" (ngModelChange)="setQueuePageSize(+$event)">
-                <option [ngValue]="8">8 / page</option>
-                <option [ngValue]="16">16 / page</option>
-                <option [ngValue]="32">32 / page</option>
+              <div class="search-clear-wrap">
+                <input type="search" class="queue-search-input"
+                       placeholder="Search title, channel, category…"
+                       aria-label="Search prepared posts"
+                       [ngModel]="queueSearchQuery()"
+                       (ngModelChange)="setQueueSearchQuery($event)"
+                       (keydown.escape)="setQueueSearchQuery('')" />
+                @if (queueSearchQuery().length > 0) {
+                  <button type="button" class="search-clear-btn" aria-label="Clear search" title="Clear search" (click)="setQueueSearchQuery('')">&#10005;</button>
+                }
+              </div>
+              <select class="queue-page-size" aria-label="Filter by channel" [ngModel]="queueChannelFilter()" (ngModelChange)="setQueueChannelFilter($event)">
+                <option value="all">All channels</option>
+                @for (ch of queueChannelOptions(); track ch.id) {
+                  <option [value]="ch.id">{{ ch.label }}</option>
+                }
+              </select>
+              <select class="queue-page-size" aria-label="Sort posts" [ngModel]="queueSort()" (ngModelChange)="setQueueSort($event)">
+                <option value="newest">Sort: Newest</option>
+                <option value="scheduled">Sort: Scheduled</option>
+                <option value="status">Sort: Status</option>
+                <option value="title">Sort: Title</option>
               </select>
               <button type="button" class="btn tiny ghost" [disabled]="busy()"
                       title="Create a 9:16 Vertical YouTuber Creator Tips tutorial draft for KeshavSinghWorld"
@@ -374,10 +392,8 @@
               </button>
               <button type="button" class="btn tiny ghost" (click)="expandAllQueueCards()">Expand Page</button>
               <button type="button" class="btn tiny ghost" (click)="collapseAllQueueCards()">Collapse All</button>
-              @if (highlightedSource()) {
-                <button type="button" class="btn tiny ghost" (click)="highlightedSource.set(null)">
-                  Clear source filter: {{ sourceInfo(highlightedSource()!).label }} ×
-                </button>
+              @if (hasQueueFilters()) {
+                <button type="button" class="btn tiny ghost" (click)="resetQueueFilters()">Reset filters ×</button>
               }
               <label class="toggle-inline">
                 <input type="checkbox" [ngModel]="showAllDates()" (ngModelChange)="toggleShowAllDates($event)" />
@@ -406,12 +422,12 @@
           }
 
           @if (filteredPosts().length === 0) {
-            <div class="empty-state">
-              <h3>No prepared posts match this filter yet</h3>
-              <p>
-                Click <strong>Prepare Daily List</strong> above to generate titles, scripts, AI video prompts &amp; tracked website links for {{ selectedDate() }}.
-              </p>
-            </div>
+            <app-empty-state
+              icon="📋"
+              [title]="hasQueueFilters() ? 'No prepared posts match these filters' : 'No prepared posts yet for ' + selectedDate()"
+              [description]="hasQueueFilters() ? 'Try clearing search, channel, status, or marked-only filters.' : 'Click Prepare Daily List above to generate titles, scripts, AI video prompts & tracked website links.'"
+              [filtered]="hasQueueFilters()"
+              (resetFilters)="resetQueueFilters()" />
           } @else {
             <div class="posts-grid">
               @for (post of pagedPosts(); track post.id) {
@@ -423,6 +439,7 @@
                     <span class="event-dot" [style.background]="postEventColor(post)"></span>
                     <span class="banner-text">{{ postHeaderBanner(post) }}</span>
                     <span class="date-tag">{{ post.dateKey }}</span>
+                    <app-mark-button scope="automation-queue" [itemId]="post.id" [showStatus]="true" />
                     <button type="button" class="btn tiny ghost" (click)="$event.stopPropagation(); toggleQueueCardExpanded(post.id)">
                       {{ isQueueCardExpanded(post.id) ? '▲' : '▼' }}
                     </button>
@@ -630,19 +647,14 @@
                 </article>
               }
             </div>
-            @if (totalQueuePages() > 1) {
-              <div class="queue-pagination">
-                <button type="button" class="btn tiny ghost" [disabled]="clampedQueuePage() === 0" (click)="prevQueuePage()">
-                  ← Prev
-                </button>
-                <span class="muted-note">
-                  Page {{ clampedQueuePage() + 1 }} / {{ totalQueuePages() }} ({{ filteredPosts().length }} total posts)
-                </span>
-                <button type="button" class="btn tiny ghost" [disabled]="clampedQueuePage() + 1 >= totalQueuePages()" (click)="nextQueuePage()">
-                  Next →
-                </button>
-              </div>
-            }
+            <app-pagination
+              [page]="clampedQueuePage() + 1"
+              [pageSize]="queuePageSize()"
+              [total]="filteredPosts().length"
+              [pageSizeOptions]="[8, 16, 32, 64]"
+              itemLabel="posts"
+              (pageChange)="queuePage.set($event - 1)"
+              (pageSizeChange)="setQueuePageSize($event)" />
           }
         }
 
@@ -762,8 +774,52 @@
             </div>
           </div>
 
+          <div class="toolbar-row" style="margin-bottom: 12px;">
+            <div class="filter-pills">
+              <button type="button" [class.active]="ruleStatusFilter() === 'all'" (click)="setRuleStatusFilter('all')">
+                All ({{ ruleStatusCounts().all }})
+              </button>
+              <button type="button" [class.active]="ruleStatusFilter() === 'enabled'" (click)="setRuleStatusFilter('enabled')">
+                Enabled ({{ ruleStatusCounts().enabled }})
+              </button>
+              <button type="button" [class.active]="ruleStatusFilter() === 'paused'" (click)="setRuleStatusFilter('paused')">
+                Paused ({{ ruleStatusCounts().paused }})
+              </button>
+            </div>
+            <div class="toolbar-right">
+              <div class="search-clear-wrap">
+                <input type="search" class="queue-search-input"
+                       placeholder="Search pipeline, channel, topic…"
+                       aria-label="Search routing pipelines"
+                       [ngModel]="ruleSearchQuery()"
+                       (ngModelChange)="setRuleSearchQuery($event)"
+                       (keydown.escape)="setRuleSearchQuery('')" />
+                @if (ruleSearchQuery().length > 0) {
+                  <button type="button" class="search-clear-btn" aria-label="Clear search" title="Clear search" (click)="setRuleSearchQuery('')">&#10005;</button>
+                }
+              </div>
+              <select class="queue-page-size" aria-label="Filter pipelines by channel" [ngModel]="ruleChannelFilter()" (ngModelChange)="setRuleChannelFilter($event)">
+                <option value="all">All channels</option>
+                @for (ch of ruleChannelOptions(); track ch.id) {
+                  <option [value]="ch.id">{{ ch.label }}</option>
+                }
+              </select>
+              @if (hasRuleFilters()) {
+                <button type="button" class="btn tiny ghost" (click)="resetRuleFilters()">Reset filters ×</button>
+              }
+            </div>
+          </div>
+
+          @if (filteredRules().length === 0) {
+            <app-empty-state
+              icon="🔀"
+              [title]="hasRuleFilters() ? 'No pipelines match these filters' : 'No routing pipelines yet'"
+              [description]="hasRuleFilters() ? 'Clear the search, status, or channel filter to see all routing pipelines.' : 'Create a pipeline or auto-discover starter rules above.'"
+              [filtered]="hasRuleFilters()"
+              (resetFilters)="resetRuleFilters()" />
+          } @else {
           <div class="rules-list">
-            @for (rule of ov.rules; track rule.id) {
+            @for (rule of pagedRules(); track rule.id) {
               <div class="rule-card" [class.disabled]="!rule.enabled">
                 <div class="rule-head">
                   <div>
@@ -818,6 +874,15 @@
               </div>
             }
           </div>
+          <app-pagination
+            [page]="rulePage()"
+            [pageSize]="rulePageSize()"
+            [total]="filteredRules().length"
+            [pageSizeOptions]="[6, 8, 16, 32]"
+            itemLabel="pipelines"
+            (pageChange)="rulePage.set($event)"
+            (pageSizeChange)="rulePageSize.set($event); rulePage.set(1)" />
+          }
         }
 
         <!-- TAB: DAILY STUDIO (3-4 VIDEOS/DAY MULTI-CHANNEL PLANNER + GOOGLE LOW-COST BATCH PROMPT) -->
@@ -1152,37 +1217,58 @@
 
             <div class="toolbar-row" style="margin-top: 12px;">
               <div class="filter-pills">
-                <button type="button" [class.active]="templateFilterSource() === 'All'" (click)="templateFilterSource.set('All')">All Categories</button>
-                @for (src of sourceTypes.slice(0, 7); track src) {
-                  <button type="button" [class.active]="templateFilterSource() === src" (click)="templateFilterSource.set(src)">
+                <button type="button" [class.active]="templateFilterSource() === 'All'" (click)="setTemplateFilterSource('All')">All Categories</button>
+                @for (src of sourceTypes; track src) {
+                  <button type="button" [class.active]="templateFilterSource() === src" (click)="setTemplateFilterSource(src)">
                     {{ sourceInfo(src).icon }} {{ sourceInfo(src).label }}
                   </button>
                 }
+                <button type="button" [class.active]="templateMarkedOnly()" (click)="toggleTemplateMarkedOnly()"
+                        title="Show bookmarked or marked clip templates only">
+                  {{ templateMarkedOnly() ? '★' : '☆' }} Marked ({{ templateMarkedCount() }})
+                </button>
               </div>
               <div class="toolbar-right">
-                <select [ngModel]="templateFilterFormat()" (ngModelChange)="templateFilterFormat.set($event)">
+                <div class="search-clear-wrap">
+                  <input type="search" class="queue-search-input"
+                         placeholder="Search clip templates…"
+                         aria-label="Search clip templates"
+                         [ngModel]="templateSearchQuery()"
+                         (ngModelChange)="setTemplateSearchQuery($event)"
+                         (keydown.escape)="setTemplateSearchQuery('')" />
+                  @if (templateSearchQuery().length > 0) {
+                    <button type="button" class="search-clear-btn" aria-label="Clear search" title="Clear search" (click)="setTemplateSearchQuery('')">&#10005;</button>
+                  }
+                </div>
+                <select class="queue-page-size" aria-label="Filter templates by format" [ngModel]="templateFilterFormat()" (ngModelChange)="setTemplateFilterFormat($event)">
                   <option value="All">All Formats</option>
                   <option value="Vertical">9:16 Vertical</option>
                   <option value="Wide">16:9 Wide</option>
                   <option value="CommunityPost">1:1 Square</option>
                 </select>
+                @if (hasTemplateFilters()) {
+                  <button type="button" class="btn tiny ghost" (click)="resetTemplateFilters()">Reset ×</button>
+                }
               </div>
             </div>
 
             @if (loadingVideoTemplates()) {
               <app-loading-state mode="cards" [count]="3" title="Loading reusable video clip templates…" />
             } @else if (filteredVideoTemplates().length === 0) {
-              <div class="empty-state">
-                <h3>No Video Clip Templates saved yet</h3>
-                <p>Click <strong>Seed / Import Starter Flow Templates</strong> above to import your existing Flow clips automatically, or upload any MP4/MOV/WebM clip above.</p>
-              </div>
+              <app-empty-state
+                icon="🎬"
+                [title]="hasTemplateFilters() ? 'No clip templates match these filters' : 'No Video Clip Templates saved yet'"
+                [description]="hasTemplateFilters() ? 'Try clearing the category, format, search, or marked-only filters.' : 'Click Seed / Import Starter Flow Templates above or upload any MP4/MOV/WebM clip.'"
+                [filtered]="hasTemplateFilters()"
+                (resetFilters)="resetTemplateFilters()" />
             } @else {
               <div class="tpl-grid">
-                @for (tpl of filteredVideoTemplates(); track tpl.id) {
+                @for (tpl of pagedVideoTemplates(); track tpl.id) {
                   <article class="post-card compact tpl-card" [class.is-disabled]="!tpl.enabled">
                     <div class="template-banner">
                       <span class="banner-text">{{ tpl.format === 'Wide' ? '16:9 Wide' : tpl.format === 'CommunityPost' ? '1:1 Square' : '9:16 Short' }} • {{ tpl.width }}×{{ tpl.height }} • {{ tpl.durationSeconds | number:'1.1-1' }}s</span>
                       <span class="date-tag">Used {{ tpl.useCount }}×</span>
+                      <app-mark-button scope="clip-templates" [itemId]="tpl.id" [showStatus]="true" />
                     </div>
                     <video class="tpl-video-preview" [class.portrait]="tpl.format === 'Vertical'"
                            [src]="videoTemplateStreamUrl(tpl.id)" controls preload="metadata" muted></video>
@@ -1218,6 +1304,14 @@
                   </article>
                 }
               </div>
+              <app-pagination
+                [page]="templatePage()"
+                [pageSize]="templatePageSize()"
+                [total]="filteredVideoTemplates().length"
+                [pageSizeOptions]="[6, 9, 18, 36]"
+                itemLabel="templates"
+                (pageChange)="templatePage.set($event)"
+                (pageSizeChange)="templatePageSize.set($event); templatePage.set(1)" />
             }
           </section>
         }
@@ -3246,5 +3340,16 @@
             </div>
           </div>
         </div>
+      }
+
+      @if (pendingConfirm(); as dlg) {
+        <app-confirm-dialog
+          [title]="dlg.title"
+          [message]="dlg.message"
+          [confirmLabel]="dlg.confirmLabel"
+          [tone]="dlg.tone"
+          [busy]="busy()"
+          (confirmed)="acceptPendingConfirm()"
+          (cancelled)="pendingConfirm.set(null)" />
       }
     </div>

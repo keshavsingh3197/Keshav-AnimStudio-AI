@@ -934,12 +934,13 @@ a.launchpad-card {
 
 .thumb-badges-top {
   position: absolute;
-  top: 8px;
-  left: 36px;
-  right: 36px;
+  top: 46px;
+  left: 8px;
+  right: 8px;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
   pointer-events: none;
 }
 
@@ -1840,4 +1841,205 @@ a.launchpad-card {
   align-items: center;
   justify-content: flex-end;
   gap: 0.55rem;
+}
+
+/* ── Marked Filter, Active Filter Chips & Child Search Matches ───────────── */
+.btn-marked-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 6px;
+  border: 1px solid var(--border, #1e2433);
+  background: var(--surface-2, #141721);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.btn-marked-filter:hover {
+  border-color: var(--border-bright);
+  color: var(--text);
+}
+
+.btn-marked-filter.active {
+  background: var(--warn-dim);
+  border-color: color-mix(in srgb, var(--warn) 52%, transparent);
+  color: var(--warn);
+}
+
+.marked-pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.2rem;
+  padding: 0.04rem 0.34rem;
+  border-radius: 999px;
+  background: var(--ov-2);
+  font-size: 0.68rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.active-filters-strip {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border-subtle, #141926);
+  font-size: 0.77rem;
+  color: var(--muted);
+}
+
+.active-filters-count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.active-filter-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.active-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brand-subtle);
+  border: 1px solid color-mix(in srgb, var(--brand) 36%, transparent);
+  color: var(--brand-bright);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.active-filter-chip.is-warn {
+  background: var(--warn-dim);
+  border-color: color-mix(in srgb, var(--warn) 44%, transparent);
+  color: var(--warn);
+}
+
+.chip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.65rem;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.chip-x:hover {
+  opacity: 1;
+  background: var(--ov-2);
+}
+
+.btn-clear-all-filters {
+  margin-left: auto;
+  padding: 0.18rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.btn-clear-all-filters:hover {
+  background: var(--ov-2);
+  border-color: var(--border-bright);
+  color: var(--text);
+}
+
+.card-overlay-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.btn-pin-star.table-pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+
+.subproject-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--ov-1);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.subproject-item:hover {
+  background: var(--ov-2);
+}
+
+.subproject-item.is-search-match {
+  background: color-mix(in srgb, var(--brand) 14%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--brand) 48%, transparent);
+}
+
+.subproject-item-main {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.subproject-item-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 170px;
+}
+
+.matched-child-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  background: color-mix(in srgb, var(--brand) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand) 48%, transparent);
+  color: var(--brand-bright);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.matched-child-badge.compact {
+  font-size: 0.63rem;
+  padding: 1px 6px;
+}
+
+.table-row.subproject-row.is-search-match {
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface)) !important;
 }

@@ -1507,6 +1507,18 @@ export interface AdminProvider {
   models?: AdminModelChoice[];
   poolKeyCount?: number;
   poolReadyCount?: number;
+  /** Whether this provider supports live dynamic model discovery (e.g. Google AI Studio). */
+  supportsDynamicModels?: boolean;
+  /** Where the currently listed models came from (`live` vs static `catalog` fallback). */
+  modelCatalogSource?: 'live' | 'catalog' | string | null;
+  /** UTC timestamp when the live catalog was last refreshed. */
+  modelCatalogUpdatedAtUtc?: string | null;
+  /** Concrete model ID that `auto` (or blank) currently resolves to. */
+  resolvedAutoModel?: string | null;
+  /** True when the saved model is marked deprecated in the catalog. */
+  configuredModelDeprecated?: boolean;
+  /** True when the saved model is missing from the live API catalog. */
+  configuredModelMissingFromLive?: boolean;
 }
 
 /** A listed model and what it trades against its siblings. */
@@ -1517,6 +1529,9 @@ export interface AdminModelChoice {
   /** best | balanced | cheaper | cheapest | legacy */
   tier: string | null;
   recommended: boolean;
+  source?: 'live' | 'catalog' | string;
+  deprecated?: boolean;
+  available?: boolean;
 }
 
 export interface AdminChain {

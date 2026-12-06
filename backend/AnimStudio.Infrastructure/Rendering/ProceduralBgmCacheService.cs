@@ -35,7 +35,8 @@ public sealed class ProceduralBgmCacheService(
     AppDataPaths? paths = null,
     IAiProviderRegistry? aiRegistry = null,
     IMusicCatalog? musicCatalog = null,
-    ILogger<ProceduralBgmCacheService>? logger = null)
+    ILogger<ProceduralBgmCacheService>? logger = null,
+    IGoogleModelCatalog? googleCatalog = null)
 {
     private const int DefaultPresetSeconds = 36;
     private const long MaxCatalogDownloadBytes = 20 * 1024 * 1024;
@@ -177,7 +178,8 @@ public sealed class ProceduralBgmCacheService(
         if (composer is null) return null;
 
         var prompt = MusicPromptFor(theme);
-        foreach (var model in LyriaModels)
+        var modelsToTry = await ResolveLyriaModelsAsync(ct).ConfigureAwait(false);
+        foreach (var model in modelsToTry)
         {
             ct.ThrowIfCancellationRequested();
             try
@@ -208,6 +210,8 @@ public sealed class ProceduralBgmCacheService(
             }
             catch (AiProviderException ex)
             {
+                if (ex.Code == "endpoint-or-model-not-found")
+                    googleCatalog?.MarkUnavailable(model);
                 logger?.LogDebug("BGM preset {Theme}: Lyria model {Model} skipped ({Code}).", theme, model, ex.Code);
                 if (ex.Code is "rate-limited" or "credential-rejected" or "credential-missing" or "quota-exhausted")
                     break;
@@ -219,6 +223,31 @@ public sealed class ProceduralBgmCacheService(
         }
 
         return null;
+    }
+
+    private async Task<IReadOnlyList<string>> ResolveLyriaModelsAsync(CancellationToken ct)
+    {
+        if (googleCatalog is null) return LyriaModels;
+
+        var discovered = await googleCatalog
+            .GetCandidateModelsAsync(GoogleModelCapability.Music, preferredModel: null, ct: ct)
+            .ConfigureAwait(false);
+
+        var combined = new List<string>(discovered.Count + LyriaModels.Length);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var id in discovered)
+        {
+            if (seen.Add(id)) combined.Add(id);
+        }
+
+        foreach (var fallback in LyriaModels)
+        {
+            if (!googleCatalog.IsMarkedUnavailable(fallback) && seen.Add(fallback))
+                combined.Add(fallback);
+        }
+
+        return combined.Count > 0 ? combined : LyriaModels;
     }
 
     private async Task<string?> TryCreateWithCatalogAsync(ProceduralSceneTheme theme, string targetWavPath, CancellationToken ct)

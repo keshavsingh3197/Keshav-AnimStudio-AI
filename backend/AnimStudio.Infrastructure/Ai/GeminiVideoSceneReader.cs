@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using AnimStudio.Application.Abstractions.Ai;
@@ -22,9 +23,10 @@ namespace AnimStudio.Infrastructure.Ai;
 internal sealed class GeminiVideoSceneReader(
     IAiSecretResolver secrets,
     IOptionsMonitor<AiOptions> aiOptions,
-    ILogger<GeminiVideoSceneReader> logger) : IVideoSceneReader
+    ILogger<GeminiVideoSceneReader> logger,
+    IGoogleModelCatalog? googleCatalog = null) : IVideoSceneReader
 {
-    private const string DefaultModel = "gemini-2.5-flash";
+    private static readonly string[] ActiveFallbackModels = ["gemini-3.8-flash", "gemini-4-carbon", "gemini-3.5-flash-lite"];
     private const int MaxFieldLength = 400;
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(40) };
 
@@ -38,31 +40,64 @@ internal sealed class GeminiVideoSceneReader(
     public async Task<VideoSceneDraft?> ReadAsync(byte[] jpeg, CancellationToken ct)
     {
         if (!VideoSceneRules.IsAcceptableFrame(jpeg)) return null;
-        var apiKey = await FindKeyAsync(ct).ConfigureAwait(false);
-        if (apiKey is null) return null;
+        var keys = await FindKeysAsync(ct).ConfigureAwait(false);
+        if (keys.Count == 0) return null;
 
         var configured = aiOptions.CurrentValue.Providers.TryGetValue(KnownAiProviders.Gemini, out var opts)
-                         && !string.IsNullOrWhiteSpace(opts.Model) ? opts.Model.Trim() : DefaultModel;
+                         && !string.IsNullOrWhiteSpace(opts.Model) ? opts.Model.Trim() : null;
 
-        foreach (var model in new[] { configured, DefaultModel }.Distinct(StringComparer.OrdinalIgnoreCase))
+        var candidates = googleCatalog is not null
+            ? await googleCatalog.GetCandidateModelsAsync(GoogleModelCapability.Text, configured, ct: ct).ConfigureAwait(false)
+            : BuildOfflineCandidates(configured);
+
+        foreach (var model in candidates.Take(4))
         {
-            try
+            foreach (var apiKey in keys)
             {
-                var draft = await AskAsync(model, apiKey, jpeg, ct).ConfigureAwait(false);
-                if (draft is not null) return draft;
-            }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException
-                                           or KeyNotFoundException or IndexOutOfRangeException
-                                           or TaskCanceledException && !ct.IsCancellationRequested)
-            {
-                // The kind of failure only: the exception text can quote the reply.
-                logger.LogWarning("Reading a video scene with Gemini model {Model} failed ({Error}).", model, ex.GetType().Name);
+                try
+                {
+                    var (draft, statusCode) = await AskAsync(model, apiKey, jpeg, ct).ConfigureAwait(false);
+                    if (draft is not null) return draft;
+
+                    if (statusCode == HttpStatusCode.NotFound)
+                    {
+                        googleCatalog?.MarkUnavailable(model);
+                        break;
+                    }
+
+                    if (statusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+                        continue;
+
+                    break;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException
+                                               or KeyNotFoundException or IndexOutOfRangeException
+                                               or TaskCanceledException && !ct.IsCancellationRequested)
+                {
+                    // The kind of failure only: the exception text can quote the reply.
+                    logger.LogWarning("Reading a video scene with Gemini model {Model} failed ({Error}).", model, ex.GetType().Name);
+                    break;
+                }
             }
         }
         return null;
     }
 
-    private async Task<VideoSceneDraft?> AskAsync(string model, string apiKey, byte[] jpeg, CancellationToken ct)
+    private static IReadOnlyList<string> BuildOfflineCandidates(string? configured)
+    {
+        var list = new List<string>();
+        if (!IGoogleModelCatalog.IsAutoModel(configured) && !GoogleModelCatalog.IsKnownDeprecatedId(configured!, GoogleModelCapability.Text))
+            list.Add(configured!.Trim());
+        foreach (var fallback in ActiveFallbackModels)
+        {
+            if (!list.Contains(fallback, StringComparer.OrdinalIgnoreCase))
+                list.Add(fallback);
+        }
+        return list;
+    }
+
+    private async Task<(VideoSceneDraft? Draft, HttpStatusCode StatusCode)> AskAsync(
+        string model, string apiKey, byte[] jpeg, CancellationToken ct)
     {
         var payload = new
         {
@@ -91,22 +126,22 @@ internal sealed class GeminiVideoSceneReader(
         if (!response.IsSuccessStatusCode)
         {
             logger.LogWarning("Gemini model {Model} refused a video scene with status {Status}.", model, (int)response.StatusCode);
-            return null;
+            return (null, response.StatusCode);
         }
 
         var raw = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         using var envelope = JsonDocument.Parse(raw);
         var text = envelope.RootElement.GetProperty("candidates")[0]
             .GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString();
-        if (string.IsNullOrWhiteSpace(text)) return null;
+        if (string.IsNullOrWhiteSpace(text)) return (null, response.StatusCode);
 
         var json = text.Trim().Trim('`').Trim();
         if (json.StartsWith("json", StringComparison.OrdinalIgnoreCase)) json = json[4..].Trim();
 
         using var reply = JsonDocument.Parse(json);
-        if (reply.RootElement.ValueKind != JsonValueKind.Object) return null;
-        return new VideoSceneDraft(
-            Field(reply.RootElement, "setting"), Field(reply.RootElement, "timeOfDay"), Field(reply.RootElement, "place"));
+        if (reply.RootElement.ValueKind != JsonValueKind.Object) return (null, response.StatusCode);
+        return (new VideoSceneDraft(
+            Field(reply.RootElement, "setting"), Field(reply.RootElement, "timeOfDay"), Field(reply.RootElement, "place")), response.StatusCode);
     }
 
     private static string? Field(JsonElement root, string name) =>
@@ -114,13 +149,20 @@ internal sealed class GeminiVideoSceneReader(
             ? value.GetString() is { } s && s.Length > MaxFieldLength ? s[..MaxFieldLength] : value.GetString()
             : null;
 
-    private async Task<string?> FindKeyAsync(CancellationToken ct)
+    private async Task<List<string>> FindKeysAsync(CancellationToken ct)
     {
-        foreach (var name in new[] { KnownAiProviders.Gemini, KnownAiProviders.GeminiImage })
+        var keys = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in new[] { KnownAiProviders.Gemini, KnownAiProviders.GeminiImage, KnownAiProviders.GeminiTts })
         {
             if (!AiProviderId.TryParse(name, out var id)) continue;
-            if (await secrets.GetSecretAsync(id, ct).ConfigureAwait(false) is { Length: > 0 } key) return key;
+            var candidates = await secrets.GetSecretCandidatesAsync(id, ct).ConfigureAwait(false);
+            foreach (var candidate in candidates)
+            {
+                if (!string.IsNullOrWhiteSpace(candidate.Secret) && seen.Add(candidate.Secret))
+                    keys.Add(candidate.Secret);
+            }
         }
-        return null;
+        return keys;
     }
 }

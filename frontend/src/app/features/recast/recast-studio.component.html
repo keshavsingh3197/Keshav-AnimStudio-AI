@@ -99,14 +99,40 @@
         <button type="button" class="secondary small" (click)="downloadVtt()" [disabled]="!includedLines()">Download subtitles (.vtt)</button>
         Who says what and when, with your cast's names. Give it to Motion Copy with the same video and the characters speak on time.
       </p>
-      @for (group of linesByScene(); track group.scene.index) {
+
+      <div class="rc-scene-bar">
+        <input
+          type="search"
+          class="rc-scene-search"
+          [ngModel]="sceneSearch()"
+          (ngModelChange)="sceneSearch.set($event)"
+          placeholder="Search scenes, speakers, dialogue lines, settings, or emotions…"
+          aria-label="Search scenes and dialogue lines" />
+        @if (sceneSearch().trim()) {
+          <button type="button" class="secondary small" (click)="sceneSearch.set('')">Clear</button>
+        }
+        <span class="muted small">{{ filteredScenes().length }} of {{ d.scenes.length }} scenes</span>
+        <div class="rc-scene-bar-btns">
+          <button type="button" class="secondary small" (click)="expandAllScenes()" [disabled]="allScenesExpanded()">▾ Expand all</button>
+          <button type="button" class="secondary small" (click)="collapseAllScenes()" [disabled]="openScenes().size === 0 && !sceneSearch().trim()">▴ Collapse all</button>
+        </div>
+      </div>
+
+      @for (group of filteredScenes(); track group.scene.index) {
         <div class="scene" [class.off]="!include().has(group.scene.index)">
           <div class="scene-head">
             <label class="check">
               <input type="checkbox" [checked]="include().has(group.scene.index)" (change)="toggleScene(group.scene.index, $any($event.target).checked)" />
               <strong>Scene {{ group.scene.index + 1 }}</strong>
             </label>
-            <span class="muted small">{{ time(group.scene.startSeconds) }}–{{ time(group.scene.endSeconds) }} · {{ group.lines.length }} lines</span>
+            <span class="muted small">
+              {{ time(group.scene.startSeconds) }}–{{ time(group.scene.endSeconds) }} ·
+              @if (sceneSearch().trim() && group.matchingLineCount > 0) {
+                {{ group.matchingLineCount }} / {{ group.totalLines }} matching lines
+              } @else {
+                {{ group.totalLines }} lines
+              }
+            </span>
             <select aria-label="Setting" [(ngModel)]="group.scene.setting" (ngModelChange)="edited()">
               @for (s of vocab()?.settings ?? []; track s) { <option [value]="s">{{ s === 'Auto' ? 'Setting: auto' : s }}</option> }
             </select>
@@ -114,8 +140,8 @@
               @for (t of vocab()?.times ?? []; track t) { <option [value]="t">{{ t === 'Auto' ? 'Time: auto' : t }}</option> }
             </select>
             <input type="text" aria-label="Mood" maxlength="40" placeholder="Mood" [(ngModel)]="group.scene.mood" (ngModelChange)="edited()" />
-            <button type="button" class="secondary small" (click)="openScene.set(openScene() === group.scene.index ? null : group.scene.index)">
-              {{ openScene() === group.scene.index ? 'Hide lines' : 'Edit lines' }}
+            <button type="button" class="secondary small" (click)="toggleSceneOpen(group.scene.index)">
+              {{ isSceneOpen(group.scene.index) ? 'Hide lines' : 'Edit lines' }}
             </button>
           </div>
           @if (vocab()?.effects?.length) {
@@ -127,10 +153,10 @@
               }
             </div>
           }
-          @if (openScene() === group.scene.index) {
+          @if (isSceneOpen(group.scene.index)) {
             <div class="lines">
               @for (line of group.lines; track line.index) {
-                <div class="line">
+                <div class="line" [class.is-match]="isLineMatch(line)">
                   <span class="t muted">{{ time(line.startSeconds) }}</span>
                   <select aria-label="Speaker" [(ngModel)]="line.speaker" (ngModelChange)="edited()">
                     @for (key of speakerKeys(); track key) { <option [value]="key">{{ castName(key) }}</option> }
@@ -158,6 +184,14 @@
             </div>
           }
         </div>
+      } @empty {
+        <app-empty-state
+          icon="🔎"
+          title="No scenes or dialogue lines match your search"
+          description="Try another speaker name, word, setting, or clear the search box."
+          [filtered]="true"
+          [compact]="true"
+          (resetFilters)="sceneSearch.set('')" />
       }
     </div>
 

@@ -1,6 +1,12 @@
 :host { display: block; }
 
-.links { max-width: 860px; margin: 0 auto; }
+.links { max-width: 1080px; margin: 0 auto; }
+
+.links-extra-filters { display: inline-flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
+.links-topic-select {
+  width: auto; min-width: 9rem; padding: 0.4rem 0.65rem; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.8rem; font-weight: 600;
+}
 
 .links-head {
   display: flex;

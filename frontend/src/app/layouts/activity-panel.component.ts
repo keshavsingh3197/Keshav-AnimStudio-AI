@@ -1,7 +1,11 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ActivityItem, ActivityKind, ActivityService } from '../core/services/activity.service';
+
+type ActivityFilter = 'all' | 'active' | 'done' | 'failed';
+
+const PAGE_SIZE = 15;
 
 const KIND_ICON: Record<ActivityKind, string> = {
   export: '🎞️',
@@ -12,17 +16,24 @@ const KIND_ICON: Record<ActivityKind, string> = {
   drive: '☁️',
 };
 
+const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'active', label: 'Active' },
+  { id: 'done', label: 'Done' },
+  { id: 'failed', label: 'Failed' },
+];
+
 /**
  * The corner panel listing everything in progress, in the manner of a cloud drive's upload
- * box: a header with the counts that folds the list away, and a row per task with its own
- * progress. It shows itself when new work starts and can be closed once nothing is running;
- * the top-bar chip ({@link toggle}) brings it back.
+ * box: a header with the counts that folds the list away, search & status filter pills,
+ * paginated rows (15 per chunk), and separate "Clear done" vs "Clear all" controls.
+ * It shows itself when new work starts and can be opened anytime from the top-bar Activity bell.
  */
 @Component({
   selector: 'app-activity-panel',
   imports: [RouterLink],
   template: `
-    @if (open() && activity.items().length > 0) {
+    @if (visible()) {
       <section class="ap" role="region" aria-label="Background activity">
         <header class="ap-head">
           <button type="button" class="ap-title" (click)="expanded.set(!expanded())"
@@ -44,45 +55,123 @@ const KIND_ICON: Record<ActivityKind, string> = {
         </header>
 
         @if (expanded()) {
-          <ul class="ap-list">
-            @for (item of activity.items(); track item.id) {
-              <li [class]="'ap-row is-' + item.state">
-                <span class="ap-kind" aria-hidden="true">{{ icon(item) }}</span>
-                <div class="ap-body">
-                  <div class="ap-line">
-                    @if (item.link) {
-                      <a class="ap-name" [routerLink]="item.link" [title]="item.title">{{ item.title }}</a>
-                    } @else {
-                      <span class="ap-name" [title]="item.title">{{ item.title }}</span>
-                    }
-                    <span class="ap-state">{{ stateLabel(item) }}</span>
-                  </div>
-                  @if (item.detail) {
-                    <div class="ap-detail" [title]="item.detail">{{ item.detail }}</div>
-                  }
-                  @if (item.state === 'running') {
-                    <div class="ap-bar" [class.indeterminate]="item.percent === null">
-                      <span [style.width.%]="item.percent ?? 35"></span>
+          @if (activity.items().length === 0) {
+            <div class="ap-empty">
+              <span>No active or recent tasks yet.</span>
+              <small>Renders, uploads, exports, and downloads appear here.</small>
+            </div>
+          } @else {
+            <div class="ap-tools">
+              <div class="ap-search-wrap">
+                <input
+                  type="search"
+                  class="ap-search"
+                  placeholder="Filter tasks by title, message, or type…"
+                  aria-label="Filter background tasks"
+                  [value]="query()"
+                  (input)="onQueryInput($event)" />
+                @if (query()) {
+                  <button
+                    type="button"
+                    class="ap-search-clear"
+                    aria-label="Clear task search"
+                    (click)="setQuery('')">✕</button>
+                }
+              </div>
+
+              <div class="ap-filters" role="tablist" aria-label="Filter tasks by status">
+                @for (tab of filterTabs; track tab.id) {
+                  <button
+                    type="button"
+                    role="tab"
+                    class="ap-filter-pill"
+                    [class.active]="statusFilter() === tab.id"
+                    [attr.data-filter]="tab.id"
+                    [attr.aria-selected]="statusFilter() === tab.id"
+                    (click)="setFilter(tab.id)">
+                    <span>{{ tab.label }}</span>
+                    <span class="ap-filter-n">{{ filterCounts()[tab.id] }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (visibleItems().length === 0) {
+              <div class="ap-empty">
+                <span>No tasks match your filter.</span>
+                <button type="button" class="link ap-reset-btn" (click)="resetFilters()">Show all tasks</button>
+              </div>
+            } @else {
+              <ul class="ap-list">
+                @for (item of visibleItems(); track item.id) {
+                  <li [class]="'ap-row is-' + item.state">
+                    <span class="ap-kind" [title]="item.kind" aria-hidden="true">{{ icon(item) }}</span>
+                    <div class="ap-body">
+                      <div class="ap-line">
+                        @if (item.link) {
+                          <a class="ap-name" [routerLink]="item.link" [title]="item.title">{{ item.title }}</a>
+                        } @else {
+                          <span class="ap-name" [title]="item.title">{{ item.title }}</span>
+                        }
+                        <span class="ap-state">{{ stateLabel(item) }}</span>
+                      </div>
+                      @if (item.detail) {
+                        <div class="ap-detail" [title]="item.detail">{{ item.detail }}</div>
+                      }
+                      @if (item.state === 'running') {
+                        <div class="ap-bar" [class.indeterminate]="item.percent === null">
+                          <span [style.width.%]="item.percent ?? 35"></span>
+                        </div>
+                      }
                     </div>
-                  }
+                    <div class="ap-actions">
+                      @if (item.externalUrl && item.state !== 'running') {
+                        <a class="ap-icon" [href]="item.externalUrl" target="_blank" rel="noopener noreferrer"
+                           title="Open" aria-label="Open">↗</a>
+                      }
+                      @if (item.state !== 'running') {
+                        <button type="button" class="ap-icon" (click)="activity.dismiss(item.id)"
+                                title="Remove from list" aria-label="Remove from list">✕</button>
+                      }
+                    </div>
+                  </li>
+                }
+              </ul>
+
+              @if (remainingCount() > 0) {
+                <div class="ap-more">
+                  <button type="button" class="ap-more-btn" (click)="showMore()">
+                    Show more ({{ remainingCount() }} remaining)
+                  </button>
                 </div>
-                <div class="ap-actions">
-                  @if (item.externalUrl && item.state !== 'running') {
-                    <a class="ap-icon" [href]="item.externalUrl" target="_blank" rel="noopener noreferrer"
-                       title="Open" aria-label="Open">↗</a>
-                  }
-                  @if (item.state !== 'running') {
-                    <button type="button" class="ap-icon" (click)="activity.dismiss(item.id)"
-                            title="Remove from list" aria-label="Remove from list">✕</button>
-                  }
-                </div>
-              </li>
+              }
             }
-          </ul>
-          @if (activity.finished().length > 0) {
-            <footer class="ap-foot">
-              <button type="button" class="link" (click)="activity.clearFinished()">Clear finished</button>
-            </footer>
+
+            @if (activity.finished().length > 0) {
+              <footer class="ap-foot">
+                <span class="ap-foot-meta">
+                  Showing {{ visibleItems().length }} of {{ filteredItems().length }}
+                </span>
+                <div class="ap-foot-actions">
+                  @if (doneCount() > 0) {
+                    <button
+                      type="button"
+                      class="ap-foot-btn"
+                      title="Remove completed tasks while keeping failed or running tasks"
+                      (click)="clearDone()">
+                      Clear done ({{ doneCount() }})
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    class="ap-foot-btn is-danger"
+                    [title]="activity.running().length > 0 ? 'Clear all finished and failed tasks (running tasks remain active)' : 'Clear all tasks'"
+                    (click)="clearAll()">
+                    Clear all
+                  </button>
+                </div>
+              </footer>
+            }
           }
         }
       </section>
@@ -94,13 +183,13 @@ const KIND_ICON: Record<ActivityKind, string> = {
       right: 1.25rem;
       bottom: 1.25rem;
       z-index: var(--z-panel, 900);
-      width: min(380px, calc(100vw - 2rem));
-      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      width: min(410px, calc(100vw - 2rem));
+      background: color-mix(in srgb, var(--surface) 95%, transparent);
       backdrop-filter: blur(20px) saturate(1.4);
       -webkit-backdrop-filter: blur(20px) saturate(1.4);
       border: 1px solid var(--border-bright, var(--border));
       border-radius: 13px;
-      box-shadow: 0 16px 44px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      box-shadow: var(--shadow-lg), var(--inner-highlight);
       overflow: hidden;
       font-size: .84rem;
     }
@@ -112,6 +201,21 @@ const KIND_ICON: Record<ActivityKind, string> = {
       padding: .55rem .55rem .55rem .85rem;
       background: linear-gradient(180deg, var(--surface-3) 0%, var(--surface-2) 100%);
       border-bottom: 1px solid var(--border);
+    }
+
+    .ap-title, .ap-icon, .ap-search-clear, .ap-filter-pill, .ap-more-btn, .ap-foot-btn {
+      box-shadow: none;
+      cursor: pointer;
+    }
+
+    .ap-title:hover:not(:disabled),
+    .ap-icon:hover:not(:disabled),
+    .ap-search-clear:hover,
+    .ap-filter-pill:hover,
+    .ap-more-btn:hover,
+    .ap-foot-btn:hover {
+      transform: none;
+      box-shadow: none;
     }
 
     .ap-title {
@@ -127,13 +231,9 @@ const KIND_ICON: Record<ActivityKind, string> = {
       font: inherit;
       font-weight: 700;
       text-align: left;
-      cursor: pointer;
-      box-shadow: none;
     }
 
     .ap-title:hover:not(:disabled) {
-      transform: none;
-      box-shadow: none;
       color: var(--text);
     }
 
@@ -151,16 +251,12 @@ const KIND_ICON: Record<ActivityKind, string> = {
       color: var(--muted);
       font-size: .85rem;
       text-decoration: none;
-      cursor: pointer;
-      box-shadow: none;
     }
 
     .ap-icon:hover:not(:disabled) {
       background: var(--ov-2);
       border-color: var(--border);
       color: var(--text);
-      transform: none;
-      box-shadow: none;
     }
 
     .ap-icon:disabled {
@@ -187,11 +283,136 @@ const KIND_ICON: Record<ActivityKind, string> = {
       animation: apSpin .8s linear infinite;
     }
 
+    .ap-tools {
+      display: flex;
+      flex-direction: column;
+      gap: .45rem;
+      padding: .55rem .75rem;
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
+    }
+
+    .ap-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .ap-search {
+      width: 100%;
+      padding: .34rem 1.75rem .34rem .6rem;
+      font-size: .78rem;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: none;
+    }
+
+    .ap-search:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 2px var(--brand-subtle);
+    }
+
+    .ap-search-clear {
+      position: absolute;
+      right: .25rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.35rem;
+      height: 1.35rem;
+      padding: 0;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      font-size: .72rem;
+    }
+
+    .ap-search-clear:hover {
+      background: var(--ov-2);
+      color: var(--text);
+    }
+
+    .ap-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .28rem;
+    }
+
+    .ap-filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .28rem;
+      padding: .2rem .5rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-dim);
+      font: inherit;
+      font-size: .72rem;
+      font-weight: 650;
+      transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+    }
+
+    .ap-filter-pill:hover {
+      background: var(--surface-3);
+      border-color: var(--border-bright);
+      color: var(--text);
+    }
+
+    .ap-filter-pill.active {
+      background: var(--brand-subtle);
+      border-color: color-mix(in srgb, var(--brand) 50%, transparent);
+      color: var(--brand-bright);
+    }
+
+    .ap-filter-pill[data-filter='done'].active {
+      background: var(--ok-dim);
+      border-color: color-mix(in srgb, var(--ok) 46%, transparent);
+      color: var(--ok);
+    }
+
+    .ap-filter-pill[data-filter='failed'].active {
+      background: var(--err-dim);
+      border-color: color-mix(in srgb, var(--err) 46%, transparent);
+      color: var(--err);
+    }
+
+    .ap-filter-n {
+      font-size: .67rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      opacity: .85;
+    }
+
+    .ap-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .28rem;
+      padding: 1.4rem 1rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: .8rem;
+    }
+
+    .ap-empty small {
+      font-size: .73rem;
+      opacity: .85;
+    }
+
+    .ap-reset-btn {
+      font-size: .76rem;
+      margin-top: .15rem;
+    }
+
     .ap-list {
       list-style: none;
       margin: 0;
       padding: 0;
-      max-height: min(50vh, 360px);
+      max-height: min(46vh, 340px);
       overflow-y: auto;
     }
 
@@ -199,7 +420,7 @@ const KIND_ICON: Record<ActivityKind, string> = {
       display: flex;
       align-items: flex-start;
       gap: .65rem;
-      padding: .65rem .6rem .65rem .85rem;
+      padding: .62rem .6rem .62rem .85rem;
       border-top: 1px solid var(--border-subtle);
       transition: background-color 0.12s ease;
     }
@@ -319,13 +540,74 @@ const KIND_ICON: Record<ActivityKind, string> = {
       gap: 2px;
     }
 
+    .ap-more {
+      display: flex;
+      justify-content: center;
+      padding: .42rem .75rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .ap-more-btn {
+      width: 100%;
+      padding: .3rem .65rem;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-dim);
+      font: inherit;
+      font-size: .75rem;
+      font-weight: 650;
+    }
+
+    .ap-more-btn:hover {
+      background: var(--surface-3);
+      border-color: var(--border-bright);
+      color: var(--text);
+    }
+
     .ap-foot {
       display: flex;
-      justify-content: flex-end;
-      padding: .45rem .85rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+      padding: .48rem .75rem;
       border-top: 1px solid var(--border);
-      background: color-mix(in srgb, var(--surface) 60%, transparent);
-      font-size: .78rem;
+      background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
+      font-size: .74rem;
+    }
+
+    .ap-foot-meta {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ap-foot-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+    }
+
+    .ap-foot-btn {
+      padding: .22rem .52rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-dim);
+      font: inherit;
+      font-size: .73rem;
+      font-weight: 650;
+    }
+
+    .ap-foot-btn:hover {
+      background: var(--surface-3);
+      border-color: var(--border-bright);
+      color: var(--text);
+    }
+
+    .ap-foot-btn.is-danger:hover {
+      background: var(--err-dim);
+      border-color: color-mix(in srgb, var(--err) 48%, transparent);
+      color: var(--err);
     }
 
     @keyframes apSpin {
@@ -345,10 +627,64 @@ const KIND_ICON: Record<ActivityKind, string> = {
 export class ActivityPanelComponent {
   readonly activity = inject(ActivityService);
 
+  protected readonly filterTabs = FILTER_TABS;
+
+  readonly toggleTick = input<number>(0);
+
   readonly open = signal(true);
+  readonly manualOpen = signal(false);
   readonly expanded = signal(true);
+  readonly query = signal('');
+  readonly statusFilter = signal<ActivityFilter>('all');
+  readonly pageLimit = signal(PAGE_SIZE);
+
+  readonly visible = computed(
+    () => (this.open() && this.activity.items().length > 0) || this.manualOpen(),
+  );
+
+  readonly filterCounts = computed<Record<ActivityFilter, number>>(() => {
+    const items = this.activity.items();
+    let active = 0;
+    let done = 0;
+    let failed = 0;
+    for (const item of items) {
+      if (item.state === 'running') active++;
+      else if (item.state === 'done' || item.state === 'warning') done++;
+      else failed++;
+    }
+    return { all: items.length, active, done, failed };
+  });
+
+  readonly doneCount = computed(() => this.filterCounts().done);
+
+  readonly filteredItems = computed<readonly ActivityItem[]>(() => {
+    const filter = this.statusFilter();
+    const q = this.query().trim().toLowerCase();
+    return this.activity.items().filter((item) => {
+      if (filter === 'active' && item.state !== 'running') return false;
+      if (filter === 'done' && item.state !== 'done' && item.state !== 'warning') return false;
+      if (filter === 'failed' && item.state !== 'failed' && item.state !== 'cancelled') return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        (item.detail?.toLowerCase().includes(q) ?? false) ||
+        item.kind.toLowerCase().includes(q) ||
+        this.stateLabel(item).toLowerCase().includes(q)
+      );
+    });
+  });
+
+  readonly visibleItems = computed<readonly ActivityItem[]>(() =>
+    this.filteredItems().slice(0, this.pageLimit()),
+  );
+
+  readonly remainingCount = computed(() =>
+    Math.max(0, this.filteredItems().length - this.pageLimit()),
+  );
 
   readonly headline = computed(() => {
+    const total = this.activity.items().length;
+    if (total === 0) return 'Activity';
     const running = this.activity.running().length;
     const finished = this.activity.finished();
     if (running > 0) return `${running} ${running === 1 ? 'task' : 'tasks'} in progress`;
@@ -358,6 +694,16 @@ export class ActivityPanelComponent {
   });
 
   constructor() {
+    // React to topbar Activity bell clicks (works seamlessly with @defer lazy loading).
+    let lastTick = 0;
+    effect(() => {
+      const tick = this.toggleTick();
+      if (tick > lastTick) {
+        lastTick = tick;
+        untracked(() => this.toggle());
+      }
+    });
+
     // New work brings the panel back, as a drive's upload box does - but a panel the user
     // folded stays folded; only the count in its header changes.
     let known = new Set<string>();
@@ -369,19 +715,70 @@ export class ActivityPanelComponent {
     });
   }
 
-  /** The top-bar chip: show the panel (unfolded), or hide it if it is already showing. */
+  /** The top-bar bell: show the panel (unfolded), or hide/collapse it if already open. */
   toggle(): void {
-    if (this.open() && this.expanded()) {
+    if (this.activity.items().length === 0) {
+      const next = !this.manualOpen();
+      this.manualOpen.set(next);
+      if (next) this.expanded.set(true);
+      return;
+    }
+
+    if (this.visible() && this.expanded()) {
       this.expanded.set(false);
       return;
     }
     this.open.set(true);
+    this.manualOpen.set(false);
     this.expanded.set(true);
   }
 
   close(): void {
     if (this.activity.running().length > 0) return;
     this.open.set(false);
+    this.manualOpen.set(false);
+  }
+
+  protected onQueryInput(event: Event): void {
+    this.setQuery((event.target as HTMLInputElement | null)?.value ?? '');
+  }
+
+  protected setQuery(value: string): void {
+    this.query.set(value);
+    this.pageLimit.set(PAGE_SIZE);
+  }
+
+  protected setFilter(filter: ActivityFilter): void {
+    this.statusFilter.set(filter);
+    this.pageLimit.set(PAGE_SIZE);
+  }
+
+  protected resetFilters(): void {
+    this.query.set('');
+    this.statusFilter.set('all');
+    this.pageLimit.set(PAGE_SIZE);
+  }
+
+  protected showMore(): void {
+    this.pageLimit.update((n) => n + PAGE_SIZE);
+  }
+
+  protected clearDone(): void {
+    const doneIds = this.activity
+      .items()
+      .filter((i) => i.state === 'done' || i.state === 'warning')
+      .map((i) => i.id);
+    for (const id of doneIds) {
+      this.activity.dismiss(id);
+    }
+  }
+
+  protected clearAll(): void {
+    this.activity.clearFinished();
+    this.resetFilters();
+    if (this.activity.running().length === 0) {
+      this.manualOpen.set(false);
+    }
   }
 
   icon(item: ActivityItem): string {

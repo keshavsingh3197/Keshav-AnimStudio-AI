@@ -134,7 +134,9 @@ public sealed partial class StoryRunService(
     IStoryGenreCatalog? genres = null,
     IEffectClipRepository? effects = null,
     IAiSettingsRepository? aiSettings = null,
-    IStudioReferenceVaultService? referenceVault = null)
+    IStudioReferenceVaultService? referenceVault = null,
+    IGoogleModelCatalog? googleCatalog = null,
+    IOptionsMonitor<AnimStudio.Application.Options.AiOptions>? aiOptions = null)
 {
     public const int MinTitleChars = 3;
     public const int MaxTitleChars = 160;
@@ -1271,10 +1273,20 @@ public sealed partial class StoryRunService(
         if (engine is not null && !EnginePattern().IsMatch(engine))
             throw new StoryRunException(StoryRunErrorKind.Invalid, "engine-invalid", "Pick a speech engine from the list.", "speechEngine");
 
-        // A model is part of a provider's request path, so only one the named engine offers is kept.
+        // A model is part of a provider's request path, so only one the named engine offers (live or curated) is kept.
         var model = string.IsNullOrWhiteSpace(o.SpeechModel) ? null : o.SpeechModel.Trim();
-        if (model is not null && (engine is null || KnownAiProviders.Find(engine) is not { } descriptor || !descriptor.Allows(model, null)))
-            throw new StoryRunException(StoryRunErrorKind.Invalid, "model-invalid", "Pick a model the chosen speech engine offers.", "speechModel");
+        if (model is not null)
+        {
+            var descriptor = engine is null ? null : KnownAiProviders.Find(engine);
+            var configured = descriptor is null ? null : aiOptions?.CurrentValue.ProviderFor(descriptor.ProviderId)?.Model;
+            var allowed = descriptor is not null && (
+                IGoogleModelCatalog.IsAutoModel(model)
+                || descriptor.Allows(model, configured)
+                || (googleCatalog is not null && googleCatalog.IsAllowedModel(engine!, model, configured)));
+
+            if (!allowed)
+                throw new StoryRunException(StoryRunErrorKind.Invalid, "model-invalid", "Pick a model the chosen speech engine offers.", "speechModel");
+        }
 
         // Sent only to an engine that takes a delivery instruction; elsewhere it would only split the narration's key.
         var style = StoryNarrator.SupportsStyle(engine) ? AiOutputSanitizer.ToSafeLine(o.SpeechStyle, 300) : null;

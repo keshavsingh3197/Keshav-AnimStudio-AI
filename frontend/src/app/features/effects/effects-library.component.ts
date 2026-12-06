@@ -15,6 +15,10 @@ import { MediaToolsService } from '../../core/services/media-tools.service';
 import { StatusService } from '../../core/services/status.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+
+type EffectSortKey = 'favorites' | 'mostUsed' | 'name' | 'newest' | 'size';
 import {
   drawReaction, findReactionPreset, generateReactionFile, REACTION_PRESETS, ReactionExpression, ReactionPreset,
   reactionsForScope,
@@ -62,7 +66,15 @@ interface GeneratedBatchItem {
 @Component({
   selector: 'app-effects-library',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, FileDropDirective, RouterLink, LoadingStateComponent],
+  imports: [
+    FormsModule,
+    DecimalPipe,
+    FileDropDirective,
+    RouterLink,
+    LoadingStateComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+  ],
   templateUrl: './effects-library.component.html',
   styleUrl: './effects-library.component.css',
 })
@@ -97,6 +109,13 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   readonly favoritesOnly = signal(false);
   readonly selectedTag = signal<string>('');
   readonly selectedScope = signal<EffectScopeId | ''>('');
+  readonly sortBy = signal<EffectSortKey>('favorites');
+  readonly currentPage = signal(1);
+  readonly pageSize = signal(16);
+
+  // Collapsible creation/generator/upload studio panel (starts collapsed once effects exist)
+  private initializedStudioCollapse = false;
+  readonly showStudioPanel = signal(false);
   readonly quickTags = [
     'comedy', 'meme', 'reaction', 'love', 'laughing', 'roast', 'shock',
     'slapstick', 'honey-badger', 'khadi', 'bandook', 'climax', 'devotional',
@@ -209,7 +228,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     return map;
   });
 
-  /** Same order the server sends (favourites, then most used, then newest), narrowed here so chips are instant. */
+  /** Filtered & sorted effects list, computed client-side so chips, search & sort feel instant. */
   readonly visible = computed(() => {
     const cat = this.category();
     const kind = this.kind();
@@ -217,7 +236,9 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     const tag = this.selectedTag().trim().toLowerCase();
     const scope = this.selectedScope().trim().toLowerCase();
     const words = this.query().trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return this.effects().filter((e) =>
+    const sortKey = this.sortBy();
+
+    const filtered = this.effects().filter((e) =>
       (cat === 'all' || e.category === cat)
       && (!kind || e.kind === kind)
       && (!fav || e.favorite)
@@ -229,6 +250,38 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         || effectCategoryLabel(e.category).toLowerCase().includes(w)
         || (e.scopes ?? []).some((s) => s.toLowerCase().includes(w))
         || e.tags.some((t) => t.includes(w))));
+
+    return [...filtered].sort((a, b) => {
+      switch (sortKey) {
+        case 'mostUsed':
+          return (b.useCount - a.useCount) || a.name.localeCompare(b.name);
+        case 'name':
+          return a.name.localeCompare(b.name);
+        case 'newest':
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        case 'size':
+          return (b.sizeBytes - a.sizeBytes) || a.name.localeCompare(b.name);
+        case 'favorites':
+        default: {
+          const favDiff = (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0);
+          if (favDiff !== 0) return favDiff;
+          const useDiff = b.useCount - a.useCount;
+          if (useDiff !== 0) return useDiff;
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        }
+      }
+    });
+  });
+
+  readonly safePage = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.visible().length / this.pageSize()));
+    return Math.min(Math.max(1, this.currentPage()), pages);
+  });
+
+  readonly paginatedVisible = computed(() => {
+    const list = this.visible();
+    const start = (this.safePage() - 1) * this.pageSize();
+    return list.slice(start, start + this.pageSize());
   });
 
   readonly filtersActive = computed(() =>
@@ -258,12 +311,55 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
       next: (list) => {
         this.effects.set(list);
         this.loading.set(false);
+        if (!this.initializedStudioCollapse) {
+          this.initializedStudioCollapse = true;
+          this.showStudioPanel.set(list.length === 0);
+        }
       },
       error: (err) => {
         this.loadError.set(this.errorText(err, 'Could not load your effects. Try again.'));
         this.loading.set(false);
       },
     });
+  }
+
+  setQuery(q: string): void {
+    this.query.set(q);
+    this.currentPage.set(1);
+  }
+
+  setKind(k: EffectKind | ''): void {
+    this.kind.set(k);
+    this.currentPage.set(1);
+  }
+
+  setSelectedScope(s: EffectScopeId | ''): void {
+    this.selectedScope.set(s);
+    this.currentPage.set(1);
+  }
+
+  setSelectedTag(t: string): void {
+    this.selectedTag.set(t);
+    this.currentPage.set(1);
+  }
+
+  setFavoritesOnly(val: boolean): void {
+    this.favoritesOnly.set(val);
+    this.currentPage.set(1);
+  }
+
+  setSortBy(s: EffectSortKey): void {
+    this.sortBy.set(s);
+    this.currentPage.set(1);
+  }
+
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.currentPage.set(1);
+  }
+
+  toggleStudioPanel(): void {
+    this.showStudioPanel.update((v) => !v);
   }
 
   clearFilters(): void {
@@ -273,6 +369,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     this.selectedTag.set('');
     this.selectedScope.set('');
     this.query.set('');
+    this.currentPage.set(1);
   }
 
   loadSfxLibrary(): void {
@@ -312,6 +409,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   selectCategory(category: EffectCategory | 'all'): void {
     this.category.set(category);
     this.uploadCategory.set(category === 'all' ? '' : category);
+    this.currentPage.set(1);
   }
 
   isPresetSaved(preset: ReactionPreset): boolean {

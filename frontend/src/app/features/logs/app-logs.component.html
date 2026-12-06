@@ -35,6 +35,11 @@
       </div>
 
       @if (activeTab() === 'server') {
+        <button type="button" class="logs-tail-pill" [class.active]="autoTail()" [attr.aria-pressed]="autoTail()"
+                title="Automatically refresh server logs every 5 seconds" (click)="toggleAutoTail()">
+          <span class="logs-tail-dot" aria-hidden="true"></span>
+          {{ autoTail() ? 'Live Tail: ON (5s)' : 'Auto-tail' }}
+        </button>
         <button type="button" class="secondary" (click)="loadServerLogs()" [disabled]="loadingServer()">
           ↻ Refresh
         </button>
@@ -50,41 +55,53 @@
     </div>
   </div>
 
-  <!-- KPI Summary Strip for Server Logs -->
+  <!-- Clickable KPI Summary Strip for Server Logs -->
   @if (activeTab() === 'server') {
-    <div class="sb-kpi-strip" style="margin-bottom: 1rem">
-      <div class="sb-kpi-card">
+    <div class="sb-kpi-strip" style="margin-bottom: 1rem" role="group" aria-label="Filter by log level">
+      <button type="button" class="sb-kpi-card logs-kpi-btn" data-level="ALL"
+              [class.is-active]="levelFilter() === 'ALL'" [attr.aria-pressed]="levelFilter() === 'ALL'"
+              (click)="selectLevel('ALL')">
         <span class="sb-kpi-label">Loaded Entries</span>
         <strong class="sb-kpi-val mono">{{ serverStats().total }}</strong>
-      </div>
-      <div class="sb-kpi-card">
+      </button>
+      <button type="button" class="sb-kpi-card logs-kpi-btn" data-level="INFO"
+              [class.is-active]="levelFilter() === 'INFO'" [attr.aria-pressed]="levelFilter() === 'INFO'"
+              (click)="selectLevel('INFO')">
         <span class="sb-kpi-label">Info Events</span>
         <strong class="sb-kpi-val mono" style="color: var(--ok)">{{ serverStats().info }}</strong>
-      </div>
-      <div class="sb-kpi-card">
+      </button>
+      <button type="button" class="sb-kpi-card logs-kpi-btn" data-level="WARN"
+              [class.is-active]="levelFilter() === 'WARN'" [attr.aria-pressed]="levelFilter() === 'WARN'"
+              (click)="selectLevel('WARN')">
         <span class="sb-kpi-label">Warnings</span>
         <strong class="sb-kpi-val mono" style="color: var(--warn)">{{ serverStats().warnings }}</strong>
-      </div>
-      <div class="sb-kpi-card">
+      </button>
+      <button type="button" class="sb-kpi-card logs-kpi-btn" data-level="ERROR"
+              [class.is-active]="levelFilter() === 'ERROR'" [attr.aria-pressed]="levelFilter() === 'ERROR'"
+              (click)="selectLevel('ERROR')">
         <span class="sb-kpi-label">Errors</span>
         <strong class="sb-kpi-val mono" style="color: var(--err)">{{ serverStats().errors }}</strong>
-      </div>
+      </button>
     </div>
   }
 
   <!-- Filter & Search Toolbar -->
   <div class="card" style="padding: .85rem 1.1rem">
-    <div class="row" style="justify-content: space-between; gap: .75rem">
-      <div class="row" style="flex: 1 1 260px; gap: .55rem">
-        <div class="studio-search-wrap">
+    <div class="row" style="justify-content: space-between; gap: .75rem; flex-wrap: wrap">
+      <div class="row" style="flex: 1 1 300px; gap: .55rem; flex-wrap: wrap">
+        <div class="studio-search-wrap logs-search-box">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
           </svg>
           <input type="text"
                  [ngModel]="searchQuery()"
-                 (ngModelChange)="searchQuery.set($event)"
+                 (ngModelChange)="onSearchChange($event)"
                  (keydown.enter)="activeTab() === 'server' && loadServerLogs()"
+                 (keydown.escape)="clearSearch()"
                  placeholder="Filter by message, category, or exception text&hellip;" />
+          @if (searchQuery().length > 0) {
+            <button type="button" class="logs-search-clear" aria-label="Clear search" title="Clear search" (click)="clearSearch()">&#10005;</button>
+          }
         </div>
 
         @if (activeTab() === 'server') {
@@ -92,7 +109,7 @@
             Search
           </button>
 
-          <div class="row" style="gap: .35rem; margin-left: .25rem">
+          <div class="row" style="gap: .35rem; flex-wrap: wrap">
             @for (lvl of ['ALL', 'INFO', 'WARN', 'ERROR']; track lvl) {
               <button type="button" class="filter-chip"
                       [attr.data-level]="lvl"
@@ -101,23 +118,74 @@
                 {{ lvl }}
               </button>
             }
+            <button type="button" class="filter-chip mark-chip"
+                    [class.active]="markedOnly()"
+                    [attr.aria-pressed]="markedOnly()"
+                    title="Show bookmarked log lines only"
+                    (click)="toggleMarkedOnly()">
+              {{ markedOnly() ? '★' : '☆' }} Bookmarked ({{ activeMarkedCount() }})
+            </button>
+          </div>
+        } @else {
+          <div class="row" style="gap: .35rem; flex-wrap: wrap">
+            @for (lvl of ['ALL', 'INFO', 'WARN', 'ERROR']; track lvl) {
+              <button type="button" class="filter-chip"
+                      [attr.data-level]="lvl"
+                      [class.active]="clientLevelFilter() === lvl"
+                      (click)="selectClientLevel($any(lvl))">
+                {{ lvl }}
+              </button>
+            }
+            <button type="button" class="filter-chip mark-chip"
+                    [class.active]="markedOnly()"
+                    [attr.aria-pressed]="markedOnly()"
+                    title="Show bookmarked events only"
+                    (click)="toggleMarkedOnly()">
+              {{ markedOnly() ? '★' : '☆' }} Bookmarked ({{ activeMarkedCount() }})
+            </button>
           </div>
         }
       </div>
 
-      @if (activeTab() === 'server' && files().length > 0) {
-        <div class="row" style="gap: .5rem">
-          <label for="log-file-select" class="muted" style="margin: 0; font-size: .8rem; white-space: nowrap">Log File:</label>
-          <select id="log-file-select"
-                  [ngModel]="selectedFile()"
-                  (ngModelChange)="onFileChange($event)"
-                  style="width: auto; min-width: 210px">
-            @for (f of files(); track f.name) {
-              <option [value]="f.name">
-                {{ f.name }} ({{ (f.sizeBytes / 1024) | number: '1.0-0' }} KB)
-              </option>
+      @if (activeTab() === 'server') {
+        <div class="row" style="gap: .55rem; flex-wrap: wrap">
+          @if (categories().length > 0) {
+            <select id="log-category-select"
+                    aria-label="Filter by category"
+                    [ngModel]="categoryFilter()"
+                    (ngModelChange)="onCategoryChange($event)"
+                    style="width: auto; max-width: 220px">
+              <option value="ALL">All categories ({{ categories().length }})</option>
+              @for (c of categories(); track c.name) {
+                <option [value]="c.name">{{ c.name }} ({{ c.count }})</option>
+              }
+            </select>
+          }
+
+          <label for="log-lines-select" class="muted" style="margin: 0; font-size: .8rem; white-space: nowrap">Tail:</label>
+          <select id="log-lines-select"
+                  aria-label="Line limit"
+                  [ngModel]="maxLines()"
+                  (ngModelChange)="onMaxLinesChange($event)"
+                  style="width: auto; min-width: 96px">
+            @for (lim of lineLimits; track lim) {
+              <option [value]="lim">{{ lim }} lines</option>
             }
           </select>
+
+          @if (files().length > 0) {
+            <label for="log-file-select" class="muted" style="margin: 0; font-size: .8rem; white-space: nowrap">File:</label>
+            <select id="log-file-select"
+                    [ngModel]="selectedFile()"
+                    (ngModelChange)="onFileChange($event)"
+                    style="width: auto; min-width: 190px">
+              @for (f of files(); track f.name) {
+                <option [value]="f.name">
+                  {{ f.name }} ({{ (f.sizeBytes / 1024) | number: '1.0-0' }} KB)
+                </option>
+              }
+            </select>
+          }
         </div>
       }
     </div>
@@ -134,17 +202,25 @@
         </span>
         <span class="mono muted">
           @if (activeTab() === 'server') {
-            {{ selectedFile() || 'server-rolling.log' }} &middot; {{ serverEntries().length }} lines
+            {{ selectedFile() || 'server-rolling.log' }} &middot; {{ filteredServerEntries().length }} of {{ serverEntries().length }} lines (limit {{ maxLines() }})
           } @else {
-            client-session.log &middot; {{ filteredClientLogs().length }} events
+            client-session.log &middot; {{ filteredClientLogs().length }} of {{ status.logEntries().length }} events
           }
         </span>
       </div>
-      @if (loadingServer() && activeTab() === 'server') {
-        <span class="row muted" style="gap: 0.4rem; font-size: 0.76rem">
-          <span class="spinner" style="width: 0.85rem; height: 0.85rem"></span> Streaming&hellip;
-        </span>
-      }
+      <div class="row" style="gap: 0.5rem">
+        @if (activeTab() === 'server' && hasServerFilters()) {
+          <button type="button" class="secondary small" (click)="resetServerFilters()">Reset filters</button>
+        }
+        @if (activeTab() === 'client' && hasClientFilters()) {
+          <button type="button" class="secondary small" (click)="resetClientFilters()">Reset filters</button>
+        }
+        @if (loadingServer() && activeTab() === 'server') {
+          <span class="row muted" style="gap: 0.4rem; font-size: 0.76rem">
+            <span class="spinner" style="width: 0.85rem; height: 0.85rem"></span> Streaming&hellip;
+          </span>
+        }
+      </div>
     </div>
 
     @if (activeTab() === 'server') {
@@ -154,9 +230,15 @@
         <div style="padding: 1rem">
           <app-loading-state mode="table" [count]="5" [compact]="true" title="Loading server rolling logs…" />
         </div>
-      } @else if (serverEntries().length === 0) {
-        <div class="empty" style="margin: 1rem">
-          No server log entries matched the active filters.
+      } @else if (filteredServerEntries().length === 0) {
+        <div style="padding: 1rem">
+          <app-empty-state
+            icon="📋"
+            title="No matching server log lines"
+            description="No server log entries matched your active level, category, search, or bookmark filters."
+            [filtered]="hasServerFilters()"
+            [compact]="true"
+            (resetFilters)="resetServerFilters()" />
         </div>
       } @else {
         <div class="studio-table-wrap" style="max-height: 68vh; overflow-y: auto; border: none; border-radius: 0">
@@ -167,10 +249,12 @@
                 <th style="width: 85px">Level</th>
                 <th style="width: 210px">Category</th>
                 <th>Message / Stack Trace</th>
+                <th style="width: 112px; text-align: right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              @for (entry of serverEntries(); track $index) {
+              @for (entry of pagedServerEntries(); track $index) {
+                @let lineKey = serverLineKey(entry);
                 <tr [class.is-error]="entry.level === 'ERROR'" [class.is-warn]="entry.level === 'WARN'">
                   <td class="mono muted" style="white-space: nowrap; font-size: .78rem">{{ entry.timestamp }}</td>
                   <td>
@@ -180,35 +264,90 @@
                   </td>
                   <td class="mono muted" style="font-size: .78rem; word-break: break-all">{{ entry.category }}</td>
                   <td class="mono" style="white-space: pre-wrap; font-size: .81rem; line-height: 1.45">{{ entry.message }}</td>
+                  <td style="text-align: right">
+                    <div class="logs-row-actions">
+                      <button type="button" class="logs-copy-btn" [class.copied]="copiedKey() === lineKey"
+                              [title]="copiedKey() === lineKey ? 'Copied!' : 'Copy log line'"
+                              (click)="copyServerLine(entry)">
+                        {{ copiedKey() === lineKey ? '✓' : 'Copy' }}
+                      </button>
+                      <app-mark-button scope="app-logs" [itemId]="lineKey" ariaLabel="Bookmark log line" />
+                    </div>
+                  </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
+        <div class="logs-pager-wrap">
+          <app-pagination
+            [page]="serverPage()"
+            [pageSize]="serverPageSize()"
+            [total]="filteredServerEntries().length"
+            [pageSizeOptions]="[25, 50, 100, 200]"
+            itemLabel="log lines"
+            (pageChange)="serverPage.set($event)"
+            (pageSizeChange)="serverPageSize.set($event); serverPage.set(1)" />
+        </div>
       }
     } @else {
       @if (filteredClientLogs().length === 0) {
-        <div class="empty" style="margin: 1rem">
-          No client session events recorded yet. Actions you perform in the studio will appear here.
+        <div style="padding: 1rem">
+          <app-empty-state
+            icon="🧾"
+            [title]="status.logEntries().length === 0 ? 'No client session events yet' : 'No matching client events'"
+            [description]="status.logEntries().length === 0 ? 'Actions and notifications during your studio session will appear here.' : 'Try clearing your severity, search, or bookmark filters.'"
+            [filtered]="hasClientFilters()"
+            [compact]="true"
+            (resetFilters)="resetClientFilters()" />
         </div>
       } @else {
         <div class="studio-table-wrap" style="max-height: 68vh; overflow-y: auto; border: none; border-radius: 0">
           <table class="logs-console-table">
             <thead>
               <tr>
-                <th style="width: 140px">Time</th>
+                <th style="width: 125px">Time</th>
+                <th style="width: 85px">Level</th>
                 <th>Event Message</th>
+                <th style="width: 112px; text-align: right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              @for (entry of filteredClientLogs(); track entry.id) {
-                <tr>
+              @for (entry of pagedClientLogs(); track entry.id) {
+                @let sev = clientSeverity(entry);
+                @let lineKey = clientLineKey(entry);
+                <tr [class.is-error]="sev === 'ERROR'" [class.is-warn]="sev === 'WARN'">
                   <td class="mono muted" style="white-space: nowrap">{{ entry.timestamp | date: 'mediumTime' }}</td>
+                  <td>
+                    <span [class]="sev === 'ERROR' ? 'pill err' : sev === 'WARN' ? 'pill warn' : 'pill ok'">
+                      {{ sev }}
+                    </span>
+                  </td>
                   <td>{{ entry.message }}</td>
+                  <td style="text-align: right">
+                    <div class="logs-row-actions">
+                      <button type="button" class="logs-copy-btn" [class.copied]="copiedKey() === lineKey"
+                              [title]="copiedKey() === lineKey ? 'Copied!' : 'Copy event line'"
+                              (click)="copyClientLine(entry)">
+                        {{ copiedKey() === lineKey ? '✓' : 'Copy' }}
+                      </button>
+                      <app-mark-button scope="app-logs" [itemId]="lineKey" ariaLabel="Bookmark event line" />
+                    </div>
+                  </td>
                 </tr>
               }
             </tbody>
           </table>
+        </div>
+        <div class="logs-pager-wrap">
+          <app-pagination
+            [page]="clientPage()"
+            [pageSize]="clientPageSize()"
+            [total]="filteredClientLogs().length"
+            [pageSizeOptions]="[25, 50, 100, 200]"
+            itemLabel="events"
+            (pageChange)="clientPage.set($event)"
+            (pageSizeChange)="clientPageSize.set($event); clientPage.set(1)" />
         </div>
       }
     }

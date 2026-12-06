@@ -64,7 +64,8 @@ public sealed class AdminController(
     IAssetRepository assets,
     AppObjectStore store,
     AnimStudio.Application.Abstractions.Storage.IStorageUsageService storageUsage,
-    TimeProvider clock) : ControllerBase
+    TimeProvider clock,
+    IGoogleModelCatalog? googleCatalog = null) : ControllerBase
 {
     // --- storage -------------------------------------------------------------------------
 
@@ -115,6 +116,9 @@ public sealed class AdminController(
         var options = aiOptions.CurrentValue;
         var vendorPool = await apiKeys.ListVendorsAsync(ct);
         var keys = await credentials.DescribeAllAsync(ct);
+        var googleSnapshot = googleCatalog is not null
+            ? await googleCatalog.GetSnapshotAsync(allowNetwork: true, ct)
+            : null;
 
         var rows = new List<AdminProviderResponse>();
 
@@ -160,6 +164,46 @@ public sealed class AdminController(
                 is AiProviderFamily.PiperSpeech or AiProviderFamily.WhisperCppTranscription
                     or AiProviderFamily.LocalCliText;
 
+            var isGoogleProvider = IGoogleModelCatalog.TryMapCapability(provider.Id.Value, out var googleCapability);
+            var supportsDynamic = googleCatalog is not null && isGoogleProvider;
+            IReadOnlyList<AdminModelChoiceResponse> modelChoices;
+            string? modelCatalogSource = null;
+            DateTime? modelCatalogUpdatedAtUtc = null;
+            string? resolvedAutoModel = null;
+            var configuredModelDeprecated = false;
+            var configuredModelMissingFromLive = false;
+
+            if (supportsDynamic)
+            {
+                var merged = await googleCatalog!.GetModelChoicesAsync(provider.Id.Value, allowNetwork: false, ct);
+                modelChoices =
+                [
+                    .. merged.Select(m => new AdminModelChoiceResponse(
+                        m.Id, m.Label, m.Detail, m.Tier, m.Recommended, m.Source, m.Deprecated, m.Available))
+                ];
+                modelCatalogSource = googleSnapshot?.Source ?? "catalog";
+                modelCatalogUpdatedAtUtc = googleSnapshot?.UpdatedAtUtc;
+                resolvedAutoModel = await googleCatalog.ResolveModelAsync(googleCapability, null, ct: ct);
+
+                var configuredModel = configured?.Model?.Trim();
+                if (!IGoogleModelCatalog.IsAutoModel(configuredModel))
+                {
+                    configuredModelDeprecated = googleCatalog.IsDeprecatedModel(configuredModel, googleCapability);
+                    configuredModelMissingFromLive =
+                        string.Equals(googleSnapshot?.Source, "live", StringComparison.OrdinalIgnoreCase)
+                        && !googleSnapshot!.Models.Any(m =>
+                            string.Equals(m.Id, configuredModel, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+            else
+            {
+                modelChoices =
+                [
+                    .. (descriptor?.Models ?? []).Select(m => new AdminModelChoiceResponse(
+                        m.Id, m.Label, m.Detail, m.Tier, m.Recommended, m.Source, m.Deprecated, m.Available))
+                ];
+            }
+
             rows.Add(new AdminProviderResponse(
                 provider.Id.Value,
                 descriptor?.DisplayName ?? provider.Id.Value,
@@ -190,10 +234,15 @@ public sealed class AdminController(
                     || !string.IsNullOrWhiteSpace(configured?.ModelsPath),
                 descriptor?.DefaultBaseUrl,
                 descriptor?.DefaultModel,
-                [.. (descriptor?.Models ?? []).Select(m =>
-                    new AdminModelChoiceResponse(m.Id, m.Label, m.Detail, m.Tier, m.Recommended))],
+                modelChoices,
                 poolKeyCount,
-                poolReadyCount));
+                poolReadyCount,
+                supportsDynamic,
+                modelCatalogSource,
+                modelCatalogUpdatedAtUtc,
+                resolvedAutoModel,
+                configuredModelDeprecated,
+                configuredModelMissingFromLive));
         }
 
         var chains = Enum.GetValues<AiCapability>()
@@ -277,6 +326,8 @@ public sealed class AdminController(
             return encryptionError;
 
         var status = await credentials.SetAsync(id, request.Key, currentUser.UserId, ct);
+        if (IGoogleModelCatalog.IsGoogleProvider(id.Value))
+            googleCatalog?.Invalidate();
 
         // The fingerprint, never the key. It identifies which key was installed without
         // disclosing any of it, which is exactly what an audit trail needs.
@@ -298,9 +349,46 @@ public sealed class AdminController(
 
         if (removed)
         {
+            if (IGoogleModelCatalog.IsGoogleProvider(id.Value))
+                googleCatalog?.Invalidate();
+
             await audit.RecordAsync(
                 AdminAuditService.KeyRemoved, id.Value,
                 $"fingerprint {before.Fingerprint}", "no key", RemoteAddress(), ct);
+        }
+
+        return await Providers(ct);
+    }
+
+    /// <summary>Refreshes live models from Google AI Studio for a specific Google provider.</summary>
+    [HttpPost("providers/{providerId}/models/refresh")]
+    public async Task<ActionResult<ApiResponse<AdminProvidersResponse>>> RefreshProviderModels(
+        string providerId, CancellationToken ct)
+    {
+        var id = Parse(providerId);
+
+        if (googleCatalog is not null && IGoogleModelCatalog.IsGoogleProvider(id.Value))
+        {
+            var snap = await googleCatalog.RefreshAsync(bypassThrottle: true, ct);
+            await audit.RecordAsync(
+                AdminAuditService.ModelsRefreshed, id.Value, null,
+                $"{snap.Source}: {snap.Models.Count} models", RemoteAddress(), ct);
+        }
+
+        return await Providers(ct);
+    }
+
+    /// <summary>Refreshes live models across all dynamic AI catalogs (Google AI Studio).</summary>
+    [HttpPost("models/refresh")]
+    public async Task<ActionResult<ApiResponse<AdminProvidersResponse>>> RefreshAllModels(
+        CancellationToken ct)
+    {
+        if (googleCatalog is not null)
+        {
+            var snap = await googleCatalog.RefreshAsync(bypassThrottle: true, ct);
+            await audit.RecordAsync(
+                AdminAuditService.ModelsRefreshed, "google", null,
+                $"{snap.Source}: {snap.Models.Count} models", RemoteAddress(), ct);
         }
 
         return await Providers(ct);

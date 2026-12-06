@@ -225,11 +225,12 @@
           </svg>
         </span>
         <input type="search" class="search-field"
-               placeholder="Search projects by title or description..."
-               [(ngModel)]="searchTerm"
-               (ngModelChange)="currentPage.set(1)" />
+               placeholder="Search projects or child sub-projects..."
+               aria-label="Search projects and sub-projects"
+               [ngModel]="searchTerm"
+               (ngModelChange)="onSearchChange($event)" />
         @if (searchTerm) {
-          <button type="button" class="search-clear-btn" (click)="searchTerm = ''">✕</button>
+          <button type="button" class="search-clear-btn" aria-label="Clear search" title="Clear search" (click)="clearSearch()">✕</button>
         }
       </div>
 
@@ -237,36 +238,49 @@
       <div class="status-pills-segment">
         <button type="button" class="status-pill-btn"
                 [class.active]="statusFilter === 'All'"
-                (click)="statusFilter = 'All'; currentPage.set(1)">
+                (click)="setStatusFilter('All')">
           All <span class="pill-count">({{ totalCount }})</span>
         </button>
         <button type="button" class="status-pill-btn"
                 [class.active]="statusFilter === 'Rendered'"
-                (click)="statusFilter = 'Rendered'; currentPage.set(1)">
+                (click)="setStatusFilter('Rendered')">
           Rendered <span class="pill-count">({{ totalRendered }})</span>
         </button>
         <button type="button" class="status-pill-btn"
                 [class.active]="statusFilter === 'Drafts'"
-                (click)="statusFilter = 'Drafts'; currentPage.set(1)">
+                (click)="setStatusFilter('Drafts')">
           Drafts <span class="pill-count">({{ totalDrafts }})</span>
         </button>
       </div>
 
+      <!-- Pinned / Marked Only Toggle -->
+      <button type="button" class="btn-marked-filter"
+              [class.active]="pinnedOrMarkedOnly()"
+              [attr.aria-pressed]="pinnedOrMarkedOnly()"
+              title="Show only pinned, bookmarked, or status-marked projects"
+              (click)="togglePinnedOrMarkedOnly()">
+        <span aria-hidden="true">{{ pinnedOrMarkedOnly() ? '★' : '☆' }}</span>
+        <span>Pinned / Marked</span>
+        @if (pinnedOrMarkedCount > 0) {
+          <span class="marked-pill-count">{{ pinnedOrMarkedCount }}</span>
+        }
+      </button>
+
       <!-- Format Filter Dropdown -->
-      <select class="toolbar-select" [(ngModel)]="aspectFilter" (change)="currentPage.set(1)">
+      <select class="toolbar-select" [ngModel]="aspectFilter" (ngModelChange)="setAspectFilter($event)" aria-label="Filter by format">
         <option value="All">All Formats</option>
         <option value="9:16 Shorts">9:16 Shorts</option>
         <option value="16:9 Video">16:9 Video</option>
       </select>
 
-      <select class="toolbar-select" [(ngModel)]="contentFilter" (change)="currentPage.set(1)" aria-label="Filter by what the project makes">
+      <select class="toolbar-select" [ngModel]="contentFilter" (ngModelChange)="setContentFilter($event)" aria-label="Filter by what the project makes">
         <option value="All">Video &amp; Music</option>
         <option value="video">Videos</option>
         <option value="music">♪ Music</option>
       </select>
 
       @if (channels().length > 1) {
-        <select class="toolbar-select" [(ngModel)]="channelFilter" (change)="currentPage.set(1)" aria-label="Filter by channel">
+        <select class="toolbar-select" [ngModel]="channelFilter" (ngModelChange)="setChannelFilter($event)" aria-label="Filter by channel">
           <option value="All">All Channels</option>
           @for (c of channels(); track c.id) {
             <option [value]="c.id">{{ c.name }}</option>
@@ -279,7 +293,7 @@
       <!-- Sort Dropdown -->
       <div class="sort-wrap">
         <span class="sort-label">Sort by:</span>
-        <select class="toolbar-select" [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)">
+        <select class="toolbar-select" [ngModel]="sortBy()" (ngModelChange)="setSortBy($event)" aria-label="Sort projects">
           <option value="updated">Recently Updated</option>
           <option value="name">Project Name (A–Z)</option>
           <option value="newest">Newest Created</option>
@@ -318,6 +332,54 @@
         </button>
       </div>
     </div>
+
+    <!-- Active Filter Chips Strip -->
+    @if (hasActiveFilters) {
+      <div class="active-filters-strip" aria-label="Active filters">
+        <span class="active-filters-count">
+          Showing {{ filteredAndSortedProjects.length }} of {{ totalCount }} productions
+        </span>
+        <div class="active-filter-chips">
+          @if (searchTerm.trim()) {
+            <span class="active-filter-chip">
+              <span>Search: &ldquo;{{ searchTerm.trim() }}&rdquo;</span>
+              <button type="button" class="chip-x" aria-label="Remove search filter" (click)="clearSearch()">✕</button>
+            </span>
+          }
+          @if (statusFilter !== 'All') {
+            <span class="active-filter-chip">
+              <span>Status: {{ statusFilter }}</span>
+              <button type="button" class="chip-x" aria-label="Remove status filter" (click)="setStatusFilter('All')">✕</button>
+            </span>
+          }
+          @if (pinnedOrMarkedOnly()) {
+            <span class="active-filter-chip is-warn">
+              <span>★ Pinned / Marked</span>
+              <button type="button" class="chip-x" aria-label="Show unmarked projects too" (click)="togglePinnedOrMarkedOnly()">✕</button>
+            </span>
+          }
+          @if (aspectFilter !== 'All') {
+            <span class="active-filter-chip">
+              <span>Format: {{ aspectFilter }}</span>
+              <button type="button" class="chip-x" aria-label="Remove format filter" (click)="setAspectFilter('All')">✕</button>
+            </span>
+          }
+          @if (contentFilter !== 'All') {
+            <span class="active-filter-chip">
+              <span>Type: {{ contentFilter === 'music' ? '♪ Music' : 'Videos' }}</span>
+              <button type="button" class="chip-x" aria-label="Remove content type filter" (click)="setContentFilter('All')">✕</button>
+            </span>
+          }
+          @if (channelFilter !== 'All') {
+            <span class="active-filter-chip">
+              <span>Channel: {{ channelFilterLabel(channelFilter) }}</span>
+              <button type="button" class="chip-x" aria-label="Remove channel filter" (click)="setChannelFilter('All')">✕</button>
+            </span>
+          }
+        </div>
+        <button type="button" class="btn-clear-all-filters" (click)="clearFilters()">Clear all</button>
+      </div>
+    }
   </section>
 
   <!-- Bulk Selection Action Banner -->
@@ -345,31 +407,15 @@
   @if (loadingProjects() && projects().length === 0) {
     <app-loading-state mode="cards" [count]="6" title="Loading your studio projects…" subtitle="Warming up workspace &amp; thumbnails…" />
   } @else if (filteredAndSortedProjects.length === 0) {
-    <div class="empty-projects-card">
-      <div class="studio-icon-badge" style="width: 3.25rem; height: 3.25rem; border-radius: 14px; margin: 0 auto 0.5rem;">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/>
-          <line x1="7" y1="2" x2="7" y2="22"/>
-          <line x1="17" y1="2" x2="17" y2="22"/>
-          <line x1="2" y1="12" x2="22" y2="12"/>
-        </svg>
-      </div>
-      <h3 class="empty-title">
-        {{ hasActiveFilters ? 'No projects match these filters' : 'Your next production starts here' }}
-      </h3>
-      <p class="empty-desc">
-        @if (hasActiveFilters) {
-          Try adjusting your search or filters to see more projects.
-        } @else {
-          Choose a creation path above or start a new project to bring your next idea to life.
-        }
-      </p>
-      @if (hasActiveFilters) {
-        <button type="button" class="btn-empty-reset" (click)="clearFilters()">
-          Reset All Filters
-        </button>
-      }
-    </div>
+    <app-empty-state
+      [icon]="hasActiveFilters ? '🔍' : '🎬'"
+      [title]="hasActiveFilters ? 'No projects match these filters' : 'Your next production starts here'"
+      [description]="hasActiveFilters ? 'Try adjusting your search, status, or marked filter to see more productions.' : 'Choose a creation path above or start a new project to bring your next idea to life.'"
+      [filtered]="hasActiveFilters"
+      resetLabel="Clear all filters"
+      [actionLabel]="hasActiveFilters ? '' : 'New Project'"
+      (resetFilters)="clearFilters()"
+      (action)="start('clips')" />
   } @else {
     <!-- VIEW 1: Modern Visual Grid View -->
     @if (viewMode() === 'grid') {
@@ -377,7 +423,7 @@
         @for (project of paginatedProjects; track project.id) {
           <div class="project-card" draggable="true" [class.is-selected]="selectedProjectIds.has(project.id)" [class.is-dragging]="dragProjectIds().includes(project.id)" [class.is-drop-target]="dropTargetId() === project.id" [class.menu-open]="activeMenuProjectId() === project.id" (click)="openInClips(project.id)"
                (dragstart)="onProjectDragStart(project, $event)" (dragend)="onProjectDragEnd()" (dragover)="onProjectDragOver(project, $event)" (dragleave)="onProjectDragLeave(project)" (drop)="onProjectDrop(project, $event)">
-            <!-- Top Card Overlay Buttons: Checkbox & Pin -->
+            <!-- Top Card Overlay Buttons: Checkbox, Mark & Pin -->
             <div class="card-overlay-top" (click)="$event.stopPropagation()">
               <input type="checkbox" class="project-checkbox"
                      [checked]="selectedProjectIds.has(project.id)"
@@ -385,17 +431,24 @@
                      [attr.aria-label]="'Select ' + project.name"
                      title="Select project" />
 
-              <button type="button" class="btn-pin-star"
-                      [class.pinned]="isPinned(project.id)"
-                      [attr.aria-pressed]="isPinned(project.id)"
-                      (click)="togglePin(project, $event)"
-                      [attr.aria-label]="isPinned(project.id) ? 'Unpin project' : 'Pin project to top'"
-                      [attr.title]="isPinned(project.id) ? 'Unpin project' : 'Pin project to top'">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="m16 3 5 5-4 1-4 4v4l-2 2-3-7-4-3 2-2h4l4-4 2 0Z"/>
-                  <path d="m2 22 7-7"/>
-                </svg>
-              </button>
+              <div class="card-overlay-right">
+                <app-mark-button
+                  scope="projects"
+                  [itemId]="project.id"
+                  [showStatus]="true"
+                  size="sm" />
+                <button type="button" class="btn-pin-star"
+                        [class.pinned]="isPinned(project.id)"
+                        [attr.aria-pressed]="isPinned(project.id)"
+                        (click)="togglePin(project, $event)"
+                        [attr.aria-label]="isPinned(project.id) ? 'Unpin project' : 'Pin project to top'"
+                        [attr.title]="isPinned(project.id) ? 'Unpin project' : 'Pin project to top'">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m16 3 5 5-4 1-4 4v4l-2 2-3-7-4-3 2-2h4l4-4 2 0Z"/>
+                    <path d="m2 22 7-7"/>
+                  </svg>
+                </button>
+              </div>
             </div>
 
             <!-- Thumbnail Visual Area -->
@@ -545,30 +598,40 @@
               }
 
               <!-- Sub-projects bar in card -->
-              <div class="card-subprojects-bar" style="margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--ov-3); display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem;" (click)="$event.stopPropagation()">
-                @if (subProjectsCount(project) > 0) {
-                  <button type="button" class="btn-subprojects-toggle" (click)="toggleExpandSubProjects(project.id, $event)" style="background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.3); color: var(--text-dim); padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; cursor: pointer; display: flex; align-items: center; gap: 4px;">
-                    <span>{{ subProjectsCount(project) }} Sub-project{{ subProjectsCount(project) > 1 ? 's' : '' }}</span>
-                    <span>{{ isExpanded(project.id) ? '▴' : '▾' }}</span>
-                  </button>
-                } @else {
-                  <span style="color: var(--muted); font-size: 0.75rem;">No sub-projects</span>
-                }
+              <div class="card-subprojects-bar" style="margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--ov-3); display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 0.8rem;" (click)="$event.stopPropagation()">
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  @if (subProjectsCount(project) > 0) {
+                    <button type="button" class="btn-subprojects-toggle" (click)="toggleExpandSubProjects(project.id, $event)" style="background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.3); color: var(--text-dim); padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; cursor: pointer; display: flex; align-items: center; gap: 4px;">
+                      <span>{{ subProjectsCount(project) }} Sub-project{{ subProjectsCount(project) > 1 ? 's' : '' }}</span>
+                      <span>{{ shouldShowSubProjects(project.id) ? '▴' : '▾' }}</span>
+                    </button>
+                    @if (hasMatchedSubProjects(project.id)) {
+                      <span class="matched-child-badge">
+                        Matched child project{{ getMatchingSubProjects(project.id).length > 1 ? 's (' + getMatchingSubProjects(project.id).length + ')' : '' }}
+                      </span>
+                    }
+                  } @else {
+                    <span style="color: var(--muted); font-size: 0.75rem;">No sub-projects</span>
+                  }
+                </div>
                 <button type="button" class="btn-add-subproject" (click)="openCreateSubProject(project, $event)" title="Create a sub-project in this production" style="background: transparent; border: 1px dashed var(--ov-5); color: var(--text-dim); padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; cursor: pointer;">
                   + Sub-project
                 </button>
               </div>
 
-              <!-- Expanded Sub-projects List -->
-              @if (isExpanded(project.id)) {
+              <!-- Expanded or Search-Matched Sub-projects List -->
+              @if (shouldShowSubProjects(project.id)) {
                 <div class="card-subprojects-list" style="margin-top: 0.5rem; background: var(--sunk-2); border: 1px solid var(--ov-2); border-radius: 6px; padding: 0.4rem; display: flex; flex-direction: column; gap: 4px;" (click)="$event.stopPropagation()">
-                  @for (sub of getSubProjects(project.id); track sub.id) {
-                    <div class="subproject-item" style="display: flex; align-items: center; justify-content: space-between; padding: 4px 6px; border-radius: 4px; background: var(--ov-1); cursor: pointer;" (click)="openInClips(sub.id)">
-                      <div style="display: flex; align-items: center; gap: 6px; overflow: hidden;">
+                  @for (sub of getVisibleSubProjects(project.id); track sub.id) {
+                    <div class="subproject-item" [class.is-search-match]="isSubProjectMatched(sub)" (click)="openInClips(sub.id)">
+                      <div class="subproject-item-main">
                         <span style="color: var(--brand); font-size: 0.75rem;">↳</span>
-                        <span style="font-size: 0.8rem; font-weight: 500; color: var(--text); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">{{ sub.name }}</span>
+                        <span class="subproject-item-name" [title]="sub.name">{{ sub.name }}</span>
+                        @if (isSubProjectMatched(sub)) {
+                          <span class="matched-child-badge compact">Matched child project</span>
+                        }
                         @if (sub.useSharedAssets !== false) {
-                          <span style="font-size: 0.65rem; color: var(--c-green); background: rgba(52,211,153,0.1); padding: 1px 4px; border-radius: 3px;" title="Shares parent asset pool">shared assets</span>
+                          <span style="font-size: 0.65rem; color: var(--c-green); background: rgba(52,211,153,0.1); padding: 1px 4px; border-radius: 3px; flex-shrink: 0;" title="Shares parent asset pool">shared assets</span>
                         }
                       </div>
                       @if (confirming() === sub.id) {
@@ -577,7 +640,8 @@
                           <button type="button" class="btn-cancel-delete" (click)="cancelDelete($event)">Cancel</button>
                         </div>
                       } @else {
-                        <div class="subproject-actions">
+                        <div class="subproject-actions" (click)="$event.stopPropagation()">
+                          <app-mark-button scope="projects" [itemId]="sub.id" size="sm" />
                           <button type="button" class="action-btn btn-sm" (click)="openInClips(sub.id, $event)" title="Open Video Editor" style="font-size: 0.7rem; padding: 1px 4px;">Clips</button>
                           <button type="button" class="btn-subproject-delete" (click)="confirmDelete(sub.id, $event)" title="Delete sub-project" aria-label="Delete sub-project">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -644,7 +708,7 @@
                   <div class="table-project-cell">
                     @if (subProjectsCount(project) > 0) {
                       <button type="button" class="btn-table-expand" (click)="toggleExpandSubProjects(project.id, $event)" title="Toggle sub-projects" style="background:none; border:none; color:var(--text-dim); cursor:pointer; padding:2px 4px; font-size:12px; margin-right: 2px;">
-                        {{ isExpanded(project.id) ? '▼' : '▶' }}
+                        {{ shouldShowSubProjects(project.id) ? '▼' : '▶' }}
                       </button>
                     }
                     <div class="table-mini-thumb"
@@ -710,6 +774,18 @@
                     </div>
                   } @else {
                     <div class="table-actions-group" (click)="$event.stopPropagation()">
+                      <app-mark-button scope="projects" [itemId]="project.id" [showStatus]="true" size="sm" />
+                      <button type="button" class="btn-pin-star table-pin"
+                              [class.pinned]="isPinned(project.id)"
+                              [attr.aria-pressed]="isPinned(project.id)"
+                              (click)="togglePin(project, $event)"
+                              [attr.aria-label]="isPinned(project.id) ? 'Unpin project' : 'Pin project to top'"
+                              [attr.title]="isPinned(project.id) ? 'Unpin project' : 'Pin project to top'">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="m16 3 5 5-4 1-4 4v4l-2 2-3-7-4-3 2-2h4l4-4 2 0Z"/>
+                          <path d="m2 22 7-7"/>
+                        </svg>
+                      </button>
                       <button type="button" class="btn-table-edit" (click)="openInClips(project.id, $event)">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                         Edit
@@ -769,18 +845,21 @@
                 </td>
               </tr>
 
-              @if (isExpanded(project.id)) {
-                @for (sub of getSubProjects(project.id); track sub.id) {
-                  <tr class="table-row subproject-row" style="background: rgba(99,102,241,0.04);">
+              @if (shouldShowSubProjects(project.id)) {
+                @for (sub of getVisibleSubProjects(project.id); track sub.id) {
+                  <tr class="table-row subproject-row" [class.is-search-match]="isSubProjectMatched(sub)" style="background: rgba(99,102,241,0.04);">
                     <td></td>
                     <td style="padding-left: 2rem;">
                       <div class="table-project-cell">
                         <span style="color: var(--brand); font-weight: bold; margin-right: 6px;">↳</span>
                         <div class="table-title-wrap">
-                          <div style="display: flex; align-items: center; gap: 6px;">
+                          <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                             <a class="table-title-link" [routerLink]="['/projects', sub.id, 'clips']" style="font-size: 0.88rem;">
                               {{ sub.name }}
                             </a>
+                            @if (isSubProjectMatched(sub)) {
+                              <span class="matched-child-badge compact">Matched child project</span>
+                            }
                             @if (sub.useSharedAssets !== false) {
                               <span style="font-size: 0.65rem; color: var(--c-green); background: rgba(52,211,153,0.1); padding: 1px 4px; border-radius: 3px;" title="Shares parent asset pool">shared assets</span>
                             }
@@ -812,6 +891,7 @@
                         </div>
                       } @else {
                         <div class="table-actions-group" (click)="$event.stopPropagation()">
+                          <app-mark-button scope="projects" [itemId]="sub.id" size="sm" />
                           <button type="button" class="btn-table-edit" (click)="openInClips(sub.id, $event)">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                             Edit
@@ -831,36 +911,61 @@
       </div>
     }
 
-    <!-- Pagination Controls -->
-    @if (totalPages > 1) {
-      <div class="pagination-bar">
-        <div class="pagination-info">
-          Showing {{ (currentPage() - 1) * pageSize() + 1 }} &ndash;
-          {{ currentPage() * pageSize() > filteredAndSortedProjects.length ? filteredAndSortedProjects.length : currentPage() * pageSize() }}
-          of {{ filteredAndSortedProjects.length }} productions
-        </div>
-
-        <div class="pagination-buttons">
-          <button type="button" class="page-btn" [disabled]="currentPage() === 1" (click)="prevPage()">
-            ‹ Previous
-          </button>
-
-          @for (page of visiblePages; track page) {
-            <button type="button" class="page-btn num"
-                    [class.active]="currentPage() === page"
-                    (click)="setPage(page)">
-              {{ page }}
-            </button>
-          }
-
-          <button type="button" class="page-btn" [disabled]="currentPage() === totalPages" (click)="nextPage()">
-            Next ›
-          </button>
-        </div>
-      </div>
-    }
+    <!-- Shared Pagination Bar -->
+    <app-pagination
+      [page]="currentPage()"
+      [pageSize]="pageSize()"
+      [total]="filteredAndSortedProjects.length"
+      [pageSizeOptions]="[12, 24, 48]"
+      itemLabel="productions"
+      (pageChange)="setPage($event)"
+      (pageSizeChange)="setPageSize($event)" />
   }
 </div>
+
+@if (renamingProject(); as rp) {
+  <app-dialog
+    title="Rename Project"
+    [subtitle]="'Current name: ' + rp.name"
+    size="sm"
+    [busy]="renameBusy()"
+    (dismissed)="cancelRenameProject()">
+    <div class="pl-dlg-stack">
+      <div>
+        <label for="renameProjectInput">New Project Name</label>
+        <input
+          id="renameProjectInput"
+          type="text"
+          data-autofocus
+          [(ngModel)]="renameDraft"
+          placeholder="Enter project name..."
+          (keyup.enter)="submitRenameProject()" />
+      </div>
+    </div>
+    <div dialogActions class="pl-dlg-foot-right">
+      <button type="button" class="ui-btn ui-btn-sm" [disabled]="renameBusy()" (click)="cancelRenameProject()">Cancel</button>
+      <button
+        type="button"
+        class="ui-btn ui-btn-primary ui-btn-sm"
+        [disabled]="renameBusy() || !renameDraft.trim()"
+        (click)="submitRenameProject()">
+        {{ renameBusy() ? 'Saving…' : 'Save Name' }}
+      </button>
+    </div>
+  </app-dialog>
+}
+
+@if (confirmingBulkDelete()) {
+  <app-confirm-dialog
+    title="Delete selected projects?"
+    [message]="'Permanently delete ' + selectedProjectIds.size + ' selected project' + (selectedProjectIds.size === 1 ? '' : 's') + '? This cannot be undone.'"
+    confirmLabel="Delete Projects"
+    cancelLabel="Cancel"
+    tone="danger"
+    [busy]="bulkDeleteBusy()"
+    (confirmed)="confirmBulkDelete()"
+    (cancelled)="cancelBulkDelete()" />
+}
 
 @if (thumbPickerProject(); as tp) {
   <app-asset-thumbnail-picker [projectId]="tp.id" (picked)="setThumbnailFromAsset($event)" (closed)="thumbPickerProject.set(null)" />

@@ -20,6 +20,7 @@ import {
 import { ApiService } from '../../core/services/api.service';
 import { StatusService } from '../../core/services/status.service';
 import { StoryAgentService } from '../../core/services/story-agent.service';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
 import { copyText, timeAgo } from './story-agent.utils';
 
 /** Must match the server's limits. */
@@ -77,7 +78,7 @@ const LISTEN_SPEEDS = [1, 1.25, 1.5, 1.75, 2] as const;
 
 @Component({
   selector: 'app-story-review',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, UiConfirmDialogComponent],
   templateUrl: './story-review.component.html',
   styleUrls: ['./story-review.component.css'],
 })
@@ -96,6 +97,7 @@ export class StoryReviewComponent {
 
   readonly busy = signal<Busy>(null);
   readonly error = signal<string | null>(null);
+  readonly confirmNoMusicOpen = signal(false);
   readonly ago = timeAgo;
 
   readonly deliverySuggestions = DELIVERY_SUGGESTIONS;
@@ -384,9 +386,13 @@ export class StoryReviewComponent {
       'Searching for a track…');
   }
 
-  async noMusic(): Promise<void> {
+  noMusic(): void {
+    this.confirmNoMusicOpen.set(true);
+  }
+
+  async confirmNoMusic(): Promise<void> {
     const run = this.run();
-    if (!confirm('Make the video without background music?')) return;
+    this.confirmNoMusicOpen.set(false);
     await this.act('music', () => firstValueFrom(this.stories.redoMusic(run.id, { off: true })), 'The video will have no music.');
   }
 

@@ -32,7 +32,8 @@ public sealed partial class StudioReferenceVaultService(
     IMediaProbeService? probe = null,
     IAiUsageRepository? aiUsage = null,
     TimeProvider? clock = null,
-    ILogger<StudioReferenceVaultService>? logger = null) : IStudioReferenceVaultService
+    ILogger<StudioReferenceVaultService>? logger = null,
+    IGoogleModelCatalog? googleCatalog = null) : IStudioReferenceVaultService
 {
     private const int MaxImageBytes = 25 * 1024 * 1024;
     private static readonly TimeSpan ImageGenerationBudget = TimeSpan.FromSeconds(150);
@@ -920,7 +921,7 @@ public sealed partial class StudioReferenceVaultService(
 
         try
         {
-            var edited = await editor.EditImageAsync(closedBytes, closedMime, prompt, StoryAgentOptions.DefaultTalkingFaceModel, ct).ConfigureAwait(false);
+            var edited = await editor.EditImageAsync(closedBytes, closedMime, prompt, null, ct).ConfigureAwait(false);
             await RecordGeminiUsageAsync(userId, editor.Id.Value, AiCapability.Image, edited.Model, AiCallOutcome.Succeeded, null, ct).ConfigureAwait(false);
             return (edited.Content, edited.MimeType, editor.Id.Value);
         }
@@ -938,12 +939,17 @@ public sealed partial class StudioReferenceVaultService(
         if (aiUsage is null) return;
         try
         {
+            var resolvedModel = !string.IsNullOrWhiteSpace(model)
+                ? model.Trim()
+                : (googleCatalog is not null
+                    ? await googleCatalog.ResolveModelAsync(GoogleModelCapability.Image, null, ct: ct).ConfigureAwait(false)
+                    : (KnownAiProviders.Find(KnownAiProviders.GeminiImage)?.DefaultModel ?? "gemini-2.5-flash-image"));
             var now = UtcNow;
             await aiUsage.RecordAsync(new AiUsageRecord
             {
                 ProviderId = providerId,
                 Capability = capability,
-                Model = model ?? "gemini-2.5-flash-image",
+                Model = resolvedModel,
                 UserId = userId,
                 DayBucket = AiUsageRecord.BucketFor(now),
                 Units = 1,

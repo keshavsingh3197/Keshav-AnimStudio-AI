@@ -12,12 +12,20 @@ import { ApiService } from '../../core/services/api.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { YouTubePublishDialogComponent } from '../../shared/youtube-publish-dialog.component';
 
 type StatusFilter = 'all' | 'active' | 'completed' | 'failed' | 'cancelled';
 type FormatFilter = 'all' | 'Short' | 'Video' | 'Square';
 type YouTubeFilter = 'all' | 'published' | 'unpublished' | 'issues';
 type SortKey = 'newest' | 'oldest' | 'name' | 'length';
+
+type RenderPendingConfirm =
+  | { kind: 'cancelAll'; ids: string[]; title: string; message: string; confirmLabel: string; tone: 'warn' | 'danger' }
+  | { kind: 'deleteSelected'; ids: string[]; title: string; message: string; confirmLabel: string; tone: 'warn' | 'danger' }
+  | { kind: 'forgetPublication'; pub: YouTubePublication; title: string; message: string; confirmLabel: string; tone: 'warn' | 'danger' };
 
 /** Remembered per browser: how the render history is filtered, sorted and paged. */
 const HISTORY_PREFS_KEY = 'animstudio.render.history';
@@ -34,7 +42,17 @@ interface HistoryPrefs {
 /** Queue a render, watch it, then play, download or publish the result. */
 @Component({
   selector: 'app-render',
-  imports: [DatePipe, DecimalPipe, FormsModule, NgStyle, RouterLink, YouTubePublishDialogComponent],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    FormsModule,
+    NgStyle,
+    RouterLink,
+    YouTubePublishDialogComponent,
+    UiPaginationComponent,
+    UiConfirmDialogComponent,
+    UiEmptyStateComponent,
+  ],
   templateUrl: './render.component.html',
   styleUrl: './render.component.css',
   host: {
@@ -181,11 +199,19 @@ export class RenderComponent implements OnDestroy {
     this.bulkCancel(this.selectedActive().map((j) => j.jobId));
   }
 
+  readonly pendingConfirm = signal<RenderPendingConfirm | null>(null);
+
   cancelAllActive(): void {
     const ids = this.allActiveJobs().map((j) => j.jobId);
     if (ids.length === 0) return;
-    if (!confirm(`Cancel ${ids.length} active ${ids.length === 1 ? 'render' : 'renders'}?`)) return;
-    this.bulkCancel(ids);
+    this.pendingConfirm.set({
+      kind: 'cancelAll',
+      ids,
+      title: 'Cancel active renders?',
+      message: `Cancel ${ids.length} active ${ids.length === 1 ? 'render' : 'renders'}?`,
+      confirmLabel: 'Cancel Renders',
+      tone: 'warn',
+    });
   }
 
   private bulkCancel(ids: string[]): void {
@@ -200,18 +226,49 @@ export class RenderComponent implements OnDestroy {
     const ids = this.selectedFinished().map((j) => j.jobId);
     if (ids.length === 0) return;
     const skipped = this.selectedActive().length;
-    const note = skipped > 0 ? `\n${skipped} still running ${skipped === 1 ? 'render is' : 'renders are'} kept - cancel first.` : '';
-    if (!confirm(`Permanently delete ${ids.length} ${ids.length === 1 ? 'render' : 'renders'} and their files? YouTube videos are not touched.${note}`)) return;
-
-    this.status.run(this.api.bulkDeleteJobs(ids), (result) => {
-      const gone = new Set(result.done);
-      this.jobs.update((list) => list.filter((j) => !gone.has(j.jobId)));
-      this.selectedIds.update((s) => new Set([...s].filter((id) => !gone.has(id))));
-      if (this.job() && gone.has(this.job()!.jobId)) {
-        this.job.set(this.jobs()[0] ?? null);
-      }
-      this.status.notify([`Deleted ${result.done.length} ${result.done.length === 1 ? 'render' : 'renders'}.`]);
+    const note = skipped > 0 ? ` ${skipped} still-running ${skipped === 1 ? 'render is' : 'renders are'} kept (cancel first).` : '';
+    this.pendingConfirm.set({
+      kind: 'deleteSelected',
+      ids,
+      title: 'Delete selected renders?',
+      message: `Permanently delete ${ids.length} ${ids.length === 1 ? 'render' : 'renders'} and their files? YouTube videos are not touched.${note}`,
+      confirmLabel: 'Delete Renders',
+      tone: 'danger',
     });
+  }
+
+  executePendingConfirm(): void {
+    const pending = this.pendingConfirm();
+    if (!pending) return;
+    this.pendingConfirm.set(null);
+
+    if (pending.kind === 'cancelAll') {
+      this.bulkCancel(pending.ids);
+      return;
+    }
+
+    if (pending.kind === 'deleteSelected') {
+      this.status.run(this.api.bulkDeleteJobs(pending.ids), (result) => {
+        const gone = new Set(result.done);
+        this.jobs.update((list) => list.filter((j) => !gone.has(j.jobId)));
+        this.selectedIds.update((s) => new Set([...s].filter((id) => !gone.has(id))));
+        if (this.job() && gone.has(this.job()!.jobId)) {
+          this.job.set(this.jobs()[0] ?? null);
+        }
+        this.status.notify([`Deleted ${result.done.length} ${result.done.length === 1 ? 'render' : 'renders'}.`]);
+      });
+      return;
+    }
+
+    const p = pending.pub;
+    this.youtube.forgetVideo(p.id).subscribe({
+      next: () => this.publications.update((list) => list.filter((x) => x.id !== p.id)),
+      error: (e: Error) => this.youtubeError.set(e.message),
+    });
+  }
+
+  cancelPendingConfirm(): void {
+    this.pendingConfirm.set(null);
   }
 
   private refreshJobs(): void {
@@ -223,29 +280,6 @@ export class RenderComponent implements OnDestroy {
       if (cur) this.job.set(list.find((j) => j.jobId === cur.jobId) ?? cur);
     });
   }
-
-  readonly rangeLabel = computed(() => {
-    const total = this.filteredJobs().length;
-    if (total === 0) return 'No renders';
-    const start = (this.currentPage() - 1) * this.pageSize() + 1;
-    const end = Math.min(total, start + this.pageSize() - 1);
-    return `${start}–${end} of ${total}`;
-  });
-
-  /** Page buttons with gaps: 1 … 4 5 6 … 12. Zero marks a gap. */
-  readonly pageNumbers = computed(() => {
-    const total = this.totalPages();
-    const current = this.currentPage();
-    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-    const pages = new Set([1, total, current - 1, current, current + 1]);
-    const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
-    const out: number[] = [];
-    for (const p of sorted) {
-      if (out.length && p - out[out.length - 1] > 1) out.push(0);
-      out.push(p);
-    }
-    return out;
-  });
 
   readonly hasActiveFilters = computed(() =>
     this.query().trim() !== '' || this.statusFilter() !== 'all' || this.formatFilter() !== 'all' || this.youtubeFilter() !== 'all');
@@ -743,10 +777,13 @@ export class RenderComponent implements OnDestroy {
 
   forgetPublication(p: YouTubePublication): void {
     this.menuFor.set(null);
-    if (!confirm(`Remove the saved link to "${p.title}"? The video stays on YouTube.`)) return;
-    this.youtube.forgetVideo(p.id).subscribe({
-      next: () => this.publications.update((list) => list.filter((x) => x.id !== p.id)),
-      error: (e: Error) => this.youtubeError.set(e.message),
+    this.pendingConfirm.set({
+      kind: 'forgetPublication',
+      pub: p,
+      title: 'Dismiss saved YouTube link?',
+      message: `Remove the saved link to "${p.title}"? The video stays on YouTube.`,
+      confirmLabel: 'Remove Link',
+      tone: 'warn',
     });
   }
 
@@ -807,6 +844,7 @@ export class RenderComponent implements OnDestroy {
 
   setSort(value: SortKey): void {
     this.sortKey.set(value);
+    this.page.set(1);
     this.saveHistoryPrefs();
   }
 

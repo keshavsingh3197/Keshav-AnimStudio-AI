@@ -31,7 +31,8 @@ public sealed class AiApiKeyPoolStore(
     ILogger<AiApiKeyPoolStore> logger,
     IAiHttpClientFactory? httpClientFactory = null,
     IOptionsMonitor<AiOptions>? aiOptions = null,
-    CentralAdminSecretsProvider? centralSecrets = null) : IAiApiKeyPoolStore
+    CentralAdminSecretsProvider? centralSecrets = null,
+    IGoogleModelCatalog? googleCatalog = null) : IAiApiKeyPoolStore
 {
     private const string SecretsSection = "Ai:Secrets";
     private const int MaxLabelLength = 80;
@@ -379,13 +380,20 @@ public sealed class AiApiKeyPoolStore(
 
             if (resp.IsSuccessStatusCode)
             {
+                if (probe.Value.UseGoogleHeader && googleCatalog is not null)
+                {
+                    var probeBody = await SafeReadBodyAsync(resp, ct).ConfigureAwait(false);
+                    if (!string.IsNullOrWhiteSpace(probeBody))
+                        googleCatalog.IngestRawModelsJson(probeBody);
+                }
+
                 entry.LastUsedAtUtc = nowUtc;
                 entry.LastSucceededAtUtc = nowUtc;
                 entry.CooldownUntilUtc = null;
                 entry.CooldownReason = null;
                 entry.LastErrorCode = null;
                 await poolRepository.ReplaceAsync(entry, CancellationToken.None).ConfigureAwait(false);
-                InvalidateVendorProviders(entry.Vendor);
+                InvalidateVendorProviders(entry.Vendor, invalidateModelCatalog: false);
 
                 return new AiApiKeyTestVerdict(
                     entry.Id, entry.Vendor, entry.Label, true, status,
@@ -951,12 +959,18 @@ public sealed class AiApiKeyPoolStore(
         }
     }
 
-    private void InvalidateVendorProviders(string vendor)
+    private void InvalidateVendorProviders(string vendor, bool invalidateModelCatalog = true)
     {
         foreach (var pid in AiProviderVendors.ProvidersForVendor(vendor))
         {
             if (AiProviderId.TryParse(pid, out var id))
                 resolver.Invalidate(id);
+        }
+
+        if (invalidateModelCatalog
+            && string.Equals(vendor, AiProviderVendors.Google, StringComparison.OrdinalIgnoreCase))
+        {
+            googleCatalog?.Invalidate();
         }
     }
 

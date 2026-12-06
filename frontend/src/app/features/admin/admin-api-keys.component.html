@@ -73,7 +73,22 @@
     <a routerLink="/admin/providers">AI Providers</a> is high enough for both combined (e.g. <code>100</code> or empty).
   </div>
 
-  @for (vendor of snapshot.vendors; track vendor.vendor) {
+  <app-filter-bar
+    [query]="query()"
+    placeholder="Search vendor pool, key label, notes or provider id…"
+    searchLabel="Search API key pools"
+    [chips]="filterChips()"
+    [activeChip]="statusFilter()"
+    [shownCount]="shownKeyCount()"
+    [totalCount]="totalKeys()"
+    itemLabel="API keys"
+    (queryChange)="query.set($event)"
+    (chipChange)="setStatusFilter($event)"
+    (clearFilters)="clearFilters()" />
+
+  @for (entry of visibleVendors(); track entry.vendor.vendor) {
+    @let vendor = entry.vendor;
+    @let shownKeys = entry.keys;
     <section class="card ak-vendor" [class.ak-vendor-google]="vendor.vendor === 'google'" [id]="'vendor-' + vendor.vendor">
       <div class="ak-vendor-head">
         <button type="button" class="ak-collapse" (click)="toggleVendor(vendor)"
@@ -165,18 +180,25 @@
           </div>
         }
 
-        @if (vendor.keys.length === 0) {
+        @if (shownKeys.length === 0) {
           <div class="ak-empty">
-            <span class="muted">No API keys stored under {{ vendor.displayName }} yet.</span>
+            <span class="muted">
+              @if (vendor.keys.length === 0) {
+                No API keys stored under {{ vendor.displayName }} yet.
+              } @else {
+                No keys under {{ vendor.displayName }} match the active filters.
+              }
+            </span>
           </div>
         } @else {
           <div class="ak-key-list">
-            @for (key of vendor.keys; track key.id) {
+            @for (key of shownKeys; track key.id) {
+              @let rank = keyRank(vendor, key);
               <div class="ak-key-row" [class.is-disabled]="!key.enabled" [class.is-cooldown]="key.status === 'QuotaExhausted' || key.status === 'Cooldown'" [class.is-rejected]="key.status === 'Rejected'">
                 <div class="ak-key-main">
                   <div class="ak-order-col">
-                    <span class="pill brand ak-rank" [title]="'Failover priority #' + ($index + 1)">
-                      #{{ $index + 1 }} {{ $index === 0 && key.enabled ? 'Primary' : 'Backup' }}
+                    <span class="pill brand ak-rank" [title]="'Failover priority #' + rank">
+                      #{{ rank }} {{ rank === 1 && key.enabled ? 'Primary' : 'Backup' }}
                     </span>
                     @if (key.source === 'Database') {
                       <div class="ak-move-btns">
@@ -324,9 +346,14 @@
         }
       }
     </section>
+  } @empty {
+    <app-empty-state
+      icon="🔑"
+      title="No matching API keys"
+      description="No vendor pool or key matches your current search and status filter."
+      [filtered]="isFiltered()"
+      (resetFilters)="clearFilters()" />
   }
 } @else if (loading()) {
-  <div class="card muted" style="display: flex; align-items: center; gap: 0.65rem;">
-    <span class="spinner" aria-hidden="true"></span> Loading API key pools…
-  </div>
+  <app-loading-state mode="list" [count]="4" title="Loading API key pools…" />
 }

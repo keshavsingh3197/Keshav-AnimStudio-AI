@@ -1,4 +1,6 @@
 <div class="page sb-page">
+  <app-story-hub-nav />
+
   <div class="page-head sb-studio-bar">
     <div class="sb-studio-title-col">
       <a routerLink="/story-agent" class="sb-back">← Story Agent</a>
@@ -20,7 +22,7 @@
   }
 
   @if (runs() === null) {
-    <div class="empty sb-center"><span class="spinner" role="status" aria-label="Loading"></span> Loading your stories…</div>
+    <app-loading-state title="Loading story pipeline…" mode="cards" [count]="4" />
   } @else if ((runs() ?? []).length === 0) {
     <div class="card empty sb-center sb-none">
       <p>No stories yet.</p>
@@ -67,6 +69,7 @@
                   <div class="sb-pills">
                     <span class="pill" [class]="state.tone">{{ run.publication ? '▶ ' : '' }}{{ state.label }}</span>
                     @if (run.publicationCount > 1) { <span class="pill">{{ run.publicationCount }} uploads</span> }
+                    <app-mark-button scope="stories" [itemId]="run.id" [showStatus]="true" />
                   </div>
                   @if (run.working) {
                     <div class="bar" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="run.progress" aria-valuemin="0" aria-valuemax="100">

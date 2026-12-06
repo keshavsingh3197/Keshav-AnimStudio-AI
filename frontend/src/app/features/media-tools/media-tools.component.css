@@ -1066,7 +1066,13 @@
 .dl-success-list { margin: 0.5rem 0 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.88rem; }
 
 .recent { margin-top: 1.5rem; border-top: 1px solid var(--border, #1e2433); padding-top: 1rem; }
-.recent h4 { margin: 0 0 0.5rem; font-size: 0.9rem; }
+.recent-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; }
+.recent h4 { margin: 0; font-size: 0.9rem; }
+.recent-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.recent-search { min-width: 180px; max-width: 260px; padding: 0.3rem 0.55rem; font-size: 0.8rem; }
+.chunk-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.75rem 0; }
+.chunk-toolbar-left { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.chunk-head-right { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .recent ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
 .recent li { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; min-width: 0; }
 .recent .platform-pill { margin: 0; }

@@ -5,6 +5,13 @@ import { firstValueFrom } from 'rxjs';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { StoryRun, StoryRunSummary, StorySeries } from '../../core/models/story-agent.models';
 import { StoryAgentService } from '../../core/services/story-agent.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiSortOption } from '../../shared/ui/filter-bar.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
 import { StoryContinueComponent } from './story-continue.component';
 import { STATUS_LABEL, clock, publicationState, statusTone, timeAgo } from './story-agent.utils';
 
@@ -17,13 +24,23 @@ const POLL_MS = 5000;
  */
 @Component({
   selector: 'app-story-series',
-  imports: [RouterLink, StoryContinueComponent],
+  imports: [
+    RouterLink,
+    StoryContinueComponent,
+    StoryHubNavComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiMarkButtonComponent,
+    UiEmptyStateComponent,
+    LoadingStateComponent,
+  ],
   templateUrl: './story-series.component.html',
   styleUrls: ['./story-series.component.css'],
 })
 export class StorySeriesComponent {
   private readonly stories = inject(StoryAgentService);
   private readonly router = inject(Router);
+  private readonly marks = inject(UiMarksService);
 
   /** `?id=` - the series to open. */
   readonly id = input<string | undefined>(undefined);
@@ -35,13 +52,85 @@ export class StorySeriesComponent {
   readonly latest = signal<StoryRun | null>(null);
   readonly latestError = signal<string | null>(null);
 
+  readonly query = signal('');
+  readonly markedOnly = signal(false);
+  readonly sortBy = signal<'newest' | 'name' | 'parts'>('newest');
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
+  readonly pageSizeOptions: readonly number[] = [10, 20, 40];
+  readonly sortOptions: readonly UiSortOption[] = [
+    { value: 'newest', label: 'Recently updated' },
+    { value: 'name', label: 'Name A–Z' },
+    { value: 'parts', label: 'Most episodes' },
+  ];
+
   readonly label = STATUS_LABEL;
   readonly tone = statusTone;
   readonly ago = timeAgo;
   readonly clock = clock;
   readonly videoState = publicationState;
 
+  readonly markedCount = computed(() =>
+    (this.all() ?? []).filter((s) => this.marks.hasAnyMark('story-series', s.id)).length);
+
+  readonly filteredSeries = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    const marked = this.markedOnly();
+    const sort = this.sortBy();
+    const list = (this.all() ?? []).filter((s) => {
+      if (marked && !this.marks.hasAnyMark('story-series', s.id)) return false;
+      if (!q) return true;
+      const hay = [
+        s.name,
+        ...s.parts.map((p) => p.title),
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+    return [...list].sort((a, b) => {
+      if (sort === 'name') return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      if (sort === 'parts') return (b.parts.length - a.parts.length) || (b.updatedAtUtc ?? '').localeCompare(a.updatedAtUtc ?? '');
+      return (b.updatedAtUtc ?? '').localeCompare(a.updatedAtUtc ?? '');
+    });
+  });
+
+  readonly pagedSeries = computed(() => {
+    const list = this.filteredSeries();
+    const size = Math.max(1, this.pageSize());
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(Math.max(1, this.page()), totalPages);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
+  });
+
   readonly open = computed(() => (this.all() ?? []).find((s) => s.id === this.openId()) ?? null);
+
+  onQueryChange(q: string): void {
+    this.query.set(q);
+    this.page.set(1);
+  }
+
+  onMarkedOnlyChange(next: boolean): void {
+    this.markedOnly.set(next);
+    this.page.set(1);
+  }
+
+  onSortChange(val: string): void {
+    if (val === 'newest' || val === 'name' || val === 'parts') {
+      this.sortBy.set(val);
+      this.page.set(1);
+    }
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+  }
+
+  clearFilters(): void {
+    this.query.set('');
+    this.markedOnly.set(false);
+    this.page.set(1);
+  }
 
   private timer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;

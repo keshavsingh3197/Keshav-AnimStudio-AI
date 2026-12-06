@@ -96,62 +96,29 @@
         </span>
         <span>Cast Directory ({{ filteredCharacters().length }})</span>
       </h3>
+    </div>
 
-      <div class="toolbar-controls">
-        <!-- Search bar -->
-        <div class="search-box">
-          <span class="search-icon" style="display: flex; align-items: center;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-            </svg>
-          </span>
-          <input
-            type="text"
-            class="search-input"
-            placeholder="Search cast by name, alias, looks..."
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
-          />
-        </div>
-
-        <!-- Filter pills -->
-        <div class="filter-pills">
-          <button
-            type="button"
-            class="filter-btn"
-            [class.active]="filterType() === 'all'"
-            (click)="filterType.set('all')"
-          >
-            All
-          </button>
-          <button
-            type="button"
-            class="filter-btn"
-            [class.active]="filterType() === 'animated'"
-            (click)="filterType.set('animated')"
-          >
-            Animated
-          </button>
-          <button
-            type="button"
-            class="filter-btn"
-            [class.active]="filterType() === 'static'"
-            (click)="filterType.set('static')"
-          >
-            Static
-          </button>
-          <button
-            type="button"
-            class="filter-btn"
-            [class.active]="filterType() === 'narrator'"
-            (click)="filterType.set('narrator')"
-          >
-            Narrator
-          </button>
-        </div>
-
-        <!-- View mode toggle -->
-        <div class="view-mode-toggle">
+    @if (store.characters().length > 0) {
+      <app-filter-bar
+        [query]="searchQuery()"
+        placeholder="Search cast by name, alias, voice, or looks…"
+        searchLabel="Search cast characters"
+        [chips]="filterChips()"
+        [activeChip]="filterType()"
+        [sortOptions]="sortOptions"
+        [sort]="sortBy()"
+        [sortDir]="sortDir()"
+        [showSortDir]="true"
+        [shownCount]="filteredCharacters().length"
+        [totalCount]="store.characters().length"
+        itemLabel="characters"
+        [hasActiveFilters]="hasActiveFilters()"
+        (queryChange)="onSearchChange($event)"
+        (chipChange)="onChipChange($event)"
+        (sortChange)="onSortChange($event)"
+        (sortDirChange)="onSortDirChange($event)"
+        (clearFilters)="clearFilters()">
+        <div filterExtra class="view-mode-toggle">
           <button
             type="button"
             class="toggle-btn"
@@ -179,45 +146,38 @@
             Table
           </button>
         </div>
-      </div>
-    </div>
+      </app-filter-bar>
+    }
 
     <!-- Empty / Loading State -->
     @if (store.loading() && store.characters().length === 0) {
       <app-loading-state mode="cards" [count]="4" title="Loading project characters…" subtitle="Preparing sprites &amp; voice profiles…" />
-    } @else if (filteredCharacters().length === 0) {
-      <div class="empty-cast-state">
-        <div class="studio-icon-badge" style="width: 3.25rem; height: 3.25rem; border-radius: 14px; margin: 0 auto 0.75rem;">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-          </svg>
+    } @else if (store.characters().length === 0) {
+      <app-empty-state
+        icon="🎭"
+        title="No Characters in this Project Yet"
+        description="Bring your script to life by adding cast members! Upload character sprites with closed and open mouths for lip-syncing, or start with a quick archetype preset below.">
+        <div class="starter-archetypes">
+          @for (preset of archetypes.slice(0, 4); track preset.id) {
+            <button type="button" class="preset-chip" (click)="applyArchetype(preset)">
+              <span>{{ preset.icon }}</span>
+              <span>Create {{ preset.label }}</span>
+            </button>
+          }
         </div>
-        @if (store.characters().length === 0) {
-          <h4>No Characters in this Project Yet</h4>
-          <p>
-            Bring your script to life by adding cast members! Upload character sprites with closed and open mouths for realistic lip-syncing talking animations, or choose an archetype preset below.
-          </p>
-          <div class="starter-archetypes">
-            @for (preset of archetypes.slice(0, 4); track preset.id) {
-              <button type="button" class="preset-chip" (click)="applyArchetype(preset)">
-                <span>{{ preset.icon }}</span>
-                <span>Create {{ preset.label }}</span>
-              </button>
-            }
-          </div>
-        } @else {
-          <h4>No characters match "{{ searchQuery() }}"</h4>
-          <p>Try clearing your search query or adjusting your filters to view existing cast members.</p>
-          <button type="button" class="btn-secondary" (click)="searchQuery.set(''); filterType.set('all')">
-            Reset Filters
-          </button>
-        }
-      </div>
+      </app-empty-state>
+    } @else if (filteredCharacters().length === 0) {
+      <app-empty-state
+        icon="🔍"
+        title="No characters match these filters"
+        description="Try clearing your search text or switching back to All characters."
+        [filtered]="true"
+        resetLabel="Clear filters"
+        (resetFilters)="clearFilters()" />
     } @else if (viewMode() === 'grid') {
       <!-- Character Cards Grid -->
       <div class="characters-grid">
-        @for (character of filteredCharacters(); track character.id) {
+        @for (character of paginatedCharacters(); track character.id) {
           <div class="character-card">
             <!-- Hero Banner & Avatar -->
             <div class="card-hero-banner">
@@ -231,6 +191,11 @@
                 } @else if (character.closedMouthAssetId || character.openMouthAssetId) {
                   <span class="badge-tag badge-static">Static</span>
                 }
+              </div>
+
+              <!-- Top-Right Mark & Status -->
+              <div class="hero-mark-top">
+                <app-mark-button scope="characters" [itemId]="character.id" [showStatus]="true" size="sm" />
               </div>
 
               <!-- Sprite Display -->
@@ -390,6 +355,7 @@
             <tr>
               <th style="width: 80px">Avatar</th>
               <th>Name &amp; Role</th>
+              <th>Mark</th>
               <th>Aliases</th>
               <th>Subtitle Color</th>
               <th>Appearance</th>
@@ -397,7 +363,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (character of filteredCharacters(); track character.id) {
+            @for (character of paginatedCharacters(); track character.id) {
               <tr>
                 <td>
                   <div class="table-sprite-box">
@@ -429,6 +395,9 @@
                   @if (character.description) {
                     <div style="font-size: 0.8rem; color: var(--text-dim); margin-top: 2px;">{{ character.description }}</div>
                   }
+                </td>
+                <td>
+                  <app-mark-button scope="characters" [itemId]="character.id" [showStatus]="true" size="sm" />
                 </td>
                 <td>
                   @if (character.aliases.length > 0) {
@@ -474,6 +443,17 @@
           </tbody>
         </table>
       </div>
+    }
+
+    @if (filteredCharacters().length > 0) {
+      <app-pagination
+        [page]="safePage()"
+        [pageSize]="pageSize()"
+        [total]="filteredCharacters().length"
+        [pageSizeOptions]="[12, 24, 48]"
+        itemLabel="characters"
+        (pageChange)="currentPage.set($event)"
+        (pageSizeChange)="onPageSizeChange($event)" />
     }
   </div>
 

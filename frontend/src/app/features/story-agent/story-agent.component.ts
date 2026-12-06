@@ -19,6 +19,14 @@ import {
 import { ApiService } from '../../core/services/api.service';
 import { StatusService } from '../../core/services/status.service';
 import { StoryAgentService } from '../../core/services/story-agent.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
 import { StoryImportDialogComponent } from './story-import-dialog.component';
 import { StoryOptionsComponent } from './story-options.component';
 import { STATUS_LABEL, saveStoryFile, statusTone, timeAgo } from './story-agent.utils';
@@ -85,7 +93,19 @@ const LENGTHS: { minutes: number; label: string }[] = [
  */
 @Component({
   selector: 'app-story-agent',
-  imports: [DecimalPipe, RouterLink, StoryImportDialogComponent, StoryOptionsComponent],
+  imports: [
+    DecimalPipe,
+    RouterLink,
+    StoryImportDialogComponent,
+    StoryOptionsComponent,
+    StoryHubNavComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiMarkButtonComponent,
+    UiEmptyStateComponent,
+    LoadingStateComponent,
+    UiConfirmDialogComponent,
+  ],
   templateUrl: './story-agent.component.html',
   styleUrls: ['./story-agent.component.css'],
 })
@@ -94,6 +114,7 @@ export class StoryAgentComponent {
   private readonly router = inject(Router);
   private readonly status = inject(StatusService);
   private readonly api = inject(ApiService);
+  private readonly marks = inject(UiMarksService);
 
   readonly caps = signal<StoryAgentOptions | null>(null);
   readonly capsError = signal<string | null>(null);
@@ -103,6 +124,7 @@ export class StoryAgentComponent {
   readonly starting = signal(false);
   readonly startError = signal<string | null>(null);
   readonly deleting = signal<string | null>(null);
+  readonly deleteTarget = signal<StoryRunSummary | null>(null);
 
   readonly title = signal('');
   readonly notes = signal('');
@@ -140,6 +162,18 @@ export class StoryAgentComponent {
   readonly step = signal<NewStoryStep>('story');
   readonly filter = signal<StoryListFilter>('all');
   readonly query = signal('');
+  readonly langFilter = signal<'all' | 'hi' | 'en'>('all');
+  readonly formatFilter = signal<'all' | StoryFormat>('all');
+  readonly sortBy = signal<'newest' | 'title' | 'scenes'>('newest');
+  readonly markedOnly = signal(false);
+  readonly page = signal(1);
+  readonly pageSize = signal(12);
+  readonly pageSizeOptions: readonly number[] = [12, 24, 48];
+  readonly sortOptions: readonly UiSortOption[] = [
+    { value: 'newest', label: 'Newest' },
+    { value: 'title', label: 'Title A–Z' },
+    { value: 'scenes', label: 'Most scenes' },
+  ];
   readonly importing = signal(false);
   readonly exporting = signal<string | null>(null);
 
@@ -207,12 +241,118 @@ export class StoryAgentComponent {
     return counts;
   });
 
+  readonly filterChips = computed<readonly UiFilterChip[]>(() => {
+    const c = this.counts();
+    return [
+      { id: 'all', label: 'All', count: c.all },
+      { id: 'waiting', label: 'Needs you', count: c.waiting, tone: 'warn' },
+      { id: 'working', label: 'Being made', count: c.working, tone: 'brand' },
+      { id: 'done', label: 'Done', count: c.done, tone: 'ok' },
+      { id: 'stopped', label: 'Stopped', count: c.stopped, tone: 'err' },
+    ];
+  });
+
+  readonly markedStoriesCount = computed(() =>
+    (this.runs() ?? []).filter((run) => this.marks.hasAnyMark('stories', run.id)).length);
+
+  readonly activeExtraTags = computed<readonly string[]>(() => {
+    const tags: string[] = [];
+    if (this.langFilter() !== 'all') tags.push(this.langFilter() === 'hi' ? 'Hindi' : 'English');
+    if (this.formatFilter() !== 'all') tags.push(this.formatFilter() === 'Vertical' ? '9:16 Vertical' : '16:9 Wide');
+    return tags;
+  });
+
   readonly shown = computed(() => {
     const filter = this.filter();
     const words = this.query().trim().toLocaleLowerCase();
-    return (this.runs() ?? []).filter((run) =>
-      (filter === 'all' || filterOf(run) === filter) && (!words || run.title.toLocaleLowerCase().includes(words)));
+    const lang = this.langFilter();
+    const fmt = this.formatFilter();
+    const marked = this.markedOnly();
+    const sort = this.sortBy();
+    const list = (this.runs() ?? []).filter((run) => {
+      if (filter !== 'all' && filterOf(run) !== filter) return false;
+      if (lang !== 'all' && (run.language === 'en' ? 'en' : 'hi') !== lang) return false;
+      if (fmt !== 'all' && run.format !== fmt) return false;
+      if (marked && !this.marks.hasAnyMark('stories', run.id)) return false;
+      if (!words) return true;
+      const hay = [
+        run.title,
+        run.seriesName,
+        run.language === 'en' ? 'english en' : 'hindi hi',
+        run.format,
+        run.status,
+        STATUS_LABEL[run.status],
+        run.message,
+      ].filter(Boolean).join(' ').toLocaleLowerCase();
+      return hay.includes(words);
+    });
+    return [...list].sort((a, b) => {
+      if (sort === 'title') return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+      if (sort === 'scenes') return (b.sceneCount - a.sceneCount) || (b.updatedAtUtc ?? '').localeCompare(a.updatedAtUtc ?? '');
+      return (b.updatedAtUtc ?? '').localeCompare(a.updatedAtUtc ?? '');
+    });
   });
+
+  readonly pagedShown = computed(() => {
+    const list = this.shown();
+    const size = Math.max(1, this.pageSize());
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const p = Math.min(Math.max(1, this.page()), totalPages);
+    const start = (p - 1) * size;
+    return list.slice(start, start + size);
+  });
+
+  onQueryChange(q: string): void {
+    this.query.set(q);
+    this.page.set(1);
+  }
+
+  onFilterChipChange(chip: string): void {
+    if (chip === 'all' || chip === 'working' || chip === 'waiting' || chip === 'done' || chip === 'stopped') {
+      this.filter.set(chip);
+      this.page.set(1);
+    }
+  }
+
+  onLangFilterChange(val: string): void {
+    if (val === 'all' || val === 'hi' || val === 'en') {
+      this.langFilter.set(val);
+      this.page.set(1);
+    }
+  }
+
+  onFormatFilterChange(val: string): void {
+    if (val === 'all' || val === 'Wide' || val === 'Vertical') {
+      this.formatFilter.set(val);
+      this.page.set(1);
+    }
+  }
+
+  onSortChange(val: string): void {
+    if (val === 'newest' || val === 'title' || val === 'scenes') {
+      this.sortBy.set(val);
+      this.page.set(1);
+    }
+  }
+
+  onMarkedOnlyChange(next: boolean): void {
+    this.markedOnly.set(next);
+    this.page.set(1);
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+  }
+
+  clearListFilters(): void {
+    this.query.set('');
+    this.filter.set('all');
+    this.langFilter.set('all');
+    this.formatFilter.set('all');
+    this.markedOnly.set(false);
+    this.page.set(1);
+  }
 
   /** The choices as one line each, for the last step. */
   readonly summary = computed(() => {
@@ -418,12 +558,18 @@ export class StoryAgentComponent {
     }
   }
 
-  async remove(run: StoryRunSummary): Promise<void> {
-    if (!confirm(`Delete "${run.title}", with its script, pictures and narration?${run.hasProject ? ' The project and video it made are kept.' : ''}`)) return;
+  remove(run: StoryRunSummary): void {
+    this.deleteTarget.set(run);
+  }
+
+  async confirmDelete(): Promise<void> {
+    const run = this.deleteTarget();
+    if (!run || this.deleting()) return;
     this.deleting.set(run.id);
     try {
       await firstValueFrom(this.stories.delete(run.id));
       this.runs.update((list) => (list ?? []).filter((item) => item.id !== run.id));
+      this.deleteTarget.set(null);
     } catch (failure: unknown) {
       this.status.showError(failure instanceof ApiFailure ? failure.message : 'That story could not be deleted.');
     } finally {

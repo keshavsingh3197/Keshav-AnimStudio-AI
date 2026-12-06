@@ -220,3 +220,77 @@
   .fx-upload-opts .form-select { flex: 1 1 auto; min-width: 0; }
   .fx-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: .6rem; }
 }
+
+.fx-head-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fx-embedded-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius, 11px);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.fx-embedded-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.94rem;
+}
+
+.fx-studio-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.fx-search-wrap {
+  position: relative;
+  flex: 1 1 16rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.fx-search-wrap .fx-search {
+  width: 100%;
+  padding-right: 2rem;
+}
+
+.fx-search-clear {
+  position: absolute;
+  right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.fx-search-clear:hover {
+  background: var(--ov-2);
+  color: var(--text);
+}
+
+.fx-result-count {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

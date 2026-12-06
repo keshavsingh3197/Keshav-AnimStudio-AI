@@ -1,11 +1,14 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { finalize } from 'rxjs';
 
 import { aspectRatioLabel, videoFormat } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
+import { UiDialogComponent } from '../../shared/ui/dialog.component';
 
 export type ProjectTabGroup = 'clips' | 'storyboard' | 'library' | 'outputs' | 'settings';
 
@@ -15,8 +18,9 @@ export type ProjectTabGroup = 'clips' | 'storyboard' | 'library' | 'outputs' | '
  */
 @Component({
   selector: 'app-project-editor',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [FormsModule, RouterLink, RouterLinkActive, RouterOutlet, UiDialogComponent],
   templateUrl: './project-editor.component.html',
+  styleUrl: './project-editor.component.css',
   // Owned by this component so the open project's state lives exactly as long as this project.
   providers: [ProjectStore],
 })
@@ -30,6 +34,12 @@ export class ProjectEditorComponent {
   private readonly status = inject(StatusService);
 
   readonly currentUrl = signal(this.router.url);
+  readonly renderCount = signal<number | null>(null);
+
+  // Rename dialog state
+  readonly renaming = signal(false);
+  readonly renameBusy = signal(false);
+  renameDraft = '';
 
   readonly totalDurationSeconds = computed(() =>
     this.store.scenes().reduce((acc, s) => acc + (s.durationSeconds || 0), 0),
@@ -56,7 +66,17 @@ export class ProjectEditorComponent {
   });
 
   constructor() {
-    effect(() => this.store.load(this.projectId()));
+    effect(() => {
+      const id = this.projectId();
+      this.store.load(id);
+      this.renderCount.set(null);
+      this.api.listJobs(id).subscribe({
+        next: (jobs) => {
+          if (this.projectId() === id) this.renderCount.set(jobs.length);
+        },
+        error: () => {},
+      });
+    });
 
     this.router.events.pipe(takeUntilDestroyed()).subscribe((ev) => {
       if (ev instanceof NavigationEnd) {
@@ -82,17 +102,33 @@ export class ProjectEditorComponent {
   renameProject(): void {
     const p = this.store.project();
     if (!p) return;
-    const next = prompt('Rename project:', p.name);
-    if (!next || !next.trim() || next.trim() === p.name) return;
+    this.renameDraft = p.name;
+    this.renaming.set(true);
+  }
+
+  cancelRename(): void {
+    if (this.renameBusy()) return;
+    this.renaming.set(false);
+  }
+
+  submitRename(): void {
+    const p = this.store.project();
+    const next = this.renameDraft.trim();
+    if (!p || !next || this.renameBusy()) return;
+    if (next === p.name) {
+      this.renaming.set(false);
+      return;
+    }
 
     const intent =
       p.distributionIntent && p.distributionIntent !== 'Social Media'
         ? p.distributionIntent
         : 'Public';
 
+    this.renameBusy.set(true);
     this.status.run(
       this.api.updateProject(p.id, {
-        name: next.trim(),
+        name: next,
         description: p.description,
         width: p.width,
         height: p.height,
@@ -104,9 +140,10 @@ export class ProjectEditorComponent {
         backgroundMusicVolume: p.backgroundMusicVolume,
         customThumbnail: p.customThumbnail,
         brandChannelId: p.brandChannelId ?? null,
-      }),
+      }).pipe(finalize(() => this.renameBusy.set(false))),
       (updated) => {
         this.store.project.set(updated);
+        this.renaming.set(false);
         this.status.notify([`Project renamed to "${updated.name}".`]);
       },
     );

@@ -120,9 +120,9 @@
         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
       </svg>
       <input #search type="search" placeholder="Search project, job id, error…" aria-label="Search renders"
-             [value]="query()" (input)="query.set(search.value)" (keydown.escape)="query.set('')" />
+             [value]="query()" (input)="setQuery(search.value)" (keydown.escape)="setQuery('')" />
     </div>
-    <select class="ad-select" aria-label="Sort renders" (change)="sort.set($any($event.target).value)">
+    <select class="ad-select" aria-label="Sort renders" (change)="setSort($any($event.target).value)">
       @for (s of sorts; track s.id) {
         <option [value]="s.id" [selected]="s.id === sort()">{{ s.label }}</option>
       }
@@ -144,10 +144,14 @@
   <div class="ad-chips" role="group" aria-label="Filter by state">
     @for (s of states; track s.id) {
       <button type="button" class="ad-chip" [class.is-active]="state() === s.id" [attr.aria-pressed]="state() === s.id"
-              [disabled]="counts()[s.id] === 0 && state() !== s.id" (click)="state.set(s.id)">
+              [disabled]="counts()[s.id] === 0 && state() !== s.id" (click)="setState(s.id)">
         {{ s.label }} <span>{{ counts()[s.id] }}</span>
       </button>
     }
+    <button type="button" class="ad-chip" [class.is-active]="markedOnly()" [attr.aria-pressed]="markedOnly()"
+            (click)="toggleMarkedOnly()" title="Show flagged / bookmarked jobs only">
+      {{ markedOnly() ? '★' : '☆' }} Flagged <span>{{ markedCount() }}</span>
+    </button>
   </div>
 
   <div class="card jb-card">
@@ -216,7 +220,7 @@
       }
 
       <ul class="jb-list">
-        @for (r of visible(); track r.job.id) {
+        @for (r of pagedVisible(); track r.job.id) {
           <li class="jb-row" [class.is-selected]="isSelected(r)" [class.is-open]="isOpen(r)" [attr.data-group]="r.group">
             <div class="jb-grid">
               <input type="checkbox" class="jb-pick" [checked]="isSelected(r)" (change)="toggleSelected(r)"
@@ -258,6 +262,7 @@
               </div>
 
               <div class="jb-buttons">
+                <app-mark-button scope="admin-jobs" [itemId]="r.job.id" ariaLabel="Flag job for inspection" />
                 @if (isWorking(r)) {
                   <span class="spinner" aria-label="Working"></span>
                 } @else if (r.group === 'active') {
@@ -326,6 +331,15 @@
           </li>
         }
       </ul>
+
+      <app-pagination
+        [page]="page()"
+        [pageSize]="pageSize()"
+        [total]="visible().length"
+        [pageSizeOptions]="[20, 50, 100]"
+        itemLabel="jobs"
+        (pageChange)="page.set($event)"
+        (pageSizeChange)="pageSize.set($event); page.set(1)" />
     }
 
     <p class="hint jb-hint">

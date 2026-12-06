@@ -373,3 +373,14 @@
     }
   </section>
 }
+
+@if (confirmNoMusicOpen()) {
+  <app-confirm-dialog
+    title="Remove background music?"
+    message="Make the video without background music?"
+    confirmLabel="No music"
+    tone="warn"
+    [busy]="busy() === 'music'"
+    (confirmed)="confirmNoMusic()"
+    (cancelled)="confirmNoMusicOpen.set(false)" />
+}

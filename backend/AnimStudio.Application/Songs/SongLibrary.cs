@@ -53,7 +53,8 @@ public sealed class SongLibrary(
     IAiProviderRegistry registry,
     ILogger<SongLibrary> logger,
     IAiUsageRepository? usage = null,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    IGoogleModelCatalog? googleCatalog = null)
 {
     public const int MaxSongsPerUser = 100;
     public const int MaxThemeChars = 6_000;
@@ -191,23 +192,47 @@ public sealed class SongLibrary(
         if (!await ComposeSlot.WaitAsync(TimeSpan.FromSeconds(5), ct).ConfigureAwait(false))
             throw new SongException(429, "composer-busy", "Another song is being composed. Try again in a minute.");
 
-        AiGeneratedMusic music;
-        var model = request.FullLength ? FullModel : ClipModel;
+        AiGeneratedMusic? music = null;
+        var modelsToTry = await ResolveComposeModelsAsync(request.FullLength, ct).ConfigureAwait(false);
+        AiProviderException? lastError = null;
         try
         {
-            music = await composer.GenerateMusicAsync(prompt, model, ct).ConfigureAwait(false);
-            await RecordAsync(userId, composer, model, AiCallOutcome.Succeeded, null, ct).ConfigureAwait(false);
-        }
-        catch (AiProviderException ex)
-        {
-            await RecordAsync(userId, composer, model, AiCallOutcome.Failed, ex.Code, ct).ConfigureAwait(false);
-            logger.LogWarning("Song composition with {Model} failed: {Code}", model, ex.Code);
-            throw new SongException(502, "compose-failed", ex.Code switch
+            foreach (var model in modelsToTry)
             {
-                "rate-limited" or "quota-exhausted" => "Lyria's allowance is used up for now. Try again later, or pick the 30-second clip.",
-                "credential-rejected" or "credential-missing" => "Google refused the key. Check Google Gemini speech in Settings → AI providers.",
-                _ => "Lyria could not compose this song. Try again, or change the style or lyrics."
-            });
+                try
+                {
+                    music = await composer.GenerateMusicAsync(prompt, model, ct).ConfigureAwait(false);
+                    var actualModel = string.IsNullOrWhiteSpace(music.Model) ? model : music.Model;
+                    await RecordAsync(userId, composer, actualModel, AiCallOutcome.Succeeded, null, ct).ConfigureAwait(false);
+                    lastError = null;
+                    break;
+                }
+                catch (AiProviderException ex)
+                {
+                    lastError = ex;
+                    await RecordAsync(userId, composer, model, AiCallOutcome.Failed, ex.Code, ct).ConfigureAwait(false);
+                    if (ex.Code == "endpoint-or-model-not-found")
+                    {
+                        googleCatalog?.MarkUnavailable(model);
+                        logger.LogWarning("Song composition model {Model} returned 404; trying next candidate.", model);
+                        continue;
+                    }
+
+                    logger.LogWarning("Song composition with {Model} failed: {Code}", model, ex.Code);
+                    break;
+                }
+            }
+
+            if (music is null)
+            {
+                var code = lastError?.Code;
+                throw new SongException(502, "compose-failed", code switch
+                {
+                    "rate-limited" or "quota-exhausted" => "Lyria's allowance is used up for now. Try again later, or pick the 30-second clip.",
+                    "credential-rejected" or "credential-missing" => "Google refused the key. Check Google Gemini speech in Settings → AI providers.",
+                    _ => "Lyria could not compose this song. Try again, or change the style or lyrics."
+                });
+            }
         }
         finally
         {
@@ -299,6 +324,38 @@ public sealed class SongLibrary(
 
     private IMusicGeneratingProvider? Composer() =>
         registry.SpeechChain().OfType<IMusicGeneratingProvider>().FirstOrDefault(p => p.IsConfigured);
+
+    private async Task<IReadOnlyList<string>> ResolveComposeModelsAsync(bool fullLength, CancellationToken ct)
+    {
+        var defaultModel = fullLength ? FullModel : ClipModel;
+        if (googleCatalog is null) return [defaultModel];
+
+        var discovered = await googleCatalog
+            .GetCandidateModelsAsync(GoogleModelCapability.Music, preferredModel: null, ct: ct)
+            .ConfigureAwait(false);
+
+        var combined = new List<string>(discovered.Count + 2);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // Prefer live Lyria models matching full-length vs clip mode ahead of the curated fallback.
+        foreach (var id in discovered)
+        {
+            var isClip = id.Contains("clip", StringComparison.OrdinalIgnoreCase);
+            if (fullLength != isClip && seen.Add(id))
+                combined.Add(id);
+        }
+
+        if (!googleCatalog.IsMarkedUnavailable(defaultModel) && seen.Add(defaultModel))
+            combined.Add(defaultModel);
+
+        // Any remaining live music model as secondary safety net
+        foreach (var id in discovered)
+        {
+            if (seen.Add(id)) combined.Add(id);
+        }
+
+        return combined.Count > 0 ? combined : [defaultModel];
+    }
 
     /// <summary>Recorded with the other AI calls so the day's Lyria requests can be counted. Never fails the song.</summary>
     private async Task RecordAsync(string userId, IMusicGeneratingProvider composer, string model, AiCallOutcome outcome, string? code, CancellationToken ct)

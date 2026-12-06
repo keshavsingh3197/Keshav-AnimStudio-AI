@@ -17,6 +17,7 @@ import {
 } from './story-pack';
 import { saveBlob } from './story-agent.utils';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
 
 interface ImportResult { episode: number; title: string; runId?: string; error?: string }
 
@@ -29,7 +30,7 @@ const DRAFT_KEY = 'animstudio.story-template.reply';
  */
 @Component({
   selector: 'app-story-template',
-  imports: [FormsModule, RouterLink, LoadingStateComponent],
+  imports: [FormsModule, RouterLink, LoadingStateComponent, StoryHubNavComponent],
   templateUrl: './story-template.component.html',
   styleUrl: './story-template.component.css',
 })

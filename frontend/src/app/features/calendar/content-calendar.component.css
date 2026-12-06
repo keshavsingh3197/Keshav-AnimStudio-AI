@@ -97,6 +97,15 @@ span.topic-pill { padding: 0; }
 
 /* toolbar */
 .cal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 0.9rem; }
+.cal-search-wrap { position: relative; display: inline-flex; align-items: center; min-width: 12rem; flex: 0 1 16rem; }
+.cal-search { width: 100%; padding: 0.48rem 2rem 0.48rem 0.75rem; min-height: 44px; box-sizing: border-box; font-size: 0.85rem; }
+.cal .cal-search-clear {
+  position: absolute; right: 0.35rem; min-height: 1.65rem; width: 1.65rem; height: 1.65rem; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 5px;
+  background: transparent; color: var(--muted); font-size: 0.78rem; box-shadow: none;
+}
+.cal .cal-search-clear:hover { background: var(--ov-2); color: var(--text); transform: none; }
+.cal-mark-filter.on { border-color: var(--warn); background: var(--warn-dim); color: var(--warn); }
 .spacer { flex: 1; }
 .small { font-size: 0.8rem; }
 

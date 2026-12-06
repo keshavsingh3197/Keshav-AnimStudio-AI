@@ -5,11 +5,16 @@ import { ActivityService, formatBytes } from '../../core/services/activity.servi
 import { ApiService } from '../../core/services/api.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { UrlImportDialogComponent } from '../../shared/url-import-dialog.component';
 import { AssetReuseDialogComponent } from '../../shared/asset-reuse-dialog.component';
 import { InspectTarget, MediaInspectorDialogComponent } from '../../shared/transcript/media-inspector-dialog.component';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { optimizeThumbnailImage } from '../../core/utils/image-utils';
@@ -17,7 +22,19 @@ import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-asset-library',
-  imports: [FormsModule, FileDropDirective, RouterLink, UrlImportDialogComponent, AssetReuseDialogComponent, MediaInspectorDialogComponent, LoadingStateComponent],
+  imports: [
+    FormsModule,
+    FileDropDirective,
+    RouterLink,
+    UrlImportDialogComponent,
+    AssetReuseDialogComponent,
+    MediaInspectorDialogComponent,
+    LoadingStateComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
+    UiConfirmDialogComponent,
+  ],
   templateUrl: './asset-library.component.html',
   styleUrls: ['./asset-library.component.css']
 })
@@ -26,6 +43,7 @@ export class AssetLibraryComponent {
   private readonly activity = inject(ActivityService);
   readonly store = inject(ProjectStore);
   readonly status = inject(StatusService);
+  readonly marks = inject(UiMarksService);
 
   readonly Math = Math;
 
@@ -56,6 +74,14 @@ export class AssetLibraryComponent {
   readonly sortBy = signal<'order' | 'name' | 'size' | 'duration' | 'type'>('order');
   readonly sortAsc = signal<boolean>(true);
   readonly ownershipFilter = signal<'all' | 'own' | 'shared'>('all');
+  readonly markedOnly = signal<boolean>(false);
+
+  // Multi-select & bulk action state
+  readonly selectedAssetIds = signal<ReadonlySet<string>>(new Set());
+  readonly confirmingFolderDelete = signal<string | null>(null);
+  readonly confirmingBulkDelete = signal<boolean>(false);
+  readonly bulkBusy = signal<boolean>(false);
+  bulkMoveTargetFolderId = '__root__';
 
   isSharedAsset(asset: Asset): boolean {
     const currentPid = this.store.projectId();
@@ -117,6 +143,33 @@ export class AssetLibraryComponent {
     return this.store.assets().filter(a => a.folderId === ef.id).length;
   });
 
+  readonly markedAssetCount = computed(() =>
+    this.store.assets().filter((a) => this.marks.hasAnyMark('assets', a.id)).length
+  );
+
+  readonly hasActiveFilters = computed(() =>
+    this.searchQuery().trim().length > 0 ||
+    this.selectedFolderId() !== 'all' ||
+    this.ownershipFilter() !== 'all' ||
+    this.markedOnly()
+  );
+
+  readonly selectedFolderLabel = computed(() => {
+    const id = this.selectedFolderId();
+    if (id === 'all') return 'All Assets';
+    if (id === 'images') return 'Images';
+    if (id === 'videos') return 'Videos';
+    if (id === 'audio') return 'Audio';
+    if (id === 'subtitles') return 'Subtitles';
+    return this.store.folders().find((f) => f.id === id)?.name ?? 'Folder';
+  });
+
+  readonly confirmingFolderName = computed(() => {
+    const id = this.confirmingFolderDelete();
+    if (!id) return '';
+    return this.store.folders().find((f) => f.id === id)?.name ?? 'this folder';
+  });
+
   readonly filteredAssets = computed(() => {
     let assets = [...this.store.assets()];
 
@@ -137,9 +190,13 @@ export class AssetLibraryComponent {
       assets = assets.filter(a => this.isSharedAsset(a));
     }
 
+    if (this.markedOnly()) {
+      assets = assets.filter(a => this.marks.hasAnyMark('assets', a.id));
+    }
+
     const query = this.searchQuery().toLowerCase().trim();
     if (query) {
-      assets = assets.filter(a => a.name.toLowerCase().includes(query));
+      assets = assets.filter(a => a.name.toLowerCase().includes(query) || a.kind.toLowerCase().includes(query));
     }
 
     const sort = this.sortBy();
@@ -164,9 +221,14 @@ export class AssetLibraryComponent {
   });
 
   // Pagination computed properties
+  readonly safePage = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.filteredAssets().length / this.pageSize()));
+    return Math.min(Math.max(1, this.currentPage()), pages);
+  });
+
   get paginatedAssets(): Asset[] {
     const list = this.filteredAssets();
-    const start = (this.currentPage() - 1) * this.pageSize();
+    const start = (this.safePage() - 1) * this.pageSize();
     return list.slice(start, start + this.pageSize());
   }
 
@@ -174,30 +236,156 @@ export class AssetLibraryComponent {
     return Math.ceil(this.filteredAssets().length / this.pageSize()) || 1;
   }
 
-  readonly pageNumbers = computed(() => {
-    const total = this.totalPages;
-    const current = this.currentPage();
-    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-    const pages: number[] = [1];
-    if (current > 3) pages.push(-1); // ellipsis
-    for (let i = Math.max(2, current - 1); i <= Math.min(total - 1, current + 1); i++) pages.push(i);
-    if (current < total - 2) pages.push(-1);
-    pages.push(total);
-    return pages;
-  });
-
   setPage(page: number): void {
     if (page >= 1 && page <= this.totalPages) {
       this.currentPage.set(page);
     }
   }
 
-  prevPage(): void {
-    if (this.currentPage() > 1) this.currentPage.update(p => p - 1);
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.currentPage.set(1);
   }
 
-  nextPage(): void {
-    if (this.currentPage() < this.totalPages) this.currentPage.update(p => p + 1);
+  clearAllFilters(): void {
+    this.searchQuery.set('');
+    this.selectedFolderId.set('all');
+    this.ownershipFilter.set('all');
+    this.markedOnly.set(false);
+    this.currentPage.set(1);
+  }
+
+  // Multi-select helpers
+  readonly selectedCount = computed(() => this.selectedAssetIds().size);
+
+  readonly selectedDeletableAssets = computed(() => {
+    const selected = this.selectedAssetIds();
+    return this.store.assets().filter((a) => selected.has(a.id) && !this.isSharedAsset(a));
+  });
+
+  readonly isAllOnPageSelected = computed(() => {
+    const page = this.paginatedAssets;
+    const selected = this.selectedAssetIds();
+    return page.length > 0 && page.every((a) => selected.has(a.id));
+  });
+
+  isSelected(assetId: string): boolean {
+    return this.selectedAssetIds().has(assetId);
+  }
+
+  toggleSelection(assetId: string, event?: Event): void {
+    event?.stopPropagation();
+    const next = new Set(this.selectedAssetIds());
+    if (next.has(assetId)) next.delete(assetId);
+    else next.add(assetId);
+    this.selectedAssetIds.set(next);
+  }
+
+  selectPage(): void {
+    const next = new Set(this.selectedAssetIds());
+    for (const a of this.paginatedAssets) next.add(a.id);
+    this.selectedAssetIds.set(next);
+  }
+
+  toggleSelectPage(): void {
+    if (this.isAllOnPageSelected()) {
+      const next = new Set(this.selectedAssetIds());
+      for (const a of this.paginatedAssets) next.delete(a.id);
+      this.selectedAssetIds.set(next);
+    } else {
+      this.selectPage();
+    }
+  }
+
+  clearSelection(): void {
+    this.selectedAssetIds.set(new Set());
+  }
+
+  bulkMarkSelected(starred: boolean): void {
+    const ids = Array.from(this.selectedAssetIds());
+    if (ids.length === 0) return;
+    for (const id of ids) {
+      this.marks.setStarred('assets', id, starred);
+    }
+    this.status.notify([
+      starred
+        ? `Bookmarked ${ids.length} asset${ids.length === 1 ? '' : 's'}.`
+        : `Removed bookmark from ${ids.length} asset${ids.length === 1 ? '' : 's'}.`,
+    ]);
+  }
+
+  async bulkMoveSelected(): Promise<void> {
+    const projectId = this.store.projectId();
+    const ids = Array.from(this.selectedAssetIds());
+    if (!projectId || ids.length === 0 || this.bulkBusy()) return;
+
+    const targetFolderId = this.bulkMoveTargetFolderId === '__root__' ? null : this.bulkMoveTargetFolderId;
+    const folderLabel = targetFolderId
+      ? (this.store.folders().find((f) => f.id === targetFolderId)?.name ?? 'folder')
+      : 'Root Library';
+
+    this.bulkBusy.set(true);
+    let moved = 0;
+    try {
+      for (const id of ids) {
+        await firstValueFrom(this.api.moveAssetToFolder(projectId, id, targetFolderId));
+        moved++;
+      }
+      this.clearSelection();
+      this.store.refreshAssets();
+    } catch (err) {
+      this.status.showError(
+        `Moved ${moved} of ${ids.length} asset(s): ${(err as { message?: string })?.message ?? 'request failed'}`,
+      );
+      this.store.refreshAssets();
+    } finally {
+      this.bulkBusy.set(false);
+    }
+
+    if (moved > 0) {
+      this.status.notify([`Moved ${moved} asset${moved === 1 ? '' : 's'} to ${folderLabel}.`]);
+    }
+  }
+
+  openBulkDeleteConfirm(): void {
+    if (this.selectedDeletableAssets().length === 0) {
+      this.status.showNotice('Shared assets belong to the parent project and cannot be deleted here.');
+      return;
+    }
+    this.confirmingBulkDelete.set(true);
+  }
+
+  cancelBulkDelete(): void {
+    if (this.bulkBusy()) return;
+    this.confirmingBulkDelete.set(false);
+  }
+
+  async confirmBulkDelete(): Promise<void> {
+    const targets = this.selectedDeletableAssets();
+    if (targets.length === 0 || this.bulkBusy()) return;
+
+    this.bulkBusy.set(true);
+    let deleted = 0;
+    try {
+      for (const asset of targets) {
+        await firstValueFrom(this.api.deleteAsset(asset.id));
+        deleted++;
+      }
+      this.confirmingBulkDelete.set(false);
+      this.clearSelection();
+      this.store.refreshAssets();
+    } catch (err) {
+      this.status.showError(
+        `Deleted ${deleted} of ${targets.length} asset(s): ${(err as { message?: string })?.message ?? 'request failed'}`,
+      );
+      this.store.refreshAssets();
+    } finally {
+      this.bulkBusy.set(false);
+    }
+
+    if (deleted > 0) {
+      this.status.notify([`Deleted ${deleted} asset${deleted === 1 ? '' : 's'}.`]);
+    }
   }
 
   constructor() {
@@ -465,11 +653,20 @@ export class AssetLibraryComponent {
   }
 
   deleteFolder(folderId: string): void {
+    if (!this.store.projectId()) return;
+    this.confirmingFolderDelete.set(folderId);
+  }
+
+  cancelDeleteFolder(): void {
+    this.confirmingFolderDelete.set(null);
+  }
+
+  confirmDeleteFolder(): void {
     const projectId = this.store.projectId();
-    if (!projectId) return;
+    const folderId = this.confirmingFolderDelete();
+    if (!projectId || !folderId) return;
 
-    if (!confirm('Are you sure you want to delete this folder? Assets will be moved to root.')) return;
-
+    this.confirmingFolderDelete.set(null);
     this.status.run(this.api.deleteFolder(projectId, folderId), () => {
       if (this.selectedFolderId() === folderId) {
         this.selectedFolderId.set('all');
@@ -657,5 +854,16 @@ export class AssetLibraryComponent {
       this.sortBy.set(type);
       this.sortAsc.set(type === 'order' || type === 'name');
     }
+    this.currentPage.set(1);
+  }
+
+  toggleSortDir(): void {
+    this.sortAsc.update((a) => !a);
+    this.currentPage.set(1);
+  }
+
+  toggleMarkedOnly(): void {
+    this.markedOnly.update((v) => !v);
+    this.currentPage.set(1);
   }
 }

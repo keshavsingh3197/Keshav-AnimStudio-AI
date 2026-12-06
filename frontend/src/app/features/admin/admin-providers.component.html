@@ -22,6 +22,13 @@
     </div>
   </div>
   <div class="row pv-actions">
+    @if (dynamicCount() > 0 || !data()) {
+      <button type="button" class="secondary" (click)="refreshAllModels()" [disabled]="syncingModels() || loading() || !data()"
+              title="Query Google AI Studio right now to update live model catalogs and auto-resolution">
+        @if (syncingModels()) { <span class="spinner" aria-hidden="true"></span> }
+        ↻ Sync live Google models
+      </button>
+    }
     <button type="button" class="secondary" (click)="testAll()" [disabled]="testingAll() || enabledCount() === 0"
             title="Ask every switched-on provider to answer once">
       @if (testingAll()) { <span class="spinner" aria-hidden="true"></span> }
@@ -33,6 +40,13 @@
     </button>
   </div>
 </div>
+
+@if (syncNotice(); as notice) {
+  <div class="notice ad-flash" [class.error]="notice.tone === 'err'" [class.notice-info]="notice.tone === 'ok'" role="status">
+    <span>{{ notice.text }}</span>
+    <button type="button" class="ad-link" (click)="syncNotice.set(null)">Dismiss</button>
+  </div>
+}
 
 @if (failure(); as message) {
   <div class="notice error ad-flash" role="alert">
@@ -215,6 +229,13 @@
               @if (provider.runsLocally) { <span class="pill ok">on this machine</span> }
               @if (provider.chainPosition !== null) { <span class="pill brand">#{{ provider.chainPosition + 1 }} in order</span> }
               @if (provider.managedHere) { <span class="pill" title="Saved here, so these values beat appsettings.json">saved here</span> }
+              @if (provider.supportsDynamicModels) {
+                @if (provider.modelCatalogSource === 'live') {
+                  <span class="pill ok pv-live-pill" [title]="catalogTooltip(provider)">● Live AI Studio</span>
+                } @else {
+                  <span class="pill warn" [title]="catalogTooltip(provider)">Catalog fallback</span>
+                }
+              }
 
               <span style="flex: 1 1 auto"></span>
 
@@ -228,6 +249,21 @@
             </div>
 
             <p class="muted pv-explain">{{ explain(provider) }}</p>
+
+            @if (hasModelWarning(provider)) {
+              <div class="notice pv-model-warn" role="alert">
+                <div class="pv-model-warn-copy">
+                  <strong>Model needs update:</strong>
+                  Saved model <code>{{ provider.model }}</code> is
+                  {{ provider.configuredModelDeprecated ? 'deprecated' : 'unavailable' }} on Google AI Studio.
+                  Auto-healing will route to <code>{{ provider.resolvedAutoModel ?? provider.defaultModel ?? 'the latest live model' }}</code>.
+                </div>
+                <button type="button" class="small pv-auto-btn" (click)="switchToAutoModel(provider)" [disabled]="isBusy(provider.id)">
+                  @if (isBusy(provider.id)) { <span class="spinner" aria-hidden="true"></span> }
+                  ✨ Switch to Auto (latest live)
+                </button>
+              </div>
+            }
 
             @if (quota(provider); as q) {
               <div class="pv-quota" [attr.data-high]="q.pct >= 85">
@@ -273,15 +309,40 @@
               <div class="subform" (keydown.escape)="closeCard()">
                 <p class="muted">{{ provider.freeTierNote }}</p>
 
+                @if (hasModelWarning(provider)) {
+                  <div class="notice pv-model-warn pv-model-warn-in" role="alert">
+                    <div class="pv-model-warn-copy">
+                      Saved model <code>{{ provider.model }}</code> is
+                      {{ provider.configuredModelDeprecated ? 'deprecated' : 'unavailable' }} on Google AI Studio.
+                      Auto-healing currently routes calls to <code>{{ provider.resolvedAutoModel ?? provider.defaultModel ?? 'the latest live model' }}</code>.
+                    </div>
+                    <button type="button" class="small pv-auto-btn" (click)="switchToAutoModel(provider)" [disabled]="isBusy(provider.id)">
+                      ✨ Switch to Auto (latest live)
+                    </button>
+                  </div>
+                }
+
                 <div class="grid">
                   <div>
-                    <label [for]="provider.id + '-model'">Model</label>
-                    @if (provider.models?.length) {
+                    <div class="pv-label-row">
+                      <label [for]="provider.id + '-model'">Model</label>
+                      @if (provider.supportsDynamicModels) {
+                        <button type="button" class="ad-link pv-refresh-models" (click)="refreshProviderModels(provider)"
+                                [disabled]="isBusy('models:' + provider.id) || syncingModels()">
+                          @if (isBusy('models:' + provider.id)) { <span class="spinner" aria-hidden="true"></span> }
+                          ↻ Refresh models
+                        </button>
+                      }
+                    </div>
+                    @if (provider.supportsDynamicModels || provider.models?.length) {
                       @let choice = modelChoice(provider, draft);
                       <select [id]="provider.id + '-model'" [ngModel]="choice" (ngModelChange)="pickModel(draft, $event)">
+                        @if (provider.supportsDynamicModels) {
+                          <option value="auto">★ Auto — always latest live ({{ provider.resolvedAutoModel ?? provider.defaultModel ?? 'auto' }})</option>
+                        }
                         <option value="">Default ({{ provider.defaultModel ?? 'server choice' }})</option>
-                        @for (m of provider.models; track m.id) {
-                          <option [value]="m.id">{{ m.recommended ? '★ ' : '' }}{{ m.label }}</option>
+                        @for (m of selectableModels(provider); track m.id) {
+                          <option [value]="m.id">{{ modelOptionLabel(m) }}</option>
                         }
                         <option [value]="customModel">Other - type a model name…</option>
                       </select>
@@ -290,10 +351,24 @@
                                placeholder="model name" autocomplete="off" aria-label="Custom model name" />
                       }
                       @if (issues.model) { <p class="pv-problem">{{ issues.model }}</p> } @else {
+                        @if (provider.supportsDynamicModels) {
+                          <p class="hint pv-live-meta">
+                            @if (provider.modelCatalogSource === 'live') {
+                              <strong class="pv-live-ok">● Live from Google AI Studio</strong>
+                              @if (catalogUpdatedAgo(provider); as updatedAgo) { &middot; Updated {{ updatedAgo }} }
+                              @if (provider.resolvedAutoModel) { &middot; Auto currently picks <code>{{ provider.resolvedAutoModel }}</code> }
+                            } @else {
+                              <strong>Catalog fallback</strong>
+                              @if (provider.resolvedAutoModel) { &middot; Auto currently picks <code>{{ provider.resolvedAutoModel }}</code> }
+                              &middot; Sync live models once a Google API key is active.
+                            }
+                          </p>
+                        }
                         @if (modelInfo(provider, draft); as info) {
                           <p class="hint">
                             @if (tierLabel(info.tier)) { <strong>{{ tierLabel(info.tier) }}.</strong> }
                             {{ info.detail ?? info.label }}
+                            @if (info.deprecated) { <span class="pill warn" style="margin-left: 0.3rem">Deprecated</span> }
                           </p>
                           @if (!info.recommended && recommendedModel(provider); as best) {
                             <p class="hint">Recommended: <code>{{ best.id }}</code> - {{ best.label }}</p>

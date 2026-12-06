@@ -27,7 +27,7 @@ export function oauthCallbackKind(state: string | null | undefined): OAuthCallba
         <div class="studio-icon-badge red" style="width: 48px; height: 48px; font-size: 1.35rem" aria-hidden="true">✕</div>
         <h3 style="margin: 0.25rem 0 0">Couldn't connect {{ what() }}</h3>
         <p class="muted" style="margin: 0 0 0.5rem; max-width: 42ch">{{ e }}</p>
-        <a routerLink="/projects"><button type="button" class="secondary">Back to projects</button></a>
+        <a routerLink="/projects" class="btn btn-secondary">Back to projects</a>
       } @else if (connected(); as name) {
         <div class="studio-icon-badge emerald" style="width: 48px; height: 48px; font-size: 1.35rem" aria-hidden="true">✓</div>
         <h3 style="margin: 0.25rem 0 0">Connected {{ name }}</h3>

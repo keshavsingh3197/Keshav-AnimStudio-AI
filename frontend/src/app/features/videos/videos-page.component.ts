@@ -4,9 +4,13 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ApiService } from '../../core/services/api.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { RangePickerComponent } from './range-picker/range-picker.component';
 import { ShortsBoardComponent } from '../shorts/shorts-board.component';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import {
   CreateEditBody, CreateEditMode, EDIT_CATEGORY_SUGGESTIONS, EDIT_FORMATS, EditFormat, ProjectEdit, SHORTS_MAX_SECONDS,
@@ -39,7 +43,15 @@ interface EditForm {
 @Component({
   selector: 'app-videos-page',
   standalone: true,
-  imports: [RangePickerComponent, RouterLink, ShortsBoardComponent, LoadingStateComponent],
+  imports: [
+    RangePickerComponent,
+    RouterLink,
+    ShortsBoardComponent,
+    LoadingStateComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
+  ],
   templateUrl: './videos-page.component.html',
   styleUrl: './videos-page.component.css',
 })
@@ -49,6 +61,7 @@ export class VideosPageComponent {
   private readonly status = inject(StatusService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  readonly marks = inject(UiMarksService);
 
   readonly formats = EDIT_FORMATS;
   readonly shortsMax = SHORTS_MAX_SECONDS;
@@ -58,12 +71,28 @@ export class VideosPageComponent {
   readonly loading = signal(true);
   readonly busy = signal(false);
 
-  // --- filters
+  // --- filters, view mode & pagination
   readonly search = signal('');
   readonly formatFilter = signal<EditFormat | 'All'>('All');
   readonly categoryFilter = signal<string | null>(null);
   readonly statusFilter = signal<StatusFilter>('All');
+  readonly markedOnly = signal(false);
   readonly sort = signal<SortKey>('recent');
+  readonly viewMode = signal<'grid' | 'list'>('grid');
+  readonly currentPage = signal(1);
+  readonly pageSize = signal(12);
+
+  readonly markedCount = computed(() =>
+    this.edits().filter((e) => this.marks.hasAnyMark('videos', e.id)).length
+  );
+
+  readonly hasActiveFilters = computed(() =>
+    this.search().trim().length > 0 ||
+    this.formatFilter() !== 'All' ||
+    this.categoryFilter() !== null ||
+    this.statusFilter() !== 'All' ||
+    this.markedOnly()
+  );
 
   readonly badge = editStatusBadge;
 
@@ -92,9 +121,11 @@ export class VideosPageComponent {
     const q = this.search().trim().toLowerCase();
     const fmt = this.formatFilter();
     const cat = this.categoryFilter();
+    const markedOnly = this.markedOnly();
     const list = this.edits().filter((e) =>
       (fmt === 'All' || e.format === fmt)
       && (!cat || e.category === cat)
+      && (!markedOnly || this.marks.hasAnyMark('videos', e.id))
       && this.matchesStatus(e, this.statusFilter())
       && (!q || e.name.toLowerCase().includes(q) || `#${e.number}` === q
         || (e.category ?? '').toLowerCase().includes(q)
@@ -106,6 +137,61 @@ export class VideosPageComponent {
           : by === 'number' ? b.number - a.number
             : b.updatedAt.localeCompare(a.updatedAt));
   });
+
+  readonly safePage = computed(() => {
+    const pages = Math.max(1, Math.ceil(this.visible().length / this.pageSize()));
+    return Math.min(Math.max(1, this.currentPage()), pages);
+  });
+
+  readonly paginatedVisible = computed(() => {
+    const list = this.visible();
+    const start = (this.safePage() - 1) * this.pageSize();
+    return list.slice(start, start + this.pageSize());
+  });
+
+  setSearch(q: string): void {
+    this.search.set(q);
+    this.currentPage.set(1);
+  }
+
+  setFormatFilter(fmt: EditFormat | 'All'): void {
+    this.formatFilter.set(fmt);
+    this.currentPage.set(1);
+  }
+
+  setStatusFilter(st: StatusFilter): void {
+    this.statusFilter.set(st);
+    this.currentPage.set(1);
+  }
+
+  setCategoryFilter(cat: string | null): void {
+    this.categoryFilter.set(cat);
+    this.currentPage.set(1);
+  }
+
+  toggleMarkedOnly(): void {
+    this.markedOnly.update((v) => !v);
+    this.currentPage.set(1);
+  }
+
+  setSort(s: SortKey): void {
+    this.sort.set(s);
+    this.currentPage.set(1);
+  }
+
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.currentPage.set(1);
+  }
+
+  resetFilters(): void {
+    this.search.set('');
+    this.formatFilter.set('All');
+    this.categoryFilter.set(null);
+    this.statusFilter.set('All');
+    this.markedOnly.set(false);
+    this.currentPage.set(1);
+  }
 
   // --- dialog
   readonly dialog = signal<{ kind: 'create' } | { kind: 'details'; edit: ProjectEdit } | null>(null);

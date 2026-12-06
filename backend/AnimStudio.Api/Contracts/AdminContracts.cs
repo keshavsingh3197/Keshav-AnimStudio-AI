@@ -65,11 +65,24 @@ public sealed record AdminProviderResponse(
     string? DefaultModel,
     IReadOnlyList<AdminModelChoiceResponse>? Models = null,
     int PoolKeyCount = 0,
-    int PoolReadyCount = 0);
+    int PoolReadyCount = 0,
+    bool SupportsDynamicModels = false,
+    string? ModelCatalogSource = null,
+    DateTime? ModelCatalogUpdatedAtUtc = null,
+    string? ResolvedAutoModel = null,
+    bool ConfiguredModelDeprecated = false,
+    bool ConfiguredModelMissingFromLive = false);
 
 /// <summary>A model offered in the console's dropdown, with what it trades against the others.</summary>
 public sealed record AdminModelChoiceResponse(
-    string Id, string Label, string? Detail, string? Tier, bool Recommended);
+    string Id,
+    string Label,
+    string? Detail,
+    string? Tier,
+    bool Recommended,
+    string Source = "catalog",
+    bool Deprecated = false,
+    bool Available = true);
 
 /// <summary>
 /// The fallback order for one capability, and every provider that could legitimately be

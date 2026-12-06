@@ -22,6 +22,8 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { StatusService } from '../../core/services/status.service';
 import { StoryAgentService } from '../../core/services/story-agent.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
 import { YouTubePublishDialogComponent } from '../../shared/youtube-publish-dialog.component';
 import { StoryContinueComponent } from './story-continue.component';
 import { StoryKitComponent } from './story-kit.component';
@@ -112,7 +114,7 @@ type TabState = 'done' | 'now' | 'locked' | 'todo';
   selector: 'app-story-run',
   imports: [
     RouterLink, FormsModule, DecimalPipe, NgTemplateOutlet, StoryScriptEditorComponent, StoryOptionsComponent, StoryKitComponent, StoryReviewComponent,
-    YouTubePublishDialogComponent, StoryContinueComponent,
+    YouTubePublishDialogComponent, StoryContinueComponent, LoadingStateComponent, UiConfirmDialogComponent,
   ],
   templateUrl: './story-run.component.html',
   styleUrls: ['./story-run.component.css'],
@@ -138,6 +140,11 @@ export class StoryRunComponent {
   readonly busy = signal<Action | null>(null);
   readonly actionError = signal<string | null>(null);
   readonly selected = signal<StoryTab>('overview');
+  readonly confirmDialog = signal<
+    | { kind: 'delete'; title: string; message: string; confirmLabel: string; tone: 'danger' | 'warn' }
+    | { kind: 'rewrite'; writer: StoryWriterMode; title: string; message: string; confirmLabel: string; tone: 'danger' | 'warn' }
+    | null
+  >(null);
   /** When the server last answered, so a running step's time moves on with every answer. */
   readonly heardAt = signal(Date.now());
 
@@ -517,21 +524,46 @@ export class StoryRunComponent {
     await this.act('retry', () => firstValueFrom(this.stories.retry(run.id)));
   }
 
-  async remove(): Promise<void> {
+  remove(): void {
     const run = this.run();
     if (!run) return;
     const kept = run.projectId ? ' The project and video it made are kept, and so is anything on YouTube.' : '';
-    if (!confirm(`Delete "${run.title}", with its script, pictures and narration?${kept}`)) return;
-    const deleted = await this.act('delete', async () => {
-      this.stopPolling();
-      await firstValueFrom(this.stories.delete(run.id));
+    this.confirmDialog.set({
+      kind: 'delete',
+      title: 'Delete story?',
+      message: `Delete “${run.title}”, with its script, pictures and narration?${kept}`,
+      confirmLabel: 'Delete story',
+      tone: 'danger',
     });
-    if (deleted) {
-      this.editor()?.reset();
-      await this.router.navigate(['/story-agent']);
-    } else {
-      this.schedule();
+  }
+
+  async confirmAction(): Promise<void> {
+    const dlg = this.confirmDialog();
+    const run = this.run();
+    if (!dlg || !run) {
+      this.confirmDialog.set(null);
+      return;
     }
+    if (dlg.kind === 'delete') {
+      const deleted = await this.act('delete', async () => {
+        this.stopPolling();
+        await firstValueFrom(this.stories.delete(run.id));
+      });
+      this.confirmDialog.set(null);
+      if (deleted) {
+        this.editor()?.reset();
+        await this.router.navigate(['/story-agent']);
+      } else {
+        this.schedule();
+      }
+      return;
+    }
+    this.confirmDialog.set(null);
+    this.reply.set('');
+    this.prompt.set(null);
+    this.promptFor = null;
+    const engine = dlg.writer === 'Auto' ? (this.rewriteEngine() ?? undefined) : undefined;
+    await this.act('rewrite', () => firstValueFrom(this.stories.rewrite(run.id, dlg.writer, engine)));
   }
 
   /** Saves what was typed, then marks the script approved and moves on to the pictures. */
@@ -655,18 +687,20 @@ export class StoryRunComponent {
     return next;
   }
 
-  async rewrite(writer: StoryWriterMode): Promise<void> {
+  rewrite(writer: StoryWriterMode): void {
     const run = this.run();
     if (!run) return;
     const lost = run.script
-      ? 'This throws the script away - your edits, and the pictures you attached to its scenes - and starts again from the same research. '
+      ? 'This throws the script away — your edits, and the pictures you attached to its scenes — and starts again from the same research. '
       : '';
-    if (!confirm(`${lost}${writer === 'Manual' ? 'You will paste the new script in yourself.' : 'The text model will write it again.'} Continue?`)) return;
-    this.reply.set('');
-    this.prompt.set(null);
-    this.promptFor = null;
-    const engine = writer === 'Auto' ? (this.rewriteEngine() ?? undefined) : undefined;
-    await this.act('rewrite', () => firstValueFrom(this.stories.rewrite(run.id, writer, engine)));
+    this.confirmDialog.set({
+      kind: 'rewrite',
+      writer,
+      title: writer === 'Manual' ? 'Replace script manually?' : 'Rewrite script?',
+      message: `${lost}${writer === 'Manual' ? 'You will paste the new script in yourself.' : 'The text model will write it again.'} Continue?`,
+      confirmLabel: writer === 'Manual' ? 'Switch to manual paste' : 'Rewrite script',
+      tone: run.script ? 'danger' : 'warn',
+    });
   }
 
   /** The channel the story is for, by name, when there is a choice of channels. */

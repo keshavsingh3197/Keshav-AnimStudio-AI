@@ -1,7 +1,5 @@
 
-import { csvCell } from './csv';
-import { YtNavComponent } from './yt-nav.component';
-import { LoadingStateComponent } from '../../shared/loading-state.component';import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -16,7 +14,23 @@ import { YouTubeChannel, YouTubeCategory, YouTubePrivacy, parseYouTubeTags } fro
 import { ApiService } from '../../core/services/api.service';
 import { MediaTicketService } from '../../core/services/media-ticket.service';
 import { PublishQueueService, localTimeZone } from '../../core/services/publish-queue.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { csvCell } from './csv';
+import { YtNavComponent } from './yt-nav.component';
+
+type BoardConfirm = {
+  kind: 'publish' | 'cancel' | 'remove';
+  item: PublishQueueItem;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  tone: 'warn' | 'danger';
+};
 
 type BoardView = 'timeline' | 'columns' | 'week';
 type Filter = 'all' | 'upcoming' | 'today' | 'attention' | 'uploading' | 'published' | 'held';
@@ -57,7 +71,16 @@ interface EditForm {
 @Component({
   selector: 'app-publish-board',
   standalone: true,
-  imports: [YtNavComponent, FormsModule, NgTemplateOutlet, RouterLink, LoadingStateComponent],
+  imports: [
+    YtNavComponent,
+    FormsModule,
+    NgTemplateOutlet,
+    RouterLink,
+    LoadingStateComponent,
+    UiConfirmDialogComponent,
+    UiMarkButtonComponent,
+    UiPaginationComponent,
+  ],
   templateUrl: './publish-board.component.html',
   styleUrl: './publish-board.component.css',
 })
@@ -66,6 +89,7 @@ export class PublishBoardComponent implements OnInit {
   private readonly youtube = inject(YouTubePublishService);
   private readonly api = inject(ApiService);
   private readonly media = inject(MediaTicketService);
+  private readonly marks = inject(UiMarksService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly modeLabels = QUEUE_MODE_LABELS;
@@ -86,6 +110,12 @@ export class PublishBoardComponent implements OnInit {
   readonly filter = signal<Filter>('upcoming');
   readonly channelFilter = signal('');
   readonly search = signal('');
+  readonly markedOnly = signal(false);
+  readonly timelinePage = signal(1);
+  readonly timelinePageSize = signal(15);
+  readonly candidatePage = signal(1);
+  readonly candidatePageSize = signal(12);
+  readonly pendingConfirm = signal<BoardConfirm | null>(null);
   /** Monday-based offset in weeks from this week, for the week view. */
   readonly weekOffset = signal(0);
 
@@ -94,12 +124,25 @@ export class PublishBoardComponent implements OnInit {
 
   // --- derived ---
 
+  readonly markedCount = computed(() =>
+    (this.board()?.items ?? []).filter((i) => this.marks.hasAnyMark('publish-board', i.id)).length);
+
+  readonly hasActiveFilters = computed(
+    () =>
+      this.filter() !== 'upcoming' ||
+      this.channelFilter() !== '' ||
+      this.search().trim().length > 0 ||
+      this.markedOnly(),
+  );
+
   readonly items = computed(() => {
     const list = this.board()?.items ?? [];
     const channel = this.channelFilter();
     const q = this.search().trim().toLowerCase();
+    const onlyMarked = this.markedOnly();
     return list.filter((i) =>
       (!channel || i.channelId === channel)
+      && (!onlyMarked || this.marks.hasAnyMark('publish-board', i.id))
       && (!q || i.title.toLowerCase().includes(q) || (i.projectName ?? '').toLowerCase().includes(q) || i.tags.some((t) => t.toLowerCase().includes(q))));
   });
 
@@ -139,15 +182,30 @@ export class PublishBoardComponent implements OnInit {
     };
   });
 
-  /** Timeline: needs attention first, then by day, then what has no time yet. */
-  readonly dayGroups = computed<DayGroup[]>(() => {
+  /** Ordered timeline items (attention first, then dated, then undated) for pagination. */
+  readonly orderedTimelineItems = computed<PublishQueueItem[]>(() => {
     const items = this.filtered();
-    const groups: DayGroup[] = [];
     const attention = items.filter(needsAttention);
+    const dated = items
+      .filter((i) => !needsAttention(i) && i.scheduledAt)
+      .sort((a, b) => Date.parse(a.scheduledAt!) - Date.parse(b.scheduledAt!));
+    const undated = items.filter((i) => !needsAttention(i) && !i.scheduledAt);
+    return [...attention, ...dated, ...undated];
+  });
+
+  /** Paginated timeline grouped into attention / day / undated sections. */
+  readonly dayGroups = computed<DayGroup[]>(() => {
+    const all = this.orderedTimelineItems();
+    const size = Math.max(1, this.timelinePageSize());
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, this.timelinePage()), totalPages);
+    const slice = all.slice((page - 1) * size, page * size);
+
+    const groups: DayGroup[] = [];
+    const attention = slice.filter(needsAttention);
     if (attention.length) groups.push({ key: 'attention', label: '⚠ Needs attention', items: attention });
 
-    const dated = items.filter((i) => !needsAttention(i) && i.scheduledAt)
-      .sort((a, b) => Date.parse(a.scheduledAt!) - Date.parse(b.scheduledAt!));
+    const dated = slice.filter((i) => !needsAttention(i) && i.scheduledAt);
     const byDay = new Map<string, PublishQueueItem[]>();
     for (const item of dated) {
       const d = new Date(item.scheduledAt!);
@@ -156,7 +214,7 @@ export class PublishBoardComponent implements OnInit {
     }
     for (const [key, list] of byDay) groups.push({ key, label: this.dayLabel(new Date(list[0].scheduledAt!)), items: list });
 
-    const undated = items.filter((i) => !needsAttention(i) && !i.scheduledAt);
+    const undated = slice.filter((i) => !needsAttention(i) && !i.scheduledAt);
     if (undated.length) groups.push({ key: 'undated', label: '⏸ No time yet', items: undated });
     return groups;
   });
@@ -241,6 +299,16 @@ export class PublishBoardComponent implements OnInit {
       (this.showUsed() || (!c.onYouTube && !c.inQueue))
       && (!q || c.name.toLowerCase().includes(q) || c.projectName.toLowerCase().includes(q)));
   });
+
+  readonly pagedCandidates = computed(() => {
+    const all = this.shownCandidates();
+    const size = Math.max(1, this.candidatePageSize());
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, this.candidatePage()), totalPages);
+    const start = (page - 1) * size;
+    return all.slice(start, start + size);
+  });
+
   readonly pickedCandidates = computed(() => this.candidates().filter((c) => this.picked().has(c.jobId)));
 
   /** What each picked video's time will be, for the preview list. */
@@ -433,11 +501,55 @@ export class PublishBoardComponent implements OnInit {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
+  setFilter(next: Filter): void {
+    this.filter.set(next);
+    this.timelinePage.set(1);
+  }
+
+  setChannelFilter(channelId: string): void {
+    this.channelFilter.set(channelId);
+    this.timelinePage.set(1);
+  }
+
+  setSearch(q: string): void {
+    this.search.set(q);
+    this.timelinePage.set(1);
+  }
+
+  toggleMarkedOnly(): void {
+    this.markedOnly.update((v) => !v);
+    this.timelinePage.set(1);
+  }
+
+  resetFilters(): void {
+    this.filter.set('upcoming');
+    this.channelFilter.set('');
+    this.search.set('');
+    this.markedOnly.set(false);
+    this.timelinePage.set(1);
+  }
+
+  setCandidateQuery(q: string): void {
+    this.candidateQuery.set(q);
+    this.candidatePage.set(1);
+  }
+
+  setShowUsed(show: boolean): void {
+    this.showUsed.set(show);
+    this.candidatePage.set(1);
+  }
+
   // --- quick actions ---
 
   publishNow(i: PublishQueueItem): void {
-    if (!confirm(`Send "${i.title}" to ${i.channelTitle} now (${i.privacy})?`)) return;
-    this.run(i, this.queue.publishNow(i.id), 'Upload started.');
+    this.pendingConfirm.set({
+      kind: 'publish',
+      item: i,
+      title: 'Publish to YouTube now?',
+      message: `Send "${i.title}" to ${i.channelTitle} now (${i.privacy})?`,
+      confirmLabel: 'Publish now',
+      tone: 'warn',
+    });
   }
 
   hold(i: PublishQueueItem): void {
@@ -467,15 +579,43 @@ export class PublishBoardComponent implements OnInit {
 
   cancel(i: PublishQueueItem): void {
     const msg = i.state === 'Uploading' ? `Stop uploading "${i.title}"?` : `Cancel "${i.title}"? It stays on the board so you can reschedule it.`;
-    if (!confirm(msg)) return;
-    this.run(i, this.queue.cancel(i.id), 'Cancelled.');
+    this.pendingConfirm.set({
+      kind: 'cancel',
+      item: i,
+      title: i.state === 'Uploading' ? 'Stop upload?' : 'Cancel scheduled publish?',
+      message: msg,
+      confirmLabel: i.state === 'Uploading' ? 'Stop upload' : 'Cancel publish',
+      tone: 'warn',
+    });
   }
 
   remove(i: PublishQueueItem): void {
     const msg = i.state === 'Published'
       ? `Remove "${i.title}" from the board? The video stays on YouTube.`
       : `Remove "${i.title}" from the board? It won't be published.`;
-    if (!confirm(msg)) return;
+    this.pendingConfirm.set({
+      kind: 'remove',
+      item: i,
+      title: 'Remove from publishing board?',
+      message: msg,
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    });
+  }
+
+  acceptConfirm(): void {
+    const dlg = this.pendingConfirm();
+    this.pendingConfirm.set(null);
+    if (!dlg) return;
+    const i = dlg.item;
+    if (dlg.kind === 'publish') {
+      this.run(i, this.queue.publishNow(i.id), 'Upload started.');
+      return;
+    }
+    if (dlg.kind === 'cancel') {
+      this.run(i, this.queue.cancel(i.id), 'Cancelled.');
+      return;
+    }
     this.busyId.set(i.id);
     this.queue.remove(i.id).subscribe({
       next: () => {

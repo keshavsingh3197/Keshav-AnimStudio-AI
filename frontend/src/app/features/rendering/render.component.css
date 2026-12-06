@@ -128,7 +128,8 @@ button.small { padding: .3rem .65rem; font-size: .8rem; }
 
 .rp-side { display: grid; gap: .8rem; min-width: 0; }
 .rp-primary-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-.rp-primary-actions button { width: 100%; }
+.rp-primary-actions button,
+.rp-primary-actions a { width: 100%; }
 .rp-yt-btn { background: #e62117; color: #fff; }
 .rp-yt-btn:hover:not(:disabled) { box-shadow: 0 0 0 2px rgba(230, 33, 23, .35); }
 

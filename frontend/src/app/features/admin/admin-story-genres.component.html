@@ -27,7 +27,7 @@
 }
 
 @if (loading() && genres().length === 0) {
-  <div class="empty"><span class="spinner" role="status" aria-label="Loading"></span> Loading genres…</div>
+  <app-loading-state mode="list" [count]="5" title="Loading story genres…" />
 } @else {
   <div class="sg-layout">
     <!-- ================================================================ the list -->
@@ -232,7 +232,16 @@
         <!-- ---- topics -->
         <div class="card sg-section">
           <div class="sg-sub-head">
-            <h3>Topics <span class="muted">({{ g.topics.length }})</span></h3>
+            <h3>
+              Topics
+              <span class="muted">
+                @if (topicQuery().trim()) {
+                  ({{ filteredTopics().length }} of {{ g.topics.length }})
+                } @else {
+                  ({{ g.topics.length }})
+                }
+              </span>
+            </h3>
             <button type="button" class="ad-link" (click)="addTopic()" [disabled]="g.topics.length >= limits.topics">＋ Add topic</button>
           </div>
           <p class="sg-help">
@@ -241,8 +250,22 @@
             @if (g.mode === 'Scripture') { Its sources are where the research starts reading. }
             The topics also appear as ideas on the new-story form.
           </p>
+          @if (g.topics.length > 0) {
+            <div class="sg-topic-search">
+              <div class="ad-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="search" placeholder="Search topics by name, keyword or summary…" aria-label="Search topics"
+                       [value]="topicQuery()" (input)="topicQuery.set(value($event))" (keydown.escape)="topicQuery.set('')" />
+              </div>
+              @if (topicQuery().trim()) {
+                <button type="button" class="ad-link" (click)="topicQuery.set('')">Clear ({{ filteredTopics().length }}/{{ g.topics.length }})</button>
+              }
+            </div>
+          }
           <ul class="sg-topics">
-            @for (t of g.topics; track $index; let i = $index) {
+            @for (entry of filteredTopics(); track entry.index) {
+              @let t = entry.topic;
+              @let i = entry.index;
               <li class="sg-topic" [class.open]="openTopic() === i">
                 <button type="button" class="sg-topic-head" (click)="toggleTopic(i)" [attr.aria-expanded]="openTopic() === i">
                   <span>{{ t.name || 'New topic' }} <span class="muted" lang="hi">{{ t.hindi }}</span></span>
@@ -291,7 +314,14 @@
                 }
               </li>
             } @empty {
-              <li class="muted small">No topics. The writer works from the title, the notes and the style guide alone.</li>
+              <li class="muted small">
+                @if (topicQuery().trim()) {
+                  No topics match “{{ topicQuery() }}”.
+                  <button type="button" class="ad-link" (click)="topicQuery.set('')">Clear search</button>
+                } @else {
+                  No topics. The writer works from the title, the notes and the style guide alone.
+                }
+              </li>
             }
           </ul>
         </div>
@@ -311,4 +341,15 @@
       <div class="empty">Pick a genre on the left, or make a new one.</div>
     }
   </div>
+}
+
+@if (pendingSwitch()) {
+  <app-confirm-dialog
+    title="Discard unsaved changes?"
+    message="You have unsaved edits on this genre. Switching now will discard them."
+    confirmLabel="Discard changes"
+    cancelLabel="Keep editing"
+    tone="warn"
+    (confirmed)="confirmPendingSwitch()"
+    (cancelled)="pendingSwitch.set(null)" />
 }

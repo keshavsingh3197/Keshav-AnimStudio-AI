@@ -217,7 +217,9 @@ public sealed partial class EcosystemAutomationService
             {
                 ProviderId = provider.Id.Value,
                 Capability = AiCapability.Image,
-                Model = model ?? "gemini-2.5-flash-image",
+                Model = !string.IsNullOrWhiteSpace(model)
+                    ? model.Trim()
+                    : (KnownAiProviders.Find(KnownAiProviders.GeminiImage)?.DefaultModel ?? "gemini-2.5-flash-image"),
                 UserId = userId,
                 DayBucket = AiUsageRecord.BucketFor(now),
                 Units = 1,

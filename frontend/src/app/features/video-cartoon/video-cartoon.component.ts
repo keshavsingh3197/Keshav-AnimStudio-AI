@@ -13,9 +13,15 @@ import { EffectsService } from '../../core/services/effects.service';
 import {
   StudioVaultService, VaultBackgroundDto, VaultBackgroundPreset, VaultCharacterDto,
 } from '../../core/services/studio-vault.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
 import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
 import { UiDialogComponent } from '../../shared/ui/dialog.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { VisionEngine } from '../live-camera/vision-engine';
 import { HIDDEN_PAUSE_MS, personThumb, readFaces, sampleGrey, seekTo } from './cartoon-analyze';
 import { CastPick, autoCast, castOrder, recast } from './cartoon-cast';
@@ -93,7 +99,19 @@ const STEPS: readonly Step[] = [
 @Component({
   selector: 'app-video-cartoon',
   standalone: true,
-  imports: [FormsModule, RouterLink, DatePipe, AiLabNavComponent, UiDialogComponent, UiConfirmDialogComponent],
+  imports: [
+    FormsModule,
+    RouterLink,
+    DatePipe,
+    AiLabNavComponent,
+    UiDialogComponent,
+    UiConfirmDialogComponent,
+    LoadingStateComponent,
+    UiFilterBarComponent,
+    UiPaginationComponent,
+    UiEmptyStateComponent,
+    UiMarkButtonComponent,
+  ],
   templateUrl: './video-cartoon.component.html',
   styleUrl: './video-cartoon.component.css',
 })
@@ -102,6 +120,7 @@ export class VideoCartoonComponent {
   private readonly api = inject(ApiService);
   private readonly vault = inject(StudioVaultService);
   private readonly effects = inject(EffectsService);
+  private readonly marks = inject(UiMarksService);
   private readonly engine = new VisionEngine();
 
   private readonly source = viewChild.required<ElementRef<HTMLVideoElement>>('source');
@@ -138,6 +157,7 @@ export class VideoCartoonComponent {
   readonly picks = signal<CastPick[]>([]);
   readonly thumbs = signal<ReadonlyMap<number, string>>(new Map());
   readonly castOpen = signal(false);
+  readonly castQuery = signal('');
   readonly duration = signal(0);
   readonly previewT = signal(0);
   /** The part of the frame the people are in (a template's footage box), 0-1. */
@@ -165,6 +185,7 @@ export class VideoCartoonComponent {
 
   /** The background pop-up, for when the vault has more than the few shown in the step. */
   readonly bgBrowseOpen = signal(false);
+  readonly bgQuickQuery = signal('');
   readonly bgQuery = signal('');
   readonly bgPage = signal(0);
 
@@ -196,6 +217,69 @@ export class VideoCartoonComponent {
   readonly deleting = signal<RenderJob | null>(null);
   readonly deleteBusy = signal(false);
 
+  readonly libQuery = signal('');
+  readonly libChip = signal<'all' | 'ready' | 'rendering' | 'marked'>('all');
+  readonly libSort = signal<'newest' | 'oldest' | 'title'>('newest');
+  readonly libPage = signal(1);
+  readonly libPageSize = signal(9);
+  readonly libPageSizeOptions: readonly number[] = [6, 9, 18, 36];
+  readonly libSortOptions: readonly UiSortOption[] = [
+    { value: 'newest', label: 'Newest' },
+    { value: 'oldest', label: 'Oldest' },
+    { value: 'title', label: 'Title A–Z' },
+  ];
+
+  readonly libChips = computed<readonly UiFilterChip[]>(() => {
+    const list = this.library();
+    const ready = list.filter((j) => j.hasOutput).length;
+    const rendering = list.filter((j) => this.isJobRendering(j)).length;
+    const marked = list.filter((j) => this.marks.hasAnyMark('cartoons', j.jobId)).length;
+    return [
+      { id: 'all', label: 'All', count: list.length },
+      { id: 'ready', label: 'Ready', count: ready, tone: 'ok' },
+      { id: 'rendering', label: 'Rendering', count: rendering, tone: 'warn' },
+      { id: 'marked', label: 'Marked', count: marked, icon: '★', tone: 'warn' },
+    ];
+  });
+
+  readonly filteredLibrary = computed(() => {
+    const q = this.libQuery().trim().toLowerCase();
+    const chip = this.libChip();
+    const sort = this.libSort();
+    const filtered = this.library().filter((job) => {
+      if (chip === 'ready' && !job.hasOutput) return false;
+      if (chip === 'rendering' && !this.isJobRendering(job)) return false;
+      if (chip === 'marked' && !this.marks.hasAnyMark('cartoons', job.jobId)) return false;
+      if (!q) return true;
+      const haystack = [
+        job.name,
+        job.targetFormat,
+        job.kind,
+        job.batchName,
+        job.message,
+        job.currentStage,
+        job.status,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+    return [...filtered].sort((a, b) => {
+      if (sort === 'oldest') return (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+      if (sort === 'title') return (a.name || 'Cartoon').localeCompare(b.name || 'Cartoon', undefined, { sensitivity: 'base' });
+      return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+    });
+  });
+
+  readonly pagedLibrary = computed(() => {
+    const list = this.filteredLibrary();
+    const size = Math.max(1, this.libPageSize());
+    const totalPages = Math.max(1, Math.ceil(list.length / size));
+    const page = Math.min(Math.max(1, this.libPage()), totalPages);
+    const start = (page - 1) * size;
+    return list.slice(start, start + size);
+  });
+
+  readonly libFiltered = computed(() => this.libQuery().trim().length > 0 || this.libChip() !== 'all');
+
   /** Characters that can be drawn: they have at least one mouth picture. */
   readonly drawable = computed(() => this.characters().filter((c) => c.closedMouthUrl || c.openMouthUrl));
   readonly channel = computed(() => this.channels().find((c) => c.id === this.channelId()) ?? null);
@@ -210,6 +294,17 @@ export class VideoCartoonComponent {
     const byId = new Map(this.drawable().map((c) => [c.id, c]));
     return this.order().map((id) => byId.get(id)).filter((c): c is VaultCharacterDto => !!c);
   });
+  readonly filteredOfferedCast = computed(() => {
+    const q = this.castQuery().trim().toLowerCase();
+    if (!q) return this.offered();
+    return this.offered().filter((c) =>
+      [c.name, c.description, c.projectName, c.voicePreset, ...(c.aliases ?? [])]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    );
+  });
   readonly mainId = computed(() => this.order()[0] ?? null);
   readonly busy = computed(() => this.phase() === 'analysing' || this.phase() === 'rendering');
   readonly hasResult = computed(() => this.tracks().length > 0);
@@ -223,6 +318,19 @@ export class VideoCartoonComponent {
     const top = all.slice(0, TOP_BACKGROUNDS);
     const chosen = all.find((o) => o.background.assetId === this.backdropId());
     return chosen && !top.includes(chosen) ? [...top.slice(0, TOP_BACKGROUNDS - 1), chosen] : top;
+  });
+  readonly visibleStepBackgrounds = computed(() => {
+    const q = this.bgQuickQuery().trim().toLowerCase();
+    if (!q) return this.topBackgrounds();
+    return this.backgroundOptions()
+      .filter((o) =>
+        [o.background.name, o.background.settingTag, o.background.projectName, o.background.sourceProvider]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(q),
+      )
+      .slice(0, 12);
   });
   readonly bgPageData = computed(() => pageOf(
     this.backgroundOptions().map((o) => ({ ...o, name: o.background.name, tags: o.background.settingTag ? [o.background.settingTag] : [] })),
@@ -611,6 +719,7 @@ export class VideoCartoonComponent {
   }
 
   openCast(): void {
+    this.castQuery.set('');
     this.castOpen.set(true);
   }
 
@@ -1009,6 +1118,46 @@ export class VideoCartoonComponent {
 
   // ---- library
 
+  isJobRendering(job: RenderJob): boolean {
+    if (job.hasOutput) return false;
+    const st = (job.status || '').toLowerCase();
+    return st === 'running' || st === 'queued' || st === 'pending' || st === 'processing' || st === 'rendering';
+  }
+
+  onLibQueryChange(query: string): void {
+    this.libQuery.set(query);
+    this.libPage.set(1);
+  }
+
+  onLibChipChange(chip: string): void {
+    if (chip === 'all' || chip === 'ready' || chip === 'rendering' || chip === 'marked') {
+      this.libChip.set(chip);
+      this.libPage.set(1);
+    }
+  }
+
+  onLibSortChange(sort: string): void {
+    if (sort === 'newest' || sort === 'oldest' || sort === 'title') {
+      this.libSort.set(sort);
+      this.libPage.set(1);
+    }
+  }
+
+  onLibPageChange(page: number): void {
+    this.libPage.set(page);
+  }
+
+  onLibPageSizeChange(size: number): void {
+    this.libPageSize.set(size);
+    this.libPage.set(1);
+  }
+
+  resetLibraryFilters(): void {
+    this.libQuery.set('');
+    this.libChip.set('all');
+    this.libPage.set(1);
+  }
+
   async loadLibrary(): Promise<void> {
     this.libraryLoading.set(true);
     this.libraryError.set(null);
@@ -1021,7 +1170,7 @@ export class VideoCartoonComponent {
       }
       const jobs = await firstValueFrom(this.api.listJobs(project.id));
       this.library.set(jobs
-        .filter((j) => j.hasOutput)
+        .filter((j) => j.hasOutput || this.isJobRendering(j))
         .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')));
     } catch {
       this.libraryError.set('Sign in to see your saved cartoons.');

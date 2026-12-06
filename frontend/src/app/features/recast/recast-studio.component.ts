@@ -13,6 +13,7 @@ import { ProjectStore } from '../../core/services/project-store';
 import {
   MAX_RECAST_SPEAKERS, RecastComposeResult, RecastDraft, RecastLine, RecastScene, RecastService, RecastSource, RecastVocabulary,
 } from '../../core/services/recast.service';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { effectLabel, toggleEffect } from './recast-effects';
 import { toWebVtt, vttFileName } from './recast-vtt';
 
@@ -38,7 +39,7 @@ const SOURCE_TEXT: Record<string, string> = {
  */
 @Component({
   selector: 'app-recast-studio',
-  imports: [FormsModule, RouterLink, EnginePickerComponent],
+  imports: [FormsModule, RouterLink, EnginePickerComponent, UiEmptyStateComponent],
   templateUrl: './recast-studio.component.html',
   styleUrls: ['./recast-studio.component.css'],
 })
@@ -67,7 +68,8 @@ export class RecastStudioComponent {
   readonly draft = signal<RecastDraft | null>(null);
   readonly cast = signal<Record<string, CastPick>>({});
   readonly include = signal<Set<number>>(new Set());
-  readonly openScene = signal<number | null>(0);
+  readonly openScenes = signal<ReadonlySet<number>>(new Set([0]));
+  readonly sceneSearch = signal('');
   /** Bumped after an in-place edit, so counts that read the draft recompute. */
   private readonly edits = signal(0);
 
@@ -87,6 +89,85 @@ export class RecastStudioComponent {
     if (!d) return [] as { scene: RecastScene; lines: RecastLine[] }[];
     return d.scenes.map((scene) => ({ scene, lines: d.lines.filter((l) => l.scene === scene.index) }));
   });
+
+  readonly filteredScenes = computed(() => {
+    this.edits();
+    this.cast();
+    const q = this.sceneSearch().trim().toLowerCase();
+    const groups = this.linesByScene();
+    if (!q) {
+      return groups.map((g) => ({ scene: g.scene, lines: g.lines, totalLines: g.lines.length, matchingLineCount: 0 }));
+    }
+    const out: { scene: RecastScene; lines: RecastLine[]; totalLines: number; matchingLineCount: number }[] = [];
+    for (const g of groups) {
+      const sceneMeta = [
+        `scene ${g.scene.index + 1}`,
+        g.scene.setting,
+        g.scene.time,
+        g.scene.mood,
+        ...(g.scene.effects ?? []),
+      ].filter(Boolean).join(' ').toLowerCase();
+      const sceneMatches = sceneMeta.includes(q);
+      const matchingLines = g.lines.filter((l) => this.matchesLineQuery(l, q));
+      if (sceneMatches || matchingLines.length > 0) {
+        out.push({
+          scene: g.scene,
+          lines: matchingLines.length > 0 ? matchingLines : g.lines,
+          totalLines: g.lines.length,
+          matchingLineCount: matchingLines.length,
+        });
+      }
+    }
+    return out;
+  });
+
+  readonly allScenesExpanded = computed(() => {
+    const groups = this.filteredScenes();
+    if (groups.length === 0) return false;
+    const open = this.openScenes();
+    return groups.every((g) => open.has(g.scene.index));
+  });
+
+  isLineMatch(line: RecastLine): boolean {
+    const q = this.sceneSearch().trim().toLowerCase();
+    return q.length > 0 && this.matchesLineQuery(line, q);
+  }
+
+  private matchesLineQuery(line: RecastLine, q: string): boolean {
+    const hay = [
+      this.castName(line.speaker),
+      this.speakerLabel(line.speaker),
+      line.text,
+      line.emotion,
+      line.action,
+      line.shot,
+      line.sfx,
+    ].filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(q);
+  }
+
+  isSceneOpen(sceneIndex: number): boolean {
+    if (this.sceneSearch().trim().length > 0) return true;
+    return this.openScenes().has(sceneIndex);
+  }
+
+  toggleSceneOpen(sceneIndex: number): void {
+    this.openScenes.update((set) => {
+      const next = new Set(set);
+      if (next.has(sceneIndex)) next.delete(sceneIndex);
+      else next.add(sceneIndex);
+      return next;
+    });
+  }
+
+  expandAllScenes(): void {
+    const all = new Set(this.filteredScenes().map((g) => g.scene.index));
+    this.openScenes.set(all);
+  }
+
+  collapseAllScenes(): void {
+    this.openScenes.set(new Set());
+  }
   readonly includedLines = computed(() => {
     this.edits();
     const inc = this.include();
@@ -158,7 +239,8 @@ export class RecastStudioComponent {
       const d = await firstValueFrom(this.recast.analyze(pid, sid, this.useAi()));
       this.draft.set(d);
       this.include.set(new Set(d.scenes.map((s) => s.index)));
-      this.openScene.set(d.scenes.length ? d.scenes[0].index : null);
+      this.openScenes.set(new Set(d.scenes.length ? [d.scenes[0].index] : []));
+      this.sceneSearch.set('');
       this.cast.set(this.defaultCast(d));
       this.composed.set(null);
       this.rendered.set(null);

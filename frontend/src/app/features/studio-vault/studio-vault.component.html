@@ -48,24 +48,30 @@
   }
 
   @if (loading()) {
-    <app-loading-state label="Loading Creative Vault..." />
+    <app-loading-state title="Loading Creative Vault..." subtitle="Fetching reusable characters, backgrounds, casts &amp; effects…" />
   } @else {
     <!-- ===================================================================== -->
     <!-- TAB 1: CHARACTERS                                                     -->
     <!-- ===================================================================== -->
     @if (tab() === 'characters') {
-      <div class="sv-split">
-        <!-- Designer + Prompt Template Builder -->
-        <section class="sv-card">
-          <div class="sv-card-head">
-            <div>
-              <h2>{{ charEditingId() ? '✏️ Edit Character Reference' : '🎭 Design Common Character' }}</h2>
-              <p class="muted">Pick a Granth/Comedy preset or customize, then either generate in AnimStudio OR copy prompt to ChatGPT/Gemini/Flow &amp; upload/paste back.</p>
+      <div class="sv-split" [class.is-collapsed]="!showCharDesigner()">
+        <!-- Collapsible Designer + Prompt Template Builder -->
+        @if (showCharDesigner()) {
+          <section class="sv-card">
+            <div class="sv-card-head">
+              <div>
+                <h2>{{ charEditingId() ? '✏️ Edit Character Reference' : '🎭 Design Common Character' }}</h2>
+                <p class="muted">Pick a Granth/Comedy preset or customize, then either generate in AnimStudio OR copy prompt to ChatGPT/Gemini/Flow &amp; upload/paste back.</p>
+              </div>
+              <div class="sv-head-actions">
+                @if (charEditingId()) {
+                  <button type="button" class="sv-btn sm" (click)="startCustomCharacter()">＋ New Slot</button>
+                }
+                <button type="button" class="sv-btn sm" (click)="showCharDesigner.set(false)" title="Collapse character designer">
+                  Collapse ▴
+                </button>
+              </div>
             </div>
-            @if (charEditingId()) {
-              <button type="button" class="sv-btn" (click)="startCustomCharacter()">＋ New Character</button>
-            }
-          </div>
 
           <div class="sv-preset-row">
             @for (p of charPresets(); track p.id) {
@@ -193,22 +199,13 @@
             </div>
           </details>
         </section>
+        }
 
         <!-- Saved Shared Character Vault Gallery -->
         <section class="sv-card">
           <div class="sv-card-head">
             <div>
               <h2>🎭 Common Character Cast ({{ shownCharacters().length }})</h2>
-              @if (castChannels().length > 0) {
-                <label class="sv-channel-filter">📺 Channel
-                  <select [ngModel]="charChannelFilter()" (ngModelChange)="filterCharacters($event)">
-                    <option value="">All characters ({{ characters().length }})</option>
-                    @for (ch of castChannels(); track ch.id) {
-                      <option [value]="ch.id">{{ ch.name }} ({{ channelCastSize(ch) }})</option>
-                    }
-                  </select>
-                </label>
-              }
               <p class="muted">
                 Active target for <kbd>Ctrl+V</kbd> paste:
                 <strong>{{ pasteTargetCharId() ? 'Selected Character' : 'Will create new character automatically' }}</strong>
@@ -218,26 +215,66 @@
                 </span>
               </p>
             </div>
+            <button type="button" class="sv-btn primary" (click)="showCharDesigner() ? toggleCharDesigner() : openNewCharacterForm()">
+              {{ showCharDesigner() ? 'Hide Designer ▴' : '＋ New Character' }}
+            </button>
           </div>
 
-          @if (characters().length > 0 && shownCharacters().length === 0) {
-            <div class="sv-empty">
-              <p>This channel has no characters yet.</p>
-              <p class="muted">Generate one on the left: it joins this channel's cast. Or tick characters in 📺 Channel casts.</p>
-            </div>
-          } @else if (characters().length === 0) {
-            <div class="sv-empty">
-              <p>No reusable characters saved yet.</p>
-              <p class="muted">Pick a preset on the left and click <strong>Generate Realistic Character</strong> or press <kbd>Ctrl+V</kbd> to paste your own portrait.</p>
-            </div>
+          @if (characters().length > 0) {
+            <app-filter-bar
+              [query]="charSearchQuery()"
+              placeholder="Search characters by name, role, look, aliases, or tags…"
+              searchLabel="Search vault characters"
+              [chips]="charFilterChips()"
+              [activeChip]="charChip()"
+              [sortOptions]="vaultSortOptions"
+              [sort]="charSort()"
+              [sortDir]="charSortDir()"
+              [showSortDir]="true"
+              [shownCount]="shownCharacters().length"
+              [totalCount]="characters().length"
+              itemLabel="characters"
+              [hasActiveFilters]="charHasActiveFilters()"
+              [activeFilterTags]="charActiveTags()"
+              (queryChange)="onCharSearchChange($event)"
+              (chipChange)="onCharChipChange($event)"
+              (sortChange)="onCharSortChange($event)"
+              (sortDirChange)="onCharSortDirChange($event)"
+              (clearFilters)="clearCharFilters()">
+              @if (castChannels().length > 0) {
+                <select filterExtra class="sv-filter-select" [ngModel]="charChannelFilter()" (ngModelChange)="filterCharacters($event)" aria-label="Filter by channel">
+                  <option value="">📺 All channels ({{ characters().length }})</option>
+                  @for (ch of castChannels(); track ch.id) {
+                    <option [value]="ch.id">{{ ch.name }} ({{ channelCastSize(ch) }})</option>
+                  }
+                </select>
+              }
+            </app-filter-bar>
+          }
+
+          @if (characters().length === 0) {
+            <app-empty-state
+              icon="🎭"
+              title="No reusable characters saved yet"
+              description="Open the character designer to generate a portrait or press Ctrl+V to paste your own artwork."
+              actionLabel="＋ New Character"
+              (action)="openNewCharacterForm()" />
+          } @else if (shownCharacters().length === 0) {
+            <app-empty-state
+              icon="🔍"
+              title="No vault characters match these filters"
+              description="Try clearing your search, channel filter, or status chip to browse all saved characters."
+              [filtered]="true"
+              resetLabel="Clear filters"
+              (resetFilters)="clearCharFilters()" />
           } @else {
             <div class="sv-char-grid">
-              @for (c of shownCharacters(); track c.id) {
+              @for (c of paginatedCharacters(); track c.id) {
                 <article class="sv-char-card" [class.targeted]="pasteTargetCharId() === c.id">
                   <div class="sv-char-media"
                        appFileDrop (filesDropped)="uploadSprite(c.id, pasteTargetCharId() === c.id ? pasteTargetMouth() : 'closed', $event)">
                     @if (cardImageUrl(c); as imgUrl) {
-                      <img [src]="imgUrl" [alt]="c.name" />
+                      <img [src]="imgUrl" [alt]="c.name" loading="lazy" />
                     } @else {
                       <div class="sv-no-img">
                         <span>No portrait yet</span>
@@ -247,6 +284,9 @@
                     <span class="sv-char-badge" [class.shared]="c.isSharedVault">
                       {{ c.isSharedVault ? '♻ Shared Vault' : c.projectName }}
                     </span>
+                    <div class="sv-card-mark-top">
+                      <app-mark-button scope="vault-characters" [itemId]="c.id" [showStatus]="true" size="sm" />
+                    </div>
                     @if (c.closedMouthAssetId && c.openMouthAssetId) {
                       <span class="sv-sync-badge">🗣️ Lip-Sync Ready</span>
                     }
@@ -301,6 +341,15 @@
                 </article>
               }
             </div>
+
+            <app-pagination
+              [page]="safeCharPage()"
+              [pageSize]="charPageSize()"
+              [total]="shownCharacters().length"
+              [pageSizeOptions]="[12, 24, 48]"
+              itemLabel="characters"
+              (pageChange)="charPage.set($event)"
+              (pageSizeChange)="onCharPageSizeChange($event)" />
           }
         </section>
       </div>
@@ -310,14 +359,18 @@
     <!-- TAB 2: BACKGROUNDS & SETS                                             -->
     <!-- ===================================================================== -->
     @if (tab() === 'backgrounds') {
-      <div class="sv-split">
-        <section class="sv-card">
-          <div class="sv-card-head">
-            <div>
-              <h2>🖼️ Design &amp; Generate Common Background</h2>
-              <p class="muted">Create empty scene sets once — automatically reused for Devotional Reels, Daily Katha, Comedy sets &amp; Story scenes.</p>
+      <div class="sv-split" [class.is-collapsed]="!showBgDesigner()">
+        @if (showBgDesigner()) {
+          <section class="sv-card">
+            <div class="sv-card-head">
+              <div>
+                <h2>🖼️ Design &amp; Generate Common Background</h2>
+                <p class="muted">Create empty scene sets once — automatically reused for Devotional Reels, Daily Katha, Comedy sets &amp; Story scenes.</p>
+              </div>
+              <button type="button" class="sv-btn sm" (click)="showBgDesigner.set(false)" title="Collapse background designer">
+                Collapse ▴
+              </button>
             </div>
-          </div>
 
           <div class="sv-grid-2">
             <label>Scene Preset
@@ -393,22 +446,59 @@
             </label>
           </div>
         </section>
+        }
 
         <section class="sv-card">
           <div class="sv-card-head">
             <div>
-              <h2>🖼️ Saved Background Library ({{ backgrounds().length }})</h2>
+              <h2>🖼️ Saved Background Library ({{ filteredBackgrounds().length }})</h2>
               <p class="muted">Shared backgrounds are listed first and work across Auto Post stages, Story Agent, and Procedural sets.</p>
             </div>
+            <button type="button" class="sv-btn primary" (click)="toggleBgDesigner()">
+              {{ showBgDesigner() ? 'Hide Designer ▴' : '＋ New Background' }}
+            </button>
           </div>
 
+          @if (backgrounds().length > 0) {
+            <app-filter-bar
+              [query]="bgSearchQuery()"
+              placeholder="Search backgrounds by name, place, setting, or tags…"
+              searchLabel="Search vault backgrounds"
+              [chips]="bgFilterChips()"
+              [activeChip]="bgChip()"
+              [sortOptions]="vaultSortOptions"
+              [sort]="bgSort()"
+              [sortDir]="bgSortDir()"
+              [showSortDir]="true"
+              [shownCount]="filteredBackgrounds().length"
+              [totalCount]="backgrounds().length"
+              itemLabel="backgrounds"
+              [hasActiveFilters]="bgHasActiveFilters()"
+              (queryChange)="onBgSearchChange($event)"
+              (chipChange)="onBgChipChange($event)"
+              (sortChange)="onBgSortChange($event)"
+              (sortDirChange)="onBgSortDirChange($event)"
+              (clearFilters)="clearBgFilters()" />
+          }
+
           @if (backgrounds().length === 0) {
-            <div class="sv-empty">
-              <p>No saved background plates yet. Generate one or paste/drop external AI backgrounds on the left!</p>
-            </div>
+            <app-empty-state
+              icon="🖼️"
+              title="No saved background plates yet"
+              description="Generate a scene set in AnimStudio or paste/drop external AI backgrounds."
+              actionLabel="＋ New Background"
+              (action)="showBgDesigner.set(true)" />
+          } @else if (filteredBackgrounds().length === 0) {
+            <app-empty-state
+              icon="🔍"
+              title="No backgrounds match these filters"
+              description="Try clearing your search or switching back to All backgrounds."
+              [filtered]="true"
+              resetLabel="Clear filters"
+              (resetFilters)="clearBgFilters()" />
           } @else {
             <div class="sv-bg-grid">
-              @for (bg of backgrounds(); track bg.assetId) {
+              @for (bg of paginatedBackgrounds(); track bg.assetId) {
                 <article class="sv-bg-card">
                   <div class="sv-bg-thumb">
                     @if (assetUrl(bg.url); as bUrl) {
@@ -417,6 +507,9 @@
                     <span class="sv-char-badge" [class.shared]="bg.isSharedVault">
                       {{ bg.isSharedVault ? '♻ Shared BG' : bg.projectName }}
                     </span>
+                    <div class="sv-card-mark-top">
+                      <app-mark-button scope="vault-backgrounds" [itemId]="bg.assetId" [showStatus]="true" size="sm" />
+                    </div>
                     @if (bg.width && bg.height) {
                       <span class="sv-dim-badge">{{ bg.width }}×{{ bg.height }}</span>
                     }
@@ -444,13 +537,22 @@
                 </article>
               }
             </div>
+
+            <app-pagination
+              [page]="safeBgPage()"
+              [pageSize]="bgPageSize()"
+              [total]="filteredBackgrounds().length"
+              [pageSizeOptions]="[12, 24, 48]"
+              itemLabel="backgrounds"
+              (pageChange)="bgPage.set($event)"
+              (pageSizeChange)="onBgPageSizeChange($event)" />
           }
         </section>
       </div>
     }
 
     <!-- ===================================================================== -->
-    <!-- TAB 3: EFFECTS, OVERLAYS & GREEN-SCREEN VAULT                         -->
+    <!-- TAB 4: CHANNEL CASTS                                                  -->
     <!-- ===================================================================== -->
     @if (tab() === 'casts') {
       <section class="sv-cast" aria-label="Channel casts">
@@ -495,29 +597,89 @@
             </div>
           </div>
 
-          <div class="sv-cast-grid">
-            @for (c of characters(); track c.id) {
-              <div class="sv-cast-card" [class.picked]="inCast(c.id)" [class.main]="isCastMain(c.id)">
-                @if (c.closedMouthUrl) {
-                  <img [src]="c.closedMouthUrl" [alt]="c.name" />
-                } @else {
-                  <div class="sv-cast-noimg">No picture yet</div>
+          @if (characters().length > 0) {
+            <div class="sv-cast-toolbar">
+              <div class="sv-cast-search-wrap">
+                <input
+                  type="search"
+                  class="sv-cast-search"
+                  [ngModel]="castSearchQuery()"
+                  (ngModelChange)="onCastSearchChange($event)"
+                  placeholder="Search vault characters to cast…"
+                  aria-label="Search vault characters to cast" />
+                @if (castSearchQuery()) {
+                  <button type="button" class="sv-cast-search-clear" aria-label="Clear cast search" (click)="onCastSearchChange('')">✕</button>
                 }
-                <strong>{{ c.name }}</strong>
-                <label class="sv-cast-check">
-                  <input type="checkbox" [checked]="inCast(c.id)" (change)="toggleCast(c.id)"
-                    [disabled]="castBusy() || (!inCast(c.id) && castDraft().length >= maxCast)" />
-                  In this channel
-                </label>
-                <button type="button" class="sv-btn sm" (click)="makeCastMain(c.id)" [disabled]="castBusy() || isCastMain(c.id)"
-                  [attr.aria-pressed]="isCastMain(c.id)">
-                  {{ isCastMain(c.id) ? '★ Main character' : '☆ Make main' }}
+              </div>
+
+              <div class="sv-cast-filter-pills" role="group" aria-label="Filter cast candidates">
+                <button type="button" class="sv-chip" [class.active]="castFilterMode() === 'all'" (click)="onCastFilterModeChange('all')">
+                  All ({{ characters().length }})
+                </button>
+                <button type="button" class="sv-chip" [class.active]="castFilterMode() === 'in'" (click)="onCastFilterModeChange('in')">
+                  In channel ({{ castDraft().length }})
+                </button>
+                <button type="button" class="sv-chip" [class.active]="castFilterMode() === 'available'" (click)="onCastFilterModeChange('available')">
+                  Available
                 </button>
               </div>
-            } @empty {
-              <p class="sv-cast-empty">Your vault has no characters yet. Create one in the 🎭 Characters tab.</p>
-            }
-          </div>
+
+              <span class="muted sv-cast-count">
+                Showing {{ filteredCastCandidates().length }} of {{ characters().length }}
+              </span>
+            </div>
+          }
+
+          @if (characters().length === 0) {
+            <app-empty-state
+              icon="🎭"
+              title="Your vault has no characters yet"
+              description="Create or upload characters in the Characters tab first, then assign them to channels here."
+              actionLabel="Go to Characters"
+              [compact]="true"
+              (action)="setTab('characters')" />
+          } @else if (filteredCastCandidates().length === 0) {
+            <app-empty-state
+              icon="🔍"
+              title="No characters match this cast filter"
+              description="Clear the search or switch back to All to browse all vault characters."
+              [filtered]="true"
+              [compact]="true"
+              resetLabel="Show all characters"
+              (resetFilters)="onCastSearchChange(''); onCastFilterModeChange('all')" />
+          } @else {
+            <div class="sv-cast-grid">
+              @for (c of paginatedCastCandidates(); track c.id) {
+                <div class="sv-cast-card" [class.picked]="inCast(c.id)" [class.main]="isCastMain(c.id)">
+                  @if (c.closedMouthUrl) {
+                    <img [src]="c.closedMouthUrl" [alt]="c.name" loading="lazy" />
+                  } @else {
+                    <div class="sv-cast-noimg">No picture yet</div>
+                  }
+                  <strong>{{ c.name }}</strong>
+                  <label class="sv-cast-check">
+                    <input type="checkbox" [checked]="inCast(c.id)" (change)="toggleCast(c.id)"
+                      [disabled]="castBusy() || (!inCast(c.id) && castDraft().length >= maxCast)" />
+                    In this channel
+                  </label>
+                  <button type="button" class="sv-btn sm" (click)="makeCastMain(c.id)" [disabled]="castBusy() || isCastMain(c.id)"
+                    [attr.aria-pressed]="isCastMain(c.id)">
+                    {{ isCastMain(c.id) ? '★ Main character' : '☆ Make main' }}
+                  </button>
+                </div>
+              }
+            </div>
+
+            <app-pagination
+              [page]="safeCastPage()"
+              [pageSize]="castPageSize()"
+              [total]="filteredCastCandidates().length"
+              [pageSizeOptions]="[12, 16, 32, 48]"
+              itemLabel="characters"
+              [compact]="true"
+              (pageChange)="castPage.set($event)"
+              (pageSizeChange)="onCastPageSizeChange($event)" />
+          }
         }
       </section>
     }

@@ -68,10 +68,46 @@ public sealed class StoryBudgetOptions
         ["lyria-3-pro-preview"] = 500,
         ["lyria-3-clip-preview"] = 500,
         ["gemini-3.8-flash"] = 10_000,
+        ["gemini-4-carbon"] = 250,
+        ["gemini-4-neon"] = 10_000,
         ["gemini-3.6-flash"] = 10_000,
         ["gemini-3.5-flash-lite"] = 10_000,
-        ["gemini-3.1-flash-lite"] = 10_000
+        ["gemini-3.1-flash-lite"] = 10_000,
+        ["nano-banana-2.1"] = 150,
+        ["gemini-2.5-flash-image"] = 150
     };
+
+    /// <summary>
+    /// Resolves the daily request limit for <paramref name="model"/>: explicit dictionary entries take priority,
+    /// followed by family-pattern defaults so newly released Google models (<c>gemini-4*</c>, <c>*-tts*</c>,
+    /// <c>lyria-*</c>, <c>*-image*</c>, <c>nano-banana*</c>) still receive sensible daily budget limits.
+    /// </summary>
+    public int? ResolveDailyRequestLimit(string? model)
+    {
+        if (string.IsNullOrWhiteSpace(model)) return null;
+        var trimmed = model.Trim();
+        if (DailyRequestLimits.TryGetValue(trimmed, out var explicitLimit))
+            return explicitLimit > 0 ? explicitLimit : null;
+
+        var lower = trimmed.ToLowerInvariant();
+        if (lower.StartsWith("lyria-", StringComparison.Ordinal))
+            return 500;
+
+        if (lower.Contains("-tts", StringComparison.Ordinal) || lower.EndsWith("tts", StringComparison.Ordinal))
+            return lower.Contains("-pro", StringComparison.Ordinal) ? 50 : 100;
+
+        if (lower.StartsWith("nano-banana", StringComparison.Ordinal) || lower.Contains("-image", StringComparison.Ordinal))
+            return 150;
+
+        if (lower.StartsWith("gemini-", StringComparison.Ordinal))
+        {
+            if (lower.Contains("-pro", StringComparison.Ordinal) || lower.Contains("carbon", StringComparison.Ordinal) || lower.Contains("ultra", StringComparison.Ordinal))
+                return 250;
+            return 10_000;
+        }
+
+        return null;
+    }
 
     /// <summary>The time zone whose midnight starts a new day of requests; Google's is Pacific.</summary>
     public string ResetTimeZone { get; set; } = "America/Los_Angeles";

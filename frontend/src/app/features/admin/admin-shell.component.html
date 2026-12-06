@@ -110,8 +110,6 @@
   </div>
 }
 } @else {
-  <div class="card muted" style="display: flex; align-items: center; gap: 0.65rem">
-    <span class="spinner"></span> Loading&hellip;
-  </div>
+  <app-loading-state mode="list" [count]="4" title="Loading Admin console…" />
 }
 

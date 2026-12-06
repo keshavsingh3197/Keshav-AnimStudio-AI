@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { CloudGpuSession, CloudGpuStatus } from '../../core/models/cloud-gpu.models';
 import { CloudGpuService } from '../../core/services/cloud-gpu.service';
+import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { longDate, parseUtc, relativeTime } from './admin-format';
 
 type Tone = 'ok' | 'warn' | 'err' | '';
@@ -33,6 +35,7 @@ const GOOGLE_AUTH_PREFIX = 'https://accounts.google.com/';
  */
 @Component({
   selector: 'app-admin-cloud-gpu',
+  imports: [LoadingStateComponent, UiPaginationComponent],
   templateUrl: './admin-cloud-gpu.component.html',
   styleUrls: ['./admin-ui.css', './admin-cloud-gpu.component.css'],
 })
@@ -50,8 +53,19 @@ export class AdminCloudGpuComponent {
   readonly now = signal(Date.now());
   readonly idleDraft = signal<number | null>(null);
   readonly ask = signal<ConfirmAsk | null>(null);
+  readonly sessionsPage = signal(1);
+  readonly sessionsPageSize = signal(10);
   /** True while the admin is editing the idle minutes, so a poll doesn't overwrite what they typed. */
   private idleDirty = false;
+
+  readonly pagedSessions = computed<CloudGpuSession[]>(() => {
+    const all = this.status()?.recentSessions ?? [];
+    const size = this.sessionsPageSize();
+    const totalPages = Math.max(1, Math.ceil(all.length / size));
+    const page = Math.min(Math.max(1, this.sessionsPage()), totalPages);
+    const start = (page - 1) * size;
+    return all.slice(start, start + size);
+  });
 
   readonly ephemeral = computed(() => (this.status()?.lifecycle ?? 'Ephemeral') !== 'Persistent');
   readonly vm = computed(() => this.status()?.vmStatus ?? 'UNKNOWN');

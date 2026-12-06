@@ -13,9 +13,12 @@ import { ActivityService } from '../../core/services/activity.service';
 import { ApiService } from '../../core/services/api.service';
 import { ShortsService } from '../../core/services/shorts.service';
 import { StatusService } from '../../core/services/status.service';
+import { UiMarksService } from '../../core/services/ui-marks.service';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import { TopicPickerComponent } from '../../shared/topic-picker.component';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
+import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 
 type StatusFilter = 'all' | 'rendering' | 'ready' | 'needs-youtube' | 'needs-drive' | 'on-youtube' | 'failed';
 type Panel = 'drive' | 'youtube' | null;
@@ -50,7 +53,7 @@ const SEARCH_DEBOUNCE_MS = 250;
 @Component({
   selector: 'app-shorts-board',
   standalone: true,
-  imports: [FormsModule, RouterLink, TopicPickerComponent, LoadingStateComponent],
+  imports: [FormsModule, RouterLink, TopicPickerComponent, LoadingStateComponent, UiMarkButtonComponent, UiEmptyStateComponent],
   templateUrl: './shorts-board.component.html',
   styleUrl: './shorts-board.component.css',
 })
@@ -60,6 +63,7 @@ export class ShortsBoardComponent {
   private readonly youtube = inject(YouTubePublishService);
   private readonly activity = inject(ActivityService);
   private readonly status = inject(StatusService);
+  private readonly marks = inject(UiMarksService);
 
   /** Narrows the board to one project (the Videos & Shorts tab). */
   readonly projectId = input<string | null>(null);
@@ -78,10 +82,22 @@ export class ShortsBoardComponent {
   readonly scope = signal<'shorts' | 'all'>('shorts');
   readonly statusFilter = signal<StatusFilter>('all');
   readonly projectFilter = signal<string>('');
+  readonly markedOnly = signal(false);
+  readonly sortBy = signal<'newest' | 'oldest' | 'title' | 'longest'>('newest');
   /** What is typed; `search` follows it after a pause so each keystroke doesn't re-filter everything. */
   readonly searchText = signal('');
   readonly search = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+  readonly markedCount = computed(() =>
+    (this.overview()?.shorts ?? []).filter((r) => this.marks.hasAnyMark('shorts-board', r.job.jobId)).length);
+
+  readonly hasActiveFilters = computed(() =>
+    this.statusFilter() !== 'all'
+    || this.projectFilter().length > 0
+    || this.markedOnly()
+    || this.searchText().trim().length > 0
+    || this.sortBy() !== 'newest');
 
   readonly projects = computed(() => {
     const seen = new Map<string, string>();
@@ -92,9 +108,11 @@ export class ShortsBoardComponent {
   readonly rows = computed(() => {
     const f = this.statusFilter();
     const project = this.projectFilter();
+    const marked = this.markedOnly();
     const words = this.search().trim().toLowerCase().split(/\s+/).filter(Boolean);
     return (this.overview()?.shorts ?? []).filter((r) => {
       if (project && r.job.projectId !== project) return false;
+      if (marked && !this.marks.hasAnyMark('shorts-board', r.job.jobId)) return false;
       if (!this.matches(r, f)) return false;
       const text = `${r.job.name ?? ''} ${r.job.batchName ?? ''} ${r.projectName}`.toLowerCase();
       return words.every((w) => text.includes(w));
@@ -110,7 +128,27 @@ export class ShortsBoardComponent {
     return counts;
   });
 
-  readonly groups = computed(() => groupShorts(this.rows()));
+  readonly groups = computed(() => {
+    const sort = this.sortBy();
+    const grouped = groupShorts(this.rows());
+    const compareRows = (a: ShortRow, b: ShortRow) => {
+      if (sort === 'oldest') return (a.job.createdAt ?? '').localeCompare(b.job.createdAt ?? '');
+      if (sort === 'title') return (a.job.name || 'Short').localeCompare(b.job.name || 'Short', undefined, { sensitivity: 'base' });
+      if (sort === 'longest') return (b.job.outputDurationSeconds ?? 0) - (a.job.outputDurationSeconds ?? 0);
+      return (b.job.createdAt ?? '').localeCompare(a.job.createdAt ?? '');
+    };
+    const withSortedRows = grouped.map((g) => ({ ...g, rows: [...g.rows].sort(compareRows) }));
+    return withSortedRows.sort((a, b) => {
+      if (sort === 'oldest') return (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+      if (sort === 'title') return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+      if (sort === 'longest') {
+        const durA = Math.max(0, ...a.rows.map((r) => r.job.outputDurationSeconds ?? 0));
+        const durB = Math.max(0, ...b.rows.map((r) => r.job.outputDurationSeconds ?? 0));
+        return durB - durA;
+      }
+      return (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+    });
+  });
 
   /** How many batches are drawn; "Show more" raises it. */
   readonly groupLimit = signal(GROUPS_PAGE);
@@ -218,9 +256,19 @@ export class ShortsBoardComponent {
 
     // A new filter starts from the top again.
     effect(() => {
-      this.statusFilter(); this.projectFilter(); this.search();
+      this.statusFilter(); this.projectFilter(); this.search(); this.markedOnly(); this.sortBy();
       untracked(() => { this.groupLimit.set(GROUPS_PAGE); this.rowLimits.set({}); });
     });
+  }
+
+  resetFilters(): void {
+    if (this.searchTimer !== null) clearTimeout(this.searchTimer);
+    this.searchText.set('');
+    this.search.set('');
+    this.statusFilter.set('all');
+    this.projectFilter.set('');
+    this.markedOnly.set(false);
+    this.sortBy.set('newest');
   }
 
   onSearch(value: string): void {
