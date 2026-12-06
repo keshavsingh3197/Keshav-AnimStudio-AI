@@ -82,6 +82,14 @@ export interface BrandChannel {
   isComedyChannel?: boolean;
   comedyStyle?: 'Auto' | 'KhadiBhasha' | 'TuTadak' | 'RoastAndTwist' | 'FamilyClean';
   autoInsertMidMemes?: boolean;
+  /** The channel's fixed cast of Creative Vault characters, in casting order, the main character marked. */
+  cast?: ChannelCastMember[];
+}
+
+/** One character of a channel's fixed cast. */
+export interface ChannelCastMember {
+  vaultCharacterId: string;
+  isMain: boolean;
 }
 
 /** What "Sync from YouTube" did, and the channel list after it. */

@@ -52,7 +52,8 @@ public static class Mappings
             s?.DefaultPublishing?.YouTubeChannelId, s?.DefaultPublishing?.YouTubeChannelTitle,
             s?.DefaultPublishing?.YouTubeChannelHandle, s?.DefaultPublishing?.YouTubeThumbnailUrl,
             AnimStudio.Domain.Stories.ComedyChannelMatcher.IsComedyChannelHint(
-                s?.DefaultChannelName, s?.DefaultPublishing?.YouTubeChannelHandle, s?.DefaultPublishing?.YouTubeChannelTitle)),
+                s?.DefaultChannelName, s?.DefaultPublishing?.YouTubeChannelHandle, s?.DefaultPublishing?.YouTubeChannelTitle),
+            Cast: (s?.DefaultCast ?? []).ToCastResponse()),
         .. (s?.Channels ?? []).Select(c => new BrandChannelResponse(
             c.Id, c.Name, false, c.Watermark.ToResponse(), c.Outro.ToResponse(),
             c.Publishing?.YouTubeChannelId, c.Publishing?.YouTubeChannelTitle,
@@ -60,8 +61,12 @@ public static class Mappings
             c.IsComedyChannel || AnimStudio.Domain.Stories.ComedyChannelMatcher.IsComedyChannelHint(
                 c.Name, c.Publishing?.YouTubeChannelHandle, c.Publishing?.YouTubeChannelTitle),
             c.ComedyStyle,
-            c.AutoInsertMidMemes)),
+            c.AutoInsertMidMemes,
+            c.Cast.ToCastResponse())),
     ];
+
+    private static IReadOnlyList<ChannelCastMemberResponse> ToCastResponse(this IEnumerable<ChannelCastMember>? cast) =>
+        [.. (cast ?? []).Select(m => new ChannelCastMemberResponse(m.VaultCharacterId, m.IsMain))];
 
     public static WatermarkResponse? ToResponse(this WatermarkSettings? w) =>
         w is null ? null : new WatermarkResponse(

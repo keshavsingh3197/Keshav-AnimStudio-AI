@@ -809,6 +809,36 @@ public sealed class AdminController(
     }
 
     /// <summary>
+    /// Sets a channel's fixed cast from the admin's own Creative Vault characters. Only characters in that vault are
+    /// accepted, so a cast can never point at someone else's pictures.
+    /// </summary>
+    [HttpPut("branding/channels/{channelId}/cast")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<BrandChannelResponse>>>> UpdateChannelCast(
+        string channelId, [FromBody] UpdateBrandChannelCastRequest request,
+        [FromServices] AnimStudio.Application.StudioVault.IStudioReferenceVaultService vault, CancellationToken ct)
+    {
+        var stored = await aiSettingsRepo.GetAsync(ct) ?? new AiSettings();
+        if (!TryChannel(stored, channelId, out var channel)) return ChannelNotFound();
+
+        var cast = ChannelCast.Normalize(request.Members.Select(m => ((string?)m.VaultCharacterId, m.IsMain)));
+        var owned = (await vault.ListUserCharactersAsync(currentUser.UserId, ct))
+            .Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        if (cast.Any(m => !owned.Contains(m.VaultCharacterId)))
+        {
+            const string unknown = "One of those characters isn't in your Creative Vault. Refresh the page and pick again.";
+            return BadRequest(ApiResponse<EmptyPayload>.Fail(unknown, new ApiError("cast-character-unknown", unknown)));
+        }
+
+        if (channel is null) stored.DefaultCast = cast; else channel.Cast = cast;
+        await aiSettingsRepo.SaveAsync(stored, ct);
+
+        await audit.RecordAsync("branding.channel-cast-updated", ChannelAuditTarget(channelId),
+            null, $"{cast.Count} characters", RemoteAddress(), ct);
+
+        return Ok(ApiResponse<IReadOnlyList<BrandChannelResponse>>.Ok(stored.ToChannelResponses()));
+    }
+
+    /// <summary>
     /// Brings channels in from YouTube: re-reads the name, handle and picture of every YouTube
     /// channel the admin has connected, renames the brand channels that publish to them, and
     /// adds a brand channel for any connected YouTube channel that has none yet.

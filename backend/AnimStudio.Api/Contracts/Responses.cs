@@ -55,7 +55,11 @@ public sealed record BrandChannelResponse(
     string? YouTubeChannelHandle = null, string? YouTubeThumbnailUrl = null,
     bool IsComedyChannel = false,
     AnimStudio.Domain.Stories.ComedyToneStyle ComedyStyle = AnimStudio.Domain.Stories.ComedyToneStyle.Auto,
-    bool AutoInsertMidMemes = true);
+    bool AutoInsertMidMemes = true,
+    // The channel's fixed cast: Creative Vault character ids, the main character marked.
+    IReadOnlyList<ChannelCastMemberResponse>? Cast = null);
+
+public sealed record ChannelCastMemberResponse(string VaultCharacterId, bool IsMain);
 
 /// <summary>What "Sync from YouTube" did, and the channel list after it.</summary>
 public sealed record BrandChannelSyncResponse(
