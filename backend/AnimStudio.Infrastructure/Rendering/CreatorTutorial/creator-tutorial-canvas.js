@@ -41,12 +41,25 @@
     if (job.presenterOpen) uniqueNames.add(job.presenterOpen);
     for (const s of job.uiSteps || []) {
       if (s.screenshotFileName) uniqueNames.add(s.screenshotFileName);
+      for (const sf of s.subFrameFileNames || []) {
+        if (sf) uniqueNames.add(sf);
+      }
+      if (s.clipFramePrefix && s.clipFrameCount > 0) {
+        for (let k = 1; k <= s.clipFrameCount; k++) {
+          uniqueNames.add(`${s.clipFramePrefix}${String(k).padStart(4, '0')}.jpg`);
+        }
+      }
     }
 
     const imageCache = new Map();
-    await Promise.all([...uniqueNames].map(async (name) => {
-      imageCache.set(name, await loadImage(name));
-    }));
+    const allNames = [...uniqueNames];
+    const batchSize = 24;
+    for (let i = 0; i < allNames.length; i += batchSize) {
+      const slice = allNames.slice(i, i + batchSize);
+      await Promise.all(slice.map(async (name) => {
+        imageCache.set(name, await loadImage(name));
+      }));
+    }
 
     const presenterClosedImg = imageCache.get(job.presenterClosed) || null;
     const presenterOpenImg = imageCache.get(job.presenterOpen) || presenterClosedImg;
@@ -257,11 +270,11 @@
         46
       );
       drawCenteredText(
-        'Auto-Fill Description, Tags & Visibility Across Desktop + Mobile',
+        'Auto-Fill Description, Tags & Visibility (Browser + Mobile Guide)',
         badgeCx,
         badgeCy + 158,
         cardW - 96,
-        `600 ${isPortrait ? 28 : 24}px "Segoe UI", Arial, sans-serif`,
+        `600 ${isPortrait ? 27 : 23}px "Segoe UI", Arial, sans-serif`,
         '#CBD5E1',
         36
       );
@@ -384,24 +397,247 @@
       }
     }
 
+    function drawImageWithContainOrCover(img, viewX, viewY, viewW, viewH, step, tStep, durStep, timeSec, useContain) {
+      if (!img) return;
+      ctx.save();
+      roundRectPath(viewX, viewY, viewW, viewH, 14);
+      ctx.clip();
+
+      const zoomProgress = easeInOutCubic(tStep / Math.min(2.2, Math.max(0.9, durStep * 0.45)));
+      const fx = clamp(step.focusX ?? 0.25, 0, 0.9);
+      const fy = clamp(step.focusY ?? 0.25, 0, 0.9);
+      const fw = clamp(step.focusW ?? 0.45, 0.12, 1.0);
+      const fh = clamp(step.focusH ?? 0.45, 0.10, 1.0);
+
+      const hasClip = step.clipFramePrefix && step.clipFrameCount > 0;
+      const containScale = Math.min(viewW / img.width, viewH / img.height);
+      const coverScale = Math.max(viewW / img.width, viewH / img.height);
+      let baseScale;
+      let zoomScale;
+      if (useContain || hasClip) {
+        baseScale = containScale;
+        zoomScale = containScale;
+      } else {
+        // Fit wide desktop dialogs cleanly inside 9:16 frames without clipping edge labels
+        const safeFitScale = Math.min(viewW / Math.max(240, fw * img.width + 110), viewH / Math.max(180, fh * img.height + 70));
+        baseScale = isPortrait && img.width > viewW * 1.1 ? containScale : coverScale;
+        const maxZoom = isPortrait && img.width > viewW * 1.1 ? clamp(safeFitScale, containScale, coverScale * 1.18) : clamp(Math.min(1 / (fw + 0.14), 1 / (fh + 0.14)), 1.05, 1.55);
+        zoomScale = lerp(baseScale, Math.max(baseScale, maxZoom), zoomProgress);
+      }
+      const drawnW = img.width * zoomScale;
+      const drawnH = img.height * zoomScale;
+
+      const focusCenterX = fx + fw / 2;
+      const focusCenterY = fy + fh / 2;
+      const fullCenterOffsetX = (viewW - drawnW) / 2;
+      const fullCenterOffsetY = (viewH - drawnH) / 2;
+      const targetOffsetX = drawnW <= viewW ? fullCenterOffsetX : clamp(viewW / 2 - focusCenterX * drawnW, viewW - drawnW, 0);
+      const targetOffsetY = drawnH <= viewH ? fullCenterOffsetY : clamp(viewH / 2 - focusCenterY * drawnH, viewH - drawnH, 0);
+
+      const drawX = viewX + lerp(fullCenterOffsetX, hasClip || useContain ? fullCenterOffsetX : targetOffsetX, zoomProgress);
+      const drawY = viewY + lerp(fullCenterOffsetY, hasClip || useContain ? fullCenterOffsetY : targetOffsetY, zoomProgress);
+
+      ctx.fillStyle = '#090D16';
+      ctx.fillRect(viewX, viewY, viewW, viewH);
+      ctx.drawImage(img, drawX, drawY, drawnW, drawnH);
+
+      // Progressive subframe gentle fade when moving between recorded milestone frames
+      const subFrames = step.subFrameFileNames || [];
+      let clickPhase = tStep - 1.25;
+      if (!hasClip && subFrames.length > 1) {
+        const segDur = Math.max(0.6, durStep / subFrames.length);
+        const segIdx = Math.min(subFrames.length - 1, Math.floor(tStep / segDur));
+        const segLocal = tStep - segIdx * segDur;
+        clickPhase = segLocal - 0.18;
+        if (segIdx > 0 && segLocal < 0.22) {
+          const prevImg = imageCache.get(subFrames[segIdx - 1]);
+          if (prevImg) {
+            ctx.save();
+            ctx.globalAlpha = 1 - clamp(segLocal / 0.22, 0, 1);
+            ctx.drawImage(prevImg, drawX, drawY, drawnW, drawnH);
+            ctx.restore();
+          }
+        }
+      }
+
+      // Apply normalized privacy mask rectangles (e.g., mobile notification bar, email/account bar)
+      const masks = [...(step.maskRects || [])];
+      if (step.frameDevice === 'mobile' && hasClip) {
+        masks.push({ x: 0, y: 0, w: 1, h: 0.048 });
+      }
+      for (const m of masks) {
+        const mx = drawX + clamp(m.x ?? 0, 0, 1) * drawnW;
+        const my = drawY + clamp(m.y ?? 0, 0, 1) * drawnH;
+        const mw = clamp(m.w ?? 0, 0, 1) * drawnW;
+        const mh = clamp(m.h ?? 0, 0, 1) * drawnH;
+        fillRoundRect(mx, my, mw, mh, 8, 'rgba(15, 23, 42, 0.94)', 'rgba(148, 163, 184, 0.28)', 1);
+      }
+
+      // Soft spotlight dim outside focus region + pulsing focus box (for Studio screenshot steps)
+      const boxX = drawX + fx * drawnW;
+      const boxY = drawY + fy * drawnH;
+      const boxW = fw * drawnW;
+      const boxH = fh * drawnH;
+
+      if (!hasClip) {
+        ctx.fillStyle = `rgba(2, 6, 23, ${0.34 * zoomProgress})`;
+        ctx.fillRect(viewX, viewY, viewW, Math.max(0, boxY - viewY));
+        ctx.fillRect(viewX, boxY + boxH, viewW, Math.max(0, viewY + viewH - (boxY + boxH)));
+        ctx.fillRect(viewX, boxY, Math.max(0, boxX - viewX), boxH);
+        ctx.fillRect(boxX + boxW, boxY, Math.max(0, viewX + viewW - (boxX + boxW)), boxH);
+      }
+
+      const glowAlpha = 0.68 + 0.32 * Math.sin(timeSec * 6);
+      roundRectPath(boxX, boxY, boxW, boxH, 14);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${glowAlpha})`;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+
+      // Animated cursor gliding toward focus target + click ripple
+      const moveP = easeOutCubic((tStep - 0.25) / 0.85);
+      const cx = lerp(viewX + viewW * 0.78, boxX + boxW * 0.55, moveP);
+      const cy = lerp(viewY + viewH * 0.85, boxY + boxH * 0.55, moveP);
+      const modClick = ((clickPhase % 2.4) + 2.4) % 2.4;
+      if (clickPhase >= 0 && modClick < 0.72) {
+        const rp = modClick / 0.72;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 14 + rp * 40, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(244, 63, 94, ${1 - rp})`;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 32);
+      ctx.lineTo(9, 24);
+      ctx.lineTo(18, 37);
+      ctx.lineTo(23, 33);
+      ctx.lineTo(15, 21);
+      ctx.lineTo(26, 19);
+      ctx.closePath();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.strokeStyle = '#0F172A';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      if (step.cursorLabel) {
+        const lbl = step.cursorLabel;
+        ctx.font = '700 17px "Segoe UI", Arial, sans-serif';
+        const lw = ctx.measureText(lbl).width + 24;
+        const labelOffsetX = cx + lw + 30 > viewX + viewW ? -(lw + 12) : 24;
+        fillRoundRect(labelOffsetX, 24, lw, 32, 16, '#E11D48', '#FFFFFF', 1.5);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lbl, labelOffsetX + lw / 2, 40);
+      }
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function resolveStepMediaImage(step, stepIndex, tStep, durStep) {
+      if (step.clipFramePrefix && step.clipFrameCount > 0) {
+        const clipFps = step.clipFps || 12;
+        const k = Math.min(step.clipFrameCount, Math.max(1, Math.floor(tStep * clipFps) + 1));
+        const key = `${step.clipFramePrefix}${String(k).padStart(4, '0')}.jpg`;
+        const clipImg = imageCache.get(key);
+        if (clipImg) return clipImg;
+      }
+      const subFrames = step.subFrameFileNames || [];
+      if (subFrames.length > 0) {
+        const segDur = Math.max(0.6, durStep / subFrames.length);
+        const segIdx = Math.min(subFrames.length - 1, Math.floor(tStep / segDur));
+        const subImg = imageCache.get(subFrames[segIdx]);
+        if (subImg) return subImg;
+      }
+      return imageCache.get(step.screenshotFileName) || null;
+    }
+
     function drawUiStepScene(step, stepIndex, totalSteps, tStep, durStep, timeSec) {
       const contentY = drawTopHeader(step.badge, step.headline, stepIndex, totalSteps);
 
-      // Subline pill
       ctx.fillStyle = '#BAE6FD';
-      ctx.font = `600 ${isPortrait ? 26 : 22}px "Segoe UI", Arial, sans-serif`;
+      ctx.font = `600 ${isPortrait ? 25 : 22}px "Segoe UI", Arial, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillText(step.subline || '', width / 2, contentY);
 
-      const frameX = isPortrait ? 44 : 80;
+      const shot = resolveStepMediaImage(step, stepIndex, tStep, durStep);
+      const isMobileFrame = step.frameDevice === 'mobile';
+
+      if (isMobileFrame) {
+        const phoneW = isPortrait ? 520 : 388;
+        const phoneH = isPortrait ? 865 : 648;
+        const phoneX = isPortrait ? (width - phoneW) / 2 : 96;
+        const phoneY = contentY + (isPortrait ? 44 : 42);
+
+        // Sleek titanium smartphone bezel
+        fillRoundRect(phoneX - 10, phoneY - 10, phoneW + 20, phoneH + 20, 48, '#090D16', 'rgba(56, 189, 248, 0.55)', 2.5);
+        fillRoundRect(phoneX, phoneY, phoneW, phoneH, 38, '#0F172A', 'rgba(148, 163, 184, 0.35)', 1.5);
+        // Clean phone speaker notch hiding system status bar area
+        fillRoundRect(phoneX + phoneW / 2 - 74, phoneY + 12, 148, 22, 11, '#020617', 'rgba(51, 65, 85, 0.7)', 1);
+
+        const viewX = phoneX + 12;
+        const viewY = phoneY + 44;
+        const viewW = phoneW - 24;
+        const viewH = phoneH - 60;
+        drawImageWithContainOrCover(shot, viewX, viewY, viewW, viewH, step, tStep, durStep, timeSec, true);
+
+        // Mobile reality callout panel on wide 16:9 layout beside smartphone
+        if (!isPortrait) {
+          const cardX = phoneX + phoneW + 52;
+          const cardW = width - cardX - 360;
+          const cardY = phoneY + 24;
+          const cardH = phoneH - 48;
+          fillRoundRect(cardX, cardY, cardW, cardH, 26, 'rgba(15, 23, 42, 0.92)', 'rgba(56, 189, 248, 0.4)', 2);
+          ctx.fillStyle = '#38BDF8';
+          ctx.font = '800 22px "Segoe UI", Arial, sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText('ANDROID / MOBILE REALITY CHECK', cardX + 34, cardY + 34);
+
+          const tips = [
+            { tag: 'AUTO-FILL', color: '#22C55E', title: 'Mobile Chrome → Desktop Site', desc: 'Open studio.youtube.com with Desktop Site checked — all Upload Defaults auto-fill cleanly!' },
+            { tag: 'APP TIP', color: '#F59E0B', title: 'Native YouTube App (+)', desc: 'YouTube app ignores web Upload Defaults — pin your template in Gboard Clipboard for 1-tap paste.' },
+            { tag: 'SAVED', color: '#38BDF8', title: 'Draft Syncs Back to Studio', desc: 'Open YouTube Studio afterwards to review Unlisted visibility, tags, category & publish cleanly.' }
+          ];
+          let ty = cardY + 94;
+          for (const tip of tips) {
+            fillRoundRect(cardX + 30, ty, cardW - 60, 148, 18, 'rgba(30, 41, 59, 0.78)', 'rgba(148, 163, 184, 0.22)', 1.5);
+            fillRoundRect(cardX + 48, ty + 20, 126, 30, 15, tip.color, null);
+            ctx.fillStyle = '#090D16';
+            ctx.font = '800 15px "Segoe UI", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(tip.tag, cardX + 111, ty + 35);
+
+            ctx.fillStyle = '#F8FAFC';
+            ctx.font = '700 23px "Segoe UI", Arial, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText(tip.title, cardX + 190, ty + 20);
+
+            const descLines = wrapLines(tip.desc, cardW - 104, '500 19px "Segoe UI", Arial, sans-serif');
+            ctx.fillStyle = '#CBD5E1';
+            ctx.font = '500 19px "Segoe UI", Arial, sans-serif';
+            descLines.forEach((ln, li) => ctx.fillText(ln, cardX + 48, ty + 66 + li * 26));
+            ty += 166;
+          }
+        }
+        return;
+      }
+
+      const frameX = isPortrait ? 44 : 76;
       const frameW = isPortrait ? width - 88 : width - 440;
-      const frameY = contentY + (isPortrait ? 50 : 44);
-      const frameH = isPortrait ? 860 : 540;
+      const frameY = contentY + (isPortrait ? 48 : 42);
+      const frameH = isPortrait ? 860 : 636;
       const chromeH = 44;
 
       fillRoundRect(frameX, frameY, frameW, frameH, 22, '#0F172A', 'rgba(56, 189, 248, 0.45)', 2.5);
-      // Browser window top bar
       fillRoundRect(frameX, frameY, frameW, chromeH, 22, '#1E293B', null);
       ctx.fillStyle = '#F43F5E';
       ctx.beginPath(); ctx.arc(frameX + 26, frameY + 22, 7, 0, Math.PI * 2); ctx.fill();
@@ -413,115 +649,22 @@
       ctx.font = '600 18px "Segoe UI", Arial, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText('studio.youtube.com • Privacy-Masked Live UI', frameX + 102, frameY + 22);
+      ctx.fillText('studio.youtube.com • Privacy-Masked Live Walkthrough', frameX + 102, frameY + 22);
 
       const viewX = frameX + 8;
       const viewY = frameY + chromeH + 4;
       const viewW = frameW - 16;
       const viewH = frameH - chromeH - 12;
-
-      const shot = imageCache.get(step.screenshotFileName);
-      if (shot) {
-        ctx.save();
-        roundRectPath(viewX, viewY, viewW, viewH, 14);
-        ctx.clip();
-
-        // Smooth camera zoom-in from full view into active UI region
-        const zoomProgress = easeInOutCubic(tStep / Math.min(2.2, Math.max(0.9, durStep * 0.45)));
-        const fx = clamp(step.focusX ?? 0.25, 0, 0.9);
-        const fy = clamp(step.focusY ?? 0.25, 0, 0.9);
-        const fw = clamp(step.focusW ?? 0.45, 0.12, 1.0);
-        const fh = clamp(step.focusH ?? 0.45, 0.10, 1.0);
-
-        const targetScale = clamp(Math.min(1 / (fw + 0.14), 1 / (fh + 0.14)), 1.05, 1.85);
-        const baseScale = Math.max(viewW / shot.width, viewH / shot.height);
-        const zoomScale = lerp(1.0, targetScale, zoomProgress) * baseScale;
-        const drawnW = shot.width * zoomScale;
-        const drawnH = shot.height * zoomScale;
-
-        const focusCenterX = fx + fw / 2;
-        const focusCenterY = fy + fh / 2;
-        const fullCenterOffsetX = (viewW - drawnW) / 2;
-        const fullCenterOffsetY = (viewH - drawnH) / 2;
-        const targetOffsetX = clamp(viewW / 2 - focusCenterX * drawnW, Math.min(0, viewW - drawnW), 0);
-        const targetOffsetY = clamp(viewH / 2 - focusCenterY * drawnH, Math.min(0, viewH - drawnH), 0);
-
-        const drawX = viewX + lerp(fullCenterOffsetX, targetOffsetX, zoomProgress);
-        const drawY = viewY + lerp(fullCenterOffsetY, targetOffsetY, zoomProgress);
-
-        ctx.drawImage(shot, drawX, drawY, drawnW, drawnH);
-
-        // Soft spotlight dim outside focus region + pulsing focus box
-        const boxX = drawX + fx * drawnW;
-        const boxY = drawY + fy * drawnH;
-        const boxW = fw * drawnW;
-        const boxH = fh * drawnH;
-
-        ctx.fillStyle = `rgba(2, 6, 23, ${0.42 * zoomProgress})`;
-        ctx.fillRect(viewX, viewY, viewW, Math.max(0, boxY - viewY));
-        ctx.fillRect(viewX, boxY + boxH, viewW, Math.max(0, viewY + viewH - (boxY + boxH)));
-        ctx.fillRect(viewX, boxY, Math.max(0, boxX - viewX), boxH);
-        ctx.fillRect(boxX + boxW, boxY, Math.max(0, viewX + viewW - (boxX + boxW)), boxH);
-
-        const glowAlpha = 0.65 + 0.35 * Math.sin(timeSec * 6);
-        roundRectPath(boxX, boxY, boxW, boxH, 14);
-        ctx.strokeStyle = `rgba(56, 189, 248, ${glowAlpha})`;
-        ctx.lineWidth = 4;
-        ctx.stroke();
-
-        // Animated cursor gliding toward focus center + click ripple
-        const moveP = easeOutCubic((tStep - 0.3) / 1.0);
-        const cx = lerp(viewX + viewW * 0.78, boxX + boxW * 0.55, moveP);
-        const cy = lerp(viewY + viewH * 0.85, boxY + boxH * 0.55, moveP);
-        const clickT = (tStep - 1.35) % 2.4;
-        if (clickT >= 0 && clickT < 0.75) {
-          const rp = clickT / 0.75;
-          ctx.beginPath();
-          ctx.arc(cx, cy, 14 + rp * 44, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(244, 63, 94, ${1 - rp})`;
-          ctx.lineWidth = 4;
-          ctx.stroke();
-        }
-
-        // Pointer arrow
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(0, 34);
-        ctx.lineTo(10, 26);
-        ctx.lineTo(19, 39);
-        ctx.lineTo(25, 35);
-        ctx.lineTo(16, 22);
-        ctx.lineTo(28, 20);
-        ctx.closePath();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fill();
-        ctx.strokeStyle = '#0F172A';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-
-        if (step.cursorLabel) {
-          const lbl = step.cursorLabel;
-          ctx.font = '700 18px "Segoe UI", Arial, sans-serif';
-          const lw = ctx.measureText(lbl).width + 26;
-          fillRoundRect(26, 26, lw, 34, 17, '#E11D48', '#FFFFFF', 1.5);
-          ctx.fillStyle = '#FFFFFF';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(lbl, 26 + lw / 2, 43);
-        }
-        ctx.restore();
-        ctx.restore();
-      }
+      drawImageWithContainOrCover(shot, viewX, viewY, viewW, viewH, step, tStep, durStep, timeSec, !isPortrait);
     }
 
     function drawCtaScene(tScene) {
-      const contentY = drawTopHeader('WORKFLOW COMPLETE • SAVE TIME DAILY', job.ctaHeadline, 4, 4);
+      const totalSteps = Math.max(1, (job.uiSteps || []).length);
+      const contentY = drawTopHeader('WORKFLOW COMPLETE • SAVE TIME DAILY', job.ctaHeadline, totalSteps, totalSteps);
       const cardX = isPortrait ? 64 : 130;
       const cardW = isPortrait ? width - 128 : width - 480;
       const cardY = contentY + 28;
-      const cardH = isPortrait ? 560 : 410;
+      const cardH = isPortrait ? 570 : 452;
       const p = easeOutCubic(tScene / 0.7);
 
       ctx.save();
@@ -529,10 +672,10 @@
       fillRoundRect(cardX, cardY, cardW, cardH, 28, 'rgba(15, 23, 42, 0.92)', '#22C55E', 2.5);
 
       const checks = [
-        '1. Open Settings → Upload Defaults',
-        '2. Paste Reusable Description + Core Tags',
-        '3. Set Safe Unlisted Visibility Before Publish',
-        '4. Desktop + Mobile Uploads Auto-Fill Instantly!'
+        '1. Open Studio Settings → Upload Defaults',
+        '2. Set Description, Tags & Safe Unlisted Default',
+        '3. Hit Save ("All changes saved") Once Forever',
+        '4. Mobile: Chrome Desktop Site OR Gboard Pin!'
       ];
       let cy = cardY + 46;
       for (let i = 0; i < checks.length; i++) {
@@ -541,10 +684,10 @@
           ctx.globalAlpha = p * cp;
           fillRoundRect(cardX + 36, cy, cardW - 72, isPortrait ? 86 : 64, 18, 'rgba(34, 197, 94, 0.14)', 'rgba(34, 197, 94, 0.45)', 1.5);
           ctx.fillStyle = '#86EFAC';
-          ctx.font = `700 ${isPortrait ? 27 : 22}px "Segoe UI", Arial, sans-serif`;
+          ctx.font = `700 ${isPortrait ? 25 : 22}px "Segoe UI", Arial, sans-serif`;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
-          ctx.fillText(`✓  ${checks[i]}`, cardX + 62, cy + (isPortrait ? 43 : 32));
+          ctx.fillText(`✓  ${checks[i]}`, cardX + 60, cy + (isPortrait ? 43 : 32));
         }
         cy += isPortrait ? 104 : 78;
       }
@@ -554,7 +697,7 @@
       ctx.font = ctaFont;
       const btnW = clamp(ctx.measureText(ctaText).width + 68, 420, cardW - 40);
       const btnX = cardX + (cardW - btnW) / 2;
-      const btnY = cardY + cardH - (isPortrait ? 96 : 74);
+      const btnY = cardY + cardH - (isPortrait ? 96 : 84);
       const ctaGrad = ctx.createLinearGradient(btnX, btnY, btnX + btnW, btnY);
       ctaGrad.addColorStop(0, '#0284C7');
       ctaGrad.addColorStop(1, '#F43F5E');

@@ -3100,11 +3100,11 @@ export class AutomationHubComponent implements OnInit {
     });
   }
 
-  async createCreatorTipEpisode(slug = 'upload-defaults'): Promise<void> {
-    await this.runAction('create-creator-tip', async () => {
-      const created = await firstValueFrom(this.api.createCreatorTipPost({ slug, dateKey: this.selectedDate() }));
+  async createCreatorTipEpisode(slug = 'upload-defaults', format: AutomationVideoFormat = 'Vertical'): Promise<void> {
+    await this.runAction(format === 'Wide' ? 'create-creator-tip-wide' : 'create-creator-tip', async () => {
+      const created = await firstValueFrom(this.api.createCreatorTipPost({ slug, dateKey: this.selectedDate(), format }));
       this.syncUpdatedPostState(created, true);
-      this.status.showNotice(`Prepared YouTuber Creator Tip draft on ${created.targetChannelTitle ?? 'target channel'}: "${created.title}".`);
+      this.status.showNotice(`Prepared ${format === 'Wide' ? '16:9 ' : '9:16 '}Creator Tip draft on ${created.targetChannelTitle ?? 'target channel'}: "${created.title}".`);
       await this.loadOverview(true);
     });
   }

@@ -26,7 +26,8 @@ public sealed record CreatorTutorialRenderRequest(
     string? StyleInstruction = null,
     int TargetWidth = 1080,
     int TargetHeight = 1920,
-    string UserId = "system-creator-tutorial");
+    string UserId = "system-creator-tutorial",
+    IReadOnlyDictionary<string, string>? VideoClipPathsByFileName = null);
 
 public sealed record CreatorTutorialRenderResult(
     string OutputMp4Path,
@@ -124,6 +125,56 @@ public sealed class CreatorTutorialVideoRenderer(
                 }
             }
 
+            var uiStepsPayload = new List<object>(request.Entry.UiSteps.Count);
+            for (var stepIdx = 0; stepIdx < request.Entry.UiSteps.Count; stepIdx++)
+            {
+                var step = request.Entry.UiSteps[stepIdx];
+                string? clipPrefix = null;
+                var clipFrameCount = 0;
+                const int clipFps = 12;
+
+                if (!string.IsNullOrWhiteSpace(step.VideoClipFileName)
+                    && request.VideoClipPathsByFileName is not null
+                    && request.VideoClipPathsByFileName.TryGetValue(step.VideoClipFileName, out var clipPath)
+                    && File.Exists(clipPath))
+                {
+                    clipPrefix = $"clip_{stepIdx}_";
+                    var pattern = Path.Combine(assetsDir, $"{clipPrefix}%04d.jpg");
+                    await voiceoverEnricher.RunFfmpegAsync(
+                        [
+                            "-hide_banner", "-nostdin", "-y",
+                            "-i", clipPath,
+                            "-vf", $"fps={clipFps},scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease",
+                            "-frames:v", "300",
+                            "-q:v", "4",
+                            pattern
+                        ],
+                        workDir,
+                        ct).ConfigureAwait(false);
+                    clipFrameCount = Directory.GetFiles(assetsDir, $"{clipPrefix}*.jpg").Length;
+                }
+
+                uiStepsPayload.Add(new
+                {
+                    badge = step.Badge,
+                    headline = step.Headline,
+                    subline = step.Subline,
+                    screenshotFileName = Path.GetFileName(step.ScreenshotFileName),
+                    focusX = step.FocusX,
+                    focusY = step.FocusY,
+                    focusW = step.FocusW,
+                    focusH = step.FocusH,
+                    cursorLabel = step.CursorLabel,
+                    sfxFile = step.SfxFile,
+                    frameDevice = string.IsNullOrWhiteSpace(step.FrameDevice) ? "browser" : step.FrameDevice,
+                    maskRects = step.MaskRects ?? [],
+                    subFrameFileNames = step.SubFrameFileNames?.Select(Path.GetFileName).ToArray() ?? [],
+                    clipFramePrefix = clipFrameCount > 0 ? clipPrefix : null,
+                    clipFrameCount,
+                    clipFps
+                });
+            }
+
             var captions = FlowShortVoiceoverEnricher.BuildTimedCaptions(spokenText, request.Language, LeadInSeconds, speechEnd);
             var scenes = BuildTimelineScenes(request.Entry, totalDuration, speechEnd);
 
@@ -147,7 +198,7 @@ public sealed class CreatorTutorialVideoRenderer(
                 presenterClosed = closedAssetName,
                 presenterOpen = openAssetName,
                 stats = request.Entry.Stats,
-                uiSteps = request.Entry.UiSteps,
+                uiSteps = uiStepsPayload,
                 beforeLabel = request.Entry.BeforeLabel,
                 beforeMetric = request.Entry.BeforeMetric,
                 beforeRatio = request.Entry.BeforeRatio,
@@ -352,9 +403,9 @@ public sealed class CreatorTutorialVideoRenderer(
     private static List<SceneSlice> BuildTimelineScenes(DailyCreatorTipEntry entry, double totalDuration, double speechEnd)
     {
         var scenes = new List<SceneSlice>();
-        var hookEnd = Math.Clamp(totalDuration * 0.11, 3.8, 5.5);
-        var statsEnd = Math.Clamp(totalDuration * 0.30, hookEnd + 5.5, 17.5);
-        var ctaStart = Math.Max(statsEnd + 4.0, speechEnd - 5.2);
+        var hookEnd = Math.Clamp(totalDuration * 0.11, 3.8, 5.2);
+        var statsEnd = Math.Clamp(totalDuration * 0.28, hookEnd + 5.2, 16.0);
+        var ctaStart = Math.Max(statsEnd + 4.0, speechEnd - 4.8);
         if (ctaStart > totalDuration - 3.5) ctaStart = Math.Max(statsEnd + 2.0, totalDuration - 4.0);
 
         scenes.Add(new("hook", 0.0, hookEnd, -1));
@@ -362,12 +413,22 @@ public sealed class CreatorTutorialVideoRenderer(
 
         var stepsCount = Math.Max(1, entry.UiSteps.Count);
         var uiSpan = Math.Max(2.0, ctaStart - statsEnd);
-        var stepSlice = uiSpan / stepsCount;
+        var weights = entry.UiSteps.Select(step =>
+        {
+            var subCount = Math.Max(1, step.SubFrameFileNames?.Count ?? 1);
+            var hasClip = !string.IsNullOrWhiteSpace(step.VideoClipFileName);
+            return 1.0 + 0.25 * (subCount - 1) + (hasClip ? 0.6 : 0.0);
+        }).ToArray();
+        var totalWeight = weights.Length > 0 ? weights.Sum() : stepsCount;
+
+        var cursor = statsEnd;
         for (var i = 0; i < stepsCount; i++)
         {
-            var s0 = statsEnd + i * stepSlice;
-            var s1 = i == stepsCount - 1 ? ctaStart : statsEnd + (i + 1) * stepSlice;
+            var share = weights.Length > i ? (weights[i] / totalWeight) * uiSpan : uiSpan / stepsCount;
+            var s0 = cursor;
+            var s1 = i == stepsCount - 1 ? ctaStart : cursor + share;
             scenes.Add(new("ui", s0, s1, i));
+            cursor = s1;
         }
 
         scenes.Add(new("cta", ctaStart, totalDuration, -1));

@@ -98,7 +98,8 @@ public sealed partial class EcosystemAutomationService
             isShort: format == AutomationVideoFormat.Vertical,
             language: "en");
 
-        var fingerprint = $"{dateKey}:{rule.Id}:{composed.SourceItemKey}";
+        var formatSuffix = format == AutomationVideoFormat.Vertical ? string.Empty : $":{format.ToString().ToLowerInvariant()}";
+        var fingerprint = $"{dateKey}:{rule.Id}:{composed.SourceItemKey}{formatSuffix}";
         var existingPost = await repository.FindPostByFingerprintAsync(userId, fingerprint, ct).ConfigureAwait(false);
 
         var entry = DailyCreatorTipsCatalog.ResolveForDate(dateKey, request?.Slug ?? composed.SourceItemKey);
@@ -209,6 +210,7 @@ public sealed partial class EcosystemAutomationService
         {
             var (closedPath, openPath, _, _) = await MaterializeCreatorPresenterSpritesAsync(userId, workDir, ct).ConfigureAwait(false);
             var screenshotMap = ResolveCreatorTutorialScreenshots(entry);
+            var videoClipMap = ResolveCreatorTutorialVideoClips(entry);
 
             var outMp4Path = Path.Combine(workDir, "creator_tutorial.mp4");
             var presenterBadge = !string.IsNullOrWhiteSpace(post.TargetChannelHandle)
@@ -228,7 +230,8 @@ public sealed partial class EcosystemAutomationService
                 StyleInstruction: request?.StyleInstruction,
                 TargetWidth: outWidth,
                 TargetHeight: outHeight,
-                UserId: userId), ct).ConfigureAwait(false);
+                UserId: userId,
+                VideoClipPathsByFileName: videoClipMap), ct).ConfigureAwait(false);
 
             var enrichedEquivalent = new ShortVoiceoverResult(
                 OutputMp4Path: rendered.OutputMp4Path,
@@ -258,7 +261,7 @@ public sealed partial class EcosystemAutomationService
             post.StoryProgressPercent = 100;
             await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
 
-            TryExportPreviewCopyToDownloads(outMp4Path, entry.Slug);
+            TryExportPreviewCopyToDownloads(outMp4Path, entry.Slug, post.Format);
             return post;
         }
         finally
@@ -400,23 +403,63 @@ public sealed partial class EcosystemAutomationService
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var episodeDir = Path.Combine(CreatorAssetsRoot, entry.Slug);
+        var liveStepsDir = Path.Combine(episodeDir, "live_steps");
         var fallbackDir = Path.Combine(CreatorAssetsRoot, "upload-defaults");
+        var fallbackLiveDir = Path.Combine(fallbackDir, "live_steps");
+        string[] searchDirs = [liveStepsDir, episodeDir, fallbackLiveDir, fallbackDir];
+
+        void TryRegister(string? rawName)
+        {
+            var safeName = Path.GetFileName(rawName);
+            if (string.IsNullOrWhiteSpace(safeName) || map.ContainsKey(safeName))
+                return;
+
+            foreach (var dir in searchDirs)
+            {
+                var candidate = Path.Combine(dir, safeName);
+                if (File.Exists(candidate))
+                {
+                    map[safeName] = candidate;
+                    return;
+                }
+            }
+        }
 
         foreach (var step in entry.UiSteps)
         {
-            var safeName = Path.GetFileName(step.ScreenshotFileName);
-            if (string.IsNullOrWhiteSpace(safeName)) continue;
-
-            var candidate = Path.Combine(episodeDir, safeName);
-            if (File.Exists(candidate))
+            TryRegister(step.ScreenshotFileName);
+            if (step.SubFrameFileNames is { Count: > 0 })
             {
-                map[safeName] = candidate;
-                continue;
+                foreach (var sub in step.SubFrameFileNames)
+                    TryRegister(sub);
             }
+        }
 
-            var fallback = Path.Combine(fallbackDir, safeName);
-            if (File.Exists(fallback))
-                map[safeName] = fallback;
+        return map;
+    }
+
+    private static IReadOnlyDictionary<string, string> ResolveCreatorTutorialVideoClips(DailyCreatorTipEntry entry)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var episodeDir = Path.Combine(CreatorAssetsRoot, entry.Slug);
+        var liveStepsDir = Path.Combine(episodeDir, "live_steps");
+        string[] searchDirs = [episodeDir, liveStepsDir];
+
+        foreach (var step in entry.UiSteps)
+        {
+            var safeName = Path.GetFileName(step.VideoClipFileName);
+            if (string.IsNullOrWhiteSpace(safeName) || map.ContainsKey(safeName))
+                continue;
+
+            foreach (var dir in searchDirs)
+            {
+                var candidate = Path.Combine(dir, safeName);
+                if (File.Exists(candidate))
+                {
+                    map[safeName] = candidate;
+                    break;
+                }
+            }
         }
 
         return map;
@@ -441,7 +484,7 @@ public sealed partial class EcosystemAutomationService
         return (".png", "image/png");
     }
 
-    private static void TryExportPreviewCopyToDownloads(string sourceMp4Path, string slug)
+    private static void TryExportPreviewCopyToDownloads(string sourceMp4Path, string slug, AutomationVideoFormat format)
     {
         try
         {
@@ -450,8 +493,12 @@ public sealed partial class EcosystemAutomationService
             var dir = Path.Combine(userHome, "Downloads", DownloadsCreatorDirName);
             Directory.CreateDirectory(dir);
             var fileName = slug.Equals("upload-defaults", StringComparison.OrdinalIgnoreCase)
-                ? "01_YouTube_Upload_Defaults_Preview.mp4"
-                : $"{slug}_preview.mp4";
+                ? format switch
+                {
+                    AutomationVideoFormat.Wide => "01_YouTube_Upload_Defaults_16x9_Full.mp4",
+                    _ => "01_YouTube_Upload_Defaults_9x16_Short.mp4"
+                }
+                : $"{slug}_{format.ToString().ToLowerInvariant()}_preview.mp4";
             File.Copy(sourceMp4Path, Path.Combine(dir, fileName), overwrite: true);
         }
         catch

@@ -16,10 +16,13 @@ public class CreatorTutorialTests
 
         Assert.Equal("upload-defaults", ep1.Slug);
         Assert.Equal(3, ep1.Stats.Count);
-        Assert.Equal(4, ep1.UiSteps.Count);
+        Assert.Equal(5, ep1.UiSteps.Count);
         Assert.Contains("Upload Defaults", ep1.Title, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("YouTube Studio", ep1.SpokenScript, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("email", ep1.SpokenScript, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Desktop Site", ep1.SpokenScript, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(ep1.UiSteps, s => s.FrameDevice == "mobile" && s.VideoClipFileName == "mobile_upload.mp4");
+        Assert.All(ep1.UiSteps, s => Assert.NotNull(s.SubFrameFileNames));
 
         var day2 = DailyCreatorTipsCatalog.ResolveForDate("2026-12-06");
         Assert.NotEqual(ep1.Slug, day2.Slug);
@@ -131,5 +134,35 @@ public class CreatorTutorialTests
         Assert.All(env[18..40], v => Assert.True(v >= 0.5f, $"Expected open mouth during speech, got {v}"));
         // Trailing silence (frames 60.., t >= 2.0s) settles back below mouth-open threshold
         Assert.All(env[60..], v => Assert.True(v < 0.14f, $"Expected closed mouth during trailing silence, got {v}"));
+    }
+
+    [Fact]
+    public void SlotKeyOf_keeps_creator_tips_vertical_and_wide_formats_distinct()
+    {
+        var verticalPost = new AutomationPost
+        {
+            Id = "ap_v",
+            RuleId = "rule-creator-tips",
+            SourceType = AutomationSourceType.CreatorTips,
+            DateKey = "2026-12-06",
+            SourceItemKey = "creator-tips:upload-defaults",
+            Format = AutomationVideoFormat.Vertical,
+            Fingerprint = "2026-12-06:rule-creator-tips:creator-tips:upload-defaults"
+        };
+        var widePost = new AutomationPost
+        {
+            Id = "ap_w",
+            RuleId = "rule-creator-tips",
+            SourceType = AutomationSourceType.CreatorTips,
+            DateKey = "2026-12-06",
+            SourceItemKey = "creator-tips:upload-defaults",
+            Format = AutomationVideoFormat.Wide,
+            Fingerprint = "2026-12-06:rule-creator-tips:creator-tips:upload-defaults:wide"
+        };
+
+        Assert.False(EcosystemAutomationService.IsSingleSlotSource(AutomationSourceType.CreatorTips));
+        Assert.NotEqual(
+            EcosystemAutomationService.SlotKeyOf(verticalPost),
+            EcosystemAutomationService.SlotKeyOf(widePost));
     }
 }

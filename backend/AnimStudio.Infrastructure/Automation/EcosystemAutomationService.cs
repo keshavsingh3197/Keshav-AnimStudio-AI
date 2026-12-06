@@ -927,9 +927,9 @@ public sealed partial class EcosystemAutomationService(
                 .ToList());
     }
 
-    /// <summary>Every source except festivals and multi-sign rashifal yields one card per rule per day.</summary>
+    /// <summary>Every source except festivals, multi-sign rashifal, and dual-format creator tips yields one card per rule per day.</summary>
     internal static bool IsSingleSlotSource(AutomationSourceType sourceType) =>
-        sourceType is not (AutomationSourceType.HinduFestival or AutomationSourceType.DailyRashifal);
+        sourceType is not (AutomationSourceType.HinduFestival or AutomationSourceType.DailyRashifal or AutomationSourceType.CreatorTips);
 
     /// <summary>The identity of a card's daily slot: rule + day, or the full fingerprint for multi-item festival rules and festival-specific kathas.</summary>
     internal static string SlotKeyOf(AutomationPost post) =>
