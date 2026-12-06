@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -5,22 +6,32 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { ApiResponse, BrandChannel } from '../../core/models/api.models';
+import { ApiResponse, BrandChannel, RenderJob } from '../../core/models/api.models';
+import { EffectClip } from '../../core/models/effects.models';
 import { ApiService } from '../../core/services/api.service';
-import { StudioVaultService, VaultBackgroundDto, VaultCharacterDto } from '../../core/services/studio-vault.service';
+import { EffectsService } from '../../core/services/effects.service';
+import {
+  StudioVaultService, VaultBackgroundDto, VaultBackgroundPreset, VaultCharacterDto,
+} from '../../core/services/studio-vault.service';
+import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
+import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
+import { UiDialogComponent } from '../../shared/ui/dialog.component';
 import { VisionEngine } from '../live-camera/vision-engine';
-import { readFaces, seekTo } from './cartoon-analyze';
+import { HIDDEN_PAUSE_MS, personThumb, readFaces, sampleGrey, seekTo } from './cartoon-analyze';
 import { CastPick, autoCast, castOrder, recast } from './cartoon-cast';
 import { cutOutWhite, hasWhiteBackdrop } from './cartoon-cutout';
-import { CartoonBackground, CharacterArt, drawCartoonFrame } from './cartoon-draw';
+import { Cutaway, CutawayChoice, cutawayAt, findCutaways } from './cartoon-cutaway';
+import { CartoonBackground, CharacterArt, CutawayPicture, drawCartoonFrame } from './cartoon-draw';
 import { titleFromFileName } from './cartoon-layout';
+import { FULL_FRAME, Region, motionRegion, regionPixels } from './cartoon-region';
 import { disposeFigure, rigCharacter } from './cartoon-rig';
-import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, pickBackground } from './cartoon-scene';
-import { FaceTrack, buildFaceTracks, busiestMoment } from './cartoon-track';
-import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
+import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, rankBackgrounds } from './cartoon-scene';
+import { FaceTrack, buildFaceTracks, busiestMoment, withTalking } from './cartoon-track';
+import { assignVoice, loudness, mouthFromLoudness } from './cartoon-voice';
 
 interface MotionCopyExportResponse {
   renderJobId: string;
+  projectId: string;
   automationPostId: string | null;
   width: number;
   height: number;
@@ -28,21 +39,52 @@ interface MotionCopyExportResponse {
 }
 
 type Phase = 'idle' | 'analysing' | 'ready' | 'rendering' | 'done';
+/** The Create steps, one shown at a time. */
+export type WizardStep = 'upload' | 'cast' | 'look' | 'finish';
+type View = 'create' | 'library';
 type SceneState = 'idle' | 'reading' | 'matched' | 'missing' | 'unavailable' | 'creating';
+type StepState = 'wait' | 'run' | 'done' | 'skip';
+
+/** A cut-away (nobody on screen) and what it shows. */
+export interface CutawayPlan extends Cutaway {
+  readonly choice: CutawayChoice;
+}
+
+/** A loaded library meme: a picture, or a muted video element played along. */
+type MemeMedia = { readonly kind: 'image'; readonly bitmap: ImageBitmap } | { readonly kind: 'video'; readonly el: HTMLVideoElement; readonly url: string };
+
+interface Step {
+  readonly key: 'footage' | 'people' | 'voice' | 'scene' | 'cast';
+  readonly label: string;
+  readonly state: StepState;
+  readonly note?: string;
+}
 
 const OUT_W = 720;
 const OUT_H = 1280;
 const DEFAULT_TAGLINE = 'Wait for End 😂🤣';
+/** The Studio project the export files cartoons under (see MotionCopyExportSource on the server). */
+const LIBRARY_PROJECT = 'Video Cartoons';
+const HOP = 1 / 30;
+
+const STEPS: readonly Step[] = [
+  { key: 'footage', label: 'Find the footage', state: 'wait' },
+  { key: 'people', label: 'Follow everyone: faces and bodies', state: 'wait' },
+  { key: 'voice', label: 'Match the voices to people', state: 'wait' },
+  { key: 'scene', label: 'Read the place and pick a background', state: 'wait' },
+  { key: 'cast', label: 'Cast your characters', state: 'wait' },
+];
 
 /**
  * Video → Cartoon: upload a video, and the people in it are replaced by the channel's cartoon cast,
  * talking whenever the real person talks, over the original sound. Everything runs in the browser
- * (face model + canvas + recorder); only the finished video is uploaded, through Motion Copy's export.
+ * (face and body models + canvas + recorder); only the finished video, and one frame with the people
+ * blanked out for reading the place, are sent to the server.
  */
 @Component({
   selector: 'app-video-cartoon',
   standalone: true,
-  imports: [FormsModule, RouterLink, AiLabNavComponent],
+  imports: [FormsModule, RouterLink, DatePipe, AiLabNavComponent, UiDialogComponent, UiConfirmDialogComponent],
   templateUrl: './video-cartoon.component.html',
   styleUrl: './video-cartoon.component.css',
 })
@@ -50,26 +92,49 @@ export class VideoCartoonComponent {
   private readonly http = inject(HttpClient);
   private readonly api = inject(ApiService);
   private readonly vault = inject(StudioVaultService);
+  private readonly effects = inject(EffectsService);
   private readonly engine = new VisionEngine();
 
   private readonly source = viewChild.required<ElementRef<HTMLVideoElement>>('source');
   private readonly stage = viewChild.required<ElementRef<HTMLCanvasElement>>('stage');
 
+  readonly view = signal<View>('create');
+  readonly wizard = signal<WizardStep>('upload');
+  readonly wizardSteps: readonly { key: WizardStep; label: string }[] = [
+    { key: 'upload', label: 'Video' },
+    { key: 'cast', label: 'Cast' },
+    { key: 'look', label: 'Background' },
+    { key: 'finish', label: 'Finish' },
+  ];
+  readonly wizardIndex = computed(() => this.wizardSteps.findIndex((w) => w.key === this.wizard()));
+
   readonly channels = signal<BrandChannel[]>([]);
   readonly channelId = signal<string | null>(null);
   readonly characters = signal<VaultCharacterDto[]>([]);
   readonly backgrounds = signal<VaultBackgroundDto[]>([]);
+  readonly presets = signal<VaultBackgroundPreset[]>([]);
+  readonly imageAi = signal(false);
 
   readonly phase = signal<Phase>('idle');
+  readonly steps = signal<Step[]>([...STEPS]);
   readonly status = signal('');
   readonly error = signal<string | null>(null);
   readonly progress = signal(0);
   readonly fileName = signal<string | null>(null);
+  readonly dragging = signal(false);
 
   readonly tracks = signal<FaceTrack[]>([]);
   readonly picks = signal<CastPick[]>([]);
+  readonly thumbs = signal<ReadonlyMap<number, string>>(new Map());
+  readonly castOpen = signal(false);
   readonly duration = signal(0);
   readonly previewT = signal(0);
+  /** The part of the frame the people are in (a template's footage box), 0-1. */
+  readonly region = signal<Region>(FULL_FRAME);
+  /** Moments nobody is on screen (a meme or a cut to something else), and what each shows. */
+  readonly cutaways = signal<CutawayPlan[]>([]);
+  /** The Effects library's memes and reactions (pictures and clips) a cut-away can show. */
+  readonly memes = signal<EffectClip[]>([]);
 
   readonly background = signal<CartoonBackground>('blur');
   readonly backdropId = signal<string | null>(null);
@@ -80,6 +145,9 @@ export class VideoCartoonComponent {
   /** What the scene step found: the place, and whether the vault has a background for it. */
   readonly scene = signal<SceneSuggestion | null>(null);
   readonly sceneState = signal<SceneState>('idle');
+  readonly genOpen = signal(false);
+  readonly genSetting = signal('');
+  readonly genPlace = signal('');
   /** True when the pose model followed the people's bodies (arms and legs move with them). */
   readonly bodiesTracked = signal(false);
   readonly riggedCount = signal(0);
@@ -88,7 +156,13 @@ export class VideoCartoonComponent {
   readonly resultExt = signal('webm');
   readonly exporting = signal(false);
   readonly exported = signal<string | null>(null);
-  readonly sendToAutoPost = signal(true);
+  readonly sendToAutoPost = signal(false);
+
+  readonly library = signal<RenderJob[]>([]);
+  readonly libraryLoading = signal(false);
+  readonly libraryError = signal<string | null>(null);
+  readonly deleting = signal<RenderJob | null>(null);
+  readonly deleteBusy = signal(false);
 
   /** Characters that can be drawn: they have at least one mouth picture. */
   readonly drawable = computed(() => this.characters().filter((c) => c.closedMouthUrl || c.openMouthUrl));
@@ -106,11 +180,18 @@ export class VideoCartoonComponent {
   });
   readonly mainId = computed(() => this.order()[0] ?? null);
   readonly busy = computed(() => this.phase() === 'analysing' || this.phase() === 'rendering');
+  readonly hasResult = computed(() => this.tracks().length > 0);
+  /** Vault backgrounds, the ones that fit the detected place first. */
+  readonly backgroundOptions = computed(() =>
+    rankBackgrounds(this.backgrounds(), this.scene()?.setting ?? null, this.mainId() ? this.characterName(this.mainId()) : null));
+  readonly chosenBackground = computed(() => this.backgrounds().find((b) => b.assetId === this.backdropId()) ?? null);
 
   private videoUrl: string | null = null;
+  private file: File | null = null;
   private recordedBlob: Blob | null = null;
   private readonly art = new Map<string, CharacterArt>();
   private readonly backdrops = new Map<string, ImageBitmap>();
+  private readonly memeMedia = new Map<string, MemeMedia>();
   private cancelled = false;
   private audio: AudioContext | null = null;
   private audioSource: MediaElementAudioSourceNode | null = null;
@@ -120,6 +201,8 @@ export class VideoCartoonComponent {
       next: (o) => {
         this.characters.set(o.characters);
         this.backgrounds.set(o.backgrounds);
+        this.presets.set(o.backgroundPresets ?? []);
+        this.imageAi.set(o.imageAiAvailable);
       },
       error: () => this.error.set('Could not load your Creative Vault characters.'),
     });
@@ -130,6 +213,11 @@ export class VideoCartoonComponent {
       },
       error: () => { /* signed out or offline: the vault characters are used without a channel */ },
     });
+    void this.loadLibrary();
+    this.effects.list({ category: 'Reaction' }, true).subscribe({
+      next: (list) => this.memes.set(list.filter((m) => m.kind === 'Image' || m.kind === 'Video')),
+      error: () => this.memes.set([]),
+    });
 
     inject(DestroyRef).onDestroy(() => {
       this.cancelled = true;
@@ -137,17 +225,74 @@ export class VideoCartoonComponent {
       if (this.resultUrl()) URL.revokeObjectURL(this.resultUrl()!);
       for (const a of this.art.values()) { a.closed?.close(); a.open?.close(); disposeFigure(a.figure); }
       for (const b of this.backdrops.values()) b.close();
+      for (const m of this.memeMedia.values()) {
+        if (m.kind === 'image') m.bitmap.close();
+        else { m.el.pause(); URL.revokeObjectURL(m.url); }
+      }
       void this.audio?.close();
     });
   }
+
+  // ---- small helpers for the template
 
   characterName(id: string | null): string {
     return this.characters().find((c) => c.id === id)?.name ?? 'No character';
   }
 
-  thumb(c: VaultCharacterDto): string | null {
-    return this.vault.assetUrl(c.closedMouthUrl ?? c.openMouthUrl);
+  character(id: string | null): VaultCharacterDto | null {
+    return this.characters().find((c) => c.id === id) ?? null;
   }
+
+  thumb(c: VaultCharacterDto | null): string | null {
+    return c ? this.vault.assetUrl(c.closedMouthUrl ?? c.openMouthUrl) : null;
+  }
+
+  backgroundUrl(b: VaultBackgroundDto): string | null {
+    return this.vault.assetUrl(b.url);
+  }
+
+  pickFor(trackId: number): string {
+    return this.picks().find((p) => p.trackId === trackId)?.characterId ?? '';
+  }
+
+  talkShare(t: FaceTrack): number {
+    return t.talking.length ? t.talking.filter(Boolean).length / t.talking.length : 0;
+  }
+
+  side(t: FaceTrack): string {
+    return t.meanX < 0.4 ? 'left' : t.meanX > 0.6 ? 'right' : 'centre';
+  }
+
+  /** The select value for a cut-away's choice. */
+  cutawayValue(c: CutawayPlan): string {
+    return typeof c.choice === 'string' ? c.choice : c.choice.memeId;
+  }
+
+  memeThumb(m: EffectClip): string | null {
+    return this.effects.thumbnailUrl(m);
+  }
+
+  memeName(c: CutawayPlan): string {
+    if (c.choice === 'footage') return 'Original clip';
+    if (c.choice === 'scene') return 'Cartoon scene';
+    const id = c.choice.memeId;
+    return this.memes().find((m) => m.id === id)?.name ?? 'Meme';
+  }
+
+  goTo(step: WizardStep): void {
+    if (step !== 'upload' && !this.hasResult()) return;
+    this.wizard.set(step);
+  }
+
+  previewUrl(job: RenderJob): string {
+    return this.api.previewUrl(job.jobId);
+  }
+
+  downloadUrl(job: RenderJob): string {
+    return this.api.downloadUrl(job.jobId);
+  }
+
+  // ---- input
 
   pickChannel(id: string): void {
     this.channelId.set(id || null);
@@ -156,27 +301,58 @@ export class VideoCartoonComponent {
 
   onFile(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0];
-    if (!file) return;
+    if (file) this.useFile(file);
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (file && !this.busy()) this.useFile(file);
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.dragging.set(true);
+  }
+
+  private useFile(file: File): void {
     if (!file.type.startsWith('video/')) {
       this.error.set('Choose a video file (MP4 or WebM).');
       return;
     }
     if (this.videoUrl) URL.revokeObjectURL(this.videoUrl);
     this.videoUrl = URL.createObjectURL(file);
+    this.file = file;
     this.fileName.set(file.name);
-    if (!this.title()) this.title.set(titleFromFileName(file.name));
+    this.title.set(titleFromFileName(file.name));
     this.resetResult();
+    this.wizard.set('upload');
     void this.analyse();
   }
 
-  /** Reads every face in the video, follows each person, and casts the channel's characters automatically. */
+  // ---- analysis
+
+  private step(key: Step['key'], state: StepState, note?: string): void {
+    this.steps.update((list) => list.map((s) => (s.key === key ? { ...s, state, note } : s)));
+  }
+
+  /**
+   * Finds the footage, follows every person (by face, or by body when the face can't be seen),
+   * works out who talks when, reads the place, and casts the channel's characters, all by itself.
+   */
   async analyse(): Promise<void> {
     if (!this.videoUrl || this.busy()) return;
     this.error.set(null);
     this.phase.set('analysing');
+    this.steps.set([...STEPS]);
     this.progress.set(0);
     this.tracks.set([]);
     this.picks.set([]);
+    this.thumbs.set(new Map());
+    this.cutaways.set([]);
+    this.scene.set(null);
+    this.sceneState.set('idle');
     this.cancelled = false;
 
     try {
@@ -189,23 +365,39 @@ export class VideoCartoonComponent {
       if (!video.videoWidth) throw new Error('This file has no picture. Upload a video with people in it.');
       this.duration.set(video.duration || 0);
 
+      // 1. Templates put the footage in a box; find it so the models can zoom in on it.
+      this.step('footage', 'run');
+      this.status.set('Finding the footage…');
+      const region = motionRegion(await sampleGrey(video, 12, 90, 160), 90, 160);
+      this.region.set(region);
+      const px = regionPixels(region, video.videoWidth, video.videoHeight);
+      this.step('footage', 'done', region === FULL_FRAME ? 'The whole frame' : 'Zoomed into the footage box');
+
+      // 2. Faces and bodies, on the footage enlarged so small people are seen.
+      this.step('people', 'run');
       this.status.set('Loading the face and body models…');
       await this.engine.load();
+      await this.engine.configure(4, 0.35);
       let bodies = true;
       try {
         await this.engine.loadMotion();
+        await this.engine.configureMotion(3);
       } catch {
         // Without the body model the characters still talk and blink; their arms and legs move by themselves.
         bodies = false;
       }
+      const zoom = Math.max(1, Math.min(3, 960 / Math.max(px.w, px.h)));
+      const crop = document.createElement('canvas');
+      crop.width = Math.round(px.w * zoom);
+      crop.height = Math.round(px.h * zoom);
+      const cropCtx = crop.getContext('2d', { willReadFrequently: true })!;
 
-      this.status.set('Finding everyone in the video, their faces and their bodies…');
+      this.status.set('Following everyone in the video…');
       const frames = await readFaces(
         video,
         (v) => {
-          const faces = this.engine.detect(v, { mask: false, motion: false })?.faces;
-          if (!faces) return null;
-          return { faces, bodies: bodies ? this.engine.detectBodies(v) ?? [] : [] };
+          cropCtx.drawImage(v, px.x, px.y, px.w, px.h, 0, 0, crop.width, crop.height);
+          return this.engine.detectCanvas(crop, bodies);
         },
         { onProgress: (p) => this.progress.set(p), isCancelled: () => this.cancelled },
       );
@@ -215,20 +407,46 @@ export class VideoCartoonComponent {
         return;
       }
 
-      const tracks = buildFaceTracks(frames, { aspect: video.videoWidth / Math.max(1, video.videoHeight) });
+      let tracks = buildFaceTracks(frames, { aspect: px.w / Math.max(1, px.h) });
       this.bodiesTracked.set(tracks.some((t) => t.samples.some((s) => s.body)));
-      this.tracks.set(tracks);
       if (tracks.length === 0) {
+        this.step('people', 'skip', 'Nobody found');
         this.phase.set('idle');
-        this.error.set('No faces were found. Characters are placed on faces, so use a video where people face the camera.');
+        this.error.set(bodies
+          ? 'Nobody could be followed in this video. Use one where people are fairly large and not hidden.'
+          : 'No faces were found, and the body model did not load. Run "npm run vision:models" and reload.');
         return;
       }
-      this.applyAutoCast();
-      // Preview where the most people are on screen together.
+      this.step('people', 'done', `${tracks.length} ${tracks.length === 1 ? 'person' : 'people'}${this.bodiesTracked() ? ', bodies followed' : ''}`);
+
+      // 3. Whose voice is it: from mouths when faces are seen, otherwise from the sound and gestures.
+      this.step('voice', 'run');
+      this.status.set('Matching the voices to people…');
+      tracks = await this.voiceTracks(tracks);
+      this.tracks.set(tracks);
+      this.cutaways.set(findCutaways(frames, this.duration()).map((c) => ({ ...c, choice: 'footage' as const })));
       this.previewT.set(busiestMoment(tracks, this.duration()));
-      await this.readScene();
+
+      // Person pictures for the cast picker.
+      const thumbs = new Map<number, string>();
+      for (const t of tracks) {
+        const best = t.samples.reduce((a, b) => (b.h > a.h ? b : a), t.samples[0]);
+        const url = await personThumb(video, best.t, px, best);
+        if (url) thumbs.set(t.id, url);
+      }
+      this.thumbs.set(thumbs);
+
+      // 4. The place, and a background for it.
+      this.step('scene', 'run');
+      await this.readScene(px);
+
+      // 5. The cast, picked automatically and shown for checking.
+      this.applyAutoCast();
+      this.step('cast', 'done', `${this.characterName(this.mainId())} plays the main role`);
       this.phase.set('ready');
-      this.status.set(`Found ${tracks.length} ${tracks.length === 1 ? 'person' : 'people'}. Check the cast and background, then render.`);
+      this.status.set('Ready. Check the cast and background, then render.');
+      this.wizard.set('cast');
+      this.castOpen.set(true);
       await this.redrawPreview();
     } catch (err) {
       this.phase.set('idle');
@@ -236,58 +454,157 @@ export class VideoCartoonComponent {
     }
   }
 
+  /** Gives people whose mouths the face model couldn't read their talking from the sound. */
+  private async voiceTracks(tracks: FaceTrack[]): Promise<FaceTrack[]> {
+    const needSound = tracks.filter((t) => t.faceShare < 0.5);
+    if (needSound.length === 0 || !this.file) {
+      this.step('voice', 'done', 'From their mouths');
+      return tracks;
+    }
+    try {
+      const decoder = new OfflineAudioContext(1, 1, 22050);
+      const audio = await decoder.decodeAudioData(await this.file.arrayBuffer());
+      const mono = new Float32Array(audio.length);
+      for (let c = 0; c < audio.numberOfChannels; c++) {
+        const data = audio.getChannelData(c);
+        for (let i = 0; i < data.length; i++) mono[i] += data[i] / audio.numberOfChannels;
+      }
+      const mouth = mouthFromLoudness(loudness(mono, audio.sampleRate, HOP));
+      const voice = assignVoice(needSound, mouth, HOP);
+      this.step('voice', 'done', 'From the sound and who is gesturing');
+      return tracks.map((t) => (voice.has(t.id) ? withTalking(t, voice.get(t.id)!) : t));
+    } catch {
+      this.step('voice', 'skip', 'No sound found; mouths stay still');
+      return tracks;
+    }
+  }
+
   /**
    * Works out where the video takes place from one frame (people blanked out first) and puts the
    * cast in the vault background for it. With none in the vault, the page offers to create one.
    */
-  private async readScene(): Promise<void> {
-    this.scene.set(null);
+  private async readScene(px: { x: number; y: number; w: number; h: number }): Promise<void> {
     this.sceneState.set('reading');
     this.status.set('Looking at where the video takes place…');
     try {
       const video = this.source().nativeElement;
       await seekTo(video, Math.min(this.previewT(), Math.max(0, this.duration() - 0.05)));
-      const frame = await blankedFrame(video, this.engine.detect(video, { mask: true, motion: false })?.mask ?? null);
-      if (!frame) {
-        this.sceneState.set('unavailable');
-        return;
+      const frame = await blankedFrame(video, this.engine.detect(video, { mask: true, motion: false })?.mask ?? null, px);
+      if (!frame) throw new Error('no frame');
+      // The vision AI sometimes turns a request away when busy; one more try usually gets through.
+      let scene: SceneSuggestion | null = null;
+      for (let attempt = 0; attempt < 2 && !scene?.available; attempt++) {
+        if (attempt > 0) await new Promise((r) => setTimeout(r, 2500));
+        const form = new FormData();
+        form.append('frame', frame, 'scene.jpg');
+        const res = await firstValueFrom(
+          this.http.post<ApiResponse<SceneSuggestion>>(`${environment.apiUrl}/api/studio-vault/backgrounds/read-scene`, form),
+        );
+        scene = res.data ?? null;
       }
-      const form = new FormData();
-      form.append('frame', frame, 'scene.jpg');
-      const res = await firstValueFrom(
-        this.http.post<ApiResponse<SceneSuggestion>>(`${environment.apiUrl}/api/studio-vault/backgrounds/read-scene`, form),
-      );
-      const scene = res.data ?? null;
       this.scene.set(scene);
-      if (!scene?.available || !scene.setting) {
-        this.sceneState.set('unavailable');
-        return;
-      }
-      const match = pickBackground(this.backgrounds(), scene.setting, this.characterName(this.mainId()));
-      if (match) {
-        this.backdropId.set(match.assetId);
-        this.background.set('vault');
+      if (!scene?.available || !scene.setting) throw new Error('unread');
+      this.genSetting.set(scene.setting);
+      this.genPlace.set(scene.place ?? '');
+      const best = this.backgroundOptions()[0];
+      if (best?.match) {
+        this.useBackdrop(best.background.assetId, false);
         this.sceneState.set('matched');
+        this.step('scene', 'done', `${scene.settingLabel ?? scene.setting}: using “${best.background.name}”`);
       } else {
         this.sceneState.set('missing');
+        this.step('scene', 'done', `${scene.settingLabel ?? scene.setting}: no background yet, create one below`);
       }
     } catch {
       // Signed out, offline or no vision AI: the soft original background is kept.
       this.sceneState.set('unavailable');
+      this.genSetting.set(this.presets()[0]?.settingKey ?? '');
+      this.step('scene', 'skip', 'Could not read the place; pick a background below');
     }
   }
 
-  /** Creates a 2D cartoon background for the scene in the Creative Vault and uses it. */
+  /** Tries reading the place again (after a sign-in, or when the vision AI was busy). */
+  async rereadScene(): Promise<void> {
+    if (this.busy() || this.sceneState() === 'reading') return;
+    const video = this.source().nativeElement;
+    await this.readScene(regionPixels(this.region(), video.videoWidth, video.videoHeight));
+    await this.redrawPreview();
+  }
+
+  // ---- cast
+
+  applyAutoCast(): void {
+    this.picks.set(autoCast(this.tracks(), this.order()));
+    void this.redrawPreview();
+  }
+
+  setPick(trackId: number, characterId: string | null): void {
+    this.picks.set(recast(this.picks(), trackId, characterId || null));
+    void this.redrawPreview();
+  }
+
+  openCast(): void {
+    this.castOpen.set(true);
+  }
+
+  closeCast(): void {
+    this.castOpen.set(false);
+    void this.redrawPreview();
+  }
+
+  // ---- cut-aways
+
+  setCutaway(index: number, value: string): void {
+    const choice: CutawayChoice = value === 'footage' || value === 'scene' ? value : { memeId: value };
+    this.cutaways.update((list) => list.map((c, i) => (i === index ? { ...c, choice } : c)));
+    const c = this.cutaways()[index];
+    if (c) this.setPreviewT((c.start + c.end) / 2);
+  }
+
+  showCutaway(c: Cutaway): void {
+    this.setPreviewT((c.start + c.end) / 2);
+  }
+
+  // ---- background
+
+  setBackground(mode: CartoonBackground): void {
+    this.background.set(mode);
+    void this.redrawPreview();
+  }
+
+  useBackdrop(id: string, redraw = true): void {
+    this.backdropId.set(id);
+    this.background.set('vault');
+    if (redraw) void this.redrawPreview();
+  }
+
+  openGenerate(): void {
+    if (!this.genSetting()) this.genSetting.set(this.scene()?.setting ?? this.presets()[0]?.settingKey ?? '');
+    this.genOpen.set(true);
+  }
+
+  /** Creates a 2D cartoon background in the Creative Vault with the image AI, and uses it. */
   async createSceneBackground(): Promise<void> {
-    const scene = this.scene();
-    if (!scene?.setting || this.sceneState() === 'creating') return;
+    if (this.sceneState() === 'creating') return;
+    const preset = this.presets().find((p) => p.settingKey === this.genSetting());
+    const setting = preset?.settingKey ?? this.scene()?.setting ?? null;
+    if (!setting) return;
+    const scene: SceneSuggestion = {
+      available: true,
+      setting,
+      settingLabel: preset?.label ?? this.scene()?.settingLabel ?? setting,
+      timeOfDay: this.scene()?.setting === setting ? this.scene()?.timeOfDay ?? preset?.defaultTimeOfDay ?? null : preset?.defaultTimeOfDay ?? null,
+      place: this.genPlace().trim().slice(0, 160) || null,
+    };
+    const before = this.sceneState();
     this.sceneState.set('creating');
+    this.genOpen.set(false);
     this.error.set(null);
     const main = this.mainId() ? this.characterName(this.mainId()) : null;
     try {
       const created = await firstValueFrom(this.vault.generateBackground({
         name: backgroundName(scene, main),
-        setting: scene.setting,
+        setting,
         timeOfDay: scene.timeOfDay ?? undefined,
         format: 'Vertical',
         moodTone: 'Comedy',
@@ -295,45 +612,16 @@ export class VideoCartoonComponent {
         negativePrompt: 'people, person, characters, animals, text, letters, watermark, logo, photo, 3D render',
       }));
       this.backgrounds.update((list) => [created, ...list]);
-      this.backdropId.set(created.assetId);
-      this.background.set('vault');
       this.sceneState.set('matched');
-      await this.redrawPreview();
+      this.useBackdrop(created.assetId);
     } catch (err: unknown) {
-      this.sceneState.set('missing');
+      this.sceneState.set(before === 'creating' ? 'missing' : before);
       this.error.set((err as { error?: { message?: string } })?.error?.message
-        ?? 'Could not create the background. Image AI may not be set up, or you are signed out.');
+        ?? 'Could not create the background. Image AI may not be set up (Admin → AI), or you are signed out.');
     }
   }
 
-  sceneBackgroundName(): string | null {
-    return this.backgrounds().find((b) => b.assetId === this.backdropId())?.name ?? null;
-  }
-
-  applyAutoCast(): void {
-    this.picks.set(autoCast(this.tracks(), this.order()));
-    void this.redrawPreview();
-  }
-
-  setPick(trackId: number, characterId: string): void {
-    this.picks.set(recast(this.picks(), trackId, characterId || null));
-    void this.redrawPreview();
-  }
-
-  pickFor(trackId: number): string {
-    return this.picks().find((p) => p.trackId === trackId)?.characterId ?? '';
-  }
-
-  setBackground(mode: CartoonBackground): void {
-    this.background.set(mode);
-    if (mode === 'vault' && !this.backdropId()) this.backdropId.set(this.backgrounds()[0]?.assetId ?? null);
-    void this.redrawPreview();
-  }
-
-  setBackdrop(id: string): void {
-    this.backdropId.set(id || null);
-    void this.redrawPreview();
-  }
+  // ---- preview and render
 
   setPreviewT(t: number): void {
     this.previewT.set(t);
@@ -355,18 +643,20 @@ export class VideoCartoonComponent {
       await this.loadArt();
       const video = this.source().nativeElement;
       await seekTo(video, Math.min(this.previewT(), Math.max(0, this.duration() - 0.05)));
+      await this.syncMemes(video.currentTime, true);
       this.drawAt(video.currentTime);
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : 'Could not draw the preview.');
     }
   }
 
-  /** Plays the video once in real time, drawing the cartoon and recording it with the original sound. */
+  /** Plays the video once in real time, drawing the cartoon and recording it with the original sound, then saves it. */
   async render(): Promise<void> {
     if (this.phase() !== 'ready') return;
     this.error.set(null);
     this.resetResult();
     this.cancelled = false;
+    this.castOpen.set(false);
     this.phase.set('rendering');
     this.progress.set(0);
     this.status.set('Rendering with the original sound… (it plays through once)');
@@ -376,6 +666,26 @@ export class VideoCartoonComponent {
     let recorder: MediaRecorder | null = null;
     let sink: MediaStreamAudioDestinationNode | null = null;
     let handle = 0;
+    // A hidden tab draws no frames, so the render (video, sound and recorder) waits until it is shown.
+    let hideTimer = 0;
+    const pauseHidden = () => {
+      if (!document.hidden || !recorder || recorder.state !== 'recording') return;
+      video.pause();
+      recorder.pause();
+      this.status.set('Paused while this tab is hidden. Come back to carry on rendering.');
+    };
+    const onVisibility = () => {
+      clearTimeout(hideTimer);
+      if (!recorder || recorder.state === 'inactive') return;
+      if (document.hidden) {
+        hideTimer = window.setTimeout(pauseHidden, HIDDEN_PAUSE_MS);
+      } else if (recorder.state === 'paused') {
+        recorder.resume();
+        void video.play().catch(() => undefined);
+        this.status.set('Rendering with the original sound… (it plays through once)');
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     try {
       await this.loadArt();
@@ -416,6 +726,7 @@ export class VideoCartoonComponent {
             finish();
             return;
           }
+          void this.syncMemes(video.currentTime, false);
           this.drawAt(video.currentTime);
           if (video.duration) this.progress.set(Math.min(1, video.currentTime / video.duration));
           handle = requestAnimationFrame(tick);
@@ -439,13 +750,17 @@ export class VideoCartoonComponent {
       this.resultExt.set(type.includes('mp4') ? 'mp4' : 'webm');
       this.resultUrl.set(URL.createObjectURL(this.recordedBlob));
       this.phase.set('done');
-      this.status.set('Done! Watch it below, download it, or save it to the Studio and Auto-Post.');
+      this.status.set('Done! Saving it to My cartoons…');
+      await this.save();
     } catch (err) {
       if (recorder && recorder.state !== 'inactive') recorder.stop();
       this.phase.set('ready');
       this.error.set(err instanceof Error ? err.message : 'Rendering failed.');
     } finally {
       cancelAnimationFrame(handle);
+      clearTimeout(hideTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      for (const m of this.memeMedia.values()) if (m.kind === 'video') m.el.pause();
       if (sink && this.audioSource) {
         try { this.audioSource.disconnect(); } catch { /* already disconnected */ }
       }
@@ -456,10 +771,11 @@ export class VideoCartoonComponent {
   backToCast(): void {
     this.resetResult();
     this.phase.set('ready');
+    this.wizard.set('cast');
     void this.redrawPreview();
   }
 
-  /** Saves the render to the Studio (as an MP4) and, when ticked, queues it in the channel's Auto-Post. */
+  /** Saves the render to the Studio (as an MP4, in My cartoons) and, when ticked, queues it in the channel's Auto-Post. */
   async save(): Promise<void> {
     const blob = this.recordedBlob;
     if (!blob || this.exporting()) return;
@@ -476,6 +792,7 @@ export class VideoCartoonComponent {
       form.append('sendToAutoPost', String(this.sendToAutoPost()));
       form.append('width', String(OUT_W));
       form.append('height', String(OUT_H));
+      form.append('source', 'video-cartoon');
       const channelId = this.channelId();
       if (channelId) form.append('targetChannelId', channelId);
 
@@ -484,25 +801,68 @@ export class VideoCartoonComponent {
       );
       const data = res.data;
       if (!data) throw new Error('The server did not confirm the save.');
-      this.exported.set(`Saved ${data.width}×${data.height} MP4 (${Math.round(data.durationSeconds)}s)`
+      this.exported.set(`Saved to My cartoons as a ${data.width}×${data.height} MP4 (${Math.round(data.durationSeconds)}s)`
         + (data.automationPostId ? ' and queued in Auto-Post.' : '.'));
+      this.status.set('Done!');
+      void this.loadLibrary();
     } catch (err: unknown) {
       const msg = (err as { error?: { message?: string } })?.error?.message
-        ?? 'Could not save to the Studio. Make sure you are signed in.';
+        ?? 'Could not save it to My cartoons. Make sure you are signed in, then press Save.';
       this.error.set(msg);
     } finally {
       this.exporting.set(false);
     }
   }
 
+  // ---- library
+
+  async loadLibrary(): Promise<void> {
+    this.libraryLoading.set(true);
+    this.libraryError.set(null);
+    try {
+      const projects = await firstValueFrom(this.api.listProjects());
+      const project = projects.find((p) => p.name === LIBRARY_PROJECT);
+      if (!project) {
+        this.library.set([]);
+        return;
+      }
+      const jobs = await firstValueFrom(this.api.listJobs(project.id));
+      this.library.set(jobs
+        .filter((j) => j.hasOutput)
+        .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')));
+    } catch {
+      this.libraryError.set('Sign in to see your saved cartoons.');
+    } finally {
+      this.libraryLoading.set(false);
+    }
+  }
+
+  async confirmDelete(): Promise<void> {
+    const job = this.deleting();
+    if (!job) return;
+    this.deleteBusy.set(true);
+    try {
+      await firstValueFrom(this.api.bulkDeleteJobs([job.jobId]));
+      this.library.update((list) => list.filter((j) => j.jobId !== job.jobId));
+      this.deleting.set(null);
+    } catch {
+      this.libraryError.set('Could not delete that cartoon.');
+    } finally {
+      this.deleteBusy.set(false);
+    }
+  }
+
+  // ---- drawing
+
   private drawAt(t: number): void {
     const canvas = this.stage().nativeElement;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    const video = this.source().nativeElement;
     const backdropId = this.backdropId();
     drawCartoonFrame({
       ctx,
-      video: this.source().nativeElement,
+      video,
       t,
       tracks: this.tracks(),
       picks: this.picks(),
@@ -510,7 +870,78 @@ export class VideoCartoonComponent {
       background: this.background(),
       backdrop: backdropId ? this.backdrops.get(backdropId) ?? null : null,
       banner: this.showBanner() ? { title: this.title(), tagline: this.tagline() } : null,
+      region: regionPixels(this.region(), video.videoWidth || OUT_W, video.videoHeight || OUT_H),
+      cutaway: this.cutawayPicture(t),
     });
+  }
+
+  /** What a cut-away at time t shows instead of the cartoon, or null for the cartoon. */
+  private cutawayPicture(t: number): 'footage' | CutawayPicture | null {
+    const c = cutawayAt(this.cutaways(), t);
+    if (!c || c.choice === 'scene') return null;
+    if (c.choice === 'footage') return 'footage';
+    const media = this.memeMedia.get(c.choice.memeId);
+    if (!media) return 'footage';
+    if (media.kind === 'image') return { picture: media.bitmap, width: media.bitmap.width, height: media.bitmap.height };
+    return media.el.readyState >= 2 ? { picture: media.el, width: media.el.videoWidth, height: media.el.videoHeight } : 'footage';
+  }
+
+  /**
+   * Keeps meme clips in step with the cut-aways: each plays from its start while its cut-away
+   * shows. `exact` seeks and waits (for the still preview); during a render a clip just plays.
+   */
+  private async syncMemes(t: number, exact: boolean): Promise<void> {
+    const now = cutawayAt(this.cutaways(), t);
+    const id = now && typeof now.choice === 'object' ? now.choice.memeId : null;
+    for (const [memeId, media] of this.memeMedia) {
+      if (media.kind !== 'video') continue;
+      const el = media.el;
+      if (memeId !== id || !now) {
+        if (!el.paused) el.pause();
+        continue;
+      }
+      const want = el.duration ? (t - now.start) % el.duration : 0;
+      if (exact) {
+        el.pause();
+        await seekTo(el, want);
+      } else {
+        if (Math.abs(el.currentTime - want) > 0.35) el.currentTime = want;
+        if (el.paused) void el.play().catch(() => undefined);
+      }
+    }
+  }
+
+  /** Loads the memes the cut-aways use (once each), as pictures or muted clips. */
+  private async loadMemes(): Promise<void> {
+    for (const c of this.cutaways()) {
+      if (typeof c.choice !== 'object' || this.memeMedia.has(c.choice.memeId)) continue;
+      const meme = this.memes().find((m) => m.id === (c.choice as { memeId: string }).memeId);
+      if (!meme) continue;
+      try {
+        // Fetched as a blob, so drawing it keeps the canvas readable for recording.
+        const res = await fetch(this.effects.contentUrl(meme.id), { cache: 'no-store' });
+        if (!res.ok) continue;
+        const blob = await res.blob();
+        if (meme.kind === 'Image') {
+          this.memeMedia.set(meme.id, { kind: 'image', bitmap: await createImageBitmap(blob) });
+        } else {
+          const url = URL.createObjectURL(blob);
+          const el = document.createElement('video');
+          el.muted = true;
+          el.playsInline = true;
+          el.loop = true;
+          el.preload = 'auto';
+          el.src = url;
+          await new Promise<void>((resolve, reject) => {
+            el.onloadeddata = () => resolve();
+            el.onerror = () => reject(new Error('meme'));
+          });
+          this.memeMedia.set(meme.id, { kind: 'video', el, url });
+        }
+      } catch {
+        // A meme that can't be loaded: that cut-away keeps the original clip.
+      }
+    }
   }
 
   /**
@@ -537,7 +968,8 @@ export class VideoCartoonComponent {
       this.art.set(id, { closed, open, figure, seed: this.art.size + 1 });
     }
     this.riggedCount.set([...wanted].filter((id) => this.art.get(id)?.figure?.rig).length);
-    const bg = this.backgrounds().find((b) => b.assetId === this.backdropId());
+    await this.loadMemes();
+    const bg = this.chosenBackground();
     if (this.background() === 'vault' && bg && !this.backdrops.has(bg.assetId)) {
       const bitmap = await this.bitmap(bg.url);
       if (bitmap) this.backdrops.set(bg.assetId, bitmap);
@@ -545,14 +977,19 @@ export class VideoCartoonComponent {
   }
 
   /**
-   * Loads a picture through the app's HTTP client, so the canvas stays readable for recording.
-   * Character pictures (`cutOut`) generated on white get that white made transparent.
+   * Loads a picture as a CORS request, so the canvas stays readable for recording. Character
+   * pictures (`cutOut`) generated on white get that white made transparent.
+   *
+   * The signed link carries its own media ticket. It bypasses the browser cache: the same picture
+   * shown as a thumbnail was cached without CORS headers, and reusing that copy fails the request.
    */
   private async bitmap(url: string | null, cutOut = false): Promise<ImageBitmap | null> {
     const signed = this.vault.assetUrl(url);
     if (!signed) return null;
     try {
-      const blob = await firstValueFrom(this.http.get(signed, { responseType: 'blob' }));
+      const res = await fetch(signed, { cache: 'no-store' });
+      if (!res.ok) return null;
+      const blob = await res.blob();
       const bitmap = await createImageBitmap(blob);
       if (!cutOut) return bitmap;
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
@@ -576,4 +1013,3 @@ export class VideoCartoonComponent {
     this.exported.set(null);
   }
 }
-

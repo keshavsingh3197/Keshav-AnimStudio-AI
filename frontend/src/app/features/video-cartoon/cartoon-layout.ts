@@ -49,10 +49,11 @@ const MAX_HEIGHT = 0.8;
  */
 export function characterRect(
   pose: Pick<TrackPose, 'cx' | 'cy' | 'h'>, fit: Fit, srcW: number, srcH: number, outH: number, pictureAspect: number,
+  minHeight = MIN_HEIGHT,
 ): CharacterRect {
   const framing = pictureAspect < FULL_BODY_MAX_ASPECT ? FULL_BODY : PORTRAIT;
   const faceH = pose.h * srcH * fit.scale;
-  const h = Math.min(outH * MAX_HEIGHT, Math.max(outH * MIN_HEIGHT, (faceH / framing.headShare) * SIZE_BOOST));
+  const h = Math.min(outH * MAX_HEIGHT, Math.max(outH * minHeight, (faceH / framing.headShare) * SIZE_BOOST));
   const w = h * pictureAspect;
   const cx = fit.dx + pose.cx * srcW * fit.scale;
   const cy = fit.dy + pose.cy * srcH * fit.scale;

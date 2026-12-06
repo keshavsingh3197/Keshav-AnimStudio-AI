@@ -39,6 +39,18 @@ describe('cartoon tracks', () => {
     expect(tracks[0].lastT).toBeGreaterThan(2.7);
   });
 
+  it('rejoins a person who was out of view for a few seconds and came back in the same place', () => {
+    const tracks = buildFaceTracks([
+      ...frames(0, 2, () => [face(0.3), face(0.7)]),
+      ...frames(2, 3, () => [face(0.7)]),
+      ...frames(5, 2, () => [face(0.34), face(0.7)]),
+    ]);
+    expect(tracks.length).toBe(2);
+    const left = tracks.find((t) => t.meanX < 0.5)!;
+    expect(left.firstT).toBe(0);
+    expect(left.lastT).toBeGreaterThan(6.9);
+  });
+
   it('does not rejoin someone else who appears somewhere else after a cut', () => {
     const tracks = buildFaceTracks([
       ...frames(0, 1.5, () => [face(0.2)]),
@@ -55,7 +67,7 @@ describe('cartoon tracks', () => {
   });
 
   it('opens the mouth only clearly above the person\'s resting mouth, without flicker', () => {
-    const s = (mouthOpen: number): FaceSample => ({ t: 0, cx: 0, cy: 0, w: 0, h: 0, roll: 0, mouthOpen, blink: 0, body: null });
+    const s = (mouthOpen: number): FaceSample => ({ t: 0, cx: 0, cy: 0, w: 0, h: 0, roll: 0, mouthOpen, blink: 0, body: null, seenFace: true });
     // Resting a little open (0.1); talking at 0.3; a dip to 0.2 mid-word keeps the mouth open.
     const states = talkingStates([0.1, 0.1, 0.1, 0.1, 0.3, 0.2, 0.3, 0.1, 0.1, 0.1].map(s));
     expect(states).toEqual([false, false, false, false, true, true, true, false, false, false]);

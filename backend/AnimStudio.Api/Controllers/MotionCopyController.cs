@@ -28,6 +28,23 @@ public sealed record MotionCopyExportResponse(
     long SizeBytes);
 
 /// <summary>
+/// Which Studio project an exported browser render is filed under, by the page it came from, so
+/// each page can list its own renders (Video → Cartoon's "My cartoons").
+/// </summary>
+public sealed record MotionCopyExportSource(string Key, string ProjectName, string ProjectDescription, string Label)
+{
+    public static readonly MotionCopyExportSource MotionCopy = new(
+        "motion-copy", "Motion Copy 3D Remixes", "Unique 3D character and stage remixes exported from Motion Copy.", "Motion Copy 3D Remix");
+
+    public static readonly MotionCopyExportSource VideoCartoon = new(
+        "video-cartoon", "Video Cartoons", "Videos turned into your channel's 2D cartoon cast in Video → Cartoon.", "Video → Cartoon");
+
+    /// <summary>The known source for <paramref name="key"/>; anything else is Motion Copy, as before.</summary>
+    public static MotionCopyExportSource For(string? key) =>
+        string.Equals(key?.Trim(), VideoCartoon.Key, StringComparison.OrdinalIgnoreCase) ? VideoCartoon : MotionCopy;
+}
+
+/// <summary>
 /// Converts a browser-rendered Motion Copy 3D remix video (WebM or MP4) into a YouTube-ready
 /// H.264 MP4, registers it as a finished Studio render job, and optionally queues it straight
 /// into the Daily Auto-Post hub ready for publishing or scheduling.
@@ -48,8 +65,6 @@ public sealed class MotionCopyController(
     TimeProvider clock,
     ILogger<MotionCopyController> logger) : ControllerBase
 {
-    private const string RemixProjectName = "Motion Copy 3D Remixes";
-
     [HttpPost("export")]
     [RequestSizeLimit(AssetsController.MaxVideoUploadBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = AssetsController.MaxVideoUploadBytes)]
@@ -62,8 +77,10 @@ public sealed class MotionCopyController(
         [FromForm] bool sendToAutoPost = true,
         [FromForm] int width = 720,
         [FromForm] int height = 1280,
+        [FromForm] string? source = null,
         CancellationToken ct = default)
     {
+        var origin = MotionCopyExportSource.For(source);
         if (!currentUser.IsAuthenticated)
         {
             const string msg = "Sign in to save 3D remixes and send them to YouTube or Auto-Post.";
@@ -148,7 +165,7 @@ public sealed class MotionCopyController(
             : title.Trim().Length > 100 ? title.Trim()[..100].TrimEnd() : title.Trim();
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var projectId = await EnsureRemixProjectAsync(currentUser.UserId, finalW, finalH, now, ct);
+        var projectId = await EnsureRemixProjectAsync(currentUser.UserId, origin, finalW, finalH, now, ct);
 
         var job = new RenderJob
         {
@@ -159,7 +176,7 @@ public sealed class MotionCopyController(
             Kind = RenderJobKind.ProceduralAnimated,
             Status = RenderJobStatus.Completed,
             Progress = 100,
-            Message = "Motion Copy 3D Remix",
+            Message = origin.Label,
             CurrentStage = RenderStage.Completed,
             ScenesTotal = 1,
             ScenesDone = 1,
@@ -204,7 +221,7 @@ public sealed class MotionCopyController(
                 Id = Guid.NewGuid().ToString("N"),
                 UserId = currentUser.UserId,
                 RuleId = "motion-copy-3d",
-                RuleName = RemixProjectName,
+                RuleName = origin.ProjectName,
                 SourceType = AutomationSourceType.FunnyComedy,
                 DateKey = dateKey,
                 Fingerprint = $"motion-remix:{dateKey}:{jobId}",
@@ -229,7 +246,7 @@ public sealed class MotionCopyController(
                     : finalW == finalH ? AutomationVideoFormat.CommunityPost : AutomationVideoFormat.Wide,
                 Language = "en",
                 AttachedRenderJobId = jobId,
-                AttachedVideoSourceLabel = "Motion Copy 3D Remix",
+                AttachedVideoSourceLabel = origin.Label,
                 Status = AutomationPostStatus.VideoReadyForReview,
                 VerificationStatus = "Verified",
                 VerificationSummary = "Original Motion Copy 3D remix rendered cleanly in AnimStudio.",
@@ -248,19 +265,19 @@ public sealed class MotionCopyController(
     }
 
     private async Task<string> EnsureRemixProjectAsync(
-        string userId, int width, int height, DateTime now, CancellationToken ct)
+        string userId, MotionCopyExportSource origin, int width, int height, DateTime now, CancellationToken ct)
     {
         var owned = await projects.ListAsync(userId, ct);
         var existing = owned.FirstOrDefault(p =>
-            string.Equals(p.Name, RemixProjectName, StringComparison.OrdinalIgnoreCase));
+            string.Equals(p.Name, origin.ProjectName, StringComparison.OrdinalIgnoreCase));
         if (existing is not null) return existing.Id;
 
         var created = new Project
         {
             Id = Guid.NewGuid().ToString("N"),
             UserId = userId,
-            Name = RemixProjectName,
-            Description = "Unique 3D character and stage remixes exported from Motion Copy.",
+            Name = origin.ProjectName,
+            Description = origin.ProjectDescription,
             Status = ProjectStatus.Rendered,
             Settings = new ProjectSettings
             {

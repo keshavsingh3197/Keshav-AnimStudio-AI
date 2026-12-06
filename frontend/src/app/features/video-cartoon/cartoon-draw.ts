@@ -6,7 +6,8 @@
 import { V2, skin } from '../motion-copy/sprite-rig';
 import { autoBlink, idleJoints, withIdle } from './cartoon-body';
 import { CastPick } from './cartoon-cast';
-import { Fit, characterRect, coverFit, wrapTitle } from './cartoon-layout';
+import { characterRect, coverFit, wrapTitle } from './cartoon-layout';
+import { Layout, layoutFor } from './cartoon-region';
 import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { FaceTrack, TrackPose, poseAt } from './cartoon-track';
 
@@ -36,19 +37,46 @@ export interface DrawInput {
   readonly background: CartoonBackground;
   readonly backdrop: ImageBitmap | null;
   readonly banner: Banner | null;
+  /**
+   * The part of the video the people are in (its pixels), when the clip is a template with the
+   * footage in a box; everything is laid out from it. The whole frame when absent.
+   */
+  readonly region?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
+  /**
+   * A cut-away showing now (nobody on screen): `'footage'` keeps the original clip, a picture (a
+   * meme from the Effects library) fills the frame instead. No characters are drawn either way.
+   */
+  readonly cutaway?: 'footage' | CutawayPicture | null;
 }
+
+export interface CutawayPicture {
+  readonly picture: CanvasImageSource;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Characters in wide footage (fitted to the width) are at least this share of the frame's height. */
+const WIDE_MIN_HEIGHT = 0.5;
 
 export function drawCartoonFrame(input: DrawInput): void {
   const { ctx, video } = input;
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
-  const srcW = video.videoWidth || W;
-  const srcH = video.videoHeight || H;
-  const fit = coverFit(srcW, srcH, W, H);
+  const region = input.region ?? { x: 0, y: 0, w: video.videoWidth || W, h: video.videoHeight || H };
+  const srcW = region.w;
+  const srcH = region.h;
+  const fit = layoutFor(srcW, srcH, W, H);
 
   ctx.save();
   ctx.fillStyle = '#10131c';
   ctx.fillRect(0, 0, W, H);
+  if (input.cutaway) {
+    if (input.cutaway === 'footage') drawBackground({ ...input, background: 'original' }, fit, srcW, srcH, W, H);
+    else drawPicture(ctx, input.cutaway, W, H);
+    if (input.banner) drawBanner(ctx, input.banner, W, H);
+    ctx.restore();
+    return;
+  }
   drawBackground(input, fit, srcW, srcH, W, H);
 
   // Farther (smaller) people first, so nearer characters overlap them.
@@ -68,25 +96,39 @@ export function drawCartoonFrame(input: DrawInput): void {
   ctx.restore();
 }
 
-function drawBackground(input: DrawInput, fit: Fit, srcW: number, srcH: number, W: number, H: number): void {
+function drawBackground(input: DrawInput, fit: Layout, srcW: number, srcH: number, W: number, H: number): void {
   const { ctx, video } = input;
+  const r = input.region ?? { x: 0, y: 0, w: srcW, h: srcH };
   if (input.background === 'vault' && input.backdrop) {
     const b = coverFit(input.backdrop.width, input.backdrop.height, W, H);
     ctx.drawImage(input.backdrop, b.dx, b.dy, input.backdrop.width * b.scale, input.backdrop.height * b.scale);
     return;
   }
-  if (input.background === 'blur') {
-    // The original scene, soft and a little dark, so the characters stand out but the place still reads.
+  // The footage covering the whole frame (cropped), soft and a little dark for the blurred look.
+  const cover = coverFit(srcW, srcH, W, H);
+  if (input.background === 'blur' || fit.wide) {
     ctx.filter = 'blur(14px) saturate(1.25) brightness(0.8)';
-    ctx.drawImage(video, fit.dx - 20, fit.dy - 20, srcW * fit.scale + 40, srcH * fit.scale + 40);
+    ctx.drawImage(video, r.x, r.y, r.w, r.h, cover.dx - 20, cover.dy - 20, srcW * cover.scale + 40, srcH * cover.scale + 40);
     ctx.filter = 'none';
-    return;
+    if (input.background === 'blur') return;
   }
-  ctx.drawImage(video, fit.dx, fit.dy, srcW * fit.scale, srcH * fit.scale);
+  // Original: the footage sharp, where the characters stand in it.
+  ctx.drawImage(video, r.x, r.y, r.w, r.h, fit.dx, fit.dy, srcW * fit.scale, srcH * fit.scale);
+}
+
+/** A meme over the whole frame: soft and cropped behind, whole and sharp in front. */
+function drawPicture(ctx: CanvasRenderingContext2D, p: CutawayPicture, W: number, H: number): void {
+  if (!p.width || !p.height) return;
+  const cover = coverFit(p.width, p.height, W, H);
+  ctx.filter = 'blur(14px) brightness(0.75)';
+  ctx.drawImage(p.picture, cover.dx - 20, cover.dy - 20, p.width * cover.scale + 40, p.height * cover.scale + 40);
+  ctx.filter = 'none';
+  const scale = Math.min(W / p.width, H / p.height);
+  ctx.drawImage(p.picture, (W - p.width * scale) / 2, (H - p.height * scale) / 2, p.width * scale, p.height * scale);
 }
 
 function drawCharacter(
-  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, fit: Fit, srcW: number, srcH: number, H: number, t: number,
+  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, fit: Layout, srcW: number, srcH: number, H: number, t: number,
 ): void {
   const seed = art.seed ?? 0;
   const shut = pose.eyesShut || autoBlink(t, seed);
@@ -98,7 +140,7 @@ function drawCharacter(
 
   const picture = (pose.talking ? art.open ?? art.closed : art.closed ?? art.open);
   if (!picture) return;
-  const r = characterRect(pose, fit, srcW, srcH, H, picture.width / Math.max(1, picture.height));
+  const r = characterRect(pose, fit, srcW, srcH, H, picture.width / Math.max(1, picture.height), fit.wide ? WIDE_MIN_HEIGHT : undefined);
   // Talking: a small bounce, and a squash when there is no open-mouth picture to show the mouth moving.
   const bounce = pose.talking ? Math.sin(t * 22) * r.h * 0.006 : Math.sin(t * 2 + seed) * r.h * 0.002;
   const squash = pose.talking && !art.open ? 1 + Math.abs(Math.sin(t * 18)) * 0.025 : 1;
@@ -131,14 +173,14 @@ function drawCharacter(
  */
 function drawRigged(
   ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, rig: CharacterRig,
-  fit: Fit, srcW: number, srcH: number, H: number, t: number, shut: boolean,
+  fit: Layout, srcW: number, srcH: number, H: number, t: number, shut: boolean,
 ): void {
   const { rig: bones } = rig;
   const driver = withIdle(pose.body, idleJoints(bones.rest, t, pose.talking, art.seed ?? 0));
   const xf = bones.pose(driver, { x: 0, y: 0 });
   const headXf = xf[bones.bones.findIndex((b) => b.id === 'head')];
 
-  const r = characterRect(pose, fit, srcW, srcH, H, rig.width / rig.height);
+  const r = characterRect(pose, fit, srcW, srcH, H, rig.width / rig.height, fit.wide ? WIDE_MIN_HEIGHT : undefined);
   const k = r.h / rig.height;
   const face = { x: fit.dx + pose.cx * srcW * fit.scale, y: fit.dy + pose.cy * srcH * fit.scale };
   const head = moved(bones.rest.head, headXf);
