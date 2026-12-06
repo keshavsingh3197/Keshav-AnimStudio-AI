@@ -214,10 +214,6 @@ export class VideoCartoonComponent {
       error: () => { /* signed out or offline: the vault characters are used without a channel */ },
     });
     void this.loadLibrary();
-    this.effects.list({ category: 'Reaction' }, true).subscribe({
-      next: (list) => this.memes.set(list.filter((m) => m.kind === 'Image' || m.kind === 'Video')),
-      error: () => this.memes.set([]),
-    });
 
     inject(DestroyRef).onDestroy(() => {
       this.cancelled = true;
@@ -425,6 +421,7 @@ export class VideoCartoonComponent {
       tracks = await this.voiceTracks(tracks);
       this.tracks.set(tracks);
       this.cutaways.set(findCutaways(frames, this.duration()).map((c) => ({ ...c, choice: 'footage' as const })));
+      if (this.cutaways().length) this.loadMemeList();
       this.previewT.set(busiestMoment(tracks, this.duration()));
 
       // Person pictures for the cast picker.
@@ -553,6 +550,21 @@ export class VideoCartoonComponent {
   }
 
   // ---- cut-aways
+
+  private memeListLoaded = false;
+
+  /** The library's memes, fetched once and only when a video has cut-aways to put them in. */
+  private loadMemeList(): void {
+    if (this.memeListLoaded) return;
+    this.memeListLoaded = true;
+    this.effects.list({ category: 'Reaction' }, true).subscribe({
+      next: (list) => this.memes.set(list.filter((m) => m.kind === 'Image' || m.kind === 'Video')),
+      error: () => {
+        this.memeListLoaded = false;
+        this.memes.set([]);
+      },
+    });
+  }
 
   setCutaway(index: number, value: string): void {
     const choice: CutawayChoice = value === 'footage' || value === 'scene' ? value : { memeId: value };
