@@ -688,7 +688,10 @@ export class AutomationHubComponent implements OnInit {
   // ---------------------------------------------------------------- generate wizard
 
   openGenerateWizard(post: AutomationPost): void {
-    const current: WizardEngine = post.visualEngine && post.visualEngine !== 'Auto' && post.visualEngine !== 'ClipTemplateVoiceover'
+    const current: WizardEngine = post.visualEngine
+      && post.visualEngine !== 'Auto'
+      && post.visualEngine !== 'ClipTemplateVoiceover'
+      && post.visualEngine !== 'CreatorTutorialStudio'
       ? post.visualEngine
       : (post.sourceType === 'DevotionalPrarthana' ? 'DevotionalImageReel' : 'AiRealisticStory');
     this.resetTemplate();
@@ -3093,6 +3096,24 @@ export class AutomationHubComponent implements OnInit {
       const updated = await firstValueFrom(this.api.generateFromClipTemplates(post.id));
       this.syncUpdatedPostState(updated, true);
       this.status.showNotice(`Rendered voiced video from Clip Templates: ${updated.attachedVideoSourceLabel ?? 'Ready'}`);
+      await this.loadOverview(true);
+    });
+  }
+
+  async createCreatorTipEpisode(slug = 'upload-defaults'): Promise<void> {
+    await this.runAction('create-creator-tip', async () => {
+      const created = await firstValueFrom(this.api.createCreatorTipPost({ slug, dateKey: this.selectedDate() }));
+      this.syncUpdatedPostState(created, true);
+      this.status.showNotice(`Prepared YouTuber Creator Tip draft on ${created.targetChannelTitle ?? 'target channel'}: "${created.title}".`);
+      await this.loadOverview(true);
+    });
+  }
+
+  async renderPostCreatorTutorial(post: AutomationPost): Promise<void> {
+    await this.runAction(`tut-render:${post.id}`, async () => {
+      const updated = await firstValueFrom(this.api.renderCreatorTutorial(post.id));
+      this.syncUpdatedPostState(updated, true);
+      this.status.showNotice(`Rendered Creator Tutorial draft with animated stats, masked UI & talking-head PIP.`);
       await this.loadOverview(true);
     });
   }

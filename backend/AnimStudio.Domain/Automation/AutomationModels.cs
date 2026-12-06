@@ -14,7 +14,10 @@ public enum AutomationSourceType
     DailyRashifal = 8,
 
     /// <summary>Daily devotional prayer / bhakti image-reel Short (Shiv, Krishna, Ram, Hanuman, Devi) designed for custom voiceover, smooth non-shaking camera motion, and top captions.</summary>
-    DevotionalPrarthana = 9
+    DevotionalPrarthana = 9,
+
+    /// <summary>Daily YouTuber &amp; creator workflow tutorial with masked live YouTube Studio UI walkthrough, animated statistics, and talking-head presenter PIP.</summary>
+    CreatorTips = 10
 }
 
 /// <summary>Whether the rule stops in the Preview List or proceeds autonomously to YouTube.</summary>
@@ -76,7 +79,10 @@ public enum AutomationVisualEngine
     DevotionalImageReel = 4,
 
     /// <summary>Reusable Video Clip Templates stitched cleanly with Gemini TTS voiceover, ducked BGM, SFX, and burned captions.</summary>
-    ClipTemplateVoiceover = 5
+    ClipTemplateVoiceover = 5,
+
+    /// <summary>YouTuber Creator Tutorial Studio: animated stat counters &amp; bars, privacy-masked live UI walkthrough, audio-synced talking-head PIP, Gemini TTS, BGM &amp; SFX.</summary>
+    CreatorTutorialStudio = 6
 }
 
 /// <summary>Story pacing/depth target for automation posts.</summary>
@@ -570,6 +576,9 @@ public sealed class AutomationWorkspaceConfig
 
     /// <summary>When true, daily Panchang, Rashifal, Festival, Katha, History, and Promo automations automatically use enabled reusable Video Clip Templates + Gemini TTS voiceover whenever matching templates exist.</summary>
     public bool UseClipTemplatesForAutomation { get; set; } = true;
+
+    /// <summary>Creative Vault character ID used as the talking-head Picture-in-Picture presenter in Creator Tips tutorials.</summary>
+    public string? CreatorPresenterCharacterId { get; set; }
 
     public DateTime UpdatedAtUtc { get; set; }
 }

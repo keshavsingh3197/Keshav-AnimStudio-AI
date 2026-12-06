@@ -153,6 +153,22 @@ public sealed record ProceduralEventPalette(
         PrimaryRgb: new RgbColor(139, 92, 246),
         SecondaryRgb: new RgbColor(251, 191, 36));
 
+    public static readonly ProceduralEventPalette CreatorTips = new(
+        EventKey: "CreatorTips",
+        DisplayLabel: "YouTuber Creator Studio • Cyan & Crimson",
+        HeaderBadgeText: "YOUTUBE CREATOR WORKFLOW",
+        RecommendedTheme: ProceduralSceneTheme.NeonCyberGrid3D,
+        PrimaryHex: "#38BDF8",
+        SecondaryHex: "#F43F5E",
+        SpeakerAHex: "#38BDF8",
+        SpeakerBHex: "#22C55E",
+        TitleHex: "#F8FAFC",
+        TopBackdropRgb: new RgbColor(11, 16, 32),
+        MidBackdropRgb: new RgbColor(19, 27, 54),
+        BotBackdropRgb: new RgbColor(10, 14, 26),
+        PrimaryRgb: new RgbColor(56, 189, 248),
+        SecondaryRgb: new RgbColor(244, 63, 94));
+
     private static readonly IReadOnlyDictionary<string, ProceduralEventPalette> ByKey =
         new Dictionary<string, ProceduralEventPalette>(StringComparer.OrdinalIgnoreCase)
         {
@@ -170,12 +186,13 @@ public sealed record ProceduralEventPalette(
             ["Comedy"] = Comedy,
             ["DailyRashifal"] = Rashifal,
             ["Rashifal"] = Rashifal,
+            ["CreatorTips"] = CreatorTips,
             ["EcosystemSpotlight"] = Spotlight,
             ["CustomPrompt"] = Spotlight
         };
 
     public static IReadOnlyList<ProceduralEventPalette> All { get; } =
-        [Panchang, Rashifal, Festival, Katha, History, Pratiyogita, Comedy, Spotlight];
+        [Panchang, Rashifal, Festival, Katha, History, Pratiyogita, Comedy, Spotlight, CreatorTips];
 
     public static ProceduralEventPalette Resolve(string? eventType, ProceduralSceneTheme themeFallback)
     {

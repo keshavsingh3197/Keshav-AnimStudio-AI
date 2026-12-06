@@ -1,4 +1,4 @@
-# Build output
+# Build output (.NET / C#)
 bin/
 obj/
 [Dd]ebug/
@@ -7,50 +7,100 @@ TestResults/
 *.dmp
 *.user
 *.suo
+*.userosscache
+*.sln.docstates
+*.trx
+*.coverage
+*.coveragexml
 
-# Node
+# Node / Angular / Frontend build & test caches
 node_modules/
 dist/
 .angular/
+.vite/
+.cache/
+.npm/
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+*.tsbuildinfo
 
 # Dev launcher logs (run.bat) - only root directory
 /logs/
 
-# Local media + renders: never committed (blueprint §37) - only root directory
+# Local media, samples & renders: never committed (blueprint §37) - root directories
 /storage/
+/renders/
+/samples/
 *.mp4
 *.mkv
+*.mov
+*.avi
+*.webm
 *.mp3
 *.wav
+*.m4a
+*.flac
+*.aac
 *.ass
 *.srt
 *.vtt
 !tests/**/TestData/**
+!backend/AnimStudio.Api/wwwroot/sfx/**
 
-# Secrets: user-secrets live outside the repo; these must never be committed
+# Secrets & certificates: user-secrets live outside the repo; never commit these
 appsettings.Development.json
 appsettings.Local.json
+appsettings.*.Local.json
 *.secrets.json
 .env
+.env.*
+!.env.example
+!.env.template
+*.pfx
+*.key
+*.pem
 
-# Tooling
+# IDE, OS & local AI tooling state
 .vs/
 .idea/
+.claude/worktrees/
+.claude/settings.local.json
+.claude/*.local.*
+CLAUDE.local.md
 *.log
+*.tmp
+*.bak
+*.orig
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
 
 # Camera Studio face models, fetched by scripts/fetch-vision-models.mjs
 /frontend/vision-models/
-/renders/
 
 # 3D Engines (Godot 4 .NET & Unity Batchmode) build / editor caches
 engines/**/.godot/
-engines/experimental/unity-3d-studio/[Ll]ibrary/
-engines/experimental/unity-3d-studio/[Tt]emp/
-engines/experimental/unity-3d-studio/[Ll]ogs/
-engines/experimental/unity-3d-studio/[Uu]serSettings/
-engines/experimental/unity-3d-studio/Packages/packages-lock.json
-engines/experimental/unity-3d-studio/ProjectSettings/*.asset
-engines/experimental/unity-3d-studio/Assets/**/*.meta
-engines/experimental/unity-3d-studio/Assets/*.meta
-engines/experimental/unity-3d-studio/Assets/*.asset
-engines/experimental/unity-3d-studio/Assets/*.asset.meta
+engines/**/.mono/
+engines/**/export_presets.cfg
+engines/**/unity-3d-studio/[Ll]ibrary/
+engines/**/unity-3d-studio/[Tt]emp/
+engines/**/unity-3d-studio/[Ll]ogs/
+engines/**/unity-3d-studio/[Uu]serSettings/
+engines/**/unity-3d-studio/[Oo]bj/
+engines/**/unity-3d-studio/[Bb]uild/
+engines/**/unity-3d-studio/[Bb]uilds/
+engines/**/unity-3d-studio/MemoryCaptures/
+engines/**/unity-3d-studio/Recordings/
+engines/**/unity-3d-studio/*.csproj
+engines/**/unity-3d-studio/*.sln
+engines/**/unity-3d-studio/Packages/packages-lock.json
+engines/**/unity-3d-studio/ProjectSettings/*.asset
+engines/**/unity-3d-studio/Assets/**/*.meta
+engines/**/unity-3d-studio/Assets/*.meta
+engines/**/unity-3d-studio/Assets/*.asset
+engines/**/unity-3d-studio/Assets/*.asset.meta

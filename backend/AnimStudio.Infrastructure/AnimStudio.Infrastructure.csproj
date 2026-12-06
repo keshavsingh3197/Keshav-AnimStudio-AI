@@ -43,6 +43,8 @@
     <EmbeddedResource Include="Rendering\WebGl3D\scene-3d.bundle.js" LogicalName="AnimStudio.WebGl3D.scene-3d.bundle.js" />
     <EmbeddedResource Include="Rendering\WebGl3D\depth-3d.html" LogicalName="AnimStudio.WebGl3D.depth-3d.html" />
     <EmbeddedResource Include="Rendering\WebGl3D\depth-3d.js" LogicalName="AnimStudio.WebGl3D.depth-3d.js" />
+    <EmbeddedResource Include="Rendering\CreatorTutorial\creator-tutorial.html" LogicalName="AnimStudio.CreatorTutorial.creator-tutorial.html" />
+    <EmbeddedResource Include="Rendering\CreatorTutorial\creator-tutorial-canvas.js" LogicalName="AnimStudio.CreatorTutorial.creator-tutorial-canvas.js" />
   </ItemGroup>
 
   <ItemGroup>

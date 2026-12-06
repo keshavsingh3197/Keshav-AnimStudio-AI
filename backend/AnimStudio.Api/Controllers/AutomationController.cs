@@ -939,6 +939,37 @@ public sealed class AutomationController(
             await automation.CreateComedyStudioPostAsync(currentUser.UserId, request, ct)));
     }
 
+    [HttpPost("creator-tips/create-post")]
+    [RequestSizeLimit(32 * 1024)]
+    public async Task<ActionResult<ApiResponse<AutomationPost>>> CreateCreatorTipPost(
+        [FromBody] CreateCreatorTipPostRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
+        return Ok(ApiResponse<AutomationPost>.Ok(
+            await automation.CreateCreatorTipPostAsync(currentUser.UserId, request, ct)));
+    }
+
+    [HttpPost("creator-tips/ensure-presenter")]
+    public async Task<ActionResult<ApiResponse<CreatorPresenterStatus>>> EnsureCreatorPresenter(CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<CreatorPresenterStatus>() is { } denied) return denied;
+        return Ok(ApiResponse<CreatorPresenterStatus>.Ok(
+            await automation.EnsureCreatorPresenterAsync(currentUser.UserId, ct)));
+    }
+
+    [HttpPost("queue/{id}/render-creator-tutorial")]
+    [RequestSizeLimit(32 * 1024)]
+    public async Task<ActionResult<ApiResponse<AutomationPost>>> RenderCreatorTutorial(
+        string id,
+        [FromBody] RenderCreatorTutorialRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
+        return Ok(ApiResponse<AutomationPost>.Ok(
+            await automation.RenderCreatorTutorialForPostAsync(currentUser.UserId, id, request, ct)));
+    }
+
     [HttpDelete("queue/{id}")]
     public async Task<ActionResult<ApiResponse<EmptyPayload>>> DeletePost(
         string id,

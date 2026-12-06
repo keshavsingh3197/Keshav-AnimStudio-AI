@@ -264,6 +264,7 @@ public static class DependencyInjection
         services.AddScoped<IAnimatedMediaLabService, AnimStudio.Infrastructure.Rendering.AnimatedMediaLabService>();
         services.AddScoped<IScene3DStudioService, AnimStudio.Infrastructure.Rendering.Scene3DStudioService>();
         services.AddScoped<AnimStudio.Infrastructure.Automation.FlowShortVoiceoverEnricher>();
+        services.AddScoped<AnimStudio.Infrastructure.Automation.CreatorTutorialVideoRenderer>();
 
         // The user's effects library: clips, stills and sounds reused across every project.
         services.AddScoped<IEffectThumbnailer, AnimStudio.Infrastructure.Effects.FfmpegEffectThumbnailer>();
