@@ -398,7 +398,7 @@ export const routes: Routes = [
   {
     path: 'logs',
     pathMatch: 'full',
-    canActivate: [adminGuard],
+    // No guard here: Angular rejects guards on a redirect, and /admin is guarded itself.
     redirectTo: '/admin/logs',
   },
 
