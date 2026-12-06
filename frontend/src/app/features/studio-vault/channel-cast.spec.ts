@@ -1,4 +1,4 @@
-import { MAX_CHANNEL_CAST, normalizeCast, sameCast, setCastMain, toggleCastMember } from './channel-cast';
+import { MAX_CHANNEL_CAST, castCharacters, normalizeCast, sameCast, setCastMain, toggleCastMember } from './channel-cast';
 
 const m = (vaultCharacterId: string, isMain = false) => ({ vaultCharacterId, isMain });
 
@@ -29,6 +29,12 @@ describe('channel cast', () => {
   it('sets the main character, adding them when they were not in the cast', () => {
     const cast = setCastMain([m('bunty', true), m('mummy')], 'masterji');
     expect(cast).toEqual([m('bunty'), m('mummy'), m('masterji', true)]);
+  });
+
+  it('lists the characters of a channel, main first, skipping ones that no longer exist', () => {
+    const chars = [{ id: 'mummy' }, { id: 'golu' }, { id: 'papa' }, { id: 'other' }];
+    const shown = castCharacters(chars, [m('papa'), m('gone'), m('golu', true), m('mummy')]);
+    expect(shown.map((c) => c.id)).toEqual(['golu', 'papa', 'mummy']);
   });
 
   it('compares casts by what would be saved', () => {

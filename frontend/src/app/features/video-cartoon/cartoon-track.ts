@@ -15,11 +15,16 @@
  * Pure: no DOM, no model. Tested in cartoon-track.spec.ts.
  */
 import { FaceObservation, FaceTracker } from '../live-camera/face-tracker';
+import { BodyPose } from '../live-camera/motion';
+import { Joints } from '../motion-copy/sprite-rig';
+import { blinkStates, bodyForFace, bodyJoints, mixJoints, smoothJoints } from './cartoon-body';
 
 export interface FaceFrame {
   /** Media time of the frame, seconds. */
   readonly t: number;
   readonly faces: readonly FaceObservation[];
+  /** The bodies the pose model found in the same frame, 0-1 picture coordinates. */
+  readonly bodies?: readonly BodyPose[];
 }
 
 /** One person's face in one frame, in 0-1 picture coordinates. */
@@ -32,6 +37,10 @@ export interface FaceSample {
   readonly roll: number;
   /** The face model's jawOpen, 0-1. */
   readonly mouthOpen: number;
+  /** The more shut of the two eyes, 0-1 (the face model's eyeBlink). */
+  readonly blink: number;
+  /** This person's body joints in aspect units (see cartoon-body.ts), when the pose model saw them. */
+  readonly body: Joints | null;
 }
 
 export interface FaceTrack {
@@ -39,6 +48,8 @@ export interface FaceTrack {
   readonly samples: readonly FaceSample[];
   /** Per sample: is the character's mouth open (the person talking), with hysteresis so it doesn't flicker. */
   readonly talking: readonly boolean[];
+  /** Per sample: are the person's eyes shut. */
+  readonly shut: readonly boolean[];
   readonly firstT: number;
   readonly lastT: number;
   /** Seconds this person is on screen. */
@@ -56,6 +67,8 @@ export interface TrackOptions {
   readonly minShare?: number;
   /** ...and for less than this many seconds. */
   readonly minSeconds?: number;
+  /** The video's width / height, for matching bodies to faces and keeping joint angles true. */
+  readonly aspect?: number;
 }
 
 const DEFAULT_HOLD_SEC = 0.3;
@@ -75,14 +88,20 @@ const EDGE_HOLD_SEC = 0.2;
 
 export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions = {}): FaceTrack[] {
   const holdMs = (opts.holdSec ?? DEFAULT_HOLD_SEC) * 1000;
+  const aspect = opts.aspect ?? 1;
   const tracker = new FaceTracker();
   const pieces = new Map<number, FaceSample[]>();
 
   for (const frame of frames) {
     for (const face of tracker.update(frame.faces, frame.t * 1000, holdMs)) {
       if (!face.visible) continue;
+      const body = frame.bodies?.length ? bodyForFace(face, frame.bodies, aspect) : null;
       const list = pieces.get(face.id) ?? [];
-      list.push({ t: frame.t, cx: face.cx, cy: face.cy, w: face.w, h: face.h, roll: face.roll, mouthOpen: face.mouthOpen });
+      list.push({
+        t: frame.t, cx: face.cx, cy: face.cy, w: face.w, h: face.h, roll: face.roll, mouthOpen: face.mouthOpen,
+        blink: Math.max(face.blinkLeft, face.blinkRight),
+        body: body ? bodyJoints(body.points, aspect) : null,
+      });
       pieces.set(face.id, list);
     }
   }
@@ -92,6 +111,7 @@ export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions
   const minTime = Math.max(opts.minSeconds ?? DEFAULT_MIN_SECONDS, duration * (opts.minShare ?? DEFAULT_MIN_SHARE));
 
   return joined
+    .map((samples) => smoothBodies(samples))
     .map((samples) => ({ samples, screenTime: screenTime(samples) }))
     .filter((p) => p.screenTime >= minTime)
     .sort((a, b) => a.samples[0].t - b.samples[0].t)
@@ -99,6 +119,7 @@ export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions
       id: i + 1,
       samples: p.samples,
       talking: talkingStates(p.samples),
+      shut: blinkStates(p.samples.map((x) => x.blink)),
       firstT: p.samples[0].t,
       lastT: p.samples[p.samples.length - 1].t,
       screenTime: p.screenTime,
@@ -132,6 +153,12 @@ function rejoin(pieces: readonly FaceSample[][], rejoinSec: number): FaceSample[
     else chains.push([...piece]);
   }
   return chains;
+}
+
+/** The person's joints with the pose model's jitter smoothed out. */
+function smoothBodies(samples: FaceSample[]): FaceSample[] {
+  const smooth = smoothJoints(samples.map((x) => x.body));
+  return samples.map((x, i) => (x.body ? { ...x, body: smooth[i] } : x));
 }
 
 function screenTime(samples: readonly FaceSample[]): number {
@@ -168,6 +195,9 @@ export interface TrackPose {
   readonly h: number;
   readonly roll: number;
   readonly talking: boolean;
+  readonly eyesShut: boolean;
+  /** Body joints (aspect units), or null when the video doesn't show this person's body then. */
+  readonly body: Joints | null;
 }
 
 /**
@@ -199,6 +229,8 @@ export function poseAt(track: FaceTrack, t: number): TrackPose | null {
       return {
         cx: mix(a.cx, b.cx), cy: mix(a.cy, b.cy), w: mix(a.w, b.w), h: mix(a.h, b.h), roll: mix(a.roll, b.roll),
         talking: k < 0.5 ? track.talking[before] : track.talking[after],
+        eyesShut: k < 0.5 ? track.shut[before] : track.shut[after],
+        body: mixJoints(a.body, b.body, k),
       };
     }
     // The person was away in between: show them only right next to a sample.
@@ -211,7 +243,7 @@ export function poseAt(track: FaceTrack, t: number): TrackPose | null {
 
 function pose(track: FaceTrack, i: number): TrackPose {
   const x = track.samples[i];
-  return { cx: x.cx, cy: x.cy, w: x.w, h: x.h, roll: x.roll, talking: track.talking[i] };
+  return { cx: x.cx, cy: x.cy, w: x.w, h: x.h, roll: x.roll, talking: track.talking[i], eyesShut: track.shut[i], body: x.body };
 }
 
 /** The time with the most people on screen at once (the first such moment), for the preview still. */

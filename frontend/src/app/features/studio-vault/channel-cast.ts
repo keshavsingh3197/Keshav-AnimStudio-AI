@@ -36,6 +36,15 @@ export function setCastMain(cast: readonly ChannelCastMember[], characterId: str
   return normalizeCast(withMember.map((m) => ({ ...m, isMain: m.vaultCharacterId === characterId })));
 }
 
+/** The characters in a channel's cast, main character first, then in cast order. Unknown ids are skipped. */
+export function castCharacters<T extends { id: string }>(characters: readonly T[], cast: readonly ChannelCastMember[]): T[] {
+  const byId = new Map(characters.map((c) => [c.id, c]));
+  return normalizeCast(cast)
+    .sort((a, b) => Number(b.isMain) - Number(a.isMain))
+    .map((m) => byId.get(m.vaultCharacterId))
+    .filter((c): c is T => !!c);
+}
+
 /** True when two casts would save the same: same characters, same order, same main. */
 export function sameCast(a: readonly ChannelCastMember[], b: readonly ChannelCastMember[]): boolean {
   const x = normalizeCast(a);

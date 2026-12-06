@@ -291,18 +291,28 @@ export function skin(mesh: Mesh, xf: readonly BoneXform[], view: View, out: Floa
   }
 }
 
-/** Draws the skinned mesh with WebGL, over a flat background colour. */
+/**
+ * Draws the skinned mesh with WebGL, over a flat background colour or (background null) on
+ * transparent, for compositing onto another canvas. An optional second picture of the same size
+ * (the open-mouth one) shares the mesh and is chosen per draw.
+ */
 export class SpriteRenderer {
   private readonly gl: WebGLRenderingContext;
   private readonly program: WebGLProgram;
   private readonly positions: WebGLBuffer;
   private readonly texture: WebGLTexture;
+  private readonly alternateTexture: WebGLTexture | null = null;
   private readonly uvBuffer: WebGLBuffer;
   private readonly indexBuffer: WebGLBuffer;
   private readonly resolution: WebGLUniformLocation;
   private readonly indexCount: number;
 
-  constructor(private readonly canvas: HTMLCanvasElement, picture: HTMLCanvasElement, mesh: Mesh) {
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    picture: HTMLCanvasElement,
+    mesh: Mesh,
+    alternate?: HTMLCanvasElement,
+  ) {
     const gl = canvas.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: true });
     if (!gl) throw new Error('WebGL is not available in this browser. Turn on hardware acceleration, or use Chrome or Edge.');
     this.gl = gl;
@@ -345,25 +355,35 @@ export class SpriteRenderer {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
     this.indexCount = mesh.indices.length;
 
-    this.texture = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, this.texture);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const upload = (source: HTMLCanvasElement): WebGLTexture => {
+      const texture = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return texture;
+    };
+    if (alternate) this.alternateTexture = upload(alternate);
+    this.texture = upload(picture);
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  draw(positions: Float32Array, background: string): void {
+  draw(positions: Float32Array, background: string | null, useAlternate = false): void {
     const gl = this.gl;
-    const n = parseInt(background.slice(1), 16);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1);
+    if (background) {
+      const n = parseInt(background.slice(1), 16);
+      gl.clearColor(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1);
+    } else {
+      gl.clearColor(0, 0, 0, 0);
+    }
     gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindTexture(gl.TEXTURE_2D, useAlternate && this.alternateTexture ? this.alternateTexture : this.texture);
     gl.uniform2f(this.resolution, this.canvas.width, this.canvas.height);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.positions);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
@@ -376,6 +396,7 @@ export class SpriteRenderer {
     gl.deleteBuffer(this.uvBuffer);
     gl.deleteBuffer(this.indexBuffer);
     gl.deleteTexture(this.texture);
+    if (this.alternateTexture) gl.deleteTexture(this.alternateTexture);
     gl.deleteProgram(this.program);
   }
 }
