@@ -190,3 +190,54 @@ export function withIdle(seen: Joints | null, idle: Joints): Joints {
   out.head = { x: base.x + headSrc.head!.x - from.x, y: base.y + headSrc.head!.y - from.y };
   return out;
 }
+
+/**
+ * How far each bone may turn from the character's rest pose, in radians (forearms and shins measured
+ * from their upper bone). Cartoon characters have big heads and short arms: copying a person who
+ * raises a hand to their face would put the cartoon's hand (and the picture pixels the arm carries)
+ * over its eyes, so arms swing and gesture but stay below the face.
+ */
+export const LIMB_LIMITS = { upperArm: 1.05, forearm: 0.9, thigh: 0.6, shin: 0.9, head: 0.35 } as const;
+
+/**
+ * The driver joints with every bone kept inside `LIMB_LIMITS` of the rest pose (`rest`, in the
+ * picture's pixels). Directions only, like the rig: the driver keeps its own bone lengths. Torso turns
+ * are allowed and the limbs are measured from the turned torso.
+ */
+export function limitLimbs(driver: Joints, rest: Record<JointName, V2>): Joints {
+  const out: Joints = { ...driver };
+  const ang = (a: V2, b: V2) => Math.atan2(b.y - a.y, b.x - a.x);
+  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+  const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
+  const mid = (a: V2, b: V2): V2 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+  const torso = driver.lS && driver.rS && driver.lH && driver.rH
+    ? wrap(ang(mid(driver.lH, driver.rH), mid(driver.lS, driver.rS)) - ang(mid(rest.lH, rest.rH), mid(rest.lS, rest.rS)))
+    : 0;
+
+  // Re-aims one bone: its turn from rest (beyond `base`) is clamped; returns the turn it ends with.
+  const bone = (from: JointName, to: JointName, base: number, max: number): number => {
+    const a = out[from];
+    const b = driver[to];
+    if (!a || !b || !driver[from]) return base;
+    const length = Math.hypot(b.x - driver[from]!.x, b.y - driver[from]!.y);
+    const turn = base + clamp(wrap(ang(driver[from]!, b) - ang(rest[from], rest[to]) - base), max);
+    const dir = ang(rest[from], rest[to]) + turn;
+    out[to] = { x: a.x + Math.cos(dir) * length, y: a.y + Math.sin(dir) * length };
+    return turn;
+  };
+  for (const [s, e, w] of [['lS', 'lE', 'lW'], ['rS', 'rE', 'rW']] as const) {
+    bone(e, w, bone(s, e, torso, LIMB_LIMITS.upperArm), LIMB_LIMITS.forearm);
+  }
+  for (const [h, k, a] of [['lH', 'lK', 'lA'], ['rH', 'rK', 'rA']] as const) {
+    bone(k, a, bone(h, k, torso, LIMB_LIMITS.thigh), LIMB_LIMITS.shin);
+  }
+  if (driver.head && driver.lS && driver.rS) {
+    const from = mid(driver.lS, driver.rS);
+    const length = Math.hypot(driver.head.x - from.x, driver.head.y - from.y);
+    const restDir = ang(mid(rest.lS, rest.rS), rest.head);
+    const dir = restDir + torso + clamp(wrap(ang(from, driver.head) - restDir - torso), LIMB_LIMITS.head);
+    out.head = { x: from.x + Math.cos(dir) * length, y: from.y + Math.sin(dir) * length };
+  }
+  return out;
+}

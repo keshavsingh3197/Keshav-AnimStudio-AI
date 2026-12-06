@@ -175,11 +175,8 @@
             }
             <div class="vc-bgs">
               @if (!bgQuickQuery().trim()) {
-                <button type="button" class="vc-bg" [class.on]="background() === 'blur'" (click)="setBackground('blur')" [disabled]="busy()">
-                  <span class="vc-bg-art soft" aria-hidden="true"></span><span>Soft original</span>
-                </button>
-                <button type="button" class="vc-bg" [class.on]="background() === 'original'" (click)="setBackground('original')" [disabled]="busy()">
-                  <span class="vc-bg-art orig" aria-hidden="true"></span><span>Original</span>
+                <button type="button" class="vc-bg" [class.on]="background() === 'studio'" (click)="setBackground('studio')" [disabled]="busy()">
+                  <span class="vc-bg-art studio" aria-hidden="true"></span><span>Cartoon room</span>
                 </button>
               }
               @for (o of visibleStepBackgrounds(); track o.background.assetId) {
@@ -213,8 +210,8 @@
               <p class="vc-note">The people are on screen the whole time, so there are no cut-aways.</p>
             } @else {
               <p class="vc-note">
-                Moments with nobody on screen (a meme or a cut to something else). Keep the original clip, show one of your
-                memes, or stay in the cartoon scene.
+                Moments with nobody on screen (a meme or a cut to something else). Show one of your memes (the suggested
+                one is picked for you), or stay in the cartoon scene. The original clip is never shown.
               </p>
               @for (c of cutaways(); track c.start; let i = $index) {
                 <div class="vc-cut">
@@ -223,7 +220,7 @@
                     @if (memeById(cutawayValue(c)); as m) {
                       @if (memeThumb(m); as src) { <img [src]="src" alt="" /> } @else { <span class="vc-pick-icon">{{ m.kind === 'Video' ? '🎞️' : '🖼️' }}</span> }
                     } @else {
-                      <span class="vc-pick-icon">{{ c.choice === 'scene' ? '🏠' : '🎬' }}</span>
+                      <span class="vc-pick-icon">🏠</span>
                     }
                     <span>{{ memeName(c) }}</span>
                     <span class="vc-pick-change">Change</span>
@@ -483,9 +480,6 @@
               <span class="vc-tile-art">😂</span><span>Built-in laugh</span>
             </button>
           } @else {
-            <button type="button" class="vc-tile" [class.on]="pickedInPicker() === 'footage'" (click)="chooseMeme('footage')">
-              <span class="vc-tile-art">🎬</span><span>Keep the original clip</span>
-            </button>
             <button type="button" class="vc-tile" [class.on]="pickedInPicker() === 'scene'" (click)="chooseMeme('scene')">
               <span class="vc-tile-art">🏠</span><span>Cartoon scene</span>
             </button>

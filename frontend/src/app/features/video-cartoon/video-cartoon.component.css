@@ -61,8 +61,7 @@
 .vc-bg > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vc-bg.on { border-color: #6a5cff; }
 .vc-bg[disabled] { opacity: 0.5; cursor: not-allowed; }
-.vc-bg-art.soft { background: linear-gradient(160deg, #475569, #1e293b); filter: blur(0.5px); }
-.vc-bg-art.orig { background: linear-gradient(160deg, #64748b 0 40%, #94a3b8 40% 60%, #334155 60%); }
+.vc-bg-art.studio { background: linear-gradient(180deg, #fde7c8 0 66%, #c2410c 66% 68%, #c08457 68%); }
 .vc-badge { position: absolute; top: 8px; left: 8px; padding: 1px 6px; border-radius: 6px; background: #10b981; color: #fff; font-size: 0.66rem; font-weight: 700; }
 
 .vc-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

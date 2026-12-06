@@ -1,6 +1,6 @@
 import { BodyPose, POSE } from '../live-camera/motion';
 import { FullJoints, Joints } from '../motion-copy/sprite-rig';
-import { autoBlink, blinkStates, bodyForFace, bodyJoints, idleJoints, mixJoints, smoothJoints, withIdle } from './cartoon-body';
+import { autoBlink, blinkStates, bodyForFace, bodyJoints, idleJoints, LIMB_LIMITS, limitLimbs, mixJoints, smoothJoints, withIdle } from './cartoon-body';
 import { FaceObservation } from '../live-camera/face-tracker';
 import { buildFaceTracks, poseAt } from './cartoon-track';
 
@@ -90,6 +90,20 @@ describe('cartoon body', () => {
     expect(angle(out.rE!, out.rW!)).toBeCloseTo(Math.PI, 5);
     expect(angle(out.lH!, out.lK!)).toBeCloseTo(angle(idle.lH!, idle.lK!), 5);
     expect(withIdle(null, idle)).toBe(idle);
+  });
+
+  it('keeps arms below the face, however high the person raises a hand', () => {
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    // The right arm goes straight up, the hand over the head.
+    const up = { ...REST, rE: { x: REST.rS.x, y: REST.rS.y - 40 }, rW: { x: REST.rS.x, y: REST.rS.y - 80 } };
+    const out = limitLimbs(up, REST);
+    const upper = wrap(angle(out.rS!, out.rE!) - angle(REST.rS, REST.rE));
+    expect(Math.abs(upper)).toBeLessThanOrEqual(LIMB_LIMITS.upperArm + 1e-6);
+    expect(out.rW!.y).toBeGreaterThan(REST.head.y);
+    // A pose inside the limits is left as it is.
+    const calm = limitLimbs(REST, REST);
+    expect(calm.rW!.x).toBeCloseTo(REST.rW.x, 6);
+    expect(calm.lA!.y).toBeCloseTo(REST.lA.y, 6);
   });
 
   it('attaches the matched body to the right person track', () => {

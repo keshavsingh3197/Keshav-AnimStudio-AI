@@ -4,14 +4,19 @@
  * banner on top.
  */
 import { V2, skin } from '../motion-copy/sprite-rig';
-import { autoBlink, idleJoints, withIdle } from './cartoon-body';
+import { autoBlink, idleJoints, limitLimbs, withIdle } from './cartoon-body';
 import { CastPick } from './cartoon-cast';
 import { characterRect, coverFit, wrapTitle } from './cartoon-layout';
 import { Layout, layoutFor } from './cartoon-region';
 import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { FaceTrack, TrackPose, poseAt } from './cartoon-track';
 
-export type CartoonBackground = 'blur' | 'vault' | 'original';
+/**
+ * The scene behind the characters: a Creative Vault background, or a drawn cartoon room when there
+ * is none. Never the uploaded footage: every frame is drawn from scratch, so the cartoon is new work
+ * and only the sound is the upload's.
+ */
+export type CartoonBackground = 'studio' | 'vault';
 
 export interface CharacterArt {
   readonly closed: ImageBitmap | null;
@@ -43,10 +48,10 @@ export interface DrawInput {
    */
   readonly region?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
   /**
-   * A cut-away showing now (nobody on screen): `'footage'` keeps the original clip, a picture (a
-   * meme from the Effects library) fills the frame instead. No characters are drawn either way.
+   * A cut-away showing now (nobody on screen): a picture (a meme from the Effects library) fills
+   * the frame instead of the cartoon, with no characters.
    */
-  readonly cutaway?: 'footage' | CutawayPicture | null;
+  readonly cutaway?: CutawayPicture | null;
 }
 
 export interface CutawayPicture {
@@ -71,13 +76,12 @@ export function drawCartoonFrame(input: DrawInput): void {
   ctx.fillStyle = '#10131c';
   ctx.fillRect(0, 0, W, H);
   if (input.cutaway) {
-    if (input.cutaway === 'footage') drawBackground({ ...input, background: 'original' }, fit, srcW, srcH, W, H);
-    else drawPicture(ctx, input.cutaway, W, H);
+    drawPicture(ctx, input.cutaway, W, H);
     if (input.banner) drawBanner(ctx, input.banner, W, H);
     ctx.restore();
     return;
   }
-  drawBackground(input, fit, srcW, srcH, W, H);
+  drawBackground(input, W, H);
 
   // Farther (smaller) people first, so nearer characters overlap them.
   const onScreen: { pose: TrackPose; art: CharacterArt }[] = [];
@@ -96,24 +100,78 @@ export function drawCartoonFrame(input: DrawInput): void {
   ctx.restore();
 }
 
-function drawBackground(input: DrawInput, fit: Layout, srcW: number, srcH: number, W: number, H: number): void {
-  const { ctx, video } = input;
-  const r = input.region ?? { x: 0, y: 0, w: srcW, h: srcH };
+function drawBackground(input: DrawInput, W: number, H: number): void {
+  const { ctx } = input;
   if (input.background === 'vault' && input.backdrop) {
     const b = coverFit(input.backdrop.width, input.backdrop.height, W, H);
     ctx.drawImage(input.backdrop, b.dx, b.dy, input.backdrop.width * b.scale, input.backdrop.height * b.scale);
     return;
   }
-  // The footage covering the whole frame (cropped), soft and a little dark for the blurred look.
-  const cover = coverFit(srcW, srcH, W, H);
-  if (input.background === 'blur' || fit.wide) {
-    ctx.filter = 'blur(14px) saturate(1.25) brightness(0.8)';
-    ctx.drawImage(video, r.x, r.y, r.w, r.h, cover.dx - 20, cover.dy - 20, srcW * cover.scale + 40, srcH * cover.scale + 40);
-    ctx.filter = 'none';
-    if (input.background === 'blur') return;
+  drawStudio(ctx, W, H);
+}
+
+/**
+ * The drawn cartoon room used when no Vault background is chosen (or it is still loading): a warm
+ * wall with a window, a skirting board and a floor. Flat colours, like the characters.
+ */
+export function drawStudio(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+  const floorY = H * 0.68;
+  const wall = ctx.createLinearGradient(0, 0, 0, floorY);
+  wall.addColorStop(0, '#fde7c8');
+  wall.addColorStop(1, '#f6cf9f');
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, W, floorY);
+
+  // A window with sky and a cloud.
+  const wx = W * 0.1, wy = H * 0.2, ww = W * 0.36, wh = H * 0.2;
+  ctx.fillStyle = '#9a6b43';
+  ctx.fillRect(wx - W * 0.02, wy - W * 0.02, ww + W * 0.04, wh + W * 0.04);
+  const sky = ctx.createLinearGradient(0, wy, 0, wy + wh);
+  sky.addColorStop(0, '#7cc4f5');
+  sky.addColorStop(1, '#c9ecff');
+  ctx.fillStyle = sky;
+  ctx.fillRect(wx, wy, ww, wh);
+  ctx.fillStyle = '#ffffff';
+  for (const [cx, cy, r] of [[0.35, 0.45, 0.09], [0.48, 0.4, 0.11], [0.6, 0.47, 0.08]]) {
+    ctx.beginPath();
+    ctx.arc(wx + ww * cx, wy + wh * cy, ww * r, 0, Math.PI * 2);
+    ctx.fill();
   }
-  // Original: the footage sharp, where the characters stand in it.
-  ctx.drawImage(video, r.x, r.y, r.w, r.h, fit.dx, fit.dy, srcW * fit.scale, srcH * fit.scale);
+  ctx.fillStyle = '#9a6b43';
+  ctx.fillRect(wx + ww / 2 - W * 0.008, wy, W * 0.016, wh);
+
+  // A framed picture on the right.
+  ctx.fillStyle = '#b4532a';
+  ctx.fillRect(W * 0.62, H * 0.24, W * 0.24, H * 0.13);
+  ctx.fillStyle = '#fbbf24';
+  ctx.fillRect(W * 0.64, H * 0.25, W * 0.2, H * 0.11);
+  ctx.fillStyle = '#16a34a';
+  ctx.beginPath();
+  ctx.moveTo(W * 0.64, H * 0.36);
+  ctx.lineTo(W * 0.72, H * 0.29);
+  ctx.lineTo(W * 0.79, H * 0.33);
+  ctx.lineTo(W * 0.84, H * 0.3);
+  ctx.lineTo(W * 0.84, H * 0.36);
+  ctx.closePath();
+  ctx.fill();
+
+  // Skirting board and floor.
+  ctx.fillStyle = '#c2410c';
+  ctx.fillRect(0, floorY - H * 0.012, W, H * 0.02);
+  const floor = ctx.createLinearGradient(0, floorY, 0, H);
+  floor.addColorStop(0, '#c08457');
+  floor.addColorStop(1, '#8b5a34');
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, floorY + H * 0.008, W, H - floorY);
+  ctx.strokeStyle = 'rgba(70, 40, 20, 0.25)';
+  ctx.lineWidth = Math.max(1, W * 0.003);
+  for (let i = 1; i < 6; i++) {
+    const y = floorY + (H - floorY) * (i / 6) ** 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
 }
 
 /** A meme over the whole frame: soft and cropped behind, whole and sharp in front. */
@@ -176,7 +234,7 @@ function drawRigged(
   fit: Layout, srcW: number, srcH: number, H: number, t: number, shut: boolean,
 ): void {
   const { rig: bones } = rig;
-  const driver = withIdle(pose.body, idleJoints(bones.rest, t, pose.talking, art.seed ?? 0));
+  const driver = limitLimbs(withIdle(pose.body, idleJoints(bones.rest, t, pose.talking, art.seed ?? 0)), bones.rest);
   const xf = bones.pose(driver, { x: 0, y: 0 });
   const headXf = xf[bones.bones.findIndex((b) => b.id === 'head')];
 
