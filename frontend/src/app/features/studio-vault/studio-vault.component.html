@@ -105,6 +105,20 @@
                 <option value="9:16">9:16 Full Vertical Frame</option>
               </select>
             </label>
+            <label>Gender
+              <select [ngModel]="charGender()" (ngModelChange)="charGender.set($event); refreshCharacterPrompt()">
+                <option value="">Not set</option>
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+                <option value="girl">Girl</option>
+                <option value="boy">Boy</option>
+                <option value="female deity">Female deity</option>
+                <option value="male deity">Male deity</option>
+              </select>
+            </label>
+            <label>Age
+              <input type="number" min="1" max="120" [ngModel]="charAge()" (ngModelChange)="charAge.set($event ? +$event : null); refreshCharacterPrompt()" placeholder="e.g. 35" />
+            </label>
             <label>Voice Preset
               <select [ngModel]="charVoice()" (ngModelChange)="charVoice.set($event)">
                 @for (vp of voicePresets; track vp.id) {
@@ -139,6 +153,17 @@
             <input type="checkbox" [ngModel]="charGenOpenMouth()" (ngModelChange)="charGenOpenMouth.set($event)" />
             <span>Also auto-generate matching <strong>Open Mouth</strong> talking frame via Gemini (for lip-sync!)</span>
           </label>
+
+          @if (castChannels().length > 0) {
+            <label class="sv-channel-filter">Add new characters to channel
+              <select [ngModel]="charTargetChannel()" (ngModelChange)="charTargetChannel.set($event)">
+                <option value="">No channel</option>
+                @for (ch of castChannels(); track ch.id) {
+                  <option [value]="ch.id">{{ ch.name }}</option>
+                }
+              </select>
+            </label>
+          }
 
           <div class="sv-actions">
             <button type="button" class="sv-btn primary" [disabled]="charBusy()" (click)="generateCharacter()">
@@ -180,7 +205,17 @@
         <section class="sv-card">
           <div class="sv-card-head">
             <div>
-              <h2>🎭 Common Character Cast ({{ characters().length }})</h2>
+              <h2>🎭 Common Character Cast ({{ shownCharacters().length }})</h2>
+              @if (castChannels().length > 0) {
+                <label class="sv-channel-filter">📺 Channel
+                  <select [ngModel]="charChannelFilter()" (ngModelChange)="filterCharacters($event)">
+                    <option value="">All characters ({{ characters().length }})</option>
+                    @for (ch of castChannels(); track ch.id) {
+                      <option [value]="ch.id">{{ ch.name }} ({{ channelCastSize(ch) }})</option>
+                    }
+                  </select>
+                </label>
+              }
               <p class="muted">
                 Active target for <kbd>Ctrl+V</kbd> paste:
                 <strong>{{ pasteTargetCharId() ? 'Selected Character' : 'Will create new character automatically' }}</strong>
@@ -192,14 +227,19 @@
             </div>
           </div>
 
-          @if (characters().length === 0) {
+          @if (characters().length > 0 && shownCharacters().length === 0) {
+            <div class="sv-empty">
+              <p>This channel has no characters yet.</p>
+              <p class="muted">Generate one on the left: it joins this channel's cast. Or tick characters in 📺 Channel casts.</p>
+            </div>
+          } @else if (characters().length === 0) {
             <div class="sv-empty">
               <p>No reusable characters saved yet.</p>
               <p class="muted">Pick a preset on the left and click <strong>Generate Realistic Character</strong> or press <kbd>Ctrl+V</kbd> to paste your own portrait.</p>
             </div>
           } @else {
             <div class="sv-char-grid">
-              @for (c of characters(); track c.id) {
+              @for (c of shownCharacters(); track c.id) {
                 <article class="sv-char-card" [class.targeted]="pasteTargetCharId() === c.id">
                   <div class="sv-char-media"
                        appFileDrop (filesDropped)="uploadSprite(c.id, pasteTargetCharId() === c.id ? pasteTargetMouth() : 'closed', $event)">

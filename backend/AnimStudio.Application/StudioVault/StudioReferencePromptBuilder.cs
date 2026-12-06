@@ -268,16 +268,16 @@ public static class StudioReferencePromptBuilder
         return list;
     }
 
+    private static readonly string[] FemaleNameHints =
+        ["maa", "devi", "sita", "radha", "parvati", "mummy", "mother", "dadi", "nani", "didi", "mausi", "chachi", "aunty", "bua"];
+
     private static string InferGender(VaultCharacterPreset? preset, string name)
     {
         if (preset?.Id == "durga") return "female deity";
-        if (name.Contains("maa", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("devi", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("sita", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("radha", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("parvati", StringComparison.OrdinalIgnoreCase))
+        if (FemaleNameHints.Any(h => name.Contains(h, StringComparison.OrdinalIgnoreCase)))
             return "female";
-        return "male";
+        // The sacred presets are male unless marked; a custom character with no gender given gets none guessed.
+        return preset is not null ? "male" : "character";
     }
 
     private static string FirstNonEmpty(params string?[] candidates) =>
