@@ -98,6 +98,21 @@ public sealed record UpdateBrandChannelComedyRequest
     public bool AutoInsertMidMemes { get; init; } = true;
 }
 
+/// <summary>A channel's whole cast, in order. Replaces what was there; an empty list clears it.</summary>
+public sealed record UpdateBrandChannelCastRequest
+{
+    [System.ComponentModel.DataAnnotations.MaxLength(AnimStudio.Domain.Rendering.ChannelCast.MaxMembers * 2)]
+    public List<ChannelCastMemberRequest> Members { get; init; } = [];
+}
+
+public sealed record ChannelCastMemberRequest
+{
+    [System.ComponentModel.DataAnnotations.Required]
+    [System.ComponentModel.DataAnnotations.MaxLength(64)]
+    public string VaultCharacterId { get; init; } = string.Empty;
+    public bool IsMain { get; init; }
+}
+
 public sealed record RenameBrandChannelRequest
 {
     [Required, StringLength(BrandChannel.MaxNameLength, MinimumLength = 1)]

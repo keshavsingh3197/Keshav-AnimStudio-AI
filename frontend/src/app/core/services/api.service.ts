@@ -14,7 +14,7 @@ import {
   CreateSceneBody, DialogueBody, IngestCapabilities, IngestResult, IngestSummary,
   PlacementBody, Project, RenderJob, ExportTimelineFormat, RendererStatus, Scene, SceneAudioBody, SceneDetail, SceneTimeline,
   SceneGenerationResult, ScriptDetail, ScriptSummary, UpdateAdminApiKeyBody, UpdateProjectBody, UpdateSceneBody,
-  WatermarkBody, OutroBody, HubConfig, BrandChannel, BrandChannelSyncResult, DEFAULT_BRAND_CHANNEL, StorageSummary, StorageDetail,
+  WatermarkBody, OutroBody, HubConfig, BrandChannel, BrandChannelSyncResult, ChannelCastMember, DEFAULT_BRAND_CHANNEL, StorageSummary, StorageDetail,
   ProjectEdit, CreateEditBody, UpdateEditBody, SaveEditDraftBody,
 } from '../models/api.models';
 import {
@@ -907,6 +907,12 @@ export class ApiService {
    * Makes a channel the default. The two swap places; projects and stream keys stay with the
    * look they had, so no existing video changes.
    */
+  /** Replaces a channel's fixed cast (Creative Vault characters, main character marked). Admin only. */
+  updateBrandChannelCast(channelId: string, members: ChannelCastMember[]): Observable<BrandChannel[]> {
+    return this.unwrap(this.http.put<ApiResponse<BrandChannel[]>>(
+      `${this.admin}/branding/channels/${encodeURIComponent(channelId)}/cast`, { members }));
+  }
+
   makeDefaultBrandChannel(channelId: string): Observable<BrandChannel[]> {
     return this.unwrap(this.http.post<ApiResponse<BrandChannel[]>>(
       `${this.admin}/branding/channels/${encodeURIComponent(channelId)}/make-default`, {}));

@@ -29,6 +29,9 @@
       <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'effects'" (click)="setTab('effects')">
         ✨ Effects, Overlays &amp; Memes
       </button>
+      <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'casts'" (click)="setTab('casts')">
+        📺 Channel casts
+      </button>
     </div>
 
     <div class="sv-paste-hint">
@@ -415,6 +418,76 @@
     <!-- ===================================================================== -->
     <!-- TAB 3: EFFECTS, OVERLAYS & GREEN-SCREEN VAULT                         -->
     <!-- ===================================================================== -->
+    @if (tab() === 'casts') {
+      <section class="sv-cast" aria-label="Channel casts">
+        <p class="sv-cast-intro">
+          Each channel keeps the same characters in every video, like a cartoon channel's regulars. Pick the channel,
+          tick its characters, and star the <strong>main character</strong> — the face of the channel, cast as the lead
+          every time. Characters come from the 🎭 Characters tab; add or generate one there first.
+        </p>
+
+        <label class="sv-cast-channel">
+          <span>Channel</span>
+          <select [ngModel]="castChannelId()" (ngModelChange)="pickCastChannel($event)" [disabled]="castBusy()">
+            @for (ch of castChannels(); track ch.id) {
+              <option [ngValue]="ch.id">{{ ch.name }}{{ ch.isDefault ? ' (default)' : '' }}{{ ch.isComedyChannel ? ' 😂' : '' }}</option>
+            }
+          </select>
+        </label>
+
+        @if (castChannel(); as ch) {
+          <div class="sv-cast-current">
+            <h3>{{ ch.name }} — cast ({{ castDraft().length }}/{{ maxCast }})</h3>
+            @if (castMembers().length === 0) {
+              <p class="sv-cast-empty">No characters yet. Tick some below.</p>
+            } @else {
+              <ol class="sv-cast-list">
+                @for (row of castMembers(); track row.member.vaultCharacterId) {
+                  <li [class.main]="row.member.isMain">
+                    @if (row.character?.closedMouthUrl; as url) {
+                      <img [src]="url" [alt]="row.character?.name ?? ''" />
+                    }
+                    <span>{{ row.character?.name ?? 'Missing character' }}</span>
+                    @if (row.member.isMain) { <span class="sv-cast-badge">★ Main</span> }
+                  </li>
+                }
+              </ol>
+            }
+            <div class="sv-cast-actions">
+              <button type="button" class="sv-btn primary" (click)="saveCast()" [disabled]="castBusy() || !castDirty()">
+                {{ castBusy() ? 'Saving…' : 'Save cast' }}
+              </button>
+              <button type="button" class="sv-btn" (click)="resetCast()" [disabled]="castBusy() || !castDirty()">Undo changes</button>
+            </div>
+          </div>
+
+          <div class="sv-cast-grid">
+            @for (c of characters(); track c.id) {
+              <div class="sv-cast-card" [class.picked]="inCast(c.id)" [class.main]="isCastMain(c.id)">
+                @if (c.closedMouthUrl) {
+                  <img [src]="c.closedMouthUrl" [alt]="c.name" />
+                } @else {
+                  <div class="sv-cast-noimg">No picture yet</div>
+                }
+                <strong>{{ c.name }}</strong>
+                <label class="sv-cast-check">
+                  <input type="checkbox" [checked]="inCast(c.id)" (change)="toggleCast(c.id)"
+                    [disabled]="castBusy() || (!inCast(c.id) && castDraft().length >= maxCast)" />
+                  In this channel
+                </label>
+                <button type="button" class="sv-btn sm" (click)="makeCastMain(c.id)" [disabled]="castBusy() || isCastMain(c.id)"
+                  [attr.aria-pressed]="isCastMain(c.id)">
+                  {{ isCastMain(c.id) ? '★ Main character' : '☆ Make main' }}
+                </button>
+              </div>
+            } @empty {
+              <p class="sv-cast-empty">Your vault has no characters yet. Create one in the 🎭 Characters tab.</p>
+            }
+          </div>
+        }
+      </section>
+    }
+
     @if (tab() === 'effects') {
       <section class="sv-card sv-fx-helper">
         <div class="sv-card-head">

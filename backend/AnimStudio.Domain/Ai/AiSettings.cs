@@ -117,6 +117,13 @@ public sealed class AiSettings
     /// <summary>The default channel's YouTube publishing setup.</summary>
     public ChannelPublishSettings? DefaultPublishing { get; set; }
 
+    /// <summary>The default channel's fixed cast; the other channels keep theirs on <see cref="BrandChannel.Cast"/>.</summary>
+    public List<ChannelCastMember> DefaultCast { get; set; } = [];
+
+    /// <summary>A channel's cast. A deleted channel falls back to the default's, like its look.</summary>
+    public IReadOnlyList<ChannelCastMember> CastFor(string? channelId) =>
+        FindChannel(channelId)?.Cast ?? DefaultCast;
+
     /// <summary>
     /// Studio-wide AI branding: the credits, links and hashtags that are the same for every brand
     /// channel (studio and creator links, the tool and visuals credits, tagline, hashtags, tags),
@@ -147,6 +154,7 @@ public sealed class AiSettings
         (DefaultWatermark, channel.Watermark) = (channel.Watermark, DefaultWatermark ?? new WatermarkSettings());
         (DefaultOutro, channel.Outro) = (channel.Outro, DefaultOutro ?? new OutroSettings());
         (DefaultPublishing, channel.Publishing) = (channel.Publishing, DefaultPublishing);
+        (DefaultCast, channel.Cast) = (channel.Cast, DefaultCast);
     }
 
     /// <summary>

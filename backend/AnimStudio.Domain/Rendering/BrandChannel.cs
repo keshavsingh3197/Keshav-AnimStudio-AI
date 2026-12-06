@@ -40,6 +40,9 @@ public sealed class BrandChannel
     /// <summary>Automatically insert matching in-app Reaction Memes into the middle buildup and payoff of comedy videos.</summary>
     public bool AutoInsertMidMemes { get; set; } = true;
 
+    /// <summary>The channel's fixed cast of Creative Vault characters, main character included. Empty until chosen.</summary>
+    public List<ChannelCastMember> Cast { get; set; } = [];
+
     /// <summary>Null, blank and "default" all mean the built-in channel.</summary>
     public static bool IsDefault(string? id) =>
         string.IsNullOrWhiteSpace(id) || string.Equals(id, DefaultId, StringComparison.OrdinalIgnoreCase);

@@ -5,6 +5,8 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
+import { BrandChannel, ChannelCastMember } from '../../core/models/api.models';
+import { ApiService } from '../../core/services/api.service';
 import { EffectsService } from '../../core/services/effects.service';
 import {
   StudioVaultService,
@@ -19,8 +21,9 @@ import { FileDropDirective } from '../../shared/file-drop.directive';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { VOICE_PRESETS } from '../../shared/voice/character-voice';
 import { EffectsLibraryComponent } from '../effects/effects-library.component';
+import { MAX_CHANNEL_CAST, sameCast, setCastMain, toggleCastMember } from './channel-cast';
 
-type VaultTab = 'characters' | 'backgrounds' | 'effects';
+type VaultTab = 'characters' | 'backgrounds' | 'effects' | 'casts';
 
 export interface EffectExternalTemplate {
   id: string;
@@ -91,6 +94,20 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   private readonly vault = inject(StudioVaultService);
   private readonly effectsApi = inject(EffectsService);
   private readonly route = inject(ActivatedRoute);
+  private readonly api = inject(ApiService);
+
+  // --- Channel casts: each channel's fixed characters, reused in every video it makes ---
+  readonly maxCast = MAX_CHANNEL_CAST;
+  readonly castChannels = signal<BrandChannel[]>([]);
+  readonly castChannelId = signal<string | null>(null);
+  readonly castDraft = signal<ChannelCastMember[]>([]);
+  readonly castBusy = signal(false);
+  readonly castChannel = computed(() => this.castChannels().find((c) => c.id === this.castChannelId()) ?? null);
+  readonly castDirty = computed(() => !sameCast(this.castDraft(), this.castChannel()?.cast ?? []));
+  readonly castMembers = computed(() => {
+    const byId = new Map(this.characters().map((c) => [c.id, c]));
+    return this.castDraft().map((m) => ({ member: m, character: byId.get(m.vaultCharacterId) ?? null }));
+  });
 
   @ViewChild(EffectsLibraryComponent) private effectsComp?: EffectsLibraryComponent;
 
@@ -176,7 +193,68 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
     this.tab.set(t);
     this.noticeMsg.set(null);
     this.error.set(null);
+    if (t === 'casts' && this.castChannels().length === 0) this.loadCastChannels();
   }
+
+  loadCastChannels(): void {
+    this.api.listBrandChannels().subscribe({
+      next: (channels) => {
+        this.castChannels.set(channels);
+        const keep = channels.find((c) => c.id === this.castChannelId());
+        this.pickCastChannel((keep ?? channels.find((c) => c.isComedyChannel) ?? channels[0])?.id ?? null);
+      },
+      error: (e: unknown) => this.error.set(this.castError(e, 'Could not load your channels.')),
+    });
+  }
+
+  pickCastChannel(id: string | null): void {
+    this.castChannelId.set(id);
+    this.castDraft.set([...(this.castChannels().find((c) => c.id === id)?.cast ?? [])]);
+  }
+
+  inCast(characterId: string): boolean {
+    return this.castDraft().some((m) => m.vaultCharacterId === characterId);
+  }
+
+  isCastMain(characterId: string): boolean {
+    return this.castDraft().some((m) => m.vaultCharacterId === characterId && m.isMain);
+  }
+
+  toggleCast(characterId: string): void {
+    this.castDraft.set(toggleCastMember(this.castDraft(), characterId));
+  }
+
+  makeCastMain(characterId: string): void {
+    this.castDraft.set(setCastMain(this.castDraft(), characterId));
+  }
+
+  resetCast(): void {
+    this.pickCastChannel(this.castChannelId());
+  }
+
+  saveCast(): void {
+    const id = this.castChannelId();
+    if (!id || this.castBusy()) return;
+    this.castBusy.set(true);
+    this.error.set(null);
+    this.api.updateBrandChannelCast(id, this.castDraft()).subscribe({
+      next: (channels) => {
+        this.castChannels.set(channels);
+        this.pickCastChannel(id);
+        this.castBusy.set(false);
+        this.noticeMsg.set(`Saved the cast for ${this.castChannel()?.name ?? 'this channel'}.`);
+      },
+      error: (e: unknown) => {
+        this.castBusy.set(false);
+        this.error.set(this.castError(e, 'Could not save the cast.'));
+      },
+    });
+  }
+
+  private castError(e: unknown, fallback: string): string {
+    return e instanceof ApiFailure ? (e.hint ? `${e.message} ${e.hint}` : e.message) : fallback;
+  }
+
 
   loadOverview(refreshPrompts = false): void {
     this.loading.set(true);
