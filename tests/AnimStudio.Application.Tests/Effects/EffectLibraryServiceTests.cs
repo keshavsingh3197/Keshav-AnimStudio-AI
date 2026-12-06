@@ -147,6 +147,21 @@ public sealed class EffectLibraryServiceTests
         Assert.Equal("Like button", edited.Name);
         Assert.Equal(EffectCategory.EndScreen, edited.Category);
         Assert.True(edited.IsGreenScreen && edited.Favorite);
+
+        var withMeta = await _service.UpdateAsync(
+            effect.Id, "u1",
+            new EffectUpdateCommand(null, null, null, null, null, "  Romantic outro card  ", ["love-romance", "Comedy-All"]),
+            default);
+        Assert.Equal("Romantic outro card", withMeta.Description);
+        Assert.Equal(["love-romance", "comedy-all"], withMeta.Scopes);
+
+        var clearedDesc = await _service.UpdateAsync(
+            effect.Id, "u1",
+            new EffectUpdateCommand(null, null, null, null, null, "", null),
+            default);
+        Assert.Null(clearedDesc.Description);
+        Assert.Equal(["love-romance", "comedy-all"], clearedDesc.Scopes);
+
         await Assert.ThrowsAsync<EditingException>(() =>
             _service.UpdateAsync(effect.Id, "u1", new EffectUpdateCommand(null, "SoundEffect", null, null, null), default));
     }

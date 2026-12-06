@@ -46,6 +46,10 @@ export interface PackCharacter {
 export interface PackMeme {
   id: string;
   name: string;
+  /** Usage details explaining what emotion/beat the reaction expresses. */
+  description?: string | null;
+  /** Content & comedy scopes (e.g. comedy-all, desi-khadi-sitcom, love-romance). */
+  scopes?: string[];
   /** The library's labels; a template's meme name matches one as well as the name. */
   tags?: string[];
 }
@@ -219,7 +223,12 @@ export function buildPackPrompt(settings: PackSettings, characters: PackCharacte
     ? characters.map(c => `- ${c.name}${c.gender ? `, ${c.gender}` : ''}${c.age ? `, ${c.age}` : ''}${c.look ? `: ${c.look}` : ''}`).join('\n')
     : '- None chosen: invent the characters you need (at most 8), each with a "look".';
   const memeList = memes.length
-    ? memes.map(m => `- "${m.name}"`).join('\n')
+    ? memes.map(m => {
+        const scopes = m.scopes?.length ? ` [scope: ${m.scopes.slice(0, 4).join(', ')}]` : '';
+        const tags = m.tags?.length ? ` [tags: ${m.tags.slice(0, 6).join(', ')}]` : '';
+        const desc = m.description?.trim() ? ` — ${m.description.trim()}` : '';
+        return `- "${m.name}"${scopes}${tags}${desc}`;
+      }).join('\n')
     : '- None chosen: name the reaction in a few words (e.g. "shocked_face") and give a "caption"; the app holds the scene\'s last picture as a freeze-frame under it.';
 
   return [

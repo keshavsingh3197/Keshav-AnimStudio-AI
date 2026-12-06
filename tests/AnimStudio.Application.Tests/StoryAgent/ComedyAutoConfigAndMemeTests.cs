@@ -356,4 +356,58 @@ public sealed class ComedyAutoConfigAndMemeTests
         Assert.Contains("खड़ी भाषा", sentPrompt);
         Assert.Contains("Are Baawle", sentPrompt);
     }
+
+    [Fact]
+    public void ComedyCraftGuide_ranks_by_comedy_scope_and_includes_details_and_scopes_in_prompt()
+    {
+        Assert.Equal(ComedyToneStyle.HoneyBadgerInternational, ComedyChannelMatcher.ParseTone("HoneyBadgerInternational"));
+        Assert.Equal("honey-badger", ComedyChannelMatcher.ScopeKeyForTone(ComedyToneStyle.HoneyBadgerInternational));
+        Assert.Equal("desi-khadi-sitcom", ComedyChannelMatcher.ScopeKeyForTone(ComedyToneStyle.DesiKhadiSitcom));
+
+        var clips = new[]
+        {
+            new EffectClip
+            {
+                Id = "r_love",
+                UserId = "owner-1",
+                Name = "Heart Eyes Love",
+                Description = "Glowing twin-heart eyes for romantic comedy twists.",
+                Category = EffectCategory.Reaction,
+                Kind = AssetKind.Image,
+                Scopes = ["love-romance", "comedy-all"],
+                Tags = ["reaction", "comedy", "love", "loving"]
+            },
+            new EffectClip
+            {
+                Id = "r_hb",
+                UserId = "owner-1",
+                Name = "Unbothered Swag Shades",
+                Description = "Honey Badger unbothered attitude sunglasses mic-drop.",
+                Category = EffectCategory.Reaction,
+                Kind = AssetKind.Image,
+                Scopes = ["honey-badger", "comedy-all"],
+                Tags = ["reaction", "comedy", "swag", "honey-badger"]
+            },
+            new EffectClip
+            {
+                Id = "r_dev",
+                UserId = "owner-1",
+                Name = "Sacred Temple Bell",
+                Description = "Reverent devotional temple bell.",
+                Category = EffectCategory.SoundEffect,
+                Kind = AssetKind.Audio,
+                Scopes = ["devotional-royal"],
+                Tags = ["devotional", "temple"]
+            }
+        };
+
+        var ranked = ComedyCraftGuide.RankReactionMemes(clips, ComedyToneStyle.HoneyBadgerInternational);
+        Assert.Equal(["Unbothered Swag Shades", "Heart Eyes Love"], ranked.Select(c => c.Name));
+
+        var block = ComedyCraftGuide.MemeCatalogPromptBlock(clips, ComedyToneStyle.HoneyBadgerInternational);
+        Assert.Contains("Unbothered Swag Shades", block);
+        Assert.Contains("scope: honey-badger", block);
+        Assert.Contains("Glowing twin-heart eyes for romantic comedy twists.", block);
+        Assert.DoesNotContain("Sacred Temple Bell", block);
+    }
 }

@@ -59,6 +59,12 @@ public sealed class EffectClip
     /// <summary>Lower-case labels the owner filters by.</summary>
     public List<string> Tags { get; set; } = [];
 
+    /// <summary>Short usage details: what emotion/beat this effect conveys and when to place it.</summary>
+    public string? Description { get; set; }
+
+    /// <summary>Content and comedy type scopes (e.g. comedy-all, desi-khadi-sitcom, honey-badger, love-romance).</summary>
+    public List<string> Scopes { get; set; } = [];
+
     /// <summary>Server-composed object-store key. Never contains client input.</summary>
     public string StorageKey { get; set; } = string.Empty;
 

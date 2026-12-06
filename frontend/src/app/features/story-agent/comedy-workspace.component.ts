@@ -8,7 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { ApiResponse } from '../../core/models/api.models';
-import { EffectClip } from '../../core/models/effects.models';
+import { EffectClip, scopeForComedyTone } from '../../core/models/effects.models';
 import { StoryExportFile } from '../../core/models/story-agent.models';
 import { GoogleDriveStatus, YouTubeChannel } from '../../core/models/youtube.models';
 import { ApiService } from '../../core/services/api.service';
@@ -262,11 +262,15 @@ export class ComedyWorkspaceComponent {
   constructor() {
     this.effects.list({}, true).subscribe({
       next: (list) => {
-        const sorted = [...list].sort((a, b) => Number(b.category === 'Reaction') - Number(a.category === 'Reaction'));
+        const preferred = scopeForComedyTone(this.comedyStyle());
+        const sorted = [...list].sort((a, b) =>
+          Number(b.category === 'Reaction') - Number(a.category === 'Reaction')
+          || Number((b.scopes ?? []).includes(preferred)) - Number((a.scopes ?? []).includes(preferred))
+          || Number((b.scopes ?? []).includes('comedy-all')) - Number((a.scopes ?? []).includes('comedy-all')));
         this.memeLibrary.set(sorted);
         const autoPick = sorted
           .filter((c) => c.category === 'Reaction')
-          .slice(0, 6)
+          .slice(0, 10)
           .map((c) => c.name);
         if (autoPick.length) this.selectedMemeNames.set(autoPick);
       },
@@ -591,7 +595,13 @@ export class ComedyWorkspaceComponent {
       );
       this.notice.set('Applied Desi MJO-Style Multi-Scene Action Sitcom preset (Bedroom -> Kitchen + SFX).');
     }
-    const autoPick = this.memeLibrary().slice(0, 6).map((c) => c.name);
+    const preferred = scopeForComedyTone(this.comedyStyle());
+    const autoPick = [...this.memeLibrary()]
+      .sort((a, b) =>
+        Number((b.scopes ?? []).includes(preferred)) - Number((a.scopes ?? []).includes(preferred))
+        || Number(b.category === 'Reaction') - Number(a.category === 'Reaction'))
+      .slice(0, 10)
+      .map((c) => c.name);
     if (autoPick.length) this.selectedMemeNames.set(autoPick);
   }
 

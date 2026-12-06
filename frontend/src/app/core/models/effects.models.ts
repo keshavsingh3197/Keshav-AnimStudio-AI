@@ -7,13 +7,62 @@ export type EffectCategory =
 
 export type EffectKind = 'Image' | 'Video' | 'Audio';
 
+/** Canonical content & comedy-type scope slugs shared between the UI and ComedyCraftGuide. */
+export type EffectScopeId =
+  | 'comedy-all'
+  | 'love-romance'
+  | 'desi-khadi-sitcom'
+  | 'khadi-bhasha'
+  | 'tu-tadak'
+  | 'roast-and-twist'
+  | 'honey-badger'
+  | 'global-slapstick'
+  | 'tank-series'
+  | 'family-clean'
+  | 'general-story'
+  | 'devotional-royal';
+
+export interface EffectScopeMeta {
+  readonly id: EffectScopeId;
+  readonly label: string;
+  readonly icon: string;
+  readonly hint: string;
+  readonly comedyTone?: string;
+}
+
+export const EFFECT_SCOPES: readonly EffectScopeMeta[] = [
+  { id: 'comedy-all', label: 'All Comedy', icon: '😂', hint: 'Universal funny reactions for any comedy short or episode', comedyTone: 'Auto' },
+  { id: 'love-romance', label: 'Love & Romance', icon: '😍', hint: 'Heart eyes, kisses, shy blush, wholesome warmth & heartbreak twists' },
+  { id: 'desi-khadi-sitcom', label: 'Desi Khadi / MJO', icon: '🔥', hint: 'Explosive MJO sitcom shouts, salon takla shocks & mohalla drama', comedyTone: 'DesiKhadiSitcom' },
+  { id: 'khadi-bhasha', label: 'Khadi Bhasha / Tapri', icon: '☕', hint: 'Haryana-UP street banter, chai tapri bills & earthy comebacks', comedyTone: 'KhadiBhasha' },
+  { id: 'tu-tadak', label: 'Tu-Tadak Banter', icon: '🗣️', hint: 'Unfiltered buddy teasing, roasts & shameless excuses', comedyTone: 'TuTadak' },
+  { id: 'roast-and-twist', label: 'Roast & Twist', icon: '🎤', hint: 'Deadpan silence, savage burns, popat reveals & climax mic-drops', comedyTone: 'RoastAndTwist' },
+  { id: 'honey-badger', label: 'Honey Badger / Swag', icon: '🦡', hint: 'Fearless unbothered attitude, sunglasses swagger & viral meme beats', comedyTone: 'HoneyBadgerInternational' },
+  { id: 'global-slapstick', label: 'Global Slapstick', icon: '🌍', hint: 'Zero-dialogue physical gags, bonk stars, panic runs & cartoon crashes', comedyTone: 'GlobalSlapstick' },
+  { id: 'tank-series', label: 'Tank & Action', icon: '🛡️', hint: 'Explosive dhamaka hits, bandook recoil & boss entries for tank/action episodes', comedyTone: 'TankSeries' },
+  { id: 'family-clean', label: 'Family Clean', icon: '👨‍👩‍👧', hint: 'Warm all-ages situational comedy, cute reactions & kids-safe laughs', comedyTone: 'FamilyClean' },
+  { id: 'general-story', label: 'General Stories', icon: '🎬', hint: 'Versatile reactions for explainers, quizzes, folk tales & motivational clips' },
+  { id: 'devotional-royal', label: 'Devotional & Royal', icon: '🙏', hint: 'Respectful adaab, palace celebration & sacred temple accents' },
+];
+
+export function effectScopeLabel(id: string): string {
+  const found = EFFECT_SCOPES.find((s) => s.id === id);
+  return found ? `${found.icon} ${found.label}` : id;
+}
+
+export function scopeForComedyTone(tone?: string | null): EffectScopeId {
+  return EFFECT_SCOPES.find((s) => s.comedyTone === tone)?.id ?? 'comedy-all';
+}
+
 /** One file in the user's effects library (EffectClipResponse). */
 export interface EffectClip {
   id: string;
   name: string;
+  description?: string | null;
   category: EffectCategory;
   kind: EffectKind;
   tags: string[];
+  scopes: string[];
   durationSeconds?: number | null;
   width?: number | null;
   height?: number | null;
@@ -35,6 +84,7 @@ export interface EffectQuery {
   q?: string;
   favorites?: boolean;
   tag?: string;
+  scope?: string;
 }
 
 export interface SfxLibraryEntry {
@@ -42,6 +92,8 @@ export interface SfxLibraryEntry {
   name: string;
   category: string;
   genre: 'comedy' | 'devotional' | string;
+  description?: string;
+  scopes?: string[];
   tags: string[];
   file: string;
   url: string;
@@ -51,16 +103,20 @@ export interface SfxLibraryEntry {
 export interface EffectUpload {
   file: File;
   name?: string;
+  description?: string;
   category?: EffectCategory | null;
   tags?: string[];
+  scopes?: string[];
   isGreenScreen?: boolean;
 }
 
 /** A partial edit; absent fields stay as they are. */
 export interface EffectUpdate {
   name?: string;
+  description?: string;
   category?: EffectCategory;
   tags?: string[];
+  scopes?: string[];
   isGreenScreen?: boolean;
   favorite?: boolean;
 }

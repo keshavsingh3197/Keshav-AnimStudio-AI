@@ -10,9 +10,11 @@ namespace AnimStudio.Api.Contracts;
 public sealed record EffectClipResponse(
     string Id,
     string Name,
+    string? Description,
     string Category,
     string Kind,
     IReadOnlyList<string> Tags,
+    IReadOnlyList<string> Scopes,
     double? DurationSeconds,
     int? Width,
     int? Height,
@@ -31,12 +33,14 @@ public sealed record EffectClipResponse(
 public sealed record EffectUpdateRequest
 {
     [MaxLength(EffectRules.MaxNameLength * 2)] public string? Name { get; init; }
+    [MaxLength(EffectRules.MaxDescriptionLength * 2)] public string? Description { get; init; }
     [MaxLength(32)] public string? Category { get; init; }
     [MaxLength(EffectRules.MaxTags * 2)] public List<string>? Tags { get; init; }
+    [MaxLength(EffectRules.MaxScopes * 2)] public List<string>? Scopes { get; init; }
     public bool? IsGreenScreen { get; init; }
     public bool? Favorite { get; init; }
 
-    public EffectUpdateCommand ToCommand() => new(Name, Category, Tags, IsGreenScreen, Favorite);
+    public EffectUpdateCommand ToCommand() => new(Name, Category, Tags, IsGreenScreen, Favorite, Description, Scopes);
 }
 
 public sealed record EffectUseRequest
@@ -57,7 +61,7 @@ public sealed record EffectFromAssetRequest
 public static class EffectMappings
 {
     public static EffectClipResponse ToResponse(this EffectClip e) => new(
-        e.Id, e.Name, e.Category.ToString(), e.Kind.ToString(), e.Tags,
+        e.Id, e.Name, e.Description, e.Category.ToString(), e.Kind.ToString(), e.Tags, e.Scopes ?? [],
         e.Probe.DurationSeconds, e.Probe.Width, e.Probe.Height, e.Probe.HasAlpha,
         e.IsGreenScreen, e.Favorite, e.UseCount, e.SizeBytes, e.ContentType,
         e.ThumbnailKey is not null || e.Kind == AnimStudio.Domain.Assets.AssetKind.Image,

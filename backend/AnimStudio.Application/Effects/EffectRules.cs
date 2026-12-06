@@ -8,7 +8,13 @@ using AnimStudio.Domain.Effects;
 namespace AnimStudio.Application.Effects;
 
 /// <summary>Filters for listing the library. Null means "any".</summary>
-public sealed record EffectQuery(EffectCategory? Category = null, AssetKind? Kind = null, string? Search = null, bool FavoritesOnly = false, string? Tag = null);
+public sealed record EffectQuery(
+    EffectCategory? Category = null,
+    AssetKind? Kind = null,
+    string? Search = null,
+    bool FavoritesOnly = false,
+    string? Tag = null,
+    string? Scope = null);
 
 /// <summary>
 /// The effects library's pure rules: what may be uploaded, how names and tags are cleaned,
@@ -18,8 +24,11 @@ public sealed record EffectQuery(EffectCategory? Category = null, AssetKind? Kin
 public static partial class EffectRules
 {
     public const int MaxNameLength = 80;
+    public const int MaxDescriptionLength = 240;
     public const int MaxTags = 12;
     public const int MaxTagLength = 32;
+    public const int MaxScopes = 8;
+    public const int MaxScopeLength = 32;
     public const int MaxSearchLength = 100;
     public const int MaxEffectsPerUser = 500;
 
@@ -97,6 +106,34 @@ public static partial class EffectRules
         return result;
     }
 
+    /// <summary>An optional, trimmed, single-spaced usage description of up to <see cref="MaxDescriptionLength"/> characters.</summary>
+    public static string? NormalizeDescription(string? description)
+    {
+        if (string.IsNullOrWhiteSpace(description)) return null;
+        var clean = Whitespace().Replace(description, " ").Trim();
+        if (clean.Length > MaxDescriptionLength || clean.Any(char.IsControl))
+            throw EditingException.Invalid("description-invalid", $"Keep the effect details within {MaxDescriptionLength} characters.");
+        return clean;
+    }
+
+    /// <summary>Lower-case, de-duplicated content/comedy scopes (e.g. comedy-all, desi-khadi-sitcom, love-romance).</summary>
+    public static List<string> NormalizeScopes(IEnumerable<string>? scopes)
+    {
+        var result = new List<string>();
+        foreach (var raw in scopes ?? [])
+        {
+            var scope = Whitespace().Replace((raw ?? string.Empty).Trim().TrimStart('#'), " ").Trim().ToLowerInvariant();
+            if (scope.Length == 0) continue;
+            if (scope.Length > MaxScopeLength || !TagPattern().IsMatch(scope))
+                throw EditingException.Invalid("scope-invalid", $"Scopes are letters, numbers, spaces, - and _, up to {MaxScopeLength} characters.");
+            if (!result.Contains(scope, StringComparer.Ordinal)) result.Add(scope);
+        }
+
+        if (result.Count > MaxScopes)
+            throw EditingException.Invalid("too-many-scopes", $"Use at most {MaxScopes} scopes.");
+        return result;
+    }
+
     /// <summary>A category by name, from the allowlist only. Null or empty means none was given.</summary>
     public static EffectCategory? ParseCategory(string? value)
     {
@@ -157,6 +194,7 @@ public static partial class EffectRules
             : search.ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
         var tag = string.IsNullOrWhiteSpace(query.Tag) ? null : query.Tag.Trim().ToLowerInvariant();
+        var scope = string.IsNullOrWhiteSpace(query.Scope) ? null : query.Scope.Trim().ToLowerInvariant();
         return
         [
             .. effects
@@ -164,10 +202,13 @@ public static partial class EffectRules
                 .Where(e => query.Kind is null || e.Kind == query.Kind)
                 .Where(e => !query.FavoritesOnly || e.Favorite)
                 .Where(e => tag is null || e.Tags.Any(t => t.Equals(tag, StringComparison.OrdinalIgnoreCase)))
+                .Where(e => scope is null || (e.Scopes is { Count: > 0 } && e.Scopes.Any(s => s.Equals(scope, StringComparison.OrdinalIgnoreCase))))
                 .Where(e => words.Length == 0 || words.All(w =>
                     e.Name.Contains(w, StringComparison.OrdinalIgnoreCase)
                     || e.Category.ToString().Contains(w, StringComparison.OrdinalIgnoreCase)
-                    || e.Tags.Any(t => t.Contains(w, StringComparison.Ordinal))))
+                    || (!string.IsNullOrWhiteSpace(e.Description) && e.Description.Contains(w, StringComparison.OrdinalIgnoreCase))
+                    || e.Tags.Any(t => t.Contains(w, StringComparison.Ordinal))
+                    || (e.Scopes is { Count: > 0 } && e.Scopes.Any(s => s.Contains(w, StringComparison.OrdinalIgnoreCase)))))
                 .OrderByDescending(e => e.Favorite)
                 .ThenByDescending(e => e.UseCount)
                 .ThenByDescending(e => e.CreatedAt)
