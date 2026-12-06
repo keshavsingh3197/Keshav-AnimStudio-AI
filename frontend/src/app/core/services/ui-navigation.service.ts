@@ -107,6 +107,13 @@ const NAV_ITEM_METADATA: Readonly<Record<string, NavItemMetadata>> = {
     description: 'Audio/video downloading, chunking, extraction, and format conversions',
     keywords: ['media', 'tools', 'download', 'chunker', 'split', 'convert', 'extract', 'ffmpeg'],
   },
+  'ml-studio': {
+    emoji: '🧠',
+    badge: 'ML',
+    badgeTone: 'ok',
+    description: 'Local ML models: YouTube A/B title predictor, bilingual semantic recommender, emotion active learning & AI bandit',
+    keywords: ['ml', 'machine learning', 'predict', 'ridge', 'semantic', 'vector', 'emotion', 'bandit', 'shorts', 'hooks'],
+  },
   'studio-vault': {
     emoji: '🎨',
     badge: 'Vault',
@@ -175,6 +182,7 @@ export const DEFAULT_UI_NAVIGATION_TABS: StudioNavItem[] = [
   { id: 'motion-copy', label: 'Motion Copy', path: '/motion-copy', icon: 'motion-copy', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['motion-copy'] },
   { id: 'video-cartoon', label: 'Video → Cartoon', path: '/video-cartoon', icon: 'video-cartoon', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['video-cartoon'] },
   { id: 'tools', label: 'Media Studio', path: '/tools', icon: 'media-studio', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['tools'] },
+  { id: 'ml-studio', label: 'ML Studio', path: '/ml-studio', icon: 'sparkles', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['ml-studio'] },
   { id: 'studio-vault', label: 'Creative Vault', path: '/studio-vault', icon: 'palette', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['studio-vault'] },
   { id: 'youtube', label: 'YouTube', path: '/youtube', icon: 'youtube', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: true, enabled: true, ...NAV_ITEM_METADATA['youtube'] },
   { id: 'calendar', label: 'Calendar', path: '/calendar', icon: 'calendar', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, ...NAV_ITEM_METADATA['calendar'] },
@@ -193,7 +201,7 @@ const WORKSPACE_GROUP_DEFS: ReadonlyArray<{
 }> = [
   { id: 'projects', labelKey: 'studio.nav.projects', fallbackLabel: 'Projects', itemIds: ['projects'] },
   { id: 'create', labelKey: 'studio.nav.group.create', fallbackLabel: 'Create', itemIds: ['story-agent', 'shorts', 'drop-studio', 'songs'] },
-  { id: 'lab', labelKey: 'studio.nav.group.lab', fallbackLabel: 'AI Lab', itemIds: ['animate', 'motion-copy', 'video-cartoon', 'tools'] },
+  { id: 'lab', labelKey: 'studio.nav.group.lab', fallbackLabel: 'AI Lab', itemIds: ['animate', 'motion-copy', 'video-cartoon', 'tools', 'ml-studio'] },
   { id: 'library', labelKey: 'studio.nav.group.library', fallbackLabel: 'Library', itemIds: ['studio-vault'] },
   { id: 'publish', labelKey: 'studio.nav.group.publish', fallbackLabel: 'Publish & Live', itemIds: ['youtube', 'calendar', 'automation', 'live', 'camera', 'collab'] },
 ];

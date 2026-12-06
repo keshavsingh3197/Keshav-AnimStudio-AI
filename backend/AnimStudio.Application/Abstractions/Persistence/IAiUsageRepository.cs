@@ -33,6 +33,12 @@ public interface IAiUsageRepository
     /// sets per model (Google's requests per day). Billable as in <see cref="CountBillableRequestsAsync"/>.
     /// </summary>
     Task<IReadOnlyList<AiModelRequestCount>> CountBillableRequestsByModelAsync(DateTime sinceUtc, CancellationToken ct);
+
+    /// <summary>
+    /// Recent usage rows for online ML reliability and latency modeling (newest first, capped at <paramref name="maxCount"/>).
+    /// </summary>
+    Task<IReadOnlyList<AiUsageRecord>> ListRecentAsync(DateTime sinceUtc, int maxCount, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<AiUsageRecord>>([]);
 }
 
 /// <param name="Model">The model the call named; null when it used the provider's configured default.</param>

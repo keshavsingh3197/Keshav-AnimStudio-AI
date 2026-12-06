@@ -35,6 +35,14 @@ const AI_LAB_ITEMS: readonly UiHubNavItem[] = [
     badgeTone: 'brand',
     title: 'Media downloading, chunking, extraction and conversion',
   },
+  {
+    label: 'ML Studio',
+    route: '/ml-studio',
+    icon: '🧠',
+    badge: 'ML',
+    badgeTone: 'ok',
+    title: 'Local Machine Learning: YouTube A/B predictor, semantic recommender, emotion active learning & AI bandit',
+  },
 ];
 
 /** Unified top mode bar shared by Animate Lab, Video → Cartoon, Motion Copy & Media Studio. */

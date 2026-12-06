@@ -7,6 +7,7 @@ using AnimStudio.Domain.Ingest;
 using AnimStudio.Domain.Jobs;
 using AnimStudio.Domain.Kit;
 using AnimStudio.Domain.LiveStreams;
+using AnimStudio.Domain.MachineLearning;
 using AnimStudio.Domain.Projects;
 using AnimStudio.Domain.Planning;
 using AnimStudio.Domain.Publishing;
@@ -139,6 +140,10 @@ public static class MongoMappingRegistrar
             // Ecosystem daily content automation rules and prepared post queue.
             MapWithLiteralId<AutomationRule>();
             MapWithLiteralId<AutomationPost>();
+
+            // Local machine learning feedback samples and training snapshots.
+            MapWithLiteralId<MlFeedbackSample>();
+            MapWithLiteralId<MlTrainingSnapshot>();
         }
     }
 

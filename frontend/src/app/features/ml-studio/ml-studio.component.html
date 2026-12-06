@@ -1,0 +1,539 @@
+<app-ai-lab-nav />
+
+<div class="page-head studio-wide-page ml-head">
+  <div>
+    <div class="ml-title-row">
+      <div class="studio-icon-badge purple" aria-hidden="true">🧠</div>
+      <h2>Machine Learning Studio</h2>
+      <span class="studio-badge studio-badge--ok">100% Local &amp; Offline</span>
+      <span class="studio-badge studio-badge--ai">5 Trained Models</span>
+    </div>
+    <p class="muted ml-lede">
+      On-machine predictive ML trained directly on your MongoDB studio data — zero API cost, zero cloud lock-in.
+      Rank YouTube titles with Ridge Regression, search your vault semantically with 384-dim bilingual vectors,
+      classify Hindi/English dialogue emotions with active learning, score viral Shorts hooks, and optimize AI routing.
+    </p>
+  </div>
+
+  <div class="ml-head-actions">
+    <button type="button" class="secondary" (click)="retrain()" [disabled]="!!trainingModelKey() || loadingOverview()">
+      @if (trainingModelKey() === '__all__') { <span class="spinner" aria-hidden="true"></span> }
+      ↻ Retrain all models
+    </button>
+  </div>
+</div>
+
+@if (error(); as msg) {
+  <div class="notice error ml-banner" role="alert">
+    <span>⚠️ {{ msg }}</span>
+    <button type="button" class="secondary small" (click)="error.set(null)">Dismiss</button>
+  </div>
+}
+
+<nav class="ml-tabs" role="tablist" aria-label="Machine Learning workspaces">
+  <button type="button" role="tab" [class.active]="activeTab() === 'overview'" [attr.aria-selected]="activeTab() === 'overview'" (click)="setTab('overview')">
+    📊 Models &amp; Training
+  </button>
+  <button type="button" role="tab" [class.active]="activeTab() === 'youtube'" [attr.aria-selected]="activeTab() === 'youtube'" (click)="setTab('youtube')">
+    📈 YouTube A/B &amp; Schedule
+  </button>
+  <button type="button" role="tab" [class.active]="activeTab() === 'semantic'" [attr.aria-selected]="activeTab() === 'semantic'" (click)="setTab('semantic')">
+    🔎 Semantic Recommender
+  </button>
+  <button type="button" role="tab" [class.active]="activeTab() === 'emotion'" [attr.aria-selected]="activeTab() === 'emotion'" (click)="setTab('emotion')">
+    🎭 Emotion &amp; Active Learning
+    @if ((overview()?.totalFeedbackSamples ?? 0) > 0) {
+      <span class="ml-tab-count">{{ overview()?.totalFeedbackSamples }}</span>
+    }
+  </button>
+  <button type="button" role="tab" [class.active]="activeTab() === 'highlights'" [attr.aria-selected]="activeTab() === 'highlights'" (click)="setTab('highlights')">
+    ⚡ Shorts Hooks &amp; AI Bandit
+  </button>
+</nav>
+
+<!-- ===================================================================== TAB 1: OVERVIEW -->
+@if (activeTab() === 'overview') {
+  @if (loadingOverview()) {
+    <app-loading-state mode="cards" [count]="5" title="Training & loading local ML models…" />
+  } @else if (overview(); as ov) {
+    <div class="ml-kpis">
+      <div class="card ml-kpi">
+        <span class="muted">Active ML Models</span>
+        <strong>{{ ov.totalModels }}</strong>
+        <span class="muted">Running natively in .NET 10</span>
+      </div>
+      <div class="card ml-kpi">
+        <span class="muted">Connected Channels</span>
+        <strong>{{ ov.channels.length }}</strong>
+        <span class="muted">Available for Ridge Regression</span>
+      </div>
+      <div class="card ml-kpi">
+        <span class="muted">Active-Learning Labels</span>
+        <strong>{{ ov.totalFeedbackSamples }}</strong>
+        <span class="muted">User corrections in MongoDB</span>
+      </div>
+      <div class="card ml-kpi">
+        <span class="muted">API Cost</span>
+        <strong class="ml-free">$0.00</strong>
+        <span class="muted">100% on-machine inference</span>
+      </div>
+    </div>
+
+    <div class="ml-model-grid">
+      @for (m of ov.models; track m.modelKey) {
+        <article class="card ml-model-card">
+          <div class="ml-model-top">
+            <div>
+              <h3>{{ m.displayName }}</h3>
+              <p class="mono muted ml-algo">{{ m.algorithm }}</p>
+            </div>
+            <span class="pill ok">{{ m.status }}</span>
+          </div>
+          <p class="muted ml-desc">{{ m.description }}</p>
+
+          <div class="ml-metrics">
+            <div class="ml-metric">
+              <span class="muted">Samples</span>
+              <strong>{{ m.sampleCount }}</strong>
+            </div>
+            <div class="ml-metric">
+              <span class="muted">{{ m.primaryMetricName }}</span>
+              <strong>{{ m.primaryMetricValue }}</strong>
+            </div>
+            @if (m.secondaryMetricName) {
+              <div class="ml-metric">
+                <span class="muted">{{ m.secondaryMetricName }}</span>
+                <strong>{{ m.secondaryMetricValue }}</strong>
+              </div>
+            }
+          </div>
+
+          <footer class="ml-model-foot">
+            <span class="muted">Trained {{ m.trainedAtUtc | date: 'short' }}</span>
+            <button type="button" class="secondary small" (click)="retrain(m.modelKey)" [disabled]="!!trainingModelKey()">
+              @if (trainingModelKey() === m.modelKey) { <span class="spinner" aria-hidden="true"></span> }
+              ↻ Retrain
+            </button>
+          </footer>
+        </article>
+      }
+    </div>
+  }
+}
+
+<!-- ===================================================================== TAB 2: YOUTUBE A/B -->
+@if (activeTab() === 'youtube') {
+  <div class="ml-split">
+    <section class="card ml-form-card">
+      <h3>📈 YouTube Title A/B Battleground</h3>
+      <p class="muted">
+        Enter 1–8 candidate titles (one per line). The Ridge Regression model scores each variant using 18 engineered
+        text, format, and channel features blended with your historical YouTube Analytics.
+      </p>
+
+      <div class="ml-field">
+        <label for="ml-yt-ch">Training Channel</label>
+        <select id="ml-yt-ch" [(ngModel)]="ytChannelId">
+          <option value="">All connected channels (combined)</option>
+          @for (ch of overview()?.channels ?? []; track ch.channelId) {
+            <option [value]="ch.channelId">{{ ch.channelTitle }} ({{ ch.videoCount }} videos)</option>
+          }
+        </select>
+      </div>
+
+      <div class="ml-field">
+        <label for="ml-yt-titles">Candidate Titles (one per line)</label>
+        <textarea id="ml-yt-titles" rows="5" [(ngModel)]="ytTitlesText"
+                  placeholder="Paste 2–5 title ideas to rank them side by side…"></textarea>
+      </div>
+
+      <div class="ml-row-2">
+        <div class="ml-field">
+          <label for="ml-yt-dur">Video Duration (seconds)</label>
+          <input id="ml-yt-dur" type="number" min="5" max="7200" [(ngModel)]="ytDurationSeconds" />
+        </div>
+        <div class="ml-field">
+          <label for="ml-yt-tags">Tags (comma-separated)</label>
+          <input id="ml-yt-tags" type="text" [(ngModel)]="ytTagsText" placeholder="comedy, shorts, hindi…" />
+        </div>
+      </div>
+
+      <button type="button" (click)="runYouTubePrediction()" [disabled]="ytLoading()">
+        @if (ytLoading()) { <span class="spinner" aria-hidden="true"></span> Scoring… } @else { ✨ Score &amp; Rank Titles }
+      </button>
+    </section>
+
+    <section class="ml-results-col">
+      @if (ytReport(); as rep) {
+        <div class="card ml-summary-strip">
+          <span><strong>{{ rep.channelTitle || 'Creator Baseline' }}</strong></span>
+          <span class="pill brand">{{ rep.trainingSampleCount }} historical videos</span>
+          @if (rep.trainingSampleCount >= 6) {
+            <span class="pill ok">R² = {{ rep.modelR2 | number: '1.2-2' }} · Channel Blend {{ rep.blendWeightChannel * 100 | number: '1.0-0' }}%</span>
+          } @else {
+            <span class="pill warn">Warm-Start Priors (sync YouTube Analysis to personalize)</span>
+          }
+        </div>
+
+        @for (item of rep.rankedCandidates; track item.title; let i = $index) {
+          <article class="card ml-rank-card" [class.is-winner]="i === 0">
+            <div class="ml-rank-head">
+              <div class="ml-rank-title">
+                <span class="ml-rank-num">#{{ i + 1 }}</span>
+                <strong>{{ item.title }}</strong>
+                @if (i === 0) { <span class="studio-badge studio-badge--ok">★ ML Winner</span> }
+              </div>
+              <div class="ml-score-box" [attr.data-tone]="scoreTone(item.score)">
+                <strong>{{ item.score | number: '1.0-1' }}</strong>
+                <span>{{ item.tier }}</span>
+              </div>
+            </div>
+
+            <div class="ml-est-row muted">
+              <span>Est. reach: <strong>{{ item.estimatedViews | number }}</strong> views (channel avg {{ item.channelBaselineViews | number }})</span>
+              <span>· {{ item.confidence }}</span>
+            </div>
+
+            @if (item.topFactors.length > 0) {
+              <div class="ml-factors">
+                @for (f of item.topFactors; track f.feature) {
+                  <span class="pill" [class.ok]="f.direction === 'positive'" [class.err]="f.direction === 'negative'">
+                    {{ f.impact >= 0 ? '+' : '' }}{{ f.impact }} {{ f.label }}
+                  </span>
+                }
+              </div>
+            }
+
+            @if (item.suggestions.length > 0) {
+              <ul class="ml-tips">
+                @for (tip of item.suggestions; track $index) { <li>{{ tip }}</li> }
+              </ul>
+            }
+          </article>
+        }
+
+        <section class="card">
+          <h3>🗓️ Learned Best Publish Windows (UTC)</h3>
+          <p class="muted ml-sub">Darker green = higher predicted reach learned from your channel's publish timestamps.</p>
+          <div class="ml-heatmap-wrap">
+            <table class="ml-heatmap">
+              <thead>
+                <tr>
+                  <th>Day</th>
+                  @for (h of hourBlocks; track h) {
+                    <th>{{ h < 10 ? '0' + h : h }}:00</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (day of days; track day; let dow = $index) {
+                  <tr>
+                    <th>{{ day }}</th>
+                    @for (h of hourBlocks; track h) {
+                      @let cell = slotCell(dow, h);
+                      <td [attr.data-heat]="cell ? heatLevel(cell.score) : 'low'"
+                          [title]="cell ? (day + ' ' + cell.windowLabel + ' · Score ' + cell.score + ' (' + cell.count + ' videos)') : ''">
+                        {{ cell ? (cell.score | number: '1.0-0') : '—' }}
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      } @else {
+        <app-empty-state
+          icon="📈"
+          title="Compare candidate titles with Ridge Regression"
+          description="Click 'Score & Rank Titles' on the left to rank your A/B variants, see feature impact weights, and inspect your best publish time heatmap." />
+      }
+    </section>
+  </div>
+}
+
+<!-- ===================================================================== TAB 3: SEMANTIC -->
+@if (activeTab() === 'semantic') {
+  <section class="card ml-semantic-bar">
+    <h3>🔎 Bilingual Semantic Studio Recommender (English + Hindi + Hinglish)</h3>
+    <p class="muted">
+      Describe a scene, emotion, or topic — our local 384-dim vector index finds the best matching Memes, SFX,
+      Vault Cast, Backgrounds, Songs, and Projects by meaning even when filenames don't match.
+    </p>
+    <div class="ml-search-row">
+      <input type="search" [(ngModel)]="semanticQuery" (keydown.enter)="runSemanticSearch()"
+             placeholder="e.g. funny shocked exam moment, bhakti shiva morning aarti, angry boss office roast…"
+             aria-label="Semantic scene or mood query" />
+      <button type="button" (click)="runSemanticSearch()" [disabled]="semanticLoading() || !semanticQuery.trim()">
+        @if (semanticLoading()) { <span class="spinner" aria-hidden="true"></span> }
+        🔎 Recommend
+      </button>
+    </div>
+
+    <div class="ml-chips">
+      @for (t of semanticTypes; track t.id) {
+        <button type="button" class="ml-chip" [class.active]="semanticTypeFilter() === t.id" (click)="setSemanticType(t.id)">
+          {{ t.label }}
+        </button>
+      }
+      <span class="muted ml-quick-lbl">Try:</span>
+      <button type="button" class="secondary small" (click)="runSemanticSearch('funny exam classroom meme shock')">😂 Exam comedy</button>
+      <button type="button" class="secondary small" (click)="runSemanticSearch('bhakti shiva temple morning aarti')">🙏 Devotional</button>
+      <button type="button" class="secondary small" (click)="runSemanticSearch('angry boss office argument roast')">😠 Office roast</button>
+    </div>
+  </section>
+
+  @if (semanticLoading()) {
+    <app-loading-state mode="cards" [count]="6" title="Computing 384-dim cosine similarity across your studio…" />
+  } @else if (semanticSearched() && semanticResults().length === 0) {
+    <app-empty-state
+      icon="🔎"
+      title="No matching studio items yet"
+      description="Add characters/backgrounds to Creative Vault, upload effects/memes, or broaden your search phrase."
+      [filtered]="true"
+      (resetFilters)="semanticTypeFilter.set('all'); semanticQuery = ''; semanticSearched.set(false)" />
+  } @else if (semanticResults().length > 0) {
+    <div class="ml-sem-grid">
+      @for (rec of pagedSemantic(); track rec.itemType + ':' + rec.id) {
+        <article class="card ml-sem-card">
+          <div class="ml-sem-top">
+            <span class="studio-badge studio-badge--studio">{{ itemTypeLabel(rec.itemType) }}</span>
+            <span class="pill ok">{{ rec.similarityScore | number: '1.0-1' }}% match</span>
+            <app-mark-button scope="ml-semantic" [itemId]="rec.itemType + ':' + rec.id" size="sm" />
+          </div>
+          <h4>{{ rec.title }}</h4>
+          @if (rec.subtitle) { <p class="muted ml-sem-sub">{{ rec.subtitle }}</p> }
+          <div class="ml-sem-tags">
+            @for (c of rec.sharedConcepts; track c) {
+              <span class="pill brand">concept: {{ c }}</span>
+            }
+            @for (term of rec.matchedTerms; track term) {
+              <span class="pill">{{ term }}</span>
+            }
+          </div>
+          @if (rec.route) {
+            <a class="ml-open-link" [routerLink]="rec.route">Open in Studio →</a>
+          }
+        </article>
+      }
+    </div>
+    <app-pagination
+      [page]="semanticPage()"
+      [pageSize]="semanticPageSize"
+      [total]="semanticResults().length"
+      [showPageSize]="false"
+      itemLabel="recommendations"
+      (pageChange)="semanticPage.set($event)" />
+  }
+}
+
+<!-- ===================================================================== TAB 4: EMOTION & ACTIVE LEARNING -->
+@if (activeTab() === 'emotion') {
+  <div class="ml-split">
+    <section class="card ml-form-card">
+      <h3>🎭 Emotion &amp; Expression Classifier</h3>
+      <p class="muted">
+        Predicts emotion, vocal energy, cartoon expression, camera punch, SFX mood, and TTS delivery style.
+        Click any emotion pill on a result to <strong>correct &amp; retrain</strong> the classifier live!
+      </p>
+
+      <div class="ml-field">
+        <label for="ml-emo-proj">Analyze a Project's Scenes (optional)</label>
+        <select id="ml-emo-proj" [(ngModel)]="emotionProjectId">
+          <option value="">Use custom dialogue lines below</option>
+          @for (p of overview()?.projects ?? []; track p.id) {
+            <option [value]="p.id">{{ p.name }}</option>
+          }
+        </select>
+      </div>
+
+      @if (!emotionProjectId) {
+        <div class="ml-field">
+          <label for="ml-emo-lines">Dialogue Lines (one per line — English, Hindi, or Hinglish)</label>
+          <textarea id="ml-emo-lines" rows="6" [(ngModel)]="emotionScriptText"></textarea>
+        </div>
+      }
+
+      <button type="button" (click)="runEmotionClassify()" [disabled]="emotionLoading()">
+        @if (emotionLoading()) { <span class="spinner" aria-hidden="true"></span> Classifying… } @else { 🎭 Classify Emotions }
+      </button>
+
+      @if (feedbackList().length > 0) {
+        <div class="ml-feedback-box">
+          <h4>📚 Learned User Corrections ({{ feedbackList().length }})</h4>
+          <ul class="ml-fb-list">
+            @for (fb of pagedFeedback(); track fb.id) {
+              <li>
+                <div class="ml-fb-main">
+                  <span class="pill brand">{{ emotionEmoji(fb.correctedLabel) }} {{ fb.correctedLabel }}</span>
+                  <span class="ml-fb-text">{{ fb.text }}</span>
+                </div>
+                <button type="button" class="secondary small" (click)="deleteFeedback(fb.id)" aria-label="Delete feedback">✕</button>
+              </li>
+            }
+          </ul>
+          <app-pagination
+            [page]="feedbackPage()"
+            [pageSize]="feedbackPageSize"
+            [total]="feedbackList().length"
+            [showPageSize]="false"
+            [compact]="true"
+            itemLabel="corrections"
+            (pageChange)="feedbackPage.set($event)" />
+        </div>
+      }
+    </section>
+
+    <section class="ml-results-col">
+      @if (emotionResults().length > 0) {
+        @for (row of emotionResults(); track row.index) {
+          <article class="card ml-emo-card">
+            <div class="ml-emo-head">
+              <span class="muted">{{ row.contextLabel }}</span>
+              <span class="pill brand">{{ emotionEmoji(row.prediction.emotion) }} {{ row.prediction.emotion }} ({{ row.prediction.confidence * 100 | number: '1.0-0' }}%)</span>
+              <span class="pill">⚡ Energy {{ row.prediction.energy * 100 | number: '1.0-0' }}%</span>
+            </div>
+            <p class="ml-emo-quote">“{{ row.prediction.text }}”</p>
+            <div class="ml-directives">
+              <div><span class="muted">Expression</span><strong>{{ row.prediction.recommendedExpression }}</strong></div>
+              <div><span class="muted">Camera</span><strong>{{ row.prediction.recommendedCameraMotion }}</strong></div>
+              <div><span class="muted">SFX / Cutaway</span><strong>{{ row.prediction.recommendedSfxMood }}</strong></div>
+              <div><span class="muted">TTS Delivery</span><strong>{{ row.prediction.recommendedTtsStyle }}</strong></div>
+            </div>
+            <div class="ml-teach-row">
+              <span class="muted">Teach model (Active Learning):</span>
+              @for (lbl of emotions; track lbl) {
+                <button type="button" class="ml-teach-btn" [class.current]="lbl === row.prediction.emotion"
+                        [disabled]="savingFeedbackIdx() === row.index"
+                        (click)="teachEmotion(row, lbl)">
+                  {{ emotionEmoji(lbl) }} {{ lbl }}
+                </button>
+              }
+            </div>
+          </article>
+        }
+      } @else {
+        <app-empty-state
+          icon="🎭"
+          title="Classify dialogue &amp; teach the local model"
+          description="Click 'Classify Emotions' to inspect predicted emotions, cartoon expressions, camera punch, and active-learning feedback buttons." />
+      }
+    </section>
+  </div>
+}
+
+<!-- ===================================================================== TAB 5: HIGHLIGHTS & AI BANDIT -->
+@if (activeTab() === 'highlights') {
+  <div class="ml-split">
+    <section class="card ml-form-card">
+      <h3>⚡ Viral Shorts Hook &amp; Highlight Scorer</h3>
+      <p class="muted">
+        Evaluates opening hook strength, emotional peak contrast, dialogue tempo, and 15–58s Shorts duration sweet spot.
+      </p>
+
+      <div class="ml-field">
+        <label for="ml-hl-proj">Score a Project's Scenes (optional)</label>
+        <select id="ml-hl-proj" [(ngModel)]="highlightProjectId">
+          <option value="">Use script text below</option>
+          @for (p of overview()?.projects ?? []; track p.id) {
+            <option [value]="p.id">{{ p.name }}</option>
+          }
+        </select>
+      </div>
+
+      @if (!highlightProjectId) {
+        <div class="ml-field">
+          <label for="ml-hl-script">Script / Transcript (separate scenes by blank line)</label>
+          <textarea id="ml-hl-script" rows="6" [(ngModel)]="highlightScriptText"></textarea>
+        </div>
+      }
+
+      <button type="button" (click)="runHighlightScoring()" [disabled]="highlightLoading()">
+        @if (highlightLoading()) { <span class="spinner" aria-hidden="true"></span> Scoring… } @else { ⚡ Find Viral Shorts Clips }
+      </button>
+
+      @if (highlights().length > 0) {
+        <div class="ml-hl-list">
+          @for (h of highlights(); track h.startIndex + ':' + h.endIndex; let idx = $index) {
+            <article class="ml-hl-card">
+              <div class="ml-rank-head">
+                <div>
+                  <span class="ml-rank-num">#{{ idx + 1 }}</span>
+                  <strong>{{ h.title }}</strong>
+                  <span class="muted"> · ~{{ h.estimatedSeconds }}s · {{ emotionEmoji(h.dominantEmotion) }} {{ h.dominantEmotion }}</span>
+                </div>
+                <span class="pill" [class.ok]="h.viralScore >= 75" [class.brand]="h.viralScore < 75">{{ h.viralScore }}/100</span>
+              </div>
+              <p class="ml-emo-quote">Hook: “{{ h.hookLine }}”</p>
+              <div class="ml-factors">
+                @for (r of h.reasons; track $index) { <span class="pill ok">✓ {{ r }}</span> }
+              </div>
+              @if (h.tips.length > 0) {
+                <ul class="ml-tips">
+                  @for (t of h.tips; track $index) { <li>{{ t }}</li> }
+                </ul>
+              }
+            </article>
+          }
+        </div>
+      } @else if (highlightRan() && !highlightLoading()) {
+        <app-empty-state icon="⚡" title="No highlight segments found" description="Add dialogue or scenes to score." [compact]="true" />
+      }
+    </section>
+
+    <section class="card ml-bandit-card">
+      <div class="ml-bandit-head">
+        <div>
+          <h3>🤖 AI Provider UCB1 Routing Bandit</h3>
+          <p class="muted">Exponentially-decayed reliability, latency percentiles, and ML-recommended fallback chains from your last 30 days of AI usage.</p>
+        </div>
+        <button type="button" class="secondary small" (click)="loadBandit()" [disabled]="banditLoading()">↻ Refresh</button>
+      </div>
+
+      @if (banditLoading()) {
+        <app-loading-state mode="list" [count]="4" [compact]="true" title="Computing UCB1 reliability scores…" />
+      } @else if (banditReport(); as report) {
+        <p class="muted ml-sub">Observed <strong>{{ report.observedCalls }}</strong> AI calls in last {{ report.windowDays }} days.</p>
+
+        @for (cap of report.capabilities; track cap.capability) {
+          <div class="ml-cap-block">
+            <div class="ml-cap-head">
+              <h4>{{ cap.capability }}</h4>
+              @if (cap.differsFromCurrent) {
+                <span class="studio-badge studio-badge--warn">ML suggests reorder</span>
+              } @else {
+                <span class="studio-badge studio-badge--ok">Optimal order</span>
+              }
+            </div>
+            <div class="ml-chain-compare muted">
+              <span>Current: <code>{{ cap.currentChain.join(' → ') || 'none' }}</code></span>
+              <span>ML Recommended: <code>{{ cap.recommendedChain.join(' → ') || 'none' }}</code></span>
+            </div>
+
+            <div class="ml-bandit-rows">
+              @for (p of cap.providers; track p.providerId) {
+                <div class="ml-bandit-row">
+                  <div class="ml-bandit-main">
+                    <strong>{{ p.providerId }}</strong>
+                    @if (p.topModel) { <span class="mono muted">{{ p.topModel }}</span> }
+                    <span class="pill" [class.ok]="p.healthGrade === 'Excellent' || p.healthGrade === 'Healthy'"
+                          [class.warn]="p.healthGrade === 'Degraded' || p.healthGrade === 'Untested'"
+                          [class.err]="p.healthGrade === 'Unstable'">{{ p.healthGrade }}</span>
+                  </div>
+                  <div class="ml-bandit-stats muted">
+                    <span>Score <strong>{{ p.reliabilityScore }}</strong></span>
+                    <span>Success {{ p.decayedSuccessRate * 100 | number: '1.0-0' }}%</span>
+                    <span>P50 {{ p.p50LatencyMs }}ms</span>
+                    <span>Cache {{ p.cacheHitRate * 100 | number: '1.0-0' }}%</span>
+                    <span>({{ p.totalCalls }} calls)</span>
+                  </div>
+                  <p class="muted ml-bandit-insight">{{ p.insight }}</p>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      }
+    </section>
+  </div>
+}
