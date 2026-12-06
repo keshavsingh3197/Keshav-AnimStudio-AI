@@ -4,7 +4,7 @@ namespace AnimStudio.Godot3D;
 
 /// <summary>
 /// Full sets for scene settings that need a real place instead of the glowing show stage: a bedroom, a palace court,
-/// a gate, a research lab and an office. Each set brings its own floor, back wall and lights, so the stage centrepiece is hidden while it shows.
+/// a gate, a research lab, an office and a school classroom. Each set brings its own floor, back wall and lights, so the stage centrepiece is hidden while it shows.
 /// Characters stand at y = 0.13 (the dais top), so every set floor sits at that height.
 /// </summary>
 internal static class StageSetDressing
@@ -23,7 +23,7 @@ internal static class StageSetDressing
         if (s.Contains("neighborhood") || s.Contains("mohalla") || s.Contains("colony") || s.Contains("gali"))
             return new Vector3(x, FloorTop + 1.15f, -2.6f);
         if (s.Contains("bedroom") || s.Contains("livingroom") || s.Contains("palace") || s.Contains("courtroom")
-            || s == "lab" || s.Contains("office"))
+            || s == "lab" || s.Contains("office") || s.Contains("classroom"))
             return new Vector3(x, FloorTop + 1.3f, -3.52f);
         if (s.Contains("gate") || s.Contains("doorway"))
             return new Vector3(x, FloorTop + 1.3f, -3.18f);
@@ -63,6 +63,11 @@ internal static class StageSetDressing
         if (s.Contains("office"))
         {
             BuildOffice(group, isNight);
+            return true;
+        }
+        if (s.Contains("classroom"))
+        {
+            BuildClassroom(group, isNight);
             return true;
         }
         return false;
@@ -257,6 +262,126 @@ internal static class StageSetDressing
             Position = new Vector3(0f, 3.9f, -0.6f),
             LightColor = new Color(1f, 0.97f, 0.9f),
             LightEnergy = isNight ? 1.6f : 0.8f,
+            OmniRange = 8f
+        });
+    }
+
+    /// <summary>
+    /// An Indian school classroom: a stone-tile floor, cream walls with a green dado, a wide green chalkboard with a
+    /// sum chalked on it behind the actors, the teacher's table to one side, benches and desks to either side of the
+    /// actors, a wall clock, a barred window, and a ceiling fan with tube lights overhead.
+    /// </summary>
+    private static void BuildClassroom(Node3D g, bool isNight)
+    {
+        Floor(g, Surface.FloorTile, new Color(0.62f, 0.58f, 0.52f), roughness: 0.55f);
+        Walls(g, Surface.Plaster, isNight ? new Color(0.40f, 0.40f, 0.34f) : new Color(0.90f, 0.86f, 0.70f),
+            trim: new Color(0.30f, 0.45f, 0.32f));
+        // Green oil-paint dado up to the trim line, as most government-school walls have.
+        SceneColorUtility.AddMesh(g, "Dado", new BoxMesh { Size = new Vector3(16f, 1.1f, 0.02f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.38f, 0.56f, 0.42f), 0.45f), new Vector3(0f, FloorTop + 0.5f, -3.54f), castShadow: false);
+
+        var wood = SurfaceTextures.Create(Surface.WoodPlank, new Color(0.50f, 0.32f, 0.18f), 0.6f);
+        var frame = SceneColorUtility.CreatePbrMaterial(new Color(0.36f, 0.22f, 0.12f), 0.55f);
+        var iron = SceneColorUtility.CreatePbrMaterial(new Color(0.18f, 0.2f, 0.2f), 0.45f, 0.6f);
+        var chalk = SceneColorUtility.CreatePbrMaterial(new Color(0.94f, 0.94f, 0.9f), 0.9f,
+            emission: new Color(0.9f, 0.9f, 0.86f), emissionEnergy: 0.15f);
+
+        // The chalkboard: a wooden frame, a green board, a chalk ledge and a sum written across it.
+        SceneColorUtility.AddMesh(g, "BoardFrame", new BoxMesh { Size = new Vector3(4.4f, 1.75f, 0.06f) }, frame,
+            new Vector3(0f, 2.45f, -3.53f), castShadow: false);
+        SceneColorUtility.AddMesh(g, "Chalkboard", new BoxMesh { Size = new Vector3(4.2f, 1.55f, 0.02f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.12f, 0.28f, 0.2f), 0.95f), new Vector3(0f, 2.45f, -3.49f), castShadow: false);
+        SceneColorUtility.AddMesh(g, "ChalkLedge", new BoxMesh { Size = new Vector3(4.2f, 0.04f, 0.1f) }, frame,
+            new Vector3(0f, 1.66f, -3.45f));
+        // Lines of "writing": short chalk strokes of varied length, like a worked sum.
+        float[][] rows = [[0.5f, 0.2f, 0.7f], [0.9f, 0.35f], [0.4f, 0.6f, 0.3f], [1.1f]];
+        for (var r = 0; r < rows.Length; r++)
+        {
+            var x = -1.75f;
+            for (var w = 0; w < rows[r].Length; w++)
+            {
+                var len = rows[r][w];
+                SceneColorUtility.AddMesh(g, $"Chalk_{r}_{w}", new BoxMesh { Size = new Vector3(len, 0.035f, 0.005f) }, chalk,
+                    new Vector3(x + len / 2f, 3.0f - r * 0.3f, -3.475f), castShadow: false);
+                x += len + 0.18f;
+            }
+        }
+
+        // Teacher's table on the left, with a register and a duster on it.
+        SceneColorUtility.AddMesh(g, "TeacherTable", new BoxMesh { Size = new Vector3(1.5f, 0.06f, 0.75f) }, wood,
+            new Vector3(-3.6f, FloorTop + 0.78f, -2.3f));
+        foreach (var lx in new[] { -0.68f, 0.68f })
+            foreach (var lz in new[] { -0.3f, 0.3f })
+                SceneColorUtility.AddMesh(g, $"TableLeg_{lx}_{lz}", new BoxMesh { Size = new Vector3(0.06f, 0.76f, 0.06f) }, frame,
+                    new Vector3(-3.6f + lx, FloorTop + 0.38f, -2.3f + lz));
+        SceneColorUtility.AddMesh(g, "Register", new BoxMesh { Size = new Vector3(0.32f, 0.04f, 0.24f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.2f, 0.3f, 0.6f), 0.6f), new Vector3(-3.8f, FloorTop + 0.83f, -2.3f));
+        SceneColorUtility.AddMesh(g, "Duster", new BoxMesh { Size = new Vector3(0.16f, 0.05f, 0.07f) },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.55f, 0.4f, 0.25f), 0.8f), new Vector3(-3.3f, FloorTop + 0.84f, -2.2f));
+
+        // Benches with attached desks, two on each side, all clear of the actors in the middle.
+        foreach (var sx in new[] { -1f, 1f })
+            for (var row = 0; row < 2; row++)
+            {
+                // The back row sits between the actors and the board, low enough to keep the board clear, so even a
+                // narrow 9:16 frame shows the class; the front row is further out for wide 16:9 shots.
+                var x = row == 0 ? sx * 2.3f : sx * (sx < 0 ? 4.1f : 3.6f);
+                var z = row == 0 ? -2.55f : -0.4f;
+                SceneColorUtility.AddMesh(g, $"DeskTop_{sx}_{row}", new BoxMesh { Size = new Vector3(1.7f, 0.05f, 0.45f) }, wood,
+                    new Vector3(x, FloorTop + 0.72f, z), new Vector3(-6f, 0f, 0f));
+                SceneColorUtility.AddMesh(g, $"DeskFront_{sx}_{row}", new BoxMesh { Size = new Vector3(1.7f, 0.5f, 0.04f) }, wood,
+                    new Vector3(x, FloorTop + 0.46f, z - 0.21f));
+                SceneColorUtility.AddMesh(g, $"BenchSeat_{sx}_{row}", new BoxMesh { Size = new Vector3(1.7f, 0.05f, 0.32f) }, wood,
+                    new Vector3(x, FloorTop + 0.44f, z + 0.42f));
+                foreach (var lx in new[] { -0.78f, 0.78f })
+                {
+                    SceneColorUtility.AddMesh(g, $"DeskLeg_{sx}_{row}_{lx}", new BoxMesh { Size = new Vector3(0.05f, 0.7f, 0.05f) }, iron,
+                        new Vector3(x + lx, FloorTop + 0.35f, z));
+                    SceneColorUtility.AddMesh(g, $"BenchLeg_{sx}_{row}_{lx}", new BoxMesh { Size = new Vector3(0.05f, 0.42f, 0.05f) }, iron,
+                        new Vector3(x + lx, FloorTop + 0.21f, z + 0.42f));
+                }
+                // A school bag on each desk.
+                SceneColorUtility.AddMesh(g, $"Bag_{sx}_{row}", new BoxMesh { Size = new Vector3(0.32f, 0.36f, 0.14f) },
+                    SceneColorUtility.CreatePbrMaterial(row == 0 ? new Color(0.75f, 0.2f, 0.18f) : new Color(0.2f, 0.4f, 0.7f), 0.7f),
+                    new Vector3(x - sx * 0.45f, FloorTop + 0.93f, z));
+            }
+
+        // A wall clock right of the board, and a barred window further right.
+        SceneColorUtility.AddMesh(g, "ClockFace", new CylinderMesh { TopRadius = 0.24f, BottomRadius = 0.24f, Height = 0.04f, RadialSegments = 24 },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.97f, 0.96f, 0.92f), 0.4f), new Vector3(2.9f, 2.95f, -3.52f), new Vector3(90f, 0f, 0f), castShadow: false);
+        SceneColorUtility.AddMesh(g, "ClockHandH", new BoxMesh { Size = new Vector3(0.02f, 0.13f, 0.01f) }, iron,
+            new Vector3(2.9f, 3.0f, -3.49f), castShadow: false);
+        SceneColorUtility.AddMesh(g, "ClockHandM", new BoxMesh { Size = new Vector3(0.17f, 0.015f, 0.01f) }, iron,
+            new Vector3(2.98f, 2.95f, -3.49f), castShadow: false);
+        var sky = isNight ? new Color(0.06f, 0.08f, 0.2f) : new Color(0.66f, 0.84f, 0.98f);
+        SceneColorUtility.AddMesh(g, "WindowSky", new BoxMesh { Size = new Vector3(1.4f, 1.2f, 0.02f) },
+            SceneColorUtility.CreatePbrMaterial(sky, 0.2f, emission: sky, emissionEnergy: isNight ? 0.5f : 1.1f),
+            new Vector3(4.4f, 2.5f, -3.5f), castShadow: false);
+        for (var i = 0; i < 6; i++)
+            SceneColorUtility.AddMesh(g, $"WindowBar_{i}", new BoxMesh { Size = new Vector3(0.025f, 1.2f, 0.025f) }, iron,
+                new Vector3(3.8f + i * 0.24f, 2.5f, -3.47f), castShadow: false);
+
+        // Ceiling fan and two tube lights.
+        SceneColorUtility.AddMesh(g, "FanRod", new CylinderMesh { TopRadius = 0.02f, BottomRadius = 0.02f, Height = 0.6f }, iron,
+            new Vector3(0f, 4.3f, -0.8f));
+        SceneColorUtility.AddMesh(g, "FanHub", new CylinderMesh { TopRadius = 0.12f, BottomRadius = 0.14f, Height = 0.1f, RadialSegments = 16 },
+            SceneColorUtility.CreatePbrMaterial(new Color(0.85f, 0.85f, 0.82f), 0.4f), new Vector3(0f, 4.0f, -0.8f));
+        for (var b = 0; b < 3; b++)
+            SceneColorUtility.AddMesh(g, $"FanBlade_{b}", new BoxMesh { Size = new Vector3(0.9f, 0.015f, 0.12f) },
+                SceneColorUtility.CreatePbrMaterial(new Color(0.82f, 0.82f, 0.8f), 0.4f),
+                new Vector3(0f, 4.0f, -0.8f) + new Vector3(0.5f, 0f, 0f).Rotated(Vector3.Up, Mathf.DegToRad(b * 120f)),
+                new Vector3(0f, -b * 120f, 0f), castShadow: false);
+        foreach (var tx in new[] { -2.2f, 2.2f })
+            SceneColorUtility.AddMesh(g, $"TubeLight_{tx}", new CylinderMesh { TopRadius = 0.03f, BottomRadius = 0.03f, Height = 1.2f },
+                SceneColorUtility.CreatePbrMaterial(new Color(1f, 1f, 0.97f), 0.2f, emission: new Color(1f, 1f, 0.95f), emissionEnergy: isNight ? 2.2f : 1.0f),
+                new Vector3(tx, 3.9f, -3.4f), new Vector3(0f, 0f, 90f), castShadow: false);
+
+        g.AddChild(new OmniLight3D
+        {
+            Name = "ClassroomCeiling",
+            Position = new Vector3(0f, 3.8f, -0.4f),
+            LightColor = new Color(1f, 0.98f, 0.92f),
+            LightEnergy = isNight ? 1.6f : 0.85f,
             OmniRange = 8f
         });
     }
