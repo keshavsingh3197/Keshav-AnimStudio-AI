@@ -6,7 +6,7 @@ import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { AdminJob } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
-import { csvCell } from '../youtube/csv';
+import { csvCell } from '../../core/utils/csv';
 import {
   copyText, downloadText, fileStamp, formatDuration, longDate, parseUtc, relativeTime,
 } from './admin-format';

@@ -37,7 +37,7 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
   `,
   styles: [`
     .bd-backdrop {
-      position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem;
+      position: fixed; inset: 0; z-index: var(--z-modal, 1100); display: flex; align-items: center; justify-content: center; padding: 1rem;
       background: var(--scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: bd-fade .14s ease;
     }
     .bd-panel {

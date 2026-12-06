@@ -1,26 +1,5 @@
 /** Plain helpers shared by the Channels and YouTube publishing pages (no Angular in here). */
-
-/** Clipboard write with a fallback for pages where the async API is blocked. */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const box = document.createElement('textarea');
-    box.value = text;
-    box.setAttribute('readonly', '');
-    box.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
-    document.body.appendChild(box);
-    box.select();
-    try {
-      return document.execCommand('copy');
-    } catch {
-      return false;
-    } finally {
-      box.remove();
-    }
-  }
-}
+export { copyText } from '../../core/utils/clipboard';
 
 /** Reads a JSON value kept in this browser; anything unreadable is treated as absent. */
 export function readStored(key: string): unknown {

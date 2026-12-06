@@ -1,11 +1,12 @@
 <section class="an">
+  <app-ai-lab-nav />
+
   <header class="an-head">
     <div class="an-head-row">
       <div>
-        <h2>Animated Converter &amp; Multi-Model Test Lab</h2>
+        <h2>Animate Lab</h2>
         <p>
-          Convert your videos or still pictures into animated MP4s across selectable local FFmpeg/QuickSync models and Gemini AI keyframes —
-          inspect live hardware, compare model speeds &amp; visual quality side by side, and iterate to improve every run.
+          Convert images, videos, or scripts into animated MP4s using local encoders and AI keyframes.
         </p>
       </div>
       <div class="an-mode-tabs" role="tablist" aria-label="Generator mode">
@@ -25,42 +26,47 @@
     </div>
   </header>
 
-  <!-- Live Machine Hardware, Accelerator & Model Matrix -->
-  <div class="an-device-bar" aria-label="Live compute device and model capabilities">
+  <!-- Collapsible Hardware & Model Matrix (hidden by default so creators see the workspace first) -->
+  <div class="an-device-bar" aria-label="Compute device and model capabilities">
     <div class="an-device-top">
       <div class="an-device-specs">
-        <strong>🖥️ Live Device:</strong>
+        <strong>🖥️ Compute &amp; Models:</strong>
         @if (liveDevice(); as dev) {
-          <span class="an-spec-chip">{{ dev.cpuName }} ({{ dev.logicalCores }} threads)</span>
-          <span class="an-spec-chip">{{ dev.ramTotalGb }} GB RAM</span>
-          <span class="an-spec-chip">{{ dev.gpuName }}</span>
-          <span class="an-spec-chip" [class.ok]="!!dev.hardwareEncoder" [class.warn]="!dev.hardwareEncoder">
-            {{ dev.hardwareEncoder ? ('HW Encode: ' + dev.hardwareEncoder) : 'CPU libx264 Only' }}
+          <span class="an-spec-chip" [class.ok]="!!dev.hardwareEncoder">
+            {{ dev.hardwareEncoder ? ('HW: ' + dev.hardwareEncoder) : 'CPU Encode' }}
           </span>
-          <span class="an-spec-chip" [class.ok]="dev.hasNvidiaCuda" [class.warn]="!dev.hasNvidiaCuda">
-            {{ dev.hasNvidiaCuda ? 'NVIDIA CUDA Active' : 'No CUDA GPU' }}
-          </span>
-          <span class="an-spec-chip" [class.ok]="dev.comfyUiReachable">
-            {{ dev.comfyUiReachable ? ('ComfyUI Online') : 'ComfyUI :8188 Offline' }}
-          </span>
-          <span class="an-spec-chip" [class.ok]="dev.cloudGpuConnected">
-            Cloud GPU: {{ dev.cloudGpuStatus || 'Not connected' }}
-          </span>
+          <span class="an-spec-chip ok">{{ readyScene3DModelCount() + readyVideoModelCount() + readyImageModelCount() }} models ready</span>
         } @else {
-          <span class="text-dim">{{ deviceLoading() ? 'Probing host CPU, GPU, FFmpeg, ComfyUI & AI keys...' : 'Device probe pending' }}</span>
+          <span class="text-dim">{{ deviceLoading() ? 'Checking hardware…' : 'Ready' }}</span>
         }
       </div>
       <div class="an-row wrap">
         <button type="button" class="an-btn tiny" [disabled]="deviceLoading()" (click)="refreshDeviceAndModels(true)">
-          {{ deviceLoading() ? 'Probing...' : '🔄 Refresh Live Probe' }}
+          {{ deviceLoading() ? 'Probing…' : '🔄 Refresh' }}
         </button>
         <button type="button" class="an-btn tiny" (click)="deviceExpanded.set(!deviceExpanded())">
-          {{ deviceExpanded() ? 'Hide Model Matrix ▲' : 'Show Model Matrix ▼' }}
+          {{ deviceExpanded() ? 'Hide Hardware & Models ▲' : 'Hardware & Model Matrix ▼' }}
         </button>
       </div>
     </div>
 
     @if (deviceExpanded() && deviceAndModels(); as dm) {
+      @if (liveDevice(); as dev) {
+        <div class="an-device-specs" style="margin-top:.55rem;">
+          <span class="an-spec-chip">{{ dev.cpuName }} ({{ dev.logicalCores }} threads)</span>
+          <span class="an-spec-chip">{{ dev.ramTotalGb }} GB RAM</span>
+          <span class="an-spec-chip">{{ dev.gpuName }}</span>
+          <span class="an-spec-chip" [class.ok]="dev.hasNvidiaCuda" [class.warn]="!dev.hasNvidiaCuda">
+            {{ dev.hasNvidiaCuda ? 'NVIDIA CUDA Active' : 'No CUDA GPU' }}
+          </span>
+          <span class="an-spec-chip" [class.ok]="dev.comfyUiReachable">
+            {{ dev.comfyUiReachable ? 'ComfyUI Online' : 'ComfyUI :8188 Offline' }}
+          </span>
+          <span class="an-spec-chip" [class.ok]="dev.cloudGpuConnected">
+            Cloud GPU: {{ dev.cloudGpuStatus || 'Not connected' }}
+          </span>
+        </div>
+      }
       <div class="an-engine-grid">
         @for (m of dm.models; track m.id) {
           <div class="an-engine-card" [class.unavailable]="!m.available">

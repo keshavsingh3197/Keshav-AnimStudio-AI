@@ -13,7 +13,6 @@ import { SignupService } from '../../core/services/signup.service';
 import { AuditRow, toAuditRows } from './admin-audit-catalog';
 import { parseUtc, relativeTime } from './admin-format';
 import { CAPABILITIES, CapabilitySummary, Tone, capabilityLabel, summariseCapability } from './admin-provider-summary';
-import { SETTINGS_GROUPS, SETTINGS_PAGES } from './settings-registry';
 
 /** One card's data: each loads, fails and retries on its own so a slow probe never blanks the page. */
 interface Tile<T> {
@@ -61,10 +60,6 @@ export class AdminOverviewComponent {
   readonly storage = signal<Tile<StorageDetail>>(loading());
   readonly usage = signal<Tile<AdminUsage>>(loading());
   readonly audit = signal<Tile<AdminAuditEntry[]>>(loading());
-
-  readonly directory = SETTINGS_GROUPS
-    .map((group) => ({ group, pages: SETTINGS_PAGES.filter((p) => p.group === group && p.id !== 'overview') }))
-    .filter((g) => g.pages.length > 0);
 
   readonly anyLoading = computed(() =>
     [this.signups(), this.health(), this.jobs(), this.providers(), this.storage(), this.usage(), this.audit()]

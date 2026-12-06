@@ -41,6 +41,20 @@
     </div>
   </div>
 
+  <!-- 3 Focused Settings Tabs -->
+  <div class="ps-tabs" role="tablist" aria-label="Project settings sections">
+    <button type="button" role="tab" class="ps-tab" [class.active]="settingsTab() === 'general'" (click)="settingsTab.set('general')">
+      General &amp; Canvas
+    </button>
+    <button type="button" role="tab" class="ps-tab" [class.active]="settingsTab() === 'branding'" (click)="settingsTab.set('branding')">
+      Branding &amp; Outro
+    </button>
+    <button type="button" role="tab" class="ps-tab danger" [class.active]="settingsTab() === 'danger'" (click)="settingsTab.set('danger')">
+      Danger Zone
+    </button>
+  </div>
+
+  @if (settingsTab() === 'general') {
   <!-- Section 1: Canvas & Composition -->
   <div class="settings-card">
     <div class="card-section-head">
@@ -274,7 +288,9 @@
       </div>
     </label>
   </div>
+  }
 
+  @if (settingsTab() === 'branding') {
   <!-- Section 3: Project Brand Watermark & Studio Hallmark -->
   <div class="settings-card">
     <div class="card-section-head">
@@ -446,55 +462,25 @@
           </div>
         </div>
 
-        <!-- Right: Interactive Live Canvas Mockup -->
+        <!-- Right: Shared Accurate Watermark Preview -->
         <div>
-          <label class="form-label">Live Canvas Mockup</label>
-          <div class="watermark-mockup-wrapper">
+          <label class="form-label">Live Canvas Preview ({{ aspect() }})</label>
+          <div class="watermark-mockup-wrapper" style="display:flex;flex-direction:column;gap:.55rem;">
             <div class="mockup-header-row">
-              <span>Preview Viewport (16:9 Ratio)</span>
-              <span style="color: var(--text-dim); font-family: ui-monospace, monospace;">{{ form.defaultWatermarkPosition }}</span>
+              <span>Matches exported frame geometry</span>
+              <span style="color: var(--text-dim); font-family: var(--font-mono);">{{ form.defaultWatermarkPosition }}</span>
             </div>
-
-            <div class="watermark-viewport"
-                 [style.padding.px]="(form.defaultWatermarkMargin / 100) * 292"
-                 [style.align-items]="form.defaultWatermarkPosition.startsWith('Top') ? 'flex-start' : 'flex-end'"
-                 [style.justify-content]="form.defaultWatermarkPosition.endsWith('Left') ? 'flex-start' : form.defaultWatermarkPosition.endsWith('Right') ? 'flex-end' : 'center'">
-              <div class="watermark-viewport-grid"></div>
-              <div class="viewport-center-cross"></div>
-
-              @if (form.defaultWatermarkKind === 'Logo') {
-                @if (logoUrl(); as url) {
-                  <img class="mockup-watermark-item" [src]="url" alt="Watermark Logo"
-                       [style.height.px]="(form.defaultWatermarkHeight / 100) * 292"
-                       [style.opacity]="form.defaultWatermarkOpacity"
-                       style="object-fit: contain; max-width: 180px;" />
-                } @else {
-                  <div class="mockup-watermark-item" style="padding: 6px 12px; background: var(--sunk-3); border-radius: 4px; font-size: 0.75rem; color: var(--muted); border: 1px dashed var(--border-bright);">
-                    No logo image selected
-                  </div>
-                }
-              } @else {
-                <div class="mockup-watermark-item"
-                     [style.font-size.px]="((form.defaultWatermarkHeight / 100) * 292 * 0.75)"
-                     [style.color]="form.defaultWatermarkColor"
-                     [style.opacity]="form.defaultWatermarkOpacity"
-                     [style.background]="'rgba(0,0,0,' + form.defaultWatermarkBackplate + ')'"
-                     style="padding: 4px 10px; border-radius: 4px; font-weight: 600; letter-spacing: 0.02em; border: 1px solid var(--ov-3); backdrop-filter: blur(2px);">
-                  {{ form.defaultWatermarkText || '@MyStudio' }}
-                </div>
-              }
-            </div>
+            <app-watermark-preview
+              [watermark]="previewWatermarkBody()"
+              [width]="form.width || 1920"
+              [height]="form.height || 1080"
+              [logoUrl]="logoUrl()"
+              [boxHeight]="210" />
           </div>
         </div>
       </div>
     }
     </fieldset>
-
-    <div style="display: flex; justify-content: flex-end; margin-top: 1rem;">
-      <button type="button" class="btn-primary-glow" (click)="save()" [disabled]="status.busy() || !form.name.trim()">
-        Save Settings &amp; Branding
-      </button>
-    </div>
   </div>
 
   <!-- Section 4: Channel Outro Bumper & End-Card -->
@@ -702,13 +688,10 @@
       }
     </div>
 
-    <div style="display: flex; justify-content: flex-end; margin-top: 1rem;">
-      <button type="button" class="btn-primary-glow" (click)="save()" [disabled]="status.busy() || !form.name.trim()">
-        Save Settings &amp; Outro
-      </button>
-    </div>
   </div>
+  }
 
+  @if (settingsTab() === 'danger') {
   <!-- Section 5: Danger Zone -->
   <div class="settings-card danger-card">
     <div class="card-section-head" style="border-bottom-color: rgba(239, 68, 68, 0.2);">
@@ -747,4 +730,5 @@
       </div>
     }
   </div>
+  }
 </div>

@@ -9,6 +9,7 @@ import {
   YouTubeChannel, YouTubePrivacy, YouTubeSuggestEngine, YouTubeVideoInspection,
 } from '../../core/models/youtube.models';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
+import { csvCell } from '../../core/utils/csv';
 import { YOUTUBE_LANGUAGES, splitTags, toneLabel } from './checkup-draft';
 import { YtNavComponent } from './yt-nav.component';
 
@@ -532,13 +533,6 @@ function exportRow(item: DetailsItem): Record<string, string | number | null> {
     hashtags: r.hashtags.join(' '),
     pinnedComment: item.pinned,
   };
-}
-
-/** A CSV field, quoted, with formulas defused so a spreadsheet never runs a cell. */
-function csvCell(value: unknown): string {
-  let text = value === null || value === undefined ? '' : String(value);
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return `"${text.replace(/"/g, '""')}"`;
 }
 
 function download(name: string, content: string, type: string): void {

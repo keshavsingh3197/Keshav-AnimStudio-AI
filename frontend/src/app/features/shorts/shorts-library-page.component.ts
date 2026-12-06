@@ -66,7 +66,7 @@ const BATCH = 10;
         </div>
         <div class="lp-head-actions">
           <a routerLink="/shorts" class="lp-btn">← Shorts Studio</a>
-          <a routerLink="/videos" class="lp-btn">🎬 Videos &amp; Shorts</a>
+          <a routerLink="/projects" class="lp-btn">🎬 Projects</a>
           <a routerLink="/calendar" class="lp-btn">📅 Topics &amp; Calendar</a>
           @if (driveState() === 'ok' && driveAccount()) {
             <span class="lp-drive-pill" [title]="'Connected Google Drive: ' + driveAccount()">☁ {{ driveAccount() }}</span>
@@ -961,14 +961,9 @@ export class ShortsLibraryPageComponent implements OnDestroy {
 
   readonly pageSizes = [10, 25, 50, 100];
   readonly modes: { id: ViewMode; label: string; icon: string }[] = [
-    { id: 'xl', label: 'Extra large icons', icon: '▣' },
-    { id: 'large', label: 'Large icons', icon: '▢' },
-    { id: 'medium', label: 'Medium icons', icon: '◫' },
-    { id: 'small', label: 'Small icons', icon: '▦' },
+    { id: 'large', label: 'Grid', icon: '▢' },
     { id: 'list', label: 'List', icon: '☰' },
-    { id: 'details', label: 'Details', icon: '▤' },
-    { id: 'tiles', label: 'Tiles', icon: '◧' },
-    { id: 'content', label: 'Content', icon: '≣' },
+    { id: 'details', label: 'Table', icon: '▤' },
   ];
   readonly mode = signal<ViewMode>(this.savedMode());
   readonly empty: ReadonlySet<string> = new Set();
@@ -1341,7 +1336,9 @@ export class ShortsLibraryPageComponent implements OnDestroy {
 
   private savedMode(): ViewMode {
     const v = localStorage.getItem('shorts.library.view');
-    return (['xl', 'large', 'medium', 'small', 'list', 'details', 'tiles', 'content'] as string[]).includes(v ?? '') ? v as ViewMode : 'large';
+    if (v === 'list' || v === 'details' || v === 'large') return v;
+    if (v === 'content') return 'list';
+    return 'large';
   }
 
   private savedRemoveMissing(): boolean {

@@ -3,18 +3,11 @@
     <div class="sv-head-left">
       <div class="sv-badge">🎨</div>
       <div>
-        <h1>Creative Vault <span class="sv-pill">Common Studio Reference Hub</span></h1>
+        <h1>Creative Vault <span class="sv-pill">Shared Studio Library</span></h1>
         <p class="muted">
-          Design or paste realistic <strong>Characters</strong>, <strong>Backgrounds</strong>, and <strong>Effects</strong> in one shared studio vault.
-          Story Agent &amp; Daily/Comedy videos automatically match and reuse these characters (including talking Closed/Open mouths &amp; Gemini visual face references) and backgrounds across projects.
+          One shared home for your reusable <strong>Characters</strong>, <strong>Channel Casts</strong>, <strong>Backgrounds</strong>, and <strong>Effects &amp; SFX</strong> across all projects and stories.
         </p>
       </div>
-    </div>
-    <div class="sv-head-links">
-      <a routerLink="/drop-studio" class="sv-link">🎞️ Drop Clips Studio ↗</a>
-      <a routerLink="/story-agent" class="sv-link">📖 Story Agent ↗</a>
-      <a routerLink="/automation" class="sv-link">⚡ Auto Post Hub ↗</a>
-      <a routerLink="/automation/comedy" class="sv-link">😂 Comedy Studio ↗</a>
     </div>
   </header>
 
@@ -490,14 +483,12 @@
     }
 
     @if (tab() === 'effects') {
-      <section class="sv-card sv-fx-helper">
-        <div class="sv-card-head">
-          <div>
-            <h2>✨ External AI Prompt Helper for Effects, Stickers &amp; Green-Screen VFX</h2>
-            <p class="muted">Need custom animated petals, comic reactions or sacred overlays from ChatGPT / Gemini / Flow? Copy prompt below, generate it externally, and press <kbd>Ctrl+V</kbd> right here to save it straight into your shared Effects library.</p>
-          </div>
-        </div>
-        <div class="sv-fx-row">
+      <details class="sv-card sv-fx-helper" style="margin-bottom:.85rem;">
+        <summary style="cursor:pointer;font-weight:700;font-size:.9rem;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:.6rem;">
+          <span>✨ External AI Prompt Helper &amp; Quick Paste (Optional)</span>
+          <span class="muted" style="font-size:.78rem;font-weight:500;">Click to expand prompt templates &amp; Ctrl+V upload</span>
+        </summary>
+        <div class="sv-fx-row" style="margin-top:.75rem;">
           <label>Effect AI Prompt Preset
             <select [ngModel]="selectedEffectTplId()" (ngModelChange)="selectedEffectTplId.set($event)">
               @for (tpl of effectTemplates; track tpl.id) {
@@ -512,8 +503,8 @@
                    (change)="onEffectFileChange($event)" />
           </label>
         </div>
-        <textarea rows="2" readonly [ngModel]="activeEffectTpl().prompt"></textarea>
-      </section>
+        <textarea rows="2" readonly [ngModel]="activeEffectTpl().prompt" style="margin-top:.55rem;"></textarea>
+      </details>
 
       <app-effects-library [embedded]="true" />
     }

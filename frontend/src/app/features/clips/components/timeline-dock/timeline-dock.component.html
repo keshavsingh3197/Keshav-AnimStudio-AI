@@ -68,16 +68,6 @@
             <span class="tool-badge-count">{{ state.clipboardCount() }}</span>
           }
         </button>
-        <button class="tool-btn icon-only" type="button"
-                (click)="state.transferDialogMode.set('import')"
-                title="Bring in clips, music, voice, images or text from another video - this project or another">
-          <span class="tool-btn-icon">⇣</span><span class="tool-btn-label">From video</span>
-        </button>
-        <button class="tool-btn icon-only" type="button"
-                (click)="state.transferDialogMode.set('create')"
-                [title]="state.selectedCutIndices().length > 0 ? 'Make a new video or Short from the selected clips - choose what comes along' : 'Make a new video or Short from part of this one - choose what comes along'">
-          <span class="tool-btn-icon">✂</span><span class="tool-btn-label">New video</span>
-        </button>
         <button class="tool-btn icon-only tool-btn-subtle" type="button"
                 (click)="state.moveInsertCaretToPlayhead()"
                 [title]="'Insert caret is ' + state.insertPointLabel() + ' — click to move it to the playhead'">
@@ -87,56 +77,25 @@
 
       <div class="tl-toolbar-sep"></div>
 
-      <!-- Inspector tabs and overlay quick actions -->
+      <!-- Quick Timeline Inserts (inspector categories live in the Inspector Dock) -->
       <div class="tool-group">
-        <button class="tool-btn icon-only" type="button" [class.active]="state.activeInspectorTab() === 'clip'" [disabled]="!state.selectedClip()" (click)="state.activeInspectorTab.set('clip')" title="Crop, Framing & Clip Settings (C)">
-          <span class="tool-btn-icon">📐</span><span class="tool-btn-label">Crop</span>
-        </button>
-        <button class="tool-btn icon-only" type="button" [class.active]="state.activeInspectorTab() === 'color'" (click)="state.activeInspectorTab.set('color')" title="Color grading & filters">
-          <span class="tool-btn-icon">🎨</span><span class="tool-btn-label">Color</span>
-        </button>
-        <button class="tool-btn icon-only" type="button" [class.active]="state.activeInspectorTab() === 'audio'" (click)="state.onTimelineAudioClicked()" title="Audio Hub & Sound Effects">
-          <span class="tool-btn-icon">🎵</span><span class="tool-btn-label">Audio</span>
-        </button>
-        <button class="tool-btn icon-only" type="button" [class.active]="state.activeInspectorTab() === 'audio' && state.effectiveAudioInspectorView() === 'voiceover'" (click)="state.openVoiceover()" title="Voiceover from script - speak your script onto A1">
-          <span class="tool-btn-icon">🎙</span><span class="tool-btn-label">Voiceover</span>
-        </button>
-        <button class="tool-btn icon-only" type="button" [class.active]="state.activeInspectorTab() === 'text'" (click)="state.onTextToolbarClicked()" title="Text & Subtitle Overlays">
-          <span class="tool-btn-icon">𝐓</span><span class="tool-btn-label">Text</span>
-        </button>
         <button class="tool-btn icon-only tool-btn-subtle" type="button" (click)="state.addTextOverlay()" title="Add Text / Subtitle Overlay on TXT1">
-          <span class="tool-btn-icon">➕</span><span class="tool-btn-label">Add text</span>
-        </button>
-        <button class="tool-btn icon-only" type="button" [class.active]="state.activeInspectorTab() === 'effects'" (click)="state.activeInspectorTab.set('effects')" title="Visual Effects">
-          <span class="tool-btn-icon">✨</span><span class="tool-btn-label">Effects</span>
-        </button>
-        <button class="tool-btn icon-only" type="button" [class.active]="state.styleStudioOpen()" (click)="state.styleStudioOpen.set(true)"
-                title="Open Styles, Effects &amp; Layouts Studio — review and apply Auto-Short styles, camera motion, color grade &amp; kinetic captions to timeline">
-          <span class="tool-btn-icon">🎬</span><span class="tool-btn-label">Styles</span>
+          <span class="tool-btn-icon">𝐓+</span><span class="tool-btn-label">Add text</span>
         </button>
         <button class="tool-btn icon-only tool-btn-subtle" type="button" (click)="state.addCelebration('flowers')"
-                title="Add a celebration at the playhead (flower shower, confetti, hearts…) on FX1 - change the kind under Effects">
+                title="Add a celebration at the playhead (flower shower, confetti, hearts…) on FX1">
           <span class="tool-btn-icon">🎉</span><span class="tool-btn-label">Celebrate</span>
-        </button>
-        <button class="tool-btn icon-only" type="button" [class.active]="state.activeInspectorTab() === 'transitions'" (click)="state.openTransitionsTab()" title="Transitions & Cuts">
-          <span class="tool-btn-icon">⚡</span><span class="tool-btn-label">Transitions</span>
         </button>
       </div>
 
       <span style="flex:1"></span>
 
-      <!-- Right Tool Group: Stats, Shortcuts, View mode, Zoom -->
+      <!-- Right Tool Group: Stats, View mode, Zoom -->
       <div class="tool-group">
         <div class="tl-stats-badge mono">
           <span class="stat-dot"></span>
           <span>{{ state.included().length }} clips · {{ state.totalSeconds() | number:'1.1-1' }}s</span>
         </div>
-
-        <button class="tool-btn icon-only" type="button"
-                (click)="state.showShortcutsModal.set(true)"
-                title="Keyboard Shortcuts & Timeline Hotkeys Guide (?)">
-          <span class="tool-btn-icon">⌨</span><span class="tool-btn-label">Shortcuts</span>
-        </button>
 
         <button class="tool-btn icon-only" type="button"
                 [class.active]="state.timelineThumbnailMode() === 'filmstrip'"
@@ -879,9 +838,6 @@
       <div class="tl-scroll-actions">
         <button type="button" class="tl-scroll-action-pill" (click)="scrollTimelineToStart()" title="Scroll view to beginning (00:00)">
           ⏮ 0:00
-        </button>
-        <button type="button" class="tl-scroll-action-pill" (click)="fitTimeline()" title="Fit entire timeline horizontally into window">
-          ⊡ Fit View
         </button>
         <div class="tl-scroll-info mono" title="Current Playhead / Total Timeline Duration">
           <span class="tl-scroll-time-now">{{ state.formattedPlayheadTime() }}</span>

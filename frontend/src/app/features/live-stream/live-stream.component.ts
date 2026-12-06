@@ -40,14 +40,15 @@ import { MediaPreview, MediaPreviewDialogComponent } from '../../shared/media-pr
 import { SelectedYouTubeBroadcast, YouTubeLiveSetupComponent, expandBroadcastTokens } from '../../shared/youtube-live-setup.component';
 import { LiveQuizPanelComponent } from './live-quiz-panel.component';
 import { LiveThumbnailStudioComponent } from './live-thumbnail-studio.component';
+import { LiveHubNavComponent } from '../../shared/ui/live-hub-nav.component';
 import { omitKeys } from '../../shared/omit-keys';
 
 type AddMode = 'upload' | 'renders' | 'assets' | 'links';
 type KeyMode = LiveStreamKeyMode;
-export type LiveTab = 'playlist' | 'playback' | 'broadcast' | 'thumbnail' | 'control' | 'library';
+export type LiveTab = 'playlist' | 'playback' | 'broadcast' | 'thumbnail' | 'control' | 'quiz' | 'library';
 /** In order, shuffled once when prepared, or a fresh shuffle every pass. */
 export type PlayOrder = 'inOrder' | 'shuffleOnce' | 'shuffleEachPass';
-const TABS: readonly LiveTab[] = ['playlist', 'playback', 'broadcast', 'thumbnail', 'control', 'library'];
+const TABS: readonly LiveTab[] = ['playlist', 'playback', 'broadcast', 'thumbnail', 'control', 'quiz', 'library'];
 
 interface StreamError {
   message: string;
@@ -89,7 +90,7 @@ function youTubeVideoIdOf(url: string | undefined): string | undefined {
 
 @Component({
   selector: 'app-live-stream',
-  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, FileDropDirective, MediaPreviewDialogComponent, YouTubeLiveSetupComponent, LoadingStateComponent, LiveQuizPanelComponent, LiveThumbnailStudioComponent],
+  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, FileDropDirective, MediaPreviewDialogComponent, YouTubeLiveSetupComponent, LoadingStateComponent, LiveQuizPanelComponent, LiveThumbnailStudioComponent, LiveHubNavComponent],
   templateUrl: './live-stream.component.html',
   styleUrls: ['./live-stream.component.css'],
 })

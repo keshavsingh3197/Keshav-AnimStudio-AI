@@ -60,6 +60,7 @@ import {
   sanitizeSettings,
 } from './studio-settings';
 import { PersonMask, VisionEngine } from './vision-engine';
+import { LiveHubNavComponent } from '../../shared/ui/live-hub-nav.component';
 
 type Panel = 'identity' | 'designer' | 'motion' | 'brand' | 'voice' | 'picture' | 'overlays' | 'scenes' | 'stream' | 'health';
 type KeyMode = 'channel' | 'paste' | 'youtube';
@@ -137,7 +138,7 @@ export const SCENES: { id: SceneId; label: string; icon: string; key: string }[]
  */
 @Component({
   selector: 'app-live-camera',
-  imports: [FormsModule, DecimalPipe, RouterLink, YouTubeLiveSetupComponent],
+  imports: [FormsModule, DecimalPipe, RouterLink, YouTubeLiveSetupComponent, LiveHubNavComponent],
   templateUrl: './live-camera.component.html',
   styleUrls: ['./live-camera.component.css'],
   // Camera preview is colour-critical, so the studio keeps the dark palette in either theme.

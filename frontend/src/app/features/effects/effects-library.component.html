@@ -33,10 +33,23 @@
         <h3>✨ Built-in AnimStudio Effect Generators</h3>
         <p class="muted" style="margin:0;">Create transparent overlays, lower thirds, love &amp; comedy reactions with details/scopes/tags, synthesized SFX, and animated WebM clips — zero copyright issues.</p>
       </div>
-      <div class="fx-chips" role="tablist">
-        <button type="button" [class.active]="generatorTab() === 'graphics'" (click)="generatorTab.set('graphics')">🎨 Overlays &amp; Frames</button>
-        <button type="button" [class.active]="generatorTab() === 'reactions'" (click)="generatorTab.set('reactions')">😂 {{ reactionPresets.length }} Comedy, Love &amp; Reaction Stickers</button>
-        <button type="button" [class.active]="generatorTab() === 'audioVideo'" (click)="generatorTab.set('audioVideo')">🔊 SFX Synth ({{ sfxPresets.length }}) &amp; Animated Clips</button>
+      <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
+        @if (embedded) {
+          <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="installStarterPack()">
+            @if (studioBusy()) {
+              Installing effects…
+            } @else if (reactionsPage()) {
+              🚀 Install Reactions Kit ({{ missingAllReactions().length > 0 ? missingAllReactions().length + ' New' : 'All Saved' }})
+            } @else {
+              🚀 Install Starter Kit (8 Effects)
+            }
+          </button>
+        }
+        <div class="fx-chips" role="tablist">
+          <button type="button" [class.active]="generatorTab() === 'graphics'" (click)="generatorTab.set('graphics')">🎨 Overlays &amp; Frames</button>
+          <button type="button" [class.active]="generatorTab() === 'reactions'" (click)="generatorTab.set('reactions')">😂 {{ reactionPresets.length }} Reactions</button>
+          <button type="button" [class.active]="generatorTab() === 'audioVideo'" (click)="generatorTab.set('audioVideo')">🔊 SFX &amp; Clips</button>
+        </div>
       </div>
     </div>
 

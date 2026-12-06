@@ -34,9 +34,14 @@ async function landsOn(url: string, config: Route[]): Promise<string> {
 }
 
 describe('old addresses of merged pages', () => {
-  it('/memes opens the effects library on reactions', async () => {
-    const url = await landsOn('/memes', [route('memes'), { path: 'effects', component: PageStub }]);
-    expect(url).toBe('/effects?show=reactions');
+  it('/memes opens Creative Vault Effects on reactions', async () => {
+    const url = await landsOn('/memes', [route('memes'), { path: 'studio-vault', component: PageStub }]);
+    expect(url).toBe('/studio-vault?tab=effects&show=reactions');
+  });
+
+  it('/effects opens Creative Vault on the effects tab', async () => {
+    const url = await landsOn('/effects?show=reactions', [route('effects'), { path: 'studio-vault', component: PageStub }]);
+    expect(url).toBe('/studio-vault?show=reactions&tab=effects');
   });
 
   it("a project's /prompt opens its import page with the AI helper", async () => {
@@ -54,5 +59,31 @@ describe('old addresses of merged pages', () => {
   it('the Comedy studio stays open to guests, unlike the rest of Auto Post', () => {
     expect(route('automation/comedy').canActivate).toBeUndefined();
     expect(route('automation').canActivate?.length).toBe(1);
+  });
+
+  it('protects admin logs and member-only pages with route guards', () => {
+    expect(route('logs').canActivate?.length).toBe(1);
+    expect(route('calendar').canActivate?.length).toBe(1);
+    expect(route('calendar/links').canActivate?.length).toBe(1);
+    expect(route('songs').canActivate?.length).toBe(1);
+    expect(route('collab').canActivate?.length).toBe(1);
+  });
+
+  it('marks the OBS live quiz overlay as chromeless', () => {
+    expect(route('live/quiz-overlay').data?.['chromeless']).toBe(true);
+  });
+
+  it("a project's /media-tools redirects to /tools preserving query params and projectId", async () => {
+    const url = await landsOn('/projects/p1/media-tools?tab=chunker', [
+      { path: 'projects/:projectId', children: [route('media-tools')] },
+      { path: 'tools', component: PageStub },
+    ]);
+    expect(url).toBe('/tools?tab=chunker&projectId=p1');
+  });
+
+  it('/logs redirects inside the Admin console', async () => {
+    const logsRoute = route('logs');
+    expect(logsRoute.redirectTo).toBe('/admin/logs');
+    expect(logsRoute.canActivate?.length).toBe(1);
   });
 });

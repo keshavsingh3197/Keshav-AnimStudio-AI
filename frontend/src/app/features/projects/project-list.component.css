@@ -1716,3 +1716,128 @@ a.launchpad-card {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── Phase 3: Start-in pills & Dialog layouts ──────────────────────────────── */
+.start-mode-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.pl-dlg-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.pl-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.85rem;
+  max-height: 72px;
+  overflow: auto;
+}
+
+.pl-chip {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  background: var(--brand-subtle);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-listbox {
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.pl-list-opt {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 500;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.pl-list-opt:hover {
+  background: var(--ov-2);
+  box-shadow: none;
+  transform: none;
+}
+
+.pl-list-opt.selected {
+  background: var(--brand-subtle);
+  color: var(--brand-bright);
+}
+
+.pl-list-opt-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-list-empty {
+  margin: 0;
+  padding: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.pl-radio-box {
+  background: var(--brand-subtle);
+  border: 1px solid color-mix(in srgb, var(--brand) 28%, var(--border));
+  border-radius: var(--radius-sm);
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.pl-radio-box > strong {
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.pl-radio-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0;
+  font-weight: 400;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.pl-dlg-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 0.75rem;
+}
+
+.pl-dlg-foot-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}

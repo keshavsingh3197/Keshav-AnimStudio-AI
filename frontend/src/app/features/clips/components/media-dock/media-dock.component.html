@@ -29,35 +29,7 @@
       }
     </div>
 
-    <div class="media-select-tool-group">
-      <button class="media-select-tool-btn" type="button" (click)="showSelectionMenu = !showSelectionMenu" title="Quick Selection Tools">
-        ☑▾
-      </button>
-      @if (showSelectionMenu) {
-        <div class="organize-backdrop" (click)="showSelectionMenu = false"></div>
-        <div class="organize-dropdown selection-dropdown shadow-lg">
-          <div class="dropdown-group-title">Selection Tools</div>
-          <button type="button" class="dropdown-item-btn" (click)="selectAll()">
-            <span>Select All ({{ state.totalItems() }})</span>
-          </button>
-          <button type="button" class="dropdown-item-btn highlight-unused" (click)="selectUnused()">
-            <span>Select Unused Media ({{ state.unusedCount() }})</span>
-          </button>
-          <button type="button" class="dropdown-item-btn highlight-incut" (click)="selectInCut()">
-            <span>Select In-Cut Media ({{ state.inCutCount() }})</span>
-          </button>
-          <button type="button" class="dropdown-item-btn" (click)="invertSelection()">
-            <span>Invert Selection</span>
-          </button>
-          <div class="dropdown-divider"></div>
-          <button type="button" class="dropdown-item-btn" (click)="deselectAll()">
-            <span>Clear Selection</span>
-          </button>
-        </div>
-      }
-    </div>
-
-    <button class="media-menu-btn" type="button" (click)="state.showOrganizeMenu = !state.showOrganizeMenu" title="View & Organize">
+    <button class="media-menu-btn" type="button" (click)="state.showOrganizeMenu = !state.showOrganizeMenu" title="View, Sort &amp; Selection Tools">
       ⋮
     </button>
 
@@ -83,10 +55,22 @@
           <span>Reverse Order</span>
         </button>
         <div class="dropdown-divider"></div>
-        <label class="dropdown-checkbox-row">
-          <input type="checkbox" [checked]="state.selectAllCheckbox" (change)="state.toggleSelectAll()" />
-          <span>Select All Media</span>
-        </label>
+        <div class="dropdown-group-title">Selection</div>
+        <button type="button" class="dropdown-item-btn" (click)="selectAll(); state.showOrganizeMenu = false">
+          <span>Select All ({{ state.totalItems() }})</span>
+        </button>
+        <button type="button" class="dropdown-item-btn highlight-unused" (click)="selectUnused(); state.showOrganizeMenu = false">
+          <span>Select Unused ({{ state.unusedCount() }})</span>
+        </button>
+        <button type="button" class="dropdown-item-btn highlight-incut" (click)="selectInCut(); state.showOrganizeMenu = false">
+          <span>Select In-Cut ({{ state.inCutCount() }})</span>
+        </button>
+        <button type="button" class="dropdown-item-btn" (click)="invertSelection(); state.showOrganizeMenu = false">
+          <span>Invert Selection</span>
+        </button>
+        <button type="button" class="dropdown-item-btn" (click)="deselectAll(); state.showOrganizeMenu = false">
+          <span>Clear Selection</span>
+        </button>
       </div>
     }
   </div>
@@ -94,8 +78,8 @@
   @if (effectsOpen()) {
     <app-effects-panel (closed)="effectsOpen.set(false)" />
   } @else {
-  <!-- Category Pills Filter -->
-  <div class="media-category-pills">
+  <!-- Single Compact Filter Row: Media Type Pills + Usage Select -->
+  <div class="media-category-pills" style="align-items:center;">
     <button type="button" class="cat-pill"
             [class.active]="state.activeCategory() === 'all'"
             (click)="state.activeCategory.set('all'); state.currentPage.set(0)">
@@ -116,50 +100,17 @@
             (click)="state.activeCategory.set('audio'); state.currentPage.set(0)">
       Audio ({{ state.audioCount() }})
     </button>
-  </div>
-
-  <!-- Usage Sub-Filter (Row 2): matches the New / Unused / In other / In Cut badges on the cards -->
-  <div class="media-status-pills">
-    <button type="button" class="status-pill"
-            [class.active]="state.statusFilter() === 'all'"
-            (click)="state.statusFilter.set('all'); state.currentPage.set(0)">
-      All
-    </button>
-    <button type="button" class="status-pill"
-            [class.active]="state.statusFilter() === 'new'"
-            (click)="state.statusFilter.set('new'); state.currentPage.set(0)"
-            title="Added today and not used in any video yet">
-      <span class="status-badge-dot new-dot"></span>
-      New ({{ state.newUnusedCount() }})
-    </button>
-    <button type="button" class="status-pill"
-            [class.active]="state.statusFilter() === 'unused'"
-            (click)="state.statusFilter.set('unused'); state.currentPage.set(0)"
-            title="Not used in any video of this project (includes New)">
-      <span class="status-badge-dot unused-dot"></span>
-      Unused ({{ state.unusedAnywhereCount() }})
-    </button>
-    <button type="button" class="status-pill"
-            [class.active]="state.statusFilter() === 'other'"
-            (click)="state.statusFilter.set('other'); state.currentPage.set(0)"
-            title="Not in this cut, but used in other videos of this project">
-      <span class="status-badge-dot other-dot"></span>
-      In Others ({{ state.inOtherVideosCount() }})
-    </button>
-    <button type="button" class="status-pill"
-            [class.active]="state.statusFilter() === 'not_in_cut'"
-            (click)="state.statusFilter.set('not_in_cut'); state.currentPage.set(0)"
-            title="Not placed on this video's timeline">
-      <span class="status-badge-dot notincut-dot"></span>
-      Not in Cut ({{ state.unusedCount() }})
-    </button>
-    <button type="button" class="status-pill"
-            [class.active]="state.statusFilter() === 'in_cut'"
-            (click)="state.statusFilter.set('in_cut'); state.currentPage.set(0)"
-            title="Placed on this video's timeline">
-      <span class="status-badge-dot incut-dot"></span>
-      In Cut ({{ state.inCutCount() }})
-    </button>
+    <select class="hdr-btn" style="margin-left:auto;max-width:130px;padding:2px 6px;font-size:0.72rem;"
+            aria-label="Filter media by usage"
+            [ngModel]="state.statusFilter()"
+            (ngModelChange)="state.statusFilter.set($event); state.currentPage.set(0)">
+      <option value="all">Usage: All</option>
+      <option value="new">New ({{ state.newUnusedCount() }})</option>
+      <option value="unused">Unused ({{ state.unusedAnywhereCount() }})</option>
+      <option value="not_in_cut">Not in Cut ({{ state.unusedCount() }})</option>
+      <option value="in_cut">In Cut ({{ state.inCutCount() }})</option>
+      <option value="other">In Others ({{ state.inOtherVideosCount() }})</option>
+    </select>
   </div>
 
   <!-- Dynamic Bulk Action Row (Visible when selectedCount > 0) -->

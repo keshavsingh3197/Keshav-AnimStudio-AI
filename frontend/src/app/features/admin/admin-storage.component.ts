@@ -4,7 +4,7 @@ import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { StorageDetail, StorageFolder, formatBytes } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { StatusService } from '../../core/services/status.service';
-import { csvCell } from '../youtube/csv';
+import { csvCell } from '../../core/utils/csv';
 import { downloadText, fileStamp, parseUtc, relativeTime } from './admin-format';
 
 type SortKey = 'bytes' | 'files' | 'name';

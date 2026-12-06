@@ -7,30 +7,49 @@ import { ApiResponse } from '../models/api.models';
 import { UiNavigationItemConfig, UiNavigationSettings } from '../models/auth.models';
 import { AuthService } from './auth.service';
 
+export type NavWorkspaceGroupId = 'projects' | 'create' | 'lab' | 'library' | 'publish';
+
+export interface NavWorkspaceGroup {
+  id: NavWorkspaceGroupId;
+  labelKey: string;
+  fallbackLabel: string;
+  items: UiNavigationItemConfig[];
+}
+
 export const DEFAULT_UI_NAVIGATION_TABS: UiNavigationItemConfig[] = [
   { id: 'projects', label: 'Projects', path: '/projects', icon: 'projects', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Personal video projects and timeline workspace' },
-  { id: 'story-agent', label: 'Story Agent', path: '/story-agent', icon: 'story-agent', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Give a title; get a researched, narrated video and its YouTube details' },
-  { id: 'animals', label: 'Animals', path: '/animals', icon: 'sparkles', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Animal Comedy & Reaction Reels (Duck Duo vs Leopard Shaktiman Rescue & Honey Badger International) with Google Flow prompts' },
-  { id: 'shorts', label: 'Shorts', path: '/shorts', icon: 'shorts', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Vertical video clips and batch shorts generator' },
-  { id: 'calendar', label: 'Calendar', path: '/calendar', icon: 'calendar', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Social media scheduling and release planning' },
-  { id: 'effects', label: 'Effects', path: '/effects', icon: 'effects', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Stingers, overlays, sound effects and visual elements' },
-  { id: 'studio-vault', label: 'Creative Vault', path: '/studio-vault', icon: 'palette', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Unified studio hub for reusable realistic Characters, Backgrounds, Effects, AI prompt templates & paste-back assets' },
+  { id: 'story-agent', label: 'Story Agent', path: '/story-agent', icon: 'story-agent', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Stories, Series, Pipeline, Comedy & Animal Reel presets' },
+  { id: 'shorts', label: 'Shorts', path: '/shorts', icon: 'shorts', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Vertical video clips and batch shorts manager' },
   { id: 'drop-studio', label: 'Drop Clips', path: '/drop-studio', icon: 'drop-studio', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Drop clips or images directly to Make Final Video or Create Editable Project' },
-  { id: 'clips', label: 'Video Editor', path: '/clips', icon: 'video-editor', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Scene sequence and clip editor' },
-  { id: 'tools', label: 'Media Studio', path: '/tools', icon: 'media-studio', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Audio/video chunking, extraction, and format conversions' },
-  { id: 'release', label: 'Music Release', path: '/release', icon: 'music-release', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: true, enabled: true, description: 'Music master distribution and visualizer publishing' },
-  { id: 'songs', label: 'Songs', path: '/songs', icon: 'songs', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Write lyrics with AI and compose songs with Google Lyria' },
-  { id: 'youtube', label: 'YouTube', path: '/youtube', icon: 'youtube', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: true, enabled: true, description: 'Direct YouTube channel integration, publishing board, analytics and SEO tools' },
-  { id: 'automation', label: 'Auto Post', path: '/automation', icon: 'sparkles', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Daily Panchang, History & Ecosystem Auto-Post pipeline and website funnel studio' },
-  { id: 'live', label: 'Go Live', path: '/live', icon: 'live', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: true, enabled: true, description: 'YouTube live stream broadcaster' },
-  { id: 'camera', label: 'Camera Studio', path: '/live/camera', icon: 'camera', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Local camera feed capture and background removal' },
+  { id: 'songs', label: 'Music Studio', path: '/songs', icon: 'songs', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Compose AI songs with Google Lyria and prepare master Release Kits' },
+  { id: 'animate', label: 'Animate Lab', path: '/animate', icon: 'animate', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Turn images or videos into animated MP4s' },
   { id: 'motion-copy', label: 'Motion Copy', path: '/motion-copy', icon: 'motion-copy', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Pose estimation and motion transfer to avatars' },
-  { id: 'video-cartoon', label: 'Video → Cartoon', path: '/video-cartoon', icon: 'video-cartoon', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: "Upload a video; its people become your channel's cartoon cast, talking over the original sound" },
-  { id: 'animate', label: 'Animate Lab', path: '/animate', icon: 'animate', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Convert videos or pictures into animated MP4s across selectable local & cloud AI models with live device benchmarking' },
-  { id: 'collab', label: 'Collab', path: '/collab', icon: 'collab', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Multi-creator collaboration and workspace sharing' },
-  { id: 'logs', label: 'Logs', path: '/logs', icon: 'logs', visibleToAnonymous: false, visibleToMembers: false, requiresAuth: true, isSensitive: true, enabled: true, description: 'System diagnosis and server operational logs (Admins only)' },
-  { id: 'admin', label: 'Settings', path: '/admin', icon: 'settings', visibleToAnonymous: false, visibleToMembers: false, requiresAuth: true, isSensitive: true, enabled: true, description: 'Platform administration and UI control matrix' },
+  { id: 'video-cartoon', label: 'Video → Cartoon', path: '/video-cartoon', icon: 'video-cartoon', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: "Turn an uploaded video's people into your channel's cartoon cast" },
+  { id: 'tools', label: 'Media Studio', path: '/tools', icon: 'media-studio', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Audio/video downloading, chunking, extraction, and format conversions' },
+  { id: 'studio-vault', label: 'Creative Vault', path: '/studio-vault', icon: 'palette', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Reusable Characters, Channel Casts, Backgrounds, Effects & SFX' },
+  { id: 'youtube', label: 'YouTube', path: '/youtube', icon: 'youtube', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: true, enabled: true, description: 'YouTube channel dashboard, publishing board, analytics and SEO checkup' },
+  { id: 'calendar', label: 'Calendar', path: '/calendar', icon: 'calendar', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Content schedule, topics, and saved links' },
+  { id: 'automation', label: 'Auto Post', path: '/automation', icon: 'sparkles', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Automated daily pipelines, Comedy Studio, and channel routing' },
+  { id: 'live', label: 'Go Live', path: '/live', icon: 'live', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: true, enabled: true, description: '24/7 YouTube live stream broadcaster & live quiz' },
+  { id: 'camera', label: 'Camera Studio', path: '/live/camera', icon: 'camera', visibleToAnonymous: true, visibleToMembers: true, requiresAuth: false, isSensitive: false, enabled: true, description: 'Local camera capture, face masks, and privacy streaming' },
+  { id: 'collab', label: 'Duet & Reaction', path: '/collab', icon: 'collab', visibleToAnonymous: false, visibleToMembers: true, requiresAuth: true, isSensitive: false, enabled: true, description: 'Record side-by-side duets, reactions, stitch, and commentary videos' },
+  { id: 'admin', label: 'Admin', path: '/admin', icon: 'settings', visibleToAnonymous: false, visibleToMembers: false, requiresAuth: true, isSensitive: true, enabled: true, description: 'Platform administration, channels, AI keys, quotas & server logs' },
 ];
+
+const WORKSPACE_GROUP_DEFS: ReadonlyArray<{
+  id: NavWorkspaceGroupId;
+  labelKey: string;
+  fallbackLabel: string;
+  itemIds: readonly string[];
+}> = [
+  { id: 'projects', labelKey: 'studio.nav.projects', fallbackLabel: 'Projects', itemIds: ['projects'] },
+  { id: 'create', labelKey: 'studio.nav.group.create', fallbackLabel: 'Create', itemIds: ['story-agent', 'shorts', 'drop-studio', 'songs'] },
+  { id: 'lab', labelKey: 'studio.nav.group.lab', fallbackLabel: 'AI Lab', itemIds: ['animate', 'motion-copy', 'video-cartoon', 'tools'] },
+  { id: 'library', labelKey: 'studio.nav.group.library', fallbackLabel: 'Library', itemIds: ['studio-vault'] },
+  { id: 'publish', labelKey: 'studio.nav.group.publish', fallbackLabel: 'Publish & Live', itemIds: ['youtube', 'calendar', 'automation', 'live', 'camera', 'collab'] },
+];
+
+const RETIRED_IDS = new Set(['comedy', 'clips', 'effects', 'animals', 'release', 'logs']);
 
 @Injectable({ providedIn: 'root' })
 export class UiNavigationService {
@@ -40,6 +59,7 @@ export class UiNavigationService {
 
   readonly settings = signal<UiNavigationSettings>({
     enforceGuestRestrictions: true,
+    schemaVersion: 2,
     tabs: DEFAULT_UI_NAVIGATION_TABS,
   });
 
@@ -54,16 +74,12 @@ export class UiNavigationService {
 
     return tabs.filter((item) => {
       if (!item.enabled) return false;
+      if (RETIRED_IDS.has(item.id)) return false;
 
-      // Admin-only system tools
-      if (item.id === 'admin') {
-        return isAdmin;
-      }
-      if (item.id === 'logs') {
+      if (item.id === 'admin' || item.id === 'logs') {
         return isAdmin;
       }
 
-      // Anonymous guest logic: enforce visibility and sensitive feature suppression
       if (!isAuthed) {
         if (!item.visibleToAnonymous) return false;
         if (item.isSensitive && !this.auth.anonymousPolicy().allowYouTubePublish) {
@@ -72,10 +88,54 @@ export class UiNavigationService {
         return true;
       }
 
-      // Authenticated members
       return item.visibleToMembers;
     });
   });
+
+  /** Grouped top-level workspaces (5 creator groups; admin controls sit in the right utility area). */
+  readonly workspaceGroups = computed<NavWorkspaceGroup[]>(() => {
+    const visible = this.visibleNavItems().filter((t) => t.id !== 'admin' && t.id !== 'logs');
+    const byId = new Map(visible.map((t) => [t.id, t]));
+    const assigned = new Set<string>();
+
+    const groups: NavWorkspaceGroup[] = [];
+    for (const def of WORKSPACE_GROUP_DEFS) {
+      const items: UiNavigationItemConfig[] = [];
+      for (const id of def.itemIds) {
+        const item = byId.get(id);
+        if (item) {
+          items.push(item);
+          assigned.add(id);
+        }
+      }
+      if (items.length > 0) {
+        groups.push({
+          id: def.id,
+          labelKey: def.labelKey,
+          fallbackLabel: def.fallbackLabel,
+          items,
+        });
+      }
+    }
+
+    // Any extra custom tab configured server-side appears under AI Lab so nothing disappears.
+    const extras = visible.filter((t) => !assigned.has(t.id));
+    if (extras.length > 0) {
+      const lab = groups.find((g) => g.id === 'lab');
+      if (lab) {
+        lab.items = [...lab.items, ...extras];
+      } else {
+        groups.push({ id: 'lab', labelKey: 'studio.nav.group.lab', fallbackLabel: 'AI Lab', items: extras });
+      }
+    }
+
+    return groups;
+  });
+
+  /** Admin-only items shown in the topbar utility area. */
+  readonly adminNavItems = computed<UiNavigationItemConfig[]>(() =>
+    this.visibleNavItems().filter((t) => t.id === 'admin' || t.id === 'logs'),
+  );
 
   constructor() {
     this.fetchNavigationConfig().subscribe();
@@ -89,13 +149,11 @@ export class UiNavigationService {
         tap((cfg) => {
           if (cfg && cfg.tabs && cfg.tabs.length > 0) {
             const needsV2Cleanup = (cfg.schemaVersion ?? 0) < 2;
-            const retiredTopIds = new Set(['queue', 'details']);
-            // Comedy now lives inside Auto Post (/automation/comedy), whatever the saved schema.
+            const retiredV2Ids = new Set(['queue', 'details']);
             const baseTabs = cfg.tabs
-              .filter((t) => t.id !== 'comedy')
-              .filter((t) => !needsV2Cleanup || !retiredTopIds.has(t.id));
+              .filter((t) => !RETIRED_IDS.has(t.id))
+              .filter((t) => !needsV2Cleanup || !retiredV2Ids.has(t.id));
 
-            // Avoid duplicate "songs" if already present in DEFAULT_UI_NAVIGATION_TABS
             const merged: UiNavigationItemConfig[] = [];
             const seen = new Set<string>();
             for (const t of baseTabs) {
@@ -113,9 +171,9 @@ export class UiNavigationService {
             this.settings.set({ ...cfg, schemaVersion: 2, tabs: merged });
           }
         }),
-        catchError(() => {
-          return of({ enforceGuestRestrictions: true, schemaVersion: 2, tabs: DEFAULT_UI_NAVIGATION_TABS });
-        })
+        catchError(() =>
+          of({ enforceGuestRestrictions: true, schemaVersion: 2, tabs: DEFAULT_UI_NAVIGATION_TABS }),
+        ),
       );
   }
 
@@ -148,5 +206,43 @@ export class UiNavigationService {
 
     return true;
   }
-}
 
+  /** Identifies which workspace group owns the current route URL for active-state highlighting. */
+  groupIdForUrl(url: string): NavWorkspaceGroupId | null {
+    const path = url.split(/[?#]/)[0] || '/';
+    if (path === '/' || path.startsWith('/projects')) return 'projects';
+    if (
+      path.startsWith('/story-agent') ||
+      path.startsWith('/story-template') ||
+      path.startsWith('/shorts') ||
+      path.startsWith('/drop-studio') ||
+      path.startsWith('/songs') ||
+      path.startsWith('/release') ||
+      path.startsWith('/animals')
+    ) {
+      return 'create';
+    }
+    if (
+      path.startsWith('/animate') ||
+      path.startsWith('/motion-copy') ||
+      path.startsWith('/video-cartoon') ||
+      path.startsWith('/tools')
+    ) {
+      return 'lab';
+    }
+    if (path.startsWith('/studio-vault') || path.startsWith('/effects') || path.startsWith('/memes')) {
+      return 'library';
+    }
+    if (
+      path.startsWith('/youtube') ||
+      path.startsWith('/calendar') ||
+      path.startsWith('/automation') ||
+      path.startsWith('/comedy') ||
+      path.startsWith('/live') ||
+      path.startsWith('/collab')
+    ) {
+      return 'publish';
+    }
+    return null;
+  }
+}

@@ -728,3 +728,59 @@
 .watermark-editor:disabled .form-select,
 .watermark-editor:disabled .form-range,
 .watermark-editor:disabled .btn-outline { opacity: 0.6; cursor: not-allowed; }
+
+/* ── Phase 4: Sticky Save Header & 3-Tab Switcher ─────────────────────────── */
+.settings-header {
+  position: sticky;
+  top: 58px;
+  z-index: 20;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+}
+
+.ps-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.3rem;
+  margin-bottom: 1.2rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.ps-tab {
+  padding: 0.45rem 0.95rem;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.ps-tab:hover {
+  color: var(--text);
+  background: var(--ov-2);
+  box-shadow: none;
+  transform: none;
+}
+
+.ps-tab.active {
+  color: var(--brand-bright);
+  background: var(--brand-subtle);
+  border-color: color-mix(in srgb, var(--brand) 40%, transparent);
+}
+
+.ps-tab.danger.active {
+  color: var(--c-red);
+  background: var(--err-dim);
+  border-color: color-mix(in srgb, var(--err) 45%, transparent);
+}

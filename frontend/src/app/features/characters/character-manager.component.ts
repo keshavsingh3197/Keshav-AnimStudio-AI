@@ -2,6 +2,7 @@ import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 
 import { Character } from '../../core/models/api.models';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
@@ -32,7 +33,7 @@ export interface ArchetypePreset {
 /** The cast: who appears, what they look like, and what colour their subtitles are. */
 @Component({
   selector: 'app-character-manager',
-  imports: [FormsModule, DecimalPipe, FileDropDirective, LoadingStateComponent],
+  imports: [FormsModule, DecimalPipe, RouterLink, FileDropDirective, LoadingStateComponent],
   templateUrl: './character-manager.component.html',
   styleUrls: ['./character-manager.component.css'],
 })

@@ -173,40 +173,6 @@
     </div>
   </div>
 
-  <!-- ── AI TOOLS row ────────────────────────────────────────────── -->
-  <div class="inspector-section">
-    <button class="section-header" type="button" (click)="toggleAiTools()">
-      <span class="ai-tools-header">
-        <span class="section-title">AI Tools</span>
-        <span class="ai-badge">New</span>
-      </span>
-      <span class="chevron" [class.open]="aiToolsOpen()">▶</span>
-    </button>
-
-    @if (aiToolsOpen()) {
-      <div class="section-body" style="gap:6px">
-        <button class="ai-btn" type="button" (click)="triggerAiReframe()"
-                [disabled]="aiToolBusy() !== null"
-                title="AI Smart Auto-Reframe — automatically adjusts framing for 9:16 Shorts">
-          @if (aiToolBusy() === 'reframe') {
-            <span class="ai-spinner"></span> Reframing…
-          } @else {
-            🤖 Auto-Reframe (9:16)
-          }
-        </button>
-        <button class="ai-btn" type="button" (click)="triggerAiBgRemoval()"
-                [disabled]="aiToolBusy() !== null"
-                title="AI Background Removal — remove background from this clip">
-          @if (aiToolBusy() === 'bgremove') {
-            <span class="ai-spinner"></span> Removing BG…
-          } @else {
-            ✨ AI Background Removal
-          }
-        </button>
-      </div>
-    }
-  </div>
-
   <!-- ── IMAGE DURATION (image clips only) ──────────────────────── -->
   @if (state.getClipType(clip) === 'image') {
     <div class="inspector-section">

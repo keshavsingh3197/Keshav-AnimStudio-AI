@@ -29,6 +29,7 @@ import { EnginePickerComponent } from '../../shared/engine-picker.component';
 import { isRenderEngine } from '../../core/services/render-engines.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { omitKeys } from '../../shared/omit-keys';
+import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
 
 const DEFAULT_PROCEDURAL_THEMES: readonly ProceduralThemePreset[] = [
   { id: 'auto', theme: 'Auto', name: 'Smart Auto-Match', bestFor: 'Panchang, Katha, History & Tech', accentHex: '#F59E0B', description: 'Automatically selects 3D geometry, lighting and soundtrack from your title & prompt.' },
@@ -148,7 +149,7 @@ export interface LabRunCard {
 
 @Component({
   selector: 'app-animate-image',
-  imports: [FormsModule, FileDropDirective, RouterLink, EnginePickerComponent],
+  imports: [FormsModule, FileDropDirective, RouterLink, EnginePickerComponent, AiLabNavComponent],
   templateUrl: './animate-image.component.html',
   styleUrl: './animate-image.component.css',
 })

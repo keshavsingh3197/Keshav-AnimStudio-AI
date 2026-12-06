@@ -14,6 +14,7 @@ import { DayPanelComponent } from './day-panel.component';
 import { PlanItemPanelComponent } from './plan-item-panel.component';
 import { TopicEditorComponent } from './topic-editor.component';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { YtNavComponent } from '../youtube/yt-nav.component';
 
 type CalendarView = 'agenda' | 'month' | 'progress';
 type ProgressPeriod = 'month' | 'last30' | 'next30' | 'quarter';
@@ -71,7 +72,7 @@ const VIEW_KEY = 'animstudio.calendar.view';
  */
 @Component({
   selector: 'app-content-calendar',
-  imports: [DatePipe, FormsModule, RouterLink, DayPanelComponent, PlanItemPanelComponent, TopicEditorComponent, LoadingStateComponent],
+  imports: [DatePipe, FormsModule, RouterLink, DayPanelComponent, PlanItemPanelComponent, TopicEditorComponent, LoadingStateComponent, YtNavComponent],
   templateUrl: './content-calendar.component.html',
   styleUrl: './content-calendar.component.css',
 })

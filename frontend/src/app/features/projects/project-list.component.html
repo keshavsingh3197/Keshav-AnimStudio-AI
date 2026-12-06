@@ -24,9 +24,6 @@
     </div>
 
     <div class="header-actions">
-      <a routerLink="/drop-studio" class="btn-new-project" title="Drag &amp; drop clips or images directly to Make Final Video or Create Project">
-        <span>🎞️ Drop Clips → Video</span>
-      </a>
       <button type="button" class="btn-new-project" (click)="start('clips')">
         <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none">
           <line x1="12" y1="5" x2="12" y2="19"></line>
@@ -37,7 +34,7 @@
     </div>
   </header>
 
-  <!-- Quick Start Creation Cards Grid -->
+  <!-- 3 Focused Creation Starting Points -->
   <section class="creation-launchpad">
     <div class="launchpad-grid">
       <button type="button" class="launchpad-card" (click)="start('clips')">
@@ -48,9 +45,9 @@
           </svg>
         </div>
         <div class="card-content">
-          <div class="card-tag">NLE Timeline</div>
-          <h3 class="card-title">Multi-Track Video Editor</h3>
-          <p class="card-desc">Start fresh with video, audio, text overlays, and seamless transitions.</p>
+          <div class="card-tag">Editor &amp; Storyboard</div>
+          <h3 class="card-title">New Video Project</h3>
+          <p class="card-desc">Start in the multi-track timeline, storyboard scenes, or import a script or bundle.</p>
         </div>
         <div class="card-footer-cta">
           <span>Create Project</span>
@@ -58,61 +55,24 @@
         </div>
       </button>
 
-      <button type="button" class="launchpad-card" (click)="start('prompt')">
-        <div class="card-icon-wrap icon-blue">
-          <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none">
-            <path d="M12 2L14.8 8.5L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.5L12 2Z"></path>
-          </svg>
-        </div>
-        <div class="card-content">
-          <div class="card-tag">AI Generator</div>
-          <h3 class="card-title">Prompt to Video</h3>
-          <p class="card-desc">Type your concept or script idea and let AI generate full scenes.</p>
-        </div>
-        <div class="card-footer-cta">
-          <span>Launch AI</span>
-          <span class="arrow">&rarr;</span>
-        </div>
-      </button>
-
-      <button type="button" class="launchpad-card" (click)="start('import')">
+      <a routerLink="/drop-studio" class="launchpad-card">
         <div class="card-icon-wrap icon-emerald">
           <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none">
-            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-            <line x1="12" y1="19" x2="12" y2="23"></line>
-            <line x1="8" y1="23" x2="16" y2="23"></line>
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
           </svg>
         </div>
         <div class="card-content">
-          <div class="card-tag">Voice &amp; Subtitles</div>
-          <h3 class="card-title">Script &amp; Voiceover</h3>
-          <p class="card-desc">Bring your audio voiceover or script file to auto-generate timed scenes.</p>
+          <div class="card-tag">1-Click Assembly</div>
+          <h3 class="card-title">Quick Drop Clips</h3>
+          <p class="card-desc">Drop videos, images, and music to render a final MP4 or open an editable timeline.</p>
         </div>
         <div class="card-footer-cta">
-          <span>Import Audio</span>
+          <span>Drop Clips</span>
           <span class="arrow">&rarr;</span>
         </div>
-      </button>
-
-      <button type="button" class="launchpad-card" (click)="start('bundle')">
-        <div class="card-icon-wrap icon-amber">
-          <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none">
-            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-            <line x1="12" y1="22.08" x2="12" y2="12"></line>
-          </svg>
-        </div>
-        <div class="card-content">
-          <div class="card-tag">Spreadsheet</div>
-          <h3 class="card-title">Batch CSV Import</h3>
-          <p class="card-desc">Upload a CSV spreadsheet with dialogue, scenes, and media to build bulk cuts.</p>
-        </div>
-        <div class="card-footer-cta">
-          <span>Upload CSV</span>
-          <span class="arrow">&rarr;</span>
-        </div>
-      </button>
+      </a>
 
       <a routerLink="/story-agent" class="launchpad-card">
         <div class="card-icon-wrap icon-rose">
@@ -124,8 +84,8 @@
         </div>
         <div class="card-content">
           <div class="card-tag">Story Agent</div>
-          <h3 class="card-title">Title to Finished Video</h3>
-          <p class="card-desc">Give a title. It researches the Granths, writes and narrates the story, and prepares the YouTube details.</p>
+          <h3 class="card-title">AI Story to Video</h3>
+          <p class="card-desc">Give a title to write, narrate, visualize, and prepare ready-to-publish YouTube details.</p>
         </div>
         <div class="card-footer-cta">
           <span>Start a Story</span>
@@ -163,6 +123,17 @@
                    placeholder="e.g., My Viral Story Short"
                    (keyup.enter)="create()"
                    autofocus />
+          </div>
+        </div>
+
+        <!-- Starting workspace picker -->
+        <div class="drawer-field-group">
+          <label class="drawer-label">Start In</label>
+          <div class="start-mode-pills" role="group" aria-label="Starting workspace">
+            <button type="button" class="status-pill-btn" [class.active]="point === 'clips'" (click)="starting.set('clips')">Video Editor</button>
+            <button type="button" class="status-pill-btn" [class.active]="point === 'scenes'" (click)="starting.set('scenes')">Storyboard</button>
+            <button type="button" class="status-pill-btn" [class.active]="point === 'import' || point === 'prompt'" (click)="starting.set('import')">Script &amp; AI</button>
+            <button type="button" class="status-pill-btn" [class.active]="point === 'bundle'" (click)="starting.set('bundle')">Bundle (.zip)</button>
           </div>
         </div>
 
@@ -534,7 +505,7 @@
                       </button>
                       <button type="button" class="dropdown-item" (click)="exportProject(project, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        Export JSON
+                        Export Bundle (.zip)
                       </button>
                       <button type="button" class="dropdown-item" (click)="openThumbnailPicker(project, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
@@ -777,7 +748,7 @@
                             </button>
                             <button type="button" class="dropdown-item" (click)="exportProject(project, $event)">
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                              Export JSON
+                              Export Bundle (.zip)
                             </button>
                             @if (project.customThumbnail) {
                               <button type="button" class="dropdown-item" (click)="removeThumbnail(project, $event)">
@@ -874,14 +845,12 @@
             ‹ Previous
           </button>
 
-          @for (page of [1, 2, 3, 4, 5]; track page) {
-            @if (page <= totalPages) {
-              <button type="button" class="page-btn num"
-                      [class.active]="currentPage() === page"
-                      (click)="setPage(page)">
-                {{ page }}
-              </button>
-            }
+          @for (page of visiblePages; track page) {
+            <button type="button" class="page-btn num"
+                    [class.active]="currentPage() === page"
+                    (click)="setPage(page)">
+              {{ page }}
+            </button>
           }
 
           <button type="button" class="page-btn" [disabled]="currentPage() === totalPages" (click)="nextPage()">
@@ -898,136 +867,116 @@
 }
 
 @if (movingProjects().length > 0) {
-  <div class="modal-backdrop" style="position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 1000;" (click)="cancelMoveProject()" (keydown.escape)="cancelMoveProject()">
-    <div style="background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 500px; padding: 1.5rem; box-shadow: 0 20px 40px rgba(0,0,0,0.5);" (click)="$event.stopPropagation()">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-        <div style="min-width: 0;">
-          <h2 style="font-size: 1.15rem; font-weight: 600; color: var(--text); margin: 0;">Move into another project</h2>
-          <p style="font-size: 0.8rem; color: var(--text-dim); margin: 0.2rem 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-            @if (movingProjects().length === 1) { Project: <strong>{{ movingProjects()[0].name }}</strong> }
-            @else { <strong>{{ movingProjects().length }} projects</strong> selected }
-          </p>
-        </div>
-        <button type="button" (click)="cancelMoveProject()" aria-label="Close" style="background: transparent; border: none; color: var(--text-dim); font-size: 1.2rem; cursor: pointer;">✕</button>
+  <app-dialog
+    title="Move into another project"
+    [subtitle]="movingProjects().length === 1 ? 'Project: ' + movingProjects()[0].name : movingProjects().length + ' projects selected'"
+    size="md"
+    [busy]="moveBusy()"
+    (dismissed)="cancelMoveProject()">
+    @if (movingProjects().length > 1) {
+      <div class="pl-chip-list">
+        @for (m of movingProjects(); track m.id) {
+          <span class="pl-chip">{{ m.name }}</span>
+        }
       </div>
+    }
 
-      @if (movingProjects().length > 1) {
-        <div style="display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.9rem; max-height: 72px; overflow: auto;">
-          @for (m of movingProjects(); track m.id) {
-            <span style="font-size: 0.75rem; color: var(--text-dim); background: rgba(99,102,241,0.15); border-radius: 999px; padding: 0.15rem 0.6rem; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ m.name }}</span>
-          }
-        </div>
-      }
-
-      @if (moveCandidates(movingProjects()).length === 0) {
-        <p style="font-size: 0.85rem; color: var(--c-yellow);">There is no other project to move this under.</p>
-      } @else {
-        <div style="display: flex; flex-direction: column; gap: 1rem;">
-          <div>
-            <label for="moveSearchInput" style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text); margin-bottom: 0.35rem;">Parent project</label>
-            <input id="moveSearchInput" type="search" autofocus placeholder="Search projects…" autocomplete="off"
-                   [ngModel]="moveSearch()" (ngModelChange)="moveSearch.set($event)"
-                   style="width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.9rem; margin-bottom: 0.5rem;" />
-            <div role="listbox" style="max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface);">
-              @for (c of filteredMoveCandidates(movingProjects()); track c.id) {
-                <button type="button" role="option" [attr.aria-selected]="moveParentId === c.id" (click)="moveParentId = c.id" (dblclick)="moveParentId = c.id; submitMoveProject()"
-                        [style.background]="moveParentId === c.id ? 'rgba(99,102,241,0.25)' : 'transparent'"
-                        style="display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.5rem; text-align: left; padding: 0.5rem 0.75rem; border: none; color: var(--text); font-size: 0.88rem; cursor: pointer;">
-                  <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ c.name }}</span>
-                  @if (moveParentId === c.id) { <span style="color: var(--brand);">✓</span> }
-                </button>
-              } @empty {
-                <p style="margin: 0; padding: 0.75rem; font-size: 0.82rem; color: var(--text-dim);">No projects match "{{ moveSearch() }}".</p>
-              }
-            </div>
-          </div>
-
-          <div style="background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.25); border-radius: 8px; padding: 0.9rem; display: flex; flex-direction: column; gap: 0.7rem;">
-            <span style="font-size: 0.88rem; font-weight: 500; color: var(--text);">Assets</span>
-            <label style="display: flex; gap: 0.6rem; cursor: pointer; margin: 0;">
-              <input type="radio" name="moveAssetMode" value="share" [(ngModel)]="moveAssetMode" />
-              <span style="font-size: 0.82rem; color: var(--text-dim);"><strong>Share (linked)</strong> – both see the same pool, new uploads appear on both sides.</span>
-            </label>
-            <label style="display: flex; gap: 0.6rem; cursor: pointer; margin: 0;">
-              <input type="radio" name="moveAssetMode" value="copy" [(ngModel)]="moveAssetMode" />
-              <span style="font-size: 0.82rem; color: var(--text-dim);"><strong>Copy the parent's assets</strong> into this project; they stay independent afterwards.</span>
-            </label>
-            <label style="display: flex; gap: 0.6rem; cursor: pointer; margin: 0;">
-              <input type="radio" name="moveAssetMode" value="none" [(ngModel)]="moveAssetMode" />
-              <span style="font-size: 0.82rem; color: var(--text-dim);"><strong>Keep apart</strong> – only this project's own files.</span>
-            </label>
-            <p style="margin: 0; font-size: 0.75rem; color: var(--text-dim); line-height: 1.4;">Files this project already uses from a family it leaves are copied in automatically so scenes and cast keep working.</p>
-          </div>
-        </div>
-      }
-
-      <div style="display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 1rem;">
+    @if (moveCandidates(movingProjects()).length === 0) {
+      <p style="margin:0;color:var(--warn)">There is no other project to move this under.</p>
+    } @else {
+      <div class="pl-dlg-stack">
         <div>
-          @if (hasMovingChild()) {
-            <button type="button" (click)="submitMoveProject(true)" [disabled]="moveBusy()" style="padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--c-yellow); cursor: pointer;">Make top-level</button>
-          }
+          <label for="moveSearchInput">Parent project</label>
+          <input id="moveSearchInput" type="search" data-autofocus placeholder="Search projects…" autocomplete="off"
+                 [ngModel]="moveSearch()" (ngModelChange)="moveSearch.set($event)" style="margin-bottom:.5rem" />
+          <div role="listbox" class="pl-listbox">
+            @for (c of filteredMoveCandidates(movingProjects()); track c.id) {
+              <button type="button" role="option" class="pl-list-opt" [class.selected]="moveParentId === c.id"
+                      [attr.aria-selected]="moveParentId === c.id"
+                      (click)="moveParentId = c.id" (dblclick)="moveParentId = c.id; submitMoveProject()">
+                <span class="pl-list-opt-name">{{ c.name }}</span>
+                @if (moveParentId === c.id) { <span style="color:var(--brand)">✓</span> }
+              </button>
+            } @empty {
+              <p class="pl-list-empty">No projects match "{{ moveSearch() }}".</p>
+            }
+          </div>
         </div>
-        <div style="display: flex; gap: 0.75rem;">
-          <button type="button" (click)="cancelMoveProject()" [disabled]="moveBusy()" style="padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); cursor: pointer;">Cancel</button>
-          <button type="button" (click)="submitMoveProject()" [disabled]="!moveParentId || moveBusy() || moveCandidates(movingProjects()).length === 0" style="padding: 0.5rem 1.25rem; border-radius: 6px; border: none; background: #6366f1; color: var(--text); font-weight: 500; cursor: pointer;">{{ moveBusy() ? 'Moving…' : 'Move' }}</button>
+
+        <div class="pl-radio-box">
+          <strong>Assets</strong>
+          <label class="pl-radio-row">
+            <input type="radio" name="moveAssetMode" value="share" [(ngModel)]="moveAssetMode" />
+            <span><strong>Share (linked)</strong> – both see the same pool, new uploads appear on both sides.</span>
+          </label>
+          <label class="pl-radio-row">
+            <input type="radio" name="moveAssetMode" value="copy" [(ngModel)]="moveAssetMode" />
+            <span><strong>Copy the parent's assets</strong> into this project; they stay independent afterwards.</span>
+          </label>
+          <label class="pl-radio-row">
+            <input type="radio" name="moveAssetMode" value="none" [(ngModel)]="moveAssetMode" />
+            <span><strong>Keep apart</strong> – only this project's own files.</span>
+          </label>
+          <small class="muted">Files this project already uses from a family it leaves are copied in automatically so scenes and cast keep working.</small>
         </div>
+      </div>
+    }
+
+    <div dialogActions class="pl-dlg-foot">
+      <div>
+        @if (hasMovingChild()) {
+          <button type="button" class="ui-btn ui-btn-sm" (click)="submitMoveProject(true)" [disabled]="moveBusy()">Make top-level</button>
+        }
+      </div>
+      <div class="pl-dlg-foot-right">
+        <button type="button" class="ui-btn ui-btn-sm" (click)="cancelMoveProject()" [disabled]="moveBusy()">Cancel</button>
+        <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="submitMoveProject()" [disabled]="!moveParentId || moveBusy() || moveCandidates(movingProjects()).length === 0">
+          {{ moveBusy() ? 'Moving…' : 'Move' }}
+        </button>
       </div>
     </div>
-  </div>
+  </app-dialog>
 }
 
 @if (creatingSubProjectFor(); as parent) {
-  <div class="modal-backdrop" style="position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 1000;" (click)="cancelCreateSubProject()">
-    <div class="subproject-modal-card" style="background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 500px; padding: 1.5rem; box-shadow: 0 20px 40px rgba(0,0,0,0.5);" (click)="$event.stopPropagation()">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-        <div>
-          <h2 style="font-size: 1.15rem; font-weight: 600; color: var(--text); margin: 0;">Create Sub-project</h2>
-          <p style="font-size: 0.8rem; color: var(--text-dim); margin: 0.2rem 0 0;">In production: <strong>{{ parent.name }}</strong></p>
-        </div>
-        <button type="button" (click)="cancelCreateSubProject()" style="background: transparent; border: none; color: var(--text-dim); font-size: 1.2rem; cursor: pointer;">✕</button>
+  <app-dialog
+    title="Create Sub-project"
+    [subtitle]="'In production: ' + parent.name"
+    size="md"
+    (dismissed)="cancelCreateSubProject()">
+    <div class="pl-dlg-stack">
+      <div>
+        <label for="subProjTitle">Sub-project Title <span style="color:var(--c-red)">*</span></label>
+        <input id="subProjTitle" type="text" data-autofocus [(ngModel)]="subProjectName" placeholder="e.g. Episode 2, Version B..." />
       </div>
 
-      <div style="display: flex; flex-direction: column; gap: 1rem;">
-        <div>
-          <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text); margin-bottom: 0.35rem;">Sub-project Title <span style="color: var(--c-red);">*</span></label>
-          <input type="text" [(ngModel)]="subProjectName" placeholder="e.g. Episode 2, Version B..." style="width: 100%; padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.9rem;" />
-        </div>
+      <div>
+        <label for="subProjDesc">Description (Optional)</label>
+        <textarea id="subProjDesc" [(ngModel)]="subProjectDescription" placeholder="Notes for this sub-project..." rows="2"></textarea>
+      </div>
 
-        <div>
-          <label style="display: block; font-size: 0.85rem; font-weight: 500; color: var(--text); margin-bottom: 0.35rem;">Description (Optional)</label>
-          <textarea [(ngModel)]="subProjectDescription" placeholder="Notes for this sub-project..." rows="2" style="width: 100%; padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.85rem;"></textarea>
-        </div>
-
-        <div style="background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.25); border-radius: 8px; padding: 0.9rem; display: flex; flex-direction: column; gap: 0.7rem;">
-          <span style="font-size: 0.88rem; font-weight: 500; color: var(--text);">Assets from "{{ parent.name }}"</span>
-          <label style="display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; margin: 0;">
-            <input type="radio" name="subAssetMode" value="share" [(ngModel)]="subProjectAssetMode" style="margin-top: 0.2rem;" />
-            <div>
-              <span style="font-size: 0.85rem; color: var(--text);">Share (linked)</span>
-              <p style="margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--text-dim); line-height: 1.4;">Both see the same pool. Files added to either show up in the other.</p>
-            </div>
-          </label>
-          <label style="display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; margin: 0;">
-            <input type="radio" name="subAssetMode" value="copy" [(ngModel)]="subProjectAssetMode" style="margin-top: 0.2rem;" />
-            <div>
-              <span style="font-size: 0.85rem; color: var(--text);">Copy the parent's assets</span>
-              <p style="margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--text-dim); line-height: 1.4;">Independent copies now; later changes don't affect each other.</p>
-            </div>
-          </label>
-          <label style="display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; margin: 0;">
-            <input type="radio" name="subAssetMode" value="none" [(ngModel)]="subProjectAssetMode" style="margin-top: 0.2rem;" />
-            <div>
-              <span style="font-size: 0.85rem; color: var(--text);">Start empty</span>
-              <p style="margin: 0.2rem 0 0; font-size: 0.75rem; color: var(--text-dim); line-height: 1.4;">Only this sub-project's own uploads.</p>
-            </div>
-          </label>
-        </div>
-
-        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.5rem;">
-          <button type="button" class="btn-cancel" (click)="cancelCreateSubProject()" style="padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); cursor: pointer;">Cancel</button>
-          <button type="button" class="btn-submit" (click)="submitCreateSubProject()" [disabled]="!subProjectName.trim()" style="padding: 0.5rem 1.25rem; border-radius: 6px; border: none; background: #6366f1; color: var(--text); font-weight: 500; cursor: pointer;">Create Sub-project</button>
-        </div>
+      <div class="pl-radio-box">
+        <strong>Assets from "{{ parent.name }}"</strong>
+        <label class="pl-radio-row">
+          <input type="radio" name="subAssetMode" value="share" [(ngModel)]="subProjectAssetMode" />
+          <span><strong>Share (linked)</strong> – both see the same pool; files added to either show up in the other.</span>
+        </label>
+        <label class="pl-radio-row">
+          <input type="radio" name="subAssetMode" value="copy" [(ngModel)]="subProjectAssetMode" />
+          <span><strong>Copy the parent's assets</strong> – independent copies now; later changes stay separate.</span>
+        </label>
+        <label class="pl-radio-row">
+          <input type="radio" name="subAssetMode" value="none" [(ngModel)]="subProjectAssetMode" />
+          <span><strong>Start empty</strong> – only this sub-project's own uploads.</span>
+        </label>
       </div>
     </div>
-  </div>
+
+    <div dialogActions class="pl-dlg-foot-right">
+      <button type="button" class="ui-btn ui-btn-sm" (click)="cancelCreateSubProject()">Cancel</button>
+      <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="submitCreateSubProject()" [disabled]="!subProjectName.trim()">
+        Create Sub-project
+      </button>
+    </div>
+  </app-dialog>
 }

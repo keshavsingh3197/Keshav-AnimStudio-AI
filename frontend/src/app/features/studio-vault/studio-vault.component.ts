@@ -1,7 +1,7 @@
 import { Component, HostListener, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
@@ -82,7 +82,6 @@ export const EFFECT_EXTERNAL_TEMPLATES: readonly EffectExternalTemplate[] = [
   imports: [
     CommonModule,
     FormsModule,
-    RouterLink,
     FileDropDirective,
     LoadingStateComponent,
     EffectsLibraryComponent,
@@ -94,6 +93,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   private readonly vault = inject(StudioVaultService);
   private readonly effectsApi = inject(EffectsService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly api = inject(ApiService);
 
   // --- Channel casts: each channel's fixed characters, reused in every video it makes ---
@@ -179,8 +179,9 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const qTab = this.route.snapshot.queryParamMap.get('tab');
-    if (qTab === 'backgrounds' || qTab === 'effects' || qTab === 'characters') {
+    if (qTab === 'backgrounds' || qTab === 'effects' || qTab === 'characters' || qTab === 'casts') {
       this.tab.set(qTab);
+      if (qTab === 'casts') this.loadCastChannels();
     }
     this.loadOverview(true);
   }
@@ -194,6 +195,12 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
     this.noticeMsg.set(null);
     this.error.set(null);
     if (t === 'casts' && this.castChannels().length === 0) this.loadCastChannels();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tab: t },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   loadCastChannels(): void {

@@ -39,6 +39,7 @@ import { EnginePickerComponent } from '../../shared/engine-picker.component';
       }
     </p>
   `,
+  styleUrls: ['./admin-ui.css'],
   styles: [`
     :host { display: grid; gap: .75rem; }
     .ve-status { min-height: 1.4em; margin: 0; color: var(--text-dim); }

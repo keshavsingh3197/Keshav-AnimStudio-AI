@@ -15,6 +15,8 @@ export class StudioHeaderComponent {
 
   /** The cut switcher in the breadcrumb. */
   readonly cutMenuOpen = signal(false);
+  /** Compact dropdown grouping secondary studio utilities (Import, Scenes, Chunk, Photo Story, Auto Shorts, Display, Shortcuts). */
+  readonly toolsMenuOpen = signal(false);
 
   /** Newest first by order number, so #14 sits on top and the list reads like the project grew. */
   readonly editsByNumber = computed(() =>

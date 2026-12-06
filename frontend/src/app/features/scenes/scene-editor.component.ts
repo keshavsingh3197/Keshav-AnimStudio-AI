@@ -102,8 +102,6 @@ export class SceneEditorComponent implements OnDestroy {
     sliceEndSeconds: 0,
   };
 
-  readonly inspectorTab = signal<'all' | 'stage' | 'motion' | 'dialogue' | 'audio'>('all');
-
   readonly prevScene = computed(() => {
     const all = this.store.scenes();
     const curId = this.sceneId();

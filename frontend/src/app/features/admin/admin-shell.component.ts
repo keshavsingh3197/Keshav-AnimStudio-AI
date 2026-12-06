@@ -7,7 +7,7 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SignupService } from '../../core/services/signup.service';
 import { StatusService } from '../../core/services/status.service';
-import { SETTINGS_GROUPS, SETTINGS_PAGES, searchSettings } from './settings-registry';
+import { ADMIN_WORKSPACES, SETTINGS_PAGES, searchSettings } from './settings-registry';
 
 /**
  * The frame around the console: a sidebar of every settings page, grouped and searchable,
@@ -40,16 +40,15 @@ export class AdminShellComponent {
 
   readonly query = signal('');
   readonly results = computed(() => searchSettings(this.query()));
-  readonly groups = SETTINGS_GROUPS.map((name) => ({
-    name,
-    pages: SETTINGS_PAGES.filter((p) => p.group === name),
-  }));
+  readonly workspaces = ADMIN_WORKSPACES;
 
   /** On a narrow screen the page list folds into one row showing where you are. */
   readonly navOpen = signal(false);
   private readonly url = signal(this.router.url);
   readonly current = computed(() =>
     SETTINGS_PAGES.find((p) => this.url().split(/[?#]/)[0].startsWith(`/admin/${p.route}`)) ?? SETTINGS_PAGES[0]);
+  readonly activeWorkspace = computed(() =>
+    ADMIN_WORKSPACES.find((w) => w.group === this.current().group) ?? ADMIN_WORKSPACES[0]);
 
   @ViewChild('search') searchRef?: ElementRef<HTMLInputElement>;
 

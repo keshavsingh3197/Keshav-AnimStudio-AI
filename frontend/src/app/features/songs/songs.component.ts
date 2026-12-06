@@ -1,11 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { Song, SongSeed, SongsService } from '../../core/services/songs.service';
+import { MusicHubNavComponent } from '../../shared/ui/music-hub-nav.component';
 import { saveBlob } from '../story-agent/story-agent.utils';
 
 const STYLES: ReadonlyArray<{ value: string; label: string }> = [
@@ -64,14 +65,29 @@ export function parsePastedSong(reply: string): PastedSong {
 
 @Component({
   selector: 'app-songs',
-  imports: [FormsModule, RouterLink, DatePipe],
+  imports: [FormsModule, RouterLink, DatePipe, MusicHubNavComponent],
   templateUrl: './songs.component.html',
   styleUrl: './songs.component.css',
 })
 export class SongsComponent implements OnInit, OnDestroy {
   private readonly api = inject(SongsService);
+  private readonly router = inject(Router);
 
   readonly styles = STYLES;
+
+  sendToReleaseKit(song: Song): void {
+    void this.router.navigate(['/release'], {
+      state: {
+        songSeed: {
+          title: song.title,
+          lyrics: song.lyrics ?? '',
+          language: song.language || 'hi',
+          instrumental: song.instrumental,
+          genre: this.styleLabel(song.style),
+        },
+      },
+    });
+  }
 
   // 1. What the song is about
   readonly theme = signal('');

@@ -1,8 +1,9 @@
 <section class="sg">
+  <app-music-hub-nav />
+
   <header>
-    <h1>Songs</h1>
-    <p>Write lyrics (or let AI draft them from a story), then Google Lyria composes the song. Download it for a video,
-      the <a routerLink="/release">Music Release kit</a>, or YouTube.</p>
+    <h1>Music Studio — Compose AI Songs</h1>
+    <p>Write lyrics (or let AI draft them from a story), then compose with Google Lyria and send straight into the Release Kit.</p>
   </header>
 
   @if (!loading() && !composerConfigured()) {
@@ -152,6 +153,7 @@
                   @if (song.lyrics) { <pre class="sg-lyrics-view">{{ song.lyrics }}</pre> }
                   <div class="sg-actions">
                     <button type="button" class="secondary" (click)="download(song)">⬇ Download</button>
+                    <button type="button" class="secondary" (click)="sendToReleaseKit(song)">💿 Send to Release Kit &rarr;</button>
                     <button type="button" class="secondary" (click)="reuse(song)">↺ Edit &amp; compose again</button>
                     <button type="button" class="secondary danger" (click)="remove(song)">Delete</button>
                   </div>

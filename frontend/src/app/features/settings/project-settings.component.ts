@@ -13,11 +13,12 @@ import { MediaToolsService } from '../../core/services/media-tools.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+import { WatermarkPreviewComponent } from '../../shared/watermark-preview.component';
 
 /** Project-wide settings: canvas, frame rate, intended use and the music bed. */
 @Component({
   selector: 'app-project-settings',
-  imports: [FormsModule, DecimalPipe, RouterLink, FileDropDirective],
+  imports: [FormsModule, DecimalPipe, RouterLink, FileDropDirective, WatermarkPreviewComponent],
   templateUrl: './project-settings.component.html',
   styleUrls: ['./project-settings.component.css'],
 })
@@ -37,6 +38,7 @@ export class ProjectSettingsComponent implements OnDestroy {
     { kind: 'Logo', label: 'Logo image' },
   ];
   readonly confirmingDelete = signal(false);
+  readonly settingsTab = signal<'general' | 'branding' | 'danger'>('general');
   readonly globalWatermark = signal<WatermarkBody | null>(null);
   readonly globalOutro = signal<OutroBody | null>(null);
   readonly outroKinds: readonly { kind: OutroKind; label: string }[] = [
@@ -96,6 +98,21 @@ export class ProjectSettingsComponent implements OnDestroy {
   selectedChannel(): BrandChannel | undefined {
     const list = this.channels();
     return list.find((c) => c.id === this.form.brandChannelId) ?? list.find((c) => c.isDefault);
+  }
+
+  /** Live watermark preview spec passed to the shared <app-watermark-preview>. */
+  previewWatermarkBody(): WatermarkBody {
+    return {
+      kind: this.form.defaultWatermarkKind,
+      text: this.form.defaultWatermarkText || '@MyStudio',
+      logoAssetId: this.form.defaultWatermarkLogoId || null,
+      position: this.form.defaultWatermarkPosition,
+      opacity: this.form.defaultWatermarkOpacity,
+      heightFraction: this.form.defaultWatermarkHeight / 100,
+      marginFraction: this.form.defaultWatermarkMargin / 100,
+      colorHex: this.form.defaultWatermarkColor,
+      backplateOpacity: this.form.defaultWatermarkBackplate,
+    };
   }
 
   /** Points globalWatermark / globalOutro at the form's channel. */
