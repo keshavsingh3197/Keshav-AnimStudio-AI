@@ -18,10 +18,15 @@ public sealed class EcosystemSignalsClient(
     IHttpClientFactory httpFactory,
     IOptionsMonitor<EcosystemServiceOptions> serviceOptions,
     IEcosystemConfigProvider ecosystemProvider,
-    ILogger<EcosystemSignalsClient> logger) : IEcosystemSignalsClient
+    ILogger<EcosystemSignalsClient> logger,
+    TimeProvider clock) : IEcosystemSignalsClient
 {
     private sealed record WikiCacheEntry(IReadOnlyList<EcosystemHistoricalSignal> Items, DateTimeOffset ExpiresAtUtc);
-    private sealed record SnapshotCacheEntry(EcosystemSignalsSnapshot Snapshot, DateTimeOffset FreshUntilUtc, DateTimeOffset StaleUntilUtc);
+    private sealed record SnapshotCacheEntry(
+        EcosystemSignalsSnapshot Snapshot,
+        DateTimeOffset FreshUntilUtc,
+        DateTimeOffset StaleUntilUtc,
+        int ConsecutivePartials);
 
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web)
     {
@@ -32,8 +37,13 @@ public sealed class EcosystemSignalsClient(
     private readonly ConcurrentDictionary<string, SnapshotCacheEntry> _snapshotCache = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Task<EcosystemSignalsSnapshot>> _inFlight = new(StringComparer.Ordinal);
     private static readonly TimeSpan WikiCacheDuration = TimeSpan.FromHours(12);
-    private static readonly TimeSpan FreshSnapshotCacheDuration = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan PartialSnapshotCacheDuration = TimeSpan.FromMinutes(2);
+    /// <summary>A complete snapshot for today: competitions and funnels can change during the day.</summary>
+    internal static readonly TimeSpan FreshSnapshotCacheDuration = TimeSpan.FromMinutes(15);
+    /// <summary>A complete snapshot for a past or future date: that date's Panchang, festivals and history don't change.</summary>
+    internal static readonly TimeSpan DatedSnapshotCacheDuration = TimeSpan.FromHours(12);
+    /// <summary>A partial snapshot (Panchang feed down) is retried after 2, 4, 8, 16, then every 30 minutes.</summary>
+    internal static readonly TimeSpan PartialSnapshotCacheDuration = TimeSpan.FromMinutes(2);
+    internal static readonly TimeSpan MaxPartialSnapshotCacheDuration = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan StaleFallbackDuration = TimeSpan.FromHours(6);
     private static readonly TimeSpan UpstreamTimeout = TimeSpan.FromSeconds(8.0);
     private static readonly TimeSpan HistoryUpstreamTimeout = TimeSpan.FromSeconds(6.0);
@@ -55,7 +65,7 @@ public sealed class EcosystemSignalsClient(
         CancellationToken ct = default)
     {
         var effectiveDate = AutomationFactVerifier.ExtractIsoDateKey(dateKey)
-            ?? (string.IsNullOrWhiteSpace(dateKey) ? IstTodayDateKey() : dateKey.Trim());
+            ?? (string.IsNullOrWhiteSpace(dateKey) ? IstTodayDateKey(clock.GetUtcNow()) : dateKey.Trim());
         var apiQueryLoc = string.IsNullOrWhiteSpace(location)
             || location.Contains("india", StringComparison.OrdinalIgnoreCase) && !location.Contains(',', StringComparison.Ordinal)
             || location.Contains("pan-india", StringComparison.OrdinalIgnoreCase)
@@ -75,7 +85,7 @@ public sealed class EcosystemSignalsClient(
         var pratiyogitaBase = ResolveSafeBaseUrl(pratiyogitaOverrideUrl, opts.PratiyogitaApiBaseUrl, ecosystem, "pratiyogita", "https://pratiyogita-api.keshavsingh.in");
 
         var cacheKey = $"{effectiveDate}|{apiQueryLoc}|{panchangBase}|{socialBase}|{pratiyogitaBase}";
-        var nowUtc = DateTimeOffset.UtcNow;
+        var nowUtc = clock.GetUtcNow();
         SnapshotCacheEntry? cachedEntry = null;
         if (_snapshotCache.TryGetValue(cacheKey, out cachedEntry) && cachedEntry.FreshUntilUtc > nowUtc)
         {
@@ -314,7 +324,7 @@ public sealed class EcosystemSignalsClient(
                 f.CallToActionText))
             .ToList();
 
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.GetUtcNow();
         var hasValidStale = staleEntry is not null && staleEntry.StaleUntilUtc > now;
         var mergedPanchang = panchang ?? (hasValidStale ? staleEntry!.Snapshot.Panchang : null);
         var upstreamFestivals = festivals.Count > 0 || !hasValidStale ? festivals : staleEntry!.Snapshot.UpcomingFestivals;
@@ -339,9 +349,39 @@ public sealed class EcosystemSignalsClient(
         var verification = AutomationFactVerifier.VerifySignals(effectiveDate, snapshot);
         var verified = snapshot with { Verification = verification };
 
-        var freshTtl = panchang is not null ? FreshSnapshotCacheDuration : PartialSnapshotCacheDuration;
-        _snapshotCache[cacheKey] = new SnapshotCacheEntry(verified, now + freshTtl, now + StaleFallbackDuration);
+        var complete = panchang is not null;
+        var consecutivePartials = complete ? 0 : (staleEntry?.ConsecutivePartials ?? 0) + 1;
+        var freshTtl = ResolveFreshTtl(effectiveDate, IstTodayDateKey(now), complete, consecutivePartials);
+        if (!complete)
+        {
+            logger.LogInformation(
+                "Ecosystem signals for {DateKey} are partial (attempt {Attempt}); next live fetch in {Minutes:0} min",
+                effectiveDate, consecutivePartials, freshTtl.TotalMinutes);
+        }
+        var staleTtl = freshTtl > StaleFallbackDuration ? freshTtl : StaleFallbackDuration;
+        _snapshotCache[cacheKey] = new SnapshotCacheEntry(verified, now + freshTtl, now + staleTtl, consecutivePartials);
         return verified;
+    }
+
+    /// <summary>
+    /// How long a snapshot is served from cache before the next live fetch: 15 minutes for a complete snapshot of
+    /// today (± one day), 12 hours for a complete snapshot of any other date, and an exponential back-off (2 → 30 minutes) while
+    /// the Panchang feed keeps failing, so a down upstream isn't hit on every worker tick.
+    /// </summary>
+    internal static TimeSpan ResolveFreshTtl(string effectiveDate, string todayDateKey, bool complete, int consecutivePartials)
+    {
+        if (complete)
+        {
+            // Within a day of IST today counts as "today": the workspace time zone may be a day off IST.
+            var nearToday = !DateOnly.TryParseExact(effectiveDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                || !DateOnly.TryParseExact(todayDateKey, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var today)
+                || Math.Abs(date.DayNumber - today.DayNumber) <= 1;
+            return nearToday ? FreshSnapshotCacheDuration : DatedSnapshotCacheDuration;
+        }
+
+        var exponent = Math.Clamp(consecutivePartials - 1, 0, 10);
+        var ticks = PartialSnapshotCacheDuration.Ticks * (1L << exponent);
+        return ticks >= MaxPartialSnapshotCacheDuration.Ticks ? MaxPartialSnapshotCacheDuration : TimeSpan.FromTicks(ticks);
     }
 
     private async Task<List<EcosystemHistoricalSignal>> ResolveVerifiedExactHistoryAsync(
@@ -373,7 +413,7 @@ public sealed class EcosystemSignalsClient(
         CancellationToken ct)
     {
         var key = $"{month}-{day}";
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.GetUtcNow();
         if (_wikiHistoryCache.TryGetValue(key, out var cached) && cached.ExpiresAtUtc > now)
             return cached.Items;
 
@@ -458,16 +498,16 @@ public sealed class EcosystemSignalsClient(
         }
     }
 
-    private static string IstTodayDateKey()
+    private static string IstTodayDateKey(DateTimeOffset nowUtc)
     {
         try
         {
             var tz = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
-            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return TimeZoneInfo.ConvertTimeFromUtc(nowUtc.UtcDateTime, tz).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
-        catch
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
         {
-            return DateTime.UtcNow.AddHours(5.5).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return nowUtc.UtcDateTime.AddHours(5.5).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
     }
 

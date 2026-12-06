@@ -60,10 +60,25 @@ public sealed partial class EcosystemAutomationService
                 }
                 else if (post.Status == AutomationPostStatus.Approved && (!post.ScheduledAtUtc.HasValue || post.ScheduledAtUtc.Value <= UtcNow))
                 {
-                    if (!post.ScheduledAtUtc.HasValue && await IsFullAutopilotPostAsync(post, settings, ct).ConfigureAwait(false))
-                        await PublishAutopilotPostAsync(post, settings, ct).ConfigureAwait(false);
-                    else
-                        await ExecutePublishAsync(post.UserId, post, publishNow: true, scheduledAtUtc: null, ct).ConfigureAwait(false);
+                    // A due post that keeps failing is retried after 3, 6, 12 ... 60 minutes, not every tick
+                    // (each attempt re-verifies facts against the live feeds).
+                    var publishKey = $"publish|{post.Id}";
+                    if (!PublishRetryBackoff.IsDue(publishKey, clock.GetUtcNow()))
+                        continue;
+                    try
+                    {
+                        if (!post.ScheduledAtUtc.HasValue && await IsFullAutopilotPostAsync(post, settings, ct).ConfigureAwait(false))
+                            await PublishAutopilotPostAsync(post, settings, ct).ConfigureAwait(false);
+                        else
+                            await ExecutePublishAsync(post.UserId, post, publishNow: true, scheduledAtUtc: null, ct).ConfigureAwait(false);
+                        PublishRetryBackoff.RecordSuccess(publishKey);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        var wait = PublishRetryBackoff.RecordFailure(publishKey, clock.GetUtcNow());
+                        logger.LogInformation("Publishing post {PostId} failed; next attempt in {Minutes:0} min", post.Id, wait.TotalMinutes);
+                        throw;
+                    }
                     changed++;
                 }
                 else if (post.Status == AutomationPostStatus.Publishing)
@@ -80,7 +95,9 @@ public sealed partial class EcosystemAutomationService
             }
         }
 
-        // 2. Daily + 14-day Advance Buffer auto-prepare sweep when enabled
+        // 2. Daily + 14-day Advance Buffer auto-prepare sweep when enabled. Preparing a date fetches the live
+        // Panchang / Pratiyogita / SocialPulse feeds, so each step runs only when that date still has work to do,
+        // and dates that keep coming up short are retried on a back-off instead of every tick.
         if (settings.AutoPrepareDaily)
         {
             var enabledRules = await repository.ListAllEnabledRulesAsync(300, ct).ConfigureAwait(false);
@@ -90,22 +107,33 @@ public sealed partial class EcosystemAutomationService
             var bufferDays = settings.AutoFillBufferInBackground
                 ? Math.Clamp(settings.AdvanceBufferDays <= 0 ? 14 : settings.AdvanceBufferDays, 7, 14)
                 : Math.Max(1, maxRuleLeadDays + 1);
+            var dateKey = ResolveDateKey(null, settings.DefaultTimeZone);
+            var anchorDate = DateOnly.Parse(dateKey);
+            PruneDailyPrepareMarkers(dateKey);
             foreach (var group in enabledRules.GroupBy(r => r.UserId, StringComparer.Ordinal))
             {
-                var dateKey = ResolveDateKey(null, settings.DefaultTimeZone);
-                var today = (int)DateOnly.Parse(dateKey).DayOfWeek;
-                if (!group
-                    .Where(r => r.DaysOfWeek.Count == 0 || r.DaysOfWeek.Contains(today))
-                    .All(r => string.Equals(r.LastPreparedDateKey, dateKey, StringComparison.Ordinal)))
+                var userRules = group.ToList();
+                var todaysRules = RulesForDate(userRules, anchorDate);
+                var dailyMarker = DailyPrepareMarker(group.Key, dateKey, todaysRules);
+                var dailyBackoffKey = $"daily|{dailyMarker}";
+                if (todaysRules.Count > 0
+                    && !RulesPreparedFor(todaysRules, dateKey)
+                    && !DailyPrepareDone.ContainsKey(dailyMarker)
+                    && PrepareRetryBackoff.IsDue(dailyBackoffKey, clock.GetUtcNow()))
                 {
                     try
                     {
                         await PrepareForDateAsync(group.Key, dateKey, ruleId: null, forceRegenerate: false, ct).ConfigureAwait(false);
+                        // The buffer fill below moves LastPreparedDateKey to a future date, so remember today here.
+                        DailyPrepareDone[dailyMarker] = 0;
+                        PrepareRetryBackoff.RecordSuccess(dailyBackoffKey);
                         changed++;
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
                     {
-                        logger.LogWarning(ex, "Auto-prepare daily sweep failed for user {UserId}", group.Key);
+                        var wait = PrepareRetryBackoff.RecordFailure(dailyBackoffKey, clock.GetUtcNow());
+                        logger.LogWarning(ex, "Auto-prepare daily sweep failed for user {UserId}; next attempt in {Minutes:0} min",
+                            group.Key, wait.TotalMinutes);
                     }
                 }
 
@@ -115,26 +143,40 @@ public sealed partial class EcosystemAutomationService
                 {
                     try
                     {
-                        var horizonEnd = DateOnly.Parse(dateKey).AddDays(bufferDays - 1).ToString("yyyy-MM-dd");
+                        var horizonEnd = anchorDate.AddDays(bufferDays - 1).ToString("yyyy-MM-dd");
                         var existing = (await repository.ListPostsAsync(group.Key, dateKey, horizonEnd, null, 500, ct).ConfigureAwait(false))
                             .Where(p => p.Status != AutomationPostStatus.Skipped)
-                            .Select(p => $"{p.DateKey}|{p.RuleId}")
+                            .Select(p => SlotOf(p.DateKey, p.RuleId))
                             .ToHashSet(StringComparer.Ordinal);
-                        var filledDates = 0;
-                        var anchorDate = DateOnly.Parse(dateKey);
-                        for (var offset = 1; offset < bufferDays && filledDates < 2; offset++)
+                        var dueDates = SelectBufferDatesToPrepare(
+                            userRules,
+                            anchorDate,
+                            bufferDays,
+                            existing,
+                            fKey => PrepareRetryBackoff.IsDue(BufferBackoffKey(group.Key, fKey, userRules), clock.GetUtcNow()),
+                            maxDates: 2);
+                        foreach (var fKey in dueDates)
                         {
-                            var futureDate = anchorDate.AddDays(offset);
-                            var fKey = futureDate.ToString("yyyy-MM-dd");
-                            var fDow = (int)futureDate.DayOfWeek;
-                            var anyMissing = group
-                                .Where(r => r.DaysOfWeek.Count == 0 || r.DaysOfWeek.Contains(fDow))
-                                .Any(r => !existing.Contains($"{fKey}|{r.Id}"));
-                            if (!anyMissing) continue;
-
-                            await PrepareForDateAsync(group.Key, fKey, ruleId: null, forceRegenerate: false, ct).ConfigureAwait(false);
-                            filledDates++;
-                            changed++;
+                            var backoffKey = BufferBackoffKey(group.Key, fKey, userRules);
+                            try
+                            {
+                                var result = await PrepareForDateAsync(group.Key, fKey, ruleId: null, forceRegenerate: false, ct).ConfigureAwait(false);
+                                changed++;
+                                foreach (var post in result.Posts.Where(p => p.Status != AutomationPostStatus.Skipped))
+                                    existing.Add(SlotOf(post.DateKey, post.RuleId));
+                                // Some rules yield no card on most days (festivals, rules with no verified data that day);
+                                // a date still short after preparing is left alone for a while instead of re-fetched every tick.
+                                if (HasMissingSlots(RulesForDate(userRules, DateOnly.Parse(fKey)), fKey, existing))
+                                    PrepareRetryBackoff.RecordFailure(backoffKey, clock.GetUtcNow());
+                                else
+                                    PrepareRetryBackoff.RecordSuccess(backoffKey);
+                            }
+                            catch (Exception ex) when (ex is not OperationCanceledException)
+                            {
+                                var wait = PrepareRetryBackoff.RecordFailure(backoffKey, clock.GetUtcNow());
+                                logger.LogDebug(ex, "Background advance buffer fill for {DateKey} failed for user {UserId}; next attempt in {Minutes:0} min",
+                                    fKey, group.Key, wait.TotalMinutes);
+                            }
                         }
                     }
                     catch (Exception ex) when (ex is not OperationCanceledException)
@@ -157,6 +199,75 @@ public sealed partial class EcosystemAutomationService
 
         PruneOldStagingFiles();
         return changed;
+    }
+
+    /// <summary>Background buffer days that came up short, and today's sweep when it throws: 30 min, doubling to 12 h.</summary>
+    internal static readonly AutomationRetryBackoff PrepareRetryBackoff = new(TimeSpan.FromMinutes(30), TimeSpan.FromHours(12));
+
+    /// <summary>Due posts whose publish attempt failed: 3 min (the next tick), doubling to 1 h.</summary>
+    internal static readonly AutomationRetryBackoff PublishRetryBackoff = new(TimeSpan.FromMinutes(3), TimeSpan.FromHours(1));
+
+    /// <summary>(user, today, rule set) combinations the daily sweep has already prepared in this process.</summary>
+    private static readonly ConcurrentDictionary<string, byte> DailyPrepareDone = new(StringComparer.Ordinal);
+
+    private static void PruneDailyPrepareMarkers(string todayKey)
+    {
+        foreach (var key in DailyPrepareDone.Keys)
+        {
+            if (!key.Contains($"|{todayKey}|", StringComparison.Ordinal))
+                DailyPrepareDone.TryRemove(key, out _);
+        }
+    }
+
+    internal static string SlotOf(string? dateKey, string? ruleId) => $"{dateKey}|{ruleId}";
+
+    /// <summary>The rules that run on <paramref name="date"/> (no weekdays set = every day).</summary>
+    internal static List<AutomationRule> RulesForDate(IEnumerable<AutomationRule> rules, DateOnly date)
+    {
+        var dow = (int)date.DayOfWeek;
+        return rules.Where(r => r.DaysOfWeek.Count == 0 || r.DaysOfWeek.Contains(dow)).ToList();
+    }
+
+    /// <summary>True when every rule for the day already records <paramref name="dateKey"/> as its last prepared date.</summary>
+    internal static bool RulesPreparedFor(IReadOnlyCollection<AutomationRule> rulesForDay, string dateKey) =>
+        rulesForDay.All(r => string.Equals(r.LastPreparedDateKey, dateKey, StringComparison.Ordinal));
+
+    /// <summary>True when some rule for the day has no (non-skipped) card on that date yet.</summary>
+    internal static bool HasMissingSlots(IEnumerable<AutomationRule> rulesForDay, string dateKey, IReadOnlySet<string> existingSlots) =>
+        rulesForDay.Any(r => !existingSlots.Contains(SlotOf(dateKey, r.Id)));
+
+    internal static string RuleSetSignature(IEnumerable<AutomationRule> rules) =>
+        string.Join(',', rules.Select(r => r.Id).Order(StringComparer.Ordinal));
+
+    internal static string DailyPrepareMarker(string userId, string dateKey, IEnumerable<AutomationRule> rulesForDay) =>
+        $"{userId}|{dateKey}|{RuleSetSignature(rulesForDay)}";
+
+    /// <summary>Back-off key for a buffer day; adding or removing a rule makes the day due again.</summary>
+    internal static string BufferBackoffKey(string userId, string dateKey, IEnumerable<AutomationRule> rules) =>
+        $"buffer|{userId}|{dateKey}|{RuleSetSignature(rules)}";
+
+    /// <summary>
+    /// The next (at most <paramref name="maxDates"/>) future days inside the buffer that still miss a card for one of
+    /// their rules and are not on a retry back-off. Today is the daily sweep's job, so the search starts tomorrow.
+    /// </summary>
+    internal static IReadOnlyList<string> SelectBufferDatesToPrepare(
+        IReadOnlyCollection<AutomationRule> rules,
+        DateOnly today,
+        int bufferDays,
+        IReadOnlySet<string> existingSlots,
+        Func<string, bool> isDue,
+        int maxDates)
+    {
+        var dates = new List<string>();
+        for (var offset = 1; offset < bufferDays && dates.Count < maxDates; offset++)
+        {
+            var date = today.AddDays(offset);
+            var key = date.ToString("yyyy-MM-dd");
+            if (!HasMissingSlots(RulesForDate(rules, date), key, existingSlots)) continue;
+            if (!isDue(key)) continue;
+            dates.Add(key);
+        }
+        return dates;
     }
 
     private async Task<AutomationPost> ExecutePublishAsync(
