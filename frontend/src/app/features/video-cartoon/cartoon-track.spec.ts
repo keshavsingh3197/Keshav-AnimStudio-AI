@@ -55,7 +55,7 @@ describe('cartoon tracks', () => {
   });
 
   it('opens the mouth only clearly above the person\'s resting mouth, without flicker', () => {
-    const s = (mouthOpen: number): FaceSample => ({ t: 0, cx: 0, cy: 0, w: 0, h: 0, roll: 0, mouthOpen });
+    const s = (mouthOpen: number): FaceSample => ({ t: 0, cx: 0, cy: 0, w: 0, h: 0, roll: 0, mouthOpen, blink: 0, body: null });
     // Resting a little open (0.1); talking at 0.3; a dip to 0.2 mid-word keeps the mouth open.
     const states = talkingStates([0.1, 0.1, 0.1, 0.1, 0.3, 0.2, 0.3, 0.1, 0.1, 0.1].map(s));
     expect(states).toEqual([false, false, false, false, true, true, true, false, false, false]);

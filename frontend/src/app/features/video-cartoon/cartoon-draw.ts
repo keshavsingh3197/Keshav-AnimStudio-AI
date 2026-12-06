@@ -1,9 +1,13 @@
 /**
  * Draws one output frame: the background, each cast character on their person (mouth open while
- * that person talks), and the Shorts banner on top.
+ * that person talks, eyes shut when they blink, arms and legs following their body), and the Shorts
+ * banner on top.
  */
+import { V2, skin } from '../motion-copy/sprite-rig';
+import { autoBlink, idleJoints, withIdle } from './cartoon-body';
 import { CastPick } from './cartoon-cast';
 import { Fit, characterRect, coverFit, wrapTitle } from './cartoon-layout';
+import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { FaceTrack, TrackPose, poseAt } from './cartoon-track';
 
 export type CartoonBackground = 'blur' | 'vault' | 'original';
@@ -11,6 +15,10 @@ export type CartoonBackground = 'blur' | 'vault' | 'original';
 export interface CharacterArt {
   readonly closed: ImageBitmap | null;
   readonly open: ImageBitmap | null;
+  /** The rigged picture and its eyes, when the pose model could read them. */
+  readonly figure?: CharacterFigure | null;
+  /** Varies the idle motion and blink timing per character, so two characters never move in step. */
+  readonly seed?: number;
 }
 
 export interface Banner {
@@ -80,11 +88,19 @@ function drawBackground(input: DrawInput, fit: Fit, srcW: number, srcH: number, 
 function drawCharacter(
   ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, fit: Fit, srcW: number, srcH: number, H: number, t: number,
 ): void {
+  const seed = art.seed ?? 0;
+  const shut = pose.eyesShut || autoBlink(t, seed);
+  const rig = art.figure?.rig;
+  if (rig) {
+    drawRigged(ctx, pose, art, rig, fit, srcW, srcH, H, t, shut);
+    return;
+  }
+
   const picture = (pose.talking ? art.open ?? art.closed : art.closed ?? art.open);
   if (!picture) return;
   const r = characterRect(pose, fit, srcW, srcH, H, picture.width / Math.max(1, picture.height));
   // Talking: a small bounce, and a squash when there is no open-mouth picture to show the mouth moving.
-  const bounce = pose.talking ? Math.sin(t * 22) * r.h * 0.006 : 0;
+  const bounce = pose.talking ? Math.sin(t * 22) * r.h * 0.006 : Math.sin(t * 2 + seed) * r.h * 0.002;
   const squash = pose.talking && !art.open ? 1 + Math.abs(Math.sin(t * 18)) * 0.025 : 1;
   const headX = r.x + r.w / 2;
   const headY = r.y + r.h * r.headCentre;
@@ -98,6 +114,73 @@ function drawCharacter(
   ctx.shadowBlur = r.h * 0.03;
   ctx.shadowOffsetY = r.h * 0.01;
   ctx.drawImage(picture, -r.w / 2, -r.h * r.headCentre, r.w, r.h);
+  const eyes = art.figure?.eyes;
+  if (shut && eyes) {
+    ctx.shadowColor = 'transparent';
+    const at = (e: V2): V2 => ({ x: e.x * r.w - r.w / 2, y: e.y * r.h - r.h * r.headCentre });
+    drawLid(ctx, at(eyes.left), eyes.radius * r.w, 0, eyes.skin);
+    drawLid(ctx, at(eyes.right), eyes.radius * r.w, 0, eyes.skin);
+  }
+  ctx.restore();
+}
+
+/**
+ * A rigged character: its bones take the person's body directions (or the idle motion where the
+ * video shows no body), its head lands on the person's face, and it is drawn by WebGL and laid on
+ * the frame.
+ */
+function drawRigged(
+  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, rig: CharacterRig,
+  fit: Fit, srcW: number, srcH: number, H: number, t: number, shut: boolean,
+): void {
+  const { rig: bones } = rig;
+  const driver = withIdle(pose.body, idleJoints(bones.rest, t, pose.talking, art.seed ?? 0));
+  const xf = bones.pose(driver, { x: 0, y: 0 });
+  const headXf = xf[bones.bones.findIndex((b) => b.id === 'head')];
+
+  const r = characterRect(pose, fit, srcW, srcH, H, rig.width / rig.height);
+  const k = r.h / rig.height;
+  const face = { x: fit.dx + pose.cx * srcW * fit.scale, y: fit.dy + pose.cy * srcH * fit.scale };
+  const head = moved(bones.rest.head, headXf);
+  const bounce = pose.talking ? Math.sin(t * 22) * r.h * 0.006 : 0;
+  const view = {
+    k,
+    hip: bones.hipMid,
+    screen: { x: face.x - k * (head.x - bones.hipMid.x), y: face.y + bounce - k * (head.y - bones.hipMid.y) },
+  };
+  skin(rig.mesh, xf, view, rig.positions);
+  rig.renderer.draw(rig.positions, null, pose.talking && rig.hasOpen);
+  ctx.drawImage(rig.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+
+  const eyes = art.figure?.eyes;
+  if (shut && eyes) {
+    const angle = Math.atan2(headXf.sin, headXf.cos);
+    const at = (e: V2): V2 => {
+      const m = moved({ x: e.x * rig.width, y: e.y * rig.height }, headXf);
+      return { x: view.screen.x + k * (m.x - view.hip.x), y: view.screen.y + k * (m.y - view.hip.y) };
+    };
+    drawLid(ctx, at(eyes.left), eyes.radius * rig.width * k, angle, eyes.skin);
+    drawLid(ctx, at(eyes.right), eyes.radius * rig.width * k, angle, eyes.skin);
+  }
+}
+
+/** A shut eye: the eye covered in skin colour with a curved lash line across it. */
+function drawLid(ctx: CanvasRenderingContext2D, c: V2, rx: number, angle: number, skinColour: string): void {
+  if (rx < 1) return;
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.rotate(angle);
+  ctx.fillStyle = skinColour;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, rx * 0.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(40, 25, 20, 0.9)';
+  ctx.lineWidth = Math.max(1.5, rx * 0.18);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-rx * 0.85, 0);
+  ctx.quadraticCurveTo(0, rx * 0.45, rx * 0.85, 0);
+  ctx.stroke();
   ctx.restore();
 }
 

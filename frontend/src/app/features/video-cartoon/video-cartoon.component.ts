@@ -14,6 +14,8 @@ import { CastPick, autoCast, castOrder, recast } from './cartoon-cast';
 import { cutOutWhite, hasWhiteBackdrop } from './cartoon-cutout';
 import { CartoonBackground, CharacterArt, drawCartoonFrame } from './cartoon-draw';
 import { titleFromFileName } from './cartoon-layout';
+import { disposeFigure, rigCharacter } from './cartoon-rig';
+import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, pickBackground } from './cartoon-scene';
 import { FaceTrack, buildFaceTracks, busiestMoment } from './cartoon-track';
 
 interface MotionCopyExportResponse {
@@ -25,6 +27,7 @@ interface MotionCopyExportResponse {
 }
 
 type Phase = 'idle' | 'analysing' | 'ready' | 'rendering' | 'done';
+type SceneState = 'idle' | 'reading' | 'matched' | 'missing' | 'unavailable' | 'creating';
 
 const OUT_W = 720;
 const OUT_H = 1280;
@@ -72,6 +75,13 @@ export class VideoCartoonComponent {
   readonly showBanner = signal(true);
   readonly title = signal('');
   readonly tagline = signal(DEFAULT_TAGLINE);
+
+  /** What the scene step found: the place, and whether the vault has a background for it. */
+  readonly scene = signal<SceneSuggestion | null>(null);
+  readonly sceneState = signal<SceneState>('idle');
+  /** True when the pose model followed the people's bodies (arms and legs move with them). */
+  readonly bodiesTracked = signal(false);
+  readonly riggedCount = signal(0);
 
   readonly resultUrl = signal<string | null>(null);
   readonly resultExt = signal('webm');
@@ -124,7 +134,7 @@ export class VideoCartoonComponent {
       this.cancelled = true;
       if (this.videoUrl) URL.revokeObjectURL(this.videoUrl);
       if (this.resultUrl()) URL.revokeObjectURL(this.resultUrl()!);
-      for (const a of this.art.values()) { a.closed?.close(); a.open?.close(); }
+      for (const a of this.art.values()) { a.closed?.close(); a.open?.close(); disposeFigure(a.figure); }
       for (const b of this.backdrops.values()) b.close();
       void this.audio?.close();
     });
@@ -178,13 +188,24 @@ export class VideoCartoonComponent {
       if (!video.videoWidth) throw new Error('This file has no picture. Upload a video with people in it.');
       this.duration.set(video.duration || 0);
 
-      this.status.set('Loading the face model…');
+      this.status.set('Loading the face and body models…');
       await this.engine.load();
+      let bodies = true;
+      try {
+        await this.engine.loadMotion();
+      } catch {
+        // Without the body model the characters still talk and blink; their arms and legs move by themselves.
+        bodies = false;
+      }
 
-      this.status.set('Finding everyone in the video…');
+      this.status.set('Finding everyone in the video, their faces and their bodies…');
       const frames = await readFaces(
         video,
-        (v) => this.engine.detect(v, { mask: false, motion: false })?.faces ?? null,
+        (v) => {
+          const faces = this.engine.detect(v, { mask: false, motion: false })?.faces;
+          if (!faces) return null;
+          return { faces, bodies: bodies ? this.engine.detectBodies(v) ?? [] : [] };
+        },
         { onProgress: (p) => this.progress.set(p), isCancelled: () => this.cancelled },
       );
       if (this.cancelled) {
@@ -193,7 +214,8 @@ export class VideoCartoonComponent {
         return;
       }
 
-      const tracks = buildFaceTracks(frames);
+      const tracks = buildFaceTracks(frames, { aspect: video.videoWidth / Math.max(1, video.videoHeight) });
+      this.bodiesTracked.set(tracks.some((t) => t.samples.some((s) => s.body)));
       this.tracks.set(tracks);
       if (tracks.length === 0) {
         this.phase.set('idle');
@@ -203,13 +225,88 @@ export class VideoCartoonComponent {
       this.applyAutoCast();
       // Preview where the most people are on screen together.
       this.previewT.set(busiestMoment(tracks, this.duration()));
+      await this.readScene();
       this.phase.set('ready');
-      this.status.set(`Found ${tracks.length} ${tracks.length === 1 ? 'person' : 'people'}. Check the cast, then render.`);
+      this.status.set(`Found ${tracks.length} ${tracks.length === 1 ? 'person' : 'people'}. Check the cast and background, then render.`);
       await this.redrawPreview();
     } catch (err) {
       this.phase.set('idle');
       this.error.set(this.engine.error ?? (err instanceof Error ? err.message : 'The video could not be analysed.'));
     }
+  }
+
+  /**
+   * Works out where the video takes place from one frame (people blanked out first) and puts the
+   * cast in the vault background for it. With none in the vault, the page offers to create one.
+   */
+  private async readScene(): Promise<void> {
+    this.scene.set(null);
+    this.sceneState.set('reading');
+    this.status.set('Looking at where the video takes place…');
+    try {
+      const video = this.source().nativeElement;
+      await seekTo(video, Math.min(this.previewT(), Math.max(0, this.duration() - 0.05)));
+      const frame = await blankedFrame(video, this.engine.detect(video, { mask: true, motion: false })?.mask ?? null);
+      if (!frame) {
+        this.sceneState.set('unavailable');
+        return;
+      }
+      const form = new FormData();
+      form.append('frame', frame, 'scene.jpg');
+      const res = await firstValueFrom(
+        this.http.post<ApiResponse<SceneSuggestion>>(`${environment.apiUrl}/api/studio-vault/backgrounds/read-scene`, form),
+      );
+      const scene = res.data ?? null;
+      this.scene.set(scene);
+      if (!scene?.available || !scene.setting) {
+        this.sceneState.set('unavailable');
+        return;
+      }
+      const match = pickBackground(this.backgrounds(), scene.setting, this.characterName(this.mainId()));
+      if (match) {
+        this.backdropId.set(match.assetId);
+        this.background.set('vault');
+        this.sceneState.set('matched');
+      } else {
+        this.sceneState.set('missing');
+      }
+    } catch {
+      // Signed out, offline or no vision AI: the soft original background is kept.
+      this.sceneState.set('unavailable');
+    }
+  }
+
+  /** Creates a 2D cartoon background for the scene in the Creative Vault and uses it. */
+  async createSceneBackground(): Promise<void> {
+    const scene = this.scene();
+    if (!scene?.setting || this.sceneState() === 'creating') return;
+    this.sceneState.set('creating');
+    this.error.set(null);
+    const main = this.mainId() ? this.characterName(this.mainId()) : null;
+    try {
+      const created = await firstValueFrom(this.vault.generateBackground({
+        name: backgroundName(scene, main),
+        setting: scene.setting,
+        timeOfDay: scene.timeOfDay ?? undefined,
+        format: 'Vertical',
+        moodTone: 'Comedy',
+        prompt: backgroundPrompt(scene),
+        negativePrompt: 'people, person, characters, animals, text, letters, watermark, logo, photo, 3D render',
+      }));
+      this.backgrounds.update((list) => [created, ...list]);
+      this.backdropId.set(created.assetId);
+      this.background.set('vault');
+      this.sceneState.set('matched');
+      await this.redrawPreview();
+    } catch (err: unknown) {
+      this.sceneState.set('missing');
+      this.error.set((err as { error?: { message?: string } })?.error?.message
+        ?? 'Could not create the background. Image AI may not be set up, or you are signed out.');
+    }
+  }
+
+  sceneBackgroundName(): string | null {
+    return this.backgrounds().find((b) => b.assetId === this.backdropId())?.name ?? null;
   }
 
   applyAutoCast(): void {
@@ -415,7 +512,10 @@ export class VideoCartoonComponent {
     });
   }
 
-  /** Fetches the pictures of the cast characters (and the chosen background) once each. */
+  /**
+   * Fetches the pictures of the cast characters (and the chosen background) once each, and rigs each
+   * character so its arms and legs can move.
+   */
   private async loadArt(): Promise<void> {
     const wanted = new Set(this.picks().map((p) => p.characterId).filter((id): id is string => !!id));
     for (const id of wanted) {
@@ -423,8 +523,19 @@ export class VideoCartoonComponent {
       const c = this.characters().find((x) => x.id === id);
       if (!c) continue;
       const [closed, open] = await Promise.all([this.bitmap(c.closedMouthUrl, true), this.bitmap(c.openMouthUrl, true)]);
-      this.art.set(id, { closed, open });
+      const base = closed ?? open;
+      let figure = null;
+      if (base) {
+        try {
+          await this.engine.loadMotion();
+          figure = rigCharacter(base, closed && open ? open : null, this.engine, OUT_W, OUT_H);
+        } catch {
+          figure = null;
+        }
+      }
+      this.art.set(id, { closed, open, figure, seed: this.art.size + 1 });
     }
+    this.riggedCount.set([...wanted].filter((id) => this.art.get(id)?.figure?.rig).length);
     const bg = this.backgrounds().find((b) => b.assetId === this.backdropId());
     if (this.background() === 'vault' && bg && !this.backdrops.has(bg.assetId)) {
       const bitmap = await this.bitmap(bg.url);

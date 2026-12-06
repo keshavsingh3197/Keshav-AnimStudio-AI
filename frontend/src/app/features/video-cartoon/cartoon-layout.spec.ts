@@ -28,8 +28,8 @@ describe('cartoon layout', () => {
 
   it('keeps characters a readable size whether the face is tiny or fills the frame', () => {
     const fit = coverFit(720, 1280, 720, 1280);
-    const tiny = characterRect({ cx: 0.5, cy: 0.5, w: 0.01, h: 0.01, roll: 0, talking: false }, fit, 720, 1280, 1280, 0.5);
-    const huge = characterRect({ cx: 0.5, cy: 0.5, w: 0.9, h: 0.9, roll: 0, talking: false }, fit, 720, 1280, 1280, 0.5);
+    const tiny = characterRect({ cx: 0.5, cy: 0.5, h: 0.01 }, fit, 720, 1280, 1280, 0.5);
+    const huge = characterRect({ cx: 0.5, cy: 0.5, h: 0.9 }, fit, 720, 1280, 1280, 0.5);
     expect(tiny.h).toBeCloseTo(1280 * 0.28, 5);
     expect(huge.h).toBeCloseTo(1280 * 0.8, 5);
   });
