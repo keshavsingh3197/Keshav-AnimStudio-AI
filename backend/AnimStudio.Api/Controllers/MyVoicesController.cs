@@ -241,7 +241,7 @@ public sealed class MyVoicesController(
                     "Google refused the request. Check the Gemini API key in Settings → AI providers, and that voice replication " +
                     "is available for its Google project."),
                 "endpoint-or-model-not-found" => Fail(StatusCodes.Status502BadGateway, "google-unsupported",
-                    "Google's API did not offer voice replication for the configured TTS model. Pick a Gemini 3.8 TTS model in Settings → AI providers."),
+                    "Google's API did not offer voice replication for the configured TTS model. Pick an active Gemini TTS model (or Auto) in Settings → AI providers."),
                 "rate-limited" => Fail(StatusCodes.Status429TooManyRequests, "google-busy",
                     "Google is getting too many requests, or the project has reached its voice limit. Try again later."),
                 "provider-error" => Fail(StatusCodes.Status502BadGateway, "google-error",

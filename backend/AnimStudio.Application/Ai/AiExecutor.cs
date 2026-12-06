@@ -164,11 +164,13 @@ public sealed class AiExecutor(
                 var cached = await cache.TryGetAsync(key, ct).ConfigureAwait(false);
                 if (cached is not null)
                 {
-                    await RecordAsync(provider, capability, model, AiCallOutcome.CacheHit,
+                    var cachedModel = string.IsNullOrWhiteSpace(cached.Model) ? model : cached.Model;
+
+                    await RecordAsync(provider, capability, cachedModel, AiCallOutcome.CacheHit,
                         context, 0, null, ct).ConfigureAwait(false);
 
                     var provenance = BuildProvenance(
-                        provider, capability, cached.Model ?? model, fingerprint, seed,
+                        provider, capability, cachedModel, fingerprint, seed,
                         templateKey, templateVersion, fromCache: true);
 
                     return AiOutcome<TResult>.Success(fromCacheEntry(cached, provenance));
@@ -200,21 +202,24 @@ public sealed class AiExecutor(
 
                 registry.ReportOutcome(provider.Id, success: true);
 
-                await RecordAsync(provider, capability, model, AiCallOutcome.Succeeded,
+                var initialEntry = toCacheEntry(result);
+                var actualModel = string.IsNullOrWhiteSpace(initialEntry.Model) ? model : initialEntry.Model;
+
+                await RecordAsync(provider, capability, actualModel, AiCallOutcome.Succeeded,
                     context, (int)stopwatch.ElapsedMilliseconds, null, ct).ConfigureAwait(false);
 
                 var provenance = BuildProvenance(
-                    provider, capability, model, fingerprint, seed,
+                    provider, capability, actualModel, fingerprint, seed,
                     templateKey, templateVersion, fromCache: false);
 
                 var stamped = withProvenance(result, provenance);
 
                 if (!key.IsEmpty)
                 {
-                    var entry = toCacheEntry(stamped) with
+                    var entry = initialEntry with
                     {
                         ProviderId = provider.Id.Value,
-                        Model = model
+                        Model = actualModel
                     };
 
                     await cache.SaveAsync(key, entry, ct).ConfigureAwait(false);

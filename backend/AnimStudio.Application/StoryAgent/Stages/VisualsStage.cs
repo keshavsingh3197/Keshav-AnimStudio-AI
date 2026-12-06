@@ -25,7 +25,8 @@ public sealed class VisualsStage(
     IAiUsageRepository? usage = null,
     TimeProvider? clock = null,
     AnimStudio.Application.Abstractions.Rendering.IProceduralSceneIllustrationRenderer? proceduralRenderer = null,
-    IStudioReferenceVaultService? referenceVault = null) : IStoryStage
+    IStudioReferenceVaultService? referenceVault = null,
+    IGoogleModelCatalog? googleCatalog = null) : IStoryStage
 {
     /// <summary>Pictures larger than this are not kept; a generated one this large is a provider misbehaving.</summary>
     public const int MaxImageBytes = 10 * 1024 * 1024;
@@ -404,12 +405,17 @@ public sealed class VisualsStage(
         if (usage is null) return;
         try
         {
+            var resolvedModel = !string.IsNullOrWhiteSpace(model)
+                ? model.Trim()
+                : (googleCatalog is not null
+                    ? await googleCatalog.ResolveModelAsync(GoogleModelCapability.Image, null, ct: ct).ConfigureAwait(false)
+                    : (KnownAiProviders.Find(KnownAiProviders.GeminiImage)?.DefaultModel ?? "gemini-2.5-flash-image"));
             var now = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
             await usage.RecordAsync(new AiUsageRecord
             {
                 ProviderId = provider.Id.Value,
                 Capability = AiCapability.Image,
-                Model = model ?? "gemini-2.5-flash-image",
+                Model = resolvedModel,
                 UserId = run.UserId,
                 DayBucket = AiUsageRecord.BucketFor(now),
                 Units = 1,

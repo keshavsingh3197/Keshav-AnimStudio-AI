@@ -104,8 +104,11 @@ export class AdminProvidersComponent {
 
   readonly tests = signal<Record<string, TestResult>>({});
   readonly testingAll = signal(false);
+  readonly syncingModels = signal(false);
+  readonly syncNotice = signal<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   readonly providers = computed(() => this.data()?.providers ?? []);
+  readonly dynamicCount = computed(() => this.providers().filter((p) => p.supportsDynamicModels).length);
   readonly anyReady = computed(() => this.providers().some((p) => p.ready));
   readonly enabledCount = computed(() => this.providers().filter((p) => p.enabled).length);
   readonly readyCount = computed(() => this.providers().filter((p) => p.enabled && p.ready).length);
@@ -242,12 +245,33 @@ export class AdminProvidersComponent {
   /** A model name that is not one of the listed choices, so it needs the free-text box. */
   isCustomModel(provider: AdminProvider, model: string): boolean {
     const name = model.trim();
-    return !!name && !(provider.models ?? []).some((m) => m.id === name);
+    if (!name) return false;
+    if (provider.supportsDynamicModels && name.toLowerCase() === 'auto') return false;
+    return !this.selectableModels(provider).some((m) => m.id === name);
   }
 
-  /** What the dropdown shows: '' for the server default, a listed id, or the custom sentinel. */
+  /** Listed models for the dropdown (excluding any redundant 'auto' entry when dynamic). */
+  selectableModels(provider: AdminProvider): AdminModelChoice[] {
+    const models = provider.models ?? [];
+    if (!provider.supportsDynamicModels) return models;
+    return models.filter((m) => m.id.toLowerCase() !== 'auto');
+  }
+
+  /** Formatted option text with recommended star, [Live], and [Deprecated] badges. */
+  modelOptionLabel(m: AdminModelChoice): string {
+    const parts: string[] = [];
+    if (m.recommended) parts.push('★');
+    parts.push(m.label);
+    if (m.source === 'live') parts.push('[Live]');
+    if (m.deprecated) parts.push('[Deprecated]');
+    return parts.join(' ');
+  }
+
+  /** What the dropdown shows: 'auto' / '' for default, a listed id, or the custom sentinel. */
   modelChoice(provider: AdminProvider, draft: Draft): string {
-    return draft.customModel || this.isCustomModel(provider, draft.model) ? CUSTOM_MODEL : draft.model.trim();
+    const trimmed = draft.model.trim();
+    if (provider.supportsDynamicModels && trimmed.toLowerCase() === 'auto') return 'auto';
+    return draft.customModel || this.isCustomModel(provider, trimmed) ? CUSTOM_MODEL : trimmed;
   }
 
   pickModel(draft: Draft, value: string): void {
@@ -255,11 +279,115 @@ export class AdminProvidersComponent {
     this.draft.set({ ...draft, customModel: custom, model: custom ? draft.model : value });
   }
 
-  /** The listed model that will actually run: the picked one, or the default when nothing is picked. */
+  /** The listed model that will actually run: the picked one, or the resolved/default when auto/empty. */
   modelInfo(provider: AdminProvider, draft: Draft): AdminModelChoice | null {
-    const models = provider.models ?? [];
-    const name = draft.model.trim() || provider.defaultModel || '';
+    const models = this.selectableModels(provider);
+    const trimmed = draft.model.trim();
+    const isAuto = !trimmed || (provider.supportsDynamicModels && trimmed.toLowerCase() === 'auto');
+    const name = isAuto ? (provider.resolvedAutoModel || provider.defaultModel || '') : trimmed;
     return models.find((m) => m.id === name) ?? null;
+  }
+
+  hasModelWarning(provider: AdminProvider): boolean {
+    return !!provider.supportsDynamicModels
+      && (!!provider.configuredModelDeprecated || !!provider.configuredModelMissingFromLive);
+  }
+
+  catalogUpdatedAgo(provider: AdminProvider): string {
+    const ms = parseUtc(provider.modelCatalogUpdatedAtUtc ?? null);
+    return Number.isNaN(ms) ? '' : relativeTime(ms, this.now());
+  }
+
+  catalogTooltip(provider: AdminProvider): string {
+    const parts: string[] = [];
+    if (provider.modelCatalogSource === 'live') {
+      parts.push('Live catalog from Google AI Studio');
+    } else {
+      parts.push('Static catalog fallback (sync when an API key is active)');
+    }
+    const updated = this.catalogUpdatedAgo(provider);
+    if (updated) parts.push(`Updated ${updated}`);
+    if (provider.resolvedAutoModel) parts.push(`Auto resolves to ${provider.resolvedAutoModel}`);
+    return parts.join(' · ');
+  }
+
+  refreshAllModels(): void {
+    if (this.syncingModels()) return;
+    this.syncingModels.set(true);
+    this.syncNotice.set(null);
+    this.api.refreshAdminProviderModels().subscribe({
+      next: (data) => {
+        this.syncingModels.set(false);
+        this.data.set(data);
+        this.now.set(Date.now());
+        this.syncOpenDraftWithData(data);
+        const liveCount = data.providers.filter((p) => p.supportsDynamicModels && p.modelCatalogSource === 'live').length;
+        const totalDyn = data.providers.filter((p) => p.supportsDynamicModels).length;
+        const msg = liveCount > 0
+          ? `Synced live Google AI Studio models for ${liveCount} of ${totalDyn} dynamic provider${totalDyn === 1 ? '' : 's'}.`
+          : 'Refreshed model catalog (using fallback catalog until a Google API key is active).';
+        this.syncNotice.set({ tone: 'ok', text: msg });
+        this.status.notify([msg]);
+      },
+      error: (failure: unknown) => {
+        this.syncingModels.set(false);
+        const msg = this.messageOf(failure, 'Could not sync live Google models.');
+        this.syncNotice.set({ tone: 'err', text: msg });
+        this.status.notify([msg]);
+      },
+    });
+  }
+
+  refreshProviderModels(provider: AdminProvider): void {
+    const scope = `models:${provider.id}`;
+    this.busy(scope, true);
+    this.setError(provider.id, null);
+    this.api.refreshAdminProviderModels(provider.id).subscribe({
+      next: (data) => {
+        this.busy(scope, false);
+        this.data.set(data);
+        this.now.set(Date.now());
+        this.syncOpenDraftWithData(data);
+        const updated = data.providers.find((p) => p.id === provider.id);
+        const note = updated?.modelCatalogSource === 'live'
+          ? `Live Google models refreshed (${updated.models?.length ?? 0} available).`
+          : 'Model catalog refreshed (catalog fallback).';
+        this.notes.update((all) => ({ ...all, [provider.id]: note }));
+        setTimeout(() => this.notes.update((all) => {
+          const rest = { ...all };
+          delete rest[provider.id];
+          return rest;
+        }), 3500);
+        this.status.notify([`${provider.displayName}: ${note}`]);
+      },
+      error: (failure: unknown) => {
+        this.busy(scope, false);
+        this.setError(provider.id, this.messageOf(failure, 'Could not refresh live models.'));
+      },
+    });
+  }
+
+  switchToAutoModel(provider: AdminProvider): void {
+    this.mutate(
+      provider.id,
+      this.api.saveProvider(provider.id, { ...this.bodyFrom(provider), model: 'auto' }),
+      `Switched to Auto (${provider.resolvedAutoModel ?? provider.defaultModel ?? 'latest live'}).`,
+      () => {
+        if (this.open() === provider.id) {
+          this.draft.update((d) => (d ? { ...d, model: 'auto', customModel: false } : d));
+        }
+        this.status.notify([`${provider.displayName} switched to Auto (latest live model).`]);
+      },
+    );
+  }
+
+  private syncOpenDraftWithData(data: AdminProviders): void {
+    const openId = this.open();
+    const d = this.draft();
+    if (!openId || !d) return;
+    const updated = data.providers.find((p) => p.id === openId);
+    if (!updated) return;
+    this.draft.set({ ...d, customModel: this.isCustomModel(updated, d.model) });
   }
 
   recommendedModel(provider: AdminProvider): AdminModelChoice | null {

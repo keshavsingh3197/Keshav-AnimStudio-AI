@@ -32,10 +32,13 @@ public sealed class OpenAiCompatibleTextProvider(
     IAiHttpClientFactory clients,
     IAiSecretResolver secrets,
     IOptionsMonitor<AiOptions> options,
-    ILogger<OpenAiCompatibleTextProvider> logger)
+    ILogger<OpenAiCompatibleTextProvider> logger,
+    IGoogleModelCatalog? googleCatalog = null)
     : HttpAiProviderBase(id, AiCapability.Text, clients, secrets, options, logger), ITextAiProvider
 {
     private const string Endpoint = "chat/completions";
+    private const string DefaultGeminiFallback = "gemini-3.8-flash";
+    private const string SecondaryGeminiFallback = "gemini-4-carbon";
 
     private static readonly HashSet<string> ReasoningEfforts =
         new(["minimal", "low", "medium", "high"], StringComparer.Ordinal);
@@ -44,28 +47,61 @@ public sealed class OpenAiCompatibleTextProvider(
     // the doomed first attempt instead of paying a 400 round-trip each time.
     private volatile bool _seedRefused;
 
+    private bool IsGemini => string.Equals(Id.Value, KnownAiProviders.Gemini, StringComparison.OrdinalIgnoreCase);
+
     public async Task<AiTextResult> CompleteAsync(AiTextRequest request, CancellationToken ct)
     {
         if (_seedRefused && request.Seed is not null) request = request with { Seed = null };
 
         var wantsJson = !string.IsNullOrWhiteSpace(request.JsonSchema);
         var useJsonMode = wantsJson && ProviderOptions?.SupportsJsonMode != false;
-        string? modelOverride = null;
+
+        string? resolvedModel = null;
+        if (IsGemini)
+        {
+            if (googleCatalog is not null)
+            {
+                resolvedModel = await googleCatalog
+                    .ResolveModelAsync(GoogleModelCapability.Text, Model, ct: ct)
+                    .ConfigureAwait(false);
+            }
+            else if (IGoogleModelCatalog.IsAutoModel(Model))
+            {
+                resolvedModel = DefaultGeminiFallback;
+            }
+        }
 
         try
         {
-            return await AttemptAsync(request, useJsonMode, modelOverride, ct).ConfigureAwait(false);
+            return await AttemptWithBadRequestFallbackAsync(request, useJsonMode, resolvedModel, ct)
+                .ConfigureAwait(false);
         }
-        catch (AiProviderException ex) when (
-            ex.Code == "endpoint-or-model-not-found" &&
-            string.Equals(Id.Value, KnownAiProviders.Gemini, StringComparison.OrdinalIgnoreCase) &&
-            IsRetiredGeminiModel(Model))
+        catch (AiProviderException ex) when (ex.Code == "endpoint-or-model-not-found" && IsGemini)
         {
-            modelOverride = "gemini-3.8-flash";
-            Logger.LogInformation(
-                "AI provider {ProviderId} reported retired model {OldModel} (404); retrying with {FallbackModel}.",
-                Id.Value, Model, modelOverride);
+            var failedModel = resolvedModel ?? Model;
+            var fallbackModel = await ResolveGeminiFallbackAfterNotFoundAsync(failedModel, ct)
+                .ConfigureAwait(false);
 
+            if (string.IsNullOrWhiteSpace(fallbackModel)
+                || string.Equals(fallbackModel, failedModel, StringComparison.OrdinalIgnoreCase))
+            {
+                throw;
+            }
+
+            Logger.LogWarning(
+                "AI provider {ProviderId} reported unavailable model {OldModel} (404); retrying with {FallbackModel}.",
+                Id.Value, failedModel ?? "(unset)", fallbackModel);
+
+            return await AttemptWithBadRequestFallbackAsync(request, useJsonMode, fallbackModel, ct)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private async Task<AiTextResult> AttemptWithBadRequestFallbackAsync(
+        AiTextRequest request, bool useJsonMode, string? modelOverride, CancellationToken ct)
+    {
+        try
+        {
             return await AttemptAsync(request, useJsonMode, modelOverride, ct).ConfigureAwait(false);
         }
         catch (AiProviderException ex) when (ex.Code == "bad-request" && (useJsonMode || request.Seed is not null))
@@ -85,11 +121,32 @@ public sealed class OpenAiCompatibleTextProvider(
         }
     }
 
-    private static bool IsRetiredGeminiModel(string? model) =>
-        model is not null && (
-            model.StartsWith("gemini-2.5", StringComparison.OrdinalIgnoreCase) ||
-            model.StartsWith("gemini-2.0", StringComparison.OrdinalIgnoreCase) ||
-            model.StartsWith("gemini-1.5", StringComparison.OrdinalIgnoreCase));
+    private async Task<string?> ResolveGeminiFallbackAfterNotFoundAsync(string? failedModel, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(failedModel))
+            googleCatalog?.MarkUnavailable(failedModel);
+
+        if (googleCatalog is not null)
+        {
+            await googleCatalog.RefreshAsync(bypassThrottle: false, ct).ConfigureAwait(false);
+            var candidates = await googleCatalog
+                .GetCandidateModelsAsync(GoogleModelCapability.Text, preferredModel: null, ct: ct)
+                .ConfigureAwait(false);
+
+            var next = candidates.FirstOrDefault(c =>
+                !string.Equals(c, failedModel, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(next))
+                return next;
+        }
+
+        if (!string.Equals(failedModel, DefaultGeminiFallback, StringComparison.OrdinalIgnoreCase))
+            return DefaultGeminiFallback;
+
+        if (!string.Equals(failedModel, SecondaryGeminiFallback, StringComparison.OrdinalIgnoreCase))
+            return SecondaryGeminiFallback;
+
+        return null;
+    }
 
     private async Task<AiTextResult> AttemptAsync(
         AiTextRequest request, bool useJsonMode, string? modelOverride, CancellationToken ct)
@@ -170,7 +227,7 @@ public sealed class OpenAiCompatibleTextProvider(
             {
                 ProviderId = Id.Value,
                 Capability = AiCapability.Text,
-                Model = Model,
+                Model = effectiveModel,
                 PromptTemplateKey = request.PromptTemplateKey,
                 PromptTemplateVersion = request.PromptTemplateVersion,
                 Seed = request.Seed,

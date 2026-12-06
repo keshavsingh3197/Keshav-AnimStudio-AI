@@ -66,4 +66,64 @@
 .pv-skel-row { display: flex; align-items: center; gap: 0.8rem; padding: 0.9rem 0.3rem; border-bottom: 1px solid var(--ov-2); }
 .pv-skel-row:last-child { border-bottom: 0; }
 
+.pv-live-pill {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.pv-model-warn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  margin: 0 0 0.75rem;
+  border-color: color-mix(in srgb, var(--warn) 50%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface-2));
+}
+
+.pv-model-warn-in {
+  margin: 0.55rem 0 0.85rem;
+}
+
+.pv-model-warn-copy {
+  flex: 1 1 18rem;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.pv-auto-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.pv-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.pv-label-row label {
+  margin-bottom: 0;
+}
+
+.pv-refresh-models {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.pv-live-meta {
+  margin-top: 0.35rem;
+  line-height: 1.45;
+}
+
+.pv-live-ok {
+  color: var(--ok);
+}
+
 @media (prefers-reduced-motion: reduce) { .pv-chevron, .pv-card { transition: none; } }

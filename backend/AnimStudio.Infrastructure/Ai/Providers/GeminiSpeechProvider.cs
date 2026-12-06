@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -42,7 +43,8 @@ public sealed partial class GeminiSpeechProvider(
     IAiSecretResolver secrets,
     IOptionsMonitor<AiOptions> options,
     ILogger<GeminiSpeechProvider> logger,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    IGoogleModelCatalog? googleCatalog = null)
     : HttpAiProviderBase(id, AiCapability.Speech, clients, secrets, options, logger), IVoiceReplicatingSpeechProvider, IMusicGeneratingProvider,
       IImageReadingProvider, IImageEditingProvider, IGeminiImageGeneratingProvider
 {
@@ -115,6 +117,13 @@ public sealed partial class GeminiSpeechProvider(
     /// </summary>
     private static readonly AiRequestPacer SpeechPacer = new(TimeSpan.FromSeconds(8.5));
 
+    /// <summary>
+    /// Tracks whether a Gemini TTS model accepts per-part <c>speechMetadata</c>. Populated dynamically
+    /// when a model refuses <c>speechMetadata</c> with HTTP 400 so future calls skip the doomed first attempt.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, bool> SpeechMetadataSupportCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly SemaphoreSlim _catalogLock = new(1, 1);
     private Catalog? _catalog;
@@ -173,66 +182,68 @@ public sealed partial class GeminiSpeechProvider(
             speechConfig = new { voiceConfig = await VoiceConfigAsync(request.VoiceId, request.ReplicatedVoiceId, ct).ConfigureAwait(false) };
         }
 
-        // The model is part of the request path, so it is validated like one.
-        var model = !string.IsNullOrWhiteSpace(request.Model) ? request.Model.Trim()
-            : string.IsNullOrWhiteSpace(Model) ? DefaultModel : Model.Trim();
-        if (!IsSafePathValue(model, allowSlashes: false))
-            throw new AiProviderException("endpoint-rejected", $"'{Id.Value}' has a model name that cannot be used in a URL.");
-
-        var style = DeliveryOf(request.Style, request.Rate);
-        // Google's Gemini 3.8 TTS supports per-part speechMetadata.style, whereas Gemini 2.5 TTS models
-        // reject speechMetadata with HTTP 400 INVALID_ARGUMENT and accept clean text parts + prebuiltVoiceConfig.
-        var supportsSpeechMetadata = !model.StartsWith("gemini-2.5", StringComparison.OrdinalIgnoreCase);
-        var parts = new List<Dictionary<string, object>>();
+        // Validate dialogue lines upfront before resolving or sending any HTTP request.
+        List<(string Label, string Words)>? parsedDialogueTurns = null;
         if (request.Speakers is { Count: > 0 } turnSpeakers)
         {
-            // Reads dialogue as a transcript: Gemini 3.8 uses per-part speechMetadata; 2.5 uses clean "Speaker: words" parts.
             var turns = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            for (var turn = 0; turn < turns.Length; turn++)
+            parsedDialogueTurns = new List<(string Label, string Words)>(turns.Length);
+            foreach (var line in turns)
             {
-                var line = turns[turn];
                 var colon = line.IndexOf(':');
                 var label = colon > 0 ? line[..colon] : null;
                 var words = colon > 0 ? line[(colon + 1)..].Trim() : string.Empty;
                 if (label is null || words.Length == 0 || !turnSpeakers.Any(s => string.Equals(s.Label, label, StringComparison.Ordinal)))
                     throw new AiProviderException("speakers-invalid", "Each line of a Gemini dialogue starts with one of its speakers' labels.");
-
-                if (supportsSpeechMetadata)
-                {
-                    var turnStyle = request.LineStyles is { } lineStyles && turn < lineStyles.Count && !string.IsNullOrWhiteSpace(lineStyles[turn])
-                        ? DeliveryOf(lineStyles[turn], request.Rate)
-                        : style;
-                    var metadata = new Dictionary<string, object> { ["speaker"] = label };
-                    if (turnStyle is not null) metadata["style"] = turnStyle;
-                    parts.Add(new Dictionary<string, object> { ["text"] = words, ["speechMetadata"] = metadata });
-                }
-                else
-                {
-                    parts.Add(new Dictionary<string, object> { ["text"] = $"{label}: {words}" });
-                }
+                parsedDialogueTurns.Add((label, words));
             }
         }
-        else
+
+        // The model is part of the request path, so it is validated like one.
+        var requested = !string.IsNullOrWhiteSpace(request.Model) ? request.Model.Trim() : Model?.Trim();
+        var isAuto = IGoogleModelCatalog.IsAutoModel(requested);
+        if (!isAuto && !IsSafePathValue(requested, allowSlashes: false))
+            throw new AiProviderException("endpoint-rejected", $"'{Id.Value}' has a model name that cannot be used in a URL.");
+
+        var isStrictPro = !isAuto && GoogleModelCatalog.IsProModel(requested!);
+        var model = googleCatalog is not null
+            ? await googleCatalog.ResolveModelAsync(
+                GoogleModelCapability.Speech, requested, strictTierMatch: isStrictPro, ct: ct).ConfigureAwait(false)
+            : (isAuto ? DefaultModel : requested!);
+        if (!IsSafePathValue(model, allowSlashes: false))
+            throw new AiProviderException("endpoint-rejected", $"'{Id.Value}' has a model name that cannot be used in a URL.");
+
+        var style = DeliveryOf(request.Style, request.Rate);
+
+        JsonDocument response;
+        try
         {
-            var part = new Dictionary<string, object> { ["text"] = text };
-            if (supportsSpeechMetadata && style is not null)
-                part["speechMetadata"] = new { style };
-            parts.Add(part);
+            response = await SendSpeechForModelAsync(model, request, text, parsedDialogueTurns, speechConfig, style, ct)
+                .ConfigureAwait(false);
+        }
+        catch (AiProviderException ex) when (ex.Code == "endpoint-or-model-not-found")
+        {
+            var fallback = await ResolveFallbackModelAsync(
+                GoogleModelCapability.Speech,
+                failedModel: model,
+                preferredForStrictTier: isStrictPro ? requested : null,
+                preserveProTier: isStrictPro,
+                offlineFallback: isStrictPro ? null : DefaultModel,
+                ct).ConfigureAwait(false);
+
+            if (fallback is null || !IsSafePathValue(fallback, allowSlashes: false))
+                throw;
+
+            Logger.LogWarning(
+                "AI provider {ProviderId} reported unavailable TTS model {OldModel} (404); retrying with {FallbackModel}.",
+                Id.Value, model, fallback);
+
+            model = fallback;
+            response = await SendSpeechForModelAsync(model, request, text, parsedDialogueTurns, speechConfig, style, ct)
+                .ConfigureAwait(false);
         }
 
-        var body = new
-        {
-            contents = new[] { new { parts } },
-            generationConfig = new
-            {
-                responseModalities = new[] { "AUDIO" },
-                speechConfig
-            }
-        };
-
-        await SpeechPacer.WaitTurnAsync(ct).ConfigureAwait(false);
-        using var response = await PostJsonAsync($"models/{model}:generateContent", body, ct).ConfigureAwait(false);
-        SpeechPacer.EnsurePostCompletionGap(TimeSpan.FromSeconds(3.5));
+        using var _ = response;
 
         var (data, mimeType) = ReadInlineAudio(response.RootElement)
             ?? throw new AiProviderException("empty-response", $"'{Id.Value}' returned no audio ({DescribeMissingAudio(response.RootElement)}).");
@@ -277,6 +288,142 @@ public sealed partial class GeminiSpeechProvider(
         });
     }
 
+    private async Task<JsonDocument> SendSpeechForModelAsync(
+        string model,
+        AiSpeechRequest request,
+        string text,
+        List<(string Label, string Words)>? parsedDialogueTurns,
+        object speechConfig,
+        string? style,
+        CancellationToken ct)
+    {
+        var supportsSpeechMetadata = SupportsSpeechMetadata(model);
+        var (body, usedSpeechMetadata) = BuildSpeechBody(request, text, parsedDialogueTurns, speechConfig, style, supportsSpeechMetadata);
+
+        await SpeechPacer.WaitTurnAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var doc = await PostJsonAsync($"models/{model}:generateContent", body, ct).ConfigureAwait(false);
+            SpeechPacer.EnsurePostCompletionGap(TimeSpan.FromSeconds(3.5));
+            return doc;
+        }
+        catch (AiProviderException ex) when (ex.Code == "bad-request" && usedSpeechMetadata)
+        {
+            SpeechMetadataSupportCache[model] = false;
+            Logger.LogInformation(
+                "AI provider {ProviderId} model {Model} rejected speechMetadata (400); caching fallback and retrying without speechMetadata.",
+                Id.Value, model);
+
+            var (plainBody, _) = BuildSpeechBody(request, text, parsedDialogueTurns, speechConfig, style, supportsSpeechMetadata: false);
+            var doc = await PostJsonAsync($"models/{model}:generateContent", plainBody, ct).ConfigureAwait(false);
+            SpeechPacer.EnsurePostCompletionGap(TimeSpan.FromSeconds(3.5));
+            return doc;
+        }
+    }
+
+    private static (object Body, bool UsedSpeechMetadata) BuildSpeechBody(
+        AiSpeechRequest request,
+        string text,
+        List<(string Label, string Words)>? parsedDialogueTurns,
+        object speechConfig,
+        string? style,
+        bool supportsSpeechMetadata)
+    {
+        var parts = new List<Dictionary<string, object>>();
+        var usedSpeechMetadata = false;
+
+        if (parsedDialogueTurns is not null)
+        {
+            for (var turn = 0; turn < parsedDialogueTurns.Count; turn++)
+            {
+                var (label, words) = parsedDialogueTurns[turn];
+                if (supportsSpeechMetadata)
+                {
+                    var turnStyle = request.LineStyles is { } lineStyles && turn < lineStyles.Count && !string.IsNullOrWhiteSpace(lineStyles[turn])
+                        ? DeliveryOf(lineStyles[turn], request.Rate)
+                        : style;
+                    var metadata = new Dictionary<string, object> { ["speaker"] = label };
+                    if (turnStyle is not null) metadata["style"] = turnStyle;
+                    parts.Add(new Dictionary<string, object> { ["text"] = words, ["speechMetadata"] = metadata });
+                    usedSpeechMetadata = true;
+                }
+                else
+                {
+                    parts.Add(new Dictionary<string, object> { ["text"] = $"{label}: {words}" });
+                }
+            }
+        }
+        else
+        {
+            var part = new Dictionary<string, object> { ["text"] = text };
+            if (supportsSpeechMetadata && style is not null)
+            {
+                part["speechMetadata"] = new { style };
+                usedSpeechMetadata = true;
+            }
+            parts.Add(part);
+        }
+
+        var body = new
+        {
+            contents = new[] { new { parts } },
+            generationConfig = new
+            {
+                responseModalities = new[] { "AUDIO" },
+                speechConfig
+            }
+        };
+
+        return (body, usedSpeechMetadata);
+    }
+
+    private static bool SupportsSpeechMetadata(string model)
+    {
+        if (SpeechMetadataSupportCache.TryGetValue(model, out var cached))
+            return cached;
+
+        // Gemini 3+ TTS supports per-part speechMetadata; Gemini 2.x TTS rejects it with HTTP 400.
+        var (major, _) = GoogleModelCatalog.ParseVersion(model);
+        if (major > 0) return major >= 3;
+        return !model.StartsWith("gemini-2", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<string?> ResolveFallbackModelAsync(
+        GoogleModelCapability capability,
+        string failedModel,
+        string? preferredForStrictTier,
+        bool preserveProTier,
+        string? offlineFallback,
+        CancellationToken ct)
+    {
+        googleCatalog?.MarkUnavailable(failedModel);
+
+        if (googleCatalog is not null)
+        {
+            await googleCatalog.RefreshAsync(bypassThrottle: false, ct).ConfigureAwait(false);
+            var candidates = await googleCatalog
+                .GetCandidateModelsAsync(capability, preferredForStrictTier, preserveProTier, ct)
+                .ConfigureAwait(false);
+
+            var next = candidates.FirstOrDefault(c =>
+                !string.Equals(c, failedModel, StringComparison.OrdinalIgnoreCase)
+                && (!preserveProTier || GoogleModelCatalog.IsProModel(c)));
+            if (!string.IsNullOrWhiteSpace(next))
+                return next;
+
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(offlineFallback)
+            && !string.Equals(offlineFallback, failedModel, StringComparison.OrdinalIgnoreCase)
+            && (!preserveProTier || GoogleModelCatalog.IsProModel(offlineFallback)))
+        {
+            return offlineFallback;
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// <c>POST /voices</c> with a replicated voice, stored in the operator's Google project (Google
     /// keeps it for a year). Google checks that the consent recording is the same speaker reading
@@ -289,15 +436,17 @@ public sealed partial class GeminiSpeechProvider(
         if (sampleWav.Length > MaxReplicationAudioBytes || consentWav.Length > MaxReplicationAudioBytes)
             throw new AiProviderException("request-too-large", "The sample or the consent recording is too long.");
 
-        var model = string.IsNullOrWhiteSpace(Model) ? DefaultModel : Model.Trim();
+        var model = googleCatalog is not null
+            ? await googleCatalog.ResolveModelAsync(GoogleModelCapability.Speech, Model, strictTierMatch: false, ct: ct).ConfigureAwait(false)
+            : (IGoogleModelCatalog.IsAutoModel(Model) ? DefaultModel : Model!.Trim());
         var name = Clip(new string([.. (displayName ?? string.Empty).Where(c => !char.IsControl(c))]), 60) ?? "My voice";
 
-        var body = new Dictionary<string, object>
+        Dictionary<string, object> BuildReplicationBody(string targetModel) => new()
         {
             ["store"] = true,
             ["voice"] = new Dictionary<string, object>
             {
-                ["model"] = model,
+                ["model"] = targetModel,
                 ["type"] = "replicated",
                 ["display_name"] = name,
                 ["replicated"] = new Dictionary<string, object>
@@ -314,16 +463,36 @@ public sealed partial class GeminiSpeechProvider(
             }
         };
 
-        // Google's voice service sometimes fails with a 5xx that a second try gets past.
+        async Task<JsonDocument> PostReplicationAsync(string targetModel)
+        {
+            var body = BuildReplicationBody(targetModel);
+            // Google's voice service sometimes fails with a 5xx that a second try gets past.
+            try
+            {
+                return await PostJsonAsync("voices", body, ct).ConfigureAwait(false);
+            }
+            catch (AiProviderException ex) when (ex.Code == "provider-error")
+            {
+                await Task.Delay(ReplicationRetryDelay, _clock, ct).ConfigureAwait(false);
+                return await PostJsonAsync("voices", body, ct).ConfigureAwait(false);
+            }
+        }
+
         JsonDocument response;
         try
         {
-            response = await PostJsonAsync("voices", body, ct).ConfigureAwait(false);
+            response = await PostReplicationAsync(model).ConfigureAwait(false);
         }
-        catch (AiProviderException ex) when (ex.Code == "provider-error")
+        catch (AiProviderException ex) when (ex.Code == "endpoint-or-model-not-found")
         {
-            await Task.Delay(ReplicationRetryDelay, _clock, ct).ConfigureAwait(false);
-            response = await PostJsonAsync("voices", body, ct).ConfigureAwait(false);
+            var fallback = await ResolveFallbackModelAsync(
+                GoogleModelCapability.Speech, model, null, preserveProTier: false, DefaultModel, ct).ConfigureAwait(false);
+            if (fallback is null) throw;
+
+            Logger.LogWarning(
+                "AI provider {ProviderId} reported unavailable replication model {OldModel} (404); retrying with {FallbackModel}.",
+                Id.Value, model, fallback);
+            response = await PostReplicationAsync(fallback).ConfigureAwait(false);
         }
 
         using var _ = response;
@@ -365,18 +534,47 @@ public sealed partial class GeminiSpeechProvider(
         if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > MaxMusicPromptLength)
             throw new AiProviderException("bad-request", "The music description is empty or too long.");
 
-        model = string.IsNullOrWhiteSpace(model) ? DefaultMusicModel : model.Trim();
-        if (!IsSafePathValue(model, allowSlashes: false, maxLength: 64))
+        var requested = IGoogleModelCatalog.IsAutoModel(model) ? null : model!.Trim();
+        if (requested is not null && !IsSafePathValue(requested, allowSlashes: false, maxLength: 64))
             throw new AiProviderException("bad-request", "That music model name can't be used.");
 
-        var request = JsonRequest(HttpMethod.Post, "interactions", new Dictionary<string, object>
-        {
-            ["model"] = model,
-            ["input"] = prompt
-        });
-        request.Headers.Add("Api-Revision", InteractionsRevision);
+        var effectiveModel = googleCatalog is not null
+            ? await googleCatalog.ResolveModelAsync(GoogleModelCapability.Music, requested, ct: ct).ConfigureAwait(false)
+            : (requested ?? DefaultMusicModel);
+        if (!IsSafePathValue(effectiveModel, allowSlashes: false, maxLength: 64))
+            throw new AiProviderException("bad-request", "That music model name can't be used.");
 
-        using var response = await SendForJsonAsync(request, ct).ConfigureAwait(false);
+        async Task<JsonDocument> SendInteractionAsync(string targetModel)
+        {
+            var request = JsonRequest(HttpMethod.Post, "interactions", new Dictionary<string, object>
+            {
+                ["model"] = targetModel,
+                ["input"] = prompt
+            });
+            request.Headers.Add("Api-Revision", InteractionsRevision);
+            return await SendForJsonAsync(request, ct).ConfigureAwait(false);
+        }
+
+        JsonDocument response;
+        try
+        {
+            response = await SendInteractionAsync(effectiveModel).ConfigureAwait(false);
+        }
+        catch (AiProviderException ex) when (ex.Code == "endpoint-or-model-not-found")
+        {
+            var fallback = await ResolveFallbackModelAsync(
+                GoogleModelCapability.Music, effectiveModel, null, preserveProTier: false, DefaultMusicModel, ct).ConfigureAwait(false);
+            if (fallback is null || !IsSafePathValue(fallback, allowSlashes: false, maxLength: 64))
+                throw;
+
+            Logger.LogWarning(
+                "AI provider {ProviderId} reported unavailable music model {OldModel} (404); retrying with {FallbackModel}.",
+                Id.Value, effectiveModel, fallback);
+            effectiveModel = fallback;
+            response = await SendInteractionAsync(effectiveModel).ConfigureAwait(false);
+        }
+
+        using var _ = response;
         var data = FindAudio(response.RootElement, depth: 0)
             ?? throw new AiProviderException("empty-response", $"'{Id.Value}' returned no music.");
 
@@ -397,7 +595,7 @@ public sealed partial class GeminiSpeechProvider(
         if (sniffed is not (AiAudioValidator.Mp3 or AiAudioValidator.Wav))
             throw new AiProviderException("malformed-response", $"'{Id.Value}' returned music in a format that can't be used.");
 
-        return new AiGeneratedMusic(audio, sniffed, model);
+        return new AiGeneratedMusic(audio, sniffed, effectiveModel);
     }
 
     /// <summary>
@@ -413,8 +611,14 @@ public sealed partial class GeminiSpeechProvider(
         if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > MaxReadPromptLength)
             throw new AiProviderException("bad-request", "The question about the picture is empty or too long.");
 
-        model = string.IsNullOrWhiteSpace(model) ? DefaultReadingModel : model.Trim();
-        if (!IsSafePathValue(model, allowSlashes: false, maxLength: 64))
+        var requested = IGoogleModelCatalog.IsAutoModel(model) ? null : model!.Trim();
+        if (requested is not null && !IsSafePathValue(requested, allowSlashes: false, maxLength: 64))
+            throw new AiProviderException("bad-request", "That model name can't be used.");
+
+        var effectiveModel = googleCatalog is not null
+            ? await googleCatalog.ResolveModelAsync(GoogleModelCapability.Text, requested, ct: ct).ConfigureAwait(false)
+            : (requested ?? DefaultReadingModel);
+        if (!IsSafePathValue(effectiveModel, allowSlashes: false, maxLength: 64))
             throw new AiProviderException("bad-request", "That model name can't be used.");
 
         var body = new
@@ -433,7 +637,26 @@ public sealed partial class GeminiSpeechProvider(
             generationConfig = new { responseMimeType = "application/json", temperature = 0 }
         };
 
-        using var response = await PostJsonAsync($"models/{model}:generateContent", body, ct).ConfigureAwait(false);
+        JsonDocument response;
+        try
+        {
+            response = await PostJsonAsync($"models/{effectiveModel}:generateContent", body, ct).ConfigureAwait(false);
+        }
+        catch (AiProviderException ex) when (ex.Code == "endpoint-or-model-not-found")
+        {
+            var fallback = await ResolveFallbackModelAsync(
+                GoogleModelCapability.Text, effectiveModel, null, preserveProTier: false, DefaultReadingModel, ct).ConfigureAwait(false);
+            if (fallback is null || !IsSafePathValue(fallback, allowSlashes: false, maxLength: 64))
+                throw;
+
+            Logger.LogWarning(
+                "AI provider {ProviderId} reported unavailable vision model {OldModel} (404); retrying with {FallbackModel}.",
+                Id.Value, effectiveModel, fallback);
+            effectiveModel = fallback;
+            response = await PostJsonAsync($"models/{effectiveModel}:generateContent", body, ct).ConfigureAwait(false);
+        }
+
+        using var _ = response;
 
         var answer = new StringBuilder();
         if (response.RootElement.TryGetProperty("candidates", out var candidates) && candidates.ValueKind == JsonValueKind.Array
@@ -469,8 +692,14 @@ public sealed partial class GeminiSpeechProvider(
         if (string.IsNullOrWhiteSpace(prompt) || prompt.Length > MaxReadPromptLength)
             throw new AiProviderException("bad-request", "The instruction for the picture is empty or too long.");
 
-        model = string.IsNullOrWhiteSpace(model) ? DefaultEditingModel : model.Trim();
-        if (!IsSafePathValue(model, allowSlashes: false, maxLength: 64))
+        var requested = IGoogleModelCatalog.IsAutoModel(model) ? null : model!.Trim();
+        if (requested is not null && !IsSafePathValue(requested, allowSlashes: false, maxLength: 64))
+            throw new AiProviderException("bad-request", "That model name can't be used.");
+
+        var effectiveModel = googleCatalog is not null
+            ? await googleCatalog.ResolveModelAsync(GoogleModelCapability.Image, requested, ct: ct).ConfigureAwait(false)
+            : (requested ?? DefaultEditingModel);
+        if (!IsSafePathValue(effectiveModel, allowSlashes: false, maxLength: 64))
             throw new AiProviderException("bad-request", "That model name can't be used.");
 
         var body = new
@@ -489,7 +718,26 @@ public sealed partial class GeminiSpeechProvider(
             generationConfig = new { responseModalities = new[] { "IMAGE" } }
         };
 
-        using var response = await PostJsonAsync($"models/{model}:generateContent", body, ct).ConfigureAwait(false);
+        JsonDocument response;
+        try
+        {
+            response = await PostJsonAsync($"models/{effectiveModel}:generateContent", body, ct).ConfigureAwait(false);
+        }
+        catch (AiProviderException ex) when (ex.Code == "endpoint-or-model-not-found")
+        {
+            var fallback = await ResolveFallbackModelAsync(
+                GoogleModelCapability.Image, effectiveModel, null, preserveProTier: false, DefaultEditingModel, ct).ConfigureAwait(false);
+            if (fallback is null || !IsSafePathValue(fallback, allowSlashes: false, maxLength: 64))
+                throw;
+
+            Logger.LogWarning(
+                "AI provider {ProviderId} reported unavailable image-edit model {OldModel} (404); retrying with {FallbackModel}.",
+                Id.Value, effectiveModel, fallback);
+            effectiveModel = fallback;
+            response = await PostJsonAsync($"models/{effectiveModel}:generateContent", body, ct).ConfigureAwait(false);
+        }
+
+        using var _ = response;
 
         if (ReadInlineData(response.RootElement, "image/") is not { } inline)
             throw new AiProviderException("empty-response", $"'{Id.Value}' did not send a picture back.");
@@ -510,7 +758,7 @@ public sealed partial class GeminiSpeechProvider(
 
         var sniffed = AiImageValidator.Sniff(bytes)
             ?? throw new AiProviderException("invalid-response", $"'{Id.Value}' sent back something that is not a PNG, JPEG or WebP.");
-        return new AiEditedImage(bytes, sniffed, model);
+        return new AiEditedImage(bytes, sniffed, effectiveModel);
     }
 
     /// <summary>The first <c>{"type":"audio","data":"…"}</c> block, wherever the revision of the API nests it.</summary>
@@ -772,13 +1020,32 @@ public sealed partial class GeminiSpeechProvider(
     /// <summary>The first inline image part of the first candidate, in either casing.</summary>
     internal static (string Data, string? MimeType)? ReadInlineImageData(JsonElement root) => ReadInlineData(root, "image/");
 
-    public Task<AiImageResult> GenerateSceneImageAsync(AiImageRequest request, string? model, CancellationToken ct) =>
-        GeminiImageProvider.GenerateWithGeminiAsync(
-            Id,
-            request,
-            string.IsNullOrWhiteSpace(model) ? DefaultEditingModel : model.Trim(),
-            PostJsonAsync,
-            ct);
+    public async Task<AiImageResult> GenerateSceneImageAsync(AiImageRequest request, string? model, CancellationToken ct)
+    {
+        var requested = IGoogleModelCatalog.IsAutoModel(model) ? null : model!.Trim();
+        var effectiveModel = googleCatalog is not null
+            ? await googleCatalog.ResolveModelAsync(GoogleModelCapability.Image, requested, ct: ct).ConfigureAwait(false)
+            : (requested ?? DefaultEditingModel);
+
+        try
+        {
+            return await GeminiImageProvider.GenerateWithGeminiAsync(
+                Id, request, effectiveModel, PostJsonAsync, ct).ConfigureAwait(false);
+        }
+        catch (AiProviderException ex) when (ex.Code == "endpoint-or-model-not-found")
+        {
+            var fallback = await ResolveFallbackModelAsync(
+                GoogleModelCapability.Image, effectiveModel, null, preserveProTier: false, DefaultEditingModel, ct).ConfigureAwait(false);
+            if (fallback is null) throw;
+
+            Logger.LogWarning(
+                "AI provider {ProviderId} reported unavailable scene-image model {OldModel} (404); retrying with {FallbackModel}.",
+                Id.Value, effectiveModel, fallback);
+
+            return await GeminiImageProvider.GenerateWithGeminiAsync(
+                Id, request, fallback, PostJsonAsync, ct).ConfigureAwait(false);
+        }
+    }
 
     /// <summary>The first inline audio part of the first candidate, in either casing.</summary>
     private static (string Data, string? MimeType)? ReadInlineAudio(JsonElement root) => ReadInlineData(root, null);

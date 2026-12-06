@@ -49,7 +49,8 @@ public sealed class StoryBudgetService(
     IOptionsMonitor<AiOptions> aiOptions,
     IOptionsMonitor<StoryAgentOptions> options,
     TimeProvider clock,
-    ILogger<StoryBudgetService> logger)
+    ILogger<StoryBudgetService> logger,
+    IGoogleModelCatalog? googleCatalog = null)
 {
     public const string Ok = "ok";
     public const string Warn = "warn";
@@ -122,7 +123,7 @@ public sealed class StoryBudgetService(
 
         foreach (var group in needs.GroupBy(n => n.Model, StringComparer.OrdinalIgnoreCase))
         {
-            if (!budget.DailyRequestLimits.TryGetValue(group.Key, out var limit) || limit <= 0) continue;
+            if (budget.ResolveDailyRequestLimit(group.Key) is not { } limit || limit <= 0) continue;
             var used = counts.Where(c => string.Equals(ModelOf(c), group.Key, StringComparison.OrdinalIgnoreCase)).Sum(c => c.Requests);
             var first = group.First();
             lines.Add(Line("google", group.Key, first.Label, used, group.Sum(n => n.Requests), limit, warnAt, first.Fallback, first.Area));
@@ -297,7 +298,7 @@ public sealed class StoryBudgetService(
 
                 if (requests > 0)
                 {
-                    var model = plan.Model ?? ModelFor(engine);
+                    var model = await ResolveEffectiveModelAsync(engine, plan.Model, ct).ConfigureAwait(false);
                     if (model is not null) needs.Add((engine, model, requests, "Google speech (narration)", SpeechFallback, SpeechArea));
                 }
             }
@@ -306,11 +307,25 @@ public sealed class StoryBudgetService(
         var composer = registry.SpeechChain().OfType<IMusicGeneratingProvider>().FirstOrDefault(p => p.IsConfigured);
         if (composer is not null && MusicStage.WillCompose(run, composerConfigured: true))
         {
-            // The first model is asked; the second only when the first fails for a reason other than the allowance.
-            needs.Add((composer.Id.Value, MusicStage.ComposerModels[0], 1, "Google Lyria (music)", MusicFallback, MusicArea));
+            var musicModel = googleCatalog is not null
+                ? await googleCatalog.ResolveModelAsync(GoogleModelCapability.Music, null, ct: ct).ConfigureAwait(false)
+                : MusicStage.ComposerModels[0];
+            needs.Add((composer.Id.Value, musicModel, 1, "Google Lyria (music)", MusicFallback, MusicArea));
         }
 
         return needs;
+    }
+
+    private async Task<string?> ResolveEffectiveModelAsync(string providerId, string? explicitModel, CancellationToken ct)
+    {
+        var candidate = !string.IsNullOrWhiteSpace(explicitModel) ? explicitModel.Trim() : ModelFor(providerId);
+        if (googleCatalog is not null && IGoogleModelCatalog.TryMapCapability(providerId, out var cap)
+            && IGoogleModelCatalog.IsAutoModel(candidate))
+        {
+            return await googleCatalog.ResolveModelAsync(cap, candidate, ct: ct).ConfigureAwait(false);
+        }
+
+        return candidate;
     }
 
     /// <summary>The model a provider uses when a call names none.</summary>

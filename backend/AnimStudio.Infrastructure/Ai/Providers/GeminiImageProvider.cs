@@ -18,10 +18,12 @@ public sealed class GeminiImageProvider(
     IAiHttpClientFactory clients,
     IAiSecretResolver secrets,
     IOptionsMonitor<AiOptions> options,
-    ILogger<GeminiImageProvider> logger)
+    ILogger<GeminiImageProvider> logger,
+    IGoogleModelCatalog? googleCatalog = null)
     : HttpAiProviderBase(id, AiCapability.Image, clients, secrets, options, logger), IImageAiProvider
 {
     internal const string DefaultModel = "gemini-2.5-flash-image";
+    private const string SecondaryFallbackModel = "nano-banana-2.1";
     private const int MaxPromptLength = 4000;
     private const int MaxImageBytes = 15 * 1024 * 1024;
 
@@ -72,13 +74,65 @@ public sealed class GeminiImageProvider(
 
     public async Task<AiImageResult> GenerateAsync(AiImageRequest request, CancellationToken ct)
     {
-        var model = string.IsNullOrWhiteSpace(Model) ? DefaultModel : Model.Trim();
-        return await GenerateWithGeminiAsync(
-            Id,
-            request,
-            model,
-            (route, body, token) => PostJsonAsync(route, body, token),
-            ct).ConfigureAwait(false);
+        var model = googleCatalog is not null
+            ? await googleCatalog.ResolveModelAsync(GoogleModelCapability.Image, Model, ct: ct).ConfigureAwait(false)
+            : (IGoogleModelCatalog.IsAutoModel(Model) ? DefaultModel : Model!.Trim());
+
+        try
+        {
+            return await GenerateWithGeminiAsync(
+                Id,
+                request,
+                model,
+                (route, body, token) => PostJsonAsync(route, body, token),
+                ct).ConfigureAwait(false);
+        }
+        catch (AiProviderException ex) when (ex.Code == "endpoint-or-model-not-found")
+        {
+            var fallback = await ResolveFallbackAfterNotFoundAsync(model, ct).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(fallback)
+                || string.Equals(fallback, model, StringComparison.OrdinalIgnoreCase))
+            {
+                throw;
+            }
+
+            Logger.LogWarning(
+                "AI provider {ProviderId} reported unavailable image model {OldModel} (404); retrying with {FallbackModel}.",
+                Id.Value, model, fallback);
+
+            return await GenerateWithGeminiAsync(
+                Id,
+                request,
+                fallback,
+                (route, body, token) => PostJsonAsync(route, body, token),
+                ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<string?> ResolveFallbackAfterNotFoundAsync(string failedModel, CancellationToken ct)
+    {
+        googleCatalog?.MarkUnavailable(failedModel);
+
+        if (googleCatalog is not null)
+        {
+            await googleCatalog.RefreshAsync(bypassThrottle: false, ct).ConfigureAwait(false);
+            var candidates = await googleCatalog
+                .GetCandidateModelsAsync(GoogleModelCapability.Image, preferredModel: null, ct: ct)
+                .ConfigureAwait(false);
+
+            var next = candidates.FirstOrDefault(c =>
+                !string.Equals(c, failedModel, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(next))
+                return next;
+        }
+
+        if (!string.Equals(failedModel, SecondaryFallbackModel, StringComparison.OrdinalIgnoreCase))
+            return SecondaryFallbackModel;
+
+        if (!string.Equals(failedModel, DefaultModel, StringComparison.OrdinalIgnoreCase))
+            return DefaultModel;
+
+        return null;
     }
 
     internal static async Task<AiImageResult> GenerateWithGeminiAsync(

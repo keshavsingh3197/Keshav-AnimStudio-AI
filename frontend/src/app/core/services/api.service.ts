@@ -796,6 +796,14 @@ export class ApiService {
     return this.unwrap(this.http.get<ApiResponse<AdminProviders>>(`${this.admin}/providers`));
   }
 
+  /** Forces a live refresh of dynamic provider models (for one provider, or all dynamic providers). */
+  refreshAdminProviderModels(providerId?: string): Observable<AdminProviders> {
+    const url = providerId
+      ? `${this.admin}/providers/${encodeURIComponent(providerId)}/models/refresh`
+      : `${this.admin}/models/refresh`;
+    return this.unwrap(this.http.post<ApiResponse<AdminProviders>>(url, {}));
+  }
+
   /**
    * Every write returns the whole provider list. One round trip, and the screen can never
    * drift from the server - which matters most for the key mask, where a stale view would

@@ -55,7 +55,8 @@ public sealed class FlowShortVoiceoverEnricher(
     ISubtitleWriter subtitleWriter,
     ProceduralBgmCacheService bgmCache,
     IOptions<FfmpegOptions> ffmpegOptions,
-    ILogger<FlowShortVoiceoverEnricher> logger)
+    ILogger<FlowShortVoiceoverEnricher> logger,
+    IGoogleModelCatalog? googleCatalog = null)
 {
     private const int OutputFps = 30;
     private const double LeadInSeconds = 0.45;
@@ -244,13 +245,30 @@ public sealed class FlowShortVoiceoverEnricher(
         };
 
         var outcome = await ai.SpeechAsync(request, new AiCallContext(null, userId), ct).ConfigureAwait(false);
-        if (!outcome.IsSuccess && !string.Equals(model, "gemini-2.5-pro-preview-tts", StringComparison.OrdinalIgnoreCase)
+        if (!outcome.IsSuccess
             && providerId is not null && providerId.Contains("gemini", StringComparison.OrdinalIgnoreCase))
         {
-            outcome = await ai.SpeechAsync(
-                request with { Model = "gemini-2.5-pro-preview-tts" },
-                new AiCallContext(null, userId),
-                ct).ConfigureAwait(false);
+            string? alternateModel = null;
+            if (googleCatalog is not null)
+            {
+                var candidates = await googleCatalog
+                    .GetCandidateModelsAsync(GoogleModelCapability.Speech, preferredModel: null, ct: ct)
+                    .ConfigureAwait(false);
+                alternateModel = candidates.FirstOrDefault(c =>
+                    !string.Equals(c, model, StringComparison.OrdinalIgnoreCase));
+            }
+            else if (!string.Equals(model, "gemini-3.8-flash-tts", StringComparison.OrdinalIgnoreCase))
+            {
+                alternateModel = "gemini-3.8-flash-tts";
+            }
+
+            if (!string.IsNullOrWhiteSpace(alternateModel))
+            {
+                outcome = await ai.SpeechAsync(
+                    request with { Model = alternateModel },
+                    new AiCallContext(null, userId),
+                    ct).ConfigureAwait(false);
+            }
         }
 
         if (!outcome.IsSuccess && providerId is not null)

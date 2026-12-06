@@ -26,7 +26,8 @@ public sealed class MusicStage(
     IAiProviderRegistry registry,
     ILogger<MusicStage> logger,
     IAiUsageRepository? usage = null,
-    TimeProvider? clock = null) : IStoryStage
+    TimeProvider? clock = null,
+    IGoogleModelCatalog? googleCatalog = null) : IStoryStage
 {
     /// <summary>What a composed track's pick is filed under.</summary>
     public const string ComposedProvider = "google-lyria";
@@ -201,6 +202,31 @@ public sealed class MusicStage(
     private IMusicGeneratingProvider? Composer() =>
         registry.SpeechChain().OfType<IMusicGeneratingProvider>().FirstOrDefault(p => p.IsConfigured);
 
+    private async Task<IReadOnlyList<string>> ResolveComposerModelsAsync(CancellationToken ct)
+    {
+        if (googleCatalog is null) return ComposerModels;
+
+        var discovered = await googleCatalog
+            .GetCandidateModelsAsync(GoogleModelCapability.Music, preferredModel: null, ct: ct)
+            .ConfigureAwait(false);
+
+        var combined = new List<string>(discovered.Count + ComposerModels.Count);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var id in discovered)
+        {
+            if (seen.Add(id)) combined.Add(id);
+        }
+
+        foreach (var fallback in ComposerModels)
+        {
+            if (!googleCatalog.IsMarkedUnavailable(fallback) && seen.Add(fallback))
+                combined.Add(fallback);
+        }
+
+        return combined.Count > 0 ? combined : ComposerModels;
+    }
+
     /// <summary>
     /// A track composed for the story, saved and credited; null when it could not be made, so the catalogue is tried.
     /// </summary>
@@ -210,7 +236,8 @@ public sealed class MusicStage(
         var run = context.Run;
         var (prompt, seconds) = Brief(run, script);
 
-        foreach (var model in ComposerModels)
+        var modelsToTry = await ResolveComposerModelsAsync(ct).ConfigureAwait(false);
+        foreach (var model in modelsToTry)
         {
             ct.ThrowIfCancellationRequested();
             await context.Report(15, "Composing music with Google Lyria").ConfigureAwait(false);
@@ -219,11 +246,13 @@ public sealed class MusicStage(
             try
             {
                 music = await composer.GenerateMusicAsync(prompt, model, ct).ConfigureAwait(false);
-                await RecordAsync(run, composer, model, AiCallOutcome.Succeeded, null, ct).ConfigureAwait(false);
+                await RecordAsync(run, composer, string.IsNullOrWhiteSpace(music.Model) ? model : music.Model, AiCallOutcome.Succeeded, null, ct).ConfigureAwait(false);
             }
             catch (AiProviderException ex)
             {
                 await RecordAsync(run, composer, model, AiCallOutcome.Failed, ex.Code, ct).ConfigureAwait(false);
+                if (ex.Code == "endpoint-or-model-not-found")
+                    googleCatalog?.MarkUnavailable(model);
                 logger.LogWarning("Story run {RunId}: {Model} could not compose music: {Code}", run.Id, model, ex.Code);
 
                 // Out of allowance or refused the key: the other model shares both.

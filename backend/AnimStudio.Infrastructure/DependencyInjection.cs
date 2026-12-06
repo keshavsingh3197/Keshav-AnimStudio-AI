@@ -223,6 +223,7 @@ public static class DependencyInjection
         // IAiProvider.IsConfigured answerable without an await. Warmed at startup so a
         // database-held key is not reported missing for the first request after a restart.
         services.AddSingleton<IAiSecretResolver, AiSecretResolver>();
+        services.AddSingleton<IGoogleModelCatalog, GoogleModelCatalog>();
         services.AddHostedService<AiSecretWarmup>();
         services.AddHostedService<AiSettingsWarmup>();
 
@@ -521,7 +522,8 @@ public static class DependencyInjection
                         sp.GetRequiredService<IAiHttpClientFactory>(),
                         sp.GetRequiredService<IAiSecretResolver>(),
                         sp.GetRequiredService<IOptionsMonitor<AiOptions>>(),
-                        sp.GetRequiredService<ILogger<OpenAiCompatibleTextProvider>>()));
+                        sp.GetRequiredService<ILogger<OpenAiCompatibleTextProvider>>(),
+                        sp.GetRequiredService<IGoogleModelCatalog>()));
                     break;
 
                 case AiProviderFamily.PollinationsImage:
@@ -539,7 +541,8 @@ public static class DependencyInjection
                         sp.GetRequiredService<IAiHttpClientFactory>(),
                         sp.GetRequiredService<IAiSecretResolver>(),
                         sp.GetRequiredService<IOptionsMonitor<AiOptions>>(),
-                        sp.GetRequiredService<ILogger<GeminiImageProvider>>()));
+                        sp.GetRequiredService<ILogger<GeminiImageProvider>>(),
+                        sp.GetRequiredService<IGoogleModelCatalog>()));
                     break;
 
                 case AiProviderFamily.CloudflareWorkersAiImage:
@@ -589,7 +592,9 @@ public static class DependencyInjection
                         sp.GetRequiredService<IAiHttpClientFactory>(),
                         sp.GetRequiredService<IAiSecretResolver>(),
                         sp.GetRequiredService<IOptionsMonitor<AiOptions>>(),
-                        sp.GetRequiredService<ILogger<GeminiSpeechProvider>>()));
+                        sp.GetRequiredService<ILogger<GeminiSpeechProvider>>(),
+                        sp.GetRequiredService<TimeProvider>(),
+                        sp.GetRequiredService<IGoogleModelCatalog>()));
                     break;
 
                 case AiProviderFamily.GoogleTranslateTts:

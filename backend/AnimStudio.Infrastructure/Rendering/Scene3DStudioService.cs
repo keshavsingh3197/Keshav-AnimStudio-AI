@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.Json;
+using AnimStudio.Infrastructure.Ai;
 using AnimStudio.Application.Abstractions.Ai;
 using AnimStudio.Application.Abstractions.Persistence;
 using AnimStudio.Application.Abstractions.Rendering;
@@ -41,7 +43,8 @@ internal sealed class Scene3DStudioService(
     IStudioReferenceVaultService vault,
     IAssetRepository assets,
     IObjectStore objectStore,
-    ILogger<Scene3DStudioService> logger) : IScene3DStudioService
+    ILogger<Scene3DStudioService> logger,
+    IGoogleModelCatalog? googleCatalog = null) : IScene3DStudioService
 {
     private const int OutputFps = 24;
     private static readonly HttpClient VisionHttp = new() { Timeout = TimeSpan.FromSeconds(45) };
@@ -719,82 +722,119 @@ internal sealed class Scene3DStudioService(
 
     private async Task<Scene3DBlueprint?> TryAnalyzeWithGeminiVisionAsync(byte[] imageBytes, string mime, CancellationToken ct)
     {
-        string? apiKey = null;
+        var keys = new List<string>();
+        var seenKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var pidName in new[] { KnownAiProviders.Gemini, KnownAiProviders.GeminiImage, KnownAiProviders.GeminiTts })
         {
             if (!AiProviderId.TryParse(pidName, out var pid)) continue;
             var candidates = await secrets.GetSecretCandidatesAsync(pid, ct).ConfigureAwait(false);
-            if (candidates.Count > 0)
+            foreach (var candidate in candidates)
             {
-                apiKey = candidates[0].Secret;
-                break;
+                if (!string.IsNullOrWhiteSpace(candidate.Secret) && seenKeys.Add(candidate.Secret))
+                    keys.Add(candidate.Secret);
             }
         }
-        if (string.IsNullOrWhiteSpace(apiKey))
+        if (keys.Count == 0)
             return null;
 
         var configuredModel = aiOptions.CurrentValue.Providers.TryGetValue(KnownAiProviders.Gemini, out var opts) && !string.IsNullOrWhiteSpace(opts.Model)
             ? opts.Model.Trim()
-            : "gemini-2.5-flash";
+            : null;
 
-        foreach (var model in new[] { configuredModel, "gemini-2.5-flash" }.Distinct(StringComparer.OrdinalIgnoreCase))
+        IReadOnlyList<string> candidateModels;
+        if (googleCatalog is not null)
         {
-            try
+            candidateModels = await googleCatalog
+                .GetCandidateModelsAsync(GoogleModelCapability.Text, configuredModel, ct: ct)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            var offline = new List<string>();
+            if (!IGoogleModelCatalog.IsAutoModel(configuredModel) && !GoogleModelCatalog.IsKnownDeprecatedId(configuredModel!, GoogleModelCapability.Text))
+                offline.Add(configuredModel!);
+            foreach (var fallback in new[] { "gemini-3.8-flash", "gemini-4-carbon", "gemini-3.5-flash-lite" })
             {
-                var url = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent";
-                var payload = new
+                if (!offline.Contains(fallback, StringComparer.OrdinalIgnoreCase))
+                    offline.Add(fallback);
+            }
+            candidateModels = offline;
+        }
+
+        foreach (var model in candidateModels.Take(4))
+        {
+            foreach (var apiKey in keys)
+            {
+                try
                 {
-                    contents = new[]
+                    var url = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(model)}:generateContent";
+                    var payload = new
                     {
-                        new
+                        contents = new[]
                         {
-                            parts = new object[]
+                            new
                             {
-                                new { inline_data = new { mime_type = mime, data = Convert.ToBase64String(imageBytes) } },
-                                new
+                                parts = new object[]
                                 {
-                                    text = "Analyze this scene so it can be recreated as an original 3D animated scene with optional element swaps. Return ONLY strict JSON with exact keys: " +
-                                           "{\"characters\":\"description of every person/character and pose\",\"objectsAndProps\":\"every object, vehicle, bicycle/cycle, prop and exact placement\",\"background\":\"road, building, sky, trees or interior layout\",\"cameraAndLighting\":\"camera framing, angle and sunlight/mood\",\"promptSummary\":\"1 sentence summary\"}."
+                                    new { inline_data = new { mime_type = mime, data = Convert.ToBase64String(imageBytes) } },
+                                    new
+                                    {
+                                        text = "Analyze this scene so it can be recreated as an original 3D animated scene with optional element swaps. Return ONLY strict JSON with exact keys: " +
+                                               "{\"characters\":\"description of every person/character and pose\",\"objectsAndProps\":\"every object, vehicle, bicycle/cycle, prop and exact placement\",\"background\":\"road, building, sky, trees or interior layout\",\"cameraAndLighting\":\"camera framing, angle and sunlight/mood\",\"promptSummary\":\"1 sentence summary\"}."
+                                    }
                                 }
                             }
+                        },
+                        generationConfig = new { temperature = 0.2, responseMimeType = "application/json" }
+                    };
+
+                    using var msg = new HttpRequestMessage(HttpMethod.Post, url)
+                    {
+                        Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
+                    };
+                    msg.Headers.Add("x-goog-api-key", apiKey);
+
+                    using var res = await VisionHttp.SendAsync(msg, ct).ConfigureAwait(false);
+                    if (!res.IsSuccessStatusCode)
+                    {
+                        if (res.StatusCode == HttpStatusCode.NotFound)
+                        {
+                            googleCatalog?.MarkUnavailable(model);
+                            break;
                         }
-                    },
-                    generationConfig = new { temperature = 0.2, responseMimeType = "application/json" }
-                };
 
-                using var msg = new HttpRequestMessage(HttpMethod.Post, url)
+                        if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+                            continue;
+
+                        break;
+                    }
+
+                    var raw = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                    using var doc = JsonDocument.Parse(raw);
+                    var text = doc.RootElement.GetProperty("candidates")[0]
+                        .GetProperty("content").GetProperty("parts")[0]
+                        .GetProperty("text").GetString();
+                    if (string.IsNullOrWhiteSpace(text)) break;
+
+                    var cleanJson = text.Trim().Trim('`');
+                    if (cleanJson.StartsWith("json", StringComparison.OrdinalIgnoreCase))
+                        cleanJson = cleanJson[4..].Trim();
+
+                    using var parsed = JsonDocument.Parse(cleanJson);
+                    var root = parsed.RootElement;
+                    return new Scene3DBlueprint(
+                        Characters: root.TryGetProperty("characters", out var ch) ? ch.GetString() ?? "" : "",
+                        ObjectsAndProps: root.TryGetProperty("objectsAndProps", out var ob) ? ob.GetString() ?? "" : "",
+                        Background: root.TryGetProperty("background", out var bg) ? bg.GetString() ?? "" : "",
+                        CameraAndLighting: root.TryGetProperty("cameraAndLighting", out var cam) ? cam.GetString() ?? "" : "",
+                        PromptSummary: root.TryGetProperty("promptSummary", out var ps) ? ps.GetString() ?? "" : "",
+                        AnalyzedBy: $"gemini ({model})");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json")
-                };
-                msg.Headers.Add("x-goog-api-key", apiKey);
-
-                using var res = await VisionHttp.SendAsync(msg, ct).ConfigureAwait(false);
-                if (!res.IsSuccessStatusCode) continue;
-
-                var raw = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                using var doc = JsonDocument.Parse(raw);
-                var text = doc.RootElement.GetProperty("candidates")[0]
-                    .GetProperty("content").GetProperty("parts")[0]
-                    .GetProperty("text").GetString();
-                if (string.IsNullOrWhiteSpace(text)) continue;
-
-                var cleanJson = text.Trim().Trim('`');
-                if (cleanJson.StartsWith("json", StringComparison.OrdinalIgnoreCase))
-                    cleanJson = cleanJson[4..].Trim();
-
-                using var parsed = JsonDocument.Parse(cleanJson);
-                var root = parsed.RootElement;
-                return new Scene3DBlueprint(
-                    Characters: root.TryGetProperty("characters", out var ch) ? ch.GetString() ?? "" : "",
-                    ObjectsAndProps: root.TryGetProperty("objectsAndProps", out var ob) ? ob.GetString() ?? "" : "",
-                    Background: root.TryGetProperty("background", out var bg) ? bg.GetString() ?? "" : "",
-                    CameraAndLighting: root.TryGetProperty("cameraAndLighting", out var cam) ? cam.GetString() ?? "" : "",
-                    PromptSummary: root.TryGetProperty("promptSummary", out var ps) ? ps.GetString() ?? "" : "",
-                    AnalyzedBy: $"gemini ({model})");
-            }
-            catch (Exception ex)
-            {
-                logger.LogDebug(ex, "Gemini Vision scene inspection failed on model {Model}.", model);
+                    logger.LogDebug(ex, "Gemini Vision scene inspection failed on model {Model}.", model);
+                    break;
+                }
             }
         }
 

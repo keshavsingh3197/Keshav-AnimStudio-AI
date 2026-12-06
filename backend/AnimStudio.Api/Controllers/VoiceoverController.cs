@@ -42,7 +42,8 @@ public sealed class VoiceoverController(
     ICurrentUser currentUser,
     TimeProvider clock,
     IOptionsMonitor<AiOptions> aiOptions,
-    ILogger<VoiceoverController> logger) : ControllerBase
+    ILogger<VoiceoverController> logger,
+    IGoogleModelCatalog? googleCatalog = null) : ControllerBase
 {
     /// <summary>A long paragraph; a whole script is sent line by line.</summary>
     public const int MaxTextChars = 2000;
@@ -80,7 +81,9 @@ public sealed class VoiceoverController(
         var status = registry.Describe(Domain.Ai.AiCapability.Speech);
         var voices = new List<VoiceoverVoiceResponse>();
         var chain = registry.SpeechChain();
-        var engines = chain.Select(EngineResponse).ToList();
+        var engines = new List<VoiceoverEngineResponse>(chain.Count);
+        foreach (var speechProvider in chain)
+            engines.Add(await EngineResponseAsync(speechProvider, ct));
         var answered = false;
         string? listedBy = null;
 
@@ -125,16 +128,48 @@ public sealed class VoiceoverController(
             replicationEngine)));
     }
 
-    private VoiceoverEngineResponse EngineResponse(ISpeechAiProvider provider)
+    private async Task<VoiceoverEngineResponse> EngineResponseAsync(ISpeechAiProvider provider, CancellationToken ct)
     {
         var descriptor = KnownAiProviders.Find(provider.Id.Value);
         var configured = aiOptions.CurrentValue.ProviderFor(provider.Id);
+
+        List<VoiceoverModelResponse> models;
+        string? defaultModel = configured?.Model ?? descriptor?.DefaultModel;
+
+        if (googleCatalog is not null && IGoogleModelCatalog.TryMapCapability(provider.Id.Value, out var capability))
+        {
+            var merged = await googleCatalog.GetModelChoicesAsync(provider.Id.Value, allowNetwork: true, ct);
+            var resolvedAuto = await googleCatalog.ResolveModelAsync(capability, null, ct: ct);
+
+            models = new List<VoiceoverModelResponse>(merged.Count + 1)
+            {
+                new(IGoogleModelCatalog.AutoModelToken,
+                    $"Auto ({resolvedAuto})",
+                    "Automatically uses the newest available Gemini speech model and recovers if Google retires older releases.",
+                    Recommended: false)
+            };
+
+            foreach (var choice in merged)
+            {
+                if (!choice.Available && !string.Equals(choice.Id, configured?.Model, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                models.Add(new VoiceoverModelResponse(choice.Id, choice.Label, choice.Detail, choice.Recommended));
+            }
+
+            if (IGoogleModelCatalog.IsAutoModel(defaultModel))
+                defaultModel = IGoogleModelCatalog.AutoModelToken;
+        }
+        else
+        {
+            models = [.. (descriptor?.Models ?? []).Select(m => new VoiceoverModelResponse(m.Id, m.Label, m.Detail, m.Recommended))];
+        }
+
         return new VoiceoverEngineResponse(
             provider.Id.Value,
             descriptor?.DisplayName ?? provider.Id.Value,
             configured?.IsLocal ?? descriptor?.RunsLocally ?? false,
-            configured?.Model ?? descriptor?.DefaultModel,
-            [.. (descriptor?.Models ?? []).Select(m => new VoiceoverModelResponse(m.Id, m.Label, m.Detail, m.Recommended))],
+            defaultModel,
+            models,
             SupportsStyle(provider.Id.Value));
     }
 
@@ -321,7 +356,10 @@ public sealed class VoiceoverController(
         {
             var descriptor = KnownAiProviders.Find(provider.Id.Value);
             var configured = aiOptions.CurrentValue.ProviderFor(provider.Id)?.Model;
-            if (descriptor is null || !descriptor.Allows(model, configured))
+            var allowed = IGoogleModelCatalog.IsAutoModel(model)
+                || (descriptor is not null && descriptor.Allows(model, configured))
+                || (googleCatalog is not null && googleCatalog.IsAllowedModel(provider.Id.Value, model, configured));
+            if (!allowed)
                 return (Fail(StatusCodes.Status400BadRequest, "model-invalid",
                     "That model isn't one this speech engine offers.", "model"), null, null);
         }

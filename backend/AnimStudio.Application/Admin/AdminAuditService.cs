@@ -42,6 +42,7 @@ public sealed class AdminAuditService(
     public const string ApiKeyStatusReset = "ai.apikey.reset";
     public const string ChainSaved = "ai.chain.save";
     public const string ProviderTested = "ai.provider.test";
+    public const string ModelsRefreshed = "ai.models.refresh";
     public const string JobCancelled = "render.job.cancel";
     public const string JobRequeued = "render.job.requeue";
 
