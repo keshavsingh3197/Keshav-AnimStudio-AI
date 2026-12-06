@@ -197,6 +197,8 @@ public sealed class YouTubeUploadManager : IHostedService, IDisposable
             var store = scope.ServiceProvider.GetRequiredService<IObjectStore>();
             var connections = scope.ServiceProvider.GetRequiredService<YouTubeConnectionStore>();
 
+            await connections.VerifyChannelOwnershipAsync(request.UserId, request.ChannelId, ct).ConfigureAwait(false);
+
             await using var content = await OpenContentAsync(store, request, ct).ConfigureAwait(false)
                 ?? throw new YouTubePublishException("video-missing", "The video file is no longer on the server. Render or build it again.");
 

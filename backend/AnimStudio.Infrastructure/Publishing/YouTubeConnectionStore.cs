@@ -208,6 +208,7 @@ public sealed partial class YouTubeConnectionStore(
         };
         await repository.UpsertAsync(saved, ct).ConfigureAwait(false);
         AccessTokenCache.TryRemove(id, out _);
+        VerifiedOwnershipCache.TryRemove(id, out _);
 
         logger.LogInformation("YouTube channel {ChannelId} {Action} for user {UserId}",
             channel.Id, existing is null ? "connected" : "reconnected", userId);
@@ -219,6 +220,7 @@ public sealed partial class YouTubeConnectionStore(
     {
         var id = YouTubeChannelConnection.IdFor(userId, channelId);
         AccessTokenCache.TryRemove(id, out _);
+        VerifiedOwnershipCache.TryRemove(id, out _);
         var stored = await repository.GetAsync(id, ct).ConfigureAwait(false);
         if (stored is null) return false;
 
@@ -235,6 +237,44 @@ public sealed partial class YouTubeConnectionStore(
 
     private static readonly ConcurrentDictionary<string, (string AccessToken, DateTimeOffset ExpiresAt)> AccessTokenCache =
         new(StringComparer.Ordinal);
+
+    private static readonly ConcurrentDictionary<string, DateTimeOffset> VerifiedOwnershipCache =
+        new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Verifies that the OAuth credentials saved under <paramref name="channelId"/> genuinely answer for
+    /// that exact YouTube channel before any bytes are uploaded. Prevents cross-channel uploads when a
+    /// Brand Account token was bound to a sibling channel under the same Google account.
+    /// </summary>
+    public async Task VerifyChannelOwnershipAsync(string userId, string channelId, CancellationToken ct)
+    {
+        var id = YouTubeChannelConnection.IdFor(userId, channelId);
+        var now = clock.GetUtcNow();
+        if (VerifiedOwnershipCache.TryGetValue(id, out var verifiedUntil) && verifiedUntil > now)
+            return;
+
+        var accessToken = await GetAccessTokenAsync(userId, channelId, ct).ConfigureAwait(false);
+        var actual = await oauth.GetMyChannelAsync(accessToken, ct).ConfigureAwait(false);
+        if (!string.Equals(actual.Id, channelId, StringComparison.Ordinal))
+        {
+            AccessTokenCache.TryRemove(id, out _);
+            VerifiedOwnershipCache.TryRemove(id, out _);
+            var stored = await GetAsync(userId, channelId, ct).ConfigureAwait(false);
+            if (stored is not null)
+            {
+                stored.RevokedAt = now.UtcDateTime;
+                await repository.UpsertAsync(stored, CancellationToken.None).ConfigureAwait(false);
+            }
+            logger.LogError(
+                "Refused YouTube upload: saved credentials for '{ChannelTitle}' ({ExpectedId}) actually authorize '{ActualTitle}' ({ActualId}).",
+                stored?.ChannelTitle ?? channelId, channelId, actual.Title, actual.Id);
+            throw new YouTubePublishException(
+                "youtube-channel-mismatch",
+                $"Saved YouTube credentials for '{stored?.ChannelTitle ?? channelId}' ({channelId}) actually authorize '{actual.Title}' ({actual.Id}). Reconnect and choose the exact target channel.");
+        }
+
+        VerifiedOwnershipCache[id] = now.AddMinutes(10);
+    }
 
     /// <summary>A fresh access token for an upload. Marks the connection for reconnecting if Google refuses it.</summary>
     public async Task<string> GetAccessTokenAsync(string userId, string channelId, CancellationToken ct)
@@ -267,6 +307,7 @@ public sealed partial class YouTubeConnectionStore(
         catch (YouTubePublishException ex) when (ex.Code == "youtube-reconnect")
         {
             AccessTokenCache.TryRemove(stored.Id, out _);
+            VerifiedOwnershipCache.TryRemove(stored.Id, out _);
             stored.RevokedAt = now.UtcDateTime;
             await repository.UpsertAsync(stored, CancellationToken.None).ConfigureAwait(false);
             throw;
