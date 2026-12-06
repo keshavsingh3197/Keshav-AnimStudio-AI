@@ -53,6 +53,22 @@ public sealed class StudioReferenceVaultTests
     }
 
     [Fact]
+    public void Cartoon_2d_style_draws_the_whole_body_on_white_for_cutting_out()
+    {
+        var pkg = StudioReferencePromptBuilder.BuildCharacterPrompt(new VaultCharacterPromptRequest(
+            Name: "Golu",
+            Style: StudioReferencePromptBuilder.Cartoon2DStyle,
+            AspectRatio: "9:16",
+            TransparentBackdrop: false));
+
+        Assert.Contains("full-body 2D cartoon", pkg.Prompt);
+        Assert.Contains("to the shoes", pkg.Prompt);
+        Assert.Contains("pure white", pkg.Prompt);
+        Assert.DoesNotContain("chest-up", pkg.Prompt);
+        Assert.Equal((768, 1344), (pkg.Width, pkg.Height));
+    }
+
+    [Fact]
     public void Prompt_builder_reuses_background_settings_for_requested_aspect_ratio()
     {
         var bg = StudioReferencePromptBuilder.BuildBackgroundPrompt(new VaultBackgroundPromptRequest(

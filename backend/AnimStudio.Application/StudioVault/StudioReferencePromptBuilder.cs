@@ -93,6 +93,9 @@ public static class StudioReferencePromptBuilder
 
     public static readonly IReadOnlyList<VaultBackgroundPreset> BackgroundPresets = BuildBackgroundPresets();
 
+    /// <summary>Flat 2D cartoon, whole body on white: the look of a Video → Cartoon cast member.</summary>
+    public const string Cartoon2DStyle = "cartoon-2d";
+
     public static VaultPromptPackage BuildCharacterPrompt(VaultCharacterPromptRequest req)
     {
         var preset = !string.IsNullOrWhiteSpace(req.PresetId)
@@ -105,7 +108,10 @@ public static class StudioReferencePromptBuilder
         var clothes = FirstNonEmpty(req.Clothes, preset?.Clothes, "authentic culturally detailed costume");
         var details = FirstNonEmpty(req.AdditionalDetails, preset?.Description, preset?.AdditionalDetails, "expressive charismatic facial features");
 
-        var (width, height, ratio) = (req.AspectRatio ?? "1:1").Trim() switch
+        var style = (req.Style ?? "photorealistic-sacred").Trim().ToLowerInvariant();
+        // A 2D cartoon cast member is drawn whole, head to shoes, so Video → Cartoon can stand them where a person stands.
+        var fullBody = style == Cartoon2DStyle;
+        var (width, height, ratio) = (fullBody && string.IsNullOrWhiteSpace(req.AspectRatio) ? "9:16" : req.AspectRatio ?? "1:1").Trim() switch
         {
             "9:16" => (768, 1344, "9:16"),
             "16:9" => (1344, 768, "16:9"),
@@ -113,8 +119,10 @@ public static class StudioReferencePromptBuilder
             _ => (1024, 1024, "1:1")
         };
 
-        var styleClause = (req.Style ?? "photorealistic-sacred").Trim().ToLowerInvariant() switch
+        var styleClause = style switch
         {
+            Cartoon2DStyle =>
+                "clean flat 2D vector cartoon in the look of Indian TV kids' animation, bold dark outlines, flat cel colours with one soft shade, big round head about one third of total height, huge expressive eyes with white highlights, simple readable shapes",
             "cinematic-realistic" =>
                 "ultra-photorealistic 85mm cinema portrait, real human skin pores and natural fabric textures, golden softbox key light, hyper-realistic Indian cinema look, IMAX clarity",
             "comedy-3d-mjo" =>
@@ -126,17 +134,21 @@ public static class StudioReferencePromptBuilder
         };
 
         var ageClause = req.Age is > 0 ? $"age around {req.Age}, " : string.Empty;
-        var backdropClause = req.TransparentBackdrop
+        var backdropClause = req.TransparentBackdrop || fullBody
             ? "isolated cleanly on a solid pure white (#FFFFFF) seamless studio background with crisp anti-aliased silhouette edges and NO shadows on the wall (easy PNG cutout)."
             : "framed cleanly against a soft bokeh atmospheric backdrop matching their world.";
 
         var promptSb = new StringBuilder();
-        promptSb.Append($"Single character front-facing upper-body portrait of {name} ({gender}, {ageClause}");
+        promptSb.Append(fullBody
+            ? $"Single full-body 2D cartoon character {name} ({gender}, {ageClause}"
+            : $"Single character front-facing upper-body portrait of {name} ({gender}, {ageClause}");
         promptSb.Append($"style: {styleClause}). ");
         promptSb.Append($"Facial identity & look: {details.TrimEnd('.')}. ");
         promptSb.Append($"Hair / Crown: {hair.TrimEnd('.')}. ");
         promptSb.Append($"Costume & Props: {clothes.TrimEnd('.')}. ");
-        promptSb.Append("Framing: centered chest-up portrait looking directly toward camera at eye level, well-lit even front lighting on face, ");
+        promptSb.Append(fullBody
+            ? "Framing: standing straight and facing the camera, arms relaxed at the sides, the whole body from the top of the head to the shoes visible with a little space above and below, centred, "
+            : "Framing: centered chest-up portrait looking directly toward camera at eye level, well-lit even front lighting on face, ");
         promptSb.Append("MOUTH GENTLY CLOSED in calm neutral expression so open-mouth lip-sync variants align pixel-for-pixel later. ");
         promptSb.Append(backdropClause).Append(' ');
         promptSb.Append("Do NOT include text, names, watermarks, split panels or extra people.");
