@@ -100,6 +100,20 @@ public static partial class ThumbnailPosterCopy
                 Emotion: ThumbnailEmotion.Mystery);
         }
 
+        if (string.Equals(type, "CreatorTips", StringComparison.OrdinalIgnoreCase)
+            || (!ContainsDevanagari(rawTitle) && !ContainsDevanagari(subtitleOrSummary)))
+        {
+            var enDate = FormatReadableEnglishDate(dateText);
+            var pill = string.Equals(type, "CreatorTips", StringComparison.OrdinalIgnoreCase)
+                ? (string.IsNullOrWhiteSpace(enDate) ? "CREATOR WORKFLOW" : $"{enDate} • CREATOR TIPS")
+                : (string.IsNullOrWhiteSpace(enDate) ? "FEATURED VIDEO" : enDate);
+            return new PosterOverlayCopy(
+                CategoryPill: pill,
+                HeroTitle: ExtractConciseHeadline(rawTitle, maxWords: 5, fallback: "CREATOR WORKFLOW"),
+                PurposeSubline: ExtractConciseHeadline(subtitleOrSummary, maxWords: 8, fallback: string.Empty),
+                Emotion: emotion);
+        }
+
         return new PosterOverlayCopy(
             CategoryPill: string.IsNullOrWhiteSpace(readableDate) ? "विशेष प्रस्तुति" : readableDate,
             HeroTitle: ExtractConciseHeadline(rawTitle, maxWords: 5, fallback: "विशेष वीडियो"),
@@ -352,6 +366,29 @@ public static partial class ThumbnailPosterCopy
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
         return Regex.Replace(value.Replace('\r', ' ').Replace('\n', ' '), @"\s+", " ").Trim();
+    }
+
+    private static bool ContainsDevanagari(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        foreach (var ch in value)
+        {
+            if (ch is >= '\u0900' and <= '\u097F') return true;
+        }
+        return false;
+    }
+
+    private static string FormatReadableEnglishDate(string? dateKey)
+    {
+        if (string.IsNullOrWhiteSpace(dateKey))
+            return string.Empty;
+
+        var isoMatch = IsoDatePattern().Match(dateKey.Trim());
+        var parseCandidate = isoMatch.Success ? isoMatch.Value : dateKey.Trim();
+        if (!DateOnly.TryParse(parseCandidate, out var d))
+            return Clean(dateTextFallback: dateKey);
+
+        return d.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private static string FormatReadableHindiDate(string? dateKey)
