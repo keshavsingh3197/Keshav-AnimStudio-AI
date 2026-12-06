@@ -361,6 +361,14 @@ export const routes: Routes = [
   },
 
   {
+    path: 'video-cartoon',
+    title: 'Video to Cartoon - AnimStudio AI',
+    canActivate: [memberGuard],
+    loadComponent: () =>
+      import('./features/video-cartoon/video-cartoon.component').then((m) => m.VideoCartoonComponent),
+  },
+
+  {
     path: 'animate',
     title: 'Animate Image - AnimStudio AI',
     loadComponent: () =>
