@@ -386,6 +386,13 @@ export const routes: Routes = [
   },
 
   {
+    path: 'ml-studio',
+    title: 'Machine Learning Studio - AnimStudio AI',
+    loadComponent: () =>
+      import('./features/ml-studio/ml-studio.component').then((m) => m.MlStudioComponent),
+  },
+
+  {
     path: 'collab',
     title: 'Duet & Reaction Studio - AnimStudio AI',
     canActivate: [memberGuard],

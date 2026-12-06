@@ -88,6 +88,13 @@ public sealed class MongoAiUsageRepository(MongoDbService mongo) : IAiUsageRepos
             .GroupBy(r => (r.ProviderId, r.Model))
             .Select(g => new AiModelRequestCount(g.Key.ProviderId, g.Key.Model, g.Sum(r => (long)Math.Max(1, r.RequestCount))))];
     }
+
+    public async Task<IReadOnlyList<AiUsageRecord>> ListRecentAsync(DateTime sinceUtc, int maxCount, CancellationToken ct) =>
+        await Collection.Find(r => r.CreatedAt >= sinceUtc)
+            .SortByDescending(r => r.CreatedAt)
+            .Limit(Math.Clamp(maxCount, 1, 5000))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
 }
 
 public sealed class MongoAiCredentialRepository(MongoDbService mongo) : IAiCredentialRepository

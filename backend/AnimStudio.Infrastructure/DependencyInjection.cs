@@ -153,6 +153,7 @@ public static class DependencyInjection
         services.AddScoped<IContentSourceLinkRepository, MongoContentSourceLinkRepository>();
         services.AddScoped<IEffectClipRepository, MongoEffectClipRepository>();
         services.AddScoped<IAutomationRepository, MongoAutomationRepository>();
+        services.AddScoped<IMlRepository, MongoMlRepository>();
         services.AddHostedService<MongoIndexInitializer>();
 
         // --- identity (local for now; see ICurrentUser)
@@ -228,6 +229,15 @@ public static class DependencyInjection
         services.AddHostedService<AiSettingsWarmup>();
 
         services.AddAiProviders(configuration);
+
+        // --- local machine learning (zero external API required)
+        services.AddSingleton<AnimStudio.Application.MachineLearning.MlModelCache>();
+        services.AddSingleton<AnimStudio.Application.MachineLearning.YouTubePerformanceMlEngine>();
+        services.AddSingleton<AnimStudio.Application.MachineLearning.EmotionClassifierMlEngine>();
+        services.AddSingleton<AnimStudio.Application.MachineLearning.SemanticRecommenderMlEngine>();
+        services.AddSingleton<AnimStudio.Application.MachineLearning.HighlightScorerMlEngine>();
+        services.AddSingleton<AnimStudio.Application.MachineLearning.AiRoutingBanditMlEngine>();
+        services.AddScoped<AnimStudio.Application.MachineLearning.IStudioMlService, AnimStudio.Application.MachineLearning.StudioMlService>();
 
         // --- rendering
         services.AddSingleton<IFfmpegRunner, FfmpegRunner>();

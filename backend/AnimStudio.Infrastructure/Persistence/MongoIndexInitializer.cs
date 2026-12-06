@@ -3,6 +3,7 @@ using AnimStudio.Domain.Automation;
 using AnimStudio.Domain.Effects;
 using AnimStudio.Domain.Jobs;
 using AnimStudio.Domain.LiveStreams;
+using AnimStudio.Domain.MachineLearning;
 using AnimStudio.Domain.Planning;
 using AnimStudio.Domain.Publishing;
 using AnimStudio.Domain.Scenes;
@@ -342,6 +343,18 @@ public sealed class MongoIndexInitializer(
                 new CreateIndexModel<AutomationPost>(Builders<AutomationPost>.IndexKeys
                     .Ascending(p => p.Status).Ascending(p => p.UpdatedAtUtc)),
             ], ct).ConfigureAwait(false);
+
+            var mlFeedback = mongo.GetCollection<MlFeedbackSample>(MongoCollections.MlFeedback);
+            await mlFeedback.Indexes.CreateOneAsync(
+                new CreateIndexModel<MlFeedbackSample>(Builders<MlFeedbackSample>.IndexKeys
+                    .Ascending(f => f.UserId).Ascending(f => f.ModelKey).Descending(f => f.CreatedAtUtc)),
+                cancellationToken: ct).ConfigureAwait(false);
+
+            var mlSnapshots = mongo.GetCollection<MlTrainingSnapshot>(MongoCollections.MlSnapshots);
+            await mlSnapshots.Indexes.CreateOneAsync(
+                new CreateIndexModel<MlTrainingSnapshot>(Builders<MlTrainingSnapshot>.IndexKeys
+                    .Ascending(s => s.UserId).Descending(s => s.TrainedAtUtc)),
+                cancellationToken: ct).ConfigureAwait(false);
 
             logger.LogInformation("Mongo indexes verified.");
         }
