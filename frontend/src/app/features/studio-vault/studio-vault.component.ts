@@ -21,7 +21,7 @@ import { FileDropDirective } from '../../shared/file-drop.directive';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { VOICE_PRESETS } from '../../shared/voice/character-voice';
 import { EffectsLibraryComponent } from '../effects/effects-library.component';
-import { MAX_CHANNEL_CAST, sameCast, setCastMain, toggleCastMember } from './channel-cast';
+import { MAX_CHANNEL_CAST, castCharacters, sameCast, setCastMain, toggleCastMember } from './channel-cast';
 
 type VaultTab = 'characters' | 'backgrounds' | 'effects' | 'casts';
 
@@ -126,7 +126,8 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   readonly charAspect = signal<string>('1:1');
   readonly charName = signal<string>('Mahadev');
   readonly charAliases = signal<string>('Shiv, Shiva, Shankar, Bholenath, Neelkanth');
-  readonly charGender = signal<string>('male deity');
+  /** Empty until chosen: the prompt then says nothing about gender rather than guessing one. */
+  readonly charGender = signal<string>('');
   readonly charAge = signal<number | null>(null);
   readonly charHair = signal<string>('Flowing dark matted jata hair with crescent moon and Ganga stream glow');
   readonly charClothes = signal<string>('Tiger-skin angavastra drape, Rudraksha bead necklace and armlets, trishul beside shoulder');
@@ -173,6 +174,14 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   );
 
   readonly characters = computed(() => this.overview()?.characters ?? []);
+  /** Characters tab: '' shows every character, a channel id only that channel's cast. */
+  readonly charChannelFilter = signal('');
+  /** New characters made in the form join this channel's cast; '' joins none. */
+  readonly charTargetChannel = signal('');
+  readonly shownCharacters = computed(() => {
+    const channel = this.castChannels().find((c) => c.id === this.charChannelFilter());
+    return channel ? castCharacters(this.characters(), channel.cast ?? []) : this.characters();
+  });
   readonly backgrounds = computed(() => this.overview()?.backgrounds ?? []);
   readonly charPresets = computed(() => this.overview()?.characterPresets ?? []);
   readonly bgPresets = computed(() => this.overview()?.backgroundPresets ?? []);
@@ -183,6 +192,31 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
       this.tab.set(qTab);
     }
     this.loadOverview(true);
+    this.loadCastChannels();
+  }
+
+  /** Filters the Characters tab to one channel, and makes it where new characters go. */
+  filterCharacters(channelId: string): void {
+    this.charChannelFilter.set(channelId);
+    this.charTargetChannel.set(channelId);
+  }
+
+  channelCastSize(channel: BrandChannel): number {
+    return castCharacters(this.characters(), channel.cast ?? []).length;
+  }
+
+  /** Puts a newly made character into the chosen channel's cast (as main when the cast was empty). */
+  private joinTargetChannel(characterId: string): void {
+    const channel = this.castChannels().find((c) => c.id === this.charTargetChannel());
+    if (!channel || (channel.cast ?? []).some((m) => m.vaultCharacterId === characterId)) return;
+    this.api.updateBrandChannelCast(channel.id, toggleCastMember(channel.cast ?? [], characterId)).subscribe({
+      next: (channels) => {
+        this.castChannels.set(channels);
+        if (this.castChannelId() === channel.id) this.pickCastChannel(channel.id);
+        this.noticeMsg.set(`${this.noticeMsg() ?? ''} Added to ${channel.name}'s cast.`.trim());
+      },
+      error: (e: unknown) => this.error.set(this.castError(e, `Saved, but could not add it to ${channel.name}'s cast.`)),
+    });
   }
 
   ngOnDestroy(): void {
@@ -426,6 +460,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
       );
       this.pasteTargetCharId.set(saved.id);
       this.charEditingId.set(saved.id);
+      this.joinTargetChannel(saved.id);
       const mouthNote = saved.openMouthAssetId
         ? 'Closed + Open mouth talking pair saved!'
         : 'Closed-mouth portrait saved (click AI Make Open Mouth or upload open-mouth frame).';

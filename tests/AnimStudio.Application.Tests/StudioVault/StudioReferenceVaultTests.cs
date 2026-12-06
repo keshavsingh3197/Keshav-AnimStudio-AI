@@ -53,6 +53,18 @@ public sealed class StudioReferenceVaultTests
     }
 
     [Fact]
+    public void A_custom_character_with_no_gender_gets_none_guessed_and_family_names_read_as_female()
+    {
+        var golu = StudioReferencePromptBuilder.BuildCharacterPrompt(new VaultCharacterPromptRequest(Name: "Golu", Style: "cartoon-2d"));
+        var mummy = StudioReferencePromptBuilder.BuildCharacterPrompt(new VaultCharacterPromptRequest(Name: "Mummy", Style: "cartoon-2d"));
+        var shiv = StudioReferencePromptBuilder.BuildCharacterPrompt(new VaultCharacterPromptRequest(Name: "Mahadev", PresetId: "shiv"));
+
+        Assert.Contains("Golu (character,", golu.Prompt);
+        Assert.Contains("Mummy (female,", mummy.Prompt);
+        Assert.Contains("(male,", shiv.Prompt);
+    }
+
+    [Fact]
     public void Cartoon_2d_style_draws_the_whole_body_on_white_for_cutting_out()
     {
         var pkg = StudioReferencePromptBuilder.BuildCharacterPrompt(new VaultCharacterPromptRequest(
