@@ -90,10 +90,11 @@
               <input type="text" [ngModel]="charAliases()" (ngModelChange)="charAliases.set($event)" placeholder="Shiv, Shankar, Bholenath" />
             </label>
             <label>Art Style
-              <select [ngModel]="charStyle()" (ngModelChange)="charStyle.set($event); refreshCharacterPrompt()">
+              <select [ngModel]="charStyle()" (ngModelChange)="charStyle.set($event); $event === 'cartoon-2d' && charAspect.set('9:16'); refreshCharacterPrompt()">
                 <option value="photorealistic-sacred">🕉️ Photorealistic Granth Sacred Art</option>
                 <option value="cinematic-realistic">🎬 Ultra-Realistic Cinema Portrait</option>
                 <option value="comedy-3d-mjo">😂 Stylized 3D Comedy (Blender/MJO Look)</option>
+                <option value="cartoon-2d">🎨 2D Cartoon, full body (Video → Cartoon cast)</option>
                 <option value="devotional-cutout">🖌️ Classic Indian Sacred Painting</option>
               </select>
             </label>

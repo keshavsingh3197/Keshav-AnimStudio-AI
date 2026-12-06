@@ -87,7 +87,7 @@ function drawCharacter(
   const bounce = pose.talking ? Math.sin(t * 22) * r.h * 0.006 : 0;
   const squash = pose.talking && !art.open ? 1 + Math.abs(Math.sin(t * 18)) * 0.025 : 1;
   const headX = r.x + r.w / 2;
-  const headY = r.y + r.h * 0.15;
+  const headY = r.y + r.h * r.headCentre;
 
   ctx.save();
   ctx.translate(headX, headY + bounce);
@@ -97,7 +97,7 @@ function drawCharacter(
   ctx.shadowColor = 'rgba(0,0,0,0.45)';
   ctx.shadowBlur = r.h * 0.03;
   ctx.shadowOffsetY = r.h * 0.01;
-  ctx.drawImage(picture, -r.w / 2, -r.h * 0.15, r.w, r.h);
+  ctx.drawImage(picture, -r.w / 2, -r.h * r.headCentre, r.w, r.h);
   ctx.restore();
 }
 

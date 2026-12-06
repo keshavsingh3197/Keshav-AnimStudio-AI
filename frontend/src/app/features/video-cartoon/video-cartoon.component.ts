@@ -11,6 +11,7 @@ import { StudioVaultService, VaultBackgroundDto, VaultCharacterDto } from '../..
 import { VisionEngine } from '../live-camera/vision-engine';
 import { readFaces, seekTo } from './cartoon-analyze';
 import { CastPick, autoCast, castOrder, recast } from './cartoon-cast';
+import { cutOutWhite, hasWhiteBackdrop } from './cartoon-cutout';
 import { CartoonBackground, CharacterArt, drawCartoonFrame } from './cartoon-draw';
 import { titleFromFileName } from './cartoon-layout';
 import { FaceTrack, buildFaceTracks, busiestMoment } from './cartoon-track';
@@ -421,7 +422,7 @@ export class VideoCartoonComponent {
       if (this.art.has(id)) continue;
       const c = this.characters().find((x) => x.id === id);
       if (!c) continue;
-      const [closed, open] = await Promise.all([this.bitmap(c.closedMouthUrl), this.bitmap(c.openMouthUrl)]);
+      const [closed, open] = await Promise.all([this.bitmap(c.closedMouthUrl, true), this.bitmap(c.openMouthUrl, true)]);
       this.art.set(id, { closed, open });
     }
     const bg = this.backgrounds().find((b) => b.assetId === this.backdropId());
@@ -431,13 +432,26 @@ export class VideoCartoonComponent {
     }
   }
 
-  /** Loads a picture through the app's HTTP client, so the canvas stays readable for recording. */
-  private async bitmap(url: string | null): Promise<ImageBitmap | null> {
+  /**
+   * Loads a picture through the app's HTTP client, so the canvas stays readable for recording.
+   * Character pictures (`cutOut`) generated on white get that white made transparent.
+   */
+  private async bitmap(url: string | null, cutOut = false): Promise<ImageBitmap | null> {
     const signed = this.vault.assetUrl(url);
     if (!signed) return null;
     try {
       const blob = await firstValueFrom(this.http.get(signed, { responseType: 'blob' }));
-      return await createImageBitmap(blob);
+      const bitmap = await createImageBitmap(blob);
+      if (!cutOut) return bitmap;
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return bitmap;
+      ctx.drawImage(bitmap, 0, 0);
+      const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+      if (!hasWhiteBackdrop(pixels.data, pixels.width, pixels.height)) return bitmap;
+      cutOutWhite(pixels.data, pixels.width, pixels.height);
+      bitmap.close();
+      return await createImageBitmap(pixels);
     } catch {
       return null;
     }

@@ -24,10 +24,20 @@ export interface Rect {
   readonly h: number;
 }
 
-/** Share of a full-body character picture's height taken by the head. */
-const HEAD_SHARE = 0.27;
-/** Where the head's centre sits, from the top of the picture, as a share of its height. */
-const HEAD_CENTRE = 0.15;
+export interface CharacterRect extends Rect {
+  /** Where the head's centre is, from the top of the picture, as a share of its height. */
+  readonly headCentre: number;
+}
+
+/**
+ * How a character picture is framed, told apart by its shape: a tall picture is the whole body
+ * (the 2D cartoon style), a squarer one a chest-up portrait. Per framing, the share of the picture's
+ * height the head takes, and where the head's centre sits from the top.
+ */
+const FULL_BODY = { headShare: 0.3, headCentre: 0.16 };
+const PORTRAIT = { headShare: 0.5, headCentre: 0.33 };
+/** Pictures narrower than this (width / height) are full-body. */
+const FULL_BODY_MAX_ASPECT = 0.75;
 /** Characters are drawn this much bigger than a head-for-head match, so they read on a phone. */
 const SIZE_BOOST = 1.25;
 const MIN_HEIGHT = 0.28;
@@ -39,13 +49,14 @@ const MAX_HEIGHT = 0.8;
  */
 export function characterRect(
   pose: TrackPose, fit: Fit, srcW: number, srcH: number, outH: number, pictureAspect: number,
-): Rect {
+): CharacterRect {
+  const framing = pictureAspect < FULL_BODY_MAX_ASPECT ? FULL_BODY : PORTRAIT;
   const faceH = pose.h * srcH * fit.scale;
-  const h = Math.min(outH * MAX_HEIGHT, Math.max(outH * MIN_HEIGHT, (faceH / HEAD_SHARE) * SIZE_BOOST));
+  const h = Math.min(outH * MAX_HEIGHT, Math.max(outH * MIN_HEIGHT, (faceH / framing.headShare) * SIZE_BOOST));
   const w = h * pictureAspect;
   const cx = fit.dx + pose.cx * srcW * fit.scale;
   const cy = fit.dy + pose.cy * srcH * fit.scale;
-  return { x: cx - w / 2, y: cy - h * HEAD_CENTRE, w, h };
+  return { x: cx - w / 2, y: cy - h * framing.headCentre, w, h, headCentre: framing.headCentre };
 }
 
 /**
