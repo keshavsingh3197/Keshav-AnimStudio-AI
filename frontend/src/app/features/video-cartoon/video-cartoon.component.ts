@@ -189,7 +189,7 @@ export class VideoCartoonComponent {
   readonly bgQuery = signal('');
   readonly bgPage = signal(0);
 
-  readonly background = signal<CartoonBackground>('blur');
+  readonly background = signal<CartoonBackground>('studio');
   readonly backdropId = signal<string | null>(null);
   readonly showBanner = signal(true);
   readonly title = signal('');
@@ -428,7 +428,6 @@ export class VideoCartoonComponent {
   }
 
   memeName(c: CutawayPlan): string {
-    if (c.choice === 'footage') return 'Original clip';
     if (c.choice === 'scene') return 'Cartoon scene';
     const id = c.choice.memeId;
     return this.memes().find((m) => m.id === id)?.name ?? 'Meme';
@@ -598,7 +597,7 @@ export class VideoCartoonComponent {
       this.status.set('Matching the voices to people…');
       tracks = await this.voiceTracks(tracks);
       this.tracks.set(tracks);
-      this.cutaways.set(findCutaways(frames, this.duration()).map((c) => ({ ...c, choice: 'footage' as const })));
+      this.cutaways.set(findCutaways(frames, this.duration()).map((c) => ({ ...c, choice: this.defaultCutaway() })));
       this.loadMemeList();
       this.previewT.set(busiestMoment(tracks, this.duration()));
 
@@ -688,11 +687,13 @@ export class VideoCartoonComponent {
         this.step('scene', 'done', `${scene.settingLabel ?? scene.setting}: using “${best.background.name}”`);
       } else {
         this.sceneState.set('missing');
+        this.useFirstBackdrop();
         this.step('scene', 'done', `${scene.settingLabel ?? scene.setting}: no background yet, create one below`);
       }
     } catch {
-      // Signed out, offline or no vision AI: the soft original background is kept.
+      // Signed out, offline or no vision AI: the first Vault background, or the drawn room.
       this.sceneState.set('unavailable');
+      this.useFirstBackdrop();
       this.genSetting.set(this.presets()[0]?.settingKey ?? '');
       this.step('scene', 'skip', 'Could not read the place; pick a background below');
     }
@@ -744,6 +745,9 @@ export class VideoCartoonComponent {
         const memes = list.filter((m) => m.kind === 'Image' || m.kind === 'Video');
         this.memes.set(memes);
         this.suggestedMemeId.set(suggestMeme(memes)?.id ?? null);
+        // Cut-aways still on the plain scene get the suggested meme.
+        const meme = this.defaultCutaway();
+        if (meme !== 'scene') this.cutaways.update((list) => list.map((c) => (c.choice === 'scene' ? { ...c, choice: meme } : c)));
         this.laughMemeId.set(suggestLaugh(memes)?.id ?? null);
         this.sounds.update((s) => [...s, ...list.filter((m) => m.kind === 'Audio')]);
         this.laughSoundId.set(suggestLaugh(this.sounds())?.id ?? null);
@@ -768,7 +772,7 @@ export class VideoCartoonComponent {
     this.memePicker.set(target);
   }
 
-  /** A pick in the meme pop-up: 'footage' / 'scene' (cut-aways), 'builtin' (ending), or a meme id. */
+  /** A pick in the meme pop-up: 'scene' (cut-aways), 'builtin' (ending), or a meme id. */
   chooseMeme(value: string): void {
     const target = this.memePicker();
     this.memePicker.set(null);
@@ -850,7 +854,7 @@ export class VideoCartoonComponent {
   }
 
   setCutaway(index: number, value: string): void {
-    const choice: CutawayChoice = value === 'footage' || value === 'scene' ? value : { memeId: value };
+    const choice: CutawayChoice = value === 'scene' ? 'scene' : { memeId: value };
     this.cutaways.update((list) => list.map((c, i) => (i === index ? { ...c, choice } : c)));
     const c = this.cutaways()[index];
     if (c) this.setPreviewT((c.start + c.end) / 2);
@@ -865,6 +869,18 @@ export class VideoCartoonComponent {
   setBackground(mode: CartoonBackground): void {
     this.background.set(mode);
     void this.redrawPreview();
+  }
+
+  /** What a new cut-away shows: the suggested meme, or the cartoon scene when the library has none. */
+  private defaultCutaway(): CutawayChoice {
+    const id = this.suggestedMemeId();
+    return id ? { memeId: id } : 'scene';
+  }
+
+  /** The top Vault background when none was picked yet; the drawn room stays when the Vault has none. */
+  private useFirstBackdrop(): void {
+    const first = this.backgroundOptions()[0];
+    if (first && this.background() !== 'vault') this.useBackdrop(first.background.assetId, false);
   }
 
   useBackdrop(id: string, redraw = true): void {
@@ -1218,14 +1234,13 @@ export class VideoCartoonComponent {
   }
 
   /** What a cut-away at time t shows instead of the cartoon, or null for the cartoon. */
-  private cutawayPicture(t: number): 'footage' | CutawayPicture | null {
+  private cutawayPicture(t: number): CutawayPicture | null {
     const c = cutawayAt(this.cutaways(), t);
     if (!c || c.choice === 'scene') return null;
-    if (c.choice === 'footage') return 'footage';
     const media = this.memeMedia.get(c.choice.memeId);
-    if (!media) return 'footage';
+    if (!media) return null;
     if (media.kind === 'image') return { picture: media.bitmap, width: media.bitmap.width, height: media.bitmap.height };
-    return media.el.readyState >= 2 ? { picture: media.el, width: media.el.videoWidth, height: media.el.videoHeight } : 'footage';
+    return media.el.readyState >= 2 ? { picture: media.el, width: media.el.videoWidth, height: media.el.videoHeight } : null;
   }
 
   /**

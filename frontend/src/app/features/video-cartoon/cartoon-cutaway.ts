@@ -1,8 +1,9 @@
 /**
  * Cut-aways: the stretches of a video where none of its people is on screen. Comedy Shorts often
  * cut to a meme, a reaction or a close-up of something else for a moment. Drawing the cartoon scene
- * there would show an empty room, so each cut-away keeps the original clip, shows a meme from the
- * Effects library, or (when chosen) stays in the cartoon scene.
+ * there would show an empty room, so each cut-away shows a meme from the Effects library, or (when
+ * chosen) stays in the cartoon scene. The original footage is never shown: the cartoon is drawn
+ * from scratch, so only the sound comes from the upload.
  */
 import { FaceFrame } from './cartoon-track';
 
@@ -11,8 +12,8 @@ export interface Cutaway {
   readonly end: number;
 }
 
-/** What a cut-away shows: the original clip, the empty cartoon scene, or a library meme (its id). */
-export type CutawayChoice = 'footage' | 'scene' | { readonly memeId: string };
+/** What a cut-away shows: the empty cartoon scene, or a library meme (its id). */
+export type CutawayChoice = 'scene' | { readonly memeId: string };
 
 /** Shorter stretches are a missed detection or two, not a cut. */
 export const MIN_CUTAWAY_SEC = 0.6;
