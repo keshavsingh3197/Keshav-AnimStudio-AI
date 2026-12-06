@@ -27,9 +27,9 @@ public sealed class EffectsController(
     [HttpGet]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<EffectClipResponse>>>> List(
         [FromQuery] string? category, [FromQuery] string? kind, [FromQuery] string? q, [FromQuery] bool favorites,
-        [FromQuery] string? tag, CancellationToken ct)
+        [FromQuery] string? tag, [FromQuery] string? scope, CancellationToken ct)
     {
-        var query = new EffectQuery(EffectRules.ParseCategory(category), EffectRules.ParseKind(kind), q, favorites, tag);
+        var query = new EffectQuery(EffectRules.ParseCategory(category), EffectRules.ParseKind(kind), q, favorites, tag, scope);
         var list = await library.ListAsync(currentUser.UserId, query, ct);
         return Ok(ApiResponse<IReadOnlyList<EffectClipResponse>>.Ok([.. list.Select(e => e.ToResponse())]));
     }
@@ -40,7 +40,7 @@ public sealed class EffectsController(
 
     /// <summary>
     /// Multipart: <c>file</c> (MP4, WebM, MOV, PNG, JPG, WEBP, MP3, WAV or M4A), and optionally
-    /// <c>name</c>, <c>category</c>, <c>tags</c> (repeated or comma-separated) and
+    /// <c>name</c>, <c>description</c>, <c>category</c>, <c>tags</c> / <c>scopes</c> (repeated or comma-separated) and
     /// <c>isGreenScreen</c>. The file's bytes decide its type.
     /// </summary>
     [HttpPost]
@@ -49,8 +49,10 @@ public sealed class EffectsController(
     public async Task<ActionResult<ApiResponse<EffectClipResponse>>> Upload(
         IFormFile? file,
         [FromForm] string? name,
+        [FromForm] string? description,
         [FromForm] string? category,
         [FromForm] List<string>? tags,
+        [FromForm] List<string>? scopes,
         [FromForm] bool isGreenScreen,
         CancellationToken ct)
     {
@@ -63,6 +65,11 @@ public sealed class EffectsController(
             .Take(EffectRules.MaxTags + 1)
             .ToList();
 
+        var splitScopes = scopes?
+            .SelectMany(s => (s ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            .Take(EffectRules.MaxScopes + 1)
+            .ToList();
+
         var effect = await library.AddAsync(currentUser.UserId, new EffectUploadCommand(
             string.IsNullOrWhiteSpace(name) ? null : name,
             category,
@@ -71,7 +78,9 @@ public sealed class EffectsController(
             file.FileName,
             file.ContentType,
             file.Length,
-            file.OpenReadStream), ct);
+            file.OpenReadStream,
+            string.IsNullOrWhiteSpace(description) ? null : description,
+            splitScopes), ct);
 
         return Ok(ApiResponse<EffectClipResponse>.Ok(effect.ToResponse()));
     }
@@ -155,6 +164,8 @@ public sealed class EffectsController(
         string Name,
         string Category,
         string? Genre,
+        string? Description,
+        List<string>? Scopes,
         List<string>? Tags,
         string File);
 
@@ -205,7 +216,9 @@ public sealed class EffectsController(
                 item.File,
                 "audio/wav",
                 info.Length,
-                () => System.IO.File.OpenRead(filePath)), ct);
+                () => System.IO.File.OpenRead(filePath),
+                item.Description,
+                item.Scopes ?? []), ct);
             imported.Add(effect.ToResponse());
             existingNames.Add(item.Name);
         }

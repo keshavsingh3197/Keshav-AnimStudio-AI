@@ -437,9 +437,10 @@
 
       @if (includeMidMemes() && memeLibrary().length > 0) {
         <div class="chips-wrap">
-          @for (meme of memeLibrary().slice(0, 10); track meme.id) {
+          @for (meme of memeLibrary().slice(0, 24); track meme.id) {
             <button type="button" class="secondary small chip-btn"
                     [class.active]="selectedMemeNames().includes(meme.name)"
+                    [title]="(meme.description || meme.name) + (meme.scopes?.length ? ' · Scope: ' + meme.scopes.join(', ') : '')"
                     (click)="toggleMemeName(meme.name)">
               {{ selectedMemeNames().includes(meme.name) ? '✓' : '+' }} {{ meme.name }}
             </button>

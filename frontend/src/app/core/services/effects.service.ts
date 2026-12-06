@@ -22,6 +22,7 @@ export class EffectsService {
     if (query.q?.trim()) params = params.set('q', query.q.trim());
     if (query.favorites) params = params.set('favorites', 'true');
     if (query.tag?.trim()) params = params.set('tag', query.tag.trim());
+    if (query.scope?.trim()) params = params.set('scope', query.scope.trim());
     return this.unwrap(
       this.http.get<ApiResponse<EffectClip[]>>(`${this.base}/api/effects`, {
         params,
@@ -34,8 +35,10 @@ export class EffectsService {
     const form = new FormData();
     form.append('file', body.file, body.file.name);
     if (body.name?.trim()) form.append('name', body.name.trim());
+    if (body.description?.trim()) form.append('description', body.description.trim());
     if (body.category) form.append('category', body.category);
     for (const tag of body.tags ?? []) form.append('tags', tag);
+    for (const scope of body.scopes ?? []) form.append('scopes', scope);
     if (body.isGreenScreen) form.append('isGreenScreen', 'true');
 
     return this.http.post<ApiResponse<EffectClip>>(`${this.base}/api/effects`, form, { reportProgress: true, observe: 'events' }).pipe(

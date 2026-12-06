@@ -104,6 +104,39 @@ public sealed class EffectRulesTests
     }
 
     [Fact]
+    public void Descriptions_and_scopes_are_normalized_and_filterable()
+    {
+        Assert.Equal("Heart eyes for crush twists", EffectRules.NormalizeDescription("  Heart   eyes for crush twists "));
+        Assert.Null(EffectRules.NormalizeDescription("   "));
+        Assert.Throws<EditingException>(() => EffectRules.NormalizeDescription(new string('a', EffectRules.MaxDescriptionLength + 1)));
+
+        Assert.Equal(["love-romance", "comedy-all"], EffectRules.NormalizeScopes(["#Love-Romance", "love-romance", " comedy-all ", ""]));
+        Assert.Throws<EditingException>(() => EffectRules.NormalizeScopes(["bad<scope>"]));
+        Assert.Throws<EditingException>(() => EffectRules.NormalizeScopes(Enumerable.Range(0, EffectRules.MaxScopes + 1).Select(i => $"s{i}")));
+
+        var love = new EffectClip
+        {
+            Name = "Heart Eyes Love",
+            Description = "Glowing heart eyes for romantic comedy twists",
+            Category = EffectCategory.Reaction,
+            Scopes = ["love-romance", "comedy-all"],
+            Tags = ["love", "reaction"]
+        };
+        var anger = new EffectClip
+        {
+            Name = "MJO Fury Angry",
+            Description = "Red-hot furious glare for sitcom cut-offs",
+            Category = EffectCategory.Reaction,
+            Scopes = ["desi-khadi-sitcom", "comedy-all"],
+            Tags = ["angry", "reaction"]
+        };
+
+        Assert.Equal(["Heart Eyes Love"], EffectRules.Filter([love, anger], new EffectQuery(Scope: "LOVE-ROMANCE")).Select(e => e.Name));
+        Assert.Equal(["MJO Fury Angry"], EffectRules.Filter([love, anger], new EffectQuery(Search: "sitcom")).Select(e => e.Name));
+        Assert.Equal(["Heart Eyes Love"], EffectRules.Filter([love, anger], new EffectQuery(Search: "romantic")).Select(e => e.Name));
+    }
+
+    [Fact]
     public async Task WebM_and_MOV_are_recognised_by_their_container()
     {
         var webm = await Sniff("like.webm", "video/webm", WebmBytes());

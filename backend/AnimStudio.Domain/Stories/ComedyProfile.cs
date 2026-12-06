@@ -114,9 +114,24 @@ public static class ComedyChannelMatcher
             "globalslapstick" or "slapstick" or "brainrot" or "loop" => ComedyToneStyle.GlobalSlapstick,
             "tankseries" or "tanks" or "tank" => ComedyToneStyle.TankSeries,
             "desikhadisitcom" or "sitcom" or "mjo" => ComedyToneStyle.DesiKhadiSitcom,
+            "honeybadgerinternational" or "honeybadger" or "badger" => ComedyToneStyle.HoneyBadgerInternational,
             _ => fallback
         };
     }
+
+    /// <summary>Maps a comedy style to its canonical reaction-library scope slug.</summary>
+    public static string ScopeKeyForTone(ComedyToneStyle style) => style switch
+    {
+        ComedyToneStyle.KhadiBhasha => "khadi-bhasha",
+        ComedyToneStyle.TuTadak => "tu-tadak",
+        ComedyToneStyle.RoastAndTwist => "roast-and-twist",
+        ComedyToneStyle.FamilyClean => "family-clean",
+        ComedyToneStyle.GlobalSlapstick => "global-slapstick",
+        ComedyToneStyle.TankSeries => "tank-series",
+        ComedyToneStyle.DesiKhadiSitcom => "desi-khadi-sitcom",
+        ComedyToneStyle.HoneyBadgerInternational => "honey-badger",
+        _ => "comedy-all"
+    };
 
     public static bool IsComedyChannelHint(params string?[] candidates)
     {

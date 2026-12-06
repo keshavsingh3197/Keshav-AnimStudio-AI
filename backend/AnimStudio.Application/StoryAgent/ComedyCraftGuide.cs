@@ -15,7 +15,7 @@ namespace AnimStudio.Application.StoryAgent;
 /// </summary>
 public static class ComedyCraftGuide
 {
-    public const int MaxPromptMemes = 14;
+    public const int MaxPromptMemes = 24;
     private const double DefaultMemeSeconds = 1.6;
 
     public static bool IsComedyContext(
@@ -94,6 +94,8 @@ public static class ComedyCraftGuide
                     "International 3D cartoon tank series (| EP XX): expressive googly-eyed tanks with personality, dramatic canyon standoffs, tiny cannon recoil twist, comic smoke puffs, crisp SFX punchline.",
                 ComedyToneStyle.DesiKhadiSitcom =>
                     "MJO (@MakeJokeOf) / HardToonz viral Hindi comedy rhythm: 0:02 mid-shout cold open, snowball situational escalation every 60-90s, reverse OTS dialogue cuts + sudden bulging-eye angry close-ups, deadpan pauses before zingers, Kanpuria/UP colloquial puns, and crisp SFX reaction hits.",
+                ComedyToneStyle.HoneyBadgerInternational =>
+                    "International Honey Badger Character Comedy (Global English): Fearless, unbothered Honey Badger hero facing exaggerated danger (bees, cobras, bandook/firecrackers, angry bosses) with emotional micro-reactions (smug smirk -> wide-eyed shock -> deadpan 'Still don't care'), sharp reaction meme cutaways (`funnyEnding`), and punchy copyright-safe SFX beats.",
                 _ =>
                     "YouTube high-retention comedy blend: snappy buddy roast banter, exaggerated setups, instant interruptions, zero stiff lecturing."
             };
@@ -122,24 +124,51 @@ public static class ComedyCraftGuide
         };
     }
 
-    public static IReadOnlyList<EffectClip> RankReactionMemes(IEnumerable<EffectClip>? clips) =>
-        (clips ?? [])
+    public static IReadOnlyList<EffectClip> RankReactionMemes(
+        IEnumerable<EffectClip>? clips,
+        ComedyToneStyle style = ComedyToneStyle.Auto)
+    {
+        var preferredScope = ComedyChannelMatcher.ScopeKeyForTone(style);
+        return (clips ?? [])
             .Where(c => c is not null && !string.IsNullOrWhiteSpace(c.Name))
             .Where(c => !IsDevotionalOnly(c))
             .OrderByDescending(c => c.Category == EffectCategory.Reaction)
-            .ThenByDescending(c => c.Tags.Any(t => t.Equals("comedy", StringComparison.OrdinalIgnoreCase) || t.Equals("meme", StringComparison.OrdinalIgnoreCase)))
+            .ThenByDescending(c => HasScope(c, preferredScope))
+            .ThenByDescending(c => HasScope(c, "comedy-all") || c.Tags.Any(t => t.Equals("comedy", StringComparison.OrdinalIgnoreCase) || t.Equals("meme", StringComparison.OrdinalIgnoreCase)))
             .ThenByDescending(c => c.Kind is AssetKind.Video or AssetKind.Image)
-            .ThenByDescending(c => c.Tags.Count)
+            .ThenByDescending(c => c.Tags.Count + (c.Scopes?.Count ?? 0) + (string.IsNullOrWhiteSpace(c.Description) ? 0 : 1))
             .ThenByDescending(c => c.CreatedAt)
             .ToList();
+    }
 
-    private static bool IsDevotionalOnly(EffectClip clip) =>
-        clip.Tags.Any(t => t.Equals("devotional", StringComparison.OrdinalIgnoreCase) || t.Equals("bhakti", StringComparison.OrdinalIgnoreCase))
-        && !clip.Tags.Any(t => t.Equals("comedy", StringComparison.OrdinalIgnoreCase) || t.Equals("meme", StringComparison.OrdinalIgnoreCase));
+    private static bool HasScope(EffectClip clip, string scope) =>
+        clip.Scopes is { Count: > 0 }
+        && clip.Scopes.Any(s => s.Equals(scope, StringComparison.OrdinalIgnoreCase));
 
-    public static string MemeCatalogPromptBlock(IEnumerable<EffectClip>? clips)
+    private static bool IsDevotionalOnly(EffectClip clip)
     {
-        var ranked = RankReactionMemes(clips).Take(MaxPromptMemes).ToList();
+        var hasDevotional = clip.Tags.Any(t => t.Equals("devotional", StringComparison.OrdinalIgnoreCase) || t.Equals("bhakti", StringComparison.OrdinalIgnoreCase))
+            || (clip.Scopes is { Count: > 0 } && clip.Scopes.Any(s => s.StartsWith("devotional", StringComparison.OrdinalIgnoreCase)));
+        var hasComedy = clip.Tags.Any(t => t.Equals("comedy", StringComparison.OrdinalIgnoreCase) || t.Equals("meme", StringComparison.OrdinalIgnoreCase))
+            || (clip.Scopes is { Count: > 0 } && clip.Scopes.Any(s =>
+                s.Equals("comedy-all", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("desi-khadi-sitcom", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("khadi-bhasha", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("tu-tadak", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("roast-and-twist", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("honey-badger", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("global-slapstick", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("tank-series", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("family-clean", StringComparison.OrdinalIgnoreCase)
+                || s.Equals("love-romance", StringComparison.OrdinalIgnoreCase)));
+        return hasDevotional && !hasComedy;
+    }
+
+    public static string MemeCatalogPromptBlock(
+        IEnumerable<EffectClip>? clips,
+        ComedyToneStyle style = ComedyToneStyle.Auto)
+    {
+        var ranked = RankReactionMemes(clips, style).Take(MaxPromptMemes).ToList();
         if (ranked.Count == 0)
         {
             return "Available in-app memes: (creator library is currently empty — still place funny reaction meme cues with short reaction names like \"shocked_face\" / \"dimag_hang\" and a crisp caption so the editor holds a punchy zoom freeze-frame under it).";
@@ -148,8 +177,12 @@ public static class ComedyCraftGuide
         var lines = ranked.Select(c =>
         {
             var kind = c.Kind == AssetKind.Video ? "video" : c.Kind == AssetKind.Image ? "image" : "sound";
-            var tags = c.Tags.Count > 0 ? $" [tags: {string.Join(", ", c.Tags.Take(4))}]" : string.Empty;
-            return $"- \"{c.Name}\" ({kind}{tags})";
+            var details = !string.IsNullOrWhiteSpace(c.Description)
+                ? $" — {c.Description.Trim()[..Math.Min(110, c.Description.Trim().Length)]}"
+                : string.Empty;
+            var scopes = c.Scopes is { Count: > 0 } ? $" [scope: {string.Join(", ", c.Scopes.Take(4))}]" : string.Empty;
+            var tags = c.Tags.Count > 0 ? $" [tags: {string.Join(", ", c.Tags.Take(6))}]" : string.Empty;
+            return $"- \"{c.Name}\" ({kind}{scopes}{tags}){details}";
         });
         return "CREATOR'S IN-APP MEMES (use these exact names cleanly when placing mid-video and ending memes):\n" +
                string.Join('\n', lines);
@@ -190,7 +223,7 @@ public static class ComedyCraftGuide
             sb.AppendLine(isProceduralFormat
                 ? "- Mid-Video & Climax Meme Cutaways: Insert 1 or 2 `[MEME]: <meme name> | <short funny reaction caption>` lines right IN THE MIDDLE of the story after the boldest lie/roast AND 1 at the climax payoff (never spoken aloud)."
                 : "- Mid-Video & Climax Meme Cutaways: Put `\"funnyEnding\": {\"meme\": \"<meme name>\", \"caption\": \"<short 2-5 word punchline>\", \"seconds\": 1.6}` on 1-2 MIDDLE buildup reaction scenes (around 40%-70% mark) as well as the climax scene!");
-            sb.AppendLine(MemeCatalogPromptBlock(libraryClips));
+            sb.AppendLine(MemeCatalogPromptBlock(libraryClips, style));
         }
 
         return sb.ToString().TrimEnd();
@@ -210,7 +243,7 @@ public static class ComedyCraftGuide
         if (!autoInsertMemes || script.Scenes.Count < 2)
             return;
 
-        var library = RankReactionMemes(libraryClips);
+        var library = RankReactionMemes(libraryClips, style);
         var playables = library.Where(c => c.Kind is AssetKind.Video or AssetKind.Image).ToList();
         var usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -276,7 +309,11 @@ public static class ComedyCraftGuide
         var bestScore = 0;
         foreach (var clip in library)
         {
-            var clipTokens = Tokenize(clip.Name).Concat(clip.Tags.SelectMany(Tokenize)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var clipTokens = Tokenize(clip.Name)
+                .Concat(clip.Tags.SelectMany(Tokenize))
+                .Concat((clip.Scopes ?? []).SelectMany(Tokenize))
+                .Concat(Tokenize(clip.Description))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var overlap = words.Count(w => clipTokens.Contains(w));
             if (overlap > bestScore)
             {
@@ -332,11 +369,20 @@ public static class ComedyCraftGuide
 
         EffectClip? picked = null;
         var bestScore = -1;
+        var preferredScope = ComedyChannelMatcher.ScopeKeyForTone(style);
         foreach (var clip in playables)
         {
             if (usedIds.Contains(clip.Id) && playables.Count > usedIds.Count) continue;
-            var tokens = Tokenize(clip.Name).Concat(clip.Tags.SelectMany(Tokenize)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var score = hintWords.Count(tokens.Contains) * 3 + (clip.Category == EffectCategory.Reaction ? 2 : 0) + (clip.Kind == AssetKind.Video ? 1 : 0);
+            var tokens = Tokenize(clip.Name)
+                .Concat(clip.Tags.SelectMany(Tokenize))
+                .Concat((clip.Scopes ?? []).SelectMany(Tokenize))
+                .Concat(Tokenize(clip.Description))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var scopeBonus = HasScope(clip, preferredScope) ? 2 : 0;
+            var score = hintWords.Count(tokens.Contains) * 3
+                + scopeBonus
+                + (clip.Category == EffectCategory.Reaction ? 2 : 0)
+                + (clip.Kind == AssetKind.Video ? 1 : 0);
             if (score > bestScore)
             {
                 bestScore = score;

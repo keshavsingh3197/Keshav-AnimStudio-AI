@@ -23,7 +23,9 @@ public sealed record EffectUploadCommand(
     string? FileName,
     string? DeclaredContentType,
     long Length,
-    Func<Stream> Open);
+    Func<Stream> Open,
+    string? Description = null,
+    IReadOnlyList<string>? Scopes = null);
 
 /// <summary>A partial edit: null leaves the field as it is.</summary>
 public sealed record EffectUpdateCommand(
@@ -31,7 +33,9 @@ public sealed record EffectUpdateCommand(
     string? Category,
     IReadOnlyList<string>? Tags,
     bool? IsGreenScreen,
-    bool? Favorite);
+    bool? Favorite,
+    string? Description = null,
+    IReadOnlyList<string>? Scopes = null);
 
 /// <summary>The project asset an effect became, and the effect with its use counted.</summary>
 public sealed record EffectUseResult(Asset Asset, EffectClip Effect, bool Reused);
@@ -82,7 +86,9 @@ public sealed class EffectLibraryService(
 
         // Checked before the bytes are read, so a bad name doesn't cost an upload.
         var name = command.Name is null ? EffectRules.NameFromFile(command.FileName) : EffectRules.NormalizeName(command.Name);
+        var description = EffectRules.NormalizeDescription(command.Description);
         var tags = EffectRules.NormalizeTags(command.Tags);
+        var scopes = EffectRules.NormalizeScopes(command.Scopes);
         var category = EffectRules.ParseCategory(command.Category);
 
         await EnsureRoomAsync(userId, ct).ConfigureAwait(false);
@@ -107,9 +113,11 @@ public sealed class EffectLibraryService(
             Id = Guid.NewGuid().ToString("N"),
             UserId = userId,
             Name = name,
+            Description = description,
             Category = resolvedCategory,
             Kind = validation.Kind,
             Tags = tags,
+            Scopes = scopes,
             ContentType = validation.MimeType!,
             SizeBytes = command.Length,
             IsGreenScreen = command.IsGreenScreen || resolvedCategory == EffectCategory.GreenScreen,
@@ -194,7 +202,9 @@ public sealed class EffectLibraryService(
         var effect = await GetAsync(id, userId, ct).ConfigureAwait(false);
 
         if (command.Name is not null) effect.Name = EffectRules.NormalizeName(command.Name);
+        if (command.Description is not null) effect.Description = EffectRules.NormalizeDescription(command.Description);
         if (command.Tags is not null) effect.Tags = EffectRules.NormalizeTags(command.Tags);
+        if (command.Scopes is not null) effect.Scopes = EffectRules.NormalizeScopes(command.Scopes);
         if (EffectRules.ParseCategory(command.Category) is { } category)
         {
             EffectRules.EnsureCategoryFits(category, effect.Kind);

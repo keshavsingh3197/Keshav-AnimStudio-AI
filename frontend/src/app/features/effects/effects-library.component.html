@@ -2,15 +2,27 @@
   @if (!embedded) {
   <header class="fx-head">
     <div class="fx-head-left">
-      <div class="studio-icon-badge">✨</div>
+      <div class="studio-icon-badge">{{ reactionsPage() ? '😂' : '✨' }}</div>
       <div>
-        <h2>Effects &amp; reactions</h2>
-        <p class="muted">Your shared studio library of subscribe overlays, lower thirds, royal/comedy frames, sound effects, animated stingers and reactions. Save once here and drop onto any video in the editor.</p>
+        <h2>{{ reactionsPage() ? 'Memes &amp; reactions library' : 'Effects &amp; reactions' }}</h2>
+        <p class="muted">
+          @if (reactionsPage()) {
+            Comedy, love, roast, slapstick, Honey Badger, Desi Khadi/MJO &amp; general story reactions — complete with usage details, comedy-type scopes, names and tags so auto-generation picks the right beat.
+          } @else {
+            Your shared studio library of subscribe overlays, lower thirds, royal/comedy frames, sound effects, animated stingers and reactions. Save once here and drop onto any video in the editor.
+          }
+        </p>
         <a routerLink="/studio-vault">🎭 Open Creative Vault (Characters, Backgrounds &amp; Effects)</a> · <a routerLink="/automation/comedy">Open comedy workspace</a> · <a routerLink="/story-template">Use memes in story template</a>
       </div>
     </div>
     <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="installStarterPack()">
-      {{ studioBusy() ? 'Installing effects…' : '🚀 Install Starter Kit (8 Effects)' }}
+      @if (studioBusy()) {
+        Installing effects…
+      } @else if (reactionsPage()) {
+        🚀 Install Reactions Kit ({{ missingAllReactions().length > 0 ? missingAllReactions().length + ' New' : 'All Saved' }})
+      } @else {
+        🚀 Install Starter Kit (8 Effects)
+      }
     </button>
   </header>
   }
@@ -19,12 +31,12 @@
     <div class="fx-gen-head">
       <div>
         <h3>✨ Built-in AnimStudio Effect Generators</h3>
-        <p class="muted" style="margin:0;">Create transparent overlays, lower thirds, reactions, clean synthesized SFX, and animated WebM clips right here — zero copyright issues.</p>
+        <p class="muted" style="margin:0;">Create transparent overlays, lower thirds, love &amp; comedy reactions with details/scopes/tags, synthesized SFX, and animated WebM clips — zero copyright issues.</p>
       </div>
       <div class="fx-chips" role="tablist">
         <button type="button" [class.active]="generatorTab() === 'graphics'" (click)="generatorTab.set('graphics')">🎨 Overlays &amp; Frames</button>
-        <button type="button" [class.active]="generatorTab() === 'reactions'" (click)="generatorTab.set('reactions')">😂 10 Comedy &amp; Dance Stickers</button>
-        <button type="button" [class.active]="generatorTab() === 'audioVideo'" (click)="generatorTab.set('audioVideo')">🔊 SFX Synth &amp; Animated Clips</button>
+        <button type="button" [class.active]="generatorTab() === 'reactions'" (click)="generatorTab.set('reactions')">😂 {{ reactionPresets.length }} Comedy, Love &amp; Reaction Stickers</button>
+        <button type="button" [class.active]="generatorTab() === 'audioVideo'" (click)="generatorTab.set('audioVideo')">🔊 SFX Synth ({{ sfxPresets.length }}) &amp; Animated Clips</button>
       </div>
     </div>
 
@@ -77,39 +89,129 @@
         </div>
       }
     } @else if (generatorTab() === 'reactions') {
-      <div class="fx-create-fields">
-        <label>Sticker Expression
-          <select class="form-select" [ngModel]="reactionExpression()" (ngModelChange)="updateReactionExpression($event)">
-            @for (r of reactionPresets; track r.id) {
-              <option [value]="r.id">{{ r.label }}</option>
-            }
-          </select>
-        </label>
-        <label>Caption (optional Hindi/English punchline)
-          <input type="text" maxlength="40" [ngModel]="reactionCaption()" (ngModelChange)="updateReactionCaption($event)" placeholder="e.g. ABE TAKLA KAR DIYA?!" />
-        </label>
-        <button type="button" class="fx-btn" (click)="makeReaction()">👁 Create Preview</button>
-      </div>
-      @if (reactionPreview(); as preview) {
-        <div class="fx-reaction-result">
-          <img [src]="preview" alt="Preview of your original reaction graphic" />
-          <div class="fx-actions">
-            <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="saveReaction()">Save to Meme Library</button>
-            <a class="fx-btn" [href]="preview" [download]="'reaction-' + reactionExpression() + '.png'">Download PNG</a>
+      <div class="fx-av-block">
+        <div class="fx-av-head">
+          <div>
+            <strong>🎭 Browse &amp; Bulk-Install by Comedy Type / Scope</strong>
+            <span class="muted fx-sub-inline"> — Every reaction saves with its clean name, usage details, comedy-type scopes &amp; AI matching tags.</span>
           </div>
+          <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="installReactionPack()">
+            @if (missingInReactionScope().length > 0) {
+              ⚡ Add {{ missingInReactionScope().length }} New ({{ activeReactionScopeLabel() }})
+            } @else {
+              ✓ All {{ scopedReactionPresets().length }} in Scope Saved
+            }
+          </button>
         </div>
-      }
+
+        <nav class="fx-chips" aria-label="Reaction Comedy Type &amp; Scope">
+          <button type="button" [class.active]="reactionScope() === 'all'" (click)="selectReactionScope('all')">✨ All ({{ reactionPresets.length }})</button>
+          @for (s of scopes; track s.id) {
+            @if (reactionScopeCounts().get(s.id)) {
+              <button type="button" [class.active]="reactionScope() === s.id" [title]="s.hint" (click)="selectReactionScope(s.id)">
+                {{ s.icon }} {{ s.label }} ({{ reactionScopeCounts().get(s.id) }})
+              </button>
+            }
+          }
+        </nav>
+
+        <!-- Customizer & Live Preview -->
+        <div class="fx-reaction-builder">
+          <div class="fx-create-fields">
+            <label>Sticker Expression
+              <select class="form-select" [ngModel]="reactionExpression()" (ngModelChange)="updateReactionExpression($event)">
+                @for (r of scopedReactionPresets(); track r.id) {
+                  <option [value]="r.id">{{ r.label }}</option>
+                }
+              </select>
+            </label>
+            <label>Library Name
+              <input type="text" maxlength="80" [ngModel]="reactionName()" (ngModelChange)="reactionName.set($event)" placeholder="e.g. Heart Eyes Love" />
+            </label>
+            <label>Caption (Hindi / English punchline)
+              <input type="text" maxlength="40" [ngModel]="reactionCaption()" (ngModelChange)="updateReactionCaption($event)" placeholder="e.g. HAAYE PYAAR!" />
+            </label>
+            <button type="button" class="fx-btn" (click)="makeReaction()">👁 Refresh Preview</button>
+          </div>
+
+          <div class="fx-create-fields" style="margin-top:.55rem;">
+            <label class="fx-field-wide">Details / Usage Notes <span class="muted">(guides AI comedy &amp; story placement)</span>
+              <input type="text" maxlength="240" [ngModel]="reactionDescription()" (ngModelChange)="reactionDescription.set($event)" placeholder="When and where this reaction fits best..." />
+            </label>
+            <label class="fx-field-wide">Tags <span class="muted">(comma separated, up to 12)</span>
+              <input type="text" maxlength="400" [ngModel]="reactionTags()" (ngModelChange)="reactionTags.set($event)" placeholder="reaction, comedy, meme, love, happy" />
+            </label>
+          </div>
+
+          <div class="fx-scope-picker">
+            <span class="fx-scope-label">Scopes (comedy types &amp; genres, up to 8):</span>
+            <div class="fx-chips">
+              @for (s of scopes; track s.id) {
+                <button type="button" class="fx-chip-sm" [class.active]="reactionScopes().includes(s.id)" [title]="s.hint" (click)="toggleReactionScope(s.id)">
+                  {{ s.icon }} {{ s.label }}
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (reactionPreview(); as preview) {
+            <div class="fx-reaction-result">
+              <img [src]="preview" alt="Preview of your original reaction graphic" />
+              <div class="fx-reaction-meta">
+                <strong>{{ reactionName() }}</strong>
+                <p class="muted" style="margin:.2rem 0 .4rem;font-size:.82rem;">{{ reactionDescription() }}</p>
+                <div class="fx-actions">
+                  <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="saveReaction()">＋ Save Custom to Meme Library</button>
+                  <a class="fx-btn" [href]="preview" [download]="'reaction-' + reactionExpression() + '.png'">Download PNG</a>
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Scoped Reaction Preset Catalog -->
+        <div class="fx-sfx-grid fx-preset-grid">
+          @for (p of scopedReactionPresets(); track p.id) {
+            <div class="fx-sfx-card" [class.fx-preset-active]="reactionExpression() === p.id">
+              <div class="fx-preset-head">
+                <div class="fx-sfx-title">{{ p.icon }} {{ p.name }}</div>
+                <span class="fx-caption-pill">{{ p.defaultCaption }}</span>
+              </div>
+              <p class="muted fx-sfx-desc">{{ p.description }}</p>
+              <div class="fx-scopes">
+                @for (sc of p.scopes; track sc) {
+                  <span class="fx-scope-pill">{{ scopeLabel(sc) }}</span>
+                }
+              </div>
+              <div class="fx-tags">
+                @for (t of p.tags.slice(0, 6); track t) { <span>#{{ t }}</span> }
+              </div>
+              <div class="fx-actions">
+                <button type="button" class="fx-btn" (click)="updateReactionExpression(p.id)">👁 Preview</button>
+                @if (isPresetSaved(p)) {
+                  <span class="fx-saved-badge">✓ Saved</span>
+                } @else {
+                  <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="quickSaveReactionPreset(p)">＋ Add</button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
     } @else {
       <div class="fx-av-block">
         <div class="fx-av-head">
           <strong>🔊 Clean Synthesized Sound Effects (.WAV)</strong>
-          <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveAllSfx()">📦 Add All 9 SFX to Library</button>
+          <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveAllSfx()">📦 Add All {{ sfxPresets.length }} SFX to Library</button>
         </div>
         <div class="fx-sfx-grid">
           @for (s of sfxPresets; track s.id) {
             <div class="fx-sfx-card">
               <div class="fx-sfx-title">{{ s.icon }} {{ s.name }} <span class="muted">({{ s.durationSec }}s)</span></div>
               <p class="muted fx-sfx-desc">{{ s.description }}</p>
+              <div class="fx-scopes">
+                @for (sc of s.scopes; track sc) { <span class="fx-scope-pill">{{ scopeLabel(sc) }}</span> }
+              </div>
               <div class="fx-actions">
                 <button type="button" class="fx-btn" (click)="previewSfx(s.id)">{{ playingSfxId() === s.id ? '⏸ Playing' : '▶ Hear' }}</button>
                 <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveSfx(s.id)">＋ Save</button>
@@ -119,13 +221,16 @@
         </div>
 
         <div class="fx-av-head" style="margin-top:.85rem;">
-          <strong>🎬 Animated Video Overlays &amp; Stingers (.WebM)</strong>
+          <strong>🎬 Animated Video Overlays, Reactions &amp; Stingers (.WebM)</strong>
         </div>
         <div class="fx-sfx-grid">
           @for (v of videoPresets; track v.id) {
             <div class="fx-sfx-card">
               <div class="fx-sfx-title">{{ v.icon }} {{ v.name }} <span class="muted">({{ v.durationSec }}s)</span></div>
               <p class="muted fx-sfx-desc">{{ v.description }}</p>
+              <div class="fx-scopes">
+                @for (sc of v.scopes; track sc) { <span class="fx-scope-pill">{{ scopeLabel(sc) }}</span> }
+              </div>
               <div class="fx-actions">
                 <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveAnimatedClip(v.id)">🎬 Generate &amp; Save</button>
               </div>
@@ -202,7 +307,7 @@
       <div class="fx-gen-head">
         <div>
           <h3>🎧 Built-in Comedy (Bandook &amp; Memes) + Devotional SFX Pack</h3>
-          <p class="muted" style="margin:0;">Preview and import tagged sound effects directly into your Effects Library for 3D comedy dialogues, action beats, and devotional videos.</p>
+          <p class="muted" style="margin:0;">Preview and import tagged sound effects (with usage details &amp; comedy scopes) directly into your Effects Library.</p>
         </div>
         <div class="fx-chips">
           <button type="button" [class.active]="sfxGenre() === 'all'" (click)="sfxGenre.set('all')">All ({{ sfxLibrary().length }})</button>
@@ -214,7 +319,7 @@
       </div>
       <div class="fx-chips" style="margin-top:0.5rem;">
         @for (item of visibleSfx(); track item.id) {
-          <div style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.25rem 0.5rem;border:1px solid var(--border);border-radius:8px;">
+          <div style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.25rem 0.5rem;border:1px solid var(--border);border-radius:8px;" [title]="item.description || item.name">
             <span>{{ item.genre === 'devotional' ? '🕉' : '😂' }} <strong>{{ item.name }}</strong> <small class="muted">({{ item.durationSeconds }}s)</small></span>
             <button type="button" class="fx-btn" (click)="previewPackSfx(item)">▶</button>
             <button type="button" class="fx-btn" [disabled]="sfxImporting()" (click)="importSfx({ id: item.id })">＋ Add</button>
@@ -242,8 +347,12 @@
   </nav>
 
   <div class="fx-filters">
-    <input type="search" class="fx-search" placeholder="Search names and tags…" maxlength="100"
+    <input type="search" class="fx-search" placeholder="Search names, details, scopes and tags…" maxlength="100"
            [ngModel]="query()" (ngModelChange)="query.set($event)" aria-label="Search effects" />
+    <select class="form-select" [ngModel]="selectedScope()" (ngModelChange)="selectedScope.set($event)" aria-label="Scope">
+      <option value="">All scopes</option>
+      @for (s of scopes; track s.id) { <option [value]="s.id">{{ s.icon }} {{ s.label }}</option> }
+    </select>
     <select class="form-select" [ngModel]="kind()" (ngModelChange)="kind.set($event)" aria-label="Type">
       <option value="">Any type</option>
       <option value="Video">Videos</option>
@@ -262,20 +371,21 @@
     <div class="card fx-error"><p>{{ err }}</p><button type="button" (click)="load()">Try again</button></div>
   } @else if (effects().length === 0) {
     <div class="card fx-empty">
-      <h3>Build your effects kit</h3>
-      <p class="muted">Anything you put on top of videos again and again belongs here. Only upload media you have the right to use. A few ideas:</p>
+      <h3>Build your effects &amp; reactions kit</h3>
+      <p class="muted">Use the <strong>Install Reactions Kit</strong> button above to add all {{ reactionPresets.length }} comedy, love &amp; story reactions with proper names, details, comedy scopes and tags — or upload your own media:</p>
       <ul>
+        <li><strong>😂 Memes &amp; reactions</strong> - love, laugh, shock, roast, Desi Khadi/MJO, Honey Badger &amp; slapstick cutaways</li>
         <li><strong>🔔 Subscribe &amp; like</strong> - a button animation on a transparent (WebM/MOV) or green background</li>
         <li><strong>⚡ Transitions</strong> - a whoosh stinger between two scenes</li>
         <li><strong>🏁 End screens</strong> - your outro card; "Add at end" lines it up with the last second</li>
         <li><strong>🏷 Lower thirds</strong> - a name bar or a PNG title strip</li>
-        <li><strong>🔊 Sound effects</strong> - whoosh, ding, pop, camera shutter</li>
-        <li><strong>🟩 Green screen</strong> - reaction or meme clips; the green is keyed out in the export</li>
+        <li><strong>🔊 Sound effects</strong> - whoosh, ding, pop, romantic harp, applause, bonk &amp; bandook</li>
+        <li><strong>🟩 Green screen</strong> - animated love hearts, laugh bursts or reaction clips keyed out in export</li>
       </ul>
       <p class="muted">Already have one in a project? Use <strong>Save to effects</strong> on it in the editor's media panel.</p>
     </div>
   } @else if (visible().length === 0) {
-    <p class="muted">Nothing matches those filters. @if (reactionsPage()) { Upload a reaction or change an existing effect's category to Memes &amp; reactions. } <button type="button" class="link" (click)="clearFilters()">Clear filters</button></p>
+    <p class="muted">Nothing matches those filters. @if (reactionsPage()) { Click <strong>⚡ Add New</strong> in the Reactions panel above, upload a reaction, or change an existing effect's category to Memes &amp; reactions. } <button type="button" class="link" (click)="clearFilters()">Clear filters</button></p>
   } @else {
     <ul class="fx-grid">
       @for (e of visible(); track e.id) {
@@ -312,13 +422,24 @@
               <label>Name
                 <input type="text" maxlength="80" required name="name" [ngModel]="d.name" (ngModelChange)="patchDraft({ name: $event })" />
               </label>
+              <label>Details / usage notes
+                <input type="text" maxlength="240" name="description" placeholder="When this reaction or effect fits best..." [ngModel]="d.description" (ngModelChange)="patchDraft({ description: $event })" />
+              </label>
               <label>Category
                 <select class="form-select" name="category" [ngModel]="d.category" (ngModelChange)="patchDraft({ category: $event })">
                   @for (c of categories; track c.id) { <option [value]="c.id">{{ c.icon }} {{ c.label }}</option> }
                 </select>
               </label>
+              <label>Scopes <span class="muted">(comedy types / genres, comma separated)</span>
+                <input type="text" maxlength="260" name="scopes" placeholder="comedy-all, love-romance, desi-khadi-sitcom" [ngModel]="d.scopes" (ngModelChange)="patchDraft({ scopes: $event })" />
+              </label>
+              <div class="fx-chips fx-draft-scopes">
+                @for (s of scopes; track s.id) {
+                  <button type="button" class="fx-chip-xs" [class.active]="draftHasScope(s.id)" (click)="toggleDraftScope(s.id)">{{ s.icon }} {{ s.label }}</button>
+                }
+              </div>
               <label>Tags <span class="muted">(comma separated)</span>
-                <input type="text" maxlength="400" name="tags" placeholder="bell, red, short" [ngModel]="d.tags" (ngModelChange)="patchDraft({ tags: $event })" />
+                <input type="text" maxlength="400" name="tags" placeholder="comedy, meme, reaction, love" [ngModel]="d.tags" (ngModelChange)="patchDraft({ tags: $event })" />
               </label>
               @if (e.kind !== 'Audio') {
                 <label class="fx-check"><input type="checkbox" name="green" [ngModel]="d.isGreenScreen" (ngModelChange)="patchDraft({ isGreenScreen: $event })" /> Green screen (key out the green when added)</label>
@@ -336,6 +457,12 @@
                         [attr.aria-label]="e.favorite ? 'Remove from favourites' : 'Add to favourites'"
                         [title]="e.favorite ? 'Favourite - shown first' : 'Mark as favourite'">{{ e.favorite ? '★' : '☆' }}</button>
               </div>
+              @if (e.description) {
+                <p class="fx-desc muted" [title]="e.description">{{ e.description }}</p>
+              }
+              @if (e.scopes && e.scopes.length) {
+                <div class="fx-scopes">@for (sc of e.scopes; track sc) { <span class="fx-scope-pill">{{ scopeLabel(sc) }}</span> }</div>
+              }
               @if (e.tags.length) {
                 <div class="fx-tags">@for (t of e.tags; track t) { <span>#{{ t }}</span> }</div>
               }

@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { Character, Project } from '../../core/models/api.models';
-import { EffectClip } from '../../core/models/effects.models';
+import { EffectClip, scopeForComedyTone } from '../../core/models/effects.models';
 import { ApiService } from '../../core/services/api.service';
 import { EffectsService } from '../../core/services/effects.service';
 import { StoryAgentService } from '../../core/services/story-agent.service';
@@ -84,7 +84,9 @@ export class StoryTemplateComponent implements OnInit, OnDestroy {
 
   readonly memes = computed<PackMeme[]>(() => {
     const ids = this.memeIds();
-    return this.memeLibrary().filter(m => ids.has(m.id)).map(m => ({ id: m.id, name: m.name }));
+    return this.memeLibrary()
+      .filter(m => ids.has(m.id))
+      .map(m => ({ id: m.id, name: m.name, description: m.description, scopes: m.scopes, tags: m.tags }));
   });
 
   readonly settings = computed<PackSettings>(() => ({
@@ -196,10 +198,15 @@ export class StoryTemplateComponent implements OnInit, OnDestroy {
   }
 
   autoPickComedyMemes(): void {
-    const reactions = this.memeLibrary()
+    const preferredScope = scopeForComedyTone(this.comedyStyle());
+    const reactions = [...this.memeLibrary()]
       .filter(m => m.category === 'Reaction' || m.tags?.length)
-      .slice(0, 8);
-    const picked = reactions.length ? reactions : this.memeLibrary().slice(0, 8);
+      .sort((a, b) =>
+        Number((b.scopes ?? []).includes(preferredScope)) - Number((a.scopes ?? []).includes(preferredScope))
+        || Number((b.scopes ?? []).includes('comedy-all')) - Number((a.scopes ?? []).includes('comedy-all'))
+        || Number(b.category === 'Reaction') - Number(a.category === 'Reaction'))
+      .slice(0, 12);
+    const picked = reactions.length ? reactions : this.memeLibrary().slice(0, 12);
     if (picked.length) this.memeIds.set(new Set(picked.map(m => m.id)));
   }
 

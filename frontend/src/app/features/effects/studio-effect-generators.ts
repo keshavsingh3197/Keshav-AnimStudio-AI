@@ -1,4 +1,4 @@
-import { EffectCategory } from '../../core/models/effects.models';
+import { EffectCategory, EffectScopeId } from '../../core/models/effects.models';
 
 export type StudioGraphicTemplateId =
   | 'subscribe-pill'
@@ -21,13 +21,21 @@ export type StudioSfxId =
   | 'snip'
   | 'temple-bell'
   | 'tabla-taal'
-  | 'buzzer';
+  | 'buzzer'
+  | 'love-harp'
+  | 'heart-pop'
+  | 'applause-cheer'
+  | 'sad-wah'
+  | 'record-scratch'
+  | 'bonk-slap';
 
 export type StudioAnimatedClipId =
   | 'anim-subscribe'
   | 'anim-petals'
   | 'anim-swipe'
-  | 'anim-intro';
+  | 'anim-intro'
+  | 'anim-hearts'
+  | 'anim-laugh-burst';
 
 export interface StudioGraphicOptions {
   template: StudioGraphicTemplateId;
@@ -41,6 +49,8 @@ export interface StudioGraphicMeta {
   readonly id: StudioGraphicTemplateId;
   readonly label: string;
   readonly category: EffectCategory;
+  readonly description: string;
+  readonly scopes: readonly EffectScopeId[];
   readonly tags: readonly string[];
 }
 
@@ -50,6 +60,7 @@ export interface StudioSfxMeta {
   readonly icon: string;
   readonly durationSec: number;
   readonly description: string;
+  readonly scopes: readonly EffectScopeId[];
   readonly tags: readonly string[];
 }
 
@@ -61,6 +72,7 @@ export interface StudioVideoMeta {
   readonly durationSec: number;
   readonly isGreenScreen: boolean;
   readonly description: string;
+  readonly scopes: readonly EffectScopeId[];
   readonly tags: readonly string[];
 }
 
@@ -79,29 +91,57 @@ const THEMES: Record<StudioThemeId, ThemePalette> = {
 };
 
 export const STUDIO_GRAPHIC_TEMPLATES: readonly StudioGraphicMeta[] = [
-  { id: 'subscribe-pill', label: '🔔 Subscribe & Bell Badge (Transparent)', category: 'Subscribe', tags: ['subscribe', 'bell', 'callout', 'badge'] },
-  { id: 'lower-third', label: '🏷 Channel / Speaker Lower Third', category: 'LowerThird', tags: ['lower-third', 'title', 'bar', 'speaker'] },
-  { id: 'palace-frame', label: '🏰 Samode Palace Gold Arch Frame', category: 'Overlay', tags: ['palace', 'gold', 'frame', 'dance'] },
-  { id: 'temple-frame', label: '🪷 Sacred Mandala Corner Frame', category: 'Overlay', tags: ['temple', 'mandala', 'katha', 'frame'] },
-  { id: 'rec-viewfinder', label: '📷 Camera 4K REC Viewfinder HUD', category: 'Overlay', tags: ['camera', 'rec', 'viewfinder', 'hud'] },
-  { id: 'cinema-vignette', label: '✨ Warm Cinema Glow Vignette', category: 'Overlay', tags: ['vignette', 'glow', 'warm', 'cinema'] },
-  { id: 'logo-crest', label: '✴ Studio Monogram Logo Crest', category: 'LogoReveal', tags: ['logo', 'crest', 'brand', 'watermark'] },
-  { id: 'end-screen', label: '🏁 End Screen Card (2 Slots)', category: 'EndScreen', tags: ['outro', 'end-screen', 'subscribe'] },
+  { id: 'subscribe-pill', label: '🔔 Subscribe & Bell Badge (Transparent)', category: 'Subscribe', description: 'Transparent channel subscribe pill with red bell CTA for outros and mid-video reminders.', scopes: ['general-story', 'comedy-all'], tags: ['subscribe', 'bell', 'callout', 'badge'] },
+  { id: 'lower-third', label: '🏷 Channel / Speaker Lower Third', category: 'LowerThird', description: 'Clean name and tagline bar for introducing comedy characters, hosts, or story chapters.', scopes: ['general-story', 'comedy-all'], tags: ['lower-third', 'title', 'bar', 'speaker'] },
+  { id: 'palace-frame', label: '🏰 Samode Palace Gold Arch Frame', category: 'Overlay', description: 'Ornate royal gold border overlay for dance reels, folk tales, and festive celebration videos.', scopes: ['devotional-royal', 'general-story'], tags: ['palace', 'gold', 'frame', 'dance'] },
+  { id: 'temple-frame', label: '🪷 Sacred Mandala Corner Frame', category: 'Overlay', description: 'Saffron mandala corner border for Katha, Panchang, and devotional storytelling.', scopes: ['devotional-royal'], tags: ['temple', 'mandala', 'katha', 'frame'] },
+  { id: 'rec-viewfinder', label: '📷 Camera 4K REC Viewfinder HUD', category: 'Overlay', description: 'Camera recording corner brackets and REC dot for prank POVs, vlogs, and comedy skits.', scopes: ['comedy-all', 'general-story'], tags: ['camera', 'rec', 'viewfinder', 'hud'] },
+  { id: 'cinema-vignette', label: '✨ Warm Cinema Glow Vignette', category: 'Overlay', description: 'Soft warm edge vignette to add cinematic depth and focus to close-up reactions.', scopes: ['general-story', 'love-romance', 'comedy-all'], tags: ['vignette', 'glow', 'warm', 'cinema'] },
+  { id: 'logo-crest', label: '✴ Studio Monogram Logo Crest', category: 'LogoReveal', description: 'Circular monogram crest badge for channel branding, watermarks, and intro bumps.', scopes: ['general-story', 'comedy-all'], tags: ['logo', 'crest', 'brand', 'watermark'] },
+  { id: 'end-screen', label: '🏁 End Screen Card (2 Slots)', category: 'EndScreen', description: 'Full-frame outro card with two recommended video slots and Subscribe CTA.', scopes: ['general-story', 'comedy-all'], tags: ['outro', 'end-screen', 'subscribe'] },
 ];
 
 export const STUDIO_SFX_PRESETS: readonly StudioSfxMeta[] = [
-  { id: 'boing', name: 'Comedy Spring Boing', icon: '🪀', durationSec: 0.55, description: 'Bouncy comedy cartoon pitch spring', tags: ['comedy', 'boing', 'mjo'] },
-  { id: 'pop', name: 'Bubble Snap Pop', icon: '🫧', durationSec: 0.22, description: 'Crisp UI / subtitle / prop appear pop', tags: ['pop', 'bubble', 'ui'] },
-  { id: 'whoosh', name: 'Scene Cut Whoosh', icon: '💨', durationSec: 0.65, description: 'Smooth air sweep for transitions & entrances', tags: ['whoosh', 'transition', 'cut'] },
-  { id: 'ding', name: 'Quiz Correct Chime', icon: '🛎️', durationSec: 0.90, description: 'Bright harmonic chime for Pratiyogita / GK reveal', tags: ['ding', 'chime', 'quiz'] },
-  { id: 'boom', name: 'Dramatic Bass Boom', icon: '💥', durationSec: 1.15, description: 'Deep impact sub-hit for plot twists & reveals', tags: ['boom', 'impact', 'twist'] },
-  { id: 'snip', name: 'Barber Scissor Snip', icon: '✂️', durationSec: 0.55, description: 'Crisp double scissor snip (Salon comedy)', tags: ['snip', 'scissors', 'comedy'] },
-  { id: 'temple-bell', name: 'Sacred Temple Bell', icon: '🛕', durationSec: 1.65, description: 'Resonant brass ghanti for Katha / Panchang opens', tags: ['bell', 'temple', 'aarti'] },
-  { id: 'tabla-taal', name: 'Tabla & Ghungroo Taal', icon: '🥁', durationSec: 1.50, description: 'Rhythmic dance beat accent for Sufi & folk videos', tags: ['tabla', 'dance', 'guzarish'] },
-  { id: 'buzzer', name: 'Comedy Fail Honk', icon: '📯', durationSec: 0.55, description: 'Playful wrong-answer gag buzz', tags: ['buzzer', 'fail', 'comedy'] },
+  { id: 'love-harp', name: 'Romantic Harp Gliss', icon: '💘', durationSec: 1.35, description: 'Dreamy ascending romantic harp shimmer for love-at-first-sight, crushes, and heart-eyes beats.', scopes: ['love-romance', 'comedy-all', 'family-clean'], tags: ['love', 'romantic', 'harp', 'reaction', 'comedy', 'meme'] },
+  { id: 'heart-pop', name: 'Heartbeat Kiss Pop', icon: '❤️', durationSec: 0.55, description: 'Double warm heartbeat thump followed by a bright kiss pop for love stickers and cute payoffs.', scopes: ['love-romance', 'family-clean', 'comedy-all'], tags: ['love', 'heart', 'kiss', 'cute', 'reaction', 'comedy'] },
+  { id: 'applause-cheer', name: 'Comedy Clap & Wah', icon: '👏', durationSec: 1.30, description: 'Crisp rhythmic applause burst for sarcastic slow-claps, roast wins, and celebration endings.', scopes: ['comedy-all', 'roast-and-twist', 'general-story'], tags: ['clap', 'applause', 'comedy', 'reaction', 'victory', 'meme'] },
+  { id: 'sad-wah', name: 'Sad Wah-Wah Fail', icon: '🎺', durationSec: 1.45, description: 'Classic descending comedic wah-wah horn for popat reveals, heartbreak jokes, and fail endings.', scopes: ['comedy-all', 'roast-and-twist', 'tu-tadak', 'love-romance'], tags: ['fail', 'sad', 'popat', 'comedy', 'meme', 'reaction'] },
+  { id: 'record-scratch', name: 'Record Scratch Stop', icon: '💿', durationSec: 0.50, description: 'Sharp DJ vinyl scratch freeze when an absurd boast gets exposed mid-scene.', scopes: ['comedy-all', 'roast-and-twist', 'tu-tadak', 'desi-khadi-sitcom'], tags: ['scratch', 'freeze', 'twist', 'comedy', 'meme', 'reaction'] },
+  { id: 'bonk-slap', name: 'Slapstick Cartoon Bonk', icon: '💫', durationSec: 0.42, description: 'Hollow wooden cartoon bonk for zero-dialogue slapstick hits, tank recoils, and silly blunders.', scopes: ['global-slapstick', 'tank-series', 'family-clean', 'comedy-all'], tags: ['bonk', 'slapstick', 'ouch', 'comedy', 'meme', 'reaction'] },
+  { id: 'boing', name: 'Comedy Spring Boing', icon: '🪀', durationSec: 0.55, description: 'Bouncy comedy cartoon pitch spring for silly leaps and slapstick reactions.', scopes: ['global-slapstick', 'family-clean', 'comedy-all'], tags: ['comedy', 'boing', 'mjo', 'slapstick', 'reaction'] },
+  { id: 'pop', name: 'Bubble Snap Pop', icon: '🫧', durationSec: 0.22, description: 'Crisp UI, subtitle, or reaction sticker appear pop.', scopes: ['comedy-all', 'general-story', 'family-clean'], tags: ['pop', 'bubble', 'ui', 'reaction'] },
+  { id: 'whoosh', name: 'Scene Cut Whoosh', icon: '💨', durationSec: 0.65, description: 'Smooth air sweep for smash cuts, transitions, and sudden entrances.', scopes: ['comedy-all', 'desi-khadi-sitcom', 'general-story'], tags: ['whoosh', 'transition', 'cut'] },
+  { id: 'ding', name: 'Quiz Correct Chime', icon: '🛎️', durationSec: 0.90, description: 'Bright harmonic chime for Pratiyogita, GK reveals, and lightbulb moments.', scopes: ['general-story', 'family-clean', 'comedy-all'], tags: ['ding', 'chime', 'quiz', 'idea'] },
+  { id: 'boom', name: 'Dramatic Bass Boom', icon: '💥', durationSec: 1.15, description: 'Deep impact sub-hit for plot twists, Honey Badger mic-drops, and tank blasts.', scopes: ['comedy-all', 'honey-badger', 'tank-series', 'roast-and-twist'], tags: ['boom', 'impact', 'twist', 'comedy', 'meme'] },
+  { id: 'snip', name: 'Barber Scissor Snip', icon: '✂️', durationSec: 0.55, description: 'Crisp double scissor snip tailored for Desi Khadi barber salon comedy skits.', scopes: ['desi-khadi-sitcom', 'khadi-bhasha', 'comedy-all'], tags: ['snip', 'scissors', 'comedy', 'barber', 'mjo'] },
+  { id: 'temple-bell', name: 'Sacred Temple Bell', icon: '🛕', durationSec: 1.65, description: 'Resonant brass ghanti for Katha and Panchang openings.', scopes: ['devotional-royal'], tags: ['bell', 'temple', 'aarti', 'devotional'] },
+  { id: 'tabla-taal', name: 'Tabla & Ghungroo Taal', icon: '🥁', durationSec: 1.50, description: 'Rhythmic dance beat accent for Sufi, royal palace, and folk celebration videos.', scopes: ['devotional-royal', 'general-story'], tags: ['tabla', 'dance', 'guzarish', 'royal'] },
+  { id: 'buzzer', name: 'Comedy Fail Honk', icon: '📯', durationSec: 0.55, description: 'Playful wrong-answer gag buzz for quiz fails and goofy comedy blunders.', scopes: ['comedy-all', 'family-clean', 'tu-tadak'], tags: ['buzzer', 'fail', 'comedy', 'reaction'] },
 ];
 
 export const STUDIO_VIDEO_PRESETS: readonly StudioVideoMeta[] = [
+  {
+    id: 'anim-hearts',
+    name: 'Floating Love Hearts Burst (Green Screen)',
+    icon: '💖',
+    category: 'Reaction',
+    durationSec: 2.6,
+    isGreenScreen: true,
+    description: 'Rising pink & crimson cartoon hearts with sparkle glints over pure #00ff00 for love, crush & romantic comedy scenes.',
+    scopes: ['love-romance', 'comedy-all', 'family-clean'],
+    tags: ['reaction', 'comedy', 'meme', 'love', 'loving', 'hearts', 'romantic', 'green-screen'],
+  },
+  {
+    id: 'anim-laugh-burst',
+    name: 'Comic Laugh & Starburst Reaction (Green Screen)',
+    icon: '😂',
+    category: 'Reaction',
+    durationSec: 2.4,
+    isGreenScreen: true,
+    description: 'Bouncing HAHAHA comic burst with spinning golden stars over #00ff00 for climax comedy payoffs and roasts.',
+    scopes: ['comedy-all', 'desi-khadi-sitcom', 'tu-tadak', 'roast-and-twist'],
+    tags: ['reaction', 'comedy', 'meme', 'laughing', 'rofl', 'climax', 'green-screen'],
+  },
   {
     id: 'anim-subscribe',
     name: 'Animated Subscribe & Bell Pop (Green Screen)',
@@ -110,6 +150,7 @@ export const STUDIO_VIDEO_PRESETS: readonly StudioVideoMeta[] = [
     durationSec: 2.6,
     isGreenScreen: true,
     description: 'Bouncing Subscribe pill + ringing golden bell over pure #00ff00 green screen.',
+    scopes: ['general-story', 'comedy-all'],
     tags: ['subscribe', 'animated', 'green-screen'],
   },
   {
@@ -119,8 +160,9 @@ export const STUDIO_VIDEO_PRESETS: readonly StudioVideoMeta[] = [
     category: 'Overlay',
     durationSec: 3.0,
     isGreenScreen: true,
-    description: 'Swirling golden & rose celebration petals over #00ff00 for palace dance & devotional reels.',
-    tags: ['petals', 'dance', 'palace', 'green-screen'],
+    description: 'Swirling golden & rose celebration petals over #00ff00 for palace dance, love & devotional reels.',
+    scopes: ['love-romance', 'devotional-royal', 'general-story'],
+    tags: ['petals', 'dance', 'palace', 'love', 'green-screen'],
   },
   {
     id: 'anim-swipe',
@@ -130,6 +172,7 @@ export const STUDIO_VIDEO_PRESETS: readonly StudioVideoMeta[] = [
     durationSec: 1.1,
     isGreenScreen: false,
     description: 'Fast sweeping gold/indigo diagonal slash transition stinger for sharp scene cuts.',
+    scopes: ['general-story', 'comedy-all'],
     tags: ['transition', 'wipe', 'stinger'],
   },
   {
@@ -140,6 +183,7 @@ export const STUDIO_VIDEO_PRESETS: readonly StudioVideoMeta[] = [
     durationSec: 2.8,
     isGreenScreen: false,
     description: 'Animated radial sunburst + Keshav Studio crest opener in 960x540.',
+    scopes: ['general-story', 'comedy-all'],
     tags: ['intro', 'opener', 'logo'],
   },
 ];
@@ -511,6 +555,69 @@ export function generateStudioSfxFile(id: StudioSfxId): File {
         }
       }
       out = sum;
+    } else if (id === 'love-harp') {
+      // Shimmering ascending major-7th romantic harp arpeggio
+      const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98];
+      let sum = 0;
+      for (let k = 0; k < notes.length; k++) {
+        const dt = t - k * 0.085;
+        if (dt >= 0) {
+          const env = Math.exp(-3.4 * dt) * Math.min(1, dt / 0.008);
+          sum += env * (0.32 * Math.sin(2 * Math.PI * notes[k] * dt) + 0.12 * Math.sin(4 * Math.PI * notes[k] * dt));
+        }
+      }
+      out = sum;
+    } else if (id === 'heart-pop') {
+      // Double heartbeat ("lub-dub") + cute bright upward pop
+      const lub = Math.exp(-Math.pow((t - 0.08) / 0.032, 2)) * Math.sin(2 * Math.PI * 72 * t);
+      const dub = Math.exp(-Math.pow((t - 0.21) / 0.028, 2)) * Math.sin(2 * Math.PI * 86 * t);
+      const pt = t - 0.34;
+      const kiss = pt >= 0 ? Math.exp(-16 * pt) * Math.sin(2 * Math.PI * (420 + 1100 * pt) * pt) : 0;
+      out = 0.72 * lub + 0.65 * dub + 0.78 * kiss;
+    } else if (id === 'applause-cheer') {
+      // Layered rhythmic hand claps with bright room shimmer
+      const claps = [0.05, 0.20, 0.34, 0.49, 0.63, 0.78, 0.93, 1.08];
+      let sum = 0;
+      const white = Math.random() * 2 - 1;
+      for (const c of claps) {
+        const dt = t - c;
+        if (dt >= 0 && dt < 0.14) {
+          sum += Math.exp(-26 * dt) * white * (0.55 + 0.45 * Math.sin(2 * Math.PI * 1150 * dt));
+        }
+      }
+      out = sum * 0.9;
+    } else if (id === 'sad-wah') {
+      // Classic 4-note descending comedic "wah-wah-wah-waaaah"
+      const segs: readonly [number, number, number][] = [
+        [0.0, 0.26, 392.0],
+        [0.28, 0.54, 369.99],
+        [0.56, 0.82, 349.23],
+        [0.85, 1.44, 329.63],
+      ];
+      let sum = 0;
+      for (const [s, e, baseF] of segs) {
+        if (t >= s && t <= e) {
+          const dt = t - s;
+          const dur = e - s;
+          const frac = dt / dur;
+          const vib = s > 0.8 ? 1 - 0.08 * frac + 0.02 * Math.sin(2 * Math.PI * 7 * dt) : 1;
+          const f = baseF * vib;
+          const env = Math.sin(Math.PI * Math.min(1, frac * 1.05)) * (s > 0.8 ? Math.exp(-1.1 * frac) : 1);
+          sum = 0.5 * env * Math.tanh(1.5 * Math.sin(2 * Math.PI * f * dt) + 0.7 * Math.sin(4 * Math.PI * f * dt));
+        }
+      }
+      out = sum;
+    } else if (id === 'record-scratch') {
+      // Fast upward-then-downward vinyl pitch scrub + subtle grit
+      const sweep = u < 0.45 ? 180 + 1900 * (u / 0.45) : 2080 - 1920 * ((u - 0.45) / 0.55);
+      phase += (2 * Math.PI * sweep) / sr;
+      const env = Math.sin(Math.PI * u);
+      out = env * (0.58 * Math.tanh(2.4 * Math.sin(phase)) + 0.22 * (Math.random() * 2 - 1));
+    } else if (id === 'bonk-slap') {
+      // Hollow woody cartoon bonk with quick upward pitch snap
+      const f = 220 + 420 * Math.exp(-18 * t) + 110 * Math.sin(2 * Math.PI * 18 * t);
+      phase += (2 * Math.PI * f) / sr;
+      out = 0.85 * Math.exp(-9.5 * t) * Math.sin(phase) + 0.35 * Math.exp(-42 * t) * (Math.random() * 2 - 1);
     } else {
       const a = Math.sin(2 * Math.PI * 165 * t) + 0.5 * Math.sin(2 * Math.PI * 330 * t) + 0.3 * Math.sin(2 * Math.PI * 212 * t);
       out = 0.45 * Math.exp(-2.2 * u) * Math.tanh(a);
@@ -568,7 +675,68 @@ export async function generateStudioAnimatedClipFile(id: StudioAnimatedClipId, t
       ctx.fillRect(0, 0, w, h);
     }
 
-    if (id === 'anim-subscribe') {
+    if (id === 'anim-hearts') {
+      const t = u * meta.durationSec;
+      for (let i = 0; i < 24; i++) {
+        const seedX = ((i * 157 + 70) % (w - 140)) + 70;
+        const speed = 175 + (i % 5) * 42;
+        const py = h + 60 - ((t * speed + i * 58) % (h + 140));
+        const px = seedX + Math.sin(t * 3.2 + i) * 34;
+        const size = 18 + (i % 4) * 9;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(Math.sin(t * 2.5 + i) * 0.25);
+        ctx.fillStyle = i % 3 === 0 ? '#e11d48' : i % 3 === 1 ? '#fb7185' : '#f43f5e';
+        ctx.beginPath();
+        ctx.moveTo(0, size * 0.35);
+        ctx.bezierCurveTo(-size * 0.05, -size * 0.25, -size * 0.95, -size * 0.2, -size * 0.95, size * 0.28);
+        ctx.bezierCurveTo(-size * 0.95, size * 0.78, -size * 0.28, size * 1.02, 0, size * 1.25);
+        ctx.bezierCurveTo(size * 0.28, size * 1.02, size * 0.95, size * 0.78, size * 0.95, size * 0.28);
+        ctx.bezierCurveTo(size * 0.95, -size * 0.2, size * 0.05, -size * 0.25, 0, size * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#881337';
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (id === 'anim-laugh-burst') {
+      const bounce = 1 + 0.14 * Math.abs(Math.sin(u * Math.PI * 5));
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(bounce, bounce);
+      // Spinning comic starburst
+      ctx.save();
+      ctx.rotate(u * Math.PI * 1.5);
+      ctx.beginPath();
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * Math.PI * 2;
+        const rad = i % 2 === 0 ? 205 : 140;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#f97316';
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#1e1b2e';
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 72px sans-serif';
+      ctx.lineWidth = 14;
+      ctx.strokeStyle = '#1e1b2e';
+      ctx.fillStyle = '#fde047';
+      ctx.strokeText('HAHAHA!', 0, -6);
+      ctx.fillText('HAHAHA!', 0, -6);
+      ctx.font = '800 32px sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeText(label, 0, 56, 360);
+      ctx.fillText(label, 0, 56, 360);
+      ctx.restore();
+    } else if (id === 'anim-subscribe') {
       const popIn = Math.min(1, u / 0.2);
       const popOut = u > 0.82 ? Math.max(0, 1 - (u - 0.82) / 0.18) : 1;
       const ease = (1 - Math.pow(1 - popIn, 3)) * popOut;

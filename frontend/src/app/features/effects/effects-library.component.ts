@@ -7,15 +7,18 @@ import { firstValueFrom, map } from 'rxjs';
 
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import {
-  EFFECT_ACCEPT, EFFECT_CATEGORIES, EffectCategory, EffectClip, EffectKind, SfxLibraryEntry,
-  effectCategoryIcon, effectCategoryLabel,
+  EFFECT_ACCEPT, EFFECT_CATEGORIES, EFFECT_SCOPES, EffectCategory, EffectClip, EffectKind, EffectScopeId, SfxLibraryEntry,
+  effectCategoryIcon, effectCategoryLabel, effectScopeLabel,
 } from '../../core/models/effects.models';
 import { EffectsService } from '../../core/services/effects.service';
 import { MediaToolsService } from '../../core/services/media-tools.service';
 import { StatusService } from '../../core/services/status.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
-import { drawReaction, REACTION_PRESETS, ReactionExpression } from './reaction-graphic';
+import {
+  drawReaction, findReactionPreset, generateReactionFile, REACTION_PRESETS, ReactionExpression, ReactionPreset,
+  reactionsForScope,
+} from './reaction-graphic';
 import {
   drawStudioGraphic,
   generateStudioAnimatedClipFile,
@@ -34,16 +37,27 @@ import {
 interface EffectDraft {
   id: string;
   name: string;
+  description: string;
   category: EffectCategory;
+  scopes: string;
   tags: string;
   isGreenScreen: boolean;
 }
 
+interface GeneratedBatchItem {
+  file: File;
+  name: string;
+  description?: string;
+  category: EffectCategory;
+  tags: string[];
+  scopes?: string[];
+  isGreenScreen?: boolean;
+}
+
 /**
  * Effects & overlays: the user's own library of subscribe buttons, stingers, end screens,
- * lower thirds, sound effects and green-screen clips. Uploaded once here, then added to any
- * video from the editor's media panel. Everything is the signed-in user's; the server checks
- * that on every call.
+ * lower thirds, sound effects, comedy/love reactions and green-screen clips. Uploaded once
+ * here, then added to any video from the editor's media panel or auto-matched in comedy scripts.
  */
 @Component({
   selector: 'app-effects-library',
@@ -67,9 +81,11 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   );
 
   readonly categories = EFFECT_CATEGORIES;
+  readonly scopes = EFFECT_SCOPES;
   readonly accept = EFFECT_ACCEPT;
   readonly categoryLabel = effectCategoryLabel;
   readonly categoryIcon = effectCategoryIcon;
+  readonly scopeLabel = effectScopeLabel;
 
   readonly effects = signal<EffectClip[]>([]);
   readonly loading = signal(true);
@@ -80,7 +96,11 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   readonly query = signal('');
   readonly favoritesOnly = signal(false);
   readonly selectedTag = signal<string>('');
-  readonly quickTags = ['comedy', 'meme', 'bandook', 'reaction', 'devotional', 'temple'] as const;
+  readonly selectedScope = signal<EffectScopeId | ''>('');
+  readonly quickTags = [
+    'comedy', 'meme', 'reaction', 'love', 'laughing', 'roast', 'shock',
+    'slapstick', 'honey-badger', 'khadi', 'bandook', 'climax', 'devotional',
+  ] as const;
 
   readonly sfxLibrary = signal<SfxLibraryEntry[]>([]);
   readonly sfxGenre = signal<'all' | 'comedy' | 'devotional'>('all');
@@ -116,6 +136,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
       this.generatorTab.set(reactions ? 'reactions' : 'graphics');
     });
   });
+
   readonly studioTemplate = signal<StudioGraphicTemplateId>('subscribe-pill');
   readonly studioTheme = signal<StudioThemeId>('royal-gold');
   readonly studioAspect = signal<'16:9' | '9:16'>('16:9');
@@ -128,9 +149,37 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   readonly playingSfxId = signal<StudioSfxId | null>(null);
   private synthAudioUrl: string | null = null;
 
-  readonly reactionExpression = signal<ReactionExpression>('surprised');
-  readonly reactionCaption = signal('');
+  // --- Reactions studio state
+  readonly reactionScope = signal<EffectScopeId | 'all'>('all');
+  readonly reactionExpression = signal<ReactionExpression>('love');
+  readonly reactionName = signal(findReactionPreset('love').name);
+  readonly reactionCaption = signal(findReactionPreset('love').defaultCaption);
+  readonly reactionDescription = signal(findReactionPreset('love').description);
+  readonly reactionScopes = signal<readonly EffectScopeId[]>([...findReactionPreset('love').scopes]);
+  readonly reactionTags = signal(findReactionPreset('love').tags.join(', '));
   readonly reactionPreview = signal<string | null>(null);
+
+  readonly scopedReactionPresets = computed(() => reactionsForScope(this.reactionScope()));
+
+  readonly savedNamesLower = computed(() =>
+    new Set(this.effects().map((e) => e.name.trim().toLowerCase())),
+  );
+
+  readonly missingInReactionScope = computed(() => {
+    const saved = this.savedNamesLower();
+    return this.scopedReactionPresets().filter((p) => !saved.has(p.name.toLowerCase()));
+  });
+
+  readonly missingAllReactions = computed(() => {
+    const saved = this.savedNamesLower();
+    return this.reactionPresets.filter((p) => !saved.has(p.name.toLowerCase()));
+  });
+
+  readonly activeReactionScopeLabel = computed(() => {
+    const s = this.reactionScope();
+    return s === 'all' ? 'All Comedy & Love Reactions' : effectScopeLabel(s);
+  });
+
   readonly linkUrl = signal('');
   readonly linkType = signal<'platform' | 'file'>('platform');
   readonly linkRights = signal(false);
@@ -152,26 +201,43 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     return map;
   });
 
+  readonly reactionScopeCounts = computed(() => {
+    const map = new Map<string, number>();
+    for (const p of this.reactionPresets) {
+      for (const s of p.scopes) map.set(s, (map.get(s) ?? 0) + 1);
+    }
+    return map;
+  });
+
   /** Same order the server sends (favourites, then most used, then newest), narrowed here so chips are instant. */
   readonly visible = computed(() => {
     const cat = this.category();
     const kind = this.kind();
     const fav = this.favoritesOnly();
     const tag = this.selectedTag().trim().toLowerCase();
+    const scope = this.selectedScope().trim().toLowerCase();
     const words = this.query().trim().toLowerCase().split(/\s+/).filter(Boolean);
     return this.effects().filter((e) =>
       (cat === 'all' || e.category === cat)
       && (!kind || e.kind === kind)
       && (!fav || e.favorite)
       && (!tag || e.tags.some((t) => t.toLowerCase() === tag))
+      && (!scope || (e.scopes ?? []).some((s) => s.toLowerCase() === scope))
       && words.every((w) =>
         e.name.toLowerCase().includes(w)
+        || (e.description ?? '').toLowerCase().includes(w)
         || effectCategoryLabel(e.category).toLowerCase().includes(w)
+        || (e.scopes ?? []).some((s) => s.toLowerCase().includes(w))
         || e.tags.some((t) => t.includes(w))));
   });
 
   readonly filtersActive = computed(() =>
-    this.category() !== 'all' || !!this.kind() || this.favoritesOnly() || !!this.selectedTag() || !!this.query().trim());
+    this.category() !== 'all'
+    || !!this.kind()
+    || this.favoritesOnly()
+    || !!this.selectedTag()
+    || !!this.selectedScope()
+    || !!this.query().trim());
 
   ngOnInit(): void {
     this.makeStudioGraphicPreview();
@@ -205,6 +271,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     this.kind.set('');
     this.favoritesOnly.set(false);
     this.selectedTag.set('');
+    this.selectedScope.set('');
     this.query.set('');
   }
 
@@ -245,6 +312,10 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   selectCategory(category: EffectCategory | 'all'): void {
     this.category.set(category);
     this.uploadCategory.set(category === 'all' ? '' : category);
+  }
+
+  isPresetSaved(preset: ReactionPreset): boolean {
+    return this.savedNamesLower().has(preset.name.toLowerCase());
   }
 
   // ---------------------------------------------------------------- upload
@@ -296,16 +367,39 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     next(0);
   }
 
+  // ---------------------------------------------------------------- reactions builder & packs
+
+  selectReactionScope(scope: EffectScopeId | 'all'): void {
+    this.reactionScope.set(scope);
+    const list = reactionsForScope(scope);
+    if (list.length > 0 && !list.some((p) => p.id === this.reactionExpression())) {
+      this.updateReactionExpression(list[0].id);
+    }
+  }
+
   updateReactionExpression(value: ReactionExpression): void {
-    this.reactionExpression.set(value);
-    const preset = this.reactionPresets.find((p) => p.id === value);
-    if (preset && !this.reactionCaption().trim()) this.reactionCaption.set(preset.defaultCaption);
+    const preset = findReactionPreset(value);
+    this.reactionExpression.set(preset.id);
+    this.reactionName.set(preset.name);
+    this.reactionCaption.set(preset.defaultCaption);
+    this.reactionDescription.set(preset.description);
+    this.reactionScopes.set([...preset.scopes]);
+    this.reactionTags.set(preset.tags.join(', '));
     this.makeReaction();
   }
 
   updateReactionCaption(value: string): void {
     this.reactionCaption.set(value);
     this.reactionPreview.set(null);
+  }
+
+  toggleReactionScope(scope: EffectScopeId): void {
+    const current = this.reactionScopes();
+    if (current.includes(scope)) {
+      this.reactionScopes.set(current.filter((s) => s !== scope));
+    } else if (current.length < 8) {
+      this.reactionScopes.set([...current, scope]);
+    }
   }
 
   makeReaction(): void {
@@ -325,13 +419,69 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     const preview = this.reactionPreview();
     if (!preview || this.uploading() || this.studioBusy()) return;
     try {
+      const preset = findReactionPreset(this.reactionExpression());
       const bytes = Uint8Array.from(atob(preview.split(',')[1]), (character) => character.charCodeAt(0));
-      const expr = this.reactionExpression();
-      const file = new File([bytes], `reaction-${expr}.png`, { type: 'image/png' });
-      const label = this.reactionPresets.find((p) => p.id === expr)?.label.replace(/^[^\w]+/, '').trim() || expr;
-      void this.uploadGeneratedBatch([{ file, name: `Reaction: ${label}`, category: 'Reaction', tags: ['reaction', 'sticker', expr] }]);
+      const file = new File([bytes], `reaction-${preset.id}.png`, { type: 'image/png' });
+      const name = this.reactionName().trim().slice(0, 80) || preset.name;
+      const description = this.reactionDescription().trim().slice(0, 240) || preset.description;
+      const tags = this.parseCsvList(this.reactionTags(), 12);
+      const scopes = this.reactionScopes().length ? [...this.reactionScopes()] : [...preset.scopes];
+      void this.uploadGeneratedBatch([{
+        file,
+        name,
+        description,
+        category: 'Reaction',
+        tags: tags.length ? tags : [...preset.tags],
+        scopes,
+      }]);
     } catch (error) {
       this.status.notify([this.errorText(error, 'Could not prepare the reaction for upload.')]);
+    }
+  }
+
+  async quickSaveReactionPreset(preset: ReactionPreset): Promise<void> {
+    if (this.uploading() || this.studioBusy()) return;
+    try {
+      const file = generateReactionFile(preset.id, preset.defaultCaption);
+      await this.uploadGeneratedBatch([{
+        file,
+        name: preset.name,
+        description: preset.description,
+        category: 'Reaction',
+        tags: [...preset.tags],
+        scopes: [...preset.scopes],
+      }]);
+    } catch (error) {
+      this.status.notify([this.errorText(error, `Could not generate "${preset.name}".`)]);
+    }
+  }
+
+  async installReactionPack(presets: readonly ReactionPreset[] = this.scopedReactionPresets()): Promise<void> {
+    if (this.uploading() || this.studioBusy()) return;
+    const saved = this.savedNamesLower();
+    const missing = presets.filter((p) => !saved.has(p.name.toLowerCase()));
+    if (missing.length === 0) {
+      this.studioStatus.set('All reactions in this scope are already saved in your library.');
+      this.status.notify(['All reactions in this scope are already in your library.']);
+      return;
+    }
+
+    this.studioBusy.set(true);
+    this.studioError.set(null);
+    this.studioStatus.set(`Generating ${missing.length} tagged reactions with details & comedy scopes...`);
+    try {
+      const items: GeneratedBatchItem[] = missing.map((preset) => ({
+        file: generateReactionFile(preset.id, preset.defaultCaption),
+        name: preset.name,
+        description: preset.description,
+        category: 'Reaction',
+        tags: [...preset.tags],
+        scopes: [...preset.scopes],
+      }));
+      await this.uploadGeneratedBatch(items);
+    } catch (error) {
+      this.studioBusy.set(false);
+      this.studioError.set(this.errorText(error, 'Could not build the reactions pack.'));
     }
   }
 
@@ -368,8 +518,10 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     await this.uploadGeneratedBatch([{
       file,
       name: `${meta.label.replace(/^[^a-zA-Z0-9]+/, '').trim()} (${this.studioTheme()})`.slice(0, 80),
+      description: meta.description,
       category: meta.category,
       tags: [...meta.tags, this.studioTheme()],
+      scopes: [...meta.scopes],
     }]);
   }
 
@@ -392,19 +544,30 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     await this.uploadGeneratedBatch([{
       file: generateStudioSfxFile(id),
       name: meta.name,
+      description: meta.description,
       category: 'SoundEffect',
       tags: [...meta.tags, 'sfx'],
+      scopes: [...meta.scopes],
     }]);
   }
 
   async saveAllSfx(): Promise<void> {
     if (this.studioBusy()) return;
-    const items = this.sfxPresets.map((meta) => ({
-      file: generateStudioSfxFile(meta.id),
-      name: meta.name,
-      category: 'SoundEffect' as EffectCategory,
-      tags: [...meta.tags, 'sfx'],
-    }));
+    const saved = this.savedNamesLower();
+    const items = this.sfxPresets
+      .filter((meta) => !saved.has(meta.name.toLowerCase()))
+      .map((meta) => ({
+        file: generateStudioSfxFile(meta.id),
+        name: meta.name,
+        description: meta.description,
+        category: 'SoundEffect' as EffectCategory,
+        tags: [...meta.tags, 'sfx'],
+        scopes: [...meta.scopes],
+      }));
+    if (items.length === 0) {
+      this.studioStatus.set('All synthesized SFX are already in your library.');
+      return;
+    }
     await this.uploadGeneratedBatch(items);
   }
 
@@ -418,8 +581,10 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
       await this.uploadGeneratedBatch([{
         file,
         name: meta.name,
+        description: meta.description,
         category: meta.category,
         tags: [...meta.tags, this.studioTheme()],
+        scopes: [...meta.scopes],
         isGreenScreen: meta.isGreenScreen,
       }]);
     } catch (err) {
@@ -431,11 +596,15 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
 
   async installStarterPack(): Promise<void> {
     if (this.studioBusy()) return;
+    if (this.reactionsPage()) {
+      await this.installReactionPack(this.reactionPresets);
+      return;
+    }
     this.studioBusy.set(true);
     this.studioStatus.set('Building 8 essential graphics, frames, animations & SFX...');
     try {
       const graphicIds: StudioGraphicTemplateId[] = ['subscribe-pill', 'lower-third', 'palace-frame', 'cinema-vignette', 'end-screen'];
-      const items: { file: File; name: string; category: EffectCategory; tags: string[]; isGreenScreen?: boolean }[] = [];
+      const items: GeneratedBatchItem[] = [];
       for (const gid of graphicIds) {
         const meta = this.graphicTemplates.find((t) => t.id === gid)!;
         const file = await generateStudioGraphicFile({
@@ -448,13 +617,22 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         items.push({
           file,
           name: meta.label.replace(/^[^a-zA-Z0-9]+/, '').trim().slice(0, 80),
+          description: meta.description,
           category: meta.category,
           tags: [...meta.tags, this.studioTheme()],
+          scopes: [...meta.scopes],
         });
       }
       for (const sid of ['boing', 'whoosh', 'tabla-taal'] as StudioSfxId[]) {
         const meta = this.sfxPresets.find((s) => s.id === sid)!;
-        items.push({ file: generateStudioSfxFile(sid), name: meta.name, category: 'SoundEffect', tags: [...meta.tags, 'sfx'] });
+        items.push({
+          file: generateStudioSfxFile(sid),
+          name: meta.name,
+          description: meta.description,
+          category: 'SoundEffect',
+          tags: [...meta.tags, 'sfx'],
+          scopes: [...meta.scopes],
+        });
       }
       await this.uploadGeneratedBatch(items);
     } finally {
@@ -462,9 +640,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     }
   }
 
-  private async uploadGeneratedBatch(
-    items: readonly { file: File; name: string; category: EffectCategory; tags: string[]; isGreenScreen?: boolean }[],
-  ): Promise<void> {
+  private async uploadGeneratedBatch(items: readonly GeneratedBatchItem[]): Promise<void> {
     if (items.length === 0) return;
     this.studioBusy.set(true);
     this.studioError.set(null);
@@ -477,8 +653,10 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         const effect = await firstValueFrom(this.api.upload({
           file: item.file,
           name: item.name,
+          description: item.description,
           category: item.category,
           tags: item.tags,
+          scopes: item.scopes,
           isGreenScreen: !!item.isGreenScreen,
         }));
         this.effects.update((list) => [effect, ...list.filter((e) => e.id !== effect.id)]);
@@ -620,7 +798,9 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     this.draft.set({
       id: effect.id,
       name: effect.name,
+      description: effect.description ?? '',
       category: effect.category,
+      scopes: (effect.scopes ?? []).join(', '),
       tags: effect.tags.join(', '),
       isGreenScreen: effect.isGreenScreen,
     });
@@ -631,11 +811,31 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     if (d) this.draft.set({ ...d, ...patch });
   }
 
+  toggleDraftScope(scope: EffectScopeId): void {
+    const d = this.draft();
+    if (!d) return;
+    const list = this.parseCsvList(d.scopes, 8);
+    const next = list.includes(scope)
+      ? list.filter((s) => s !== scope)
+      : list.length < 8 ? [...list, scope] : list;
+    this.draft.set({ ...d, scopes: next.join(', ') });
+  }
+
+  draftHasScope(scope: EffectScopeId): boolean {
+    const d = this.draft();
+    return !!d && this.parseCsvList(d.scopes, 8).includes(scope);
+  }
+
   saveDraft(): void {
     const d = this.draft();
     if (!d) return;
-    const tags = d.tags.split(',').map((t) => t.trim()).filter(Boolean);
-    this.save(d.id, { name: d.name, category: d.category, tags, isGreenScreen: d.isGreenScreen }, () => this.draft.set(null));
+    const tags = this.parseCsvList(d.tags, 12);
+    const scopes = this.parseCsvList(d.scopes, 8);
+    this.save(
+      d.id,
+      { name: d.name, description: d.description, category: d.category, tags, scopes, isGreenScreen: d.isGreenScreen },
+      () => this.draft.set(null),
+    );
   }
 
   private save(id: string, body: Parameters<EffectsService['update']>[1], done?: () => void): void {
@@ -671,6 +871,19 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
 
   sizeLabel(bytes: number): string {
     return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  private parseCsvList(raw: string, max: number): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const part of raw.split(',')) {
+      const cleaned = part.trim().replace(/^#/, '').toLowerCase();
+      if (!cleaned || seen.has(cleaned)) continue;
+      seen.add(cleaned);
+      out.push(cleaned);
+      if (out.length >= max) break;
+    }
+    return out;
   }
 
   private errorText(err: unknown, fallback: string): string {
