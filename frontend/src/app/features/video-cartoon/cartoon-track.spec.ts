@@ -86,6 +86,16 @@ describe('cartoon tracks', () => {
   });
 });
 
+describe('sparse samples', () => {
+  it('keeps a person on screen between samples taken twice a second', () => {
+    // A slow computer or a hidden tab: about two samples a second.
+    const sparse: FaceFrame[] = Array.from({ length: 10 }, (_, i) => ({ t: i * 0.55, faces: [face(0.4)] }));
+    const [track] = buildFaceTracks(sparse, { holdSec: 1 });
+    expect(track).toBeDefined();
+    expect(poseAt(track, 2.47)).not.toBeNull();
+  });
+});
+
 describe('busiest moment', () => {
   it('finds the first time the most people are on screen together', () => {
     const tracks = buildFaceTracks([

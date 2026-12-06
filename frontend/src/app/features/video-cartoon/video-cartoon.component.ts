@@ -23,6 +23,9 @@ import { cutOutWhite, hasWhiteBackdrop } from './cartoon-cutout';
 import { Cutaway, CutawayChoice, cutawayAt, findCutaways } from './cartoon-cutaway';
 import { CartoonBackground, CharacterArt, CutawayPicture, drawCartoonFrame } from './cartoon-draw';
 import { titleFromFileName } from './cartoon-layout';
+import { drawAnalysisFrame, secondsLeft, seenBoxes, timeLeftText } from './cartoon-live';
+import { LAUGH_SEC, drawLaughEnding } from './cartoon-ending';
+import { pageOf, suggestLaugh, suggestMeme, tidyName } from './cartoon-picks';
 import { FULL_FRAME, Region, motionRegion, regionPixels } from './cartoon-region';
 import { disposeFigure, rigCharacter } from './cartoon-rig';
 import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, rankBackgrounds } from './cartoon-scene';
@@ -66,6 +69,12 @@ const DEFAULT_TAGLINE = 'Wait for End 😂🤣';
 /** The Studio project the export files cartoons under (see MotionCopyExportSource on the server). */
 const LIBRARY_PROJECT = 'Video Cartoons';
 const HOP = 1 / 30;
+/** Backgrounds shown in the Background step; the rest are in the Browse all pop-up. */
+const TOP_BACKGROUNDS = 6;
+const BACKGROUNDS_PER_PAGE = 12;
+const MEMES_PER_PAGE = 12;
+/** The laugh ending runs for the laugh sound, within these bounds. */
+const MAX_LAUGH_SEC = 4;
 
 const STEPS: readonly Step[] = [
   { key: 'footage', label: 'Find the footage', state: 'wait' },
@@ -120,6 +129,8 @@ export class VideoCartoonComponent {
   readonly status = signal('');
   readonly error = signal<string | null>(null);
   readonly progress = signal(0);
+  /** How long the current analysis or render has left, in words. */
+  readonly timeLeft = signal('');
   readonly fileName = signal<string | null>(null);
   readonly dragging = signal(false);
 
@@ -135,6 +146,27 @@ export class VideoCartoonComponent {
   readonly cutaways = signal<CutawayPlan[]>([]);
   /** The Effects library's memes and reactions (pictures and clips) a cut-away can show. */
   readonly memes = signal<EffectClip[]>([]);
+  /** Laugh and reaction sounds from the Effects library, for the laugh ending. */
+  readonly sounds = signal<EffectClip[]>([]);
+  /** The meme the app suggests for a cut-away (comedy and laugh tags first). */
+  readonly suggestedMemeId = signal<string | null>(null);
+
+  /** Comedy ends on a laugh: a laugh reaction (a library meme, or the built-in one) and sound. */
+  readonly laughEnding = signal(true);
+  /** The laugh meme for the ending; null is the built-in "😂 HA HA" burst. */
+  readonly laughMemeId = signal<string | null>(null);
+  readonly laughSoundId = signal<string | null>(null);
+
+  /** The meme pop-up: which cut-away it picks for (index), or 'ending' for the laugh ending. */
+  readonly memePicker = signal<number | 'ending' | null>(null);
+  readonly memeQuery = signal('');
+  readonly memePage = signal(0);
+  readonly memePageData = computed(() => pageOf(this.memes(), this.memeQuery(), this.memePage(), MEMES_PER_PAGE));
+
+  /** The background pop-up, for when the vault has more than the few shown in the step. */
+  readonly bgBrowseOpen = signal(false);
+  readonly bgQuery = signal('');
+  readonly bgPage = signal(0);
 
   readonly background = signal<CartoonBackground>('blur');
   readonly backdropId = signal<string | null>(null);
@@ -185,6 +217,17 @@ export class VideoCartoonComponent {
   readonly backgroundOptions = computed(() =>
     rankBackgrounds(this.backgrounds(), this.scene()?.setting ?? null, this.mainId() ? this.characterName(this.mainId()) : null));
   readonly chosenBackground = computed(() => this.backgrounds().find((b) => b.assetId === this.backdropId()) ?? null);
+  /** The few backgrounds shown in the step: best first, plus the chosen one when it is further down. */
+  readonly topBackgrounds = computed(() => {
+    const all = this.backgroundOptions();
+    const top = all.slice(0, TOP_BACKGROUNDS);
+    const chosen = all.find((o) => o.background.assetId === this.backdropId());
+    return chosen && !top.includes(chosen) ? [...top.slice(0, TOP_BACKGROUNDS - 1), chosen] : top;
+  });
+  readonly bgPageData = computed(() => pageOf(
+    this.backgroundOptions().map((o) => ({ ...o, name: o.background.name, tags: o.background.settingTag ? [o.background.settingTag] : [] })),
+    this.bgQuery(), this.bgPage(), BACKGROUNDS_PER_PAGE,
+  ));
 
   private videoUrl: string | null = null;
   private file: File | null = null;
@@ -262,6 +305,14 @@ export class VideoCartoonComponent {
   /** The select value for a cut-away's choice. */
   cutawayValue(c: CutawayPlan): string {
     return typeof c.choice === 'string' ? c.choice : c.choice.memeId;
+  }
+
+  bgName(name: string): string {
+    return tidyName(name);
+  }
+
+  memeById(id: string | null): EffectClip | null {
+    return id ? this.memes().find((m) => m.id === id) ?? null : null;
   }
 
   memeThumb(m: EffectClip): string | null {
@@ -389,14 +440,33 @@ export class VideoCartoonComponent {
       const cropCtx = crop.getContext('2d', { willReadFrequently: true })!;
 
       this.status.set('Following everyone in the video…');
+      // The stage shows each analysed frame with a box on everyone seen (a few times a second).
+      const stageCtx = this.stage().nativeElement.getContext('2d');
+      const started = performance.now();
+      let drawnAt = 0;
       const frames = await readFaces(
         video,
         (v) => {
           cropCtx.drawImage(v, px.x, px.y, px.w, px.h, 0, 0, crop.width, crop.height);
-          return this.engine.detectCanvas(crop, bodies);
+          const found = this.engine.detectCanvas(crop, bodies);
+          const now = performance.now();
+          if (stageCtx && found && now - drawnAt > 120) {
+            drawnAt = now;
+            const boxes = seenBoxes(found.faces, found.bodies);
+            const label = `${boxes.length} ${boxes.length === 1 ? 'person' : 'people'} in view · ${Math.round(this.progress() * 100)}% · ${this.timeLeft()}`;
+            drawAnalysisFrame(stageCtx, v, px, boxes, label, this.progress());
+          }
+          return found;
         },
-        { onProgress: (p) => this.progress.set(p), isCancelled: () => this.cancelled },
+        {
+          onProgress: (p) => {
+            this.progress.set(p);
+            this.timeLeft.set(timeLeftText(secondsLeft(performance.now() - started, p)));
+          },
+          isCancelled: () => this.cancelled,
+        },
       );
+      this.timeLeft.set('');
       if (this.cancelled) {
         this.phase.set('idle');
         this.status.set('Stopped.');
@@ -421,7 +491,7 @@ export class VideoCartoonComponent {
       tracks = await this.voiceTracks(tracks);
       this.tracks.set(tracks);
       this.cutaways.set(findCutaways(frames, this.duration()).map((c) => ({ ...c, choice: 'footage' as const })));
-      if (this.cutaways().length) this.loadMemeList();
+      this.loadMemeList();
       this.previewT.set(busiestMoment(tracks, this.duration()));
 
       // Person pictures for the cast picker.
@@ -553,17 +623,121 @@ export class VideoCartoonComponent {
 
   private memeListLoaded = false;
 
-  /** The library's memes, fetched once and only when a video has cut-aways to put them in. */
+  /**
+   * The library's memes and laugh sounds, fetched once after the first analysis (for the cut-aways
+   * and the laugh ending), and the app's suggestions from them.
+   */
   private loadMemeList(): void {
     if (this.memeListLoaded) return;
     this.memeListLoaded = true;
     this.effects.list({ category: 'Reaction' }, true).subscribe({
-      next: (list) => this.memes.set(list.filter((m) => m.kind === 'Image' || m.kind === 'Video')),
+      next: (list) => {
+        const memes = list.filter((m) => m.kind === 'Image' || m.kind === 'Video');
+        this.memes.set(memes);
+        this.suggestedMemeId.set(suggestMeme(memes)?.id ?? null);
+        this.laughMemeId.set(suggestLaugh(memes)?.id ?? null);
+        this.sounds.update((s) => [...s, ...list.filter((m) => m.kind === 'Audio')]);
+        this.laughSoundId.set(suggestLaugh(this.sounds())?.id ?? null);
+      },
       error: () => {
         this.memeListLoaded = false;
         this.memes.set([]);
       },
     });
+    this.effects.list({ category: 'SoundEffect', kind: 'Audio' }, true).subscribe({
+      next: (list) => {
+        this.sounds.update((s) => [...s, ...list]);
+        this.laughSoundId.set(suggestLaugh(this.sounds())?.id ?? null);
+      },
+      error: () => { /* no sound effects: the ending is silent over the original sound's end */ },
+    });
+  }
+
+  openMemePicker(target: number | 'ending'): void {
+    this.memeQuery.set('');
+    this.memePage.set(0);
+    this.memePicker.set(target);
+  }
+
+  /** A pick in the meme pop-up: 'footage' / 'scene' (cut-aways), 'builtin' (ending), or a meme id. */
+  chooseMeme(value: string): void {
+    const target = this.memePicker();
+    this.memePicker.set(null);
+    if (target === 'ending') {
+      this.laughMemeId.set(value === 'builtin' ? null : value);
+      void this.previewEnding();
+    } else if (target !== null) {
+      this.setCutaway(target, value);
+    }
+  }
+
+  /** What the pop-up has picked now, to mark it. */
+  pickedInPicker(): string {
+    const target = this.memePicker();
+    if (target === 'ending') return this.laughMemeId() ?? 'builtin';
+    const c = target === null ? null : this.cutaways()[target];
+    return c ? this.cutawayValue(c) : '';
+  }
+
+  /** Draws the laugh ending on the preview, as the render will end. */
+  async previewEnding(): Promise<void> {
+    if (this.phase() !== 'ready') return;
+    await this.loadArt();
+    const video = this.source().nativeElement;
+    await seekTo(video, Math.max(0, this.duration() - 0.05));
+    this.drawAt(video.currentTime);
+    const ctx = this.stage().nativeElement.getContext('2d');
+    if (ctx) drawLaughEnding(ctx, 1.2, this.endingPicture());
+  }
+
+  private endingPicture(): { picture: CanvasImageSource; width: number; height: number } | null {
+    const media = this.laughMemeId() ? this.memeMedia.get(this.laughMemeId()!) : null;
+    if (!media) return null;
+    if (media.kind === 'image') return { picture: media.bitmap, width: media.bitmap.width, height: media.bitmap.height };
+    return media.el.readyState >= 2 ? { picture: media.el, width: media.el.videoWidth, height: media.el.videoHeight } : null;
+  }
+
+  /** Plays the laugh ending after the video's last frame, while the recorder keeps going. */
+  private async playEnding(sink: MediaStreamAudioDestinationNode | null): Promise<void> {
+    const ctx = this.stage().nativeElement.getContext('2d');
+    if (!ctx) return;
+    const video = this.source().nativeElement;
+    let seconds = LAUGH_SEC;
+    const soundId = this.laughSoundId();
+    if (soundId && this.audio) {
+      try {
+        const res = await fetch(this.effects.contentUrl(soundId), { cache: 'no-store' });
+        if (res.ok) {
+          const buffer = await this.audio.decodeAudioData(await res.arrayBuffer());
+          const player = this.audio.createBufferSource();
+          player.buffer = buffer;
+          if (sink) player.connect(sink);
+          player.connect(this.audio.destination);
+          player.start();
+          seconds = Math.max(LAUGH_SEC, Math.min(MAX_LAUGH_SEC, buffer.duration));
+        }
+      } catch {
+        // No sound: the ending is still drawn.
+      }
+    }
+    const media = this.laughMemeId() ? this.memeMedia.get(this.laughMemeId()!) : null;
+    if (media?.kind === 'video') {
+      media.el.currentTime = 0;
+      void media.el.play().catch(() => undefined);
+    }
+    const end = Math.max(0, (video.duration || this.duration()) - 0.04);
+    const started = performance.now();
+    await new Promise<void>((resolve) => {
+      const tick = () => {
+        const t = (performance.now() - started) / 1000;
+        this.drawAt(end);
+        drawLaughEnding(ctx, t, this.endingPicture());
+        if (t >= seconds || this.cancelled) resolve();
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    if (media?.kind === 'video') media.el.pause();
   }
 
   setCutaway(index: number, value: string): void {
@@ -740,7 +914,10 @@ export class VideoCartoonComponent {
           }
           void this.syncMemes(video.currentTime, false);
           this.drawAt(video.currentTime);
-          if (video.duration) this.progress.set(Math.min(1, video.currentTime / video.duration));
+          if (video.duration) {
+            this.progress.set(Math.min(1, video.currentTime / video.duration));
+            this.timeLeft.set(timeLeftText(Math.max(0, video.duration - video.currentTime) + (this.laughEnding() ? LAUGH_SEC : 0)));
+          }
           handle = requestAnimationFrame(tick);
         };
         video.play().then(() => (handle = requestAnimationFrame(tick)), (err: unknown) => {
@@ -749,6 +926,10 @@ export class VideoCartoonComponent {
         });
       });
 
+      if (this.laughEnding() && !this.cancelled) {
+        this.status.set('Adding the laugh ending…');
+        await this.playEnding(sink);
+      }
       if (rec.state !== 'inactive') rec.stop();
       await stopped;
       if (this.cancelled) {
@@ -925,9 +1106,11 @@ export class VideoCartoonComponent {
 
   /** Loads the memes the cut-aways use (once each), as pictures or muted clips. */
   private async loadMemes(): Promise<void> {
-    for (const c of this.cutaways()) {
-      if (typeof c.choice !== 'object' || this.memeMedia.has(c.choice.memeId)) continue;
-      const meme = this.memes().find((m) => m.id === (c.choice as { memeId: string }).memeId);
+    const ids = new Set(this.cutaways().flatMap((c) => (typeof c.choice === 'object' ? [c.choice.memeId] : [])));
+    if (this.laughEnding() && this.laughMemeId()) ids.add(this.laughMemeId()!);
+    for (const id of ids) {
+      if (this.memeMedia.has(id)) continue;
+      const meme = this.memes().find((m) => m.id === id);
       if (!meme) continue;
       try {
         // Fetched as a blob, so drawing it keeps the canvas readable for recording.
@@ -951,7 +1134,7 @@ export class VideoCartoonComponent {
           this.memeMedia.set(meme.id, { kind: 'video', el, url });
         }
       } catch {
-        // A meme that can't be loaded: that cut-away keeps the original clip.
+        // A meme that can't be loaded: that cut-away keeps the original clip (the ending, its burst).
       }
     }
   }

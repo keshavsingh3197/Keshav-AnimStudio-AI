@@ -128,3 +128,31 @@
 .vc-cut .vc-link { flex: none; min-width: 96px; text-align: left; }
 .vc-cut select { flex: 1; min-width: 0; }
 @media (max-width: 560px) { .vc-wizard button span:last-child { display: none; } .vc-wizard button { justify-content: center; } }
+
+.vc-eta { margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+
+/* Tile names never run into each other. */
+.vc-bg { min-width: 0; }
+.vc-bg > span:last-child { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* A picked meme, as a button that opens the picker. */
+.vc-pick { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 6px 10px; border: 1px solid rgba(148,163,184,.25); border-radius: 10px; background: rgba(15,23,42,.5); color: #e2e8f0; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.vc-pick:hover:not(:disabled) { border-color: #818cf8; }
+.vc-pick img, .vc-pick-icon { flex: none; width: 36px; height: 36px; border-radius: 6px; object-fit: cover; display: inline-grid; place-items: center; background: rgba(148,163,184,.15); font-size: 20px; }
+.vc-pick > span:nth-last-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-pick-change { flex: none; color: #93c5fd; font-size: 12px; }
+
+/* Picker pop-ups: search, a grid of tiles, pages. */
+.vc-picker { display: grid; gap: 12px; }
+.vc-picker-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.vc-search { flex: 1; min-width: 180px; padding: 8px 10px; border: 1px solid rgba(148,163,184,.3); border-radius: 8px; background: rgba(15,23,42,.6); color: inherit; font: inherit; }
+.vc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.vc-tile { position: relative; display: grid; gap: 6px; min-width: 0; padding: 6px; border: 2px solid transparent; border-radius: 10px; background: rgba(15,23,42,.6); color: #e2e8f0; font: inherit; font-size: 12px; cursor: pointer; }
+.vc-tile.on { border-color: #818cf8; background: rgba(99,102,241,.2); }
+.vc-tile img, .vc-tile-art { width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; display: grid; place-items: center; background: rgba(148,163,184,.12); font-size: 34px; }
+.vc-tile.tall img { aspect-ratio: 9 / 16; }
+.vc-tile > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-tile .vc-badge { position: absolute; top: 10px; left: 10px; }
+.vc-picker-top .vc-tile { width: 120px; }
+.vc-picker-top .vc-tile-art { aspect-ratio: auto; height: 48px; }
+.vc-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: #cbd5e1; }
