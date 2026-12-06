@@ -96,6 +96,8 @@ const LONG_REJOIN_SIZE_RATIO = 2.2;
 const MAX_SAMPLE_GAP = 0.12;
 /** A gap this long or shorter between two samples is bridged when drawing (missed detections). */
 const BRIDGE_SEC = 0.5;
+/** When the video was sampled sparsely (a slow computer, a hidden tab), gaps up to this are bridged. */
+const MAX_BRIDGE_SEC = 1.5;
 /** Held at the last known spot for this long past a track's ends. */
 const EDGE_HOLD_SEC = 0.2;
 
@@ -248,7 +250,7 @@ export function poseAt(track: FaceTrack, t: number): TrackPose | null {
     const a = s[before];
     const b = s[after];
     const gap = b.t - a.t;
-    if (gap <= BRIDGE_SEC) {
+    if (gap <= bridgeFor(track)) {
       const k = gap > 0 ? (t - a.t) / gap : 0;
       const mix = (x: number, y: number) => x + (y - x) * k;
       return {
@@ -264,6 +266,25 @@ export function poseAt(track: FaceTrack, t: number): TrackPose | null {
   }
   const only = before >= 0 ? before : after;
   return pose(track, only);
+}
+
+const bridges = new WeakMap<FaceTrack, number>();
+
+/**
+ * The longest gap between samples bridged for this track: BRIDGE_SEC, or three of its usual sample
+ * gaps when the analysis sampled it sparsely, so a person isn't drawn blinking in and out.
+ */
+function bridgeFor(track: FaceTrack): number {
+  let bridge = bridges.get(track);
+  if (bridge === undefined) {
+    const gaps: number[] = [];
+    for (let i = 1; i < track.samples.length; i++) gaps.push(track.samples[i].t - track.samples[i - 1].t);
+    gaps.sort((x, y) => x - y);
+    const usual = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0;
+    bridge = Math.max(BRIDGE_SEC, Math.min(MAX_BRIDGE_SEC, usual * 3));
+    bridges.set(track, bridge);
+  }
+  return bridge;
 }
 
 function pose(track: FaceTrack, i: number): TrackPose {

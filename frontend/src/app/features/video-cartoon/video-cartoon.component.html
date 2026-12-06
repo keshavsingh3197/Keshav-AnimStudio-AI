@@ -94,6 +94,7 @@
               </ol>
               @if (busy()) {
                 <progress class="vc-progress" max="1" [value]="progress()"></progress>
+                <p class="vc-note vc-eta">{{ (progress() * 100).toFixed(0) }}%{{ timeLeft() ? ' · ' + timeLeft() : '' }} · watch it on the right</p>
                 <div class="vc-actions"><button type="button" class="vc-btn vc-btn-quiet sm" (click)="stop()">Stop</button></div>
               }
               @if (hasResult() && !busy()) {
@@ -164,15 +165,22 @@
               <button type="button" class="vc-bg" [class.on]="background() === 'original'" (click)="setBackground('original')" [disabled]="busy()">
                 <span class="vc-bg-art orig" aria-hidden="true"></span><span>Original</span>
               </button>
-              @for (o of backgroundOptions(); track o.background.assetId) {
+              @for (o of topBackgrounds(); track o.background.assetId) {
                 <button type="button" class="vc-bg" [class.on]="background() === 'vault' && backdropId() === o.background.assetId"
                         (click)="useBackdrop(o.background.assetId)" [disabled]="busy()" [title]="o.background.name">
                   @if (backgroundUrl(o.background); as src) { <img [src]="src" alt="" loading="lazy" /> }
                   @if (o.match) { <span class="vc-badge">Match</span> }
-                  <span>{{ o.background.name }}</span>
+                  <span>{{ bgName(o.background.name) }}</span>
                 </button>
               }
             </div>
+            @if (backgroundOptions().length > topBackgrounds().length) {
+              <div class="vc-actions">
+                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgQuery.set(''); bgPage.set(0); bgBrowseOpen.set(true)" [disabled]="busy()">
+                  Browse all {{ backgroundOptions().length }} backgrounds
+                </button>
+              </div>
+            }
           </div>
 
           <div class="vc-card">
@@ -190,17 +198,15 @@
               @for (c of cutaways(); track c.start; let i = $index) {
                 <div class="vc-cut">
                   <button type="button" class="vc-link" (click)="showCutaway(c)" [disabled]="busy()">{{ c.start.toFixed(1) }}s – {{ c.end.toFixed(1) }}s</button>
-                  <select [ngModel]="cutawayValue(c)" (ngModelChange)="setCutaway(i, $event)" [disabled]="busy()" [attr.aria-label]="'Cut-away at ' + c.start.toFixed(1) + 's'">
-                    <option value="footage">Keep the original clip</option>
-                    <option value="scene">Cartoon scene (no one)</option>
-                    @if (memes().length) {
-                      <optgroup label="Your memes">
-                        @for (m of memes(); track m.id) {
-                          <option [value]="m.id">{{ m.kind === 'Video' ? '🎞️' : '🖼️' }} {{ m.name }}</option>
-                        }
-                      </optgroup>
+                  <button type="button" class="vc-pick" (click)="openMemePicker(i)" [disabled]="busy()" [attr.aria-label]="'Change what the cut-away at ' + c.start.toFixed(1) + 's shows'">
+                    @if (memeById(cutawayValue(c)); as m) {
+                      @if (memeThumb(m); as src) { <img [src]="src" alt="" /> } @else { <span class="vc-pick-icon">{{ m.kind === 'Video' ? '🎞️' : '🖼️' }}</span> }
+                    } @else {
+                      <span class="vc-pick-icon">{{ c.choice === 'scene' ? '🏠' : '🎬' }}</span>
                     }
-                  </select>
+                    <span>{{ memeName(c) }}</span>
+                    <span class="vc-pick-change">Change</span>
+                  </button>
                 </div>
               }
               @if (memes().length === 0) {
@@ -215,6 +221,28 @@
         }
 
         @case ('finish') {
+          <div class="vc-card">
+            <label class="vc-check">
+              <input type="checkbox" [ngModel]="laughEnding()" (ngModelChange)="laughEnding.set($event); $event ? previewEnding() : refreshPreview()" [disabled]="busy()" />
+              😂 End with a laugh (a must for comedy)
+            </label>
+            @if (laughEnding()) {
+              <button type="button" class="vc-pick" (click)="openMemePicker('ending')" [disabled]="busy()">
+                @if (memeById(laughMemeId()); as m) {
+                  @if (memeThumb(m); as src) { <img [src]="src" alt="" /> } @else { <span class="vc-pick-icon">🎞️</span> }
+                  <span>{{ m.name }}</span>
+                } @else {
+                  <span class="vc-pick-icon">😂</span><span>Built-in “HA HA HA” laugh</span>
+                }
+                <span class="vc-pick-change">Change</span>
+              </button>
+              <p class="vc-note">
+                {{ sounds().length ? (laughSoundId() ? '🔊 With a laugh sound from your library.' : 'No laugh sound in your library; the ending is silent.') : 'Add a laugh sound to the Effects library to hear it at the end.' }}
+                <button type="button" class="vc-link" (click)="previewEnding()" [disabled]="busy()">Preview the ending</button>
+              </p>
+            }
+          </div>
+
           <div class="vc-card">
             <label class="vc-check">
               <input type="checkbox" [ngModel]="showBanner()" (ngModelChange)="showBanner.set($event); refreshPreview()" [disabled]="busy()" />
@@ -243,6 +271,7 @@
               }
               @if (phase() === 'rendering') {
                 <progress class="vc-progress" max="1" [value]="progress()"></progress>
+                <span class="vc-note vc-eta">{{ (progress() * 100).toFixed(0) }}%{{ timeLeft() ? ' · ' + timeLeft() : '' }}</span>
                 <button type="button" class="vc-btn vc-btn-quiet" (click)="stop()">Stop rendering</button>
               }
             </div>
@@ -359,6 +388,84 @@
       <div dialogActions class="vc-actions">
         <button type="button" class="vc-btn vc-btn-quiet" (click)="applyAutoCast()">Auto-cast again</button>
         <button type="button" class="vc-btn" (click)="closeCast()">Looks good</button>
+      </div>
+    </app-dialog>
+  }
+
+  @if (memePicker() !== null) {
+    <app-dialog [title]="memePicker() === 'ending' ? 'Pick the laugh ending' : 'What shows in this cut-away?'"
+                subtitle="Suggested picks are marked. Add your own in the Effects library (Memes & reactions)." size="xl" (dismissed)="memePicker.set(null)">
+      <div class="vc-picker">
+        <div class="vc-picker-top">
+          @if (memePicker() === 'ending') {
+            <button type="button" class="vc-tile" [class.on]="pickedInPicker() === 'builtin'" (click)="chooseMeme('builtin')">
+              <span class="vc-tile-art">😂</span><span>Built-in laugh</span>
+            </button>
+          } @else {
+            <button type="button" class="vc-tile" [class.on]="pickedInPicker() === 'footage'" (click)="chooseMeme('footage')">
+              <span class="vc-tile-art">🎬</span><span>Keep the original clip</span>
+            </button>
+            <button type="button" class="vc-tile" [class.on]="pickedInPicker() === 'scene'" (click)="chooseMeme('scene')">
+              <span class="vc-tile-art">🏠</span><span>Cartoon scene</span>
+            </button>
+          }
+          <input class="vc-search" type="search" placeholder="Search memes" [ngModel]="memeQuery()" (ngModelChange)="memeQuery.set($event); memePage.set(0)" aria-label="Search memes" />
+        </div>
+        @if (memes().length === 0) {
+          <p class="vc-note">No memes yet. <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" (click)="memePicker.set(null)">Add memes in the Effects library →</a></p>
+        } @else {
+          <div class="vc-tiles">
+            @for (m of memePageData().items; track m.id) {
+              <button type="button" class="vc-tile" [class.on]="pickedInPicker() === m.id" (click)="chooseMeme(m.id)" [title]="m.name">
+                @if (memeThumb(m); as src) { <img [src]="src" alt="" loading="lazy" /> } @else { <span class="vc-tile-art">{{ m.kind === 'Video' ? '🎞️' : '🖼️' }}</span> }
+                @if (m.id === (memePicker() === 'ending' ? laughMemeId() : suggestedMemeId())) { <span class="vc-badge">Suggested</span> }
+                <span>{{ m.name }}</span>
+              </button>
+            } @empty {
+              <p class="vc-note">Nothing matches “{{ memeQuery() }}”.</p>
+            }
+          </div>
+          @if (memePageData().pages > 1) {
+            <div class="vc-pager">
+              <button type="button" class="vc-btn vc-btn-quiet sm" (click)="memePage.set(memePageData().page - 1)" [disabled]="memePageData().page === 0">← Previous</button>
+              <span>Page {{ memePageData().page + 1 }} of {{ memePageData().pages }} · {{ memePageData().total }} memes</span>
+              <button type="button" class="vc-btn vc-btn-quiet sm" (click)="memePage.set(memePageData().page + 1)" [disabled]="memePageData().page >= memePageData().pages - 1">Next →</button>
+            </div>
+          }
+        }
+      </div>
+    </app-dialog>
+  }
+
+  @if (bgBrowseOpen()) {
+    <app-dialog title="All backgrounds" subtitle="The ones that fit the place come first." size="xl" (dismissed)="bgBrowseOpen.set(false)">
+      <div class="vc-picker">
+        <div class="vc-picker-top">
+          <input class="vc-search" type="search" placeholder="Search backgrounds" [ngModel]="bgQuery()" (ngModelChange)="bgQuery.set($event); bgPage.set(0)" aria-label="Search backgrounds" />
+        </div>
+        <div class="vc-tiles">
+          @for (o of bgPageData().items; track o.background.assetId) {
+            <button type="button" class="vc-tile tall" [class.on]="background() === 'vault' && backdropId() === o.background.assetId"
+                    (click)="useBackdrop(o.background.assetId); bgBrowseOpen.set(false)" [title]="o.background.name">
+              @if (backgroundUrl(o.background); as src) { <img [src]="src" alt="" loading="lazy" /> }
+              @if (o.match) { <span class="vc-badge">Match</span> }
+              <span>{{ bgName(o.background.name) }}</span>
+            </button>
+          } @empty {
+            <p class="vc-note">Nothing matches “{{ bgQuery() }}”.</p>
+          }
+        </div>
+        @if (bgPageData().pages > 1) {
+          <div class="vc-pager">
+            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgPage.set(bgPageData().page - 1)" [disabled]="bgPageData().page === 0">← Previous</button>
+            <span>Page {{ bgPageData().page + 1 }} of {{ bgPageData().pages }} · {{ bgPageData().total }} backgrounds</span>
+            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgPage.set(bgPageData().page + 1)" [disabled]="bgPageData().page >= bgPageData().pages - 1">Next →</button>
+          </div>
+        }
+      </div>
+      <div dialogActions class="vc-actions">
+        @if (imageAi()) { <button type="button" class="vc-btn vc-btn-quiet" (click)="bgBrowseOpen.set(false); openGenerate()">✨ Generate new</button> }
+        <button type="button" class="vc-btn" (click)="bgBrowseOpen.set(false)">Done</button>
       </div>
     </app-dialog>
   }
