@@ -62,7 +62,8 @@ describe('old addresses of merged pages', () => {
   });
 
   it('protects admin logs and member-only pages with route guards', () => {
-    expect(route('logs').canActivate?.length).toBe(1);
+    expect(route('admin').canActivate?.length).toBe(1);
+    expect(route('admin').canActivateChild?.length).toBe(1);
     expect(route('calendar').canActivate?.length).toBe(1);
     expect(route('calendar/links').canActivate?.length).toBe(1);
     expect(route('songs').canActivate?.length).toBe(1);
@@ -84,6 +85,14 @@ describe('old addresses of merged pages', () => {
   it('/logs redirects inside the Admin console', async () => {
     const logsRoute = route('logs');
     expect(logsRoute.redirectTo).toBe('/admin/logs');
-    expect(logsRoute.canActivate?.length).toBe(1);
+    // Angular refuses a guard on a redirect; the /admin route it lands on is guarded instead.
+    expect(logsRoute.canActivate).toBeUndefined();
+  });
+});
+
+describe('the route table', () => {
+  it('is a configuration the Router accepts (it throws at app start otherwise)', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    expect(() => TestBed.inject(Router).resetConfig(routes)).not.toThrow();
   });
 });
