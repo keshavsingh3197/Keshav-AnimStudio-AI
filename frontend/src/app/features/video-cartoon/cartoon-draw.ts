@@ -10,6 +10,7 @@ import { StageSlot, coverFit, placeOnStage, stageSizes, wrapTitle } from './cart
 import { layoutFor } from './cartoon-region';
 import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { FaceTrack, STAGE_HOLD_SEC, TrackPose, poseAt, typicalFaceHeight } from './cartoon-track';
+import { Facing, StageDirection } from './cartoon-understand';
 
 /**
  * The scene behind the characters: a Creative Vault background, or a drawn cartoon room when there
@@ -52,6 +53,16 @@ export interface DrawInput {
    * the frame instead of the cartoon, with no characters.
    */
   readonly cutaway?: CutawayPicture | null;
+  /**
+   * The AI's reading of the video, when there is one (cartoon-understand.ts): where the tracker was
+   * unsure where someone stood, and which way each character faces so they look at each other.
+   */
+  readonly direction?: StageDirection | null;
+  /**
+   * Which way each character's picture itself faces, by character id (front when absent). A picture
+   * drawn in profile or 3/4 is mirrored to face the right way; a front-facing one only turns a little.
+   */
+  readonly artFacing?: ReadonlyMap<string, Facing>;
 }
 
 export interface CutawayPicture {
@@ -85,20 +96,34 @@ export function drawCartoonFrame(input: DrawInput): void {
     .map((pick) => ({ pick, art: pick.characterId ? input.art.get(pick.characterId) : undefined, track: input.tracks.find((t) => t.id === pick.trackId) }))
     .filter((c): c is { pick: CastPick; art: CharacterArt; track: FaceTrack } => !!c.art && !!c.track);
   const sizes = stageSizes(new Map(cast.map((c) => [c.track.id, typicalFaceHeight(c.track)])));
-  const onScreen: { id: number; pose: TrackPose; art: CharacterArt; size: number; aspect: number }[] = [];
-  for (const { art, track } of cast) {
+  const onScreen: { id: number; characterId: string; pose: TrackPose; art: CharacterArt; size: number; aspect: number; live: boolean }[] = [];
+  for (const { pick, art, track } of cast) {
     const pose = poseAt(track, input.t, STAGE_HOLD_SEC);
     const aspect = artAspect(art);
-    if (pose && aspect) onScreen.push({ id: track.id, pose, art, size: sizes.get(track.id) ?? 1, aspect });
+    if (!pose || !aspect) continue;
+    const entry = {
+      id: track.id, characterId: pick.characterId!, pose, art, size: sizes.get(track.id) ?? 1, aspect, live: !!poseAt(track, input.t),
+    };
+    // One person can be two tracks playing one character (the AI joined them); it is drawn once, the seen one first.
+    const twin = onScreen.findIndex((c) => c.characterId === entry.characterId);
+    if (twin < 0) onScreen.push(entry);
+    else if (entry.live && !onScreen[twin].live) onScreen[twin] = entry;
   }
+  const direction = input.direction ?? null;
   const slots = placeOnStage(
-    onScreen.map((c) => ({ id: c.id, x: fit.dx + c.pose.cx * srcW * fit.scale, size: c.size, aspect: c.aspect })), W, H,
+    onScreen.map((c) => {
+      const cx = direction ? direction.x(c.id, input.t, c.pose.cx) : c.pose.cx;
+      return { id: c.id, x: fit.dx + cx * srcW * fit.scale, size: c.size, aspect: c.aspect };
+    }), W, H,
   );
+  const stageX = new Map([...slots].map(([id, slot]) => [id, slot.x]));
   // Smaller (farther) people first, so nearer characters overlap them.
   onScreen.sort((a, b) => a.size - b.size);
   for (const c of onScreen) {
     const slot = slots.get(c.id);
-    if (slot) drawCharacter(ctx, c.pose, c.art, slot, input.t);
+    if (!slot) continue;
+    const facing = direction ? direction.facing(c.id, input.t, stageX) : 0;
+    drawCharacter(ctx, c.pose, c.art, slot, input.t, facing, input.artFacing?.get(c.characterId) ?? 0);
   }
 
   if (input.banner) drawBanner(ctx, input.banner, W, H);
@@ -198,17 +223,43 @@ function artAspect(art: CharacterArt): number | null {
   return picture ? picture.width / Math.max(1, picture.height) : null;
 }
 
-function drawCharacter(ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, slot: StageSlot, t: number): void {
+/**
+ * Turns the drawing toward `facing`: a picture that faces the other way is mirrored about the
+ * character's centre; a front-facing one is narrowed a little and nudged that way, a hint of a turn.
+ */
+export function faceToward(ctx: CanvasRenderingContext2D, slot: StageSlot, facing: Facing, artFaces: Facing): void {
+  if (facing === 0) return;
+  if (artFaces !== 0) {
+    if (artFaces === facing) return;
+    ctx.translate(slot.x, 0);
+    ctx.scale(-1, 1);
+    ctx.translate(-slot.x, 0);
+    return;
+  }
+  ctx.translate(slot.x + facing * slot.w * 0.03, 0);
+  ctx.scale(0.94, 1);
+  ctx.translate(-slot.x, 0);
+}
+
+function drawCharacter(
+  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, slot: StageSlot, t: number, facing: Facing = 0, artFaces: Facing = 0,
+): void {
   const seed = art.seed ?? 0;
   const shut = pose.eyesShut || autoBlink(t, seed);
   const rig = art.figure?.rig;
+  ctx.save();
+  faceToward(ctx, slot, facing, artFaces);
   if (rig) {
     drawRigged(ctx, pose, art, rig, slot, t, shut);
+    ctx.restore();
     return;
   }
 
   const picture = (pose.talking ? art.open ?? art.closed : art.closed ?? art.open);
-  if (!picture) return;
+  if (!picture) {
+    ctx.restore();
+    return;
+  }
   const r = { x: slot.x - slot.w / 2, y: slot.floorY - slot.h, w: slot.w, h: slot.h, headCentre: slot.headCentre };
   // Talking: a small bounce, and a squash when there is no open-mouth picture to show the mouth moving.
   const bounce = pose.talking ? Math.sin(t * 22) * r.h * 0.006 : Math.sin(t * 2 + seed) * r.h * 0.002;
@@ -232,6 +283,7 @@ function drawCharacter(ctx: CanvasRenderingContext2D, pose: TrackPose, art: Char
     drawLid(ctx, at(eyes.left), eyes.radius * r.w, 0, eyes.skin);
     drawLid(ctx, at(eyes.right), eyes.radius * r.w, 0, eyes.skin);
   }
+  ctx.restore();
   ctx.restore();
 }
 
