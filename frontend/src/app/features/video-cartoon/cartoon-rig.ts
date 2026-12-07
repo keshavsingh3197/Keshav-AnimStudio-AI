@@ -11,6 +11,7 @@ import { VisionEngine } from '../live-camera/vision-engine';
 import { MotionPoint } from '../live-camera/motion';
 import { BoneXform, FullJoints, Mesh, SpriteRenderer, SpriteRig, V2, buildMesh, readJoints } from '../motion-copy/sprite-rig';
 import { POSE_EYES } from './cartoon-body';
+import { PuppetArt } from './cartoon-puppet-draw';
 import { maskWeights, partLimbs } from './cartoon-segments';
 import { silhouetteJoints } from './cartoon-silhouette';
 
@@ -42,6 +43,61 @@ export interface CharacterRig {
 export interface CharacterFigure {
   readonly rig: CharacterRig | null;
   readonly eyes: CharacterEyes | null;
+  /**
+   * The character's layered parts from the Creative Vault, when it has them: drawn as a puppet of
+   * rigid parts instead of the warped mesh, and turned towards whoever it talks to.
+   */
+  readonly puppet?: PuppetArt | null;
+}
+
+/**
+ * The joints of a character picture (a canvas, transparent around the character): the pose model's,
+ * else read from its cut-out shape; null when neither can read it (a chest-up portrait).
+ */
+export function jointsOfPicture(picture: HTMLCanvasElement, engine: VisionEngine | null): FullJoints | null {
+  const w = picture.width;
+  const h = picture.height;
+  const pixels = picture.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h);
+  if (engine) {
+    const flat = document.createElement('canvas');
+    flat.width = w;
+    flat.height = h;
+    const ctx = flat.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(picture, 0, 0);
+    try {
+      const points = engine.analyseStill(flat, false).body?.points;
+      const full = points ? SpriteRig.complete(readJoints(points, w, h, 0.3)) : null;
+      if (full) return full;
+    } catch {
+      // The shape below still works.
+    }
+  }
+  return silhouetteJoints(pixels.data, w, h);
+}
+
+/**
+ * The eyes of a character picture (a canvas, transparent around the character), as rigCharacter
+ * finds them; null when the pose model can't see them.
+ */
+export function eyesOfPicture(picture: HTMLCanvasElement, engine: VisionEngine): CharacterEyes | null {
+  const w = picture.width;
+  const h = picture.height;
+  const flat = document.createElement('canvas');
+  flat.width = w;
+  flat.height = h;
+  const ctx = flat.getContext('2d', { willReadFrequently: true })!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(picture, 0, 0);
+  try {
+    const points = engine.analyseStill(flat, false).body?.points;
+    const pixels = picture.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h);
+    return points ? findEyes(points, pixels, w, h) : null;
+  } catch {
+    return null;
+  }
 }
 
 const MAX_SIDE = 1024;

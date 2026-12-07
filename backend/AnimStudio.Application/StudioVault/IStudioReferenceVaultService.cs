@@ -17,6 +17,18 @@ public interface IStudioReferenceVaultService
     Task<VaultCharacterDto> GenerateOpenMouthSpriteAsync(string userId, string characterId, CancellationToken ct);
     Task DeleteCharacterAsync(string userId, string characterId, CancellationToken ct);
 
+    // --- Layered puppet parts (Video -> Cartoon animates these instead of warping one picture) ---
+
+    /// <summary>Has the image AI draw the character in a puppet view (three-quarter left/right, or a parts-friendly front).</summary>
+    Task<VaultPuppetSourceDto> GeneratePuppetViewSourceAsync(string userId, string characterId, string view, CancellationToken ct);
+
+    /// <summary>Keeps one view's part pictures as Vault images on the character, replacing that view's old parts.</summary>
+    Task<VaultCharacterDto> SavePuppetViewAsync(
+        string userId, string characterId, string view, VaultPuppetLayout layout,
+        IReadOnlyList<VaultPuppetPartUpload> uploads, CancellationToken ct);
+
+    Task<VaultCharacterDto> DeletePuppetViewAsync(string userId, string characterId, string view, CancellationToken ct);
+
     Task<VaultBackgroundDto> GenerateBackgroundAsync(string userId, VaultBackgroundGenerateRequest request, CancellationToken ct);
     Task<VaultBackgroundDto> UploadBackgroundAsync(string userId, Stream fileStream, string fileName, string contentType, string? title, string? settingTag, CancellationToken ct);
     Task<VaultBackgroundDto> RenameBackgroundAsync(string userId, string assetId, string name, CancellationToken ct);

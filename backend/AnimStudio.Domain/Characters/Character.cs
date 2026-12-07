@@ -25,6 +25,59 @@ public sealed class CharacterSprites
                            && !string.IsNullOrEmpty(OpenMouthAssetId);
 }
 
+/// <summary>
+/// The character as a layered 2D puppet (as in cut-out animation tools): separate transparent
+/// pictures for the head, torso, upper and lower arms (with hands) and upper and lower legs (with
+/// feet), each turning rigidly about its joint, so a hand can move without warping the clothes
+/// beside it. One set per view: the front and a three-quarter view, so characters can turn
+/// towards each other.
+/// </summary>
+public sealed class CharacterPuppet
+{
+    public List<PuppetView> Views { get; set; } = [];
+}
+
+public sealed class PuppetView
+{
+    /// <summary>"front", "left" (three-quarter, facing the picture's left) or "right".</summary>
+    public string View { get; set; } = "front";
+
+    /// <summary>The whole-body picture of this view the parts were cut from.</summary>
+    public string? SourceAssetId { get; set; }
+
+    /// <summary>The pixel space the joints and parts are placed in (the source picture's size).</summary>
+    public int Width { get; set; }
+    public int Height { get; set; }
+
+    /// <summary>The joints (shoulders, elbows, wrists, hips, knees, ankles, head), each a part's pivot.</summary>
+    public List<PuppetJoint> Joints { get; set; } = [];
+    public List<PuppetPart> Parts { get; set; } = [];
+    public DateTime UpdatedAt { get; set; }
+}
+
+public sealed class PuppetJoint
+{
+    public string Name { get; set; } = string.Empty;
+    public double X { get; set; }
+    public double Y { get; set; }
+}
+
+public sealed class PuppetPart
+{
+    /// <summary>The bone it moves with: torso, head, lUA, lFA, rUA, rFA, lTh, lSh, rTh, rSh.</summary>
+    public string Id { get; set; } = string.Empty;
+    public string AssetId { get; set; } = string.Empty;
+
+    /// <summary>The head cut from the open-mouth picture, for talking.</summary>
+    public string? OpenAssetId { get; set; }
+
+    /// <summary>Where the part's picture sits in the view's pixel space.</summary>
+    public double X { get; set; }
+    public double Y { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+}
+
 public sealed class CharacterStaging
 {
     public Anchor Anchor { get; set; } = Anchor.BottomCenter;
@@ -117,6 +170,9 @@ public sealed class Character
     public CharacterAppearance Appearance { get; set; } = new();
     public CharacterSprites Sprites { get; set; } = new();
     public CharacterStaging Staging { get; set; } = new();
+
+    /// <summary>Layered parts for puppet animation; null until they are made in the Creative Vault.</summary>
+    public CharacterPuppet? Puppet { get; set; }
 
     /// <summary>A spriteless character used for unattributed lines; renders as subtitles only.</summary>
     public bool IsNarrator { get; set; }

@@ -334,6 +334,12 @@
                       <button type="button" class="sv-btn sm" (click)="pasteTargetCharId.set(c.id); pasteTargetMouth.set('closed')">
                         {{ pasteTargetCharId() === c.id ? '🎯 Paste Target' : '🎯 Target' }}
                       </button>
+                      @if (c.closedMouthAssetId) {
+                        <button type="button" class="sv-btn sm" (click)="partsCharacter.set(c)"
+                                title="Cut this character into layered puppet parts (head, torso, arms, legs) and ¾ views, so Video → Cartoon moves it without stretching">
+                          🧩 Parts{{ c.puppetViews?.length ? ' ✓' : '' }}
+                        </button>
+                      }
                       <button type="button" class="sv-btn sm" (click)="loadCharacterForEdit(c)">✏️</button>
                       <button type="button" class="sv-btn sm danger" (click)="deleteCharacterCard(c)">🗑</button>
                     </div>
@@ -712,3 +718,8 @@
     }
   }
 </section>
+
+@if (partsCharacter(); as pc) {
+  <app-puppet-parts-editor [character]="pc" [imageEditAvailable]="!!overview()?.imageEditAvailable"
+                           (closed)="partsCharacter.set(null)" (saved)="loadOverview(false)" />
+}

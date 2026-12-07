@@ -49,6 +49,53 @@ export interface VaultCharacterDto {
   voicePreset: string | null;
   isNarrator: boolean;
   updatedAt: string;
+  /** Layered puppet parts per view (front, left, right); absent until made in the Vault. */
+  puppetViews?: VaultPuppetViewDto[] | null;
+}
+
+export type VaultPuppetViewName = 'front' | 'left' | 'right';
+
+export interface VaultPuppetPartDto {
+  id: string;
+  assetId: string;
+  url: string;
+  openAssetId: string | null;
+  openUrl: string | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface VaultPuppetJointDto {
+  name: string;
+  x: number;
+  y: number;
+}
+
+export interface VaultPuppetViewDto {
+  view: VaultPuppetViewName;
+  sourceAssetId: string | null;
+  sourceUrl: string | null;
+  width: number;
+  height: number;
+  joints: VaultPuppetJointDto[];
+  parts: VaultPuppetPartDto[];
+  updatedAt: string;
+}
+
+export interface VaultPuppetLayout {
+  width: number;
+  height: number;
+  sourceAssetId: string | null;
+  joints: VaultPuppetJointDto[];
+  parts: { id: string; x: number; y: number; width: number; height: number; hasOpenMouth: boolean }[];
+}
+
+export interface VaultPuppetSourceDto {
+  view: VaultPuppetViewName;
+  assetId: string;
+  url: string;
 }
 
 export interface VaultBackgroundDto {
@@ -207,6 +254,41 @@ export class StudioVaultService {
       this.http.post<ApiResponse<VaultCharacterDto>>(
         `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/generate-open-mouth`,
         {},
+      ),
+    );
+  }
+
+  /** Has the image AI draw the character in a puppet view (three-quarter left or right, or a parts-friendly front). */
+  generatePuppetSource(characterId: string, view: VaultPuppetViewName): Observable<VaultPuppetSourceDto> {
+    return this.unwrap(
+      this.http.post<ApiResponse<VaultPuppetSourceDto>>(
+        `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/puppet/${view}/source`,
+        {},
+      ),
+    );
+  }
+
+  /** Saves one view's part pictures (PNG blobs keyed by part id) with their layout. */
+  savePuppetView(
+    characterId: string, view: VaultPuppetViewName, layout: VaultPuppetLayout,
+    parts: ReadonlyMap<string, Blob>, openHead: Blob | null,
+  ): Observable<VaultCharacterDto> {
+    const form = new FormData();
+    form.append('layout', JSON.stringify(layout));
+    for (const [id, blob] of parts) form.append(`part:${id}`, blob, `${id}.png`);
+    if (openHead) form.append('open:head', openHead, 'head-open.png');
+    return this.unwrap(
+      this.http.post<ApiResponse<VaultCharacterDto>>(
+        `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/puppet/${view}`,
+        form,
+      ),
+    );
+  }
+
+  deletePuppetView(characterId: string, view: VaultPuppetViewName): Observable<VaultCharacterDto> {
+    return this.unwrap(
+      this.http.delete<ApiResponse<VaultCharacterDto>>(
+        `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/puppet/${view}`,
       ),
     );
   }

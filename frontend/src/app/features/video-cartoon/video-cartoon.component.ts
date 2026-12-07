@@ -35,7 +35,8 @@ import { LAUGH_SEC, drawLaughEnding } from './cartoon-ending';
 import { pageOf, suggestLaugh, suggestMeme, tidyName } from './cartoon-picks';
 import { FULL_FRAME, Region, motionRegion, regionPixels } from './cartoon-region';
 import { FramePixels, LOOK_WIDTH } from './cartoon-look';
-import { disposeFigure, rigCharacter } from './cartoon-rig';
+import { disposePuppet, loadPuppet } from './cartoon-puppet-load';
+import { CharacterFigure, disposeFigure, rigCharacter } from './cartoon-rig';
 import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, rankBackgrounds } from './cartoon-scene';
 import { FaceTrack, buildFaceTracks, busiestMoment, withTalking } from './cartoon-track';
 import {
@@ -483,7 +484,7 @@ export class VideoCartoonComponent {
       this.cancelled = true;
       if (this.videoUrl) URL.revokeObjectURL(this.videoUrl);
       if (this.resultUrl()) URL.revokeObjectURL(this.resultUrl()!);
-      for (const a of this.art.values()) { a.closed?.close(); a.open?.close(); disposeFigure(a.figure); }
+      for (const a of this.art.values()) { a.closed?.close(); a.open?.close(); disposeFigure(a.figure); disposePuppet(a.figure?.puppet); }
       for (const b of this.backdrops.values()) b.close();
       for (const m of this.memeMedia.values()) {
         if (m.kind === 'image') m.bitmap.close();
@@ -1683,8 +1684,18 @@ export class VideoCartoonComponent {
       if (!c) continue;
       const [closed, open] = await Promise.all([this.bitmap(c.closedMouthUrl, true), this.bitmap(c.openMouthUrl, true)]);
       const base = closed ?? open;
-      let figure = null;
-      if (base) {
+      let figure: CharacterFigure | null = null;
+      // Layered parts from the Vault make a puppet; without them the picture is rigged as a mesh.
+      if (c.puppetViews?.length) {
+        try {
+          await this.engine.loadMotion();
+          const puppet = await loadPuppet(c.puppetViews, (url) => this.bitmap(url), this.engine);
+          if (puppet) figure = { rig: null, eyes: null, puppet };
+        } catch {
+          figure = null;
+        }
+      }
+      if (!figure && base) {
         try {
           await this.engine.loadMotion();
           figure = rigCharacter(base, closed && open ? open : null, this.engine, OUT_W, OUT_H);
@@ -1694,7 +1705,7 @@ export class VideoCartoonComponent {
       }
       this.art.set(id, { closed, open, figure, seed: this.art.size + 1 });
     }
-    this.riggedCount.set([...wanted].filter((id) => this.art.get(id)?.figure?.rig).length);
+    this.riggedCount.set([...wanted].filter((id) => this.art.get(id)?.figure?.rig || this.art.get(id)?.figure?.puppet).length);
     await this.loadMemes();
     const bg = this.chosenBackground();
     if (this.background() === 'vault' && bg && !this.backdrops.has(bg.assetId)) {

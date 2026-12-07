@@ -50,7 +50,49 @@ public sealed record VaultCharacterDto(
     string? AdditionalDetails,
     string? VoicePreset,
     bool IsNarrator,
+    DateTime UpdatedAt,
+    IReadOnlyList<VaultPuppetViewDto>? PuppetViews = null);
+
+/// <summary>One layered-puppet part: a transparent picture placed in its view's pixel space.</summary>
+public sealed record VaultPuppetPartDto(
+    string Id,
+    string AssetId,
+    string Url,
+    string? OpenAssetId,
+    string? OpenUrl,
+    double X,
+    double Y,
+    int Width,
+    int Height);
+
+public sealed record VaultPuppetJointDto(string Name, double X, double Y);
+
+/// <summary>A character's puppet parts for one view (front, three-quarter left or right).</summary>
+public sealed record VaultPuppetViewDto(
+    string View,
+    string? SourceAssetId,
+    string? SourceUrl,
+    int Width,
+    int Height,
+    IReadOnlyList<VaultPuppetJointDto> Joints,
+    IReadOnlyList<VaultPuppetPartDto> Parts,
     DateTime UpdatedAt);
+
+/// <summary>Where parts go, sent with the part pictures when a view's parts are saved.</summary>
+public sealed record VaultPuppetLayout(
+    int Width,
+    int Height,
+    string? SourceAssetId,
+    IReadOnlyList<VaultPuppetJointDto> Joints,
+    IReadOnlyList<VaultPuppetPartLayout> Parts);
+
+public sealed record VaultPuppetPartLayout(string Id, double X, double Y, int Width, int Height, bool HasOpenMouth = false);
+
+/// <summary>One uploaded part picture: the part it is and whether it is the open-mouth head.</summary>
+public sealed record VaultPuppetPartUpload(string PartId, bool IsOpenMouth, byte[] Content);
+
+/// <summary>An AI-drawn picture of the character in a puppet view, to cut parts from.</summary>
+public sealed record VaultPuppetSourceDto(string View, string AssetId, string Url);
 
 public sealed record VaultBackgroundDto(
     string AssetId,
