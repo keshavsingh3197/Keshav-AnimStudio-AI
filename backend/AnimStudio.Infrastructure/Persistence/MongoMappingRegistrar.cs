@@ -144,6 +144,9 @@ public static class MongoMappingRegistrar
             // Local machine learning feedback samples and training snapshots.
             MapWithLiteralId<MlFeedbackSample>();
             MapWithLiteralId<MlTrainingSnapshot>();
+
+            // "{userId}:{videoHash}" - one user's AI reading of one video (Video -> Cartoon).
+            MapWithLiteralId<AnimStudio.Domain.VideoCartoon.VideoBreakdownCacheEntry>();
         }
     }
 

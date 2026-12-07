@@ -45,4 +45,5 @@ public static class MongoCollections
     public const string AutomationVideoTemplates = "automationVideoTemplates";
     public const string MlFeedback = "mlFeedback";
     public const string MlSnapshots = "mlSnapshots";
+    public const string VideoBreakdowns = "videoBreakdowns";
 }
