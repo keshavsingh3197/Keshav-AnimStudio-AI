@@ -144,6 +144,9 @@ public static class MongoMappingRegistrar
             // Local machine learning feedback samples and training snapshots.
             MapWithLiteralId<MlFeedbackSample>();
             MapWithLiteralId<MlTrainingSnapshot>();
+
+            // "csp_{guid}" - how one studied YouTube channel's videos work, and the ideas made in its style.
+            MapWithLiteralId<ChannelStyleProfile>();
         }
     }
 
