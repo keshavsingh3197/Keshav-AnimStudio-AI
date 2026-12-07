@@ -161,17 +161,25 @@ export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions
     .map((samples) => ({ samples, screenTime: screenTime(samples) }))
     .filter((p) => p.screenTime >= minTime)
     .sort((a, b) => a.samples[0].t - b.samples[0].t)
-    .map((p, i) => ({
-      id: i + 1,
-      samples: p.samples,
-      talking: talkingStates(p.samples),
-      shut: blinkStates(p.samples.map((x) => x.blink)),
-      firstT: p.samples[0].t,
-      lastT: p.samples[p.samples.length - 1].t,
-      screenTime: p.screenTime,
-      meanX: p.samples.reduce((s, x) => s + x.cx, 0) / p.samples.length,
-      faceShare: p.samples.filter((x) => x.seenFace).length / p.samples.length,
-    }));
+    .map((p, i) => trackFrom(i + 1, p.samples));
+}
+
+/**
+ * A track from one person's samples (in time order, at least one): their talking and blinking read
+ * from the samples, and the summary numbers. Used again when the samples are regrouped (cartoon-understand.ts).
+ */
+export function trackFrom(id: number, samples: readonly FaceSample[]): FaceTrack {
+  return {
+    id,
+    samples,
+    talking: talkingStates(samples),
+    shut: blinkStates(samples.map((x) => x.blink)),
+    firstT: samples[0].t,
+    lastT: samples[samples.length - 1].t,
+    screenTime: screenTime(samples),
+    meanX: samples.reduce((s, x) => s + x.cx, 0) / samples.length,
+    faceShare: samples.filter((x) => x.seenFace).length / samples.length,
+  };
 }
 
 /**
@@ -288,7 +296,18 @@ export interface TrackPose {
  * Where the person's face is at time `t`, between samples when the detector missed a few frames,
  * or null when the person is not on screen then.
  */
-export function poseAt(track: FaceTrack, t: number): TrackPose | null {
+/**
+ * How long the drawing keeps a person on stage through a stretch where the video lost them (a turn
+ * of the head, a missed detection, the other person in front): they stay where they were last
+ * seen, with the idle motion, instead of vanishing.
+ */
+export const STAGE_HOLD_SEC = 6;
+
+/**
+ * The person's pose at t. Between samples further apart than the bridge, the person counts as away:
+ * shown only within `holdSec` of a sample, held there with no body (the idle motion) and mouth shut.
+ */
+export function poseAt(track: FaceTrack, t: number, holdSec = EDGE_HOLD_SEC): TrackPose | null {
   const s = track.samples;
   if (s.length === 0 || t < track.firstT - EDGE_HOLD_SEC || t > track.lastT + EDGE_HOLD_SEC) return null;
 
@@ -317,9 +336,11 @@ export function poseAt(track: FaceTrack, t: number): TrackPose | null {
         body: mixJoints(a.body, b.body, k),
       };
     }
-    // The person was away in between: show them only right next to a sample.
+    // The person was away in between: shown only near a sample, held there.
     const near = t - a.t <= b.t - t ? before : after;
-    return Math.abs(s[near].t - t) <= EDGE_HOLD_SEC ? pose(track, near) : null;
+    const away = Math.abs(s[near].t - t);
+    if (away <= EDGE_HOLD_SEC) return pose(track, near);
+    return away <= holdSec ? { ...pose(track, near), talking: false, eyesShut: false, body: null } : null;
   }
   const only = before >= 0 ? before : after;
   return pose(track, only);
@@ -342,6 +363,19 @@ function bridgeFor(track: FaceTrack): number {
     bridges.set(track, bridge);
   }
   return bridge;
+}
+
+const faceHeights = new WeakMap<FaceTrack, number>();
+
+/** The person's typical face height (the median), 0-1 of the picture: their steady size on stage. */
+export function typicalFaceHeight(track: FaceTrack): number {
+  let h = faceHeights.get(track);
+  if (h === undefined) {
+    const sorted = track.samples.map((x) => x.h).sort((a, b) => a - b);
+    h = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+    faceHeights.set(track, h);
+  }
+  return h;
 }
 
 function pose(track: FaceTrack, i: number): TrackPose {

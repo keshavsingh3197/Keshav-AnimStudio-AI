@@ -11,6 +11,7 @@ import { VisionEngine } from '../live-camera/vision-engine';
 import { MotionPoint } from '../live-camera/motion';
 import { BoneXform, FullJoints, Mesh, SpriteRenderer, SpriteRig, V2, buildMesh, readJoints } from '../motion-copy/sprite-rig';
 import { POSE_EYES } from './cartoon-body';
+import { maskWeights, partLimbs } from './cartoon-segments';
 import { silhouetteJoints } from './cartoon-silhouette';
 
 /**
@@ -78,8 +79,9 @@ export function rigCharacter(
   if (!full) return { rig: null, eyes };
 
   try {
-    const rig = new SpriteRig(full, { rigidHead: true });
-    const mesh = buildMesh(pixels.data, w, h, rig);
+    const rig = new SpriteRig(full, { rigidHead: true, crisp: true });
+    const mesh = buildMesh(pixels.data, w, h, rig, MESH_COLUMNS);
+    keepPartsOnTheirLimbs(rig, mesh, pixels.data, w, h);
     const canvas = document.createElement('canvas');
     canvas.width = outW;
     canvas.height = outH;
@@ -93,6 +95,30 @@ export function rigCharacter(
     // No WebGL (or it ran out of contexts): the flat picture is used.
     return { rig: null, eyes };
   }
+}
+
+/** Mesh cells across the picture: fine enough that a part's edge is crisp where limbs meet. */
+const MESH_COLUMNS = 64;
+
+/** Which limb each bone is part of: the head, the torso, each arm and each leg. */
+const LIMB_OF: Record<string, number> = { head: 0, torso: 1, lUA: 2, lFA: 2, rUA: 3, rFA: 3, lTh: 4, lSh: 4, rTh: 5, rSh: 5 };
+
+/**
+ * Locks each outlined part of the picture (a hand, the trousers) to the limb it belongs to, so moving
+ * an arm never drags the trousers next to its hand (cartoon-segments.ts).
+ */
+function keepPartsOnTheirLimbs(rig: SpriteRig, mesh: Mesh, rgba: Uint8ClampedArray, w: number, h: number): void {
+  const bones = rig.bones.length;
+  const boneGroup = rig.bones.map((b) => LIMB_OF[b.id] ?? 1);
+  const buffer = new Float32Array(bones);
+  const groupAt = (x: number, y: number): number => {
+    rig.weights(x, y, buffer, 0);
+    let best = 0;
+    for (let b = 1; b < bones; b++) if (buffer[b] > buffer[best]) best = b;
+    return boneGroup[best];
+  };
+  const limbs = partLimbs(rgba, w, h, 6, groupAt);
+  maskWeights(mesh.rest, mesh.weights, bones, boneGroup, limbs, w, h, (w / MESH_COLUMNS) * 0.6);
 }
 
 /** A canvas holding the picture at w x h. */

@@ -46,4 +46,5 @@ public static class MongoCollections
     public const string MlFeedback = "mlFeedback";
     public const string MlSnapshots = "mlSnapshots";
     public const string ChannelStyleProfiles = "channelStyleProfiles";
+    public const string VideoBreakdowns = "videoBreakdowns";
 }

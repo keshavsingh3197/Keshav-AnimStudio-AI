@@ -366,6 +366,14 @@ public sealed class MongoIndexInitializer(
                     .Ascending(p => p.UserId).Descending(p => p.UpdatedAtUtc))
             ], ct).ConfigureAwait(false);
 
+            var videoBreakdowns = mongo.GetCollection<AnimStudio.Domain.VideoCartoon.VideoBreakdownCacheEntry>(MongoCollections.VideoBreakdowns);
+            await videoBreakdowns.Indexes.CreateOneAsync(
+                new CreateIndexModel<AnimStudio.Domain.VideoCartoon.VideoBreakdownCacheEntry>(
+                    Builders<AnimStudio.Domain.VideoCartoon.VideoBreakdownCacheEntry>.IndexKeys
+                        .Ascending(e => e.UserId).Ascending(e => e.VideoHash),
+                    new CreateIndexOptions { Unique = true }),
+                cancellationToken: ct).ConfigureAwait(false);
+
             logger.LogInformation("Mongo indexes verified.");
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)

@@ -56,6 +56,20 @@ builder.Services.AddRateLimiter(limiter =>
                 Window = StudioSignupLimits.Window,
                 QueueLimit = 0,
             }));
+
+    // Reading a video with AI sends the whole video to the operator's Gemini key; limited per signed-in user
+    // (the token's subject, which the authorization step has already checked), the address only as a fallback.
+    limiter.AddPolicy(VideoUnderstandingLimits.PolicyName, context =>
+        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = VideoUnderstandingLimits.PermitsPerWindow,
+                Window = VideoUnderstandingLimits.Window,
+                QueueLimit = 0,
+            }));
 });
 
 // Enums cross the wire as names, not numbers. Responses already map them with ToString(),

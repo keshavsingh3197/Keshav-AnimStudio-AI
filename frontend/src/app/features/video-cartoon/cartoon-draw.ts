@@ -6,10 +6,11 @@
 import { V2, skin } from '../motion-copy/sprite-rig';
 import { autoBlink, idleJoints, limitLimbs, withIdle } from './cartoon-body';
 import { CastPick } from './cartoon-cast';
-import { characterRect, coverFit, wrapTitle } from './cartoon-layout';
-import { Layout, layoutFor } from './cartoon-region';
+import { StageSlot, coverFit, placeOnStage, stageSizes, wrapTitle } from './cartoon-layout';
+import { layoutFor } from './cartoon-region';
 import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
-import { FaceTrack, TrackPose, poseAt } from './cartoon-track';
+import { FaceTrack, STAGE_HOLD_SEC, TrackPose, poseAt, typicalFaceHeight } from './cartoon-track';
+import { Facing, StageDirection } from './cartoon-understand';
 
 /**
  * The scene behind the characters: a Creative Vault background, or a drawn cartoon room when there
@@ -52,6 +53,16 @@ export interface DrawInput {
    * the frame instead of the cartoon, with no characters.
    */
   readonly cutaway?: CutawayPicture | null;
+  /**
+   * The AI's reading of the video, when there is one (cartoon-understand.ts): where the tracker was
+   * unsure where someone stood, and which way each character faces so they look at each other.
+   */
+  readonly direction?: StageDirection | null;
+  /**
+   * Which way each character's picture itself faces, by character id (front when absent). A picture
+   * drawn in profile or 3/4 is mirrored to face the right way; a front-facing one only turns a little.
+   */
+  readonly artFacing?: ReadonlyMap<string, Facing>;
 }
 
 export interface CutawayPicture {
@@ -59,9 +70,6 @@ export interface CutawayPicture {
   readonly width: number;
   readonly height: number;
 }
-
-/** Characters in wide footage (fitted to the width) are at least this share of the frame's height. */
-const WIDE_MIN_HEIGHT = 0.5;
 
 export function drawCartoonFrame(input: DrawInput): void {
   const { ctx, video } = input;
@@ -83,18 +91,40 @@ export function drawCartoonFrame(input: DrawInput): void {
   }
   drawBackground(input, W, H);
 
-  // Farther (smaller) people first, so nearer characters overlap them.
-  const onScreen: { pose: TrackPose; art: CharacterArt }[] = [];
-  for (const pick of input.picks) {
-    if (!pick.characterId) continue;
-    const art = input.art.get(pick.characterId);
-    const track = input.tracks.find((t) => t.id === pick.trackId);
-    if (!art || !track) continue;
-    const pose = poseAt(track, input.t);
-    if (pose) onScreen.push({ pose, art });
+  // Everyone cast stands on the stage: left to right as in the video, on the floor, at a steady size.
+  const cast = input.picks
+    .map((pick) => ({ pick, art: pick.characterId ? input.art.get(pick.characterId) : undefined, track: input.tracks.find((t) => t.id === pick.trackId) }))
+    .filter((c): c is { pick: CastPick; art: CharacterArt; track: FaceTrack } => !!c.art && !!c.track);
+  const sizes = stageSizes(new Map(cast.map((c) => [c.track.id, typicalFaceHeight(c.track)])));
+  const onScreen: { id: number; characterId: string; pose: TrackPose; art: CharacterArt; size: number; aspect: number; live: boolean }[] = [];
+  for (const { pick, art, track } of cast) {
+    const pose = poseAt(track, input.t, STAGE_HOLD_SEC);
+    const aspect = artAspect(art);
+    if (!pose || !aspect) continue;
+    const entry = {
+      id: track.id, characterId: pick.characterId!, pose, art, size: sizes.get(track.id) ?? 1, aspect, live: !!poseAt(track, input.t),
+    };
+    // One person can be two tracks playing one character (the AI joined them); it is drawn once, the seen one first.
+    const twin = onScreen.findIndex((c) => c.characterId === entry.characterId);
+    if (twin < 0) onScreen.push(entry);
+    else if (entry.live && !onScreen[twin].live) onScreen[twin] = entry;
   }
-  onScreen.sort((a, b) => a.pose.h - b.pose.h);
-  for (const { pose, art } of onScreen) drawCharacter(ctx, pose, art, fit, srcW, srcH, H, input.t);
+  const direction = input.direction ?? null;
+  const slots = placeOnStage(
+    onScreen.map((c) => {
+      const cx = direction ? direction.x(c.id, input.t, c.pose.cx) : c.pose.cx;
+      return { id: c.id, x: fit.dx + cx * srcW * fit.scale, size: c.size, aspect: c.aspect };
+    }), W, H,
+  );
+  const stageX = new Map([...slots].map(([id, slot]) => [id, slot.x]));
+  // Smaller (farther) people first, so nearer characters overlap them.
+  onScreen.sort((a, b) => a.size - b.size);
+  for (const c of onScreen) {
+    const slot = slots.get(c.id);
+    if (!slot) continue;
+    const facing = direction ? direction.facing(c.id, input.t, stageX) : 0;
+    drawCharacter(ctx, c.pose, c.art, slot, input.t, facing, input.artFacing?.get(c.characterId) ?? 0);
+  }
 
   if (input.banner) drawBanner(ctx, input.banner, W, H);
   ctx.restore();
@@ -185,20 +215,52 @@ function drawPicture(ctx: CanvasRenderingContext2D, p: CutawayPicture, W: number
   ctx.drawImage(p.picture, (W - p.width * scale) / 2, (H - p.height * scale) / 2, p.width * scale, p.height * scale);
 }
 
+/** The character's width / height on stage: the rigged figure's own outline, or the picture's. */
+function artAspect(art: CharacterArt): number | null {
+  const rig = art.figure?.rig;
+  if (rig) return rig.mesh.bounds.w / Math.max(1, rig.mesh.bounds.h);
+  const picture = art.closed ?? art.open;
+  return picture ? picture.width / Math.max(1, picture.height) : null;
+}
+
+/**
+ * Turns the drawing toward `facing`: a picture that faces the other way is mirrored about the
+ * character's centre; a front-facing one is narrowed a little and nudged that way, a hint of a turn.
+ */
+export function faceToward(ctx: CanvasRenderingContext2D, slot: StageSlot, facing: Facing, artFaces: Facing): void {
+  if (facing === 0) return;
+  if (artFaces !== 0) {
+    if (artFaces === facing) return;
+    ctx.translate(slot.x, 0);
+    ctx.scale(-1, 1);
+    ctx.translate(-slot.x, 0);
+    return;
+  }
+  ctx.translate(slot.x + facing * slot.w * 0.03, 0);
+  ctx.scale(0.94, 1);
+  ctx.translate(-slot.x, 0);
+}
+
 function drawCharacter(
-  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, fit: Layout, srcW: number, srcH: number, H: number, t: number,
+  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, slot: StageSlot, t: number, facing: Facing = 0, artFaces: Facing = 0,
 ): void {
   const seed = art.seed ?? 0;
   const shut = pose.eyesShut || autoBlink(t, seed);
   const rig = art.figure?.rig;
+  ctx.save();
+  faceToward(ctx, slot, facing, artFaces);
   if (rig) {
-    drawRigged(ctx, pose, art, rig, fit, srcW, srcH, H, t, shut);
+    drawRigged(ctx, pose, art, rig, slot, t, shut);
+    ctx.restore();
     return;
   }
 
   const picture = (pose.talking ? art.open ?? art.closed : art.closed ?? art.open);
-  if (!picture) return;
-  const r = characterRect(pose, fit, srcW, srcH, H, picture.width / Math.max(1, picture.height), fit.wide ? WIDE_MIN_HEIGHT : undefined);
+  if (!picture) {
+    ctx.restore();
+    return;
+  }
+  const r = { x: slot.x - slot.w / 2, y: slot.floorY - slot.h, w: slot.w, h: slot.h, headCentre: slot.headCentre };
   // Talking: a small bounce, and a squash when there is no open-mouth picture to show the mouth moving.
   const bounce = pose.talking ? Math.sin(t * 22) * r.h * 0.006 : Math.sin(t * 2 + seed) * r.h * 0.002;
   const squash = pose.talking && !art.open ? 1 + Math.abs(Math.sin(t * 18)) * 0.025 : 1;
@@ -222,31 +284,29 @@ function drawCharacter(
     drawLid(ctx, at(eyes.right), eyes.radius * r.w, 0, eyes.skin);
   }
   ctx.restore();
+  ctx.restore();
 }
 
 /**
  * A rigged character: its bones take the person's body directions (or the idle motion where the
- * video shows no body), its head lands on the person's face, and it is drawn by WebGL and laid on
+ * video shows no body), its feet stand on the stage's floor, and it is drawn by WebGL and laid on
  * the frame.
  */
 function drawRigged(
-  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, rig: CharacterRig,
-  fit: Layout, srcW: number, srcH: number, H: number, t: number, shut: boolean,
+  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, rig: CharacterRig, slot: StageSlot, t: number, shut: boolean,
 ): void {
   const { rig: bones } = rig;
   const driver = limitLimbs(withIdle(pose.body, idleJoints(bones.rest, t, pose.talking, art.seed ?? 0)), bones.rest);
   const xf = bones.pose(driver, { x: 0, y: 0 });
   const headXf = xf[bones.bones.findIndex((b) => b.id === 'head')];
 
-  const r = characterRect(pose, fit, srcW, srcH, H, rig.width / rig.height, fit.wide ? WIDE_MIN_HEIGHT : undefined);
-  const k = r.h / rig.height;
-  const face = { x: fit.dx + pose.cx * srcW * fit.scale, y: fit.dy + pose.cy * srcH * fit.scale };
-  const head = moved(bones.rest.head, headXf);
-  const bounce = pose.talking ? Math.sin(t * 22) * r.h * 0.006 : 0;
+  // The figure's outline (feet at its bottom) is scaled to the slot and stood on the floor line.
+  const b = rig.mesh.bounds;
+  const k = slot.h / Math.max(1, b.h);
   const view = {
     k,
     hip: bones.hipMid,
-    screen: { x: face.x - k * (head.x - bones.hipMid.x), y: face.y + bounce - k * (head.y - bones.hipMid.y) },
+    screen: { x: slot.x + k * (bones.hipMid.x - (b.x + b.w / 2)), y: slot.floorY - k * (b.y + b.h - bones.hipMid.y) },
   };
   skin(rig.mesh, xf, view, rig.positions);
   rig.renderer.draw(rig.positions, null, pose.talking && rig.hasOpen);

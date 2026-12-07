@@ -14,23 +14,30 @@ namespace AnimStudio.Application.Tests.Ai;
 /// <summary>Serves canned responses and records exactly what the provider sent.</summary>
 internal sealed class StubHandler : HttpMessageHandler
 {
-    private readonly Queue<(HttpStatusCode Status, byte[] Body, string ContentType)> _responses = new();
+    private readonly Queue<(HttpStatusCode Status, byte[] Body, string ContentType, (string Name, string Value)[] Headers)> _responses = new();
 
     public List<HttpRequestMessage> Requests { get; } = [];
     public List<string> Bodies { get; } = [];
 
     public StubHandler Respond(HttpStatusCode status, string body)
     {
-        _responses.Enqueue((status, Encoding.UTF8.GetBytes(body), "application/json"));
+        _responses.Enqueue((status, Encoding.UTF8.GetBytes(body), "application/json", []));
         return this;
     }
 
     public StubHandler RespondJson(string body) => Respond(HttpStatusCode.OK, body);
 
+    /// <summary>A JSON response carrying response headers too (an upload URL, say).</summary>
+    public StubHandler RespondJsonWithHeaders(string body, params (string Name, string Value)[] headers)
+    {
+        _responses.Enqueue((HttpStatusCode.OK, Encoding.UTF8.GetBytes(body), "application/json", headers));
+        return this;
+    }
+
     /// <summary>An image response - or something claiming to be one.</summary>
     public StubHandler RespondBytes(byte[] body, string contentType = "image/png")
     {
-        _responses.Enqueue((HttpStatusCode.OK, body, contentType));
+        _responses.Enqueue((HttpStatusCode.OK, body, contentType, []));
         return this;
     }
 
@@ -42,14 +49,16 @@ internal sealed class StubHandler : HttpMessageHandler
             ? string.Empty
             : await request.Content.ReadAsStringAsync(cancellationToken));
 
-        var (status, body, contentType) = _responses.Count > 0
+        var (status, body, contentType, headers) = _responses.Count > 0
             ? _responses.Dequeue()
-            : (HttpStatusCode.OK, "{}"u8.ToArray(), "application/json");
+            : (HttpStatusCode.OK, "{}"u8.ToArray(), "application/json", []);
 
         var content = new ByteArrayContent(body);
         content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
 
-        return new HttpResponseMessage(status) { Content = content };
+        var response = new HttpResponseMessage(status) { Content = content };
+        foreach (var (name, value) in headers) response.Headers.TryAddWithoutValidation(name, value);
+        return response;
     }
 
     public JsonElement Sent(int index = 0) => JsonDocument.Parse(Bodies[index]).RootElement;

@@ -61,6 +61,97 @@ export function characterRect(
 }
 
 /**
+ * The stage: characters stand on the floor of the drawn scene instead of floating where the
+ * person's face was in the video. Only the person's left-right place comes from the video; the
+ * floor line, the size and the spacing are the stage's, so nobody stands on a desk or in the air,
+ * and sizes don't pump as the person leans in and out.
+ */
+/** Feet line of full-body characters, as a share of the frame's height. */
+export const STAGE_FLOOR = 0.9;
+/** Height of the biggest character, as a share of the frame's height. */
+export const STAGE_HEIGHT = 0.46;
+/** People farther away (smaller faces) are drawn at most this much smaller. */
+const STAGE_MIN_SIZE = 0.84;
+/** Kept clear of the frame's sides, as a share of its width. */
+const STAGE_MARGIN = 0.03;
+/** Two characters' centres stay at least this share of their mean width apart. */
+const STAGE_MIN_GAP = 0.9;
+
+export interface StageSlot {
+  /** Centre of the character, px. */
+  readonly x: number;
+  /** Where its feet (full body) or its picture's bottom (portrait) go, px. */
+  readonly floorY: number;
+  /** The character's height, px. */
+  readonly h: number;
+  readonly w: number;
+  /** Where the head's centre is, from the top, as a share of the height (for the flat drawing). */
+  readonly headCentre: number;
+}
+
+/** Each person's size on stage, 0.84-1, from their typical face size against the biggest person's. */
+export function stageSizes(faceHeights: ReadonlyMap<number, number>): Map<number, number> {
+  const biggest = Math.max(0, ...faceHeights.values());
+  const out = new Map<number, number>();
+  for (const [id, h] of faceHeights) {
+    out.set(id, biggest > 0 ? Math.max(STAGE_MIN_SIZE, Math.min(1, Math.sqrt(h / biggest))) : 1);
+  }
+  return out;
+}
+
+export interface StagePerson {
+  readonly id: number;
+  /** Where the person is across the output, px. */
+  readonly x: number;
+  /** Their size on stage (stageSizes). */
+  readonly size: number;
+  /** The character picture's width / height. */
+  readonly aspect: number;
+}
+
+/**
+ * Where each character stands: on the floor line, at a steady height, left to right in the people's
+ * order, pushed apart so no two stand inside each other, and kept inside the frame.
+ */
+export function placeOnStage(people: readonly StagePerson[], W: number, H: number): Map<number, StageSlot> {
+  const slots = people.map((p) => {
+    const portrait = p.aspect >= FULL_BODY_MAX_ASPECT;
+    const h = H * STAGE_HEIGHT * p.size * (portrait ? 1.15 : 1);
+    return {
+      id: p.id, x: p.x, h, w: h * p.aspect,
+      floorY: portrait ? H : H * STAGE_FLOOR,
+      headCentre: (portrait ? PORTRAIT : FULL_BODY).headCentre,
+    };
+  }).sort((a, b) => a.x - b.x);
+
+  const clamp = () => {
+    for (const s of slots) {
+      const half = Math.min(s.w / 2 + W * STAGE_MARGIN, W / 2);
+      s.x = Math.max(half, Math.min(W - half, s.x));
+    }
+  };
+  clamp();
+  // A few passes: each pair too close is pushed apart evenly, then everything back in the frame.
+  for (let pass = 0; pass < 6; pass++) {
+    let moved = false;
+    for (let i = 1; i < slots.length; i++) {
+      const a = slots[i - 1];
+      const b = slots[i];
+      const gap = ((a.w + b.w) / 2) * STAGE_MIN_GAP;
+      const short = gap - (b.x - a.x);
+      if (short > 0.5) {
+        a.x -= short / 2;
+        b.x += short / 2;
+        moved = true;
+      }
+    }
+    clamp();
+    if (!moved) break;
+  }
+  return new Map(slots.map((s) => [s.id, { x: s.x, floorY: s.floorY, h: s.h, w: s.w, headCentre: s.headCentre }]));
+}
+
+/**
  * Splits a title into at most `maxLines` lines of about `maxChars` characters, word by word; an
  * over-long last line ends in an ellipsis. Emojis count as one character each.
  */

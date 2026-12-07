@@ -46,8 +46,11 @@ public sealed partial class GeminiSpeechProvider(
     TimeProvider? clock = null,
     IGoogleModelCatalog? googleCatalog = null)
     : HttpAiProviderBase(id, AiCapability.Speech, clients, secrets, options, logger), IVoiceReplicatingSpeechProvider, IMusicGeneratingProvider,
-      IImageReadingProvider, IImageEditingProvider, IGeminiImageGeneratingProvider
+      IImageReadingProvider, IImageEditingProvider, IGeminiImageGeneratingProvider, IVideoReadingProvider
 {
+    /// <summary>The live model catalogue, for the parts of this class declared in other files.</summary>
+    private IGoogleModelCatalog? GoogleCatalog => googleCatalog;
+
     private const string DefaultReadingModel = "gemini-3.8-flash";
     /// <summary>Gemini 2.5 Flash Image ("Nano Banana"): edits a picture and keeps the rest of it, a few cents a picture.</summary>
     internal const string DefaultEditingModel = "gemini-2.5-flash-image";
