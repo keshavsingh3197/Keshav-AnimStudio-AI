@@ -141,6 +141,7 @@ public static class DependencyInjection
         services.AddScoped<IStoryRunRepository, MongoStoryRunRepository>();
         services.AddScoped<IStoryGenreRepository, MongoStoryGenreRepository>();
         services.AddScoped<IYouTubeChannelAnalysisRepository, MongoYouTubeChannelAnalysisRepository>();
+        services.AddScoped<IChannelStyleProfileRepository, MongoChannelStyleProfileRepository>();
         services.AddScoped<IYouTubeSavedSuggestionRepository, MongoYouTubeSavedSuggestionRepository>();
         services.AddScoped<ILiveStreamPresetRepository, MongoLiveStreamPresetRepository>();
         services.AddScoped<ILiveStreamHistoryRepository, MongoLiveStreamHistoryRepository>();
@@ -239,6 +240,26 @@ public static class DependencyInjection
         services.AddSingleton<AnimStudio.Application.MachineLearning.HighlightScorerMlEngine>();
         services.AddSingleton<AnimStudio.Application.MachineLearning.AiRoutingBanditMlEngine>();
         services.AddScoped<AnimStudio.Application.MachineLearning.IStudioMlService, AnimStudio.Application.MachineLearning.StudioMlService>();
+        // Channel style: any public channel's metadata with the server's YouTube Data API key, videos watched by Gemini.
+        services.AddSingleton<AnimStudio.Application.MachineLearning.IChannelStyleSource>(sp => new AnimStudio.Infrastructure.MachineLearning.YouTubeChannelStyleSource(
+            sp.GetRequiredService<IOptionsMonitor<YouTubeDataOptions>>(),
+            sp.GetRequiredService<ILogger<AnimStudio.Infrastructure.MachineLearning.YouTubeChannelStyleSource>>(),
+            handler: null,
+            sp.GetRequiredService<CentralAdminSecretsProvider>(),
+            connectedToken: async (userId, ct) =>
+            {
+                // The caller's own connected channels only; the first whose access still works is used.
+                await using var scope = sp.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+                var connections = scope.ServiceProvider.GetRequiredService<YouTubeConnectionStore>();
+                foreach (var c in (await connections.ListAsync(userId, ct).ConfigureAwait(false)).Where(c => !c.NeedsReconnect))
+                {
+                    try { return await connections.GetAccessTokenAsync(userId, c.ChannelId, ct).ConfigureAwait(false); }
+                    catch (YouTubePublishException) { /* try the next connected channel */ }
+                }
+                return null;
+            }));
+        services.AddScoped<AnimStudio.Application.MachineLearning.IChannelVideoStyleReader, AnimStudio.Infrastructure.Ai.GeminiChannelVideoStyleReader>();
+        services.AddScoped<AnimStudio.Application.MachineLearning.ChannelStyleService>();
 
         // --- rendering
         services.AddSingleton<IFfmpegRunner, FfmpegRunner>();

@@ -356,6 +356,16 @@ public sealed class MongoIndexInitializer(
                     .Ascending(s => s.UserId).Descending(s => s.TrainedAtUtc)),
                 cancellationToken: ct).ConfigureAwait(false);
 
+            // A person's style profile of one studied channel, and their list by recency.
+            var channelStyles = mongo.GetCollection<ChannelStyleProfile>(MongoCollections.ChannelStyleProfiles);
+            await channelStyles.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<ChannelStyleProfile>(Builders<ChannelStyleProfile>.IndexKeys
+                    .Ascending(p => p.UserId).Ascending(p => p.ChannelId)),
+                new CreateIndexModel<ChannelStyleProfile>(Builders<ChannelStyleProfile>.IndexKeys
+                    .Ascending(p => p.UserId).Descending(p => p.UpdatedAtUtc))
+            ], ct).ConfigureAwait(false);
+
             var videoBreakdowns = mongo.GetCollection<AnimStudio.Domain.VideoCartoon.VideoBreakdownCacheEntry>(MongoCollections.VideoBreakdowns);
             await videoBreakdowns.Indexes.CreateOneAsync(
                 new CreateIndexModel<AnimStudio.Domain.VideoCartoon.VideoBreakdownCacheEntry>(
