@@ -13,9 +13,10 @@ using Microsoft.Extensions.Options;
 namespace AnimStudio.Infrastructure.MachineLearning;
 
 /// <summary>
-/// Reads a public channel and its newest uploads from the YouTube Data API with the server's API key (the same
-/// <c>YouTube:ApiKey</c> the live overlays use, or the central admin secret). The key travels in the
-/// <c>X-Goog-Api-Key</c> header, never in a URL. Quota per study: one channel lookup, plus three playlist pages and three
+/// Reads a public channel and its newest uploads from the YouTube Data API. With the server's API key when one is set
+/// (the same <c>YouTube:ApiKey</c> the live overlays use, or the central admin secret), sent in the
+/// <c>X-Goog-Api-Key</c> header; otherwise with the access token of one of the caller's own connected channels (its
+/// <c>youtube.readonly</c> permission reads any channel's public data), sent as a bearer token. Neither goes in a URL. Quota per study: one channel lookup, plus three playlist pages and three
 /// video pages for 150 uploads - about 7 units; a lookup by plain name adds a 100-unit search.
 /// </summary>
 public sealed class YouTubeChannelStyleSource : IChannelStyleSource, IDisposable
@@ -28,10 +29,15 @@ public sealed class YouTubeChannelStyleSource : IChannelStyleSource, IDisposable
     private readonly ILogger<YouTubeChannelStyleSource> _logger;
     private readonly HttpClient _http;
 
+    private readonly Func<string, CancellationToken, Task<string?>>? _connectedToken;
+
+    /// <param name="connectedToken">An access token of one of the person's connected channels, or null when none works.</param>
     public YouTubeChannelStyleSource(
         IOptionsMonitor<YouTubeDataOptions> options, ILogger<YouTubeChannelStyleSource> logger,
-        HttpMessageHandler? handler = null, CentralAdminSecretsProvider? centralSecrets = null)
+        HttpMessageHandler? handler = null, CentralAdminSecretsProvider? centralSecrets = null,
+        Func<string, CancellationToken, Task<string?>>? connectedToken = null)
     {
+        _connectedToken = connectedToken;
         _options = options;
         _logger = logger;
         _centralSecrets = centralSecrets;
@@ -48,7 +54,17 @@ public sealed class YouTubeChannelStyleSource : IChannelStyleSource, IDisposable
         };
     }
 
-    public async Task<bool> IsConfiguredAsync(CancellationToken ct) => !string.IsNullOrWhiteSpace(await ApiKeyAsync(ct).ConfigureAwait(false));
+    public async Task<bool> IsConfiguredAsync(string userId, CancellationToken ct) =>
+        await CredentialAsync(userId, ct).ConfigureAwait(false) is not null;
+
+    /// <summary>The API key when set, else a connected channel's access token.</summary>
+    private async Task<(string Header, string Value)?> CredentialAsync(string userId, CancellationToken ct)
+    {
+        if (await ApiKeyAsync(ct).ConfigureAwait(false) is { Length: > 0 } key) return ("X-Goog-Api-Key", key);
+        if (_connectedToken is not null && await _connectedToken(userId, ct).ConfigureAwait(false) is { Length: > 0 } token)
+            return ("Authorization", "Bearer " + token);
+        return null;
+    }
 
     private async Task<string?> ApiKeyAsync(CancellationToken ct)
     {
@@ -57,7 +73,7 @@ public sealed class YouTubeChannelStyleSource : IChannelStyleSource, IDisposable
         return _centralSecrets is null ? null : await _centralSecrets.GetYouTubeApiKeyAsync(ct).ConfigureAwait(false);
     }
 
-    public async Task<ChannelStyleChannel?> ResolveAsync(ChannelReference reference, CancellationToken ct)
+    public async Task<ChannelStyleChannel?> ResolveAsync(string userId, ChannelReference reference, CancellationToken ct)
     {
         const string parts = "part=snippet,statistics,contentDetails";
         string query;
@@ -70,7 +86,7 @@ public sealed class YouTubeChannelStyleSource : IChannelStyleSource, IDisposable
                 query = $"channels?{parts}&forHandle={Uri.EscapeDataString("@" + reference.Value)}";
                 break;
             default:
-                using (var search = await SendAsync(
+                using (var search = await SendAsync(userId, 
                     $"search?part=snippet&type=channel&maxResults=1&q={Uri.EscapeDataString(reference.Value)}", ct).ConfigureAwait(false))
                 {
                     if (!TryFirst(search.RootElement, out var hit)
@@ -83,11 +99,11 @@ public sealed class YouTubeChannelStyleSource : IChannelStyleSource, IDisposable
                 break;
         }
 
-        using var doc = await SendAsync(query, ct).ConfigureAwait(false);
+        using var doc = await SendAsync(userId, query, ct).ConfigureAwait(false);
         return ParseChannel(doc.RootElement);
     }
 
-    public async Task<IReadOnlyList<ChannelStyleVideo>> ListVideosAsync(string uploadsPlaylistId, int max, CancellationToken ct)
+    public async Task<IReadOnlyList<ChannelStyleVideo>> ListVideosAsync(string userId, string uploadsPlaylistId, int max, CancellationToken ct)
     {
         if (!System.Text.RegularExpressions.Regex.IsMatch(uploadsPlaylistId, "^[A-Za-z0-9_-]{10,64}$"))
             return [];
@@ -99,7 +115,7 @@ public sealed class YouTubeChannelStyleSource : IChannelStyleSource, IDisposable
         {
             var url = $"playlistItems?part=contentDetails&maxResults=50&playlistId={Uri.EscapeDataString(uploadsPlaylistId)}"
                       + (page is null ? "" : $"&pageToken={Uri.EscapeDataString(page)}");
-            using var doc = await SendAsync(url, ct).ConfigureAwait(false);
+            using var doc = await SendAsync(userId, url, ct).ConfigureAwait(false);
             if (doc.RootElement.TryGetProperty("items", out var items) && items.ValueKind == JsonValueKind.Array)
             {
                 foreach (var item in items.EnumerateArray())
@@ -116,7 +132,7 @@ public sealed class YouTubeChannelStyleSource : IChannelStyleSource, IDisposable
         var videos = new List<ChannelStyleVideo>();
         foreach (var chunk in ids.Take(max).Chunk(50))
         {
-            using var doc = await SendAsync(
+            using var doc = await SendAsync(userId, 
                 $"videos?part=snippet,contentDetails,statistics&maxResults=50&id={Uri.EscapeDataString(string.Join(',', chunk))}", ct).ConfigureAwait(false);
             videos.AddRange(ParseVideos(doc.RootElement));
         }
@@ -196,14 +212,13 @@ public sealed class YouTubeChannelStyleSource : IChannelStyleSource, IDisposable
         }
     }
 
-    private async Task<JsonDocument> SendAsync(string relativeUrl, CancellationToken ct)
+    private async Task<JsonDocument> SendAsync(string userId, string relativeUrl, CancellationToken ct)
     {
-        var apiKey = await ApiKeyAsync(ct).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(apiKey))
-            throw new ChannelStyleException("youtube-not-configured", "Studying channels needs the server's YouTube Data API key. Ask an admin to add it.");
+        var credential = await CredentialAsync(userId, ct).ConfigureAwait(false)
+            ?? throw new ChannelStyleException("youtube-not-configured", "Studying channels needs a connected YouTube channel (Settings → YouTube publishing) or the server's YouTube Data API key.");
 
         using var request = new HttpRequestMessage(HttpMethod.Get, relativeUrl);
-        request.Headers.Add("X-Goog-Api-Key", apiKey);
+        request.Headers.TryAddWithoutValidation(credential.Header, credential.Value);
 
         HttpResponseMessage response;
         try
@@ -224,7 +239,7 @@ public sealed class YouTubeChannelStyleSource : IChannelStyleSource, IDisposable
                 _logger.LogWarning("YouTube Data API answered {Status} ({Reason}) for a channel study", (int)response.StatusCode, reason ?? "unknown");
                 throw reason is "quotaExceeded" or "rateLimitExceeded" or "dailyLimitExceeded"
                     ? new ChannelStyleException("youtube-quota", "The server's YouTube quota for today is used up. Try again after it resets (midnight Pacific time).")
-                    : new ChannelStyleException("youtube-failed", "YouTube didn't answer the channel lookup. Ask an admin to check the YouTube API key.");
+                    : new ChannelStyleException("youtube-failed", "YouTube didn't answer the channel lookup. Reconnect your YouTube channel, or ask an admin to check the YouTube API key.");
             }
             await using var body = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             return await JsonDocument.ParseAsync(body, cancellationToken: ct).ConfigureAwait(false);

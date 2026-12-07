@@ -244,7 +244,19 @@ public static class DependencyInjection
             sp.GetRequiredService<IOptionsMonitor<YouTubeDataOptions>>(),
             sp.GetRequiredService<ILogger<AnimStudio.Infrastructure.MachineLearning.YouTubeChannelStyleSource>>(),
             handler: null,
-            sp.GetRequiredService<CentralAdminSecretsProvider>()));
+            sp.GetRequiredService<CentralAdminSecretsProvider>(),
+            connectedToken: async (userId, ct) =>
+            {
+                // The caller's own connected channels only; the first whose access still works is used.
+                await using var scope = sp.GetRequiredService<IServiceScopeFactory>().CreateAsyncScope();
+                var connections = scope.ServiceProvider.GetRequiredService<YouTubeConnectionStore>();
+                foreach (var c in (await connections.ListAsync(userId, ct).ConfigureAwait(false)).Where(c => !c.NeedsReconnect))
+                {
+                    try { return await connections.GetAccessTokenAsync(userId, c.ChannelId, ct).ConfigureAwait(false); }
+                    catch (YouTubePublishException) { /* try the next connected channel */ }
+                }
+                return null;
+            }));
         services.AddScoped<AnimStudio.Application.MachineLearning.IChannelVideoStyleReader, AnimStudio.Infrastructure.Ai.GeminiChannelVideoStyleReader>();
         services.AddScoped<AnimStudio.Application.MachineLearning.ChannelStyleService>();
 

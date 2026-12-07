@@ -205,12 +205,45 @@ public sealed class ChannelStyleTests
     }
 
     [Theory]
-    [InlineData("shorts", 45, "Vertical", 45)]
-    [InlineData("long", 600, "Wide", 600)]
-    [InlineData("long", 600, "Vertical", 50)]
-    [InlineData("shorts", 45, "Wide", 240)]
-    public void TargetSeconds_follows_the_channel_within_the_story_agent_bounds(string format, int typical, string shape, int expected) =>
-        Assert.Equal(expected, ChannelStyleRules.TargetSeconds(new ChannelStyleSummary { Format = format, TypicalLengthSeconds = typical }, shape));
+    [InlineData("shorts", 45, 45, 0, "Vertical", 45)]
+    [InlineData("long", 600, 0, 600, "Wide", 600)]
+    [InlineData("long", 600, 0, 600, "Vertical", 50)]
+    [InlineData("shorts", 45, 45, 0, "Wide", 240)]
+    [InlineData("mixed", 311, 60, 509.5, "Wide", 510)]
+    [InlineData("mixed", 311, 60, 509.5, "Vertical", 60)]
+    public void TargetSeconds_follows_the_channel_within_the_story_agent_bounds(
+        string format, int typical, double medianShort, double medianLong, string shape, int expected) =>
+        Assert.Equal(expected, ChannelStyleRules.TargetSeconds(
+            new ChannelStyleSummary { Format = format, TypicalLengthSeconds = typical },
+            new ChannelMetadataPatterns { MedianShortSeconds = medianShort, MedianLongSeconds = medianLong }, shape));
+
+    [Fact]
+    public void A_mixed_channel_whose_best_videos_are_long_gets_wide_ideas()
+    {
+        var videos = new List<ChannelStyleVideo>();
+        for (var i = 0; i < 12; i++)
+            videos.Add(new() { VideoId = $"aaaaaaaa{i:000}", Title = $"t{i}", DurationSeconds = i < 4 ? 420 : 50, Views = i < 4 ? 1_000_000 : 1_000 });
+        var profile = new ChannelStyleProfile { Videos = videos, Style = new ChannelStyleSummary { Format = "mixed" } };
+        Assert.Equal("Wide", ChannelStyleRules.PreferredFormat(profile));
+        profile.Style.Format = "shorts";
+        Assert.Equal("Vertical", ChannelStyleRules.PreferredFormat(profile));
+    }
+
+    [Fact]
+    public void Topic_words_leave_out_the_channel_brand_and_names_in_its_tags()
+    {
+        var profile = new ChannelStyleProfile
+        {
+            ChannelTitle = "Make Joke Of",
+            Handle = "MakeJokeOf",
+            Metadata = new ChannelMetadataPatterns
+            {
+                TopTitleWords = ["mjo", "joke", "make", "saurabh", "makejokeof", "shukla", "papa", "ipl", "holi"],
+                TopTags = ["make joke of", "mjo", "saurabh shukla", "funny"]
+            }
+        };
+        Assert.Equal(["papa", "ipl", "holi"], ChannelStyleRules.TopicWords(profile));
+    }
 
     // ------------------------------------------------------------------ the service
 
@@ -320,6 +353,46 @@ public sealed class ChannelStyleTests
         Assert.Equal(["comedy", "papa"], v.Tags);
     }
 
+    [Fact]
+    public async Task Source_uses_a_connected_channel_token_as_a_bearer_header_when_there_is_no_api_key()
+    {
+        var handler = new RecordingHandler("""{"items":[{"id":"UCabcdefghijklmnopqrstuv","snippet":{"title":"T"},"contentDetails":{"relatedPlaylists":{"uploads":"UUabcdefghijklmnopqrstuv"}}}]}""");
+        string? askedFor = null;
+        using var source = new YouTubeChannelStyleSource(
+            new StaticOptionsMonitor<AnimStudio.Infrastructure.LiveStreams.YouTubeDataOptions>(new()), NullLogger<YouTubeChannelStyleSource>.Instance,
+            handler, centralSecrets: null, connectedToken: (user, _) => { askedFor = user; return Task.FromResult<string?>("tok-123"); });
+
+        Assert.True(await source.IsConfiguredAsync("u1", CancellationToken.None));
+        var channel = await source.ResolveAsync("u1", new ChannelReference(ChannelReferenceKind.Handle, "desitoons"), CancellationToken.None);
+
+        Assert.Equal("UCabcdefghijklmnopqrstuv", channel?.ChannelId);
+        Assert.Equal("u1", askedFor);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("Bearer tok-123", request.Headers.GetValues("Authorization").Single());
+        Assert.DoesNotContain("tok-123", request.RequestUri!.ToString());
+        Assert.Contains("forHandle=%40desitoons", request.RequestUri!.ToString());
+    }
+
+    [Fact]
+    public async Task Source_without_a_key_or_a_connected_channel_is_not_configured()
+    {
+        using var source = new YouTubeChannelStyleSource(
+            new StaticOptionsMonitor<AnimStudio.Infrastructure.LiveStreams.YouTubeDataOptions>(new()), NullLogger<YouTubeChannelStyleSource>.Instance,
+            new RecordingHandler("{}"), centralSecrets: null, connectedToken: (_, _) => Task.FromResult<string?>(null));
+        Assert.False(await source.IsConfiguredAsync("u1", CancellationToken.None));
+    }
+
+    private sealed class RecordingHandler(string body) : HttpMessageHandler
+    {
+        public List<HttpRequestMessage> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static List<ChannelStyleVideo> SampleVideos()
@@ -354,12 +427,12 @@ public sealed class ChannelStyleTests
     {
         public int VideoListCalls { get; private set; }
 
-        public Task<bool> IsConfiguredAsync(CancellationToken ct) => Task.FromResult(true);
+        public Task<bool> IsConfiguredAsync(string userId, CancellationToken ct) => Task.FromResult(true);
 
-        public Task<ChannelStyleChannel?> ResolveAsync(ChannelReference reference, CancellationToken ct) =>
+        public Task<ChannelStyleChannel?> ResolveAsync(string userId, ChannelReference reference, CancellationToken ct) =>
             Task.FromResult<ChannelStyleChannel?>(new("UCabcdefghijklmnopqrstuv", "Desi Toons", "desitoons", null, 1200, 99000, 12, "UUabcdefghijklmnopqrstuv"));
 
-        public Task<IReadOnlyList<ChannelStyleVideo>> ListVideosAsync(string uploadsPlaylistId, int max, CancellationToken ct)
+        public Task<IReadOnlyList<ChannelStyleVideo>> ListVideosAsync(string userId, string uploadsPlaylistId, int max, CancellationToken ct)
         {
             VideoListCalls++;
             return Task.FromResult<IReadOnlyList<ChannelStyleVideo>>(SampleVideos());

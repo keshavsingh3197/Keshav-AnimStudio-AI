@@ -23,16 +23,19 @@ public sealed record ChannelStyleChannel(
     long? TotalVideos,
     string? UploadsPlaylistId);
 
-/// <summary>Reads any public channel and its uploads with the server's YouTube Data API key.</summary>
+/// <summary>
+/// Reads any public channel and its uploads: with the server's YouTube Data API key when one is set, otherwise with the
+/// OAuth access of one of the person's own connected channels (public data only).
+/// </summary>
 public interface IChannelStyleSource
 {
-    Task<bool> IsConfiguredAsync(CancellationToken ct);
+    Task<bool> IsConfiguredAsync(string userId, CancellationToken ct);
 
     /// <summary>Null when no channel matches.</summary>
-    Task<ChannelStyleChannel?> ResolveAsync(ChannelReference reference, CancellationToken ct);
+    Task<ChannelStyleChannel?> ResolveAsync(string userId, ChannelReference reference, CancellationToken ct);
 
     /// <summary>The newest public uploads with their counters, newest first, at most <paramref name="max"/>.</summary>
-    Task<IReadOnlyList<ChannelStyleVideo>> ListVideosAsync(string uploadsPlaylistId, int max, CancellationToken ct);
+    Task<IReadOnlyList<ChannelStyleVideo>> ListVideosAsync(string userId, string uploadsPlaylistId, int max, CancellationToken ct);
 }
 
 public sealed record ChannelVideoReadResult(ChannelVideoStyleDraft? Draft, string? Model, string? Error);
@@ -87,10 +90,10 @@ public sealed class ChannelStyleService(
     {
         var reference = ChannelStyleRules.ParseChannel(input)
             ?? throw new ChannelStyleException("channel-invalid", "Enter a channel link, an @handle, a UC… channel id or the channel's name.");
-        if (!await source.IsConfiguredAsync(ct).ConfigureAwait(false))
-            throw new ChannelStyleException("youtube-not-configured", "Studying channels needs the server's YouTube Data API key (YouTube:ApiKey). Ask an admin to add it.");
+        if (!await source.IsConfiguredAsync(userId, ct).ConfigureAwait(false))
+            throw new ChannelStyleException("youtube-not-configured", "Studying channels needs a connected YouTube channel (Settings → YouTube publishing) or the server's YouTube Data API key.");
 
-        var channel = await source.ResolveAsync(reference, ct).ConfigureAwait(false)
+        var channel = await source.ResolveAsync(userId, reference, ct).ConfigureAwait(false)
             ?? throw new ChannelStyleException("channel-not-found", "No YouTube channel matches that.", notFound: true);
 
         var now = clock.GetUtcNow().UtcDateTime;
@@ -110,7 +113,7 @@ public sealed class ChannelStyleService(
         {
             if (string.IsNullOrEmpty(channel.UploadsPlaylistId))
                 throw new ChannelStyleException("channel-no-uploads", "That channel has no public uploads to study.");
-            var videos = await source.ListVideosAsync(channel.UploadsPlaylistId, ChannelStyleRules.MaxVideosRead, ct).ConfigureAwait(false);
+            var videos = await source.ListVideosAsync(userId, channel.UploadsPlaylistId, ChannelStyleRules.MaxVideosRead, ct).ConfigureAwait(false);
             if (videos.Count == 0)
                 throw new ChannelStyleException("channel-no-uploads", "That channel has no public uploads to study.");
             profile.Videos = [.. videos];
@@ -194,9 +197,9 @@ public sealed class ChannelStyleService(
         {
             "Vertical" or "vertical" => "Vertical",
             "Wide" or "wide" => "Wide",
-            _ => profile.Style.Format == "long" ? "Wide" : "Vertical"
+            _ => ChannelStyleRules.PreferredFormat(profile)
         };
-        var target = ChannelStyleRules.TargetSeconds(profile.Style, format);
+        var target = ChannelStyleRules.TargetSeconds(profile.Style, profile.Metadata, format);
 
         var ownTitles = new List<string>();
         if (storyRuns is not null)
