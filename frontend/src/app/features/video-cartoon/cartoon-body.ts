@@ -132,11 +132,12 @@ export function idleJoints(rest: Record<JointName, V2>, t: number, talking: bool
     return { x: pivot.x + c * dx - s * dy, y: pivot.y + s * dx + c * dy };
   };
 
-  // Talking: forearms lift and move in a loose rhythm, the right hand more than the left.
-  const lUpper = swing(0.06, 1.3, 0) + (talking ? -0.25 + swing(0.12, 3.1, 1) : 0);
-  const rUpper = -swing(0.06, 1.3, 0.5) + (talking ? 0.35 + swing(0.18, 3.7, 2) : 0);
-  const lFore = lUpper + (talking ? -0.6 + swing(0.25, 4.3, 3) : swing(0.05, 1.1, 1));
-  const rFore = rUpper + (talking ? 0.9 + swing(0.35, 5.1, 4) : -swing(0.05, 1.1, 2));
+  // Talking: the hands move in a loose rhythm, the right more than the left. Gentle: a cartoon
+  // picture's short arms rest against its body, and big swings warp it.
+  const lUpper = swing(0.04, 1.3, 0) + (talking ? -0.12 + swing(0.06, 3.1, 1) : 0);
+  const rUpper = -swing(0.04, 1.3, 0.5) + (talking ? 0.18 + swing(0.08, 3.7, 2) : 0);
+  const lFore = lUpper + (talking ? -0.3 + swing(0.12, 4.3, 3) : swing(0.04, 1.1, 1));
+  const rFore = rUpper + (talking ? 0.45 + swing(0.16, 5.1, 4) : -swing(0.04, 1.1, 2));
 
   const lE = turn(rest.lS, rest.lE, lUpper);
   const rE = turn(rest.rS, rest.rE, rUpper);
@@ -197,7 +198,7 @@ export function withIdle(seen: Joints | null, idle: Joints): Joints {
  * raises a hand to their face would put the cartoon's hand (and the picture pixels the arm carries)
  * over its eyes, so arms swing and gesture but stay below the face.
  */
-export const LIMB_LIMITS = { upperArm: 1.05, forearm: 0.9, thigh: 0.6, shin: 0.9, head: 0.35 } as const;
+export const LIMB_LIMITS = { upperArm: 0.7, forearm: 0.6, thigh: 0.3, shin: 0.35, head: 0.3, torso: 0.18 } as const;
 
 /**
  * The driver joints with every bone kept inside `LIMB_LIMITS` of the rest pose (`rest`, in the
@@ -211,9 +212,21 @@ export function limitLimbs(driver: Joints, rest: Record<JointName, V2>): Joints 
   const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v));
   const mid = (a: V2, b: V2): V2 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-  const torso = driver.lS && driver.rS && driver.lH && driver.rH
-    ? wrap(ang(mid(driver.lH, driver.rH), mid(driver.lS, driver.rS)) - ang(mid(rest.lH, rest.rH), mid(rest.lS, rest.rS)))
-    : 0;
+  // The torso leans a little at most (a deep lean shears the trousers); the shoulders turn back about the hips.
+  let torso = 0;
+  if (driver.lS && driver.rS && driver.lH && driver.rH) {
+    const hips = mid(driver.lH, driver.rH);
+    const seen = wrap(ang(hips, mid(driver.lS, driver.rS)) - ang(mid(rest.lH, rest.rH), mid(rest.lS, rest.rS)));
+    torso = clamp(seen, LIMB_LIMITS.torso);
+    const back = torso - seen;
+    if (Math.abs(back) > 1e-6) {
+      const c = Math.cos(back);
+      const s = Math.sin(back);
+      const turn = (p: V2): V2 => ({ x: hips.x + c * (p.x - hips.x) - s * (p.y - hips.y), y: hips.y + s * (p.x - hips.x) + c * (p.y - hips.y) });
+      out.lS = turn(driver.lS);
+      out.rS = turn(driver.rS);
+    }
+  }
 
   // Re-aims one bone: its turn from rest (beyond `base`) is clamped; returns the turn it ends with.
   const bone = (from: JointName, to: JointName, base: number, max: number): number => {
@@ -232,11 +245,12 @@ export function limitLimbs(driver: Joints, rest: Record<JointName, V2>): Joints 
   for (const [h, k, a] of [['lH', 'lK', 'lA'], ['rH', 'rK', 'rA']] as const) {
     bone(k, a, bone(h, k, torso, LIMB_LIMITS.thigh), LIMB_LIMITS.shin);
   }
-  if (driver.head && driver.lS && driver.rS) {
-    const from = mid(driver.lS, driver.rS);
-    const length = Math.hypot(driver.head.x - from.x, driver.head.y - from.y);
+  if (driver.head && out.lS && out.rS && driver.lS && driver.rS) {
+    const from = mid(out.lS, out.rS);
+    const seenFrom = mid(driver.lS, driver.rS);
+    const length = Math.hypot(driver.head.x - seenFrom.x, driver.head.y - seenFrom.y);
     const restDir = ang(mid(rest.lS, rest.rS), rest.head);
-    const dir = restDir + torso + clamp(wrap(ang(from, driver.head) - restDir - torso), LIMB_LIMITS.head);
+    const dir = restDir + torso + clamp(wrap(ang(seenFrom, driver.head) - restDir - torso), LIMB_LIMITS.head);
     out.head = { x: from.x + Math.cos(dir) * length, y: from.y + Math.sin(dir) * length };
   }
   return out;

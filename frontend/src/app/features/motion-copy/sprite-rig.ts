@@ -96,13 +96,18 @@ export class SpriteRig {
 
   /** Where the rigid head starts (the shoulder line) and how tall the blend into it is, when on. */
   private readonly rigid: { readonly shoulderY: number; readonly band: number } | null;
+  /** How fast a bone's pull fades with distance: higher keeps each part on its own bone (less smear). */
+  private readonly falloff: number;
 
   /**
    * `rigidHead`: everything above the shoulders (head, hair, ears) moves with the head bone alone,
    * blending in over the neck. For cartoon characters with big heads, whose ears and hair would
    * otherwise be pulled by the shoulder and arm bones and stretch.
    */
-  constructor(readonly rest: FullJoints, opts: { readonly rigidHead?: boolean } = {}) {
+  constructor(readonly rest: FullJoints, opts: { readonly rigidHead?: boolean; readonly crisp?: boolean } = {}) {
+    // `crisp`: each part follows its own bone with only a short blend at the joints, like a paper
+    // puppet, instead of the soft blend that smears trousers and sleeves when a limb moves.
+    this.falloff = opts.crisp ? 7 : 2.2;
     const sw = Math.max(8, len(sub(rest.lS, rest.rS)));
     const shMid = mid(rest.lS, rest.rS);
     const neck = shMid.y - rest.head.y;
@@ -143,7 +148,7 @@ export class SpriteRig {
         nearestD = d;
         nearest = i;
       }
-      const w = Math.exp(-2.2 * d * d);
+      const w = Math.exp(-this.falloff * d * d);
       into[offset + i] = w;
       total += w;
     }
