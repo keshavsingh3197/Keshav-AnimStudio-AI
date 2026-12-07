@@ -18,6 +18,7 @@ import { FaceObservation, FaceTracker } from '../live-camera/face-tracker';
 import { BodyPose } from '../live-camera/motion';
 import { Joints } from '../motion-copy/sprite-rig';
 import { blinkStates, bodyForFace, bodyJoints, mixJoints, smoothJoints } from './cartoon-body';
+import { FramePixels, lookDistance, lookOf, meanLook } from './cartoon-look';
 import { faceFromBody } from './cartoon-voice';
 
 export interface FaceFrame {
@@ -26,6 +27,8 @@ export interface FaceFrame {
   readonly faces: readonly FaceObservation[];
   /** The bodies the pose model found in the same frame, 0-1 picture coordinates. */
   readonly bodies?: readonly BodyPose[];
+  /** A small copy of the frame, for telling people apart by their clothes and hair (cartoon-look.ts). */
+  readonly pixels?: FramePixels;
 }
 
 /** One person's face in one frame, in 0-1 picture coordinates. */
@@ -44,6 +47,8 @@ export interface FaceSample {
   readonly body: Joints | null;
   /** True when the face model saw this face; false for a stand-in from the body (a side-on person). */
   readonly seenFace: boolean;
+  /** How the person looks in this frame (clothes and hair colours), when the frame's pixels were kept. */
+  readonly look?: readonly number[] | null;
 }
 
 export interface FaceTrack {
@@ -92,6 +97,15 @@ const REJOIN_SIZE_RATIO = 1.8;
 const LONG_REJOIN_SEC = 8;
 const LONG_REJOIN_DISTANCE = 2.5;
 const LONG_REJOIN_SIZE_RATIO = 2.2;
+/** Pieces whose people look this different (mean colour difference, 0-1) are never joined. */
+const REJOIN_LOOK = 0.14;
+/** A last pass joins pieces that never overlap and look this alike, wherever and whenever they are. */
+const SAME_LOOK = 0.06;
+/** Inside one piece, this many samples in a row looking this different from before is someone else. */
+const SWITCH_LOOK = 0.18;
+const SWITCH_SAMPLES = 4;
+/** Samples averaged for a piece's look at its start or end. */
+const LOOK_SAMPLES = 12;
 /** Longest gap between samples that still counts as on screen; beyond it the person was away. */
 const MAX_SAMPLE_GAP = 0.12;
 /** A gap this long or shorter between two samples is bridged when drawing (missed detections). */
@@ -124,14 +138,20 @@ export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions
         blink: Math.max(face.blinkLeft, face.blinkRight),
         body: body ? bodyJoints(body.points, aspect) : null,
         seenFace,
+        look: frame.pixels ? lookOf(frame.pixels, face) : null,
       });
       pieces.set(face.id, list);
     }
   }
 
+  // The frame matcher follows positions, so two people who come close can swap; their looks split them again.
+  const split = [...pieces.values()].flatMap(splitOnLook);
   const joined = rejoin(
-    rejoin([...pieces.values()], opts.rejoinSec ?? DEFAULT_REJOIN_SEC, REJOIN_DISTANCE, REJOIN_SIZE_RATIO),
-    LONG_REJOIN_SEC, LONG_REJOIN_DISTANCE, LONG_REJOIN_SIZE_RATIO,
+    rejoin(
+      rejoin(split, opts.rejoinSec ?? DEFAULT_REJOIN_SEC, REJOIN_DISTANCE, REJOIN_SIZE_RATIO, REJOIN_LOOK),
+      LONG_REJOIN_SEC, LONG_REJOIN_DISTANCE, LONG_REJOIN_SIZE_RATIO, REJOIN_LOOK,
+    ),
+    Infinity, Infinity, Infinity, SAME_LOOK, true,
   );
   const duration = frames.length ? frames[frames.length - 1].t - frames[0].t : 0;
   const minTime = Math.max(opts.minSeconds ?? DEFAULT_MIN_SECONDS, duration * (opts.minShare ?? DEFAULT_MIN_SHARE));
@@ -154,12 +174,19 @@ export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions
     }));
 }
 
-/** Joins each piece onto the best earlier piece that ended just before it started, nearby and alike in size. */
-function rejoin(pieces: readonly FaceSample[][], rejoinSec: number, maxDistance: number, maxRatio: number): FaceSample[][] {
+/**
+ * Joins each piece onto the best earlier piece that ended just before it started, nearby, alike in
+ * size, and (when both looks are known) dressed alike. `needLook`: only pieces whose looks are known
+ * and within `maxLook` are joined.
+ */
+function rejoin(
+  pieces: readonly FaceSample[][], rejoinSec: number, maxDistance: number, maxRatio: number, maxLook: number, needLook = false,
+): FaceSample[][] {
   const ordered = pieces.filter((p) => p.length > 0).sort((a, b) => a[0].t - b[0].t);
   const chains: FaceSample[][] = [];
   for (const piece of ordered) {
     const first = piece[0];
+    const pieceLook = meanLook(piece.slice(0, LOOK_SAMPLES).map((x) => x.look));
     let best: FaceSample[] | null = null;
     let bestScore = Infinity;
     for (const chain of chains) {
@@ -170,7 +197,10 @@ function rejoin(pieces: readonly FaceSample[][], rejoinSec: number, maxDistance:
       const distance = Math.hypot(first.cx - last.cx, first.cy - last.cy) / Math.max(0.01, size);
       const ratio = Math.max(first.w, last.w) / Math.max(0.001, Math.min(first.w, last.w));
       if (distance > maxDistance || ratio > maxRatio) continue;
-      const score = distance + gap / rejoinSec;
+      const look = lookDistance(meanLook(chain.slice(-LOOK_SAMPLES).map((x) => x.look)), pieceLook);
+      if (Number.isNaN(look) ? needLook : look > maxLook) continue;
+      const score = (Number.isFinite(maxDistance) ? distance : 0) + (Number.isFinite(rejoinSec) ? gap / rejoinSec : 0)
+        + (Number.isNaN(look) ? 0 : look * 10);
       if (score < bestScore) {
         bestScore = score;
         best = chain;
@@ -180,6 +210,33 @@ function rejoin(pieces: readonly FaceSample[][], rejoinSec: number, maxDistance:
     else chains.push([...piece]);
   }
   return chains;
+}
+
+/**
+ * Splits a piece where the person in it changes: the frame matcher can hand one person's spot to
+ * another (they stood close, or one stepped in where the other was). A run of samples that all look
+ * unlike the piece so far starts a new piece.
+ */
+function splitOnLook(piece: FaceSample[]): FaceSample[][] {
+  const out: FaceSample[][] = [];
+  let current: FaceSample[] = [];
+  let run = 0;
+  for (const sample of piece) {
+    // The look so far: the samples before the run of unlike ones (if any), once there are enough.
+    const end = current.length - run;
+    const before = end > SWITCH_SAMPLES ? meanLook(current.slice(Math.max(0, end - LOOK_SAMPLES), end).map((x) => x.look)) : null;
+    const d = lookDistance(before, sample.look);
+    current.push(sample);
+    run = !Number.isNaN(d) && d > SWITCH_LOOK ? run + 1 : 0;
+    if (run >= SWITCH_SAMPLES) {
+      const moved = current.splice(current.length - run, run);
+      out.push(current);
+      current = moved;
+      run = 0;
+    }
+  }
+  if (current.length) out.push(current);
+  return out;
 }
 
 /** The person's joints with the pose model's jitter smoothed out. */

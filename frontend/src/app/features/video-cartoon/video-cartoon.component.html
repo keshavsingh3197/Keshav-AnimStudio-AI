@@ -51,7 +51,7 @@
             @if (drawable().length === 0) {
               <p class="vc-warn">
                 Your Creative Vault has no characters with pictures yet.
-                <a routerLink="/studio-vault">Add characters in the Creative Vault →</a>
+                <a routerLink="/studio-vault" target="_blank" rel="noopener">Add characters in the Creative Vault →</a>
               </p>
             } @else {
               <div class="vc-strip" aria-label="Cast">
@@ -63,7 +63,7 @@
                 }
               </div>
               @if (!usingChannelCast()) {
-                <p class="vc-note">This channel has no cast yet, so all your characters are offered. <a routerLink="/studio-vault">Pick the channel's cast →</a></p>
+                <p class="vc-note">This channel has no cast yet, so all your characters are offered. <a routerLink="/studio-vault" target="_blank" rel="noopener">Pick the channel's cast →</a></p>
               }
             }
           </div>
@@ -204,7 +204,7 @@
           <div class="vc-card">
             <div class="vc-card-head">
               <strong>Cut-aways and memes</strong>
-              <a class="vc-link" routerLink="/effects" [queryParams]="{ show: 'reactions' }">Add memes →</a>
+              <a class="vc-link" routerLink="/effects" [queryParams]="{ show: 'reactions' }" target="_blank" rel="noopener" (click)="libraryOpened = true" title="Opens in a new tab, so your work here stays">Add memes ↗</a>
             </div>
             @if (cutaways().length === 0) {
               <p class="vc-note">The people are on screen the whole time, so there are no cut-aways.</p>
@@ -228,7 +228,7 @@
                 </div>
               }
               @if (memes().length === 0) {
-                <p class="vc-note">Your Effects library has no memes yet. <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">Add some</a> to use them here.</p>
+                <p class="vc-note">Your Effects library has no memes yet. <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" target="_blank" rel="noopener" (click)="libraryOpened = true">Add some ↗</a> to use them here.</p>
               }
             }
           </div>
@@ -487,7 +487,7 @@
           <input class="vc-search" type="search" placeholder="Search memes" [ngModel]="memeQuery()" (ngModelChange)="memeQuery.set($event); memePage.set(0)" aria-label="Search memes" />
         </div>
         @if (memes().length === 0) {
-          <p class="vc-note">No memes yet. <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" (click)="memePicker.set(null)">Add memes in the Effects library →</a></p>
+          <p class="vc-note">No memes yet. <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" target="_blank" rel="noopener" (click)="libraryOpened = true">Add memes in the Effects library ↗</a></p>
         } @else {
           <div class="vc-tiles">
             @for (m of memePageData().items; track m.id) {

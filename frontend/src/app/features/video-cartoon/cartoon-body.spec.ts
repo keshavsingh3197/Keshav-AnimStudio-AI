@@ -1,5 +1,5 @@
 import { BodyPose, POSE } from '../live-camera/motion';
-import { FullJoints, Joints } from '../motion-copy/sprite-rig';
+import { FullJoints, Joints, SpriteRig } from '../motion-copy/sprite-rig';
 import { autoBlink, blinkStates, bodyForFace, bodyJoints, idleJoints, LIMB_LIMITS, limitLimbs, mixJoints, smoothJoints, withIdle } from './cartoon-body';
 import { FaceObservation } from '../live-camera/face-tracker';
 import { buildFaceTracks, poseAt } from './cartoon-track';
@@ -104,6 +104,22 @@ describe('cartoon body', () => {
     const calm = limitLimbs(REST, REST);
     expect(calm.rW!.x).toBeCloseTo(REST.rW.x, 6);
     expect(calm.lA!.y).toBeCloseTo(REST.lA.y, 6);
+  });
+
+  it('moves a big cartoon head (ears, hair) with the head alone when asked', () => {
+    const headIndex = (rig: SpriteRig) => rig.bones.findIndex((b) => b.id === 'head');
+    const at = (rig: SpriteRig, x: number, y: number) => {
+      const w = new Float32Array(rig.bones.length);
+      rig.weights(x, y, w, 0);
+      return w;
+    };
+    const rigid = new SpriteRig(REST, { rigidHead: true });
+    const loose = new SpriteRig(REST);
+    // An ear out at the side of the head, just above the shoulder.
+    expect(at(rigid, 28, 30)[headIndex(rigid)]).toBeCloseTo(1, 5);
+    expect(at(loose, 28, 30)[headIndex(loose)]).toBeLessThan(0.9);
+    // The arms and body below the shoulders are as before.
+    expect(Array.from(at(rigid, 38, 70))).toEqual(Array.from(at(loose, 38, 70)));
   });
 
   it('attaches the matched body to the right person track', () => {
