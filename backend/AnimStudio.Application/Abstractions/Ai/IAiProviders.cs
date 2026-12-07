@@ -122,6 +122,37 @@ public interface IImageReadingProvider : IAiProvider
 }
 
 /// <summary>
+/// A hosted engine on the same Google key that watches a whole video, sound included, and answers a question about it
+/// in JSON (Gemini's video understanding) - used by Video -> Cartoon to learn who is on screen, where each person
+/// stands, who speaks when, whom they look at and where it takes place.
+/// </summary>
+public interface IVideoReadingProvider : IAiProvider
+{
+    /// <summary>
+    /// The engine's JSON answer to <paramref name="prompt"/> about <paramref name="video"/>, as text, shaped by
+    /// <paramref name="responseSchema"/> (an OpenAPI-subset schema object) when the engine honours it. It is the
+    /// model's own words: the caller parses and checks every field before anything uses it. An uploaded video is
+    /// deleted from the engine's storage once it has been read.
+    /// </summary>
+    Task<string> ReadVideoAsync(AiVideoInput video, string prompt, object? responseSchema, string? model, CancellationToken ct);
+}
+
+/// <summary>
+/// The video to read: the uploaded file's bytes, or a public YouTube watch link (already checked and normalised by
+/// the caller to <c>https://www.youtube.com/watch?v=ID</c>). Exactly one of the two is set.
+/// </summary>
+public sealed record AiVideoInput
+{
+    public byte[]? Content { get; private init; }
+    public string? MimeType { get; private init; }
+    public string? YouTubeUrl { get; private init; }
+
+    public static AiVideoInput FromFile(byte[] content, string mimeType) => new() { Content = content, MimeType = mimeType };
+
+    public static AiVideoInput FromYouTube(string watchUrl) => new() { YouTubeUrl = watchUrl };
+}
+
+/// <summary>
 /// A hosted engine on the same Google key that redraws a picture from an instruction (Gemini's image models) - used to
 /// make the open-mouth version of a story picture, so a character painted into it can talk with real artwork.
 /// </summary>

@@ -68,6 +68,40 @@
             }
           </div>
 
+          <div class="vc-card vc-ai">
+            <label class="vc-check">
+              <input type="checkbox" [ngModel]="aiEnabled()" (ngModelChange)="setAiEnabled($event)" [disabled]="busy()" />
+              <span>
+                <strong>🧠 Read the video with AI</strong>
+                <small>
+                  Gemini watches the whole clip with its sound and says who is who, where each person stands, who speaks
+                  when and to whom, and where it takes place. That fixes swapped people, makes the right character talk
+                  and turns the characters toward each other. The browser's trackers still place everyone frame by frame.
+                </small>
+              </span>
+            </label>
+            @if (aiEnabled()) {
+              <p class="vc-warn vc-rights">
+                ⚖️ This sends the video (or its YouTube link) to Google Gemini on the studio's key. Only use it for videos
+                you own or have the rights to have analysed: YouTube's terms allow reading a video only with those rights.
+                People are described by what they wear, never identified. A video read once is kept for you and not sent again.
+              </p>
+              @if (aiAvailable() === false) {
+                <p class="vc-note">No AI video reader is set up yet. Add a Gemini key in AI settings, or sign in.</p>
+              }
+              <div class="vc-ai-source" role="radiogroup" aria-label="Read from">
+                <label><input type="radio" name="aiSource" value="file" [ngModel]="aiSource()" (ngModelChange)="aiSource.set($event)" [disabled]="busy()" /> The uploaded file</label>
+                <label><input type="radio" name="aiSource" value="youtube" [ngModel]="aiSource()" (ngModelChange)="aiSource.set($event)" [disabled]="busy()" /> Its YouTube link</label>
+              </div>
+              @if (aiSource() === 'youtube') {
+                <label class="vc-field">
+                  <span>YouTube link of the same video (upload the file too: the cartoon is drawn from it)</span>
+                  <input type="url" maxlength="300" placeholder="https://www.youtube.com/shorts/…" [ngModel]="youtubeUrl()" (ngModelChange)="youtubeUrl.set($event)" [disabled]="busy()" />
+                </label>
+              }
+            }
+          </div>
+
           <label class="vc-drop" [class.over]="dragging()" [class.disabled]="busy()"
                  (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
             <input type="file" accept="video/*" (change)="onFile($event)" [disabled]="busy()" />
@@ -116,9 +150,19 @@
                 <span class="vc-arrow" aria-hidden="true">→</span>
                 @if (character(pickFor(t.id)); as c) {
                   @if (thumb(c); as src) { <img class="vc-char-img" [src]="src" [alt]="c.name" /> }
-                  <span><strong>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</strong><small>Person {{ i + 1 }} · {{ side(t) }} · talks {{ (talkShare(t) * 100).toFixed(0) }}%</small></span>
+                  <span><strong>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</strong><small>Person {{ i + 1 }}@if (aiLabel(t.id); as label) { ({{ label }})} · {{ side(t) }} · talks {{ (talkShare(t) * 100).toFixed(0) }}%</small></span>
+                  @if (breakdown()) {
+                    <label class="vc-facing" title="Which way this character's picture faces, so it can be turned toward the others">
+                      <span class="vc-sr">Picture of {{ c.name }} faces</span>
+                      <select [ngModel]="'' + facingOf(c.id)" (ngModelChange)="setArtFacing(c.id, $event)" [disabled]="busy()">
+                        <option value="0">Faces front</option>
+                        <option value="-1">Faces left</option>
+                        <option value="1">Faces right</option>
+                      </select>
+                    </label>
+                  }
                 } @else {
-                  <span><strong>Left out</strong><small>Person {{ i + 1 }} · {{ side(t) }}</small></span>
+                  <span><strong>Left out</strong><small>Person {{ i + 1 }}@if (aiLabel(t.id); as label) { ({{ label }})} · {{ side(t) }}</small></span>
                 }
               </div>
             }
@@ -127,6 +171,50 @@
               {{ riggedCount() > 0 ? riggedCount() + ' character' + (riggedCount() === 1 ? '' : 's') + ' rigged for movement.' : '' }}
             </p>
           </div>
+          @if (aiEnabled() || breakdown()) {
+            <div class="vc-card vc-ai">
+              <div class="vc-card-head">
+                <strong>🧠 What the AI understood</strong>
+                @if (aiState() === 'reading') {
+                  <small>Gemini is still watching…</small>
+                } @else if (aiLate()) {
+                  <button type="button" class="vc-btn sm" (click)="applyAiReading()" [disabled]="busy()">Use the AI reading</button>
+                } @else if (!breakdown() && aiEnabled()) {
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="readWithAiNow()" [disabled]="busy()">Read with AI</button>
+                }
+              </div>
+              @if (breakdown(); as b) {
+                <ul class="vc-ai-people">
+                  @for (p of aiPeople(); track p.id) {
+                    <li>
+                      <strong>{{ p.label }}</strong>
+                      <small>
+                        {{ p.description }}{{ p.role ? ' · ' + p.role : '' }}{{ p.ageGroup && p.ageGroup !== 'unknown' ? ' · ' + p.ageGroup : '' }}
+                        · speaks {{ p.speaks.toFixed(1) }} s
+                        · {{ p.tracks.length ? 'person ' + p.tracks.join(', ') : 'not matched to a tracked person' }}
+                        @if (p.characterId) { → {{ characterName(p.characterId) }} }
+                      </small>
+                    </li>
+                  }
+                </ul>
+                @if (aiPlaces().length) {
+                  <p class="vc-note">📍 @for (s of aiPlaces(); track $index) {<span class="vc-ai-chip">{{ s.isCutaway ? 'Cut-away: ' : '' }}{{ s.place || s.setting }}</span>}</p>
+                }
+                @if (b.onScreenText.length) {
+                  <p class="vc-note">🔤 On screen: @for (x of b.onScreenText; track $index) {<span class="vc-ai-chip">“{{ x.text }}” at {{ x.start.toFixed(1) }} s</span>}</p>
+                }
+                <p class="vc-note">
+                  {{ b.speech.length }} speech turns and {{ b.moments.length }} moments (where each stands, what they do, whom
+                  they look at). Characters talk on their person's turns and turn toward whom they look at; set which way each
+                  picture faces above so it can be mirrored.{{ understanding()?.fromCache ? ' Saved reading: nothing was sent this time.' : '' }}
+                </p>
+              } @else if (aiNote()) {
+                <p class="vc-note">{{ aiNote() }}</p>
+              } @else if (aiState() === 'off') {
+                <p class="vc-note">Turned on after this video was analysed. Read it now to fix who's who and who talks.</p>
+              }
+            </div>
+          }
           <div class="vc-actions vc-nav">
             <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('upload')">← Video</button>
             <button type="button" class="vc-btn" (click)="goTo('look')">Next: background →</button>

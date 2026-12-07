@@ -8,6 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse, BrandChannel, RenderJob } from '../../core/models/api.models';
 import { EffectClip } from '../../core/models/effects.models';
+import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { ApiService } from '../../core/services/api.service';
 import { EffectsService } from '../../core/services/effects.service';
 import {
@@ -38,6 +39,10 @@ import { disposePuppet, loadPuppet } from './cartoon-puppet-load';
 import { CharacterFigure, disposeFigure, rigCharacter } from './cartoon-rig';
 import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, rankBackgrounds } from './cartoon-scene';
 import { FaceTrack, buildFaceTracks, busiestMoment, withTalking } from './cartoon-track';
+import {
+  Facing, PersonMatch, VideoBreakdown, VideoUnderstanding, castWithAi, mainSetting, matchTracks, readBreakdown, regroupTracks,
+  speakingTime, stageDirection, talkingWithAi,
+} from './cartoon-understand';
 import { assignVoice, loudness, mouthFromLoudness } from './cartoon-voice';
 
 interface MotionCopyExportResponse {
@@ -65,7 +70,7 @@ export interface CutawayPlan extends Cutaway {
 type MemeMedia = { readonly kind: 'image'; readonly bitmap: ImageBitmap } | { readonly kind: 'video'; readonly el: HTMLVideoElement; readonly url: string };
 
 interface Step {
-  readonly key: 'footage' | 'people' | 'voice' | 'scene' | 'cast';
+  readonly key: 'footage' | 'people' | 'ai' | 'voice' | 'scene' | 'cast';
   readonly label: string;
   readonly state: StepState;
   readonly note?: string;
@@ -83,10 +88,61 @@ const BACKGROUNDS_PER_PAGE = 12;
 const MEMES_PER_PAGE = 12;
 /** The laugh ending runs for the laugh sound, within these bounds. */
 const MAX_LAUGH_SEC = 4;
+/** After the browser has followed everyone, how long it waits for the AI's reading before going on without it. */
+const AI_WAIT_MS = 90_000;
+/** Browser-only preferences: the AI reading opt-in, and which way each character's picture faces. */
+const AI_PREF_KEY = 'vc-ai-read';
+const FACING_PREF_KEY = 'vc-art-facing';
+/** What the server reads (VideoUnderstandingService): longer or larger videos are not sent. */
+const MAX_AI_SECONDS = 600;
+const MAX_AI_BYTES = 150 * 1024 * 1024;
+
+function aiProblemText(problem: string | null): string {
+  switch (problem) {
+    case 'not-configured': return 'No AI video reader is set up. Add a Gemini key in AI settings.';
+    case 'busy': return 'The AI is busy (rate limit). Try again in a few minutes.';
+    case 'unreadable': return 'The AI answered, but its answer could not be used.';
+    default: return 'The AI could not read this video.';
+  }
+}
+
+type AiState = 'off' | 'reading' | 'done' | 'failed';
+
+function loadPref(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function savePref(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private window or storage blocked: the choice lasts for this visit only.
+  }
+}
+
+function loadFacing(): Map<string, Facing> {
+  try {
+    const raw: unknown = JSON.parse(loadPref(FACING_PREF_KEY) ?? '{}');
+    if (typeof raw !== 'object' || raw === null) return new Map();
+    return new Map(Object.entries(raw).filter((e): e is [string, Facing] => e[1] === -1 || e[1] === 0 || e[1] === 1));
+  } catch {
+    return new Map();
+  }
+}
+
+async function sha256Hex(file: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 const STEPS: readonly Step[] = [
   { key: 'footage', label: 'Find the footage', state: 'wait' },
   { key: 'people', label: 'Follow everyone: faces and bodies', state: 'wait' },
+  { key: 'ai', label: 'Read the video with AI: who, where, who speaks', state: 'wait' },
   { key: 'voice', label: 'Match the voices to people', state: 'wait' },
   { key: 'scene', label: 'Read the place and pick a background', state: 'wait' },
   { key: 'cast', label: 'Cast your characters', state: 'wait' },
@@ -204,6 +260,51 @@ export class VideoCartoonComponent {
   readonly genOpen = signal(false);
   readonly genSetting = signal('');
   readonly genPlace = signal('');
+  /**
+   * "Read the video with AI": the user's opt-in (it sends the video to Google Gemini, so only for
+   * videos they own or have the rights to), where to read it from, and what came back.
+   */
+  readonly aiEnabled = signal(loadPref(AI_PREF_KEY) === '1');
+  readonly aiAvailable = signal<boolean | null>(null);
+  readonly aiSource = signal<'file' | 'youtube'>('file');
+  readonly youtubeUrl = signal('');
+  readonly aiState = signal<AiState>('off');
+  readonly aiNote = signal('');
+  readonly understanding = signal<VideoUnderstanding | null>(null);
+  readonly breakdown = signal<VideoBreakdown | null>(null);
+  /** Which AI person each track is (cartoon-understand.ts matchTracks). */
+  readonly matches = signal<ReadonlyMap<number, PersonMatch>>(new Map());
+  /** True when a reading arrived after the cast was made, so it can be applied on request. */
+  readonly aiLate = signal(false);
+  /** Which way each character's picture faces, by character id (front when unset). */
+  readonly artFacing = signal<ReadonlyMap<string, Facing>>(loadFacing());
+  readonly direction = computed(() => {
+    const b = this.breakdown();
+    return b && this.matches().size ? stageDirection(this.tracks(), this.matches(), b) : null;
+  });
+  readonly aiSpeaking = computed(() => (this.breakdown() ? speakingTime(this.breakdown()!) : new Map<number, number>()));
+  /** The AI's people, each with the tracker's person numbers it matched. */
+  readonly aiPeople = computed(() => {
+    const b = this.breakdown();
+    if (!b) return [];
+    const order = this.tracks().map((t) => t.id);
+    return b.people.map((p) => ({
+      ...p,
+      speaks: this.aiSpeaking().get(p.id) ?? 0,
+      tracks: [...this.matches()].filter(([, m]) => m.personId === p.id).map(([trackId]) => order.indexOf(trackId) + 1).filter((n) => n > 0),
+      characterId: this.picks().find((pick) => this.matches().get(pick.trackId)?.personId === p.id)?.characterId ?? null,
+    }));
+  });
+  readonly aiPlaces = computed(() => {
+    const seen = new Set<string>();
+    return (this.breakdown()?.scenes ?? []).filter((s) => {
+      const key = `${s.isCutaway}|${s.setting}|${s.place}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  });
+
   /** True when the pose model followed the people's bodies (arms and legs move with them). */
   readonly bodiesTracked = signal(false);
   readonly riggedCount = signal(0);
@@ -347,6 +448,12 @@ export class VideoCartoonComponent {
   private readonly backdrops = new Map<string, ImageBitmap>();
   private readonly memeMedia = new Map<string, MemeMedia>();
   private cancelled = false;
+  /** The people as the trackers found them, before the AI regrouped them; kept to apply a late reading. */
+  private rawTracks: FaceTrack[] = [];
+  /** Mouth open from the sound's loudness, per HOP; decoded once per video. Null when there is no sound. */
+  private loudMouth: boolean[] | null | undefined;
+  /** The AI read in flight for the current video. */
+  private aiRead: Promise<VideoBreakdown | null> | null = null;
   private audio: AudioContext | null = null;
   private audioSource: MediaElementAudioSourceNode | null = null;
 
@@ -368,6 +475,10 @@ export class VideoCartoonComponent {
       error: () => { /* signed out or offline: the vault characters are used without a channel */ },
     });
     void this.loadLibrary();
+    this.http.get<ApiResponse<{ available: boolean }>>(`${environment.apiUrl}/api/video-cartoon/understanding/status`).subscribe({
+      next: (res) => this.aiAvailable.set(!!res.data?.available),
+      error: () => this.aiAvailable.set(false),
+    });
 
     inject(DestroyRef).onDestroy(() => {
       this.cancelled = true;
@@ -483,6 +594,7 @@ export class VideoCartoonComponent {
     this.file = file;
     this.fileName.set(file.name);
     this.title.set(titleFromFileName(file.name));
+    this.loudMouth = undefined;
     this.resetResult();
     this.wizard.set('upload');
     void this.analyse();
@@ -510,6 +622,7 @@ export class VideoCartoonComponent {
     this.cutaways.set([]);
     this.scene.set(null);
     this.sceneState.set('idle');
+    this.rawTracks = [];
     this.cancelled = false;
 
     try {
@@ -521,6 +634,8 @@ export class VideoCartoonComponent {
       });
       if (!video.videoWidth) throw new Error('This file has no picture. Upload a video with people in it.');
       this.duration.set(video.duration || 0);
+      // The AI reads the whole video (with its sound) while the browser follows the people frame by frame.
+      this.aiRead = this.startAiRead();
 
       // 1. Templates put the footage in a box; find it so the models can zoom in on it.
       this.step('footage', 'run');
@@ -605,24 +720,20 @@ export class VideoCartoonComponent {
         return;
       }
       this.step('people', 'done', `${tracks.length} ${tracks.length === 1 ? 'person' : 'people'}${this.bodiesTracked() ? ', bodies followed' : ''}`);
+      this.rawTracks = tracks;
 
-      // 3. Whose voice is it: from mouths when faces are seen, otherwise from the sound and gestures.
+      // 3. What the AI understood, when it was asked: who is who, who speaks when.
+      const breakdown = await this.waitForAi();
+
+      // 4. Whose voice is it: from mouths when faces are seen, otherwise from the sound and gestures, gated by the AI's turns.
       this.step('voice', 'run');
       this.status.set('Matching the voices to people…');
-      tracks = await this.voiceTracks(tracks);
+      tracks = await this.peopleWith(tracks, breakdown);
       this.tracks.set(tracks);
       this.cutaways.set(findCutaways(frames, this.duration()).map((c) => ({ ...c, choice: this.defaultCutaway() })));
       this.loadMemeList();
       this.previewT.set(busiestMoment(tracks, this.duration()));
-
-      // Person pictures for the cast picker.
-      const thumbs = new Map<number, string>();
-      for (const t of tracks) {
-        const best = t.samples.reduce((a, b) => (b.h > a.h ? b : a), t.samples[0]);
-        const url = await personThumb(video, best.t, px, best);
-        if (url) thumbs.set(t.id, url);
-      }
-      this.thumbs.set(thumbs);
+      await this.makeThumbs(px);
 
       // 4. The place, and a background for it.
       this.step('scene', 'run');
@@ -642,6 +753,27 @@ export class VideoCartoonComponent {
     }
   }
 
+  /**
+   * The people with the AI's reading applied: tracks the trackers swapped are split and rejoined,
+   * each is matched to an AI person, and their talking follows the AI's speech turns.
+   */
+  private async peopleWith(raw: FaceTrack[], b: VideoBreakdown | null): Promise<FaceTrack[]> {
+    let tracks = b ? regroupTracks(raw, b).tracks : raw;
+    tracks = await this.voiceTracks(tracks);
+    let matches: ReadonlyMap<number, PersonMatch> = new Map();
+    if (b) {
+      matches = matchTracks(tracks, b);
+      const loudMouth = await this.soundMouth();
+      tracks = tracks.map((t) => {
+        const m = matches.get(t.id);
+        return m ? withTalking(t, talkingWithAi(t, m.personId, b, { loudMouth, hop: HOP })) : t;
+      });
+      if (matches.size) this.step('voice', 'done', `From the AI's speech turns for ${matches.size} of ${tracks.length}, and their mouths`);
+    }
+    this.matches.set(matches);
+    return tracks;
+  }
+
   /** Gives people whose mouths the face model couldn't read their talking from the sound. */
   private async voiceTracks(tracks: FaceTrack[]): Promise<FaceTrack[]> {
     const needSound = tracks.filter((t) => t.faceShare < 0.5);
@@ -649,6 +781,20 @@ export class VideoCartoonComponent {
       this.step('voice', 'done', 'From their mouths');
       return tracks;
     }
+    const mouth = await this.soundMouth();
+    if (!mouth) {
+      this.step('voice', 'skip', 'No sound found; mouths stay still');
+      return tracks;
+    }
+    const voice = assignVoice(needSound, mouth, HOP);
+    this.step('voice', 'done', 'From the sound and who is gesturing');
+    return tracks.map((t) => (voice.has(t.id) ? withTalking(t, voice.get(t.id)!) : t));
+  }
+
+  /** When the sound is loud enough for a mouth to be open, per HOP; decoded once per video. */
+  private async soundMouth(): Promise<boolean[] | null> {
+    if (this.loudMouth !== undefined) return this.loudMouth;
+    if (!this.file) return null;
     try {
       const decoder = new OfflineAudioContext(1, 1, 22050);
       const audio = await decoder.decodeAudioData(await this.file.arrayBuffer());
@@ -657,14 +803,182 @@ export class VideoCartoonComponent {
         const data = audio.getChannelData(c);
         for (let i = 0; i < data.length; i++) mono[i] += data[i] / audio.numberOfChannels;
       }
-      const mouth = mouthFromLoudness(loudness(mono, audio.sampleRate, HOP));
-      const voice = assignVoice(needSound, mouth, HOP);
-      this.step('voice', 'done', 'From the sound and who is gesturing');
-      return tracks.map((t) => (voice.has(t.id) ? withTalking(t, voice.get(t.id)!) : t));
+      this.loudMouth = mouthFromLoudness(loudness(mono, audio.sampleRate, HOP));
     } catch {
-      this.step('voice', 'skip', 'No sound found; mouths stay still');
-      return tracks;
+      this.loudMouth = null;
     }
+    return this.loudMouth;
+  }
+
+  /** Person pictures for the cast picker. */
+  private async makeThumbs(px: { x: number; y: number; w: number; h: number }): Promise<void> {
+    const video = this.source().nativeElement;
+    const thumbs = new Map<number, string>();
+    for (const t of this.tracks()) {
+      const best = t.samples.reduce((a, b) => (b.h > a.h ? b : a), t.samples[0]);
+      const url = await personThumb(video, best.t, px, best);
+      if (url) thumbs.set(t.id, url);
+    }
+    this.thumbs.set(thumbs);
+  }
+
+  // ---- reading the video with AI
+
+  private aiToken = 0;
+
+  /**
+   * Starts the AI reading for the current video, when the user turned it on: a reading kept from
+   * before is used without sending anything; otherwise the video (or the YouTube link) goes to the
+   * server, which asks Gemini. Never rejects: a failure is a note, and the trackers carry on alone.
+   */
+  private startAiRead(): Promise<VideoBreakdown | null> | null {
+    const token = ++this.aiToken;
+    this.understanding.set(null);
+    this.breakdown.set(null);
+    this.matches.set(new Map());
+    this.aiLate.set(false);
+    if (!this.aiEnabled()) {
+      this.aiState.set('off');
+      this.step('ai', 'skip', 'Off. Turn on "Read the video with AI" to use it');
+      return null;
+    }
+    if (this.aiAvailable() === false) {
+      this.aiState.set('failed');
+      this.aiNote.set('No AI video reader is set up. Add a Gemini key in AI settings.');
+      this.step('ai', 'skip', this.aiNote());
+      return null;
+    }
+    this.aiState.set('reading');
+    this.aiNote.set('');
+    this.step('ai', 'run', this.aiSource() === 'youtube' ? 'Gemini is watching the YouTube link' : 'Gemini is watching the video');
+
+    const fail = (note: string): null => {
+      if (token !== this.aiToken) return null;
+      this.aiState.set('failed');
+      this.aiNote.set(note);
+      this.step('ai', 'skip', note);
+      return null;
+    };
+    return this.fetchUnderstanding()
+      .then((res) => {
+        if (token !== this.aiToken) return null;
+        const b = res?.available ? readBreakdown(res.breakdown) : null;
+        if (!res || !b) return fail(aiProblemText(res?.problem ?? null));
+        this.understanding.set(res);
+        this.breakdown.set(b);
+        this.aiState.set('done');
+        const note = `${b.people.length} ${b.people.length === 1 ? 'person' : 'people'}, ${b.speech.length} speech turns`
+          + `${res.fromCache ? ' (saved reading, nothing sent)' : ''}`;
+        this.aiNote.set(note);
+        this.step('ai', 'done', note);
+        return b;
+      })
+      .catch((err: unknown) => fail(
+        err instanceof ApiFailure
+          ? err.status === 401 || err.status === 403 ? 'Sign in to read videos with AI'
+            : err.status === 429 ? 'Too many AI readings this hour; try again later'
+              : err.message
+          : err instanceof Error && err.message ? err.message : 'Could not reach the AI',
+      ));
+  }
+
+  private async fetchUnderstanding(): Promise<VideoUnderstanding | null> {
+    const base = `${environment.apiUrl}/api/video-cartoon/understanding`;
+    const duration = this.duration() > 0 ? Math.round(this.duration() * 100) / 100 : null;
+    if (duration !== null && duration > MAX_AI_SECONDS) throw new Error(`The AI reads videos of up to ${MAX_AI_SECONDS / 60} minutes`);
+
+    if (this.aiSource() === 'youtube') {
+      const url = this.youtubeUrl().trim();
+      if (!url) throw new Error('Paste the YouTube link first');
+      const res = await firstValueFrom(this.http.post<ApiResponse<VideoUnderstanding>>(
+        `${base}/youtube`, { url, durationSec: duration, rightsConfirmed: true }));
+      return res.data ?? null;
+    }
+
+    const file = this.file;
+    if (!file) return null;
+    if (file.size > MAX_AI_BYTES) throw new Error(`The AI reads videos of up to ${MAX_AI_BYTES / (1024 * 1024)} MB; paste its YouTube link instead`);
+    // A video read before is found by its fingerprint, so it is not uploaded again.
+    const hash = await sha256Hex(file);
+    try {
+      const saved = await firstValueFrom(this.http.get<ApiResponse<VideoUnderstanding>>(`${base}/${hash}`));
+      if (saved.data?.available) return saved.data;
+    } catch (err) {
+      if (!(err instanceof ApiFailure && err.status === 404)) throw err;
+    }
+    const form = new FormData();
+    form.append('video', file, 'video');
+    if (duration !== null) form.append('durationSec', String(duration));
+    form.append('rightsConfirmed', 'true');
+    const res = await firstValueFrom(this.http.post<ApiResponse<VideoUnderstanding>>(`${base}/file`, form));
+    return res.data ?? null;
+  }
+
+  /**
+   * Waits for the AI reading once the browser has followed everyone, up to AI_WAIT_MS. A reading
+   * that comes later is offered with a button instead of changing the cast under the user.
+   */
+  private async waitForAi(): Promise<VideoBreakdown | null> {
+    const read = this.aiRead;
+    if (!read) return null;
+    if (this.aiState() === 'reading') this.status.set('Waiting for the AI to finish watching the video…');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<'late'>((resolve) => { timer = setTimeout(() => resolve('late'), AI_WAIT_MS); });
+    const result = await Promise.race([read, timeout]);
+    clearTimeout(timer);
+    if (result !== 'late') return result;
+    this.step('ai', 'run', 'Still watching; apply its reading when it is ready');
+    void read.then((b) => { if (b && read === this.aiRead) this.aiLate.set(true); });
+    return null;
+  }
+
+  /** The opt-in: remembered in this browser. */
+  setAiEnabled(on: boolean): void {
+    this.aiEnabled.set(on);
+    savePref(AI_PREF_KEY, on ? '1' : '0');
+  }
+
+  /** Reads the current video with AI now (after an analysis that ran without it), and applies the reading. */
+  async readWithAiNow(): Promise<void> {
+    if (this.busy() || !this.hasResult() || this.aiState() === 'reading' || !this.aiEnabled()) return;
+    this.aiRead = this.startAiRead();
+    const b = this.aiRead ? await this.aiRead : null;
+    if (b) await this.applyAiReading();
+  }
+
+  /** Applies the AI reading to the people found: regroups and recasts them, and reads the place if it wasn't. */
+  async applyAiReading(): Promise<void> {
+    const b = this.breakdown();
+    if (!b || this.rawTracks.length === 0 || this.busy()) return;
+    this.aiLate.set(false);
+    this.step('ai', 'done', this.aiNote() || 'Applied');
+    const video = this.source().nativeElement;
+    const px = regionPixels(this.region(), video.videoWidth, video.videoHeight);
+    this.tracks.set(await this.peopleWith(this.rawTracks, b));
+    await this.makeThumbs(px);
+    if (this.sceneState() === 'unavailable' || this.sceneState() === 'missing') await this.readScene(px);
+    this.applyAutoCast();
+  }
+
+  /** The AI's handle for a track's person ("teacher"), when it was matched. */
+  aiLabel(trackId: number): string | null {
+    const m = this.matches().get(trackId);
+    return m ? this.breakdown()?.people.find((p) => p.id === m.personId)?.label ?? null : null;
+  }
+
+  facingOf(characterId: string | null): Facing {
+    return characterId ? this.artFacing().get(characterId) ?? 0 : 0;
+  }
+
+  /** Which way a character's picture faces (so it is mirrored to look at the others); kept in this browser. */
+  setArtFacing(characterId: string | null, value: string): void {
+    if (!characterId) return;
+    const facing: Facing = value === '-1' ? -1 : value === '1' ? 1 : 0;
+    const next = new Map(this.artFacing());
+    next.set(characterId, facing);
+    this.artFacing.set(next);
+    savePref(FACING_PREF_KEY, JSON.stringify(Object.fromEntries(next)));
+    void this.redrawPreview();
   }
 
   /**
@@ -674,6 +988,16 @@ export class VideoCartoonComponent {
   private async readScene(px: { x: number; y: number; w: number; h: number }): Promise<void> {
     this.sceneState.set('reading');
     this.status.set('Looking at where the video takes place…');
+    // The AI watched the whole video: the setting it saw longest beats one frame's guess.
+    const fromAi = this.breakdown() ? mainSetting(this.breakdown()!) : null;
+    if (fromAi) {
+      const preset = this.presets().find((p) => p.settingKey === fromAi.setting);
+      this.useScene({
+        available: true, setting: fromAi.setting, settingLabel: preset?.label ?? null,
+        timeOfDay: preset?.defaultTimeOfDay ?? null, place: fromAi.place || null,
+      }, 'the AI');
+      return;
+    }
     try {
       const video = this.source().nativeElement;
       await seekTo(video, Math.min(this.previewT(), Math.max(0, this.duration() - 0.05)));
@@ -692,24 +1016,31 @@ export class VideoCartoonComponent {
       }
       this.scene.set(scene);
       if (!scene?.available || !scene.setting) throw new Error('unread');
-      this.genSetting.set(scene.setting);
-      this.genPlace.set(scene.place ?? '');
-      const best = this.backgroundOptions()[0];
-      if (best?.match) {
-        this.useBackdrop(best.background.assetId, false);
-        this.sceneState.set('matched');
-        this.step('scene', 'done', `${scene.settingLabel ?? scene.setting}: using “${best.background.name}”`);
-      } else {
-        this.sceneState.set('missing');
-        this.useFirstBackdrop();
-        this.step('scene', 'done', `${scene.settingLabel ?? scene.setting}: no background yet, create one below`);
-      }
+      this.useScene({ ...scene, setting: scene.setting }, null);
     } catch {
       // Signed out, offline or no vision AI: the first Vault background, or the drawn room.
       this.sceneState.set('unavailable');
       this.useFirstBackdrop();
       this.genSetting.set(this.presets()[0]?.settingKey ?? '');
       this.step('scene', 'skip', 'Could not read the place; pick a background below');
+    }
+  }
+
+  /** Puts the cast in the vault background for the scene's setting, or offers to create one. */
+  private useScene(scene: SceneSuggestion & { readonly setting: string }, by: string | null): void {
+    this.scene.set(scene);
+    this.genSetting.set(scene.setting);
+    this.genPlace.set(scene.place ?? '');
+    const label = `${scene.settingLabel ?? scene.setting}${by ? ` (seen by ${by})` : ''}`;
+    const best = this.backgroundOptions()[0];
+    if (best?.match) {
+      this.useBackdrop(best.background.assetId, false);
+      this.sceneState.set('matched');
+      this.step('scene', 'done', `${label}: using “${best.background.name}”`);
+    } else {
+      this.sceneState.set('missing');
+      this.useFirstBackdrop();
+      this.step('scene', 'done', `${label}: no background yet, create one below`);
     }
   }
 
@@ -724,7 +1055,9 @@ export class VideoCartoonComponent {
   // ---- cast
 
   applyAutoCast(): void {
-    this.picks.set(autoCast(this.tracks(), this.order()));
+    // With the AI's reading, one character per real person (several tracks of one person share it).
+    const b = this.breakdown();
+    this.picks.set(b && this.matches().size ? castWithAi(this.tracks(), this.matches(), b, this.order()) : autoCast(this.tracks(), this.order()));
     void this.redrawPreview();
   }
 
@@ -1264,6 +1597,8 @@ export class VideoCartoonComponent {
       banner: this.showBanner() ? { title: this.title(), tagline: this.tagline() } : null,
       region: regionPixels(this.region(), video.videoWidth || OUT_W, video.videoHeight || OUT_H),
       cutaway: this.cutawayPicture(t),
+      direction: this.direction(),
+      artFacing: this.artFacing(),
     });
   }
 

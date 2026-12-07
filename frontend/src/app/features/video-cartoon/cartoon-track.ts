@@ -161,17 +161,25 @@ export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions
     .map((samples) => ({ samples, screenTime: screenTime(samples) }))
     .filter((p) => p.screenTime >= minTime)
     .sort((a, b) => a.samples[0].t - b.samples[0].t)
-    .map((p, i) => ({
-      id: i + 1,
-      samples: p.samples,
-      talking: talkingStates(p.samples),
-      shut: blinkStates(p.samples.map((x) => x.blink)),
-      firstT: p.samples[0].t,
-      lastT: p.samples[p.samples.length - 1].t,
-      screenTime: p.screenTime,
-      meanX: p.samples.reduce((s, x) => s + x.cx, 0) / p.samples.length,
-      faceShare: p.samples.filter((x) => x.seenFace).length / p.samples.length,
-    }));
+    .map((p, i) => trackFrom(i + 1, p.samples));
+}
+
+/**
+ * A track from one person's samples (in time order, at least one): their talking and blinking read
+ * from the samples, and the summary numbers. Used again when the samples are regrouped (cartoon-understand.ts).
+ */
+export function trackFrom(id: number, samples: readonly FaceSample[]): FaceTrack {
+  return {
+    id,
+    samples,
+    talking: talkingStates(samples),
+    shut: blinkStates(samples.map((x) => x.blink)),
+    firstT: samples[0].t,
+    lastT: samples[samples.length - 1].t,
+    screenTime: screenTime(samples),
+    meanX: samples.reduce((s, x) => s + x.cx, 0) / samples.length,
+    faceShare: samples.filter((x) => x.seenFace).length / samples.length,
+  };
 }
 
 /**

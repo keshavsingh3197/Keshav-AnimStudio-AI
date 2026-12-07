@@ -13,6 +13,7 @@ import { PuppetFacing, mirrorJoints } from './cartoon-puppet';
 import { drawPuppet } from './cartoon-puppet-draw';
 import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { FaceTrack, STAGE_HOLD_SEC, TrackPose, poseAt, typicalFaceHeight } from './cartoon-track';
+import { Facing, StageDirection } from './cartoon-understand';
 
 /**
  * The scene behind the characters: a Creative Vault background, or a drawn cartoon room when there
@@ -55,6 +56,16 @@ export interface DrawInput {
    * the frame instead of the cartoon, with no characters.
    */
   readonly cutaway?: CutawayPicture | null;
+  /**
+   * The AI's reading of the video, when there is one (cartoon-understand.ts): where the tracker was
+   * unsure where someone stood, and which way each character faces so they look at each other.
+   */
+  readonly direction?: StageDirection | null;
+  /**
+   * Which way each character's picture itself faces, by character id (front when absent). A picture
+   * drawn in profile or 3/4 is mirrored to face the right way; a front-facing one only turns a little.
+   */
+  readonly artFacing?: ReadonlyMap<string, Facing>;
 }
 
 export interface CutawayPicture {
@@ -88,16 +99,28 @@ export function drawCartoonFrame(input: DrawInput): void {
     .map((pick) => ({ pick, art: pick.characterId ? input.art.get(pick.characterId) : undefined, track: input.tracks.find((t) => t.id === pick.trackId) }))
     .filter((c): c is { pick: CastPick; art: CharacterArt; track: FaceTrack } => !!c.art && !!c.track);
   const sizes = stageSizes(new Map(cast.map((c) => [c.track.id, typicalFaceHeight(c.track)])));
-  const onScreen: { id: number; track: FaceTrack; pose: TrackPose; art: CharacterArt; size: number; aspect: number }[] = [];
-  for (const { art, track } of cast) {
+  const onScreen: { id: number; characterId: string; track: FaceTrack; pose: TrackPose; art: CharacterArt; size: number; aspect: number; live: boolean }[] = [];
+  for (const { pick, art, track } of cast) {
     const pose = poseAt(track, input.t, STAGE_HOLD_SEC);
     const aspect = artAspect(art);
-    if (pose && aspect) onScreen.push({ id: track.id, track, pose, art, size: sizes.get(track.id) ?? 1, aspect });
+    if (!pose || !aspect) continue;
+    const entry = {
+      id: track.id, characterId: pick.characterId!, track, pose, art, size: sizes.get(track.id) ?? 1, aspect, live: !!poseAt(track, input.t),
+    };
+    // One person can be two tracks playing one character (the AI joined them); it is drawn once, the seen one first.
+    const twin = onScreen.findIndex((c) => c.characterId === entry.characterId);
+    if (twin < 0) onScreen.push(entry);
+    else if (entry.live && !onScreen[twin].live) onScreen[twin] = entry;
   }
+  const direction = input.direction ?? null;
   const slots = placeOnStage(
-    onScreen.map((c) => ({ id: c.id, x: fit.dx + c.pose.cx * srcW * fit.scale, size: c.size, aspect: c.aspect })), W, H,
+    onScreen.map((c) => {
+      const cx = direction ? direction.x(c.id, input.t, c.pose.cx) : c.pose.cx;
+      return { id: c.id, x: fit.dx + cx * srcW * fit.scale, size: c.size, aspect: c.aspect };
+    }), W, H,
   );
-  // Who looks at whom: listeners turn to the speaker, speakers to the person they answer.
+  const stageX = new Map([...slots].map(([id, slot]) => [id, slot.x]));
+  // Without the AI's reading, a puppet still turns to whom it talks with, from the speaker turns.
   const people = onScreen
     .filter((c) => slots.has(c.id))
     .map((c) => ({ id: c.id, x: slots.get(c.id)!.x, talking: c.pose.talking, lastTalk: lastTalkBefore(c.track, input.t) }));
@@ -105,8 +128,12 @@ export function drawCartoonFrame(input: DrawInput): void {
   onScreen.sort((a, b) => a.size - b.size);
   for (const c of onScreen) {
     const slot = slots.get(c.id);
-    const self = people.find((p) => p.id === c.id);
-    if (slot && self) drawCharacter(ctx, c.pose, c.art, slot, input.t, facingFor(self, people));
+    if (!slot) continue;
+    const self = people.find((p) => p.id === c.id)!;
+    const facing: Facing = direction
+      ? direction.facing(c.id, input.t, stageX)
+      : c.art.figure?.puppet ? FACING_OF[facingFor(self, people)] : 0;
+    drawCharacter(ctx, c.pose, c.art, slot, input.t, facing, input.artFacing?.get(c.characterId) ?? 0);
   }
 
   if (input.banner) drawBanner(ctx, input.banner, W, H);
@@ -198,6 +225,10 @@ function drawPicture(ctx: CanvasRenderingContext2D, p: CutawayPicture, W: number
   ctx.drawImage(p.picture, (W - p.width * scale) / 2, (H - p.height * scale) / 2, p.width * scale, p.height * scale);
 }
 
+/** The AI reader's facing (-1 left, 0 camera, 1 right) and the puppet's views, each way. */
+const FACING_OF: Record<PuppetFacing, Facing> = { left: -1, front: 0, right: 1 };
+const PUPPET_FACING: Record<Facing, PuppetFacing> = { [-1]: 'left', 0: 'front', 1: 'right' };
+
 /** The character's width / height on stage: the rigged figure's own outline, or the picture's. */
 function artAspect(art: CharacterArt): number | null {
   const front = art.figure?.puppet?.views.get('front');
@@ -208,15 +239,33 @@ function artAspect(art: CharacterArt): number | null {
   return picture ? picture.width / Math.max(1, picture.height) : null;
 }
 
+/**
+ * Turns the drawing toward `facing`: a picture that faces the other way is mirrored about the
+ * character's centre; a front-facing one is narrowed a little and nudged that way, a hint of a turn.
+ */
+export function faceToward(ctx: CanvasRenderingContext2D, slot: StageSlot, facing: Facing, artFaces: Facing): void {
+  if (facing === 0) return;
+  if (artFaces !== 0) {
+    if (artFaces === facing) return;
+    ctx.translate(slot.x, 0);
+    ctx.scale(-1, 1);
+    ctx.translate(-slot.x, 0);
+    return;
+  }
+  ctx.translate(slot.x + facing * slot.w * 0.03, 0);
+  ctx.scale(0.94, 1);
+  ctx.translate(-slot.x, 0);
+}
+
 function drawCharacter(
-  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, slot: StageSlot, t: number, facing: PuppetFacing,
+  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, slot: StageSlot, t: number, facing: Facing = 0, artFaces: Facing = 0,
 ): void {
   const seed = art.seed ?? 0;
   const shut = pose.eyesShut || autoBlink(t, seed);
   const puppet = art.figure?.puppet;
   if (puppet) {
     // Layered parts: rigid pieces turning at their joints, in the view facing the other person.
-    const { view, mirrored } = viewFor(facing, new Set(puppet.views.keys()));
+    const { view, mirrored } = viewFor(PUPPET_FACING[facing], new Set(puppet.views.keys()));
     const v = puppet.views.get(view)!;
     const body = mirrored ? mirrorJoints(pose.body) : pose.body;
     const driver = limitLimbs(withIdle(body, idleJoints(v.rig.rest, t, pose.talking, seed)), v.rig.rest);
@@ -224,13 +273,19 @@ function drawCharacter(
     return;
   }
   const rig = art.figure?.rig;
+  ctx.save();
+  faceToward(ctx, slot, facing, artFaces);
   if (rig) {
     drawRigged(ctx, pose, art, rig, slot, t, shut);
+    ctx.restore();
     return;
   }
 
   const picture = (pose.talking ? art.open ?? art.closed : art.closed ?? art.open);
-  if (!picture) return;
+  if (!picture) {
+    ctx.restore();
+    return;
+  }
   const r = { x: slot.x - slot.w / 2, y: slot.floorY - slot.h, w: slot.w, h: slot.h, headCentre: slot.headCentre };
   // Talking: a small bounce, and a squash when there is no open-mouth picture to show the mouth moving.
   const bounce = pose.talking ? Math.sin(t * 22) * r.h * 0.006 : Math.sin(t * 2 + seed) * r.h * 0.002;
@@ -254,6 +309,7 @@ function drawCharacter(
     drawLid(ctx, at(eyes.left), eyes.radius * r.w, 0, eyes.skin);
     drawLid(ctx, at(eyes.right), eyes.radius * r.w, 0, eyes.skin);
   }
+  ctx.restore();
   ctx.restore();
 }
 
