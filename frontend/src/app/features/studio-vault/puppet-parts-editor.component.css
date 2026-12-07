@@ -1,0 +1,68 @@
+:host { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 16px; }
+.pp-backdrop { position: absolute; inset: 0; background: rgba(5, 8, 15, 0.72); }
+.pp-dialog {
+  position: relative; width: min(1080px, 100%); max-height: calc(100vh - 32px); overflow: auto;
+  background: var(--surface, #141a26); color: var(--text, #e5e7eb); border: 1px solid var(--border, #2a3346);
+  border-radius: 14px; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .7rem;
+}
+.pp-head { display: flex; justify-content: space-between; gap: .75rem; align-items: flex-start; }
+.pp-head h2 { margin: 0 0 .25rem; font-size: 1.15rem; font-weight: 800; }
+.pp-head p { margin: 0; font-size: .82rem; line-height: 1.4; max-width: 80ch; }
+.muted { color: var(--muted, #94a3b8); }
+.small { font-size: .76rem; margin: 0; line-height: 1.35; }
+
+.pp-views { display: flex; gap: .4rem; flex-wrap: wrap; }
+.pp-view {
+  border: 1px solid var(--border, #2a3346); background: transparent; color: inherit; border-radius: 999px;
+  padding: .35rem .8rem; font-size: .82rem; font-weight: 700; cursor: pointer; display: inline-flex; gap: .4rem; align-items: center;
+}
+.pp-view.active { border-color: var(--brand, #6c8cff); background: color-mix(in srgb, var(--brand, #6c8cff) 18%, transparent); }
+.pp-saved { font-size: .68rem; color: #34d399; font-weight: 700; }
+
+.pp-note { padding: .5rem .8rem; border-radius: 9px; font-size: .82rem; font-weight: 600; border: 1px solid var(--border, #2a3346); }
+.pp-note.err { background: rgba(248, 113, 113, .12); border-color: rgba(248, 113, 113, .45); }
+.pp-note.ok { background: rgba(52, 211, 153, .12); border-color: rgba(52, 211, 153, .4); }
+.pp-note.info { background: rgba(56, 189, 248, .1); border-color: rgba(56, 189, 248, .35); }
+
+.pp-body { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.pp-edit, .pp-preview { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.pp-tools { display: flex; justify-content: space-between; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.pp-pills { display: flex; gap: .35rem; flex-wrap: wrap; }
+.pp-pills button {
+  border: 1px solid var(--border, #2a3346); background: transparent; color: inherit; border-radius: 8px;
+  padding: .3rem .6rem; font-size: .78rem; font-weight: 700; cursor: pointer;
+}
+.pp-pills button.active { border-color: var(--brand, #6c8cff); background: color-mix(in srgb, var(--brand, #6c8cff) 18%, transparent); }
+.pp-size { display: flex; gap: .4rem; align-items: center; font-size: .78rem; }
+.pp-parts { display: flex; gap: .3rem; flex-wrap: wrap; }
+.pp-part {
+  display: inline-flex; gap: .3rem; align-items: center; border: 1px solid var(--border, #2a3346); background: transparent;
+  color: inherit; border-radius: 7px; padding: .2rem .45rem; font-size: .72rem; cursor: pointer;
+}
+.pp-part.active { border-color: var(--brand, #6c8cff); }
+.pp-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+.pp-canvas-wrap {
+  position: relative; border-radius: 10px; min-height: 240px; display: grid; place-items: center;
+  background: repeating-conic-gradient(rgba(148, 163, 184, .14) 0 25%, transparent 0 50%) 0 0 / 18px 18px;
+}
+.pp-canvas { max-width: 100%; max-height: 62vh; touch-action: none; cursor: grab; }
+.pp-canvas.brush { cursor: crosshair; }
+.pp-canvas-wrap.empty .pp-canvas { display: none; }
+.pp-empty { text-align: center; padding: 1.2rem; display: flex; flex-direction: column; gap: .5rem; align-items: center; }
+.pp-empty p { margin: 0; }
+
+.pp-preview-canvas { width: 100%; max-width: 320px; aspect-ratio: 2 / 3; border-radius: 10px; background: linear-gradient(#fde7c8, #f6cf9f); align-self: center; }
+
+.pp-foot { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; border-top: 1px solid var(--border, #2a3346); padding-top: .7rem; }
+.pp-btn {
+  border: 1px solid var(--border, #2a3346); background: transparent; color: inherit; border-radius: 8px;
+  padding: .4rem .75rem; font-size: .8rem; font-weight: 700; cursor: pointer;
+}
+.pp-btn.primary { background: var(--brand, #6c8cff); border-color: var(--brand, #6c8cff); color: #fff; }
+.pp-btn.danger { border-color: rgba(248, 113, 113, .55); color: #fca5a5; }
+.pp-btn:disabled, .pp-pills button:disabled, .pp-view:disabled { opacity: .5; cursor: not-allowed; }
+
+@media (max-width: 760px) {
+  .pp-body { grid-template-columns: 1fr; }
+}

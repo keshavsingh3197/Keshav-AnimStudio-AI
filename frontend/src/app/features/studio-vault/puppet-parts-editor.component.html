@@ -1,0 +1,101 @@
+<div class="pp-backdrop" (click)="closed.emit()"></div>
+<section class="pp-dialog" role="dialog" aria-modal="true" aria-labelledby="pp-title">
+  <header class="pp-head">
+    <div>
+      <h2 id="pp-title">🧩 Puppet parts · {{ current().name }}</h2>
+      <p class="muted">
+        Video → Cartoon moves a parted character like a paper puppet: each part turns at its joint, so a hand moves
+        without stretching the clothes next to it. The ¾ views let characters turn to whoever they talk to.
+      </p>
+    </div>
+    <button type="button" class="pp-btn" (click)="closed.emit()" aria-label="Close">✕</button>
+  </header>
+
+  <nav class="pp-views">
+    @for (v of views; track v) {
+      <button type="button" class="pp-view" [class.active]="view() === v" (click)="openView(v)" [disabled]="!!busy()">
+        {{ viewLabels[v] }}
+        @if (savedViews().has(v)) { <span class="pp-saved">✓ saved</span> }
+      </button>
+    }
+  </nav>
+
+  @if (error()) { <div class="pp-note err">{{ error() }}</div> }
+  @if (notice()) { <div class="pp-note ok">{{ notice() }}</div> }
+  @if (busy()) { <div class="pp-note info">⏳ {{ busy() }}</div> }
+
+  <div class="pp-body">
+    <div class="pp-edit">
+      <div class="pp-tools">
+        <div class="pp-pills">
+          <button type="button" [class.active]="mode() === 'joints'" (click)="mode.set('joints')">✥ Joints</button>
+          <button type="button" [class.active]="mode() === 'brush'" (click)="mode.set('brush')">🖌 Touch up</button>
+        </div>
+        @if (mode() === 'brush') {
+          <label class="pp-size">Brush <input type="range" min="3" max="40" [ngModel]="brushSize()" (ngModelChange)="brushSize.set(+$event)" /></label>
+        }
+      </div>
+      @if (mode() === 'brush') {
+        <div class="pp-parts">
+          @for (id of parts; track id) {
+            <button type="button" class="pp-part" [class.active]="brushPart() === id" (click)="brushPart.set(id)">
+              <span class="pp-swatch" [style.background]="partColours[id]"></span>{{ partNames[id] }}
+            </button>
+          }
+        </div>
+        <p class="muted small">Paint over pixels to move them to the chosen part (a hand cut into the trousers, a sleeve on the body).</p>
+      } @else {
+        <p class="muted small">Drag a joint dot to where the elbow, knee or shoulder really is; the parts are cut again from it.
+          Green is the character's left (the picture's right).</p>
+      }
+
+      <div class="pp-canvas-wrap" [class.empty]="!hasWork()">
+        <canvas #editCanvas class="pp-canvas" [class.brush]="mode() === 'brush'"
+                (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)"
+                (pointerup)="onPointerUp()" (pointercancel)="onPointerUp()"></canvas>
+        @if (!hasWork() && !busy()) {
+          <div class="pp-empty">
+            @if (view() === 'front') {
+              <p>This character needs a full-body picture (head to feet) before it can be cut into parts.</p>
+            } @else {
+              <p>No {{ viewLabels[view()] }} picture yet.</p>
+              @if (imageEditAvailable()) {
+                <button type="button" class="pp-btn primary" (click)="drawWithAi()">🪄 Draw this view with AI</button>
+              } @else {
+                <p class="muted small">Image editing AI is not set up on this server.</p>
+              }
+              @if (view() === 'right' && savedViews().has('left')) {
+                <p class="muted small">Without it, the ¾ left view is drawn mirrored.</p>
+              }
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="pp-preview">
+      <canvas #previewCanvas width="320" height="480" class="pp-preview-canvas"></canvas>
+      <div class="pp-pills">
+        <button type="button" [class.active]="wave()" (click)="wave.set(!wave())">👋 Wave</button>
+        <button type="button" [class.active]="talking()" (click)="talking.set(!talking())">🗣 Talk</button>
+        <button type="button" [class.active]="mirrorPreview()" (click)="mirrorPreview.set(!mirrorPreview())">⇋ Mirror</button>
+      </div>
+      <p class="muted small">Live preview of the parts moving, as Video → Cartoon will draw them.</p>
+    </div>
+  </div>
+
+  <footer class="pp-foot">
+    <div class="pp-pills">
+      <button type="button" class="pp-btn" (click)="recut(false)" [disabled]="!hasWork() || !!busy()">↻ Find joints again</button>
+      @if (view() !== 'front' && imageEditAvailable() && hasWork()) {
+        <button type="button" class="pp-btn" (click)="drawWithAi()" [disabled]="!!busy()">🪄 Redraw view with AI</button>
+      }
+      @if (savedView()) {
+        <button type="button" class="pp-btn danger" (click)="remove()" [disabled]="!!busy()">🗑 Remove {{ viewLabels[view()] }} parts</button>
+      }
+    </div>
+    <button type="button" class="pp-btn primary" (click)="save()" [disabled]="!hasWork() || !!busy() || (!isDirty() && !!savedView())">
+      💾 Save {{ viewLabels[view()] }} parts
+    </button>
+  </footer>
+</section>

@@ -211,7 +211,7 @@ public sealed class StudioReferenceVaultTests
         private static byte[] StoryFakesAudio() => new byte[44];
     }
 
-    private sealed class StubVaultRegistry(
+    internal sealed class StubVaultRegistry(
         IReadOnlyList<IImageAiProvider> imageChain,
         IReadOnlyList<ISpeechAiProvider> speechChain) : IAiProviderRegistry
     {

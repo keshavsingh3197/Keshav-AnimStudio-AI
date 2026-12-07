@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AnimStudio.Api.Common;
 using AnimStudio.Application.Security;
 using AnimStudio.Application.StudioVault;
@@ -73,6 +74,65 @@ public sealed class StudioVaultController(
         string characterId,
         CancellationToken ct = default) =>
         Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.GenerateOpenMouthSpriteAsync(currentUser.UserId, characterId, ct)));
+
+    /// <summary>
+    /// Has the image AI draw the character in a puppet view to cut parts from. Signed-in users only,
+    /// because it spends the operator's image AI.
+    /// </summary>
+    [HttpPost("characters/{characterId}/puppet/{view}/source")]
+    [Authorize]
+    public async Task<ActionResult<ApiResponse<VaultPuppetSourceDto>>> GeneratePuppetViewSource(
+        string characterId,
+        string view,
+        CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultPuppetSourceDto>.Ok(await vault.GeneratePuppetViewSourceAsync(currentUser.UserId, characterId, view, ct)));
+
+    /// <summary>
+    /// Saves one view's layered parts: a `layout` JSON field (joints and where each part goes) and
+    /// one PNG per part, named `part:{id}` (and `open:head` for the open-mouth head).
+    /// </summary>
+    [HttpPost("characters/{characterId}/puppet/{view}")]
+    [RequestSizeLimit(PuppetRules.MaxUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PuppetRules.MaxUploadBytes)]
+    public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> SavePuppetView(
+        string characterId,
+        string view,
+        [FromForm] string layout,
+        CancellationToken ct = default)
+    {
+        VaultPuppetLayout? parsed = null;
+        if (!string.IsNullOrWhiteSpace(layout) && layout.Length <= PuppetRules.MaxLayoutChars)
+        {
+            try { parsed = JsonSerializer.Deserialize<VaultPuppetLayout>(layout, JsonSerializerOptions.Web); }
+            catch (JsonException) { parsed = null; }
+        }
+        if (parsed is null)
+            return BadRequest(ApiResponse<VaultCharacterDto>.Fail("The parts layout could not be read.", new ApiError("puppet-invalid", "Send the parts layout.")));
+
+        var uploads = new List<VaultPuppetPartUpload>();
+        foreach (var file in Request.Form.Files)
+        {
+            var name = file.Name ?? string.Empty;
+            var isOpen = name.StartsWith("open:", StringComparison.Ordinal);
+            if (!isOpen && !name.StartsWith("part:", StringComparison.Ordinal))
+                return BadRequest(ApiResponse<VaultCharacterDto>.Fail("Unexpected file.", new ApiError("puppet-invalid", "Unexpected file.")));
+            if (file.Length == 0 || file.Length > PuppetRules.MaxPartBytes)
+                return BadRequest(ApiResponse<VaultCharacterDto>.Fail("Each part picture must be a PNG of at most 4 MB.", new ApiError("puppet-invalid", "Part too large.")));
+            using var buffer = new MemoryStream();
+            await using (var stream = file.OpenReadStream()) await stream.CopyToAsync(buffer, ct);
+            uploads.Add(new VaultPuppetPartUpload(name[(name.IndexOf(':') + 1)..], isOpen, buffer.ToArray()));
+        }
+
+        return Ok(ApiResponse<VaultCharacterDto>.Ok(
+            await vault.SavePuppetViewAsync(currentUser.UserId, characterId, view, parsed, uploads, ct)));
+    }
+
+    [HttpDelete("characters/{characterId}/puppet/{view}")]
+    public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> DeletePuppetView(
+        string characterId,
+        string view,
+        CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.DeletePuppetViewAsync(currentUser.UserId, characterId, view, ct)));
 
     [HttpDelete("characters/{characterId}")]
     public async Task<ActionResult<ApiResponse<object>>> DeleteCharacter(

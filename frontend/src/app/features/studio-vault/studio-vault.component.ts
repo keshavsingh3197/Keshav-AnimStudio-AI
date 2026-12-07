@@ -26,6 +26,7 @@ import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { VOICE_PRESETS } from '../../shared/voice/character-voice';
 import { EffectsLibraryComponent } from '../effects/effects-library.component';
+import { PuppetPartsEditorComponent } from './puppet-parts-editor.component';
 import { MAX_CHANNEL_CAST, castCharacters, sameCast, setCastMain, toggleCastMember } from './channel-cast';
 
 type VaultTab = 'characters' | 'backgrounds' | 'effects' | 'casts';
@@ -98,6 +99,7 @@ export const EFFECT_EXTERNAL_TEMPLATES: readonly EffectExternalTemplate[] = [
     UiPaginationComponent,
     UiEmptyStateComponent,
     UiMarkButtonComponent,
+    PuppetPartsEditorComponent,
   ],
   templateUrl: './studio-vault.component.html',
   styleUrl: './studio-vault.component.css',
@@ -162,6 +164,8 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   readonly flapMouthOpen = signal<boolean>(false);
   readonly showOpenPreviewIds = signal<Record<string, boolean>>({});
   readonly cardOpenMouthBusyId = signal<string | null>(null);
+  /** The character whose puppet parts are open in the parts editor. */
+  readonly partsCharacter = signal<VaultCharacterDto | null>(null);
   private flapTimer: ReturnType<typeof setInterval> | null = null;
 
   // --- Background Vault State ---

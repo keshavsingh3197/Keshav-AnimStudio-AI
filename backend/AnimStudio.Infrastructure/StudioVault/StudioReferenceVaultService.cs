@@ -1021,7 +1021,8 @@ public sealed partial class StudioReferenceVaultService(
         c.Appearance.AdditionalDetails,
         c.Voice?.Preset,
         c.IsNarrator,
-        c.UpdatedAt);
+        c.UpdatedAt,
+        ToPuppetDtos(c.Puppet));
 
     private static VaultBackgroundDto ToBackgroundDto(Asset a, string projectName, bool isShared)
     {

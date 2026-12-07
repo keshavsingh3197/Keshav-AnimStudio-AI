@@ -8,6 +8,9 @@ import { autoBlink, idleJoints, limitLimbs, withIdle } from './cartoon-body';
 import { CastPick } from './cartoon-cast';
 import { StageSlot, coverFit, placeOnStage, stageSizes, wrapTitle } from './cartoon-layout';
 import { layoutFor } from './cartoon-region';
+import { facingFor, lastTalkBefore, viewFor } from './cartoon-facing';
+import { PuppetFacing, mirrorJoints } from './cartoon-puppet';
+import { drawPuppet } from './cartoon-puppet-draw';
 import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { FaceTrack, STAGE_HOLD_SEC, TrackPose, poseAt, typicalFaceHeight } from './cartoon-track';
 
@@ -85,20 +88,25 @@ export function drawCartoonFrame(input: DrawInput): void {
     .map((pick) => ({ pick, art: pick.characterId ? input.art.get(pick.characterId) : undefined, track: input.tracks.find((t) => t.id === pick.trackId) }))
     .filter((c): c is { pick: CastPick; art: CharacterArt; track: FaceTrack } => !!c.art && !!c.track);
   const sizes = stageSizes(new Map(cast.map((c) => [c.track.id, typicalFaceHeight(c.track)])));
-  const onScreen: { id: number; pose: TrackPose; art: CharacterArt; size: number; aspect: number }[] = [];
+  const onScreen: { id: number; track: FaceTrack; pose: TrackPose; art: CharacterArt; size: number; aspect: number }[] = [];
   for (const { art, track } of cast) {
     const pose = poseAt(track, input.t, STAGE_HOLD_SEC);
     const aspect = artAspect(art);
-    if (pose && aspect) onScreen.push({ id: track.id, pose, art, size: sizes.get(track.id) ?? 1, aspect });
+    if (pose && aspect) onScreen.push({ id: track.id, track, pose, art, size: sizes.get(track.id) ?? 1, aspect });
   }
   const slots = placeOnStage(
     onScreen.map((c) => ({ id: c.id, x: fit.dx + c.pose.cx * srcW * fit.scale, size: c.size, aspect: c.aspect })), W, H,
   );
+  // Who looks at whom: listeners turn to the speaker, speakers to the person they answer.
+  const people = onScreen
+    .filter((c) => slots.has(c.id))
+    .map((c) => ({ id: c.id, x: slots.get(c.id)!.x, talking: c.pose.talking, lastTalk: lastTalkBefore(c.track, input.t) }));
   // Smaller (farther) people first, so nearer characters overlap them.
   onScreen.sort((a, b) => a.size - b.size);
   for (const c of onScreen) {
     const slot = slots.get(c.id);
-    if (slot) drawCharacter(ctx, c.pose, c.art, slot, input.t);
+    const self = people.find((p) => p.id === c.id);
+    if (slot && self) drawCharacter(ctx, c.pose, c.art, slot, input.t, facingFor(self, people));
   }
 
   if (input.banner) drawBanner(ctx, input.banner, W, H);
@@ -192,15 +200,29 @@ function drawPicture(ctx: CanvasRenderingContext2D, p: CutawayPicture, W: number
 
 /** The character's width / height on stage: the rigged figure's own outline, or the picture's. */
 function artAspect(art: CharacterArt): number | null {
+  const front = art.figure?.puppet?.views.get('front');
+  if (front) return front.bounds.w / front.bounds.h;
   const rig = art.figure?.rig;
   if (rig) return rig.mesh.bounds.w / Math.max(1, rig.mesh.bounds.h);
   const picture = art.closed ?? art.open;
   return picture ? picture.width / Math.max(1, picture.height) : null;
 }
 
-function drawCharacter(ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, slot: StageSlot, t: number): void {
+function drawCharacter(
+  ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, slot: StageSlot, t: number, facing: PuppetFacing,
+): void {
   const seed = art.seed ?? 0;
   const shut = pose.eyesShut || autoBlink(t, seed);
+  const puppet = art.figure?.puppet;
+  if (puppet) {
+    // Layered parts: rigid pieces turning at their joints, in the view facing the other person.
+    const { view, mirrored } = viewFor(facing, new Set(puppet.views.keys()));
+    const v = puppet.views.get(view)!;
+    const body = mirrored ? mirrorJoints(pose.body) : pose.body;
+    const driver = limitLimbs(withIdle(body, idleJoints(v.rig.rest, t, pose.talking, seed)), v.rig.rest);
+    drawPuppet(ctx, v, driver, { x: slot.x, floorY: slot.floorY, h: slot.h }, { mirrored, talking: pose.talking, shut });
+    return;
+  }
   const rig = art.figure?.rig;
   if (rig) {
     drawRigged(ctx, pose, art, rig, slot, t, shut);
