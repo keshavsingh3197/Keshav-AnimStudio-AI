@@ -1,0 +1,237 @@
+:host {
+  display: block;
+}
+
+.card {
+  margin-bottom: 1rem;
+}
+
+.cs-study h3,
+.cs-head h3 {
+  margin: 0 0 0.35rem;
+}
+
+.cs-study-form,
+.cs-idea-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: flex-end;
+}
+
+.cs-study-form label,
+.cs-idea-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.cs-grow {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.cs-idea-form input[type='number'] {
+  width: 5rem;
+}
+
+.cs-check {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 0.6rem;
+}
+
+.cs-note {
+  margin: 0.3rem 0 0;
+}
+
+.cs-saved {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+
+.cs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.cs-chip img {
+  border-radius: 50%;
+}
+
+.cs-chip.active {
+  border-color: color-mix(in srgb, var(--brand) 60%, var(--border));
+  background: color-mix(in srgb, var(--brand) 14%, var(--surface));
+}
+
+.cs-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.cs-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.cs-head-id {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.cs-head-id img {
+  border-radius: 50%;
+}
+
+.cs-head-id p {
+  margin: 0;
+}
+
+.cs-head-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.cs-progress-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.4rem;
+}
+
+.cs-progress progress {
+  width: 100%;
+}
+
+.cs-reads {
+  margin: 0.6rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.cs-reads li.failed a {
+  color: var(--muted);
+}
+
+.cs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+
+.cs-grid h4,
+.cs-ideas h4 {
+  margin: 0 0 0.6rem;
+}
+
+.cs-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 0.8rem;
+  margin: 0;
+}
+
+.cs-dl dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.cs-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cs-dl ul {
+  margin: 0;
+  padding-left: 1rem;
+}
+
+.cs-top {
+  padding-left: 1.2rem;
+  margin: 0;
+}
+
+.cs-top li {
+  margin-bottom: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.cs-top .small {
+  margin-left: 0.35rem;
+}
+
+.cs-idea-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+.cs-idea {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.cs-idea header,
+.cs-idea footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.cs-idea footer {
+  margin-top: auto;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cs-idea h5 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.cs-idea p {
+  margin: 0;
+}
+
+.cs-score {
+  flex: none;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand) 18%, var(--surface));
+}
+
+.danger {
+  color: var(--danger, #c0392b);
+}
+
+@media (max-width: 640px) {
+  .cs-dl {
+    grid-template-columns: 1fr;
+  }
+}

@@ -145,6 +145,8 @@ public static class MongoMappingRegistrar
             MapWithLiteralId<MlFeedbackSample>();
             MapWithLiteralId<MlTrainingSnapshot>();
 
+            // "csp_{guid}" - how one studied YouTube channel's videos work, and the ideas made in its style.
+            MapWithLiteralId<ChannelStyleProfile>();
             // "{userId}:{videoHash}" - one user's AI reading of one video (Video -> Cartoon).
             MapWithLiteralId<AnimStudio.Domain.VideoCartoon.VideoBreakdownCacheEntry>();
         }

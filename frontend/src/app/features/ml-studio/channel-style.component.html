@@ -1,0 +1,229 @@
+<section class="card cs-study" aria-labelledby="cs-study-title">
+  <h3 id="cs-study-title">🎬 Study a channel's style</h3>
+  <p class="muted small">
+    Enter a YouTube channel. Its public video list and numbers are read first; with your confirmation below, a few of
+    its top and recent videos are watched by Gemini to learn hooks, pacing, joke structure and look. Only patterns are
+    kept — no footage, characters, names or lines — and new ideas are checked so they never copy that channel.
+  </p>
+  <form class="cs-study-form" (ngSubmit)="study()">
+    <label class="cs-grow">
+      <span class="small muted">Channel link, @handle or name</span>
+      <input type="text" name="channel" [(ngModel)]="channelInput" maxlength="200" autocomplete="off"
+        placeholder="https://www.youtube.com/@YourChannel" [disabled]="studying()" />
+    </label>
+    <button type="submit" [disabled]="studying() || channelInput.trim().length < 2">
+      @if (studying()) { <span class="spinner" aria-hidden="true"></span> }
+      Study channel
+    </button>
+  </form>
+  <label class="cs-check">
+    <input type="checkbox" name="permitted" [(ngModel)]="permitted" />
+    <span>This is my channel, or I have the owner's permission to analyse its videos.</span>
+  </label>
+  <p class="muted small cs-note">A name search costs 100 YouTube quota units; a link or @handle about 7.</p>
+
+  @if (profiles().length > 0) {
+    <div class="cs-saved" role="list" aria-label="Studied channels">
+      @for (item of profiles(); track item.id) {
+        <button type="button" role="listitem" class="cs-chip" [class.active]="profile()?.id === item.id" (click)="open(item.id)">
+          @if (item.channelThumbnailUrl) { <img [src]="item.channelThumbnailUrl" alt="" width="22" height="22" /> }
+          <span>{{ item.channelTitle }}</span>
+          <span class="muted small">{{ item.videosWatched }} watched · {{ item.ideaCount }} ideas</span>
+        </button>
+      }
+    </div>
+  }
+</section>
+
+@if (error(); as msg) {
+  <div class="notice error cs-banner" role="alert">
+    <span>⚠️ {{ msg }}</span>
+    <button type="button" class="secondary small" (click)="error.set(null)">Dismiss</button>
+  </div>
+}
+
+@if (profile(); as p) {
+  <section class="card cs-head" aria-label="Studied channel">
+    <div class="cs-head-id">
+      @if (p.channelThumbnailUrl) { <img [src]="p.channelThumbnailUrl" alt="" width="56" height="56" /> }
+      <div>
+        <h3>{{ p.channelTitle }}</h3>
+        <p class="muted small">
+          @if (p.handle) { &#64;{{ p.handle }} · }
+          @if (p.subscribers !== null) { {{ p.subscribers | number }} subscribers · }
+          {{ p.metadata.videosRead }} public videos read {{ p.fetchedAtUtc | date: 'medium' }}
+        </p>
+      </div>
+    </div>
+    <div class="cs-head-actions">
+      <button type="button" class="secondary small" (click)="study(true)" [disabled]="studying() || watching()">↻ Re-read videos</button>
+      @if (p.videoAnalysisPermitted) {
+        @if (watching()) {
+          <button type="button" class="secondary small" (click)="stop()">■ Stop</button>
+        } @else if (unread() > 0) {
+          <button type="button" class="small" (click)="watchVideos()">▶ Watch {{ unread() }} videos with Gemini</button>
+        } @else {
+          <button type="button" class="secondary small" (click)="resetReads()">Watch again</button>
+        }
+      }
+      <button type="button" class="secondary small danger" (click)="remove()">Delete</button>
+    </div>
+  </section>
+
+  @if (!p.videoAnalysisPermitted) {
+    <p class="notice cs-banner">Only public metadata was studied. To learn hooks, pacing and jokes too, tick the permission box above and study the channel again.</p>
+  }
+
+  @if (p.videoAnalysisPermitted && sampleCount() > 0) {
+    <section class="card cs-progress" aria-label="Video reads">
+      <div class="cs-progress-row">
+        <strong>Videos watched: {{ readCount() }} / {{ sampleCount() }}</strong>
+        @if (watching()) { <span class="spinner" aria-hidden="true"></span> <span class="muted small">Gemini is watching… (up to a minute each)</span> }
+      </div>
+      <progress [value]="readCount()" [max]="sampleCount()"></progress>
+      @if (p.videoReads.length > 0) {
+        <ul class="cs-reads">
+          @for (r of p.videoReads; track r.videoId) {
+            <li [class.failed]="r.status === 'failed'">
+              <a [href]="watchUrl(r.videoId)" target="_blank" rel="noopener noreferrer">{{ r.title }}</a>
+              @if (r.status === 'failed') {
+                <span class="muted small">— {{ r.error }}</span>
+              } @else {
+                <span class="muted small">— {{ r.format }} · {{ r.cutsPerMinute ?? '?' }} cuts/min · twist at {{ r.twistPositionPercent ?? '?' }}%</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  <div class="cs-grid">
+    <section class="card" aria-labelledby="cs-style-title">
+      <h4 id="cs-style-title">How the videos work</h4>
+      <dl class="cs-dl">
+        <dt>Format</dt>
+        <dd>{{ p.style.format }} @if (p.style.formatDetail) { — {{ p.style.formatDetail }} } · typical {{ seconds(p.style.typicalLengthSeconds) }}</dd>
+        @if (p.style.hooks.length) { <dt>Hook (first 3 s)</dt><dd><ul>@for (h of p.style.hooks; track h) { <li>{{ h }}</li> }</ul></dd> }
+        @if (p.style.cutsPerMinute !== null) { <dt>Pacing</dt><dd>{{ p.style.cutsPerMinute }} cuts/min @if (p.style.pacing) { · {{ p.style.pacing }} }</dd> }
+        @if (p.style.castTypes.length) { <dt>Cast types</dt><dd>{{ p.style.castTypes.join(', ') }}</dd> }
+        @if (p.style.jokeStructures.length) { <dt>Joke structure</dt><dd><ul>@for (j of p.style.jokeStructures; track j) { <li>{{ j }}</li> }</ul></dd> }
+        @if (p.style.twistPositionPercent !== null) { <dt>Twist lands at</dt><dd>{{ p.style.twistPositionPercent }}% of the video</dd> }
+        @if (p.style.settings.length) { <dt>Recurring settings</dt><dd>{{ p.style.settings.join(', ') }}</dd> }
+        @if (p.style.onScreenText.length) { <dt>On-screen text</dt><dd>{{ p.style.onScreenText.join(' · ') }}</dd> }
+        @if (p.style.bannerStyles.length) { <dt>Banner style</dt><dd>{{ p.style.bannerStyles.join(' · ') }}</dd> }
+        @if (p.style.music.length) { <dt>Music</dt><dd>{{ p.style.music.join(' · ') }}</dd> }
+        @if (p.style.soundEffects.length) { <dt>Sound effects</dt><dd>{{ p.style.soundEffects.join(' · ') }}</dd> }
+        @if (p.style.thumbnailPatterns.length) { <dt>Thumbnails</dt><dd>{{ p.style.thumbnailPatterns.join(' · ') }}</dd> }
+        @if (p.style.titlePatterns.length) { <dt>Titles</dt><dd><ul>@for (t of p.style.titlePatterns; track t) { <li>{{ t }}</li> }</ul></dd> }
+      </dl>
+      @if (p.style.videosWatched === 0) {
+        <p class="muted small">Hooks, pacing, cast, jokes, sound and banners appear once videos are watched.</p>
+      }
+    </section>
+
+    <section class="card" aria-labelledby="cs-meta-title">
+      <h4 id="cs-meta-title">What the numbers say</h4>
+      <dl class="cs-dl">
+        <dt>Shorts share</dt><dd>{{ p.metadata.shortsShare | percent }}</dd>
+        <dt>Median length</dt><dd>Shorts {{ seconds(p.metadata.medianShortSeconds) }} · long {{ seconds(p.metadata.medianLongSeconds) }}</dd>
+        <dt>Uploads</dt><dd>{{ p.metadata.uploadsPerWeek }} per week · mostly {{ dayName(p.metadata.bestDayOfWeek) }} @if (p.metadata.bestHourUtc !== null) { ~{{ p.metadata.bestHourUtc }}:00 UTC }</dd>
+        <dt>Median views</dt><dd>{{ p.metadata.medianViews | number }}</dd>
+        <dt>Title habits</dt>
+        <dd>
+          ~{{ p.metadata.averageTitleLength }} chars · emoji {{ p.metadata.titlesWithEmoji | percent }} · question
+          {{ p.metadata.titlesWithQuestion | percent }} · Hindi {{ p.metadata.titlesInDevanagari | percent }}
+        </dd>
+        @if (p.metadata.topTitleWords.length) { <dt>Title words</dt><dd>{{ p.metadata.topTitleWords.join(', ') }}</dd> }
+        @if (p.metadata.topTags.length) { <dt>Tags</dt><dd>{{ p.metadata.topTags.join(', ') }}</dd> }
+      </dl>
+      <h5>Top videos</h5>
+      <ol class="cs-top">
+        @for (v of topVideos(); track v.videoId) {
+          <li>
+            <a [href]="watchUrl(v.videoId)" target="_blank" rel="noopener noreferrer">{{ v.title }}</a>
+            <span class="muted small">{{ v.views | number }} views · {{ seconds(v.durationSeconds) }}</span>
+          </li>
+        }
+      </ol>
+    </section>
+  </div>
+
+  <section class="card cs-ideas" aria-labelledby="cs-ideas-title">
+    <h4 id="cs-ideas-title">💡 New ideas in this style for your channel</h4>
+    <p class="muted small">
+      Written by your text model from the patterns above, then ranked by the YouTube performance model trained on this
+      channel's own videos. Ideas too close to an earlier idea, one of your stories, or this channel's titles are dropped.
+    </p>
+    <form class="cs-idea-form" (ngSubmit)="generate()">
+      <label>
+        <span class="small muted">Look</span>
+        <select name="look" [(ngModel)]="ideaLook">
+          <option value="2d">2D cartoon</option>
+          <option value="3d">3D animation</option>
+        </select>
+      </label>
+      <label>
+        <span class="small muted">Shape</span>
+        <select name="format" [(ngModel)]="ideaFormat">
+          <option value="">Like the channel</option>
+          <option value="Vertical">Vertical Short</option>
+          <option value="Wide">Wide 16:9</option>
+        </select>
+      </label>
+      <label>
+        <span class="small muted">How many</span>
+        <input type="number" name="count" [(ngModel)]="ideaCount" min="1" max="10" />
+      </label>
+      <label class="cs-grow">
+        <span class="small muted">Your cast (optional)</span>
+        <input type="text" name="cast" [(ngModel)]="castNote" maxlength="600" placeholder="e.g. Pappu (lazy son), Papa (strict), Dadi (sharp)" />
+      </label>
+      <label class="cs-grow">
+        <span class="small muted">Notes (optional)</span>
+        <input type="text" name="notes" [(ngModel)]="ideaNotes" maxlength="600" placeholder="e.g. Diwali week, school theme" />
+      </label>
+      <button type="submit" [disabled]="generating()">
+        @if (generating()) { <span class="spinner" aria-hidden="true"></span> }
+        Make ideas
+      </button>
+    </form>
+
+    @if (ideas().length === 0) {
+      <p class="muted">No ideas yet.</p>
+    } @else {
+      <div class="cs-idea-list">
+        @for (idea of ideas(); track idea.id) {
+          <article class="cs-idea">
+            <header>
+              <h5>{{ idea.title }}</h5>
+              <span class="cs-score" [attr.title]="scoreTitle(idea)">
+                {{ idea.score | number: '1.0-0' }} @if (idea.tier) { · {{ idea.tier }} }
+              </span>
+            </header>
+            <p>{{ idea.premise }}</p>
+            @if (idea.hook) { <p class="small"><strong>Hook:</strong> {{ idea.hook }}</p> }
+            @if (idea.beats.length) { <p class="small"><strong>Beats:</strong> {{ idea.beats.join(' → ') }}</p> }
+            @if (idea.twist) { <p class="small"><strong>Twist:</strong> {{ idea.twist }}</p> }
+            @if (idea.cast.length) { <p class="small"><strong>Cast:</strong> {{ idea.cast.join(', ') }}</p> }
+            @if (idea.thumbnailIdea) { <p class="small"><strong>Thumbnail:</strong> {{ idea.thumbnailIdea }}</p> }
+            <footer>
+              <span class="muted small">
+                {{ idea.look === '3d' ? '3D' : '2D' }} · {{ idea.format === 'Vertical' ? 'Short' : 'Wide' }} · {{ seconds(idea.targetSeconds) }}
+                · closeness {{ idea.closeness | percent }}
+              </span>
+              @if (idea.storyRunId) {
+                <a class="button secondary small" [routerLink]="['/story-agent', idea.storyRunId]">Open story</a>
+              } @else {
+                <button type="button" class="small" (click)="makeVideo(idea)" [disabled]="makingIdeaId() !== null">
+                  @if (makingIdeaId() === idea.id) { <span class="spinner" aria-hidden="true"></span> }
+                  Make this video
+                </button>
+              }
+            </footer>
+          </article>
+        }
+      </div>
+    }
+  </section>
+}

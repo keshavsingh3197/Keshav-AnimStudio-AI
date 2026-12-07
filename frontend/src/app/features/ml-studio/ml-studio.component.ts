@@ -19,8 +19,9 @@ import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
 import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { ChannelStyleComponent } from './channel-style.component';
 
-type MlTab = 'overview' | 'youtube' | 'semantic' | 'emotion' | 'highlights';
+type MlTab = 'overview' | 'style' | 'youtube' | 'semantic' | 'emotion' | 'highlights';
 
 const EMOTION_LABELS: readonly string[] = [
   'excited',
@@ -56,6 +57,7 @@ const HOUR_BLOCKS = [0, 4, 8, 12, 16, 20] as const;
     UiEmptyStateComponent,
     UiPaginationComponent,
     UiMarkButtonComponent,
+    ChannelStyleComponent,
   ],
   templateUrl: './ml-studio.component.html',
   styleUrls: ['./ml-studio.component.css'],
