@@ -34,6 +34,9 @@
   <button type="button" role="tab" [class.active]="activeTab() === 'overview'" [attr.aria-selected]="activeTab() === 'overview'" (click)="setTab('overview')">
     📊 Models &amp; Training
   </button>
+  <button type="button" role="tab" [class.active]="activeTab() === 'style'" [attr.aria-selected]="activeTab() === 'style'" (click)="setTab('style')">
+    🎬 Channel style
+  </button>
   <button type="button" role="tab" [class.active]="activeTab() === 'youtube'" [attr.aria-selected]="activeTab() === 'youtube'" (click)="setTab('youtube')">
     📈 YouTube A/B &amp; Schedule
   </button>
@@ -50,6 +53,11 @@
     ⚡ Shorts Hooks &amp; AI Bandit
   </button>
 </nav>
+
+<!-- ===================================================================== CHANNEL STYLE -->
+@if (activeTab() === 'style') {
+  <app-channel-style />
+}
 
 <!-- ===================================================================== TAB 1: OVERVIEW -->
 @if (activeTab() === 'overview') {
