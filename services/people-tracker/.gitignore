@@ -1,0 +1,7 @@
+models/
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.mp4
+*.truth.json
