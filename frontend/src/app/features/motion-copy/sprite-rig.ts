@@ -94,9 +94,19 @@ export class SpriteRig {
     torso: 0, head: 0, lUA: 0, lFA: 0, rUA: 0, rFA: 0, lTh: 0, lSh: 0, rTh: 0, rSh: 0,
   };
 
-  constructor(readonly rest: FullJoints) {
+  /** Where the rigid head starts (the shoulder line) and how tall the blend into it is, when on. */
+  private readonly rigid: { readonly shoulderY: number; readonly band: number } | null;
+
+  /**
+   * `rigidHead`: everything above the shoulders (head, hair, ears) moves with the head bone alone,
+   * blending in over the neck. For cartoon characters with big heads, whose ears and hair would
+   * otherwise be pulled by the shoulder and arm bones and stretch.
+   */
+  constructor(readonly rest: FullJoints, opts: { readonly rigidHead?: boolean } = {}) {
     const sw = Math.max(8, len(sub(rest.lS, rest.rS)));
     const shMid = mid(rest.lS, rest.rS);
+    const neck = shMid.y - rest.head.y;
+    this.rigid = opts.rigidHead && neck > 1 ? { shoulderY: shMid.y, band: neck * 0.3 } : null;
     this.hipMid = mid(rest.lH, rest.rH);
     this.torsoLength = Math.max(8, len(sub(shMid, this.hipMid)));
 
@@ -139,9 +149,13 @@ export class SpriteRig {
     }
     if (total < 1e-4) {
       for (let i = 0; i < this.bones.length; i++) into[offset + i] = i === nearest ? 1 : 0;
-      return;
+    } else {
+      for (let i = 0; i < this.bones.length; i++) into[offset + i] /= total;
     }
-    for (let i = 0; i < this.bones.length; i++) into[offset + i] /= total;
+    if (this.rigid) {
+      const k = Math.max(0, Math.min(1, (this.rigid.shoulderY - y) / this.rigid.band));
+      if (k > 0) for (let i = 0; i < this.bones.length; i++) into[offset + i] = into[offset + i] * (1 - k) + (this.bones[i].id === 'head' ? k : 0);
+    }
   }
 
   /**

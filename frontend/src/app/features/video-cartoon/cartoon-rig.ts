@@ -78,7 +78,7 @@ export function rigCharacter(
   if (!full) return { rig: null, eyes };
 
   try {
-    const rig = new SpriteRig(full);
+    const rig = new SpriteRig(full, { rigidHead: true });
     const mesh = buildMesh(pixels.data, w, h, rig);
     const canvas = document.createElement('canvas');
     canvas.width = outW;

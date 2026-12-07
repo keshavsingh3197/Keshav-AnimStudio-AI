@@ -33,6 +33,7 @@ import { drawAnalysisFrame, secondsLeft, seenBoxes, timeLeftText } from './carto
 import { LAUGH_SEC, drawLaughEnding } from './cartoon-ending';
 import { pageOf, suggestLaugh, suggestMeme, tidyName } from './cartoon-picks';
 import { FULL_FRAME, Region, motionRegion, regionPixels } from './cartoon-region';
+import { FramePixels, LOOK_WIDTH } from './cartoon-look';
 import { disposeFigure, rigCharacter } from './cartoon-rig';
 import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, rankBackgrounds } from './cartoon-scene';
 import { FaceTrack, buildFaceTracks, busiestMoment, withTalking } from './cartoon-track';
@@ -114,6 +115,7 @@ const STEPS: readonly Step[] = [
   ],
   templateUrl: './video-cartoon.component.html',
   styleUrl: './video-cartoon.component.css',
+  host: { '(window:focus)': 'onWindowFocus()' },
 })
 export class VideoCartoonComponent {
   private readonly http = inject(HttpClient);
@@ -545,6 +547,11 @@ export class VideoCartoonComponent {
       crop.width = Math.round(px.w * zoom);
       crop.height = Math.round(px.h * zoom);
       const cropCtx = crop.getContext('2d', { willReadFrequently: true })!;
+      // A small copy of each frame tells the people apart by their clothes and hair (cartoon-look.ts).
+      const lookCanvas = document.createElement('canvas');
+      lookCanvas.width = LOOK_WIDTH;
+      lookCanvas.height = Math.max(8, Math.round((LOOK_WIDTH * crop.height) / Math.max(1, crop.width)));
+      const lookCtx = lookCanvas.getContext('2d', { willReadFrequently: true })!;
 
       this.status.set('Following everyone in the video…');
       // The stage shows each analysed frame with a box on everyone seen (a few times a second).
@@ -555,7 +562,13 @@ export class VideoCartoonComponent {
         video,
         (v) => {
           cropCtx.drawImage(v, px.x, px.y, px.w, px.h, 0, 0, crop.width, crop.height);
-          const found = this.engine.detectCanvas(crop, bodies);
+          const detected = this.engine.detectCanvas(crop, bodies);
+          let found: (typeof detected & { pixels?: FramePixels }) | null = detected;
+          if (detected) {
+            lookCtx.drawImage(crop, 0, 0, lookCanvas.width, lookCanvas.height);
+            const img = lookCtx.getImageData(0, 0, lookCanvas.width, lookCanvas.height);
+            found = { ...detected, pixels: { data: img.data, w: img.width, h: img.height } };
+          }
           const now = performance.now();
           if (stageCtx && found && now - drawnAt > 120) {
             drawnAt = now;
@@ -732,6 +745,18 @@ export class VideoCartoonComponent {
   // ---- cut-aways
 
   private memeListLoaded = false;
+  private memesSuggested = false;
+  /** Set when the Effects library was opened in another tab: coming back re-reads the memes. */
+  libraryOpened = false;
+
+  /** Back from the Effects library tab: new memes and sounds show up, and picks already made stay. */
+  onWindowFocus(): void {
+    if (!this.libraryOpened || !this.memeListLoaded) return;
+    this.libraryOpened = false;
+    this.memeListLoaded = false;
+    this.sounds.set([]);
+    this.loadMemeList();
+  }
 
   /**
    * The library's memes and laugh sounds, fetched once after the first analysis (for the cut-aways
@@ -745,12 +770,14 @@ export class VideoCartoonComponent {
         const memes = list.filter((m) => m.kind === 'Image' || m.kind === 'Video');
         this.memes.set(memes);
         this.suggestedMemeId.set(suggestMeme(memes)?.id ?? null);
-        // Cut-aways still on the plain scene get the suggested meme.
+        // Cut-aways still on the plain scene get the suggested meme (the first time only: a scene
+        // picked by hand stays when the list is read again).
         const meme = this.defaultCutaway();
-        if (meme !== 'scene') this.cutaways.update((list) => list.map((c) => (c.choice === 'scene' ? { ...c, choice: meme } : c)));
-        this.laughMemeId.set(suggestLaugh(memes)?.id ?? null);
+        if (meme !== 'scene' && !this.memesSuggested) this.cutaways.update((list) => list.map((c) => (c.choice === 'scene' ? { ...c, choice: meme } : c)));
+        this.memesSuggested = true;
+        if (!this.laughMemeId() || !memes.some((m) => m.id === this.laughMemeId())) this.laughMemeId.set(suggestLaugh(memes)?.id ?? null);
         this.sounds.update((s) => [...s, ...list.filter((m) => m.kind === 'Audio')]);
-        this.laughSoundId.set(suggestLaugh(this.sounds())?.id ?? null);
+        this.keepOrSuggestSound();
       },
       error: () => {
         this.memeListLoaded = false;
@@ -760,10 +787,16 @@ export class VideoCartoonComponent {
     this.effects.list({ category: 'SoundEffect', kind: 'Audio' }, true).subscribe({
       next: (list) => {
         this.sounds.update((s) => [...s, ...list]);
-        this.laughSoundId.set(suggestLaugh(this.sounds())?.id ?? null);
+        this.keepOrSuggestSound();
       },
       error: () => { /* no sound effects: the ending is silent over the original sound's end */ },
     });
+  }
+
+  /** Keeps the laugh sound already picked while it is still in the library, else suggests one. */
+  private keepOrSuggestSound(): void {
+    const id = this.laughSoundId();
+    if (!id || !this.sounds().some((s) => s.id === id)) this.laughSoundId.set(suggestLaugh(this.sounds())?.id ?? null);
   }
 
   openMemePicker(target: number | 'ending'): void {
