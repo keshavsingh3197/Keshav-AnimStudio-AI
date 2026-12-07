@@ -1,0 +1,12 @@
+# Runtime dependencies of the people tracker, pinned. CPU build; for an NVIDIA GPU install
+# requirements-gpu.txt instead (same list with onnxruntime-gpu).
+fastapi==0.165.2
+starlette==1.10.0
+pydantic==2.14.4
+uvicorn==0.55.0
+h11==0.16.0
+anyio==4.16.0
+pyjwt==2.15.1
+numpy==2.4.6
+opencv-python-headless==5.1.0.95
+onnxruntime==1.32.0

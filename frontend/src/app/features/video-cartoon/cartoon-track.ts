@@ -3,7 +3,9 @@
  * ("tracks") that each keep one id from start to end, with where their face is and how open their
  * mouth is over time.
  *
- * The per-frame matching is the Camera Studio's {@link FaceTracker}. On top of that this joins the
+ * Frames from the people tracker service (cartoon-tracker.ts) already name their people; those ids
+ * are kept as they are. Otherwise the per-frame matching is the Camera Studio's {@link FaceTracker}.
+ * On top of either, this joins the
  * pieces of one person that the matcher split (the face was lost for a moment, or the head turned
  * away): a piece that starts shortly after another ended, in about the same place and at about the
  * same size, is the same person.
@@ -29,6 +31,22 @@ export interface FaceFrame {
   readonly bodies?: readonly BodyPose[];
   /** A small copy of the frame, for telling people apart by their clothes and hair (cartoon-look.ts). */
   readonly pixels?: FramePixels;
+  /**
+   * The people in this frame with ids that already hold for the whole video (from the people
+   * tracker service). When present, the frame's people are taken from here, not matched by position.
+   */
+  readonly people?: readonly TrackedPerson[];
+}
+
+/** A person the people tracker service followed, in one frame. */
+export interface TrackedPerson {
+  readonly id: number;
+  /** Their face; a stand-in from the body when `seenFace` is false. */
+  readonly face: FaceObservation;
+  readonly seenFace: boolean;
+  readonly body: BodyPose | null;
+  /** Clothes then hair colour (see cartoon-look.ts), NaN for a part out of the picture. */
+  readonly look: readonly number[] | null;
 }
 
 /** One person's face in one frame, in 0-1 picture coordinates. */
@@ -120,8 +138,25 @@ export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions
   const aspect = opts.aspect ?? 1;
   const tracker = new FaceTracker();
   const pieces = new Map<number, FaceSample[]>();
+  // The service's people: their ids are already checked against their looks over the whole video.
+  const named = new Map<number, FaceSample[]>();
 
   for (const frame of frames) {
+    if (frame.people) {
+      for (const p of frame.people) {
+        const list = named.get(p.id) ?? [];
+        list.push({
+          t: frame.t, cx: p.face.cx, cy: p.face.cy, w: p.face.w, h: p.face.h, roll: p.face.roll,
+          mouthOpen: p.seenFace ? p.face.mouthOpen : 0,
+          blink: p.seenFace ? Math.max(p.face.blinkLeft, p.face.blinkRight) : 0,
+          body: p.body ? bodyJoints(p.body.points, aspect) : null,
+          seenFace: p.seenFace,
+          look: p.look,
+        });
+        named.set(p.id, list);
+      }
+      continue;
+    }
     // People the face model missed (side-on, far away) are followed by their bodies instead.
     const bodies = frame.bodies ?? [];
     const standIns = bodies
@@ -145,7 +180,7 @@ export function buildFaceTracks(frames: readonly FaceFrame[], opts: TrackOptions
   }
 
   // The frame matcher follows positions, so two people who come close can swap; their looks split them again.
-  const split = [...pieces.values()].flatMap(splitOnLook);
+  const split = [...[...pieces.values()].flatMap(splitOnLook), ...named.values()];
   const joined = rejoin(
     rejoin(
       rejoin(split, opts.rejoinSec ?? DEFAULT_REJOIN_SEC, REJOIN_DISTANCE, REJOIN_SIZE_RATIO, REJOIN_LOOK),

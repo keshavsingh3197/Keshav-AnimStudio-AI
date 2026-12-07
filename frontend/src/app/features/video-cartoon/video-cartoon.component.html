@@ -115,6 +115,18 @@
             }
           </label>
 
+          <label class="vc-check" title="A faster, more accurate people follower that runs on this computer (services/people-tracker). It is used automatically whenever it's running; untick to always use the browser.">
+            <input type="checkbox" [ngModel]="useTracker()" (ngModelChange)="setUseTracker($event)" [disabled]="busy()" />
+            People tracker (on by default)
+            <small class="vc-note">
+              @switch (trackerFound()) {
+                @case (true) { · running on this computer }
+                @case (false) { · not running, so the browser follows everyone. Start it with <code>npm run tracker</code> }
+                @default { · checking… }
+              }
+            </small>
+          </label>
+
           @if (phase() !== 'idle' || error()) {
             <div class="vc-card">
               <strong>What the app did</strong>
