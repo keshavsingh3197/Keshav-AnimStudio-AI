@@ -6,6 +6,7 @@ import { VisionEngine } from '../live-camera/vision-engine';
 import { BoneId, FullJoints, JointName } from '../motion-copy/sprite-rig';
 import { PART_IDS, PuppetFacing } from './cartoon-puppet';
 import { PuppetArt, PuppetEyes, PuppetPartArt, PuppetViewArt, puppetView, restPicture } from './cartoon-puppet-draw';
+import { findCartoonEyes } from './cartoon-eyes';
 import { eyesOfPicture } from './cartoon-rig';
 
 const JOINTS: readonly JointName[] = ['lS', 'rS', 'lE', 'rE', 'lW', 'rW', 'lH', 'rH', 'lK', 'rK', 'lA', 'rA', 'head'];
@@ -39,13 +40,16 @@ export async function loadPuppet(
       if (picture) parts.push({ id: p.id as BoneId, picture, open, x: p.x, y: p.y, w: p.width, h: p.height });
     }
     if (!parts.some((p) => p.id === 'head') || !parts.some((p) => p.id === 'torso')) continue;
-    out.set(v.view, puppetView(v.view, joints, parts, engine ? findEyes(parts, v.width, v.height, engine) : null));
+    out.set(v.view, puppetView(v.view, joints, parts, engine ? findEyes(parts, v.width, v.height, engine, (joints.lS.y + joints.rS.y) / 2) : null));
   }
   return out.has('front') ? { views: out } : null;
 }
 
-function findEyes(parts: readonly PuppetPartArt[], w: number, h: number, engine: VisionEngine): PuppetEyes | null {
-  const eyes = eyesOfPicture(restPicture(parts, w, h), engine);
+function findEyes(parts: readonly PuppetPartArt[], w: number, h: number, engine: VisionEngine, shoulderY: number): PuppetEyes | null {
+  const picture = restPicture(parts, w, h);
+  const drawn = findCartoonEyes(picture.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data, w, h, shoulderY);
+  if (drawn) return { left: drawn.left, right: drawn.right, radius: Math.max(drawn.rx, drawn.ry * 0.8), skin: drawn.skin, rx: drawn.rx, ry: drawn.ry };
+  const eyes = eyesOfPicture(picture, engine);
   if (!eyes) return null;
   return {
     left: { x: eyes.left.x * w, y: eyes.left.y * h },

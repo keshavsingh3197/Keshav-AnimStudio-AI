@@ -1,5 +1,6 @@
 import { FullJoints } from '../motion-copy/sprite-rig';
-import { PartLayer, labelOf, labelParts, layerFrom, paintLabels, partLayers, settleShoulders } from './cartoon-parts';
+import { PartLayer, crackingParts, labelOf, labelParts, layerFrom, paintLabels, partLayers, settleShoulders } from './cartoon-parts';
+import { withoutLocked } from './cartoon-puppet-draw';
 
 const W = 200, H = 400;
 const inRect = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
@@ -117,5 +118,29 @@ describe('settling shoulders', () => {
     expect(settleShoulders(joints).lS).toEqual(joints.lS);
     const raised = { ...joints, lS: { x: 112, y: 168 }, lE: { x: 170, y: 140 } };
     expect(settleShoulders(raised).lS).toEqual(raised.lS);
+  });
+
+  it('locks an arm cut out of a shirt of the same colour, and lets an outlined forearm turn', () => {
+    const clean = kid();
+    const plain = crackingParts(clean, W, H, joints, labelParts(clean, W, H, joints));
+    // The outlined skin forearms turn freely; the trousers, cut in two down the middle, don't.
+    expect(plain.has('rFA')).toBe(false);
+    expect(plain.has('lFA')).toBe(false);
+    expect(plain.has('lTh')).toBe(true);
+    expect(plain.has('torso')).toBe(false);
+
+    // The left arm drawn as one with the shirt: shirt colour, touching it, no line between.
+    const px = kid();
+    for (let y = 160; y <= 262; y++) for (let x = 141; x <= 160; x++) px.set([40, 90, 220, 255], (y * W + x) * 4);
+    const locked = crackingParts(px, W, H, joints, labelParts(px, W, H, joints));
+    expect(locked.has('lFA')).toBe(true);
+    expect(locked.has('rFA')).toBe(false);
+  });
+
+  it('keeps locked parts at rest by leaving out the joints that turn them', () => {
+    const driver = withoutLocked({ lE: { x: 1, y: 1 }, lW: { x: 2, y: 2 }, head: { x: 0, y: 0 } }, new Set(['lFA', 'head'] as const));
+    expect(driver.lE).toBeDefined();
+    expect(driver.lW).toBeUndefined();
+    expect(driver.head).toBeUndefined();
   });
 });

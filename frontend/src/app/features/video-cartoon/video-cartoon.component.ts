@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -36,6 +36,8 @@ import { LAUGH_SEC, drawLaughEnding } from './cartoon-ending';
 import { pageOf, suggestLaugh, suggestMeme, tidyName } from './cartoon-picks';
 import { FULL_FRAME, Region, motionRegion, regionPixels } from './cartoon-region';
 import { FramePixels, LOOK_WIDTH } from './cartoon-look';
+import { CartoonDraft, clearDraft, loadDraft, loadDraftVideo, saveDraft, savedAgo, videoTag } from './cartoon-draft';
+import { PuppetCut, cutCanvas, cutPuppet, layerPng, layoutOfCut, viewOfCut } from './cartoon-puppet-auto';
 import { disposePuppet, loadPuppet } from './cartoon-puppet-load';
 import { CharacterFigure, disposeFigure, rigCharacter } from './cartoon-rig';
 import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, rankBackgrounds } from './cartoon-scene';
@@ -251,7 +253,11 @@ export class VideoCartoonComponent {
   readonly laughSoundId = signal<string | null>(null);
 
   /** The meme pop-up: which cut-away it picks for (index), or 'ending' for the laugh ending. */
-  readonly memePicker = signal<number | 'ending' | null>(null);
+  /** The meme pop-up: for a cut-away (its index), for the laugh ending, or just to add memes ('add'). */
+  readonly memePicker = signal<number | 'ending' | 'add' | null>(null);
+  /** Memes being added from the pop-up: how many are done, of how many, and the current one's percent. */
+  readonly memeUpload = signal<{ done: number; total: number; percent: number } | null>(null);
+  readonly memeUploadNote = signal<string | null>(null);
   readonly memeQuery = signal('');
   readonly memePage = signal(0);
   readonly memePageData = computed(() => pageOf(this.memes(), this.memeQuery(), this.memePage(), MEMES_PER_PAGE));
@@ -475,7 +481,28 @@ export class VideoCartoonComponent {
   private audio: AudioContext | null = null;
   private audioSource: MediaElementAudioSourceNode | null = null;
 
+  /** A draft saved in this browser that can be carried on (shown on the first step). */
+  readonly draft = signal<CartoonDraft | null>(null);
+  readonly draftSaved = signal<number | null>(null);
+  readonly draftBusy = signal(false);
+  private draftTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The video already copied into the draft, so it is written once, not on every change. */
+  private draftVideoTag: string | null = null;
+
   constructor() {
+    void loadDraft().then((d) => {
+      if (d && !this.file && this.phase() === 'idle') this.draft.set(d);
+    });
+    // Saves the work as it changes (a moment after the last change), once a video has been analysed.
+    effect(() => {
+      const snapshot = this.draftSnapshot();
+      if (!snapshot) return;
+      untracked(() => {
+        if (this.draftTimer) clearTimeout(this.draftTimer);
+        this.draftTimer = setTimeout(() => void this.writeDraft(snapshot), 800);
+      });
+    });
+
     this.vault.overview().subscribe({
       next: (o) => {
         this.characters.set(o.characters);
@@ -501,6 +528,7 @@ export class VideoCartoonComponent {
 
     inject(DestroyRef).onDestroy(() => {
       this.cancelled = true;
+      if (this.draftTimer) clearTimeout(this.draftTimer);
       if (this.videoUrl) URL.revokeObjectURL(this.videoUrl);
       if (this.resultUrl()) URL.revokeObjectURL(this.resultUrl()!);
       for (const a of this.art.values()) { a.closed?.close(); a.open?.close(); disposeFigure(a.figure); disposePuppet(a.figure?.puppet); }
@@ -511,6 +539,131 @@ export class VideoCartoonComponent {
       }
       void this.audio?.close();
     });
+  }
+
+  // ---- drafts
+
+  /** Everything to keep, read from the signals (so the save effect re-runs when any changes); null before an analysis. */
+  private draftSnapshot(): CartoonDraft | null {
+    const phase = this.phase();
+    const tracks = this.tracks();
+    if ((phase !== 'ready' && phase !== 'done') || tracks.length === 0) return null;
+    const file = untracked(() => this.file);
+    if (!file) return null;
+    return {
+      version: 1,
+      savedAt: 0,
+      fileName: this.fileName() ?? file.name,
+      videoTag: videoTag(file),
+      duration: this.duration(),
+      region: this.region(),
+      tracks,
+      rawTracks: untracked(() => this.rawTracks),
+      thumbs: this.thumbs(),
+      bodiesTracked: this.bodiesTracked(),
+      picks: this.picks(),
+      cutaways: this.cutaways(),
+      scene: this.scene(),
+      sceneState: this.sceneState(),
+      background: this.background(),
+      backdropId: this.backdropId(),
+      showBanner: this.showBanner(),
+      title: this.title(),
+      tagline: this.tagline(),
+      laughEnding: this.laughEnding(),
+      laughMemeId: this.laughMemeId(),
+      laughSoundId: this.laughSoundId(),
+      previewT: this.previewT(),
+      wizard: this.wizard(),
+      channelId: this.channelId(),
+      breakdown: this.breakdown(),
+      matches: this.matches(),
+    };
+  }
+
+  private async writeDraft(snapshot: CartoonDraft): Promise<void> {
+    const file = this.file;
+    if (!file) return;
+    const newVideo = snapshot.videoTag !== this.draftVideoTag;
+    const savedAt = Date.now();
+    const ok = await saveDraft({ ...snapshot, savedAt }, newVideo ? file : null);
+    if (ok) {
+      if (newVideo) this.draftVideoTag = snapshot.videoTag;
+      this.draftSaved.set(savedAt);
+    }
+  }
+
+  draftAgo(savedAt: number): string {
+    return savedAgo(savedAt);
+  }
+
+  /** Carries on with the saved draft: its video, analysis, cast and choices, at the step it was left on. */
+  async resumeDraft(): Promise<void> {
+    const d = this.draft();
+    if (!d || this.busy() || this.draftBusy()) return;
+    this.draftBusy.set(true);
+    this.error.set(null);
+    try {
+      const blob = await loadDraftVideo();
+      if (!blob) throw new Error('The saved video is gone from this browser. Upload it again.');
+      const file = blob instanceof File ? blob : new File([blob], d.fileName, { type: blob.type || 'video/mp4' });
+      if (this.videoUrl) URL.revokeObjectURL(this.videoUrl);
+      this.videoUrl = URL.createObjectURL(file);
+      this.file = file;
+      this.draftVideoTag = d.videoTag;
+      this.loudMouth = undefined;
+      this.resetResult();
+      const video = this.source().nativeElement;
+      video.src = this.videoUrl;
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(new Error('The saved video could not be read. Upload it again.'));
+      });
+      this.fileName.set(d.fileName);
+      this.duration.set(d.duration || video.duration || 0);
+      this.region.set(d.region as Region);
+      this.rawTracks = [...d.rawTracks];
+      this.tracks.set([...d.tracks]);
+      this.thumbs.set(new Map(d.thumbs));
+      this.bodiesTracked.set(d.bodiesTracked);
+      this.picks.set([...d.picks] as CastPick[]);
+      this.cutaways.set([...d.cutaways] as CutawayPlan[]);
+      this.scene.set(d.scene as SceneSuggestion | null);
+      this.sceneState.set(d.sceneState as SceneState);
+      this.background.set(d.background as CartoonBackground);
+      this.backdropId.set(d.backdropId);
+      this.showBanner.set(d.showBanner);
+      this.title.set(d.title);
+      this.tagline.set(d.tagline);
+      this.laughEnding.set(d.laughEnding);
+      this.laughMemeId.set(d.laughMemeId);
+      this.laughSoundId.set(d.laughSoundId);
+      this.previewT.set(d.previewT);
+      if (d.channelId && this.channels().some((c) => c.id === d.channelId)) this.channelId.set(d.channelId);
+      this.breakdown.set(d.breakdown as VideoBreakdown | null);
+      this.matches.set(new Map(d.matches) as ReadonlyMap<number, PersonMatch>);
+      this.steps.set(STEPS.map((s) => ({ ...s, state: 'done' as StepState })));
+      // The cut-away and ending picks are the draft's: the library's suggestions don't replace them.
+      this.memesSuggested = true;
+      this.phase.set('ready');
+      this.status.set(`Carried on from your draft (saved ${savedAgo(d.savedAt)}).`);
+      this.draft.set(null);
+      this.loadMemeList();
+      const step = d.wizard as WizardStep;
+      this.wizard.set(step === 'upload' ? 'cast' : step);
+      await this.redrawPreview();
+    } catch (err) {
+      this.phase.set('idle');
+      this.error.set(err instanceof Error ? err.message : 'The draft could not be opened.');
+    } finally {
+      this.draftBusy.set(false);
+    }
+  }
+
+  /** Throws the saved draft away. */
+  async discardDraft(): Promise<void> {
+    this.draft.set(null);
+    await clearDraft();
   }
 
   // ---- small helpers for the template
@@ -611,6 +764,7 @@ export class VideoCartoonComponent {
     if (this.videoUrl) URL.revokeObjectURL(this.videoUrl);
     this.videoUrl = URL.createObjectURL(file);
     this.file = file;
+    this.draft.set(null);
     this.fileName.set(file.name);
     this.title.set(titleFromFileName(file.name));
     this.loudMouth = undefined;
@@ -1080,6 +1234,67 @@ export class VideoCartoonComponent {
     void this.redrawPreview();
   }
 
+  /** The character being given turning views, and what happened last time. */
+  readonly turning = signal<string | null>(null);
+  readonly turnNote = signal<string | null>(null);
+
+  /** True when the character can already turn to the side (a saved ¾ view). */
+  canTurn(characterId: string | null): boolean {
+    const c = characterId ? this.characters().find((x) => x.id === characterId) : null;
+    return !!c?.puppetViews?.some((v) => v.view === 'left' || v.view === 'right');
+  }
+
+  /**
+   * Has the image AI draw the character three-quarter turned, cuts it into parts and saves it (and the
+   * front's parts, when none are saved yet) to the Creative Vault, so the character really turns to
+   * whoever it talks with, here and in every later video. One image AI call.
+   */
+  async makeTurnViews(characterId: string | null): Promise<void> {
+    const c = characterId ? this.characters().find((x) => x.id === characterId) : null;
+    if (!c || this.turning()) return;
+    this.turning.set(c.id);
+    this.turnNote.set(null);
+    try {
+      await this.engine.loadMotion();
+      const source = await firstValueFrom(this.vault.generatePuppetSource(c.id, 'left'));
+      const side = await this.bitmap(source.url, true);
+      const sideCut = side ? cutPuppet(cutCanvas(side), null, this.engine) : null;
+      side?.close();
+      if (!sideCut) throw new Error('The turned picture has no whole body to cut into parts. Try again.');
+      let updated = await firstValueFrom(this.vault.savePuppetView(c.id, 'left', layoutOfCut(sideCut, source.assetId), await partBlobs(sideCut), null));
+      if (!updated.puppetViews?.some((v) => v.view === 'front')) {
+        const [closed, open] = await Promise.all([this.bitmap(c.closedMouthUrl, true), this.bitmap(c.openMouthUrl, true)]);
+        const base = closed ?? open;
+        const picture = base ? cutCanvas(base) : null;
+        const frontCut = picture ? cutPuppet(picture, closed && open ? cutCanvas(open, picture) : null, this.engine) : null;
+        closed?.close();
+        open?.close();
+        if (frontCut) {
+          updated = await firstValueFrom(this.vault.savePuppetView(
+            c.id, 'front', layoutOfCut(frontCut, c.closedMouthAssetId ?? null), await partBlobs(frontCut),
+            frontCut.openHead ? await layerPng(frontCut.openHead) : null,
+          ));
+        }
+      }
+      this.characters.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
+      const old = this.art.get(c.id);
+      if (old) {
+        old.closed?.close();
+        old.open?.close();
+        disposeFigure(old.figure);
+        disposePuppet(old.figure?.puppet);
+        this.art.delete(c.id);
+      }
+      this.turnNote.set(`${c.name} can now turn to whoever they talk with. The parts are saved in the Creative Vault (Parts), where you can touch them up.`);
+      await this.redrawPreview();
+    } catch (err) {
+      const api = (err as { error?: { message?: string } })?.error?.message;
+      this.turnNote.set(api ?? (err instanceof Error && err.message ? err.message : `The turning view for ${c.name} could not be made. Image AI may not be set up (Admin → AI).`));
+    } finally {
+      this.turning.set(null);
+    }
+  }
+
   /**
    * Works out where the video takes place from one frame (people blanked out first) and puts the
    * cast in the vault background for it. With none in the vault, the page offers to create one.
@@ -1232,15 +1447,59 @@ export class VideoCartoonComponent {
     if (!id || !this.sounds().some((s) => s.id === id)) this.laughSoundId.set(suggestLaugh(this.sounds())?.id ?? null);
   }
 
-  openMemePicker(target: number | 'ending'): void {
+  openMemePicker(target: number | 'ending' | 'add'): void {
     this.memeQuery.set('');
     this.memePage.set(0);
+    this.memeUploadNote.set(null);
     this.memePicker.set(target);
+  }
+
+  /**
+   * Adds memes (pictures, GIFs or clips) to the Effects library from the pop-up, without leaving the
+   * page, so nothing done here is lost. Opened for a cut-away or the ending, the last one added is picked.
+   */
+  async addMemes(input: HTMLInputElement): Promise<void> {
+    const files = [...(input.files ?? [])];
+    input.value = '';
+    if (files.length === 0 || this.memeUpload()) return;
+    const usable = files.filter((f) => /^(image|video)\//.test(f.type));
+    const skipped = files.length - usable.length;
+    this.memeUploadNote.set(null);
+    this.memeUpload.set({ done: 0, total: usable.length, percent: 0 });
+    let last: EffectClip | null = null;
+    const failed: string[] = [];
+    for (const file of usable) {
+      try {
+        const meme = await firstValueFrom(this.effects.upload(
+          { file, category: 'Reaction' },
+          (percent) => this.memeUpload.update((u) => (u ? { ...u, percent } : u)),
+        ));
+        if (meme) {
+          last = meme;
+          this.memes.update((list) => [meme, ...list.filter((m) => m.id !== meme.id)]);
+        }
+      } catch (err) {
+        failed.push(`${file.name}: ${(err as { error?: { message?: string } })?.error?.message ?? 'could not be added'}.`);
+      }
+      this.memeUpload.update((u) => (u ? { done: u.done + 1, total: u.total, percent: 0 } : u));
+    }
+    this.memeUpload.set(null);
+    this.memeQuery.set('');
+    this.memePage.set(0);
+    const added = usable.length - failed.length;
+    this.memeUploadNote.set([
+      added ? `Added ${added} meme${added === 1 ? '' : 's'} to your library.` : '',
+      skipped ? `${skipped} file${skipped === 1 ? ' is' : 's are'} not a picture or video.` : '',
+      ...failed,
+    ].filter(Boolean).join(' '));
+    const target = this.memePicker();
+    if (last && target !== null && target !== 'add') this.chooseMeme(last.id);
   }
 
   /** A pick in the meme pop-up: 'scene' (cut-aways), 'builtin' (ending), or a meme id. */
   chooseMeme(value: string): void {
     const target = this.memePicker();
+    if (target === 'add') return;
     this.memePicker.set(null);
     if (target === 'ending') {
       this.laughMemeId.set(value === 'builtin' ? null : value);
@@ -1254,7 +1513,7 @@ export class VideoCartoonComponent {
   pickedInPicker(): string {
     const target = this.memePicker();
     if (target === 'ending') return this.laughMemeId() ?? 'builtin';
-    const c = target === null ? null : this.cutaways()[target];
+    const c = target === null || target === 'add' ? null : this.cutaways()[target];
     return c ? this.cutawayValue(c) : '';
   }
 
@@ -1794,6 +2053,18 @@ export class VideoCartoonComponent {
           figure = null;
         }
       }
+      // No saved parts: the picture is cut into parts here, the same cut the Vault makes.
+      if (!figure && base) {
+        try {
+          await this.engine.loadMotion();
+          const picture = cutCanvas(base);
+          const cut = cutPuppet(picture, closed && open ? cutCanvas(open, picture) : null, this.engine);
+          if (cut) figure = { rig: null, eyes: null, puppet: { views: new Map([['front', viewOfCut('front', cut)]]) } };
+        } catch {
+          figure = null;
+        }
+      }
+      // Only when no body can be cut into parts: the picture bends as one mesh.
       if (!figure && base) {
         try {
           await this.engine.loadMotion();
@@ -1849,4 +2120,11 @@ export class VideoCartoonComponent {
     this.recordedBlob = null;
     this.exported.set(null);
   }
+}
+
+/** A cut's part pictures as PNGs, keyed by part id, for the Vault. */
+async function partBlobs(cut: PuppetCut): Promise<Map<string, Blob>> {
+  const out = new Map<string, Blob>();
+  for (const layer of cut.layers) out.set(layer.id, await layerPng(layer));
+  return out;
 }

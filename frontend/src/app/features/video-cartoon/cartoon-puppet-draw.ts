@@ -3,7 +3,7 @@
  * its own rigid transform, back to front, so nothing is ever stretched. Used by Video → Cartoon and
  * by the Creative Vault's parts preview, so both show exactly the same motion.
  */
-import { BoneId, FullJoints, Joints, SpriteRig, V2 } from '../motion-copy/sprite-rig';
+import { BoneId, FullJoints, JointName, Joints, SpriteRig, V2 } from '../motion-copy/sprite-rig';
 import {
   PART_IDS, PuppetFacing, applyAffine, mirrorAffine, partOrder, partTransform, partsBounds, posedJoints,
 } from './cartoon-puppet';
@@ -26,6 +26,9 @@ export interface PuppetEyes {
   readonly right: V2;
   readonly radius: number;
   readonly skin: string;
+  /** The whites' half width and half height, when known (found from the picture): the pupils move inside them. */
+  readonly rx?: number;
+  readonly ry?: number;
 }
 
 export interface PuppetViewArt {
@@ -35,6 +38,26 @@ export interface PuppetViewArt {
   /** The box all the parts fill at rest. */
   readonly bounds: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
   readonly eyes: PuppetEyes | null;
+  /** Cut automatically and never checked: moved gently so the joins don't show. */
+  readonly gentle?: boolean;
+  /** Parts that would crack the picture if they turned (cartoon-parts crackingParts): they keep their rest pose. */
+  readonly locked?: ReadonlySet<BoneId>;
+}
+
+/** The driver joint that turns each part: without it the part keeps its rest direction. */
+const TURNED_BY: Record<BoneId, JointName | null> = {
+  torso: null, head: 'head', lUA: 'lE', lFA: 'lW', rUA: 'rE', rFA: 'rW', lTh: 'lK', lSh: 'lA', rTh: 'rK', rSh: 'rA',
+};
+
+/** The driver without the joints that would turn the view's locked parts. */
+export function withoutLocked(driver: Joints, locked: ReadonlySet<BoneId> | undefined): Joints {
+  if (!locked?.size) return driver;
+  const out: Joints = { ...driver };
+  for (const id of locked) {
+    const joint = TURNED_BY[id];
+    if (joint) delete out[joint];
+  }
+  return out;
 }
 
 export interface PuppetArt {
@@ -59,7 +82,16 @@ export interface PuppetDrawOptions {
   readonly mirrored?: boolean;
   readonly talking?: boolean;
   readonly shut?: boolean;
+  /**
+   * Where the eyes look across the picture, -1 (to the canvas's left) to 1 (right): the pupils move
+   * that way inside the eyes, so a front view still looks at the person it talks with.
+   */
+  readonly look?: number;
 }
+
+/** How far the pupils move at a full look, and the part of the eye they move inside, as shares of the eye's size. */
+const LOOK_SHIFT = 0.28;
+const LOOK_CLIP = 0.72;
 
 /**
  * Draws the puppet in the driver's pose (directions only, in any units), its rest outline scaled to
@@ -84,23 +116,49 @@ export function drawPuppet(
 
   const posed = posedJoints(rig.rest, xf);
   const byId = new Map(art.parts.map((p) => [p.id, p]));
+  // Parts are placed on top of whatever transform the canvas already has (a turn, a camera move).
+  const base = ctx.getTransform();
+  const onBase = (m: { a: number; b: number; c: number; d: number; e: number; f: number }) => ctx.setTransform(base.multiply(new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f])));
   ctx.save();
   for (const id of partOrder(art.facing, posed)) {
     const part = byId.get(id);
     if (!part) continue;
     const m = matrix(id);
-    ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+    onBase(m);
     const picture = id === 'head' && o.talking && part.open ? part.open : part.picture;
     ctx.drawImage(picture, part.x, part.y, part.w, part.h);
   }
   ctx.restore();
+
+  const look = Math.max(-1, Math.min(1, o.look ?? 0));
+  const head = byId.get('head');
+  if (look && !o.shut && art.eyes && head) {
+    // The head picture again, shifted, inside each eye: the pupils move and the eye's outline stays.
+    const m = matrix('head');
+    const rx = art.eyes.rx ?? art.eyes.radius;
+    const ry = art.eyes.ry ?? art.eyes.radius * 0.85;
+    const shift = look * (o.mirrored ? -1 : 1) * rx * LOOK_SHIFT;
+    const picture = o.talking && head.open ? head.open : head.picture;
+    ctx.save();
+    onBase(m);
+    ctx.beginPath();
+    for (const eye of [art.eyes.left, art.eyes.right]) {
+      ctx.moveTo(eye.x + rx * LOOK_CLIP, eye.y);
+      ctx.ellipse(eye.x, eye.y, rx * LOOK_CLIP, ry * LOOK_CLIP, 0, 0, Math.PI * 2);
+    }
+    ctx.clip();
+    ctx.drawImage(picture, head.x + shift, head.y, head.w, head.h);
+    ctx.restore();
+  }
 
   if (o.shut && art.eyes) {
     const head = matrix('head');
     const angle = Math.atan2(head.b, head.a);
     const scale = Math.hypot(head.a, head.b);
     for (const eye of [art.eyes.left, art.eyes.right]) {
-      drawPuppetLid(ctx, applyAffine(head, eye), art.eyes.radius * scale, angle, art.eyes.skin);
+      const rx = (art.eyes.rx ? art.eyes.rx * 1.1 : art.eyes.radius) * scale;
+      const ry = (art.eyes.ry ? art.eyes.ry * 1.1 : art.eyes.radius * 0.8) * scale;
+      drawPuppetLid(ctx, applyAffine(head, eye), rx, ry, angle, art.eyes.skin);
     }
   }
 
@@ -114,14 +172,14 @@ export function drawPuppet(
 }
 
 /** A shut eye: covered in skin colour with a curved lash line. */
-function drawPuppetLid(ctx: CanvasRenderingContext2D, c: V2, rx: number, angle: number, skinColour: string): void {
+function drawPuppetLid(ctx: CanvasRenderingContext2D, c: V2, rx: number, ry: number, angle: number, skinColour: string): void {
   if (rx < 1) return;
   ctx.save();
   ctx.translate(c.x, c.y);
   ctx.rotate(angle);
   ctx.fillStyle = skinColour;
   ctx.beginPath();
-  ctx.ellipse(0, 0, rx, rx * 0.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = 'rgba(40, 25, 20, 0.9)';
   ctx.lineWidth = Math.max(1.5, rx * 0.18);
