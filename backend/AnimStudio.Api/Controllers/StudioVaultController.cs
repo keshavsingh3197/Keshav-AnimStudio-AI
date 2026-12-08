@@ -127,6 +127,13 @@ public sealed class StudioVaultController(
             await vault.SavePuppetViewAsync(currentUser.UserId, characterId, view, parsed, uploads, ct)));
     }
 
+    [HttpPut("characters/{characterId}/outfit")]
+    public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> SaveOutfit(
+        string characterId,
+        [FromBody] VaultOutfitRequest request,
+        CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.SaveOutfitAsync(currentUser.UserId, characterId, request?.Pieces, ct)));
+
     [HttpDelete("characters/{characterId}/puppet/{view}")]
     public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> DeletePuppetView(
         string characterId,

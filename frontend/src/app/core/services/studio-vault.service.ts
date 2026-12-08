@@ -51,6 +51,16 @@ export interface VaultCharacterDto {
   updatedAt: string;
   /** Layered puppet parts per view (front, left, right); absent until made in the Vault. */
   puppetViews?: VaultPuppetViewDto[] | null;
+  /** What the character wears from the 2D wardrobe (video-cartoon/cartoon-wardrobe.ts). */
+  outfit?: VaultOutfitPieceDto[] | null;
+}
+
+export interface VaultOutfitPieceDto {
+  itemId: string;
+  colour: string;
+  scale: number;
+  dx: number;
+  dy: number;
 }
 
 export type VaultPuppetViewName = 'front' | 'left' | 'right';
@@ -282,6 +292,14 @@ export class StudioVaultService {
         `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/puppet/${view}`,
         form,
       ),
+    );
+  }
+
+  /** Replaces what the character wears from the wardrobe. */
+  saveOutfit(characterId: string, pieces: readonly VaultOutfitPieceDto[]): Observable<VaultCharacterDto> {
+    return this.unwrap(
+      this.http.put<ApiResponse<VaultCharacterDto>>(
+        `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/outfit`, { pieces }),
     );
   }
 

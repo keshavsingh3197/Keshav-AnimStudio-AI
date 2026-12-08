@@ -32,6 +32,16 @@ public sealed class CharacterSprites
 /// beside it. One set per view: the front and a three-quarter view, so characters can turn
 /// towards each other.
 /// </summary>
+/// <summary>One wardrobe item worn: drawn by the browser from its id, in this colour, size and nudge.</summary>
+public sealed class OutfitPiece
+{
+    public string ItemId { get; set; } = string.Empty;
+    public string Colour { get; set; } = "#000000";
+    public double Scale { get; set; } = 1;
+    public double Dx { get; set; }
+    public double Dy { get; set; }
+}
+
 public sealed class CharacterPuppet
 {
     public List<PuppetView> Views { get; set; } = [];
@@ -173,6 +183,9 @@ public sealed class Character
 
     /// <summary>Layered parts for puppet animation; null until they are made in the Creative Vault.</summary>
     public CharacterPuppet? Puppet { get; set; }
+
+    /// <summary>What the character wears from the 2D wardrobe (glasses, hats, shoes, things held), drawn over its parts.</summary>
+    public List<OutfitPiece> Outfit { get; set; } = [];
 
     /// <summary>A spriteless character used for unattributed lines; renders as subtitles only.</summary>
     public bool IsNarrator { get; set; }

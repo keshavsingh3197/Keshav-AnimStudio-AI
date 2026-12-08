@@ -107,6 +107,19 @@ public sealed partial class StudioReferenceVaultService
         return ToDto(entity, proj?.Name ?? StudioVaultConstants.CharacterLibraryProjectName);
     }
 
+    /// <summary>Replaces what the character wears from the wardrobe.</summary>
+    public async Task<VaultCharacterDto> SaveOutfitAsync(
+        string userId, string characterId, IReadOnlyList<VaultOutfitPieceDto>? pieces, CancellationToken ct)
+    {
+        var clean = WardrobeRules.Validate(pieces);
+        var entity = await LoadOwnedCharacterAsync(userId, characterId, ct).ConfigureAwait(false);
+        entity.Outfit = [.. clean.Select(p => new OutfitPiece { ItemId = p.ItemId, Colour = p.Colour, Scale = p.Scale, Dx = p.Dx, Dy = p.Dy })];
+        entity.UpdatedAt = UtcNow;
+        await characters.ReplaceAsync(entity, ct).ConfigureAwait(false);
+        var proj = await projects.GetAsync(entity.ProjectId, ct).ConfigureAwait(false);
+        return ToDto(entity, proj?.Name ?? StudioVaultConstants.CharacterLibraryProjectName);
+    }
+
     public async Task<VaultCharacterDto> DeletePuppetViewAsync(string userId, string characterId, string view, CancellationToken ct)
     {
         var cleanView = PuppetRules.NormalizeView(view);

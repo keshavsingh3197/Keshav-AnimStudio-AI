@@ -1,0 +1,63 @@
+.wd { display: flex; flex-direction: column; gap: .8rem; }
+.wd-intro { margin: 0; font-size: .86rem; line-height: 1.45; max-width: 95ch; }
+.muted { color: var(--muted, #94a3b8); }
+.small { font-size: .76rem; margin: 0; line-height: 1.35; }
+
+.wd-note { margin: 0; padding: .5rem .8rem; border-radius: 9px; font-size: .82rem; font-weight: 600; border: 1px solid var(--border, #2a3346); }
+.wd-note.err { background: rgba(248, 113, 113, .12); border-color: rgba(248, 113, 113, .45); }
+.wd-note.ok { background: rgba(52, 211, 153, .12); border-color: rgba(52, 211, 153, .4); }
+.wd-note.info { background: rgba(56, 189, 248, .1); border-color: rgba(56, 189, 248, .35); }
+
+.wd-body { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 860px) { .wd-body { grid-template-columns: 1fr; } }
+
+.wd-stage { display: flex; flex-direction: column; gap: .6rem; position: sticky; top: .5rem; }
+.wd-field { display: flex; flex-direction: column; gap: .25rem; font-size: .78rem; font-weight: 700; }
+.wd-field select {
+  background: var(--surface, #141a26); color: inherit; border: 1px solid var(--border, #2a3346); border-radius: 8px;
+  padding: .4rem .5rem; font-size: .86rem;
+}
+.wd-canvas-wrap { position: relative; border: 1px solid var(--border, #2a3346); border-radius: 12px; overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, rgba(108, 140, 255, .14), transparent 70%); }
+.wd-canvas-wrap canvas { display: block; width: 100%; height: auto; }
+.wd-overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center;
+  font-size: .85rem; font-weight: 700; background: rgba(5, 8, 15, .55); }
+
+.wd-pills, .wd-chips { display: flex; gap: .35rem; flex-wrap: wrap; }
+.wd-pills button, .wd-chips button {
+  border: 1px solid var(--border, #2a3346); background: transparent; color: inherit; border-radius: 999px;
+  padding: .3rem .7rem; font-size: .78rem; font-weight: 700; cursor: pointer;
+}
+.wd-pills button.active, .wd-chips button.active { border-color: var(--brand, #6c8cff); background: color-mix(in srgb, var(--brand, #6c8cff) 18%, transparent); }
+.wd-cnt { font-size: .68rem; opacity: .7; margin-left: .15rem; }
+
+.wd-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+
+.wd-worn { display: flex; flex-direction: column; gap: .45rem; }
+.wd-worn h3 { margin: 0; font-size: .9rem; }
+.wd-piece { display: flex; gap: .55rem; align-items: flex-start; border: 1px solid var(--border, #2a3346); border-radius: 10px; padding: .45rem .55rem; }
+.wd-piece img { border-radius: 8px; background: rgba(148, 163, 184, .12); flex: none; }
+.wd-piece-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+.wd-piece-head { display: flex; gap: .4rem; align-items: center; font-size: .82rem; }
+.wd-piece-head strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wd-piece-head input[type=color] { width: 30px; height: 24px; border: none; background: none; padding: 0; cursor: pointer; }
+.wd-x { border: none; background: transparent; color: inherit; cursor: pointer; font-size: .85rem; opacity: .75; }
+.wd-x:hover { opacity: 1; }
+.wd-range { display: grid; grid-template-columns: 2.6rem 1fr; gap: .3rem; align-items: center; font-size: .7rem; }
+.wd-range input { width: 100%; }
+
+.wd-gallery { display: flex; flex-direction: column; gap: .6rem; min-width: 0; }
+.wd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .55rem; }
+.wd-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .5rem .4rem .55rem;
+  border: 1px solid var(--border, #2a3346); border-radius: 12px; background: rgba(148, 163, 184, .06); color: inherit; cursor: pointer;
+  transition: border-color .15s, transform .15s;
+}
+.wd-tile:hover:not(:disabled) { border-color: var(--brand, #6c8cff); transform: translateY(-1px); }
+.wd-tile.on { border-color: #34d399; background: rgba(52, 211, 153, .1); }
+.wd-tile:disabled { opacity: .5; cursor: default; }
+.wd-name { font-size: .8rem; font-weight: 700; text-align: center; }
+.wd-cat { font-size: .66rem; }
+.wd-on { position: absolute; top: .3rem; right: .35rem; font-size: .62rem; font-weight: 800; color: #34d399; }
+/* A light card under each item, so dark ones (sunglasses, school shoes) show on the dark theme. */
+.wd-tile img, .wd-piece img { background: linear-gradient(180deg, #f1f5f9, #cbd5e1); border-radius: 10px; }
