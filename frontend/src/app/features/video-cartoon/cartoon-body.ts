@@ -1,98 +1,14 @@
 /**
- * Video → Cartoon body motion: which body (from the pose model) belongs to which tracked face, the
- * joints between samples, a natural blink, and gentle procedural motion for when the video doesn't
- * show the person's body (a close-up), so a character never stands frozen.
- *
- * Joints are kept in "aspect units": x scaled by the video's width / height and y as 0-1, so the
- * angles between them are the real ones. The rig copies only directions, so the unit doesn't matter.
+ * Video → Cartoon body motion: a natural blink, gentle idle motion so a character never stands
+ * frozen, and how far each bone may turn from the rest pose. The acting on top of it is in
+ * cartoon-act.ts.
  *
  * Pure: no DOM, no model. Tested in cartoon-body.spec.ts.
  */
-import { BodyPose, MotionPoint, POSE } from '../live-camera/motion';
-import { JointName, Joints, V2, readJoints } from '../motion-copy/sprite-rig';
-
-/** A body this many face widths or nearer (nose to face centre) belongs to the face. */
-const MATCH_DISTANCE = 1.2;
-/** Joints the pose model is less sure about than this are left out. */
-const MIN_VISIBLE = 0.5;
+import { JointName, Joints, V2 } from '../motion-copy/sprite-rig';
 
 /** Pose-model landmark indices of the eyes, used to find a character picture's eyes. */
 export const POSE_EYES = { left: 2, right: 5 } as const;
-
-/**
- * The body whose nose is nearest a face, when near enough; null when none is. Bodies are 0-1 picture
- * coordinates; the face is its centre and width, also 0-1.
- */
-export function bodyForFace(face: { cx: number; cy: number; w: number }, bodies: readonly BodyPose[], aspect: number): BodyPose | null {
-  let best: BodyPose | null = null;
-  let bestD = Infinity;
-  for (const body of bodies) {
-    const nose = body.points[POSE.nose];
-    if (!nose) continue;
-    const d = Math.hypot((nose.x - face.cx) * aspect, nose.y - face.cy) / Math.max(0.01, face.w * aspect);
-    if (d < bestD) {
-      bestD = d;
-      best = body;
-    }
-  }
-  return bestD <= MATCH_DISTANCE ? best : null;
-}
-
-/** The joints of a body in aspect units, only those the model is sure of. */
-export function bodyJoints(points: readonly MotionPoint[], aspect: number): Joints {
-  return readJoints(points, aspect, 1, MIN_VISIBLE);
-}
-
-const NAMES: readonly JointName[] = ['lS', 'rS', 'lE', 'rE', 'lW', 'rW', 'lH', 'rH', 'lK', 'rK', 'lA', 'rA', 'head'];
-
-/**
- * Smooths each joint over its neighbours (`radius` samples each side), which takes out the pose
- * model's frame-to-frame jitter without lagging. Samples without a body stay without one.
- */
-export function smoothJoints(list: readonly (Joints | null)[], radius = 2): (Joints | null)[] {
-  return list.map((joints, i) => {
-    if (!joints) return null;
-    const out: Joints = {};
-    for (const name of NAMES) {
-      if (!joints[name]) continue;
-      let x = 0, y = 0, n = 0;
-      for (let k = Math.max(0, i - radius); k <= Math.min(list.length - 1, i + radius); k++) {
-        const p = list[k]?.[name];
-        if (!p) continue;
-        x += p.x;
-        y += p.y;
-        n++;
-      }
-      out[name] = { x: x / n, y: y / n };
-    }
-    return out;
-  });
-}
-
-/** Joints between two samples: each joint both have is mixed, the rest come from the nearer one. */
-export function mixJoints(a: Joints | null, b: Joints | null, k: number): Joints | null {
-  if (!a || !b) return (k < 0.5 ? a : b) ?? a ?? b;
-  const out: Joints = {};
-  for (const name of NAMES) {
-    const p = a[name];
-    const q = b[name];
-    if (p && q) out[name] = { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k };
-    else if (p || q) out[name] = (k < 0.5 ? p ?? q : q ?? p)!;
-  }
-  return out;
-}
-
-/**
- * Whether the person's eyes are shut in each sample, with hysteresis: shut above 0.5 (the face
- * model's eyeBlink), open again below 0.35.
- */
-export function blinkStates(blinks: readonly number[]): boolean[] {
-  let shut = false;
-  return blinks.map((b) => {
-    shut = shut ? b > 0.35 : b >= 0.5;
-    return shut;
-  });
-}
 
 /** How long a natural blink lasts, seconds. */
 export const BLINK_SEC = 0.13;
@@ -157,39 +73,6 @@ export function idleJoints(rest: Record<JointName, V2>, t: number, talking: bool
     lK: turn(rest.lH, rest.lK, shift), rK: turn(rest.rH, rest.rK, shift),
     lA: turn(rest.lH, rest.lA, shift), rA: turn(rest.rH, rest.rA, shift),
   };
-}
-
-/**
- * Fills in what the video doesn't show (legs out of frame, a hidden arm) from the idle motion, so
- * the lower body still moves naturally while the arms follow the person. Works bone by bone: each
- * bone's direction comes from the video when both its ends are seen, otherwise from the idle motion.
- * The two are in different units, which is fine because the rig reads only directions.
- */
-export function withIdle(seen: Joints | null, idle: Joints): Joints {
-  if (!seen) return idle;
-  const torso = seen.lS && seen.rS && seen.lH && seen.rH ? seen : idle;
-  const out: Joints = { lS: torso.lS, rS: torso.rS, lH: torso.lH, rH: torso.rH };
-  const dir = (from: JointName, to: JointName): V2 => {
-    const src = seen[from] && seen[to] ? seen : idle;
-    return { x: src[to]!.x - src[from]!.x, y: src[to]!.y - src[from]!.y };
-  };
-  const chain = (a: JointName, b: JointName, c: JointName) => {
-    const vb = dir(a, b);
-    out[b] = { x: out[a]!.x + vb.x, y: out[a]!.y + vb.y };
-    const vc = dir(b, c);
-    out[c] = { x: out[b]!.x + vc.x, y: out[b]!.y + vc.y };
-  };
-  chain('lS', 'lE', 'lW');
-  chain('rS', 'rE', 'rW');
-  chain('lH', 'lK', 'lA');
-  chain('rH', 'rK', 'rA');
-
-  const mid = (j: Joints): V2 => ({ x: (j.lS!.x + j.rS!.x) / 2, y: (j.lS!.y + j.rS!.y) / 2 });
-  const headSrc = seen.head && seen.lS && seen.rS ? seen : idle;
-  const from = mid(headSrc);
-  const base = mid(out);
-  out.head = { x: base.x + headSrc.head!.x - from.x, y: base.y + headSrc.head!.y - from.y };
-  return out;
 }
 
 /**

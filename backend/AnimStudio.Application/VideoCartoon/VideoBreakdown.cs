@@ -44,8 +44,14 @@ public sealed record VideoPersonMoment(
     double Start, double End, int PersonId, string Position, string Depth, string Posture, string Movement,
     string Action, string Gaze, int? LooksAtPersonId, string Emotion);
 
-/// <summary>One person speaking, from <paramref name="Start"/> to <paramref name="End"/>.</summary>
-public sealed record VideoSpeechTurn(double Start, double End, int PersonId);
+/// <summary>One person speaking, from <paramref name="Start"/> to <paramref name="End"/>: a line of the script.</summary>
+/// <param name="Text">The words, as spoken, in the language spoken (Hindi in Devanagari); empty when not heard.</param>
+/// <param name="Emotion">How it is said, one of <see cref="VideoBreakdownRules.Emotions"/>.</param>
+/// <param name="Gesture">What their hands do while saying it, one of <see cref="VideoBreakdownRules.Gestures"/>.</param>
+/// <param name="ToPersonId">Whom it is said to, when it is said to someone in the video.</param>
+public sealed record VideoSpeechTurn(
+    double Start, double End, int PersonId, string Text = "", string Emotion = "unknown", string Gesture = "none",
+    int? ToPersonId = null);
 
 /// <summary>Words drawn on the video (a caption, a sign), as shown.</summary>
 public sealed record VideoOnScreenText(double Start, double End, string Text);

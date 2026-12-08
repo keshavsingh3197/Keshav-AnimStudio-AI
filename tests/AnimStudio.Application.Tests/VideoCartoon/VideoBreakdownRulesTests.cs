@@ -189,4 +189,20 @@ public sealed class VideoBreakdownRulesTests
         Assert.Contains("42 seconds", prompt);
         Assert.All(VideoBreakdownRules.SettingKeys, key => Assert.Contains(key, prompt));
     }
+
+    [Fact]
+    public void Each_line_of_the_script_keeps_its_words_emotion_gesture_and_listener()
+    {
+        var b = VideoBreakdownRules.Parse("""
+            { "people": [ { "id": 1 }, { "id": 2 } ],
+              "speech": [
+                { "start": 1, "end": 3, "personId": 1, "text": "होमवर्क कहाँ है? 😡", "emotion": "angry", "gesture": "point", "toPersonId": 2 },
+                { "start": 3, "end": 5, "personId": 2, "text": "Sir, kutta kha gaya!", "emotion": "grumpy", "gesture": "dance", "toPersonId": 2 }
+              ] }
+            """, 10)!;
+
+        Assert.Equal(new VideoSpeechTurn(1, 3, 1, "होमवर्क कहाँ है?", "angry", "point", 2), b.Speech[0]);
+        // Unknown values fall back; a line said to oneself has no listener.
+        Assert.Equal(new VideoSpeechTurn(3, 5, 2, "Sir, kutta kha gaya!", "unknown", "none", null), b.Speech[1]);
+    }
 }

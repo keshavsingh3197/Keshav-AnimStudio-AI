@@ -119,6 +119,7 @@ public sealed partial class VideoUnderstandingService(
             BreakdownJson = JsonSerializer.Serialize(breakdown, Json),
             Model = reader.Id.Value,
             CreatedAtUtc = now,
+            Shape = VideoBreakdownRules.ShapeVersion,
         };
         try
         {
@@ -134,6 +135,8 @@ public sealed partial class VideoUnderstandingService(
 
     private VideoUnderstanding? FromEntry(VideoBreakdownCacheEntry entry)
     {
+        // A reading of an older shape lacks what the page now needs (the script's words), so it is read again.
+        if (entry.Shape < VideoBreakdownRules.ShapeVersion) return null;
         try
         {
             var breakdown = JsonSerializer.Deserialize<VideoBreakdown>(entry.BreakdownJson, Json);

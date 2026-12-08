@@ -24,6 +24,10 @@ public static partial class VideoBreakdownRules
     public const int MaxPlaceLength = 120;
     public const int MaxActionLength = 80;
     public const int MaxOnScreenTextLength = 120;
+    public const int MaxLineLength = 300;
+
+    /// <summary>The version of the reading's shape; kept readings of an older one are read again.</summary>
+    public const int ShapeVersion = 2;
 
     /// <summary>The longest video whose times are believed; a reply claiming more is cut to this.</summary>
     public const double MaxDurationSec = 3 * 60 * 60;
@@ -43,6 +47,10 @@ public static partial class VideoBreakdownRules
 
     public static IReadOnlyList<string> Emotions { get; } =
         ["neutral", "happy", "laughing", "angry", "sad", "surprised", "scared", "confused", "annoyed", "unknown"];
+
+    /// <summary>What a speaker's hands do on a line; the cartoon acts it out.</summary>
+    public static IReadOnlyList<string> Gestures { get; } =
+        ["none", "explain", "point", "shrug", "hands-on-hips", "wave", "think", "laugh", "angry", "facepalm", "clap", "nod", "shake-head"];
 
     [GeneratedRegex(@"[^\p{L}\p{M}\p{N} ,.'!?:;()&/\-]", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex Disallowed();
@@ -70,8 +78,11 @@ public static partial class VideoBreakdownRules
             "the same. position is left, centre or right AS THE VIEWER SEES THE FRAME; depth is near or far. gaze is person " +
             "(then looksAtPersonId is whom they look at), camera, away, down or unknown. movement is enters or exits when they " +
             "walk in or out of the frame, walks when they walk within it. Cover each person's whole time on screen.\n" +
-            "- speech: every turn of speaking, with who speaks (personId) and when. Use the sound and the mouths; two people " +
-            "never speak in one turn. Leave out laughter and music.\n" +
+            "- speech: the script. Every turn of speaking, with who speaks (personId) and when; two people never speak in " +
+            "one turn, so split a turn where the speaker changes. Use the sound and the mouths. text is the exact words as " +
+            "spoken, in the language spoken (write Hindi in Devanagari, English in Latin letters). emotion is how it is said. " +
+            "gesture is what their hands do, or what would suit the line: " + string.Join(", ", Gestures) + ". toPersonId " +
+            "is whom it is said to. Leave out laughter and music.\n" +
             "- scenes: each shot or place, in order. setting is the closest of " + string.Join(", ", SettingKeys) +
             ", place is a few words about the place, no people. isCutaway is true for a shot with none of the people in it.\n" +
             "- onScreenText: words drawn on the video (captions, signs), as written, with when they show.\n" +
@@ -119,7 +130,11 @@ public static partial class VideoBreakdownRules
                 ["start"] = Number(),
                 ["end"] = Number(),
                 ["personId"] = Integer(),
-            })),
+                ["text"] = Text(),
+                ["emotion"] = OneOf(Emotions),
+                ["gesture"] = OneOf(Gestures),
+                ["toPersonId"] = Integer(nullable: true),
+            }, optional: ["toPersonId", "gesture", "emotion"])),
             ["scenes"] = ArrayOf(ObjectOf(new()
             {
                 ["start"] = Number(),
@@ -236,7 +251,13 @@ public static partial class VideoBreakdownRules
                 if (speech.Count >= MaxSpeechTurns) break;
                 if (Span(s, duration) is not (double start, double end)) continue;
                 if (Int(s, "personId") is not { } who || !ids.Contains(who)) continue;
-                speech.Add(new VideoSpeechTurn(start, end, who));
+                var to = Int(s, "toPersonId") is { } toId && toId != who && ids.Contains(toId) ? toId : (int?)null;
+                speech.Add(new VideoSpeechTurn(
+                    start, end, who,
+                    Clean(Str(s, "text"), MaxLineLength),
+                    Allowed(Str(s, "emotion"), Emotions) ?? "unknown",
+                    Allowed(Str(s, "gesture"), Gestures) ?? "none",
+                    to));
             }
 
             var scenes = new List<VideoScenePart>();

@@ -454,6 +454,7 @@ public static class DependencyInjection
         services.AddScoped<IStoryStage, MusicStage>();
         services.AddScoped<StoryFaceLocator>();
         services.AddScoped<AnimStudio.Application.VideoCartoon.VideoUnderstandingService>();
+        services.AddScoped<AnimStudio.Application.VideoCartoon.CartoonScriptService>();
         services.AddScoped<StoryMouthPainter>();
         services.AddScoped<IStoryStage, AssembleStage>();
         services.AddScoped<IStoryStage, RenderStage>();

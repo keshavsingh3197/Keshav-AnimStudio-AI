@@ -70,6 +70,19 @@ builder.Services.AddRateLimiter(limiter =>
                 Window = VideoUnderstandingLimits.Window,
                 QueueLimit = 0,
             }));
+
+    // Speaking or rewriting a cartoon's script spends the operator's AI keys; limited per signed-in user the same way.
+    limiter.AddPolicy(CartoonScriptLimits.PolicyName, context =>
+        System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            context.User.FindFirst("sub")?.Value
+                ?? context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+            _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+            {
+                PermitLimit = CartoonScriptLimits.PermitsPerWindow,
+                Window = CartoonScriptLimits.Window,
+                QueueLimit = 0,
+            }));
 });
 
 // Enums cross the wire as names, not numbers. Responses already map them with ToString(),

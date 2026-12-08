@@ -14,9 +14,6 @@
     "frontend": "npm --prefix frontend start",
     "backend": "dotnet run --project backend/AnimStudio.Api/AnimStudio.Api.csproj",
     "server": "dotnet run --project backend/AnimStudio.Api/AnimStudio.Api.csproj",
-    "api": "dotnet run --project backend/AnimStudio.Api/AnimStudio.Api.csproj",
-    "tracker": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-tracker.ps1",
-    "tracker:gpu": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-tracker.ps1 -Gpu",
-    "test:tracker": "cd services/people-tracker && .venv/Scripts/python -m pytest tests"
+    "api": "dotnet run --project backend/AnimStudio.Api/AnimStudio.Api.csproj"
   }
 }

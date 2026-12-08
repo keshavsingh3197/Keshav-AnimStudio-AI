@@ -22,5 +22,11 @@ public sealed class VideoBreakdownCacheEntry
 
     public string? Model { get; set; }
 
+    /// <summary>
+    /// Which version of the reading's shape this is; an older one is read again (VideoBreakdownRules.ShapeVersion).
+    /// 0 for readings kept before the script's words were asked for.
+    /// </summary>
+    public int Shape { get; set; }
+
     public DateTime CreatedAtUtc { get; set; }
 }

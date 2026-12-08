@@ -5,9 +5,9 @@
     <div>
       <h1>🎭 Video → Cartoon</h1>
       <p>
-        Upload a video and the app does the rest. It finds the people, gives each one of your channel's cartoon
-        characters, puts them in a matching background, and keeps the original sound in sync. Characters talk,
-        blink and move their arms and legs like the real people.
+        Upload a video and the AI writes down its script: who says what, how, and to whom. Your channel's cartoon
+        characters then act it from scratch in a matching background, with new AI voices (or the video's own sound).
+        You can edit every line, the cast and each voice.
       </p>
     </div>
     <div class="vc-tabs" role="tablist" aria-label="Video to Cartoon">
@@ -40,7 +40,7 @@
             <div class="vc-card vc-draft" role="region" aria-label="Saved draft">
               <div>
                 <strong>📝 Carry on with your draft?</strong>
-                <p class="vc-note">{{ d.fileName }} · {{ d.tracks.length }} {{ d.tracks.length === 1 ? 'person' : 'people' }} · saved {{ draftAgo(d.savedAt) }}. Your cast, background, memes and title are kept.</p>
+                <p class="vc-note">{{ d.fileName }} · saved {{ draftAgo(d.savedAt) }}. Your script, cast, voices, background, memes and title are kept.</p>
               </div>
               <div class="vc-draft-actions">
                 <button type="button" class="vc-btn" (click)="resumeDraft()" [disabled]="draftBusy() || busy()">{{ draftBusy() ? 'Opening…' : 'Carry on' }}</button>
@@ -81,62 +81,46 @@
           </div>
 
           <div class="vc-card vc-ai">
+            <p class="vc-note">
+              🧠 Gemini watches and listens to the whole clip and writes down its script: who is in it, every line and
+              who says it, how, and to whom. Your characters then act that script from scratch: nothing of the video's
+              picture or movement is copied.
+            </p>
+            <p class="vc-warn vc-rights">
+              ⚖️ This sends the video (or its YouTube link) to Google Gemini on the studio's key. Only use videos you own
+              or have the rights to have analysed: YouTube's terms allow reading a video only with those rights. People
+              are described by what they wear, never identified. A video read once is kept for you and not sent again.
+            </p>
             <label class="vc-check">
-              <input type="checkbox" [ngModel]="aiEnabled()" (ngModelChange)="setAiEnabled($event)" [disabled]="busy()" />
-              <span>
-                <strong>🧠 Read the video with AI</strong>
-                <small>
-                  Gemini watches the whole clip with its sound and says who is who, where each person stands, who speaks
-                  when and to whom, and where it takes place. That fixes swapped people, makes the right character talk
-                  and turns the characters toward each other. The browser's trackers still place everyone frame by frame.
-                </small>
-              </span>
+              <input type="checkbox" [ngModel]="rightsOk()" (ngModelChange)="setRightsOk($event)" [disabled]="busy()" />
+              <span><strong>I own these videos or have the rights to have them analysed</strong></span>
             </label>
-            @if (aiEnabled()) {
-              <p class="vc-warn vc-rights">
-                ⚖️ This sends the video (or its YouTube link) to Google Gemini on the studio's key. Only use it for videos
-                you own or have the rights to have analysed: YouTube's terms allow reading a video only with those rights.
-                People are described by what they wear, never identified. A video read once is kept for you and not sent again.
-              </p>
-              @if (aiAvailable() === false) {
-                <p class="vc-note">No AI video reader is set up yet. Add a Gemini key in AI settings, or sign in.</p>
-              }
-              <div class="vc-ai-source" role="radiogroup" aria-label="Read from">
-                <label><input type="radio" name="aiSource" value="file" [ngModel]="aiSource()" (ngModelChange)="aiSource.set($event)" [disabled]="busy()" /> The uploaded file</label>
-                <label><input type="radio" name="aiSource" value="youtube" [ngModel]="aiSource()" (ngModelChange)="aiSource.set($event)" [disabled]="busy()" /> Its YouTube link</label>
-              </div>
-              @if (aiSource() === 'youtube') {
-                <label class="vc-field">
-                  <span>YouTube link of the same video (upload the file too: the cartoon is drawn from it)</span>
-                  <input type="url" maxlength="300" placeholder="https://www.youtube.com/shorts/…" [ngModel]="youtubeUrl()" (ngModelChange)="youtubeUrl.set($event)" [disabled]="busy()" />
-                </label>
-              }
+            @if (aiAvailable() === false) {
+              <p class="vc-note">No AI video reader is set up yet. Add a Gemini key in AI settings, or sign in.</p>
+            }
+            <div class="vc-ai-source" role="radiogroup" aria-label="Read from">
+              <label><input type="radio" name="aiSource" value="file" [ngModel]="aiSource()" (ngModelChange)="aiSource.set($event)" [disabled]="busy()" /> The uploaded file</label>
+              <label><input type="radio" name="aiSource" value="youtube" [ngModel]="aiSource()" (ngModelChange)="aiSource.set($event)" [disabled]="busy()" /> Its YouTube link</label>
+            </div>
+            @if (aiSource() === 'youtube') {
+              <label class="vc-field">
+                <span>YouTube link of the same video (upload the file too: its length and sound come from it)</span>
+                <input type="url" maxlength="300" placeholder="https://www.youtube.com/shorts/…" [ngModel]="youtubeUrl()" (ngModelChange)="youtubeUrl.set($event)" [disabled]="busy()" />
+              </label>
             }
           </div>
 
-          <label class="vc-drop" [class.over]="dragging()" [class.disabled]="busy()"
+          <label class="vc-drop" [class.over]="dragging()" [class.disabled]="busy() || !rightsOk()"
                  (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
-            <input type="file" accept="video/*" (change)="onFile($event)" [disabled]="busy()" />
+            <input type="file" accept="video/*" (change)="onFile($event)" [disabled]="busy() || !rightsOk()" />
             <span class="vc-drop-icon" aria-hidden="true">⬆️</span>
             @if (fileName()) {
               <strong>{{ fileName() }}</strong>
               <small>Drop another video, or click to choose</small>
             } @else {
-              <strong>Drop a video here, or click to choose</strong>
-              <small>MP4 or WebM · Shorts templates with a footage box work too</small>
+              <strong>{{ rightsOk() ? 'Drop a video here, or click to choose' : 'Tick the box above, then choose a video' }}</strong>
+              <small>MP4 or WebM, up to 10 minutes</small>
             }
-          </label>
-
-          <label class="vc-check" title="A faster, more accurate people follower that runs on this computer (services/people-tracker). It is used automatically whenever it's running; untick to always use the browser.">
-            <input type="checkbox" [ngModel]="useTracker()" (ngModelChange)="setUseTracker($event)" [disabled]="busy()" />
-            People tracker (on by default)
-            <small class="vc-note">
-              @switch (trackerFound()) {
-                @case (true) { · running on this computer }
-                @case (false) { · not running, so the browser follows everyone. Start it with <code>npm run tracker</code> }
-                @default { · checking… }
-              }
-            </small>
           </label>
 
           @if (phase() !== 'idle' || error()) {
@@ -150,120 +134,173 @@
                   </li>
                 }
               </ol>
-              @if (busy()) {
-                <progress class="vc-progress" max="1" [value]="progress()"></progress>
-                <p class="vc-note vc-eta">{{ (progress() * 100).toFixed(0) }}%{{ timeLeft() ? ' · ' + timeLeft() : '' }} · watch it on the right</p>
+              @if (phase() === 'analysing') {
                 <div class="vc-actions"><button type="button" class="vc-btn vc-btn-quiet sm" (click)="stop()">Stop</button></div>
               }
+              @if (!busy() && !hasResult() && fileName() && rightsOk()) {
+                <div class="vc-actions"><button type="button" class="vc-btn sm" (click)="analyse()">Read it again</button></div>
+              }
               @if (hasResult() && !busy()) {
-                <div class="vc-actions"><button type="button" class="vc-btn" (click)="goTo('cast')">Next: cast →</button></div>
+                <div class="vc-actions"><button type="button" class="vc-btn" (click)="goTo('script')">Next: the script →</button></div>
               }
             </div>
           }
         }
 
-        @case ('cast') {
-          <div class="vc-card">
-            <div class="vc-card-head">
-              <strong>Who plays whom</strong>
-              <button type="button" class="vc-btn vc-btn-quiet sm" (click)="openCast()" [disabled]="busy()">Change cast</button>
-            </div>
-            @for (t of tracks(); track t.id; let i = $index) {
-              <div class="vc-castrow">
-                @if (thumbs().get(t.id); as p) { <img class="vc-person-img" [src]="p" alt="" /> } @else { <span class="vc-person-img"></span> }
-                <span class="vc-arrow" aria-hidden="true">→</span>
-                @if (character(pickFor(t.id)); as c) {
-                  @if (thumb(c); as src) { <img class="vc-char-img" [src]="src" [alt]="c.name" /> }
-                  <span><strong>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</strong><small>Person {{ i + 1 }}@if (aiLabel(t.id); as label) { ({{ label }})} · {{ side(t) }} · talks {{ (talkShare(t) * 100).toFixed(0) }}%</small></span>
-                  @if (!canTurn(c.id)) {
-                    <button type="button" class="vc-btn vc-btn-quiet sm" (click)="makeTurnViews(c.id)" [disabled]="busy() || !!turning()"
-                            title="The image AI draws {{ c.name }} turned to the side (one call), so they can look at whoever they talk with. Saved to the Creative Vault.">
-                      {{ turning() === c.id ? 'Drawing the turn…' : '↻ Let them turn (AI)' }}
-                    </button>
-                  }
-                  @if (breakdown() && !canTurn(c.id)) {
-                    <label class="vc-facing" title="Which way this character's picture faces, so it can be turned toward the others">
-                      <span class="vc-sr">Picture of {{ c.name }} faces</span>
-                      <select [ngModel]="'' + facingOf(c.id)" (ngModelChange)="setArtFacing(c.id, $event)" [disabled]="busy()">
-                        <option value="0">Faces front</option>
-                        <option value="-1">Faces left</option>
-                        <option value="1">Faces right</option>
-                      </select>
-                    </label>
-                  }
-                } @else {
-                  <span><strong>Left out</strong><small>Person {{ i + 1 }}@if (aiLabel(t.id); as label) { ({{ label }})} · {{ side(t) }}</small></span>
-                }
-              </div>
-            }
-            <p class="vc-note">
-              {{ bodiesTracked() ? '🕺 Arms and legs follow each person.' : '🕺 No bodies in view, so the characters gesture by themselves.' }}
-              {{ riggedCount() > 0 ? riggedCount() + ' character' + (riggedCount() === 1 ? '' : 's') + ' cut into moving parts, so nothing stretches.' : '' }}
-              They look at whoever is talking.
-            </p>
-            @if (turnNote(); as note) { <p class="vc-note" role="status">{{ note }}</p> }
-            @if (speakerGuess()) {
-              <div class="vc-warn vc-speaker-guess" role="status">
-                <p>
-                  🗣️ The faces are too small for their lips to be read, so who talks when is guessed from the sound and
-                  who is gesturing. The AI can hear who says each line.
-                </p>
-                <p class="vc-rights">
-                  ⚖️ This sends the video to Google Gemini on the studio's key: only for videos you own or have the rights
-                  to have analysed. People are described by what they wear, never identified.
-                </p>
-                <button type="button" class="vc-btn sm" (click)="readSpeakersWithAi()" [disabled]="busy() || aiState() === 'reading'">
-                  🧠 Find who speaks with AI
-                </button>
-              </div>
-            }
-          </div>
-          @if (aiEnabled() || breakdown()) {
-            <div class="vc-card vc-ai">
+        @case ('script') {
+          @if (script(); as s) {
+            <div class="vc-card">
               <div class="vc-card-head">
-                <strong>🧠 What the AI understood</strong>
-                @if (aiState() === 'reading') {
-                  <small>Gemini is still watching…</small>
-                } @else if (aiLate()) {
-                  <button type="button" class="vc-btn sm" (click)="applyAiReading()" [disabled]="busy()">Use the AI reading</button>
-                } @else if (!breakdown() && aiEnabled()) {
-                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="readWithAiNow()" [disabled]="busy()">Read with AI</button>
-                }
+                <strong>🗣️ Voices</strong>
               </div>
-              @if (breakdown(); as b) {
-                <ul class="vc-ai-people">
-                  @for (p of aiPeople(); track p.id) {
-                    <li>
-                      <strong>{{ p.label }}</strong>
-                      <small>
-                        {{ p.description }}{{ p.role ? ' · ' + p.role : '' }}{{ p.ageGroup && p.ageGroup !== 'unknown' ? ' · ' + p.ageGroup : '' }}
-                        · speaks {{ p.speaks.toFixed(1) }} s
-                        · {{ p.tracks.length ? 'person ' + p.tracks.join(', ') : 'not matched to a tracked person' }}
-                        @if (p.characterId) { → {{ characterName(p.characterId) }} }
-                      </small>
-                    </li>
-                  }
-                </ul>
-                @if (aiPlaces().length) {
-                  <p class="vc-note">📍 @for (s of aiPlaces(); track $index) {<span class="vc-ai-chip">{{ s.isCutaway ? 'Cut-away: ' : '' }}{{ s.place || s.setting }}</span>}</p>
-                }
-                @if (b.onScreenText.length) {
-                  <p class="vc-note">🔤 On screen: @for (x of b.onScreenText; track $index) {<span class="vc-ai-chip">“{{ x.text }}” at {{ x.start.toFixed(1) }} s</span>}</p>
-                }
-                <p class="vc-note">
-                  {{ b.speech.length }} speech turns and {{ b.moments.length }} moments (where each stands, what they do, whom
-                  they look at). Characters talk on their person's turns and turn toward whom they look at; set which way each
-                  picture faces above so it can be mirrored.{{ understanding()?.fromCache ? ' Saved reading: nothing was sent this time.' : '' }}
-                </p>
-              } @else if (aiNote()) {
-                <p class="vc-note">{{ aiNote() }}</p>
-              } @else if (aiState() === 'off') {
-                <p class="vc-note">Turned on after this video was analysed. Read it now to fix who's who and who talks.</p>
+              <div class="vc-voice-modes" role="radiogroup" aria-label="Where the voices come from">
+                <label class="vc-check">
+                  <input type="radio" name="voiceMode" [checked]="voiceMode() === 'ai'" (change)="setVoiceMode('ai')" [disabled]="busy() || rewriting()" />
+                  <span><strong>New AI voices, the video's words</strong><small>Gemini says every line in each character's voice, with its mood.</small></span>
+                </label>
+                <label class="vc-check">
+                  <input type="radio" name="voiceMode" [checked]="voiceMode() === 'rewrite'" (change)="setVoiceMode('rewrite')" [disabled]="busy() || rewriting()" />
+                  <span><strong>New AI voices, new words</strong><small>The AI tells the same story line for line in its own words, so nobody's lines are copied. {{ rewriting() ? 'Rewriting…' : '' }}</small></span>
+                </label>
+                <label class="vc-check">
+                  <input type="radio" name="voiceMode" [checked]="voiceMode() === 'original'" (change)="setVoiceMode('original')" [disabled]="busy() || rewriting()" />
+                  <span><strong>The video's own sound</strong><small>For videos you own: the lines keep their times, and the words below only steer who talks when.</small></span>
+                </label>
+              </div>
+              @if (voiceMode() !== 'original' && wordless() > 0) {
+                <p class="vc-warn">{{ wordless() }} {{ wordless() === 1 ? 'line has' : 'lines have' }} no words yet (the AI couldn't make them out). Write them below, or they are left out.</p>
               }
+            </div>
+
+            <div class="vc-card">
+              <div class="vc-card-head">
+                <strong>📜 The script</strong>
+                <span class="vc-head-actions">
+                  @if (voiceMode() === 'rewrite') {
+                    <button type="button" class="vc-btn vc-btn-quiet sm" (click)="rewriteScript()" [disabled]="busy() || rewriting()">↻ New words again</button>
+                  }
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="resetScript()" [disabled]="busy() || rewriting()" title="Drop every edit and start from what the AI heard">Start over</button>
+                </span>
+              </div>
+              <p class="vc-note">
+                {{ s.lines.length }} lines between {{ s.people.length }} {{ s.people.length === 1 ? 'person' : 'people' }}.
+                The speaker talks and gestures; the others turn to whoever they are spoken to. Click a time to see it.
+              </p>
+              <ol class="vc-lines">
+                @for (l of s.lines; track l.id; let i = $index; let first = $first; let last = $last) {
+                  <li class="vc-line" [class.vc-line-empty]="!l.text.trim()">
+                    <div class="vc-line-head">
+                      <button type="button" class="vc-link vc-line-time" (click)="showLine(l)" [disabled]="busy()">
+                        {{ lineStarts().has(l.id) ? lineStarts().get(l.id)!.toFixed(1) + 's' : '—' }}
+                      </button>
+                      <label class="vc-sr" [attr.for]="'sp-' + l.id">Who says line {{ i + 1 }}</label>
+                      <select [id]="'sp-' + l.id" [ngModel]="'' + l.speaker" (ngModelChange)="setLineSpeaker(l.id, $event)" [disabled]="busy()">
+                        @for (p of s.people; track p.id) { <option [value]="'' + p.id">{{ who(p.id) }}</option> }
+                      </select>
+                      <span aria-hidden="true">→</span>
+                      <label class="vc-sr" [attr.for]="'to-' + l.id">Said to</label>
+                      <select [id]="'to-' + l.id" [ngModel]="l.to === null ? '' : '' + l.to" (ngModelChange)="setLineTo(l.id, $event)" [disabled]="busy()">
+                        <option value="">everyone</option>
+                        @for (p of s.people; track p.id) {
+                          @if (p.id !== l.speaker) { <option [value]="'' + p.id">{{ who(p.id) }}</option> }
+                        }
+                      </select>
+                      <span class="vc-line-tools">
+                        <button type="button" class="vc-icon" (click)="shiftLine(l.id, -1)" [disabled]="busy() || first" [attr.aria-label]="'Move line ' + (i + 1) + ' up'">↑</button>
+                        <button type="button" class="vc-icon" (click)="shiftLine(l.id, 1)" [disabled]="busy() || last" [attr.aria-label]="'Move line ' + (i + 1) + ' down'">↓</button>
+                        <button type="button" class="vc-icon" (click)="addLine(l.id)" [disabled]="busy()" [attr.aria-label]="'Add a line after line ' + (i + 1)">＋</button>
+                        <button type="button" class="vc-icon" (click)="deleteLine(l.id)" [disabled]="busy()" [attr.aria-label]="'Delete line ' + (i + 1)">✕</button>
+                      </span>
+                    </div>
+                    <label class="vc-sr" [attr.for]="'tx-' + l.id">Words of line {{ i + 1 }}</label>
+                    <textarea [id]="'tx-' + l.id" rows="2" [maxlength]="lineMax" [ngModel]="l.text" (ngModelChange)="setLineText(l.id, $event)" [disabled]="busy() || rewriting()"
+                              placeholder="What they say (any language)"></textarea>
+                    <div class="vc-line-how">
+                      <label>
+                        <span>How</span>
+                        <select [ngModel]="l.emotion" (ngModelChange)="setLineEmotion(l.id, $event)" [disabled]="busy()">
+                          @if (l.emotion === 'unknown') { <option value="unknown">as it comes</option> }
+                          @for (e of emotions; track e) { <option [value]="e">{{ e }}</option> }
+                        </select>
+                      </label>
+                      <label>
+                        <span>Hands</span>
+                        <select [ngModel]="l.gesture" (ngModelChange)="setLineGesture(l.id, $event)" [disabled]="busy()">
+                          @for (g of gestures; track g) { <option [value]="g">{{ g === 'none' ? 'still' : g }}</option> }
+                        </select>
+                      </label>
+                    </div>
+                  </li>
+                }
+              </ol>
+              <div class="vc-actions">
+                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="addLine(null)" [disabled]="busy()">＋ Add a line</button>
+              </div>
             </div>
           }
           <div class="vc-actions vc-nav">
             <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('upload')">← Video</button>
+            <button type="button" class="vc-btn" (click)="goTo('cast')">Next: cast and voices →</button>
+          </div>
+        }
+
+        @case ('cast') {
+          @if (script(); as s) {
+            <div class="vc-card">
+              <div class="vc-card-head">
+                <strong>Who plays whom</strong>
+                <span class="vc-head-actions">
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="applyAutoCast()" [disabled]="busy()">Auto-cast again</button>
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="openCast()" [disabled]="busy()">Change cast</button>
+                </span>
+              </div>
+              @for (p of s.people; track p.id) {
+                <div class="vc-castrow">
+                  <span class="vc-person-tag" aria-hidden="true">{{ p.position === 'left' ? '⬅' : p.position === 'right' ? '➡' : '⬆' }}</span>
+                  @if (character(pickFor(p.id)); as c) {
+                    @if (thumb(c); as src) { <img class="vc-char-img" [src]="src" [alt]="c.name" /> }
+                    <span>
+                      <strong>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</strong>
+                      <small>plays {{ p.label }}{{ p.role ? ' (' + p.role + ')' : '' }} · {{ side(p) }} · speaks {{ (speaks().get(p.id) ?? 0).toFixed(0) }} s</small>
+                    </span>
+                  } @else {
+                    <span><strong>Left out</strong><small>{{ p.label }}{{ p.role ? ' (' + p.role + ')' : '' }} · {{ side(p) }}</small></span>
+                  }
+                  @if (voiceMode() !== 'original') {
+                    <label class="vc-voice">
+                      <span class="vc-sr">Voice of {{ who(p.id) }}</span>
+                      <select [ngModel]="voiceOf(p.id)" (ngModelChange)="setVoice(p.id, $event)" [disabled]="busy()">
+                        @for (v of geminiVoices; track v.id) { <option [value]="v.id">{{ v.id }} · {{ v.sound }}</option> }
+                      </select>
+                    </label>
+                    <button type="button" class="vc-btn vc-btn-quiet sm" (click)="hearVoice(p.id)" [disabled]="busy()" [attr.aria-label]="'Hear ' + who(p.id) + '’s voice'">▶ Hear</button>
+                  }
+                  @if (character(pickFor(p.id)); as c) {
+                    @if (!canTurn(c.id)) {
+                      <button type="button" class="vc-btn vc-btn-quiet sm" (click)="makeTurnViews(c.id)" [disabled]="busy() || !!turning()"
+                              title="The image AI draws {{ c.name }} turned to the side (one call), so they can turn to whoever they talk with. Saved to the Creative Vault.">
+                        {{ turning() === c.id ? 'Drawing the turn…' : '↻ Let them turn (AI)' }}
+                      </button>
+                    }
+                  }
+                </div>
+              }
+              <p class="vc-note">
+                {{ riggedCount() > 0 ? '🕺 ' + riggedCount() + ' character' + (riggedCount() === 1 ? '' : 's') + ' cut into moving parts, so nothing stretches.' : '' }}
+                Voices follow each character's card (age and gender); a voice you pick is remembered for that character.
+              </p>
+              @if (turnNote(); as note) { <p class="vc-note" role="status">{{ note }}</p> }
+            </div>
+            @if (breakdown(); as b) {
+              @if (b.onScreenText.length) {
+                <div class="vc-card vc-ai">
+                  <p class="vc-note">🔤 Text on screen in the video: @for (x of b.onScreenText; track $index) {<span class="vc-ai-chip">“{{ x.text }}”</span>}</p>
+                </div>
+              }
+            }
+          }
+          <div class="vc-actions vc-nav">
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('script')">← Script</button>
             <button type="button" class="vc-btn" (click)="goTo('look')">Next: background →</button>
           </div>
         }
@@ -277,21 +314,15 @@
               }
             </div>
             @switch (sceneState()) {
-              @case ('reading') { <p class="vc-note">🔎 Looking at where the video takes place…</p> }
               @case ('creating') { <p class="vc-note">✨ Creating a 2D cartoon background in your Creative Vault… (about a minute)</p> }
               @case ('missing') {
                 <p class="vc-note">
-                  🏠 {{ scene()?.settingLabel }}{{ scene()?.place ? ': ' + scene()?.place : '' }}. Your Creative Vault has no background for it yet.
+                  🏠 {{ scene()?.settingLabel ?? scene()?.setting }}{{ scene()?.place ? ': ' + scene()?.place : '' }}. Your Creative Vault has no background for it yet.
                   @if (imageAi()) { <button type="button" class="vc-link" (click)="openGenerate()">Create one</button> }
                 </p>
               }
-              @case ('matched') { <p class="vc-ok">🏠 {{ scene()?.settingLabel ?? 'Scene' }}{{ scene()?.place ? ': ' + scene()?.place : '' }}</p> }
-              @case ('unavailable') {
-                <p class="vc-note">
-                  The place could not be read automatically (sign in, and set up Gemini in Admin → AI). Pick a background, or
-                  <button type="button" class="vc-link" (click)="rereadScene()" [disabled]="busy()">read it again</button>.
-                </p>
-              }
+              @case ('matched') { <p class="vc-ok">🏠 {{ scene()?.settingLabel ?? scene()?.setting ?? 'Scene' }}{{ scene()?.place ? ': ' + scene()?.place : '' }}</p> }
+              @case ('unavailable') { <p class="vc-note">The AI could not tell where the video takes place. Pick a background.</p> }
             }
             @if (backgroundOptions().length > 0) {
               <div class="vc-quick-search">
@@ -342,16 +373,18 @@
               <button type="button" class="vc-link" (click)="openMemePicker('add')" [disabled]="busy()">+ Add memes</button>
             </div>
             @if (cutaways().length === 0) {
-              <p class="vc-note">The people are on screen the whole time, so there are no cut-aways.</p>
+              <p class="vc-note">The video never cuts away from its people, so there are no cut-aways.</p>
             } @else {
               <p class="vc-note">
-                Moments with nobody on screen (a meme or a cut to something else). Show one of your memes (the suggested
-                one is picked for you), or stay in the cartoon scene. The original clip is never shown.
+                Moments the video cut to something else (a meme, a close-up). Show one of your memes (the suggested one is
+                picked for you), or stay in the cartoon scene. The original clip is never shown.
               </p>
-              @for (c of cutaways(); track c.start; let i = $index) {
+              @for (c of cutaways(); track $index; let i = $index) {
                 <div class="vc-cut">
-                  <button type="button" class="vc-link" (click)="showCutaway(c)" [disabled]="busy()">{{ c.start.toFixed(1) }}s – {{ c.end.toFixed(1) }}s</button>
-                  <button type="button" class="vc-pick" (click)="openMemePicker(i)" [disabled]="busy()" [attr.aria-label]="'Change what the cut-away at ' + c.start.toFixed(1) + 's shows'">
+                  <button type="button" class="vc-link" (click)="showCutaway(i)" [disabled]="busy()">
+                    {{ cutawayStart(i) !== null ? 'at ' + cutawayStart(i)!.toFixed(1) + 's' : '' }} ({{ (c.end - c.start).toFixed(1) }}s)
+                  </button>
+                  <button type="button" class="vc-pick" (click)="openMemePicker(i)" [disabled]="busy()" [attr.aria-label]="'Change what cut-away ' + (i + 1) + ' shows'">
                     @if (memeById(cutawayValue(c)); as m) {
                       @if (memeThumb(m); as src) { <img [src]="src" alt="" /> } @else { <span class="vc-pick-icon">{{ m.kind === 'Video' ? '🎞️' : '🖼️' }}</span> }
                     } @else {
@@ -420,7 +453,7 @@
             </label>
             <div class="vc-actions">
               @if (phase() === 'ready') {
-                <button type="button" class="vc-btn" (click)="render()">🎬 Render and save</button>
+                <button type="button" class="vc-btn" (click)="render()" [disabled]="busy()">🎬 Render and save</button>
               }
               @if (phase() === 'rendering') {
                 <progress class="vc-progress" max="1" [value]="progress()"></progress>
@@ -428,7 +461,7 @@
                 <button type="button" class="vc-btn vc-btn-quiet" (click)="stop()">Stop rendering</button>
               }
             </div>
-            <p class="vc-note">Renders play through once in real time and are saved to My cartoons.</p>
+            <p class="vc-note">{{ voiceMode() === 'original' ? 'With the video\'s own sound.' : 'The voices are made first (a few seconds per line), then it' }} plays through once in real time and is saved to My cartoons.</p>
           </div>
           <div class="vc-actions vc-nav">
             <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('look')" [disabled]="busy()">← Background</button>
@@ -442,19 +475,32 @@
     </div>
 
     <div class="vc-stage">
-      <canvas #stage class="vc-canvas" width="720" height="1280" [class.vc-hidden-canvas]="phase() === 'idle' || phase() === 'done'"></canvas>
-      @if (phase() === 'ready' && duration() > 0) {
+      <canvas #stage class="vc-canvas" width="720" height="1280" [class.vc-hidden-canvas]="phase() === 'idle' || phase() === 'done' || phase() === 'analysing'"></canvas>
+      @if ((phase() === 'ready' || playing()) && duration() > 0) {
+        <div class="vc-player">
+          @if (playing() || makingSound()) {
+            <button type="button" class="vc-btn sm" (click)="stop()">■ Stop</button>
+          } @else {
+            <button type="button" class="vc-btn sm" (click)="playPreview()" [disabled]="busy()">▶ Play</button>
+          }
+          @if (voiceMode() !== 'original' && !soundReady() && !makingSound()) {
+            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="makeVoices()" [disabled]="busy()" title="Gemini speaks every line now; Play and Render also do it the first time">🎙️ Make the voices</button>
+          }
+          @if (makingSound()) {
+            <progress class="vc-progress" max="1" [value]="progress()"></progress>
+          }
+        </div>
         <label class="vc-field vc-scrub">
-          <span>Preview at {{ previewT().toFixed(1) }}s</span>
-          <input type="range" min="0" [max]="duration()" step="0.1" [ngModel]="previewT()" (change)="setPreviewT(+$any($event.target).value)" />
+          <span>{{ playing() ? 'Playing' : 'Preview at' }} {{ previewT().toFixed(1) }}s of {{ duration().toFixed(1) }}s{{ voiceMode() !== 'original' && !soundReady() ? ' (timing estimated until the voices are made)' : '' }}</span>
+          <input type="range" min="0" [max]="duration()" step="0.1" [ngModel]="previewT()" (change)="setPreviewT(+$any($event.target).value)" [disabled]="busy()" />
         </label>
       }
-      @if (phase() === 'idle') {
+      @if (phase() === 'idle' || phase() === 'analysing') {
         <div class="vc-empty">
           <div>
-            <p class="vc-empty-big">🎭</p>
-            <p>Your cartoon appears here.</p>
-            <p class="vc-note">Upload a video on the left: people facing the camera or standing side-on both work.</p>
+            <p class="vc-empty-big">{{ phase() === 'analysing' ? '🧠' : '🎭' }}</p>
+            <p>{{ phase() === 'analysing' ? 'Gemini is watching and listening…' : 'Your cartoon appears here.' }}</p>
+            <p class="vc-note">{{ phase() === 'analysing' ? 'It writes down who says what, how and to whom.' : 'Upload a video on the left: people talking, any language.' }}</p>
           </div>
         </div>
       }
@@ -559,7 +605,7 @@
   }
 
   @if (castOpen()) {
-    <app-dialog title="Who plays whom?" subtitle="Picked automatically. The person on screen longest plays the main role. Change any of them." size="xl" (dismissed)="closeCast()">
+    <app-dialog title="Who plays whom?" subtitle="Picked by who each person is (their role, age and the place). Change any of them." size="xl" (dismissed)="closeCast()">
       <div class="vc-cast-dlg">
         <div class="vc-quick-search">
           <input
@@ -574,25 +620,24 @@
           }
           <span class="vc-note">{{ filteredOfferedCast().length }} of {{ offered().length }} characters</span>
         </div>
-        @for (t of tracks(); track t.id; let i = $index) {
+        @for (p of script()?.people ?? []; track p.id) {
           <section class="vc-cast-person">
             <div class="vc-cast-who">
-              @if (thumbs().get(t.id); as p) { <img [src]="p" alt="" /> }
               <div>
-                <strong>Person {{ i + 1 }}</strong>
-                <small>{{ side(t) }} · {{ t.screenTime.toFixed(1) }}s on screen · talks {{ (talkShare(t) * 100).toFixed(0) }}%</small>
+                <strong>{{ p.label }}{{ p.role ? ' (' + p.role + ')' : '' }}</strong>
+                <small>{{ p.description }} · {{ side(p) }} · speaks {{ (speaks().get(p.id) ?? 0).toFixed(0) }} s</small>
               </div>
             </div>
-            <div class="vc-cast-choices" role="radiogroup" [attr.aria-label]="'Character for person ' + (i + 1)">
+            <div class="vc-cast-choices" role="radiogroup" [attr.aria-label]="'Character for ' + p.label">
               @for (c of filteredOfferedCast(); track c.id) {
-                <button type="button" class="vc-choice" role="radio" [attr.aria-checked]="pickFor(t.id) === c.id" [class.on]="pickFor(t.id) === c.id" (click)="setPick(t.id, c.id)">
+                <button type="button" class="vc-choice" role="radio" [attr.aria-checked]="pickFor(p.id) === c.id" [class.on]="pickFor(p.id) === c.id" (click)="setPick(p.id, c.id)">
                   @if (thumb(c); as src) { <img [src]="src" alt="" loading="lazy" /> }
                   <span>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</span>
                 </button>
               } @empty {
                 <p class="vc-note vc-bg-empty">No characters match “{{ castQuery() }}”.</p>
               }
-              <button type="button" class="vc-choice none" role="radio" [attr.aria-checked]="!pickFor(t.id)" [class.on]="!pickFor(t.id)" (click)="setPick(t.id, null)">
+              <button type="button" class="vc-choice none" role="radio" [attr.aria-checked]="!pickFor(p.id)" [class.on]="!pickFor(p.id)" (click)="setPick(p.id, null)">
                 <span class="vc-none-art" aria-hidden="true">🚫</span><span>Leave out</span>
               </button>
             </div>

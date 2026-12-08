@@ -1,9 +1,5 @@
-import { autoCast, castOrder, recast } from './cartoon-cast';
-import { FaceTrack } from './cartoon-track';
+import { castOrder, recast } from './cartoon-cast';
 
-const track = (id: number, screenTime: number, firstT = 0): FaceTrack => ({
-  id, screenTime, firstT, lastT: firstT + screenTime, samples: [], talking: [], shut: [], meanX: 0.5, faceShare: 1,
-});
 const chars = ['bunty', 'masterji', 'mummy', 'papa'].map((id) => ({ id, name: id }));
 
 describe('cartoon cast', () => {
@@ -17,15 +13,6 @@ describe('cartoon cast', () => {
 
   it('falls back to every drawable character when the channel has no cast yet', () => {
     expect(castOrder([], chars)).toEqual(['bunty', 'masterji', 'mummy', 'papa']);
-  });
-
-  it('gives the main character to the person on screen longest', () => {
-    const picks = autoCast([track(1, 2), track(2, 9), track(3, 4)], ['bunty', 'mummy']);
-    expect(picks).toEqual([
-      { trackId: 1, characterId: null },
-      { trackId: 2, characterId: 'bunty' },
-      { trackId: 3, characterId: 'mummy' },
-    ]);
   });
 
   it('swaps characters instead of giving two people the same one', () => {

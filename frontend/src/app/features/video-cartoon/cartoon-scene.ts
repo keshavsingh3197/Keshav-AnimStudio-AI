@@ -4,8 +4,6 @@
  * The best matching background in the Creative Vault is then used; when there is none, the page
  * offers to create one.
  */
-import { PersonMask } from '../live-camera/vision-engine';
-
 export interface SceneSuggestion {
   readonly available: boolean;
   /** One of the vault's background setting keys, e.g. "LivingRoom", or null when unsure. */
@@ -81,48 +79,3 @@ export function backgroundName(scene: SceneSuggestion, mainName: string | null):
   return `${mainName ? `${mainName} ` : ''}${short}${scene.setting ? ` [${scene.setting}]` : ''}`.trim();
 }
 
-const FRAME_SIDE = 640;
-
-/**
- * The current video frame as a small JPEG with every person painted over in grey, so only the place
- * leaves the browser. Null when the person mask isn't available (then nothing is sent).
- */
-export async function blankedFrame(
-  video: HTMLVideoElement, mask: PersonMask | null, region?: { x: number; y: number; w: number; h: number },
-): Promise<Blob | null> {
-  if (!mask || !video.videoWidth) return null;
-  const r = region ?? { x: 0, y: 0, w: video.videoWidth, h: video.videoHeight };
-  const scale = Math.min(2, FRAME_SIDE / Math.max(r.w, r.h));
-  const w = Math.max(2, Math.round(r.w * scale));
-  const h = Math.max(2, Math.round(r.h * scale));
-  // Where the mask (made for the whole frame) lands on the cropped picture.
-  const mx = -r.x * scale;
-  const my = -r.y * scale;
-  const mw = video.videoWidth * scale;
-  const mh = video.videoHeight * scale;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, w, h);
-
-  // The mask is white where a person is; tint it grey, grow it a little, and lay it over the frame.
-  const people = document.createElement('canvas');
-  people.width = w;
-  people.height = h;
-  const pctx = people.getContext('2d');
-  if (!pctx) return null;
-  pctx.filter = 'blur(6px)';
-  pctx.drawImage(mask.canvas, mx, my, mw, mh);
-  pctx.drawImage(mask.canvas, mx, my, mw, mh);
-  pctx.filter = 'none';
-  pctx.globalCompositeOperation = 'source-in';
-  pctx.fillStyle = '#808080';
-  pctx.fillRect(0, 0, w, h);
-  ctx.drawImage(people, 0, 0);
-  ctx.drawImage(people, 0, 0);
-
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.8));
-}

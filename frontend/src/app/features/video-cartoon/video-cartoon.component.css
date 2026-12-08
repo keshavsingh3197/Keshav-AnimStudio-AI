@@ -48,9 +48,11 @@
 @media (prefers-reduced-motion: reduce) { .vc-steps li[data-state='run'] .vc-step-dot { animation: none; } }
 
 /* Cast summary */
-.vc-castrow { display: grid; grid-template-columns: 44px 16px 44px minmax(0, 1fr); gap: 8px; align-items: center; font-size: 0.88rem; }
+.vc-castrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.88rem; }
+.vc-castrow > span:not(.vc-person-tag) { flex: 1 1 140px; min-width: 0; }
+.vc-person-tag { width: 18px; text-align: center; opacity: 0.6; }
 .vc-castrow small { display: block; opacity: 0.65; font-size: 0.76rem; }
-.vc-person-img, .vc-char-img { width: 44px; height: 58px; border-radius: 8px; object-fit: cover; background: var(--ov-4, rgba(255,255,255,0.08)); }
+.vc-char-img { width: 44px; height: 58px; border-radius: 8px; object-fit: cover; background: var(--ov-4, rgba(255,255,255,0.08)); }
 .vc-char-img { object-fit: contain; background: #fff; }
 .vc-arrow { opacity: 0.6; text-align: center; }
 
@@ -168,21 +170,41 @@
 .vc-ai .vc-check input { margin-top: 3px; }
 .vc-ai .vc-check small { display: block; margin-top: 2px; opacity: 0.72; font-size: 0.8rem; }
 .vc-rights { line-height: 1.4; }
-.vc-speaker-guess { display: grid; gap: 0.4rem; margin-top: 0.6rem; padding: 0.6rem 0.7rem; border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 10px; }
-.vc-speaker-guess p { margin: 0; }
-.vc-speaker-guess .vc-rights { color: #cbd5e1; font-size: 0.78rem; }
-.vc-speaker-guess .vc-btn { justify-self: start; }
 .vc-ai-source { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.86rem; }
 .vc-ai-source label { display: inline-flex; gap: 6px; align-items: center; }
-.vc-ai-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.vc-ai-people li { display: flex; flex-direction: column; font-size: 0.88rem; }
-.vc-ai-people small { opacity: 0.72; font-size: 0.8rem; overflow-wrap: anywhere; }
 .vc-ai-chip {
   display: inline-block; margin: 2px 4px 2px 0; padding: 1px 8px; border-radius: 999px;
   background: var(--ov-2, rgba(255,255,255,0.06)); overflow-wrap: anywhere;
 }
-.vc-facing select { font-size: 0.78rem; padding: 2px 4px; border-radius: 6px; margin-left: auto; }
-.vc-facing { margin-left: auto; }
+.vc-voice select { font-size: 0.8rem; padding: 3px 6px; border-radius: 6px; max-width: 190px; }
+.vc-head-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.vc-voice-modes { display: grid; gap: 8px; }
+.vc-voice-modes .vc-check { align-items: flex-start; }
+.vc-voice-modes .vc-check input { margin-top: 3px; }
+.vc-voice-modes small { display: block; margin-top: 2px; opacity: 0.72; font-size: 0.8rem; }
+
+/* The script */
+.vc-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 60vh; overflow: auto; }
+.vc-line { display: grid; gap: 6px; padding: 8px; border-radius: 10px; background: var(--ov-2, rgba(255,255,255,0.05)); }
+.vc-line-empty { outline: 1px dashed rgba(251, 191, 36, 0.55); }
+.vc-line-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.84rem; }
+.vc-line-head select, .vc-line-how select { font-size: 0.8rem; padding: 3px 6px; border-radius: 6px; max-width: 160px; }
+.vc-line-time { min-width: 44px; font-variant-numeric: tabular-nums; }
+.vc-line-tools { margin-left: auto; display: inline-flex; gap: 2px; }
+.vc-icon {
+  width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--ov-4, rgba(255,255,255,0.14));
+  background: transparent; color: inherit; cursor: pointer; font-size: 0.8rem; line-height: 1;
+}
+.vc-icon:disabled { opacity: 0.35; cursor: default; }
+.vc-line textarea {
+  width: 100%; box-sizing: border-box; resize: vertical; padding: 6px 8px; border-radius: 8px; font: inherit; font-size: 0.9rem;
+  border: 1px solid var(--ov-4, rgba(255,255,255,0.14)); background: var(--ov-1, rgba(0,0,0,0.15)); color: inherit;
+}
+.vc-line-how { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.8rem; }
+.vc-line-how label { display: inline-flex; align-items: center; gap: 6px; }
+.vc-line-how span { opacity: 0.7; }
+.vc-player { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vc-player .vc-progress { flex: 1 1 120px; }
 .vc-sr {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
