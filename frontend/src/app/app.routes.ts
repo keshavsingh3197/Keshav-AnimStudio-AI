@@ -304,6 +304,14 @@ export const routes: Routes = [
   },
 
   {
+    path: 'automation/remake-agent',
+    title: 'YouTube Remake & Delivery Agent - AnimStudio AI',
+    canActivate: [memberGuard],
+    loadComponent: () =>
+      import('./features/remake-agent/remake-agent.component').then((m) => m.RemakeAgentComponent),
+  },
+
+  {
     path: 'automation',
     title: 'Auto Post Hub - AnimStudio AI',
     canActivate: [memberGuard],
