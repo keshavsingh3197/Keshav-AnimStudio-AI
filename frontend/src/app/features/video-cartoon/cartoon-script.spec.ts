@@ -1,6 +1,6 @@
 import {
   CartoonScript, GAP_SEC, LEAD_SEC, ScriptLine, TAIL_SEC, chunkKey, defaultVoices, editLine, estimatedLengths, moveLine,
-  newLine, originalTimeline, removeLine, scriptFromBreakdown, speakChunks, splitBySilence, spokenTimeline,
+  newLine, originalTimeline, removeLine, scriptFromBreakdown, speakChunks, splitBySilence, spokenTimeline, hasNoWords, paceSeconds, tunedTimeline,
 } from './cartoon-script';
 import { VideoBreakdown, VideoPersonMoment } from './cartoon-understand';
 
@@ -82,6 +82,32 @@ describe('the cartoon script', () => {
     expect(b.start).toBeCloseTo(LEAD_SEC + 3 + 2 * GAP_SEC, 5);
     expect(b.end - b.start).toBeCloseTo(1.5, 5);
     expect(t.duration).toBeCloseTo(b.end + TAIL_SEC, 5);
+  });
+
+  it("keeps the video's tune: each line when it comes in the video, later only when the one before runs long", () => {
+    const s = scriptFromBreakdown(breakdown);
+    const t = tunedTimeline(s, new Map([['l1', 2], ['l2', 1]]));
+    // l1 starts when it did (0.5 s) but runs 0.5 s longer, so l2 waits for it and a gap; the cut-away follows.
+    expect(t.lines.map((l) => [l.line.id, l.start, l.end])).toEqual([['l1', 0.5, 2.5], ['l2', 2.8, 3.8]]);
+    expect(t.breaks[0].start).toBeCloseTo(4.1, 5);
+    // A short new voice never makes the cartoon shorter than the video.
+    expect(t.duration).toBe(12);
+    const quick = tunedTimeline(s, new Map([['l1', 0.5], ['l2', 0.5]]));
+    expect(quick.lines.map((l) => l.start)).toEqual([0.5, 2.5]);
+  });
+
+  it('tells a reading without any words from one with some', () => {
+    const s = scriptFromBreakdown(breakdown);
+    expect(hasNoWords(s)).toBe(false);
+    expect(hasNoWords({ ...s, lines: s.lines.map((l) => ({ ...l, text: ' ' })) })).toBe(true);
+    expect(hasNoWords({ ...s, lines: [] })).toBe(false);
+  });
+
+  it('says a line at the pace it had in the video, and keys the speech by it', () => {
+    expect(paceSeconds(line('a', 1, 'hi', 1, 3.44))).toBe(2.4);
+    expect(paceSeconds(line('a', 1, 'hi', 1, 1.1))).toBeNull();
+    const l = line('a', 1, 'hi', 0, 2);
+    expect(chunkKey([l], () => 'Puck', true)).not.toBe(chunkKey([l], () => 'Puck'));
   });
 
   it('estimates how long a line takes before it is spoken', () => {

@@ -82,7 +82,8 @@ public static partial class VideoBreakdownRules
             "one turn, so split a turn where the speaker changes. Use the sound and the mouths. text is the exact words as " +
             "spoken, in the language spoken (write Hindi in Devanagari, English in Latin letters). emotion is how it is said. " +
             "gesture is what their hands do, or what would suit the line: " + string.Join(", ", Gestures) + ". toPersonId " +
-            "is whom it is said to. Leave out laughter and music.\n" +
+            "is whom it is said to. Never leave text empty: write the words you hear, your best guess when they are " +
+            "unclear. Leave out laughter and music.\n" +
             "- scenes: each shot or place, in order. setting is the closest of " + string.Join(", ", SettingKeys) +
             ", place is a few words about the place, no people. isCutaway is true for a shot with none of the people in it.\n" +
             "- onScreenText: words drawn on the video (captions, signs), as written, with when they show.\n" +
@@ -290,6 +291,10 @@ public static partial class VideoBreakdownRules
                 [.. texts.OrderBy(t => t.Start)]);
         }
     }
+
+    /// <summary>True when the reading has speech turns and not one of them has its words.</summary>
+    public static bool HasNoWords(VideoBreakdown breakdown) =>
+        breakdown.Speech.Count > 0 && breakdown.Speech.All(s => string.IsNullOrWhiteSpace(s.Text));
 
     /// <summary>
     /// Letters, digits and plain punctuation only (no markup, no control characters, no emoji), single-spaced and

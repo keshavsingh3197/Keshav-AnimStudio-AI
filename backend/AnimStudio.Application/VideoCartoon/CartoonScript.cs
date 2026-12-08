@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace AnimStudio.Application.VideoCartoon;
 
 /// <summary>A line of a cartoon's script: who says it (a person id from the reading), the words and how.</summary>
-public sealed record CartoonLine(int Speaker, string? Text, string? Emotion);
+public sealed record CartoonLine(int Speaker, string? Text, string? Emotion, double? Seconds = null);
 
 /// <summary>The Gemini voice one speaker of a script speaks in.</summary>
 public sealed record CartoonVoice(int Speaker, string? VoiceId);
@@ -69,6 +69,30 @@ public static class CartoonScriptRules
     public static string? DeliveryOf(string? emotion) =>
         emotion is not null && Deliveries.TryGetValue(emotion, out var d) ? d : null;
 
+    /// <summary>A line's length in the video is kept to this range, seconds.</summary>
+    public const double MinSeconds = 0.2, MaxSeconds = 60;
+
+    /// <summary>
+    /// The delivery for a line: its emotion, and, when its length in the video is known, the pace it was said at
+    /// there (about 13 letters a second is an ordinary pace), so the new voice keeps the video's tune.
+    /// </summary>
+    public static string? DeliveryFor(CartoonLine line)
+    {
+        var mood = DeliveryOf(line.Emotion);
+        if (line.Seconds is not { } seconds || string.IsNullOrEmpty(line.Text)) return mood;
+        var perSecond = line.Text.Count(char.IsLetterOrDigit) / seconds;
+        var pace = perSecond switch
+        {
+            > 20 => "very fast, in a rush",
+            > 15 => "quickly",
+            < 6 => "slowly, drawing the words out",
+            < 9 => "unhurriedly",
+            _ => null,
+        };
+        var timing = $"taking about {seconds.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} seconds";
+        return string.Join(", ", new[] { mood, pace, timing }.Where(x => x is not null));
+    }
+
     /// <summary>The lines cleaned, with each speaker's voice; throws when the request breaks a rule.</summary>
     public static (IReadOnlyList<CartoonLine> Lines, IReadOnlyDictionary<int, string> Voices) ValidateSpeak(CartoonSpeakRequest? request)
     {
@@ -93,8 +117,10 @@ public static class CartoonScriptRules
             if (!voices.ContainsKey(line.Speaker)) throw Invalid("Every speaker needs a voice.");
             var emotion = line.Emotion is not null && VideoBreakdownRules.Emotions.Contains(line.Emotion, StringComparer.Ordinal)
                 ? line.Emotion : null;
+            var seconds = line.Seconds is { } sec && double.IsFinite(sec) && sec >= MinSeconds
+                ? Math.Round(Math.Min(sec, MaxSeconds), 1) : (double?)null;
             chars += text.Length;
-            lines.Add(new CartoonLine(line.Speaker, text, emotion));
+            lines.Add(new CartoonLine(line.Speaker, text, emotion, seconds));
         }
         if (chars > MaxCharsPerCall) throw Invalid($"At most {MaxCharsPerCall} characters at once.");
 
@@ -193,7 +219,11 @@ public sealed class CartoonScriptService(IAiExecutor ai, ILogger<CartoonScriptSe
             {
                 Text = string.Join(" ", lines.Select(l => l.Text)),
                 VoiceId = voices[speakers[0]],
-                Style = CartoonScriptRules.DeliveryOf(lines[0].Emotion),
+                Style = CartoonScriptRules.DeliveryFor(lines[0] with
+                {
+                    Text = string.Join(" ", lines.Select(l => l.Text)),
+                    Seconds = lines.All(l => l.Seconds is not null) ? lines.Sum(l => l.Seconds!.Value) : null,
+                }),
                 ProviderId = KnownAiProviders.GeminiTts,
             };
         }
@@ -205,7 +235,7 @@ public sealed class CartoonScriptService(IAiExecutor ai, ILogger<CartoonScriptSe
                 Text = string.Join("\n", lines.Select(l => $"{label[l.Speaker]}: {l.Text}")),
                 VoiceId = voices[speakers[0]],
                 Speakers = [.. speakers.Select(s => new AiSpeechSpeaker(label[s], voices[s]))],
-                LineStyles = [.. lines.Select(l => CartoonScriptRules.DeliveryOf(l.Emotion))],
+                LineStyles = [.. lines.Select(CartoonScriptRules.DeliveryFor)],
                 ProviderId = KnownAiProviders.GeminiTts,
             };
         }
