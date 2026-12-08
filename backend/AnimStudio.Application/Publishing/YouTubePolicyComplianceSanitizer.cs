@@ -212,7 +212,7 @@ public static partial class YouTubePolicyComplianceSanitizer
     }
 
     private static bool IsSocialProfileHost(string host) =>
-        host is "youtube.com" or "www.youtube.com" or "instagram.com" or "www.instagram.com"
+        host is "youtube.com" or "www.youtube.com" or "youtu.be" or "instagram.com" or "www.instagram.com"
             or "x.com" or "www.x.com" or "twitter.com" or "www.twitter.com"
             or "facebook.com" or "www.facebook.com" or "linkedin.com" or "www.linkedin.com";
 

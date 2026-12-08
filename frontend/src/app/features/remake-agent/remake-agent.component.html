@@ -1,0 +1,659 @@
+<div class="rk-page">
+  <header class="rk-hero">
+    <div class="rk-hero-copy">
+      <div class="rk-kicker">Autonomous Local Production &amp; YouTube Delivery</div>
+      <h1>YouTube Remake &amp; Delivery Agent</h1>
+      <p class="rk-sub">
+        Paste any YouTube video link or write your own topic/script, choose the target connected channel,
+        and let AnimStudio's local agent build a <strong>100% original 16:9 1080p video</strong>,
+        <strong>high-CTR 1280×720 thumbnail</strong>, <strong>companion 9:16 Short</strong>,
+        and <strong>1:1 Community Poll pack</strong> — then schedule or publish directly via official YouTube API.
+      </p>
+    </div>
+
+    <div class="rk-hero-actions">
+      <a routerLink="/automation" class="rk-btn ghost">← Auto Post Hub</a>
+      <a routerLink="/youtube" class="rk-btn secondary">📺 Manage Channels</a>
+      <button type="button" class="rk-btn secondary" (click)="showCliHelper.set(!showCliHelper())">
+        💻 Local CLI Command
+      </button>
+      <button type="button" class="rk-btn ghost" [disabled]="loading()" (click)="loadInitial()">
+        🔄 Refresh
+      </button>
+    </div>
+  </header>
+
+  @if (config(); as cfg) {
+    <section class="rk-status-strip" aria-label="Local agent runtime readiness">
+      <span class="rk-pill" [class.ok]="cfg.nodeAvailable" [class.err]="!cfg.nodeAvailable">
+        {{ cfg.nodeAvailable ? '✅ Node.js Renderer Ready' : '⚠️ Node.js Missing' }}
+      </span>
+      <span class="rk-pill" [class.ok]="cfg.browserAvailable" [class.err]="!cfg.browserAvailable">
+        {{ cfg.browserAvailable ? '✅ Chromium Headless Ready' : '⚠️ Chrome/Edge Missing' }}
+      </span>
+      <span class="rk-pill" [class.ok]="cfg.channels.length > 0" [class.warn]="cfg.channels.length === 0">
+        📡 {{ cfg.channels.length }} Connected Channel{{ cfg.channels.length === 1 ? '' : 's' }}
+      </span>
+      @if (activeJobsCount() > 0) {
+        <span class="rk-pill active">
+          ⚙️ {{ activeJobsCount() }} Job{{ activeJobsCount() === 1 ? '' : 's' }} Running Locally…
+        </span>
+      }
+    </section>
+  }
+
+  @if (showCliHelper()) {
+    <section class="rk-cli-box">
+      <div class="rk-cli-head">
+        <strong>Run this same local agent from Windows PowerShell / Scheduler</strong>
+        <button type="button" class="rk-btn tiny primary" (click)="copyText(cliCommandPreview(), 'CLI command')">
+          📋 Copy Command
+        </button>
+      </div>
+      <code>{{ cliCommandPreview() }}</code>
+      <p class="rk-hint">
+        Add <code>-FlowImage "D:\path\hero.png"</code> to bake a custom Google Flow artwork directly into the thumbnail, hero hook, and community card.
+      </p>
+    </section>
+  }
+
+  @if (errorMessage()) {
+    <div class="rk-banner err" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="rk-link-btn" (click)="errorMessage.set(null)">Dismiss</button>
+    </div>
+  }
+
+  @if (toastMessage()) {
+    <div class="rk-banner ok" role="status">
+      <span>{{ toastMessage() }}</span>
+      <button type="button" class="rk-link-btn" (click)="toastMessage.set(null)">OK</button>
+    </div>
+  }
+
+  <!-- LAUNCHPAD FORM -->
+  <section class="rk-card rk-launchpad">
+    <div class="rk-card-head">
+      <div>
+        <h2>🚀 Launch New Remake &amp; Delivery Job</h2>
+        <p class="rk-muted">Strict channel safety: every job publishes ONLY to the exact connected YouTube channel selected below.</p>
+      </div>
+      <div class="rk-seg" role="tablist" aria-label="Source input mode">
+        <button type="button" [class.active]="sourceMode === 'YouTubeUrl'" (click)="onSourceModeChange('YouTubeUrl')">
+          🔗 YouTube URL
+        </button>
+        <button type="button" [class.active]="sourceMode === 'CustomContent'" (click)="onSourceModeChange('CustomContent')">
+          ✍️ Custom Content
+        </button>
+        <button type="button" [class.active]="sourceMode === 'UrlAndNotes'" (click)="onSourceModeChange('UrlAndNotes')">
+          ✨ URL + My Angle
+        </button>
+      </div>
+    </div>
+
+    <div class="rk-form-grid">
+      <!-- Left: Source Input -->
+      <div class="rk-col">
+        @if (sourceMode !== 'CustomContent') {
+          <label class="rk-field">
+            <span>Reference YouTube Video URL <em class="rk-muted">(watch, youtu.be, or shorts)</em></span>
+            <input
+              type="url"
+              [(ngModel)]="sourceYouTubeUrl"
+              placeholder="https://youtu.be/wsgyi1KV7Y8"
+            />
+          </label>
+        }
+
+        @if (sourceMode !== 'YouTubeUrl') {
+          <label class="rk-field">
+            <span>
+              {{ sourceMode === 'UrlAndNotes' ? 'Your Unique Angle / Extra Points to Add' : 'Your Topic, Script, or Bullet Points' }}
+            </span>
+            <textarea
+              rows="5"
+              [(ngModel)]="customContentPrompt"
+              placeholder="Paste your outline, script, key points, or topic idea — the agent will turn it into an original multi-chapter 16:9 video + companion Short + thumbnail + poll…"
+            ></textarea>
+          </label>
+        }
+
+        <div class="rk-row-2">
+          <label class="rk-field">
+            <span>Style / Tone / Creative Notes <em class="rk-muted">(optional)</em></span>
+            <input
+              type="text"
+              [(ngModel)]="styleNotes"
+              placeholder="Fast Hinglish creator pacing, bust 5 myths, high-contrast studio visuals"
+            />
+          </label>
+
+          <label class="rk-field">
+            <span>Brand Watermark Label <em class="rk-muted">(optional)</em></span>
+            <input
+              type="text"
+              [(ngModel)]="brandLabel"
+              placeholder="Defaults to selected channel name"
+            />
+          </label>
+        </div>
+
+        <div class="rk-backdrop-box">
+          <div class="rk-backdrop-copy">
+            <strong>🎨 Optional Google Flow / Custom Hero Art</strong>
+            <span class="rk-muted">Attach a PNG/JPG/WebP from Google Flow (or leave empty to auto-generate AI / 3D studio art).</span>
+          </div>
+          <div class="rk-backdrop-controls">
+            <label class="rk-btn secondary tiny rk-file-btn">
+              Choose Image
+              <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onPendingBackdropSelected($event)" />
+            </label>
+            @if (pendingBackdropPreviewUrl(); as prev) {
+              <img [src]="prev" alt="Selected Flow hero art preview" class="rk-mini-thumb" />
+              <button type="button" class="rk-link-btn" (click)="clearPendingBackdrop()">Remove</button>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Target Channel, Audio, Deliverables & Schedule -->
+      <div class="rk-col">
+        <div class="rk-channel-box">
+          <label class="rk-field">
+            <span>🎯 Target YouTube Channel <strong class="rk-req">*</strong></span>
+            @if ((config()?.channels?.length ?? 0) > 0) {
+              <select [(ngModel)]="targetChannelId">
+                @for (ch of config()!.channels; track ch.channelId) {
+                  <option [value]="ch.channelId">
+                    {{ ch.channelTitle }} {{ ch.channelHandle ? '(' + ch.channelHandle + ')' : '' }}
+                    {{ ch.needsReconnect ? ' [Needs Reconnect]' : '' }}
+                  </option>
+                }
+              </select>
+            } @else {
+              <div class="rk-empty-channel">
+                <span>No YouTube channel connected yet.</span>
+                <a routerLink="/youtube" class="rk-btn primary tiny">Connect YouTube Channel</a>
+              </div>
+            }
+          </label>
+
+          @if (selectedChannel(); as sc) {
+            <div class="rk-selected-channel-meta">
+              @if (sc.thumbnailUrl) {
+                <img [src]="sc.thumbnailUrl" [alt]="sc.channelTitle" class="rk-avatar" />
+              }
+              <div>
+                <strong>{{ sc.channelTitle }}</strong>
+                <span class="rk-muted">{{ sc.channelHandle || sc.channelId }}</span>
+              </div>
+              @if (sc.needsReconnect) {
+                <a routerLink="/youtube" class="rk-pill err">Reconnect Needed ↗</a>
+              } @else {
+                <span class="rk-pill ok">Verified Target</span>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="rk-row-4">
+          <label class="rk-field">
+            <span>Language</span>
+            <select [(ngModel)]="language">
+              <option value="hi">Hinglish / Hindi (hi)</option>
+              <option value="en">English (en)</option>
+            </select>
+          </label>
+
+          <label class="rk-field">
+            <span>Voice</span>
+            <select [(ngModel)]="voiceId">
+              @for (v of config()?.voices ?? ['Orus', 'Charon', 'Kore', 'Puck']; track v) {
+                <option [value]="v">{{ v }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="rk-field">
+            <span>Category</span>
+            <select [(ngModel)]="categoryId">
+              @for (cat of categories; track cat.id) {
+                <option [value]="cat.id">{{ cat.label }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="rk-field">
+            <span>Lyria BGM</span>
+            <select [(ngModel)]="bgmPresetId">
+              @for (b of config()?.bgmPresets ?? ['neon-cyber']; track b) {
+                <option [value]="b">{{ b }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="rk-checks">
+          <label><input type="checkbox" [(ngModel)]="generateFullVideo" /> 🎬 Full 16:9 1080p MP4</label>
+          <label><input type="checkbox" [(ngModel)]="generateShort" /> 📱 Companion 9:16 Short</label>
+          <label><input type="checkbox" [(ngModel)]="generateThumbnail" /> 🖼️ 1280×720 Thumbnail</label>
+          <label><input type="checkbox" [(ngModel)]="generateCommunityPack" /> 🗳️ 1:1 Card &amp; Poll</label>
+        </div>
+
+        <div class="rk-row-3">
+          <label class="rk-field">
+            <span>Delivery Mode</span>
+            <select [(ngModel)]="publishMode">
+              <option value="ReviewFirst">Review First (Preview before upload)</option>
+              <option value="SchedulePeakSeo">Auto-Schedule Peak SEO (6:00 / 7:30 PM IST)</option>
+              <option value="PublishNow">Auto-Publish Public Now</option>
+            </select>
+          </label>
+
+          <label class="rk-field">
+            <span>Full Video Schedule</span>
+            <input type="datetime-local" [(ngModel)]="fullScheduleLocal" [disabled]="publishMode === 'PublishNow'" />
+          </label>
+
+          <label class="rk-field">
+            <span>Short Schedule (+90m)</span>
+            <input type="datetime-local" [(ngModel)]="shortScheduleLocal" [disabled]="publishMode === 'PublishNow'" />
+          </label>
+        </div>
+
+        <div class="rk-launch-bar">
+          <button
+            type="button"
+            class="rk-btn primary lg"
+            [disabled]="busyAction() === 'launch' || !targetChannelId"
+            (click)="launchJob()"
+          >
+            @if (busyAction() === 'launch') {
+              <span class="rk-spin" aria-hidden="true"></span> Queuing Local Delivery Agent…
+            } @else {
+              🚀 Launch Delivery Agent
+            }
+          </button>
+          <span class="rk-muted rk-launch-note">
+            Runs in the background on this machine — safe to navigate away and come back anytime.
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WORKSPACE: QUEUE + INSPECTOR -->
+  <section class="rk-workspace">
+    <!-- Left Queue -->
+    <aside class="rk-card rk-queue">
+      <div class="rk-queue-head">
+        <h3>Delivery Queue ({{ jobs().length }})</h3>
+        <button type="button" class="rk-btn ghost tiny" (click)="refreshJobs(false)">↻</button>
+      </div>
+
+      @if (loading() && jobs().length === 0) {
+        <div class="rk-empty">Loading delivery jobs…</div>
+      } @else if (jobs().length === 0) {
+        <div class="rk-empty">
+          <strong>No delivery jobs yet.</strong>
+          <p>Paste any YouTube URL or custom topic above, pick your channel, and hit Launch.</p>
+        </div>
+      } @else {
+        <div class="rk-job-list">
+          @for (job of jobs(); track job.id) {
+            <button
+              type="button"
+              class="rk-job-item"
+              [class.selected]="selectedJob()?.id === job.id"
+              (click)="selectJob(job)"
+            >
+              <div class="rk-job-item-top">
+                <span class="rk-pill sm" [class]="statusTone(job.status)">
+                  {{ statusLabel(job.status) }}
+                </span>
+                <span class="rk-muted rk-time">{{ job.createdAtUtc | date: 'MMM d, h:mm a' }}</span>
+              </div>
+              <div class="rk-job-item-title">
+                {{ job.title || job.sourceTitle || (job.customContentPrompt | slice: 0:64) || job.id }}
+              </div>
+              <div class="rk-job-item-sub">
+                <span>🎯 {{ job.targetChannelTitle }}</span>
+                <span>{{ job.progressPercent }}%</span>
+              </div>
+              <div class="rk-bar-track">
+                <div class="rk-bar-fill" [class]="statusTone(job.status)" [style.width.%]="job.progressPercent"></div>
+              </div>
+            </button>
+          }
+        </div>
+      }
+    </aside>
+
+    <!-- Right Inspector -->
+    <main class="rk-card rk-inspector">
+      @if (selectedJob(); as job) {
+        <div class="rk-insp-head">
+          <div>
+            <div class="rk-insp-badges">
+              <span class="rk-pill" [class]="statusTone(job.status)">{{ statusLabel(job.status) }}</span>
+              <span class="rk-pill subtle">🎯 {{ job.targetChannelTitle }}</span>
+              <span class="rk-pill subtle">{{ job.language.toUpperCase() }} • {{ job.voiceId }}</span>
+              @if (job.sourceYouTubeUrl) {
+                <a [href]="job.sourceYouTubeUrl" target="_blank" rel="noopener" class="rk-pill subtle link">
+                  Source Video ↗
+                </a>
+              }
+            </div>
+            <h2>{{ job.title || job.sourceTitle || 'Preparing original recreation…' }}</h2>
+            <p class="rk-muted">{{ job.currentStepLabel }}</p>
+          </div>
+
+          <div class="rk-insp-actions">
+            @if (!isTerminal(job)) {
+              <button
+                type="button"
+                class="rk-btn secondary tiny"
+                [disabled]="busyAction() !== null"
+                (click)="cancelSelectedJob()"
+              >
+                ⏹ Cancel
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="rk-btn secondary tiny"
+                [disabled]="busyAction() !== null"
+                (click)="retrySelectedJob()"
+                title="Re-run local script/art/video generation"
+              >
+                🔄 Re-Render
+              </button>
+            }
+            <button
+              type="button"
+              class="rk-btn danger tiny"
+              [disabled]="busyAction() !== null"
+              (click)="deleteSelectedJob()"
+            >
+              🗑 Delete
+            </button>
+          </div>
+        </div>
+
+        <div class="rk-bar-track lg">
+          <div class="rk-bar-fill" [class]="statusTone(job.status)" [style.width.%]="job.progressPercent"></div>
+        </div>
+
+        @if (job.errorMessage) {
+          <div class="rk-banner err">
+            <strong>Error:</strong> {{ job.errorMessage }}
+          </div>
+        }
+
+        <!-- Live YouTube Delivery Links -->
+        @if (job.fullYouTubeUrl || job.shortYouTubeUrl) {
+          <section class="rk-published-panel">
+            <h3>✅ Delivered to {{ job.targetChannelTitle }}</h3>
+            <div class="rk-published-links">
+              @if (job.fullYouTubeUrl) {
+                <a [href]="job.fullYouTubeUrl" target="_blank" rel="noopener" class="rk-btn primary tiny">
+                  ▶️ Watch Full Video ↗
+                </a>
+              }
+              @if (job.fullYouTubeStudioUrl) {
+                <a [href]="job.fullYouTubeStudioUrl" target="_blank" rel="noopener" class="rk-btn secondary tiny">
+                  🛠️ Full Video in Studio ↗
+                </a>
+              }
+              @if (job.shortYouTubeUrl) {
+                <a [href]="job.shortYouTubeUrl" target="_blank" rel="noopener" class="rk-btn primary tiny">
+                  📱 Watch Short ↗
+                </a>
+              }
+              @if (job.shortYouTubeStudioUrl) {
+                <a [href]="job.shortYouTubeStudioUrl" target="_blank" rel="noopener" class="rk-btn secondary tiny">
+                  🛠️ Short in Studio ↗
+                </a>
+              }
+              <a [href]="studioPostsUrl(job)" target="_blank" rel="noopener" class="rk-btn secondary tiny">
+                🗳️ Open Channel Posts Tab ↗
+              </a>
+            </div>
+          </section>
+        }
+
+        <!-- Media Preview Gallery -->
+        @if (job.thumbnailPath || job.communityCardPath || job.fullVideoPath || job.shortVideoPath) {
+          <section class="rk-media-section">
+            <div class="rk-section-head">
+              <h3>🎬 Rendered Local Deliverables</h3>
+              <label class="rk-btn secondary tiny rk-file-btn">
+                @if (busyAction() === 'upload-backdrop') { Uploading Art… } @else { 🎨 Upload Custom Flow Art }
+                <input type="file" accept="image/png,image/jpeg,image/webp" (change)="uploadJobBackdrop($event)" />
+              </label>
+            </div>
+
+            <div class="rk-media-grid">
+              @if (job.thumbnailPath) {
+                <figure class="rk-media-card">
+                  <div class="rk-media-card-head">
+                    <strong>1280×720 High-CTR Thumbnail</strong>
+                    <a [href]="mediaUrl(job, 'thumbnail')" [download]="job.id + '_thumbnail.jpg'" class="rk-link-btn">Download</a>
+                  </div>
+                  <img [src]="mediaUrl(job, 'thumbnail')" alt="Generated 16:9 YouTube thumbnail" class="rk-preview-img wide" />
+                </figure>
+              }
+
+              @if (job.communityCardPath) {
+                <figure class="rk-media-card">
+                  <div class="rk-media-card-head">
+                    <strong>1080×1080 Community Promo Card</strong>
+                    <a [href]="mediaUrl(job, 'community')" [download]="job.id + '_community.png'" class="rk-link-btn">Download</a>
+                  </div>
+                  <img [src]="mediaUrl(job, 'community')" alt="Generated 1:1 community post card" class="rk-preview-img square" />
+                </figure>
+              }
+
+              @if (job.fullVideoPath) {
+                <figure class="rk-media-card">
+                  <div class="rk-media-card-head">
+                    <strong>Full 16:9 1080p MP4 ({{ formatDuration(job.fullDurationSeconds) }} • {{ formatBytes(job.fullSizeBytes) }})</strong>
+                    <a [href]="mediaUrl(job, 'full')" [download]="job.id + '_full_1080p.mp4'" class="rk-link-btn">Download MP4</a>
+                  </div>
+                  <video controls preload="metadata" [src]="mediaUrl(job, 'full')" class="rk-preview-video wide"></video>
+                </figure>
+              }
+
+              @if (job.shortVideoPath) {
+                <figure class="rk-media-card">
+                  <div class="rk-media-card-head">
+                    <strong>Companion 9:16 Short ({{ formatDuration(job.shortDurationSeconds) }} • {{ formatBytes(job.shortSizeBytes) }})</strong>
+                    <a [href]="mediaUrl(job, 'short')" [download]="job.id + '_short_9x16.mp4'" class="rk-link-btn">Download Short</a>
+                  </div>
+                  <video controls preload="metadata" [src]="mediaUrl(job, 'short')" class="rk-preview-video tall"></video>
+                </figure>
+              }
+            </div>
+          </section>
+        }
+
+        <!-- Editable SEO, Community Poll & Publish Panel -->
+        @if (job.title || job.description || job.fullVideoPath || job.shortVideoPath) {
+          <section class="rk-seo-section">
+            <div class="rk-section-head">
+              <h3>📝 SEO Pack, Chapters &amp; Community Poll</h3>
+              <div class="rk-row-inline">
+                @if (draftDirty) {
+                  <span class="rk-pill warn sm">Unsaved edits</span>
+                }
+                <button
+                  type="button"
+                  class="rk-btn secondary tiny"
+                  [disabled]="busyAction() === 'save-draft'"
+                  (click)="saveDraft()"
+                >
+                  @if (busyAction() === 'save-draft') { Saving… } @else { 💾 Save Draft }
+                </button>
+              </div>
+            </div>
+
+            <div class="rk-seo-grid">
+              <label class="rk-field">
+                <span>Full Video Title ({{ draftTitle.length }}/100)</span>
+                <input type="text" maxlength="100" [(ngModel)]="draftTitle" (ngModelChange)="draftDirty = true" />
+              </label>
+
+              <label class="rk-field">
+                <span>Full Description + Clickable Chapters + Ecosystem Links</span>
+                <textarea rows="6" [(ngModel)]="draftDescription" (ngModelChange)="draftDirty = true"></textarea>
+              </label>
+
+              <div class="rk-row-2">
+                <label class="rk-field">
+                  <span>
+                    SEO Tags (comma-separated •
+                    <strong [class.rk-over]="draftTagsLength() > 500">{{ draftTagsLength() }}/500 chars</strong>)
+                  </span>
+                  <input type="text" [(ngModel)]="draftTagsCsv" (ngModelChange)="draftDirty = true" />
+                </label>
+
+                <label class="rk-field">
+                  <span>Auto Pinned First Comment</span>
+                  <input type="text" [(ngModel)]="draftPinnedComment" (ngModelChange)="draftDirty = true" />
+                </label>
+              </div>
+
+              <div class="rk-row-2">
+                <label class="rk-field">
+                  <span>Companion Short Title ({{ draftShortTitle.length }}/100)</span>
+                  <input type="text" maxlength="100" [(ngModel)]="draftShortTitle" (ngModelChange)="draftDirty = true" />
+                </label>
+
+                <label class="rk-field">
+                  <span>Companion Short Description (auto-injects live Full Video URL on publish)</span>
+                  <textarea rows="3" [(ngModel)]="draftShortDescription" (ngModelChange)="draftDirty = true"></textarea>
+                </label>
+              </div>
+
+              <div class="rk-poll-box">
+                <div class="rk-section-head">
+                  <strong>🗳️ Community Post &amp; Poll Copy (for {{ job.targetChannelTitle }} Posts tab)</strong>
+                  <div class="rk-row-inline">
+                    <button type="button" class="rk-btn secondary tiny" (click)="copyCommunityPollPack()">
+                      📋 Copy Poll Pack
+                    </button>
+                    <a [href]="studioPostsUrl(job)" target="_blank" rel="noopener" class="rk-btn ghost tiny">
+                      Open YouTube Posts ↗
+                    </a>
+                  </div>
+                </div>
+                <div class="rk-row-2">
+                  <label class="rk-field">
+                    <span>Community Post Text</span>
+                    <textarea rows="3" [(ngModel)]="draftCommunityPostText" (ngModelChange)="draftDirty = true"></textarea>
+                  </label>
+                  <label class="rk-field">
+                    <span>Poll Options (1 per line, max 5)</span>
+                    <textarea rows="3" [(ngModel)]="draftCommunityPollLines" (ngModelChange)="draftDirty = true"></textarea>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1-Click YouTube Upload / Schedule Box -->
+            @if (job.fullVideoPath || job.shortVideoPath) {
+              <div class="rk-publish-bar">
+                <div class="rk-publish-controls">
+                  <label class="rk-field">
+                    <span>Publish Mode</span>
+                    <select [(ngModel)]="draftPublishMode" (ngModelChange)="draftDirty = true">
+                      <option value="SchedulePeakSeo">Schedule at Peak SEO Slot (Private until time)</option>
+                      <option value="PublishNow">Publish Public Immediately</option>
+                    </select>
+                  </label>
+
+                  @if (draftPublishMode !== 'PublishNow') {
+                    <label class="rk-field">
+                      <span>Full Video Slot</span>
+                      <input type="datetime-local" [(ngModel)]="draftFullScheduleLocal" (ngModelChange)="draftDirty = true" />
+                    </label>
+                    <label class="rk-field">
+                      <span>Short Slot</span>
+                      <input type="datetime-local" [(ngModel)]="draftShortScheduleLocal" (ngModelChange)="draftDirty = true" />
+                    </label>
+                  }
+                </div>
+
+                <div class="rk-publish-actions">
+                  <div class="rk-checks compact">
+                    @if (job.fullVideoPath) {
+                      <label><input type="checkbox" [(ngModel)]="publishIncludeFull" /> Full 16:9 + Thumbnail</label>
+                    }
+                    @if (job.shortVideoPath) {
+                      <label><input type="checkbox" [(ngModel)]="publishIncludeShort" /> Companion Short</label>
+                    }
+                  </div>
+                  <button
+                    type="button"
+                    class="rk-btn primary"
+                    [disabled]="busyAction() === 'publish' || (!publishIncludeFull && !publishIncludeShort)"
+                    (click)="publishSelectedJob()"
+                  >
+                    @if (busyAction() === 'publish') {
+                      <span class="rk-spin" aria-hidden="true"></span> Uploading to {{ job.targetChannelTitle }}…
+                    } @else if (draftPublishMode === 'PublishNow') {
+                      🚀 Publish Live to {{ job.targetChannelTitle }}
+                    } @else {
+                      📤 Upload &amp; Schedule on {{ job.targetChannelTitle }}
+                    }
+                  </button>
+                </div>
+              </div>
+            }
+          </section>
+        }
+
+        <!-- Expandable Blueprint & Activity Logs -->
+        <section class="rk-details-row">
+          <div class="rk-collapsible">
+            <button type="button" class="rk-collapse-btn" (click)="showBlueprint.set(!showBlueprint())">
+              <span>🧩 Original Scene Blueprint ({{ job.fullScenes.length }} Full Scenes • {{ job.shortBeats.length }} Short Beats)</span>
+              <span>{{ showBlueprint() ? '▲' : '▼' }}</span>
+            </button>
+            @if (showBlueprint()) {
+              <div class="rk-blueprint-list">
+                @for (sc of job.fullScenes; track sc.id) {
+                  <div class="rk-scene-row">
+                    <span class="rk-pill sm subtle">#{{ sc.number }} {{ sc.visualKind }}</span>
+                    <div>
+                      <strong>{{ sc.title }}</strong> — <span class="rk-muted">{{ sc.breadcrumb }}</span>
+                      <p>{{ sc.narration }}</p>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <div class="rk-collapsible">
+            <button type="button" class="rk-collapse-btn" (click)="showLogs.set(!showLogs())">
+              <span>📋 Live Agent Logs ({{ job.logs.length }})</span>
+              <span>{{ showLogs() ? '▲' : '▼' }}</span>
+            </button>
+            @if (showLogs()) {
+              <pre class="rk-logs">{{ job.logs.join('\n') || 'Waiting for local background worker…' }}</pre>
+            }
+          </div>
+        </section>
+      } @else {
+        <div class="rk-empty large">
+          <h3>Select or launch a Delivery Job</h3>
+          <p>
+            Once launched, you can watch live local rendering progress, preview the generated 1080p Full Video,
+            Thumbnail, Short, and Community Card, edit SEO copy, and schedule/publish directly to your YouTube channel.
+          </p>
+        </div>
+      }
+    </main>
+  </section>
+</div>

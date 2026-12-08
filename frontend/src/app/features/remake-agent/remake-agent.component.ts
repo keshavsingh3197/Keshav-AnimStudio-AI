@@ -1,0 +1,612 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+
+import {
+  CreateRemakeJobRequest,
+  RemakeAgentConfig,
+  RemakeAgentService,
+  RemakeDeliveryJob,
+  RemakeDeliveryPublishMode,
+  RemakeDeliverySourceMode,
+  RemakeDeliveryStatus,
+  RemakeMediaKind,
+  isRemakeJobTerminal,
+} from '../../core/services/remake-agent.service';
+import { YouTubeChannel } from '../../core/models/youtube.models';
+
+interface CategoryOption {
+  id: string;
+  label: string;
+}
+
+@Component({
+  selector: 'app-remake-agent',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink],
+  templateUrl: './remake-agent.component.html',
+  styleUrl: './remake-agent.component.css',
+})
+export class RemakeAgentComponent implements OnInit, OnDestroy {
+  private readonly agent = inject(RemakeAgentService);
+
+  readonly loading = signal(true);
+  readonly busyAction = signal<string | null>(null);
+  readonly errorMessage = signal<string | null>(null);
+  readonly toastMessage = signal<string | null>(null);
+
+  readonly config = signal<RemakeAgentConfig | null>(null);
+  readonly jobs = signal<RemakeDeliveryJob[]>([]);
+  readonly selectedJobId = signal<string | null>(null);
+  readonly showCliHelper = signal(false);
+  readonly showLogs = signal(true);
+  readonly showBlueprint = signal(false);
+
+  // New Job Launchpad Form State
+  sourceMode: RemakeDeliverySourceMode = 'YouTubeUrl';
+  sourceYouTubeUrl = '';
+  customContentPrompt = '';
+  styleNotes = '';
+  targetChannelId = '';
+  brandLabel = '';
+  language = 'hi';
+  voiceId = 'Orus';
+  categoryId = '27';
+  bgmPresetId = 'neon-cyber';
+  generateFullVideo = true;
+  generateShort = true;
+  generateThumbnail = true;
+  generateCommunityPack = true;
+  publishMode: RemakeDeliveryPublishMode = 'ReviewFirst';
+  fullScheduleLocal = '';
+  shortScheduleLocal = '';
+  pendingBackdropFile: File | null = null;
+  pendingBackdropPreviewUrl = signal<string | null>(null);
+
+  // Selected Job Editable SEO Draft (dirty-guarded against 4s polling!)
+  draftDirty = false;
+  draftJobId = '';
+  draftTitle = '';
+  draftDescription = '';
+  draftTagsCsv = '';
+  draftPinnedComment = '';
+  draftShortTitle = '';
+  draftShortDescription = '';
+  draftCommunityPostText = '';
+  draftCommunityPollLines = '';
+  draftPublishMode: RemakeDeliveryPublishMode = 'SchedulePeakSeo';
+  draftFullScheduleLocal = '';
+  draftShortScheduleLocal = '';
+  publishIncludeFull = true;
+  publishIncludeShort = true;
+
+  readonly categories: CategoryOption[] = [
+    { id: '27', label: 'Education (27)' },
+    { id: '28', label: 'Science & Tech (28)' },
+    { id: '26', label: 'Howto & Style (26)' },
+    { id: '22', label: 'People & Blogs (22)' },
+    { id: '24', label: 'Entertainment (24)' },
+    { id: '25', label: 'News & Politics (25)' },
+  ];
+
+  readonly selectedJob = computed(() => {
+    const id = this.selectedJobId();
+    const list = this.jobs();
+    if (!list.length) return null;
+    return list.find((j) => j.id === id) ?? list[0];
+  });
+
+  readonly selectedChannel = computed<YouTubeChannel | null>(() => {
+    const channels = this.config()?.channels ?? [];
+    return channels.find((c) => c.channelId === this.targetChannelId) ?? null;
+  });
+
+  readonly activeJobsCount = computed(
+    () => this.jobs().filter((j) => !isRemakeJobTerminal(j.status)).length,
+  );
+
+  readonly draftTagsLength = computed(() => {
+    const cleaned = this.parseTagsCsv(this.draftTagsCsv);
+    return cleaned.join(',').length;
+  });
+
+  readonly cliCommandPreview = computed(() => {
+    const ch = this.selectedChannel()?.channelTitle || 'KeshavSinghWorld';
+    const urlPart =
+      this.sourceMode === 'CustomContent'
+        ? `-Content "${(this.customContentPrompt || 'Your topic or script here').slice(0, 80).replace(/"/g, "'")}"`
+        : `-Url "${this.sourceYouTubeUrl.trim() || 'https://youtu.be/VIDEO_ID'}"`;
+    return `.\\scripts\\run-remake-agent.ps1 ${urlPart} -Channel "${ch}" -PublishMode ${this.publishMode} -Watch`;
+  });
+
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  ngOnInit(): void {
+    void this.loadInitial();
+  }
+
+  ngOnDestroy(): void {
+    this.stopPolling();
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.revokePendingPreview();
+  }
+
+  async loadInitial(): Promise<void> {
+    this.loading.set(true);
+    this.errorMessage.set(null);
+    try {
+      const [cfg, list] = await Promise.all([
+        firstValueFrom(this.agent.getConfig()),
+        firstValueFrom(this.agent.listJobs(40)),
+      ]);
+      this.config.set(cfg);
+      this.jobs.set(list);
+
+      if (!this.targetChannelId && cfg.channels.length > 0) {
+        const healthy = cfg.channels.find((c) => !c.needsReconnect) ?? cfg.channels[0];
+        this.targetChannelId = healthy.channelId;
+      }
+      if (!this.fullScheduleLocal && cfg.suggestedFullScheduleUtc) {
+        this.fullScheduleLocal = this.utcIsoToLocalInput(cfg.suggestedFullScheduleUtc);
+      }
+      if (!this.shortScheduleLocal && cfg.suggestedShortScheduleUtc) {
+        this.shortScheduleLocal = this.utcIsoToLocalInput(cfg.suggestedShortScheduleUtc);
+      }
+      if (cfg.voices.length && !cfg.voices.includes(this.voiceId)) {
+        this.voiceId = cfg.voices[0];
+      }
+      if (cfg.bgmPresets.length && !cfg.bgmPresets.includes(this.bgmPresetId)) {
+        this.bgmPresetId = cfg.bgmPresets[0];
+      }
+
+      if (list.length > 0) {
+        const currentId = this.selectedJobId();
+        const chosen = list.find((j) => j.id === currentId) ?? list[0];
+        this.selectJob(chosen, true);
+      }
+
+      this.syncPolling();
+    } catch (err) {
+      this.errorMessage.set(this.formatError(err));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  async refreshJobs(silent = false): Promise<void> {
+    try {
+      const list = await firstValueFrom(this.agent.listJobs(40, silent));
+      this.jobs.set(list);
+      const current = this.selectedJob();
+      if (current && (!this.draftDirty || this.draftJobId !== current.id)) {
+        this.hydrateDraft(current);
+      }
+      this.syncPolling();
+    } catch (err) {
+      if (!silent) this.errorMessage.set(this.formatError(err));
+    }
+  }
+
+  selectJob(job: RemakeDeliveryJob, forceHydrate = false): void {
+    const changed = this.selectedJobId() !== job.id;
+    this.selectedJobId.set(job.id);
+    if (changed || forceHydrate || !this.draftDirty) {
+      this.hydrateDraft(job);
+    }
+  }
+
+  onSourceModeChange(mode: RemakeDeliverySourceMode): void {
+    this.sourceMode = mode;
+  }
+
+  onPendingBackdropSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.revokePendingPreview();
+    this.pendingBackdropFile = file;
+    if (file) {
+      this.pendingBackdropPreviewUrl.set(URL.createObjectURL(file));
+    }
+  }
+
+  clearPendingBackdrop(): void {
+    this.revokePendingPreview();
+    this.pendingBackdropFile = null;
+  }
+
+  async launchJob(): Promise<void> {
+    this.errorMessage.set(null);
+
+    if (!this.targetChannelId) {
+      this.errorMessage.set('Select a connected YouTube channel as the target before launching.');
+      return;
+    }
+
+    const useUrl = this.sourceMode !== 'CustomContent';
+    const useCustom = this.sourceMode !== 'YouTubeUrl';
+    const urlVal = useUrl ? this.sourceYouTubeUrl.trim() : '';
+    const contentVal = useCustom ? this.customContentPrompt.trim() : '';
+
+    if (useUrl && !urlVal && !contentVal) {
+      this.errorMessage.set('Paste a YouTube video link (watch, shorts, or youtu.be).');
+      return;
+    }
+    if (!urlVal && !contentVal) {
+      this.errorMessage.set('Provide either a YouTube URL or your own content notes/script.');
+      return;
+    }
+
+    this.busyAction.set('launch');
+    try {
+      const req: CreateRemakeJobRequest = {
+        sourceYouTubeUrl: urlVal || null,
+        customContentPrompt: contentVal || null,
+        styleNotes: this.styleNotes.trim() || null,
+        targetChannelId: this.targetChannelId,
+        language: this.language,
+        voiceId: this.voiceId,
+        categoryId: this.categoryId,
+        bgmPresetId: this.bgmPresetId,
+        brandLabel: this.brandLabel.trim() || null,
+        generateFullVideo: this.generateFullVideo,
+        generateShort: this.generateShort,
+        generateThumbnail: this.generateThumbnail,
+        generateCommunityPack: this.generateCommunityPack,
+        publishMode: this.publishMode,
+        fullScheduledAtUtc: this.localInputToUtcIso(this.fullScheduleLocal),
+        shortScheduledAtUtc: this.localInputToUtcIso(this.shortScheduleLocal),
+      };
+
+      let created = await firstValueFrom(this.agent.createJob(req));
+
+      if (this.pendingBackdropFile) {
+        try {
+          created = await firstValueFrom(this.agent.uploadBackdrop(created.id, this.pendingBackdropFile));
+        } catch (uploadErr) {
+          this.showToast(`Job created, but custom backdrop upload failed: ${this.formatError(uploadErr)}`);
+        }
+        this.clearPendingBackdrop();
+      }
+
+      this.jobs.update((list) => [created, ...list.filter((j) => j.id !== created.id)]);
+      this.selectJob(created, true);
+      this.sourceYouTubeUrl = '';
+      this.customContentPrompt = '';
+      this.showToast(`Delivery Agent launched for ${created.targetChannelTitle}!`);
+      this.syncPolling();
+    } catch (err) {
+      this.errorMessage.set(this.formatError(err));
+    } finally {
+      this.busyAction.set(null);
+    }
+  }
+
+  async saveDraft(): Promise<void> {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.busyAction.set('save-draft');
+    this.errorMessage.set(null);
+    try {
+      const updated = await firstValueFrom(
+        this.agent.updateDraft(job.id, {
+          title: this.draftTitle.trim(),
+          description: this.draftDescription,
+          tags: this.parseTagsCsv(this.draftTagsCsv),
+          pinnedComment: this.draftPinnedComment,
+          shortTitle: this.draftShortTitle.trim(),
+          shortDescription: this.draftShortDescription,
+          communityPostText: this.draftCommunityPostText,
+          communityPollOptions: this.draftCommunityPollLines
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .slice(0, 5),
+          publishMode: this.draftPublishMode,
+          fullScheduledAtUtc: this.localInputToUtcIso(this.draftFullScheduleLocal),
+          shortScheduledAtUtc: this.localInputToUtcIso(this.draftShortScheduleLocal),
+        }),
+      );
+      this.replaceJob(updated);
+      this.hydrateDraft(updated);
+      this.showToast('SEO & delivery draft saved.');
+    } catch (err) {
+      this.errorMessage.set(this.formatError(err));
+    } finally {
+      this.busyAction.set(null);
+    }
+  }
+
+  async uploadJobBackdrop(event: Event): Promise<void> {
+    const job = this.selectedJob();
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!job || !file) return;
+
+    this.busyAction.set('upload-backdrop');
+    this.errorMessage.set(null);
+    try {
+      const updated = await firstValueFrom(this.agent.uploadBackdrop(job.id, file));
+      this.replaceJob(updated);
+      this.showToast('Custom Google Flow backdrop attached! Click "Re-Render" to bake it into visuals.');
+    } catch (err) {
+      this.errorMessage.set(this.formatError(err));
+    } finally {
+      this.busyAction.set(null);
+    }
+  }
+
+  async publishSelectedJob(modeOverride?: RemakeDeliveryPublishMode): Promise<void> {
+    const job = this.selectedJob();
+    if (!job) return;
+
+    const effectiveMode = modeOverride ?? this.draftPublishMode;
+    const modeLabel = effectiveMode === 'PublishNow' ? 'publish PUBLIC immediately' : 'upload & schedule';
+    if (!confirm(`Confirm: ${modeLabel} to "${job.targetChannelTitle}"?`)) return;
+
+    if (this.draftDirty) {
+      await this.saveDraft();
+      if (this.errorMessage()) return;
+    }
+
+    this.busyAction.set('publish');
+    this.errorMessage.set(null);
+    try {
+      const updated = await firstValueFrom(
+        this.agent.publish(job.id, {
+          publishMode: effectiveMode,
+          fullScheduledAtUtc:
+            effectiveMode === 'PublishNow' ? null : this.localInputToUtcIso(this.draftFullScheduleLocal),
+          shortScheduledAtUtc:
+            effectiveMode === 'PublishNow' ? null : this.localInputToUtcIso(this.draftShortScheduleLocal),
+          publishFull: this.publishIncludeFull,
+          publishShort: this.publishIncludeShort,
+        }),
+      );
+      this.replaceJob(updated);
+      this.hydrateDraft(updated);
+      this.showToast(
+        updated.status === 'Scheduled'
+          ? `Uploaded & scheduled on ${updated.targetChannelTitle}!`
+          : `Published live on ${updated.targetChannelTitle}!`,
+      );
+      this.syncPolling();
+    } catch (err) {
+      this.errorMessage.set(this.formatError(err));
+    } finally {
+      this.busyAction.set(null);
+    }
+  }
+
+  async retrySelectedJob(): Promise<void> {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.busyAction.set('retry');
+    this.errorMessage.set(null);
+    try {
+      const updated = await firstValueFrom(this.agent.retry(job.id));
+      this.replaceJob(updated);
+      this.hydrateDraft(updated);
+      this.showToast('Job re-queued for local rendering.');
+      this.syncPolling();
+    } catch (err) {
+      this.errorMessage.set(this.formatError(err));
+    } finally {
+      this.busyAction.set(null);
+    }
+  }
+
+  async cancelSelectedJob(): Promise<void> {
+    const job = this.selectedJob();
+    if (!job) return;
+    this.busyAction.set('cancel');
+    this.errorMessage.set(null);
+    try {
+      const updated = await firstValueFrom(this.agent.cancel(job.id));
+      this.replaceJob(updated);
+      this.showToast('Job cancelled.');
+      this.syncPolling();
+    } catch (err) {
+      this.errorMessage.set(this.formatError(err));
+    } finally {
+      this.busyAction.set(null);
+    }
+  }
+
+  async deleteSelectedJob(): Promise<void> {
+    const job = this.selectedJob();
+    if (!job) return;
+    if (!confirm(`Delete job "${job.title || job.sourceTitle || job.id}" and its local rendered files?`)) return;
+
+    this.busyAction.set('delete');
+    this.errorMessage.set(null);
+    try {
+      await firstValueFrom(this.agent.deleteJob(job.id));
+      this.jobs.update((list) => list.filter((j) => j.id !== job.id));
+      const next = this.jobs()[0] ?? null;
+      this.selectedJobId.set(next?.id ?? null);
+      if (next) this.hydrateDraft(next);
+      this.showToast('Delivery job deleted.');
+    } catch (err) {
+      this.errorMessage.set(this.formatError(err));
+    } finally {
+      this.busyAction.set(null);
+    }
+  }
+
+  mediaUrl(job: RemakeDeliveryJob, kind: RemakeMediaKind): string {
+    return this.agent.mediaUrl(job.id, kind, job.updatedAtUtc);
+  }
+
+  studioPostsUrl(job: RemakeDeliveryJob): string {
+    return `https://studio.youtube.com/channel/${encodeURIComponent(job.targetChannelId)}/content/posts`;
+  }
+
+  async copyText(text: string, label: string): Promise<void> {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      this.showToast(`${label} copied to clipboard.`);
+    } catch {
+      this.errorMessage.set('Could not access clipboard. Select and copy manually.');
+    }
+  }
+
+  async copyCommunityPollPack(): Promise<void> {
+    const options = this.draftCommunityPollLines
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const body = [
+      this.draftCommunityPostText.trim(),
+      options.length ? '\nPoll Options:\n' + options.map((o, i) => `${i + 1}. ${o}`).join('\n') : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    await this.copyText(body, 'Community poll copy');
+  }
+
+  statusTone(status: RemakeDeliveryStatus): 'ok' | 'warn' | 'err' | 'active' | 'muted' {
+    switch (status) {
+      case 'Scheduled':
+      case 'Published':
+        return 'ok';
+      case 'ReadyForReview':
+        return 'warn';
+      case 'Failed':
+        return 'err';
+      case 'Cancelled':
+        return 'muted';
+      default:
+        return 'active';
+    }
+  }
+
+  statusLabel(status: RemakeDeliveryStatus): string {
+    const map: Record<RemakeDeliveryStatus, string> = {
+      Queued: 'Queued',
+      ExtractingSource: 'Extracting Source',
+      PlanningScript: 'Writing Original Script',
+      GeneratingVisuals: 'Generating Art & Cards',
+      SynthesizingAudio: 'Voiceover & BGM',
+      RenderingFullVideo: 'Rendering 16:9 1080p',
+      RenderingShort: 'Rendering 9:16 Short',
+      ReadyForReview: 'Ready for Review',
+      UploadingToYouTube: 'Uploading to YouTube',
+      Scheduled: 'Scheduled',
+      Published: 'Published Live',
+      Failed: 'Failed',
+      Cancelled: 'Cancelled',
+    };
+    return map[status] ?? status;
+  }
+
+  isTerminal(job: RemakeDeliveryJob): boolean {
+    return isRemakeJobTerminal(job.status);
+  }
+
+  formatBytes(bytes?: number | null): string {
+    if (!bytes || bytes <= 0) return '—';
+    const mb = bytes / (1024 * 1024);
+    return `${mb.toFixed(1)} MB`;
+  }
+
+  formatDuration(sec?: number | null): string {
+    if (!sec || sec <= 0) return '—';
+    const m = Math.floor(sec / 60);
+    const s = Math.round(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  private hydrateDraft(job: RemakeDeliveryJob): void {
+    this.draftJobId = job.id;
+    this.draftDirty = false;
+    this.draftTitle = job.title || '';
+    this.draftDescription = job.description || '';
+    this.draftTagsCsv = (job.tags || []).join(', ');
+    this.draftPinnedComment = job.pinnedComment || '';
+    this.draftShortTitle = job.shortTitle || '';
+    this.draftShortDescription = job.shortDescription || '';
+    this.draftCommunityPostText = job.communityPack?.postText || '';
+    this.draftCommunityPollLines = (job.communityPack?.pollOptions || []).join('\n');
+    this.draftPublishMode = job.publishMode === 'PublishNow' ? 'PublishNow' : 'SchedulePeakSeo';
+    this.draftFullScheduleLocal = this.utcIsoToLocalInput(
+      job.fullScheduledAtUtc || this.config()?.suggestedFullScheduleUtc || '',
+    );
+    this.draftShortScheduleLocal = this.utcIsoToLocalInput(
+      job.shortScheduledAtUtc || this.config()?.suggestedShortScheduleUtc || '',
+    );
+    this.publishIncludeFull = Boolean(job.fullVideoPath);
+    this.publishIncludeShort = Boolean(job.shortVideoPath);
+  }
+
+  private replaceJob(updated: RemakeDeliveryJob): void {
+    this.jobs.update((list) => list.map((j) => (j.id === updated.id ? updated : j)));
+  }
+
+  private syncPolling(): void {
+    const hasActive = this.jobs().some((j) => !isRemakeJobTerminal(j.status));
+    if (hasActive && !this.pollTimer) {
+      this.pollTimer = setInterval(() => {
+        void this.refreshJobs(true);
+      }, 4000);
+    } else if (!hasActive && this.pollTimer) {
+      this.stopPolling();
+    }
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  private parseTagsCsv(csv: string): string[] {
+    return csv
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  private utcIsoToLocalInput(iso: string): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  private localInputToUtcIso(localValue: string): string | null {
+    if (!localValue) return null;
+    const d = new Date(localValue);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toISOString();
+  }
+
+  private showToast(msg: string): void {
+    this.toastMessage.set(msg);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.toastMessage.set(null), 5000);
+  }
+
+  private revokePendingPreview(): void {
+    const prev = this.pendingBackdropPreviewUrl();
+    if (prev) URL.revokeObjectURL(prev);
+    this.pendingBackdropPreviewUrl.set(null);
+  }
+
+  private formatError(err: unknown): string {
+    if (err instanceof Error && err.message) return err.message;
+    const anyErr = err as { error?: { message?: string; errors?: Array<{ message?: string }> }; message?: string };
+    return (
+      anyErr?.error?.errors?.[0]?.message ||
+      anyErr?.error?.message ||
+      anyErr?.message ||
+      'Unexpected error communicating with Remake & Delivery Agent.'
+    );
+  }
+}
