@@ -1,0 +1,8 @@
+models/
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+tests/
+*.mp4
+*.json

@@ -10,6 +10,7 @@ import { ApiResponse, BrandChannel, RenderJob } from '../../core/models/api.mode
 import { EffectClip } from '../../core/models/effects.models';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { ApiService } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 import { EffectsService } from '../../core/services/effects.service';
 import {
   StudioVaultService, VaultBackgroundDto, VaultBackgroundPreset, VaultCharacterDto,
@@ -40,11 +41,12 @@ import { PuppetCut, cutCanvas, cutPuppet, layerPng, layoutOfCut, viewOfCut } fro
 import { disposePuppet, loadPuppet } from './cartoon-puppet-load';
 import { CharacterFigure, disposeFigure, rigCharacter } from './cartoon-rig';
 import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, rankBackgrounds } from './cartoon-scene';
-import { FaceTrack, buildFaceTracks, busiestMoment, withTalking } from './cartoon-track';
+import { FaceFrame, FaceTrack, buildFaceTracks, busiestMoment, withTalking } from './cartoon-track';
 import {
   Facing, PersonMatch, VideoBreakdown, VideoUnderstanding, castWithAi, mainSetting, matchTracks, readBreakdown, regroupTracks,
   speakingTime, stageDirection, talkingWithAi,
 } from './cartoon-understand';
+import { framesFromTracker, trackVideo, trackerReady } from './cartoon-tracker';
 import { assignVoice, loudness, mouthFromLoudness } from './cartoon-voice';
 
 interface MotionCopyExportResponse {
@@ -54,6 +56,17 @@ interface MotionCopyExportResponse {
   width: number;
   height: number;
   durationSeconds: number;
+}
+
+const TRACKER_PREF_KEY = 'videoCartoon.useTracker';
+
+/** Whether to use the people tracker: on unless the user turned it off on this browser. */
+function readTrackerPref(): boolean {
+  try {
+    return localStorage.getItem(TRACKER_PREF_KEY) !== '0';
+  } catch {
+    return true;
+  }
 }
 
 type Phase = 'idle' | 'analysing' | 'ready' | 'rendering' | 'done';
@@ -179,6 +192,7 @@ const STEPS: readonly Step[] = [
 export class VideoCartoonComponent {
   private readonly http = inject(HttpClient);
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly vault = inject(StudioVaultService);
   private readonly effects = inject(EffectsService);
   private readonly marks = inject(UiMarksService);
@@ -313,6 +327,10 @@ export class VideoCartoonComponent {
 
   /** True when the pose model followed the people's bodies (arms and legs move with them). */
   readonly bodiesTracked = signal(false);
+  /** Use the people tracker service (services/people-tracker) when it answers. */
+  readonly useTracker = signal(readTrackerPref());
+  /** Whether the people tracker answered: null while checking. */
+  readonly trackerFound = signal<boolean | null>(null);
   readonly riggedCount = signal(0);
 
   readonly resultUrl = signal<string | null>(null);
@@ -506,6 +524,7 @@ export class VideoCartoonComponent {
       next: (res) => this.aiAvailable.set(!!res.data?.available),
       error: () => this.aiAvailable.set(false),
     });
+    void this.checkTracker();
 
     inject(DestroyRef).onDestroy(() => {
       this.cancelled = true;
@@ -799,63 +818,26 @@ export class VideoCartoonComponent {
       const px = regionPixels(region, video.videoWidth, video.videoHeight);
       this.step('footage', 'done', region === FULL_FRAME ? 'The whole frame' : 'Zoomed into the footage box');
 
-      // 2. Faces and bodies, on the footage enlarged so small people are seen.
+      // 2. Faces and bodies: on the people tracker when it runs, otherwise in the browser on the
+      // footage enlarged so small people are seen.
       this.step('people', 'run');
-      this.status.set('Loading the face and body models…');
-      await this.engine.load();
-      await this.engine.configure(4, 0.35);
+      let frames: FaceFrame[] | null = null;
       let bodies = true;
-      try {
-        await this.engine.loadMotion();
-        await this.engine.configureMotion(3);
-      } catch {
-        // Without the body model the characters still talk and blink; their arms and legs move by themselves.
-        bodies = false;
+      // The tracker is the default: used whenever /health answers, unless turned off here.
+      let how = this.useTracker()
+        ? ' (in the browser: the people tracker isn\'t running — start it with "npm run tracker" for faster, steadier results)'
+        : ' (in the browser: the people tracker is turned off)';
+      if (this.useTracker() && this.file && (await this.checkTracker())) {
+        try {
+          frames = await this.trackOnService(video, this.file, px);
+          how = ' (people tracker)';
+        } catch (err) {
+          if (this.cancelled) frames = [];
+          // The browser takes over; the step says why the tracker didn't.
+          else how = ` (in the browser: the people tracker stopped — ${err instanceof Error ? err.message : 'no answer'})`;
+        }
       }
-      const zoom = Math.max(1, Math.min(3, 960 / Math.max(px.w, px.h)));
-      const crop = document.createElement('canvas');
-      crop.width = Math.round(px.w * zoom);
-      crop.height = Math.round(px.h * zoom);
-      const cropCtx = crop.getContext('2d', { willReadFrequently: true })!;
-      // A small copy of each frame tells the people apart by their clothes and hair (cartoon-look.ts).
-      const lookCanvas = document.createElement('canvas');
-      lookCanvas.width = LOOK_WIDTH;
-      lookCanvas.height = Math.max(8, Math.round((LOOK_WIDTH * crop.height) / Math.max(1, crop.width)));
-      const lookCtx = lookCanvas.getContext('2d', { willReadFrequently: true })!;
-
-      this.status.set('Following everyone in the video…');
-      // The stage shows each analysed frame with a box on everyone seen (a few times a second).
-      const stageCtx = this.stage().nativeElement.getContext('2d');
-      const started = performance.now();
-      let drawnAt = 0;
-      const frames = await readFaces(
-        video,
-        (v) => {
-          cropCtx.drawImage(v, px.x, px.y, px.w, px.h, 0, 0, crop.width, crop.height);
-          const detected = this.engine.detectCanvas(crop, bodies);
-          let found: (typeof detected & { pixels?: FramePixels }) | null = detected;
-          if (detected) {
-            lookCtx.drawImage(crop, 0, 0, lookCanvas.width, lookCanvas.height);
-            const img = lookCtx.getImageData(0, 0, lookCanvas.width, lookCanvas.height);
-            found = { ...detected, pixels: { data: img.data, w: img.width, h: img.height } };
-          }
-          const now = performance.now();
-          if (stageCtx && found && now - drawnAt > 120) {
-            drawnAt = now;
-            const boxes = seenBoxes(found.faces, found.bodies);
-            const label = `${boxes.length} ${boxes.length === 1 ? 'person' : 'people'} in view · ${Math.round(this.progress() * 100)}% · ${this.timeLeft()}`;
-            drawAnalysisFrame(stageCtx, v, px, boxes, label, this.progress());
-          }
-          return found;
-        },
-        {
-          onProgress: (p) => {
-            this.progress.set(p);
-            this.timeLeft.set(timeLeftText(secondsLeft(performance.now() - started, p)));
-          },
-          isCancelled: () => this.cancelled,
-        },
-      );
+      if (!frames) ({ frames, bodies } = await this.analyseInBrowser(video, px));
       this.timeLeft.set('');
       if (this.cancelled) {
         this.phase.set('idle');
@@ -873,7 +855,7 @@ export class VideoCartoonComponent {
           : 'No faces were found, and the body model did not load. Run "npm run vision:models" and reload.');
         return;
       }
-      this.step('people', 'done', `${tracks.length} ${tracks.length === 1 ? 'person' : 'people'}${this.bodiesTracked() ? ', bodies followed' : ''}`);
+      this.step('people', 'done', `${tracks.length} ${tracks.length === 1 ? 'person' : 'people'}${this.bodiesTracked() ? ', bodies followed' : ''}${how}`);
       this.rawTracks = tracks;
 
       // 3. What the AI understood, when it was asked: who is who, who speaks when.
@@ -926,6 +908,123 @@ export class VideoCartoonComponent {
     }
     this.matches.set(matches);
     return tracks;
+  }
+
+  /** Faces and bodies of every frame, by the browser's own models (the page's original analysis). */
+  private async analyseInBrowser(
+    video: HTMLVideoElement, px: { x: number; y: number; w: number; h: number },
+  ): Promise<{ frames: FaceFrame[]; bodies: boolean }> {
+    this.status.set('Loading the face and body models…');
+    await this.engine.load();
+    await this.engine.configure(4, 0.35);
+    let bodies = true;
+    try {
+      await this.engine.loadMotion();
+      await this.engine.configureMotion(3);
+    } catch {
+      // Without the body model the characters still talk and blink; their arms and legs move by themselves.
+      bodies = false;
+    }
+    const zoom = Math.max(1, Math.min(3, 960 / Math.max(px.w, px.h)));
+    const crop = document.createElement('canvas');
+    crop.width = Math.round(px.w * zoom);
+    crop.height = Math.round(px.h * zoom);
+    const cropCtx = crop.getContext('2d', { willReadFrequently: true })!;
+    // A small copy of each frame tells the people apart by their clothes and hair (cartoon-look.ts).
+    const lookCanvas = document.createElement('canvas');
+    lookCanvas.width = LOOK_WIDTH;
+    lookCanvas.height = Math.max(8, Math.round((LOOK_WIDTH * crop.height) / Math.max(1, crop.width)));
+    const lookCtx = lookCanvas.getContext('2d', { willReadFrequently: true })!;
+
+    this.status.set('Following everyone in the video…');
+    // The stage shows each analysed frame with a box on everyone seen (a few times a second).
+    const stageCtx = this.stage().nativeElement.getContext('2d');
+    const started = performance.now();
+    let drawnAt = 0;
+    const frames = await readFaces(
+      video,
+      (v) => {
+        cropCtx.drawImage(v, px.x, px.y, px.w, px.h, 0, 0, crop.width, crop.height);
+        const detected = this.engine.detectCanvas(crop, bodies);
+        let found: (typeof detected & { pixels?: FramePixels }) | null = detected;
+        if (detected) {
+          lookCtx.drawImage(crop, 0, 0, lookCanvas.width, lookCanvas.height);
+          const img = lookCtx.getImageData(0, 0, lookCanvas.width, lookCanvas.height);
+          found = { ...detected, pixels: { data: img.data, w: img.width, h: img.height } };
+        }
+        const now = performance.now();
+        if (stageCtx && found && now - drawnAt > 120) {
+          drawnAt = now;
+          const boxes = seenBoxes(found.faces, found.bodies);
+          const label = `${boxes.length} ${boxes.length === 1 ? 'person' : 'people'} in view · ${Math.round(this.progress() * 100)}% · ${this.timeLeft()}`;
+          drawAnalysisFrame(stageCtx, v, px, boxes, label, this.progress());
+        }
+        return found;
+      },
+      {
+        onProgress: (p) => {
+          this.progress.set(p);
+          this.timeLeft.set(timeLeftText(secondsLeft(performance.now() - started, p)));
+        },
+        isCancelled: () => this.cancelled,
+      },
+    );
+    return { frames, bodies };
+  }
+
+  /** Everyone in the video, from the people tracker service. Throws when it can't finish. */
+  private async trackOnService(
+    video: HTMLVideoElement, file: File, px: { x: number; y: number; w: number; h: number },
+  ): Promise<FaceFrame[]> {
+    this.status.set('Following everyone with the people tracker…');
+    const stageCtx = this.stage().nativeElement.getContext('2d');
+    const started = performance.now();
+    const abort = new AbortController();
+    const watch = window.setInterval(() => { if (this.cancelled) abort.abort(); }, 250);
+    try {
+      const result = await trackVideo(environment.trackerUrl!, file, {
+        token: await this.freshToken(),
+        region: { x: px.x / video.videoWidth, y: px.y / video.videoHeight, w: px.w / video.videoWidth, h: px.h / video.videoHeight },
+        fps: 15,
+        signal: abort.signal,
+        onProgress: (p) => {
+          this.progress.set(p);
+          this.timeLeft.set(timeLeftText(secondsLeft(performance.now() - started, p)));
+          if (stageCtx) drawAnalysisFrame(stageCtx, video, px, [], `People tracker · ${Math.round(p * 100)}% · ${this.timeLeft()}`, p);
+        },
+      });
+      return framesFromTracker(result);
+    } finally {
+      window.clearInterval(watch);
+    }
+  }
+
+  /** Looks for the people tracker (once per call); remembers the answer for the page. */
+  private async checkTracker(): Promise<boolean> {
+    const found = await trackerReady(environment.trackerUrl);
+    this.trackerFound.set(found);
+    return found;
+  }
+
+  setUseTracker(on: boolean): void {
+    this.useTracker.set(on);
+    try {
+      localStorage.setItem(TRACKER_PREF_KEY, on ? '1' : '0');
+    } catch {
+      // Private window or blocked storage: the choice holds for this visit only.
+    }
+    if (on) void this.checkTracker();
+  }
+
+  /** The signed-in user's access token, refreshed when it has run out; null when signed out. */
+  private async freshToken(): Promise<string | null> {
+    const token = this.auth.accessToken();
+    if (!token || !this.auth.isTokenExpired(token)) return token;
+    try {
+      return (await firstValueFrom(this.auth.refreshSession())).accessToken;
+    } catch {
+      return null;
+    }
   }
 
   /** Gives people whose mouths the face model couldn't read their talking from the sound. */
