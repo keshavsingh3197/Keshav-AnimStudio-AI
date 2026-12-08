@@ -32,6 +32,7 @@ import { Cutaway, CutawayChoice, cutawayAt, findCutaways } from './cartoon-cutaw
 import { castByRole, personProfile, relativeHeights } from './cartoon-roles';
 import { mergeCutaways, offSceneShots, sampleShots } from './cartoon-shots';
 import { mouthUnreadable, oneSpeakerAtATime } from './cartoon-speaker';
+import { cleanOutfit } from './cartoon-wardrobe';
 import { CartoonBackground, CharacterArt, CutawayPicture, drawCartoonFrame } from './cartoon-draw';
 import { titleFromFileName } from './cartoon-layout';
 import { drawAnalysisFrame, secondsLeft, seenBoxes, timeLeftText } from './cartoon-live';
@@ -2142,7 +2143,7 @@ export class VideoCartoonComponent {
           figure = null;
         }
       }
-      this.art.set(id, { closed, open, figure, seed: this.art.size + 1 });
+      this.art.set(id, { closed, open, figure, seed: this.art.size + 1, outfit: cleanOutfit(c.outfit) });
     }
     this.riggedCount.set([...wanted].filter((id) => this.art.get(id)?.figure?.rig || this.art.get(id)?.figure?.puppet).length);
     await this.loadMemes();

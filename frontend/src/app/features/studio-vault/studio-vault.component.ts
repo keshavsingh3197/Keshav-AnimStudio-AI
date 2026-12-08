@@ -27,9 +27,10 @@ import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { VOICE_PRESETS } from '../../shared/voice/character-voice';
 import { EffectsLibraryComponent } from '../effects/effects-library.component';
 import { PuppetPartsEditorComponent } from './puppet-parts-editor.component';
+import { WardrobeComponent } from './wardrobe.component';
 import { MAX_CHANNEL_CAST, castCharacters, sameCast, setCastMain, toggleCastMember } from './channel-cast';
 
-type VaultTab = 'characters' | 'backgrounds' | 'effects' | 'casts';
+type VaultTab = 'characters' | 'backgrounds' | 'effects' | 'casts' | 'wardrobe';
 type VaultCharChipId = 'all' | 'lipsync' | 'image' | 'marked';
 type VaultBgChipId = 'all' | 'global' | 'channel' | 'marked';
 type VaultSortKey = 'name' | 'newest';
@@ -100,6 +101,7 @@ export const EFFECT_EXTERNAL_TEMPLATES: readonly EffectExternalTemplate[] = [
     UiEmptyStateComponent,
     UiMarkButtonComponent,
     PuppetPartsEditorComponent,
+    WardrobeComponent,
   ],
   templateUrl: './studio-vault.component.html',
   styleUrl: './studio-vault.component.css',
@@ -516,7 +518,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const qTab = this.route.snapshot.queryParamMap.get('tab');
-    if (qTab === 'backgrounds' || qTab === 'effects' || qTab === 'characters' || qTab === 'casts') {
+    if (qTab === 'backgrounds' || qTab === 'effects' || qTab === 'characters' || qTab === 'casts' || qTab === 'wardrobe') {
       this.tab.set(qTab);
       if (qTab === 'casts') this.loadCastChannels();
     }
@@ -625,6 +627,11 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
     return e instanceof ApiFailure ? (e.hint ? `${e.message} ${e.hint}` : e.message) : fallback;
   }
 
+
+  /** Puts a character saved elsewhere (the Wardrobe) into the list without reloading the page. */
+  replaceCharacter(updated: VaultCharacterDto): void {
+    this.overview.update((o) => (o ? { ...o, characters: o.characters.map((c) => (c.id === updated.id ? updated : c)) } : o));
+  }
 
   loadOverview(refreshPrompts = false): void {
     this.loading.set(true);

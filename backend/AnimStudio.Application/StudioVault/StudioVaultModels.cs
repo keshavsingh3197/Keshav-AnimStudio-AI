@@ -51,7 +51,14 @@ public sealed record VaultCharacterDto(
     string? VoicePreset,
     bool IsNarrator,
     DateTime UpdatedAt,
-    IReadOnlyList<VaultPuppetViewDto>? PuppetViews = null);
+    IReadOnlyList<VaultPuppetViewDto>? PuppetViews = null,
+    IReadOnlyList<VaultOutfitPieceDto>? Outfit = null);
+
+/// <summary>One wardrobe piece a character wears (see <see cref="WardrobeRules"/>).</summary>
+public sealed record VaultOutfitPieceDto(string ItemId, string Colour, double Scale, double Dx, double Dy);
+
+/// <summary>The whole outfit, replacing the one before.</summary>
+public sealed record VaultOutfitRequest(IReadOnlyList<VaultOutfitPieceDto>? Pieces);
 
 /// <summary>One layered-puppet part: a transparent picture placed in its view's pixel space.</summary>
 public sealed record VaultPuppetPartDto(

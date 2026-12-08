@@ -11,6 +11,7 @@ import { layoutFor } from './cartoon-region';
 import { facingFor, lastTalkBefore, viewFor } from './cartoon-facing';
 import { PuppetFacing, mirrorJoints } from './cartoon-puppet';
 import { drawPuppet, withoutLocked } from './cartoon-puppet-draw';
+import { OutfitPiece } from './cartoon-wardrobe';
 import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { FaceTrack, STAGE_HOLD_SEC, TrackPose, poseAt, typicalFaceHeight } from './cartoon-track';
 import { Facing, StageDirection } from './cartoon-understand';
@@ -29,6 +30,8 @@ export interface CharacterArt {
   readonly figure?: CharacterFigure | null;
   /** Varies the idle motion and blink timing per character, so two characters never move in step. */
   readonly seed?: number;
+  /** What the character wears from the wardrobe (drawn on layered puppets). */
+  readonly outfit?: readonly OutfitPiece[];
 }
 
 export interface Banner {
@@ -306,7 +309,7 @@ function drawCharacter(
     const turned = view !== 'front';
     ctx.save();
     drawPuppet(ctx, v, driver, { x: slot.x, floorY: slot.floorY, h: slot.h }, {
-      mirrored, talking: pose.talking, shut, look: turned ? 0 : turn, turn: turned ? 0 : turn,
+      mirrored, talking: pose.talking, shut, look: turned ? 0 : turn, turn: turned ? 0 : turn, outfit: art.outfit,
     });
     ctx.restore();
     return;

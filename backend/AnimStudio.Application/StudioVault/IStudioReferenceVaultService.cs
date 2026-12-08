@@ -29,6 +29,9 @@ public interface IStudioReferenceVaultService
 
     Task<VaultCharacterDto> DeletePuppetViewAsync(string userId, string characterId, string view, CancellationToken ct);
 
+    /// <summary>Replaces what the character wears from the 2D wardrobe (<see cref="WardrobeRules"/>).</summary>
+    Task<VaultCharacterDto> SaveOutfitAsync(string userId, string characterId, IReadOnlyList<VaultOutfitPieceDto>? pieces, CancellationToken ct);
+
     Task<VaultBackgroundDto> GenerateBackgroundAsync(string userId, VaultBackgroundGenerateRequest request, CancellationToken ct);
     Task<VaultBackgroundDto> UploadBackgroundAsync(string userId, Stream fileStream, string fileName, string contentType, string? title, string? settingTag, CancellationToken ct);
     Task<VaultBackgroundDto> RenameBackgroundAsync(string userId, string assetId, string name, CancellationToken ct);

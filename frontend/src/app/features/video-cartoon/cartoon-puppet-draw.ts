@@ -4,6 +4,7 @@
  * by the Creative Vault's parts preview, so both show exactly the same motion.
  */
 import { BoneId, FullJoints, JointName, Joints, SpriteRig, V2 } from '../motion-copy/sprite-rig';
+import { OutfitPiece, Placement, WardrobeFrame, drawPlacement, layered, placePiece } from './cartoon-wardrobe';
 import {
   PART_IDS, PuppetFacing, applyAffine, mirrorAffine, partOrder, partTransform, partsBounds, posedJoints,
 } from './cartoon-puppet';
@@ -95,6 +96,8 @@ export interface PuppetDrawOptions {
    * cut-out way of drawing a 3/4 turn from a front picture.
    */
   readonly turn?: number;
+  /** What the character wears from the wardrobe (cartoon-wardrobe.ts), each piece moving with its part. */
+  readonly outfit?: readonly OutfitPiece[];
 }
 
 /** How far the face slides at a full turn, as a share of the head's half width; and the body's. */
@@ -147,6 +150,15 @@ export function drawPuppet(
   // Parts are placed on top of whatever transform the canvas already has (a turn, a camera move).
   const base = ctx.getTransform();
   const order = partOrder(art.facing, posed);
+  const worn = wornPieces(art, o.outfit);
+  // A part's wardrobe pieces go on with it; the head's wait for the eyes (glasses over the pupils).
+  const drawWorn = (target: CanvasRenderingContext2D, at: DOMMatrix, id: BoneId) => {
+    for (const w of worn) {
+      if (w.at.part !== id) continue;
+      target.setTransform(at.multiply(asMatrix(matrix(id))));
+      drawPlacement(target, w.piece, w.at);
+    }
+  };
   const drawParts = (target: CanvasRenderingContext2D, at: DOMMatrix, ids: readonly BoneId[]) => {
     target.save();
     for (const id of ids) {
@@ -155,15 +167,25 @@ export function drawPuppet(
       target.setTransform(at.multiply(asMatrix(matrix(id))));
       const picture = id === 'head' && o.talking && part.open ? part.open : part.picture;
       target.drawImage(picture, part.x, part.y, part.w, part.h);
+      if (id !== 'head') drawWorn(target, at, id);
     }
+    target.restore();
+  };
+  const drawHeadWorn = (target: CanvasRenderingContext2D, at: DOMMatrix) => {
+    target.save();
+    drawWorn(target, at, 'head');
     target.restore();
   };
   const turn = Math.max(-1, Math.min(1, o.turn ?? 0));
   const turned = Math.abs(turn) > 0.02 && typeof document !== 'undefined'
-    && drawTurned(ctx, base, order, byId, matrix, place, art.bounds.w * k, turn, art.eyes, drawParts, (target, at) => drawEyes(target, at, art, byId, matrix, o));
+    && drawTurned(ctx, base, order, byId, matrix, place, art.bounds.w * k, turn, art.eyes, drawParts, (target, at) => {
+      drawEyes(target, at, art, byId, matrix, o);
+      drawHeadWorn(target, at);
+    });
   if (!turned) {
     drawParts(ctx, base, order);
     drawEyes(ctx, base, art, byId, matrix, o);
+    drawHeadWorn(ctx, base);
   }
 
   const onCanvas = (p: V2): V2 => {
@@ -173,6 +195,19 @@ export function drawPuppet(
   const out = {} as FullJoints;
   for (const name of Object.keys(posed) as (keyof FullJoints)[]) out[name] = onCanvas(posed[name]);
   return out;
+}
+
+/** The outfit's pieces placed on this view (in its pixel space, by the part each moves with). */
+function wornPieces(art: PuppetViewArt, outfit: readonly OutfitPiece[] | undefined): { piece: OutfitPiece; at: Placement }[] {
+  if (!outfit?.length) return [];
+  const head = art.parts.find((p) => p.id === 'head');
+  const frame: WardrobeFrame = {
+    joints: art.rig.rest,
+    eyes: art.eyes,
+    head: head ? { x: head.x, y: head.y, w: head.w, h: head.h } : null,
+    floorY: art.bounds.y + art.bounds.h,
+  };
+  return layered(outfit).flatMap((piece) => placePiece(piece, frame).map((at) => ({ piece, at })));
 }
 
 type AffineLike = { a: number; b: number; c: number; d: number; e: number; f: number };

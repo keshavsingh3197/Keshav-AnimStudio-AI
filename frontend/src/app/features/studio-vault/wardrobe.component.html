@@ -1,0 +1,112 @@
+<section class="wd" aria-label="Wardrobe">
+  <p class="wd-intro muted">
+    Dress your characters from one place: {{ totalItems }} clothes, glasses, hats, shoes and things to hold, all drawn in the
+    app. Each piece moves with its body part (glasses turn with the head, shoes walk with the feet, a book stays in the hand),
+    and what you save here is what the character wears in every Video → Cartoon.
+  </p>
+
+  @if (!characters().length) {
+    <p class="wd-note info">Make a character in the Characters tab first, then dress it here.</p>
+  } @else {
+    <div class="wd-body">
+      <!-- The character, live -->
+      <div class="wd-stage">
+        <label class="wd-field">
+          <span>Character</span>
+          <select [ngModel]="characterId()" (ngModelChange)="pick($event)" aria-label="Character to dress">
+            @for (c of characters(); track c.id) {
+              <option [value]="c.id">{{ c.name }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="wd-canvas-wrap">
+          <canvas #previewCanvas width="360" height="480" aria-label="The character wearing the outfit"></canvas>
+          @if (busy(); as b) {
+            <div class="wd-overlay">{{ b }}</div>
+          } @else if (noFigure()) {
+            <div class="wd-overlay">This character has no picture to dress yet. Add one in the Characters tab.</div>
+          }
+        </div>
+
+        <div class="wd-pills" role="group" aria-label="Preview">
+          <button type="button" [class.active]="turn() === -1" (click)="turn.set(-1)">◀ Look left</button>
+          <button type="button" [class.active]="turn() === 0" (click)="turn.set(0)">Front</button>
+          <button type="button" [class.active]="turn() === 1" (click)="turn.set(1)">Look right ▶</button>
+          <button type="button" [class.active]="talking()" (click)="talking.set(!talking())">🗣 Talk</button>
+        </div>
+
+        @if (error(); as e) {
+          <p class="wd-note err" role="alert">{{ e }}</p>
+        }
+        @if (notice(); as n) {
+          <p class="wd-note ok" role="status">{{ n }}</p>
+        }
+
+        <div class="wd-actions">
+          <button type="button" class="btn primary" [disabled]="!isDirty() || !!busy()" (click)="save()">💾 Save outfit</button>
+          <button type="button" class="btn" [disabled]="!isDirty() || !!busy()" (click)="undo()">↺ Undo changes</button>
+          <button type="button" class="btn" [disabled]="!outfit().length || !!busy()" (click)="takeAllOff()">Take everything off</button>
+        </div>
+
+        <!-- What is worn -->
+        <div class="wd-worn">
+          <h3>Wearing {{ worn().length }} / {{ maxOutfit }}</h3>
+          @if (!worn().length) {
+            <p class="muted small">Nothing yet. Pick items from the gallery.</p>
+          }
+          @for (w of worn(); track w.item.id) {
+            <div class="wd-piece">
+              <img [src]="tile(w.item)" alt="" width="40" height="40" />
+              <div class="wd-piece-main">
+                <div class="wd-piece-head">
+                  <strong>{{ w.item.name }}</strong>
+                  <input type="color" [ngModel]="w.piece.colour" (ngModelChange)="update(w.item.id, { colour: $event })"
+                         [attr.aria-label]="w.item.name + ' colour'" />
+                  <button type="button" class="wd-x" (click)="remove(w.item.id)" [attr.aria-label]="'Take off ' + w.item.name">✕</button>
+                </div>
+                <label class="wd-range">Size
+                  <input type="range" min="0.5" max="2" step="0.05" [ngModel]="w.piece.scale" (ngModelChange)="update(w.item.id, { scale: +$event })" />
+                </label>
+                <label class="wd-range">← →
+                  <input type="range" min="-1" max="1" step="0.02" [ngModel]="w.piece.dx" (ngModelChange)="update(w.item.id, { dx: +$event })" />
+                </label>
+                <label class="wd-range">↑ ↓
+                  <input type="range" min="-1" max="1" step="0.02" [ngModel]="w.piece.dy" (ngModelChange)="update(w.item.id, { dy: +$event })" />
+                </label>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- The gallery -->
+      <div class="wd-gallery">
+        <div class="wd-chips" role="tablist" aria-label="Wardrobe categories">
+          <button type="button" role="tab" [class.active]="category() === 'all'" (click)="category.set('all')">
+            All <span class="wd-cnt">{{ totalItems }}</span>
+          </button>
+          @for (c of categories; track c) {
+            <button type="button" role="tab" [class.active]="category() === c" (click)="category.set(c)">
+              {{ c }} <span class="wd-cnt">{{ countOf(c) }}</span>
+            </button>
+          }
+        </div>
+        <div class="wd-grid">
+          @for (item of items(); track item.id) {
+            <button type="button" class="wd-tile" [class.on]="wornIds().has(item.id)" (click)="toggle(item)"
+                    [attr.aria-pressed]="wornIds().has(item.id)" [disabled]="!character()">
+              <img [src]="tile(item)" alt="" width="96" height="96" />
+              <span class="wd-name">{{ item.name }}</span>
+              <span class="wd-cat muted">{{ item.category }}</span>
+              @if (wornIds().has(item.id)) {
+                <span class="wd-on">✓ Wearing</span>
+              }
+            </button>
+          }
+        </div>
+        <p class="muted small">One item per place: a new hat replaces the old one. Click a worn item again to take it off.</p>
+      </div>
+    </div>
+  }
+</section>

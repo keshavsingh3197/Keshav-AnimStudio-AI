@@ -1022,7 +1022,8 @@ public sealed partial class StudioReferenceVaultService(
         c.Voice?.Preset,
         c.IsNarrator,
         c.UpdatedAt,
-        ToPuppetDtos(c.Puppet));
+        ToPuppetDtos(c.Puppet),
+        [.. (c.Outfit ?? []).Select(p => new VaultOutfitPieceDto(p.ItemId, p.Colour, p.Scale, p.Dx, p.Dy))]);
 
     private static VaultBackgroundDto ToBackgroundDto(Asset a, string projectName, bool isShared)
     {

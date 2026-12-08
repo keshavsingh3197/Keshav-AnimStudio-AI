@@ -25,6 +25,9 @@
       <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'casts'" (click)="setTab('casts')">
         📺 Channel casts
       </button>
+      <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'wardrobe'" (click)="setTab('wardrobe')">
+        👗 Wardrobe
+      </button>
     </div>
 
     <div class="sv-paste-hint">
@@ -555,6 +558,10 @@
           }
         </section>
       </div>
+    }
+
+    @if (tab() === 'wardrobe') {
+      <app-wardrobe [characters]="characters()" (saved)="replaceCharacter($event)" />
     }
 
     <!-- ===================================================================== -->
