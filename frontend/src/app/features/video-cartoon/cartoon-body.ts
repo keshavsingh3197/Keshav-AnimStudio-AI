@@ -198,14 +198,30 @@ export function withIdle(seen: Joints | null, idle: Joints): Joints {
  * raises a hand to their face would put the cartoon's hand (and the picture pixels the arm carries)
  * over its eyes, so arms swing and gesture but stay below the face.
  */
-export const LIMB_LIMITS = { upperArm: 0.7, forearm: 0.6, thigh: 0.3, shin: 0.35, head: 0.3, torso: 0.18 } as const;
+export const LIMB_LIMITS: LimbLimits = { upperArm: 0.7, forearm: 0.6, thigh: 0.3, shin: 0.35, head: 0.3, torso: 0.18 };
+
+export interface LimbLimits {
+  readonly upperArm: number;
+  readonly forearm: number;
+  readonly thigh: number;
+  readonly shin: number;
+  readonly head: number;
+  readonly torso: number;
+}
+
+/**
+ * For parts cut automatically and never checked: smaller moves, so the joins stay hidden, and the
+ * legs and torso stand still (trousers are cut in two down the middle). Parts that would crack the
+ * picture don't turn at all (PuppetViewArt.locked).
+ */
+export const GENTLE_LIMITS: LimbLimits = { upperArm: 0.24, forearm: 0.45, thigh: 0, shin: 0, head: 0.05, torso: 0.04 };
 
 /**
  * The driver joints with every bone kept inside `LIMB_LIMITS` of the rest pose (`rest`, in the
  * picture's pixels). Directions only, like the rig: the driver keeps its own bone lengths. Torso turns
  * are allowed and the limbs are measured from the turned torso.
  */
-export function limitLimbs(driver: Joints, rest: Record<JointName, V2>): Joints {
+export function limitLimbs(driver: Joints, rest: Record<JointName, V2>, LIMITS: LimbLimits = LIMB_LIMITS): Joints {
   const out: Joints = { ...driver };
   const ang = (a: V2, b: V2) => Math.atan2(b.y - a.y, b.x - a.x);
   const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -217,7 +233,7 @@ export function limitLimbs(driver: Joints, rest: Record<JointName, V2>): Joints 
   if (driver.lS && driver.rS && driver.lH && driver.rH) {
     const hips = mid(driver.lH, driver.rH);
     const seen = wrap(ang(hips, mid(driver.lS, driver.rS)) - ang(mid(rest.lH, rest.rH), mid(rest.lS, rest.rS)));
-    torso = clamp(seen, LIMB_LIMITS.torso);
+    torso = clamp(seen, LIMITS.torso);
     const back = torso - seen;
     if (Math.abs(back) > 1e-6) {
       const c = Math.cos(back);
@@ -240,17 +256,17 @@ export function limitLimbs(driver: Joints, rest: Record<JointName, V2>): Joints 
     return turn;
   };
   for (const [s, e, w] of [['lS', 'lE', 'lW'], ['rS', 'rE', 'rW']] as const) {
-    bone(e, w, bone(s, e, torso, LIMB_LIMITS.upperArm), LIMB_LIMITS.forearm);
+    bone(e, w, bone(s, e, torso, LIMITS.upperArm), LIMITS.forearm);
   }
   for (const [h, k, a] of [['lH', 'lK', 'lA'], ['rH', 'rK', 'rA']] as const) {
-    bone(k, a, bone(h, k, torso, LIMB_LIMITS.thigh), LIMB_LIMITS.shin);
+    bone(k, a, bone(h, k, torso, LIMITS.thigh), LIMITS.shin);
   }
   if (driver.head && out.lS && out.rS && driver.lS && driver.rS) {
     const from = mid(out.lS, out.rS);
     const seenFrom = mid(driver.lS, driver.rS);
     const length = Math.hypot(driver.head.x - seenFrom.x, driver.head.y - seenFrom.y);
     const restDir = ang(mid(rest.lS, rest.rS), rest.head);
-    const dir = restDir + torso + clamp(wrap(ang(seenFrom, driver.head) - restDir - torso), LIMB_LIMITS.head);
+    const dir = restDir + torso + clamp(wrap(ang(seenFrom, driver.head) - restDir - torso), LIMITS.head);
     out.head = { x: from.x + Math.cos(dir) * length, y: from.y + Math.sin(dir) * length };
   }
   return out;

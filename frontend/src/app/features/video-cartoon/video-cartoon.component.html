@@ -36,6 +36,18 @@
 
       @switch (wizard()) {
         @case ('upload') {
+          @if (draft(); as d) {
+            <div class="vc-card vc-draft" role="region" aria-label="Saved draft">
+              <div>
+                <strong>📝 Carry on with your draft?</strong>
+                <p class="vc-note">{{ d.fileName }} · {{ d.tracks.length }} {{ d.tracks.length === 1 ? 'person' : 'people' }} · saved {{ draftAgo(d.savedAt) }}. Your cast, background, memes and title are kept.</p>
+              </div>
+              <div class="vc-draft-actions">
+                <button type="button" class="vc-btn" (click)="resumeDraft()" [disabled]="draftBusy() || busy()">{{ draftBusy() ? 'Opening…' : 'Carry on' }}</button>
+                <button type="button" class="vc-btn vc-btn-quiet" (click)="discardDraft()" [disabled]="draftBusy()">Start fresh</button>
+              </div>
+            </div>
+          }
           <div class="vc-card">
             <label class="vc-field">
               <span>Channel</span>
@@ -151,7 +163,13 @@
                 @if (character(pickFor(t.id)); as c) {
                   @if (thumb(c); as src) { <img class="vc-char-img" [src]="src" [alt]="c.name" /> }
                   <span><strong>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</strong><small>Person {{ i + 1 }}@if (aiLabel(t.id); as label) { ({{ label }})} · {{ side(t) }} · talks {{ (talkShare(t) * 100).toFixed(0) }}%</small></span>
-                  @if (breakdown()) {
+                  @if (!canTurn(c.id)) {
+                    <button type="button" class="vc-btn vc-btn-quiet sm" (click)="makeTurnViews(c.id)" [disabled]="busy() || !!turning()"
+                            title="The image AI draws {{ c.name }} turned to the side (one call), so they can look at whoever they talk with. Saved to the Creative Vault.">
+                      {{ turning() === c.id ? 'Drawing the turn…' : '↻ Let them turn (AI)' }}
+                    </button>
+                  }
+                  @if (breakdown() && !canTurn(c.id)) {
                     <label class="vc-facing" title="Which way this character's picture faces, so it can be turned toward the others">
                       <span class="vc-sr">Picture of {{ c.name }} faces</span>
                       <select [ngModel]="'' + facingOf(c.id)" (ngModelChange)="setArtFacing(c.id, $event)" [disabled]="busy()">
@@ -168,8 +186,10 @@
             }
             <p class="vc-note">
               {{ bodiesTracked() ? '🕺 Arms and legs follow each person.' : '🕺 No bodies in view, so the characters gesture by themselves.' }}
-              {{ riggedCount() > 0 ? riggedCount() + ' character' + (riggedCount() === 1 ? '' : 's') + ' rigged for movement.' : '' }}
+              {{ riggedCount() > 0 ? riggedCount() + ' character' + (riggedCount() === 1 ? '' : 's') + ' cut into moving parts, so nothing stretches.' : '' }}
+              They look at whoever is talking.
             </p>
+            @if (turnNote(); as note) { <p class="vc-note" role="status">{{ note }}</p> }
           </div>
           @if (aiEnabled() || breakdown()) {
             <div class="vc-card vc-ai">
@@ -292,7 +312,7 @@
           <div class="vc-card">
             <div class="vc-card-head">
               <strong>Cut-aways and memes</strong>
-              <a class="vc-link" routerLink="/effects" [queryParams]="{ show: 'reactions' }" target="_blank" rel="noopener" (click)="libraryOpened = true" title="Opens in a new tab, so your work here stays">Add memes ↗</a>
+              <button type="button" class="vc-link" (click)="openMemePicker('add')" [disabled]="busy()">+ Add memes</button>
             </div>
             @if (cutaways().length === 0) {
               <p class="vc-note">The people are on screen the whole time, so there are no cut-aways.</p>
@@ -316,7 +336,7 @@
                 </div>
               }
               @if (memes().length === 0) {
-                <p class="vc-note">Your Effects library has no memes yet. <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" target="_blank" rel="noopener" (click)="libraryOpened = true">Add some ↗</a> to use them here.</p>
+                <p class="vc-note">Your Effects library has no memes yet. <button type="button" class="vc-link" (click)="openMemePicker('add')">Add some</button> to use them here.</p>
               }
             }
           </div>
@@ -390,6 +410,7 @@
       }
 
       <p class="vc-status" aria-live="polite">{{ status() }}</p>
+      @if (draftSaved() && hasResult()) { <p class="vc-saved">✓ Draft saved in this browser {{ draftAgo(draftSaved()!) }}. Leave and come back any time.</p> }
       @if (error()) { <p class="vc-error" role="alert">{{ error() }}</p> }
     </div>
 
@@ -559,15 +580,24 @@
   }
 
   @if (memePicker() !== null) {
-    <app-dialog [title]="memePicker() === 'ending' ? 'Pick the laugh ending' : 'What shows in this cut-away?'"
-                subtitle="Suggested picks are marked. Add your own in the Effects library (Memes & reactions)." size="xl" (dismissed)="memePicker.set(null)">
+    <app-dialog [title]="memePicker() === 'ending' ? 'Pick the laugh ending' : memePicker() === 'add' ? 'Your memes' : 'What shows in this cut-away?'"
+                [subtitle]="memePicker() === 'add' ? 'Add pictures, GIFs or clips. They go to your Effects library, and this page keeps your work.' : 'Suggested picks are marked. Upload your own here: they go to your Effects library.'"
+                size="xl" (dismissed)="memePicker.set(null)">
       <div class="vc-picker">
+        <div class="vc-upload-row">
+          <label class="vc-btn sm" [class.disabled]="!!memeUpload()">
+            {{ memeUpload() ? 'Adding ' + (memeUpload()!.done + 1) + ' of ' + memeUpload()!.total + '… ' + memeUpload()!.percent + '%' : '⬆ Upload memes' }}
+            <input #memeFiles type="file" accept="image/*,video/*" multiple hidden [disabled]="!!memeUpload()" (change)="addMemes(memeFiles)" />
+          </label>
+          <small class="vc-note">Pictures, GIFs or short clips from your computer.</small>
+        </div>
+        @if (memeUploadNote(); as note) { <p class="vc-note" role="status">{{ note }}</p> }
         <div class="vc-picker-top">
           @if (memePicker() === 'ending') {
             <button type="button" class="vc-tile" [class.on]="pickedInPicker() === 'builtin'" (click)="chooseMeme('builtin')">
               <span class="vc-tile-art">😂</span><span>Built-in laugh</span>
             </button>
-          } @else {
+          } @else if (memePicker() !== 'add') {
             <button type="button" class="vc-tile" [class.on]="pickedInPicker() === 'scene'" (click)="chooseMeme('scene')">
               <span class="vc-tile-art">🏠</span><span>Cartoon scene</span>
             </button>
@@ -575,11 +605,11 @@
           <input class="vc-search" type="search" placeholder="Search memes" [ngModel]="memeQuery()" (ngModelChange)="memeQuery.set($event); memePage.set(0)" aria-label="Search memes" />
         </div>
         @if (memes().length === 0) {
-          <p class="vc-note">No memes yet. <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" target="_blank" rel="noopener" (click)="libraryOpened = true">Add memes in the Effects library ↗</a></p>
+          <p class="vc-note">No memes yet. Upload some above.</p>
         } @else {
           <div class="vc-tiles">
             @for (m of memePageData().items; track m.id) {
-              <button type="button" class="vc-tile" [class.on]="pickedInPicker() === m.id" (click)="chooseMeme(m.id)" [title]="m.name">
+              <button type="button" class="vc-tile" [class.on]="pickedInPicker() === m.id" (click)="chooseMeme(m.id)" [title]="m.name" [disabled]="memePicker() === 'add'">
                 @if (memeThumb(m); as src) { <img [src]="src" alt="" loading="lazy" /> } @else { <span class="vc-tile-art">{{ m.kind === 'Video' ? '🎞️' : '🖼️' }}</span> }
                 @if (m.id === (memePicker() === 'ending' ? laughMemeId() : suggestedMemeId())) { <span class="vc-badge">Suggested</span> }
                 <span>{{ m.name }}</span>

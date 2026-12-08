@@ -272,3 +272,53 @@ export function paintLabels(labels: Uint8Array, rgba: Uint8ClampedArray, w: numb
     }
   }
 }
+
+/** A part whose join runs through flat colour for more than this share of its edge would crack when it turns. */
+const CRACK_SHARE = 0.1;
+/** Round its pivot, a join is the joint itself (hidden by the pivot disc); this far, as a share of the shoulder width. */
+const JOINT_ZONE = 0.22;
+
+/**
+ * The parts that would crack the picture if they turned: where a part meets another part without a
+ * drawn line between them (a sleeve cut out of a shirt of the same colour, a collar cut from the
+ * neck), turning it opens a visible crack. Joins round the part's own pivot don't count. A part is
+ * listed when such joins are more than CRACK_SHARE of its edge.
+ */
+export function crackingParts(rgba: Uint8ClampedArray, w: number, h: number, joints: FullJoints, labels: Uint8Array): Set<BoneId> {
+  const shoulderWidth = Math.hypot(joints.lS.x - joints.rS.x, joints.lS.y - joints.rS.y);
+  const zone = Math.max(3, shoulderWidth * JOINT_ZONE);
+  const pivots = PART_IDS.map((id) => jointAt(joints, PART_JOINTS[id].pivot));
+  const seam = new Float64Array(PART_IDS.length + 1);
+  const edge = new Float64Array(PART_IDS.length + 1);
+  const bright = (i: number) => rgba[i * 4 + 3] >= OPAQUE && Math.max(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]) >= OUTLINE;
+  const alike = (i: number, j: number) =>
+    Math.abs(rgba[i * 4] - rgba[j * 4]) + Math.abs(rgba[i * 4 + 1] - rgba[j * 4 + 1]) + Math.abs(rgba[i * 4 + 2] - rgba[j * 4 + 2]) < 90;
+  const nearPivot = (label: number, x: number, y: number) => {
+    const p = pivots[label - 1];
+    return (x - p.x) ** 2 + (y - p.y) ** 2 <= zone * zone;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const a = labels[i];
+      if (!a) continue;
+      for (const j of [x + 1 < w ? i + 1 : -1, y + 1 < h ? i + w : -1]) {
+        if (j < 0) continue;
+        const b = labels[j];
+        if (b === a) continue;
+        edge[a]++;
+        if (b) edge[b]++;
+        if (!b || !bright(i) || !bright(j) || !alike(i, j)) continue;
+        // A join through flat colour: it counts against the part that turns there, unless it is that part's joint.
+        if (!nearPivot(a, x, y)) seam[a]++;
+        if (!nearPivot(b, x, y)) seam[b]++;
+      }
+    }
+  }
+  const out = new Set<BoneId>();
+  for (const id of PART_IDS) {
+    const l = labelOf(id);
+    if (id !== 'torso' && edge[l] > 0 && seam[l] / edge[l] > CRACK_SHARE) out.add(id);
+  }
+  return out;
+}

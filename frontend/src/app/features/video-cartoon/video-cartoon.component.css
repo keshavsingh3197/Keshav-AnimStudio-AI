@@ -183,3 +183,10 @@
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
+.vc-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.vc-upload-row label.vc-btn { cursor: pointer; }
+.vc-upload-row label.vc-btn.disabled { opacity: 0.6; cursor: progress; }
+.vc-draft { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-color: rgba(99, 102, 241, 0.55); }
+.vc-draft .vc-note { margin: 4px 0 0; }
+.vc-draft-actions { display: flex; gap: 8px; }
+.vc-saved { font-size: 12px; opacity: 0.75; }

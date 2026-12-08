@@ -4,13 +4,13 @@
  * banner on top.
  */
 import { V2, skin } from '../motion-copy/sprite-rig';
-import { autoBlink, idleJoints, limitLimbs, withIdle } from './cartoon-body';
+import { GENTLE_LIMITS, LIMB_LIMITS, autoBlink, idleJoints, limitLimbs, withIdle } from './cartoon-body';
 import { CastPick } from './cartoon-cast';
 import { StageSlot, coverFit, placeOnStage, stageSizes, wrapTitle } from './cartoon-layout';
 import { layoutFor } from './cartoon-region';
 import { facingFor, lastTalkBefore, viewFor } from './cartoon-facing';
 import { PuppetFacing, mirrorJoints } from './cartoon-puppet';
-import { drawPuppet } from './cartoon-puppet-draw';
+import { drawPuppet, withoutLocked } from './cartoon-puppet-draw';
 import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { FaceTrack, STAGE_HOLD_SEC, TrackPose, poseAt, typicalFaceHeight } from './cartoon-track';
 import { Facing, StageDirection } from './cartoon-understand';
@@ -120,7 +120,7 @@ export function drawCartoonFrame(input: DrawInput): void {
     }), W, H,
   );
   const stageX = new Map([...slots].map(([id, slot]) => [id, slot.x]));
-  // Without the AI's reading, a puppet still turns to whom it talks with, from the speaker turns.
+  // Without the AI's reading, everyone still turns to whom they talk with, from the speaker turns.
   const people = onScreen
     .filter((c) => slots.has(c.id))
     .map((c) => ({ id: c.id, x: slots.get(c.id)!.x, talking: c.pose.talking, lastTalk: lastTalkBefore(c.track, input.t) }));
@@ -132,7 +132,7 @@ export function drawCartoonFrame(input: DrawInput): void {
     const self = people.find((p) => p.id === c.id)!;
     const facing: Facing = direction
       ? direction.facing(c.id, input.t, stageX)
-      : c.art.figure?.puppet ? FACING_OF[facingFor(self, people)] : 0;
+      : FACING_OF[facingFor(self, people)];
     drawCharacter(ctx, c.pose, c.art, slot, input.t, facing, input.artFacing?.get(c.characterId) ?? 0);
   }
 
@@ -268,8 +268,14 @@ function drawCharacter(
     const { view, mirrored } = viewFor(PUPPET_FACING[facing], new Set(puppet.views.keys()));
     const v = puppet.views.get(view)!;
     const body = mirrored ? mirrorJoints(pose.body) : pose.body;
-    const driver = limitLimbs(withIdle(body, idleJoints(v.rig.rest, t, pose.talking, seed)), v.rig.rest);
-    drawPuppet(ctx, v, driver, { x: slot.x, floorY: slot.floorY, h: slot.h }, { mirrored, talking: pose.talking, shut });
+    const driver = withoutLocked(limitLimbs(withIdle(body, idleJoints(v.rig.rest, t, pose.talking, seed)), v.rig.rest, v.gentle ? GENTLE_LIMITS : LIMB_LIMITS), v.locked);
+    // A view that already faces the other person looks ahead; a front view looks with its eyes and a
+    // hint of a turn.
+    const turned = view !== 'front';
+    ctx.save();
+    if (!turned) faceToward(ctx, slot, facing, 0);
+    drawPuppet(ctx, v, driver, { x: slot.x, floorY: slot.floorY, h: slot.h }, { mirrored, talking: pose.talking, shut, look: turned ? 0 : facing });
+    ctx.restore();
     return;
   }
   const rig = art.figure?.rig;
