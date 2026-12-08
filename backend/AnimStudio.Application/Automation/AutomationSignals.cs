@@ -1,5 +1,10 @@
 namespace AnimStudio.Application.Automation;
 
+public sealed record EcosystemChoghadiyaPeriod(
+    string Name,
+    string Type,
+    string TimeRange);
+
 public sealed record EcosystemPanchangSignal(
     string DateKey,
     string Location,
@@ -30,7 +35,22 @@ public sealed record EcosystemPanchangSignal(
     string? MoonSign = null,
     string? SunSign = null,
     string? PanchakStatus = null,
-    IReadOnlyList<string>? ChandrabalamGoodRashis = null);
+    IReadOnlyList<string>? ChandrabalamGoodRashis = null,
+    string? YogaEndTime = null,
+    string? KaranaEndTime = null,
+    string? Moonrise = null,
+    string? Moonset = null,
+    string? Yamaganda = null,
+    string? GulikaKaal = null,
+    string? DishaShool = null,
+    string? VijayaMuhurat = null,
+    string? GodhuliMuhurat = null,
+    string? NishitaMuhurat = null,
+    string? DurMuhurtam = null,
+    string? Shivavasa = null,
+    string? Agnivasa = null,
+    IReadOnlyList<EcosystemChoghadiyaPeriod>? DayChoghadiya = null,
+    IReadOnlyList<EcosystemChoghadiyaPeriod>? NightChoghadiya = null);
 
 public sealed record EcosystemFestivalSignal(
     string Id,

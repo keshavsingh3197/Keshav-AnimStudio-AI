@@ -188,8 +188,9 @@ public static partial class YouTubePolicyComplianceSanitizer
     }
 
     /// <summary>
-    /// Trims query strings, fragments, and sub-paths so YouTube descriptions and pinned comments
-    /// only publish clean root domain/subdomain links (e.g. <c>https://*.keshavsingh.in</c>).
+    /// Trims query strings, fragments, and website sub-paths so YouTube descriptions and pinned comments
+    /// publish clean root domain/subdomain links (e.g. <c>https://*.keshavsingh.in</c>), while preserving
+    /// social profile handles on YouTube/Instagram/X/Facebook/LinkedIn (e.g. <c>https://youtube.com/@OmkarShivBhakti</c>).
     /// </summary>
     public static string ToRootDomainUrl(string? url)
     {
@@ -199,11 +200,21 @@ public static partial class YouTubePolicyComplianceSanitizer
             && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
             && !string.IsNullOrWhiteSpace(uri.Host))
         {
-            return uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+            var authority = uri.GetLeftPart(UriPartial.Authority).TrimEnd('/');
+            var host = uri.Host.ToLowerInvariant();
+            var path = uri.AbsolutePath.TrimEnd('/');
+            if (!string.IsNullOrEmpty(path) && IsSocialProfileHost(host))
+                return authority + path;
+            return authority;
         }
         var qIdx = trimmed.IndexOf('?');
         return (qIdx >= 0 ? trimmed[..qIdx] : trimmed).TrimEnd('/');
     }
+
+    private static bool IsSocialProfileHost(string host) =>
+        host is "youtube.com" or "www.youtube.com" or "instagram.com" or "www.instagram.com"
+            or "x.com" or "www.x.com" or "twitter.com" or "www.twitter.com"
+            or "facebook.com" or "www.facebook.com" or "linkedin.com" or "www.linkedin.com";
 
     public static string NormalizeUrlsToRootDomain(string text)
     {

@@ -811,9 +811,12 @@ public sealed class ScheduledPostThumbnailAndNavTests
         Assert.Equal(AutomationFactVerifier.StatusVerified, tulsi.VerificationStatus);
 
         Assert.NotNull(panchang);
-        Assert.Contains("Shukla Dashami", panchang!.Script);
-        Assert.Contains("Shukla Ekadashi", panchang.Script);
-        Assert.Contains("Until 07:15 AM", panchang.Script);
+        Assert.Contains("शुक्ल दशमी", panchang!.Script);
+        Assert.Contains("शुक्ल एकादशी", panchang.Script);
+        Assert.Contains("07:15", panchang.Script);
+        Assert.Contains("Shukla Dashami", panchang.Description);
+        Assert.Contains("Shukla Ekadashi", panchang.Description);
+        Assert.Contains("Until 07:15 AM", panchang.Description);
     }
 
     [Fact]

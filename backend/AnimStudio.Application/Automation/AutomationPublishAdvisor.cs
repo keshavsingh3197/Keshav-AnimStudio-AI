@@ -204,9 +204,10 @@ public static class AutomationPublishAdvisor
         {
             AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal =>
             [
+                (17, 30, "Evening-before search indexing peak (captures 'kal ka panchang' + next morning 'aaj ka panchang')", "Peak A+"),
                 (5, 30, "Brahma Muhurat — high morning search wave for Panchang & Rashifal", "Peak A+"),
                 (7, 0, "Morning Puja & Horoscope peak traffic", "Peak A"),
-                (18, 30, "Evening Sandhya & next-day Muhurat lookup", "Peak B+")
+                (18, 30, "Evening audience prime time (6-8 PM IST)", "Peak A")
             ],
             AutomationSourceType.HinduFestival or AutomationSourceType.DailyKatha or AutomationSourceType.DevotionalPrarthana => format == AutomationVideoFormat.Vertical
                 ? [

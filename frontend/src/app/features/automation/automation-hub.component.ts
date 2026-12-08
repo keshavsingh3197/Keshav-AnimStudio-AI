@@ -180,8 +180,20 @@ export class AutomationHubComponent implements OnInit {
   readonly busyAction = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
+  private static formatLocalDateKey(offsetDays = 0): string {
+    const d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  readonly todayDateKey = AutomationHubComponent.formatLocalDateKey(0);
+  readonly tomorrowDateKey = AutomationHubComponent.formatLocalDateKey(1);
+
   readonly overview = signal<AutomationOverview | null>(null);
-  readonly selectedDate = signal(new Date().toISOString().slice(0, 10));
+  readonly selectedDate = signal(AutomationHubComponent.formatLocalDateKey(0));
   readonly activeTab = signal<HubTab>('queue');
   readonly statusFilter = signal<QueueStatusFilter>('all');
   readonly showAllDates = signal(false);
@@ -705,6 +717,7 @@ export class AutomationHubComponent implements OnInit {
     const params = this.route.snapshot.queryParamMap;
     const qDate = params.get('date');
     const qSource = params.get('source') as AutomationSourceType | null;
+    const qAutoGen = params.get('autogen') === '1' || params.get('autogen') === 'true';
     if (qDate && /^\d{4}-\d{2}-\d{2}$/.test(qDate)) {
       this.selectedDate.set(qDate);
     }
@@ -716,9 +729,17 @@ export class AutomationHubComponent implements OnInit {
     if (cached) {
       this.overview.set(cached);
       this.settingsForm.set({ ...cached.settings });
-      void this.loadOverview(true);
+      void this.loadOverview(true).then(() => {
+        if (qAutoGen && qSource === 'HinduPanchang') {
+          void this.autoGeneratePanchang('selected');
+        }
+      });
     } else {
-      void this.loadOverview();
+      void this.loadOverview().then(() => {
+        if (qAutoGen && qSource === 'HinduPanchang') {
+          void this.autoGeneratePanchang('selected');
+        }
+      });
     }
     this.pollTimer = setInterval(() => {
       const ov = this.overview();
@@ -766,7 +787,9 @@ export class AutomationHubComponent implements OnInit {
 
   private findPost(id: string | null): AutomationPost | null {
     if (!id) return null;
-    return this.overview()?.posts.find((p) => p.id === id) ?? null;
+    return this.overview()?.posts.find((p) => p.id === id)
+      ?? this.allDatesPosts()?.find((p) => p.id === id)
+      ?? null;
   }
 
   // ---------------------------------------------------------------- details pop-up
@@ -3431,6 +3454,46 @@ export class AutomationHubComponent implements OnInit {
       await firstValueFrom(this.api.deleteVideoTemplate(tpl.id));
       this.videoTemplates.update((cur) => cur.filter((x) => x.id !== tpl.id));
       this.status.showNotice(`Deleted template "${tpl.name}".`);
+      await this.loadOverview(true);
+    });
+  }
+
+  selectQuickDate(offsetDays: number): void {
+    const next = AutomationHubComponent.formatLocalDateKey(offsetDays);
+    if (this.selectedDate() !== next) {
+      this.onDateChange(next);
+    }
+  }
+
+  async autoGeneratePanchang(mode: 'selected' | 'today-tomorrow', forceRegenerate = true): Promise<void> {
+    const actionKey = mode === 'today-tomorrow' ? 'auto-panchang-2d' : 'auto-panchang-1d';
+    const body = mode === 'today-tomorrow'
+      ? { dateKeys: [this.todayDateKey, this.tomorrowDateKey], includeToday: true, includeTomorrow: true, forceRegenerate }
+      : { dateKeys: [this.selectedDate()], includeToday: false, includeTomorrow: false, forceRegenerate };
+
+    await this.runAction(actionKey, async () => {
+      const res = await firstValueFrom(this.api.autoGeneratePanchang(body));
+      const warnSuffix = res.warnings.length > 0 ? ` (${res.warnings[0]})` : '';
+      this.status.showNotice(
+        `Auto-generated Panchang (${res.dateKeys.join(', ')}): ${res.videosReadyCount}/${res.preparedCount} video(s) + ${res.thumbnailsReadyCount} thumbnail(s) ready with SEO, Choghadiya & Social links${warnSuffix}.`
+      );
+      if (mode === 'today-tomorrow') {
+        this.showAllDates.set(true);
+      }
+      await this.loadOverview(true);
+      this.activeTab.set('queue');
+    });
+  }
+
+  async autoGeneratePostVideo(post: AutomationPost): Promise<void> {
+    await this.runAction(`auto-gen:${post.id}`, async () => {
+      const updated = await firstValueFrom(
+        this.api.autoGeneratePostVideo(post.id, { forceRegenerate: true, refreshMetadata: true })
+      );
+      this.syncUpdatedPostState(updated, true);
+      this.status.showNotice(
+        `Auto-generated video, thumbnail & SEO for "${updated.title}" (${updated.attachedVideoSourceLabel ?? 'Ready'}).`
+      );
       await this.loadOverview(true);
     });
   }

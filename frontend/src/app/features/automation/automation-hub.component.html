@@ -15,7 +15,23 @@
             <span>Target Date</span>
             <input type="date" [ngModel]="selectedDate()" (ngModelChange)="onDateChange($event)" />
           </label>
-          <button type="button" class="btn primary" [disabled]="busy()" (click)="prepareToday(false)">
+          <div class="filter-pills" role="group" aria-label="Quick date switch">
+            <button type="button" [class.active]="selectedDate() === todayDateKey" [disabled]="busy()" (click)="selectQuickDate(0)">
+              Today
+            </button>
+            <button type="button" [class.active]="selectedDate() === tomorrowDateKey" [disabled]="busy()" (click)="selectQuickDate(1)">
+              Tomorrow
+            </button>
+          </div>
+          <button type="button" class="btn primary" [disabled]="busy()" (click)="autoGeneratePanchang('today-tomorrow')"
+                  title="One-click automatic Panchang Shorts for Today + Tomorrow: live Tithi, Choghadiya, Rahu Kaal, Disha Shool, Gemini voice, top banner, thumbnail, SEO tags & Social website links">
+            @if (busyAction() === 'auto-panchang-2d') { <span class="btn-spin" aria-hidden="true"></span> Auto-Generating 2 Days… } @else { ॐ Auto Panchang (Today + Tomorrow) }
+          </button>
+          <button type="button" class="btn secondary" [disabled]="busy()" (click)="autoGeneratePanchang('selected')"
+                  title="One-click automatic Panchang Short for the selected Target Date">
+            @if (busyAction() === 'auto-panchang-1d') { <span class="btn-spin" aria-hidden="true"></span> Generating… } @else { ⚡ Auto Panchang ({{ selectedDate() }}) }
+          </button>
+          <button type="button" class="btn secondary" [disabled]="busy()" (click)="prepareToday(false)">
             @if (busyAction() === 'prepare') { <span class="btn-spin" aria-hidden="true"></span> Preparing… } @else { Prepare Daily List }
           </button>
           <button type="button" class="btn primary" [disabled]="busy()" (click)="runPreparePublishPack()"
@@ -218,6 +234,7 @@
                 </div>
                 <div class="sig-meta">
                   Abhijit: {{ p.abhijitMuhurat }} | Rahu: {{ p.rahuKaal }}
+                  @if (p.dishaShool) { | Disha Shool: {{ p.dishaShool }} }
                   @if (p.moonSign) { | Moon: {{ p.moonSign }} }
                 </div>
               } @else {
@@ -578,7 +595,14 @@
                         <button type="button" class="btn tiny primary" [disabled]="busy()" (click)="retryVideo(post)"
                                 title="Carry on from the step that failed. The script, pictures and voices already made are kept.">↻ Retry</button>
                       } @else {
-                        <button type="button" class="btn tiny primary" [disabled]="busy()" (click)="openGenerateWizard(post)">🎬 Generate Video</button>
+                        <button type="button" class="btn tiny primary" [disabled]="busy()"
+                                title="One-click automatic video, Gemini voice, thumbnail & SEO generation — no manual steps"
+                                (click)="autoGeneratePostVideo(post)">
+                          {{ busyAction() === 'auto-gen:' + post.id ? 'Auto-Generating…' : '🎬 Generate Video' }}
+                        </button>
+                        <button type="button" class="btn tiny ghost" [disabled]="busy()"
+                                title="Customize engine, script, background or voice step-by-step"
+                                (click)="openGenerateWizard(post)">⚙ Wizard</button>
                       }
                       <button type="button" class="btn tiny secondary" [disabled]="busy()"
                               title="Automatically stitch saved Video Clip Templates for this category + synthesize Gemini TTS voice + Lyria BGM + ASS captions"
@@ -1499,8 +1523,15 @@
                               </button>
                             }
                             <button type="button" class="btn tiny" [class.primary]="!canRetryVideo(post)" [class.ghost]="canRetryVideo(post)"
-                                    [disabled]="busy()" (click)="openGenerateWizard(post)">
-                              🎬 {{ canRetryVideo(post) ? 'Start Over…' : 'Generate Video…' }}
+                                    [disabled]="busy()"
+                                    title="One-click automatic video, Gemini voice, thumbnail & SEO generation"
+                                    (click)="autoGeneratePostVideo(post)">
+                              {{ busyAction() === 'auto-gen:' + post.id ? 'Auto-Generating…' : (canRetryVideo(post) ? '🎬 Auto-Regenerate' : '🎬 Generate Video') }}
+                            </button>
+                            <button type="button" class="btn tiny ghost" [disabled]="busy()"
+                                    title="Open manual step-by-step wizard"
+                                    (click)="openGenerateWizard(post)">
+                              ⚙ Custom Wizard…
                             </button>
                           }
                           <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="openStoragePicker({ kind: 'post', post })">

@@ -180,6 +180,16 @@ public sealed class AutomationController(
             await automation.PreparePublishPackAsync(currentUser.UserId, request ?? new PreparePublishPackRequest(), ct)));
     }
 
+    [HttpPost("panchang/auto-generate")]
+    public async Task<ActionResult<ApiResponse<AutoGeneratePanchangResult>>> AutoGeneratePanchang(
+        [FromBody] AutoGeneratePanchangRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutoGeneratePanchangResult>() is { } denied) return denied;
+        return Ok(ApiResponse<AutoGeneratePanchangResult>.Ok(
+            await automation.AutoGeneratePanchangAsync(currentUser.UserId, request, ct)));
+    }
+
     [HttpPost("prepare-buffer")]
     public async Task<ActionResult<ApiResponse<PrepareBufferHorizonResult>>> PrepareBufferHorizon(
         [FromBody] PrepareBufferHorizonRequest? request = null,
@@ -579,6 +589,21 @@ public sealed class AutomationController(
     {
         if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
         return Ok(ApiResponse<AutomationPost>.Ok(await automation.GenerateFromClipTemplatesAsync(
+            currentUser.UserId,
+            id,
+            request,
+            ct)));
+    }
+
+    [HttpPost("queue/{id}/auto-generate")]
+    [RequestSizeLimit(32 * 1024)]
+    public async Task<ActionResult<ApiResponse<AutomationPost>>> AutoGeneratePostVideo(
+        string id,
+        [FromBody] AutoGeneratePostVideoRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
+        return Ok(ApiResponse<AutomationPost>.Ok(await automation.AutoGeneratePostVideoAsync(
             currentUser.UserId,
             id,
             request,

@@ -502,10 +502,12 @@ public sealed partial class EcosystemAutomationService(
         var spotlightTopic = await EnsureTopicAsync(userId, topics, "Pratiyogita & Creator Ecosystem", worldChannel?.ChannelId, worldChannel?.Title, ct).ConfigureAwait(false);
 
         var now = UtcNow;
-        var panchangRule = BuildStarterRule(userId, 1, "Daily Hindu Panchang & Muhurat", "Morning Tithi, Nakshatra, Abhijit Muhurat, Rahu Kaal & Sanskrit Sutra routed to devotional channel.",
-            AutomationSourceType.HinduPanchang, devotionalChannel, panchangTopic, "05:45", settings, ["panchang", "studio"], "22", now);
+        var panchangRule = BuildStarterRule(userId, 1, "Daily Hindu Panchang & Muhurat", "Daily Tithi, Nakshatra, Choghadiya, Shubh Muhurat, Rahu Kaal & Disha Shool routed to devotional channel.",
+            AutomationSourceType.HinduPanchang, devotionalChannel, panchangTopic, "17:30", settings, ["panchang", "social", "hub", "studio"], "22", now);
         panchangRule.ShowWatermark = false;
         panchangRule.PreferFast2DAnimation = true;
+        panchangRule.PublishDaysBefore = 1;
+        panchangRule.VideoStrategy = AutomationVideoStrategy.PreferClipTemplatesWithGeminiVoice;
 
         var rashifalRule = BuildStarterRule(userId, 7, "Daily Rashifal Teaser -> Website Redirect", "Optional daily Rashifal teaser directing viewers to panchang.keshavsingh.in/rashifal for personalized name lookup (disabled by default so Panchang handles daily website redirects cleanly).",
             AutomationSourceType.DailyRashifal, devotionalChannel, rashifalTopic, "06:00", settings, ["panchang", "studio"], "22", now);
@@ -696,7 +698,11 @@ public sealed partial class EcosystemAutomationService(
                     continue;
                 }
 
-                var refined = settings.UseAiScriptRefinement
+                // HinduPanchang uses deterministic search-engineered bilingual titles, exact verified timings,
+                // and calibrated 35-48s Short narration — skip AI script rewriting so titles & timings stay exact.
+                var shouldUseAiRefinement = settings.UseAiScriptRefinement
+                    && rule.SourceType != AutomationSourceType.HinduPanchang;
+                var refined = shouldUseAiRefinement
                     ? await TryRefineWithAiAsync(userId, rule, composed, ct).ConfigureAwait(false)
                     : (Content: composed, UsedAi: false);
 

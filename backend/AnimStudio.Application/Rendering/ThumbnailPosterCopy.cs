@@ -39,12 +39,12 @@ public static partial class ThumbnailPosterCopy
         if (string.Equals(type, "HinduPanchang", StringComparison.OrdinalIgnoreCase))
         {
             var tithiFocus = ExtractPanchangFocus(rawTitle, subtitleOrSummary);
-            var pill = string.IsNullOrWhiteSpace(readableDate) ? "पंचांग विशेष (IST)" : $"{readableDate} • IST";
+            var pill = string.IsNullOrWhiteSpace(readableDate) ? "पंचांग विशेष (IST)" : readableDate;
             return new PosterOverlayCopy(
                 CategoryPill: pill,
                 HeroTitle: "आज का पंचांग",
                 PurposeSubline: string.IsNullOrWhiteSpace(tithiFocus)
-                    ? "तिथि • नक्षत्र • शुभ मुहूर्त व राहुकाल ✨"
+                    ? "तिथि • चौघड़िया • शुभ मुहूर्त व राहुकाल ✨"
                     : tithiFocus,
                 Emotion: ThumbnailEmotion.Devotion);
         }
