@@ -41,8 +41,8 @@ import { CharacterFigure, disposeFigure, rigCharacter } from './cartoon-rig';
 import { SceneSuggestion, backgroundName, backgroundPrompt, rankBackgrounds } from './cartoon-scene';
 import {
   CartoonScript, EMOTIONS, GEMINI_VOICES, GESTURES, Gesture, ScriptLine, ScriptPerson, Timeline, VoiceMode, chunkKey,
-  defaultVoices, editLine, estimatedLengths, moveLine, newLine, originalTimeline, removeLine, scriptFromBreakdown,
-  speakChunks, splitBySilence, spokenTimeline,
+  defaultVoices, editLine, estimatedLengths, hasNoWords, moveLine, newLine, originalTimeline, paceSeconds, removeLine, scriptFromBreakdown,
+  speakChunks, splitBySilence, spokenTimeline, tunedTimeline,
 } from './cartoon-script';
 import { VideoBreakdown, VideoUnderstanding, mainSetting, readBreakdown, speakingTime } from './cartoon-understand';
 import { loudness, mouthFromLoudness } from './cartoon-voice';
@@ -102,6 +102,7 @@ const MEMES_PER_PAGE = 12;
 const MAX_LAUGH_SEC = 4;
 /** Browser-only preferences: that the user may send their videos to the AI, and the voice picked per character. */
 const RIGHTS_PREF_KEY = 'vc-ai-read';
+const AUTO_PREF_KEY = 'vc-auto';
 const VOICES_PREF_KEY = 'vc-voices';
 /** What the server reads (VideoUnderstandingService): longer or larger videos are not sent. */
 const MAX_AI_SECONDS = 600;
@@ -242,7 +243,11 @@ export class VideoCartoonComponent {
   readonly previewT = signal(0);
 
   /** Where the voices come from (per video). */
-  readonly voiceMode = signal<VoiceMode>('ai');
+  readonly voiceMode = signal<VoiceMode>('tune');
+  /** After reading a video, make the voices and render the cartoon without waiting for clicks (kept in this browser). */
+  readonly autoMake = signal(loadPref(AUTO_PREF_KEY) !== '0');
+  /** Why the video's own sound was picked for the user, shown with the voice choice. */
+  readonly modeNote = signal<string | null>(null);
   /** Voices the user picked, by character id (kept in this browser) or `person:<id>` for an uncast person. */
   readonly keptVoices = signal<ReadonlyMap<string, string>>(loadVoices());
   readonly rewriting = signal(false);
@@ -447,8 +452,10 @@ export class VideoCartoonComponent {
   readonly soundKey = computed(() => {
     const s = this.script();
     if (!s) return '';
-    if (this.voiceMode() === 'original') return 'original';
-    return speakChunks(s.lines).map((chunk) => chunkKey(chunk, (sp) => this.voiceOf(sp))).join('\n--\n');
+    const mode = this.voiceMode();
+    if (mode === 'original') return 'original';
+    const paced = mode === 'tune';
+    return `${mode}:` + speakChunks(s.lines).map((chunk) => chunkKey(chunk, (sp) => this.voiceOf(sp), paced)).join('\n--\n');
   });
   readonly soundReady = computed(() => !!this.sound() && this.sound()!.key === this.soundKey());
 
@@ -458,7 +465,9 @@ export class VideoCartoonComponent {
     if (!s) return null;
     const made = this.sound();
     if (made && made.key === this.soundKey()) return made.timeline;
-    return this.voiceMode() === 'original' ? originalTimeline(s) : spokenTimeline(s, estimatedLengths(s.lines));
+    const mode = this.voiceMode();
+    if (mode === 'original') return originalTimeline(s);
+    return mode === 'tune' ? tunedTimeline(s, estimatedLengths(s.lines)) : spokenTimeline(s, estimatedLengths(s.lines));
   });
   readonly duration = computed(() => this.timeline()?.duration ?? 0);
   /** Each line's start on the cartoon's clock, by line id. */
@@ -768,14 +777,42 @@ export class VideoCartoonComponent {
     this.title.set(titleFromFileName(file.name));
     this.resetResult();
     this.wizard.set('upload');
+    // Browsers start sound only from a click: unlock it now, so the automatic render can play later.
+    if (this.autoMake()) {
+      this.audio ??= new AudioContext();
+      void this.audio.resume();
+    }
     void this.analyse();
+  }
+
+  /** Whether a read video is voiced and rendered by itself; remembered in this browser. */
+  setAutoMake(on: boolean): void {
+    this.autoMake.set(on);
+    savePref(AUTO_PREF_KEY, on ? '1' : '0');
+  }
+
+  /** Voices, then the render, with nothing to click: what "make it by itself" does after a video is read. */
+  async makeAll(): Promise<void> {
+    if (this.phase() !== 'ready' || this.busy()) return;
+    if (this.voiceMode() !== 'original' && speakChunks(this.script()?.lines ?? []).length === 0) {
+      this.status.set('The script has no words yet. Write the lines, then render.');
+      return;
+    }
+    this.wizard.set('finish');
+    await this.render();
   }
 
   /** The rights confirmation, remembered in this browser; ticking it reads a video already chosen. */
   setRightsOk(on: boolean): void {
     this.rightsOk.set(on);
     savePref(RIGHTS_PREF_KEY, on ? '1' : '0');
-    if (on && this.file && !this.script() && this.phase() === 'idle') void this.analyse();
+    if (on && this.file && !this.script() && this.phase() === 'idle') {
+      if (this.autoMake()) {
+        this.audio ??= new AudioContext();
+        void this.audio.resume();
+      }
+      void this.analyse();
+    }
   }
 
   // ---- reading the video
@@ -809,7 +846,8 @@ export class VideoCartoonComponent {
     this.sceneState.set('idle');
     this.sound.set(null);
     this.speechCache.clear();
-    this.voiceMode.set('ai');
+    this.voiceMode.set('tune');
+    this.modeNote.set(null);
     this.cancelled = false;
     const token = ++this.aiToken;
 
@@ -848,11 +886,16 @@ export class VideoCartoonComponent {
 
       this.applyAutoCast();
       this.step('cast', 'done', `${this.characterName(this.mainId())} plays the main role; each gets a voice`);
+      if (hasNoWords(script) && this.aiSource() === 'file') {
+        this.voiceMode.set('original');
+        this.modeNote.set('The AI heard who speaks when but could not make out the words, so the cartoon uses the video\'s own sound. Type the lines below to use AI voices instead.');
+      }
       this.phase.set('ready');
       this.status.set('Ready. Check the script, the cast and their voices, then render.');
       this.wizard.set('script');
       this.previewT.set(Math.min(this.duration(), (this.timeline()?.lines[0]?.start ?? 0) + 0.3));
       await this.redrawPreview();
+      if (this.autoMake() && token === this.aiToken && !this.cancelled) await this.makeAll();
     } catch (err) {
       if (token !== this.aiToken) return;
       this.phase.set('idle');
@@ -984,6 +1027,7 @@ export class VideoCartoonComponent {
     }
     // Leaving new words: the lines go back to what was said in the video.
     if (was === 'rewrite') this.restoreWords();
+    this.modeNote.set(null);
     this.voiceMode.set(mode);
     await this.redrawPreview();
   }
@@ -1038,7 +1082,7 @@ export class VideoCartoonComponent {
     const heard = this.heard();
     if (!heard || this.busy()) return;
     this.script.set(heard);
-    if (this.voiceMode() === 'rewrite') this.voiceMode.set('ai');
+    if (this.voiceMode() === 'rewrite') this.voiceMode.set('tune');
     void this.redrawPreview();
   }
 
@@ -1078,7 +1122,7 @@ export class VideoCartoonComponent {
     try {
       this.audio ??= new AudioContext();
       await this.audio.resume();
-      const buffer = await this.speakChunk([{ ...(line ?? { id: 'try', to: null, gesture: 'none', start: 0, end: 1, emotion: 'neutral' } as const), speaker: personId, text }]);
+      const buffer = await this.speakChunk([{ ...(line ?? { id: 'try', to: null, gesture: 'none', start: 0, end: 1, emotion: 'neutral' } as const), speaker: personId, text }], false);
       const player = this.audio.createBufferSource();
       player.buffer = buffer;
       player.connect(this.audio.destination);
@@ -1135,15 +1179,16 @@ export class VideoCartoonComponent {
   /** Every line spoken by Gemini (two speakers per call), cut at the pauses and laid end to end. */
   private async spokenSound(s: CartoonScript, key: string): Promise<PreparedSound> {
     const chunks = speakChunks(s.lines);
-    if (chunks.length === 0) throw new Error('The script has no words to speak. Write some lines first.');
+    if (chunks.length === 0) throw new Error('The script has no words to speak. Write some lines first, or pick the video\'s own sound.');
     const audio = this.audio!;
+    const tune = this.voiceMode() === 'tune';
     const pieces = new Map<string, Float32Array>();
     const lengths = new Map<string, number>();
     for (const [i, chunk] of chunks.entries()) {
       if (this.cancelled) throw new Error('Stopped.');
       this.status.set(`Gemini is speaking the lines… (${i + 1} of ${chunks.length})`);
       this.progress.set(i / chunks.length);
-      const buffer = await this.speakChunk(chunk);
+      const buffer = await this.speakChunk(chunk, tune);
       const samples = mono(buffer);
       const spans = splitBySilence(loudness(samples, buffer.sampleRate, HOP), HOP, chunk.map((l) => l.text.trim().length));
       chunk.forEach((line, j) => {
@@ -1152,7 +1197,7 @@ export class VideoCartoonComponent {
         lengths.set(line.id, piece.length / buffer.sampleRate);
       });
     }
-    const timeline = spokenTimeline(s, lengths);
+    const timeline = tune ? tunedTimeline(s, lengths) : spokenTimeline(s, lengths);
     const rate = audio.sampleRate;
     const out = audio.createBuffer(1, Math.max(1, Math.ceil(timeline.duration * rate)), rate);
     const data = out.getChannelData(0);
@@ -1164,15 +1209,21 @@ export class VideoCartoonComponent {
     return { key, buffer: out, timeline, mouth: mouthFromLoudness(loudness(data, rate, HOP)) };
   }
 
-  /** One call's speech, decoded at the page's sample rate; the same lines in the same voices are kept. */
-  private async speakChunk(chunk: readonly ScriptLine[]): Promise<AudioBuffer> {
+  /**
+   * One call's speech, decoded at the page's sample rate; the same lines in the same voices are kept.
+   * `paced`: each line is said at the pace it was said at in the video (the video's tune).
+   */
+  private async speakChunk(chunk: readonly ScriptLine[], paced: boolean): Promise<AudioBuffer> {
     const voiceOf = (sp: number) => this.voiceOf(sp);
-    const key = chunkKey(chunk, voiceOf);
+    const key = chunkKey(chunk, voiceOf, paced);
     const hit = this.speechCache.get(key);
     if (hit) return hit;
     const speakers = [...new Set(chunk.map((l) => l.speaker))];
     const blob = await firstValueFrom(this.http.post(`${SCRIPT_API}/speak`, {
-      lines: chunk.map((l) => ({ speaker: l.speaker, text: l.text.trim(), emotion: l.emotion === 'unknown' ? null : l.emotion })),
+      lines: chunk.map((l) => ({
+        speaker: l.speaker, text: l.text.trim(), emotion: l.emotion === 'unknown' ? null : l.emotion,
+        seconds: paced ? paceSeconds(l) : null,
+      })),
       voices: speakers.map((sp) => ({ speaker: sp, voiceId: voiceOf(sp) })),
     }, { responseType: 'blob' }));
     this.audio ??= new AudioContext();

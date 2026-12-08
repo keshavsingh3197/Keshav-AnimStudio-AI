@@ -23,8 +23,11 @@ export const GESTURES: readonly Gesture[] = [
 /** How a line is said (the server's list: VideoBreakdownRules.Emotions). */
 export const EMOTIONS: readonly string[] = ['neutral', 'happy', 'laughing', 'angry', 'sad', 'surprised', 'scared', 'confused', 'annoyed', 'unknown'];
 
-/** Where the voices come from. */
-export type VoiceMode = 'ai' | 'original' | 'rewrite';
+/**
+ * Where the voices come from: 'tune' = AI voices saying the video's words at the video's times and
+ * pace; 'ai' = the same words said one after another; 'rewrite' = new words; 'original' = the video's sound.
+ */
+export type VoiceMode = 'tune' | 'ai' | 'original' | 'rewrite';
 
 export interface ScriptPerson {
   readonly id: number;
@@ -184,7 +187,7 @@ const MAX_BREAK_SEC = 4;
  * With new voices: lines one after another, each as long as its spoken audio (`lengths`, by line
  * id; a line without audio is left out), with the cut-aways where they came in the video.
  */
-export function spokenTimeline(script: CartoonScript, lengths: ReadonlyMap<string, number>): Timeline {
+export function spokenTimeline(script: CartoonScript, lengths: ReadonlyMap<string, number>, keepTimes = false): Timeline {
   type Item = { kind: 'line'; line: ScriptLine } | { kind: 'break'; index: number; b: ScriptBreak };
   const items: Item[] = [
     ...script.lines.filter((l) => (lengths.get(l.id) ?? 0) > 0).map((line): Item => ({ kind: 'line', line })),
@@ -208,6 +211,9 @@ export function spokenTimeline(script: CartoonScript, lengths: ReadonlyMap<strin
   const out: TimedLine[] = [];
   const outBreaks: (ScriptBreak & { index: number })[] = [];
   for (const it of ordered) {
+    // In the video's tune each line waits for its moment in the video (its pauses stay); a longer
+    // line pushes the rest later rather than talking over them.
+    if (keepTimes) t = Math.max(t, at(it));
     if (it.kind === 'line') {
       const len = lengths.get(it.line.id)!;
       out.push({ line: it.line, start: round(t), end: round(t + len) });
@@ -218,7 +224,18 @@ export function spokenTimeline(script: CartoonScript, lengths: ReadonlyMap<strin
       t += len + GAP_SEC;
     }
   }
-  return { duration: round(t - GAP_SEC + TAIL_SEC), lines: out, breaks: outBreaks };
+  const end = round(t - GAP_SEC + TAIL_SEC);
+  return { duration: keepTimes ? Math.max(end, round(script.duration)) : end, lines: out, breaks: outBreaks };
+}
+
+/** With new voices in the video's tune: each line at its time in the video, later only when the one before runs long. */
+export function tunedTimeline(script: CartoonScript, lengths: ReadonlyMap<string, number>): Timeline {
+  return spokenTimeline(script, lengths, true);
+}
+
+/** True when the reading heard lines but none of their words (an old or failed reading). */
+export function hasNoWords(script: CartoonScript): boolean {
+  return script.lines.length > 0 && script.lines.every((l) => !l.text.trim());
 }
 
 // ---- speaking with Gemini
@@ -254,8 +271,14 @@ export function speakChunks(lines: readonly ScriptLine[]): ScriptLine[][] {
 }
 
 /** The key a chunk's speech is kept under: same words, moods and voices, same audio. */
-export function chunkKey(chunk: readonly ScriptLine[], voiceOf: (speaker: number) => string): string {
-  return chunk.map((l) => `${l.speaker}|${voiceOf(l.speaker)}|${l.emotion}|${l.text.trim()}`).join('\n');
+export function chunkKey(chunk: readonly ScriptLine[], voiceOf: (speaker: number) => string, paced = false): string {
+  return chunk.map((l) => `${l.speaker}|${voiceOf(l.speaker)}|${l.emotion}|${paced ? paceSeconds(l) : ''}|${l.text.trim()}`).join('\n');
+}
+
+/** How long the line took in the video, seconds, to say it at the same pace; null when it has no length. */
+export function paceSeconds(line: ScriptLine): number | null {
+  const len = line.end - line.start;
+  return len > 0.2 ? Math.round(Math.min(60, len) * 10) / 10 : null;
 }
 
 /**

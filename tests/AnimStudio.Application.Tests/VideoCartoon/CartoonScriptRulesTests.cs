@@ -54,6 +54,31 @@ public sealed class CartoonScriptRulesTests
     }
 
     [Fact]
+    public void A_line_keeps_the_pace_it_was_said_at_in_the_video()
+    {
+        // 30 letters in 1.2 s is a rush; in 6 s it is drawn out; without a length only the mood is given.
+        var words = new string('a', 30);
+        Assert.Equal("angrily, raising their voice, very fast, in a rush, taking about 1.2 seconds",
+            CartoonScriptRules.DeliveryFor(new CartoonLine(1, words, "angry", 1.2)));
+        Assert.Equal("slowly, drawing the words out, taking about 6 seconds",
+            CartoonScriptRules.DeliveryFor(new CartoonLine(1, words, null, 6)));
+        Assert.Equal("taking about 2.3 seconds", CartoonScriptRules.DeliveryFor(new CartoonLine(1, words, null, 2.3)));
+        Assert.Equal("sadly", CartoonScriptRules.DeliveryFor(new CartoonLine(1, words, "sad")));
+    }
+
+    [Fact]
+    public void A_lines_length_is_kept_only_when_it_makes_sense()
+    {
+        var (lines, _) = CartoonScriptRules.ValidateSpeak(Speak(
+            new CartoonLine(1, "one", null, 2.345),
+            new CartoonLine(1, "two", null, double.NaN),
+            new CartoonLine(1, "three", null, 0.05),
+            new CartoonLine(1, "four", null, 900)));
+
+        Assert.Equal([2.3, null, null, CartoonScriptRules.MaxSeconds], lines.Select(l => l.Seconds));
+    }
+
+    [Fact]
     public void A_rewrite_must_match_the_script_line_for_line()
     {
         Assert.Equal(["Naya line", "दूसरी"], CartoonScriptRules.ParseRewrite("""{"lines":["Naya line","दूसरी"]}""", 2));

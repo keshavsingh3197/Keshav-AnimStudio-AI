@@ -15,7 +15,7 @@ public sealed class VideoUnderstandingServiceTests
     private const string Answer = """
         { "people": [ { "id": 1, "label": "man in blue" }, { "id": 2, "label": "woman" } ],
           "moments": [ { "start": 0, "end": 5, "personId": 1, "position": "right", "gaze": "person", "looksAtPersonId": 2 } ],
-          "speech": [ { "start": 0.5, "end": 2, "personId": 1 } ],
+          "speech": [ { "start": 0.5, "end": 2, "personId": 1, "text": "नमस्ते" } ],
           "scenes": [], "onScreenText": [] }
         """;
 
@@ -78,6 +78,22 @@ public sealed class VideoUnderstandingServiceTests
         Assert.Equal((false, "unreadable"), (unreadable.Available, unreadable.Problem));
         Assert.Empty(failingCache.Entries);
         Assert.Empty(garbledCache.Entries);
+    }
+
+    [Fact]
+    public async Task A_kept_reading_without_any_words_is_read_again()
+    {
+        var (service, reader, _) = Build(Answer.Replace(", \"text\": \"नमस्ते\"", ""));
+
+        var first = await service.ReadFileAsync("u1", Mp4, "video/mp4", null, CancellationToken.None);
+        Assert.True(first.Available);
+        Assert.True(VideoBreakdownRules.HasNoWords(first.Breakdown!));
+        Assert.Null(await service.FindCachedAsync("u1", first.VideoHash, CancellationToken.None));
+
+        var again = await service.ReadFileAsync("u1", Mp4, "video/mp4", null, CancellationToken.None);
+        Assert.False(again.FromCache);
+        Assert.Equal(2, reader.Calls);
+        Assert.Contains("Never leave text empty", reader.LastPrompt);
     }
 
     [Fact]

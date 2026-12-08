@@ -140,7 +140,9 @@ public sealed partial class VideoUnderstandingService(
         try
         {
             var breakdown = JsonSerializer.Deserialize<VideoBreakdown>(entry.BreakdownJson, Json);
-            return breakdown is null
+            // A reading that heard people speak but none of their words gives the script nothing to say, so it is
+            // read again (Gemini sometimes leaves the words out).
+            return breakdown is null || VideoBreakdownRules.HasNoWords(breakdown)
                 ? null
                 : new VideoUnderstanding(true, null, entry.VideoHash, true, entry.Model, entry.CreatedAtUtc, breakdown);
         }

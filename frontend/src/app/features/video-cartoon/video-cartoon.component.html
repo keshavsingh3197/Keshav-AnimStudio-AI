@@ -95,6 +95,10 @@
               <input type="checkbox" [ngModel]="rightsOk()" (ngModelChange)="setRightsOk($event)" [disabled]="busy()" />
               <span><strong>I own these videos or have the rights to have them analysed</strong></span>
             </label>
+            <label class="vc-check">
+              <input type="checkbox" [ngModel]="autoMake()" (ngModelChange)="setAutoMake($event)" [disabled]="busy()" />
+              <span><strong>Make the cartoon by itself</strong><small>Once the video is read: its script, cast, background and voices, then the render, with nothing to click. Untick to check the script first.</small></span>
+            </label>
             @if (aiAvailable() === false) {
               <p class="vc-note">No AI video reader is set up yet. Add a Gemini key in AI settings, or sign in.</p>
             }
@@ -155,8 +159,12 @@
               </div>
               <div class="vc-voice-modes" role="radiogroup" aria-label="Where the voices come from">
                 <label class="vc-check">
+                  <input type="radio" name="voiceMode" [checked]="voiceMode() === 'tune'" (change)="setVoiceMode('tune')" [disabled]="busy() || rewriting()" />
+                  <span><strong>New AI voices in the video's tune</strong><small>Gemini says the video's words in each character's voice, with the same mood and pace, each line when it comes in the video.</small></span>
+                </label>
+                <label class="vc-check">
                   <input type="radio" name="voiceMode" [checked]="voiceMode() === 'ai'" (change)="setVoiceMode('ai')" [disabled]="busy() || rewriting()" />
-                  <span><strong>New AI voices, the video's words</strong><small>Gemini says every line in each character's voice, with its mood.</small></span>
+                  <span><strong>New AI voices, the video's words, tighter</strong><small>The same lines one after another, without the video's pauses: a shorter cartoon.</small></span>
                 </label>
                 <label class="vc-check">
                   <input type="radio" name="voiceMode" [checked]="voiceMode() === 'rewrite'" (change)="setVoiceMode('rewrite')" [disabled]="busy() || rewriting()" />
@@ -167,6 +175,9 @@
                   <span><strong>The video's own sound</strong><small>For videos you own: the lines keep their times, and the words below only steer who talks when.</small></span>
                 </label>
               </div>
+              @if (modeNote(); as note) {
+                <p class="vc-note">{{ note }}</p>
+              }
               @if (voiceMode() !== 'original' && wordless() > 0) {
                 <p class="vc-warn">{{ wordless() }} {{ wordless() === 1 ? 'line has' : 'lines have' }} no words yet (the AI couldn't make them out). Write them below, or they are left out.</p>
               }
