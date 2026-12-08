@@ -57,13 +57,18 @@ public static class AutomationContentComposer
         var primaryLink = links.FirstOrDefault()?.TrackedUrl ?? ecosystem.StudioUrl;
 
         var channelMeta = ResolveChannelMeta(rule, ecosystem);
-        var baseTags = channelMeta?.Tags ?? [];
-        var baseHashtags = channelMeta?.Hashtags ?? [];
+        var isDevotional = IsDevotionalSourceType(rule.SourceType);
+        var baseTags = isDevotional
+            ? [.. (channelMeta?.Tags ?? []).Where(t => !PanchangSearchFormatter.IsPollutedDevotionalTag(t))]
+            : (channelMeta?.Tags ?? []);
+        var baseHashtags = isDevotional
+            ? [.. (channelMeta?.Hashtags ?? []).Where(t => !PanchangSearchFormatter.IsPollutedDevotionalTag(t))]
+            : (channelMeta?.Hashtags ?? []);
 
         IReadOnlyList<ComposedAutomationContent> items = rule.SourceType switch
         {
             AutomationSourceType.HinduPanchang when signals.Panchang is { } p =>
-                [ComposePanchang(rule, p, dateKey, links, primaryLink, baseTags, baseHashtags, ratioLabel, isHindi)],
+                [ComposePanchang(rule, p, signals.UpcomingFestivals, dateKey, links, primaryLink, channelMeta, baseTags, baseHashtags, ratioLabel, isHindi)],
 
             AutomationSourceType.HinduFestival =>
                 ComposeFestivals(rule, signals, dateKey, links, primaryLink, baseTags, baseHashtags, ratioLabel, isHindi),
@@ -107,136 +112,244 @@ public static class AutomationContentComposer
         || (rule.NarrativeMode != AutomationNarrativeMode.ShortReel
             && (rule.TargetSeconds >= 95 || rule.VideoFormat == AutomationVideoFormat.Wide));
 
+    private static bool IsDevotionalSourceType(AutomationSourceType sourceType) => sourceType is
+        AutomationSourceType.HinduPanchang
+        or AutomationSourceType.HinduFestival
+        or AutomationSourceType.DailyKatha
+        or AutomationSourceType.DailyRashifal
+        or AutomationSourceType.DevotionalPrarthana;
+
     private static ComposedAutomationContent ComposePanchang(
         AutomationRule rule,
         EcosystemPanchangSignal p,
+        IReadOnlyList<EcosystemFestivalSignal> upcomingFestivals,
         string dateKey,
         IReadOnlyList<AutomationWebsiteLink> links,
         string? primaryLink,
+        EcosystemChannelItem? channelMeta,
         IReadOnlyList<string> baseTags,
         IReadOnlyList<string> baseHashtags,
         string ratioLabel,
         bool isHindi)
     {
+        var dateInfo = PanchangSearchFormatter.ParseDateInfo(p.DateKey, p.Vaara);
+        var vrat = PanchangSearchFormatter.ResolveTodayVratSpotlight(p, upcomingFestivals, dateInfo);
+        var shubhChoghadiya = PanchangSearchFormatter.ExtractTopShubhChoghadiya(p);
+        var (dishaHi, dishaRemedyHi) = PanchangSearchFormatter.LocalizeDishaShool(p.DishaShool, dateInfo.Date?.DayOfWeek);
+        var abhijitUnavailable = PanchangSearchFormatter.IsAbhijitUnavailable(p.AbhijitMuhurat);
+
         var hasNextTithi = !string.IsNullOrWhiteSpace(p.NextTithi)
             && !string.Equals(p.NextTithi.Trim(), p.Tithi.Trim(), StringComparison.OrdinalIgnoreCase);
+        var tithiHi = PanchangSearchFormatter.LocalizeTithiHindi(p.Tithi);
+        var nextTithiHi = hasNextTithi ? PanchangSearchFormatter.LocalizeTithiHindi(p.NextTithi) : string.Empty;
+        var nakshatraHi = PanchangSearchFormatter.LocalizeNakshatraHindi(p.Nakshatra);
+        var nextNakshatraHi = !string.IsNullOrWhiteSpace(p.NextNakshatra) ? PanchangSearchFormatter.LocalizeNakshatraHindi(p.NextNakshatra) : string.Empty;
+        var yogaHi = PanchangSearchFormatter.LocalizeYogaHindi(p.Yoga);
+        var karanaHi = PanchangSearchFormatter.LocalizeKaranaHindi(p.Karana);
+        var monthHi = PanchangSearchFormatter.LocalizeMonthHindi(p.MonthPurnimanta);
+        var pakshaHi = PanchangSearchFormatter.LocalizePakshaHindi(p.Paksha);
+        var moonRashiHi = PanchangSearchFormatter.LocalizeRashiHindi(p.MoonSign);
+        var tithiEndHi = PanchangSearchFormatter.LocalizeEndTimeHindi(p.TithiEndTime);
+        var nakEndHi = PanchangSearchFormatter.LocalizeEndTimeHindi(p.NakshatraEndTime);
+
         var tithiTitleSuffix = hasNextTithi ? $"{p.Tithi} / {p.NextTithi}" : p.Tithi;
-        var tithiDetailHi = string.IsNullOrWhiteSpace(p.TithiEndTime)
-            ? (hasNextTithi ? $"{p.Tithi} (उपरांत {p.NextTithi})" : p.Tithi)
-            : (hasNextTithi ? $"{p.Tithi} ({p.TithiEndTime} तक, फिर {p.NextTithi})" : $"{p.Tithi} ({p.TithiEndTime} तक)");
+        var tithiDetailHi = string.IsNullOrWhiteSpace(tithiEndHi)
+            ? (hasNextTithi ? $"{tithiHi} (उपरांत {nextTithiHi})" : tithiHi)
+            : (hasNextTithi ? $"{tithiHi} ({tithiEndHi}, फिर {nextTithiHi})" : $"{tithiHi} ({tithiEndHi})");
         var tithiDetailEn = string.IsNullOrWhiteSpace(p.TithiEndTime)
             ? (hasNextTithi ? $"{p.Tithi} (followed by {p.NextTithi})" : p.Tithi)
             : (hasNextTithi ? $"{p.Tithi} ({p.TithiEndTime}, then {p.NextTithi})" : $"{p.Tithi} ({p.TithiEndTime})");
+        var nakDetailHi = string.IsNullOrWhiteSpace(nakEndHi)
+            ? nakshatraHi
+            : (!string.IsNullOrWhiteSpace(nextNakshatraHi) ? $"{nakshatraHi} ({nakEndHi}, फिर {nextNakshatraHi})" : $"{nakshatraHi} ({nakEndHi})");
 
-        var title = isHindi
-            ? Truncate($"आज का पंचांग {p.DateKey} | {tithiTitleSuffix} • {p.Nakshatra} • शुभ मुहूर्त व राहुकाल", MaxTitleLength)
-            : Truncate($"Today's Hindu Panchang {p.DateKey} | {tithiTitleSuffix}, {p.Nakshatra} & Shubh Muhurat", MaxTitleLength);
+        var title = PanchangSearchFormatter.BuildSearchTitle(p, dateInfo, vrat, isHindi, MaxTitleLength);
 
         var (speakerA, speakerB) = ResolveSpeakerPair(rule, title, null, isHindi);
-        var sutraLine = !string.IsNullOrWhiteSpace(p.DailySanskritSutra)
-            ? $"\n[{speakerA}]: (praying) आज का पावन संस्कृत सूत्र भी याद रखें — {p.DailySanskritSutra}। अर्थात् {p.DailySutraMeaning}"
-            : string.Empty;
-
-        var panIndiaRefHi = IsGenericOrDefaultLocation(p.Location) ? "भारतीय मानक समय (संपूर्ण भारत IST)" : p.Location.Trim();
+        var panIndiaRefHi = IsGenericOrDefaultLocation(p.Location) ? "भारतीय मानक समय (IST)" : p.Location.Trim();
         var panIndiaRefEn = IsGenericOrDefaultLocation(p.Location) ? "Pan-India (IST Reference)" : p.Location.Trim();
         var isHindiChar = isHindi && rule.EnableCharacterDialogue;
         var fullStory = IsFullStoryMode(rule);
+
+        var topChoghadiya = shubhChoghadiya.FirstOrDefault();
+        var choghadiyaListHi = shubhChoghadiya.Count > 0
+            ? string.Join(", ", shubhChoghadiya.Select(c => $"{c.HindiName} ({c.TimeRange})"))
+            : string.Empty;
+        var choghadiyaListEn = shubhChoghadiya.Count > 0
+            ? string.Join(", ", shubhChoghadiya.Select(c => $"{c.EnglishName} ({c.TimeRange})"))
+            : string.Empty;
+
+        var shubhMuhuratSpokenHi = abhijitUnavailable
+            ? (!string.IsNullOrWhiteSpace(p.AmritKaal) && !string.IsNullOrWhiteSpace(p.VijayaMuhurat)
+                ? $"आज {dateInfo.HindiWeekday} को अभिजीत मुहूर्त नहीं है; शुभ कार्य के लिए अमृत काल {p.AmritKaal} और विजय मुहूर्त {p.VijayaMuhurat} श्रेष्ठ हैं"
+                : !string.IsNullOrWhiteSpace(p.AmritKaal)
+                    ? $"आज {dateInfo.HindiWeekday} को अभिजीत मुहूर्त नहीं है; शुभ कार्य के लिए अमृत काल {p.AmritKaal} और ब्रह्म मुहूर्त {p.BrahmaMuhurat} श्रेष्ठ हैं"
+                    : $"आज ब्रह्म मुहूर्त {p.BrahmaMuhurat} अत्यंत शुभ है")
+            : $"अभिजीत मुहूर्त {p.AbhijitMuhurat} और ब्रह्म मुहूर्त {p.BrahmaMuhurat} अत्यंत शुभ हैं";
+
+        var choghadiyaSpokenHi = topChoghadiya is not null
+            ? $" आज का श्रेष्ठ {topChoghadiya.HindiName} चौघड़िया {topChoghadiya.TimeRange} तक रहेगा।"
+            : string.Empty;
+        var dishaSpokenHi = !string.IsNullOrWhiteSpace(dishaHi)
+            ? $" आज {dishaHi} में दिशा शूल है, आवश्यक यात्रा में {dishaRemedyHi}।"
+            : string.Empty;
+        var vratHookHi = vrat is not null ? $" — आज पावन {vrat.HindiName} है!" : string.Empty;
+        var monthPrefixHi = !string.IsNullOrWhiteSpace(monthHi) ? $"{monthHi} " : string.Empty;
+        var sutraLine = !string.IsNullOrWhiteSpace(p.DailySanskritSutra)
+            ? $"\n[{speakerA}]: (praying) आज का पावन संस्कृत सूत्र याद रखें — {p.DailySanskritSutra}। अर्थात् {p.DailySutraMeaning}"
+            : string.Empty;
+
         string script;
-        if (isHindiChar)
+        if (isHindi && !fullStory)
         {
-                  var panchangScriptBody = $"""
-                  [सूत्रधार]: (waving) हर हर महादेव! आइए जानते हैं {p.DateKey} का {panIndiaRefHi} के अनुसार संपूर्ण दैनिक पंचांग व शुभ मुहूर्त।
-                  [SCENE]: cosmos | dawn | serene
-                  [{speakerB}]: (waving) गुरुदेव, आज {p.DateKey} को संपूर्ण भारत में कौन सी पावन तिथि, नक्षत्र और शुभ योग बन रहे हैं?
-                  [{speakerA}]: (proud, book) शुभ दिन! आज {p.Vaara ?? "पावन दिवस"}, तिथि {tithiDetailHi}, पक्ष {p.Paksha ?? "शुक्ल/कृष्ण"} व नक्षत्र {p.Nakshatra}{(string.IsNullOrWhiteSpace(p.NakshatraEndTime) ? "" : $" ({p.NakshatraEndTime} तक)")} है। योग {p.Yoga} तथा करण {p.Karana} है।
-                  [SCENE]: temple | dawn | glowing
-                  [{speakerB}]: (confused) गुरुदेव, आज शुभ कार्य प्रारंभ करने का श्रेष्ठ समय, राहुकाल और शहरों के अनुसार सूर्योदय कैसा रहेगा?
-                  [{speakerA}]: (pointing, diya) अभिजीत मुहूर्त {p.AbhijitMuhurat} और ब्रह्म मुहूर्त {p.BrahmaMuhurat} अत्यंत शुभ हैं; राहुकाल {p.RahuKaal} में नया शुभ आरंभ टालें। सूर्योदय लगभग {p.Sunrise} व सूर्यास्त {p.Sunset} (IST मानक) के आसपास रहेगा, जो मुंबई, वाराणसी, जयपुर, कोलकाता और बेंगलुरु जैसे शहरों में कुछ मिनट भिन्न होता है।{sutraLine}
-                  [SCENE]: river ghat | dawn | peaceful
-                  [सूत्रधार]: (praying, diya) {PanchangInviteHi}
-                  """;
-            script = fullStory
-                ? $"""
-                  [सूत्रधार]: (waving) आज {p.DateKey} को {panIndiaRefHi} में नक्षत्र-ग्रहों की स्थिति और शुभ मुहूर्त क्यों विशेष हैं, आइए गुरु और शिष्य के संवाद से पूरा पंचांग समझते हैं।
-                  [SCENE]: cosmos | dawn | serene
-                  [{speakerB}]: (waving) हर हर महादेव गुरुदेव! आज {p.DateKey} को पंचांग में कौन सा शुभ योग और तिथि बन रही है?
-                  [{speakerA}]: (proud, book) शुभ दिन! आज {p.Vaara ?? "पावन दिवस"} है। तिथि {tithiDetailHi} और पक्ष {p.Paksha ?? "शुक्ल/कृष्ण"} रहेगा, जो देशभर में मान्य है।
-                  [SCENE]: temple | dawn | glowing
-                  [{speakerB}]: (confused) आचार्य, दैनिक पूजा व कार्य सिद्धि के लिए आज का नक्षत्र, योग और अलग-अलग शहरों के अनुसार सूर्योदय का समय स्पष्ट बताइए।
-                  [{speakerA}]: (praying, diya) आज नक्षत्र {p.Nakshatra}{(string.IsNullOrWhiteSpace(p.NakshatraEndTime) ? "" : $" ({p.NakshatraEndTime} तक)")} है, योग {p.Yoga} तथा करण {p.Karana} है। भारतीय मानक समय अनुसार सूर्योदय लगभग {p.Sunrise} और सूर्यास्त {p.Sunset} के आसपास रहेगा — मुंबई, वाराणसी, जयपुर, पटना, कोलकाता और बेंगलुरु में स्थानीय अंतर कुछ मिनटों का रहता है।
-                  [{speakerB}]: (praying) नया शुभ कार्य शुरू करने के लिए आज सबसे श्रेष्ठ मुहूर्त कौन सा रहेगा और किस समय सावधान रहें?
-                  [{speakerA}]: (pointing) सर्वोत्तम अभिजीत मुहूर्त {p.AbhijitMuhurat}, ब्रह्म मुहूर्त {p.BrahmaMuhurat} तथा अमृत काल {p.AmritKaal} है। वहीं राहुकाल {p.RahuKaal} रहेगा — इस दौरान बड़े शुभ कार्य टालें।{sutraLine}
-                  [SCENE]: river ghat | dawn | peaceful
-                  [सूत्रधार]: (praying) आज की जीवन सीख — समय और तिथि के अनुरूप अनुशासित कर्म करने से हर प्रयास सफल व मंगलमय बनता है।
-                  [{speakerB}]: (waving) {PanchangInviteHi}
-                  """
-                : panchangScriptBody;
+            // High-retention 35-45s Short Reel narration with [SCENE]: transitions for 3D renderers
+            // (FlowShortVoiceoverEnricher strips [SCENE]: cleanly before Gemini TTS narration).
+            script = $"""
+                [SCENE]: cosmos | dawn | serene
+                हर हर महादेव! आइए जानते हैं {dateInfo.HindiDate}, {dateInfo.HindiWeekday} का {panIndiaRefHi} अनुसार संपूर्ण पंचांग और शुभ चौघड़िया{vratHookHi}
+                आज {monthPrefixHi}{(string.IsNullOrWhiteSpace(pakshaHi) ? "" : $"{pakshaHi} की ")}{tithiDetailHi} तिथि है। नक्षत्र {nakDetailHi}, योग {yogaHi} और करण {karanaHi} रहेगा।
+                [SCENE]: temple | dawn | glowing
+                भारतीय मानक समय अनुसार सूर्योदय {p.Sunrise} और सूर्यास्त {p.Sunset} पर होगा, जो मुंबई, वाराणसी और बेंगलुरु में कुछ मिनट भिन्न रहता है। {shubhMuhuratSpokenHi}।{choghadiyaSpokenHi}
+                राहुकाल {p.RahuKaal} तक रहेगा, इस समय शुभ कार्य टालें।{dishaSpokenHi}
+                [SCENE]: river ghat | dawn | peaceful
+                {PanchangInviteHi} हर हर महादेव!
+                """;
+        }
+        else if (isHindiChar)
+        {
+            script = $"""
+                [सूत्रधार]: (waving) हर हर महादेव! आज {dateInfo.HindiDate}, {dateInfo.HindiWeekday} को {panIndiaRefHi} के अनुसार नक्षत्र-ग्रहों की स्थिति, चौघड़िया और शुभ मुहूर्त क्या हैं{vratHookHi} आइए गुरु और शिष्य के संवाद से पूरा पंचांग समझते हैं।
+                [SCENE]: cosmos | dawn | serene
+                [{speakerB}]: (waving) गुरुदेव, आज {dateInfo.HindiDate} को कौन सी पावन तिथि, पक्ष, नक्षत्र और शुभ योग बन रहे हैं?
+                [{speakerA}]: (proud, book) शुभ दिन! आज {dateInfo.HindiWeekday}, {monthPrefixHi}{pakshaHi} की {tithiDetailHi} तिथि है। नक्षत्र {nakDetailHi}, योग {yogaHi} तथा करण {karanaHi} रहेगा।
+                [SCENE]: temple | dawn | glowing
+                [{speakerB}]: (confused) आचार्य, आज सूर्योदय, शुभ मुहूर्त, चौघड़िया और किस समय सावधान रहना चाहिए — कृपया स्पष्ट बताइए।
+                [{speakerA}]: (pointing, diya) सूर्योदय लगभग {p.Sunrise} व सूर्यास्त {p.Sunset} (IST) के आसपास रहेगा। {shubhMuhuratSpokenHi}।{choghadiyaSpokenHi} वहीं राहुकाल {p.RahuKaal} रहेगा — इस दौरान नया शुभ आरंभ टालें।{dishaSpokenHi}{sutraLine}
+                [SCENE]: river ghat | dawn | peaceful
+                [सूत्रधार]: (praying) आज की जीवन सीख — समय, तिथि और शुभ मुहूर्त के अनुरूप अनुशासित कर्म करने से हर प्रयास मंगलमय बनता है।
+                [{speakerB}]: (waving) {PanchangInviteHi}
+                """;
         }
         else if (isHindi)
         {
             script = $"""
-                [HOOK 0-4s] हर हर महादेव! आइए जानते हैं {p.DateKey} का संपूर्ण भारत (IST मानक) अनुसार दैनिक पंचांग और आज का सबसे शुभ मुहूर्त।
-                [CORE PANCHANG 4-35s]
-                • तिथि: {tithiDetailHi} | पक्ष: {p.Paksha ?? "शुक्ल/कृष्ण"}
-                • नक्षत्र: {p.Nakshatra}{(string.IsNullOrWhiteSpace(p.NakshatraEndTime) ? "" : $" ({p.NakshatraEndTime} तक)")} | योग: {p.Yoga} | करण: {p.Karana}
-                • भारतीय मानक समय (IST) सूर्योदय ~{p.Sunrise} | सूर्यास्त ~{p.Sunset} (विभिन्न शहरों में कुछ मिनट का स्थानीय अंतर रहता है)
-                • आज का शुभ अभिजीत मुहूर्त: {p.AbhijitMuhurat} | ब्रह्म मुहूर्त: {p.BrahmaMuhurat}
-                • सावधान समय (राहुकाल): {p.RahuKaal} — इस दौरान शुभ कार्य व निवेश टालें।{(string.IsNullOrWhiteSpace(p.DailySanskritSutra) ? "" : $"\nआज का श्लोक: {p.DailySanskritSutra} ({p.DailySutraMeaning})")}
-                [MORAL] सीख — अनुशासन और शुभ मुहूर्त के अनुसार किया गया कर्म सदैव कल्याणकारी होता है।
-                [WEBSITE CTA 35-50s] {PanchangInviteHi}
+                [HOOK 0-4s] हर हर महादेव! आइए जानते हैं {dateInfo.HindiDate}, {dateInfo.HindiWeekday} का संपूर्ण पंचांग और शुभ चौघड़िया{vratHookHi}
+                [CORE PANCHANG 4-38s]
+                • तिथि: {monthPrefixHi}{tithiDetailHi} | पक्ष: {pakshaHi}
+                • नक्षत्र: {nakDetailHi} | योग: {yogaHi} | करण: {karanaHi}
+                • सूर्योदय (IST): ~{p.Sunrise} | सूर्यास्त: ~{p.Sunset}
+                • शुभ मुहूर्त: {shubhMuhuratSpokenHi}
+                {(string.IsNullOrWhiteSpace(choghadiyaListHi) ? string.Empty : $"• शुभ चौघड़िया: {choghadiyaListHi}\n")}• राहुकाल (अशुभ): {p.RahuKaal}{(string.IsNullOrWhiteSpace(dishaHi) ? string.Empty : $" | दिशा शूल: {dishaHi}")}
+                [WEBSITE CTA 38-48s] {PanchangInviteHi}
                 """;
         }
         else
         {
+            var shubhEn = abhijitUnavailable
+                ? $"Abhijit Muhurat is avoided on {dateInfo.EnglishWeekday}; choose Amrit Kaal ({p.AmritKaal}) or Brahma Muhurat ({p.BrahmaMuhurat})."
+                : $"Abhijit Muhurat ({p.AbhijitMuhurat}), Brahma Muhurat ({p.BrahmaMuhurat}), and Amrit Kaal ({p.AmritKaal}) are highly auspicious.";
+            var choghEn = !string.IsNullOrWhiteSpace(choghadiyaListEn) ? $" Best Shubh Choghadiya: {choghadiyaListEn}." : string.Empty;
+            var vratEn = vrat is not null ? $" Today also marks {vrat.EnglishName}!" : string.Empty;
+
             script = fullStory
                 ? $"""
-                  [Narrator]: Welcome to today's complete Vedic Panchang guide for {p.DateKey} ({panIndiaRefEn}) — let us understand both the sacred timings and the dharma wisdom behind the day.
-                  [{speakerB}]: Teacher, what is today's Tithi, Paksha, and planetary alignment for {p.DateKey}?
-                  [{speakerA}]: Today is {p.Vaara ?? "a sacred day"} under Tithi {tithiDetailEn}, Nakshatra {p.Nakshatra}, Yoga {p.Yoga}, and Karana {p.Karana}. Standard IST Sunrise is around {p.Sunrise} and Sunset around {p.Sunset}, shifting a few minutes by city.
-                  [{speakerB}]: Which windows are most auspicious for prayers, study, and new beginnings, and when should we pause?
-                  [{speakerA}]: Abhijit Muhurat ({p.AbhijitMuhurat}), Brahma Muhurat ({p.BrahmaMuhurat}), and Amrit Kaal ({p.AmritKaal}) carry uplifting harmony. Pause important starts during Rahu Kaal ({p.RahuKaal}).
-                  [Narrator]: Moral of the day — aligning action with clarity, gratitude, and mindful timing turns ordinary hours into sacred progress.
+                  [Narrator]: Welcome to today's complete Vedic Panchang guide for {dateInfo.EnglishDate} ({dateInfo.EnglishWeekday}, {panIndiaRefEn}).{vratEn}
+                  [{speakerB}]: Teacher, what is today's Tithi, Paksha, and Nakshatra for {dateInfo.EnglishDate}?
+                  [{speakerA}]: Today is {p.Vaara ?? dateInfo.EnglishWeekday} under Tithi {tithiDetailEn}, Nakshatra {p.Nakshatra}, Yoga {p.Yoga}, and Karana {p.Karana}. Standard IST Sunrise is around {p.Sunrise} and Sunset around {p.Sunset}.
+                  [{speakerB}]: Which windows are best for new starts and Choghadiya, and when is Rahu Kaal?
+                  [{speakerA}]: {shubhEn}{choghEn} Pause important starts during Rahu Kaal ({p.RahuKaal}).
+                  [Narrator]: Moral of the day — aligning action with mindful timing turns ordinary hours into sacred progress.
                   [{speakerB}]: {PanchangInviteEn}
                   """
                 : $"""
-                  [HOOK 0-4s] Namaste! Here is today's authentic Vedic Panchang for {p.DateKey} ({panIndiaRefEn}).
-                  [CORE PANCHANG 4-35s]
-                  • Tithi: {tithiDetailEn} | Nakshatra: {p.Nakshatra} | Yoga: {p.Yoga} | Karana: {p.Karana}
-                  • Standard IST Sunrise: ~{p.Sunrise} | Sunset: ~{p.Sunset} (varies slightly by city)
-                  • Best Auspicious Window (Abhijit Muhurat): {p.AbhijitMuhurat}
-                  • Brahma Muhurat: {p.BrahmaMuhurat} | Amrit Kaal: {p.AmritKaal}
-                  • Avoid Important Starts (Rahu Kaal): {p.RahuKaal}
-                  [WEBSITE CTA 35-50s] {PanchangInviteEn}
+                  Namaste! Here is Aaj Ka Panchang for {dateInfo.EnglishDate}, {dateInfo.EnglishWeekday}.{vratEn}
+                  Tithi is {tithiDetailEn}, Nakshatra {p.Nakshatra}, Yoga {p.Yoga}, and Karana {p.Karana}.
+                  Sunrise is around {p.Sunrise} and Sunset {p.Sunset} IST. {shubhEn}{choghEn}
+                  Avoid new beginnings during Rahu Kaal ({p.RahuKaal}).
+                  {PanchangInviteEn}
                   """;
         }
 
         var prompt = ApplyPromptOverride(rule,
-            $"Create a devotional luminous {ratioLabel} video with glowing golden temple bells, rising morning Surya rays over sacred Ganga ghats, clean Devanagari/English calendar lower-third cards showing Tithi '{p.Tithi}', Nakshatra '{p.Nakshatra}', Abhijit Muhurat '{p.AbhijitMuhurat}', and Rahu Kaal '{p.RahuKaal}'. Warm saffron-gold cinematic color grade, calm spiritual flute + tanpura atmosphere, zero modern logos.");
+            $"Create a devotional luminous {ratioLabel} video with glowing golden temple bells, rising morning Surya rays over sacred Ganga ghats, clean Devanagari/English calendar lower-third cards showing '{dateInfo.HindiDate} {dateInfo.HindiWeekday}', Tithi '{tithiHi}', Nakshatra '{nakshatraHi}', Shubh Choghadiya, and Rahu Kaal '{p.RahuKaal}'. Warm saffron-gold cinematic color grade, calm spiritual flute + tanpura atmosphere, zero modern logos.");
 
-        var thumbPrompt = $"High-contrast devotional sunrise poster background, radiant temple kalash, warm saffron & gold light, crisp bold text space for '{p.Tithi}' & 'Shubh Muhurat {p.AbhijitMuhurat}', ultra sharp 4K.";
+        var thumbPrompt = $"High-contrast devotional sunrise poster background, radiant temple kalash, warm saffron & gold light, crisp bold text space for '{dateInfo.HindiDate}' & '{(vrat?.HindiName ?? tithiHi)}', ultra sharp 4K.";
 
-        var tags = MergeTags(["Hindu Panchang", "Aaj Ka Panchang", p.Tithi, p.Nakshatra, "Shubh Muhurat", "Rahu Kaal", "Sanatan Dharma", "Daily Panchang", "Shorts"], baseTags, baseHashtags);
-        var description = BuildDescription(rule,
-            $"📅 दिनांक / Date: {p.DateKey} ({panIndiaRefHi})\n" +
-            $"🔱 तिथि: {tithiDetailHi} | नक्षत्र: {p.Nakshatra} | योग: {p.Yoga} | करण: {p.Karana}\n" +
-            $"🌅 मानक भारतीय समय (IST) सूर्योदय ~{p.Sunrise} | सूर्यास्त ~{p.Sunset}\n" +
-            $"🏙️ विभिन्न शहर नोट: तिथि व मुहूर्त पूरे भारत में मान्य हैं; मुंबई, वाराणसी, जयपुर, लखनऊ, पटना, कोलकाता, अहमदाबाद व बेंगलुरु में सूर्योदय/चौघड़िया कुछ मिनट भिन्न होता है — नीचे वेबसाइट पर अपना शहर चुनें!\n" +
-            $"✨ अभिजीत मुहूर्त (शुभ): {p.AbhijitMuhurat} | ⛔ राहुकाल: {p.RahuKaal}\n" +
-            (!string.IsNullOrWhiteSpace(p.DailySanskritSutra) ? $"📜 सुभाषित: {p.DailySanskritSutra} — {p.DailySutraMeaning}" : string.Empty),
-            links, tags);
+        var tags = PanchangSearchFormatter.BuildSearchTags(p, dateInfo, vrat, baseTags, baseHashtags, MaxTagCount);
+        var channelHashtag = baseHashtags.FirstOrDefault()
+            ?? (!string.IsNullOrWhiteSpace(channelMeta?.Handle) ? channelMeta.Handle.TrimStart('@') : null)
+            ?? (!string.IsNullOrWhiteSpace(rule.TargetChannelHandle) ? rule.TargetChannelHandle.TrimStart('@') : null);
+        var curatedHashtags = PanchangSearchFormatter.BuildCuratedHashtags(dateInfo, vrat, channelHashtag);
+
+        var descBody = new StringBuilder();
+        descBody.AppendLine($"🙏 हर हर महादेव! आज का पंचांग — {dateInfo.HindiDate}, {dateInfo.HindiWeekday} ({dateInfo.EnglishDate}, {dateInfo.EnglishWeekday} | {panIndiaRefHi})");
+        if (vrat is not null)
+            descBody.AppendLine($"🪔 विशेष व्रत / पर्व: {vrat.HindiName} ({vrat.EnglishName})");
+        if (!string.IsNullOrWhiteSpace(p.VikramSamvat) || !string.IsNullOrWhiteSpace(monthHi))
+            descBody.AppendLine($"📆 विक्रम संवत: {p.VikramSamvat ?? "2083"} | मास: {(string.IsNullOrWhiteSpace(monthHi) ? p.MonthPurnimanta : monthHi)} | पक्ष: {(string.IsNullOrWhiteSpace(pakshaHi) ? p.Paksha : pakshaHi)}");
+        descBody.AppendLine($"🔱 तिथि: {tithiDetailHi} ({tithiDetailEn})");
+        descBody.AppendLine($"⭐ नक्षत्र: {nakDetailHi} | योग: {yogaHi} | करण: {karanaHi}");
+        var moonPart = !string.IsNullOrWhiteSpace(moonRashiHi) ? $" | 🌙 चंद्र राशि: {moonRashiHi}" : string.Empty;
+        descBody.AppendLine($"🌅 सूर्योदय (IST): ~{p.Sunrise} | सूर्यास्त: ~{p.Sunset}{moonPart}");
+        var abhijitDesc = abhijitUnavailable
+            ? $"अभिजीत: आज ({dateInfo.HindiWeekday}) वर्जित"
+            : $"अभिजीत मुहूर्त: {p.AbhijitMuhurat}";
+        var extraShubh = new List<string> { abhijitDesc };
+        if (!string.IsNullOrWhiteSpace(p.BrahmaMuhurat)) extraShubh.Add($"ब्रह्म मुहूर्त: {p.BrahmaMuhurat}");
+        if (!string.IsNullOrWhiteSpace(p.AmritKaal)) extraShubh.Add($"अमृत काल: {p.AmritKaal}");
+        if (!string.IsNullOrWhiteSpace(p.VijayaMuhurat)) extraShubh.Add($"विजय मुहूर्त: {p.VijayaMuhurat}");
+        if (!string.IsNullOrWhiteSpace(p.GodhuliMuhurat)) extraShubh.Add($"गोधूलि मुहूर्त: {p.GodhuliMuhurat}");
+        descBody.AppendLine($"✨ शुभ मुहूर्त — {string.Join(" | ", extraShubh)}");
+        if (!string.IsNullOrWhiteSpace(choghadiyaListHi))
+            descBody.AppendLine($"🕰️ आज का शुभ चौघड़िया: {choghadiyaListHi}");
+        var ashubhParts = new List<string> { $"राहुकाल: {p.RahuKaal}" };
+        if (!string.IsNullOrWhiteSpace(p.Yamaganda)) ashubhParts.Add($"यमगण्ड: {p.Yamaganda}");
+        if (!string.IsNullOrWhiteSpace(p.GulikaKaal)) ashubhParts.Add($"गुलिक काल: {p.GulikaKaal}");
+        descBody.AppendLine($"⛔ अशुभ समय — {string.Join(" | ", ashubhParts)}");
+        if (!string.IsNullOrWhiteSpace(dishaHi))
+            descBody.AppendLine($"🧭 दिशा शूल: {dishaHi} (उपाय: {dishaRemedyHi})");
+        if (!string.IsNullOrWhiteSpace(p.PanchakStatus) && !p.PanchakStatus.Contains("None", StringComparison.OrdinalIgnoreCase))
+            descBody.AppendLine($"⚠️ पंचक स्थिति: {p.PanchakStatus}");
+        if (!string.IsNullOrWhiteSpace(p.DailySanskritSutra))
+            descBody.AppendLine($"📜 सुभाषित: {p.DailySanskritSutra} — {p.DailySutraMeaning}");
+        descBody.AppendLine();
+        descBody.AppendLine($"🔍 इस पंचांग में जानें: {dateInfo.EnglishDate} ka panchang, aaj ki tithi, aaj kaun sa nakshatra hai, aaj ka choghadiya, shubh muhurat aur rahu kaal timing (IST — शहर अनुसार सूर्योदय व चौघड़िया में कुछ मिनट का अंतर रहता है, नीचे वेबसाइट पर अपना शहर चुनें).");
+
+        var subscribeHandle = !string.IsNullOrWhiteSpace(channelMeta?.Handle)
+            ? "@" + channelMeta.Handle.TrimStart('@')
+            : (!string.IsNullOrWhiteSpace(rule.TargetChannelHandle)
+                ? "@" + rule.TargetChannelHandle.TrimStart('@')
+                : "@OmkarShivBhakti");
+        var subscribeName = channelMeta?.Name ?? rule.TargetChannelTitle ?? "OMKAR SHIV Bhakti";
+        // Use handle mention (not a 5th URL) so external URLs stay strictly within the 4-link YouTube anti-spam cap
+        // while keeping Panchang, Social website, Hub, and Studio links clickable!
+        var subscribeLine = $"🔔 रोज़ाना पंचांग, चौघड़िया व व्रत अपडेट के लिए {subscribeName} ({subscribeHandle}) को Subscribe करें!";
+
+        var description = BuildDescription(
+            rule,
+            descBody.ToString().Trim(),
+            links,
+            tags,
+            curatedHashtags,
+            subscribeLine);
 
         var comment = rule.IncludePinnedComment
             ? BuildPinnedComment(isHindi
-                ? $"🙏 हर हर महादेव! आज का पूरा पंचांग, चौघड़िया और आपके शहर का शुभ मुहूर्त यहाँ देखें 👇\n🔗 {primaryLink}\n\nकमेंट में 'हर हर महादेव' लिखें!"
-                : $"🙏 Check today's full Choghadiya, city-wise Panchang & Festival calendar here 👇\n🔗 {primaryLink}",
+                ? $"🙏 हर हर महादेव! {dateInfo.HindiDate} ({dateInfo.HindiWeekday}) का अपने शहर के अनुसार लाइव पंचांग, चौघड़िया, होरा और राशिफल यहाँ देखें 👇\n🔗 {primaryLink}\n\nकमेंट में 'हर हर महादेव' लिखें!"
+                : $"🙏 Check {dateInfo.EnglishDate} full Choghadiya, city-wise Panchang & Festival calendar here 👇\n🔗 {primaryLink}",
                 links)
             : null;
+
+        var bannerCopy = PanchangSearchFormatter.BuildVideoBannerCopy(p, dateInfo, vrat, isHindi);
+        var sourceSummary = $"{dateInfo.HindiWeekday} • {tithiDetailHi} • {nakshatraHi}" + (vrat is not null ? $" • {vrat.HindiName}" : string.Empty);
 
         return new ComposedAutomationContent(
             $"panchang:{dateKey}",
             $"Panchang {p.DateKey} - {tithiTitleSuffix}",
-            $"{p.Vaara} • {tithiDetailEn} • {p.Nakshatra}",
-            title, script.Trim(), prompt, thumbPrompt, description, comment, tags, primaryLink, links, EventDateKey: p.DateKey);
+            sourceSummary,
+            title, script.Trim(), prompt, thumbPrompt, description, comment, tags, primaryLink, links,
+            HeaderBannerText: bannerCopy.BannerTitle,
+            EventDateKey: p.DateKey);
     }
 
     private static IReadOnlyList<ComposedAutomationContent> ComposeFestivals(
@@ -1442,8 +1555,19 @@ public static class AutomationContentComposer
         var content = SanitizeUtmValue(rule.TargetChannelHandle ?? rule.TargetChannelTitle ?? "channel");
 
         var wantedKeys = rule.FunnelWebsiteKeys.Count > 0
-            ? rule.FunnelWebsiteKeys
-            : DefaultKeysForSource(rule.SourceType);
+            ? rule.FunnelWebsiteKeys.ToList()
+            : DefaultKeysForSource(rule.SourceType).ToList();
+
+        // Always include the Social & Hub ecosystem portals for devotional/Panchang uploads when configured,
+        // even on older saved rules that only had ["panchang", "studio"].
+        if (IsDevotionalSourceType(rule.SourceType))
+        {
+            foreach (var requiredKey in new[] { "panchang", "social", "hub", "studio" })
+            {
+                if (!wantedKeys.Contains(requiredKey, StringComparer.OrdinalIgnoreCase))
+                    wantedKeys.Add(requiredKey);
+            }
+        }
 
         var result = new List<AutomationWebsiteLink>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1482,6 +1606,33 @@ public static class AutomationContentComposer
                 BaseUrl = targetBase,
                 TrackedUrl = AppendUtm(targetBase, campaign, content)
             });
+        }
+
+        if (IsDevotionalSourceType(rule.SourceType)
+            && (ecosystem.StudioUrl?.Contains("keshavsingh.in", StringComparison.OrdinalIgnoreCase) ?? false))
+        {
+            void EnsureFallbackPortal(string key, string label, string url)
+            {
+                if (seen.Add(url))
+                {
+                    result.Add(new AutomationWebsiteLink
+                    {
+                        Key = key,
+                        Label = label,
+                        BaseUrl = url,
+                        TrackedUrl = AppendUtm(url, campaign, content)
+                    });
+                }
+            }
+
+            if (!result.Any(l => l.Key.Equals("panchang", StringComparison.OrdinalIgnoreCase)))
+                EnsureFallbackPortal("panchang", "Hindu Panchang & Choghadiya", "https://panchang.keshavsingh.in");
+            if (!result.Any(l => l.Key.Equals("social", StringComparison.OrdinalIgnoreCase)))
+                EnsureFallbackPortal("social", "Social Website & Creator Hub", "https://social.keshavsingh.in");
+            if (!result.Any(l => l.Key.Equals("hub", StringComparison.OrdinalIgnoreCase)))
+                EnsureFallbackPortal("hub", "Keshav Hub", "https://keshavsingh.in");
+            if (!result.Any(l => l.Key.Equals("studio", StringComparison.OrdinalIgnoreCase)))
+                EnsureFallbackPortal("studio", "AnimStudio AI", "https://studio.keshavsingh.in");
         }
 
         if (result.Count == 0)
@@ -1526,7 +1677,7 @@ public static class AutomationContentComposer
     private static IReadOnlyList<string> DefaultKeysForSource(AutomationSourceType sourceType) => sourceType switch
     {
         AutomationSourceType.HinduPanchang or AutomationSourceType.HinduFestival or AutomationSourceType.DailyKatha or AutomationSourceType.DailyRashifal or AutomationSourceType.DevotionalPrarthana
-            => ["panchang", "hub", "studio"],
+            => ["panchang", "social", "hub", "studio"],
         AutomationSourceType.AajKaItihaas
             => ["panchang", "blog", "pratiyogita", "studio"],
         AutomationSourceType.Pratiyogita
@@ -1540,18 +1691,27 @@ public static class AutomationContentComposer
         AutomationRule rule,
         string coreBody,
         IReadOnlyList<AutomationWebsiteLink> links,
-        IReadOnlyList<string> tags)
+        IReadOnlyList<string> tags,
+        IReadOnlyList<string>? curatedHashtags = null,
+        string? subscribeLine = null)
     {
         var sb = new StringBuilder();
         sb.AppendLine(coreBody.Trim());
         sb.AppendLine();
 
         var linkLines = YouTubePolicyComplianceSanitizer.FormatRootPortalLines(
-            links.Select(l => (l.Label, (string?)(string.IsNullOrWhiteSpace(l.BaseUrl) ? l.TrackedUrl : l.BaseUrl))));
+            links.Select(l => (l.Label, (string?)(string.IsNullOrWhiteSpace(l.BaseUrl) ? l.TrackedUrl : l.BaseUrl))),
+            maxCount: 4);
         if (linkLines.Count > 0)
         {
             foreach (var line in linkLines)
                 sb.AppendLine(line);
+            sb.AppendLine();
+        }
+
+        if (!string.IsNullOrWhiteSpace(subscribeLine))
+        {
+            sb.AppendLine(subscribeLine.Trim());
             sb.AppendLine();
         }
 
@@ -1561,7 +1721,9 @@ public static class AutomationContentComposer
             sb.AppendLine();
         }
 
-        var hashLine = string.Join(" ", tags.Take(10).Select(t => "#" + new string([.. t.Where(char.IsLetterOrDigit)])));
+        var hashLine = curatedHashtags is { Count: > 0 }
+            ? string.Join(" ", curatedHashtags.Take(8))
+            : string.Join(" ", tags.Take(8).Select(t => "#" + new string([.. t.Where(char.IsLetterOrDigit)])));
         if (!string.IsNullOrWhiteSpace(hashLine))
         {
             sb.AppendLine(hashLine.Trim());
@@ -1980,6 +2142,10 @@ public static class AutomationContentComposer
         if (string.Equals(language, "en", StringComparison.OrdinalIgnoreCase))
             return false;
 
+        // Crisp single-narrator Hindi Panchang Shorts are intentionally non-dialogue for high 35-45s retention.
+        if (sourceType == AutomationSourceType.HinduPanchang && !isWideFormat && !IsMostlyLatin(script))
+            return false;
+
         var dialogueCount = CountDialogueLines(script);
         if (dialogueCount == 0 || (script?.Contains("Focus:", StringComparison.OrdinalIgnoreCase) ?? false))
             return true;
@@ -2112,7 +2278,9 @@ public static class AutomationContentComposer
             """.Trim();
 
         var bannerDate = string.IsNullOrWhiteSpace(item.EventDateKey) ? dateKey : item.EventDateKey;
-        var bannerText = $"{palette.HeaderBadgeText} • {bannerDate}";
+        var bannerText = string.IsNullOrWhiteSpace(item.HeaderBannerText)
+            ? $"{palette.HeaderBadgeText} • {bannerDate}"
+            : item.HeaderBannerText;
 
         // Automatically sanitize & enforce all YouTube & AdSense policy rules (title <= 100, clean description + CTA,
         // <= 8 hashtags, <= 500-char tags, zero engagement-bait / shorteners, proper MadeForKids declaration).

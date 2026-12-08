@@ -147,14 +147,136 @@ public class AutomationContentComposerTests
         var item = Assert.Single(composed);
         Assert.Equal("panchang:2026-11-14", item.SourceItemKey);
         Assert.True(item.Title.Length <= 95);
-        Assert.Contains("Shukla Panchami", item.Title);
+        Assert.Contains("छठ पूजा", item.Title);
+        Assert.Contains("14 November 2026", item.Title);
+        Assert.Contains("Aaj Ka Panchang", item.Title);
+        Assert.Contains("शुक्ल पंचमी", item.Script);
         Assert.Contains("11:44 AM - 12:28 PM", item.Script);
         Assert.Contains("09:20 AM - 10:42 AM", item.Script);
         Assert.Contains("9:16 vertical short reel", item.AiVideoPrompt);
         Assert.Contains("utm_source=youtube&utm_medium=automation&utm_campaign=auto_hindupanchang_20261114&utm_content=devotionaltest", item.PrimaryDestinationUrl);
         Assert.NotNull(item.PinnedComment);
         Assert.Contains("https://panchang.example.com", item.Description);
-        Assert.InRange(item.Tags.Count, 5, 22);
+        Assert.Contains("https://social.example.com", item.Description);
+        Assert.Contains("@devotionaltest", item.Description);
+        Assert.Contains("14 november 2026 ka panchang", item.Tags);
+        Assert.Contains("aaj ka choghadiya", item.Tags);
+        Assert.InRange(item.Tags.Count, 5, 26);
+    }
+
+    [Fact]
+    public void ComposeForRule_PanchangHindi_IncludesBhaumvatiAmavasyaChoghadiyaDishaShoolSocialLinksAndCleanWednesdayHandling()
+    {
+        var eco = SampleEcosystem() with
+        {
+            Channels =
+            [
+                SampleEcosystem().Channels[0] with
+                {
+                    Tags = ["Omkar Shiv Bhakti", "ai", "dotnet", "tech", "keshavsinghworld"]
+                }
+            ]
+        };
+
+        var dec8Signals = new EcosystemSignalsSnapshot(
+            DateKey: "2026-12-08",
+            Location: "India (IST)",
+            Panchang: new EcosystemPanchangSignal(
+                DateKey: "2026-12-08",
+                Location: "India (IST)",
+                Tithi: "Krishna Amavasya",
+                TithiEndTime: "Until 06:22 AM (+1d)",
+                Nakshatra: "Anuradha",
+                NakshatraEndTime: "Until 06:16 PM",
+                Yoga: "Sukarma",
+                Karana: "Chatushpada",
+                Vaara: "Mangalavara (Tuesday)",
+                Paksha: "Krishna Paksha",
+                MonthPurnimanta: "Margashirsha",
+                VikramSamvat: "2083 (Raudra)",
+                Sunrise: "07:01 AM",
+                Sunset: "05:24 PM",
+                AbhijitMuhurat: "11:52 AM - 12:34 PM",
+                BrahmaMuhurat: "05:12 AM - 06:07 AM",
+                AmritKaal: "06:48 AM - 08:34 AM",
+                RahuKaal: "02:49 PM - 04:07 PM",
+                DailySanskritSutra: "सत्यमेव जयते",
+                DailySutraMeaning: "Truth alone triumphs.",
+                NextTithi: "Shukla Pratipada",
+                NextNakshatra: "Jyeshtha",
+                MoonSign: "Vrischika (Scorpio)",
+                Yamaganda: "09:37 AM - 10:55 AM",
+                GulikaKaal: "12:13 PM - 01:31 PM",
+                DishaShool: "North (Avoid northward journey)",
+                VijayaMuhurat: "01:57 PM - 02:38 PM",
+                DayChoghadiya:
+                [
+                    new EcosystemChoghadiyaPeriod("Labh (Profit / Start)", "Shubh", "10:55 AM - 12:13 PM"),
+                    new EcosystemChoghadiyaPeriod("Amrit (Nectar / Best)", "Shubh", "12:13 PM - 01:31 PM"),
+                    new EcosystemChoghadiyaPeriod("Shubh (Auspicious)", "Shubh", "02:49 PM - 04:07 PM")
+                ]),
+            UpcomingFestivals: [],
+            DailyKatha: null,
+            HistoricalIncidents: [],
+            Competitions: [],
+            FunnelCampaigns: [],
+            Warnings: [],
+            FetchedAtUtc: DateTimeOffset.UtcNow);
+
+        var rule = new AutomationRule
+        {
+            Id = "ar_panchang_dec8",
+            Name = "Daily Morning Panchang",
+            SourceType = AutomationSourceType.HinduPanchang,
+            VideoFormat = AutomationVideoFormat.Vertical,
+            TargetChannelId = "UC_DEVO_TEST",
+            TargetChannelHandle = "@devotionaltest",
+            Language = "hi",
+            IncludePinnedComment = true,
+            FunnelWebsiteKeys = ["panchang", "studio"]
+        };
+
+        var dec8 = Assert.Single(AutomationContentComposer.ComposeForRule(rule, dec8Signals, eco));
+        Assert.Contains("8 December 2026", dec8.Title);
+        Assert.Contains("मंगलवार", dec8.Title);
+        Assert.Contains("भौमवती अमावस्या", dec8.Title);
+        Assert.Contains("चौघड़िया", dec8.Title);
+        Assert.Contains("अमृत चौघड़िया 12:13 PM - 01:31 PM", dec8.Script);
+        Assert.Contains("उत्तर दिशा में दिशा शूल", dec8.Script);
+        Assert.Contains("https://social.example.com", dec8.Description);
+        Assert.Contains("https://panchang.example.com", dec8.Description);
+        Assert.Contains("8 december 2026 ka panchang", dec8.Tags);
+        Assert.Contains("8 december ko kya tithi hai", dec8.Tags);
+        Assert.Contains("Bhaumvati Amavasya", dec8.Tags);
+        Assert.DoesNotContain("dotnet", dec8.Tags);
+        Assert.DoesNotContain("ai", dec8.Tags);
+        Assert.DoesNotContain("tech", dec8.Tags);
+        Assert.DoesNotContain("keshavsinghworld", dec8.Tags);
+        Assert.Contains("#8December2026", dec8.Description);
+        Assert.Contains("#AajKaChoghadiya", dec8.Description);
+
+        // Wednesday with AbhijitMuhurat = "None (Avoided on Wednesday)" must NEVER leak English "None" into Hindi speech
+        var dec9Signals = dec8Signals with
+        {
+            DateKey = "2026-12-09",
+            Panchang = dec8Signals.Panchang! with
+            {
+                DateKey = "2026-12-09",
+                Vaara = "Budhavara (Wednesday)",
+                Tithi = "Shukla Pratipada",
+                AbhijitMuhurat = "None (Avoided on Wednesday)",
+                AmritKaal = "11:13 AM - 01:00 PM",
+                VijayaMuhurat = "01:57 PM - 02:39 PM"
+            }
+        };
+
+        var dec9 = Assert.Single(AutomationContentComposer.ComposeForRule(rule, dec9Signals, eco));
+        Assert.Contains("9 December 2026", dec9.Title);
+        Assert.Contains("बुधवार", dec9.Title);
+        Assert.DoesNotContain("None", dec9.Script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Avoided", dec9.Script, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("अभिजीत मुहूर्त नहीं है", dec9.Script);
+        Assert.Contains("11:13 AM - 01:00 PM", dec9.Script);
     }
 
     [Fact]

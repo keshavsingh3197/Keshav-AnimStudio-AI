@@ -123,6 +123,26 @@ public sealed record PreparePublishPackResult(
     IReadOnlyList<string> Warnings,
     IReadOnlyList<PreparePublishPackItemResult> Items);
 
+public sealed record AutoGeneratePanchangRequest(
+    IReadOnlyList<string>? DateKeys = null,
+    bool IncludeToday = true,
+    bool IncludeTomorrow = true,
+    bool ForceRegenerate = false,
+    bool AutoSchedulePrivateOnYouTube = false);
+
+public sealed record AutoGeneratePostVideoRequest(
+    bool ForceRegenerate = true,
+    bool RefreshMetadata = true);
+
+public sealed record AutoGeneratePanchangResult(
+    IReadOnlyList<string> DateKeys,
+    int PreparedCount,
+    int VideosReadyCount,
+    int ThumbnailsReadyCount,
+    int ScheduledOnYouTubeCount,
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<PreparePublishPackItemResult> Items);
+
 internal sealed record StarterChannelMap(
     (string ChannelId, string Title, string? Handle)? Devotional,
     (string ChannelId, string Title, string? Handle)? WorldHistory,
@@ -447,28 +467,49 @@ public sealed partial class EcosystemAutomationService
                     && string.IsNullOrWhiteSpace(post.AttachedRenderJobId)
                     && string.IsNullOrWhiteSpace(post.AttachedHandoffId))
                 {
-                    if (post.SourceType == AutomationSourceType.HinduPanchang
-                        && (string.IsNullOrWhiteSpace(post.Script) || !post.Script.Contains("[SCENE]:", StringComparison.OrdinalIgnoreCase)))
-                        post.PreferFast2DAnimation = true;
-                    if (post.SourceType == AutomationSourceType.DailyKatha && (post.TargetSeconds is null || post.TargetSeconds > ShortMaxSeconds))
+                    var postRule = !string.IsNullOrWhiteSpace(post.RuleId)
+                        ? await repository.GetRuleAsync(post.RuleId, ct).ConfigureAwait(false)
+                        : null;
+                    var usedTemplateVoice = false;
+                    if (settings.UseClipTemplatesForAutomation
+                        && post.SourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.HinduFestival or AutomationSourceType.DailyRashifal or AutomationSourceType.AajKaItihaas)
                     {
-                        post.Format = AutomationVideoFormat.Wide;
-                        post.NarrativeMode = AutomationNarrativeMode.FullStory;
-                        post.TargetSeconds = Math.Max(post.TargetSeconds ?? 220, 220);
-                    }
-                    else if (post.TargetSeconds > ShortMaxSeconds)
-                    {
-                        post.Format = AutomationVideoFormat.Wide;
-                        post.NarrativeMode = AutomationNarrativeMode.FullStory;
+                        try
+                        {
+                            usedTemplateVoice = await TryAttachClipTemplateVoiceoverAsync(
+                                userId, post, postRule, null, null, null, null, throwIfNoTemplates: false, ct).ConfigureAwait(false);
+                        }
+                        catch (Exception tplEx) when (tplEx is not OperationCanceledException)
+                        {
+                            logger.LogInformation(tplEx, "Clip template voiceover unavailable for post {PostId}; falling back to procedural animation.", post.Id);
+                        }
                     }
 
-                    post = await GenerateAnimatedVideoAsync(
-                        userId,
-                        post.Id,
-                        ProceduralSceneTheme.Auto,
-                        durationSeconds: 0,
-                        resolution: "720p",
-                        ct: ct).ConfigureAwait(false);
+                    if (!usedTemplateVoice)
+                    {
+                        if (post.SourceType == AutomationSourceType.HinduPanchang
+                            && (string.IsNullOrWhiteSpace(post.Script) || !post.Script.Contains("[SCENE]:", StringComparison.OrdinalIgnoreCase)))
+                            post.PreferFast2DAnimation = true;
+                        if (post.SourceType == AutomationSourceType.DailyKatha && (post.TargetSeconds is null || post.TargetSeconds > ShortMaxSeconds))
+                        {
+                            post.Format = AutomationVideoFormat.Wide;
+                            post.NarrativeMode = AutomationNarrativeMode.FullStory;
+                            post.TargetSeconds = Math.Max(post.TargetSeconds ?? 220, 220);
+                        }
+                        else if (post.TargetSeconds > ShortMaxSeconds)
+                        {
+                            post.Format = AutomationVideoFormat.Wide;
+                            post.NarrativeMode = AutomationNarrativeMode.FullStory;
+                        }
+
+                        post = await GenerateAnimatedVideoAsync(
+                            userId,
+                            post.Id,
+                            ProceduralSceneTheme.Auto,
+                            durationSeconds: 0,
+                            resolution: "720p",
+                            ct: ct).ConfigureAwait(false);
+                    }
                     videoGeneratedNow = true;
                 }
 
@@ -1244,5 +1285,330 @@ public sealed partial class EcosystemAutomationService
             postsUpdated,
             warnings,
             summary);
+    }
+
+    /// <summary>
+    /// One-click end-to-end Panchang generator for Today and/or Tomorrow (or explicit dates):
+    /// ensures a properly routed devotional Panchang pipeline with Social + Ecosystem links, refreshes verified
+    /// live Panchang/Choghadiya/Vrat signals, renders voiced Clip Template (or Fast 2D) Shorts automatically,
+    /// creates the fixed high-CTR thumbnail, fills SEO metadata &amp; peak slots, and optionally schedules on YouTube.
+    /// </summary>
+    public async Task<AutoGeneratePanchangResult> AutoGeneratePanchangAsync(
+        string userId,
+        AutoGeneratePanchangRequest? request,
+        CancellationToken ct = default)
+    {
+        request ??= new AutoGeneratePanchangRequest();
+        var settings = await GetWorkspaceConfigAsync(ct).ConfigureAwait(false);
+        var todayKey = ResolveDateKey(null, settings.DefaultTimeZone);
+        var todayDate = DateOnly.Parse(todayKey, CultureInfo.InvariantCulture);
+
+        var targetDates = new List<string>();
+        if (request.DateKeys is { Count: > 0 })
+        {
+            foreach (var raw in request.DateKeys)
+            {
+                var iso = AutomationFactVerifier.ExtractIsoDateKey(raw);
+                if (!string.IsNullOrWhiteSpace(iso) && !targetDates.Contains(iso, StringComparer.Ordinal))
+                    targetDates.Add(iso);
+            }
+        }
+        if (targetDates.Count == 0)
+        {
+            if (request.IncludeToday)
+                targetDates.Add(todayDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (request.IncludeTomorrow)
+                targetDates.Add(todayDate.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (targetDates.Count == 0)
+                targetDates.Add(todayKey);
+        }
+
+        var rules = (await repository.ListRulesAsync(userId, ct).ConfigureAwait(false)).ToList();
+        if (rules.Count == 0)
+        {
+            await BootstrapDefaultRulesAsync(userId, ct).ConfigureAwait(false);
+            rules = (await repository.ListRulesAsync(userId, ct).ConfigureAwait(false)).ToList();
+        }
+        else
+        {
+            await RebalanceStarterChannelsAsync(userId, ct).ConfigureAwait(false);
+            rules = (await repository.ListRulesAsync(userId, ct).ConfigureAwait(false)).ToList();
+        }
+
+        var panchangRule = rules.FirstOrDefault(r => r.SourceType == AutomationSourceType.HinduPanchang && r.Enabled)
+            ?? rules.FirstOrDefault(r => r.SourceType == AutomationSourceType.HinduPanchang);
+        if (panchangRule is null)
+        {
+            var ecosystem = await ecosystemProvider.GetAsync(forceRefresh: false, ct).ConfigureAwait(false);
+            var connected = await connections.ListAsync(userId, ct).ConfigureAwait(false);
+            var channelMap = ResolveStarterChannels(connected, ecosystem);
+            var devotional = channelMap.Devotional ?? channelMap.AnyFallback;
+            var topics = (await topicsRepo.ListByUserAsync(userId, ct).ConfigureAwait(false)).ToList();
+            var topic = await EnsureTopicAsync(userId, topics, "Hindu Panchang & Muhurat", devotional?.ChannelId, devotional?.Title, ct).ConfigureAwait(false);
+            panchangRule = BuildStarterRule(
+                userId, 1, "Daily Hindu Panchang & Muhurat",
+                "Daily Tithi, Nakshatra, Choghadiya, Shubh Muhurat, Rahu Kaal & Disha Shool routed to devotional channel.",
+                AutomationSourceType.HinduPanchang, devotional, topic, "17:30", settings,
+                ["panchang", "social", "hub", "studio"], "22", UtcNow);
+            panchangRule.ShowWatermark = false;
+            panchangRule.PreferFast2DAnimation = true;
+            panchangRule.PublishDaysBefore = 1;
+            panchangRule.VideoStrategy = AutomationVideoStrategy.PreferClipTemplatesWithGeminiVoice;
+            await repository.UpsertRuleAsync(panchangRule, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            var ruleDirty = false;
+            if (!panchangRule.Enabled) { panchangRule.Enabled = true; ruleDirty = true; }
+            foreach (var key in new[] { "panchang", "social", "hub", "studio" })
+            {
+                if (!panchangRule.FunnelWebsiteKeys.Contains(key, StringComparer.OrdinalIgnoreCase))
+                {
+                    panchangRule.FunnelWebsiteKeys.Add(key);
+                    ruleDirty = true;
+                }
+            }
+            if (ruleDirty)
+            {
+                panchangRule.UpdatedAtUtc = UtcNow;
+                await repository.UpsertRuleAsync(panchangRule, ct).ConfigureAwait(false);
+            }
+        }
+
+        // Seed starter Flow templates once if the user has zero clip templates configured yet.
+        var existingTemplates = await repository.ListVideoTemplatesAsync(userId, ct).ConfigureAwait(false);
+        if (existingTemplates.Count == 0 && settings.UseClipTemplatesForAutomation)
+        {
+            try
+            {
+                await SeedStarterVideoTemplatesAsync(userId, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogDebug(ex, "Starter clip template auto-seed skipped during AutoGeneratePanchang.");
+            }
+        }
+
+        var connectedById = (await connections.ListAsync(userId, ct).ConfigureAwait(false))
+            .ToDictionary(c => c.ChannelId, StringComparer.OrdinalIgnoreCase);
+        var tz = PublishSlotSuggester.ResolveTimeZone(settings.DefaultTimeZone);
+        var warnings = new List<string>();
+        var items = new List<PreparePublishPackItemResult>();
+        var videosReady = 0;
+        var thumbsReady = 0;
+        var scheduledCount = 0;
+
+        foreach (var dKey in targetDates)
+        {
+            try
+            {
+                var existingOnDate = (await repository.ListPostsAsync(userId, dKey, dKey, null, 50, ct).ConfigureAwait(false))
+                    .Where(p => p.SourceType == AutomationSourceType.HinduPanchang)
+                    .ToList();
+                var existingPost = AutomationPost.SelectPreferred(existingOnDate);
+                var alreadyPublished = existingPost is { Status: AutomationPostStatus.Published or AutomationPostStatus.Publishing };
+                var alreadyHasVideo = existingPost is not null
+                    && (!string.IsNullOrWhiteSpace(existingPost.AttachedRenderJobId) || !string.IsNullOrWhiteSpace(existingPost.AttachedHandoffId));
+
+                var shouldRecompose = !alreadyPublished && (existingPost is null || request.ForceRegenerate || !alreadyHasVideo);
+                var prep = await PrepareForDateAsync(userId, dKey, panchangRule.Id, forceRegenerate: shouldRecompose, ct).ConfigureAwait(false);
+                var post = prep.Posts.FirstOrDefault(p => p.SourceType == AutomationSourceType.HinduPanchang)
+                    ?? (await repository.ListPostsAsync(userId, dKey, dKey, null, 50, ct).ConfigureAwait(false))
+                        .FirstOrDefault(p => p.SourceType == AutomationSourceType.HinduPanchang);
+
+                if (post is null)
+                {
+                    warnings.Add($"Could not prepare Panchang post for {dKey} (live Panchang signal unavailable).");
+                    continue;
+                }
+
+                string? note = null;
+                if (post.Status is not AutomationPostStatus.Published and not AutomationPostStatus.Publishing)
+                {
+                    post = await AutoGeneratePostVideoCoreAsync(
+                        userId, post, panchangRule, settings, forceRegenerateVideo: request.ForceRegenerate, ct).ConfigureAwait(false);
+
+                    // Pick optimal release time (evening-before for tomorrow, next peak for today)
+                    if (!string.IsNullOrWhiteSpace(post.TargetChannelId))
+                    {
+                        var advice = await GetPublishAdviceAsync(
+                            userId, post.SourceType, post.Format, post.TargetChannelId, settings.DefaultTimeZone, ct,
+                            targetDateKey: post.DateKey).ConfigureAwait(false);
+                        var isTomorrowOrFuture = DateOnly.TryParse(dKey, out var pd) && pd > todayDate;
+                        DateTime? chosenSlot = null;
+                        if (isTomorrowOrFuture)
+                        {
+                            // Evening-before ~17:30 IST indexing slot so tomorrow's Panchang ranks for both "kal ka panchang" and morning searches.
+                            var eveSlot = ComputeScheduledUtc(pd.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "17:30", tz.Id);
+                            if (eveSlot >= UtcNow + PublishQueueRules.MinYouTubeReleaseLead)
+                                chosenSlot = eveSlot;
+                        }
+                        chosenSlot ??= PickBestNonCollidingSlot(advice, [], tz, post.DateKey);
+                        if (chosenSlot is { } slotUtc)
+                        {
+                            post.ScheduledAtUtc = slotUtc;
+                            post.UpdatedAtUtc = UtcNow;
+                            await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+                        }
+                    }
+
+                    await EnsureCalendarPlanItemIdAsync(userId, post, ct).ConfigureAwait(false);
+
+                    if (request.AutoSchedulePrivateOnYouTube
+                        && string.IsNullOrWhiteSpace(post.PublishedVideoId)
+                        && (!string.IsNullOrWhiteSpace(post.AttachedRenderJobId) || !string.IsNullOrWhiteSpace(post.AttachedHandoffId))
+                        && !string.IsNullOrWhiteSpace(post.TargetChannelId))
+                    {
+                        var conn = connectedById.GetValueOrDefault(post.TargetChannelId);
+                        if (conn is null || conn.NeedsReconnect)
+                        {
+                            note = $"Channel {post.TargetChannelTitle ?? post.TargetChannelId} needs YouTube reconnect; video is ready for preview/upload.";
+                            warnings.Add(note);
+                        }
+                        else if (!string.Equals(post.VerificationStatus, AutomationFactVerifier.StatusMismatch, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var scheduleAt = post.ScheduledAtUtc is { } s && s >= UtcNow + PublishQueueRules.MinYouTubeReleaseLead
+                                ? s
+                                : UtcNow.AddMinutes(30);
+                            post = await ExecutePublishAsync(
+                                userId, post, publishNow: false, scheduledAtUtc: scheduleAt, ct: ct, scheduleOnYouTube: true).ConfigureAwait(false);
+                            scheduledCount++;
+                        }
+                    }
+                }
+                else
+                {
+                    note = "Already published on YouTube.";
+                }
+
+                var hasVideo = !string.IsNullOrWhiteSpace(post.AttachedRenderJobId) || !string.IsNullOrWhiteSpace(post.AttachedHandoffId);
+                var hasThumb = !string.IsNullOrWhiteSpace(post.ThumbnailStorageKey) || post.ThumbnailFrameAtSeconds.HasValue;
+                if (hasVideo) videosReady++;
+                if (hasThumb) thumbsReady++;
+
+                items.Add(new PreparePublishPackItemResult(
+                    post.Id,
+                    post.SourceType,
+                    post.Title,
+                    post.TargetChannelTitle,
+                    post.TargetChannelId,
+                    post.Status.ToString(),
+                    hasVideo,
+                    hasThumb,
+                    null,
+                    post.ScheduledAtUtc,
+                    post.PublishedVideoId,
+                    post.PublishedVideoUrl,
+                    note ?? post.LastError));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                var err = $"Panchang {dKey}: {ex.Message}";
+                logger.LogWarning(ex, "AutoGeneratePanchang failed for {DateKey}", dKey);
+                warnings.Add(err);
+            }
+        }
+
+        return new AutoGeneratePanchangResult(
+            targetDates,
+            items.Count,
+            videosReady,
+            thumbsReady,
+            scheduledCount,
+            warnings,
+            items);
+    }
+
+    /// <summary>
+    /// One-click automatic video, thumbnail, and SEO generation for any single prepared post —
+    /// skips the multi-step wizard by preferring Clip Templates + Gemini TTS (with Fast 2D / Procedural fallback).
+    /// </summary>
+    public async Task<AutomationPost> AutoGeneratePostVideoAsync(
+        string userId,
+        string postId,
+        AutoGeneratePostVideoRequest? request = null,
+        CancellationToken ct = default)
+    {
+        request ??= new AutoGeneratePostVideoRequest();
+        var post = await LoadOwnedPostAsync(userId, postId, ct).ConfigureAwait(false);
+        if (post.Status is AutomationPostStatus.Publishing or AutomationPostStatus.Published)
+            throw EditingException.Conflict("post-locked", "Cannot regenerate video once uploading or published.");
+
+        var settings = await GetWorkspaceConfigAsync(ct).ConfigureAwait(false);
+        var rule = !string.IsNullOrWhiteSpace(post.RuleId)
+            ? await repository.GetRuleAsync(post.RuleId, ct).ConfigureAwait(false)
+            : null;
+
+        if (request.RefreshMetadata
+            && post.SourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.HinduFestival
+            && rule is not null)
+        {
+            var refreshed = await PrepareForDateAsync(userId, post.DateKey, rule.Id, forceRegenerate: true, ct).ConfigureAwait(false);
+            post = refreshed.Posts.FirstOrDefault(p => string.Equals(p.Id, post.Id, StringComparison.Ordinal))
+                ?? refreshed.Posts.FirstOrDefault(p => p.SourceType == post.SourceType)
+                ?? await LoadOwnedPostAsync(userId, post.Id, ct).ConfigureAwait(false);
+        }
+
+        post = await AutoGeneratePostVideoCoreAsync(
+            userId, post, rule, settings, forceRegenerateVideo: request.ForceRegenerate, ct).ConfigureAwait(false);
+        await EnsureCalendarPlanItemIdAsync(userId, post, ct).ConfigureAwait(false);
+        return post;
+    }
+
+    private async Task<AutomationPost> AutoGeneratePostVideoCoreAsync(
+        string userId,
+        AutomationPost post,
+        AutomationRule? rule,
+        AutomationWorkspaceConfig settings,
+        bool forceRegenerateVideo,
+        CancellationToken ct)
+    {
+        var hasVideo = !string.IsNullOrWhiteSpace(post.AttachedRenderJobId) || !string.IsNullOrWhiteSpace(post.AttachedHandoffId);
+        var generatedNow = false;
+
+        if (!hasVideo || forceRegenerateVideo)
+        {
+            var usedClipTemplates = false;
+            if (settings.UseClipTemplatesForAutomation)
+            {
+                try
+                {
+                    usedClipTemplates = await TryAttachClipTemplateVoiceoverAsync(
+                        userId, post, rule, null, null, null, null, throwIfNoTemplates: false, ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogInformation(ex, "Clip template voiceover fallback for post {PostId}: {Message}", post.Id, ex.Message);
+                }
+            }
+
+            if (!usedClipTemplates)
+            {
+                if (post.SourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal
+                    && (string.IsNullOrWhiteSpace(post.Script) || !post.Script.Contains("[SCENE]:", StringComparison.OrdinalIgnoreCase)))
+                {
+                    post.PreferFast2DAnimation = true;
+                }
+
+                post = await GenerateAnimatedVideoAsync(
+                    userId,
+                    post.Id,
+                    ProceduralSceneTheme.Auto,
+                    durationSeconds: 0,
+                    resolution: "720p",
+                    ct: ct).ConfigureAwait(false);
+            }
+            generatedNow = true;
+        }
+
+        post = await AutoFillMissingDetailsAsync(userId, post.Id, ct).ConfigureAwait(false);
+        if (generatedNow || string.IsNullOrWhiteSpace(post.ThumbnailStorageKey))
+        {
+            await TryGenerateAndSaveSceneThumbnailAsync(post, ct).ConfigureAwait(false);
+            post.UpdatedAtUtc = UtcNow;
+            await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+        }
+
+        return post;
     }
 }

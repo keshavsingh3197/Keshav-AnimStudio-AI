@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using AnimStudio.Application.Automation;
 using AnimStudio.Application.Common;
 using AnimStudio.Application.Rendering;
 using AnimStudio.Domain.Automation;
@@ -505,6 +506,7 @@ public sealed partial class EcosystemAutomationService
                 _ => (1080, 1920)
             };
 
+            var (bannerTitle, bannerSubtitle) = ResolveClipTemplateBannerCopy(post, lang);
             var voicedOutPath = Path.Combine(workDir, "voiced_template.mp4");
             var enriched = await shortVoiceoverEnricher.EnrichAsync(new ShortVoiceoverRequest(
                 SourceVideoPaths: localClips,
@@ -517,7 +519,9 @@ public sealed partial class EcosystemAutomationService
                 OpeningSfxPath: sfxPath,
                 TargetWidth: outWidth,
                 TargetHeight: outHeight,
-                UserId: userId), ct).ConfigureAwait(false);
+                UserId: userId,
+                TopBannerTitle: bannerTitle,
+                TopBannerSubtitle: bannerSubtitle), ct).ConfigureAwait(false);
 
             post.VisualEngine = AutomationVisualEngine.ClipTemplateVoiceover;
             var namesSummary = string.Join(" + ", chosen.Select(c => c.Name.Split('(')[0].Trim()).Take(2));
@@ -617,22 +621,67 @@ public sealed partial class EcosystemAutomationService
         _ => []
     };
 
+    private static (string? Title, string? Subtitle) ResolveClipTemplateBannerCopy(AutomationPost post, string language)
+    {
+        if (post.SourceType is not (AutomationSourceType.HinduPanchang or AutomationSourceType.HinduFestival or AutomationSourceType.DailyRashifal))
+            return (null, null);
+
+        var isHindi = !string.Equals(language, "en", StringComparison.OrdinalIgnoreCase);
+        var dateInfo = PanchangSearchFormatter.ParseDateInfo(post.DateKey);
+
+        if (post.SourceType == AutomationSourceType.HinduPanchang)
+        {
+            var topTitle = !string.IsNullOrWhiteSpace(post.HeaderBannerText)
+                && !post.HeaderBannerText.StartsWith("TODAY'S HINDU PANCHANG", StringComparison.OrdinalIgnoreCase)
+                ? post.HeaderBannerText.Trim()
+                : (isHindi
+                    ? $"आज का पंचांग • {dateInfo.HindiDate} ({dateInfo.HindiWeekday})"
+                    : $"AAJ KA PANCHANG • {dateInfo.ShortEnglishDate.ToUpperInvariant()}");
+            // Keep top banner subtitle concise (no mid-sentence "..." cutoff on mobile 9:16).
+            var titleParts = (post.Title ?? string.Empty).Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var focusFromTitle = titleParts.Length >= 2
+                ? titleParts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[0].Trim()
+                : string.Empty;
+            var sub = isHindi
+                ? (!string.IsNullOrWhiteSpace(focusFromTitle)
+                    ? $"{focusFromTitle} • शुभ मुहूर्त • चौघड़िया • राहुकाल"
+                    : "तिथि • नक्षत्र • चौघड़िया • शुभ मुहूर्त • राहुकाल")
+                : (!string.IsNullOrWhiteSpace(focusFromTitle)
+                    ? $"{focusFromTitle} • Shubh Muhurat • Choghadiya • Rahu Kaal"
+                    : "Tithi • Nakshatra • Choghadiya • Rahu Kaal");
+            if (sub.Length > 58) sub = sub[..57].TrimEnd(' ', '•', '|', ',') + "…";
+            return (topTitle, sub);
+        }
+
+        if (post.SourceType == AutomationSourceType.HinduFestival)
+        {
+            var topTitle = isHindi
+                ? $"पावन व्रत एवं पर्व • {dateInfo.HindiDate}"
+                : $"HINDU FESTIVAL • {dateInfo.ShortEnglishDate.ToUpperInvariant()}";
+            var sub = post.Title.Split('|', StringSplitOptions.TrimEntries).FirstOrDefault() ?? post.Title;
+            if (sub.Length > 54) sub = sub[..53].TrimEnd() + "…";
+            return (topTitle, sub);
+        }
+
+        return (isHindi ? $"आज का राशिफल • {dateInfo.HindiDate}" : $"DAILY RASHIFAL • {dateInfo.ShortEnglishDate}", null);
+    }
+
     private static string TrimSpokenScriptForShort(string rawScript, string language)
     {
         var normalized = FlowShortVoiceoverEnricher.NormalizeSpokenScript(rawScript, language);
-        if (normalized.Length <= 580)
+        if (normalized.Length <= 780)
             return normalized;
 
         var sentences = FlowShortVoiceoverEnricher.SplitIntoSentences(normalized);
         var acc = new StringBuilder();
         foreach (var s in sentences)
         {
-            if (acc.Length > 0 && acc.Length + s.Length + 1 > 560)
+            if (acc.Length > 0 && acc.Length + s.Length + 1 > 760)
                 break;
             if (acc.Length > 0) acc.Append(' ');
             acc.Append(s);
         }
-        return acc.Length > 0 ? acc.ToString() : normalized[..560].TrimEnd();
+        return acc.Length > 0 ? acc.ToString() : normalized[..760].TrimEnd();
     }
 
     private async Task<AutomationVideoTemplate> SaveFileAsVideoTemplateAsync(

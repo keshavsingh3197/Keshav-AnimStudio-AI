@@ -28,7 +28,9 @@ public sealed record ShortVoiceoverRequest(
     string? OpeningSfxPath = null,
     int TargetWidth = 1080,
     int TargetHeight = 1920,
-    string UserId = "system-voiceover");
+    string UserId = "system-voiceover",
+    string? TopBannerTitle = null,
+    string? TopBannerSubtitle = null);
 
 public sealed record ShortVoiceoverResult(
     string OutputMp4Path,
@@ -107,7 +109,9 @@ public sealed class FlowShortVoiceoverEnricher(
                 captions,
                 request.TargetWidth,
                 request.TargetHeight,
-                targetDuration);
+                targetDuration,
+                request.TopBannerTitle,
+                request.TopBannerSubtitle);
             await File.WriteAllTextAsync(assPath, assContent, new UTF8Encoding(false), ct).ConfigureAwait(false);
 
             var (bgmWavPath, bgmSource) = await bgmCache.EnsurePresetWavAsync(request.BgmTheme, ct: ct).ConfigureAwait(false);
@@ -286,7 +290,10 @@ public sealed class FlowShortVoiceoverEnricher(
     public static string NormalizeSpokenScript(string rawScript, string language)
     {
         var clean = Regex.Replace(rawScript ?? string.Empty, @"https?://\S+", " ", RegexOptions.IgnoreCase);
-        clean = Regex.Replace(clean, @"\[[^\]]+\]:?", " ");
+        // Strip [SCENE]: ... / [CAST]: ... / [MEME]: ... directive lines completely before narration.
+        clean = Regex.Replace(clean, @"(?m)^\s*\[(?:SCENE|CAST|MEME)\]:[^\r\n]*$", " ", RegexOptions.IgnoreCase);
+        // Strip speaker brackets and immediately following ASCII stage directions like "(waving, diya)"
+        clean = Regex.Replace(clean, @"\[[^\]]+\]:?\s*(?:\([a-zA-Z0-9_,\s:\-]+\))?", " ");
         clean = Regex.Replace(clean, @"\s+", " ").Trim();
         if (clean.Length > 0 && clean[^1] is not ('.' or '।' or '?' or '!'))
             clean += string.Equals(language, "hi", StringComparison.OrdinalIgnoreCase) ? "।" : ".";
@@ -364,7 +371,9 @@ public sealed class FlowShortVoiceoverEnricher(
         IReadOnlyList<TimedCaptionSegment> segments,
         int width,
         int height,
-        double totalDurationSeconds)
+        double totalDurationSeconds,
+        string? topBannerTitle = null,
+        string? topBannerSubtitle = null)
     {
         var canvas = new Canvas(width, height, new FrameRate(OutputFps, 1));
         var lines = segments.Select((seg, idx) => new DialogueLine
@@ -379,6 +388,7 @@ public sealed class FlowShortVoiceoverEnricher(
                 (int)Math.Round(Math.Min(totalDurationSeconds, seg.EndSeconds) * OutputFps))
         }).ToList();
 
+        var totalFrames = Math.Max(1, (int)Math.Round(totalDurationSeconds * OutputFps));
         var isPortrait = height > width;
         var styles = new Dictionary<string, SubtitleStyle>(StringComparer.Ordinal)
         {
@@ -397,6 +407,60 @@ public sealed class FlowShortVoiceoverEnricher(
                 OutlineWidth: 3.4,
                 ShadowDepth: 1.5)
         };
+
+        if (!string.IsNullOrWhiteSpace(topBannerTitle))
+        {
+            styles["banner-title"] = new(
+                Name: "ShortBannerTitle",
+                ColorHex: "#FEF08A",
+                Bold: true,
+                Alignment: 8,
+                MarginV: isPortrait ? Math.Max(130, (int)Math.Round(height * 0.072)) : 34,
+                FontScalePercent: isPortrait ? 92 : 84,
+                OutlineColorHex: "#450A0A",
+                BackColorHex: "#D87C2D12",
+                MarginL: isPortrait ? 44 : 80,
+                MarginR: isPortrait ? 44 : 80,
+                OpaqueBox: true,
+                OutlineWidth: 3.0,
+                ShadowDepth: 1.5);
+            lines.Add(new DialogueLine
+            {
+                Index = lines.Count,
+                SpeakerLabel = "BannerTitle",
+                SpeakerCharacterId = "banner-title",
+                Text = topBannerTitle.Trim(),
+                RelativeStartFrame = 0,
+                RelativeEndFrame = totalFrames
+            });
+        }
+
+        if (!string.IsNullOrWhiteSpace(topBannerSubtitle))
+        {
+            styles["banner-sub"] = new(
+                Name: "ShortBannerSub",
+                ColorHex: "#FFFFFF",
+                Bold: true,
+                Alignment: 8,
+                MarginV: isPortrait ? Math.Max(218, (int)Math.Round(height * 0.118)) : 96,
+                FontScalePercent: isPortrait ? 72 : 68,
+                OutlineColorHex: "#090D16",
+                BackColorHex: "#C0111827",
+                MarginL: isPortrait ? 50 : 90,
+                MarginR: isPortrait ? 50 : 90,
+                OpaqueBox: true,
+                OutlineWidth: 2.2,
+                ShadowDepth: 1.0);
+            lines.Add(new DialogueLine
+            {
+                Index = lines.Count,
+                SpeakerLabel = "BannerSub",
+                SpeakerCharacterId = "banner-sub",
+                Text = topBannerSubtitle.Trim(),
+                RelativeStartFrame = 0,
+                RelativeEndFrame = totalFrames
+            });
+        }
 
         return subtitleWriter.Write(new SubtitleRequest(
             canvas,

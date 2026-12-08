@@ -118,6 +118,12 @@ export type AutomationPostStatus =
   | 'Failed'
   | 'Skipped';
 
+export interface EcosystemChoghadiyaPeriod {
+  name: string;
+  type: string;
+  timeRange: string;
+}
+
 export interface EcosystemPanchangSignal {
   dateKey: string;
   location: string;
@@ -145,6 +151,21 @@ export interface EcosystemPanchangSignal {
   sunSign?: string | null;
   panchakStatus?: string | null;
   chandrabalamGoodRashis?: string[] | null;
+  yogaEndTime?: string | null;
+  karanaEndTime?: string | null;
+  moonrise?: string | null;
+  moonset?: string | null;
+  yamaganda?: string | null;
+  gulikaKaal?: string | null;
+  dishaShool?: string | null;
+  vijayaMuhurat?: string | null;
+  godhuliMuhurat?: string | null;
+  nishitaMuhurat?: string | null;
+  durMuhurtam?: string | null;
+  shivavasa?: string | null;
+  agnivasa?: string | null;
+  dayChoghadiya?: EcosystemChoghadiyaPeriod[] | null;
+  nightChoghadiya?: EcosystemChoghadiyaPeriod[] | null;
 }
 
 export interface EcosystemFestivalSignal {
@@ -1030,6 +1051,26 @@ export class AutomationService {
     );
   }
 
+  /** One-click automatic Panchang Short generation (Today and/or Tomorrow): prepares live Panchang/Choghadiya, renders voiced video + banner + thumbnail + SEO. */
+  autoGeneratePanchang(body?: AutoGeneratePanchangRequest): Observable<AutoGeneratePanchangResult> {
+    return this.unwrap(
+      this.http.post<ApiResponse<AutoGeneratePanchangResult>>(
+        `${this.base}/panchang/auto-generate`,
+        body ?? { includeToday: true, includeTomorrow: true }
+      )
+    );
+  }
+
+  /** One-click automatic video, thumbnail & SEO generation for any single prepared post (no manual wizard steps). */
+  autoGeneratePostVideo(postId: string, body?: AutoGeneratePostVideoRequest): Observable<AutomationPost> {
+    return this.unwrap(
+      this.http.post<ApiResponse<AutomationPost>>(
+        `${this.base}/queue/${encodeURIComponent(postId)}/auto-generate`,
+        body ?? { forceRegenerate: true, refreshMetadata: true }
+      )
+    );
+  }
+
   generateVideo(
     postId: string,
     body?: {
@@ -1523,6 +1564,29 @@ export interface PreparePublishPackResult {
   thumbnailsReadyCount: number;
   calendarSyncedCount: number;
   scheduledPrivateOnYouTubeCount: number;
+  warnings: string[];
+  items: PreparePublishPackItemResult[];
+}
+
+export interface AutoGeneratePanchangRequest {
+  dateKeys?: string[] | null;
+  includeToday?: boolean;
+  includeTomorrow?: boolean;
+  forceRegenerate?: boolean;
+  autoSchedulePrivateOnYouTube?: boolean;
+}
+
+export interface AutoGeneratePostVideoRequest {
+  forceRegenerate?: boolean;
+  refreshMetadata?: boolean;
+}
+
+export interface AutoGeneratePanchangResult {
+  dateKeys: string[];
+  preparedCount: number;
+  videosReadyCount: number;
+  thumbnailsReadyCount: number;
+  scheduledOnYouTubeCount: number;
   warnings: string[];
   items: PreparePublishPackItemResult[];
 }

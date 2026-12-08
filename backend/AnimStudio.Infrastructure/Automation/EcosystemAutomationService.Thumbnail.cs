@@ -982,14 +982,23 @@ public sealed partial class EcosystemAutomationService
 
     private static List<string> BuildAutoFillTags(AutomationPost post)
     {
-        var list = new List<string>(post.Tags.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()));
+        var isDevotional = post.SourceType is AutomationSourceType.HinduPanchang
+            or AutomationSourceType.HinduFestival
+            or AutomationSourceType.DailyKatha
+            or AutomationSourceType.DailyRashifal
+            or AutomationSourceType.DevotionalPrarthana;
+        var list = new List<string>(post.Tags
+            .Where(t => !string.IsNullOrWhiteSpace(t) && (!isDevotional || !PanchangSearchFormatter.IsPollutedDevotionalTag(t)))
+            .Select(t => t.Trim()));
         var seen = new HashSet<string>(list, StringComparer.OrdinalIgnoreCase);
 
         void TryAdd(string? raw)
         {
             if (string.IsNullOrWhiteSpace(raw)) return;
             var cleaned = Regex.Replace(raw.Trim(), @"\s+", " ").Trim('#', ',');
-            if (cleaned.Length < 2 || cleaned.Length > 45 || !seen.Add(cleaned)) return;
+            if (cleaned.Length < 2 || cleaned.Length > 45) return;
+            if (isDevotional && PanchangSearchFormatter.IsPollutedDevotionalTag(cleaned)) return;
+            if (!seen.Add(cleaned)) return;
             var candidate = new List<string>(list) { cleaned };
             if (candidate.Count <= YouTubePublishValidator.MaxTagCount
                 && YouTubePublishValidator.TagsLength(candidate) <= YouTubePublishValidator.MaxTagsLength)
@@ -1005,7 +1014,7 @@ public sealed partial class EcosystemAutomationService
         foreach (var tag in post.SourceType switch
         {
             AutomationSourceType.FunnyComedy => new[] { "Comedy Shorts", "Hindi Comedy", "Funny Video", "Desi Jokes", "Desi Comedy" },
-            AutomationSourceType.HinduPanchang => new[] { "Aaj Ka Panchang", "Hindu Panchang", "Shubh Muhurat", "Panchang" },
+            AutomationSourceType.HinduPanchang => new[] { "Aaj Ka Panchang", "आज का पंचांग", "aaj ka choghadiya", "aaj ki tithi", "kal ka panchang", "Hindu Panchang", "Shubh Muhurat", "Rahu Kaal" },
             AutomationSourceType.HinduFestival => new[] { "Hindu Festival", "Vrat Katha", "Puja Vidhi", "Sanatan Dharma" },
             AutomationSourceType.DailyKatha => new[] { "Pauranik Katha", "Bhakti Story", "Hindu Story", "Spiritual" },
             AutomationSourceType.DevotionalPrarthana => new[] { "Mahadev", "Shri Krishna", "Shri Ram", "Bhakti Shorts", "Daily Prayer" },
@@ -1048,7 +1057,8 @@ public sealed partial class EcosystemAutomationService
         }
 
         var linkLines = YouTubePolicyComplianceSanitizer.FormatRootPortalLines(
-            post.TrackedFunnelUrls.Select(l => (l.Label, (string?)(string.IsNullOrWhiteSpace(l.BaseUrl) ? l.TrackedUrl : l.BaseUrl))));
+            post.TrackedFunnelUrls.Select(l => (l.Label, (string?)(string.IsNullOrWhiteSpace(l.BaseUrl) ? l.TrackedUrl : l.BaseUrl))),
+            maxCount: 4);
         if (linkLines.Count > 0)
         {
             sb.AppendLine();

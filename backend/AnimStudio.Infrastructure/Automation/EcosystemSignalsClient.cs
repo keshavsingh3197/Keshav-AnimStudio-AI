@@ -220,7 +220,28 @@ public sealed class EcosystemSignalsClient(
                 MoonSign: pr.MoonSign,
                 SunSign: pr.SunSign,
                 PanchakStatus: pr.Extended?.PanchakStatus,
-                ChandrabalamGoodRashis: pr.Extended?.ChandrabalamGoodRashis);
+                ChandrabalamGoodRashis: pr.Extended?.ChandrabalamGoodRashis,
+                YogaEndTime: pr.YogaEndTime,
+                KaranaEndTime: pr.KaranaEndTime,
+                Moonrise: pr.Moonrise,
+                Moonset: pr.Moonset,
+                Yamaganda: pr.Yamaganda,
+                GulikaKaal: pr.GulikaKaal,
+                DishaShool: pr.Extended?.DishaShool,
+                VijayaMuhurat: pr.Extended?.VijayaMuhurat,
+                GodhuliMuhurat: pr.Extended?.GodhuliMuhurat,
+                NishitaMuhurat: pr.Extended?.NishitaMuhurat,
+                DurMuhurtam: pr.Extended?.DurMuhurtam,
+                Shivavasa: pr.Extended?.Shivavasa,
+                Agnivasa: pr.Extended?.Agnivasa,
+                DayChoghadiya: pr.DayChoghadiya?
+                    .Where(c => !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.TimeRange))
+                    .Select(c => new EcosystemChoghadiyaPeriod(c.Name!.Trim(), c.Type?.Trim() ?? "Shubh", c.TimeRange!.Trim()))
+                    .ToList(),
+                NightChoghadiya: pr.NightChoghadiya?
+                    .Where(c => !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.TimeRange))
+                    .Select(c => new EcosystemChoghadiyaPeriod(c.Name!.Trim(), c.Type?.Trim() ?? "Shubh", c.TimeRange!.Trim()))
+                    .ToList());
         }
 
         var festivals = (festivalsTask.Result ?? [])
@@ -601,7 +622,9 @@ public sealed class EcosystemSignalsClient(
         string? Nakshatra,
         string? NakshatraEndTime,
         string? Yoga,
+        string? YogaEndTime,
         string? Karana,
+        string? KaranaEndTime,
         string? Vaara,
         string? Paksha,
         string? MonthPurnimanta,
@@ -609,20 +632,38 @@ public sealed class EcosystemSignalsClient(
         string? AyanamsaName,
         string? Sunrise,
         string? Sunset,
+        string? Moonrise,
+        string? Moonset,
         string? MoonSign,
         string? SunSign,
         string? AbhijitMuhurat,
         string? BrahmaMuhurat,
         string? AmritKaal,
         string? RahuKaal,
+        string? Yamaganda,
+        string? GulikaKaal,
+        List<ChoghadiyaPayload>? DayChoghadiya,
+        List<ChoghadiyaPayload>? NightChoghadiya,
         string? DailySanskritSutra,
         string? DailySutraMeaning,
         PanchangExtendedPayload? Extended);
+
+    private sealed record ChoghadiyaPayload(
+        string? Name,
+        string? Type,
+        string? TimeRange);
 
     private sealed record PanchangExtendedPayload(
         string? NextTithi,
         string? NextNakshatra,
         string? PanchakStatus,
+        string? DishaShool,
+        string? VijayaMuhurat,
+        string? GodhuliMuhurat,
+        string? NishitaMuhurat,
+        string? DurMuhurtam,
+        string? Shivavasa,
+        string? Agnivasa,
         List<string>? ChandrabalamGoodRashis);
 
     private sealed record FestivalPayload(

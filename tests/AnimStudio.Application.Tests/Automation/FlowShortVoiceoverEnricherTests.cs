@@ -17,11 +17,13 @@ public class FlowShortVoiceoverEnricherTests
     [Fact]
     public void NormalizeAndBuildTimedCaptions_preserves_hindi_devanagari_and_aligns_sequential_times()
     {
-        var raw = "हर हर महादेव! https://panchang.keshavsingh.in/ [Narrator]: आज 6 दिसंबर 2026 को मार्गशीर्ष कृष्ण त्रयोदशी व स्वाति नक्षत्र है। संपूर्ण मुहूर्त के लिए सब्सक्राइब करें।";
+        var raw = "[SCENE]: cosmos | dawn | serene\nहर हर महादेव! https://panchang.keshavsingh.in/ [Narrator]: (waving, diya) आज 6 दिसंबर 2026 को मार्गशीर्ष कृष्ण त्रयोदशी व स्वाति नक्षत्र है। संपूर्ण मुहूर्त के लिए सब्सक्राइब करें।";
         var normalized = FlowShortVoiceoverEnricher.NormalizeSpokenScript(raw, "hi");
 
         Assert.DoesNotContain("https://", normalized, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("[Narrator]", normalized, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("waving", normalized, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("cosmos", normalized, StringComparison.OrdinalIgnoreCase);
 
         var segments = FlowShortVoiceoverEnricher.BuildTimedCaptions(normalized, "hi", startSeconds: 0.45, endSeconds: 20.45);
         Assert.True(segments.Count >= 2);
@@ -50,11 +52,20 @@ public class FlowShortVoiceoverEnricherTests
             new TimedCaptionSegment("6 दिसंबर 2026 आज का पंचांग व शुभ मुहूर्त।", 0.45, 7.20),
             new TimedCaptionSegment("पंचांग डॉट केशवसिंह डॉट इन देखें।", 7.20, 14.00)
         };
-        var ass = enricher.WriteAssFile(segments, width: 1080, height: 1920, totalDurationSeconds: 15.0);
+        var ass = enricher.WriteAssFile(
+            segments,
+            width: 1080,
+            height: 1920,
+            totalDurationSeconds: 15.0,
+            topBannerTitle: "आज का पंचांग • 8 दिसंबर 2026 (मंगलवार)",
+            topBannerSubtitle: "भौमवती अमावस्या • शुभ मुहूर्त • चौघड़िया • राहुकाल");
 
         Assert.Contains("PlayResX: 1080", ass, StringComparison.Ordinal);
         Assert.Contains("PlayResY: 1920", ass, StringComparison.Ordinal);
         Assert.Contains("Style: ShortNarrator,", ass, StringComparison.Ordinal);
+        Assert.Contains("Style: ShortBannerTitle,", ass, StringComparison.Ordinal);
+        Assert.Contains("Style: ShortBannerSub,", ass, StringComparison.Ordinal);
+        Assert.Contains("8 दिसंबर 2026", ass, StringComparison.Ordinal);
         Assert.Contains(",60,150,442,", ass, StringComparison.Ordinal);
         Assert.True(
             ass.Contains("Nirmala UI", StringComparison.Ordinal)

@@ -425,12 +425,15 @@ public static partial class AutomationFactVerifier
                 }
                 if (liveSignals?.Panchang is { } p && string.Equals(ExtractIsoDateKey(p.DateKey), effectiveDate, StringComparison.Ordinal))
                 {
+                    var searchable = $"{post.Title} {post.Script} {post.Description}";
+                    var tithiHi = PanchangSearchFormatter.LocalizeTithiHindi(p.Tithi);
+                    var nextTithiHi = PanchangSearchFormatter.LocalizeTithiHindi(p.NextTithi);
                     var hasTithi = !string.IsNullOrWhiteSpace(p.Tithi)
-                        && (post.Title.Contains(p.Tithi, StringComparison.OrdinalIgnoreCase)
-                            || post.Script.Contains(p.Tithi, StringComparison.OrdinalIgnoreCase));
+                        && (searchable.Contains(p.Tithi, StringComparison.OrdinalIgnoreCase)
+                            || (!string.IsNullOrWhiteSpace(tithiHi) && searchable.Contains(tithiHi, StringComparison.OrdinalIgnoreCase)));
                     var hasNextTithi = !string.IsNullOrWhiteSpace(p.NextTithi)
-                        && (post.Title.Contains(p.NextTithi, StringComparison.OrdinalIgnoreCase)
-                            || post.Script.Contains(p.NextTithi, StringComparison.OrdinalIgnoreCase));
+                        && (searchable.Contains(p.NextTithi, StringComparison.OrdinalIgnoreCase)
+                            || (!string.IsNullOrWhiteSpace(nextTithiHi) && searchable.Contains(nextTithiHi, StringComparison.OrdinalIgnoreCase)));
                     if (!string.IsNullOrWhiteSpace(p.Tithi) && !hasTithi && !hasNextTithi)
                     {
                         status = StatusMismatch;
