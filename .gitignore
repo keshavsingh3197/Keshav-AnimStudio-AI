@@ -83,6 +83,24 @@ desktop.ini
 # Camera Studio face models, fetched by scripts/fetch-vision-models.mjs
 /frontend/vision-models/
 
+# Python virtual environments, bytecode caches & downloaded ML model weights
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.tflite
+*.task
+
 # 3D Engines (Godot 4 .NET & Unity Batchmode) build / editor caches
 engines/**/.godot/
 engines/**/.mono/
