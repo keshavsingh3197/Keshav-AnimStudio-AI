@@ -45,6 +45,11 @@
     <EmbeddedResource Include="Rendering\WebGl3D\depth-3d.js" LogicalName="AnimStudio.WebGl3D.depth-3d.js" />
     <EmbeddedResource Include="Rendering\CreatorTutorial\creator-tutorial.html" LogicalName="AnimStudio.CreatorTutorial.creator-tutorial.html" />
     <EmbeddedResource Include="Rendering\CreatorTutorial\creator-tutorial-canvas.js" LogicalName="AnimStudio.CreatorTutorial.creator-tutorial-canvas.js" />
+    <EmbeddedResource Include="Rendering\RemakeAgent\remake-stage.html" LogicalName="AnimStudio.RemakeAgent.remake-stage.html" />
+    <EmbeddedResource Include="Rendering\RemakeAgent\remake-bridge.mjs" LogicalName="AnimStudio.RemakeAgent.remake-bridge.mjs" />
+    <EmbeddedResource Include="Rendering\RemakeAgent\remake-still-renderer.js" LogicalName="AnimStudio.RemakeAgent.remake-still-renderer.js" />
+    <EmbeddedResource Include="Rendering\RemakeAgent\remake-full-renderer.js" LogicalName="AnimStudio.RemakeAgent.remake-full-renderer.js" />
+    <EmbeddedResource Include="Rendering\RemakeAgent\remake-short-renderer.js" LogicalName="AnimStudio.RemakeAgent.remake-short-renderer.js" />
   </ItemGroup>
 
   <ItemGroup>

@@ -374,6 +374,15 @@ public sealed class MongoIndexInitializer(
                     new CreateIndexOptions { Unique = true }),
                 cancellationToken: ct).ConfigureAwait(false);
 
+            var remakeJobs = mongo.GetCollection<RemakeDeliveryJob>(MongoCollections.RemakeDeliveryJobs);
+            await remakeJobs.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<RemakeDeliveryJob>(Builders<RemakeDeliveryJob>.IndexKeys
+                    .Ascending(j => j.UserId).Descending(j => j.CreatedAtUtc)),
+                new CreateIndexModel<RemakeDeliveryJob>(Builders<RemakeDeliveryJob>.IndexKeys
+                    .Ascending(j => j.Status).Ascending(j => j.CreatedAtUtc))
+            ], ct).ConfigureAwait(false);
+
             logger.LogInformation("Mongo indexes verified.");
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)

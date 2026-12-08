@@ -154,6 +154,7 @@ public static class DependencyInjection
         services.AddScoped<IContentSourceLinkRepository, MongoContentSourceLinkRepository>();
         services.AddScoped<IEffectClipRepository, MongoEffectClipRepository>();
         services.AddScoped<IAutomationRepository, MongoAutomationRepository>();
+        services.AddScoped<IRemakeDeliveryRepository, MongoRemakeDeliveryRepository>();
         services.AddScoped<IMlRepository, MongoMlRepository>();
         services.AddScoped<IVideoBreakdownCacheRepository, MongoVideoBreakdownCacheRepository>();
         services.AddHostedService<MongoIndexInitializer>();
@@ -299,6 +300,9 @@ public static class DependencyInjection
         services.AddScoped<IScene3DStudioService, AnimStudio.Infrastructure.Rendering.Scene3DStudioService>();
         services.AddScoped<AnimStudio.Infrastructure.Automation.FlowShortVoiceoverEnricher>();
         services.AddScoped<AnimStudio.Infrastructure.Automation.CreatorTutorialVideoRenderer>();
+        services.AddScoped<AnimStudio.Infrastructure.Automation.RemakeMediaRenderer>();
+        services.AddScoped<AnimStudio.Infrastructure.Automation.RemakeAgentService>();
+        services.AddHostedService<AnimStudio.Infrastructure.Automation.RemakeAgentBackgroundWorker>();
 
         // The user's effects library: clips, stills and sounds reused across every project.
         services.AddScoped<IEffectThumbnailer, AnimStudio.Infrastructure.Effects.FfmpegEffectThumbnailer>();
