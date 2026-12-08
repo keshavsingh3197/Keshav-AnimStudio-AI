@@ -202,6 +202,21 @@
               They look at whoever is talking.
             </p>
             @if (turnNote(); as note) { <p class="vc-note" role="status">{{ note }}</p> }
+            @if (speakerGuess()) {
+              <div class="vc-warn vc-speaker-guess" role="status">
+                <p>
+                  🗣️ The faces are too small for their lips to be read, so who talks when is guessed from the sound and
+                  who is gesturing. The AI can hear who says each line.
+                </p>
+                <p class="vc-rights">
+                  ⚖️ This sends the video to Google Gemini on the studio's key: only for videos you own or have the rights
+                  to have analysed. People are described by what they wear, never identified.
+                </p>
+                <button type="button" class="vc-btn sm" (click)="readSpeakersWithAi()" [disabled]="busy() || aiState() === 'reading'">
+                  🧠 Find who speaks with AI
+                </button>
+              </div>
+            }
           </div>
           @if (aiEnabled() || breakdown()) {
             <div class="vc-card vc-ai">

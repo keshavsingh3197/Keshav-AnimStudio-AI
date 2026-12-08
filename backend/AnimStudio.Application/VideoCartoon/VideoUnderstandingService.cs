@@ -81,7 +81,8 @@ public sealed partial class VideoUnderstandingService(
         string userId, string hash, string kind, AiVideoInput input, double? durationSec, CancellationToken ct)
     {
         var cached = await cache.FindAsync(userId, hash, ct).ConfigureAwait(false);
-        if (cached is not null) return FromEntry(cached);
+        // A kept reading that can no longer be read back is read again.
+        if (cached is not null && FromEntry(cached) is { } kept) return kept;
 
         if (Reader() is not { } reader) return Unavailable(hash, "not-configured");
 

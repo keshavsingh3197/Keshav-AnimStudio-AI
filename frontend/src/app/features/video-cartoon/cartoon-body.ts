@@ -210,11 +210,15 @@ export interface LimbLimits {
 }
 
 /**
- * For parts cut automatically and never checked: smaller moves, so the joins stay hidden, and the
+ * For parts cut automatically and never checked: the arms gesture (rigid pieces, so nothing
+ * stretches) but not as far as a checked rig, so the joins stay hidden; the
  * legs and torso stand still (trousers are cut in two down the middle). Parts that would crack the
  * picture don't turn at all (PuppetViewArt.locked).
  */
-export const GENTLE_LIMITS: LimbLimits = { upperArm: 0.24, forearm: 0.45, thigh: 0, shin: 0, head: 0.05, torso: 0.04 };
+export const GENTLE_LIMITS: LimbLimits = { upperArm: 0.55, forearm: 0.6, thigh: 0, shin: 0, head: 0.05, torso: 0.04 };
+
+/** For a gentle puppet whose arms were drawn as one with the shirt: they gesture, but less far, so the filled body behind shows little. */
+export const LINED_LIMITS: LimbLimits = { ...GENTLE_LIMITS, upperArm: 0.32, forearm: 0.4 };
 
 /**
  * The driver joints with every bone kept inside `LIMB_LIMITS` of the rest pose (`rest`, in the
