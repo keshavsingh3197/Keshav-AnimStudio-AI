@@ -13,7 +13,6 @@
  * Pure. Tested in cartoon-roles.spec.ts.
  */
 import { CastPick } from './cartoon-cast';
-import { FaceTrack } from './cartoon-track';
 
 /** A Vault character, as far as casting needs it. */
 export interface CastCharacter {
@@ -108,47 +107,6 @@ export function placeRoles(place: string | null | undefined): Set<string> {
   const text = (place ?? '').toLowerCase();
   const out = new Set<string>();
   for (const [re, roles] of PLACE_ROLES) if (re.test(text)) roles.forEach((r) => out.add(r));
-  return out;
-}
-
-/**
- * For each person, true when they stand clearly taller than the others (their head higher in the
- * frame at the same moments), false when clearly shorter, null when it can't be told. A stand-in
- * for grown-up versus child when the AI hasn't read the video.
- */
-export function relativeHeights(tracks: readonly FaceTrack[]): Map<number, boolean | null> {
-  const out = new Map<number, boolean | null>(tracks.map((t) => [t.id, null]));
-  if (tracks.length < 2) return out;
-  const top = new Map<number, number>();
-  for (const t of tracks) {
-    // Head tops over time, one per 0.25 s, so two people are compared at the same moments.
-    for (const s of t.samples) top.set(t.id * 100000 + Math.round(s.t * 4), s.cy - s.h * 0.5);
-  }
-  const lead = new Map<number, number[]>(tracks.map((t) => [t.id, []]));
-  for (const a of tracks) {
-    for (const b of tracks) {
-      if (a.id >= b.id) continue;
-      let sum = 0, n = 0, size = 0;
-      for (const s of a.samples) {
-        const other = top.get(b.id * 100000 + Math.round(s.t * 4));
-        if (other === undefined) continue;
-        sum += other - (s.cy - s.h * 0.5);
-        size += s.h;
-        n++;
-      }
-      if (n < 8) continue;
-      // Positive: a's head is higher. Counted when it is more than a fifth of a face.
-      const gap = sum / n / Math.max(1e-6, size / n);
-      if (Math.abs(gap) < 0.2) continue;
-      lead.get(a.id)!.push(Math.sign(gap));
-      lead.get(b.id)!.push(-Math.sign(gap));
-    }
-  }
-  for (const [id, signs] of lead) {
-    if (!signs.length) continue;
-    if (signs.every((s) => s > 0)) out.set(id, true);
-    else if (signs.every((s) => s < 0)) out.set(id, false);
-  }
   return out;
 }
 

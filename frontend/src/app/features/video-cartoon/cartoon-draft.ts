@@ -1,13 +1,11 @@
 /**
  * The work in progress on Video → Cartoon, kept in this browser (IndexedDB) so nothing is lost on a
- * reload, a click to another page or a closed tab: the video itself, what the analysis found, the
- * cast, background, cut-aways, ending and title. The page saves it as you go and offers to carry on.
+ * reload, a click to another page or a closed tab: the video itself, the AI's reading, the script,
+ * cast, voices, background, cut-aways, ending and title. The page saves it as you go and offers to carry on.
  *
  * Only this browser holds it; nothing is sent anywhere. Every call fails soft: without IndexedDB
  * (a private window that blocks it) the page just works without drafts.
  */
-import { FaceTrack } from './cartoon-track';
-
 const DB = 'animstudio-video-cartoon';
 const STORE = 'drafts';
 const VERSION = 1;
@@ -17,17 +15,17 @@ const VIDEO_KEY = 'current-video';
 
 /** Everything the page needs to carry on where it was, except the video (stored apart, once). */
 export interface CartoonDraft {
-  readonly version: 1;
+  /** 2: the script-first page. Drafts of the old motion-copying page (1) are not offered. */
+  readonly version: 2;
   readonly savedAt: number;
   readonly fileName: string;
   /** Size and last change of the video, so its copy is written only when it changes. */
   readonly videoTag: string;
   readonly duration: number;
-  readonly region: unknown;
-  readonly tracks: readonly FaceTrack[];
-  readonly rawTracks: readonly FaceTrack[];
-  readonly thumbs: ReadonlyMap<number, string>;
-  readonly bodiesTracked: boolean;
+  readonly breakdown: unknown;
+  readonly script: unknown;
+  readonly heard: unknown;
+  readonly voiceMode: string;
   readonly picks: readonly unknown[];
   readonly cutaways: readonly unknown[];
   readonly scene: unknown;
@@ -43,8 +41,6 @@ export interface CartoonDraft {
   readonly previewT: number;
   readonly wizard: string;
   readonly channelId: string | null;
-  readonly breakdown: unknown;
-  readonly matches: ReadonlyMap<number, unknown>;
 }
 
 /** The tag of a video file: a new file (or a changed one) has a new tag. */
@@ -108,7 +104,8 @@ async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) =>
 /** The saved draft, or null when there is none (or it can't be read). */
 export async function loadDraft(): Promise<CartoonDraft | null> {
   const d = await run<CartoonDraft>('readonly', (s) => s.get(KEY));
-  return d && d.version === 1 && Array.isArray(d.tracks) ? d : null;
+  const script = d?.script as { lines?: unknown } | null | undefined;
+  return d && d.version === 2 && Array.isArray(script?.lines) && Array.isArray(d.picks) ? d : null;
 }
 
 export async function loadDraftVideo(): Promise<Blob | null> {

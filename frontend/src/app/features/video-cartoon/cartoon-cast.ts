@@ -7,7 +7,6 @@
  * Pure. Tested in cartoon-cast.spec.ts.
  */
 import { ChannelCastMember } from '../../core/models/api.models';
-import { FaceTrack } from './cartoon-track';
 
 /** A character the renderer can draw: it has at least one mouth picture. */
 export interface DrawableCharacter {
@@ -31,13 +30,6 @@ export function castOrder(cast: readonly ChannelCastMember[], characters: readon
   const ordered = [...cast].sort((a, b) => Number(b.isMain) - Number(a.isMain));
   const fromCast = ordered.map((m) => m.vaultCharacterId).filter((id) => drawable.has(id));
   return fromCast.length > 0 ? [...new Set(fromCast)] : characters.map((c) => c.id);
-}
-
-/** People by screen time, longest first, each with the next character in `order`; the rest get none. */
-export function autoCast(tracks: readonly FaceTrack[], order: readonly string[]): CastPick[] {
-  const byTime = [...tracks].sort((a, b) => b.screenTime - a.screenTime || a.firstT - b.firstT);
-  const picks = new Map(byTime.map((t, i) => [t.id, order[i] ?? null]));
-  return tracks.map((t) => ({ trackId: t.id, characterId: picks.get(t.id) ?? null }));
 }
 
 /**

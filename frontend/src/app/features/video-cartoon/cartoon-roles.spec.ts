@@ -1,5 +1,4 @@
-import { FaceTrack } from './cartoon-track';
-import { castByRole, characterProfile, personProfile, placeRoles, relativeHeights } from './cartoon-roles';
+import { castByRole, characterProfile, personProfile, placeRoles } from './cartoon-roles';
 
 const cast = [
   { id: 'golu', name: 'Golu', description: 'Cheeky 10-year-old Indian schoolboy, big round head' },
@@ -11,13 +10,6 @@ const cast = [
 ];
 const order = cast.map((c) => c.id);
 
-/** A person standing still with their face at height cy for 10 s. */
-function person(id: number, cx: number, cy: number): FaceTrack {
-  const samples = [];
-  for (let t = 0; t < 10; t += 0.1) samples.push({ t, cx, cy, w: 0.12, h: 0.15, roll: 0, mouthOpen: 0, blink: 0, body: null, seenFace: true });
-  return { id, samples, talking: samples.map(() => false), shut: samples.map(() => false), firstT: 0, lastT: 9.9, screenTime: 10 - id * 0.5, meanX: cx, faceShare: 1 };
-}
-
 describe('cast by role', () => {
   it('reads who a character is from its card', () => {
     expect(characterProfile(cast[0])).toMatchObject({ child: true, female: false });
@@ -27,17 +19,9 @@ describe('cast by role', () => {
     expect(characterProfile(cast[0]).roles.has('student')).toBe(true);
   });
 
-  it('tells the taller person from the shorter one', () => {
-    const h = relativeHeights([person(1, 0.4, 0.27), person(2, 0.7, 0.34)]);
-    expect(h.get(1)).toBe(true);
-    expect(h.get(2)).toBe(false);
-    expect(relativeHeights([person(1, 0.4, 0.3), person(2, 0.7, 0.305)]).get(1)).toBeNull();
-  });
-
   it('casts the teacher and the student of a classroom, not the main character on whoever talks most', () => {
-    const tracks = [person(1, 0.4, 0.27), person(2, 0.7, 0.34)];
-    const heights = relativeHeights(tracks);
-    const people = tracks.map((t) => ({ trackIds: [t.id], profile: personProfile(null, heights.get(t.id) ?? null) }));
+    // Only how tall each one stands is known: the taller one is the grown-up.
+    const people = [{ trackIds: [1], profile: personProfile(null, true) }, { trackIds: [2], profile: personProfile(null, false) }];
     const picks = castByRole(people, order, cast, 'Classroom Desi School Classroom Chalkboard');
     expect(picks).toEqual([{ trackId: 1, characterId: 'sharma' }, { trackId: 2, characterId: 'golu' }]);
   });

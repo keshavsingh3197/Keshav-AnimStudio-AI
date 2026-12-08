@@ -32,16 +32,6 @@ public sealed class CharacterSprites
 /// beside it. One set per view: the front and a three-quarter view, so characters can turn
 /// towards each other.
 /// </summary>
-/// <summary>One wardrobe item worn: drawn by the browser from its id, in this colour, size and nudge.</summary>
-public sealed class OutfitPiece
-{
-    public string ItemId { get; set; } = string.Empty;
-    public string Colour { get; set; } = "#000000";
-    public double Scale { get; set; } = 1;
-    public double Dx { get; set; }
-    public double Dy { get; set; }
-}
-
 public sealed class CharacterPuppet
 {
     public List<PuppetView> Views { get; set; } = [];
@@ -105,6 +95,16 @@ public sealed class CharacterStaging
 /// applies it live while recording (pitch shift, tone, grit, ring modulation, space), so
 /// every number here is a plain effect amount rather than a provider-specific voice id.
 /// </summary>
+/// <summary>One wardrobe item worn: drawn by the browser from its id, in this colour, size and nudge.</summary>
+public sealed class OutfitPiece
+{
+    public string ItemId { get; set; } = string.Empty;
+    public string Colour { get; set; } = "#000000";
+    public double Scale { get; set; } = 1;
+    public double Dx { get; set; }
+    public double Dy { get; set; }
+}
+
 public sealed class CharacterVoice
 {
     public const double MaxPitchSemitones = 12;
