@@ -1,5 +1,5 @@
 import { FullJoints } from '../motion-copy/sprite-rig';
-import { PartLayer, crackingParts, labelOf, labelParts, layerFrom, paintLabels, partLayers, settleShoulders } from './cartoon-parts';
+import { PartLayer, crackingParts, labelOf, labelParts, layerFrom, outlineSeams, paintLabels, partLayers, settleShoulders } from './cartoon-parts';
 import { withoutLocked } from './cartoon-puppet-draw';
 
 const W = 200, H = 400;
@@ -135,6 +135,21 @@ describe('settling shoulders', () => {
     const locked = crackingParts(px, W, H, joints, labelParts(px, W, H, joints));
     expect(locked.has('lFA')).toBe(true);
     expect(locked.has('rFA')).toBe(false);
+  });
+
+  it('draws in the line an arm cut out of the shirt is missing, along its edge with the body', () => {
+    const px = kid();
+    for (let y = 160; y <= 262; y++) for (let x = 141; x <= 160; x++) px.set([40, 90, 220, 255], (y * W + x) * 4);
+    const labels = labelParts(px, W, H, joints);
+    const layers = partLayers(px, W, H, joints, labels);
+    const lined = outlineSeams(layers, W, H, joints, labels, ['lFA']);
+    const before = layers.find((l) => l.id === 'lFA')!;
+    const after = lined.find((l) => l.id === 'lFA')!;
+    let darker = 0;
+    for (let o = 0; o < before.rgba.length; o += 4) if (after.rgba[o + 2] < before.rgba[o + 2]) darker++;
+    expect(darker).toBeGreaterThan(5);
+    // Other parts are untouched.
+    expect(lined.find((l) => l.id === 'rFA')).toBe(layers.find((l) => l.id === 'rFA'));
   });
 
   it('keeps locked parts at rest by leaving out the joints that turn them', () => {

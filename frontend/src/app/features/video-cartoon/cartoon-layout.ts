@@ -74,8 +74,8 @@ export const STAGE_HEIGHT = 0.46;
 const STAGE_MIN_SIZE = 0.84;
 /** Kept clear of the frame's sides, as a share of its width. */
 const STAGE_MARGIN = 0.03;
-/** Two characters' centres stay at least this share of their mean width apart. */
-const STAGE_MIN_GAP = 0.9;
+/** Two characters' centres stay at least this share of their mean width apart: a little over 1, so even heads as wide as the figure don't touch. */
+const STAGE_MIN_GAP = 1.02;
 
 export interface StageSlot {
   /** Centre of the character, px. */

@@ -7,7 +7,7 @@
 import { VaultPuppetLayout } from '../../core/services/studio-vault.service';
 import { VisionEngine } from '../live-camera/vision-engine';
 import { BoneId, FullJoints, JointName } from '../motion-copy/sprite-rig';
-import { PartLayer, crackingParts, labelParts, layerFrom, partLayers, settleShoulders } from './cartoon-parts';
+import { ARM_PARTS, PartLayer, crackingParts, labelParts, layerFrom, outlineSeams, partLayers, settleShoulders } from './cartoon-parts';
 import { PuppetFacing } from './cartoon-puppet';
 import { PuppetEyes, PuppetViewArt, puppetView } from './cartoon-puppet-draw';
 import { findCartoonEyes } from './cartoon-eyes';
@@ -27,6 +27,8 @@ export interface PuppetCut {
   readonly eyes: PuppetEyes | null;
   /** Parts that would crack the picture if they turned. */
   readonly locked: ReadonlySet<BoneId>;
+  /** Arms that were drawn as one with the shirt and got an outline: they gesture less far. */
+  readonly lined?: ReadonlySet<BoneId>;
 }
 
 /** A picture at most CUT_MAX_SIDE on its long side (or `like`'s size). */
@@ -51,8 +53,12 @@ export function cutPuppet(picture: HTMLCanvasElement, open: HTMLCanvasElement | 
   const h = picture.height;
   const rgba = picture.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
   const labels = labelParts(rgba, w, h, joints);
-  const layers = partLayers(rgba, w, h, joints, labels);
-  const locked = crackingParts(rgba, w, h, joints, labels);
+  const cracking = crackingParts(rgba, w, h, joints, labels);
+  // Arms drawn as one with the shirt get the outline the picture left out, so they can gesture;
+  // anything else that would crack keeps still.
+  const lined = ARM_PARTS.filter((id) => cracking.has(id));
+  const layers = outlineSeams(partLayers(rgba, w, h, joints, labels), w, h, joints, labels, lined);
+  const locked = new Set([...cracking].filter((id) => !lined.includes(id)));
   if (!layers.some((l) => l.id === 'head') || !layers.some((l) => l.id === 'torso')) return null;
   const head = layers.find((l) => l.id === 'head')!;
   const openHead = open ? layerFrom(open.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data, w, head) : null;
@@ -65,7 +71,7 @@ export function cutPuppet(picture: HTMLCanvasElement, open: HTMLCanvasElement | 
     const e = eyesOfPicture(picture, engine);
     if (e) eyes = { left: { x: e.left.x * w, y: e.left.y * h }, right: { x: e.right.x * w, y: e.right.y * h }, radius: e.radius * w, skin: e.skin };
   }
-  return { width: w, height: h, joints, layers, openHead, eyes, locked };
+  return { width: w, height: h, joints, layers, openHead, eyes, locked, lined: new Set(lined) };
 }
 
 /** The cut as a view ready to draw. */
@@ -73,7 +79,7 @@ export function viewOfCut(facing: PuppetFacing, cut: PuppetCut): PuppetViewArt {
   const parts = cut.layers.map((l) => ({
     id: l.id, picture: layerCanvas(l), open: l.id === 'head' && cut.openHead ? layerCanvas(cut.openHead) : null, x: l.x, y: l.y, w: l.w, h: l.h,
   }));
-  return { ...puppetView(facing, cut.joints, parts, cut.eyes), gentle: true, locked: cut.locked };
+  return { ...puppetView(facing, cut.joints, parts, cut.eyes), gentle: true, locked: cut.locked, lined: cut.lined };
 }
 
 /** What the Vault stores for a cut view (the part pictures go alongside as PNGs). */

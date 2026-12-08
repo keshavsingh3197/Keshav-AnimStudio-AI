@@ -4,7 +4,7 @@
  * banner on top.
  */
 import { V2, skin } from '../motion-copy/sprite-rig';
-import { GENTLE_LIMITS, LIMB_LIMITS, autoBlink, idleJoints, limitLimbs, withIdle } from './cartoon-body';
+import { GENTLE_LIMITS, LIMB_LIMITS, LINED_LIMITS, autoBlink, idleJoints, limitLimbs, withIdle } from './cartoon-body';
 import { CastPick } from './cartoon-cast';
 import { StageSlot, coverFit, placeOnStage, stageSizes, wrapTitle } from './cartoon-layout';
 import { layoutFor } from './cartoon-region';
@@ -94,18 +94,58 @@ export function drawCartoonFrame(input: DrawInput): void {
   }
   drawBackground(input, W, H);
 
+  const { onScreen, slots, facing } = stageAt(input, input.t, fit, srcW, W, H);
+  // Turns ease in over a moment, so heads swing round to whoever talks instead of snapping.
+  const turns = new Map<number, number>();
+  for (const c of onScreen) turns.set(c.id, facing.get(c.id) ?? 0);
+  for (let k = 1; k <= TURN_EASE_STEPS; k++) {
+    const before = stageAt(input, input.t - (k * TURN_EASE_SEC) / TURN_EASE_STEPS, fit, srcW, W, H).facing;
+    for (const c of onScreen) turns.set(c.id, turns.get(c.id)! + (before.get(c.id) ?? facing.get(c.id) ?? 0));
+  }
+  // Smaller (farther) people first, so nearer characters overlap them.
+  onScreen.sort((a, b) => a.size - b.size);
+  for (const c of onScreen) {
+    const slot = slots.get(c.id);
+    if (!slot) continue;
+    const turn = turns.get(c.id)! / (TURN_EASE_STEPS + 1);
+    drawCharacter(ctx, c.pose, c.art, slot, input.t, facing.get(c.id) ?? 0, input.artFacing?.get(c.characterId) ?? 0, turn);
+  }
+
+  if (input.banner) drawBanner(ctx, input.banner, W, H);
+  ctx.restore();
+}
+
+/** How long a turn takes to ease in, seconds, and in how many looks back. */
+const TURN_EASE_SEC = 0.32;
+const TURN_EASE_STEPS = 4;
+
+interface OnStage {
+  id: number;
+  characterId: string;
+  track: FaceTrack;
+  pose: TrackPose;
+  art: CharacterArt;
+  size: number;
+  aspect: number;
+  live: boolean;
+}
+
+/** Who stands where on stage at `t`, and which way each faces. */
+function stageAt(
+  input: DrawInput, t: number, fit: ReturnType<typeof layoutFor>, srcW: number, W: number, H: number,
+): { onScreen: OnStage[]; slots: Map<number, StageSlot>; facing: Map<number, Facing> } {
   // Everyone cast stands on the stage: left to right as in the video, on the floor, at a steady size.
   const cast = input.picks
     .map((pick) => ({ pick, art: pick.characterId ? input.art.get(pick.characterId) : undefined, track: input.tracks.find((t) => t.id === pick.trackId) }))
     .filter((c): c is { pick: CastPick; art: CharacterArt; track: FaceTrack } => !!c.art && !!c.track);
-  const sizes = stageSizes(new Map(cast.map((c) => [c.track.id, typicalFaceHeight(c.track)])));
-  const onScreen: { id: number; characterId: string; track: FaceTrack; pose: TrackPose; art: CharacterArt; size: number; aspect: number; live: boolean }[] = [];
+  const sizes = stageSizes(new Map(cast.map((c) => [c.track.id, faceHeightOf(c.track)])));
+  const onScreen: OnStage[] = [];
   for (const { pick, art, track } of cast) {
-    const pose = poseAt(track, input.t, STAGE_HOLD_SEC);
+    const pose = poseAt(track, t, STAGE_HOLD_SEC);
     const aspect = artAspect(art);
     if (!pose || !aspect) continue;
     const entry = {
-      id: track.id, characterId: pick.characterId!, track, pose, art, size: sizes.get(track.id) ?? 1, aspect, live: !!poseAt(track, input.t),
+      id: track.id, characterId: pick.characterId!, track, pose, art, size: sizes.get(track.id) ?? 1, aspect, live: !!poseAt(track, t),
     };
     // One person can be two tracks playing one character (the AI joined them); it is drawn once, the seen one first.
     const twin = onScreen.findIndex((c) => c.characterId === entry.characterId);
@@ -115,7 +155,7 @@ export function drawCartoonFrame(input: DrawInput): void {
   const direction = input.direction ?? null;
   const slots = placeOnStage(
     onScreen.map((c) => {
-      const cx = direction ? direction.x(c.id, input.t, c.pose.cx) : c.pose.cx;
+      const cx = direction ? direction.x(c.id, t, c.pose.cx) : c.pose.cx;
       return { id: c.id, x: fit.dx + cx * srcW * fit.scale, size: c.size, aspect: c.aspect };
     }), W, H,
   );
@@ -123,21 +163,12 @@ export function drawCartoonFrame(input: DrawInput): void {
   // Without the AI's reading, everyone still turns to whom they talk with, from the speaker turns.
   const people = onScreen
     .filter((c) => slots.has(c.id))
-    .map((c) => ({ id: c.id, x: slots.get(c.id)!.x, talking: c.pose.talking, lastTalk: lastTalkBefore(c.track, input.t) }));
-  // Smaller (farther) people first, so nearer characters overlap them.
-  onScreen.sort((a, b) => a.size - b.size);
-  for (const c of onScreen) {
-    const slot = slots.get(c.id);
-    if (!slot) continue;
-    const self = people.find((p) => p.id === c.id)!;
-    const facing: Facing = direction
-      ? direction.facing(c.id, input.t, stageX)
-      : FACING_OF[facingFor(self, people)];
-    drawCharacter(ctx, c.pose, c.art, slot, input.t, facing, input.artFacing?.get(c.characterId) ?? 0);
+    .map((c) => ({ id: c.id, x: slots.get(c.id)!.x, talking: c.pose.talking, lastTalk: lastTalkBefore(c.track, t) }));
+  const facing = new Map<number, Facing>();
+  for (const self of people) {
+    facing.set(self.id, direction ? direction.facing(self.id, t, stageX) : FACING_OF[facingFor(self, people)]);
   }
-
-  if (input.banner) drawBanner(ctx, input.banner, W, H);
-  ctx.restore();
+  return { onScreen, slots, facing };
 }
 
 function drawBackground(input: DrawInput, W: number, H: number): void {
@@ -259,6 +290,7 @@ export function faceToward(ctx: CanvasRenderingContext2D, slot: StageSlot, facin
 
 function drawCharacter(
   ctx: CanvasRenderingContext2D, pose: TrackPose, art: CharacterArt, slot: StageSlot, t: number, facing: Facing = 0, artFaces: Facing = 0,
+  turn: number = facing,
 ): void {
   const seed = art.seed ?? 0;
   const shut = pose.eyesShut || autoBlink(t, seed);
@@ -268,13 +300,14 @@ function drawCharacter(
     const { view, mirrored } = viewFor(PUPPET_FACING[facing], new Set(puppet.views.keys()));
     const v = puppet.views.get(view)!;
     const body = mirrored ? mirrorJoints(pose.body) : pose.body;
-    const driver = withoutLocked(limitLimbs(withIdle(body, idleJoints(v.rig.rest, t, pose.talking, seed)), v.rig.rest, v.gentle ? GENTLE_LIMITS : LIMB_LIMITS), v.locked);
-    // A view that already faces the other person looks ahead; a front view looks with its eyes and a
-    // hint of a turn.
+    const driver = withoutLocked(limitLimbs(withIdle(body, idleJoints(v.rig.rest, t, pose.talking, seed)), v.rig.rest, v.lined?.size ? LINED_LIMITS : v.gentle ? GENTLE_LIMITS : LIMB_LIMITS), v.locked);
+    // A view that already faces the other person looks ahead; a front view turns its head and body
+    // that way (the 2D cut-out 3/4 turn) and looks with its eyes.
     const turned = view !== 'front';
     ctx.save();
-    if (!turned) faceToward(ctx, slot, facing, 0);
-    drawPuppet(ctx, v, driver, { x: slot.x, floorY: slot.floorY, h: slot.h }, { mirrored, talking: pose.talking, shut, look: turned ? 0 : facing });
+    drawPuppet(ctx, v, driver, { x: slot.x, floorY: slot.floorY, h: slot.h }, {
+      mirrored, talking: pose.talking, shut, look: turned ? 0 : turn, turn: turned ? 0 : turn,
+    });
     ctx.restore();
     return;
   }
@@ -428,4 +461,12 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.arcTo(x, y + h, x, y, r);
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
+}
+
+/** typicalFaceHeight, worked out once per track (the stage is looked at several times a frame). */
+const faceHeights = new WeakMap<FaceTrack, number>();
+function faceHeightOf(track: FaceTrack): number {
+  let h = faceHeights.get(track);
+  if (h === undefined) faceHeights.set(track, (h = typicalFaceHeight(track)));
+  return h;
 }

@@ -31,6 +31,7 @@ import { cutOutWhite, hasWhiteBackdrop } from './cartoon-cutout';
 import { Cutaway, CutawayChoice, cutawayAt, findCutaways } from './cartoon-cutaway';
 import { castByRole, personProfile, relativeHeights } from './cartoon-roles';
 import { mergeCutaways, offSceneShots, sampleShots } from './cartoon-shots';
+import { mouthUnreadable, oneSpeakerAtATime } from './cartoon-speaker';
 import { CartoonBackground, CharacterArt, CutawayPicture, drawCartoonFrame } from './cartoon-draw';
 import { titleFromFileName } from './cartoon-layout';
 import { drawAnalysisFrame, secondsLeft, seenBoxes, timeLeftText } from './cartoon-live';
@@ -625,7 +626,9 @@ export class VideoCartoonComponent {
       this.duration.set(d.duration || video.duration || 0);
       this.region.set(d.region as Region);
       this.rawTracks = [...d.rawTracks];
-      this.tracks.set([...d.tracks]);
+      // Drafts saved before people took turns talking (or before unreadable mouths followed the
+      // sound) get it now; the AI's speech turns, when there are any, already did.
+      this.tracks.set(oneSpeakerAtATime(d.breakdown ? d.tracks : await this.voiceTracks([...d.tracks])));
       this.thumbs.set(new Map(d.thumbs));
       this.bodiesTracked.set(d.bodiesTracked);
       this.picks.set([...d.picks] as CastPick[]);
@@ -919,6 +922,8 @@ export class VideoCartoonComponent {
       });
       if (matches.size) this.step('voice', 'done', `From the AI's speech turns for ${matches.size} of ${tracks.length}, and their mouths`);
     }
+    // People take turns: only the one most clearly talking moves their mouth at each moment.
+    tracks = oneSpeakerAtATime(tracks);
     this.matches.set(matches);
     return tracks;
   }
@@ -1042,7 +1047,8 @@ export class VideoCartoonComponent {
 
   /** Gives people whose mouths the face model couldn't read their talking from the sound. */
   private async voiceTracks(tracks: FaceTrack[]): Promise<FaceTrack[]> {
-    const needSound = tracks.filter((t) => t.faceShare < 0.5);
+    // Side-on people, and faces too small for their lips to be read.
+    const needSound = tracks.filter((t) => t.faceShare < 0.5 || mouthUnreadable(t));
     if (needSound.length === 0 || !this.file) {
       this.step('voice', 'done', 'From their mouths');
       return tracks;
@@ -1196,6 +1202,19 @@ export class VideoCartoonComponent {
     this.step('ai', 'run', 'Still watching; apply its reading when it is ready');
     void read.then((b) => { if (b && read === this.aiRead) this.aiLate.set(true); });
     return null;
+  }
+
+  /**
+   * True when who talks is only a guess: some mouths can't be read (faces too small) and the AI,
+   * which hears who says each line, hasn't read the video.
+   */
+  readonly speakerGuess = computed(() =>
+    this.aiAvailable() === true && !this.breakdown() && this.tracks().length > 1 && this.tracks().some(mouthUnreadable));
+
+  /** The user asked the AI to find who speaks: opts in (remembered) and reads the video now. */
+  async readSpeakersWithAi(): Promise<void> {
+    this.setAiEnabled(true);
+    await this.readWithAiNow();
   }
 
   /** The opt-in: remembered in this browser. */

@@ -297,6 +297,11 @@ export function crackingParts(rgba: Uint8ClampedArray, w: number, h: number, joi
     const p = pivots[label - 1];
     return (x - p.x) ** 2 + (y - p.y) ** 2 <= zone * zone;
   };
+  // The elbows: a sleeve's join between upper arm and forearm is the forearm's joint, hidden by its
+  // pivot disc, so it isn't a crack in the upper arm either (else a plain sleeve locks the whole arm).
+  const elbow = new Map([[labelOf('lUA'), labelOf('lFA')], [labelOf('lFA'), labelOf('lUA')], [labelOf('rUA'), labelOf('rFA')], [labelOf('rFA'), labelOf('rUA')]]);
+  const atElbow = (a: number, b: number, x: number, y: number) =>
+    elbow.get(a) === b && nearPivot(a === labelOf('lFA') || a === labelOf('rFA') ? a : b, x, y);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
@@ -309,7 +314,9 @@ export function crackingParts(rgba: Uint8ClampedArray, w: number, h: number, joi
         edge[a]++;
         if (b) edge[b]++;
         if (!b || !bright(i) || !bright(j) || !alike(i, j)) continue;
-        // A join through flat colour: it counts against the part that turns there, unless it is that part's joint.
+        // A join through flat colour: it counts against the part that turns there, unless it is that
+        // part's joint (or an elbow).
+        if (atElbow(a, b, x, y)) continue;
         if (!nearPivot(a, x, y)) seam[a]++;
         if (!nearPivot(b, x, y)) seam[b]++;
       }
@@ -321,4 +328,53 @@ export function crackingParts(rgba: Uint8ClampedArray, w: number, h: number, joi
     if (id !== 'torso' && edge[l] > 0 && seam[l] / edge[l] > CRACK_SHARE) out.add(id);
   }
   return out;
+}
+
+/** How dark the drawn-in line is, as a share of the arm's own colour. */
+const SEAM_SHADE = 0.55;
+
+/** The arm parts, which gesture. */
+export const ARM_PARTS: readonly BoneId[] = ['lUA', 'lFA', 'rUA', 'rFA'];
+
+/**
+ * Draws the line the picture left out where an arm was drawn as one with the body (a sleeve of the
+ * shirt's colour): along the arm's own edge, inside it, in a darker shade of the arm. The arm then
+ * reads as an arm over the shirt when it moves, not as the shirt stretching, so it can gesture
+ * (and the body under it is already filled). Round the arm's own pivot the pivot disc hides the
+ * join, so no line is drawn there. Returns the layers with those arms' pictures replaced.
+ */
+export function outlineSeams(
+  layers: readonly PartLayer[], w: number, h: number, joints: FullJoints, labels: Uint8Array,
+  ids: readonly BoneId[],
+): PartLayer[] {
+  if (!ids.length) return [...layers];
+  const shoulderWidth = Math.hypot(joints.lS.x - joints.rS.x, joints.lS.y - joints.rS.y);
+  const zone = Math.max(3, shoulderWidth * JOINT_ZONE);
+  const torso = labelOf('torso');
+  return layers.map((layer) => {
+    if (!ids.includes(layer.id)) return layer;
+    const own = labelOf(layer.id);
+    const pivot = jointAt(joints, PART_JOINTS[layer.id].pivot);
+    // The arm's pixels that touch the body: the seam.
+    const seam: number[] = [];
+    for (let y = Math.max(0, layer.y); y < Math.min(h, layer.y + layer.h); y++) {
+      for (let x = Math.max(0, layer.x); x < Math.min(w, layer.x + layer.w); x++) {
+        const i = y * w + x;
+        if (labels[i] !== own || (x - pivot.x) ** 2 + (y - pivot.y) ** 2 <= zone * zone) continue;
+        const touches = [x > 0 ? i - 1 : -1, x + 1 < w ? i + 1 : -1, y > 0 ? i - w : -1, y + 1 < h ? i + w : -1]
+          .some((j) => j >= 0 && labels[j] === torso);
+        if (touches) seam.push(x, y);
+      }
+    }
+    if (!seam.length) return layer;
+    const out = new Uint8ClampedArray(layer.rgba);
+    for (let k = 0; k < seam.length; k += 2) {
+      const o = ((seam[k + 1] - layer.y) * layer.w + seam[k] - layer.x) * 4;
+      if (out[o + 3] < OPAQUE) continue;
+      out[o] *= SEAM_SHADE;
+      out[o + 1] *= SEAM_SHADE;
+      out[o + 2] *= SEAM_SHADE;
+    }
+    return { ...layer, rgba: out };
+  });
 }
