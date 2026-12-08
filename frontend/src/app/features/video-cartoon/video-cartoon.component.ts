@@ -26,9 +26,11 @@ import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { VisionEngine } from '../live-camera/vision-engine';
 import { HIDDEN_PAUSE_MS, personThumb, readFaces, sampleGrey, seekTo } from './cartoon-analyze';
-import { CastPick, autoCast, castOrder, recast } from './cartoon-cast';
+import { CastPick, castOrder, recast } from './cartoon-cast';
 import { cutOutWhite, hasWhiteBackdrop } from './cartoon-cutout';
 import { Cutaway, CutawayChoice, cutawayAt, findCutaways } from './cartoon-cutaway';
+import { castByRole, personProfile, relativeHeights } from './cartoon-roles';
+import { mergeCutaways, offSceneShots, sampleShots } from './cartoon-shots';
 import { CartoonBackground, CharacterArt, CutawayPicture, drawCartoonFrame } from './cartoon-draw';
 import { titleFromFileName } from './cartoon-layout';
 import { drawAnalysisFrame, secondsLeft, seenBoxes, timeLeftText } from './cartoon-live';
@@ -43,7 +45,7 @@ import { CharacterFigure, disposeFigure, rigCharacter } from './cartoon-rig';
 import { SceneSuggestion, backgroundName, backgroundPrompt, blankedFrame, rankBackgrounds } from './cartoon-scene';
 import { FaceFrame, FaceTrack, buildFaceTracks, busiestMoment, withTalking } from './cartoon-track';
 import {
-  Facing, PersonMatch, VideoBreakdown, VideoUnderstanding, castWithAi, mainSetting, matchTracks, readBreakdown, regroupTracks,
+  Facing, PersonMatch, VideoBreakdown, VideoUnderstanding, mainSetting, matchTracks, readBreakdown, regroupTracks,
   speakingTime, stageDirection, talkingWithAi,
 } from './cartoon-understand';
 import { framesFromTracker, trackVideo, trackerReady } from './cartoon-tracker';
@@ -845,6 +847,15 @@ export class VideoCartoonComponent {
         return;
       }
 
+      // Shots somewhere else (a meme with a laughing man in it) are cut-aways: their people aren't the cast.
+      this.status.set('Looking for cuts to somewhere else…');
+      const offScene = offSceneShots(await sampleShots(video, px, () => this.cancelled), this.duration());
+      if (offScene.length) {
+        frames = frames.map((f) => (offScene.some((c) => f.t >= c.start && f.t < c.end)
+          ? { t: f.t, faces: [], bodies: [], ...(f.people ? { people: [] } : {}) }
+          : f));
+      }
+
       let tracks = buildFaceTracks(frames, { aspect: px.w / Math.max(1, px.h) });
       this.bodiesTracked.set(tracks.some((t) => t.samples.some((s) => s.body)));
       if (tracks.length === 0) {
@@ -866,7 +877,9 @@ export class VideoCartoonComponent {
       this.status.set('Matching the voices to people…');
       tracks = await this.peopleWith(tracks, breakdown);
       this.tracks.set(tracks);
-      this.cutaways.set(findCutaways(frames, this.duration()).map((c) => ({ ...c, choice: this.defaultCutaway() })));
+      const aiCutaways = (breakdown?.scenes ?? []).filter((s) => s.isCutaway).map((s) => ({ start: s.start, end: s.end }));
+      this.cutaways.set(mergeCutaways(findCutaways(frames, this.duration()), offScene, aiCutaways)
+        .map((c) => ({ ...c, choice: this.defaultCutaway() })));
       this.loadMemeList();
       this.previewT.set(busiestMoment(tracks, this.duration()));
       await this.makeThumbs(px);
@@ -1314,6 +1327,9 @@ export class VideoCartoonComponent {
     }
     try {
       const video = this.source().nativeElement;
+      // The people are blanked out with the browser's person mask, loaded here when the people
+      // tracker did the following (it doesn't need the browser's models).
+      await this.engine.load();
       await seekTo(video, Math.min(this.previewT(), Math.max(0, this.duration() - 0.05)));
       const frame = await blankedFrame(video, this.engine.detect(video, { mask: true, motion: false })?.mask ?? null, px);
       if (!frame) throw new Error('no frame');
@@ -1370,9 +1386,43 @@ export class VideoCartoonComponent {
 
   applyAutoCast(): void {
     // With the AI's reading, one character per real person (several tracks of one person share it).
-    const b = this.breakdown();
-    this.picks.set(b && this.matches().size ? castWithAi(this.tracks(), this.matches(), b, this.order()) : autoCast(this.tracks(), this.order()));
+    this.picks.set(this.castPeople());
     void this.redrawPreview();
+  }
+
+  /**
+   * Who plays whom, by who they are (cartoon-roles.ts): the AI's reading of each person when there is
+   * one (one character per real person), how tall they stand next to the others, and the place.
+   */
+  private castPeople(): CastPick[] {
+    const tracks = this.tracks();
+    const b = this.breakdown();
+    const matches = this.matches();
+    const heights = relativeHeights(tracks);
+    const speech = new Map<number, number>();
+    for (const s of b?.speech ?? []) speech.set(s.personId, (speech.get(s.personId) ?? 0) + (s.end - s.start));
+    const groups = new Map<string, { trackIds: number[]; weight: number; firstT: number; personId: number | null; tall: boolean | null }>();
+    for (const t of tracks) {
+      const personId = b ? matches.get(t.id)?.personId ?? null : null;
+      const key = personId === null ? `track:${t.id}` : `person:${personId}`;
+      const g = groups.get(key) ?? { trackIds: [], weight: personId === null ? 0 : (speech.get(personId) ?? 0) * 0.5, firstT: t.firstT, personId, tall: heights.get(t.id) ?? null };
+      g.trackIds.push(t.id);
+      g.weight += t.screenTime;
+      g.firstT = Math.min(g.firstT, t.firstT);
+      g.tall ??= heights.get(t.id) ?? null;
+      groups.set(key, g);
+    }
+    const people = [...groups.values()]
+      .sort((x, y) => y.weight - x.weight || x.firstT - y.firstT)
+      .map((g) => ({
+        trackIds: g.trackIds,
+        profile: personProfile(g.personId === null ? null : b?.people.find((p) => p.id === g.personId), g.tall),
+      }));
+    const scene = this.scene();
+    const aiPlace = b ? mainSetting(b) : null;
+    const place = [scene?.setting, scene?.settingLabel, scene?.place, aiPlace?.setting, aiPlace?.place].filter(Boolean).join(' ');
+    const picks = castByRole(people, this.order(), this.characters(), place);
+    return tracks.map((t) => picks.find((p) => p.trackId === t.id) ?? { trackId: t.id, characterId: null });
   }
 
   setPick(trackId: number, characterId: string | null): void {
