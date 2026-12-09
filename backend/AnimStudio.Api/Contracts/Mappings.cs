@@ -114,7 +114,7 @@ public static class Mappings
         new CharacterAppearanceResponse(
             c.Appearance.Age, c.Appearance.Gender, c.Appearance.Hair,
             c.Appearance.Clothes, c.Appearance.AdditionalDetails),
-        c.Voice is { } v
+        CharacterVoicePresets.Repair(c.Voice) is { } v
             ? new CharacterVoiceResponse(
                 v.Preset, v.PitchSemitones, v.BassDecibels, v.TrebleDecibels,
                 v.Drive, v.Robot, v.RobotHertz, v.Radio, v.Echo, v.Reverb, v.SizeSemitones,

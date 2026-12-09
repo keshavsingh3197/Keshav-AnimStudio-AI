@@ -184,6 +184,13 @@ export const routes: Routes = [
   },
 
   {
+    path: 'story-agent/:runId/movie',
+    title: 'Live 2D Movie - AnimStudio AI',
+    loadComponent: () =>
+      import('./features/story-agent/story-movie.component').then((m) => m.StoryMovieComponent),
+  },
+
+  {
     path: 'story-agent/:runId',
     title: 'Story - AnimStudio AI',
     loadComponent: () =>

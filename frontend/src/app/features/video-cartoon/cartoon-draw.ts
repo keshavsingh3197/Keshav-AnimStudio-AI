@@ -8,6 +8,8 @@ import { JointName, V2, skin } from '../motion-copy/sprite-rig';
 import { Acting, actAt, actingJoints } from './cartoon-act';
 import { LimbLimits, autoBlink, limitLimbs } from './cartoon-body';
 import { StageSlot, coverFit, placeOnStage, wrapTitle } from './cartoon-layout';
+import { Camera, applyCamera, cameraAt } from './cartoon-camera';
+import { BACKGROUND_DEPTH, backgroundBlurPx, drawAtmosphere, drawContactShadow, drawLighting } from './cartoon-depth';
 import { viewFor } from './cartoon-facing';
 import { PuppetFacing } from './cartoon-puppet';
 import { PuppetViewArt, drawPuppet, withoutLocked } from './cartoon-puppet-draw';
@@ -58,6 +60,12 @@ export interface DrawInput {
   readonly banner: Banner | null;
   /** A cut-away showing now: a picture (a meme from the Effects library) fills the frame, with no characters. */
   readonly cutaway?: CutawayPicture | null;
+  /** Camera moves directed from the script (cartoon-camera.ts). On unless false. */
+  readonly camera?: boolean;
+  /** A camera set by the caller (a slow push over a scene with nobody on stage), used instead of the directed one. */
+  readonly cameraOverride?: Camera | null;
+  /** The 3D look: parallax, depth of field, haze, floor shadows and light (cartoon-depth.ts). On unless false. */
+  readonly depth?: boolean;
 }
 
 export interface CutawayPicture {
@@ -80,10 +88,32 @@ export function drawCartoonFrame(input: DrawInput): void {
     ctx.restore();
     return;
   }
-  drawBackground(ctx, input.background, input.backdrop, W, H);
-
   const slots = stageSlots(input.stage, W, H);
+  const depth = input.depth !== false;
+  const cam: Camera = input.cameraOverride
+    ?? (input.camera === false ? { zoom: 1, cx: W / 2, cy: H / 2, roll: 0, shot: 'wide' } : cameraAt(input.timeline, slots, input.t, W, H));
+
+  // The far layer: moves less with the camera, softens as it moves in, under a faint haze.
+  ctx.save();
+  applyCamera(ctx, cam, W, H, depth ? BACKGROUND_DEPTH : 1);
+  const blur = depth ? backgroundBlurPx(cam, W) : 0;
+  if (blur >= 0.5) ctx.filter = `blur(${blur.toFixed(1)}px)`;
+  drawBackground(ctx, input.background, input.backdrop, W, H);
+  ctx.filter = 'none';
+  ctx.restore();
+  if (depth) drawAtmosphere(ctx, W, H);
+
+  // The near layer: the characters, with the camera's full move.
+  ctx.save();
+  applyCamera(ctx, cam, W, H, 1);
   const acting = actAt(input.timeline, input.stage.map((c) => c.id), input.t);
+  if (depth) {
+    for (const c of input.stage) {
+      const slot = slots.get(c.id);
+      const act = acting.get(c.id);
+      if (slot && act) drawContactShadow(ctx, slot, act.bounce);
+    }
+  }
   // Smaller characters (children) first, so grown-ups beside them overlap rather than hide behind.
   for (const c of [...input.stage].sort((a, b) => a.size - b.size)) {
     const slot = slots.get(c.id);
@@ -91,6 +121,8 @@ export function drawCartoonFrame(input: DrawInput): void {
     if (!slot || !act) continue;
     drawCharacter(ctx, c.art, slot, act, act.speaking && input.mouthOpen, input.t);
   }
+  ctx.restore();
+  if (depth) drawLighting(ctx, W, H);
 
   if (input.banner) drawBanner(ctx, input.banner, W, H);
   ctx.restore();
@@ -104,7 +136,7 @@ export function stageSlots(stage: readonly StageCharacter[], W: number, H: numbe
   );
 }
 
-function drawBackground(ctx: CanvasRenderingContext2D, background: CartoonBackground, backdrop: ImageBitmap | null, W: number, H: number): void {
+function drawBackground(ctx: CanvasRenderingContext2D, background: CartoonBackground, backdrop: CanvasImageSource & { width: number; height: number } | null, W: number, H: number): void {
   if (background === 'vault' && backdrop) {
     const b = coverFit(backdrop.width, backdrop.height, W, H);
     ctx.drawImage(backdrop, b.dx, b.dy, backdrop.width * b.scale, backdrop.height * b.scale);

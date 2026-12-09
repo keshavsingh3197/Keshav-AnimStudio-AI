@@ -1,0 +1,138 @@
+<div class="sm-page">
+  <nav class="sm-crumbs" aria-label="Story Agent">
+    <a [routerLink]="['/story-agent', runId]" class="sm-back">← Back to the story</a>
+  </nav>
+
+  <header class="sm-head">
+    <h1>▶ Live 2D movie</h1>
+    @if (run(); as r) {
+      <p class="muted">
+        <strong>{{ r.title }}</strong> · {{ sceneCount() }} scenes · {{ clock(length()) }}
+        @if (devotional()) { · <span class="pill brand">🪔 Devotional</span> }
+      </p>
+    }
+    <p class="muted sm-lede">
+      Your Vault characters act the story's script in the browser: each line is said by its character with their mouth,
+      gestures and turns, the camera is directed from the script, and the narration, music and devotional sounds play
+      under it. The words are the script's own; nothing is rendered on the server.
+    </p>
+  </header>
+
+  @if (error(); as problem) {
+    <div class="notice error" role="alert">{{ problem }}</div>
+  } @else {
+    <div class="sm-layout">
+      <section class="sm-stage-col" aria-label="The movie">
+        <canvas #stage class="sm-stage" [class.sm-vertical]="!wide()"
+          [attr.width]="wide() ? 1280 : 720" [attr.height]="wide() ? 720 : 1280"
+          aria-label="The live 2D movie"></canvas>
+
+        @if (phase() === 'loading' || phase() === 'preparing') {
+          <div class="sm-loading" role="status">
+            <span class="spinner" aria-hidden="true"></span> {{ status() }}
+            @if (phase() === 'preparing') {
+              <div class="bar" role="progressbar" aria-label="Getting ready" [attr.aria-valuenow]="(progress() * 100) | number: '1.0-0'" aria-valuemin="0" aria-valuemax="100">
+                <span [style.width.%]="progress() * 100"></span>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="sm-transport">
+            @if (phase() === 'playing' || phase() === 'recording') {
+              <button type="button" class="secondary" (click)="stop()">■ Stop</button>
+            } @else {
+              <button type="button" (click)="play()">▶ Play</button>
+              <button type="button" class="secondary" (click)="record()" title="Plays the whole movie once and saves it as a video file">● Record video</button>
+            }
+            <input type="range" class="sm-seek" min="0" [max]="length()" step="0.1" [value]="at()"
+              [disabled]="phase() !== 'ready'" (input)="seek(+$any($event.target).value)" aria-label="Where in the movie" />
+            <span class="sm-time">{{ clock(at()) }} / {{ clock(length()) }}</span>
+          </div>
+          @if (phase() === 'recording') {
+            <p class="muted" role="status">Recording… it plays through once. Keep this tab in front.</p>
+          }
+          @if (resultUrl(); as url) {
+            <div class="notice sm-result">
+              <span>Your movie is ready.</span>
+              <a [href]="url" [download]="fileName">⬇ Download {{ resultExt().toUpperCase() }}</a>
+            </div>
+          }
+          @if (voiced() < sceneCount()) {
+            <p class="muted">{{ sceneCount() - voiced() }} of {{ sceneCount() }} scenes have no narration yet, so they play silent for their estimated length. Build the story's voice to hear them.</p>
+          }
+        }
+      </section>
+
+      <aside class="sm-side">
+        <section class="card">
+          <h2>Cast</h2>
+          <p class="muted">Who plays whom. Matched by name from your Creative Vault; a character with no one is heard, not seen.</p>
+          @if (phase() === 'loading') {
+            <p class="muted">Loading…</p>
+          } @else {
+          @for (name of people(); track name) {
+            <label class="sm-cast-row">
+              <span class="sm-cast-name">{{ name }}</span>
+              <select [ngModel]="cast()[name] ?? ''" (ngModelChange)="setCast(name, $event)" [disabled]="phase() === 'playing' || phase() === 'recording'">
+                <option value="">— not on screen —</option>
+                @for (c of drawable(); track c.id) {
+                  <option [value]="c.id">{{ c.name }}</option>
+                }
+              </select>
+            </label>
+          } @empty {
+            <p class="muted">The narrator tells this story alone.</p>
+          }
+          @if (unseen().length && drawable().length) {
+            <p class="muted sm-hint">Not on screen: {{ unseen().join(', ') }}.</p>
+          }
+          @if (!drawable().length) {
+            <p class="muted sm-hint">Your Vault has no characters yet. <a routerLink="/studio-vault">Add some in the Creative Vault</a>.</p>
+          }
+          }
+        </section>
+
+        <section class="card">
+          <h2>Look and sound</h2>
+          <label class="sm-field">
+            <span>Behind the characters</span>
+            <select [ngModel]="backdropMode()" (ngModelChange)="backdropMode.set($event)">
+              <option value="auto">Automatic (Vault place, else the scene's picture)</option>
+              <option value="picture">The scene's own picture</option>
+              <option value="vault">Vault backgrounds only</option>
+              <option value="studio">The drawn room</option>
+            </select>
+          </label>
+          <label class="sm-check"><input type="checkbox" [ngModel]="cameraMoves()" (ngModelChange)="cameraMoves.set($event)" /> Camera moves</label>
+          <label class="sm-check"><input type="checkbox" [ngModel]="depthLook()" (ngModelChange)="depthLook.set($event)" /> 3D look: depth, parallax, shadows, light</label>
+          <label class="sm-check"><input type="checkbox" [ngModel]="captions()" (ngModelChange)="captions.set($event)" /> Captions</label>
+          @if (devotional()) {
+            <label class="sm-check"><input type="checkbox" [ngModel]="sounds()" (ngModelChange)="sounds.set($event)" /> Devotional sounds (bell, damaru, shankh, om, aarti)</label>
+          }
+          @if (run()?.music) {
+            <label class="sm-check"><input type="checkbox" [ngModel]="music()" (ngModelChange)="music.set($event)" /> Background music</label>
+            <label class="sm-field">
+              <span>Music level</span>
+              <input type="range" min="0" max="1" step="0.05" [ngModel]="musicVolume()" (ngModelChange)="musicVolume.set(+$event)" />
+            </label>
+          }
+        </section>
+
+        <section class="card">
+          <h2>Scenes</h2>
+          <ol class="sm-scenes">
+            @for (m of movie(); track m.number) {
+              <li>
+                <button type="button" class="sm-scene" [disabled]="phase() !== 'ready'" (click)="seek(m.start + 0.01)">
+                  <span class="sm-scene-time">{{ clock(m.start) }}</span>
+                  <span class="sm-scene-title">{{ m.headline || 'Scene ' + m.number }}</span>
+                  <span class="sm-scene-who">{{ m.stage.length ? m.stage.join(', ') : 'narration' }}@if (m.sfx) { · 🔔 {{ m.sfx }} }</span>
+                </button>
+              </li>
+            }
+          </ol>
+        </section>
+      </aside>
+    </div>
+  }
+</div>

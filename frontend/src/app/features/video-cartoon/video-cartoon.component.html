@@ -442,6 +442,17 @@
 
           <div class="vc-card">
             <label class="vc-check">
+              <input type="checkbox" [ngModel]="cameraMoves()" (ngModelChange)="cameraMoves.set($event); refreshPreview()" [disabled]="busy()" />
+              Camera moves: wide, two-shot, close-ups, push-ins, punch-ins on a shout
+            </label>
+            <label class="vc-check">
+              <input type="checkbox" [ngModel]="depthLook()" (ngModelChange)="depthLook.set($event); refreshPreview()" [disabled]="busy()" />
+              3D look: depth, parallax, floor shadows and light
+            </label>
+          </div>
+
+          <div class="vc-card">
+            <label class="vc-check">
               <input type="checkbox" [ngModel]="showBanner()" (ngModelChange)="showBanner.set($event); refreshPreview()" [disabled]="busy()" />
               Title banner at the top
             </label>
