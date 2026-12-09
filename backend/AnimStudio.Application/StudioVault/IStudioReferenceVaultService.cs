@@ -32,6 +32,18 @@ public interface IStudioReferenceVaultService
     /// <summary>Replaces what the character wears from the 2D wardrobe (<see cref="WardrobeRules"/>).</summary>
     Task<VaultCharacterDto> SaveOutfitAsync(string userId, string characterId, IReadOnlyList<VaultOutfitPieceDto>? pieces, CancellationToken ct);
 
+    /// <summary>
+    /// Replaces the character's design sheet. Naming a deity also gives a character with no voice effect yet the
+    /// deity's (divine, goddess…), so they sound like who they are from the first story.
+    /// </summary>
+    Task<VaultCharacterDto> SaveDesignAsync(string userId, string characterId, VaultCharacterDesignDto? design, CancellationToken ct);
+
+    /// <summary>
+    /// The speech voice chosen for each name's character in the person's Vault (by name or alias, as speakers are
+    /// matched to sprites), as engine voice names; names with no such character or no chosen voice are left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> ResolveSpeechVoicesAsync(string userId, IEnumerable<string> names, CancellationToken ct);
+
     Task<VaultBackgroundDto> GenerateBackgroundAsync(string userId, VaultBackgroundGenerateRequest request, CancellationToken ct);
     Task<VaultBackgroundDto> UploadBackgroundAsync(string userId, Stream fileStream, string fileName, string contentType, string? title, string? settingTag, CancellationToken ct);
     Task<VaultBackgroundDto> RenameBackgroundAsync(string userId, string assetId, string name, CancellationToken ct);

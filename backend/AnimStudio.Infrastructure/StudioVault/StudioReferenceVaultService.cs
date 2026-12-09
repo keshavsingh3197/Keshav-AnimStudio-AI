@@ -33,7 +33,7 @@ public sealed partial class StudioReferenceVaultService(
     IAiUsageRepository? aiUsage = null,
     TimeProvider? clock = null,
     ILogger<StudioReferenceVaultService>? logger = null,
-    IGoogleModelCatalog? googleCatalog = null) : IStudioReferenceVaultService
+    IGoogleModelCatalog? googleCatalog = null) : IStudioReferenceVaultService, AnimStudio.Application.StoryAgent.IStoryCastVoiceSource
 {
     private const int MaxImageBytes = 25 * 1024 * 1024;
     private static readonly TimeSpan ImageGenerationBudget = TimeSpan.FromSeconds(150);
@@ -203,7 +203,8 @@ public sealed partial class StudioReferenceVaultService(
             request.Age,
             request.Hair,
             request.Clothes,
-            request.AdditionalDetails ?? request.Description));
+            request.AdditionalDetails ?? request.Description,
+            CanonId: request.CanonId));
 
         var prompt = string.IsNullOrWhiteSpace(request.Prompt) ? built.Prompt : request.Prompt.Trim();
         var negative = string.IsNullOrWhiteSpace(request.NegativePrompt) ? built.NegativePrompt : request.NegativePrompt.Trim();
@@ -585,6 +586,32 @@ public sealed partial class StudioReferenceVaultService(
         voice.AiSampleAssetId = entity.Voice?.AiSampleAssetId;
         voice.AiSampleConsent = entity.Voice?.AiSampleConsent ?? false;
         entity.Voice = voice;
+    }
+
+    Task<IReadOnlyDictionary<string, string>> IStoryCastVoiceSource.ChosenVoicesAsync(
+        string userId, IEnumerable<string> names, CancellationToken ct) => ResolveSpeechVoicesAsync(userId, names, ct);
+
+    public async Task<IReadOnlyDictionary<string, string>> ResolveSpeechVoicesAsync(
+        string userId, IEnumerable<string> names, CancellationToken ct)
+    {
+        var wanted = names.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (wanted.Count == 0) return map;
+        var voiced = (await ListUserCharactersAsync(userId, ct).ConfigureAwait(false))
+            .Where(c => !string.IsNullOrWhiteSpace(c.Design?.SpeechVoiceId)).ToList();
+        if (voiced.Count == 0) return map;
+        foreach (var name in wanted)
+        {
+            var best = voiced
+                .Select(c => (Char: c, Score: ScoreCharacterMatch(c, [name], name)))
+                .Where(x => x.Score > 10)
+                .OrderByDescending(x => x.Score)
+                .Select(x => x.Char)
+                .FirstOrDefault();
+            if (best?.Design?.SpeechVoiceId is { } voice) map[name] = voice;
+        }
+        return map;
     }
 
     public async Task<IReadOnlyDictionary<string, VaultCharacterSpritePair>> ResolveSpritesForSpeakersAsync(
@@ -1032,7 +1059,8 @@ public sealed partial class StudioReferenceVaultService(
         c.IsNarrator,
         c.UpdatedAt,
         ToPuppetDtos(c.Puppet),
-        [.. (c.Outfit ?? []).Select(p => new VaultOutfitPieceDto(p.ItemId, p.Colour, p.Scale, p.Dx, p.Dy))]);
+        [.. (c.Outfit ?? []).Select(p => new VaultOutfitPieceDto(p.ItemId, p.Colour, p.Scale, p.Dx, p.Dy))],
+        CharacterDesignRules.ToDto(c.Design));
 
     private static VaultBackgroundDto ToBackgroundDto(Asset a, string projectName, bool isShared)
     {

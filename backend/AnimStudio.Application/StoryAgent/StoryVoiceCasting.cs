@@ -115,6 +115,57 @@ public static partial class StoryVoiceCasting
         return voices;
     }
 
+    /// <summary>
+    /// The cast's voices with each character's own voice put first: a voice chosen for them in the Creative Vault
+    /// (<paramref name="chosen"/>, by cast name) replaces the one given here when this engine speaks it in this
+    /// language and it isn't the narrator's. A chosen voice another engine owns is ignored, not sent to the wrong engine.
+    /// </summary>
+    public static IReadOnlyDictionary<string, string>? WithChosen(
+        IReadOnlyDictionary<string, string>? assigned, IReadOnlyDictionary<string, string> chosen,
+        string narratorVoice, string? engine, string? language)
+    {
+        if (chosen.Count == 0) return assigned;
+        if (PoolsFor(narratorVoice, engine, language) is not { IsEmpty: false } pools) return assigned;
+        var speakable = new HashSet<string>(pools.Male.Concat(pools.Female), StringComparer.OrdinalIgnoreCase);
+        var voices = new Dictionary<string, string>(assigned ?? new Dictionary<string, string>(), StringComparer.Ordinal);
+        foreach (var (name, voice) in chosen)
+        {
+            if (string.IsNullOrWhiteSpace(voice) || !speakable.Contains(voice)
+                || string.Equals(voice, narratorVoice, StringComparison.OrdinalIgnoreCase)) continue;
+            // The canonical spelling of the engine's own voice name.
+            voices[name] = speakable.First(v => string.Equals(v, voice, StringComparison.OrdinalIgnoreCase));
+        }
+        return voices.Count == 0 ? assigned : voices;
+    }
+
+    /// <summary>Every voice this app knows, by engine family, for choosing a character's voice.</summary>
+    public static IReadOnlyList<SpeechVoiceOption> Catalogue { get; } = BuildCatalogue();
+
+    private static List<SpeechVoiceOption> BuildCatalogue()
+    {
+        var list = new List<SpeechVoiceOption>();
+        void Add(string family, Pools pools)
+        {
+            foreach (var v in pools.Male) list.Add(new(family, v, "male", AgeOf(pools, v, male: true), null));
+            foreach (var v in pools.Female) list.Add(new(family, v, "female", AgeOf(pools, v, male: false), null));
+        }
+        Add(SpeechVoiceOption.Gemini, Gemini);
+        Add(SpeechVoiceOption.OpenAi, OpenAi);
+        foreach (var v in Kokoro)
+        {
+            var m = KokoroVoice().Match(v);
+            var language = KokoroLanguages.FirstOrDefault(kv => kv.Value.Contains(m.Groups[1].Value, StringComparison.Ordinal)).Key;
+            list.Add(new(SpeechVoiceOption.Kokoro, v, m.Groups[2].Value == "f" ? "female" : "male",
+                KokoroYoung.Contains(v) ? "young" : KokoroElder.Contains(v) ? "elder" : "adult", language));
+        }
+        return list;
+    }
+
+    private static string AgeOf(Pools pools, string voice, bool male) =>
+        (male ? pools.MaleElder : pools.FemaleElder).Contains(voice) && !(male ? pools.MaleAdult : pools.FemaleAdult).Contains(voice) ? "elder"
+        : (male ? pools.MaleYoung : pools.FemaleYoung).Contains(voice) && !(male ? pools.MaleAdult : pools.FemaleAdult).Contains(voice) ? "young"
+        : "adult";
+
     /// <summary>The voice of the list given to the fewest characters so far, so a small language's voices take turns.</summary>
     private static string? Share(string[] list, Dictionary<string, string> given, string narratorVoice) =>
         list.Where(v => !string.Equals(v, narratorVoice, StringComparison.OrdinalIgnoreCase))
@@ -172,4 +223,14 @@ public static partial class StoryVoiceCasting
         (_, "elder") => pools.MaleElder,
         _ => pools.MaleAdult
     };
+}
+
+/// <summary>A speech engine voice a character can be given.</summary>
+/// <param name="Family">The engine family that speaks it: <see cref="Gemini"/>, <see cref="OpenAi"/> or <see cref="Kokoro"/>.</param>
+/// <param name="Language">For a voice that speaks one language (Kokoro), its story language code; null for every language.</param>
+public sealed record SpeechVoiceOption(string Family, string VoiceId, string Gender, string Age, string? Language)
+{
+    public const string Gemini = "gemini";
+    public const string OpenAi = "openai";
+    public const string Kokoro = "kokoro";
 }

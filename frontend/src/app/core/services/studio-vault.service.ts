@@ -53,6 +53,59 @@ export interface VaultCharacterDto {
   puppetViews?: VaultPuppetViewDto[] | null;
   /** What the character wears from the 2D wardrobe (video-cartoon/cartoon-wardrobe.ts). */
   outfit?: VaultOutfitPieceDto[] | null;
+  /** The design sheet: who they are, how they move and speak, and (for a deity) whose iconography they carry. */
+  design?: VaultCharacterDesignDto | null;
+}
+
+export interface VaultCharacterDesignDto {
+  personality: string | null;
+  movementStyle: string | null;
+  speakingStyle: string | null;
+  palette: string[];
+  props: string[];
+  catchphrases: string[];
+  /** The speech engine family (gemini, openai, kokoro) of the voice Story Agent speaks them in. */
+  speechVoiceFamily: string | null;
+  speechVoiceId: string | null;
+  /** A deity of the canon (design-options), whose sourced iconography and voice the character takes. */
+  canonId: string | null;
+}
+
+export interface SpeechVoiceOption {
+  family: string;
+  voiceId: string;
+  gender: string;
+  age: string;
+  language: string | null;
+}
+
+/** Text: stated in the named scripture; Tradition: temple and painting iconography, not a verse. */
+export type CanonBasis = 'Text' | 'Tradition';
+
+export interface CanonFact {
+  kind: string;
+  fact: string;
+  basis: CanonBasis;
+  textId: string | null;
+  where: string | null;
+  note: string | null;
+}
+
+export interface DeityEntry {
+  id: string;
+  name: string;
+  nameHindi: string;
+  aliases: string[];
+  facts: CanonFact[];
+  voicePreset: string;
+  movementStyle: string;
+}
+
+export interface VaultDesignOptions {
+  movementStyles: string[];
+  speechVoices: SpeechVoiceOption[];
+  canon: DeityEntry[];
+  textTitles?: Record<string, string> | null;
 }
 
 export interface VaultOutfitPieceDto {
@@ -301,6 +354,19 @@ export class StudioVaultService {
       this.http.put<ApiResponse<VaultCharacterDto>>(
         `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/outfit`, { pieces }),
     );
+  }
+
+  /** Replaces the character's design sheet; null clears it. */
+  saveDesign(characterId: string, design: VaultCharacterDesignDto | null): Observable<VaultCharacterDto> {
+    return this.unwrap(
+      this.http.put<ApiResponse<VaultCharacterDto>>(
+        `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/design`, design),
+    );
+  }
+
+  /** What a design sheet can hold: ways of moving, speech voices, and the deities with their sourced attributes. */
+  designOptions(): Observable<VaultDesignOptions> {
+    return this.unwrap(this.http.get<ApiResponse<VaultDesignOptions>>(`${this.base}/api/studio-vault/design-options`));
   }
 
   deletePuppetView(characterId: string, view: VaultPuppetViewName): Observable<VaultCharacterDto> {

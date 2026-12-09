@@ -146,6 +146,9 @@ public static class StudioReferencePromptBuilder
         promptSb.Append($"Facial identity & look: {details.TrimEnd('.')}. ");
         promptSb.Append($"Hair / Crown: {hair.TrimEnd('.')}. ");
         promptSb.Append($"Costume & Props: {clothes.TrimEnd('.')}. ");
+        // Only when the person named the deity: a modern character called Ram is not given a bow.
+        if (DeityCanon.Get(req.CanonId) is { } deity && DeityCanon.MustShow(deity) is { Count: > 0 } marks)
+            promptSb.Append($"Sacred iconography of {deity.Name}, keep every one: {string.Join("; ", marks.Select(m => m.TrimEnd('.')))}. ");
         promptSb.Append(fullBody
             ? "Framing: standing straight and facing the camera, arms relaxed at the sides, the whole body from the top of the head to the shoes visible with a little space above and below, centred, "
             : "Framing: centered chest-up portrait looking directly toward camera at eye level, well-lit even front lighting on face, ");
