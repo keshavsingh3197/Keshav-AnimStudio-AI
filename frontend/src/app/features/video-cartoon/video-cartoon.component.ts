@@ -25,19 +25,17 @@ import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { VisionEngine } from '../live-camera/vision-engine';
 import { CastPick, castOrder, recast } from './cartoon-cast';
-import { cutOutWhite, hasWhiteBackdrop } from './cartoon-cutout';
 import { Cutaway, CutawayChoice } from './cartoon-cutaway';
 import { castByRole, personProfile } from './cartoon-roles';
-import { cleanOutfit } from './cartoon-wardrobe';
 import { CartoonBackground, CharacterArt, CutawayPicture, StageCharacter, drawCartoonFrame } from './cartoon-draw';
 import { titleFromFileName } from './cartoon-layout';
 import { HIDDEN_PAUSE_MS, mono, seekTo, sliceSeconds, timeLeftText } from './cartoon-media';
 import { LAUGH_SEC, drawLaughEnding } from './cartoon-ending';
 import { pageOf, suggestLaugh, suggestMeme, tidyName } from './cartoon-picks';
 import { CartoonDraft, clearDraft, loadDraft, loadDraftVideo, saveDraft, savedAgo, videoTag } from './cartoon-draft';
-import { PuppetCut, cutCanvas, cutPuppet, layerPng, layoutOfCut, viewOfCut } from './cartoon-puppet-auto';
-import { disposePuppet, loadPuppet } from './cartoon-puppet-load';
-import { CharacterFigure, disposeFigure, rigCharacter } from './cartoon-rig';
+import { PuppetCut, cutCanvas, cutPuppet, layerPng, layoutOfCut } from './cartoon-puppet-auto';
+import { disposePuppet } from './cartoon-puppet-load';
+import { disposeFigure } from './cartoon-rig';
 import { SceneSuggestion, backgroundName, backgroundPrompt, rankBackgrounds } from './cartoon-scene';
 import {
   CartoonScript, EMOTIONS, GEMINI_VOICES, GESTURES, Gesture, ScriptLine, ScriptPerson, Timeline, VoiceMode, chunkKey,
@@ -46,6 +44,7 @@ import {
 } from './cartoon-script';
 import { VideoBreakdown, VideoUnderstanding, mainSetting, readBreakdown, speakingTime } from './cartoon-understand';
 import { loudness, mouthFromLoudness } from './cartoon-voice';
+import { blobToBitmap, loadCharacterArt } from './cartoon-art-load';
 
 interface MotionCopyExportResponse {
   renderJobId: string;
@@ -284,6 +283,10 @@ export class VideoCartoonComponent {
   readonly background = signal<CartoonBackground>('studio');
   readonly backdropId = signal<string | null>(null);
   readonly showBanner = signal(true);
+  /** Camera moves directed from the script: wide, two-shot, medium, push-in, punch-in. */
+  readonly cameraMoves = signal(true);
+  /** The 3D look on the 2D stage: parallax, depth of field, floor shadows, light. */
+  readonly depthLook = signal(true);
   readonly title = signal('');
   readonly tagline = signal(DEFAULT_TAGLINE);
 
@@ -1974,6 +1977,8 @@ export class VideoCartoonComponent {
       backdrop: backdropId ? this.backdrops.get(backdropId) ?? null : null,
       banner: this.showBanner() ? { title: this.title(), tagline: this.tagline() } : null,
       cutaway: this.cutawayPicture(t),
+      camera: this.cameraMoves(),
+      depth: this.depthLook(),
     });
   }
 
@@ -2082,40 +2087,7 @@ export class VideoCartoonComponent {
       if (this.art.has(id)) continue;
       const c = this.characters().find((x) => x.id === id);
       if (!c) continue;
-      const [closed, open] = await Promise.all([this.bitmap(c.closedMouthUrl, true), this.bitmap(c.openMouthUrl, true)]);
-      const base = closed ?? open;
-      let figure: CharacterFigure | null = null;
-      // Layered parts from the Vault make a puppet; without them the picture is rigged as a mesh.
-      if (c.puppetViews?.length) {
-        try {
-          await this.engine.loadMotion();
-          const puppet = await loadPuppet(c.puppetViews, (url) => this.bitmap(url), this.engine);
-          if (puppet) figure = { rig: null, eyes: null, puppet };
-        } catch {
-          figure = null;
-        }
-      }
-      // No saved parts: the picture is cut into parts here, the same cut the Vault makes.
-      if (!figure && base) {
-        try {
-          await this.engine.loadMotion();
-          const picture = cutCanvas(base);
-          const cut = cutPuppet(picture, closed && open ? cutCanvas(open, picture) : null, this.engine);
-          if (cut) figure = { rig: null, eyes: null, puppet: { views: new Map([['front', viewOfCut('front', cut)]]) } };
-        } catch {
-          figure = null;
-        }
-      }
-      // Only when no body can be cut into parts: the picture bends as one mesh.
-      if (!figure && base) {
-        try {
-          await this.engine.loadMotion();
-          figure = rigCharacter(base, closed && open ? open : null, this.engine, OUT_W, OUT_H);
-        } catch {
-          figure = null;
-        }
-      }
-      this.art.set(id, { closed, open, figure, seed: this.art.size + 1, outfit: cleanOutfit(c.outfit) });
+      this.art.set(id, await loadCharacterArt(c, (url, cut) => this.bitmap(url, cut), this.engine, OUT_W, OUT_H, this.art.size + 1));
     }
     this.riggedCount.set([...wanted].filter((id) => this.art.get(id)?.figure?.rig || this.art.get(id)?.figure?.puppet).length);
     await this.loadMemes();
@@ -2139,18 +2111,7 @@ export class VideoCartoonComponent {
     try {
       const res = await fetch(signed, { cache: 'no-store' });
       if (!res.ok) return null;
-      const blob = await res.blob();
-      const bitmap = await createImageBitmap(blob);
-      if (!cutOut) return bitmap;
-      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return bitmap;
-      ctx.drawImage(bitmap, 0, 0);
-      const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-      if (!hasWhiteBackdrop(pixels.data, pixels.width, pixels.height)) return bitmap;
-      cutOutWhite(pixels.data, pixels.width, pixels.height);
-      bitmap.close();
-      return await createImageBitmap(pixels);
+      return await blobToBitmap(await res.blob(), cutOut);
     } catch {
       return null;
     }

@@ -141,10 +141,7 @@ public sealed partial class StudioReferenceVaultService(
             : entity.Appearance.AdditionalDetails;
 
         if (!string.IsNullOrWhiteSpace(request.VoicePreset))
-        {
-            entity.Voice ??= new CharacterVoice();
-            entity.Voice.Preset = request.VoicePreset.Trim();
-        }
+            ApplyVoicePreset(entity, request.VoicePreset);
         entity.UpdatedAt = now;
 
         if (string.IsNullOrWhiteSpace(characterId))
@@ -295,10 +292,7 @@ public sealed partial class StudioReferenceVaultService(
 
         var voicePreset = CleanNull(request.VoicePreset) ?? preset?.VoicePreset;
         if (!string.IsNullOrWhiteSpace(voicePreset))
-        {
-            entity.Voice ??= new CharacterVoice();
-            entity.Voice.Preset = voicePreset;
-        }
+            ApplyVoicePreset(entity, voicePreset);
         entity.UpdatedAt = now;
 
         var existingRecord = await characters.GetAsync(entity.Id, ct).ConfigureAwait(false);
@@ -576,6 +570,21 @@ public sealed partial class StudioReferenceVaultService(
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// Sets the character's voice from a preset id or a Vault voice name, with the preset's
+    /// effect amounts (CharacterVoicePresets). A name that is no voice effect (a TTS voice such
+    /// as "Charon") leaves the voice as it was, rather than storing a preset that does nothing.
+    /// </summary>
+    private static void ApplyVoicePreset(Character entity, string name)
+    {
+        var voice = CharacterVoicePresets.Resolve(name);
+        if (voice is null) return;
+        // A voice sample the user set up keeps working: only the effect amounts change.
+        voice.AiSampleAssetId = entity.Voice?.AiSampleAssetId;
+        voice.AiSampleConsent = entity.Voice?.AiSampleConsent ?? false;
+        entity.Voice = voice;
     }
 
     public async Task<IReadOnlyDictionary<string, VaultCharacterSpritePair>> ResolveSpritesForSpeakersAsync(

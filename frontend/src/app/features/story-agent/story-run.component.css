@@ -247,3 +247,19 @@
 .sr-live-text { margin: 0; font-size: .85rem; overflow-wrap: anywhere; }
 .sr-stage-time { font-variant-numeric: tabular-nums; }
 .sr-follow { margin: 0 0 .75rem; }
+
+/* The link to the live 2D movie, looking like the buttons beside it. */
+.sr-movie-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.3rem;
+  padding: .54rem 1.05rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--surface-3) 0%, var(--surface-2) 100%);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: .88rem;
+}
+.sr-movie-link:focus-visible { outline: 2px solid var(--brand-bright); outline-offset: 3px; }
