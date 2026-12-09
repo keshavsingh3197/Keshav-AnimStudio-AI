@@ -1,0 +1,146 @@
+<section class="ds">
+  <p class="ds-intro muted">
+    Who each character is, kept with them: how they move and speak, their colours, what they carry, and the voice
+    Story Agent always speaks them in. For a deity, pick them from the list: their iconography is added to every picture
+    made of them, and each attribute says whether a scripture states it or it comes from later tradition.
+  </p>
+
+  @if (error()) { <p class="ds-note err" role="alert">{{ error() }}</p> }
+  @if (notice()) { <p class="ds-note ok" role="status">{{ notice() }}</p> }
+
+  @if (!characters().length) {
+    <p class="ds-note info">Make or upload a character in the Characters tab first.</p>
+  } @else {
+    <div class="ds-body">
+      <aside class="ds-list" aria-label="Characters">
+        @for (c of characters(); track c.id) {
+          <button type="button" class="ds-who" [class.active]="c.id === characterId()" (click)="pick(c.id)">
+            @if (c.closedMouthUrl) { <img [src]="c.closedMouthUrl" alt="" width="36" height="36" /> }
+            <span class="ds-who-name">{{ c.name }}</span>
+            @if (c.design) { <span class="ds-dot" title="Has a design sheet">●</span> }
+          </button>
+        }
+      </aside>
+
+      @if (character(); as c) {
+        <form class="ds-form" (ngSubmit)="save()">
+          <h3>{{ c.name }}</h3>
+
+          <label class="ds-field">
+            Deity or scripture figure
+            <select name="canon" [ngModel]="draft().canonId" (ngModelChange)="set('canonId', $event)">
+              <option value="">None (not a deity)</option>
+              @for (d of options()?.canon ?? []; track d.id) {
+                <option [value]="d.id">{{ d.name }} · {{ d.nameHindi }}</option>
+              }
+            </select>
+          </label>
+
+          @if (deity(); as d) {
+            <div class="ds-canon">
+              @if (facts().text.length) {
+                <h4>From the texts</h4>
+                <ul>
+                  @for (f of facts().text; track f.fact) {
+                    <li><strong>{{ f.fact }}</strong> <span class="muted">({{ source(f) }})</span>
+                      @if (f.note) { <span class="ds-fact-note">{{ f.note }}</span> }
+                    </li>
+                  }
+                </ul>
+              }
+              @if (facts().tradition.length) {
+                <h4>Traditional iconography <span class="muted small">(temples and paintings, not a verse)</span></h4>
+                <ul>
+                  @for (f of facts().tradition; track f.fact) {
+                    <li>{{ f.fact }} @if (f.note) { <span class="ds-fact-note">{{ f.note }}</span> }</li>
+                  }
+                </ul>
+              }
+              <p class="small muted">
+                Voice effect on save, if none is chosen yet: <strong>{{ d.voicePreset }}</strong>.
+                Usual way of moving: <strong>{{ d.movementStyle }}</strong>
+                @if (draft().movementStyle !== d.movementStyle) {
+                  <button type="button" class="ds-link" (click)="useDeityMovement()">use it</button>
+                }
+              </p>
+            </div>
+          }
+
+          <label class="ds-field">
+            Personality
+            <textarea name="personality" rows="3" [maxlength]="limits.personality"
+              [ngModel]="draft().personality" (ngModelChange)="set('personality', $event)"
+              placeholder="Calm, gentle, protective of devotees"></textarea>
+          </label>
+
+          <div class="ds-row">
+            <label class="ds-field">
+              How they move
+              <select name="movement" [ngModel]="draft().movementStyle" (ngModelChange)="set('movementStyle', $event)">
+                <option value="">Not set</option>
+                @for (m of options()?.movementStyles ?? []; track m) { <option [value]="m">{{ m }}</option> }
+              </select>
+            </label>
+            <label class="ds-field">
+              Speaking voice in stories
+              <select name="voice" [ngModel]="draft().voice" (ngModelChange)="set('voice', $event)">
+                <option value="">Cast by the story</option>
+                @for (g of groups(); track g.label) {
+                  <optgroup [label]="g.label">
+                    @for (v of g.voices; track voiceKey(v)) { <option [value]="voiceKey(v)">{{ voiceLabel(v) }}</option> }
+                  </optgroup>
+                }
+              </select>
+              <span class="small muted">Used when the story is spoken by that engine; otherwise the story casts one.</span>
+            </label>
+          </div>
+
+          <label class="ds-field">
+            How they speak
+            <input name="speaking" type="text" [maxlength]="limits.speakingStyle"
+              [ngModel]="draft().speakingStyle" (ngModelChange)="set('speakingStyle', $event)"
+              placeholder="Slow and warm, never shouts" />
+          </label>
+
+          <div class="ds-field">
+            Colours ({{ draft().palette.length }}/{{ limits.colours }})
+            <div class="ds-palette">
+              @for (col of draft().palette; track $index) {
+                <span class="ds-swatch">
+                  <input type="color" [attr.aria-label]="'Colour ' + ($index + 1)" [value]="col"
+                    (input)="setColour($index, $any($event.target).value)" />
+                  <button type="button" aria-label="Remove colour" (click)="removeColour($index)">×</button>
+                </span>
+              }
+              @if (draft().palette.length < limits.colours) {
+                <button type="button" class="ds-add" (click)="addColour()">+ colour</button>
+              }
+            </div>
+          </div>
+
+          <div class="ds-row">
+            <label class="ds-field">
+              What they carry (one per line)
+              <textarea name="props" rows="3" [ngModel]="draft().props" (ngModelChange)="set('props', $event)"
+                placeholder="flute&#10;peacock feather"></textarea>
+            </label>
+            <label class="ds-field">
+              Lines they are known for (one per line)
+              <textarea name="catchphrases" rows="3" [ngModel]="draft().catchphrases"
+                (ngModelChange)="set('catchphrases', $event)"></textarea>
+            </label>
+          </div>
+
+          @if (problem()) { <p class="ds-note err">{{ problem() }}</p> }
+
+          <div class="ds-actions">
+            <button type="submit" class="btn btn-primary" [disabled]="busy() || !isDirty() || !!problem()">
+              {{ busy() ? 'Saving…' : 'Save design' }}
+            </button>
+            <button type="button" class="btn" [disabled]="busy() || !isDirty()" (click)="revert()">Undo changes</button>
+          </div>
+        </form>
+      }
+    </div>
+  }
+</section>

@@ -196,6 +196,52 @@ public sealed class Character
     /// <summary>Null: the performer's own, unchanged voice.</summary>
     public CharacterVoice? Voice { get; set; }
 
+    /// <summary>Who the character is and how they behave, speak and look; null until it is filled in.</summary>
+    public CharacterDesign? Design { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
+
+/// <summary>
+/// The character's design sheet: what a story, a picture prompt and the animation need to keep them the same
+/// character every time. Every field is optional; the lists hold short phrases, not prose.
+/// </summary>
+public sealed class CharacterDesign
+{
+    /// <summary>A sentence or two: temperament, values, how they treat others.</summary>
+    public string? Personality { get; set; }
+
+    /// <summary>How they move on stage, one of <c>CharacterDesignRules.MovementStyles</c>.</summary>
+    public string? MovementStyle { get; set; }
+
+    /// <summary>How they talk: pace, warmth, words they favour.</summary>
+    public string? SpeakingStyle { get; set; }
+
+    /// <summary>Their colours, #rrggbb, most important first.</summary>
+    public List<string> Palette { get; set; } = [];
+
+    /// <summary>What they carry or are always seen with.</summary>
+    public List<string> Props { get; set; } = [];
+
+    /// <summary>Lines they are known for.</summary>
+    public List<string> Catchphrases { get; set; } = [];
+
+    /// <summary>The speech engine voice they speak in, in every story: one voice, so they always sound the same.</summary>
+    public CharacterSpeechVoice? SpeechVoice { get; set; }
+
+    /// <summary>
+    /// The deity or figure of the scriptures this character is (an id of <c>DeityCanon</c>), so pictures and checks
+    /// use their established attributes; null for an everyday character.
+    /// </summary>
+    public string? CanonId { get; set; }
+}
+
+/// <summary>A speech engine's own voice: the engine family that speaks it and its name there.</summary>
+public sealed class CharacterSpeechVoice
+{
+    /// <summary><c>gemini</c>, <c>openai</c> or <c>kokoro</c>.</summary>
+    public string Family { get; set; } = string.Empty;
+    public string VoiceId { get; set; } = string.Empty;
+}
+

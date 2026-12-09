@@ -28,6 +28,9 @@
       <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'wardrobe'" (click)="setTab('wardrobe')">
         👗 Wardrobe
       </button>
+      <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'design'" (click)="setTab('design')">
+        🪔 Design &amp; voice
+      </button>
     </div>
 
     <div class="sv-paste-hint">
@@ -562,6 +565,10 @@
 
     @if (tab() === 'wardrobe') {
       <app-wardrobe [characters]="characters()" (saved)="replaceCharacter($event)" />
+    }
+
+    @if (tab() === 'design') {
+      <app-design-sheet [characters]="characters()" (saved)="replaceCharacter($event)" />
     }
 
     <!-- ===================================================================== -->

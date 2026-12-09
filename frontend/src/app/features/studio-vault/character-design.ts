@@ -1,0 +1,130 @@
+import { CanonFact, DeityEntry, SpeechVoiceOption, VaultCharacterDesignDto } from '../../core/services/studio-vault.service';
+
+/** Limits the server enforces (CharacterDesignRules.cs); kept here so the form stops a sheet before it is refused. */
+export const DESIGN_LIMITS = {
+  personality: 400,
+  speakingStyle: 200,
+  colours: 6,
+  props: 8,
+  prop: 40,
+  catchphrases: 5,
+  catchphrase: 80,
+} as const;
+
+/** The form's view of a sheet: lists as one item per line, so they are easy to type. */
+export interface DesignDraft {
+  personality: string;
+  movementStyle: string;
+  speakingStyle: string;
+  palette: string[];
+  props: string;
+  catchphrases: string;
+  /** `family:voiceId`, or '' for the story's own casting. */
+  voice: string;
+  canonId: string;
+}
+
+export const EMPTY_DRAFT: DesignDraft = {
+  personality: '', movementStyle: '', speakingStyle: '', palette: [], props: '', catchphrases: '', voice: '', canonId: '',
+};
+
+export function voiceKey(v: Pick<SpeechVoiceOption, 'family' | 'voiceId'>): string {
+  return `${v.family}:${v.voiceId}`;
+}
+
+export function toDraft(d: VaultCharacterDesignDto | null | undefined): DesignDraft {
+  if (!d) return { ...EMPTY_DRAFT, palette: [] };
+  return {
+    personality: d.personality ?? '',
+    movementStyle: d.movementStyle ?? '',
+    speakingStyle: d.speakingStyle ?? '',
+    palette: [...(d.palette ?? [])],
+    props: (d.props ?? []).join('\n'),
+    catchphrases: (d.catchphrases ?? []).join('\n'),
+    voice: d.speechVoiceFamily && d.speechVoiceId ? `${d.speechVoiceFamily}:${d.speechVoiceId}` : '',
+    canonId: d.canonId ?? '',
+  };
+}
+
+function lines(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of text.split(/\r?\n|,/)) {
+    const item = raw.trim();
+    if (!item || seen.has(item.toLowerCase())) continue;
+    seen.add(item.toLowerCase());
+    out.push(item);
+  }
+  return out;
+}
+
+function orNull(s: string): string | null {
+  const t = s.trim();
+  return t ? t : null;
+}
+
+/** The sheet to send, or null when nothing is filled in (which clears it). */
+export function fromDraft(d: DesignDraft): VaultCharacterDesignDto | null {
+  const [family, ...rest] = d.voice ? d.voice.split(':') : [];
+  const dto: VaultCharacterDesignDto = {
+    personality: orNull(d.personality),
+    movementStyle: orNull(d.movementStyle),
+    speakingStyle: orNull(d.speakingStyle),
+    palette: [...new Set(d.palette.map((c) => c.trim().toLowerCase()).filter(Boolean))],
+    // Catchphrases are lines of speech and may hold commas, so only new lines split them.
+    props: lines(d.props),
+    catchphrases: d.catchphrases.split(/\r?\n/).map((l) => l.trim()).filter(Boolean),
+    speechVoiceFamily: family ? family : null,
+    speechVoiceId: rest.length ? rest.join(':') : null,
+    canonId: orNull(d.canonId),
+  };
+  const empty = !dto.personality && !dto.movementStyle && !dto.speakingStyle && !dto.palette.length && !dto.props.length
+    && !dto.catchphrases.length && !dto.speechVoiceId && !dto.canonId;
+  return empty ? null : dto;
+}
+
+/** What is wrong with the sheet, in the person's words, or null when the server will take it. */
+export function draftProblem(d: DesignDraft): string | null {
+  const dto = fromDraft(d);
+  if (!dto) return null;
+  if ((dto.personality?.length ?? 0) > DESIGN_LIMITS.personality) return `Keep the personality under ${DESIGN_LIMITS.personality} characters.`;
+  if ((dto.speakingStyle?.length ?? 0) > DESIGN_LIMITS.speakingStyle) return `Keep how they speak under ${DESIGN_LIMITS.speakingStyle} characters.`;
+  if (dto.palette.length > DESIGN_LIMITS.colours) return `At most ${DESIGN_LIMITS.colours} colours.`;
+  if (dto.palette.some((c) => !/^#[0-9a-f]{6}$/.test(c))) return 'Colours are #rrggbb.';
+  if (dto.props.length > DESIGN_LIMITS.props) return `At most ${DESIGN_LIMITS.props} things they carry.`;
+  if (dto.props.some((p) => p.length > DESIGN_LIMITS.prop)) return `Keep each thing they carry under ${DESIGN_LIMITS.prop} characters.`;
+  if (dto.catchphrases.length > DESIGN_LIMITS.catchphrases) return `At most ${DESIGN_LIMITS.catchphrases} lines they are known for.`;
+  if (dto.catchphrases.some((p) => p.length > DESIGN_LIMITS.catchphrase)) return `Keep each line under ${DESIGN_LIMITS.catchphrase} characters.`;
+  return null;
+}
+
+/** A deity's facts split by where they come from, so the scriptures are never confused with later iconography. */
+export function factsByBasis(entry: DeityEntry | null | undefined): { text: CanonFact[]; tradition: CanonFact[] } {
+  const facts = entry?.facts ?? [];
+  return { text: facts.filter((f) => f.basis === 'Text'), tradition: facts.filter((f) => f.basis !== 'Text') };
+}
+
+/** "Valmiki Ramayana, Sundara Kanda" (or ", throughout" for the whole text) from a fact's source, with the scripture's title when the catalogue has it. */
+export function sourceOf(f: CanonFact, titles: Record<string, string> | null | undefined): string {
+  const title = f.textId ? titles?.[f.textId] ?? f.textId : '';
+  if (!title) return f.where ?? '';
+  return f.where ? `${title}, ${f.where}` : `${title}, throughout`;
+}
+
+const FAMILY_NAMES: Record<string, string> = { gemini: 'Gemini', openai: 'OpenAI', kokoro: 'Kokoro (on this machine)' };
+
+/** Voices grouped for the picker, in the catalogue's order. */
+export function voiceGroups(voices: readonly SpeechVoiceOption[]): { label: string; voices: SpeechVoiceOption[] }[] {
+  const groups = new Map<string, SpeechVoiceOption[]>();
+  for (const v of voices) {
+    const list = groups.get(v.family) ?? [];
+    list.push(v);
+    groups.set(v.family, list);
+  }
+  return [...groups].map(([family, list]) => ({ label: FAMILY_NAMES[family] ?? family, voices: list }));
+}
+
+export function voiceLabel(v: SpeechVoiceOption): string {
+  const lang = v.language ? `, ${v.language}` : '';
+  return `${v.voiceId} (${v.gender}, ${v.age}${lang})`;
+}

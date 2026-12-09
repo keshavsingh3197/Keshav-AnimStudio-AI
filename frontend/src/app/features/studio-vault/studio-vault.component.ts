@@ -28,9 +28,10 @@ import { VOICE_PRESETS } from '../../shared/voice/character-voice';
 import { EffectsLibraryComponent } from '../effects/effects-library.component';
 import { PuppetPartsEditorComponent } from './puppet-parts-editor.component';
 import { WardrobeComponent } from './wardrobe.component';
+import { DesignSheetComponent } from './design-sheet.component';
 import { MAX_CHANNEL_CAST, castCharacters, sameCast, setCastMain, toggleCastMember } from './channel-cast';
 
-type VaultTab = 'characters' | 'backgrounds' | 'effects' | 'casts' | 'wardrobe';
+type VaultTab = 'characters' | 'backgrounds' | 'effects' | 'casts' | 'wardrobe' | 'design';
 type VaultCharChipId = 'all' | 'lipsync' | 'image' | 'marked';
 type VaultBgChipId = 'all' | 'global' | 'channel' | 'marked';
 type VaultSortKey = 'name' | 'newest';
@@ -102,6 +103,7 @@ export const EFFECT_EXTERNAL_TEMPLATES: readonly EffectExternalTemplate[] = [
     UiMarkButtonComponent,
     PuppetPartsEditorComponent,
     WardrobeComponent,
+    DesignSheetComponent,
   ],
   templateUrl: './studio-vault.component.html',
   styleUrl: './studio-vault.component.css',
@@ -518,7 +520,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const qTab = this.route.snapshot.queryParamMap.get('tab');
-    if (qTab === 'backgrounds' || qTab === 'effects' || qTab === 'characters' || qTab === 'casts' || qTab === 'wardrobe') {
+    if (qTab === 'backgrounds' || qTab === 'effects' || qTab === 'characters' || qTab === 'casts' || qTab === 'wardrobe' || qTab === 'design') {
       this.tab.set(qTab);
       if (qTab === 'casts') this.loadCastChannels();
     }

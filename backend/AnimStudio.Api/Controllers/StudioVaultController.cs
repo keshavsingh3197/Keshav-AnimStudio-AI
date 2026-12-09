@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AnimStudio.Api.Common;
 using AnimStudio.Application.Security;
+using AnimStudio.Application.StoryAgent;
 using AnimStudio.Application.StudioVault;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -133,6 +134,21 @@ public sealed class StudioVaultController(
         [FromBody] VaultOutfitRequest request,
         CancellationToken ct = default) =>
         Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.SaveOutfitAsync(currentUser.UserId, characterId, request?.Pieces, ct)));
+
+    [HttpPut("characters/{characterId}/design")]
+    public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> SaveDesign(
+        string characterId,
+        [FromBody] VaultCharacterDesignDto? request,
+        CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.SaveDesignAsync(currentUser.UserId, characterId, request, ct)));
+
+    /// <summary>What a design sheet can be filled with: ways of moving, speech voices, and the deities with their sourced attributes.</summary>
+    [HttpGet("design-options")]
+    public ActionResult<ApiResponse<VaultDesignOptions>> DesignOptions() =>
+        Ok(ApiResponse<VaultDesignOptions>.Ok(new VaultDesignOptions(
+            CharacterDesignRules.MovementStyles, StoryVoiceCasting.Catalogue, DeityCanon.Entries,
+            DeityCanon.Entries.SelectMany(e => e.Facts).Select(f => f.TextId).OfType<string>().Distinct()
+                .Select(id => GranthCatalog.Get(id)).OfType<GranthText>().ToDictionary(t => t.Id, t => t.English))));
 
     [HttpDelete("characters/{characterId}/puppet/{view}")]
     public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> DeletePuppetView(

@@ -52,7 +52,8 @@ public sealed record VaultCharacterDto(
     bool IsNarrator,
     DateTime UpdatedAt,
     IReadOnlyList<VaultPuppetViewDto>? PuppetViews = null,
-    IReadOnlyList<VaultOutfitPieceDto>? Outfit = null);
+    IReadOnlyList<VaultOutfitPieceDto>? Outfit = null,
+    VaultCharacterDesignDto? Design = null);
 
 /// <summary>One wardrobe piece a character wears (see <see cref="WardrobeRules"/>).</summary>
 public sealed record VaultOutfitPieceDto(string ItemId, string Colour, double Scale, double Dx, double Dy);
@@ -135,7 +136,8 @@ public sealed record VaultCharacterPromptRequest(
     string? Hair = null,
     string? Clothes = null,
     string? AdditionalDetails = null,
-    bool TransparentBackdrop = true);
+    bool TransparentBackdrop = true,
+    string? CanonId = null);
 
 public sealed record VaultPromptPackage(
     string Prompt,
@@ -177,7 +179,8 @@ public sealed record VaultCharacterGenerateRequest(
     string? Clothes = null,
     string? AdditionalDetails = null,
     string? VoicePreset = null,
-    string? ExistingCharacterId = null);
+    string? ExistingCharacterId = null,
+    string? CanonId = null);
 
 public sealed record VaultBackgroundPromptRequest(
     string? Setting = "Temple",

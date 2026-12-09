@@ -66,7 +66,8 @@ public sealed partial class StoryNarrator(
     IObjectStore store,
     IStoryAudioFinisher finisher,
     ILogger<StoryNarrator> logger,
-    IAiProviderRegistry? registry = null)
+    IAiProviderRegistry? registry = null,
+    IStoryCastVoiceSource? chosenVoices = null)
 {
     public const string DefaultHindiVoice = "hm_omega";
     public const string DefaultEnglishVoice = "am_michael";
@@ -138,6 +139,13 @@ public sealed partial class StoryNarrator(
             && (profile is null || replicated is not null)
             ? StoryVoiceCasting.Assign(members, voiceId, effectiveEngine, run.Brief.Language) is { Count: > 0 } assigned ? assigned : null
             : null;
+
+        // A character the person designed keeps the voice they chose for them, when this engine can speak it here.
+        if (cast is not null && chosenVoices is not null && run.Script?.Cast is { Count: > 0 } castMembers)
+        {
+            var chosen = await chosenVoices.ChosenVoicesAsync(run.UserId, castMembers.Select(m => m.Name), ct).ConfigureAwait(false);
+            cast = StoryVoiceCasting.WithChosen(cast, chosen, voiceId, effectiveEngine, run.Brief.Language);
+        }
 
         return new NarrationPlan(options.Narration, voiceId, engine, rate, profile,
             profile is not null && replicated is null && options.ClosestToMyVoice, model, style, replicated, cast);

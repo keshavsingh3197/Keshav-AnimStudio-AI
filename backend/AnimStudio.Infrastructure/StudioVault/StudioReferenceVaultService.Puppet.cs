@@ -120,6 +120,26 @@ public sealed partial class StudioReferenceVaultService
         return ToDto(entity, proj?.Name ?? StudioVaultConstants.CharacterLibraryProjectName);
     }
 
+    public async Task<VaultCharacterDto> SaveDesignAsync(
+        string userId, string characterId, VaultCharacterDesignDto? design, CancellationToken ct)
+    {
+        var clean = CharacterDesignRules.Validate(design);
+        var entity = await LoadOwnedCharacterAsync(userId, characterId, ct).ConfigureAwait(false);
+        entity.Design = clean;
+        // A deity sounds like one from the first story: their voice effect, unless one was already chosen.
+        if (DeityCanon.Get(clean?.CanonId) is { } deity && (entity.Voice is null || IsPlainVoice(entity.Voice)))
+            ApplyVoicePreset(entity, deity.VoicePreset);
+        entity.UpdatedAt = UtcNow;
+        await characters.ReplaceAsync(entity, ct).ConfigureAwait(false);
+        var proj = await projects.GetAsync(entity.ProjectId, ct).ConfigureAwait(false);
+        return ToDto(entity, proj?.Name ?? StudioVaultConstants.CharacterLibraryProjectName);
+    }
+
+    /// <summary>A voice with no effect at all: what a character has before anyone picks one.</summary>
+    private static bool IsPlainVoice(CharacterVoice v) =>
+        v.PitchSemitones == 0 && v.SizeSemitones == 0 && v.BassDecibels == 0 && v.TrebleDecibels == 0 && v.Drive == 0
+        && v.Robot == 0 && !v.Radio && v.Echo == 0 && v.Reverb == 0 && v.AiSampleAssetId is null;
+
     public async Task<VaultCharacterDto> DeletePuppetViewAsync(string userId, string characterId, string view, CancellationToken ct)
     {
         var cleanView = PuppetRules.NormalizeView(view);
