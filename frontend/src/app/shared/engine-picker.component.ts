@@ -24,15 +24,15 @@ import { RenderEnginesService, isRenderEngine } from '../core/services/render-en
                 [class.unavailable]="!eng.isAvailable && loaded()"
                 (click)="pick(eng.engine)">
           <span class="ep-pic">
-            @if (!missingPictures().has(eng.engine)) {
+            @if (hasPicture(eng)) {
               <img [src]="pictureFor(eng)" alt="" loading="lazy" (error)="markMissing(eng.engine)">
             } @else {
-              <span class="ep-pic-none">{{ eng.engine === 'Auto' ? 'Picks for you' : 'No sample yet' }}</span>
+              <span class="ep-pic-none">{{ eng.engine === 'Auto' ? 'Picks for you' : 'Preview N/A' }}</span>
             }
             @if (eng.isRecommended) { <span class="ep-rec">Recommended</span> }
           </span>
           <span class="ep-head">
-            <strong>{{ eng.name }}</strong>
+            <strong [title]="eng.name">{{ eng.name }}</strong>
             <span class="ep-status" [class.ok]="eng.isAvailable" [class.warn]="!eng.isAvailable && loaded()">
               {{ statusOf(eng) }}
             </span>
@@ -58,30 +58,30 @@ import { RenderEnginesService, isRenderEngine } from '../core/services/render-en
   `,
   styles: [`
     :host { display: grid; gap: .5rem; }
-    .ep { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .5rem; }
-    .ep.compact { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+    .ep { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .55rem; }
+    .ep.compact { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
     .ep-card {
       display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 6px 6px 8px;
       border-radius: var(--radius-sm, 7px); border: 1px solid var(--border); background: var(--surface-2);
-      color: var(--text); cursor: pointer; min-width: 0;
+      color: var(--text); cursor: pointer; min-width: 0; overflow: hidden; white-space: normal;
     }
     .ep-card:hover { border-color: color-mix(in oklab, var(--brand) 50%, var(--border)); }
     .ep-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
     .ep-card.active { border-color: var(--brand); background: var(--brand-subtle); box-shadow: 0 0 0 1px var(--brand); }
     .ep-card.unavailable .ep-pic img { filter: grayscale(.85); opacity: .7; }
     .ep-pic {
-      position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: 5px; overflow: hidden;
+      position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; width: 100%; border-radius: 5px; overflow: hidden;
       background: linear-gradient(135deg, color-mix(in oklab, var(--brand) 22%, var(--surface-2)), var(--surface-2));
     }
     .ep-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .ep-pic-none { font-size: .7rem; color: var(--text-dim); }
+    .ep-pic-none { font-size: .7rem; color: var(--text-dim); padding: 0 6px; text-align: center; }
     .ep-rec {
       position: absolute; top: 4px; left: 4px; font-size: .62rem; font-weight: 700; padding: 1px 6px; border-radius: 999px;
       background: var(--brand); color: #fff;
     }
-    .ep-head { display: flex; justify-content: space-between; align-items: center; gap: .3rem; padding: 0 2px; }
-    .ep-head strong { font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-    .ep-status { font-size: .64rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; white-space: nowrap; border: 1px solid var(--border); color: var(--text-dim); }
+    .ep-head { display: flex; justify-content: space-between; align-items: center; gap: .35rem; padding: 0 2px; width: 100%; min-width: 0; overflow: hidden; }
+    .ep-head strong { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+    .ep-status { font-size: .62rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; white-space: nowrap; flex: 0 0 auto; border: 1px solid var(--border); color: var(--text-dim); }
     .ep-status.ok { color: #10b981; border-color: color-mix(in oklab, #10b981 45%, transparent); background: color-mix(in oklab, #10b981 12%, transparent); }
     .ep-status.warn { color: var(--warn); border-color: color-mix(in oklab, var(--warn) 45%, transparent); background: var(--warn-dim); }
     .ep-desc { font-size: .72rem; color: var(--text-dim); line-height: 1.35; padding: 0 2px; margin: 0; }
@@ -143,6 +143,12 @@ export class EnginePickerComponent implements OnInit {
     this.settled = true;
     this.value.set(engine);
     this.copied.set(false);
+  }
+
+  private static readonly KNOWN_PREVIEW_IDS = new Set(['CpuFast', 'Godot3D', 'WebGl3D']);
+
+  hasPicture(eng: EngineCapabilityInfo): boolean {
+    return EnginePickerComponent.KNOWN_PREVIEW_IDS.has(eng.id) && !this.missingPictures().has(eng.engine);
   }
 
   pictureFor(eng: EngineCapabilityInfo): string {

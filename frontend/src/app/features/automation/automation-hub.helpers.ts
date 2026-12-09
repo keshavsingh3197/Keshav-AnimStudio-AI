@@ -244,3 +244,67 @@ export function postReadiness(post: AutomationPost, categoryLabel: string, hasTh
     summary: missing.length === 0 ? 'All details ready' : `Missing: ${missing.join(', ')}`,
   };
 }
+
+/** Strips redundant trailing date stamps ("• 2026-12-09") from card banners when dateKey is already displayed beside it. */
+export function cleanBannerLabel(banner: string, dateKey?: string | null): string {
+  let text = (banner ?? '').trim();
+  if (!text) return '';
+  if (dateKey) {
+    const escaped = dateKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`\\s*[•|\\-–—·]?\\s*${escaped}\\s*$`, 'i'), '').trim();
+  }
+  return text.replace(/\s*[•|\-–—·]\s*\d{4}-\d{2}-\d{2}\s*$/, '').trim() || banner.trim();
+}
+
+/** Formats PascalCase / enum labels (e.g. "AajKaItihaas", "PreviewOnly") into clean human-readable labels. */
+export function humanizeCodeLabel(raw?: string | null): string {
+  const value = (raw ?? '').trim();
+  if (!value) return '';
+  if (value.includes(' ')) return value;
+  const known: Record<string, string> = {
+    AajKaItihaas: 'Aaj Ka Itihaas',
+    HinduPanchang: 'Hindu Panchang',
+    HinduFestival: 'Hindu Festival',
+    DailyKatha: 'Daily Katha',
+    DailyRashifal: 'Daily Rashifal',
+    DevotionalPrarthana: 'Devotional Prarthana',
+    EcosystemSpotlight: 'Ecosystem Spotlight',
+    FunnyComedy: 'Comedy Shorts',
+    CreatorTips: 'Creator Tips',
+    CustomPrompt: 'Custom Prompt',
+    PreviewOnly: 'Preview Only',
+    AutoVideoAndPreview: 'Auto Video & Review',
+    FullAutopilot: 'Full Autopilot',
+  };
+  if (known[value]) return known[value];
+  return value.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+}
+
+/** Cleans duplicate prefixes and nested parentheses in Rashifal copy. */
+export function cleanRashifalCopy(text?: string | null, redundantPrefix?: string): string {
+  let out = (text ?? '').trim();
+  if (!out) return '';
+  if (redundantPrefix) {
+    const escaped = redundantPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`^${escaped}\\s*:?\\s*`, 'i'), '').trim();
+  }
+  out = out.replace(/\(\s*None\s*\(([^)]+)\)\s*\)/gi, '($1)');
+  return out;
+}
+
+/** Deduplicates ecosystem websites by normalized name/host so duplicate entries (e.g. ghar + ghar-ledger) never repeat in chips. */
+export function dedupeWebsitesByName<T extends { key: string; name?: string | null; shortLabel?: string | null; baseUrl?: string | null }>(
+  sites: readonly T[] | null | undefined,
+): T[] {
+  if (!sites?.length) return [];
+  const seen = new Set<string>();
+  const result: T[] = [];
+  for (const s of sites) {
+    const norm = (s.shortLabel || s.name || s.baseUrl || s.key).trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+    if (!norm || !seen.has(norm)) {
+      if (norm) seen.add(norm);
+      result.push(s);
+    }
+  }
+  return result;
+}

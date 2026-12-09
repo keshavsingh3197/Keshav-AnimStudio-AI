@@ -85,7 +85,8 @@ import {
   NARRATIVE_MODE_OPTIONS,
 } from './automation-hub.options';
 import {
-  backdropMotionHint, characterName, checkPictureFile, formatDisplay, formatLocalSchedule, fromLocalDateTimeInput, isAwaitingReview,
+  backdropMotionHint, characterName, checkPictureFile, cleanBannerLabel, cleanRashifalCopy, dedupeWebsitesByName,
+  formatDisplay, formatLocalSchedule, fromLocalDateTimeInput, humanizeCodeLabel, isAwaitingReview,
   isAwaitingScript, isGlobalEnglishChannelHint, isProceduralWizard, isSingleStoragePicker, matchReasonLabel,
   maxSecondsFor, pct, PostReadiness, postReadiness, privacyDisplay, promptBasisLabel, readErr, removalActionLabel, replacePostInList,
   reviewTarget, toLocalDateTimeInput, youtubeCommunityUrl, youtubeTagsLength,
@@ -114,7 +115,7 @@ type AutomationConfirm =
     UiMarkButtonComponent,
     UiPaginationComponent,
   ],
-  host: { '(document:keydown.escape)': 'onEscape()' },
+  host: { '(document:keydown.escape)': 'onEscape()', '(document:click)': 'closeMenus()' },
   templateUrl: './automation-hub.component.html',
   styleUrl: './automation-hub.component.css',
 })
@@ -231,10 +232,23 @@ export class AutomationHubComponent implements OnInit {
   >(null);
   readonly storageSelectedIds = signal<string[]>([]);
 
-  // UI Scalability (collapse by default + search + pagination + confirm dialog)
+  // UI Scalability & Streamlined Drawers / Menus / Dialog Sub-Tabs
   readonly showVerificationDetails = signal(false);
   readonly showSignalsCards = signal(false);
   readonly showWeeklyBufferDetails = signal<boolean | null>(null);
+  readonly openDrawer = signal<'buffer' | 'verify' | 'signals' | null>(null);
+  readonly showHeroMoreMenu = signal(false);
+  readonly showQueueToolsMenu = signal(false);
+  readonly openCardMenuId = signal<string | null>(null);
+  readonly showTemplateUpload = signal(false);
+  readonly showAdvancedApiSettings = signal(false);
+  readonly detailModalTab = signal<'overview' | 'script' | 'seo'>('overview');
+  readonly editModalTab = signal<'seo' | 'script' | 'visuals'>('seo');
+  readonly ruleModalTab = signal<'basics' | 'media' | 'schedule'>('basics');
+  readonly dedupedWebsites = computed(() => dedupeWebsitesByName(this.overview()?.websites));
+  readonly cleanBannerLabel = cleanBannerLabel;
+  readonly humanizeCodeLabel = humanizeCodeLabel;
+  readonly cleanRashifalCopy = cleanRashifalCopy;
   readonly allDatesPosts = signal<AutomationPost[] | null>(null);
   readonly expandedQueueCardIds = signal<Record<string, boolean>>({});
   readonly queueSearchQuery = signal('');
@@ -248,7 +262,7 @@ export class AutomationHubComponent implements OnInit {
   readonly templateSearchQuery = signal('');
   readonly templateMarkedOnly = signal(false);
   readonly templatePage = signal(1);
-  readonly templatePageSize = signal(9);
+  readonly templatePageSize = signal(8);
 
   // Channel Routing Pipelines search, status, channel & pagination
   readonly ruleSearchQuery = signal('');
@@ -383,6 +397,7 @@ export class AutomationHubComponent implements OnInit {
     'CustomPrompt',
     'FunnyComedy',
     'DevotionalPrarthana',
+    'CreatorTips',
   ];
   readonly modes: AutomationPostMode[] = ['PreviewOnly', 'AutoVideoAndPreview', 'FullAutopilot'];
   readonly strategies: AutomationVideoStrategy[] = [
@@ -794,7 +809,40 @@ export class AutomationHubComponent implements OnInit {
 
   // ---------------------------------------------------------------- details pop-up
 
+  toggleDrawer(kind: 'buffer' | 'verify' | 'signals'): void {
+    this.openDrawer.set(this.openDrawer() === kind ? null : kind);
+  }
+
+  closeMenus(): void {
+    if (this.showHeroMoreMenu()) this.showHeroMoreMenu.set(false);
+    if (this.showQueueToolsMenu()) this.showQueueToolsMenu.set(false);
+    if (this.openCardMenuId()) this.openCardMenuId.set(null);
+  }
+
+  toggleHeroMoreMenu(event: Event): void {
+    event.stopPropagation();
+    this.showQueueToolsMenu.set(false);
+    this.openCardMenuId.set(null);
+    this.showHeroMoreMenu.set(!this.showHeroMoreMenu());
+  }
+
+  toggleQueueToolsMenu(event: Event): void {
+    event.stopPropagation();
+    this.showHeroMoreMenu.set(false);
+    this.openCardMenuId.set(null);
+    this.showQueueToolsMenu.set(!this.showQueueToolsMenu());
+  }
+
+  toggleCardMenu(postId: string, event: Event): void {
+    event.stopPropagation();
+    this.showHeroMoreMenu.set(false);
+    this.showQueueToolsMenu.set(false);
+    this.openCardMenuId.set(this.openCardMenuId() === postId ? null : postId);
+  }
+
   openPostDetail(post: AutomationPost): void {
+    this.closeMenus();
+    this.detailModalTab.set('overview');
     this.detailPostId.set(post.id);
   }
 
@@ -802,8 +850,12 @@ export class AutomationHubComponent implements OnInit {
     this.detailPostId.set(null);
   }
 
-  /** Escape closes the top-most pop-up only. */
+  /** Escape closes the top-most pop-up or open menu only. */
   onEscape(): void {
+    if (this.showHeroMoreMenu() || this.showQueueToolsMenu() || this.openCardMenuId()) {
+      this.closeMenus();
+      return;
+    }
     if (this.pendingConfirm()) this.pendingConfirm.set(null);
     else if (this.storagePickerTarget()) this.storagePickerTarget.set(null);
     else if (this.previewingPost()) this.previewingPost.set(null);
@@ -1994,6 +2046,9 @@ export class AutomationHubComponent implements OnInit {
   }
 
   openPostEditor(post: AutomationPost): void {
+    this.closeMenus();
+    this.detailPostId.set(null);
+    this.editModalTab.set('seo');
     this.editingPost.set({
       ...post,
       tags: [...post.tags],
@@ -2685,6 +2740,7 @@ export class AutomationHubComponent implements OnInit {
   }
 
   openNewRuleModal(): void {
+    this.ruleModalTab.set('basics');
     const ov = this.overview();
     const firstChannel = ov?.connectedChannels[0];
     this.editingRuleIsNew.set(true);
@@ -2729,6 +2785,7 @@ export class AutomationHubComponent implements OnInit {
   }
 
   openEditRuleModal(rule: AutomationRule): void {
+    this.ruleModalTab.set('basics');
     this.editingRuleIsNew.set(false);
     this.editingRule.set({
       ...rule,
@@ -2909,6 +2966,7 @@ export class AutomationHubComponent implements OnInit {
   }
 
   openNewDevotionalReelRule(focus: 'shiv' | 'krishna' | 'ram' | 'auto'): void {
+    this.ruleModalTab.set('basics');
     const ov = this.overview();
     const channels = ov?.connectedChannels ?? [];
     const devHints = ['bhakti', 'shiv', 'hindu', 'panchang', 'devotional', 'sanatan', 'katha', 'krishna', 'ram'];
