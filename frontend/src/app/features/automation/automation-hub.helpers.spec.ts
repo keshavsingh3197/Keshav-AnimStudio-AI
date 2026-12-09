@@ -1,6 +1,7 @@
 import { AutomationPost, AutomationYouTubeRemoval } from '../../core/services/automation.service';
 import {
-  characterName, checkPictureFile, formatDisplay, fromLocalDateTimeInput, isAwaitingReview, isAwaitingScript, isFutureUtc,
+  characterName, checkPictureFile, cleanBannerLabel, cleanRashifalCopy, dedupeWebsitesByName,
+  formatDisplay, fromLocalDateTimeInput, humanizeCodeLabel, isAwaitingReview, isAwaitingScript, isFutureUtc,
   isSingleStoragePicker, maxSecondsFor, pct, postReadiness, privacyDisplay, readErr, removalActionLabel, replacePostInList,
   reviewTarget, toLocalDateTimeInput, youtubeCommunityUrl, youtubeTagsLength,
 } from './automation-hub.helpers';
@@ -215,5 +216,32 @@ describe('replacePostInList', () => {
       'a:New A:VideoReadyForReview',
       'b:Keep B:',
     ]);
+  });
+});
+
+describe('UI copy & deduplication helpers', () => {
+  it('strips redundant trailing dates from banners', () => {
+    expect(cleanBannerLabel('YOUTUBE CREATOR WORKFLOW • 2026-12-09', '2026-12-09')).toBe('YOUTUBE CREATOR WORKFLOW');
+    expect(cleanBannerLabel("TODAY'S HINDU PANCHANG", '2026-12-09')).toBe("TODAY'S HINDU PANCHANG");
+  });
+
+  it('humanizes PascalCase category and mode labels', () => {
+    expect(humanizeCodeLabel('AajKaItihaas')).toBe('Aaj Ka Itihaas');
+    expect(humanizeCodeLabel('PreviewOnly')).toBe('Preview Only');
+    expect(humanizeCodeLabel('CustomValue')).toBe('Custom Value');
+  });
+
+  it('removes duplicate Hindi prefixes and nested None parentheses in Rashifal text', () => {
+    expect(cleanRashifalCopy('आचरण एवं उपाय: प्रातः सूर्य को अर्घ्य दें।', 'आचरण एवं उपाय')).toBe('प्रातः सूर्य को अर्घ्य दें।');
+    expect(cleanRashifalCopy('Plan near Abhijit Muhurat (None (Avoided on Wednesday)).')).toBe('Plan near Abhijit Muhurat (Avoided on Wednesday).');
+  });
+
+  it('deduplicates ecosystem website entries with identical labels', () => {
+    const deduped = dedupeWebsitesByName([
+      { key: 'ghar-ledger', name: 'Ghar Ledger', shortLabel: 'Ghar Ledger' },
+      { key: 'ghar', name: 'Ghar Ledger', shortLabel: 'Ghar Ledger' },
+      { key: 'panchang', name: 'Panchang', shortLabel: 'Panchang' },
+    ]);
+    expect(deduped.map((s) => s.key)).toEqual(['ghar-ledger', 'panchang']);
   });
 });
