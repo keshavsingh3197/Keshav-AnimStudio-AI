@@ -463,6 +463,8 @@ export interface AutomationPost {
   attachedStoryRunId?: string | null;
   attachedProjectId?: string | null;
   attachedVideoSourceLabel?: string | null;
+  selectedClipTemplateIds?: string[];
+  selectedClipTemplateName?: string | null;
   thumbnailStorageKey?: string | null;
   thumbnailFrameAtSeconds?: number | null;
   thumbnailSource?: string | null;
@@ -531,6 +533,11 @@ export interface AutomationWorkspaceConfig {
   panchangDefaultBackgroundAssetId?: string | null;
   panchangThumbnailTitleTemplate?: string | null;
   panchangThumbnailSubtitleTemplate?: string | null;
+  panchangPublishDaysBefore?: number;
+  panchangPreferredPublishTime?: string | null;
+  panchangPredefinedTags?: string[];
+  panchangThumbnailTemplateStyle?: string | null;
+  panchangDefaultClipTemplateId?: string | null;
   advanceBufferDays?: number;
   autoFillBufferInBackground?: boolean;
   useClipTemplatesForAutomation?: boolean;
@@ -605,6 +612,8 @@ export interface RenderTemplateThumbnailRequest {
   showWatermark?: boolean | null;
   watermarkText?: string | null;
   saveAsDefaultBackground?: boolean;
+  templateStyle?: string | null;
+  saveAsDefaultTemplateStyle?: boolean;
 }
 
 export interface GenerateRashifalShortsRequest {
@@ -1468,6 +1477,26 @@ export class AutomationService {
         body ?? {},
         { context: silentHttpContext() }
       )
+    );
+  }
+
+  swapPostClipTemplate(
+    postId: string,
+    body?: { templateIds?: string[] | null; reuseExistingAudio?: boolean }
+  ): Observable<AutomationPost> {
+    this.invalidateOverviewCache();
+    return this.unwrap(
+      this.http.post<ApiResponse<AutomationPost>>(
+        `${this.base}/queue/${encodeURIComponent(postId)}/swap-clip-template`,
+        body ?? { reuseExistingAudio: true },
+        { context: silentHttpContext() }
+      )
+    );
+  }
+
+  getDefaultPanchangTags(): Observable<string[]> {
+    return this.unwrap(
+      this.http.get<ApiResponse<string[]>>(`${this.base}/panchang/default-tags`)
     );
   }
 

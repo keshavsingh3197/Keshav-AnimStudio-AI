@@ -34,7 +34,8 @@ public sealed class ProceduralFixedThumbnailGenerator(
         string? WatermarkText = null,
         int Width = 1280,
         int Height = 720,
-        bool MaskBottomRightWatermark = false);
+        bool MaskBottomRightWatermark = false,
+        string? TemplateStyle = null);
 
     public async Task<(byte[] ImageBytes, string ContentType)> RenderAsync(FixedThumbnailSpec spec, CancellationToken ct)
     {
@@ -79,24 +80,30 @@ public sealed class ProceduralFixedThumbnailGenerator(
             baseRgba = rasterizer.RenderFrame(timeSeconds: 3.5, durationSeconds: 12.0).ToArray();
         }
 
-        // Apply crisp emotion-matched spotlight + periphery vignette + safe-zone scrim so outlined hero text pops cleanly
+        // Apply crisp template-style or emotion-matched spotlight + periphery vignette + safe-zone scrim so outlined hero text pops cleanly
         var posterCopy = ThumbnailPosterCopy.Build(
             spec.EventType,
             title,
             subtitle,
             dateLabel,
             height > width);
+        var stylePalette = ProceduralThumbnailStyler.ResolveTemplateStylePalette(
+            spec.TemplateStyle,
+            dateLabel,
+            spec.EventType,
+            posterCopy.Emotion);
         ProceduralThumbnailStyler.ApplyHighCtrLightingRgba(
             baseRgba,
             width,
             height,
             posterCopy.Emotion,
             isPortrait: height > width,
-            maskBottomRightWatermark: spec.MaskBottomRightWatermark);
+            maskBottomRightWatermark: spec.MaskBottomRightWatermark,
+            paletteOverride: stylePalette);
 
         if (capabilities.IsAvailable && capabilities.Supports(RenderFeature.BurnedSubtitles))
         {
-            var burned = await TryBurnTemplateTextAsync(baseRgba, width, height, spec, posterCopy, ct).ConfigureAwait(false);
+            var burned = await TryBurnTemplateTextAsync(baseRgba, width, height, spec, posterCopy, stylePalette, ct).ConfigureAwait(false);
             if (burned is not null)
                 return (burned, "image/png");
         }
@@ -162,6 +169,7 @@ public sealed class ProceduralFixedThumbnailGenerator(
         int height,
         FixedThumbnailSpec spec,
         PosterOverlayCopy posterCopy,
+        ProceduralThumbnailStyler.EmotionPalette emotionPalette,
         CancellationToken ct)
     {
         try
@@ -228,7 +236,6 @@ public sealed class ProceduralFixedThumbnailGenerator(
                 });
             }
 
-            var emotionPalette = ProceduralThumbnailStyler.GetEmotionPalette(posterCopy.Emotion);
             var styles = isPortrait
                 ? new Dictionary<string, SubtitleStyle>(StringComparer.Ordinal)
                 {

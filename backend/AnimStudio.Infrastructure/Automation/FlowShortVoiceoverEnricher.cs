@@ -32,6 +32,17 @@ public sealed record ShortVoiceoverRequest(
     string? TopBannerTitle = null,
     string? TopBannerSubtitle = null);
 
+public sealed record SwapVisualsRequest(
+    IReadOnlyList<string> SourceVideoPaths,
+    string ExistingAudioSourceVideoPath,
+    string OutputMp4Path,
+    string SpokenScript,
+    string Language = "hi",
+    int TargetWidth = 1080,
+    int TargetHeight = 1920,
+    string? TopBannerTitle = null,
+    string? TopBannerSubtitle = null);
+
 public sealed record ShortVoiceoverResult(
     string OutputMp4Path,
     double DurationSeconds,
@@ -162,6 +173,136 @@ public sealed class FlowShortVoiceoverEnricher(
         finally
         {
             try { Directory.Delete(workDir, recursive: true); } catch { }
+        }
+    }
+
+    /// <summary>
+    /// Swaps ONLY the background clip template visuals while preserving the exact narration + BGM audio stream
+    /// from an already rendered post video — zero extra TTS synthesis calls, fast re-render with synced ASS captions.
+    /// Returns <c>null</c> if the existing video has no usable audio stream so callers can fall back to full TTS.
+    /// </summary>
+    public async Task<ShortVoiceoverResult?> SwapVisualsKeepingAudioAsync(
+        SwapVisualsRequest request,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.SourceVideoPaths.Count == 0 || !File.Exists(request.ExistingAudioSourceVideoPath))
+            return null;
+
+        foreach (var path in request.SourceVideoPaths)
+        {
+            if (!File.Exists(path))
+                throw new FileNotFoundException($"Source clip not found: {path}", path);
+        }
+
+        if (!await HasAudioStreamAsync(request.ExistingAudioSourceVideoPath, ct).ConfigureAwait(false))
+            return null;
+
+        var existingDuration = await ProbeDurationSecondsAsync(request.ExistingAudioSourceVideoPath, ct).ConfigureAwait(false);
+        if (existingDuration < 1.0)
+            return null;
+
+        var spokenText = NormalizeSpokenScript(request.SpokenScript, request.Language);
+        var workDir = Path.Combine(Path.GetTempPath(), $"animstudio-swapvis-{Guid.NewGuid():n}");
+        Directory.CreateDirectory(workDir);
+
+        try
+        {
+            var mergedVideoPath = Path.Combine(workDir, "visual_track.mp4");
+            await PrepareLoopedVisualTrackAsync(
+                request.SourceVideoPaths,
+                mergedVideoPath,
+                request.TargetWidth,
+                request.TargetHeight,
+                existingDuration,
+                ct).ConfigureAwait(false);
+
+            var speechEnd = Math.Max(LeadInSeconds + 1.0, existingDuration - OutroBreathSeconds);
+            var captions = string.IsNullOrWhiteSpace(spokenText)
+                ? []
+                : BuildTimedCaptions(spokenText, request.Language, LeadInSeconds, speechEnd);
+            var assPath = Path.Combine(workDir, "captions.ass");
+            var assContent = WriteAssFile(
+                captions,
+                request.TargetWidth,
+                request.TargetHeight,
+                existingDuration,
+                request.TopBannerTitle,
+                request.TopBannerSubtitle);
+            await File.WriteAllTextAsync(assPath, assContent, new UTF8Encoding(false), ct).ConfigureAwait(false);
+
+            var finalOutDir = Path.GetDirectoryName(Path.GetFullPath(request.OutputMp4Path));
+            if (!string.IsNullOrWhiteSpace(finalOutDir))
+                Directory.CreateDirectory(finalOutDir);
+
+            var ffmpegExe = ResolveFfmpegExe();
+            var durStr = existingDuration.ToString("0.###", CultureInfo.InvariantCulture);
+            var assFileName = Path.GetFileName(assPath);
+            await RunProcessAsync(
+                ffmpegExe,
+                [
+                    "-hide_banner", "-nostdin", "-y",
+                    "-i", mergedVideoPath,
+                    "-i", request.ExistingAudioSourceVideoPath,
+                    "-filter_complex", $"[0:v]ass={assFileName}[vout]",
+                    "-map", "[vout]",
+                    "-map", "1:a:0",
+                    "-t", durStr,
+                    "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+                    "-movflags", "+faststart",
+                    request.OutputMp4Path
+                ],
+                workDir,
+                ct).ConfigureAwait(false);
+
+            var finalDuration = await ProbeDurationSecondsAsync(request.OutputMp4Path, ct).ConfigureAwait(false);
+            var finalBytes = new FileInfo(request.OutputMp4Path).Length;
+
+            logger.LogInformation(
+                "Swapped clip template visuals into {OutPath} preserving existing audio ({Duration:0.0}s, {Bytes} bytes).",
+                request.OutputMp4Path, finalDuration, finalBytes);
+
+            return new ShortVoiceoverResult(
+                OutputMp4Path: request.OutputMp4Path,
+                DurationSeconds: finalDuration > 0 ? finalDuration : existingDuration,
+                SpeechDurationSeconds: Math.Max(0.5, speechEnd - LeadInSeconds),
+                ProviderId: "reused-audio",
+                VoiceId: "Audio Preserved",
+                BgmSource: "preserved",
+                OutputSizeBytes: finalBytes);
+        }
+        finally
+        {
+            try { Directory.Delete(workDir, recursive: true); } catch { }
+        }
+    }
+
+    private async Task<bool> HasAudioStreamAsync(string filePath, CancellationToken ct)
+    {
+        var ffprobe = ResolveFfprobeExe();
+        var psi = new ProcessStartInfo
+        {
+            FileName = ffprobe,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (var arg in new[] { "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type", "-of", "default=noprint_wrappers=1:nokey=1", filePath })
+            psi.ArgumentList.Add(arg);
+
+        try
+        {
+            using var proc = new Process { StartInfo = psi };
+            if (!proc.Start()) return false;
+            var stdout = await proc.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
+            await proc.WaitForExitAsync(ct).ConfigureAwait(false);
+            return stdout.Trim().Equals("audio", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
         }
     }
 

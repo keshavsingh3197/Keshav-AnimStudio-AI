@@ -205,6 +205,20 @@ public sealed partial class EcosystemAutomationService(
         config.PanchangDefaultBackgroundAssetId = string.IsNullOrWhiteSpace(config.PanchangDefaultBackgroundAssetId) ? null : config.PanchangDefaultBackgroundAssetId.Trim();
         config.PanchangThumbnailTitleTemplate = string.IsNullOrWhiteSpace(config.PanchangThumbnailTitleTemplate) ? null : config.PanchangThumbnailTitleTemplate.Trim();
         config.PanchangThumbnailSubtitleTemplate = string.IsNullOrWhiteSpace(config.PanchangThumbnailSubtitleTemplate) ? null : config.PanchangThumbnailSubtitleTemplate.Trim();
+        config.PanchangPublishDaysBefore = Math.Clamp(config.PanchangPublishDaysBefore, 0, 3);
+        config.PanchangPreferredPublishTime = NormalizeTimeHhMm(
+            string.IsNullOrWhiteSpace(config.PanchangPreferredPublishTime) ? "19:30" : config.PanchangPreferredPublishTime);
+        config.PanchangPredefinedTags = (config.PanchangPredefinedTags ?? [])
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select(t => t.Trim().TrimStart('#'))
+            .Where(t => t.Length is >= 2 and <= 45 && !PanchangSearchFormatter.IsPollutedDevotionalTag(t))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(24)
+            .ToList();
+        config.PanchangThumbnailTemplateStyle = ProceduralThumbnailStyler.NormalizeTemplateStyle(config.PanchangThumbnailTemplateStyle);
+        config.PanchangDefaultClipTemplateId = string.IsNullOrWhiteSpace(config.PanchangDefaultClipTemplateId)
+            ? null
+            : config.PanchangDefaultClipTemplateId.Trim();
         config.AdvanceBufferDays = Math.Clamp(config.AdvanceBufferDays <= 0 ? 14 : config.AdvanceBufferDays, 7, 14);
         config.UpdatedAtUtc = UtcNow;
 
@@ -215,6 +229,30 @@ public sealed partial class EcosystemAutomationService(
             UpdatedAt = config.UpdatedAtUtc,
             UpdatedByUserId = actorUserId
         }, ct).ConfigureAwait(false);
+
+        // Keep existing Daily Panchang rule(s) aligned with the saved 1-day-before / peak time schedule default.
+        if (!string.IsNullOrWhiteSpace(actorUserId))
+        {
+            try
+            {
+                var rules = await repository.ListRulesAsync(actorUserId, ct).ConfigureAwait(false);
+                foreach (var r in rules.Where(r => r.SourceType == AutomationSourceType.HinduPanchang))
+                {
+                    if (r.PublishDaysBefore != config.PanchangPublishDaysBefore
+                        || !string.Equals(r.PreferredPublishTime, config.PanchangPreferredPublishTime, StringComparison.Ordinal))
+                    {
+                        r.PublishDaysBefore = config.PanchangPublishDaysBefore;
+                        r.PreferredPublishTime = config.PanchangPreferredPublishTime;
+                        r.UpdatedAtUtc = config.UpdatedAtUtc;
+                        await repository.UpsertRuleAsync(r, ct).ConfigureAwait(false);
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogDebug(ex, "Could not sync Panchang rule schedule after saving workspace settings.");
+            }
+        }
 
         return config;
     }
@@ -502,11 +540,12 @@ public sealed partial class EcosystemAutomationService(
         var spotlightTopic = await EnsureTopicAsync(userId, topics, "Pratiyogita & Creator Ecosystem", worldChannel?.ChannelId, worldChannel?.Title, ct).ConfigureAwait(false);
 
         var now = UtcNow;
+        var panchangPublishTime = string.IsNullOrWhiteSpace(settings.PanchangPreferredPublishTime) ? "19:30" : settings.PanchangPreferredPublishTime;
         var panchangRule = BuildStarterRule(userId, 1, "Daily Hindu Panchang & Muhurat", "Daily Tithi, Nakshatra, Choghadiya, Shubh Muhurat, Rahu Kaal & Disha Shool routed to devotional channel.",
-            AutomationSourceType.HinduPanchang, devotionalChannel, panchangTopic, "17:30", settings, ["panchang", "social", "hub", "studio"], "22", now);
+            AutomationSourceType.HinduPanchang, devotionalChannel, panchangTopic, panchangPublishTime, settings, ["panchang", "social", "hub", "studio"], "22", now);
         panchangRule.ShowWatermark = false;
         panchangRule.PreferFast2DAnimation = true;
-        panchangRule.PublishDaysBefore = 1;
+        panchangRule.PublishDaysBefore = Math.Clamp(settings.PanchangPublishDaysBefore, 0, 3);
         panchangRule.VideoStrategy = AutomationVideoStrategy.PreferClipTemplatesWithGeminiVoice;
 
         var rashifalRule = BuildStarterRule(userId, 7, "Daily Rashifal Teaser -> Website Redirect", "Optional daily Rashifal teaser directing viewers to panchang.keshavsingh.in/rashifal for personalized name lookup (disabled by default so Panchang handles daily website redirects cleanly).",
@@ -645,6 +684,9 @@ public sealed partial class EcosystemAutomationService(
         var duplicatesRemoved = await RemoveDuplicateDraftsAsync(postsOnDate, ct).ConfigureAwait(false);
 
         var userRenders = await LoadFinishedRendersAsync(userId, ct).ConfigureAwait(false);
+        var userClipTemplates = settings.UseClipTemplatesForAutomation
+            ? await repository.ListVideoTemplatesAsync(userId, ct).ConfigureAwait(false)
+            : [];
         var created = 0;
         var updated = 0;
         var autoVideosStarted = 0;
@@ -661,7 +703,7 @@ public sealed partial class EcosystemAutomationService(
                 : await signalsClient.FetchAsync(effectiveDate, rule.Location, settings.PanchangApiBaseUrl, settings.SocialApiBaseUrl, settings.PratiyogitaApiBaseUrl, ct).ConfigureAwait(false);
 
             var dedupedSignals = await DeduplicateSignalsForRuleAsync(userId, rule, effectiveDate, ruleSignals, ct).ConfigureAwait(false);
-            var composedItems = AutomationContentComposer.ComposeForRule(rule, dedupedSignals, ecosystem);
+            var composedItems = AutomationContentComposer.ComposeForRule(rule, dedupedSignals, ecosystem, settings.PanchangPredefinedTags);
             foreach (var composed in composedItems)
             {
                 var postDateKey = AutomationFactVerifier.ExtractIsoDateKey(composed.EventDateKey) ?? effectiveDate;
@@ -811,6 +853,21 @@ public sealed partial class EcosystemAutomationService(
                     {
                         await ApplyDefaultAssetThumbnailBestEffortAsync(userId, post, settings.PanchangDefaultThumbnailAssetId, ct).ConfigureAwait(false);
                     }
+                }
+                if (settings.UseClipTemplatesForAutomation
+                    && userClipTemplates.Count > 0
+                    && post.SelectedClipTemplateIds.Count == 0
+                    && string.IsNullOrWhiteSpace(post.AttachedRenderJobId))
+                {
+                    var (plannedIds, plannedLabel) = ResolvePlannedClipTemplatePreview(
+                        userClipTemplates,
+                        post.SourceType,
+                        post.Format,
+                        settings.PanchangDefaultClipTemplateId);
+                    if (plannedIds.Count > 0)
+                        post.SelectedClipTemplateIds = plannedIds;
+                    if (!string.IsNullOrWhiteSpace(plannedLabel))
+                        post.SelectedClipTemplateName = plannedLabel;
                 }
                 if (rule.TargetSeconds > ShortMaxSeconds)
                 {
@@ -1108,6 +1165,18 @@ public sealed partial class EcosystemAutomationService(
         }
         if (update.TargetSeconds.HasValue)
             post.TargetSeconds = ClampStoredSeconds(update.TargetSeconds.Value);
+        if (update.SelectedClipTemplateIds is not null)
+        {
+            post.SelectedClipTemplateIds = [.. update.SelectedClipTemplateIds
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Select(id => id.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .Take(3)];
+            if (post.SelectedClipTemplateIds.Count == 0)
+                post.SelectedClipTemplateName = string.IsNullOrWhiteSpace(update.SelectedClipTemplateName) ? null : update.SelectedClipTemplateName.Trim();
+            else if (!string.IsNullOrWhiteSpace(update.SelectedClipTemplateName))
+                post.SelectedClipTemplateName = update.SelectedClipTemplateName.Trim();
+        }
         if (update.AttachedAssetIds is { Count: > 0 })
         {
             post.AttachedAssetIds = [.. update.AttachedAssetIds

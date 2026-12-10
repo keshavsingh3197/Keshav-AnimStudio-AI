@@ -84,4 +84,49 @@ public class ClipTemplateSelectionTests
 
         Assert.Equal(["b", "a"], picked.Select(t => t.Id).ToArray());
     }
+
+    [Fact]
+    public void ResolvePlannedClipTemplatePreview_uses_pinned_panchang_default_or_auto_preview()
+    {
+        var templates = new[]
+        {
+            MakeTemplate("t_zodiac", "Sacred Zodiac Wheel (9:16)", AutomationVideoFormat.Vertical, [AutomationSourceType.HinduPanchang], useCount: 5),
+            MakeTemplate("t_surya", "Dawn Surya Arghya (9:16)", AutomationVideoFormat.Vertical, [AutomationSourceType.HinduPanchang], useCount: 1),
+        };
+
+        var (pinnedIds, pinnedLabel) = EcosystemAutomationService.ResolvePlannedClipTemplatePreview(
+            templates,
+            AutomationSourceType.HinduPanchang,
+            AutomationVideoFormat.Vertical,
+            defaultPanchangTemplateId: "t_zodiac");
+
+        Assert.Equal(["t_zodiac"], pinnedIds);
+        Assert.Equal("Sacred Zodiac Wheel", pinnedLabel);
+
+        var (autoIds, autoLabel) = EcosystemAutomationService.ResolvePlannedClipTemplatePreview(
+            templates,
+            AutomationSourceType.HinduPanchang,
+            AutomationVideoFormat.Vertical,
+            defaultPanchangTemplateId: null);
+
+        Assert.Empty(autoIds);
+        Assert.NotNull(autoLabel);
+        Assert.StartsWith("Auto:", autoLabel);
+        Assert.Contains("Dawn Surya Arghya", autoLabel);
+    }
+
+    [Fact]
+    public void ProceduralThumbnailStyler_resolves_weekday_auto_styles_and_explicit_overrides()
+    {
+        // 2026-12-07 is Monday -> MidnightGold, 2026-12-08 is Tuesday -> RoyalMaroon,
+        // 2026-12-09 is Wednesday -> EmeraldVedic, 2026-12-10 is Thursday -> SaffronTemple,
+        // 2026-12-11 is Friday -> SunriseAuspicious
+        Assert.Equal("MidnightGold", AnimStudio.Infrastructure.Rendering.ProceduralThumbnailStyler.ResolveEffectiveTemplateStyle("Auto", "2026-12-07", "HinduPanchang"));
+        Assert.Equal("RoyalMaroon", AnimStudio.Infrastructure.Rendering.ProceduralThumbnailStyler.ResolveEffectiveTemplateStyle("Auto", "2026-12-08", "HinduPanchang"));
+        Assert.Equal("EmeraldVedic", AnimStudio.Infrastructure.Rendering.ProceduralThumbnailStyler.ResolveEffectiveTemplateStyle("Auto", "2026-12-09", "HinduPanchang"));
+        Assert.Equal("SaffronTemple", AnimStudio.Infrastructure.Rendering.ProceduralThumbnailStyler.ResolveEffectiveTemplateStyle("Auto", "2026-12-10", "HinduPanchang"));
+        Assert.Equal("SunriseAuspicious", AnimStudio.Infrastructure.Rendering.ProceduralThumbnailStyler.ResolveEffectiveTemplateStyle("Auto", "2026-12-11", "HinduPanchang"));
+        Assert.Equal("RoyalMaroon", AnimStudio.Infrastructure.Rendering.ProceduralThumbnailStyler.ResolveEffectiveTemplateStyle("RoyalMaroon", "2026-12-11", "HinduPanchang"));
+        Assert.Equal("Auto", AnimStudio.Infrastructure.Rendering.ProceduralThumbnailStyler.NormalizeTemplateStyle("UnknownStyleName"));
+    }
 }

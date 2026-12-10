@@ -353,7 +353,7 @@
           <button type="button" role="tab" [class.active]="activeTab() === 'rules'" (click)="activeTab.set('rules')">
             🔀 Pipelines <span class="tab-count">{{ ov.rules.length }}</span>
           </button>
-          <button type="button" role="tab" [class.active]="activeTab() === 'settings'" (click)="activeTab.set('settings')">
+          <button type="button" role="tab" [class.active]="activeTab() === 'settings'" (click)="activeTab.set('settings'); videoTemplates().length === 0 && loadVideoTemplates()">
             ⚙ Settings
           </button>
         </nav>
@@ -516,6 +516,11 @@
                     }
                     @if ((post.attachedHandoffId || post.attachedRenderJobId) && post.status !== 'VideoReadyForReview') {
                       <span class="pill ok">🎬 Video Ready</span>
+                    }
+                    @if (post.format !== 'CommunityPost' && (post.selectedClipTemplateName || post.sourceType === 'HinduPanchang' || post.sourceType === 'DailyRashifal')) {
+                      <span class="pill subtle template-chip clamp-1" [title]="'Clip Template: ' + effectiveClipTemplateLabel(post)">
+                        🎞 {{ effectiveClipTemplateLabel(post) }}
+                      </span>
                     }
                     @if (post.syncedToEcosystemAtUtc && post.publishedVideoId) {
                       <span class="pill ok" title="Listed on panchang.keshavsingh.in/videos">🕉️ On Panchang</span>
@@ -1045,8 +1050,43 @@
             </div>
 
             <div class="settings-section-block">
-              <h3>🕉️ 2D Panchang &amp; Rashifal Defaults</h3>
-              <div class="settings-grid-3">
+              <h3>🕉️ Panchang Schedule, SEO Tags, Thumbnails &amp; Clip Templates</h3>
+
+              <!-- 1) Upload Schedule: 1 Day Before at 7:30 PM Peak -->
+              <div class="panchang-sub-card">
+                <div class="panchang-sub-head">
+                  <strong>📅 Daily Panchang Upload Schedule</strong>
+                  <span class="pill ok">{{ panchangSchedulePreview(settingsForm()!.panchangPublishDaysBefore, settingsForm()!.panchangPreferredPublishTime) }}</span>
+                </div>
+                <div class="form-2col" style="margin-top: 8px;">
+                  <label class="field">
+                    <span>Upload Lead Day</span>
+                    <select [(ngModel)]="settingsForm()!.panchangPublishDaysBefore" name="panchangPublishDaysBefore">
+                      @for (opt of panchangPublishDaysBeforeOptions; track opt.value) {
+                        <option [ngValue]="opt.value">{{ opt.label }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Preferred Peak Publish Time ({{ settingsForm()!.defaultTimeZone || 'Asia/Kolkata' }})</span>
+                    <div class="time-preset-row">
+                      <input type="time" [(ngModel)]="settingsForm()!.panchangPreferredPublishTime" name="panchangPreferredPublishTime" />
+                      <div class="preset-chips">
+                        @for (tp of panchangPeakTimePresets; track tp.time) {
+                          <button type="button" class="chip-btn"
+                                  [class.active]="settingsForm()!.panchangPreferredPublishTime === tp.time"
+                                  (click)="settingsForm()!.panchangPreferredPublishTime = tp.time">
+                            {{ tp.label }}
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <!-- 2) Default Clip Template & Rendering Mode -->
+              <div class="settings-grid-3" style="margin-top: 10px;">
                 <label class="check-tile">
                   <input type="checkbox" [(ngModel)]="settingsForm()!.panchangShowWatermark" name="panchangShowWatermark" />
                   <div>
@@ -1070,35 +1110,105 @@
                 </label>
               </div>
 
-              <div class="form-2col" style="margin-top: 10px;">
-                <label class="field">
-                  <span>Fixed Thumbnail Title Template</span>
-                  <input type="text" [(ngModel)]="settingsForm()!.panchangThumbnailTitleTemplate" name="panchangThumbnailTitleTemplate" placeholder="आज का पंचांग | Aaj Ka Panchang" />
-                </label>
-                <label class="field">
-                  <span>Fixed Thumbnail Subtitle Template</span>
-                  <input type="text" [(ngModel)]="settingsForm()!.panchangThumbnailSubtitleTemplate" name="panchangThumbnailSubtitleTemplate" placeholder="तिथि • नक्षत्र • राहुकाल • शुभ मुहूर्त" />
-                </label>
-                <div class="field">
-                  <span>Default Background Image</span>
-                  <div class="asset-pick-bar">
-                    <span class="pill subtle clamp-1">{{ settingsForm()!.panchangDefaultBackgroundAssetId ? 'Asset ' + settingsForm()!.panchangDefaultBackgroundAssetId!.slice(0, 8) + '…' : 'Auto gradient' }}</span>
-                    <button type="button" class="btn tiny secondary" (click)="openStoragePicker({ kind: 'settings-bg' })">🖼 Choose</button>
-                    @if (settingsForm()!.panchangDefaultBackgroundAssetId) {
-                      <button type="button" class="btn tiny ghost" (click)="settingsForm()!.panchangDefaultBackgroundAssetId = null">Clear</button>
+              <div class="panchang-sub-card" style="margin-top: 10px;">
+                <div class="panchang-sub-head">
+                  <strong>🎞️ Default Panchang Video Clip Template</strong>
+                  <span class="muted-inline">You can always preview &amp; swap only the clip template after video generation.</span>
+                </div>
+                <div class="form-2col" style="margin-top: 8px;">
+                  <label class="field">
+                    <span>Clip Template Selection Mode</span>
+                    <select [(ngModel)]="settingsForm()!.panchangDefaultClipTemplateId" name="panchangDefaultClipTemplateId">
+                      <option [ngValue]="null">✨ Automatic (Smart Rotate Least-Used Template)</option>
+                      @for (tpl of enabledPanchangClipTemplates(); track tpl.id) {
+                        <option [ngValue]="tpl.id">🎞 {{ tpl.name }} ({{ formatDisplay(tpl.format) }})</option>
+                      }
+                    </select>
+                  </label>
+                  <div class="field">
+                    <span>Available Clip Templates</span>
+                    <div class="asset-pick-bar">
+                      <span class="pill subtle">{{ enabledPanchangClipTemplates().length }} enabled template(s)</span>
+                      <button type="button" class="btn tiny secondary" (click)="activeTab.set('clipTemplates'); loadVideoTemplates()">🎞 Manage Clip Templates</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3) Thumbnail Template Style & Visual Defaults -->
+              <div class="panchang-sub-card" style="margin-top: 10px;">
+                <div class="panchang-sub-head">
+                  <strong>🎨 Thumbnail Template Style &amp; Copy Defaults</strong>
+                  <span class="pill subtle">{{ settingsForm()!.panchangThumbnailTemplateStyle || 'Auto' }}</span>
+                </div>
+                <div class="style-swatch-grid" role="radiogroup" aria-label="Panchang Thumbnail Template Style">
+                  @for (st of thumbnailTemplateStyleOptions; track st.value) {
+                    <button type="button" class="style-swatch-btn"
+                            [class.active]="(settingsForm()!.panchangThumbnailTemplateStyle || 'Auto') === st.value"
+                            [title]="st.hint"
+                            (click)="settingsForm()!.panchangThumbnailTemplateStyle = st.value">
+                      <span class="swatch-dot" [style.background]="st.swatch"></span>
+                      <span>
+                        <strong>{{ st.label }}</strong>
+                        <small>{{ st.hint }}</small>
+                      </span>
+                    </button>
+                  }
+                </div>
+                <div class="form-2col" style="margin-top: 10px;">
+                  <label class="field">
+                    <span>Fixed Thumbnail Title Template</span>
+                    <input type="text" [(ngModel)]="settingsForm()!.panchangThumbnailTitleTemplate" name="panchangThumbnailTitleTemplate" placeholder="आज का पंचांग | Aaj Ka Panchang" />
+                  </label>
+                  <label class="field">
+                    <span>Fixed Thumbnail Subtitle Template</span>
+                    <input type="text" [(ngModel)]="settingsForm()!.panchangThumbnailSubtitleTemplate" name="panchangThumbnailSubtitleTemplate" placeholder="तिथि • नक्षत्र • राहुकाल • शुभ मुहूर्त" />
+                  </label>
+                  <div class="field">
+                    <span>Default Background Image</span>
+                    <div class="asset-pick-bar">
+                      <span class="pill subtle clamp-1">{{ settingsForm()!.panchangDefaultBackgroundAssetId ? 'Asset ' + settingsForm()!.panchangDefaultBackgroundAssetId!.slice(0, 8) + '…' : 'Auto gradient' }}</span>
+                      <button type="button" class="btn tiny secondary" (click)="openStoragePicker({ kind: 'settings-bg' })">🖼 Choose</button>
+                      @if (settingsForm()!.panchangDefaultBackgroundAssetId) {
+                        <button type="button" class="btn tiny ghost" (click)="settingsForm()!.panchangDefaultBackgroundAssetId = null">Clear</button>
+                      }
+                    </div>
+                  </div>
+                  <div class="field">
+                    <span>Default Fixed Thumbnail Asset</span>
+                    <div class="asset-pick-bar">
+                      <span class="pill subtle clamp-1">{{ settingsForm()!.panchangDefaultThumbnailAssetId ? 'Asset ' + settingsForm()!.panchangDefaultThumbnailAssetId!.slice(0, 8) + '…' : 'Auto fixed template' }}</span>
+                      <button type="button" class="btn tiny secondary" (click)="openStoragePicker({ kind: 'settings-thumb' })">🖼 Choose</button>
+                      @if (settingsForm()!.panchangDefaultThumbnailAssetId) {
+                        <button type="button" class="btn tiny ghost" (click)="settingsForm()!.panchangDefaultThumbnailAssetId = null">Clear</button>
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4) Predefined Panchang YouTube Search Tags -->
+              <div class="panchang-sub-card" style="margin-top: 10px;">
+                <div class="panchang-sub-head">
+                  <strong>🏷️ Predefined Panchang YouTube Tags</strong>
+                  <div class="inline-actions">
+                    <span class="pill subtle" [class.warn]="settingsPanchangTagsLength() > 480">
+                      {{ settingsPanchangTagsList().length }} tags • {{ settingsPanchangTagsLength() }}/500 chars
+                    </span>
+                    <button type="button" class="btn tiny secondary" (click)="loadResearchedPanchangTags()">✨ Load Researched SEO Tags</button>
+                    @if (settingsPanchangTagsCsv().trim()) {
+                      <button type="button" class="btn tiny ghost" (click)="settingsPanchangTagsCsv.set('')">Clear</button>
                     }
                   </div>
                 </div>
-                <div class="field">
-                  <span>Default Fixed Thumbnail Asset</span>
-                  <div class="asset-pick-bar">
-                    <span class="pill subtle clamp-1">{{ settingsForm()!.panchangDefaultThumbnailAssetId ? 'Asset ' + settingsForm()!.panchangDefaultThumbnailAssetId!.slice(0, 8) + '…' : 'Auto fixed template' }}</span>
-                    <button type="button" class="btn tiny secondary" (click)="openStoragePicker({ kind: 'settings-thumb' })">🖼 Choose</button>
-                    @if (settingsForm()!.panchangDefaultThumbnailAssetId) {
-                      <button type="button" class="btn tiny ghost" (click)="settingsForm()!.panchangDefaultThumbnailAssetId = null">Clear</button>
-                    }
-                  </div>
-                </div>
+                <label class="field" style="margin-top: 8px;">
+                  <span>Comma-separated predefined tags merged automatically into every Daily Panchang video (leave blank to use built-in researched defaults)</span>
+                  <textarea rows="3"
+                            [ngModel]="settingsPanchangTagsCsv()"
+                            (ngModelChange)="settingsPanchangTagsCsv.set($event)"
+                            name="panchangPredefinedTagsCsv"
+                            placeholder="Aaj Ka Panchang, Kal Ka Panchang, आज का पंचांग, कल का पंचांग, aaj ka choghadiya, aaj ki tithi, aaj ka shubh muhurat, rahu kaal today, disha shool, Hindu Panchang, Shorts"></textarea>
+                </label>
               </div>
             </div>
 
@@ -1544,6 +1654,49 @@
                       }
                       <button type="button" class="btn tiny ghost" (click)="openSongFor(post)">🎵 Make a Song</button>
                     </div>
+
+                    @if (post.status !== 'Published' && post.status !== 'Publishing' && videoTemplates().length > 0) {
+                      <div class="clip-template-swap-bar">
+                        <div class="clip-swap-meta">
+                          <span class="clip-swap-label">
+                            {{ (post.attachedRenderJobId || post.attachedHandoffId) ? '🎞 Used Clip Template:' : '🎞 Will Use Clip Template:' }}
+                          </span>
+                          <span class="pill subtle clamp-1">{{ effectiveClipTemplateLabel(post) }}</span>
+                        </div>
+                        <div class="clip-swap-controls">
+                          <select class="compact-select"
+                                  [ngModel]="swapTemplateSelection()"
+                                  (ngModelChange)="(post.attachedRenderJobId || post.attachedHandoffId) ? swapTemplateSelection.set($event) : setPostPlannedClipTemplate(post, $event)"
+                                  aria-label="Choose video clip template">
+                            <option value="auto">
+                              {{ (post.attachedRenderJobId || post.attachedHandoffId) ? '✨ Auto (Next Different Template)' : '✨ Auto (Smart Rotate)' }}
+                            </option>
+                            @for (tpl of matchingClipTemplatesFor(post); track tpl.id) {
+                              <option [value]="tpl.id">{{ tpl.name }}</option>
+                            }
+                          </select>
+                          @if (post.attachedRenderJobId || post.attachedHandoffId) {
+                            <label class="toggle-inline clip-audio-check" title="Reuses existing narration + BGM audio for a fast re-render without re-running TTS">
+                              <input type="checkbox" [ngModel]="swapReuseAudio()" (ngModelChange)="swapReuseAudio.set($event)" />
+                              <span>Keep audio</span>
+                            </label>
+                            <button type="button" class="btn tiny secondary"
+                                    [disabled]="busy()"
+                                    (click)="swapClipTemplateForPost(post)"
+                                    title="Re-renders ONLY the video with the selected Clip Template — keeps Title, Description, Tags, Schedule &amp; Thumbnail untouched">
+                              {{ busyAction() === 'swap-tpl:' + post.id ? 'Swapping Template…' : '↻ Swap Template (Video Only)' }}
+                            </button>
+                          }
+                        </div>
+                      </div>
+                    } @else if (post.selectedClipTemplateName) {
+                      <div class="clip-template-swap-bar">
+                        <div class="clip-swap-meta">
+                          <span class="clip-swap-label">🎞 Used Clip Template:</span>
+                          <span class="pill subtle clamp-1">{{ post.selectedClipTemplateName }}</span>
+                        </div>
+                      </div>
+                    }
                   </div>
 
                   @if (post.status !== 'Published' && post.status !== 'Publishing') {
@@ -2752,6 +2905,14 @@
                             <span>Subtitle / Tithi Line</span>
                             <input type="text" [ngModel]="templateSubtitleText()" (ngModelChange)="templateSubtitleText.set($event)" />
                           </label>
+                          <label class="field">
+                            <span>Thumbnail Template Style</span>
+                            <select [ngModel]="templateThumbnailStyle()" (ngModelChange)="templateThumbnailStyle.set($event)">
+                              @for (st of thumbnailTemplateStyleOptions; track st.value) {
+                                <option [value]="st.value">{{ st.label }}</option>
+                              }
+                            </select>
+                          </label>
                           <div class="field">
                             <span>Background Image</span>
                             <div class="asset-pick-bar">
@@ -2771,6 +2932,10 @@
                           <label class="toggle-inline">
                             <input type="checkbox" [ngModel]="templateSaveDefaultBg()" (ngModelChange)="templateSaveDefaultBg.set($event)" />
                             <span>Save BG as Default</span>
+                          </label>
+                          <label class="toggle-inline">
+                            <input type="checkbox" [ngModel]="templateSaveDefaultStyle()" (ngModelChange)="templateSaveDefaultStyle.set($event)" />
+                            <span>Save Style as Default</span>
                           </label>
                           <button type="button" class="btn tiny secondary push-right" [disabled]="busy() || thumbnailBusyId() === draft.id" (click)="applyFixedTemplateThumbnail(draft)">
                             {{ thumbnailBusyId() === 'tpl:' + draft.id ? 'Rendering…' : '⚡ Render Template PNG' }}
@@ -2875,7 +3040,29 @@
               }
             </div>
             @if (pvPost.attachedRenderJobId; as rJobId) {
-              <div class="modal-foot">
+              <div class="modal-foot preview-modal-foot">
+                @if (pvPost.status !== 'Published' && pvPost.status !== 'Publishing' && videoTemplates().length > 0) {
+                  <div class="preview-swap-row">
+                    <span class="pill subtle clamp-1" [title]="'Current template: ' + effectiveClipTemplateLabel(pvPost)">
+                      🎞 {{ effectiveClipTemplateLabel(pvPost) }}
+                    </span>
+                    <select class="compact-select"
+                            [ngModel]="swapTemplateSelection()"
+                            (ngModelChange)="swapTemplateSelection.set($event)"
+                            aria-label="Swap video clip template">
+                      <option value="auto">✨ Auto (Next Different Template)</option>
+                      @for (tpl of matchingClipTemplatesFor(pvPost); track tpl.id) {
+                        <option [value]="tpl.id">{{ tpl.name }}</option>
+                      }
+                    </select>
+                    <button type="button" class="btn tiny secondary"
+                            [disabled]="busy()"
+                            (click)="swapClipTemplateForPost(pvPost)"
+                            title="Re-renders ONLY this video with the selected Clip Template (keeps Title, SEO, tags, schedule, thumbnail &amp; audio)">
+                      {{ busyAction() === 'swap-tpl:' + pvPost.id ? 'Swapping…' : '↻ Swap Template' }}
+                    </button>
+                  </div>
+                }
                 <a class="btn primary" [href]="downloadVideoUrl(rJobId)" download>⬇ Download MP4</a>
               </div>
             }

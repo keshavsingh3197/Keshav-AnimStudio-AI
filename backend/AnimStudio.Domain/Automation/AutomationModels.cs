@@ -283,6 +283,12 @@ public sealed class AutomationPost
     public string? AttachedProjectId { get; set; }
     public string? AttachedVideoSourceLabel { get; set; }
 
+    /// <summary>Clip template ID(s) assigned or used when rendering this post's video via Clip Templates + Gemini TTS.</summary>
+    public List<string> SelectedClipTemplateIds { get; set; } = [];
+
+    /// <summary>Human-readable name summary of the clip template(s) assigned or used for this post.</summary>
+    public string? SelectedClipTemplateName { get; set; }
+
     /// <summary>Object-store key for the custom/AI-generated YouTube thumbnail image (normalized JPEG/PNG).</summary>
     public string? ThumbnailStorageKey { get; set; }
 
@@ -567,6 +573,21 @@ public sealed class AutomationWorkspaceConfig
 
     /// <summary>Fixed editable subtitle template for Panchang thumbnails.</summary>
     public string? PanchangThumbnailSubtitleTemplate { get; set; }
+
+    /// <summary>Days before the Panchang date to upload/schedule Panchang videos (default 1 = evening before, e.g. Dec 11 Panchang on Dec 10).</summary>
+    public int PanchangPublishDaysBefore { get; set; } = 1;
+
+    /// <summary>Preferred peak local publish time (HH:mm in DefaultTimeZone) for Daily Panchang (default 19:30 = 7:30 PM IST).</summary>
+    public string PanchangPreferredPublishTime { get; set; } = "19:30";
+
+    /// <summary>Editable predefined high-intent YouTube search tags merged into Daily Panchang posts (empty = built-in researched defaults).</summary>
+    public List<string> PanchangPredefinedTags { get; set; } = [];
+
+    /// <summary>Thumbnail visual template style for Daily Panchang &amp; Rashifal (Auto, SaffronTemple, MidnightGold, RoyalMaroon, SunriseAuspicious, EmeraldVedic).</summary>
+    public string PanchangThumbnailTemplateStyle { get; set; } = "Auto";
+
+    /// <summary>Optional predefined Clip Template ID (vt_...) used for Daily Panchang/Rashifal video generation (null/empty = Auto smart rotation).</summary>
+    public string? PanchangDefaultClipTemplateId { get; set; }
 
     /// <summary>Number of days ahead (Current Week + Next Week = 14) tracked &amp; pre-prepared by the Weekly Buffer planner.</summary>
     public int AdvanceBufferDays { get; set; } = 14;

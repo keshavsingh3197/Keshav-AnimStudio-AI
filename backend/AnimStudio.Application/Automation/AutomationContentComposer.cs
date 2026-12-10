@@ -39,7 +39,8 @@ public static class AutomationContentComposer
     public static IReadOnlyList<ComposedAutomationContent> ComposeForRule(
         AutomationRule rule,
         EcosystemSignalsSnapshot signals,
-        StudioEcosystemConfig ecosystem)
+        StudioEcosystemConfig ecosystem,
+        IReadOnlyList<string>? predefinedPanchangTags = null)
     {
         var dateKey = string.IsNullOrWhiteSpace(signals.DateKey)
             ? DateTime.UtcNow.ToString("yyyy-MM-dd")
@@ -68,7 +69,7 @@ public static class AutomationContentComposer
         IReadOnlyList<ComposedAutomationContent> items = rule.SourceType switch
         {
             AutomationSourceType.HinduPanchang when signals.Panchang is { } p =>
-                [ComposePanchang(rule, p, signals.UpcomingFestivals, dateKey, links, primaryLink, channelMeta, baseTags, baseHashtags, ratioLabel, isHindi)],
+                [ComposePanchang(rule, p, signals.UpcomingFestivals, dateKey, links, primaryLink, channelMeta, baseTags, baseHashtags, predefinedPanchangTags, ratioLabel, isHindi)],
 
             AutomationSourceType.HinduFestival =>
                 ComposeFestivals(rule, signals, dateKey, links, primaryLink, baseTags, baseHashtags, ratioLabel, isHindi),
@@ -129,6 +130,7 @@ public static class AutomationContentComposer
         EcosystemChannelItem? channelMeta,
         IReadOnlyList<string> baseTags,
         IReadOnlyList<string> baseHashtags,
+        IReadOnlyList<string>? predefinedPanchangTags,
         string ratioLabel,
         bool isHindi)
     {
@@ -275,14 +277,15 @@ public static class AutomationContentComposer
 
         var thumbPrompt = $"High-contrast devotional sunrise poster background, radiant temple kalash, warm saffron & gold light, crisp bold text space for '{dateInfo.HindiDate}' & '{(vrat?.HindiName ?? tithiHi)}', ultra sharp 4K.";
 
-        var tags = PanchangSearchFormatter.BuildSearchTags(p, dateInfo, vrat, baseTags, baseHashtags, MaxTagCount);
+        var tags = PanchangSearchFormatter.BuildSearchTags(
+            p, dateInfo, vrat, baseTags, baseHashtags, MaxTagCount, predefinedPanchangTags);
         var channelHashtag = baseHashtags.FirstOrDefault()
             ?? (!string.IsNullOrWhiteSpace(channelMeta?.Handle) ? channelMeta.Handle.TrimStart('@') : null)
             ?? (!string.IsNullOrWhiteSpace(rule.TargetChannelHandle) ? rule.TargetChannelHandle.TrimStart('@') : null);
         var curatedHashtags = PanchangSearchFormatter.BuildCuratedHashtags(dateInfo, vrat, channelHashtag);
 
         var descBody = new StringBuilder();
-        descBody.AppendLine($"🙏 हर हर महादेव! आज का पंचांग — {dateInfo.HindiDate}, {dateInfo.HindiWeekday} ({dateInfo.EnglishDate}, {dateInfo.EnglishWeekday} | {panIndiaRefHi})");
+        descBody.AppendLine($"🙏 हर हर महादेव! आज का पंचांग / कल का पंचांग — {dateInfo.HindiDate}, {dateInfo.HindiWeekday} ({dateInfo.EnglishDate}, {dateInfo.EnglishWeekday} | {panIndiaRefHi})");
         if (vrat is not null)
             descBody.AppendLine($"🪔 विशेष व्रत / पर्व: {vrat.HindiName} ({vrat.EnglishName})");
         if (!string.IsNullOrWhiteSpace(p.VikramSamvat) || !string.IsNullOrWhiteSpace(monthHi))
@@ -301,7 +304,7 @@ public static class AutomationContentComposer
         if (!string.IsNullOrWhiteSpace(p.GodhuliMuhurat)) extraShubh.Add($"गोधूलि मुहूर्त: {p.GodhuliMuhurat}");
         descBody.AppendLine($"✨ शुभ मुहूर्त — {string.Join(" | ", extraShubh)}");
         if (!string.IsNullOrWhiteSpace(choghadiyaListHi))
-            descBody.AppendLine($"🕰️ आज का शुभ चौघड़िया: {choghadiyaListHi}");
+            descBody.AppendLine($"🕰️ आज का शुभ चौघड़िया (दिन): {choghadiyaListHi}");
         var ashubhParts = new List<string> { $"राहुकाल: {p.RahuKaal}" };
         if (!string.IsNullOrWhiteSpace(p.Yamaganda)) ashubhParts.Add($"यमगण्ड: {p.Yamaganda}");
         if (!string.IsNullOrWhiteSpace(p.GulikaKaal)) ashubhParts.Add($"गुलिक काल: {p.GulikaKaal}");
@@ -313,7 +316,13 @@ public static class AutomationContentComposer
         if (!string.IsNullOrWhiteSpace(p.DailySanskritSutra))
             descBody.AppendLine($"📜 सुभाषित: {p.DailySanskritSutra} — {p.DailySutraMeaning}");
         descBody.AppendLine();
-        descBody.AppendLine($"🔍 इस पंचांग में जानें: {dateInfo.EnglishDate} ka panchang, aaj ki tithi, aaj kaun sa nakshatra hai, aaj ka choghadiya, shubh muhurat aur rahu kaal timing (IST — शहर अनुसार सूर्योदय व चौघड़िया में कुछ मिनट का अंतर रहता है, नीचे वेबसाइट पर अपना शहर चुनें).");
+        descBody.AppendLine("📌 इस पंचांग वीडियो में जानें (Topics Covered):");
+        descBody.AppendLine($"• {dateInfo.EnglishDate} ({dateInfo.HindiDate}) का संपूर्ण पंचांग — Aaj Ka Panchang & Kal Ka Panchang");
+        descBody.AppendLine($"• आज की तिथि, पक्ष, नक्षत्र, योग, करण व चंद्र राशि (Aaj Ki Tithi, Aaj Kaun Si Tithi Hai, Nakshatra)");
+        descBody.AppendLine($"• आज का शुभ मुहूर्त — ब्रह्म मुहूर्त, अभिजीत मुहूर्त, अमृत काल व दिन का शुभ चौघड़िया (Shubh Muhurat & Choghadiya)");
+        descBody.AppendLine($"• अशुभ समय — राहुकाल, यमगण्ड, गुलिक काल और दिशा शूल का उपाय (Aaj Ka Rahu Kaal & Disha Shool)");
+        descBody.AppendLine($"• सूर्योदय-सूर्यास्त (IST) एवं व्रत-त्योहार जानकारी (Sunrise, Sunset, Hindu Calendar & Vrat Tyohar)");
+        descBody.AppendLine($"ℹ️ नोट: सभी समय भारतीय मानक समय (IST) के अनुसार हैं; शहर अनुसार सूर्योदय व चौघड़िया में कुछ मिनट का अंतर रहता है — अपने शहर के सटीक समय के लिए नीचे वेबसाइट लिंक खोलें।");
 
         var subscribeHandle = !string.IsNullOrWhiteSpace(channelMeta?.Handle)
             ? "@" + channelMeta.Handle.TrimStart('@')

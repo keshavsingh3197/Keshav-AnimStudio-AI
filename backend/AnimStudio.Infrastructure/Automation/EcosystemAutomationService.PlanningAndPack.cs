@@ -1335,6 +1335,9 @@ public sealed partial class EcosystemAutomationService
             rules = (await repository.ListRulesAsync(userId, ct).ConfigureAwait(false)).ToList();
         }
 
+        var panchangPublishTime = string.IsNullOrWhiteSpace(settings.PanchangPreferredPublishTime) ? "19:30" : settings.PanchangPreferredPublishTime;
+        var panchangDaysBefore = Math.Clamp(settings.PanchangPublishDaysBefore, 0, 3);
+
         var panchangRule = rules.FirstOrDefault(r => r.SourceType == AutomationSourceType.HinduPanchang && r.Enabled)
             ?? rules.FirstOrDefault(r => r.SourceType == AutomationSourceType.HinduPanchang);
         if (panchangRule is null)
@@ -1348,11 +1351,11 @@ public sealed partial class EcosystemAutomationService
             panchangRule = BuildStarterRule(
                 userId, 1, "Daily Hindu Panchang & Muhurat",
                 "Daily Tithi, Nakshatra, Choghadiya, Shubh Muhurat, Rahu Kaal & Disha Shool routed to devotional channel.",
-                AutomationSourceType.HinduPanchang, devotional, topic, "17:30", settings,
+                AutomationSourceType.HinduPanchang, devotional, topic, panchangPublishTime, settings,
                 ["panchang", "social", "hub", "studio"], "22", UtcNow);
             panchangRule.ShowWatermark = false;
             panchangRule.PreferFast2DAnimation = true;
-            panchangRule.PublishDaysBefore = 1;
+            panchangRule.PublishDaysBefore = panchangDaysBefore;
             panchangRule.VideoStrategy = AutomationVideoStrategy.PreferClipTemplatesWithGeminiVoice;
             await repository.UpsertRuleAsync(panchangRule, ct).ConfigureAwait(false);
         }
@@ -1360,6 +1363,16 @@ public sealed partial class EcosystemAutomationService
         {
             var ruleDirty = false;
             if (!panchangRule.Enabled) { panchangRule.Enabled = true; ruleDirty = true; }
+            if (panchangRule.PublishDaysBefore != panchangDaysBefore)
+            {
+                panchangRule.PublishDaysBefore = panchangDaysBefore;
+                ruleDirty = true;
+            }
+            if (!string.Equals(panchangRule.PreferredPublishTime, panchangPublishTime, StringComparison.Ordinal))
+            {
+                panchangRule.PreferredPublishTime = panchangPublishTime;
+                ruleDirty = true;
+            }
             foreach (var key in new[] { "panchang", "social", "hub", "studio" })
             {
                 if (!panchangRule.FunnelWebsiteKeys.Contains(key, StringComparer.OrdinalIgnoreCase))
@@ -1434,14 +1447,16 @@ public sealed partial class EcosystemAutomationService
                         var advice = await GetPublishAdviceAsync(
                             userId, post.SourceType, post.Format, post.TargetChannelId, settings.DefaultTimeZone, ct,
                             targetDateKey: post.DateKey).ConfigureAwait(false);
-                        var isTomorrowOrFuture = DateOnly.TryParse(dKey, out var pd) && pd > todayDate;
                         DateTime? chosenSlot = null;
-                        if (isTomorrowOrFuture)
+                        if (DateOnly.TryParse(dKey, out var pd))
                         {
-                            // Evening-before ~17:30 IST indexing slot so tomorrow's Panchang ranks for both "kal ka panchang" and morning searches.
-                            var eveSlot = ComputeScheduledUtc(pd.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "17:30", tz.Id);
-                            if (eveSlot >= UtcNow + PublishQueueRules.MinYouTubeReleaseLead)
-                                chosenSlot = eveSlot;
+                            // Respect configured Panchang lead days & peak time (default: 1 day before at 7:30 PM IST, e.g. Dec 11 Panchang on Dec 10 at 19:30).
+                            var targetSlot = ComputeScheduledUtc(
+                                pd.AddDays(-panchangDaysBefore).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                                panchangPublishTime,
+                                tz.Id);
+                            if (targetSlot >= UtcNow + PublishQueueRules.MinYouTubeReleaseLead)
+                                chosenSlot = targetSlot;
                         }
                         chosenSlot ??= PickBestNonCollidingSlot(advice, [], tz, post.DateKey);
                         if (chosenSlot is { } slotUtc)
