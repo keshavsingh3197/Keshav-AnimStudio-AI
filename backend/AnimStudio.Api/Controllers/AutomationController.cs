@@ -180,6 +180,13 @@ public sealed class AutomationController(
             await automation.PreparePublishPackAsync(currentUser.UserId, request ?? new PreparePublishPackRequest(), ct)));
     }
 
+    [HttpGet("panchang/default-tags")]
+    public ActionResult<ApiResponse<IReadOnlyList<string>>> GetDefaultPanchangTags()
+    {
+        if (RequireAuthenticatedUser<IReadOnlyList<string>>() is { } denied) return denied;
+        return Ok(ApiResponse<IReadOnlyList<string>>.Ok(PanchangSearchFormatter.DefaultPredefinedTags));
+    }
+
     [HttpPost("panchang/auto-generate")]
     public async Task<ActionResult<ApiResponse<AutoGeneratePanchangResult>>> AutoGeneratePanchang(
         [FromBody] AutoGeneratePanchangRequest? request = null,
@@ -589,6 +596,25 @@ public sealed class AutomationController(
     {
         if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
         return Ok(ApiResponse<AutomationPost>.Ok(await automation.GenerateFromClipTemplatesAsync(
+            currentUser.UserId,
+            id,
+            request,
+            ct)));
+    }
+
+    /// <summary>
+    /// Swaps ONLY the video Clip Template and re-renders the MP4 (reusing existing narration/BGM audio when available),
+    /// leaving Title, Script, Description, Tags, Schedule, and Thumbnail untouched.
+    /// </summary>
+    [HttpPost("queue/{id}/swap-clip-template")]
+    [RequestSizeLimit(32 * 1024)]
+    public async Task<ActionResult<ApiResponse<AutomationPost>>> SwapClipTemplate(
+        string id,
+        [FromBody] SwapPostClipTemplateRequest? request = null,
+        CancellationToken ct = default)
+    {
+        if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
+        return Ok(ApiResponse<AutomationPost>.Ok(await automation.SwapPostClipTemplateAsync(
             currentUser.UserId,
             id,
             request,

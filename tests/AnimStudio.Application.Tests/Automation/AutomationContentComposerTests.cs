@@ -280,6 +280,52 @@ public class AutomationContentComposerTests
     }
 
     [Fact]
+    public void ComposeForRule_PanchangHindi_MergesPredefinedTagsEnforces500CharCapAndIncludesBilingualSearchTopics()
+    {
+        var rule = new AutomationRule
+        {
+            Id = "ar_panchang_predef",
+            Name = "Daily Panchang",
+            SourceType = AutomationSourceType.HinduPanchang,
+            VideoFormat = AutomationVideoFormat.Vertical,
+            TargetChannelId = "UC_DEVO_TEST",
+            TargetChannelHandle = "@devotionaltest",
+            Language = "hi",
+            IncludePinnedComment = true,
+            FunnelWebsiteKeys = ["panchang", "social", "hub", "studio"]
+        };
+
+        var customPredefined = new[]
+        {
+            "Omkar Shiv Bhakti Panchang",
+            "Kal Ka Panchang 2026",
+            "Aaj Ka Shubh Muhurat",
+            "dotnet",           // polluted -> must be stripped
+            "KeshavSinghWorld", // polluted -> must be stripped
+            "Aaj Ka Panchang"   // duplicate -> must be deduped
+        };
+
+        var item = Assert.Single(AutomationContentComposer.ComposeForRule(
+            rule, SampleSignals("2026-12-11"), SampleEcosystem(), predefinedPanchangTags: customPredefined));
+
+        // Predefined tags merged cleanly, polluted ones stripped, total length strictly <= 500 chars
+        Assert.Contains("Omkar Shiv Bhakti Panchang", item.Tags);
+        Assert.Contains("Kal Ka Panchang 2026", item.Tags);
+        Assert.DoesNotContain("dotnet", item.Tags);
+        Assert.DoesNotContain("KeshavSinghWorld", item.Tags);
+        Assert.True(AnimStudio.Application.Publishing.YouTubePublishValidator.TagsLength(item.Tags)
+            <= AnimStudio.Application.Publishing.YouTubePublishValidator.MaxTagsLength);
+
+        // Enriched YouTube description includes evening-before + morning search terms & <= 4 URLs
+        Assert.Contains("आज का पंचांग / कल का पंचांग", item.Description);
+        Assert.Contains("Aaj Ka Panchang & Kal Ka Panchang", item.Description);
+        Assert.Contains("Shubh Muhurat & Choghadiya", item.Description);
+        Assert.Contains("Rahu Kaal & Disha Shool", item.Description);
+        var urlMatches = System.Text.RegularExpressions.Regex.Matches(item.Description, @"https?://\S+");
+        Assert.True(urlMatches.Count <= 4, $"Expected <= 4 URLs in YouTube description, found {urlMatches.Count}");
+    }
+
+    [Fact]
     public void ComposeForRule_AajKaItihaasEnglish_RoutesMultiSiteFunnelLinksAndWideFormat()
     {
         var rule = new AutomationRule

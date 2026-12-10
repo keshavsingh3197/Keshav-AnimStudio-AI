@@ -9,6 +9,16 @@ namespace AnimStudio.Infrastructure.Rendering;
 /// </summary>
 internal static class ProceduralThumbnailStyler
 {
+    public static readonly IReadOnlyList<string> ValidTemplateStyles =
+    [
+        "Auto",
+        "SaffronTemple",
+        "MidnightGold",
+        "RoyalMaroon",
+        "SunriseAuspicious",
+        "EmeraldVedic"
+    ];
+
     public sealed record EmotionPalette(
         string HeroTextHex,
         string HeroOutlineHex,
@@ -20,6 +30,103 @@ internal static class ProceduralThumbnailStyler
         byte GlowB,
         double ContrastBoost,
         double SaturationBoost);
+
+    public static string NormalizeTemplateStyle(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "Auto";
+        var trimmed = raw.Trim();
+        return ValidTemplateStyles.FirstOrDefault(s => string.Equals(s, trimmed, StringComparison.OrdinalIgnoreCase))
+            ?? "Auto";
+    }
+
+    public static string ResolveEffectiveTemplateStyle(string? requestedStyle, string? dateText, string? eventType)
+    {
+        var normalized = NormalizeTemplateStyle(requestedStyle);
+        if (!string.Equals(normalized, "Auto", StringComparison.OrdinalIgnoreCase))
+            return normalized;
+
+        var isPanchangOrDevotional = !string.IsNullOrWhiteSpace(eventType)
+            && (eventType.Contains("Panchang", StringComparison.OrdinalIgnoreCase)
+                || eventType.Contains("Rashifal", StringComparison.OrdinalIgnoreCase)
+                || eventType.Contains("Festival", StringComparison.OrdinalIgnoreCase)
+                || eventType.Contains("Devotional", StringComparison.OrdinalIgnoreCase));
+        if (!isPanchangOrDevotional)
+            return "Auto";
+
+        if (!string.IsNullOrWhiteSpace(dateText) && DateOnly.TryParse(dateText.Trim(), out var parsed))
+        {
+            return parsed.DayOfWeek switch
+            {
+                DayOfWeek.Monday => "MidnightGold",       // Somwar — Mahadev celestial indigo & gold
+                DayOfWeek.Tuesday => "RoyalMaroon",       // Mangalwar — Hanuman sindoor crimson & gold
+                DayOfWeek.Wednesday => "EmeraldVedic",    // Budhwar — Ganesh auspicious emerald & gold
+                DayOfWeek.Thursday => "SaffronTemple",    // Guruwar — Brihaspati / Vishnu temple saffron
+                DayOfWeek.Friday => "SunriseAuspicious",  // Shukrawar — Devi luminous dawn vermilion
+                DayOfWeek.Saturday => "MidnightGold",     // Shaniwar — Deep royal midnight & gold
+                _ => "SunriseAuspicious"                  // Raviwar — Surya golden sunrise
+            };
+        }
+
+        return "SaffronTemple";
+    }
+
+    public static EmotionPalette ResolveTemplateStylePalette(
+        string? requestedStyle,
+        string? dateText,
+        string? eventType,
+        ThumbnailEmotion fallbackEmotion)
+    {
+        var resolved = ResolveEffectiveTemplateStyle(requestedStyle, dateText, eventType);
+        return resolved switch
+        {
+            "SaffronTemple" => new(
+                HeroTextHex: "#FEF08A",
+                HeroOutlineHex: "#450A0A",
+                PillBgHex: "#C2410C",
+                PillTextHex: "#FFFFFF",
+                AccentHex: "#F59E0B",
+                GlowR: 245, GlowG: 158, GlowB: 11,
+                ContrastBoost: 1.22,
+                SaturationBoost: 1.44),
+            "MidnightGold" => new(
+                HeroTextHex: "#FDE047",
+                HeroOutlineHex: "#0F172A",
+                PillBgHex: "#3730A3",
+                PillTextHex: "#FEF9C3",
+                AccentHex: "#FACC15",
+                GlowR: 129, GlowG: 140, GlowB: 248,
+                ContrastBoost: 1.24,
+                SaturationBoost: 1.38),
+            "RoyalMaroon" => new(
+                HeroTextHex: "#FFE600",
+                HeroOutlineHex: "#3B0712",
+                PillBgHex: "#991B1B",
+                PillTextHex: "#FFFFFF",
+                AccentHex: "#F59E0B",
+                GlowR: 220, GlowG: 38, GlowB: 38,
+                ContrastBoost: 1.24,
+                SaturationBoost: 1.46),
+            "SunriseAuspicious" => new(
+                HeroTextHex: "#FFFBEB",
+                HeroOutlineHex: "#7C2D12",
+                PillBgHex: "#EA580C",
+                PillTextHex: "#FFFFFF",
+                AccentHex: "#FB923C",
+                GlowR: 251, GlowG: 146, GlowB: 60,
+                ContrastBoost: 1.20,
+                SaturationBoost: 1.45),
+            "EmeraldVedic" => new(
+                HeroTextHex: "#FDE047",
+                HeroOutlineHex: "#052E16",
+                PillBgHex: "#047857",
+                PillTextHex: "#FFFFFF",
+                AccentHex: "#34D399",
+                GlowR: 16, GlowG: 185, GlowB: 129,
+                ContrastBoost: 1.22,
+                SaturationBoost: 1.40),
+            _ => GetEmotionPalette(fallbackEmotion)
+        };
+    }
 
     public static EmotionPalette GetEmotionPalette(ThumbnailEmotion emotion) => emotion switch
     {
@@ -85,12 +192,13 @@ internal static class ProceduralThumbnailStyler
         int height,
         ThumbnailEmotion emotion,
         bool isPortrait,
-        bool maskBottomRightWatermark = false)
+        bool maskBottomRightWatermark = false,
+        EmotionPalette? paletteOverride = null)
     {
         if (rgba.Length < width * height * 4 || width <= 1 || height <= 1)
             return;
 
-        var pal = GetEmotionPalette(emotion);
+        var pal = paletteOverride ?? GetEmotionPalette(emotion);
         // Rule-of-Thirds subject focal spotlight center (centered portrait face vs right split hero in 16:9)
         var cx = isPortrait ? 0.50 : 0.66;
         var cy = isPortrait ? 0.46 : 0.44;

@@ -286,6 +286,64 @@ export class AutomationHubComponent implements OnInit {
   readonly templateBgAssetId = signal('');
   readonly templateShowWatermark = signal(false);
   readonly templateSaveDefaultBg = signal(false);
+  readonly templateThumbnailStyle = signal<string>('Auto');
+  readonly templateSaveDefaultStyle = signal(false);
+
+  // Panchang Schedule, Predefined Tags, Thumbnail Styles & Clip Template Swap
+  readonly settingsPanchangTagsCsv = signal('');
+  readonly swapTemplateSelection = signal<string>('auto');
+  readonly swapReuseAudio = signal<boolean>(true);
+
+  readonly panchangPublishDaysBeforeOptions: ReadonlyArray<{ value: number; label: string }> = [
+    { value: 1, label: '1 Day Before (Recommended — e.g. Dec 11 uploads Dec 10)' },
+    { value: 0, label: 'Same Day (Upload on the Panchang date)' },
+    { value: 2, label: '2 Days Before' },
+  ];
+
+  readonly panchangPeakTimePresets: ReadonlyArray<{ time: string; label: string }> = [
+    { time: '19:30', label: '7:30 PM Peak ★' },
+    { time: '18:30', label: '6:30 PM' },
+    { time: '17:30', label: '5:30 PM' },
+    { time: '06:00', label: '6:00 AM' },
+  ];
+
+  readonly thumbnailTemplateStyleOptions: ReadonlyArray<{
+    value: string;
+    label: string;
+    hint: string;
+    swatch: string;
+  }> = [
+    { value: 'Auto', label: 'Auto (Weekday / Deity)', hint: 'Matches Somwar Shiv, Mangalwar Hanuman, Guruwar Saffron…', swatch: 'linear-gradient(135deg,#f59e0b,#6366f1)' },
+    { value: 'SaffronTemple', label: 'Saffron Temple', hint: 'Radiant saffron pill + golden headline', swatch: '#c2410c' },
+    { value: 'MidnightGold', label: 'Midnight Gold', hint: 'Celestial indigo + bright gold typography', swatch: '#3730a3' },
+    { value: 'RoyalMaroon', label: 'Royal Maroon', hint: 'Sindoor crimson + high-CTR yellow title', swatch: '#991b1b' },
+    { value: 'SunriseAuspicious', label: 'Sunrise Auspicious', hint: 'Dawn vermilion + warm luminous contrast', swatch: '#ea580c' },
+    { value: 'EmeraldVedic', label: 'Emerald Vedic', hint: 'Auspicious emerald + sacred gold title', swatch: '#047857' },
+  ];
+
+  readonly defaultResearchedPanchangTags: ReadonlyArray<string> = [
+    'Aaj Ka Panchang',
+    'Kal Ka Panchang',
+    'आज का पंचांग',
+    'कल का पंचांग',
+    'aaj ka choghadiya',
+    'kal ka choghadiya',
+    'aaj ki tithi',
+    'aaj kaun si tithi hai',
+    'aaj ka nakshatra',
+    'aaj ka shubh muhurat',
+    'kal ka shubh muhurat',
+    'rahu kaal today',
+    'aaj ka rahu kaal',
+    'disha shool',
+    'brahma muhurat',
+    'abhijit muhurat',
+    'Hindu Panchang',
+    'Daily Panchang',
+    'Vedic Panchang',
+    'Vrat aur Tyohar',
+    'Shorts',
+  ];
 
   /** The one post whose full details are open in the pop-up; looked up live so polling refreshes it. */
   readonly detailPostId = signal<string | null>(null);
@@ -743,7 +801,7 @@ export class AutomationHubComponent implements OnInit {
     const cached = this.api.getCachedOverview(this.selectedDate());
     if (cached) {
       this.overview.set(cached);
-      this.settingsForm.set({ ...cached.settings });
+      this.hydrateSettingsForm(cached.settings);
       void this.loadOverview(true).then(() => {
         if (qAutoGen && qSource === 'HinduPanchang') {
           void this.autoGeneratePanchang('selected');
@@ -844,6 +902,11 @@ export class AutomationHubComponent implements OnInit {
     this.closeMenus();
     this.detailModalTab.set('overview');
     this.detailPostId.set(post.id);
+    this.swapTemplateSelection.set(post.selectedClipTemplateIds?.[0] || 'auto');
+    this.swapReuseAudio.set(true);
+    if (this.videoTemplates().length === 0 && !this.loadingVideoTemplates()) {
+      void this.loadVideoTemplatesSilent();
+    }
   }
 
   closePostDetail(): void {
@@ -1906,12 +1969,15 @@ export class AutomationHubComponent implements OnInit {
     try {
       const ov = await firstValueFrom(this.api.getOverview(this.selectedDate(), silent));
       this.overview.set(ov);
-      this.settingsForm.set({ ...ov.settings });
+      this.hydrateSettingsForm(ov.settings);
       this.errorMessage.set(null);
       if (this.showAllDates()) {
         await this.refreshAllDatesPosts(ov);
       }
       if (this.myVoices().length === 0) void this.loadMyVoicesSilent();
+      if (this.videoTemplates().length === 0 && !this.loadingVideoTemplates()) {
+        void this.loadVideoTemplatesSilent();
+      }
       if (!silent || this.drives().length === 0) {
         this.youtube.driveConnections().subscribe({
           next: (list) => this.drives.set(list ?? []),
@@ -2068,6 +2134,8 @@ export class AutomationHubComponent implements OnInit {
       : true;
     this.templateShowWatermark.set(post.showWatermark ?? defaultWm);
     this.templateSaveDefaultBg.set(false);
+    this.templateThumbnailStyle.set(cfg?.panchangThumbnailTemplateStyle || 'Auto');
+    this.templateSaveDefaultStyle.set(false);
     this.publishAdvice.set(null);
   }
 
@@ -2144,6 +2212,10 @@ export class AutomationHubComponent implements OnInit {
           updatedAtUtc: updated.updatedAtUtc,
         });
       }
+    }
+    const previewing = this.previewingPost();
+    if (previewing && previewing.id === updated.id) {
+      this.previewingPost.set(updated);
     }
     this.overview.update((ov) =>
       ov ? { ...ov, posts: replacePostInList(ov.posts, updated) ?? ov.posts } : ov
@@ -2600,6 +2672,11 @@ export class AutomationHubComponent implements OnInit {
 
   openVideoPreview(post: AutomationPost): void {
     this.previewingPost.set(post);
+    this.swapTemplateSelection.set(post.selectedClipTemplateIds?.[0] || 'auto');
+    this.swapReuseAudio.set(true);
+    if (this.videoTemplates().length === 0 && !this.loadingVideoTemplates()) {
+      void this.loadVideoTemplatesSilent();
+    }
   }
 
   previewVideoUrl(jobId: string): string {
@@ -3122,12 +3199,169 @@ export class AutomationHubComponent implements OnInit {
     });
   }
 
+  private hydrateSettingsForm(raw: AutomationWorkspaceConfig): void {
+    const normalized: AutomationWorkspaceConfig = {
+      ...raw,
+      panchangPublishDaysBefore: raw.panchangPublishDaysBefore ?? 1,
+      panchangPreferredPublishTime: raw.panchangPreferredPublishTime || '19:30',
+      panchangPredefinedTags: [...(raw.panchangPredefinedTags ?? [])],
+      panchangThumbnailTemplateStyle: raw.panchangThumbnailTemplateStyle || 'Auto',
+      panchangDefaultClipTemplateId: raw.panchangDefaultClipTemplateId ?? null,
+    };
+    this.settingsForm.set(normalized);
+    this.settingsPanchangTagsCsv.set((normalized.panchangPredefinedTags ?? []).join(', '));
+  }
+
+  settingsPanchangTagsList(): string[] {
+    return this.settingsPanchangTagsCsv()
+      .split(',')
+      .map((t) => t.trim().replace(/^#+/, ''))
+      .filter((t) => t.length >= 2);
+  }
+
+  settingsPanchangTagsLength(): number {
+    return youtubeTagsLength(this.settingsPanchangTagsList());
+  }
+
+  loadResearchedPanchangTags(): void {
+    const existing = this.settingsPanchangTagsList();
+    const seen = new Set(existing.map((t) => t.toLowerCase()));
+    const merged = [...existing];
+    for (const tag of this.defaultResearchedPanchangTags) {
+      if (!seen.has(tag.toLowerCase())) {
+        const candidate = [...merged, tag];
+        if (youtubeTagsLength(candidate) <= 480) {
+          merged.push(tag);
+          seen.add(tag.toLowerCase());
+        }
+      }
+    }
+    this.settingsPanchangTagsCsv.set(merged.join(', '));
+    this.status.showNotice(`Loaded ${merged.length} high-intent Panchang SEO tags — click Save Settings to apply.`);
+  }
+
+  panchangSchedulePreview(daysBefore?: number | null, hhMm?: string | null): string {
+    const lead = Math.max(0, Math.min(3, Number(daysBefore ?? 1)));
+    const rawTime = (hhMm || '19:30').trim();
+    const [hStr, mStr] = rawTime.split(':');
+    const h = Number(hStr);
+    const m = Number(mStr || 0);
+    const timeLabel = Number.isFinite(h) && Number.isFinite(m)
+      ? `${((h % 12) || 12)}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`
+      : rawTime;
+    const base = new Date(`${this.selectedDate()}T00:00:00`);
+    const panchangDate = new Date(base.getTime() + 86_400_000);
+    const uploadDate = new Date(panchangDate.getTime() - lead * 86_400_000);
+    const fmt = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    return `Example: ${fmt(panchangDate)} Panchang → scheduled on ${fmt(uploadDate)} at ${timeLabel}`;
+  }
+
+  enabledPanchangClipTemplates(): AutomationVideoTemplate[] {
+    const all = this.videoTemplates().filter((t) => t.enabled);
+    return [...all].sort((a, b) => {
+      const aMatch = a.sourceTypes.includes('HinduPanchang') ? 0 : 1;
+      const bMatch = b.sourceTypes.includes('HinduPanchang') ? 0 : 1;
+      if (aMatch !== bMatch) return aMatch - bMatch;
+      return a.name.localeCompare(b.name);
+    });
+  }
+
+  matchingClipTemplatesFor(post: AutomationPost): AutomationVideoTemplate[] {
+    const enabled = this.videoTemplates().filter((t) => t.enabled);
+    const sameFormat = enabled.filter((t) => t.format === post.format);
+    const pool = sameFormat.length > 0 ? sameFormat : enabled;
+    return [...pool].sort((a, b) => {
+      const aExact = a.sourceTypes.includes(post.sourceType) ? 0 : 1;
+      const bExact = b.sourceTypes.includes(post.sourceType) ? 0 : 1;
+      if (aExact !== bExact) return aExact - bExact;
+      return a.useCount - b.useCount || a.name.localeCompare(b.name);
+    });
+  }
+
+  effectiveClipTemplateLabel(post: AutomationPost): string {
+    if (post.selectedClipTemplateName && post.selectedClipTemplateName.trim()) {
+      return post.selectedClipTemplateName.trim();
+    }
+    const templates = this.videoTemplates();
+    if (post.selectedClipTemplateIds && post.selectedClipTemplateIds.length > 0) {
+      const names = post.selectedClipTemplateIds
+        .map((id) => templates.find((t) => t.id === id)?.name?.split('(')[0]?.trim())
+        .filter((n): n is string => !!n);
+      if (names.length > 0) return names.join(' + ');
+    }
+    const cfg = this.overview()?.settings;
+    if ((post.sourceType === 'HinduPanchang' || post.sourceType === 'DailyRashifal') && cfg?.panchangDefaultClipTemplateId) {
+      const pinned = templates.find((t) => t.id === cfg.panchangDefaultClipTemplateId);
+      if (pinned) return `Pinned: ${pinned.name.split('(')[0].trim()}`;
+    }
+    const nextAuto = this.matchingClipTemplatesFor(post)[0];
+    return nextAuto ? `Auto: ${nextAuto.name.split('(')[0].trim()}` : 'Auto (Smart Rotate)';
+  }
+
+  async setPostPlannedClipTemplate(post: AutomationPost, templateId: string): Promise<void> {
+    this.swapTemplateSelection.set(templateId || 'auto');
+    if (post.attachedRenderJobId || post.attachedHandoffId) return;
+    const isAuto = !templateId || templateId === 'auto';
+    const picked = isAuto ? null : this.videoTemplates().find((t) => t.id === templateId);
+    const payload: AutomationPost = {
+      ...post,
+      selectedClipTemplateIds: picked ? [picked.id] : [],
+      selectedClipTemplateName: picked ? picked.name.split('(')[0].trim() : null,
+    };
+    await this.runAction(`tpl-plan:${post.id}`, async () => {
+      const updated = await firstValueFrom(this.api.updatePost(post.id, payload));
+      this.syncUpdatedPostState(updated, false);
+      this.status.showNotice(
+        picked
+          ? `Clip template set to "${picked.name.split('(')[0].trim()}" — ready for video generation.`
+          : 'Clip template reset to Auto (Smart Rotate).'
+      );
+    });
+  }
+
+  async swapClipTemplateForPost(post: AutomationPost, explicitId?: string): Promise<void> {
+    const pickedId = (explicitId ?? this.swapTemplateSelection()) || 'auto';
+    const templateIds = pickedId === 'auto' ? null : [pickedId];
+    await this.runAction(`swap-tpl:${post.id}`, async () => {
+      const updated = await firstValueFrom(
+        this.api.swapPostClipTemplate(post.id, {
+          templateIds,
+          reuseExistingAudio: this.swapReuseAudio(),
+        })
+      );
+      this.syncUpdatedPostState(updated, false);
+      this.swapTemplateSelection.set(updated.selectedClipTemplateIds?.[0] || 'auto');
+      this.status.showNotice(
+        `Swapped video clip template to "${updated.selectedClipTemplateName || 'New Template'}" (Title, SEO, tags, schedule & thumbnail unchanged).`
+      );
+      await this.loadOverview(true);
+    });
+  }
+
+  private async loadVideoTemplatesSilent(): Promise<void> {
+    try {
+      const list = await firstValueFrom(this.api.listVideoTemplates());
+      this.videoTemplates.set(list ?? []);
+    } catch {
+      /* silent background warmup */
+    }
+  }
+
   async saveGlobalSettings(): Promise<void> {
     const form = this.settingsForm();
     if (!form) return;
+    const payload: AutomationWorkspaceConfig = {
+      ...form,
+      panchangPublishDaysBefore: Math.max(0, Math.min(3, Number(form.panchangPublishDaysBefore ?? 1))),
+      panchangPreferredPublishTime: (form.panchangPreferredPublishTime || '19:30').trim(),
+      panchangPredefinedTags: this.settingsPanchangTagsList(),
+      panchangThumbnailTemplateStyle: form.panchangThumbnailTemplateStyle || 'Auto',
+      panchangDefaultClipTemplateId: form.panchangDefaultClipTemplateId || null,
+    };
     await this.runAction('save-settings', async () => {
-      await firstValueFrom(this.api.saveSettings(form));
-      this.status.showNotice('Global Autopilot & Ecosystem API settings saved.');
+      const saved = await firstValueFrom(this.api.saveSettings(payload));
+      this.hydrateSettingsForm(saved);
+      this.status.showNotice('Global Autopilot, Panchang schedule, SEO tags & template defaults saved.');
       await this.loadOverview(true);
     });
   }
@@ -3361,6 +3595,8 @@ export class AutomationHubComponent implements OnInit {
           backgroundAssetId: this.templateBgAssetId() || null,
           showWatermark: this.templateShowWatermark(),
           saveAsDefaultBackground: this.templateSaveDefaultBg(),
+          templateStyle: this.templateThumbnailStyle() || 'Auto',
+          saveAsDefaultTemplateStyle: this.templateSaveDefaultStyle(),
         }),
       );
       this.syncUpdatedPostState(updated, true);

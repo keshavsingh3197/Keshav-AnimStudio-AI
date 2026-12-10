@@ -27,7 +27,9 @@ public sealed record RenderTemplateThumbnailDto(
     string? BackgroundAssetId = null,
     bool? ShowWatermark = null,
     string? WatermarkText = null,
-    bool SaveAsDefaultBackground = false);
+    bool SaveAsDefaultBackground = false,
+    string? TemplateStyle = null,
+    bool SaveAsDefaultTemplateStyle = false);
 
 public sealed partial class EcosystemAutomationService
 {
@@ -66,11 +68,25 @@ public sealed partial class EcosystemAutomationService
             }
         }
 
+        var templateStyle = !string.IsNullOrWhiteSpace(request.TemplateStyle)
+            ? ProceduralThumbnailStyler.NormalizeTemplateStyle(request.TemplateStyle)
+            : (post.SourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal or AutomationSourceType.HinduFestival
+                ? ProceduralThumbnailStyler.NormalizeTemplateStyle(settings.PanchangThumbnailTemplateStyle)
+                : "Auto");
+
+        var settingsChanged = false;
         if (request.SaveAsDefaultBackground && !string.IsNullOrWhiteSpace(bgAssetId))
         {
             settings.PanchangDefaultBackgroundAssetId = bgAssetId;
-            await SaveWorkspaceConfigAsync(settings, userId, ct).ConfigureAwait(false);
+            settingsChanged = true;
         }
+        if (request.SaveAsDefaultTemplateStyle && !string.IsNullOrWhiteSpace(request.TemplateStyle))
+        {
+            settings.PanchangThumbnailTemplateStyle = templateStyle;
+            settingsChanged = true;
+        }
+        if (settingsChanged)
+            await SaveWorkspaceConfigAsync(settings, userId, ct).ConfigureAwait(false);
 
         var dateText = !string.IsNullOrWhiteSpace(request.DateText) ? request.DateText.Trim() : post.DateKey;
         var titleText = !string.IsNullOrWhiteSpace(request.TitleText)
@@ -94,6 +110,7 @@ public sealed partial class EcosystemAutomationService
             : null;
 
         var isPortrait = post.Format == AutomationVideoFormat.Vertical;
+        var resolvedStyleLabel = ProceduralThumbnailStyler.ResolveEffectiveTemplateStyle(templateStyle, dateText, post.SourceType.ToString());
         var (imgBytes, _) = await fixedThumbnailGenerator.RenderAsync(
             new ProceduralFixedThumbnailGenerator.FixedThumbnailSpec(
                 DateText: dateText,
@@ -104,10 +121,14 @@ public sealed partial class EcosystemAutomationService
                 ShowWatermark: showWatermark,
                 WatermarkText: watermarkText,
                 Width: isPortrait ? 720 : post.Format == AutomationVideoFormat.CommunityPost ? 1080 : 1280,
-                Height: isPortrait ? 1280 : post.Format == AutomationVideoFormat.CommunityPost ? 1080 : 720),
+                Height: isPortrait ? 1280 : post.Format == AutomationVideoFormat.CommunityPost ? 1080 : 720,
+                TemplateStyle: templateStyle),
             ct).ConfigureAwait(false);
 
-        var sourceLabel = showWatermark ? "Fixed Template" : "Fixed Template (No Watermark)";
+        var styleSuffix = string.Equals(resolvedStyleLabel, "Auto", StringComparison.OrdinalIgnoreCase)
+            ? string.Empty
+            : $" • {resolvedStyleLabel}";
+        var sourceLabel = (showWatermark ? "Fixed Template" : "Fixed Template (No Watermark)") + styleSuffix;
         await SaveCustomThumbnailBytesAsync(post, imgBytes, sourceLabel, ct).ConfigureAwait(false);
         post.UpdatedAtUtc = UtcNow;
         await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
@@ -381,7 +402,7 @@ public sealed partial class EcosystemAutomationService
 
         if (post.Tags.Count < 3)
         {
-            post.Tags = BuildAutoFillTags(post);
+            post.Tags = BuildAutoFillTags(post, settings.PanchangPredefinedTags);
         }
 
         if (string.IsNullOrWhiteSpace(post.Description) || post.Description.Trim().Length < 40)
@@ -980,7 +1001,7 @@ public sealed partial class EcosystemAutomationService
         };
     }
 
-    private static List<string> BuildAutoFillTags(AutomationPost post)
+    private static List<string> BuildAutoFillTags(AutomationPost post, IReadOnlyList<string>? predefinedPanchangTags = null)
     {
         var isDevotional = post.SourceType is AutomationSourceType.HinduPanchang
             or AutomationSourceType.HinduFestival
@@ -1007,6 +1028,12 @@ public sealed partial class EcosystemAutomationService
             }
         }
 
+        if (post.SourceType == AutomationSourceType.HinduPanchang && predefinedPanchangTags is { Count: > 0 })
+        {
+            foreach (var tag in predefinedPanchangTags)
+                TryAdd(tag);
+        }
+
         if (post.Format == AutomationVideoFormat.Vertical) TryAdd("Shorts");
         TryAdd(post.TopicName);
         TryAdd(post.RuleName);
@@ -1014,7 +1041,7 @@ public sealed partial class EcosystemAutomationService
         foreach (var tag in post.SourceType switch
         {
             AutomationSourceType.FunnyComedy => new[] { "Comedy Shorts", "Hindi Comedy", "Funny Video", "Desi Jokes", "Desi Comedy" },
-            AutomationSourceType.HinduPanchang => new[] { "Aaj Ka Panchang", "आज का पंचांग", "aaj ka choghadiya", "aaj ki tithi", "kal ka panchang", "Hindu Panchang", "Shubh Muhurat", "Rahu Kaal" },
+            AutomationSourceType.HinduPanchang => PanchangSearchFormatter.DefaultPredefinedTags.ToArray(),
             AutomationSourceType.HinduFestival => new[] { "Hindu Festival", "Vrat Katha", "Puja Vidhi", "Sanatan Dharma" },
             AutomationSourceType.DailyKatha => new[] { "Pauranik Katha", "Bhakti Story", "Hindu Story", "Spiritual" },
             AutomationSourceType.DevotionalPrarthana => new[] { "Mahadev", "Shri Krishna", "Shri Ram", "Bhakti Shorts", "Daily Prayer" },
@@ -1276,6 +1303,11 @@ public sealed partial class EcosystemAutomationService
                 .Trim();
             var subtitleText = BuildHighSeoOverlaySubtitle(post, subtitleOverride, pageLabel);
 
+            var settings = await GetWorkspaceConfigAsync(ct).ConfigureAwait(false);
+            var templateStyle = post.SourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal or AutomationSourceType.HinduFestival
+                ? ProceduralThumbnailStyler.NormalizeTemplateStyle(settings.PanchangThumbnailTemplateStyle)
+                : "Auto";
+
             var (imgBytes, _) = await fixedThumbnailGenerator.RenderAsync(
                 new ProceduralFixedThumbnailGenerator.FixedThumbnailSpec(
                     DateText: post.DateKey,
@@ -1287,7 +1319,8 @@ public sealed partial class EcosystemAutomationService
                     WatermarkText: pageLabel,
                     Width: isPortrait ? 720 : post.Format == AutomationVideoFormat.CommunityPost ? 1080 : 1280,
                     Height: isPortrait ? 1280 : post.Format == AutomationVideoFormat.CommunityPost ? 1080 : 720,
-                    MaskBottomRightWatermark: maskBottomRightWatermark),
+                    MaskBottomRightWatermark: maskBottomRightWatermark,
+                    TemplateStyle: templateStyle),
                 ct).ConfigureAwait(false);
 
             return imgBytes is { Length: > 0 } ? imgBytes : null;

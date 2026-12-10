@@ -40,6 +40,10 @@ public sealed record GenerateFromClipTemplatesRequest(
     string? VoiceId = null,
     string? StyleInstruction = null);
 
+public sealed record SwapPostClipTemplateRequest(
+    IReadOnlyList<string>? TemplateIds = null,
+    bool ReuseExistingAudio = true);
+
 public sealed record SeedVideoTemplatesResult(
     int CreatedCount,
     int SkippedExistingCount,
@@ -429,6 +433,169 @@ public sealed partial class EcosystemAutomationService
         return post;
     }
 
+    /// <summary>
+    /// Swaps ONLY the background Video Clip Template for an existing post and re-renders the MP4 video,
+    /// keeping Title, Script, Description, Tags, Schedule, and Thumbnail completely untouched.
+    /// Reuses the existing narration + BGM audio stream whenever available (zero extra TTS cost).
+    /// </summary>
+    public async Task<AutomationPost> SwapPostClipTemplateAsync(
+        string userId,
+        string postId,
+        SwapPostClipTemplateRequest? request = null,
+        CancellationToken ct = default)
+    {
+        request ??= new SwapPostClipTemplateRequest();
+        var post = await LoadOwnedPostAsync(userId, postId, ct).ConfigureAwait(false);
+        if (post.Status is AutomationPostStatus.Publishing or AutomationPostStatus.Published)
+            throw EditingException.Conflict("post-locked", "Cannot swap video template once uploading or published.");
+
+        if (shortVoiceoverEnricher is null)
+            throw EditingException.Invalid("voiceover-unavailable", "Video template enricher is not configured.");
+
+        var allTemplates = await repository.ListVideoTemplatesAsync(userId, ct).ConfigureAwait(false);
+        var requestedIds = (request.TemplateIds ?? [])
+            .Where(id => !string.IsNullOrWhiteSpace(id) && !string.Equals(id.Trim(), "auto", StringComparison.OrdinalIgnoreCase))
+            .Select(id => id.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        IReadOnlyList<AutomationVideoTemplate> chosen;
+        if (requestedIds.Count > 0)
+        {
+            chosen = SelectTemplatesForPost(allTemplates, post.SourceType, post.Format, requestedIds, maxClips: 3);
+        }
+        else
+        {
+            // Auto switch: prefer an enabled matching template different from the currently used one when available.
+            var excludeSet = post.SelectedClipTemplateIds.ToHashSet(StringComparer.Ordinal);
+            var alternatePool = excludeSet.Count > 0
+                ? allTemplates.Where(t => !excludeSet.Contains(t.Id)).ToList()
+                : allTemplates;
+            chosen = SelectTemplatesForPost(alternatePool, post.SourceType, post.Format, explicitTemplateIds: null, maxClips: 3);
+            if (chosen.Count == 0)
+                chosen = SelectTemplatesForPost(allTemplates, post.SourceType, post.Format, explicitTemplateIds: null, maxClips: 3);
+        }
+
+        if (chosen.Count == 0)
+            throw EditingException.Invalid("clip-templates-missing",
+                $"No enabled {post.Format} Clip Templates matched {post.SourceType}. Upload or enable a clip template first.");
+
+        var hasExistingVideo = !string.IsNullOrWhiteSpace(post.AttachedRenderJobId) || !string.IsNullOrWhiteSpace(post.AttachedHandoffId);
+        if (request.ReuseExistingAudio && hasExistingVideo)
+        {
+            var lang = string.Equals(post.Language, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "hi";
+            var rawScript = !string.IsNullOrWhiteSpace(post.Script)
+                ? post.Script.Trim()
+                : (!string.IsNullOrWhiteSpace(post.SourceSummary) ? post.SourceSummary.Trim() : post.Title.Trim());
+            if (post.Format != AutomationVideoFormat.Wide)
+                rawScript = TrimSpokenScriptForShort(rawScript, lang);
+
+            var workDir = Path.Combine(Path.GetTempPath(), $"animstudio-swapcliptpl-{Guid.NewGuid():n}");
+            Directory.CreateDirectory(workDir);
+            try
+            {
+                var existingVideoPath = Path.Combine(workDir, "existing_source.mp4");
+                await MaterializePostSourceVideoAsync(userId, post, existingVideoPath, ct).ConfigureAwait(false);
+
+                var localClips = new List<string>(chosen.Count);
+                for (var i = 0; i < chosen.Count; i++)
+                {
+                    var tpl = chosen[i];
+                    await using var stream = await objectStore.OpenAsync(tpl.StorageKey, ct).ConfigureAwait(false);
+                    if (stream is null) continue;
+
+                    var clipPath = Path.Combine(workDir, $"tpl_{i:D2}.mp4");
+                    await using (var fs = new FileStream(clipPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                        await stream.CopyToAsync(fs, ct).ConfigureAwait(false);
+                    localClips.Add(clipPath);
+                }
+
+                if (localClips.Count > 0)
+                {
+                    var (outWidth, outHeight) = post.Format switch
+                    {
+                        AutomationVideoFormat.Wide => (1920, 1080),
+                        AutomationVideoFormat.CommunityPost => (1080, 1080),
+                        _ => (1080, 1920)
+                    };
+                    var (bannerTitle, bannerSubtitle) = ResolveClipTemplateBannerCopy(post, lang);
+                    var swappedOutPath = Path.Combine(workDir, "swapped_template.mp4");
+
+                    var swapped = await shortVoiceoverEnricher.SwapVisualsKeepingAudioAsync(new SwapVisualsRequest(
+                        SourceVideoPaths: localClips,
+                        ExistingAudioSourceVideoPath: existingVideoPath,
+                        OutputMp4Path: swappedOutPath,
+                        SpokenScript: rawScript,
+                        Language: lang,
+                        TargetWidth: outWidth,
+                        TargetHeight: outHeight,
+                        TopBannerTitle: bannerTitle,
+                        TopBannerSubtitle: bannerSubtitle), ct).ConfigureAwait(false);
+
+                    if (swapped is not null)
+                    {
+                        var namesSummary = FormatClipTemplateSummary(chosen);
+                        post.VisualEngine = AutomationVisualEngine.ClipTemplateVoiceover;
+                        post.SelectedClipTemplateIds = [.. chosen.Select(c => c.Id)];
+                        post.SelectedClipTemplateName = namesSummary;
+
+                        var jobId = await PersistVoicedRenderAsync(
+                            userId,
+                            post,
+                            swappedOutPath,
+                            swapped,
+                            outWidth,
+                            outHeight,
+                            labelPrefix: "Clip Template Swapped",
+                            sourceLabel: $"Clip Template ({namesSummary}) • Audio Preserved",
+                            ct).ConfigureAwait(false);
+
+                        var now = UtcNow;
+                        foreach (var tpl in chosen)
+                        {
+                            tpl.UseCount++;
+                            tpl.LastUsedAtUtc = now;
+                            tpl.UpdatedAtUtc = now;
+                            await repository.UpsertVideoTemplateAsync(tpl, ct).ConfigureAwait(false);
+                        }
+
+                        logger.LogInformation(
+                            "Swapped clip template on post {PostId} to {Templates} keeping existing audio ({Duration:0.0}s) as RenderJob {JobId}.",
+                            post.Id, namesSummary, swapped.DurationSeconds, jobId);
+
+                        return post;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Fast audio-preserving template swap fell back to full clip-template synthesis for post {PostId}.", post.Id);
+            }
+            finally
+            {
+                try { Directory.Delete(workDir, recursive: true); } catch { }
+            }
+        }
+
+        // Seamless fallback when no video/audio exists yet or fresh TTS was explicitly requested (still keeps SEO/tags/schedule/thumbnail untouched).
+        var rule = await repository.GetRuleAsync(post.RuleId, ct).ConfigureAwait(false);
+        var attached = await TryAttachClipTemplateVoiceoverAsync(
+            userId,
+            post,
+            rule,
+            explicitTemplateIds: [.. chosen.Select(c => c.Id)],
+            spokenScriptOverride: null,
+            voiceIdOverride: null,
+            styleInstruction: null,
+            throwIfNoTemplates: true,
+            ct).ConfigureAwait(false);
+
+        if (!attached)
+            throw EditingException.Invalid("clip-templates-missing", "Add at least one Video Clip Template in the Clip Templates tab first.");
+
+        return post;
+    }
+
     private async Task<bool> TryAttachClipTemplateVoiceoverAsync(
         string userId,
         AutomationPost post,
@@ -447,8 +614,25 @@ public sealed partial class EcosystemAutomationService
             return false;
         }
 
+        var settings = await GetWorkspaceConfigAsync(ct).ConfigureAwait(false);
         var allTemplates = await repository.ListVideoTemplatesAsync(userId, ct).ConfigureAwait(false);
-        var chosen = SelectTemplatesForPost(allTemplates, post.SourceType, post.Format, explicitTemplateIds, maxClips: 3);
+
+        IReadOnlyList<string>? requestedIds = explicitTemplateIds is { Count: > 0 }
+            ? explicitTemplateIds
+            : post.SelectedClipTemplateIds is { Count: > 0 }
+                ? post.SelectedClipTemplateIds
+                : (post.SourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal
+                   && !string.IsNullOrWhiteSpace(settings.PanchangDefaultClipTemplateId))
+                    ? [settings.PanchangDefaultClipTemplateId.Trim()]
+                    : null;
+
+        var chosen = SelectTemplatesForPost(allTemplates, post.SourceType, post.Format, requestedIds, maxClips: 3);
+        if (chosen.Count == 0 && requestedIds is { Count: > 0 } && explicitTemplateIds is not { Count: > 0 })
+        {
+            // Stored default/pinned template may have been deleted; gracefully fall back to automatic selection.
+            chosen = SelectTemplatesForPost(allTemplates, post.SourceType, post.Format, explicitTemplateIds: null, maxClips: 3);
+        }
+
         if (chosen.Count == 0)
         {
             if (throwIfNoTemplates)
@@ -524,8 +708,9 @@ public sealed partial class EcosystemAutomationService
                 TopBannerSubtitle: bannerSubtitle), ct).ConfigureAwait(false);
 
             post.VisualEngine = AutomationVisualEngine.ClipTemplateVoiceover;
-            var namesSummary = string.Join(" + ", chosen.Select(c => c.Name.Split('(')[0].Trim()).Take(2));
-            if (chosen.Count > 2) namesSummary += $" (+{chosen.Count - 2})";
+            var namesSummary = FormatClipTemplateSummary(chosen);
+            post.SelectedClipTemplateIds = [.. chosen.Select(c => c.Id)];
+            post.SelectedClipTemplateName = namesSummary;
 
             var jobId = await PersistVoicedRenderAsync(
                 userId,
@@ -608,6 +793,37 @@ public sealed partial class EcosystemAutomationService
             return close.Take(maxClips).ToList();
 
         return [];
+    }
+
+    internal static string FormatClipTemplateSummary(IReadOnlyList<AutomationVideoTemplate> chosen)
+    {
+        if (chosen.Count == 0) return "Auto Rotate";
+        var summary = string.Join(" + ", chosen.Select(c => c.Name.Split('(')[0].Trim()).Take(2));
+        if (chosen.Count > 2) summary += $" (+{chosen.Count - 2})";
+        return summary;
+    }
+
+    internal static (List<string> Ids, string? DisplayName) ResolvePlannedClipTemplatePreview(
+        IReadOnlyList<AutomationVideoTemplate> allTemplates,
+        AutomationSourceType sourceType,
+        AutomationVideoFormat format,
+        string? defaultPanchangTemplateId)
+    {
+        if (allTemplates.Count == 0) return ([], null);
+
+        var isPanchangLike = sourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal;
+        if (isPanchangLike && !string.IsNullOrWhiteSpace(defaultPanchangTemplateId))
+        {
+            var pinned = SelectTemplatesForPost(allTemplates, sourceType, format, [defaultPanchangTemplateId.Trim()], maxClips: 1);
+            if (pinned.Count > 0)
+                return ([pinned[0].Id], FormatClipTemplateSummary(pinned));
+        }
+
+        var autoPick = SelectTemplatesForPost(allTemplates, sourceType, format, explicitTemplateIds: null, maxClips: 3);
+        if (autoPick.Count == 0) return ([], null);
+        // Leave SelectedClipTemplateIds empty when in Auto mode so runtime rotation still picks least-used,
+        // while displaying the exact preview name to the user before generation!
+        return ([], $"Auto: {FormatClipTemplateSummary(autoPick)}");
     }
 
     private static HashSet<AutomationSourceType> RelatedSourceTypes(AutomationSourceType sourceType) => sourceType switch

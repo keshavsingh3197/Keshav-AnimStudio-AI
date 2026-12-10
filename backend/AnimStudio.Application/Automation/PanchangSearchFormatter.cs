@@ -532,75 +532,100 @@ public static partial class PanchangSearchFormatter
         return TrimTitle(compact, maxLength);
     }
 
+    /// <summary>
+    /// Researched high-volume YouTube &amp; Google India search tags for Daily Panchang uploads
+    /// covering both evening-before ("Kal Ka Panchang") and next-morning ("Aaj Ka Panchang") search waves.
+    /// </summary>
+    public static readonly IReadOnlyList<string> DefaultPredefinedTags =
+    [
+        "Aaj Ka Panchang",
+        "Kal Ka Panchang",
+        "आज का पंचांग",
+        "कल का पंचांग",
+        "aaj ka choghadiya",
+        "kal ka choghadiya",
+        "aaj ki tithi",
+        "aaj kaun si tithi hai",
+        "aaj ka nakshatra",
+        "aaj ka shubh muhurat",
+        "kal ka shubh muhurat",
+        "rahu kaal today",
+        "aaj ka rahu kaal",
+        "disha shool",
+        "brahma muhurat",
+        "abhijit muhurat",
+        "Hindu Panchang",
+        "Daily Panchang",
+        "Vedic Panchang",
+        "Vrat aur Tyohar",
+        "Shorts"
+    ];
+
     public static List<string> BuildSearchTags(
         EcosystemPanchangSignal p,
         PanchangDateInfo dateInfo,
         VratSpotlight? vrat,
         IReadOnlyList<string> channelTags,
         IReadOnlyList<string> channelHashtags,
-        int maxCount = 26)
+        int maxCount = 26,
+        IReadOnlyList<string>? predefinedTags = null)
     {
-        var seed = new List<string>();
+        var dateSeed = new List<string>();
         if (dateInfo.Date is { } d)
         {
             var mon = EnglishMonths[d.Month].ToLowerInvariant();
-            seed.Add($"{d.Day} {mon} {d.Year} ka panchang");
-            seed.Add($"{d.Day} {mon} ka panchang");
-            seed.Add($"{d.Day} {mon} ko kya tithi hai");
-            seed.Add($"Aaj Ka Panchang {d.Day} {EnglishMonths[d.Month]} {d.Year}");
-            seed.Add($"{d.Day} {HindiMonths[d.Month]} {d.Year} का पंचांग");
+            dateSeed.Add($"{d.Day} {mon} {d.Year} ka panchang");
+            dateSeed.Add($"{d.Day} {mon} ka panchang");
+            dateSeed.Add($"{d.Day} {mon} ko kya tithi hai");
+            dateSeed.Add($"Aaj Ka Panchang {d.Day} {EnglishMonths[d.Month]} {d.Year}");
+            dateSeed.Add($"{d.Day} {HindiMonths[d.Month]} {d.Year} का पंचांग");
         }
 
-        seed.AddRange([
-            "Aaj Ka Panchang",
-            "आज का पंचांग",
-            "aaj ka choghadiya",
-            "aaj ki tithi",
-            "aaj kaun si tithi hai",
-            "aaj kaun sa nakshatra hai",
-            "kal ka panchang",
-            "cal ka panchang",
-            "aaj ka shubh muhurat",
-            "rahu kaal today",
-            p.Tithi,
-            p.Nakshatra,
-            "Daily Panchang",
-            "Hindu Panchang",
-            "Shubh Muhurat",
-            "Rahu Kaal",
-            "Shorts"
-        ]);
-
         if (vrat is not null)
-            seed.InsertRange(Math.Min(5, seed.Count), vrat.SearchTags);
+            dateSeed.AddRange(vrat.SearchTags);
+
+        if (!string.IsNullOrWhiteSpace(p.Tithi)) dateSeed.Add(p.Tithi);
+        if (!string.IsNullOrWhiteSpace(p.Nakshatra)) dateSeed.Add(p.Nakshatra);
 
         var pakshaLower = (p.Paksha ?? p.Tithi ?? string.Empty).ToLowerInvariant();
         if (pakshaLower.Contains("shukla", StringComparison.Ordinal))
-            seed.Add("shukla paksh kab hai");
+            dateSeed.Add("shukla paksh kab hai");
         else if (pakshaLower.Contains("krishna", StringComparison.Ordinal))
-            seed.Add("krishna paksha");
+            dateSeed.Add("krishna paksha");
 
+        var hasCustomPredefined = predefinedTags is { Count: > 0 } && predefinedTags.Any(t => !string.IsNullOrWhiteSpace(t));
         var merged = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         void TryAdd(string? raw, bool filterPolluted)
         {
+            if (merged.Count >= maxCount) return;
             var cleaned = raw?.Trim().TrimStart('#');
             if (string.IsNullOrWhiteSpace(cleaned) || cleaned.Length < 2 || cleaned.Length > 45) return;
             if (filterPolluted && IsPollutedDevotionalTag(cleaned)) return;
-            if (seen.Add(cleaned)) merged.Add(cleaned);
+            if (!seen.Add(cleaned)) return;
+
+            var candidate = new List<string>(merged) { cleaned };
+            if (Publishing.YouTubePublishValidator.TagsLength(candidate) <= Publishing.YouTubePublishValidator.MaxTagsLength)
+                merged.Add(cleaned);
+            else
+                seen.Remove(cleaned);
         }
 
-        foreach (var t in seed)
-        {
+        foreach (var t in dateSeed)
             TryAdd(t, filterPolluted: false);
-            if (merged.Count >= maxCount) break;
-        }
-        foreach (var t in channelTags.Concat(channelHashtags))
+
+        if (hasCustomPredefined)
         {
-            if (merged.Count >= maxCount) break;
-            TryAdd(t, filterPolluted: true);
+            foreach (var t in predefinedTags!)
+                TryAdd(t, filterPolluted: true);
         }
+
+        foreach (var t in DefaultPredefinedTags)
+            TryAdd(t, filterPolluted: false);
+
+        foreach (var t in channelTags.Concat(channelHashtags))
+            TryAdd(t, filterPolluted: true);
 
         return merged;
     }
