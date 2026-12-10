@@ -1,5 +1,5 @@
 import { DeityEntry } from '../../core/services/studio-vault.service';
-import { EMPTY_DRAFT, draftProblem, factsByBasis, fromDraft, sourceOf, toDraft, voiceGroups } from './character-design';
+import { EMPTY_DRAFT, mannerOf, nudgeTrait, draftProblem, factsByBasis, fromDraft, sourceOf, toDraft, voiceGroups } from './character-design';
 
 describe('character design sheet', () => {
   it('sends nothing for an empty sheet, so saving clears it', () => {
@@ -9,7 +9,7 @@ describe('character design sheet', () => {
   it('round-trips a sheet through the form', () => {
     const dto = {
       personality: 'Calm', movementStyle: 'serene', speakingStyle: null, palette: ['#112233'], props: ['flute', 'peacock feather'],
-      catchphrases: ['Do your duty, without attachment'], speechVoiceFamily: 'gemini', speechVoiceId: 'Charon', canonId: 'krishna',
+      catchphrases: ['Do your duty, without attachment'], speechVoiceFamily: 'gemini', speechVoiceId: 'Charon', canonId: 'krishna', traits: { cheerful: 80 },
     };
     expect(fromDraft(toDraft(dto))).toEqual(dto);
   });
@@ -51,5 +51,19 @@ describe('character design sheet', () => {
       { family: 'gemini', voiceId: 'Kore', gender: 'female', age: 'adult', language: null },
     ]);
     expect(groups.map((g) => [g.label, g.voices.length])).toEqual([['Gemini', 2], ['Kokoro (on this machine)', 1]]);
+  });
+});
+
+describe('mood and personality dials', () => {
+  it('nudges within 0-100 and drops the middle', () => {
+    expect(nudgeTrait({}, 'energy', 10)).toEqual({ energy: 60 });
+    expect(nudgeTrait({ energy: 60 }, 'energy', -10)).toEqual({});
+    expect(nudgeTrait({ energy: 95 }, 'energy', 10)).toEqual({ energy: 100 });
+  });
+  it('says how they speak only for dials near an end', () => {
+    const list = [{ id: 'cheerful', lowManner: 'sad', highManner: 'cheerful' }, { id: 'energy', lowManner: 'slow', highManner: 'lively' }];
+    expect(mannerOf({ cheerful: 80, energy: 60 }, list, '')).toBe('speaks cheerful');
+    expect(mannerOf({}, list, 'softly')).toBe('speaks softly');
+    expect(mannerOf({}, list, '')).toBeNull();
   });
 });

@@ -204,7 +204,8 @@ public sealed partial class StudioReferenceVaultService(
             request.Hair,
             request.Clothes,
             request.AdditionalDetails ?? request.Description,
-            CanonId: request.CanonId));
+            CanonId: request.CanonId,
+            Bare: request.Bare));
 
         var prompt = string.IsNullOrWhiteSpace(request.Prompt) ? built.Prompt : request.Prompt.Trim();
         var negative = string.IsNullOrWhiteSpace(request.NegativePrompt) ? built.NegativePrompt : request.NegativePrompt.Trim();
@@ -294,6 +295,13 @@ public sealed partial class StudioReferenceVaultService(
         var voicePreset = CleanNull(request.VoicePreset) ?? preset?.VoicePreset;
         if (!string.IsNullOrWhiteSpace(voicePreset))
             ApplyVoicePreset(entity, voicePreset);
+        // Made bare to be dressed: the picture itself is the bare one, drawn on the plain body.
+        if (request.Bare)
+        {
+            entity.PlainBody = true;
+            entity.Sprites.BareClosedMouthAssetId = entity.Sprites.ClosedMouthAssetId;
+            entity.Sprites.BareOpenMouthAssetId = entity.Sprites.OpenMouthAssetId;
+        }
         entity.UpdatedAt = now;
 
         var existingRecord = await characters.GetAsync(entity.Id, ct).ConfigureAwait(false);
@@ -337,6 +345,64 @@ public sealed partial class StudioReferenceVaultService(
         entity.UpdatedAt = UtcNow;
         await characters.ReplaceAsync(entity, ct).ConfigureAwait(false);
 
+        var proj = await projects.GetAsync(entity.ProjectId, ct).ConfigureAwait(false);
+        return ToDto(entity, proj?.Name ?? StudioVaultConstants.CharacterLibraryProjectName);
+    }
+
+    /// <summary>What the bare edit asks for: the same character with nothing worn, so the wardrobe can dress them.</summary>
+    internal const string BarePrompt =
+        "Keep exactly the same character: the same face, eyes, eyebrows, nose, mouth, skin tone, hairstyle and hair colour, " +
+        "the same head size and position, the same pose, framing and plain white studio background. " +
+        "Remove everything the character wears or carries: glasses or spectacles, hats, caps, crowns, headbands, earrings, " +
+        "nose rings, necklaces, ties, scarves, collars, badges, bags and straps, watches, bangles, shoes and socks. " +
+        "Dress the character only in a plain light-grey sleeveless vest and plain light-grey knee-length shorts, " +
+        "bare arms and bare feet. Do not add anything new, no text, no shadows on the wall.";
+
+    public async Task<VaultCharacterDto> MakeBareAsync(string userId, string characterId, CancellationToken ct)
+    {
+        var entity = await LoadOwnedCharacterAsync(userId, characterId, ct).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(entity.Sprites.ClosedMouthAssetId))
+            throw EditingException.Conflict("closed-mouth-required", "Add the character's picture first, then make them bare.");
+        var closed = await ReadOwnedAssetBytesAsync(userId, entity.Sprites.ClosedMouthAssetId, ct).ConfigureAwait(false)
+            ?? throw EditingException.Invalid("asset-not-found", "The character's picture could not be read from storage.");
+        var editor = registry.SpeechChain().OfType<IImageEditingProvider>().FirstOrDefault(p => p.IsConfigured)
+            ?? throw EditingException.Conflict("bare-unavailable",
+                "Gemini image editing is not active on this server, so the picture can't be made bare here.");
+
+        AiEditedImage bare;
+        try
+        {
+            bare = await editor.EditImageAsync(closed.Content, closed.MimeType, BarePrompt, null, ct).ConfigureAwait(false);
+            await RecordGeminiUsageAsync(userId, editor.Id.Value, AiCapability.Image, bare.Model, AiCallOutcome.Succeeded, null, ct).ConfigureAwait(false);
+        }
+        catch (AiProviderException ex)
+        {
+            await RecordGeminiUsageAsync(userId, editor.Id.Value, AiCapability.Image, null, AiCallOutcome.Failed, ex.Code, ct).ConfigureAwait(false);
+            throw EditingException.Conflict("bare-failed", "Gemini could not make the picture bare right now. Try again in a minute.");
+        }
+
+        var bareAsset = await StoreBytesAsImageAssetAsync(
+            userId, entity.ProjectId, bare.Content, bare.MimeType, $"{entity.Name} - Bare", editor.Id.Value, "AI bare body to dress", ct).ConfigureAwait(false);
+        entity.Sprites.BareClosedMouthAssetId = bareAsset.Id;
+        entity.Sprites.BareOpenMouthAssetId = null;
+        // The talking frame of the bare picture, when the character talks; without one they still act, mouth shut.
+        if (!string.IsNullOrWhiteSpace(entity.Sprites.OpenMouthAssetId))
+        {
+            try
+            {
+                var (bytes, mime, providerId) = await GenerateOpenMouthBytesOrThrowAsync(userId, bare.Content, bare.MimeType, ct).ConfigureAwait(false);
+                var openAsset = await StoreBytesAsImageAssetAsync(
+                    userId, entity.ProjectId, bytes, mime, $"{entity.Name} - Bare Open Mouth", providerId, "AI bare open-mouth frame", ct).ConfigureAwait(false);
+                entity.Sprites.BareOpenMouthAssetId = openAsset.Id;
+            }
+            catch (EditingException ex)
+            {
+                logger?.LogInformation("Bare open-mouth frame skipped for a character: {Code}", ex.Code);
+            }
+        }
+        entity.PlainBody = true;
+        entity.UpdatedAt = UtcNow;
+        await characters.ReplaceAsync(entity, ct).ConfigureAwait(false);
         var proj = await projects.GetAsync(entity.ProjectId, ct).ConfigureAwait(false);
         return ToDto(entity, proj?.Name ?? StudioVaultConstants.CharacterLibraryProjectName);
     }
@@ -591,25 +657,34 @@ public sealed partial class StudioReferenceVaultService(
     Task<IReadOnlyDictionary<string, string>> IStoryCastVoiceSource.ChosenVoicesAsync(
         string userId, IEnumerable<string> names, CancellationToken ct) => ResolveSpeechVoicesAsync(userId, names, ct);
 
-    public async Task<IReadOnlyDictionary<string, string>> ResolveSpeechVoicesAsync(
-        string userId, IEnumerable<string> names, CancellationToken ct)
+    public Task<IReadOnlyDictionary<string, string>> ResolveSpeechVoicesAsync(
+        string userId, IEnumerable<string> names, CancellationToken ct) =>
+        FromDesignsAsync(userId, names, d => d.SpeechVoiceId, ct);
+
+    Task<IReadOnlyDictionary<string, string>> IStoryCastVoiceSource.MannersAsync(
+        string userId, IEnumerable<string> names, CancellationToken ct) =>
+        FromDesignsAsync(userId, names, d => CharacterTraits.Manner(d.Traits, d.SpeakingStyle), ct);
+
+    /// <summary>For each name, what <paramref name="pick"/> reads off the design sheet of the person's best-matching character.</summary>
+    private async Task<IReadOnlyDictionary<string, string>> FromDesignsAsync(
+        string userId, IEnumerable<string> names, Func<VaultCharacterDesignDto, string?> pick, CancellationToken ct)
     {
         var wanted = names.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
         if (wanted.Count == 0) return map;
-        var voiced = (await ListUserCharactersAsync(userId, ct).ConfigureAwait(false))
-            .Where(c => !string.IsNullOrWhiteSpace(c.Design?.SpeechVoiceId)).ToList();
-        if (voiced.Count == 0) return map;
+        var designed = (await ListUserCharactersAsync(userId, ct).ConfigureAwait(false))
+            .Where(c => c.Design is not null && !string.IsNullOrWhiteSpace(pick(c.Design))).ToList();
+        if (designed.Count == 0) return map;
         foreach (var name in wanted)
         {
-            var best = voiced
+            var best = designed
                 .Select(c => (Char: c, Score: ScoreCharacterMatch(c, [name], name)))
                 .Where(x => x.Score > 10)
                 .OrderByDescending(x => x.Score)
                 .Select(x => x.Char)
                 .FirstOrDefault();
-            if (best?.Design?.SpeechVoiceId is { } voice) map[name] = voice;
+            if (best?.Design is { } design && pick(design) is { } value) map[name] = value;
         }
         return map;
     }
@@ -1060,7 +1135,10 @@ public sealed partial class StudioReferenceVaultService(
         c.UpdatedAt,
         ToPuppetDtos(c.Puppet),
         [.. (c.Outfit ?? []).Select(p => new VaultOutfitPieceDto(p.ItemId, p.Colour, p.Scale, p.Dx, p.Dy))],
-        CharacterDesignRules.ToDto(c.Design));
+        CharacterDesignRules.ToDto(c.Design),
+        c.PlainBody,
+        string.IsNullOrWhiteSpace(c.Sprites.BareClosedMouthAssetId) ? null : $"/api/assets/{c.Sprites.BareClosedMouthAssetId}/content",
+        string.IsNullOrWhiteSpace(c.Sprites.BareOpenMouthAssetId) ? null : $"/api/assets/{c.Sprites.BareOpenMouthAssetId}/content");
 
     private static VaultBackgroundDto ToBackgroundDto(Asset a, string projectName, bool isShared)
     {

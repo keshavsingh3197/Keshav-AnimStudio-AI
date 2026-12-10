@@ -30,12 +30,19 @@ public interface IStudioReferenceVaultService
     Task<VaultCharacterDto> DeletePuppetViewAsync(string userId, string characterId, string view, CancellationToken ct);
 
     /// <summary>Replaces what the character wears from the 2D wardrobe (<see cref="WardrobeRules"/>).</summary>
-    Task<VaultCharacterDto> SaveOutfitAsync(string userId, string characterId, IReadOnlyList<VaultOutfitPieceDto>? pieces, CancellationToken ct);
+    Task<VaultCharacterDto> SaveOutfitAsync(
+        string userId, string characterId, IReadOnlyList<VaultOutfitPieceDto>? pieces, CancellationToken ct, bool? plainBody = null);
 
     /// <summary>
     /// Replaces the character's design sheet. Naming a deity also gives a character with no voice effect yet the
     /// deity's (divine, goddess…), so they sound like who they are from the first story.
     /// </summary>
+    /// <summary>
+    /// Makes a bare copy of the character's pictures with the image editor (no glasses, hat, jewellery, tie or clothes;
+    /// same face, hair and size) and switches them to the plain body, for the wardrobe to dress. The originals stay.
+    /// </summary>
+    Task<VaultCharacterDto> MakeBareAsync(string userId, string characterId, CancellationToken ct);
+
     Task<VaultCharacterDto> SaveDesignAsync(string userId, string characterId, VaultCharacterDesignDto? design, CancellationToken ct);
 
     /// <summary>

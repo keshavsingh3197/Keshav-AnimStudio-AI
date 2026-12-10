@@ -10,13 +10,16 @@ import { CharacterArt } from './cartoon-draw';
 import { cutOutWhite, hasWhiteBackdrop } from './cartoon-cutout';
 import { cutCanvas, cutPuppet, viewOfCut } from './cartoon-puppet-auto';
 import { loadPuppet } from './cartoon-puppet-load';
+import { plainBodyView } from './cartoon-plain-body';
 import { CharacterFigure, rigCharacter } from './cartoon-rig';
 import { cleanOutfit } from './cartoon-wardrobe';
 
 /** Fetches a picture as a bitmap (null when it can't); `cutOut` makes a white backdrop transparent. */
 export type BitmapLoader = (url: string | null, cutOut?: boolean) => Promise<ImageBitmap | null>;
 
-type ArtCharacter = Pick<VaultCharacterDto, 'closedMouthUrl' | 'openMouthUrl' | 'puppetViews' | 'outfit'>;
+type ArtCharacter = Pick<
+  VaultCharacterDto, 'closedMouthUrl' | 'openMouthUrl' | 'puppetViews' | 'outfit' | 'plainBody' | 'bareClosedMouthUrl' | 'bareOpenMouthUrl' | 'design'
+>;
 
 export async function loadCharacterArt(
   c: ArtCharacter, bitmap: BitmapLoader, engine: VisionEngine, outW: number, outH: number, seed: number,
@@ -45,6 +48,25 @@ export async function loadCharacterArt(
       figure = null;
     }
   }
+  // A plain body: their own head (from the bare picture when there is one) on a body drawn here.
+  if (c.plainBody) {
+    let front = figure?.puppet ? figure.puppet.views.get('front') ?? [...figure.puppet.views.values()][0] : undefined;
+    if (c.bareClosedMouthUrl) {
+      try {
+        const [bareClosed, bareOpen] = await Promise.all([bitmap(c.bareClosedMouthUrl, true), bitmap(c.bareOpenMouthUrl ?? null, true)]);
+        if (bareClosed) {
+          await engine.loadMotion();
+          const picture = cutCanvas(bareClosed);
+          const cut = cutPuppet(picture, bareOpen ? cutCanvas(bareOpen, picture) : null, engine);
+          if (cut) front = viewOfCut('front', cut);
+        }
+      } catch {
+        // The dressed picture's head stands in.
+      }
+    }
+    const plain = front ? plainBodyView(front) : null;
+    if (plain) figure = { rig: null, eyes: null, puppet: { views: new Map([['front', plain]]) } };
+  }
   // Only when no body can be cut into parts: the picture bends as one mesh.
   if (!figure && base) {
     try {
@@ -54,7 +76,7 @@ export async function loadCharacterArt(
       figure = null;
     }
   }
-  return { closed, open, figure, seed, outfit: cleanOutfit(c.outfit) };
+  return { closed, open, figure, seed, outfit: cleanOutfit(c.outfit), traits: c.design?.traits ?? null };
 }
 
 /**

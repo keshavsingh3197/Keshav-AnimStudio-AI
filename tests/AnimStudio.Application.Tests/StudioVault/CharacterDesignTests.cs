@@ -117,6 +117,42 @@ public sealed class DeityCanonTests
     }
 }
 
+public sealed class CharacterTraitsTests
+{
+    [Fact]
+    public void Dials_are_kept_off_the_middle_and_checked_against_the_list()
+    {
+        var d = CharacterDesignRules.Validate(new VaultCharacterDesignDto(Traits: new Dictionary<string, int> { ["cheerful"] = 90, ["energy"] = 50 }));
+        Assert.Equal(new Dictionary<string, int> { ["cheerful"] = 90 }, d!.Traits);
+        Assert.Throws<EditingException>(() => CharacterDesignRules.Validate(new VaultCharacterDesignDto(Traits: new Dictionary<string, int> { ["evil"] = 90 })));
+        Assert.Throws<EditingException>(() => CharacterDesignRules.Validate(new VaultCharacterDesignDto(Traits: new Dictionary<string, int> { ["energy"] = 120 })));
+        Assert.Null(CharacterDesignRules.Validate(new VaultCharacterDesignDto(Traits: new Dictionary<string, int> { ["energy"] = 50 })));
+    }
+
+    [Fact]
+    public void The_voice_is_told_only_the_dials_near_an_end_and_their_own_words()
+    {
+        Assert.Equal("speaks cheerful, with a smile in the voice; slow and unhurried; softly",
+            CharacterTraits.Manner(new Dictionary<string, int> { ["cheerful"] = 85, ["energy"] = 20, ["temper"] = 55 }, "softly"));
+        Assert.Null(CharacterTraits.Manner(new Dictionary<string, int> { ["temper"] = 60 }, null));
+    }
+}
+
+public sealed class BareCharacterPromptTests
+{
+    [Fact]
+    public void A_bare_character_is_drawn_with_nothing_worn()
+    {
+        var bare = StudioReferencePromptBuilder.BuildCharacterPrompt(
+            new VaultCharacterPromptRequest("Chintu", Style: StudioReferencePromptBuilder.Cartoon2DStyle, Clothes: "school uniform with tie", Bare: true));
+        Assert.Contains("NO glasses", bare.Prompt);
+        Assert.DoesNotContain("school uniform", bare.Prompt);
+        var dressed = StudioReferencePromptBuilder.BuildCharacterPrompt(
+            new VaultCharacterPromptRequest("Chintu", Style: StudioReferencePromptBuilder.Cartoon2DStyle, Clothes: "school uniform with tie"));
+        Assert.Contains("school uniform", dressed.Prompt);
+    }
+}
+
 public sealed class StoryVoiceCastingChosenTests
 {
     [Fact]

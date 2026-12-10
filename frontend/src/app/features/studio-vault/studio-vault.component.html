@@ -103,6 +103,12 @@
                 <option value="devotional-cutout">🖌️ Classic Indian Sacred Painting</option>
               </select>
             </label>
+            @if (charStyle() === 'cartoon-2d') {
+              <label class="sv-check">
+                <input type="checkbox" [ngModel]="charBare()" (ngModelChange)="charBare.set($event); refreshCharacterPrompt()" />
+                Bare, to dress in the 👗 Wardrobe (no glasses, hat, jewellery or clothes of their own)
+              </label>
+            }
             <label>Aspect Ratio
               <select [ngModel]="charAspect()" (ngModelChange)="charAspect.set($event); refreshCharacterPrompt()">
                 <option value="1:1">1:1 Square Portrait (Recommended Cutout)</option>
@@ -600,7 +606,7 @@
               <ol class="sv-cast-list">
                 @for (row of castMembers(); track row.member.vaultCharacterId) {
                   <li [class.main]="row.member.isMain">
-                    @if (row.character?.closedMouthUrl; as url) {
+                    @if (assetUrl(row.character?.closedMouthUrl ?? null); as url) {
                       <img [src]="url" [alt]="row.character?.name ?? ''" />
                     }
                     <span>{{ row.character?.name ?? 'Missing character' }}</span>
@@ -671,8 +677,8 @@
             <div class="sv-cast-grid">
               @for (c of paginatedCastCandidates(); track c.id) {
                 <div class="sv-cast-card" [class.picked]="inCast(c.id)" [class.main]="isCastMain(c.id)">
-                  @if (c.closedMouthUrl) {
-                    <img [src]="c.closedMouthUrl" [alt]="c.name" loading="lazy" />
+                  @if (assetUrl(c.closedMouthUrl); as url) {
+                    <img [src]="url" [alt]="c.name" loading="lazy" />
                   } @else {
                     <div class="sv-cast-noimg">No picture yet</div>
                   }

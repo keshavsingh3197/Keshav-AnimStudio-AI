@@ -29,6 +29,34 @@
           }
         </div>
 
+        <div class="wd-pills" role="group" aria-label="Body">
+          <button type="button" [class.active]="!plainBody()" (click)="plainBody.set(false)"
+            title="Their picture as it was made, clothes and all; wardrobe pieces go over it">Their picture's body</button>
+          <button type="button" [class.active]="plainBody()" (click)="plainBody.set(true)"
+            title="Their own head on a plain body drawn here: dress it from the wardrobe and every piece fits">Plain body to dress</button>
+        </div>
+        @if (plainBody()) {
+          <p class="small muted">Their head, face and talking mouth stay; the body is drawn here, so clothes, shoes and things in hand fit in every pose.</p>
+          @if (!hasBare()) {
+            <p class="small muted">Glasses, a hat or jewellery painted on their head stay until the picture is made bare.</p>
+          }
+          <div class="wd-actions">
+            <button type="button" class="btn" [disabled]="!!busy() || !character()?.closedMouthUrl" (click)="makeBare()"
+              title="One image edit: the same face, hair and size, with nothing worn. The original picture is kept.">
+              {{ hasBare() ? '✨ Make bare again (AI)' : '✨ Make bare (AI)' }}
+            </button>
+          </div>
+        } @else {
+          <p class="small muted">A picture from another tool already wears clothes. For wardrobe clothes that fit, pick <strong>Plain body to dress</strong>.</p>
+        }
+
+        <label class="wd-field">
+          <span>Try a pose</span>
+          <select [ngModel]="pose().id" (ngModelChange)="setPose($event)" aria-label="Pose to try the outfit in">
+            @for (p of poses; track p.id) { <option [value]="p.id">{{ p.label }}</option> }
+          </select>
+        </label>
+
         <div class="wd-pills" role="group" aria-label="Preview">
           <button type="button" [class.active]="turn() === -1" (click)="turn.set(-1)">◀ Look left</button>
           <button type="button" [class.active]="turn() === 0" (click)="turn.set(0)">Front</button>

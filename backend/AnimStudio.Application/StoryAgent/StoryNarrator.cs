@@ -26,7 +26,8 @@ public sealed record NarrationPlan(
     string? Model = null,
     string? Style = null,
     string? ReplicatedVoiceId = null,
-    IReadOnlyDictionary<string, string>? Cast = null)
+    IReadOnlyDictionary<string, string>? Cast = null,
+    IReadOnlyDictionary<string, string>? Manners = null)
 {
     public string Describe() => (Mode switch
     {
@@ -147,8 +148,17 @@ public sealed partial class StoryNarrator(
             cast = StoryVoiceCasting.WithChosen(cast, chosen, voiceId, effectiveEngine, run.Brief.Language);
         }
 
+        // How each designed character speaks (their mood and personality dials), where the engine takes a delivery.
+        IReadOnlyDictionary<string, string>? manners = null;
+        if (cast is not null && SupportsStyle(engine) && chosenVoices is not null
+            && run.Script?.Cast is { Count: > 0 } speaking)
+        {
+            var found = await chosenVoices.MannersAsync(run.UserId, speaking.Select(m => m.Name), ct).ConfigureAwait(false);
+            manners = found.Count > 0 ? found : null;
+        }
+
         return new NarrationPlan(options.Narration, voiceId, engine, rate, profile,
-            profile is not null && replicated is null && options.ClosestToMyVoice, model, style, replicated, cast);
+            profile is not null && replicated is null && options.ClosestToMyVoice, model, style, replicated, cast, manners);
     }
 
     /// <summary>
@@ -193,9 +203,14 @@ public sealed partial class StoryNarrator(
         Fingerprint(plan, (UsesCast(plan, scene)
                 ? scene.Narration + "\ncast:" + string.Join('\n', scene.Lines.Select(l =>
                     // The emotion only when it is spoken, so narration made before emotions existed is still found.
-                    $"{VoiceOf(plan, l) ?? "-"}|{l.Text}" + (EmotionOf(plan, l) is { } emotion ? $"|{emotion}" : string.Empty)))
+                    $"{VoiceOf(plan, l) ?? "-"}|{l.Text}" + (EmotionOf(plan, l) is { } emotion ? $"|{emotion}" : string.Empty)
+                    + (MannerOf(plan, l) is { } manner ? $"|m:{manner}" : string.Empty)))
                 : scene.Narration)
             + (scene.AudioTake > 0 ? $"\ntake:{scene.AudioTake}" : string.Empty));
+
+    /// <summary>How the line's speaker speaks (their design sheet), when the engine takes a delivery.</summary>
+    private static string? MannerOf(NarrationPlan plan, StoryLine line) =>
+        SupportsStyle(plan.Engine) && plan.Manners is { } m && m.TryGetValue(line.Speaker, out var manner) ? manner : null;
 
     /// <summary>The character's voice, or null for the narrator's.</summary>
     private static string? VoiceOf(NarrationPlan plan, StoryLine line) =>
@@ -258,7 +273,7 @@ public sealed partial class StoryNarrator(
     /// </summary>
     private static IEnumerable<AiSpeechRequest> Dialogue(NarrationPlan plan, IReadOnlyList<StoryLine> lines, int maxVoices)
     {
-        var chunk = new List<(string? Voice, string Text, string? Emotion)>();
+        var chunk = new List<(string? Voice, string Text, string? Emotion, string? Manner)>();
         foreach (var line in lines)
         {
             var voice = VoiceOf(plan, line);
@@ -267,13 +282,13 @@ public sealed partial class StoryNarrator(
                 yield return Request(plan, chunk);
                 chunk = [];
             }
-            chunk.Add((voice, line.Text, EmotionOf(plan, line)));
+            chunk.Add((voice, line.Text, EmotionOf(plan, line), MannerOf(plan, line)));
         }
 
         if (chunk.Count > 0) yield return Request(plan, chunk);
     }
 
-    private static AiSpeechRequest Request(NarrationPlan plan, List<(string? Voice, string Text, string? Emotion)> chunk)
+    private static AiSpeechRequest Request(NarrationPlan plan, List<(string? Voice, string Text, string? Emotion, string? Manner)> chunk)
     {
         var voices = chunk.Select(t => t.Voice).Distinct().ToList();
         if (voices.Count == 1)
@@ -283,7 +298,7 @@ public sealed partial class StoryNarrator(
                 Text = string.Join(' ', chunk.Select(t => t.Text)),
                 VoiceId = voices[0] ?? plan.VoiceId,
                 ReplicatedVoiceId = voices[0] is null ? plan.ReplicatedVoiceId : null,
-                Style = StoryEmotions.Delivery(plan.Style, chunk.Select(t => t.Emotion))
+                Style = WithManner(StoryEmotions.Delivery(plan.Style, chunk.Select(t => t.Emotion)), chunk.Select(t => t.Manner).FirstOrDefault(m => m is not null))
             };
         }
 
@@ -295,11 +310,15 @@ public sealed partial class StoryNarrator(
             VoiceId = plan.VoiceId,
             Speakers = [.. voices.Select((v, i) => new AiSpeechSpeaker(labels[i], v ?? plan.VoiceId, v is null ? plan.ReplicatedVoiceId : null))],
             Style = plan.Style,
-            LineStyles = chunk.Any(t => t.Emotion is not null)
-                ? [.. chunk.Select(t => t.Emotion is null ? null : StoryEmotions.Delivery(plan.Style, t.Emotion))]
+            LineStyles = chunk.Any(t => t.Emotion is not null || t.Manner is not null)
+                ? [.. chunk.Select(t => WithManner(t.Emotion is null ? null : StoryEmotions.Delivery(plan.Style, t.Emotion), t.Manner))]
                 : null
         };
     }
+
+    /// <summary>A line's delivery with how its speaker always speaks (their design sheet) after it.</summary>
+    internal static string? WithManner(string? delivery, string? manner) =>
+        manner is null ? delivery : string.IsNullOrWhiteSpace(delivery) ? manner : $"{delivery}; {manner}";
 
     public async Task<StoryNarration> SpeakAsync(NarrationPlan plan, string text, string userId, CancellationToken ct, bool fresh = false)
     {

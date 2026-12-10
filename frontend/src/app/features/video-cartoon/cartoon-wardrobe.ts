@@ -643,6 +643,8 @@ export interface WardrobeFrame {
   readonly head: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
   /** The bottom of the figure (its feet). */
   readonly floorY: number;
+  /** A plain body's real limb and torso thickness: pieces are sized to them so nothing sticks out past the body. */
+  readonly limbs?: { readonly arm: number; readonly leg: number; readonly torso: number };
 }
 
 /** Where one drawn item goes: its pin, width, the part it moves with, and whether it is mirrored. */
@@ -686,16 +688,17 @@ export function placePiece(piece: OutfitPiece, f: WardrobeFrame): Placement[] {
       const collar = { x: (j.lS.x + j.rS.x) / 2, y: (j.lS.y + j.rS.y) / 2 };
       const hips = { x: (j.lH.x + j.rH.x) / 2, y: (j.lH.y + j.rH.y) / 2 };
       const body = Math.hypot(hips.x - collar.x, hips.y - collar.y) || shoulder;
-      const out = [nudge({ part: 'torso', x: collar.x, y: collar.y - shoulder * 0.02, w: shoulder * 1.22, flip: false, h: body * 0.98 })];
+      const width = f.limbs ? f.limbs.torso * 1.1 : shoulder * 1.22;
+      const out = [nudge({ part: 'torso', x: collar.x, y: collar.y - shoulder * 0.02, w: width, flip: false, h: body * 0.98 })];
       if (item.id === 'top-jacket') {
-        const arm = shoulder * 0.24 * piece.scale;
+        const arm = (f.limbs ? f.limbs.arm * 1.25 : shoulder * 0.24) * piece.scale;
         out.push(along('lUA', j.lS, j.lE, arm), along('rUA', j.rS, j.rE, arm), along('lFA', j.lE, j.lW, arm * 0.92, 0.85), along('rFA', j.rE, j.rW, arm * 0.92, 0.85));
       }
       return out;
     }
     case 'legs': {
       const hipGap = Math.hypot(j.lH.x - j.rH.x, j.lH.y - j.rH.y);
-      const leg = Math.max(hipGap * 0.95, shoulder * 0.3) * piece.scale;
+      const leg = (f.limbs ? f.limbs.leg * 1.2 : Math.max(hipGap * 0.95, shoulder * 0.3)) * piece.scale;
       const hips = { x: (j.lH.x + j.rH.x) / 2, y: (j.lH.y + j.rH.y) / 2 };
       const band = { part: 'torso' as const, x: hips.x, y: hips.y, w: hipGap + leg, flip: false, h: leg * 0.4 };
       if (item.id === 'legs-shorts') return [band, along('lTh', j.lH, j.lK, leg * 1.1, 0.7), along('rTh', j.rH, j.rK, leg * 1.1, 0.7)];
@@ -710,7 +713,7 @@ export function placePiece(piece: OutfitPiece, f: WardrobeFrame): Placement[] {
       return [nudge({ part: 'head', x: headX, y: top + eyeGap * 0.35, w: Math.max(eyeGap * 2.6, shoulder * 0.9), flip: false })];
     }
     case 'feet': {
-      const w = shoulder * 0.5;
+      const w = f.limbs ? f.limbs.leg * 1.75 : shoulder * 0.5;
       // The character's left ankle is on the picture's right: toes point outward each way.
       return [
         nudge({ part: 'lSh', x: j.lA.x, y: Math.min(j.lA.y, f.floorY - w * 0.36), w, flip: j.lA.x < j.rA.x }),
@@ -724,7 +727,7 @@ export function placePiece(piece: OutfitPiece, f: WardrobeFrame): Placement[] {
       return [nudge({ part: 'torso', x, y, w, flip: false })];
     }
     case 'hand': {
-      const w = shoulder * (item.aspect > 2 ? 0.16 : 0.3);
+      const w = f.limbs ? f.limbs.arm * (item.aspect > 2 ? 0.9 : 1.9) : shoulder * (item.aspect > 2 ? 0.16 : 0.3);
       return [nudge({ part: 'rFA', x: j.rW.x, y: j.rW.y, w, flip: false })];
     }
   }

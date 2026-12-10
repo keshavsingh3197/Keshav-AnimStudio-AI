@@ -22,10 +22,41 @@ export interface DesignDraft {
   /** `family:voiceId`, or '' for the story's own casting. */
   voice: string;
   canonId: string;
+  /** Mood and personality dials, 0-100; a missing one is the middle (50). */
+  traits: Record<string, number>;
+}
+
+export const TRAIT_MIDDLE = 50;
+export const TRAIT_STEP = 10;
+
+/** The dial nudged by `by` (a click on − or +), kept within 0-100; the middle drops out of the sheet. */
+export function nudgeTrait(traits: Readonly<Record<string, number>>, id: string, by: number): Record<string, number> {
+  return setTrait(traits, id, (traits[id] ?? TRAIT_MIDDLE) + by);
+}
+
+export function setTrait(traits: Readonly<Record<string, number>>, id: string, value: number): Record<string, number> {
+  const v = Math.max(0, Math.min(100, Math.round(value)));
+  const out = { ...traits };
+  if (v === TRAIT_MIDDLE) delete out[id];
+  else out[id] = v;
+  return out;
+}
+
+/** How the dials make them sound, as the speech engine is told (CharacterTraits.Manner on the server). */
+export function mannerOf(traits: Readonly<Record<string, number>>, list: readonly { id: string; lowManner: string; highManner: string }[], speakingStyle: string): string | null {
+  const parts: string[] = [];
+  for (const t of list) {
+    const v = traits[t.id];
+    if (v === undefined) continue;
+    if (v >= 70) parts.push(t.highManner);
+    else if (v <= 30) parts.push(t.lowManner);
+  }
+  if (speakingStyle.trim()) parts.push(speakingStyle.trim());
+  return parts.length ? `speaks ${parts.join('; ')}` : null;
 }
 
 export const EMPTY_DRAFT: DesignDraft = {
-  personality: '', movementStyle: '', speakingStyle: '', palette: [], props: '', catchphrases: '', voice: '', canonId: '',
+  personality: '', movementStyle: '', speakingStyle: '', palette: [], props: '', catchphrases: '', voice: '', canonId: '', traits: {},
 };
 
 export function voiceKey(v: Pick<SpeechVoiceOption, 'family' | 'voiceId'>): string {
@@ -33,7 +64,7 @@ export function voiceKey(v: Pick<SpeechVoiceOption, 'family' | 'voiceId'>): stri
 }
 
 export function toDraft(d: VaultCharacterDesignDto | null | undefined): DesignDraft {
-  if (!d) return { ...EMPTY_DRAFT, palette: [] };
+  if (!d) return { ...EMPTY_DRAFT, palette: [], traits: {} };
   return {
     personality: d.personality ?? '',
     movementStyle: d.movementStyle ?? '',
@@ -43,6 +74,7 @@ export function toDraft(d: VaultCharacterDesignDto | null | undefined): DesignDr
     catchphrases: (d.catchphrases ?? []).join('\n'),
     voice: d.speechVoiceFamily && d.speechVoiceId ? `${d.speechVoiceFamily}:${d.speechVoiceId}` : '',
     canonId: d.canonId ?? '',
+    traits: { ...(d.traits ?? {}) },
   };
 }
 
@@ -77,9 +109,10 @@ export function fromDraft(d: DesignDraft): VaultCharacterDesignDto | null {
     speechVoiceFamily: family ? family : null,
     speechVoiceId: rest.length ? rest.join(':') : null,
     canonId: orNull(d.canonId),
+    traits: Object.keys(d.traits).length ? { ...d.traits } : null,
   };
   const empty = !dto.personality && !dto.movementStyle && !dto.speakingStyle && !dto.palette.length && !dto.props.length
-    && !dto.catchphrases.length && !dto.speechVoiceId && !dto.canonId;
+    && !dto.catchphrases.length && !dto.speechVoiceId && !dto.canonId && !dto.traits;
   return empty ? null : dto;
 }
 

@@ -6,8 +6,8 @@ import { firstValueFrom } from 'rxjs';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { CanonFact, StudioVaultService, VaultCharacterDto, VaultDesignOptions } from '../../core/services/studio-vault.service';
 import {
-  DESIGN_LIMITS, DesignDraft, EMPTY_DRAFT, draftProblem, factsByBasis, fromDraft, sourceOf, toDraft, voiceGroups, voiceKey,
-  voiceLabel,
+  DESIGN_LIMITS, DesignDraft, EMPTY_DRAFT, TRAIT_MIDDLE, TRAIT_STEP, draftProblem, factsByBasis, fromDraft, mannerOf, nudgeTrait,
+  setTrait, sourceOf, toDraft, voiceGroups, voiceKey, voiceLabel,
 } from './character-design';
 
 /**
@@ -31,7 +31,11 @@ export class DesignSheetComponent {
   readonly limits = DESIGN_LIMITS;
   readonly options = signal<VaultDesignOptions | null>(null);
   readonly characterId = signal<string | null>(null);
-  readonly draft = signal<DesignDraft>({ ...EMPTY_DRAFT, palette: [] });
+  readonly draft = signal<DesignDraft>({ ...EMPTY_DRAFT, palette: [], traits: {} });
+  readonly traitStep = TRAIT_STEP;
+  readonly traitList = computed(() => this.options()?.traits ?? []);
+  /** What Story Agent will tell the speech engine about how they speak. */
+  readonly manner = computed(() => mannerOf(this.draft().traits, this.traitList(), this.draft().speakingStyle));
   private readonly savedDraft = signal<string>(JSON.stringify(EMPTY_DRAFT));
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
@@ -77,12 +81,29 @@ export class DesignSheetComponent {
     this.error.set(null);
   }
 
+  /** The character's picture, signed for the media server (the raw URL is relative and unsigned). */
+  pictureOf(c: VaultCharacterDto): string | null {
+    return this.vault.assetUrl(c.closedMouthUrl);
+  }
+
   pick(id: string): void {
     this.characterId.set(id);
   }
 
   set<K extends keyof DesignDraft>(key: K, value: DesignDraft[K]): void {
     this.draft.update((d) => ({ ...d, [key]: value }));
+  }
+
+  traitValue(id: string): number {
+    return this.draft().traits[id] ?? TRAIT_MIDDLE;
+  }
+
+  nudge(id: string, by: number): void {
+    this.draft.update((d) => ({ ...d, traits: nudgeTrait(d.traits, id, by) }));
+  }
+
+  setTraitValue(id: string, value: number | string): void {
+    this.draft.update((d) => ({ ...d, traits: setTrait(d.traits, id, Number(value)) }));
   }
 
   setColour(i: number, value: string): void {

@@ -6,7 +6,11 @@ import { firstValueFrom } from 'rxjs';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { StudioVaultService, VaultCharacterDto } from '../../core/services/studio-vault.service';
 import { VisionEngine } from '../live-camera/vision-engine';
-import { idleJoints } from '../video-cartoon/cartoon-body';
+import { actingJoints } from '../video-cartoon/cartoon-act';
+import { actWithTraits } from '../video-cartoon/cartoon-traits';
+import { LegPose, legJoints } from '../video-cartoon/cartoon-legs';
+import { plainBodyView } from '../video-cartoon/cartoon-plain-body';
+import { Gesture } from '../video-cartoon/cartoon-script';
 import { cutOutWhite, hasWhiteBackdrop } from '../video-cartoon/cartoon-cutout';
 import { PuppetViewArt, drawPuppet } from '../video-cartoon/cartoon-puppet-draw';
 import { cutCanvas, cutPuppet, viewOfCut } from '../video-cartoon/cartoon-puppet-auto';
@@ -20,6 +24,25 @@ const TILE = 96;
 
 /** Which way the preview character looks. */
 type PreviewTurn = -1 | 0 | 1;
+
+/** The poses the preview tries the outfit in: the arms' gesture and the legs' pose. */
+export interface PreviewPose {
+  readonly id: string;
+  readonly label: string;
+  readonly gesture: Gesture;
+  readonly legs: LegPose;
+}
+
+export const PREVIEW_POSES: readonly PreviewPose[] = [
+  { id: 'stand', label: 'Stand', gesture: 'none', legs: 'stand' },
+  { id: 'explain', label: 'Explain', gesture: 'explain', legs: 'stand' },
+  { id: 'wave', label: 'Wave', gesture: 'wave', legs: 'stand' },
+  { id: 'hips', label: 'Hands on hips', gesture: 'hands-on-hips', legs: 'stand' },
+  { id: 'clap', label: 'Clap', gesture: 'clap', legs: 'stand' },
+  { id: 'think', label: 'Think', gesture: 'think', legs: 'stand' },
+  { id: 'sit', label: 'Sit cross-legged', gesture: 'none', legs: 'sit' },
+  { id: 'sit-explain', label: 'Sit and speak', gesture: 'explain', legs: 'sit' },
+];
 
 /**
  * The Creative Vault's 2D wardrobe: every item a character can wear (clothes, trousers, glasses,
@@ -52,6 +75,16 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
   readonly talking = signal(false);
   readonly turn = signal<PreviewTurn>(0);
   readonly noFigure = signal(false);
+  readonly poses = PREVIEW_POSES;
+  readonly pose = signal<PreviewPose>(PREVIEW_POSES[0]);
+  /** Drawn as their own head on a plain body (cartoon-plain-body.ts), which the wardrobe dresses exactly. */
+  readonly plainBody = signal(false);
+  private readonly savedPlain = signal<ReadonlyMap<string, boolean>>(new Map());
+  private readonly plainFigures = new Map<string, PuppetViewArt | null>();
+  /** The front view cut from the bare picture (no glasses, hat, tie or clothes), once one is made. */
+  private readonly bareFigures = new Map<string, PuppetViewArt | null>();
+  /** True when the chosen character has a bare picture to put on the plain body. */
+  readonly hasBare = computed(() => !!this.character()?.bareClosedMouthUrl);
   /** Bumped when the character's outfit is saved, so `isDirty` compares with the new one. */
   private readonly savedOutfits = signal<ReadonlyMap<string, OutfitPiece[]>>(new Map());
 
@@ -65,7 +98,8 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
     const c = this.character();
     if (!c) return false;
     const before = this.savedOutfits().get(c.id) ?? cleanOutfit(c.outfit);
-    return JSON.stringify(before) !== JSON.stringify(this.outfit());
+    const plainBefore = this.savedPlain().get(c.id) ?? !!c.plainBody;
+    return plainBefore !== this.plainBody() || JSON.stringify(before) !== JSON.stringify(this.outfit());
   });
 
   /** Each item drawn once (in its own colour, or the colour it is worn in) as a picture for its tile. */
@@ -92,11 +126,16 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
     cancelAnimationFrame(this.frame);
   }
 
+  setPose(id: string): void {
+    this.pose.set(PREVIEW_POSES.find((p) => p.id === id) ?? PREVIEW_POSES[0]);
+  }
+
   pick(id: string): void {
     const c = this.characters().find((x) => x.id === id);
     if (!c) return;
     this.characterId.set(id);
     this.outfit.set(this.savedOutfits().get(id) ?? cleanOutfit(c.outfit));
+    this.plainBody.set(this.savedPlain().get(id) ?? !!c.plainBody);
     this.error.set(null);
     this.notice.set(null);
     void this.loadFigure(c);
@@ -139,7 +178,9 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
 
   undo(): void {
     const c = this.character();
-    if (c) this.outfit.set(this.savedOutfits().get(c.id) ?? cleanOutfit(c.outfit));
+    if (!c) return;
+    this.outfit.set(this.savedOutfits().get(c.id) ?? cleanOutfit(c.outfit));
+    this.plainBody.set(this.savedPlain().get(c.id) ?? !!c.plainBody);
   }
 
   async save(): Promise<void> {
@@ -149,9 +190,11 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
     this.error.set(null);
     try {
       const pieces = this.outfit();
-      const updated = await firstValueFrom(this.vault.saveOutfit(c.id, pieces));
+      const updated = await firstValueFrom(this.vault.saveOutfit(c.id, pieces, this.plainBody()));
       const kept = cleanOutfit(updated.outfit);
       this.savedOutfits.update((m) => new Map(m).set(c.id, kept));
+      this.savedPlain.update((m) => new Map(m).set(c.id, !!updated.plainBody));
+      this.plainBody.set(!!updated.plainBody);
       this.outfit.set(kept);
       this.notice.set(`${c.name} now wears this in every Video → Cartoon.`);
       this.saved.emit(updated);
@@ -163,7 +206,50 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
   }
 
   /** The character's front view, the same way Video → Cartoon makes it: saved parts, else cut here. */
+  /** Makes the bare picture with the image editor (the original stays) and puts them on the plain body. */
+  async makeBare(): Promise<void> {
+    const c = this.character();
+    if (!c || this.busy()) return;
+    this.busy.set(`Making ${c.name} bare… (about half a minute)`);
+    this.error.set(null);
+    this.notice.set(null);
+    try {
+      const updated = await firstValueFrom(this.vault.makeBare(c.id));
+      this.bareFigures.delete(c.id);
+      this.plainFigures.delete(c.id);
+      this.savedPlain.update((m) => new Map(m).set(c.id, !!updated.plainBody));
+      this.plainBody.set(true);
+      this.saved.emit(updated);
+      await this.loadBare(updated);
+      this.notice.set(`${updated.name} is bare now: dress them from the wardrobe. Their original picture is kept.`);
+    } catch (e) {
+      this.error.set(e instanceof ApiFailure ? e.message : 'The picture could not be made bare. Try again.');
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  /** Cuts the bare picture into its front view, for the plain body's head. */
+  private async loadBare(c: VaultCharacterDto): Promise<void> {
+    if (!c.bareClosedMouthUrl || this.bareFigures.has(c.id)) return;
+    let figure: PuppetViewArt | null = null;
+    try {
+      const engine = await this.motionEngine();
+      const [closed, open] = await Promise.all([this.bitmap(c.bareClosedMouthUrl, true), this.bitmap(c.bareOpenMouthUrl ?? null, true)]);
+      if (closed) {
+        const picture = cutCanvas(closed);
+        const cut = cutPuppet(picture, open ? cutCanvas(open, picture) : null, engine);
+        if (cut) figure = viewOfCut('front', cut);
+      }
+    } catch {
+      figure = null;
+    }
+    this.bareFigures.set(c.id, figure);
+    this.plainFigures.delete(c.id);
+  }
+
   private async loadFigure(c: VaultCharacterDto): Promise<void> {
+    void this.loadBare(c);
     if (this.figures.has(c.id)) {
       this.noFigure.set(!this.figures.get(c.id));
       return;
@@ -194,6 +280,16 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
       this.noFigure.set(!figure);
       this.busy.set(null);
     }
+  }
+
+  /** The figure to preview: their picture's own body, or their head on the plain body. */
+  private figureFor(id: string): PuppetViewArt | null {
+    const own = this.figures.get(id) ?? null;
+    if (!this.plainBody()) return own;
+    const head = this.bareFigures.get(id) ?? own;
+    if (!head) return null;
+    if (!this.plainFigures.has(id)) this.plainFigures.set(id, plainBodyView(head));
+    return this.plainFigures.get(id) ?? own;
   }
 
   private async motionEngine(): Promise<VisionEngine | null> {
@@ -246,12 +342,23 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
     ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
     ctx.fillRect(0, floor, canvas.width, canvas.height - floor);
     const id = this.characterId();
-    const art = id ? this.figures.get(id) : null;
+    const art = id ? this.figureFor(id) : null;
     if (!art) return;
     const t = (performance.now() - this.started) / 1000;
     const talking = this.talking();
     const turn = this.turn();
-    drawPuppet(ctx, art, idleJoints(art.rig.rest, t, talking, 1), { x: canvas.width / 2, floorY: floor, h: canvas.height * 0.88 }, {
+    const pose = this.pose();
+    const rest = art.rig.rest;
+    // As the character acts in a video: their mood and personality dials change the pace and the gesture.
+    const traited = actWithTraits(
+      { speaking: talking, line: null, turn: 0, gesture: pose.gesture, strength: pose.gesture === 'none' ? 0 : 1, bounce: 0 },
+      this.character()?.design?.traits, t);
+    const arms = actingJoints(rest, traited.act, 0, traited.t, 1);
+    const legs = legJoints(rest, pose.legs);
+    const h = canvas.height * 0.88;
+    // Sitting lowers the whole figure (in the rest picture's pixels, scaled to the preview).
+    const drop = legs.drop * (h / art.bounds.h);
+    drawPuppet(ctx, art, { ...arms, ...legs.joints }, { x: canvas.width / 2, floorY: floor + drop, h }, {
       talking: talking && Math.sin(t * 18) > 0, turn, look: turn, outfit: this.outfit(),
     });
   };
