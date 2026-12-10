@@ -4,6 +4,7 @@
  * the Shorts banner on top. Every frame is drawn from scratch: nothing of the uploaded footage is
  * shown, and only its sound may be used.
  */
+import { Traits, actWithTraits } from './cartoon-traits';
 import { JointName, V2, skin } from '../motion-copy/sprite-rig';
 import { Acting, actAt, actingJoints } from './cartoon-act';
 import { LimbLimits, autoBlink, limitLimbs } from './cartoon-body';
@@ -32,6 +33,8 @@ export interface CharacterArt {
   readonly seed?: number;
   /** What the character wears from the wardrobe (drawn on layered puppets). */
   readonly outfit?: readonly OutfitPiece[];
+  /** Their mood and personality dials (design sheet), which change how big, fast and in what way they act. */
+  readonly traits?: Traits | null;
 }
 
 export interface Banner {
@@ -158,9 +161,11 @@ function limitsFor(v: PuppetViewArt): LimbLimits {
   return v.lined?.size ? ACT_LINED : v.gentle ? ACT_GENTLE : ACT_LIMITS;
 }
 
-function drawCharacter(ctx: CanvasRenderingContext2D, art: CharacterArt, slot: StageSlot, act: Acting, talking: boolean, t: number): void {
+function drawCharacter(ctx: CanvasRenderingContext2D, art: CharacterArt, slot: StageSlot, scripted: Acting, talking: boolean, clock: number): void {
   const seed = art.seed ?? 0;
-  const shut = autoBlink(t, seed);
+  // Blinks keep the real clock; the motion runs at the character's own pace.
+  const { act, t } = actWithTraits(scripted, art.traits, clock);
+  const shut = autoBlink(clock, seed);
   const facing = Math.sign(Math.round(act.turn * 2) / 2);
   const lift = act.bounce * slot.h;
   const puppet = art.figure?.puppet;

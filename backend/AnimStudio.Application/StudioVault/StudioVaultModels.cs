@@ -53,13 +53,17 @@ public sealed record VaultCharacterDto(
     DateTime UpdatedAt,
     IReadOnlyList<VaultPuppetViewDto>? PuppetViews = null,
     IReadOnlyList<VaultOutfitPieceDto>? Outfit = null,
-    VaultCharacterDesignDto? Design = null);
+    VaultCharacterDesignDto? Design = null,
+    bool PlainBody = false,
+    string? BareClosedMouthUrl = null,
+    string? BareOpenMouthUrl = null);
 
 /// <summary>One wardrobe piece a character wears (see <see cref="WardrobeRules"/>).</summary>
 public sealed record VaultOutfitPieceDto(string ItemId, string Colour, double Scale, double Dx, double Dy);
 
 /// <summary>The whole outfit, replacing the one before.</summary>
-public sealed record VaultOutfitRequest(IReadOnlyList<VaultOutfitPieceDto>? Pieces);
+/// <param name="PlainBody">Null keeps the character's current choice.</param>
+public sealed record VaultOutfitRequest(IReadOnlyList<VaultOutfitPieceDto>? Pieces, bool? PlainBody = null);
 
 /// <summary>One layered-puppet part: a transparent picture placed in its view's pixel space.</summary>
 public sealed record VaultPuppetPartDto(
@@ -137,7 +141,8 @@ public sealed record VaultCharacterPromptRequest(
     string? Clothes = null,
     string? AdditionalDetails = null,
     bool TransparentBackdrop = true,
-    string? CanonId = null);
+    string? CanonId = null,
+    bool Bare = false);
 
 public sealed record VaultPromptPackage(
     string Prompt,
@@ -180,7 +185,8 @@ public sealed record VaultCharacterGenerateRequest(
     string? AdditionalDetails = null,
     string? VoicePreset = null,
     string? ExistingCharacterId = null,
-    string? CanonId = null);
+    string? CanonId = null,
+    bool Bare = false);
 
 public sealed record VaultBackgroundPromptRequest(
     string? Setting = "Temple",

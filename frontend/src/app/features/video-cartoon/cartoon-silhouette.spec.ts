@@ -66,6 +66,21 @@ describe('silhouette joints', () => {
     expect(j.lK.x).toBeGreaterThan(j.rK.x);
   });
 
+  it('does not take the gap at the hands for parted legs when the legs stand together', () => {
+    const together = (x: number, y: number): boolean =>
+      Math.hypot(x - 100, y - 75) < 72 ||
+      inRect(x, y, 90, 145, 110, 162) ||
+      inRect(x, y, 60, 160, 140, 270) ||
+      inRect(x, y, 40, 165, 54, 290) ||
+      inRect(x, y, 146, 165, 160, 290) ||
+      inRect(x, y, 70, 270, 130, 395);
+    const j = silhouetteJoints(picture(200, 400, together), 200, 400)!;
+    expect(j).not.toBeNull();
+    expect(j.lH.y).toBeGreaterThan(j.lS.y + 40);
+    expect(j.lK.y).toBeGreaterThan(j.lH.y);
+    expect(j.lK.x).toBeGreaterThan(j.rK.x);
+  });
+
   it('gives up on a chest-up portrait with no legs', () => {
     const bust = (x: number, y: number) => Math.hypot(x - 100, y - 120) < 90 || inRect(x, y, 20, 200, 180, 399);
     expect(silhouetteJoints(picture(200, 400, bust), 200, 400)).toBeNull();

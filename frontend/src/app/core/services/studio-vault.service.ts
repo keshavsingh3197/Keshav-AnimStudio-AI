@@ -55,6 +55,11 @@ export interface VaultCharacterDto {
   outfit?: VaultOutfitPieceDto[] | null;
   /** The design sheet: who they are, how they move and speak, and (for a deity) whose iconography they carry. */
   design?: VaultCharacterDesignDto | null;
+  /** Drawn as their own head on a plain body the wardrobe dresses, instead of their picture's clothed body. */
+  plainBody?: boolean;
+  /** The character made bare (no glasses, hat, jewellery, tie or clothes), for the plain body; null until made. */
+  bareClosedMouthUrl?: string | null;
+  bareOpenMouthUrl?: string | null;
 }
 
 export interface VaultCharacterDesignDto {
@@ -69,6 +74,16 @@ export interface VaultCharacterDesignDto {
   speechVoiceId: string | null;
   /** A deity of the canon (design-options), whose sourced iconography and voice the character takes. */
   canonId: string | null;
+  /** Mood and personality dials by id (cheerful, temper, energy, warmth, confidence), 0-100; a missing one is the middle. */
+  traits?: Record<string, number> | null;
+}
+
+export interface CharacterTrait {
+  id: string;
+  low: string;
+  high: string;
+  lowManner: string;
+  highManner: string;
 }
 
 export interface SpeechVoiceOption {
@@ -106,6 +121,7 @@ export interface VaultDesignOptions {
   speechVoices: SpeechVoiceOption[];
   canon: DeityEntry[];
   textTitles?: Record<string, string> | null;
+  traits?: CharacterTrait[] | null;
 }
 
 export interface VaultOutfitPieceDto {
@@ -217,6 +233,8 @@ export interface VaultCharacterPromptRequest {
   clothes?: string | null;
   additionalDetails?: string | null;
   transparentBackdrop?: boolean;
+  /** Made bare (plain vest and shorts, nothing worn) to be dressed in the wardrobe. */
+  bare?: boolean;
 }
 
 export interface VaultCharacterUpsertRequest {
@@ -252,6 +270,8 @@ export interface VaultCharacterGenerateRequest {
   additionalDetails?: string | null;
   voicePreset?: string | null;
   existingCharacterId?: string | null;
+  /** Made bare (plain vest and shorts, nothing worn) and put on the plain body, to be dressed in the wardrobe. */
+  bare?: boolean;
 }
 
 export interface VaultBackgroundPromptRequest {
@@ -349,10 +369,18 @@ export class StudioVaultService {
   }
 
   /** Replaces what the character wears from the wardrobe. */
-  saveOutfit(characterId: string, pieces: readonly VaultOutfitPieceDto[]): Observable<VaultCharacterDto> {
+  saveOutfit(characterId: string, pieces: readonly VaultOutfitPieceDto[], plainBody?: boolean): Observable<VaultCharacterDto> {
     return this.unwrap(
       this.http.put<ApiResponse<VaultCharacterDto>>(
-        `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/outfit`, { pieces }),
+        `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/outfit`, { pieces, plainBody }),
+    );
+  }
+
+  /** Makes a bare copy of the character's picture with the image editor and puts them on the plain body. */
+  makeBare(characterId: string): Observable<VaultCharacterDto> {
+    return this.unwrap(
+      this.http.post<ApiResponse<VaultCharacterDto>>(
+        `${this.base}/api/studio-vault/characters/${encodeURIComponent(characterId)}/bare`, {}),
     );
   }
 

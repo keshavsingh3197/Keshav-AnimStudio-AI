@@ -143,6 +143,8 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   readonly charEditingId = signal<string | null>(null);
   readonly charPresetId = signal<string>('shiv');
   readonly charStyle = signal<string>('photorealistic-sacred');
+  /** A 2D cartoon made bare (nothing worn), to be dressed in the wardrobe; on by default for that style. */
+  readonly charBare = signal(true);
   readonly charAspect = signal<string>('1:1');
   readonly charName = signal<string>('Mahadev');
   readonly charAliases = signal<string>('Shiv, Shiva, Shankar, Bholenath, Neelkanth');
@@ -766,6 +768,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
         clothes: this.charClothes() || null,
         additionalDetails: this.charDetails() || this.charDescription() || null,
         transparentBackdrop: true,
+        bare: this.charStyle() === 'cartoon-2d' && this.charBare(),
       })
       .subscribe({
         next: (pkg) => {
@@ -807,6 +810,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
           additionalDetails: this.charDetails().trim() || null,
           voicePreset: this.charVoice() || null,
           existingCharacterId: this.charEditingId(),
+          bare: this.charStyle() === 'cartoon-2d' && this.charBare(),
         }),
       );
       this.pasteTargetCharId.set(saved.id);

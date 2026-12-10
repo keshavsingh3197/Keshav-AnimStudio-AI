@@ -133,7 +133,11 @@ public sealed class StudioVaultController(
         string characterId,
         [FromBody] VaultOutfitRequest request,
         CancellationToken ct = default) =>
-        Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.SaveOutfitAsync(currentUser.UserId, characterId, request?.Pieces, ct)));
+        Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.SaveOutfitAsync(currentUser.UserId, characterId, request?.Pieces, ct, request?.PlainBody)));
+
+    [HttpPost("characters/{characterId}/bare")]
+    public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> MakeBare(string characterId, CancellationToken ct = default) =>
+        Ok(ApiResponse<VaultCharacterDto>.Ok(await vault.MakeBareAsync(currentUser.UserId, characterId, ct)));
 
     [HttpPut("characters/{characterId}/design")]
     public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> SaveDesign(
@@ -148,7 +152,8 @@ public sealed class StudioVaultController(
         Ok(ApiResponse<VaultDesignOptions>.Ok(new VaultDesignOptions(
             CharacterDesignRules.MovementStyles, StoryVoiceCasting.Catalogue, DeityCanon.Entries,
             DeityCanon.Entries.SelectMany(e => e.Facts).Select(f => f.TextId).OfType<string>().Distinct()
-                .Select(id => GranthCatalog.Get(id)).OfType<GranthText>().ToDictionary(t => t.Id, t => t.English))));
+                .Select(id => GranthCatalog.Get(id)).OfType<GranthText>().ToDictionary(t => t.Id, t => t.English),
+            CharacterTraits.All)));
 
     [HttpDelete("characters/{characterId}/puppet/{view}")]
     public async Task<ActionResult<ApiResponse<VaultCharacterDto>>> DeletePuppetView(

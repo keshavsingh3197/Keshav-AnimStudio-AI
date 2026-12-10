@@ -45,7 +45,22 @@ export interface PuppetViewArt {
   readonly locked?: ReadonlySet<BoneId>;
   /** Arms given the outline the picture left out (cartoon-parts outlineSeams): they gesture less far. */
   readonly lined?: ReadonlySet<BoneId>;
+  /** A plain body drawn here (cartoon-plain-body.ts): its joints are exact, so nothing about it is guessed. */
+  readonly plain?: boolean;
+  /** The plain body's limb and torso thickness (view pixels): the wardrobe sizes its pieces to them. */
+  readonly limbs?: { readonly arm: number; readonly leg: number; readonly torso: number };
+  /** A plain body's colours: its arms and legs are drawn each frame as smooth strokes (drawSmoothLimb). */
+  readonly smooth?: { readonly skin: string; readonly base: string; readonly outline: string };
 }
+
+/** The upper part of each limb, and the lower one drawn with it as one stroke. */
+const LIMB_OF_UPPER: Partial<Record<BoneId, { lower: BoneId; joints: [JointName, JointName, JointName]; leg: boolean; side: 1 | -1 }>> = {
+  lUA: { lower: 'lFA', joints: ['lS', 'lE', 'lW'], leg: false, side: 1 },
+  rUA: { lower: 'rFA', joints: ['rS', 'rE', 'rW'], leg: false, side: -1 },
+  lTh: { lower: 'lSh', joints: ['lH', 'lK', 'lA'], leg: true, side: 1 },
+  rTh: { lower: 'rSh', joints: ['rH', 'rK', 'rA'], leg: true, side: -1 },
+};
+const LOWER_PARTS = new Set<BoneId>(['lFA', 'rFA', 'lSh', 'rSh']);
 
 /** The driver joint that turns each part: without it the part keeps its rest direction. */
 const TURNED_BY: Record<BoneId, JointName | null> = {
@@ -159,9 +174,24 @@ export function drawPuppet(
       drawPlacement(target, w.piece, w.at);
     }
   };
+  const onCanvasEarly = (p: V2): V2 => {
+    const q = { x: view.screen.x + k * (p.x - view.hip.x), y: view.screen.y + k * (p.y - view.hip.y) };
+    return o.mirrored ? { x: 2 * place.x - q.x, y: q.y } : q;
+  };
   const drawParts = (target: CanvasRenderingContext2D, at: DOMMatrix, ids: readonly BoneId[]) => {
     target.save();
     for (const id of ids) {
+      // A plain body's limb is one smooth stroke through its three joints, so it bends with no seam.
+      const limb = art.smooth && art.limbs ? LIMB_OF_UPPER[id] : undefined;
+      if (limb && art.smooth && art.limbs) {
+        target.setTransform(at);
+        const [a, b, c] = limb.joints.map((n) => posed[n]);
+        drawSmoothLimb(target, a, b, c, limb, art.limbs, art.smooth, k, onCanvasEarly);
+        drawWorn(target, at, id);
+        drawWorn(target, at, limb.lower);
+        continue;
+      }
+      if (art.smooth && LOWER_PARTS.has(id)) continue;
       const part = byId.get(id);
       if (!part) continue;
       target.setTransform(at.multiply(asMatrix(matrix(id))));
@@ -202,12 +232,126 @@ function wornPieces(art: PuppetViewArt, outfit: readonly OutfitPiece[] | undefin
   if (!outfit?.length) return [];
   const head = art.parts.find((p) => p.id === 'head');
   const frame: WardrobeFrame = {
-    joints: art.rig.rest,
+    // A picture's ankles are the pose model's guess, often wrong on a cartoon: shoes go on the feet the picture shows.
+    joints: art.plain || art.facing !== 'front' ? art.rig.rest : withFeet(art),
     eyes: art.eyes,
     head: head ? { x: head.x, y: head.y, w: head.w, h: head.h } : null,
     floorY: art.bounds.y + art.bounds.h,
+    limbs: art.limbs,
   };
   return layered(outfit).flatMap((piece) => placePiece(piece, frame).map((at) => ({ piece, at })));
+}
+
+const feetCache = new WeakMap<PuppetViewArt, FullJoints>();
+
+/** The view's rest joints with each ankle moved across to the middle of the foot the picture shows. */
+function withFeet(art: PuppetViewArt): FullJoints {
+  const cached = feetCache.get(art);
+  if (cached) return cached;
+  let joints = art.rig.rest;
+  try {
+    const found = feetOf(art);
+    if (found) joints = { ...joints, lA: { x: found.left, y: joints.lA.y }, rA: { x: found.right, y: joints.rA.y } };
+  } catch {
+    // No canvas to read the picture with (a test): the pose model's ankles stand.
+  }
+  feetCache.set(art, joints);
+  return joints;
+}
+
+/**
+ * Where the two feet are across the view, from the bottom of the leg parts' pictures: the solid
+ * columns in the lowest band, split at the widest gap (or the middle when the feet touch). Null
+ * when the band shows no two feet. `left` is the character's left (the picture's right).
+ */
+export function feetOf(art: PuppetViewArt): { left: number; right: number } | null {
+  if (typeof document === 'undefined') return null;
+  const b = art.bounds;
+  const band = Math.max(3, Math.round(b.h * 0.06));
+  const x0 = Math.floor(b.x), w = Math.max(2, Math.ceil(b.w));
+  const y0 = Math.floor(b.y + b.h - band);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = band;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  const legs = art.parts.filter((p) => p.id === 'lSh' || p.id === 'rSh' || p.id === 'lTh' || p.id === 'rTh');
+  for (const p of legs.length ? legs : art.parts) ctx.drawImage(p.picture, p.x - x0, p.y - y0, p.w, p.h);
+  const data = ctx.getImageData(0, 0, w, band).data;
+  const solid: boolean[] = [];
+  for (let x = 0; x < w; x++) {
+    let n = 0;
+    for (let y = 0; y < band; y++) if (data[(y * w + x) * 4 + 3] > 128) n++;
+    solid.push(n >= band * 0.25);
+  }
+  const first = solid.indexOf(true), last = solid.lastIndexOf(true);
+  if (first < 0 || last - first < w * 0.05) return null;
+  // The widest run of empty columns between the outer edges splits the feet.
+  let gapStart = -1, gapEnd = -1, runStart = -1;
+  for (let x = first; x <= last; x++) {
+    if (!solid[x]) { if (runStart < 0) runStart = x; continue; }
+    if (runStart >= 0 && x - runStart > gapEnd - gapStart) [gapStart, gapEnd] = [runStart, x];
+    runStart = -1;
+  }
+  const split = gapEnd > gapStart && gapStart >= 0 ? (gapStart + gapEnd) / 2 : (first + last) / 2;
+  const centre = (from: number, to: number) => {
+    let sum = 0, n = 0;
+    for (let x = Math.ceil(from); x <= Math.floor(to); x++) if (solid[x]) { sum += x; n++; }
+    return n ? sum / n : (from + to) / 2;
+  };
+  const pictureLeft = x0 + centre(first, split);
+  const pictureRight = x0 + centre(split, last);
+  return { left: pictureRight, right: pictureLeft };
+}
+
+/**
+ * One limb of a plain body, drawn smooth: an outlined round-jointed stroke from `a` through `b`
+ * to `c` (rig pixels, mapped by `toCanvas`), shorts over the top of a thigh, then a round hand or a
+ * foot pointing a little outward.
+ */
+function drawSmoothLimb(
+  ctx: CanvasRenderingContext2D, a: V2, b: V2, c: V2, limb: { leg: boolean; side: 1 | -1 },
+  sizes: { arm: number; leg: number }, colours: { skin: string; base: string; outline: string }, k: number,
+  toCanvas: (p: V2) => V2,
+): void {
+  const width = (limb.leg ? sizes.leg : sizes.arm) * k;
+  const line = Math.max(1.2, sizes.leg * 0.09 * k);
+  const [A, B, C] = [a, b, c].map(toCanvas);
+  const stroke = (pts: readonly V2[], w: number, colour: string) => {
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = w;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (const p of pts.slice(1)) ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  };
+  const end = (p: V2, rx: number, ry: number, angle: number) => {
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, rx, ry, angle, 0, Math.PI * 2);
+    ctx.fillStyle = colours.skin;
+    ctx.fill();
+    ctx.lineWidth = line;
+    ctx.strokeStyle = colours.outline;
+    ctx.stroke();
+  };
+  const dir = { x: c.x - b.x, y: c.y - b.y };
+  stroke([A, B, C], width + line * 2, colours.outline);
+  stroke([A, B, C], width, colours.skin);
+  if (limb.leg) {
+    const hem = { x: a.x + (b.x - a.x) * 0.42, y: a.y + (b.y - a.y) * 0.42 };
+    stroke([A, toCanvas(hem)], width + line * 2, colours.outline);
+    stroke([A, toCanvas(hem)], width, colours.base);
+    // The foot, toes out to the character's own side, along the shin's direction turned flat.
+    const toe = toCanvas({ x: c.x + limb.side * sizes.leg * 0.35, y: c.y + sizes.leg * 0.32 });
+    const angle = Math.atan2(toe.y - C.y, toe.x - C.x) * 0.25;
+    end(toe, sizes.leg * 0.62 * k, sizes.leg * 0.34 * k, angle);
+  } else {
+    const len = Math.hypot(dir.x, dir.y) || 1;
+    const hand = toCanvas({ x: c.x + (dir.x / len) * sizes.arm * 0.55, y: c.y + (dir.y / len) * sizes.arm * 0.55 });
+    end(hand, sizes.arm * 0.72 * k, sizes.arm * 0.8 * k, 0);
+  }
 }
 
 type AffineLike = { a: number; b: number; c: number; d: number; e: number; f: number };

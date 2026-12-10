@@ -53,6 +53,15 @@ public static partial class CharacterDesignRules
         var canon = Clean(dto.CanonId, 40);
         if (canon is not null && DeityCanon.Get(canon) is null) throw Invalid("Pick a deity from the list, or none.");
 
+        var traits = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (key, value) in dto.Traits ?? new Dictionary<string, int>())
+        {
+            var trait = CharacterTraits.Get(key) ?? throw Invalid("Pick a mood or personality from the list.");
+            if (value is < CharacterTraits.Min or > CharacterTraits.Max) throw Invalid($"Each dial goes from {CharacterTraits.Min} to {CharacterTraits.Max}.");
+            // The middle is no setting at all.
+            if (value != CharacterTraits.Neutral) traits[trait.Id] = value;
+        }
+
         var design = new CharacterDesign
         {
             Personality = Clean(dto.Personality, MaxPersonality, "The personality"),
@@ -63,17 +72,18 @@ public static partial class CharacterDesignRules
             Catchphrases = catchphrases,
             SpeechVoice = speech,
             CanonId = canon is null ? null : DeityCanon.Get(canon)!.Id,
+            Traits = traits,
         };
         return IsEmpty(design) ? null : design;
     }
 
     public static VaultCharacterDesignDto? ToDto(CharacterDesign? d) => d is null ? null : new(
         d.Personality, d.MovementStyle, d.SpeakingStyle, d.Palette, d.Props, d.Catchphrases,
-        d.SpeechVoice?.Family, d.SpeechVoice?.VoiceId, d.CanonId);
+        d.SpeechVoice?.Family, d.SpeechVoice?.VoiceId, d.CanonId, d.Traits.Count == 0 ? null : new Dictionary<string, int>(d.Traits));
 
     private static bool IsEmpty(CharacterDesign d) =>
         d.Personality is null && d.MovementStyle is null && d.SpeakingStyle is null && d.Palette.Count == 0
-        && d.Props.Count == 0 && d.Catchphrases.Count == 0 && d.SpeechVoice is null && d.CanonId is null;
+        && d.Props.Count == 0 && d.Catchphrases.Count == 0 && d.SpeechVoice is null && d.CanonId is null && d.Traits.Count == 0;
 
     private static List<string> List(IReadOnlyList<string>? items, int maxItems, int maxLength, string what)
     {
@@ -113,11 +123,13 @@ public sealed record VaultCharacterDesignDto(
     IReadOnlyList<string>? Catchphrases = null,
     string? SpeechVoiceFamily = null,
     string? SpeechVoiceId = null,
-    string? CanonId = null);
+    string? CanonId = null,
+    IReadOnlyDictionary<string, int>? Traits = null);
 
 /// <summary>What the design sheet can be filled with: the ways of moving, the voices, and the deities.</summary>
 public sealed record VaultDesignOptions(
     IReadOnlyList<string> MovementStyles,
     IReadOnlyList<SpeechVoiceOption> SpeechVoices,
     IReadOnlyList<DeityEntry> Canon,
-    IReadOnlyDictionary<string, string>? TextTitles = null);
+    IReadOnlyDictionary<string, string>? TextTitles = null,
+    IReadOnlyList<CharacterTrait>? Traits = null);

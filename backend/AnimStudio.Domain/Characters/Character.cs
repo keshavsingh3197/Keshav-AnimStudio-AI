@@ -21,6 +21,13 @@ public sealed class CharacterSprites
     public string? ClosedMouthAssetId { get; set; }
     public string? OpenMouthAssetId { get; set; }
 
+    /// <summary>
+    /// The same character made bare (no glasses, hat, jewellery, tie or clothes; same face, hair and size), for the
+    /// plain body the wardrobe dresses. Kept apart: the original pictures are never changed.
+    /// </summary>
+    public string? BareClosedMouthAssetId { get; set; }
+    public string? BareOpenMouthAssetId { get; set; }
+
     public bool CanFlap => !string.IsNullOrEmpty(ClosedMouthAssetId)
                            && !string.IsNullOrEmpty(OpenMouthAssetId);
 }
@@ -187,6 +194,13 @@ public sealed class Character
     /// <summary>What the character wears from the 2D wardrobe (glasses, hats, shoes, things held), drawn over its parts.</summary>
     public List<OutfitPiece> Outfit { get; set; } = [];
 
+    /// <summary>
+    /// Drawn with a plain body (their own head on a body drawn in code) instead of their picture's body, so the
+    /// wardrobe dresses them: a picture made elsewhere already wears clothes, and wardrobe clothes over those never sit
+    /// right. The plain body's joints are known exactly, so every piece fits in any pose.
+    /// </summary>
+    public bool PlainBody { get; set; }
+
     /// <summary>A spriteless character used for unattributed lines; renders as subtitles only.</summary>
     public bool IsNarrator { get; set; }
     public bool IsAutoCreated { get; set; }
@@ -235,6 +249,9 @@ public sealed class CharacterDesign
     /// use their established attributes; null for an everyday character.
     /// </summary>
     public string? CanonId { get; set; }
+
+    /// <summary>Mood and personality dials (cheerful, temper, energy, warmth, confidence), 0-100 with 50 the middle.</summary>
+    public Dictionary<string, int> Traits { get; set; } = [];
 }
 
 /// <summary>A speech engine's own voice: the engine family that speaks it and its name there.</summary>

@@ -90,7 +90,9 @@ export function silhouetteJoints(rgba: Uint8ClampedArray, w: number, h: number):
   let crotchY = -1;
   for (let y = at(0.97); y > neckY; y--) {
     const runs = runsOf(rgba, w, y, minRun).filter((r) => r.to > mid - W * 0.35 && r.from < mid + W * 0.35);
-    const parted = runs.some((r) => r.to < mid) && runs.some((r) => r.from > mid);
+    // Parted legs leave the middle line clear; hands hanging beside the body don't (the torso
+    // still crosses it), so legs drawn together are not mistaken for a gap up at the hands.
+    const parted = !runs.some((r) => r.from <= mid && r.to >= mid) && runs.some((r) => r.to < mid) && runs.some((r) => r.from > mid);
     if (parted) crotchY = y;
     else if (crotchY >= 0) break;
   }

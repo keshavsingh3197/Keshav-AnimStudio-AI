@@ -15,7 +15,7 @@
       <aside class="ds-list" aria-label="Characters">
         @for (c of characters(); track c.id) {
           <button type="button" class="ds-who" [class.active]="c.id === characterId()" (click)="pick(c.id)">
-            @if (c.closedMouthUrl) { <img [src]="c.closedMouthUrl" alt="" width="36" height="36" /> }
+            @if (pictureOf(c); as url) { <img [src]="url" alt="" width="36" height="36" /> }
             <span class="ds-who-name">{{ c.name }}</span>
             @if (c.design) { <span class="ds-dot" title="Has a design sheet">●</span> }
           </button>
@@ -63,6 +63,29 @@
                   <button type="button" class="ds-link" (click)="useDeityMovement()">use it</button>
                 }
               </p>
+            </div>
+          }
+
+          @if (traitList().length) {
+            <div class="ds-field">
+              Mood and personality
+              <span class="small muted">Click − or + (or drag). The middle is neither; each end shows in how they act and speak.</span>
+              <div class="ds-traits">
+                @for (t of traitList(); track t.id) {
+                  <div class="ds-trait">
+                    <span class="ds-trait-end">{{ t.low }}</span>
+                    <button type="button" class="ds-step" [attr.aria-label]="'Less ' + t.high" (click)="nudge(t.id, -traitStep)">−</button>
+                    <input type="range" min="0" max="100" step="5" [attr.aria-label]="t.low + ' to ' + t.high"
+                      [value]="traitValue(t.id)" (input)="setTraitValue(t.id, $any($event.target).value)" />
+                    <button type="button" class="ds-step" [attr.aria-label]="'More ' + t.high" (click)="nudge(t.id, traitStep)">+</button>
+                    <span class="ds-trait-end">{{ t.high }}</span>
+                    <span class="ds-trait-val">{{ traitValue(t.id) }}</span>
+                  </div>
+                }
+              </div>
+              @if (manner(); as m) {
+                <span class="small muted">Story Agent tells the voice: <em>{{ m }}</em></span>
+              }
             </div>
           }
 
