@@ -526,6 +526,12 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
       this.tab.set(qTab);
       if (qTab === 'casts') this.loadCastChannels();
     }
+    // Sent from a story's movie for a character it has no one for: start a new character of that name.
+    const newName = this.route.snapshot.queryParamMap.get('newCharacter')?.trim();
+    if (newName) {
+      this.tab.set('characters');
+      this.charName.set(newName.slice(0, 80));
+    }
     this.loadOverview(true);
     this.loadCastChannels();
   }

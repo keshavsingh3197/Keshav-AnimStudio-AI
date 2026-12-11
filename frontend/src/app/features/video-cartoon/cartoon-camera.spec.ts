@@ -116,3 +116,33 @@ describe('the push over a still', () => {
     expect(end.cx - W / (2 * end.zoom)).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe('the 360° turn', () => {
+  it('turns a full circle over a long scene and only part way over a short one', async () => {
+    const { TURN_MIN_SEC, turnAround } = await import('./cartoon-camera');
+    expect(turnAround(0, 30)).toBe(0);
+    expect(turnAround(30, 30)).toBeCloseTo(1, 6);
+    expect(turnAround(8, 8)).toBeCloseTo(8 / TURN_MIN_SEC, 6);
+  });
+
+  it('covers the frame with no gap at any point of the turn', async () => {
+    const { panoramaTiles } = await import('./cartoon-camera');
+    for (const [pw, ph] of [[2000, 1000], [800, 600]]) {
+      for (const turn of [0, 0.25, 0.5, 0.9, 1]) {
+        const tiles = panoramaTiles(turn, pw, ph, W, H);
+        expect(tiles[0].x).toBeLessThanOrEqual(0);
+        tiles.slice(1).forEach((t, i) => expect(t.x).toBeCloseTo(tiles[i].x + tiles[i].w, 6));
+        const last = tiles[tiles.length - 1];
+        expect(last.x + last.w).toBeGreaterThanOrEqual(W);
+      }
+    }
+  });
+
+  it('wraps a panorama onto itself, and mirrors every other copy of an ordinary picture so no seam shows', async () => {
+    const { panoramaTiles } = await import('./cartoon-camera');
+    expect(panoramaTiles(0.3, 2000, 1000, W, H).some((t) => t.mirrored)).toBe(false);
+    expect(panoramaTiles(1, 2000, 1000, W, H)).toEqual(panoramaTiles(0, 2000, 1000, W, H));
+    const ordinary = panoramaTiles(0.3, 800, 600, W, H);
+    ordinary.slice(1).forEach((t, i) => expect(t.mirrored).not.toBe(ordinary[i].mirrored));
+  });
+});

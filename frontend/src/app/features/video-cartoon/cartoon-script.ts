@@ -11,13 +11,15 @@
  */
 import { StagePosition, VideoBreakdown } from './cartoon-understand';
 
-/** What a speaker's hands do on a line (the server's list: VideoBreakdownRules.Gestures). */
+/** The server's hand gestures plus local vehicle and non-contact comedy actions. */
 export type Gesture =
   | 'none' | 'explain' | 'point' | 'shrug' | 'hands-on-hips' | 'wave' | 'think' | 'laugh' | 'angry' | 'facepalm' | 'clap'
-  | 'nod' | 'shake-head';
+  | 'nod' | 'shake-head'
+  | 'ride-bicycle' | 'ride-motorcycle' | 'drive-car' | 'pretend-punch' | 'pretend-kick' | 'dodge' | 'tumble';
 
 export const GESTURES: readonly Gesture[] = [
   'none', 'explain', 'point', 'shrug', 'hands-on-hips', 'wave', 'think', 'laugh', 'angry', 'facepalm', 'clap', 'nod', 'shake-head',
+  'ride-bicycle', 'ride-motorcycle', 'drive-car', 'pretend-punch', 'pretend-kick', 'dodge', 'tumble',
 ];
 
 /** How a line is said (the server's list: VideoBreakdownRules.Emotions). */

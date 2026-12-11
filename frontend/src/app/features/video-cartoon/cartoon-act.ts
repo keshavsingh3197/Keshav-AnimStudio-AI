@@ -113,7 +113,7 @@ const smooth = (k: number) => k * k * (3 - 2 * k);
  * A pose for the arms, as turns (radians) from the arm hanging at rest: `up` lifts the upper arm out
  * from the body, `bend` folds the forearm from the upper arm (negative folds it in, toward the chest).
  */
-interface ArmPose {
+export interface ArmPose {
   readonly up: number;
   readonly bend: number;
 }
@@ -122,7 +122,7 @@ interface ArmPose {
  * Each gesture's arms: `lead` is the arm on the side of whom they talk to, `back` the other.
  * `t` makes them move while held (a wave, a shake), so a held gesture never freezes.
  */
-function gestureArms(g: Gesture, t: number, seed: number): { lead: ArmPose; back: ArmPose; head: number } {
+export function gestureArms(g: Gesture, t: number, seed: number): { lead: ArmPose; back: ArmPose; head: number } {
   const s = (amp: number, speed: number, off = 0) => amp * Math.sin(t * speed + seed * 1.7 + off);
   switch (g) {
     case 'explain':
