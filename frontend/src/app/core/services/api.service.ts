@@ -276,6 +276,11 @@ export class ApiService {
     return this.http.post(`${this.base}/api/projects/${projectId}/voiceover/preview`, body, { responseType: 'blob' });
   }
 
+  /** Speaks one line with no project (the live 2D movie demo); nothing is saved. */
+  speakLine(body: VoiceoverBody): Observable<Blob> {
+    return this.http.post(`${this.base}/api/voiceover/speak`, body, { responseType: 'blob' });
+  }
+
   /** Speaks one script line and stores it as an audio asset in the project's library. */
   generateVoiceover(projectId: string, body: VoiceoverBody): Observable<Asset> {
     return this.unwrap(

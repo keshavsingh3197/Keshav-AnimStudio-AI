@@ -9,14 +9,16 @@ import { JointName, V2, skin } from '../motion-copy/sprite-rig';
 import { Acting, actAt, actingJoints } from './cartoon-act';
 import { LimbLimits, autoBlink, limitLimbs } from './cartoon-body';
 import { StageSlot, coverFit, placeOnStage, wrapTitle } from './cartoon-layout';
-import { Camera, applyCamera, cameraAt } from './cartoon-camera';
+import { Camera, applyCamera, cameraAt, panoramaTiles } from './cartoon-camera';
 import { BACKGROUND_DEPTH, backgroundBlurPx, drawAtmosphere, drawContactShadow, drawLighting } from './cartoon-depth';
-import { viewFor } from './cartoon-facing';
+import { turnView, viewFor } from './cartoon-facing';
 import { PuppetFacing } from './cartoon-puppet';
 import { PuppetViewArt, drawPuppet, withoutLocked } from './cartoon-puppet-draw';
 import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { Timeline } from './cartoon-script';
+import { TOON_H, TOON_W, ToonHold, ToonReaction, ToonSpec, drawToon, holdPose, reachArm, toonPose } from './cartoon-toon';
 import { OutfitPiece } from './cartoon-wardrobe';
+import { StuntPose, drawVehicle, stuntAt } from './cartoon-stunts';
 
 /**
  * The scene behind the characters: a Creative Vault background, or a drawn cartoon room when there
@@ -35,6 +37,8 @@ export interface CharacterArt {
   readonly outfit?: readonly OutfitPiece[];
   /** Their mood and personality dials (design sheet), which change how big, fast and in what way they act. */
   readonly traits?: Traits | null;
+  /** A built-in cartoon (cartoon-toon.ts): drawn fresh each frame, so it turns, gestures and reacts. */
+  readonly toon?: ToonSpec | null;
 }
 
 export interface Banner {
@@ -48,6 +52,15 @@ export interface StageCharacter {
   readonly art: CharacterArt;
   /** 0.8-1: children stand a little smaller than grown-ups. */
   readonly size: number;
+  /** Where they were placed by hand, 0 (left edge) to 1 (right edge); unset spreads the stage evenly. */
+  readonly x?: number | null;
+  readonly y?: number | null;
+  readonly depth?: number | null;
+  readonly yaw?: number | null;
+  /** A turn you set (-1 left, 0 the camera, 1 right), held instead of turning to whoever talks. */
+  readonly face?: number | null;
+  /** A face and arms you set (built-in cartoons), held instead of the automatic ones. */
+  readonly hold?: ToonHold | null;
 }
 
 export interface DrawInput {
@@ -67,8 +80,12 @@ export interface DrawInput {
   readonly camera?: boolean;
   /** A camera set by the caller (a slow push over a scene with nobody on stage), used instead of the directed one. */
   readonly cameraOverride?: Camera | null;
+  /** A 360° view: how far round the background picture has turned behind the characters, 0-1 of a full turn. */
+  readonly turn?: number | null;
   /** The 3D look: parallax, depth of field, haze, floor shadows and light (cartoon-depth.ts). On unless false. */
   readonly depth?: boolean;
+  /** How the built-in cartoons not speaking react to a comedy effect going off now. */
+  readonly reaction?: ToonReaction | null;
 }
 
 export interface CutawayPicture {
@@ -77,7 +94,8 @@ export interface CutawayPicture {
   readonly height: number;
 }
 
-export function drawCartoonFrame(input: DrawInput): void {
+/** Returns the character layer's screen transform for pointer picking, or null for a cutaway. */
+export function drawCartoonFrame(input: DrawInput): DOMMatrix | null {
   const { ctx } = input;
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
@@ -89,7 +107,7 @@ export function drawCartoonFrame(input: DrawInput): void {
     drawPicture(ctx, input.cutaway, W, H);
     if (input.banner) drawBanner(ctx, input.banner, W, H);
     ctx.restore();
-    return;
+    return null;
   }
   const slots = stageSlots(input.stage, W, H);
   const depth = input.depth !== false;
@@ -101,7 +119,7 @@ export function drawCartoonFrame(input: DrawInput): void {
   applyCamera(ctx, cam, W, H, depth ? BACKGROUND_DEPTH : 1);
   const blur = depth ? backgroundBlurPx(cam, W) : 0;
   if (blur >= 0.5) ctx.filter = `blur(${blur.toFixed(1)}px)`;
-  drawBackground(ctx, input.background, input.backdrop, W, H);
+  drawBackground(ctx, input.background, input.backdrop, W, H, input.turn ?? null);
   ctx.filter = 'none';
   ctx.restore();
   if (depth) drawAtmosphere(ctx, W, H);
@@ -109,7 +127,15 @@ export function drawCartoonFrame(input: DrawInput): void {
   // The near layer: the characters, with the camera's full move.
   ctx.save();
   applyCamera(ctx, cam, W, H, 1);
-  const acting = actAt(input.timeline, input.stage.map((c) => c.id), input.t);
+  const stageTransform = ctx.getTransform();
+  const stageIds = [...input.stage].sort((a, b) => (slots.get(a.id)?.x ?? 0) - (slots.get(b.id)?.x ?? 0)).map((c) => c.id);
+  const scripted = actAt(input.timeline, stageIds, input.t);
+  const stunts = stuntAt(input.timeline, slots, input.t, W);
+  const acting = new Map([...scripted].map(([id, a]) => {
+    const character = input.stage.find((c) => c.id === id);
+    const face = character?.yaw != null ? turnView(character.yaw).turn : character?.face;
+    return [id, face != null ? { ...a, turn: face } : a] as const;
+  }));
   if (depth) {
     for (const c of input.stage) {
       const slot = slots.get(c.id);
@@ -117,29 +143,95 @@ export function drawCartoonFrame(input: DrawInput): void {
       if (slot && act) drawContactShadow(ctx, slot, act.bounce);
     }
   }
-  // Smaller characters (children) first, so grown-ups beside them overlap rather than hide behind.
-  for (const c of [...input.stage].sort((a, b) => a.size - b.size)) {
+  for (const c of stageOrder(input.stage, slots)) {
     const slot = slots.get(c.id);
     const act = acting.get(c.id);
     if (!slot || !act) continue;
-    drawCharacter(ctx, c.art, slot, act, act.speaking && input.mouthOpen, input.t);
+    const stunt = stunts.get(c.id) ?? null;
+    ctx.save();
+    if (stunt) {
+      ctx.translate(slot.x + stunt.dx, slot.floorY + stunt.dy);
+      ctx.rotate(stunt.tilt);
+      ctx.translate(-slot.x, -slot.floorY);
+    }
+    if (stunt?.vehicle) drawVehicle(ctx, stunt.vehicle, slot, input.t, stunt.direction, false);
+    const riderSlot = stunt?.vehicle ? { ...slot, h: slot.h * 0.8, w: slot.w * 0.8, floorY: slot.floorY - slot.h * 0.075 } : slot;
+    const directed = stunt && c.face == null && c.yaw == null ? { ...act, turn: stunt.direction * 0.9 } : act;
+    drawCharacter(ctx, c.art, riderSlot, directed, act.speaking && input.mouthOpen, input.t, input.reaction ?? null, c.hold ?? null, c.yaw ?? null, stunt);
+    if (stunt?.vehicle) drawVehicle(ctx, stunt.vehicle, slot, input.t, stunt.direction, true);
+    if (stunt?.reacting && stunt.progress > 0.32 && stunt.progress < 0.75) {
+      ctx.font = `bold ${Math.max(14, slot.h * 0.09)}px sans-serif`;
+      ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2;
+      const text = '*  *  *';
+      ctx.strokeText(text, slot.x - slot.w * 0.4, slot.floorY - slot.h * 0.95);
+      ctx.fillText(text, slot.x - slot.w * 0.4, slot.floorY - slot.h * 0.95);
+    }
+    ctx.restore();
   }
   ctx.restore();
   if (depth) drawLighting(ctx, W, H);
 
   if (input.banner) drawBanner(ctx, input.banner, W, H);
   ctx.restore();
+  return stageTransform;
 }
 
-/** Where each character stands: spread evenly left to right, on the floor, pushed apart so none overlap. */
+/** Automatic characters keep their floor layout; manual positions may overlap and use any height. */
 export function stageSlots(stage: readonly StageCharacter[], W: number, H: number): Map<number, StageSlot> {
   const n = stage.length;
   return placeOnStage(
-    stage.map((c, i) => ({ id: c.id, x: (W * (i + 1)) / (n + 1), size: c.size, aspect: artAspect(c.art) ?? 0.5 })), W, H,
+    stage.map((c, i) => ({
+      id: c.id, x: c.x != null ? c.x * W : (W * (i + 1)) / (n + 1),
+      y: c.y != null ? c.y * H : null, depth: c.depth, manual: c.x != null || c.y != null,
+      size: c.size, aspect: artAspect(c.art) ?? 0.5,
+    })), W, H,
   );
 }
 
-function drawBackground(ctx: CanvasRenderingContext2D, background: CartoonBackground, backdrop: CanvasImageSource & { width: number; height: number } | null, W: number, H: number): void {
+/** Back to front; picking uses the reverse order so an obscured character cannot steal the drag. */
+export function stageOrder(stage: readonly StageCharacter[], slots: ReadonlyMap<number, StageSlot>): StageCharacter[] {
+  return [...stage].sort((a, b) => (b.depth ?? 0.5) - (a.depth ?? 0.5)
+    || (slots.get(a.id)?.floorY ?? 0) - (slots.get(b.id)?.floorY ?? 0)
+    || a.size - b.size);
+}
+
+export function hitStage(
+  stage: readonly StageCharacter[], slots: ReadonlyMap<number, StageSlot>, x: number, y: number,
+  stunts: ReadonlyMap<number, StuntPose> = new Map(),
+): number | null {
+  for (const c of stageOrder(stage, slots).reverse()) {
+    const slot = slots.get(c.id);
+    const width = c.yaw != null ? turnView(c.yaw).width : 1;
+    if (!slot) continue;
+    const stunt = stunts.get(c.id);
+    const dx = x - slot.x - (stunt?.dx ?? 0), dy = y - slot.floorY - (stunt?.dy ?? 0);
+    const angle = -(stunt?.tilt ?? 0);
+    const localX = dx * Math.cos(angle) - dy * Math.sin(angle);
+    const localY = dx * Math.sin(angle) + dy * Math.cos(angle);
+    const halfWidth = stunt?.vehicle ? Math.max(slot.w / 2, slot.h * 0.4) : slot.w * width / 2;
+    if (localY >= -slot.h - 20 && localY <= 20 && Math.abs(localX) <= halfWidth + 20) return c.id;
+  }
+  return null;
+}
+
+function drawBackground(
+  ctx: CanvasRenderingContext2D, background: CartoonBackground, backdrop: CanvasImageSource & { width: number; height: number } | null,
+  W: number, H: number, turn: number | null,
+): void {
+  if (background === 'vault' && backdrop && turn !== null) {
+    for (const tile of panoramaTiles(turn, backdrop.width, backdrop.height, W, H)) {
+      if (!tile.mirrored) {
+        ctx.drawImage(backdrop, tile.x, 0, tile.w, H);
+        continue;
+      }
+      ctx.save();
+      ctx.translate(tile.x + tile.w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(backdrop, 0, 0, tile.w, H);
+      ctx.restore();
+    }
+    return;
+  }
   if (background === 'vault' && backdrop) {
     const b = coverFit(backdrop.width, backdrop.height, W, H);
     ctx.drawImage(backdrop, b.dx, b.dy, backdrop.width * b.scale, backdrop.height * b.scale);
@@ -161,7 +253,12 @@ function limitsFor(v: PuppetViewArt): LimbLimits {
   return v.lined?.size ? ACT_LINED : v.gentle ? ACT_GENTLE : ACT_LIMITS;
 }
 
-function drawCharacter(ctx: CanvasRenderingContext2D, art: CharacterArt, slot: StageSlot, scripted: Acting, talking: boolean, clock: number): void {
+function drawCharacter(
+  ctx: CanvasRenderingContext2D, art: CharacterArt, slot: StageSlot, scripted: Acting, talking: boolean, clock: number, reaction: ToonReaction | null,
+  hold: ToonHold | null = null,
+  yaw: number | null = null,
+  stunt: StuntPose | null = null,
+): void {
   const seed = art.seed ?? 0;
   // Blinks keep the real clock; the motion runs at the character's own pace.
   const { act, t } = actWithTraits(scripted, art.traits, clock);
@@ -171,6 +268,18 @@ function drawCharacter(ctx: CanvasRenderingContext2D, art: CharacterArt, slot: S
   const puppet = art.figure?.puppet;
   ctx.save();
   if (lift) ctx.translate(0, -lift);
+  if (art.toon) {
+    drawLiveToon(ctx, art.toon, slot, act, talking, shut, reaction, t, seed, hold, yaw, stunt);
+    ctx.restore();
+    return;
+  }
+  // Single-view art remains a flat card: there is no unseen back artwork to reconstruct.
+  if (yaw !== null) {
+    const view = turnView(yaw);
+    ctx.translate(slot.x, 0);
+    ctx.scale(view.width * (view.rear ? -1 : 1), 1);
+    ctx.translate(-slot.x, 0);
+  }
   if (puppet) {
     // A saved 3/4 view when the character has one for that side; else the front view turns.
     const wish: PuppetFacing = Math.abs(act.turn) > 0.55 ? (act.turn < 0 ? 'left' : 'right') : 'front';
@@ -220,6 +329,45 @@ function drawFlat(ctx: CanvasRenderingContext2D, art: CharacterArt, slot: StageS
     drawLid(ctx, at(eyes.right), eyes.radius * r.w, 0, eyes.skin);
   }
   ctx.restore();
+}
+
+/**
+ * A built-in cartoon, posed for this frame: facing whom it talks to or listens to, the speaker a
+ * step forward and a little bigger, gesturing; the others reacting to the gags.
+ */
+function drawLiveToon(
+  ctx: CanvasRenderingContext2D, spec: ToonSpec, slot: StageSlot, act: Acting, talking: boolean, shut: boolean,
+  reaction: ToonReaction | null, t: number, seed: number, hold: ToonHold | null = null,
+  yaw: number | null = null,
+  stunt: StuntPose | null = null,
+): void {
+  let pose = toonPose(act, talking, shut, act.speaking ? null : reaction, t, seed);
+  if (stunt) {
+    const direction = Math.sign(pose.turn) || stunt.direction;
+    pose = {
+      ...pose, forward: 0, vehicle: stunt.vehicle, pedal: t * 7, kick: stunt.gesture === 'pretend-kick' ? stunt.amount : 0,
+      lead: stunt.vehicle ? reachArm(direction * 20, 110, direction) : stunt.gesture === 'pretend-punch' ? { up: 1.5 * stunt.amount, bend: -1.5 * (1 - stunt.amount) } : pose.lead,
+      back: stunt.vehicle ? reachArm(direction * 150, 100, -direction) : pose.back,
+      mood: stunt.reacting || stunt.gesture === 'tumble' ? 'surprised' : pose.mood,
+    };
+  }
+  pose = holdPose(pose, hold);
+
+  const step = pose.forward * Math.sign(act.turn) * slot.w * 0.12;
+  const grow = 1 + pose.forward * 0.06;
+  const bob = (talking ? Math.sin(t * 22) * 0.004 : Math.sin(t * 2 + seed) * 0.002) - pose.hop;
+  ctx.save();
+  ctx.translate(slot.x + step, slot.floorY + bob * slot.h);
+  ctx.scale((grow * slot.w) / TOON_W, (grow * slot.h) / TOON_H);
+  ctx.translate(-TOON_W / 2, -TOON_H);
+  drawToon(ctx, spec, yaw === null ? pose : { ...pose, yaw, turn: turnView(yaw).turn });
+  ctx.restore();
+}
+
+/** A point of the canvas in a built-in cartoon's own picture (TOON_W × TOON_H), standing still in its slot. */
+export function toonPoint(slot: StageSlot, x: number, y: number, yaw: number | null = null): { x: number; y: number } {
+  const width = yaw === null ? 1 : turnView(yaw).width;
+  return { x: TOON_W / 2 + ((x - slot.x) * TOON_W) / (slot.w * width), y: TOON_H + ((y - slot.floorY) * TOON_H) / slot.h };
 }
 
 /** A picture that can't turn: narrowed a little and nudged toward whom it faces, a hint of a turn. */

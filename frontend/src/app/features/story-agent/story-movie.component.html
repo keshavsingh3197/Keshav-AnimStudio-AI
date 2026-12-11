@@ -1,30 +1,106 @@
 <div class="sm-page">
   <nav class="sm-crumbs" aria-label="Story Agent">
-    <a [routerLink]="['/story-agent', runId]" class="sm-back">← Back to the story</a>
+    @if (demo) {
+      <a routerLink="/automation/comedy" class="sm-back">← Comedy studio</a>
+    } @else {
+      <a [routerLink]="['/story-agent', runId]" class="sm-back">← Back to the story</a>
+    }
   </nav>
 
   <header class="sm-head">
-    <h1>▶ Live 2D movie</h1>
-    @if (run(); as r) {
+    <h1>▶ Live 2D movie@if (demo) { · comedy demo }</h1>
+    @if (title()) {
       <p class="muted">
-        <strong>{{ r.title }}</strong> · {{ sceneCount() }} scenes · {{ clock(length()) }}
+        <strong>{{ title() }}</strong> · {{ sceneCount() }} scenes · {{ clock(length()) }}
         @if (devotional()) { · <span class="pill brand">🪔 Devotional</span> }
       </p>
     }
-    <p class="muted sm-lede">
-      Your Vault characters act the story's script in the browser: each line is said by its character with their mouth,
-      gestures and turns, the camera is directed from the script, and the narration, music and devotional sounds play
-      under it. The words are the script's own; nothing is rendered on the server.
-    </p>
+    @if (demo) {
+      <p class="muted sm-lede">
+        Write a comedy script (or paste one from the Comedy studio), press <strong>Make the movie</strong>, and it is
+        cast, staged and timed for you: a built-in cartoon for every character, a drawn place for every scene, the
+        camera, and sound effects with pop-ups where you tag them. Then go through the five steps to change anything
+        and record the lines in your own voice.
+      </p>
+    } @else {
+      <p class="muted sm-lede">
+        Make the story a cartoon in five steps: pick who plays each character, set up the scenes, give every character
+        their one voice, check it, then place, time and record. Your Vault characters act the script in the browser with
+        their mouths, gestures and turns; nothing is rendered on the server.
+      </p>
+    }
   </header>
+
+  @if (demo) {
+    <details class="card sm-script" [open]="!scenes().length || phase() === 'loading'">
+      <summary>📝 Script <span class="muted sm-tiny">— edit it and make the movie again</span></summary>
+      <textarea class="sm-script-text" rows="14" spellcheck="false" [ngModel]="scriptText()" (ngModelChange)="scriptText.set($event)" aria-label="Comedy script"></textarea>
+      <div class="sm-row-tools">
+        <button type="button" (click)="makeMovie()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'">🎬 Make the movie</button>
+        <button type="button" class="secondary sm-small" (click)="loadSample()">Load the sample</button>
+        <button type="button" class="secondary sm-small" (click)="copyTemplate()" title="Copies the template with every rule, effect, voice and music, for any AI tool">⧉ Copy the template</button>
+        <button type="button" class="secondary sm-small" (click)="downloadTemplate()" title="A text file with the template and every rule: give it to ChatGPT, Gemini or any AI tool with your idea">⬇ Download the template (for any AI tool)</button>
+        <button type="button" class="secondary sm-small" (click)="comparing.set(!comparing())" [attr.aria-pressed]="comparing()">⇄ Compare with my first version @if (scriptChanged()) { ({{ scriptChanged() }}) }</button>
+      </div>
+      @if (comparing()) {
+        <div class="sm-diff" aria-label="Changes from the first version">
+          @if (scriptChanged()) {
+            @for (d of scriptDiff(); track $index) {
+              <div class="sm-diff-line" [class.sm-diff-added]="d.op === 'added'" [class.sm-diff-removed]="d.op === 'removed'">
+                <span aria-hidden="true">{{ d.op === 'added' ? '+' : d.op === 'removed' ? '−' : ' ' }}</span>{{ d.text || ' ' }}
+              </div>
+            }
+          } @else {
+            <p class="muted sm-tiny">No changes from the first version.</p>
+          }
+          <div class="sm-row-tools">
+            <button type="button" class="secondary sm-small" (click)="restoreOriginal()" [disabled]="!scriptChanged()">↺ Put the first version back</button>
+            <button type="button" class="secondary sm-small" (click)="keepAsOriginal()" [disabled]="!scriptChanged()">✓ Keep this as my first version</button>
+          </div>
+        </div>
+      }
+      @if (demoScript()?.warnings?.length) {
+        <ul class="sm-warnings">
+          @for (w of demoScript()!.warnings; track $index) { <li>ℹ {{ w }}</li> }
+        </ul>
+      }
+      <details class="sm-help">
+        <summary>How to write it</summary>
+        <ul class="muted sm-tiny">
+          <li><code>[TITLE]: …</code> · <code>[STYLE]: 2D</code> or <code>3D</code> (depth look) · <code>[FORMAT]: Wide</code> or <code>Vertical</code> · <code>[MUSIC]: comedy</code> (comedy, sneaky, chase, tense, sad, happy, none)</li>
+          <li><code>[CAST]: Name | child / youth / woman / elder / police… | colours, clothes and funny looks | voice=child</code> — one line per character; funny looks: moustache, beard, glasses, bald, cap, pigtails, buck teeth, curly hair, unibrow. The voice is one of your own-voice presets.</li>
+          <li><code>[SCENE]: kitchen | morning | camera=push | music=chase</code> — places drawn: kitchen, living room, park, classroom, street/market, office. Camera: auto, still, push, turn (360°).</li>
+          <li><code>[Name]: (angry, points) What you say [crash]</code> — how it is said and what they do in brackets (points, wave, shrug, facepalm, clap, nod, think, hips, no; slap, run, fall also make a sound); a tag such as <code>[boing]</code> plays an effect at that point; <code>[crash: DHISHOOM!]</code> pops up your own word.</li>
+          <li>The characters face whoever is talking; the speaker steps forward and acts. When <code>[sting]</code> goes off the others jump, at <code>[crash]</code> or <code>[rage]</code> they flinch, at <code>[laugh]</code> or <code>[rimshot]</code> they laugh, and at <code>[cricket]</code>, <code>[scratch]</code> or a meme they look at the camera.</li>
+          <li><code>[NARRATOR]: …</code> · <code>[SFX]: rimshot</code> (after the line before) · <code>[MEME]: bruh | What?!</code> — a meme moment: boom, freeze, zoom on the speaker and your caption (<code>laugh</code>, <code>run</code>, <code>awkward</code>, <code>angry</code> add their sound).</li>
+          <li>Download the template to give an AI tool every rule at once; then paste what it writes here.</li>
+        </ul>
+      </details>
+    </details>
+  }
 
   @if (error(); as problem) {
     <div class="notice error" role="alert">{{ problem }}</div>
   } @else {
+    <nav class="sm-steps" aria-label="Steps">
+      @for (s of steps; track s.id; let i = $index) {
+        <button type="button" class="sm-step" [class.active]="step() === s.id" [attr.aria-current]="step() === s.id ? 'step' : null" (click)="goTo(s.id)">
+          <span class="sm-step-n">{{ i + 1 }}</span>
+          <span class="sm-step-label">{{ s.label }}<small>{{ s.hint }}</small></span>
+          @if (s.id === 'check' ? problems() : stepIssues()[s.id]; as n) {
+            <span class="sm-step-badge" [attr.aria-label]="n + ' to look at'">{{ n }}</span>
+          } @else if (s.id !== 'edit' && phase() !== 'loading') {
+            <span class="sm-step-ok" aria-label="done">✓</span>
+          }
+        </button>
+      }
+    </nav>
     <div class="sm-layout">
       <section class="sm-stage-col" aria-label="The movie">
-        <canvas #stage class="sm-stage" [class.sm-vertical]="!wide()"
+        <canvas #stage class="sm-stage" [class.sm-vertical]="!wide()" [class.sm-placing]="phase() === 'ready' || phase() === 'playing'"
+          [class.sm-dragging]="!!dragging()" [class.sm-hands]="handMode() && !!selected()"
           [attr.width]="wide() ? 1280 : 720" [attr.height]="wide() ? 720 : 1280"
+          (pointerdown)="stageDown($event)" (pointermove)="stageMove($event)" (pointerup)="stageUp()" (pointercancel)="stageUp()"
           aria-label="The live 2D movie"></canvas>
 
         @if (phase() === 'loading' || phase() === 'preparing') {
@@ -57,80 +133,478 @@
               <a [href]="url" [download]="fileName">⬇ Download {{ resultExt().toUpperCase() }}</a>
             </div>
           }
-          @if (voiced() < sceneCount()) {
-            <p class="muted">{{ sceneCount() - voiced() }} of {{ sceneCount() }} scenes have no narration yet, so they play silent for their estimated length. Build the story's voice to hear them.</p>
+          @if (voiced() < sceneCount() && !demo) {
+            <p class="muted">{{ sceneCount() - voiced() }} of {{ sceneCount() }} scenes have no narration yet, so they play silent for their estimated length unless you record their lines in step 5.</p>
+          } @else if (demo && !hasTakes()) {
+            <p class="muted">No AI voices: the lines are silent (only the effects play) until you record them in your own voice in step 5, Edit & play.</p>
           }
         }
       </section>
 
       <aside class="sm-side">
-        <section class="card">
-          <h2>Cast</h2>
-          <p class="muted">Who plays whom. Matched by name from your Creative Vault; a character with no one is heard, not seen.</p>
-          @if (phase() === 'loading') {
-            <p class="muted">Loading…</p>
-          } @else {
-          @for (name of people(); track name) {
-            <label class="sm-cast-row">
-              <span class="sm-cast-name">{{ name }}</span>
-              <select [ngModel]="cast()[name] ?? ''" (ngModelChange)="setCast(name, $event)" [disabled]="phase() === 'playing' || phase() === 'recording'">
-                <option value="">— not on screen —</option>
-                @for (c of drawable(); track c.id) {
-                  <option [value]="c.id">{{ c.name }}</option>
+        @if (picked(); as c) {
+          <section class="card sm-panel sm-inspector" [attr.aria-label]="'Change ' + c.name">
+            <div class="sm-row-head">
+              <h2>✎ {{ c.name }} <small class="muted">· scene {{ c.scene.number }}</small></h2>
+              <button type="button" class="secondary sm-small" (click)="closePanel()" aria-label="Close the character panel">✕</button>
+            </div>
+            @if (!c.onStage) {
+              <p class="muted sm-tiny">{{ c.name }} isn't on the stage in this scene.</p>
+              <button type="button" class="secondary sm-small" (click)="addToScene(c.scene.number, c.name)">Put {{ c.name }} on the stage</button>
+            } @else {
+              <h3>Place</h3>
+              <div class="sm-place">
+                <label>Left / right <input type="range" min="0" max="100" [ngModel]="placePercent(c.scene, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { x: +$event / 100 })" [attr.aria-label]="c.name + ' across the stage'" /></label>
+                <label>Up / down <input type="range" min="0" max="100" [ngModel]="heightPercent(c.scene, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { y: +$event / 100 })" [attr.aria-label]="c.name + ' up or down'" /></label>
+                <label>Near / far <input type="range" min="0" max="100" [ngModel]="depthPercent(c.scene.number, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { depth: +$event / 100 })" [attr.aria-label]="c.name + ' near or far'" /></label>
+                <label>Size <input type="range" min="50" max="150" [ngModel]="sizePercent(c.scene.number, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { size: +$event / 100 })" [attr.aria-label]="c.name + ' size'" /></label>
+              </div>
+              <button type="button" class="secondary sm-small" (click)="resetPosition(c.scene.number, c.name)">Reset position &amp; depth</button>
+              <p class="muted sm-tiny">Drag in any direction. Up/down places the feet; Near/far changes perspective size and which character is in front. Background objects are painted scenery, not 3D surfaces.</p>
+              <h3>Turn</h3>
+              <label class="sm-field">
+                <span>Full turn: {{ c.yaw === null ? 'auto / preset' : c.yaw + '°' }}</span>
+                <input type="range" min="0" max="360" step="1" [ngModel]="c.yaw ?? (c.face === 'left' ? 270 : c.face === 'right' ? 90 : 0)" (ngModelChange)="setYaw(c.scene.number, c.name, +$event)" [attr.aria-label]="c.name + ' rotation degrees'" />
+              </label>
+              <p class="muted sm-tiny">0° front · 90° right · 180° back · 270° left · 360° front. {{ c.toon ? 'A stylized 2.5D turn with a drawn back view.' : 'This artwork turns as a flat card; a real back view needs additional artwork or a 3D model.' }}</p>
+              <span class="sm-face" role="group" [attr.aria-label]="c.name + ' faces'">
+                <button type="button" class="secondary sm-small" [class.active]="c.face === 'left'" (click)="setFace(c.scene.number, c.name, 'left')">⟲ Left</button>
+                <button type="button" class="secondary sm-small" [class.active]="c.face === 'front'" (click)="setFace(c.scene.number, c.name, 'front')">● Us</button>
+                <button type="button" class="secondary sm-small" [class.active]="c.face === 'right'" (click)="setFace(c.scene.number, c.name, 'right')">⟳ Right</button>
+                <button type="button" class="secondary sm-small" [class.active]="c.yaw === 180" (click)="setYaw(c.scene.number, c.name, 180)">Back</button>
+                <button type="button" class="secondary sm-small" [class.active]="!c.face && c.yaw === null" (click)="setFace(c.scene.number, c.name, null)">auto</button>
+              </span>
+              @if (c.toon) {
+                <h3>Face</h3>
+                <div class="sm-chips" role="group" [attr.aria-label]="c.name + '\'s face'">
+                  <button type="button" class="secondary sm-small" [class.active]="!c.mood" (click)="setMood(c.scene.number, c.name, '')">auto</button>
+                  @for (mo of moods; track mo) {
+                    <button type="button" class="secondary sm-small" [class.active]="c.mood === mo" (click)="setMood(c.scene.number, c.name, mo)">{{ mo }}</button>
+                  }
+                </div>
+                <h3>Hands</h3>
+                <div class="sm-chips" role="group" [attr.aria-label]="c.name + '\'s hands'">
+                  <button type="button" class="secondary sm-small" [class.active]="!c.posed" (click)="setArmPose(c.scene.number, c.name, '')">auto (gestures)</button>
+                  @for (a of armPoses; track a.id) {
+                    <button type="button" class="secondary sm-small" (click)="setArmPose(c.scene.number, c.name, a.id)">{{ a.label }}</button>
+                  }
+                </div>
+                <label class="sm-check">
+                  <input type="checkbox" [ngModel]="handMode()" (ngModelChange)="handMode.set($event)" />
+                  ✋ Move hands: drag on {{ c.name }} to put the hand on that side there
+                </label>
+              }
+              <h3>⏱ How long the turn, face and hands hold</h3>
+              <div class="sm-times">
+                <label>from <input type="number" min="0" [max]="tenth(c.length)" step="0.1" [ngModel]="c.from" placeholder="start" [attr.aria-label]="c.name + '\'s pose holds from, seconds'" (change)="setHold(c.scene.number, c.name, 'from', $any($event.target).value)" /> s</label>
+                <label>to <input type="number" min="0" [max]="tenth(c.length)" step="0.1" [ngModel]="c.to" placeholder="end" [attr.aria-label]="c.name + '\'s pose holds to, seconds'" (change)="setHold(c.scene.number, c.name, 'to', $any($event.target).value)" /> s</label>
+              </div>
+              <div class="sm-chips" role="group" [attr.aria-label]="'How long ' + c.name + '\'s pose holds'">
+                <button type="button" class="secondary sm-small" [class.active]="c.from === null && c.to === null" (click)="holdFromNow(c.scene.number, c.name, null)">Whole scene</button>
+                <button type="button" class="secondary sm-small" (click)="holdFromNow(c.scene.number, c.name, 1)">From now · 1 s</button>
+                <button type="button" class="secondary sm-small" (click)="holdFromNow(c.scene.number, c.name, 2)">2 s</button>
+                <button type="button" class="secondary sm-small" (click)="holdFromNow(c.scene.number, c.name, 4)">4 s</button>
+                @for (l of c.lines; track l.index) {
+                  <button type="button" class="secondary sm-small" (click)="holdForLine(c.scene.number, c.name, l.index)" [title]="l.text">While line {{ l.index + 1 }}</button>
                 }
+              </div>
+              <p class="muted sm-tiny">Drag {{ c.name }} on the stage to move them{{ c.toon ? ' (with Move hands off)' : '' }}. Outside that time they act by themselves again.</p>
+            }
+
+            <h3>{{ c.name }}'s lines here</h3>
+            @for (l of c.lines; track l.index) {
+              <div class="sm-act">
+                <p class="sm-line-text">{{ l.text }}</p>
+                <label class="sm-field">
+                  <span>How it's said</span>
+                  <select [ngModel]="l.emotion" (ngModelChange)="setLineAct(c.scene.number, l.index, { emotion: $event })">
+                    <option value="">As written ({{ l.scriptEmotion }})</option>
+                    @for (em of emotions; track em) { <option [value]="em">{{ em }}</option> }
+                  </select>
+                </label>
+                <label class="sm-field">
+                  <span>Action</span>
+                  <select [ngModel]="l.gesture" (ngModelChange)="setLineAct(c.scene.number, l.index, { gesture: $event })">
+                    <option value="">As written ({{ l.scriptGesture || 'auto' }})</option>
+                    @for (g of gestures; track g) { <option [value]="g">{{ stuntLabels[g] || g }}</option> }
+                  </select>
+                </label>
+                <label class="sm-field">
+                  <span>Action partner</span>
+                  <select [ngModel]="l.target" (ngModelChange)="setLineAct(c.scene.number, l.index, { target: $event })">
+                    <option value="">As written / automatic{{ l.scriptTarget ? ' (' + l.scriptTarget + ')' : '' }}</option>
+                    @for (name of c.scene.stage; track name) {
+                      @if (name !== c.name) { <option [value]="name">{{ name }}</option> }
+                    }
+                  </select>
+                </label>
+                <p class="muted sm-tiny">Vehicles and stunts last for this line. Pretend punches/kicks make the partner dodge; nobody is injured. Edit the line times in step 5 for duration. An explicit effect replaces the automatic action sound.</p>
+                <label class="sm-field">
+                  <span>Effect / meme at the end</span>
+                  <select [ngModel]="l.fx" (ngModelChange)="setLineFx(c.scene.number, l.index, $event)">
+                    <option value="">No extra effect (action sounds stay)</option>
+                    @for (f of comedyFx; track f.id) { <option [value]="f.id">{{ f.icon }} {{ f.label }}</option> }
+                  </select>
+                </label>
+                @if (l.fx) {
+                  <label class="sm-field">
+                    <span>Pop-up word</span>
+                    <input type="text" maxlength="40" [ngModel]="l.word" (change)="setLineWord(c.scene.number, l.index, $any($event.target).value)" placeholder="The effect's own word" />
+                  </label>
+                }
+                <button type="button" class="secondary sm-small" (click)="playFrom(c.scene, c.scene.timeline.lines[l.index].start)" [disabled]="phase() !== 'ready'">▶ Play this line</button>
+              </div>
+            } @empty {
+              <p class="muted sm-tiny">No lines in this scene: {{ c.name }} listens and reacts.</p>
+            }
+            @if (c.onStage) {
+              <button type="button" class="secondary sm-small sm-remove" (click)="removeFromScene(c.scene.number, c.name); closePanel()">✕ Take {{ c.name }} off the stage</button>
+            }
+          </section>
+        }
+        <section class="card sm-panel" [attr.aria-label]="'Step: ' + step()">
+        @switch (step()) {
+          @case ('characters') {
+            <h2>1 · Characters</h2>
+            @if (demo) {
+              <p class="muted">Each person in the script is played by a built-in cartoon drawn from their <code>[CAST]</code> line. If you made them in your Creative Vault, pick yours instead.</p>
+            } @else {
+              <p class="muted">Each person in the story is played by a character from your Creative Vault, matched by name. Check each one, or make a new one.</p>
+            }
+            @if (phase() === 'loading') {
+              <p class="muted">Loading…</p>
+            } @else {
+              @for (name of people(); track name) {
+                <div class="sm-cast-row">
+                  <div class="sm-row-head">
+                    <span class="sm-cast-name">{{ name }}</span>
+                    @switch (castStatus(name)) {
+                      @case ('ok') { <span class="pill ok">✓ Ready</span> }
+                      @case ('no-picture') { <span class="pill warn">Needs a picture</span> }
+                      @default { <span class="pill warn">No character</span> }
+                    }
+                  </div>
+                  <select [ngModel]="cast()[name] ?? ''" (ngModelChange)="setCast(name, $event)" [disabled]="phase() === 'playing' || phase() === 'recording'" [attr.aria-label]="'Who plays ' + name">
+                    <option value="">— not on screen —</option>
+                    @for (c of drawable(); track c.id) {
+                      <option [value]="c.id">{{ c.name }}{{ isToon(c.id) ? ' (built-in cartoon)' : '' }}</option>
+                    }
+                  </select>
+                  @if (castStatus(name) === 'no-picture') {
+                    <a class="sm-link" [routerLink]="['/studio-vault']" [queryParams]="{ tab: 'characters' }" target="_blank">Add {{ undrawnFor(name)?.name }}'s picture in the Vault ↗</a>
+                  } @else if (castStatus(name) === 'missing') {
+                    <a class="sm-link" [routerLink]="['/studio-vault']" [queryParams]="{ newCharacter: name }" target="_blank">＋ Create {{ name }} in the Vault ↗</a>
+                  }
+                </div>
+              } @empty {
+                <p class="muted">The narrator tells this story alone.</p>
+              }
+              <button type="button" class="secondary sm-small" (click)="refreshVault()">↻ I made a character, reload the Vault</button>
+            }
+          }
+
+          @case ('scenes') {
+            <h2>2 · Scenes</h2>
+            <p class="muted">What is behind the characters and how the camera moves, scene by scene. Click a scene to see it.</p>
+            <ol class="sm-scenes">
+              @for (m of movie(); track m.number) {
+                <li class="sm-scene-set" [class.active]="focus()?.number === m.number">
+                  <button type="button" class="sm-scene" [disabled]="phase() !== 'ready'" (click)="focusOn(m.number)">
+                    <span class="sm-scene-time">{{ clock(m.start) }}</span>
+                    <span class="sm-scene-title">{{ m.headline || 'Scene ' + m.number }}</span>
+                    <span class="sm-scene-who">{{ m.stage.length ? m.stage.join(', ') : 'narration' }}@if (m.sfx) { · 🔔 {{ m.sfx }} }</span>
+                    @if (m.fx.length) { <span class="sm-scene-fx" [attr.aria-label]="m.fx.length + ' sound effects'">{{ sceneFxIcons(m) }}</span> }
+                  </button>
+                  <div class="sm-scene-opts">
+                    <label class="sm-field">
+                      <span>Background</span>
+                      <select [ngModel]="sceneEdit(m.number).backdrop ?? ''" (ngModelChange)="setSceneBackdrop(m.number, $event)">
+                        <option value="">Automatic</option>
+                        @if (hasUpload(m.number)) { <option value="upload">📷 My own picture</option> }
+                        @if (hasPicture(m.number)) { <option value="picture">{{ demo ? 'The drawn place' : "The scene's own picture" }}</option> }
+                        @for (bg of backgrounds(); track bg.assetId) {
+                          <option [value]="bg.assetId">{{ bg.name }}</option>
+                        }
+                        <option value="studio">The drawn room</option>
+                      </select>
+                    </label>
+                    <div class="sm-row-tools">
+                      <label class="secondary sm-small sm-file">
+                        📷 {{ hasUpload(m.number) ? 'Change my picture' : 'Use my own picture' }}
+                        <input type="file" accept="image/*" (change)="useOwnBackdrop(m.number, $any($event.target))" [attr.aria-label]="'Your own background for scene ' + m.number" />
+                      </label>
+                      @if (hasUpload(m.number)) {
+                        <button type="button" class="secondary sm-small" (click)="removeOwnBackdrop(m.number)" title="Remove my picture">✕</button>
+                      }
+                    </div>
+                    <label class="sm-field">
+                      <span>Camera</span>
+                      <select [ngModel]="cameraOf(m.number)" (ngModelChange)="setSceneCamera(m.number, $event)">
+                        <option value="auto">Directed (follows who speaks)</option>
+                        <option value="still">Still</option>
+                        <option value="push">Slow push in</option>
+                        <option value="turn">Turn around 360° (needs a background picture)</option>
+                      </select>
+                    </label>
+                    <label class="sm-field">
+                      <span>Music</span>
+                      <select [ngModel]="musicOf(m.number)" (ngModelChange)="setSceneMusic(m.number, $event)">
+                        @for (k of musicKinds; track k.id) { <option [value]="k.id">{{ k.icon }} {{ k.label }}</option> }
+                        <option value="none">{{ demo || !run()?.music ? 'No music' : "The story's own music" }}</option>
+                      </select>
+                    </label>
+                  </div>
+                  @if (cameraOf(m.number) === 'turn') {
+                    <p class="muted sm-hint">The background turns a full circle behind the characters over the scene (part way in scenes under 16 s). A wide panorama (2:1) wraps all the way round; an ordinary picture turns there and back.</p>
+                  }
+                </li>
+              }
+            </ol>
+            <h3>For the whole movie</h3>
+            <label class="sm-field">
+              <span>Automatic background</span>
+              <select [ngModel]="backdropMode()" (ngModelChange)="backdropMode.set($event)">
+                <option value="auto">Vault place, else the scene's picture</option>
+                <option value="picture">The scene's own picture</option>
+                <option value="vault">Vault backgrounds only</option>
+                <option value="studio">The drawn room</option>
               </select>
             </label>
-          } @empty {
-            <p class="muted">The narrator tells this story alone.</p>
-          }
-          @if (unseen().length && drawable().length) {
-            <p class="muted sm-hint">Not on screen: {{ unseen().join(', ') }}.</p>
-          }
-          @if (!drawable().length) {
-            <p class="muted sm-hint">Your Vault has no characters yet. <a routerLink="/studio-vault">Add some in the Creative Vault</a>.</p>
-          }
-          }
-        </section>
+            <label class="sm-check"><input type="checkbox" [ngModel]="cameraMoves()" (ngModelChange)="cameraMoves.set($event)" /> Camera moves</label>
+            <label class="sm-field">
+              <span>Style</span>
+              <select [ngModel]="depthLook() ? '3d' : '2d'" (ngModelChange)="depthLook.set($event === '3d')">
+                <option value="2d">Flat 2D cartoon</option>
+                <option value="3d">3D look: depth, parallax, shadows, light</option>
+              </select>
+            </label>
+            <label class="sm-check"><input type="checkbox" [ngModel]="captions()" (ngModelChange)="captions.set($event)" /> Captions</label>
+            <label class="sm-check"><input type="checkbox" [ngModel]="sounds()" (ngModelChange)="sounds.set($event)" /> Sound effects@if (devotional()) { (bell, damaru, shankh, om, aarti) }</label>
+            <label class="sm-check"><input type="checkbox" [ngModel]="popups()" (ngModelChange)="popups.set($event)" /> Pop-up words and shake</label>
 
-        <section class="card">
-          <h2>Look and sound</h2>
-          <label class="sm-field">
-            <span>Behind the characters</span>
-            <select [ngModel]="backdropMode()" (ngModelChange)="backdropMode.set($event)">
-              <option value="auto">Automatic (Vault place, else the scene's picture)</option>
-              <option value="picture">The scene's own picture</option>
-              <option value="vault">Vault backgrounds only</option>
-              <option value="studio">The drawn room</option>
-            </select>
-          </label>
-          <label class="sm-check"><input type="checkbox" [ngModel]="cameraMoves()" (ngModelChange)="cameraMoves.set($event)" /> Camera moves</label>
-          <label class="sm-check"><input type="checkbox" [ngModel]="depthLook()" (ngModelChange)="depthLook.set($event)" /> 3D look: depth, parallax, shadows, light</label>
-          <label class="sm-check"><input type="checkbox" [ngModel]="captions()" (ngModelChange)="captions.set($event)" /> Captions</label>
-          @if (devotional()) {
-            <label class="sm-check"><input type="checkbox" [ngModel]="sounds()" (ngModelChange)="sounds.set($event)" /> Devotional sounds (bell, damaru, shankh, om, aarti)</label>
-          }
-          @if (run()?.music) {
+            <h3>Comedy sound effects</h3>
+            <p class="muted sm-tiny">
+              Type a tag in any line where it should go off: <code>[boing]</code>, <code>[crash]</code>, <code>[rimshot]</code>…
+              (<code>[crash: DHISHOOM!]</code> shows your own word), or pick one for a line's end in step 5. Press ▶ to hear each.
+            </p>
+            <div class="sm-fx-grid">
+              @for (f of comedyFx; track f.id) {
+                <button type="button" class="secondary sm-small sm-fx" (click)="previewFx(f.id)" [title]="'Tag: [' + f.id + ']'">
+                  <span aria-hidden="true">{{ f.icon }}</span> {{ f.label }} <code>[{{ f.id }}]</code>
+                </button>
+              }
+            </div>
             <label class="sm-check"><input type="checkbox" [ngModel]="music()" (ngModelChange)="music.set($event)" /> Background music</label>
             <label class="sm-field">
               <span>Music level</span>
               <input type="range" min="0" max="1" step="0.05" [ngModel]="musicVolume()" (ngModelChange)="musicVolume.set(+$event)" />
             </label>
-          }
-        </section>
-
-        <section class="card">
-          <h2>Scenes</h2>
-          <ol class="sm-scenes">
-            @for (m of movie(); track m.number) {
-              <li>
-                <button type="button" class="sm-scene" [disabled]="phase() !== 'ready'" (click)="seek(m.start + 0.01)">
-                  <span class="sm-scene-time">{{ clock(m.start) }}</span>
-                  <span class="sm-scene-title">{{ m.headline || 'Scene ' + m.number }}</span>
-                  <span class="sm-scene-who">{{ m.stage.length ? m.stage.join(', ') : 'narration' }}@if (m.sfx) { · 🔔 {{ m.sfx }} }</span>
+            <div class="sm-fx-grid" aria-label="Hear the music">
+              @for (k of musicKinds; track k.id) {
+                <button type="button" class="secondary sm-small sm-fx" (click)="previewMusic(k.id)" [title]="'music=' + k.id">
+                  <span aria-hidden="true">{{ k.icon }}</span> {{ k.label }}
                 </button>
-              </li>
+              }
+            </div>
+          }
+
+          @case ('voices') {
+            <h2>3 · Voices</h2>
+            <p class="muted">
+              Each character speaks in one voice, every time. Two ways: <strong>🤖 a Gemini AI voice</strong> (made for you, funny and expressive),
+              or <strong>🎙 your own voice</strong>, changed (a child, an elder, a god…). Your own recordings always win over Gemini.
+            </p>
+            <div class="sm-ai-box">
+              <div class="sm-row-head">
+                <strong>🤖 Gemini voices</strong>
+                <span class="muted sm-tiny">{{ aiCounts().made }} line{{ aiCounts().made === 1 ? '' : 's' }} made · {{ aiCounts().todo }} to make</span>
+              </div>
+              @if (aiProgress(); as p) {
+                <progress [value]="p.done" [max]="p.total"></progress>
+                <span class="muted sm-tiny" role="status">Speaking line {{ p.done + 1 }} of {{ p.total }}…</span>
+              } @else {
+                <div class="sm-row-tools">
+                  <button type="button" (click)="speakWithGemini()" [disabled]="!aiCounts().todo || phase() !== 'ready'">🤖 Make all lines with Gemini voices</button>
+                  @if (aiCounts().made) {
+                    <button type="button" class="secondary sm-small" (click)="clearGemini()">✕ Take Gemini voices off</button>
+                  }
+                </div>
+              }
+              <p class="muted sm-tiny">Change a line, its mood or a voice, and only that line is made again. Needs the AnimStudio server and sign-in.</p>
+            </div>
+            @for (name of speakers(); track name) {
+              <div class="sm-cast-row">
+                <div class="sm-row-head">
+                  <span class="sm-cast-name">{{ name }}</span>
+                  <span class="muted sm-tiny">{{ voiceKeptInVault(name) ? 'kept on the Vault character' : 'this story only' }}</span>
+                </div>
+                <label class="sm-ai-voice">
+                  <span>🤖 Gemini voice</span>
+                  <select [ngModel]="aiVoiceOf(name)" (ngModelChange)="setAiVoice(name, $event)" [attr.aria-label]="name + '\'s Gemini voice'">
+                    @for (v of geminiVoices; track v.id) { <option [value]="v.id">{{ v.label }}</option> }
+                  </select>
+                  <button type="button" class="secondary sm-small" (click)="hearAiVoice(name)" [disabled]="savingVoice() === name || phase() !== 'ready'">{{ savingVoice() === name ? '…' : '🔊 Hear' }}</button>
+                </label>
+                <span class="muted sm-tiny">🎙 My voice as:</span>
+                <select [ngModel]="voiceOf(name) ?? ''" (ngModelChange)="setVoice(name, $event)" [disabled]="savingVoice() === name" [attr.aria-label]="name + '\'s voice'">
+                  <option value="" disabled>Pick a voice…</option>
+                  @for (p of voicePresets; track p.id) {
+                    <option [value]="p.id" [title]="p.hint">{{ p.icon }} {{ p.label }}</option>
+                  }
+                </select>
+                <div class="sm-row-tools">
+                  @if (testName() === name && testState() === 'recording') {
+                    <button type="button" class="danger sm-small" (click)="testStop()">■ Stop</button>
+                    <span class="muted sm-tiny" role="status">Speak now…</span>
+                  } @else {
+                    <button type="button" class="secondary sm-small" (click)="testRecord(name)" [disabled]="testState() === 'recording'">🎙 Try it</button>
+                    @if (testName() === name && testState() === 'playing') {
+                      <button type="button" class="secondary sm-small" (click)="testStop()">■ Stop</button>
+                    } @else if (testState() !== 'idle') {
+                      <button type="button" class="secondary sm-small" (click)="testPlay(name)">▶ Hear my test as {{ name }}</button>
+                    }
+                  }
+                </div>
+              </div>
+            } @empty {
+              <p class="muted">Nobody speaks in this script.</p>
             }
-          </ol>
+            <p class="muted sm-hint">Record or make each line in step 5 too; the story's built narration plays where no line has a voice.</p>
+          }
+
+          @case ('check') {
+            <h2>4 · Check</h2>
+            @if (issues().length) {
+              <p class="muted">{{ problems() }} to fix, {{ issues().length - problems() }} worth a look.</p>
+              <ul class="sm-issues">
+                @for (i of issues(); track $index) {
+                  <li [class.problem]="i.level === 'problem'">
+                    <span>{{ i.level === 'problem' ? '⚠' : 'ℹ' }} {{ i.text }}</span>
+                    <button type="button" class="secondary sm-small" (click)="goTo(i.step, i.scene)">Fix</button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="notice">✓ Everything checks out: every character is placed, voiced and heard.</p>
+            }
+          }
+
+          @case ('edit') {
+            <h2>5 · Edit & play</h2>
+            @if (focus(); as m) {
+              <label class="sm-field">
+                <span>Scene</span>
+                <select [ngModel]="m.number" (ngModelChange)="focusOn(+$event)">
+                  @for (s of movie(); track s.number) {
+                    <option [value]="s.number">{{ s.number }}. {{ s.headline || 'Scene ' + s.number }}</option>
+                  }
+                </select>
+              </label>
+              <label class="sm-field">
+                <span>Length, seconds</span>
+                <input type="number" min="1" [max]="maxScene" step="0.1" [ngModel]="tenth(m.duration)" (change)="setSceneSeconds(m.number, $any($event.target).value)" />
+              </label>
+
+              <h3>Where they stand</h3>
+              <p class="muted sm-tiny">Drag a character left/right or up/down — even while it plays (it pauses there). <strong>Click a character</strong> for near/far depth, a full 360° turn, face, hands and actions.</p>
+              <label class="sm-field">
+                <span>Music</span>
+                <select [ngModel]="musicOf(m.number)" (ngModelChange)="setSceneMusic(m.number, $event)">
+                  @for (k of musicKinds; track k.id) { <option [value]="k.id">{{ k.icon }} {{ k.label }}</option> }
+                  <option value="none">{{ demo || !run()?.music ? 'No music' : "The story's own music" }}</option>
+                </select>
+              </label>
+              @for (name of m.stage; track name) {
+                <div class="sm-place">
+                  <button type="button" class="sm-link sm-cast-name" (click)="selectCharacter(m.number, name)" [title]="'Change ' + name">✎ {{ name }}</button>
+                  <label>↔ <input type="range" min="0" max="100" [ngModel]="placePercent(m, name)" (ngModelChange)="setPlace(m.number, name, { x: +$event / 100 })" [attr.aria-label]="name + ' across the stage'" /></label>
+                  <label>⤢ <input type="range" min="50" max="150" [ngModel]="sizePercent(m.number, name)" (ngModelChange)="setPlace(m.number, name, { size: +$event / 100 })" [attr.aria-label]="name + ' size'" /></label>
+                  <span class="sm-face" role="group" [attr.aria-label]="name + ' faces'">
+                    <button type="button" class="secondary sm-small" [class.active]="placeOf(m.number, name).face === 'left'" (click)="setFace(m.number, name, 'left')" title="Always face left">⟲</button>
+                    <button type="button" class="secondary sm-small" [class.active]="placeOf(m.number, name).face === 'front'" (click)="setFace(m.number, name, 'front')" title="Always face us">●</button>
+                    <button type="button" class="secondary sm-small" [class.active]="placeOf(m.number, name).face === 'right'" (click)="setFace(m.number, name, 'right')" title="Always face right">⟳</button>
+                    <button type="button" class="secondary sm-small" [class.active]="!placeOf(m.number, name).face && placeOf(m.number, name).yaw == null" (click)="setFace(m.number, name, null)" title="Turn to whoever talks">auto</button>
+                                        <button type="button" class="secondary sm-small sm-remove" (click)="removeFromScene(m.number, name)" [title]="'Take ' + name + ' off the stage in this scene (their lines are still heard)'" [attr.aria-label]="'Take ' + name + ' off the stage'">✕ Remove</button>
+                  </span>
+                </div>
+              } @empty {
+                <p class="muted sm-tiny">Nobody is on stage in this scene.</p>
+              }
+              @if (addable(m); as more) {
+                @if (more.length) {
+                  <label class="sm-field">
+                    <span>Put on the stage</span>
+                    <select [ngModel]="''" (ngModelChange)="addToScene(m.number, $event)" aria-label="Put a character on the stage">
+                      <option value="">Choose a character…</option>
+                      @for (p of more; track p) { <option [value]="p">{{ p }}</option> }
+                    </select>
+                  </label>
+                }
+              }
+
+              <h3>Lines</h3>
+              <ol class="sm-lines">
+                @for (l of focusLines(); track l.id) {
+                  <li>
+                    <div class="sm-row-head">
+                      <strong>{{ l.speaker }}</strong>
+                      <button type="button" class="secondary sm-small" (click)="playFrom(m, l.start)" [disabled]="phase() !== 'ready'" title="Play from this line" [attr.aria-label]="'Play from ' + l.speaker + '\'s line'">▶</button>
+                    </div>
+                    <p class="sm-line-text">{{ l.text }}@for (t of l.tagged; track $index) { <span class="sm-line-fx" [title]="t.label">{{ t.icon }}</span> }</p>
+                    <label class="sm-field sm-line-fx-pick">
+                      <span>Effect at the end</span>
+                      <select [ngModel]="l.fx" (ngModelChange)="setLineFx(m.number, l.index, $event)" [attr.aria-label]="'Sound effect after ' + l.speaker + '\'s line'">
+                        <option value="">No extra effect (action sounds stay)</option>
+                        @for (f of comedyFx; track f.id) { <option [value]="f.id">{{ f.icon }} {{ f.label }}</option> }
+                      </select>
+                    </label>
+                    <div class="sm-times">
+                      <label>from <input type="number" min="0" [max]="tenth(m.duration)" step="0.1" [ngModel]="tenth(l.start)" [attr.aria-label]="l.speaker + '\'s line starts at, seconds'" (change)="setLineTime(m.number, l.index, 'start', $any($event.target).value)" /> s</label>
+                      <label>to <input type="number" [min]="tenth(l.start + minLine)" [max]="tenth(m.duration)" step="0.1" [ngModel]="tenth(l.end)" [attr.aria-label]="l.speaker + '\'s line ends at, seconds'" (change)="setLineTime(m.number, l.index, 'end', $any($event.target).value)" /> s</label>
+                    </div>
+                    <div class="sm-row-tools">
+                      @if (recordingLine() === l.id) {
+                        <button type="button" class="danger sm-small" (click)="stopTake()">■ Stop recording</button>
+                      } @else {
+                        <button type="button" class="secondary sm-small" (click)="recordTake(l.id)" [disabled]="!!recordingLine() || phase() !== 'ready'">🎙 {{ l.take ? 'Re-record' : 'Record my voice' }}</button>
+                      }
+                      @if (l.take) {
+                        @if (isAiLine(l.id)) { <span class="pill ok" title="Spoken by a Gemini voice">🤖 Gemini</span> }
+                        <button type="button" class="secondary sm-small" (click)="hearTake(l.id)">▶ {{ tenth(l.take) }} s</button>
+                        <button type="button" class="secondary sm-small" (click)="removeTake(l.id)" [title]="isAiLine(l.id) ? 'Take off the Gemini voice' : 'Delete my recording'">✕</button>
+                      }
+                      @if (!l.take || isAiLine(l.id)) {
+                        <button type="button" class="secondary sm-small" (click)="speakWithGemini(l.id)" [disabled]="!!aiProgress() || phase() !== 'ready'" title="Speak this line in the character's Gemini voice">🤖 {{ l.take ? 'Again' : 'Gemini voice' }}</button>
+                      }
+                    </div>
+                  </li>
+                }
+              </ol>
+              <button type="button" class="secondary sm-small" (click)="resetScene(m.number)">↺ Undo my changes to this scene</button>
+
+              <h3>What I changed</h3>
+              @if (changes().length) {
+                <ul class="sm-changes">
+                  @for (c of changes(); track c.scene + c.key) {
+                    <li>
+                      <span><button type="button" class="sm-link" (click)="focusOn(c.scene)">Scene {{ c.scene }}</button> · {{ c.label }}</span>
+                      <button type="button" class="secondary sm-small" (click)="undoChange(c.scene, c.key)" [attr.aria-label]="'Undo: ' + c.label">↺</button>
+                    </li>
+                  }
+                </ul>
+                <button type="button" class="secondary sm-small" (click)="undoAll()">↺ Undo everything I changed</button>
+              } @else {
+                <p class="muted sm-tiny">Nothing yet — the movie is as it was made automatically.</p>
+              }
+            }
+          }
+        }
+        @if (notice(); as n) {
+          <p class="muted sm-hint" role="status">{{ n }}</p>
+        }
+        @if (step() !== 'edit') {
+          <div class="sm-next"><button type="button" (click)="nextStep()">Next →</button></div>
+        }
         </section>
       </aside>
     </div>

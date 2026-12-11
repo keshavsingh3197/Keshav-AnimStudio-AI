@@ -65,25 +65,32 @@ export interface StagePerson {
   readonly size: number;
   /** The character picture's width / height. */
   readonly aspect: number;
+  /** Explicit foot position, px from the top; unset uses the floor line. */
+  readonly y?: number | null;
+  /** 0 near, 1 far; 0.5 preserves the original size. */
+  readonly depth?: number | null;
+  /** Manual placement may overlap other characters and reach the frame's edges. */
+  readonly manual?: boolean;
 }
 
 /**
- * Where each character stands: on the floor line, at a steady height, left to right in the people's
- * order, pushed apart so no two stand inside each other, and kept inside the frame.
+ * Automatic characters stand on the floor, spaced apart inside the frame. Manual characters
+ * keep their exact anchors, including intentional overlap; depth adjusts perspective size.
  */
 export function placeOnStage(people: readonly StagePerson[], W: number, H: number): Map<number, StageSlot> {
   const slots = people.map((p) => {
     const portrait = p.aspect >= FULL_BODY_MAX_ASPECT;
-    const h = H * STAGE_HEIGHT * p.size * (portrait ? 1.15 : 1);
+    const h = H * STAGE_HEIGHT * p.size * (1.5 - (p.depth ?? 0.5)) * (portrait ? 1.15 : 1);
     return {
-      id: p.id, x: p.x, h, w: h * p.aspect,
-      floorY: portrait ? H : H * STAGE_FLOOR,
+      id: p.id, x: p.x, h, w: h * p.aspect, manual: p.manual,
+      floorY: p.y ?? (portrait ? H : H * STAGE_FLOOR),
       headCentre: (portrait ? PORTRAIT : FULL_BODY).headCentre,
     };
   }).sort((a, b) => a.x - b.x);
 
   const clamp = () => {
     for (const s of slots) {
+      if (s.manual) continue;
       const half = Math.min(s.w / 2 + W * STAGE_MARGIN, W / 2);
       s.x = Math.max(half, Math.min(W - half, s.x));
     }
@@ -95,6 +102,7 @@ export function placeOnStage(people: readonly StagePerson[], W: number, H: numbe
     for (let i = 1; i < slots.length; i++) {
       const a = slots[i - 1];
       const b = slots[i];
+      if (a.manual || b.manual) continue;
       const gap = ((a.w + b.w) / 2) * STAGE_MIN_GAP;
       const short = gap - (b.x - a.x);
       if (short > 0.5) {

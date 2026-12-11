@@ -4,6 +4,13 @@
  */
 import { PuppetFacing } from './cartoon-puppet';
 
+/** A full turn around the feet: front 0, right 90, back 180, left 270 degrees. */
+export function turnView(yaw: number): { turn: number; rear: boolean; width: number } {
+  const radians = (((yaw % 360) + 360) % 360) * Math.PI / 180;
+  const cosine = Math.cos(radians);
+  return { turn: Math.sin(radians), rear: cosine < -1e-6, width: 0.45 + 0.55 * Math.abs(cosine) };
+}
+
 /**
  * The view to draw for a wished facing, from the views the character has: a missing right view is
  * the left one mirrored (and the other way round); with neither, the front.
