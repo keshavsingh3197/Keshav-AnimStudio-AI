@@ -9,7 +9,13 @@
  * Nothing here invents story content: every line, speaker and emotion is the script's own.
  * Pure. Tested in story-movie.spec.ts.
  */
-import { Gesture, ScriptLine, TimedLine, Timeline } from '../video-cartoon/cartoon-script';
+import { omitKeys } from '../../shared/omit-keys';
+import { GESTURES, Gesture, ScriptLine, TimedLine, Timeline } from '../video-cartoon/cartoon-script';
+import { ArmPose } from '../video-cartoon/cartoon-act';
+import { COMEDY_FX, ComedyFx, FxCue, parseFx } from '../video-cartoon/comedy-fx';
+import { MusicKind } from '../video-cartoon/comedy-music';
+import { ToonMood } from '../video-cartoon/cartoon-toon';
+import { stuntSounds } from '../video-cartoon/cartoon-stunts';
 
 /** The narrator's speaker name in a story script (StoryCastMember.Narrator on the server). */
 export const NARRATOR = 'narrator';
@@ -24,7 +30,7 @@ export interface MovieSceneInput {
   readonly mood?: string | null;
   readonly background?: string | null;
   readonly onScreen?: readonly string[] | null;
-  readonly lines?: readonly { readonly speaker: string; readonly text: string; readonly emotion?: string | null }[];
+  readonly lines?: readonly { readonly speaker: string; readonly text: string; readonly emotion?: string | null; readonly gesture?: string | null; readonly target?: string | null }[];
   readonly audioSeconds?: number | null;
   readonly estimatedSeconds: number;
 }
@@ -119,10 +125,17 @@ export function sceneStage(scene: MovieSceneInput, hasPuppet: (name: string) => 
 }
 
 /** The scene's spoken parts: its lines, or the whole narration said by the narrator. */
-export function sceneLines(scene: MovieSceneInput): { speaker: string; text: string; emotion: string }[] {
+export function sceneLines(scene: MovieSceneInput): { speaker: string; text: string; emotion: string; gesture: Gesture; target?: string | null }[] {
   const lines = (scene.lines ?? []).filter((l) => l.text.trim());
-  if (lines.length) return lines.map((l) => ({ speaker: l.speaker || NARRATOR, text: l.text, emotion: (l.emotion ?? 'neutral').toLowerCase() }));
-  return scene.narration.trim() ? [{ speaker: NARRATOR, text: scene.narration, emotion: 'neutral' }] : [];
+  if (lines.length) {
+    return lines.map((l) => {
+      const emotion = (l.emotion ?? 'neutral').toLowerCase();
+      // A gesture the script asks for, else the one that goes with how it is said.
+      const asked = (GESTURES as readonly string[]).includes(l.gesture ?? '') ? (l.gesture as Gesture) : null;
+      return { speaker: l.speaker || NARRATOR, text: l.text, emotion, gesture: asked ?? gestureFor(emotion), ...(l.target ? { target: l.target } : {}) };
+    });
+  }
+  return scene.narration.trim() ? [{ speaker: NARRATOR, text: scene.narration, emotion: 'neutral', gesture: 'explain' }] : [];
 }
 
 /** A line's gesture from how it is said (the script has emotions, not gestures). */
@@ -197,6 +210,377 @@ export function lineTimes(texts: readonly string[], seconds: number, silences: r
   return texts.map((_, i) => ({ start: bounds[i], end: bounds[i + 1] }));
 }
 
+/** The longest a scene can be set to, seconds. */
+export const MAX_SCENE_SECONDS = 600;
+/** The shortest a line can be timed to, seconds. */
+export const MIN_LINE_SECONDS = 0.3;
+
+/** A character's screen position, depth, size and orientation in one scene. */
+export interface ScenePlace {
+  readonly x?: number | null;
+  /** Feet from top to bottom (0-1), independent of depth so a character can stand on a raised prop. */
+  readonly y?: number | null;
+  /** 0 near, 1 far; unset is the original plane (0.5). */
+  readonly depth?: number | null;
+  /** Full turn in degrees around the vertical axis; unset keeps the old facing/automatic acting. */
+  readonly yaw?: number | null;
+  readonly size?: number | null;
+  /** Set by you: they always face this way; unset: they turn to whoever talks. */
+  readonly face?: Facing | null;
+  /** Set by you (built-in cartoons): the face they pull all through the scene. */
+  readonly mood?: ToonMood | null;
+  /** Set by you (built-in cartoons): how they hold their arms (picture's left and right) all through the scene. */
+  readonly arms?: { readonly left?: ArmPose | null; readonly right?: ArmPose | null } | null;
+  /** When the turn, face and hands you set hold, seconds on the scene's clock; unset: from its start, to its end. */
+  readonly from?: number | null;
+  readonly to?: number | null;
+}
+
+/** Whether the turn, face and hands you set for a character hold at `t` seconds into the scene. */
+export function poseHeldAt(place: ScenePlace, t: number): boolean {
+  return (place.from == null || t >= place.from) && (place.to == null || t < place.to);
+}
+
+/** Gemini's voices that suit a comedy cartoon, with who each fits. */
+export const GEMINI_VOICES: readonly { id: string; label: string }[] = [
+  { id: 'Puck', label: 'Puck — upbeat young man' },
+  { id: 'Fenrir', label: 'Fenrir — excitable, loud' },
+  { id: 'Leda', label: 'Leda — youthful, a child' },
+  { id: 'Kore', label: 'Kore — firm woman (a strict mummy)' },
+  { id: 'Aoede', label: 'Aoede — breezy woman' },
+  { id: 'Laomedeia', label: 'Laomedeia — upbeat girl' },
+  { id: 'Algenib', label: 'Algenib — gravelly old man' },
+  { id: 'Gacrux', label: 'Gacrux — mature, an elder' },
+  { id: 'Charon', label: 'Charon — storyteller' },
+  { id: 'Orus', label: 'Orus — firm man (police, boss)' },
+  { id: 'Sadachbia', label: 'Sadachbia — lively, cheeky' },
+  { id: 'Zubenelgenubi', label: 'Zubenelgenubi — casual friend' },
+];
+
+/** The Gemini voice a character gets until you pick one, from the voice preset they speak in. */
+export function geminiVoiceFor(preset: string | null | undefined): string {
+  switch (preset) {
+    case 'child': return 'Leda';
+    case 'woman': case 'goddess': return 'Kore';
+    case 'elder': case 'sage': return 'Algenib';
+    case 'narrator': case 'divine': case 'radio': return 'Charon';
+    case 'villain': case 'demon': case 'giant': return 'Orus';
+    case 'spirit': return 'Aoede';
+    case 'robot': return 'Fenrir';
+    default: return 'Puck';
+  }
+}
+
+const MOOD_ADVERB: Record<string, string> = {
+  happy: 'cheerfully', cheerful: 'cheerfully', excited: 'excitedly', angry: 'angrily', laughing: 'laughing',
+  sad: 'sadly', scared: 'fearfully', surprised: 'in surprise', shouting: 'loudly', whisper: 'in a whisper',
+  playful: 'playfully', crying: 'crying',
+};
+
+/**
+ * What Gemini is sent for a line, best first. Gemini 2.5 TTS often answers bare Hindi text with no
+ * audio, but reliably reads it after "Read aloud in Hindi:"; a mood word helps the acting but now
+ * and then fails, so the plain wording is the fallback.
+ */
+export function geminiPrompts(text: string, emotion: string | null | undefined): string[] {
+  const words = text.trim().slice(0, 1900);
+  const lead = /[\u0900-\u097F]/.test(words) ? 'Read aloud in Hindi' : 'Read aloud';
+  const adverb = emotion ? MOOD_ADVERB[emotion.toLowerCase()] : undefined;
+  const plain = `${lead}: ${words}`;
+  return adverb ? [`${lead}, ${adverb}: ${words}`, plain] : [plain];
+}
+
+/**
+ * Line times when some lines have real audio (a Gemini voice or your recording): each line lasts
+ * as long as it is spoken (else its share of the estimate), one after another with a short gap,
+ * so no line is cut off or talked over. Null when no line has audio.
+ */
+export function spokenTimes(
+  texts: readonly string[], estimate: number, spoken: readonly (number | null | undefined)[], gap = 0.25,
+): { times: { start: number; end: number }[]; seconds: number } | null {
+  if (!texts.length || !spoken.some((s) => s && s > 0)) return null;
+  const shares = lineTimes(texts, Math.max(1, estimate)).map((t) => t.end - t.start);
+  const times: { start: number; end: number }[] = [];
+  let at = 0;
+  texts.forEach((_, i) => {
+    const len = spoken[i] && spoken[i]! > 0 ? spoken[i]! : shares[i];
+    times.push({ start: at, end: at + len });
+    at += len + gap;
+  });
+  return { times, seconds: Math.max(1, at) };
+}
+
+export type Facing = 'left' | 'front' | 'right';
+
+/** A facing as the stage's turn: -1 left, 0 the camera, 1 right; null to follow the talk. */
+export function facingTurn(face: Facing | null | undefined): number | null {
+  return face === 'left' ? -0.9 : face === 'right' ? 0.9 : face === 'front' ? 0 : null;
+}
+
+/** How a scene's camera moves: directed from the script, held still, a slow push in, or a 360° turn round the place. */
+export type SceneCamera = 'auto' | 'still' | 'push' | 'turn';
+
+/** What you changed in a scene, on top of what the script gives it. Everything is optional. */
+export interface SceneEdit {
+  /** The scene's length, seconds, instead of its narration's. */
+  readonly seconds?: number | null;
+  /** Line index → when it is said, seconds on the scene's own clock. */
+  readonly times?: Readonly<Record<number, { readonly start: number; readonly end: number }>> | null;
+  /** Normalised character name → where they stand. */
+  readonly places?: Readonly<Record<string, ScenePlace>> | null;
+  /** '' automatic, 'picture' the scene's own picture, 'studio' the drawn room, else a Vault background's asset id. */
+  readonly backdrop?: string | null;
+  readonly camera?: SceneCamera | null;
+  /** Line index → a sound effect at the end of that line (its punchline), or null for none. */
+  readonly lineFx?: Readonly<Record<number, ComedyFx | null>> | null;
+  /** Characters you took off the stage in this scene (normalised names); their lines are still heard. */
+  readonly removed?: readonly string[] | null;
+  /** Characters you put on the stage in this scene though the script doesn't have them speak: they listen and react. */
+  readonly added?: readonly string[] | null;
+  /** Line index → how it is said and the action with it, instead of the script's. */
+  readonly lineActs?: Readonly<Record<number, { readonly emotion?: string | null; readonly gesture?: Gesture | null; readonly target?: string | null }>> | null;
+  /** Line index → the word that pops up (the meme caption) with the effect picked for that line. */
+  readonly lineWords?: Readonly<Record<number, string>> | null;
+  /** The scene's background music, 'none' for silence; unset: the script's. */
+  readonly music?: MusicKind | 'none' | null;
+}
+
+/** Who stands on stage in a scene: the script's people, less the ones you took off, plus the ones you added. */
+export function editedStage(stage: readonly string[], edit: SceneEdit | null | undefined, hasPuppet: (name: string) => boolean): string[] {
+  const removed = new Set(edit?.removed ?? []);
+  const out = stage.filter((n) => !removed.has(normaliseName(n)));
+  for (const n of edit?.added ?? []) {
+    if (!removed.has(normaliseName(n)) && hasPuppet(n) && !out.some((o) => normaliseName(o) === normaliseName(n))) out.push(n);
+  }
+  return out.slice(0, MAX_ON_STAGE);
+}
+
+/** One thing you changed in a scene, with the key `undoEdit` takes to put it back. */
+export interface EditChange {
+  readonly scene: number;
+  readonly key: string;
+  readonly label: string;
+}
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+/** Everything you changed from what was made automatically, scene by scene, in words. */
+export function describeEdits(edits: Readonly<Record<number, SceneEdit>>, nameOf: (key: string) => string = (k) => k): EditChange[] {
+  const out: EditChange[] = [];
+  for (const [n, e] of Object.entries(edits).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+    const scene = Number(n);
+    const add = (key: string, label: string) => out.push({ scene, key, label });
+    if (e.seconds) add('seconds', `Length set to ${e.seconds} s`);
+    if (e.camera) add('camera', `Camera: ${e.camera === 'turn' ? '360° turn' : e.camera}`);
+    if (e.backdrop) add('backdrop', `Background: ${e.backdrop === 'studio' ? 'the drawn room' : e.backdrop === 'picture' ? "the scene's picture" : e.backdrop === 'upload' ? 'my own picture' : 'a Vault background'}`);
+    for (const [key, p] of Object.entries(e.places ?? {})) {
+      const bits = [
+        p.x != null ? `moved to ${pct(p.x)} across` : '',
+        p.y != null ? `feet ${pct(p.y)} down` : '',
+        p.depth != null ? `depth ${pct(p.depth)} (near to far)` : '',
+        p.size != null && p.size !== 1 ? `size ${pct(p.size)}` : '',
+        p.yaw != null ? `turned ${p.yaw}°` : '',
+        p.face ? `faces ${p.face}` : '',
+        p.mood ? `looks ${p.mood}` : '',
+        p.arms ? 'arms posed' : '',
+        p.from != null || p.to != null ? `held ${(p.from ?? 0).toFixed(1)}–${p.to != null ? `${p.to.toFixed(1)} s` : 'the end'}` : '',
+      ].filter(Boolean);
+      if (bits.length) add(`place:${key}`, `${nameOf(key)}: ${bits.join(', ')}`);
+    }
+    for (const key of e.removed ?? []) add(`removed:${key}`, `${nameOf(key)} taken off the stage`);
+    for (const name of e.added ?? []) add(`added:${normaliseName(name)}`, `${name} put on the stage`);
+    for (const [i, t] of Object.entries(e.times ?? {})) add(`time:${i}`, `Line ${Number(i) + 1} timed ${t.start.toFixed(1)}–${t.end.toFixed(1)} s`);
+    for (const [i, fx] of Object.entries(e.lineFx ?? {})) add(`fx:${i}`, `Line ${Number(i) + 1} ends with ${fx ?? 'no effect'}`);
+    for (const [i, a] of Object.entries(e.lineActs ?? {})) {
+      const bits = [a.emotion ? `said ${a.emotion}` : '', a.gesture ? `action ${a.gesture}` : '', a.target ? `partner ${a.target}` : ''].filter(Boolean);
+      if (bits.length) add(`act:${i}`, `Line ${Number(i) + 1}: ${bits.join(', ')}`);
+    }
+    for (const [i, w] of Object.entries(e.lineWords ?? {})) add(`word:${i}`, `Line ${Number(i) + 1} pops up “${w}”`);
+    if (e.music) add('music', `Music: ${e.music}`);
+  }
+  return out;
+}
+
+/** A scene's changes with one of them (a key from `describeEdits`) put back to automatic. */
+export function undoEdit(e: SceneEdit, key: string): SceneEdit {
+  const [kind, rest] = [key.slice(0, key.indexOf(':') < 0 ? key.length : key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+  const without = <T>(rec: Readonly<Record<string, T>> | null | undefined) => {
+    const left = omitKeys(rec ?? {}, rest);
+    return Object.keys(left).length ? left : null;
+  };
+  switch (kind) {
+    case 'seconds': return { ...e, seconds: null };
+    case 'camera': return { ...e, camera: null };
+    case 'backdrop': return { ...e, backdrop: null };
+    case 'place': return { ...e, places: without(e.places) };
+    case 'time': return { ...e, times: without(e.times) };
+    case 'fx': return { ...e, lineFx: without(e.lineFx) };
+    case 'act': return { ...e, lineActs: without(e.lineActs) };
+    case 'word': return { ...e, lineWords: without(e.lineWords) };
+    case 'music': return { ...e, music: null };
+    case 'removed': return { ...e, removed: (e.removed ?? []).filter((k) => k !== rest) };
+    case 'added': return { ...e, added: (e.added ?? []).filter((n) => normaliseName(n) !== rest) };
+    default: return e;
+  }
+}
+
+/** One line of a comparison between two scripts. */
+export interface DiffLine {
+  readonly op: 'same' | 'added' | 'removed';
+  readonly text: string;
+}
+
+/** The lines of `after` against `before`: kept, added or removed (the longest common run of lines is kept). */
+export function diffLines(before: string, after: string): DiffLine[] {
+  const a = before.replace(/\r/g, '').split('\n');
+  const b = after.replace(/\r/g, '').split('\n');
+  const n = a.length;
+  const m = b.length;
+  // lcs[i][j]: the longest common run of a[i..] and b[j..].
+  const lcs: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const out: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { out.push({ op: 'same', text: a[i] }); i++; j++; }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) out.push({ op: 'removed', text: a[i++] });
+    else out.push({ op: 'added', text: b[j++] });
+  }
+  while (i < n) out.push({ op: 'removed', text: a[i++] });
+  while (j < m) out.push({ op: 'added', text: b[j++] });
+  return out;
+}
+
+/** Line times with your changes laid over them: each kept inside the scene and at least a moment long. */
+export function editedTimes(
+  times: readonly { start: number; end: number }[],
+  edits: SceneEdit['times'],
+  seconds: number,
+): { start: number; end: number }[] {
+  if (!edits) return times.map((t) => ({ ...t }));
+  return times.map((t, i) => {
+    const e = edits[i];
+    if (!e || !Number.isFinite(e.start) || !Number.isFinite(e.end)) return { ...t };
+    const start = Math.max(0, Math.min(seconds - MIN_LINE_SECONDS, e.start));
+    return { start, end: Math.max(start + MIN_LINE_SECONDS, Math.min(seconds, e.end)) };
+  });
+}
+
+/** Where a character stands, clamped to the stage, or null to leave it to the even spread. */
+export function placeX(place: ScenePlace | null | undefined): number | null {
+  const x = place?.x;
+  return typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : null;
+}
+
+export function placeY(place: ScenePlace | null | undefined): number | null {
+  const y = place?.y;
+  return typeof y === 'number' && Number.isFinite(y) ? Math.max(0, Math.min(1, y)) : null;
+}
+
+export function placeDepth(place: ScenePlace | null | undefined): number {
+  const depth = place?.depth;
+  return typeof depth === 'number' && Number.isFinite(depth) ? Math.max(0, Math.min(1, depth)) : 0.5;
+}
+
+export function placeYaw(place: ScenePlace | null | undefined): number | null {
+  const yaw = place?.yaw;
+  return typeof yaw === 'number' && Number.isFinite(yaw) ? Math.max(0, Math.min(360, yaw)) : null;
+}
+
+/** Move by the pointer delta, preserving where the character was grabbed. */
+export function dragPlace(origin: { x: number; y: number }, dx: number, dy: number): ScenePlace {
+  const round = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
+  return { x: round(origin.x + dx), y: round(origin.y + dy) };
+}
+
+/** A character's size on stage, 0.5-1.5 (1 when not changed). */
+export function placeSize(place: ScenePlace | null | undefined): number {
+  const s = place?.size;
+  return typeof s === 'number' && Number.isFinite(s) ? Math.max(0.5, Math.min(1.5, s)) : 1;
+}
+
+/** The steps of making the movie, in order. */
+export type MovieStep = 'characters' | 'scenes' | 'voices' | 'check' | 'edit';
+
+export interface MovieIssue {
+  /** A problem spoils the movie; a note is worth a look. */
+  readonly level: 'problem' | 'note';
+  /** Where it's put right. */
+  readonly step: MovieStep;
+  readonly scene: number | null;
+  readonly text: string;
+}
+
+export interface MovieCheckInput {
+  /** Everyone who could be seen (not the narrator). */
+  readonly people: readonly string[];
+  /** Everyone who says a line, narrator included. */
+  readonly speakers: readonly string[];
+  /** Whether a person has a Vault character that can be drawn, one with no picture yet, or none. */
+  readonly cast: (name: string) => 'ok' | 'no-picture' | 'missing';
+  /** The voice a speaker always speaks in (a voice preset id), or null when none is set. */
+  readonly voiceOf: (name: string) => string | null;
+  readonly movie: readonly MovieScene[];
+  /** Whether a scene has something to hear: its narration or your recorded lines. */
+  readonly heard: (scene: number) => boolean;
+  /** Whether a scene has a picture behind it (else the drawn room). */
+  readonly backdrop: (scene: number) => boolean;
+  /** Whether a scene is set to turn 360° round its place. */
+  readonly turns?: (scene: number) => boolean;
+  readonly places: (scene: number) => Readonly<Record<string, ScenePlace>>;
+}
+
+/** Everything worth fixing before the movie is recorded, in the order the steps go. */
+export function checkMovie(input: MovieCheckInput): MovieIssue[] {
+  const out: MovieIssue[] = [];
+  for (const name of input.people) {
+    const c = input.cast(name);
+    if (c === 'missing') out.push({ level: 'problem', step: 'characters', scene: null, text: `${name} has no character, so they are heard but not seen.` });
+    if (c === 'no-picture') out.push({ level: 'problem', step: 'characters', scene: null, text: `${name}'s character has no picture yet.` });
+  }
+  for (const s of input.movie) {
+    if (!input.backdrop(s.number)) {
+      const text = input.turns?.(s.number)
+        ? `Scene ${s.number} is set to turn 360° but has no background picture to turn; the drawn room is used, held still.`
+        : `Scene ${s.number} has no background picture; the drawn room is used.`;
+      out.push({ level: 'note', step: 'scenes', scene: s.number, text });
+    }
+    for (const u of s.unknownFx ?? []) {
+      out.push({ level: 'note', step: 'scenes', scene: s.number, text: `Scene ${s.number}, line ${u.line}: [${u.tag}] is not a sound effect we have, so it shows in the caption.` });
+    }
+  }
+  for (const name of input.speakers) {
+    if (!input.voiceOf(name)) out.push({ level: 'note', step: 'voices', scene: null, text: `${name} has no fixed voice yet.` });
+  }
+  for (const s of input.movie) {
+    if (!input.heard(s.number)) out.push({ level: 'problem', step: 'voices', scene: s.number, text: `Scene ${s.number} is silent: record its lines or build the story's voice.` });
+  }
+  for (const s of input.movie) {
+    const lines = s.timeline.lines;
+    lines.forEach((l, i) => {
+      if (l.end - l.start < MIN_LINE_SECONDS + 0.05) {
+        out.push({ level: 'problem', step: 'edit', scene: s.number, text: `Scene ${s.number}, line ${i + 1} is too short to be said.` });
+      } else if (i > 0 && l.start < lines[i - 1].end - 0.05) {
+        out.push({ level: 'note', step: 'edit', scene: s.number, text: `Scene ${s.number}, line ${i + 1} starts before line ${i} ends.` });
+      }
+    });
+    const places = input.places(s.number);
+    const xs = s.stage.map((n) => {
+      const place = places[normaliseName(n)];
+      return { n, x: placeX(place), y: placeY(place) ?? 0.9, depth: placeDepth(place) };
+    }).filter((p) => p.x !== null);
+    for (let i = 0; i < xs.length; i++) {
+      for (let j = i + 1; j < xs.length; j++) {
+        if (Math.abs(xs[i].x! - xs[j].x!) < 0.08 && Math.abs(xs[i].y - xs[j].y) < 0.08 && Math.abs(xs[i].depth - xs[j].depth) < 0.08) {
+          out.push({ level: 'note', step: 'edit', scene: s.number, text: `Scene ${s.number}: ${xs[i].n} and ${xs[j].n} are placed on the same spot.` });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 export interface MovieScene {
   readonly number: number;
   readonly headline: string;
@@ -209,6 +593,10 @@ export interface MovieScene {
   readonly timeline: Timeline;
   /** The sound cue at the scene's start, when the scene calls for one. */
   readonly sfx: DevotionalSfx | null;
+  /** Comedy sound effects, from the tags in the lines ([boing]) and the ones picked per line. */
+  readonly fx: readonly FxCue[];
+  /** Tags in the lines that name no effect we have, with the line they are in (1-based). */
+  readonly unknownFx: readonly { line: number; tag: string }[];
 }
 
 /**
@@ -221,40 +609,62 @@ export function planMovie(
   seconds: (scene: MovieSceneInput) => number,
   silences: (scene: MovieSceneInput) => readonly Silence[] = () => [],
   devotional = false,
+  edits: (scene: MovieSceneInput) => SceneEdit | null | undefined = () => null,
+  spoken: (scene: MovieSceneInput, line: number) => number | null | undefined = () => null,
 ): MovieScene[] {
   const out: MovieScene[] = [];
   let start = 0;
   let lastSfx: DevotionalSfx | null = null;
   for (const scene of scenes) {
-    const duration = Math.max(1, seconds(scene));
-    const stage = sceneStage(scene, hasPuppet);
+    const edit = edits(scene);
+    const lines = sceneLines(scene);
+    const parsed = lines.map((l) => parseFx(l.text));
+    // Lines with audio last as long as they are spoken, unless you set the scene's length yourself.
+    const fitted = edit?.seconds ? null : spokenTimes(parsed.map((p) => p.text), seconds(scene), lines.map((_, i) => spoken(scene, i)));
+    const duration = Math.max(1, edit?.seconds && edit.seconds > 0 ? Math.min(MAX_SCENE_SECONDS, edit.seconds) : fitted?.seconds ?? seconds(scene));
+    const stage = editedStage(sceneStage(scene, hasPuppet), edit, hasPuppet);
     const idOf = (name: string) => {
       const i = stage.findIndex((s) => normaliseName(s) === normaliseName(name));
       return i < 0 ? 0 : i + 1;
     };
-    const lines = sceneLines(scene);
-    const times = lineTimes(lines.map((l) => l.text), duration, silences(scene));
+    const times = editedTimes(fitted?.times ?? lineTimes(parsed.map((p) => p.text), duration, silences(scene)), edit?.times, duration);
+    const fx: FxCue[] = [];
+    const unknownFx: { line: number; tag: string }[] = [];
     let lastOther: number | null = null;
     const timed: TimedLine[] = lines.map((l, i) => {
       const speaker = idOf(l.speaker);
       // Said to the last other character who spoke, else to the nearest one on stage.
       const to = speaker && lastOther !== null && lastOther !== speaker ? lastOther : null;
       if (speaker) lastOther = speaker;
+      const { start, end } = times[i];
+      for (const m of parsed[i].marks) fx.push({ fx: m.fx, at: start + m.pos * (end - start), word: m.word });
+      const picked = edit?.lineFx?.[i];
+      if (picked) fx.push({ fx: picked, at: Math.max(start, end - 0.1), word: edit?.lineWords?.[i] || null });
+      for (const tag of parsed[i].unknown) unknownFx.push({ line: i + 1, tag });
+      const acted = edit?.lineActs?.[i];
+      const emotion = acted?.emotion || l.emotion;
+      const gesture = acted?.gesture ?? (acted?.emotion ? gestureFor(acted.emotion) : l.gesture);
+      if (speaker && !parsed[i].marks.length && !picked) fx.push(...stuntSounds(gesture, start, end));
+      const target = acted?.target ?? l.target;
+      const targetId = target ? idOf(target) : 0;
       const line: ScriptLine = {
-        id: `s${scene.number}-l${i}`, speaker, to, text: l.text, emotion: l.emotion, gesture: gestureFor(l.emotion),
-        start: times[i].start, end: times[i].end,
+        id: `s${scene.number}-l${i}`, speaker, to: targetId && targetId !== speaker ? targetId : to, text: parsed[i].text, emotion, gesture,
+        start, end,
       };
-      return { line, start: times[i].start, end: times[i].end };
+      return { line, start, end };
     });
     const sfx = devotional ? devotionalSfxFor(scene) : null;
+    // An effect at the very end of the scene (an ending meme, a ba-dum-tss) gets the time to play out.
+    const length = Math.max(duration, ...fx.map((c) => c.at + (COMEDY_FX.find((f) => f.id === c.fx)?.seconds ?? 0)));
     out.push({
-      number: scene.number, headline: scene.headline, start, duration, stage,
-      timeline: { duration, lines: timed, breaks: [] },
+      number: scene.number, headline: scene.headline, start, duration: length, stage,
+      timeline: { duration: length, lines: timed, breaks: [] },
       // The same sound in two scenes running is dropped: a bell on every scene of a temple story is noise.
       sfx: sfx && sfx !== lastSfx ? sfx : null,
+      fx: fx.sort((a, b) => a.at - b.at), unknownFx,
     });
     lastSfx = sfx;
-    start += duration;
+    start += length;
   }
   return out;
 }

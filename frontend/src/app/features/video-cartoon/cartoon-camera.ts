@@ -219,3 +219,39 @@ export function kenBurns(local: number, duration: number, W: number, H: number, 
   const v = clampView({ zoom: 1 + 0.12 * k, cx: W / 2 + side * W * 0.04 * k, cy: H / 2 - H * 0.02 * k }, W, H);
   return { ...v, roll: 0, shot: 'push-in' };
 }
+
+/** A full 360° turn takes at least this long, seconds, so a short scene turns part way rather than spins. */
+export const TURN_MIN_SEC = 16;
+/** A picture at least this many times as wide as tall is a panorama: its ends meet, so it wraps onto itself. */
+export const PANORAMA_ASPECT = 1.9;
+
+/** How far round a 360° view has turned at that moment of a scene, 0-1 of a full turn, easing in and out. */
+export function turnAround(local: number, duration: number): number {
+  if (!(duration > 0)) return 0;
+  return smooth(Math.max(0, Math.min(1, local / duration))) * Math.min(1, duration / TURN_MIN_SEC);
+}
+
+/** One copy of a background picture across the frame, its height filling the frame. */
+export interface PanTile {
+  readonly x: number;
+  readonly w: number;
+  readonly mirrored: boolean;
+}
+
+/**
+ * The copies of a background picture that fill a W×H frame once a 360° view has turned `turn` of
+ * the way round. A panorama wraps onto itself, one copy per turn; an ordinary picture wraps with
+ * every other copy mirrored, so no seam shows, and a turn crosses it there and back.
+ */
+export function panoramaTiles(turn: number, picW: number, picH: number, W: number, H: number): PanTile[] {
+  const w = picH > 0 ? picW * (H / picH) : 0;
+  if (!(w > 0) || !Number.isFinite(turn)) return [];
+  const panorama = picW / picH >= PANORAMA_ASPECT;
+  const period = panorama ? w : 2 * w;
+  const shift = (((turn % 1) + 1) % 1) * period;
+  const tiles: PanTile[] = [];
+  for (let i = 0, x = -shift; x < W; i++, x += w) {
+    if (x + w > 0) tiles.push({ x, w, mirrored: !panorama && i % 2 === 1 });
+  }
+  return tiles;
+}

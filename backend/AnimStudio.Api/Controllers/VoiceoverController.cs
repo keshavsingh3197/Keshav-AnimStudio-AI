@@ -199,6 +199,22 @@ public sealed class VoiceoverController(
     }
 
     /// <summary>
+    /// Speaks one line for a story that has no project (the live 2D movie's comedy demo): the
+    /// same checks and engines as the preview, the audio returned and nothing saved.
+    /// </summary>
+    [HttpPost("api/voiceover/speak")]
+    public async Task<IActionResult> Speak([FromBody] VoiceoverRequest? body, CancellationToken ct)
+    {
+        var line = await ParseAsync(body, ct);
+        if (line.Failure is not null) return line.Failure;
+
+        var spoken = await SpeakAsync(null, line, ct);
+        if (spoken.Failure is not null) return spoken.Failure;
+
+        return File(spoken.Content!, spoken.MimeType!);
+    }
+
+    /// <summary>
     /// Saves one spoken line to the library. Applying the same line again (same text, voice
     /// and speed) returns the file already saved instead of adding a duplicate.
     /// </summary>
@@ -371,7 +387,7 @@ public sealed class VoiceoverController(
     /// Speaks a checked line - in the user's tuned voice when there is one for it, else in the
     /// stock voice and then re-voiced - and checks what came back is usable audio.
     /// </summary>
-    private async Task<Spoken> SpeakAsync(string projectId, Line line, CancellationToken ct)
+    private async Task<Spoken> SpeakAsync(string? projectId, Line line, CancellationToken ct)
     {
         // Their voice as Google replicated it: spoken there directly, nothing to tune or convert.
         var onEngine = line.ReplicatedVoiceId is not null;
@@ -447,7 +463,7 @@ public sealed class VoiceoverController(
     }
 
     /// <summary>Null when the line waited too long for one of the few speech slots.</summary>
-    private async Task<AiOutcome<AiSpeechResult>?> SynthesizeAcrossChainAsync(string projectId, Line line, CancellationToken ct)
+    private async Task<AiOutcome<AiSpeechResult>?> SynthesizeAcrossChainAsync(string? projectId, Line line, CancellationToken ct)
     {
         if (line.Engine is not null)
             return await SynthesizeAsync(projectId, line, line.VoiceId!, ct);
@@ -466,8 +482,25 @@ public sealed class VoiceoverController(
         return last;
     }
 
+    /// <summary>
+    /// Gemini TTS now and then answers a short line with no audio at all; the same line usually
+    /// speaks on a second try.
+    /// </summary>
     private async Task<AiOutcome<AiSpeechResult>?> SynthesizeAsync(
-        string projectId, Line line, string voiceId, CancellationToken ct, string? languageCode = null,
+        string? projectId, Line line, string voiceId, CancellationToken ct, string? languageCode = null,
+        string? providerIdOverride = null)
+    {
+        var outcome = await SynthesizeOnceAsync(projectId, line, voiceId, ct, languageCode, providerIdOverride);
+        if (outcome is { IsSuccess: false, ErrorCode: "empty-response" or "malformed-response" })
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2), ct);
+            outcome = await SynthesizeOnceAsync(projectId, line, voiceId, ct, languageCode, providerIdOverride);
+        }
+        return outcome;
+    }
+
+    private async Task<AiOutcome<AiSpeechResult>?> SynthesizeOnceAsync(
+        string? projectId, Line line, string voiceId, CancellationToken ct, string? languageCode = null,
         string? providerIdOverride = null)
     {
         if (!await Renders.WaitAsync(TimeSpan.FromSeconds(30), ct)) return null;

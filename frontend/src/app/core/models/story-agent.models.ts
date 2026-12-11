@@ -242,6 +242,10 @@ export interface StoryLine {
   text: string;
   /** How it is said and the face that goes with it (see STORY_EMOTIONS); null for a plain line. */
   emotion?: string | null;
+  /** Their gesture, vehicle or playful stunt on the line (see GESTURES); unset: from the emotion. */
+  gesture?: string | null;
+  /** Optional partner for a cartoon action or dialogue. */
+  target?: string | null;
 }
 
 export interface StoryCastMember {

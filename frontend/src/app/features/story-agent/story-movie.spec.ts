@@ -1,6 +1,7 @@
 import {
-  MovieSceneInput, cutDip, devotionalSfxFor, gestureFor, lineTimes, matchBackdrop, matchPuppet, movieLength, planMovie,
-  sceneAt, sceneLines, sceneStage, silencesIn,
+  MIN_LINE_SECONDS, MovieSceneInput, SceneEdit, checkMovie, cutDip, describeEdits, devotionalSfxFor, diffLines, editedStage, facingTurn,
+  gestureFor, lineTimes, matchBackdrop, matchPuppet, movieLength, placeSize, placeX, planMovie, sceneAt, sceneLines, sceneStage, silencesIn,
+  undoEdit, poseHeldAt, spokenTimes, geminiVoiceFor, geminiPrompts, dragPlace, placeY, placeDepth, placeYaw,
 } from './story-movie';
 
 const puppets = [
@@ -49,7 +50,7 @@ describe('story → live 2D movie', () => {
   });
 
   it('reads a scene with no lines as the narrator saying all of it', () => {
-    expect(sceneLines(scene())).toEqual([{ speaker: 'narrator', text: 'The story begins.', emotion: 'neutral' }]);
+    expect(sceneLines(scene())).toEqual([{ speaker: 'narrator', text: 'The story begins.', emotion: 'neutral', gesture: 'explain' }]);
     expect(sceneLines(scene({ narration: '  ' }))).toEqual([]);
   });
 
@@ -127,5 +128,205 @@ describe('story → live 2D movie', () => {
     expect(matchBackdrop('living room', bgs)?.assetId).toBe('a');
     expect(matchBackdrop('a forest', bgs)).toBeNull();
     expect(matchBackdrop(null, bgs)).toBeNull();
+  });
+
+  it('takes your scene length and line times over the planned ones, kept inside the scene', () => {
+    const s = scene({ lines: [{ speaker: 'Ram', text: 'One two three' }, { speaker: 'Ram', text: 'Four five six' }] });
+    const edited = planMovie([s, scene({ number: 2 })], () => true, () => 6, undefined, false, (x) => x.number === 1
+      ? { seconds: 9, times: { 0: { start: 0.5, end: 2 }, 1: { start: 8.9, end: 20 } } }
+      : null);
+    expect(edited.map((m) => [m.start, m.duration])).toEqual([[0, 9], [9, 6]]);
+    const [a, b] = edited[0].timeline.lines;
+    expect([a.start, a.end]).toEqual([0.5, 2]);
+    // Pulled back so the line still has a moment to be said, and ends with the scene.
+    expect([b.start, b.end]).toEqual([9 - MIN_LINE_SECONDS, 9]);
+    expect(placeX({ x: 1.4 })).toBe(1);
+    expect(placeX({})).toBeNull();
+    expect(placeSize({ size: 9 })).toBe(1.5);
+  });
+
+  it('lists what would spoil the movie, each with the step that fixes it', () => {
+    const s = scene({ onScreen: ['Ram', 'Hanuman'], lines: [{ speaker: 'Ram', text: 'Hello there' }, { speaker: 'Hanuman', text: 'Jai' }] });
+    const movie = planMovie([s], () => true, () => 6, undefined, false, () => ({ times: { 1: { start: 0, end: 0.1 } } }));
+    const issues = checkMovie({
+      people: ['Ram', 'Hanuman', 'Ravana'],
+      speakers: ['Ram', 'Hanuman'],
+      cast: (n) => (n === 'Ravana' ? 'missing' : n === 'Hanuman' ? 'no-picture' : 'ok'),
+      voiceOf: (n) => (n === 'Ram' ? 'divine' : null),
+      movie,
+      heard: () => false,
+      backdrop: () => true,
+      places: () => ({ ram: { x: 0.5 }, hanuman: { x: 0.52 } }),
+    });
+    expect(issues.map((i) => [i.level, i.step])).toEqual([
+      ['problem', 'characters'], ['problem', 'characters'], ['note', 'voices'], ['problem', 'voices'],
+      ['problem', 'edit'], ['note', 'edit'],
+    ]);
+    expect(issues[1].text).toContain('Ravana');
+    expect(issues[5].text).toContain('same spot');
+  });
+
+  it('plays effect tags inside their line, adds the effect picked for a line, and notes tags it does not know', () => {
+    const s = scene({ onScreen: [], lines: [{ speaker: 'Narrator', text: 'Pow [crash] here [kaboom]' }, { speaker: 'Narrator', text: 'And then' }] });
+    const [m] = planMovie([s], () => true, () => 6, undefined, false, () => ({ lineFx: { 1: 'rimshot' } }));
+    const [first, second] = m.timeline.lines;
+    expect(first.line.text).toBe('Pow here [kaboom]');
+    expect(m.fx.map((c) => c.fx)).toEqual(['crash', 'rimshot']);
+    expect(m.fx[0].at).toBeGreaterThan(first.start);
+    expect(m.fx[0].at).toBeLessThan(first.end);
+    expect(m.fx[1].at).toBeCloseTo(second.end - 0.1, 5);
+    const issues = checkMovie({
+      people: [], speakers: [], cast: () => 'ok', voiceOf: () => null, movie: [m],
+      heard: () => true, backdrop: () => true, places: () => ({}),
+    });
+    expect(issues.map((i) => i.text)).toEqual([expect.stringContaining('[kaboom]')]);
+  });
+
+  it('says when a scene set to turn 360° has no picture to turn', () => {
+    const movie = planMovie([scene({ onScreen: [], lines: [{ speaker: 'Narrator', text: 'Once upon a time' }] })], () => true, () => 6);
+    const issues = checkMovie({
+      people: [], speakers: [], cast: () => 'ok', voiceOf: () => null, movie,
+      heard: () => true, backdrop: () => false, turns: () => true, places: () => ({}),
+    });
+    expect(issues.map((i) => [i.level, i.step])).toEqual([['note', 'scenes']]);
+    expect(issues[0].text).toContain('360°');
+  });
+});
+
+describe('your changes', () => {
+  const has = () => true;
+
+  it('plans action partners and synchronized default sounds without duplicating an explicit effect', () => {
+    const input = scene({ onScreen: ['Shiv', 'Ram'], lines: [
+      { speaker: 'Shiv', text: 'Missed!', gesture: 'pretend-kick', target: 'Ram' },
+      { speaker: 'Ram', text: 'Vroom! [honk]', gesture: 'drive-car' },
+    ] });
+    const [m] = planMovie([input], has, () => 8);
+    expect(m.timeline.lines[0].line.to).toBe(2);
+    expect(m.fx.map((f) => f.fx)).toEqual(['whoosh', 'scream', 'boing', 'honk']);
+    const [edited] = planMovie([input], has, () => 8, undefined, false, () => ({
+      lineActs: { 0: { gesture: 'pretend-punch', target: 'Ram' } }, times: { 0: { start: 2, end: 6 } },
+    }));
+    expect(edited.fx.find((f) => f.fx === 'boing')!.at).toBe(4);
+    expect(describeEdits({ 1: { lineActs: { 0: { target: 'Ram' } } } })[0].label).toContain('partner Ram');
+  });
+
+  it('drags from the grab point in both directions without snapping the feet to the pointer', () => {
+    expect(dragPlace({ x: 0.3, y: 0.9 }, 0.1, -0.25)).toEqual({ x: 0.4, y: 0.65 });
+    expect(dragPlace({ x: 0.3, y: 0.9 }, -1, 1)).toEqual({ x: 0, y: 1 });
+  });
+
+  it('restores and describes height, depth and rotation with finite bounds and undo', () => {
+    expect(placeY({ y: 2 })).toBe(1);
+    expect(placeY({ y: NaN })).toBeNull();
+    expect(placeDepth({ depth: -1 })).toBe(0);
+    expect(placeDepth({ depth: Infinity })).toBe(0.5);
+    expect(placeYaw({ yaw: 360 })).toBe(360);
+    expect(placeYaw({ yaw: NaN })).toBeNull();
+    const edit: SceneEdit = JSON.parse(JSON.stringify({ places: { chintu: { y: 0.65, depth: 0.8, yaw: 180 } } }));
+    expect(describeEdits({ 1: edit })[0].label).toBe('chintu: feet 65% down, depth 80% (near to far), turned 180°');
+    expect(describeEdits({ 1: undoEdit(edit, 'place:chintu') })).toEqual([]);
+  });
+
+  it('takes characters off the stage and puts others on, at most four', () => {
+    expect(editedStage(['Chintu', 'Mummy'], { removed: ['chintu'], added: ['Papa', 'mummy'] }, has)).toEqual(['Mummy', 'Papa']);
+    expect(editedStage(['A', 'B', 'C'], { added: ['D', 'E'] }, has)).toEqual(['A', 'B', 'C', 'D']);
+    expect(editedStage(['A'], { added: ['Ghost'] }, (n) => n !== 'Ghost')).toEqual(['A']);
+  });
+
+  it('plans a scene without the character you took off, their line still heard', () => {
+    const [m] = planMovie([scene({ onScreen: ['Shiv', 'Ram'], lines: [{ speaker: 'Shiv', text: 'Om', emotion: null }] })], has, () => 4, () => [], false, () => ({ removed: ['shiv'] }));
+    expect(m.stage).toEqual(['Ram']);
+    expect(m.timeline.lines.length).toBe(1);
+  });
+
+  it('describes each change and undoes one at a time', () => {
+    const edit = { seconds: 6, places: { chintu: { x: 0.25, face: 'left' as const } }, removed: ['mummy'], lineFx: { 0: 'boing' as const } };
+    const changes = describeEdits({ 2: edit }, (k) => k.toUpperCase());
+    expect(changes.map((c) => c.label)).toEqual([
+      'Length set to 6 s', 'CHINTU: moved to 25% across, faces left', 'MUMMY taken off the stage', 'Line 1 ends with boing',
+    ]);
+    expect(changes.every((c) => c.scene === 2)).toBe(true);
+    let left = edit as SceneEdit;
+    for (const c of changes) left = undoEdit(left, c.key);
+    expect(describeEdits({ 2: left })).toEqual([]);
+  });
+
+  it('turns a facing into the stage turn', () => {
+    expect([facingTurn('left'), facingTurn('front'), facingTurn('right'), facingTurn(null)]).toEqual([-0.9, 0, 0.9, null]);
+  });
+
+  it('holds a pose only for the time you set, or the whole scene', () => {
+    expect(poseHeldAt({}, 0)).toBe(true);
+    expect(poseHeldAt({}, 99)).toBe(true);
+    const held = { mood: 'angry' as const, from: 2, to: 4 };
+    expect([1.9, 2, 3.9, 4].map((t) => poseHeldAt(held, t))).toEqual([false, true, true, false]);
+    expect(poseHeldAt({ from: 3 }, 10)).toBe(true);
+    expect(poseHeldAt({ to: 3 }, 0)).toBe(true);
+    expect(describeEdits({ 1: { places: { chintu: { mood: 'angry', from: 2, to: 4 } } } })[0].label).toContain('held 2.0–4.0 s');
+  });
+
+  it('times lines to their real voices, one after another, and lengthens the scene to fit', () => {
+    expect(spokenTimes(['a', 'b'], 4, [null, null])).toBeNull();
+    const fit = spokenTimes(['aaaa', 'bbbb'], 4, [3, null], 0.25)!;
+    expect(fit.times[0]).toEqual({ start: 0, end: 3 });
+    expect(fit.times[1].start).toBeCloseTo(3.25);
+    expect(fit.times[1].end).toBeGreaterThan(fit.times[1].start);
+    expect(fit.seconds).toBeCloseTo(fit.times[1].end + 0.25);
+    const lines = [{ speaker: 'Shiv', text: 'Om', emotion: null }, { speaker: 'Shiv', text: 'Hara', emotion: null }];
+    const [m] = planMovie([scene({ onScreen: ['Shiv'], lines })], has, () => 2, () => [], false, () => null, (_s, i) => (i === 0 ? 5 : 1));
+    expect(m.timeline.lines[0].end).toBe(5);
+    expect(m.timeline.lines[1].start).toBeCloseTo(5.25);
+    expect(m.duration).toBeGreaterThanOrEqual(6.25);
+    // A length you set yourself wins.
+    const [set] = planMovie([scene({ onScreen: ['Shiv'], lines })], has, () => 2, () => [], false, () => ({ seconds: 3 }), () => 5);
+    expect(set.duration).toBe(3);
+  });
+
+  it('gives each kind of voice a Gemini voice that suits it', () => {
+    expect(geminiVoiceFor('child')).toBe('Leda');
+    expect(geminiVoiceFor('woman')).toBe('Kore');
+    expect(geminiVoiceFor('elder')).toBe('Algenib');
+    expect(geminiVoiceFor(null)).toBe('Puck');
+  });
+
+  it('asks Gemini to read a Hindi line aloud, in its mood first and plainly as the fallback', () => {
+    expect(geminiPrompts('समोसा मस्त है!', 'excited')).toEqual([
+      'Read aloud in Hindi, excitedly: समोसा मस्त है!',
+      'Read aloud in Hindi: समोसा मस्त है!',
+    ]);
+    expect(geminiPrompts('Samosa mast hai!', 'calm')).toEqual(['Read aloud: Samosa mast hai!']);
+  });
+
+  it('acts a line the way you set and pops up your word with its effect', () => {
+    const lines = [{ speaker: 'Shiv', text: 'Om', emotion: 'calm' }, { speaker: 'Shiv', text: 'Hara', emotion: 'calm', gesture: 'nod' }];
+    const edit: SceneEdit = { lineActs: { 0: { emotion: 'angry' }, 1: { gesture: 'clap' } }, lineFx: { 1: 'meme' }, lineWords: { 1: 'BRUH' } };
+    const [m] = planMovie([scene({ onScreen: ['Shiv'], lines })], has, () => 4, () => [], false, () => edit);
+    expect(m.timeline.lines.map((l) => [l.line.emotion, l.line.gesture])).toEqual([['angry', gestureFor('angry')], ['calm', 'clap']]);
+    expect(m.fx).toEqual([expect.objectContaining({ fx: 'meme', word: 'BRUH' })]);
+    // The meme on the last line plays out (2.2 s) after the 4 s scene would have ended.
+    expect(m.duration).toBeCloseTo(m.fx[0].at + 2.2, 5);
+    expect(m.duration).toBeGreaterThan(4);
+  });
+
+  it('lists and undoes a face, posed arms, a line acted, a word and the music', () => {
+    const edit: SceneEdit = {
+      places: { chintu: { mood: 'angry', arms: { left: { up: 1, bend: 0 } } } },
+      lineActs: { 0: { emotion: 'sad', gesture: 'shrug' } }, lineWords: { 0: 'WOW' }, music: 'chase',
+    };
+    const changes = describeEdits({ 1: edit });
+    expect(changes.map((c) => c.label)).toEqual([
+      'chintu: looks angry, arms posed', 'Line 1: said sad, action shrug', 'Line 1 pops up “WOW”', 'Music: chase',
+    ]);
+    let left = edit;
+    for (const c of changes) left = undoEdit(left, c.key);
+    expect(describeEdits({ 1: left })).toEqual([]);
+  });
+
+  it('compares two scripts line by line', () => {
+    expect(diffLines('a\nb\nc', 'a\nB\nc\nd')).toEqual([
+      { op: 'same', text: 'a' }, { op: 'removed', text: 'b' }, { op: 'added', text: 'B' }, { op: 'same', text: 'c' }, { op: 'added', text: 'd' },
+    ]);
+    expect(diffLines('x\r\ny', 'x\ny').every((d) => d.op === 'same')).toBe(true);
   });
 });

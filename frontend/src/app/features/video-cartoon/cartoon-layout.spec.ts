@@ -1,4 +1,5 @@
 import { STAGE_FLOOR, coverFit, placeOnStage, titleFromFileName, wrapTitle } from './cartoon-layout';
+import { StageCharacter, hitStage, stageOrder, stageSlots, toonPoint } from './cartoon-draw';
 
 describe('cartoon layout', () => {
   it('covers a portrait frame with a landscape video, cropping the sides', () => {
@@ -24,6 +25,44 @@ describe('cartoon title from file name', () => {
 });
 
 describe('stage', () => {
+  const art = { closed: null, open: null };
+
+  it('keeps manual positions on both axes, even when characters overlap', () => {
+    const stage: StageCharacter[] = [
+      { id: 1, art, size: 1, x: 0.3, y: 0.6 },
+      { id: 2, art, size: 1, x: 0.3, y: 0.85 },
+    ];
+    for (const [w, h] of [[1280, 720], [720, 1280]]) {
+      const slots = stageSlots(stage, w, h);
+      expect(slots.get(1)!.x).toBeCloseTo(w * 0.3);
+      expect(slots.get(2)!.x).toBeCloseTo(w * 0.3);
+      expect(slots.get(1)!.floorY).toBeCloseTo(h * 0.6);
+      expect(slots.get(2)!.floorY).toBeCloseTo(h * 0.85);
+    }
+  });
+
+  it('makes farther characters smaller and picks the visible foreground one at an overlap', () => {
+    const stage: StageCharacter[] = [
+      { id: 1, art, size: 1, x: 0.5, y: 0.85, depth: 0 },
+      { id: 2, art, size: 1, x: 0.5, y: 0.85, depth: 1 },
+    ];
+    const slots = stageSlots(stage, 1280, 720);
+    expect(slots.get(1)!.h).toBeGreaterThan(slots.get(2)!.h);
+    expect(stageOrder(stage, slots).map((c) => c.id)).toEqual([2, 1]);
+    expect(hitStage(stage, slots, 640, 590)).toBe(1);
+    expect(hitStage(stage, slots, 100, 100)).toBeNull();
+    const moved = stage.map((c) => ({ ...c, depth: 0.5, y: c.id === 1 ? 0.65 : 0.85 }));
+    expect(stageOrder(moved, stageSlots(moved, 1280, 720)).map((c) => c.id)).toEqual([1, 2]);
+  });
+
+  it('undoes the narrowed profile when positioning a hand', () => {
+    const slot = { x: 300, floorY: 600, w: 360, h: 720, headCentre: 0.16 };
+    const front = toonPoint(slot, 400, 400);
+    const profile = toonPoint(slot, 345, 400, 90);
+    expect(profile.x).toBeCloseTo(front.x);
+    expect(profile.y).toBe(front.y);
+  });
+
   it('stands everyone on the floor at steady sizes, apart and inside the frame', () => {
     // Two people almost on top of each other, one right at the edge.
     const slots = placeOnStage([

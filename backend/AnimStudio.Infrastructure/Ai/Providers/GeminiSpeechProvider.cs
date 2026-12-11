@@ -248,8 +248,14 @@ public sealed partial class GeminiSpeechProvider(
 
         using var _ = response;
 
-        var (data, mimeType) = ReadInlineAudio(response.RootElement)
-            ?? throw new AiProviderException("empty-response", $"'{Id.Value}' returned no audio ({DescribeMissingAudio(response.RootElement)}).");
+        var inline = ReadInlineAudio(response.RootElement);
+        if (inline is null)
+        {
+            var missing = DescribeMissingAudio(response.RootElement);
+            Logger.LogWarning("AI provider {ProviderId} model {Model} returned no audio ({Reason}).", Id.Value, model, missing);
+            throw new AiProviderException("empty-response", $"'{Id.Value}' returned no audio ({missing}).");
+        }
+        var (data, mimeType) = inline.Value;
 
         byte[] pcm;
         try
