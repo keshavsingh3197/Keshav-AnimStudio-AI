@@ -1,7 +1,7 @@
 import { StageCharacter, hitStage, stageSlots } from './cartoon-draw';
 import { StageSlot } from './cartoon-layout';
 import { Gesture, Timeline } from './cartoon-script';
-import { stuntAt, stuntPartner, stuntSounds } from './cartoon-stunts';
+import { jumpHeight, jumpSquash, stuntAt, stuntPartner, stuntSounds } from './cartoon-stunts';
 
 const slot = (x: number): StageSlot => ({ x, floorY: 650, h: 300, w: 150, headCentre: 0.16 });
 const slots = new Map([[1, slot(250)], [2, slot(800)], [3, slot(450)]]);
@@ -11,6 +11,22 @@ const timeline = (gesture: Gesture, to: number | null = null): Timeline => ({
 });
 
 describe('playful vehicle and stunt choreography', () => {
+  it('drives a jeep and truck, flies a helicopter up, and jumps with squash and stretch', () => {
+    for (const [gesture, vehicle] of [['drive-jeep', 'jeep'], ['drive-truck', 'truck'], ['fly-helicopter', 'helicopter']] as const) {
+      const middle = stuntAt(timeline(gesture), slots, 3, 1280).get(1)!;
+      expect(middle.vehicle).toBe(vehicle);
+      expect(stuntSounds(gesture, 1, 5).length).toBeGreaterThan(0);
+    }
+    expect(stuntAt(timeline('fly-helicopter'), slots, 3, 1280).get(1)!.dy).toBeLessThan(0);
+    expect(jumpSquash(0.05)).toBeLessThan(1);
+    expect(jumpHeight(0.05)).toBe(0);
+    expect(jumpHeight(0.5)).toBeGreaterThan(0.4);
+    expect(jumpHeight(0.95)).toBe(0);
+    const air = stuntAt(timeline('jump'), slots, 3, 1280).get(1)!;
+    expect(air.dy).toBeLessThan(0);
+    expect(air.vehicle).toBeNull();
+    expect(stuntSounds('jump', 1, 5).map((c) => c.fx)).toEqual(expect.arrayContaining(['boing', 'thud']));
+  });
   it('uses the requested on-stage partner, else the nearest placed character', () => {
     expect(stuntPartner(1, 2, slots)).toBe(2);
     expect(stuntPartner(1, 99, slots)).toBe(3);
@@ -59,6 +75,19 @@ describe('playful vehicle and stunt choreography', () => {
     expect(stuntSounds('ride-bicycle', 4, 8)[0]).toMatchObject({ fx: 'ding', at: 4 });
     expect(stuntSounds('drive-car', 4, 8).map((s) => [s.fx, s.at])).toEqual([['engine', 4], ['brake', 7.2]]);
     expect(stuntSounds('tumble', 0, 2).map((s) => s.fx)).toEqual(['slide', 'scream', 'boing']);
+  });
+
+  it('runs out toward the partner, turns round halfway and comes back to its place', () => {
+    const movie = timeline('run', 2);
+    const out = stuntAt(movie, slots, 2, 1280).get(1)!;
+    const back = stuntAt(movie, slots, 4, 1280).get(1)!;
+    expect(out.dx).toBeGreaterThan(0);
+    expect(out.direction).toBe(1);
+    expect(back.direction).toBe(-1);
+    expect(back.tilt).toBeLessThan(0);
+    expect(stuntAt(movie, slots, 4.999, 1280).get(1)!.dx).toBeLessThan(1);
+    expect(stuntAt(movie, slots, 3, 1280).has(2)).toBe(false);
+    expect(stuntSounds('run', 1, 5)).toEqual([{ fx: 'whoosh', at: 1, word: null }]);
   });
 
   it('picks a moving rider at the displayed vehicle position', () => {

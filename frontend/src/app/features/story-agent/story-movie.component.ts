@@ -15,7 +15,7 @@
  * The story's words, speakers and emotions are used as written; nothing is added to them.
  */
 import { DecimalPipe } from '@angular/common';
-import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom, timeout } from 'rxjs';
@@ -23,26 +23,43 @@ import { EffectClip } from '../../core/models/effects.models';
 import { StoryRun, StoryScene } from '../../core/models/story-agent.models';
 import { ApiService } from '../../core/services/api.service';
 import { EffectsService } from '../../core/services/effects.service';
+import { AuthService } from '../../core/services/auth.service';
+import { MovieScriptService } from '../../core/services/movie-script.service';
 import { StoryAgentService } from '../../core/services/story-agent.service';
 import { StudioVaultService, VaultBackgroundDto, VaultCharacterDto } from '../../core/services/studio-vault.service';
 import { omitKeys } from '../../shared/omit-keys';
+import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
 import { VisionEngine } from '../live-camera/vision-engine';
 import { blobToBitmap, loadCharacterArt } from '../video-cartoon/cartoon-art-load';
 import { Camera, kenBurns, turnAround } from '../video-cartoon/cartoon-camera';
 import { CharacterArt, StageCharacter, drawCartoonFrame, hitStage, stageSlots, toonPoint } from '../video-cartoon/cartoon-draw';
 import { turnView } from '../video-cartoon/cartoon-facing';
 import { STUNT_LABELS, stuntAt } from '../video-cartoon/cartoon-stunts';
+import type { Movie3DStage } from './movie-3d-stage';
+import { movie3dFrame } from './movie-3d';
 import { wrapTitle } from '../video-cartoon/cartoon-layout';
 import { mono } from '../video-cartoon/cartoon-media';
 import { disposePuppet } from '../video-cartoon/cartoon-puppet-load';
-import { GESTURES, Gesture } from '../video-cartoon/cartoon-script';
+import { GESTURES, Gesture, TimedLine } from '../video-cartoon/cartoon-script';
 import {
-  ARM_POSES, TOON_H, TOON_W, ToonMood, ToonSpec, armTowards, drawPlace, drawToon, placeKind, reactionTo, toonEyes, toonSpec,
+  ARM_POSES, TOON_H, TOON_W, ToonMood, ToonSpec, armTowards, drawPlace, drawToon, isNight, placeKind, reactionTo, toonEyes, toonSpec,
 } from '../video-cartoon/cartoon-toon';
 import { loudness, mouthFromLoudness } from '../video-cartoon/cartoon-voice';
+import { MouthCue, MouthShape, mouthCues, mouthShapeAt, speakingShape, voicedFrames, voicedSpan } from '../video-cartoon/lip-sync';
 import { COMEDY_FX, ComedyFx, activeFx, drawFx, fxInfo, fxShake, parseFx, renderFx } from '../video-cartoon/comedy-fx';
 import { MUSIC_KINDS, MusicKind, renderMusic } from '../video-cartoon/comedy-music';
-import { ComedyScript, EMOTION_WORDS, SAMPLE_COMEDY, parseComedyScript, scriptGuide } from './comedy-script';
+import { ComedyScript, EMOTION_WORDS, SAMPLE_COMEDY, SAMPLE_GANG, SAMPLE_SPOOF, SAMPLE_TRAILER, ScriptSettings, parseComedyScript, scriptGuide, MovieStyle, withStyleLine } from './comedy-script';
+import { CharacterDesignerComponent, DesignerCast } from './character-designer.component';
+import { withCastLine } from './character-designer';
+import { mergeScriptEdits, mergeScriptSettings, scriptWithEdits } from './script-writer';
+import { movieTimeline } from './movie-timeline';
+import { elapsedLabel, videoScriptError, youtubeVideoId } from './own-video-script';
+import {
+  CURRENT_MOVIE_KEY, DRAFT_DELAY_MS, MovieRef, ScriptVersion, VersionKind, addLocalVersion, isMovieId, mergeVersions, moviesFrom,
+  newMovieId, readLocalVersions, titleOfScript, versionTime, writeLocalVersions,
+  VERSIONS_PAGE, VersionFilter, filterVersions, withChange, withMovieTitle, withoutMovie, withoutVersion,
+} from './movie-versions';
+import { TrailerLook, activeLooks, cardShowing, drawLetterbox, drawLooks, lookShake, lookZoom, sceneLookCue } from '../video-cartoon/trailer-fx';
 import { VOICE_PRESETS, voiceFromPreset } from '../../shared/voice/character-voice';
 import { VoiceChain } from '../../shared/voice/voice-chain';
 import { VoiceTester } from '../../shared/voice/voice-tester';
@@ -53,6 +70,7 @@ import {
   GEMINI_VOICES, geminiPrompts, geminiVoiceFor, poseHeldAt,
 } from './story-movie';
 import { deleteBackdrop, deleteTake, loadBackdrop, loadTakes, saveBackdrop, saveTake } from './story-movie-takes';
+import { base64ToBytes, bytesToBase64, MediaKind, mediaSection, readTemplate, SCRIPT_MARKER, TemplateMedia } from './template-media';
 
 /** Loudness windows per second of narration (the mouth's resolution). */
 const HOP = 1 / 30;
@@ -64,6 +82,21 @@ export const DEMO_RUN = 'demo';
 const DEMO_SCRIPT_KEY = 'story-movie:demo:script';
 /** The script as it was when you first made a movie from it (or loaded the sample), to compare your changes with. */
 const DEMO_ORIGINAL_KEY = 'story-movie:demo:script:original';
+/** The script as it was when its settings and scene changes were last put on the page (only what changed since is put on again). */
+const DEMO_APPLIED_KEY = 'story-movie:demo:script:applied';
+/** The outline a new movie starts from. */
+const NEW_MOVIE_SCRIPT = `[TITLE]: My new movie
+[STYLE]: 2D
+[FORMAT]: Wide
+[MUSIC]: comedy
+
+[CAST]: Hero | youth | red shirt | voice=man
+[CAST]: Friend | youth | blue shirt | voice=man
+
+[SCENE]: street | day | opening | camera=push
+[Hero]: (happy, wave) Write the first line here. [boing]
+[Friend]: (surprised) And the reply here! [sting]
+`;
 /** Ids of built-in cartoon characters (drawn in the browser, not in the Vault). */
 const TOON = 'toon:';
 
@@ -105,7 +138,7 @@ export const MOVIE_STEPS: readonly { id: MovieStep; label: string; hint: string 
 @Component({
   selector: 'app-story-movie',
   standalone: true,
-  imports: [FormsModule, RouterLink, DecimalPipe],
+  imports: [FormsModule, RouterLink, DecimalPipe, StoryHubNavComponent, CharacterDesignerComponent],
   templateUrl: './story-movie.component.html',
   styleUrl: './story-movie.component.css',
 })
@@ -115,7 +148,51 @@ export class StoryMovieComponent {
   private readonly vault = inject(StudioVaultService);
   private readonly effects = inject(EffectsService);
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  private readonly movieScripts = inject(MovieScriptService);
   private readonly engine = new VisionEngine();
+
+  // ---- drafts and saved versions (movie-versions.ts): nothing typed is lost
+
+  /** The movie the script belongs to; its versions are listed together. */
+  readonly movieId = signal('');
+  readonly localVersions = signal<ScriptVersion[]>([]);
+  readonly accountVersions = signal<ScriptVersion[]>([]);
+  readonly accountMovies = signal<MovieRef[]>([]);
+  readonly versions = computed(() => mergeVersions(this.localVersions(), this.accountVersions(), this.movieId()));
+  readonly movies = computed(() => moviesFrom(this.localVersions(), this.accountMovies()));
+  readonly signedIn = computed(() => this.auth.isAuthenticated());
+  readonly versionLabel = signal('');
+  readonly versionStatus = signal('');
+  readonly versionBusy = signal(false);
+  readonly versionTime = versionTime;
+  /** The list's filter, search and page, so a long list stays easy to go through. */
+  readonly versionFilter = signal<VersionFilter>('all');
+  readonly versionQuery = signal('');
+  readonly versionPage = signal(0);
+  readonly shownVersions = computed(() => filterVersions(this.versions(), this.versionFilter(), this.versionQuery()));
+  readonly versionPages = computed(() => Math.max(1, Math.ceil(this.shownVersions().length / VERSIONS_PAGE)));
+  readonly currentVersionPage = computed(() => Math.min(this.versionPage(), this.versionPages() - 1));
+  readonly pageOfVersions = computed(() => {
+    const page = this.currentVersionPage();
+    return this.shownVersions().slice(page * VERSIONS_PAGE, (page + 1) * VERSIONS_PAGE);
+  });
+  readonly versionCounts = computed(() => {
+    const list = this.versions();
+    return { all: list.length, saved: list.filter((v) => v.kind === 'saved').length, draft: list.filter((v) => v.kind === 'draft').length };
+  });
+  /** The version being renamed and its new name; the version or movie waiting for a second click to delete. */
+  readonly renamingId = signal<string | null>(null);
+  readonly renameText = signal('');
+  readonly confirmDeleteId = signal<string | null>(null);
+  readonly renamingMovie = signal(false);
+  readonly movieTitleText = signal('');
+  readonly confirmDeleteMovie = signal(false);
+  private versionsReady = false;
+  private draftTimer: ReturnType<typeof setTimeout> | null = null;
+  private openingVersion = false;
+  /** The script last kept or opened: a draft of the same text is not kept again. */
+  private lastKeptScript = '';
 
   readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('stage');
 
@@ -133,6 +210,10 @@ export class StoryMovieComponent {
   readonly demoScript = signal<ComedyScript | null>(null);
   /** The camera the script asks for, per scene (yours, set in Scenes, wins). */
   readonly scriptCameras = signal<Record<number, SceneCamera>>({});
+  /** Trailer looks the script lays over whole scenes (look=…), per scene. */
+  readonly scriptLooks = signal<Record<number, TrailerLook[]>>({});
+  /** A trailer spoof's black cinema bars ([TRAILER]: on). */
+  readonly letterbox = signal(false);
   readonly characters = signal<VaultCharacterDto[]>([]);
   /** Built-in cartoons for the demo's cast, listed with the Vault's characters. */
   readonly toons = signal<VaultCharacterDto[]>([]);
@@ -150,6 +231,15 @@ export class StoryMovieComponent {
   readonly backdropMode = signal<BackdropMode>('auto');
   readonly cameraMoves = signal(true);
   readonly depthLook = signal(true);
+  /** The character designer is open (it draws only while open). */
+  readonly designerOpen = signal(false);
+  /** The script's cast, for the designer to open one of them. */
+  readonly designerCast = computed<DesignerCast[]>(() => (this.demoScript()?.cast ?? []).map((c) => ({
+    name: c.name,
+    roleWords: c.role === 'scholar' ? 'youth' : c.role === 'king' ? (/khaki|police|uniform/i.test(c.look) ? 'police' : 'don') : c.role,
+    look: c.look,
+    voice: c.voice,
+  })));
   readonly captions = signal(true);
   readonly sounds = signal(true);
   /** Pop-up words and the shake of the comedy effects. */
@@ -163,6 +253,8 @@ export class StoryMovieComponent {
   readonly step = signal<MovieStep>('characters');
   /** Your changes per scene number. */
   readonly edits = signal<Record<number, SceneEdit>>({});
+  /** Whether the script's [SETTINGS] were read since the page opened. */
+  private settingsRead = false;
   /** Nothing is saved until what was saved before is read back, so loading never wipes your changes. */
   private readonly restored = signal(false);
   /** Voice preset ids of speakers with no Vault character, by name. */
@@ -181,6 +273,14 @@ export class StoryMovieComponent {
   readonly hasTakes = computed(() => Object.keys(this.takes()).length > 0);
   readonly recordingLine = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
+  /** "Make a script from my YouTube video": the panel, its link and style, and whether the video is being watched. */
+  readonly videoScriptOpen = signal(false);
+  readonly videoScriptLink = signal('');
+  readonly videoScriptStyle = signal<MovieStyle>('2d');
+  readonly videoScriptBusy = signal(false);
+  readonly videoScriptSeconds = signal(0);
+  readonly videoScriptError = signal<string | null>(null);
+  readonly elapsedLabel = elapsedLabel;
   readonly savingVoice = signal<string | null>(null);
   /** Who is being tried out in the voice tester, and how far it got. */
   readonly testName = signal<string | null>(null);
@@ -202,6 +302,12 @@ export class StoryMovieComponent {
   /** Where a press on the stage started, to tell a click from a drag; and the arm a hand drag moves. */
   private press: { x: number; y: number; origin: { x: number; y: number }; hit: { scene: MovieScene; name: string }; moved: boolean; arm: number | null } | null = null;
   private stageTransform: DOMMatrix | null = null;
+  /** The real 3D stage ([STYLE]: 3D), loaded the first time it is needed. */
+  private stage3d: Movie3DStage | null = null;
+  private stage3dCanvas: HTMLCanvasElement | null = null;
+  private stage3dLoading = false;
+  /** WebGL could not start: the 3D style falls back to the 2.5D drawing. */
+  readonly stage3dFailed = signal(false);
   readonly minLine = MIN_LINE_SECONDS;
   readonly maxScene = MAX_SCENE_SECONDS;
 
@@ -345,6 +451,21 @@ export class StoryMovieComponent {
 
   constructor() {
     void this.load();
+    // A draft is kept a little while after you stop typing.
+    effect(() => {
+      this.scriptText();
+      if (!this.demo || !this.versionsReady) return;
+      if (this.draftTimer) clearTimeout(this.draftTimer);
+      this.draftTimer = setTimeout(() => void this.keepVersion('draft'), DRAFT_DELAY_MS);
+    });
+    // Signing in (or out) on this page sends what this browser holds to the database and lists the account's versions.
+    effect(() => {
+      this.signedIn();
+      if (this.demo && this.versionsReady) untracked(() => void this.refreshAccountVersions());
+    });
+    // Closing or reloading the page keeps what is typed on this browser at once.
+    const keepOnLeave = () => { if (this.demo && this.versionsReady) this.keepLocal('draft', ''); };
+    window.addEventListener('pagehide', keepOnLeave);
     // The preview redraws whenever a choice changes while nothing plays.
     effect(() => {
       this.cast(); this.backdropMode(); this.cameraMoves(); this.depthLook(); this.captions(); this.popups(); this.movie(); this.step(); this.picturesVersion();
@@ -360,12 +481,17 @@ export class StoryMovieComponent {
       }
     });
     inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('pagehide', keepOnLeave);
+      if (this.draftTimer) clearTimeout(this.draftTimer);
+      keepOnLeave();
       this.stopFlag = true;
       this.stopTake();
       this.stopPreview();
       this.tester.close();
       void this.audio?.close();
       for (const a of this.art.values()) disposePuppet(a.figure?.puppet);
+      this.stage3d?.dispose();
+      this.stage3d = null;
       for (const b of [...this.pictures.values(), ...this.vaultBackdrops.values(), ...this.uploads.values()]) b.close();
       if (this.resultUrl()) URL.revokeObjectURL(this.resultUrl()!);
     });
@@ -403,6 +529,7 @@ export class StoryMovieComponent {
     this.scriptText.set(localStorage.getItem(DEMO_SCRIPT_KEY) || SAMPLE_COMEDY);
     this.originalScript.set(localStorage.getItem(DEMO_ORIGINAL_KEY) || this.scriptText());
     localStorage.setItem(DEMO_ORIGINAL_KEY, this.originalScript());
+    this.startVersions();
     this.readScript();
     try {
       // Not waited on for long: signed out or offline, the built-in cartoons and drawn places play it.
@@ -417,8 +544,80 @@ export class StoryMovieComponent {
       return;
     }
     this.restore();
+    this.applyScript();
     this.phase.set('preparing');
     await this.prepare();
+  }
+
+  /**
+   * Puts what the script says about the page on it: scene lengths, backdrops, places, who is on or
+   * off stage, line times, the switches, Gemini voices and Vault characters. Only what the script
+   * changed since it was last put on is taken, so your page changes the script never mentions stay.
+   */
+  private applyScript(): void {
+    const now = this.demoScript();
+    if (!now) return;
+    const appliedText = localStorage.getItem(DEMO_APPLIED_KEY);
+    const was = appliedText != null ? parseComedyScript(appliedText) : null;
+    this.edits.set(mergeScriptEdits(this.edits(), was?.edits ?? null, now.edits));
+    // The switches aren't saved between visits, so the first read after opening takes all of them.
+    const s = mergeScriptSettings(this.settingsRead ? was?.settings ?? null : null, now.settings);
+    this.settingsRead = true;
+    if (s.captions != null) this.captions.set(s.captions);
+    if (s.popups != null) this.popups.set(s.popups);
+    if (s.sounds != null) this.sounds.set(s.sounds);
+    if (s.music != null) this.music.set(s.music);
+    if (s.musicVolume != null) this.musicVolume.set(s.musicVolume);
+    if (s.cameraMoves != null) this.cameraMoves.set(s.cameraMoves);
+    if (s.backdrop) this.backdropMode.set(s.backdrop);
+    const changed = (a: Record<string, string> | undefined, b: Record<string, string>) =>
+      Object.keys(b).filter((k) => !was || a?.[k] !== b[k]);
+    const voices = changed(was?.aiVoices, now.aiVoices).filter((k) => GEMINI_VOICES.some((v) => v.id === now.aiVoices[k]));
+    if (voices.length) this.aiVoices.update((all) => ({ ...all, ...Object.fromEntries(voices.map((k) => [k, now.aiVoices[k]])) }));
+    const players = changed(was?.vaultCast, now.vaultCast);
+    if (players.length) {
+      const cast = { ...this.cast() };
+      for (const name of players) {
+        const who = this.characters().find((c) => normaliseName(c.name) === normaliseName(now.vaultCast[name]));
+        if (who) cast[name] = who.id;
+      }
+      this.cast.set(cast);
+    }
+    localStorage.setItem(DEMO_APPLIED_KEY, this.scriptText());
+  }
+
+  /** The page's switches, as [SETTINGS] writes them. */
+  private pageSettings(): ScriptSettings {
+    return {
+      captions: this.captions(), popups: this.popups(), sounds: this.sounds(), music: this.music(),
+      musicVolume: this.musicVolume(), cameraMoves: this.cameraMoves(), backdrop: this.backdropMode(),
+    };
+  }
+
+  /** The script with every change you made on the page written into it. */
+  scriptWithChanges(): string {
+    const people = this.people();
+    const vaultCast: Record<string, string> = {};
+    for (const name of people) {
+      const id = this.cast()[name];
+      const who = id && !id.startsWith(TOON) ? this.characters().find((c) => c.id === id) : null;
+      if (who) vaultCast[name] = who.name;
+    }
+    const aiVoices = Object.fromEntries(Object.entries(this.aiVoices()).filter(([k]) => people.includes(k)));
+    return scriptWithEdits(this.scriptText(), this.edits(), { settings: this.pageSettings(), aiVoices, vaultCast });
+  }
+
+  /** Writes every page change into the script, so the script alone makes this movie (and the template carries it). */
+  async writeChangesToScript(): Promise<void> {
+    if (!this.demo || this.phase() !== 'ready') return;
+    const text = this.scriptWithChanges();
+    this.scriptText.set(text);
+    localStorage.setItem(DEMO_SCRIPT_KEY, text);
+    // The script now holds every change, so the page starts again from it alone.
+    this.edits.set({});
+    localStorage.removeItem(DEMO_APPLIED_KEY);
+    await this.makeMovie();
+    this.notice.set('Every change is written into the script: places, times, actions, effects, lengths, backdrops, camera, music and settings. Your recordings and uploaded pictures go with "Download the template".');
   }
 
   /** Reads the demo script: its scenes, its cast as built-in cartoons, its cameras and its style. */
@@ -426,6 +625,8 @@ export class StoryMovieComponent {
     const script = parseComedyScript(this.scriptText());
     this.demoScript.set(script);
     this.scriptCameras.set(script.cameras);
+    this.scriptLooks.set(script.looks);
+    this.letterbox.set(script.letterbox);
     this.scriptMusic.set(script.music);
     this.scriptMusicDefault.set(script.musicDefault);
     this.depthLook.set(script.style === '3d');
@@ -443,7 +644,16 @@ export class StoryMovieComponent {
 
   /** Makes the movie again from the script as typed now; your placing, timing and recordings are kept. */
   async makeMovie(): Promise<void> {
+    // A version just opened is already kept; only a script made from typing is kept again.
+    if (this.demo && this.versionsReady && !this.openingVersion) void this.keepVersion('draft');
     if (this.phase() !== 'ready' && this.phase() !== 'loading') return;
+    // A whole downloaded template pasted in: keep its script, store its recordings and pictures.
+    const pasted = await this.takeTemplate(this.scriptText());
+    if (pasted && !pasted.script) {
+      this.notice.set('That template has no script in it yet, only the rules. Write or paste a script, then make the movie.');
+      return;
+    }
+    if (pasted) this.scriptText.set(pasted.script);
     localStorage.setItem(DEMO_SCRIPT_KEY, this.scriptText());
     this.error.set(null);
     this.readScript();
@@ -451,6 +661,7 @@ export class StoryMovieComponent {
       this.notice.set('The script has no lines yet.');
       return;
     }
+    this.applyScript();
     const ids = new Set(this.drawable().map((c) => c.id));
     const cast: Record<string, string> = {};
     for (const name of this.people()) {
@@ -472,9 +683,515 @@ export class StoryMovieComponent {
     this.notice.set('The movie was made again from your script.');
   }
 
+  // ---- drafts and saved versions
+
+  /** Opens the versions: this browser's at once, then the account's when signed in. */
+  private startVersions(): void {
+    const stored = localStorage.getItem(CURRENT_MOVIE_KEY);
+    const movieId = isMovieId(stored) ? stored : newMovieId();
+    localStorage.setItem(CURRENT_MOVIE_KEY, movieId);
+    this.movieId.set(movieId);
+    this.localVersions.set(readLocalVersions());
+    const newest = this.localVersions().find((v) => v.movieId === movieId);
+    this.lastKeptScript = newest?.script ?? '';
+    if (newest?.script && newest.script !== this.scriptText()) {
+      this.versionStatus.set(`Your newest ${newest.kind === 'saved' ? 'saved version' : 'draft'} (${versionTime(newest.at)}) is different from the script shown: open it from the list below.`);
+    }
+    this.versionsReady = true;
+    void this.refreshAccountVersions();
+  }
+
+  /** Keeps the script on this browser (synchronous, so nothing is lost when the page closes). Null when nothing changed. */
+  private keepLocal(kind: VersionKind, label: string): ScriptVersion | null {
+    const script = this.scriptText();
+    const movieId = this.movieId();
+    if (!script.trim() || !movieId) return null;
+    if (kind === 'draft' && script === this.lastKeptScript) return null;
+    const version: ScriptVersion = {
+      id: `lv-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`,
+      movieId, title: titleOfScript(script) ?? 'Untitled movie', kind,
+      label: kind === 'saved' ? label.trim().slice(0, 120) || 'Saved version' : '',
+      at: new Date().toISOString(), chars: script.length, script, where: 'browser',
+    };
+    const next = writeLocalVersions(addLocalVersion(this.localVersions(), version));
+    this.localVersions.set(next);
+    this.lastKeptScript = script;
+    return next.some((v) => v.id === version.id) ? version : null;
+  }
+
+  /** Before a sample or a template replaces the script, what was there is kept as a draft. */
+  private keepLocalBeforeReplace(): void {
+    if (this.demo && this.versionsReady) void this.keepVersion('draft');
+  }
+
+  /** Keeps a draft or a saved version: always on this browser, and on your account when signed in. */
+  async keepVersion(kind: VersionKind, label = ''): Promise<void> {
+    if (this.draftTimer) clearTimeout(this.draftTimer);
+    this.draftTimer = null;
+    const kept = this.keepLocal(kind, label);
+    if (!kept) {
+      if (kind === 'saved') this.versionStatus.set('There is no script to save.');
+      return;
+    }
+    const what = kind === 'saved' ? `Saved "${kept.label}"` : 'Draft kept';
+    if (!this.signedIn()) {
+      this.versionStatus.set(`${what} on this browser only, at ${versionTime(kept.at)}. Sign in to save it in the database, so it is not lost with the browser.`);
+      return;
+    }
+    if (await this.sendToAccount(kept)) {
+      this.versionStatus.set(`${what} in the database at ${versionTime(kept.at)}.`);
+      await this.refreshAccountVersions();
+    } else {
+      this.versionStatus.set(`${what} on this browser at ${versionTime(kept.at)}. Your account could not be reached; it is sent there next time.`);
+    }
+  }
+
+  /** Saves the script as a version you keep, with the label typed. */
+  async saveVersion(): Promise<void> {
+    await this.keepVersion('saved', this.versionLabel());
+    this.versionLabel.set('');
+  }
+
+  /** Sends one browser version to the account and marks it sent. */
+  private async sendToAccount(v: ScriptVersion): Promise<boolean> {
+    try {
+      await firstValueFrom(this.movieScripts.keep(v.movieId, { kind: v.kind, label: v.label, title: v.title, script: v.script ?? '' }).pipe(timeout(15000)));
+      this.localVersions.set(writeLocalVersions(this.localVersions().map((x) => (x.id === v.id ? { ...x, synced: true } : x))));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The account's movies and this movie's versions; browser versions not yet sent go first (oldest first). */
+  async refreshAccountVersions(): Promise<void> {
+    if (!this.signedIn()) {
+      this.accountVersions.set([]);
+      this.accountMovies.set([]);
+      return;
+    }
+    try {
+      const unsent = this.localVersions().filter((v) => !v.synced).sort((a, b) => a.at.localeCompare(b.at)).slice(-20);
+      for (const v of unsent) if (!(await this.sendToAccount(v))) break;
+      const movieId = this.movieId();
+      const [movies, versions] = await Promise.all([
+        firstValueFrom(this.movieScripts.movies().pipe(timeout(15000))),
+        firstValueFrom(this.movieScripts.versions(movieId).pipe(timeout(15000))),
+      ]);
+      if (movieId !== this.movieId()) return;
+      this.accountMovies.set(movies.map((m) => ({ movieId: m.movieId, title: m.title, updatedAt: m.updatedAtUtc, versions: m.versions, saved: m.saved })));
+      this.accountVersions.set(versions.map((v) => ({
+        id: v.id, movieId: v.movieId, title: v.movieTitle, kind: v.kind, label: v.label, at: v.createdAtUtc, chars: v.characters, where: 'account' as const,
+      })));
+      // The database is where versions live: a browser copy already sent there is let go, so this browser only holds
+      // what has not reached the account yet (it is sent next time).
+      const unsentOnly = this.localVersions().filter((v) => !v.synced);
+      if (unsentOnly.length !== this.localVersions().length) this.localVersions.set(writeLocalVersions(unsentOnly));
+    } catch {
+      this.versionStatus.set('Your account\'s versions could not be loaded; the ones on this browser are shown.');
+    }
+  }
+
+  setVersionFilter(filter: VersionFilter): void {
+    this.versionFilter.set(filter);
+    this.versionPage.set(0);
+  }
+
+  setVersionQuery(query: string): void {
+    this.versionQuery.set(query.slice(0, 120));
+    this.versionPage.set(0);
+  }
+
+  pageVersions(step: number): void {
+    this.versionPage.set(Math.max(0, Math.min(this.versionPages() - 1, this.currentVersionPage() + step)));
+  }
+
+  startRename(v: ScriptVersion): void {
+    this.confirmDeleteId.set(null);
+    this.renamingId.set(v.id);
+    this.renameText.set(v.kind === 'saved' ? v.label : '');
+  }
+
+  cancelRename(): void {
+    this.renamingId.set(null);
+  }
+
+  /** Names a version, or keeps a draft as a saved version with that name. */
+  async renameVersion(v: ScriptVersion, label = this.renameText()): Promise<void> {
+    if (this.versionBusy()) return;
+    this.versionBusy.set(true);
+    const name = label.trim() || 'Saved version';
+    try {
+      if (v.where === 'account') {
+        await firstValueFrom(this.movieScripts.update(v.id, { kind: 'saved', label }).pipe(timeout(15000)));
+        await this.refreshAccountVersions();
+      } else {
+        this.localVersions.set(writeLocalVersions(withChange(this.localVersions(), v.id, 'saved', label)));
+      }
+      this.versionStatus.set(v.kind === 'saved' ? `Renamed to "${name}".` : `The draft is kept as "${name}".`);
+      this.renamingId.set(null);
+    } catch (e) {
+      console.error('Renaming a movie version failed', e);
+      this.versionStatus.set('That version could not be renamed. Try again.');
+    } finally {
+      this.versionBusy.set(false);
+    }
+  }
+
+  /** Deletes a version on the second click (the first asks to confirm). */
+  async deleteVersion(v: ScriptVersion): Promise<void> {
+    if (this.confirmDeleteId() !== v.id) {
+      this.renamingId.set(null);
+      this.confirmDeleteId.set(v.id);
+      return;
+    }
+    if (this.versionBusy()) return;
+    this.versionBusy.set(true);
+    try {
+      if (v.where === 'account') {
+        await firstValueFrom(this.movieScripts.remove(v.id).pipe(timeout(15000)));
+        await this.refreshAccountVersions();
+      } else {
+        this.localVersions.set(writeLocalVersions(withoutVersion(this.localVersions(), v.id)));
+      }
+      this.versionStatus.set(`Deleted ${v.kind === 'saved' ? `"${v.label}"` : `the draft from ${versionTime(v.at)}`}.`);
+    } catch (e) {
+      console.error('Deleting a movie version failed', e);
+      this.versionStatus.set('That version could not be deleted. Try again.');
+    } finally {
+      this.confirmDeleteId.set(null);
+      this.versionBusy.set(false);
+    }
+  }
+
+  startRenameMovie(): void {
+    this.confirmDeleteMovie.set(false);
+    this.renamingMovie.set(true);
+    this.movieTitleText.set(this.movies().find((m) => m.movieId === this.movieId())?.title ?? titleOfScript(this.scriptText()) ?? '');
+  }
+
+  /** Renames the movie in the list (the script's [TITLE] line is left as you wrote it). */
+  async renameMovie(): Promise<void> {
+    const title = this.movieTitleText().trim();
+    if (!title || this.versionBusy()) return;
+    this.versionBusy.set(true);
+    try {
+      const movieId = this.movieId();
+      this.localVersions.set(writeLocalVersions(withMovieTitle(this.localVersions(), movieId, title)));
+      if (this.signedIn() && this.accountMovies().some((m) => m.movieId === movieId)) {
+        await firstValueFrom(this.movieScripts.renameMovie(movieId, title).pipe(timeout(15000)));
+        await this.refreshAccountVersions();
+      }
+      this.renamingMovie.set(false);
+      this.versionStatus.set(`The movie is now called "${title}".`);
+    } catch (e) {
+      console.error('Renaming a movie failed', e);
+      this.versionStatus.set('The movie could not be renamed. Try again.');
+    } finally {
+      this.versionBusy.set(false);
+    }
+  }
+
+  /** Deletes this movie and every version of it on the second click, then opens the next movie (or starts a new one). */
+  async deleteMovie(): Promise<void> {
+    if (!this.confirmDeleteMovie()) {
+      this.renamingMovie.set(false);
+      this.confirmDeleteMovie.set(true);
+      return;
+    }
+    if (this.versionBusy()) return;
+    this.versionBusy.set(true);
+    const movieId = this.movieId();
+    const title = this.movies().find((m) => m.movieId === movieId)?.title || 'This movie';
+    let deleted = false;
+    try {
+      if (this.signedIn() && this.accountMovies().some((m) => m.movieId === movieId)) {
+        await firstValueFrom(this.movieScripts.removeMovie(movieId).pipe(timeout(15000)));
+      }
+      this.localVersions.set(writeLocalVersions(withoutMovie(this.localVersions(), movieId)));
+      this.accountMovies.set(this.accountMovies().filter((m) => m.movieId !== movieId));
+      this.accountVersions.set([]);
+      // The script on screen is not kept again as a draft of the deleted movie.
+      this.lastKeptScript = this.scriptText();
+      deleted = true;
+    } catch (e) {
+      console.error('Deleting a movie failed', e);
+      this.versionStatus.set('The movie could not be deleted. Try again.');
+    } finally {
+      this.confirmDeleteMovie.set(false);
+      this.versionBusy.set(false);
+    }
+    if (!deleted) return;
+    const next = this.movies().find((m) => m.movieId !== movieId);
+    const nextId = next?.movieId ?? newMovieId();
+    this.movieId.set(nextId);
+    localStorage.setItem(CURRENT_MOVIE_KEY, nextId);
+    if (next) {
+      await this.refreshAccountVersions();
+      const newest = this.versions()[0];
+      if (newest) await this.openVersion(newest);
+    }
+    this.versionStatus.set(`Deleted "${title}" and all its versions.`);
+  }
+
+  signIn(): void {
+    this.auth.openAuthModal();
+  }
+
+  /** Opens a version in the editor; the script there now is kept as a draft first, so nothing is lost. */
+  async openVersion(v: ScriptVersion): Promise<void> {
+    if (this.versionBusy()) return;
+    this.versionBusy.set(true);
+    try {
+      await this.keepVersion('draft');
+      let script = v.script;
+      if (script === undefined) script = (await firstValueFrom(this.movieScripts.get(v.id).pipe(timeout(15000)))).script;
+      this.scriptText.set(script);
+      this.lastKeptScript = script;
+      localStorage.setItem(DEMO_SCRIPT_KEY, script);
+      this.keepAsOriginal();
+      if (this.draftTimer) clearTimeout(this.draftTimer);
+      this.draftTimer = null;
+      this.versionStatus.set(`Opened ${v.kind === 'saved' ? `"${v.label}"` : 'the draft'} from ${versionTime(v.at)}. What you had is kept as a draft.`);
+      this.openingVersion = true;
+      if (this.phase() === 'ready' || this.phase() === 'loading') await this.makeMovie();
+    } catch {
+      this.versionStatus.set('That version could not be opened. Try again.');
+    } finally {
+      this.openingVersion = false;
+      this.versionBusy.set(false);
+    }
+  }
+
+  /** Switches to another movie: this one is kept as a draft, and the other's newest version opens. */
+  async switchMovie(movieId: string): Promise<void> {
+    if (!isMovieId(movieId) || movieId === this.movieId()) return;
+    await this.keepVersion('draft');
+    this.movieId.set(movieId);
+    localStorage.setItem(CURRENT_MOVIE_KEY, movieId);
+    this.accountVersions.set([]);
+    await this.refreshAccountVersions();
+    const newest = this.versions()[0];
+    if (newest) await this.openVersion(newest);
+  }
+
+  /** Starts a new movie with an empty script outline; the current one stays in the list. */
+  async newMovie(): Promise<void> {
+    await this.keepVersion('draft');
+    const movieId = newMovieId();
+    this.movieId.set(movieId);
+    localStorage.setItem(CURRENT_MOVIE_KEY, movieId);
+    this.accountVersions.set([]);
+    this.scriptText.set(NEW_MOVIE_SCRIPT);
+    this.keepAsOriginal();
+    this.versionStatus.set('A new movie is started. The one before is kept in the list of movies.');
+  }
+
   loadSample(): void {
+    this.keepLocalBeforeReplace();
     this.scriptText.set(SAMPLE_COMEDY);
     this.keepAsOriginal();
+  }
+
+  /** The movie-trailer spoof sample: title cards, punch-ins, shakes, fire, money and a flashback. */
+  loadTrailerSample(): void {
+    this.keepLocalBeforeReplace();
+    this.scriptText.set(SAMPLE_TRAILER);
+    this.keepAsOriginal();
+    this.notice.set('The trailer spoof sample is loaded. Press "Make the movie" to see it.');
+  }
+
+  /** The full action spoof: hero entry with glow, jeep and truck chase, helicopter, jump, explosion, red rage, wind. */
+  loadSpoofSample(): void {
+    this.keepLocalBeforeReplace();
+    this.scriptText.set(SAMPLE_SPOOF);
+    this.keepAsOriginal();
+    this.notice.set('The action spoof sample is loaded. Press "Make the movie" to see it.');
+  }
+
+  /** The long gangster spoof: campfire at night, party hall, car showroom, jungle clearing, fades, crowd, firelight. */
+  loadGangSample(): void {
+    this.keepLocalBeforeReplace();
+    this.scriptText.set(SAMPLE_GANG);
+    this.keepAsOriginal();
+    this.notice.set('The gangster spoof sample is loaded. Press "Make the movie" to see it.');
+  }
+
+  /** Opens (or closes) the "Make a script from my YouTube video" panel, set to the style chosen above. */
+  toggleVideoScript(): void {
+    const open = !this.videoScriptOpen();
+    this.videoScriptOpen.set(open);
+    if (open) {
+      this.videoScriptStyle.set(this.depthLook() ? '3d' : '2d');
+      this.videoScriptError.set(null);
+    }
+  }
+
+  /**
+   * Has the video model watch one of your own YouTube videos and write it as a script (with [CAST] looks, scene length=
+   * and line at= times). What you had is kept as a draft first; then the new script opens in the editor.
+   */
+  async makeScriptFromVideo(): Promise<void> {
+    if (this.videoScriptBusy()) return;
+    const link = this.videoScriptLink().trim();
+    if (!youtubeVideoId(link)) {
+      this.videoScriptError.set('Paste a link to one of your YouTube videos, such as https://youtu.be/… or https://www.youtube.com/shorts/…');
+      return;
+    }
+    if (!this.signedIn()) {
+      this.videoScriptError.set('Sign in first: only videos on your own connected YouTube channels can be made into a script.');
+      return;
+    }
+    const style = this.videoScriptStyle();
+    this.videoScriptError.set(null);
+    this.videoScriptBusy.set(true);
+    this.videoScriptSeconds.set(0);
+    const started = Date.now();
+    const tick = setInterval(() => this.videoScriptSeconds.set((Date.now() - started) / 1000), 1000);
+    try {
+      const made = await firstValueFrom(this.movieScripts.fromMyVideo({ link, style, guide: scriptGuide(style) }).pipe(timeout(300_000)));
+      if (!made?.script?.trim()) throw new Error('empty');
+      this.keepLocalBeforeReplace();
+      const script = withStyleLine(made.script, style);
+      this.scriptText.set(script);
+      localStorage.setItem(DEMO_SCRIPT_KEY, script);
+      this.keepAsOriginal();
+      this.depthLook.set(style === '3d');
+      this.videoScriptOpen.set(false);
+      this.videoScriptLink.set('');
+      if (this.phase() === 'ready' || this.phase() === 'loading') await this.makeMovie();
+      this.notice.set(`A ${style.toUpperCase()} script was written from "${made.videoTitle}". What you had before is kept as a draft. Check the cast looks and times, then record the voices.`);
+    } catch (err) {
+      this.videoScriptError.set(err instanceof Error && err.message === 'empty'
+        ? 'The video model gave back no script. Try again.'
+        : err instanceof Error && err.name === 'TimeoutError'
+          ? 'Watching the video took too long. Try again, or try a shorter video.'
+          : videoScriptError(err));
+    } finally {
+      clearInterval(tick);
+      this.videoScriptBusy.set(false);
+    }
+  }
+
+  /**
+   * The template: every rule, then (when there is one) your script with every page change written in,
+   * then (when given) your recordings and pictures as [MEDIA] lines, so the file holds everything.
+   */
+  private templateText(media: readonly TemplateMedia[] = [], style: MovieStyle = this.depthLook() ? '3d' : '2d'): string {
+    const guide = scriptGuide(style);
+    if (!this.demo || !this.scriptText().trim()) return guide;
+    const mine = withStyleLine(this.phase() === 'ready' ? this.scriptWithChanges() : this.scriptText(), style);
+    return `${guide}\n\n${SCRIPT_MARKER}\n` +
+      `(Paste this back into AnimStudio, or give it to any tool: it holds every scene, line, place, time, action, effect, look, camera, music and setting.)\n\n${mine}\n` +
+      mediaSection(media);
+  }
+
+  /** Your recorded takes for the script's lines and your uploaded scene pictures, ready for the template. */
+  private async templateMedia(): Promise<TemplateMedia[]> {
+    if (!this.demo) return [];
+    const as = async (kind: MediaKind, key: string, blob: Blob): Promise<TemplateMedia> => ({
+      kind, key,
+      type: blob.type.replace(/\s+/g, '') || (kind === 'take' ? 'audio/webm' : 'image/png'),
+      base64: bytesToBase64(new Uint8Array(await blob.arrayBuffer())),
+    });
+    const lines = new Set(this.allLines().map((l) => l.id));
+    const out: TemplateMedia[] = [];
+    for (const [id, blob] of await loadTakes(this.runId)) if (lines.has(id)) out.push(await as('take', id, blob));
+    for (const s of this.scenes()) {
+      const picture = await loadBackdrop(this.runId, s.number);
+      if (picture) out.push(await as('backdrop', String(s.number), picture));
+    }
+    return out;
+  }
+
+  /** Stores a template's recordings and pictures in this browser, for the movie to load. */
+  private async keepTemplateMedia(media: readonly TemplateMedia[]): Promise<{ takes: number; pictures: number }> {
+    const kept = { takes: 0, pictures: 0 };
+    const taken: string[] = [];
+    for (const m of media) {
+      let blob: Blob;
+      try {
+        blob = new Blob([base64ToBytes(m.base64)], { type: m.type });
+      } catch {
+        continue;
+      }
+      if (m.kind === 'take') {
+        await saveTake(this.runId, m.key, blob);
+        this.takeSound.delete(m.key);
+        taken.push(m.key);
+        kept.takes++;
+      } else {
+        const scene = Number(m.key);
+        await saveBackdrop(this.runId, scene, blob);
+        this.uploads.get(scene)?.close();
+        this.uploads.delete(scene);
+        kept.pictures++;
+      }
+    }
+    // A carried take is a recording, so it isn't made again with an AI voice.
+    if (taken.length) this.aiLines.update((a) => omitKeys(a, ...taken));
+    return kept;
+  }
+
+  /**
+   * Takes a downloaded template (pasted into the script box or opened as a file): keeps its script
+   * and stores its recordings and pictures. Null when the text is just a script.
+   */
+  private async takeTemplate(text: string): Promise<{ script: string; takes: number; pictures: number } | null> {
+    const read = readTemplate(text);
+    if (!read.template && !read.media.length) return null;
+    const kept = await this.keepTemplateMedia(read.media);
+    return { script: read.script, ...kept };
+  }
+
+  /** Opens a downloaded template (or any script file): its script, recordings and pictures come back. */
+  async openTemplate(input: HTMLInputElement): Promise<void> {
+    this.keepLocalBeforeReplace();
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 300 * 1024 * 1024) {
+      this.notice.set('That file is too big to be a template (over 300 MB).');
+      return;
+    }
+    const text = await file.text();
+    const taken = await this.takeTemplate(text);
+    const script = taken ? taken.script : text.trim();
+    if (!script || (!taken && script.startsWith(scriptGuide().split('\n')[0]))) {
+      this.notice.set('That template has only the rules, no script yet. Write or paste a script, then download it again.');
+      return;
+    }
+    this.scriptText.set(script);
+    localStorage.setItem(DEMO_SCRIPT_KEY, script);
+    if (this.phase() === 'ready' || this.phase() === 'loading') await this.makeMovie();
+    const carried = taken && (taken.takes || taken.pictures) ? ` and ${taken.takes} recording(s) and ${taken.pictures} picture(s)` : '';
+    this.notice.set(`Opened "${file.name}": its script${carried} are back. "Compare with my first version" shows what changed.`);
+  }
+
+  /** Saves the movie as a JSON timeline (every scene, line, effect and look with its time) for any other tool. */
+  downloadTimeline(): void {
+    const script = this.demoScript();
+    const json = movieTimeline({
+      title: this.title() || 'AnimStudio movie',
+      format: this.wide() ? 'Wide' : 'Vertical',
+      style: this.depthLook() ? '3d' : '2d',
+      letterbox: this.letterbox(),
+      cast: script?.cast ?? this.people().map((name) => ({ name })),
+      movie: this.movie(),
+      cameraOf: (n) => this.cameraOf(n),
+      musicOf: (n) => this.musicOf(n),
+      sceneLooks: (n) => this.scriptLooks()[n] ?? [],
+      mouthCuesOf: (scene, line) => this.lineMouthCues(scene, line),
+      script: script ? this.scriptText() : null,
+    });
+    const name = (this.title() || 'animstudio-movie').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'animstudio-movie';
+    const url = URL.createObjectURL(new Blob([JSON.stringify(json, null, 2)], { type: 'application/json;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${name} — timeline.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.notice.set('The timeline is downloaded: every scene, line, sound effect and trailer look with its exact time, for any other tool.');
   }
 
   /** Makes the script as it is now the version later changes are compared with. */
@@ -488,24 +1205,44 @@ export class StoryMovieComponent {
     this.scriptText.set(this.originalScript());
   }
 
-  async copyTemplate(): Promise<void> {
+  /** Shows the movie in 2D or 3D, and writes the choice into the script's [STYLE] line so the template says the same. */
+  setStyle(style: MovieStyle): void {
+    this.depthLook.set(style === '3d');
+    if (this.demo && this.scriptText().trim()) this.scriptText.set(withStyleLine(this.scriptText(), style));
+    if (this.phase() === 'ready') this.draw(this.at());
+  }
+
+  /** Puts a character from the designer into the script (their [CAST] line is replaced if they are already in it). */
+  async putCastLine(e: { line: string; name: string }): Promise<void> {
+    this.keepLocalBeforeReplace();
+    this.scriptText.set(withCastLine(this.scriptText(), e.line, e.name));
+    this.notice.set(`${e.name} is in the script's cast. Use their name in the lines, then press Make the movie.`);
+  }
+
+  async copyTemplate(style: MovieStyle = this.depthLook() ? '3d' : '2d'): Promise<void> {
     try {
-      await navigator.clipboard.writeText(scriptGuide());
-      this.notice.set('The template and all its rules are copied. Paste them into any AI tool with your idea, then paste its script back here.');
+      await navigator.clipboard.writeText(this.templateText([], style));
+      this.notice.set('The template and all its rules are copied. Paste them into any AI tool with your idea, then paste its script back here. Your recordings and pictures go only in "Download the template".');
     } catch {
       this.notice.set('Could not copy; use "Download the template" instead.');
     }
   }
 
-  /** Saves the template with every rule, effect, voice and music as a text file, for any AI tool or writer. */
-  downloadTemplate(): void {
-    const url = URL.createObjectURL(new Blob([scriptGuide()], { type: 'text/plain;charset=utf-8' }));
+  /** Saves the template with every rule, your script with all changes, and your recordings and pictures. */
+  async downloadTemplate(style: MovieStyle = this.depthLook() ? '3d' : '2d'): Promise<void> {
+    const media = await this.templateMedia().catch((e: unknown) => {
+      console.error('Reading recordings and pictures for the template failed', e);
+      return [] as TemplateMedia[];
+    });
+    const url = URL.createObjectURL(new Blob([this.templateText(media, style)], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'animstudio-comedy-script-template.txt';
+    a.download = `animstudio-${style}-movie-script-template.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    this.notice.set('The template is downloaded. Give it to any AI tool with your idea and paste its script back here.');
+    const takes = media.filter((m) => m.kind === 'take').length;
+    const carried = media.length ? ` It also carries your ${takes} recording(s) and ${media.length - takes} picture(s); "Open a template file" brings them all back.` : '';
+    this.notice.set(`The template is downloaded. Give it to any AI tool with your idea and paste its script back here.${carried}`);
   }
 
   /** The saved cast for this story, else each character matched to the Vault puppet named for them. */
@@ -575,7 +1312,7 @@ export class StoryMovieComponent {
       const W = this.wide() ? 1280 : 720;
       const H = this.wide() ? 720 : 1280;
       const canvas = new OffscreenCanvas(W, H);
-      drawPlace(canvas.getContext('2d') as unknown as CanvasRenderingContext2D, kind, W, H);
+      drawPlace(canvas.getContext('2d') as unknown as CanvasRenderingContext2D, kind, W, H, isNight(`${s.headline} ${s.mood ?? ''}`));
       this.pictures.set(s.number, canvas.transferToImageBitmap());
       this.picturesVersion.update((v) => v + 1);
       return;
@@ -1108,7 +1845,10 @@ export class StoryMovieComponent {
     if (this.aiProgress() || !this.audio) return;
     const takes = this.takes();
     const ai = this.aiLines();
-    const todo = this.allLines().filter((l) => (only ? l.id === only : !(takes[l.id] && (!ai[l.id] || ai[l.id] === this.aiPrint(l)))));
+    // A line with no words (a music beat written as ♪) has nothing to say.
+    const todo = this.allLines()
+      .filter((l) => /\p{L}/u.test(l.text))
+      .filter((l) => (only ? l.id === only : !(takes[l.id] && (!ai[l.id] || ai[l.id] === this.aiPrint(l)))));
     if (!todo.length) {
       this.notice.set('Every line already speaks in its Gemini voice.');
       return;
@@ -1561,30 +2301,102 @@ export class StoryMovieComponent {
     const shake = fxShake(popping, W);
     const reaction = reactionTo(activeFx(scene.fx, local).map((a) => a.cue.fx));
     const meme = placing ? null : this.memeZoom(scene, stage, popping, W, H);
+    const looks = activeLooks([
+      ...(scene.looks ?? []),
+      ...(this.scriptLooks()[scene.number] ?? []).map((l) => sceneLookCue(l, scene.duration)),
+    ], local);
+    const rumble = lookShake(looks, W);
+    const dx = shake.dx + rumble.dx;
+    const dy = shake.dy + rumble.dy;
+    const punch = placing || meme ? null : this.lookZoomCamera(scene, stage, local, lookZoom(looks), W, H);
     ctx.save();
-    if (shake.dx || shake.dy) {
-      // Knocked off centre, a little enlarged so no edge shows.
-      ctx.translate(W / 2 + shake.dx, H / 2 + shake.dy);
-      ctx.scale(1.03, 1.03);
+    if (dx || dy) {
+      // Knocked off centre, enlarged just enough that no edge shows.
+      const grow = 1.01 + 2 * Math.max(Math.abs(dx) / W, Math.abs(dy) / H);
+      ctx.translate(W / 2 + dx, H / 2 + dy);
+      ctx.scale(Math.max(1.03, grow), Math.max(1.03, grow));
       ctx.translate(-W / 2, -H / 2);
     }
-    this.stageTransform = drawCartoonFrame({
+    const three = this.depthLook() && !this.stage3dFailed() ? this.ensure3d(W, H) : null;
+    if (three && this.stage3dCanvas) {
+      // The real 3D style: the scene as a lit 3D set with modelled people and vehicles.
+      const slots = stageSlots(stage, W, H);
+      const story = this.scenes().find((x) => x.number === scene.number);
+      three.render(movie3dFrame({
+        shot: `${scene.number}`, timeline: scene.timeline, local, stage, slots,
+        stunts: stuntAt(scene.timeline, slots, local, W), W,
+        place: placeKind(story?.background ?? scene.headline),
+        night: isNight(`${story?.headline ?? scene.headline} ${story?.mood ?? ''}`),
+        mouth: this.mouthAt(scene, local) ? 0.85 : 0.1,
+        camera: { mode: camera, progress: local / Math.max(1, scene.duration), zoom: meme?.zoom ?? punch?.zoom ?? 1 },
+        keyOf: (id) => this.castOf(this.cast(), scene.stage[id - 1] ?? '') || `${id}`,
+      }));
+      ctx.drawImage(this.stage3dCanvas, 0, 0, W, H);
+      this.stageTransform = null;
+    } else this.stageTransform = drawCartoonFrame({
       ctx, t: local, timeline: scene.timeline, stage, mouthOpen: this.mouthAt(scene, local),
+      mouthShape: this.mouthShapeAt(scene, local),
       background: backdrop ? 'vault' : 'studio', backdrop, banner: null,
       camera: camera === 'auto', depth: this.depthLook(), reaction,
       // A slow push over the picture when asked for, or when nobody is on stage, so a narrated scene still moves.
-      cameraOverride: meme ?? (camera === 'push' || (camera === 'auto' && stage.length === 0) ? kenBurns(local, scene.duration, W, H, index) : null),
+      cameraOverride: meme ?? punch ?? (camera === 'push' || (camera === 'auto' && stage.length === 0) ? kenBurns(local, scene.duration, W, H, index) : null),
       // A 360° view: the place turns round behind the characters, who stay where they were placed.
       turn: camera === 'turn' ? turnAround(local, scene.duration) : null,
     });
     ctx.restore();
+    if (looks.length) drawLooks(ctx, looks, W, H);
     if (popping.length) drawFx(ctx, popping, W, H);
-    if (this.captions()) this.drawCaption(ctx, scene, local, W, H);
+    if (this.letterbox()) drawLetterbox(ctx, W, H);
+    if (this.captions() && !cardShowing(looks)) this.drawCaption(ctx, scene, local, W, H);
     const dip = cutDip(this.movie(), t);
     if (dip > 0) {
       ctx.fillStyle = `rgba(0,0,0,${dip.toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
     }
+  }
+
+  /**
+   * The 3D stage at the canvas's size, or null while it loads (the frame is drawn in 2D meanwhile,
+   * then again in 3D as soon as it is ready). Without WebGL the 3D style stays the 2.5D drawing.
+   */
+  private ensure3d(W: number, H: number): Movie3DStage | null {
+    if (this.stage3d && this.stage3dCanvas) {
+      if (this.stage3dCanvas.width !== W || this.stage3dCanvas.height !== H) {
+        this.stage3dCanvas.width = W;
+        this.stage3dCanvas.height = H;
+        this.stage3d.resize(W, H);
+      }
+      return this.stage3d;
+    }
+    if (!this.stage3dLoading) {
+      this.stage3dLoading = true;
+      import('./movie-3d-stage')
+        .then(({ createMovie3DStage }) => {
+          const canvas = document.createElement('canvas');
+          canvas.width = W;
+          canvas.height = H;
+          this.stage3d = createMovie3DStage(canvas, W, H);
+          this.stage3dCanvas = canvas;
+          this.draw(this.at());
+        })
+        .catch((err: unknown) => {
+          console.error('3D stage failed to start', err);
+          this.stage3dFailed.set(true);
+          this.notice.set('3D needs WebGL, which this browser could not start, so the movie is drawn in 2D with depth.');
+          this.draw(this.at());
+        });
+    }
+    return null;
+  }
+
+  /** A trailer punch-in ([zoom_in] / [zoom_out]): the camera on the face of whoever is talking, else the frame's middle. */
+  private lookZoomCamera(scene: MovieScene, stage: readonly StageCharacter[], local: number, zoom: number, W: number, H: number): Camera | null {
+    if (zoom <= 1.001) return null;
+    const said = scene.timeline.lines.filter((l) => l.start <= local && l.line.speaker > 0).at(-1);
+    const slot = said && stage.length ? stageSlots(stage, W, H).get(said.line.speaker) : null;
+    return slot
+      ? { zoom, cx: slot.x, cy: slot.floorY - slot.h * 0.8, roll: 0, shot: 'punch-in' }
+      : { zoom, cx: W / 2, cy: H * 0.45, roll: 0, shot: 'punch-in' };
   }
 
   /** A meme moment: the camera snaps in on the face of whoever said the line before it. */
@@ -1611,6 +2423,62 @@ export class StoryMovieComponent {
     }
     const sound = this.sceneSound.get(scene.number);
     return sound ? sound.mouth[Math.floor(local / HOP)] ?? false : Math.floor(local * 7) % 2 === 0;
+  }
+
+  /**
+   * The speaker's mouth shape at that moment: the shape of the sound being said (from the line's
+   * letters), spread over when the voice is heard in your take or the scene's narration, and at rest
+   * in its pauses. With no sound yet, the letters alone over the line's time.
+   */
+  private mouthShapeAt(scene: MovieScene, local: number): MouthShape | null {
+    const line = scene.timeline.lines.find((l) => local >= l.start && local < l.end);
+    if (!line || line.line.speaker <= 0) return null;
+    const voiced = this.voicedAt(scene, line, local);
+    return speakingShape(mouthShapeAt(this.lineMouthCues(scene, line), local), voiced);
+  }
+
+  /** Whether the voice is heard at that moment of a line, or null when there is no sound to listen to. */
+  private voicedAt(scene: MovieScene, line: TimedLine, local: number): boolean | null {
+    if (this.sceneHasTakes(scene.number)) {
+      const take = this.takeSound.get(line.line.id);
+      return take ? this.voicedOf(take.mouth)[Math.floor((local - line.start) / HOP)] ?? false : false;
+    }
+    const sound = this.sceneSound.get(scene.number);
+    return sound ? this.voicedOf(sound.mouth)[Math.floor(local / HOP)] ?? false : null;
+  }
+
+  private readonly voicedCache = new WeakMap<boolean[], boolean[]>();
+  private voicedOf(mouth: boolean[]): boolean[] {
+    let v = this.voicedCache.get(mouth);
+    if (!v) this.voicedCache.set(mouth, (v = voicedFrames(mouth, HOP)));
+    return v;
+  }
+
+  private readonly cueCache = new Map<string, MouthCue[]>();
+  /** A line's mouth shapes on the scene's clock, over the time its voice is heard (Rhubarb Lip Sync's cue format). */
+  lineMouthCues(scene: MovieScene, line: TimedLine): MouthCue[] {
+    let from = line.start;
+    let to = line.end;
+    const take = this.sceneHasTakes(scene.number) ? this.takeSound.get(line.line.id) : undefined;
+    const sound = this.sceneSound.get(scene.number);
+    if (take) {
+      const span = voicedSpan(this.voicedOf(take.mouth), HOP);
+      if (span) { from = line.start + span.start; to = Math.min(line.end, line.start + span.end); }
+    } else if (sound && !this.sceneHasTakes(scene.number)) {
+      const a = Math.max(0, Math.floor(line.start / HOP));
+      const span = voicedSpan(this.voicedOf(sound.mouth).slice(a, Math.ceil(line.end / HOP)), HOP);
+      if (span) { from = a * HOP + span.start; to = Math.min(line.end, a * HOP + span.end); }
+    } else {
+      // No sound yet: the words fill the line, less the breath after it.
+      to = Math.max(from + 0.3, to - Math.min(0.45, (to - from) * 0.2));
+    }
+    const key = `${scene.number}|${line.line.id}|${from.toFixed(3)}|${to.toFixed(3)}|${line.line.text}`;
+    let cues = this.cueCache.get(key);
+    if (!cues) {
+      if (this.cueCache.size > 600) this.cueCache.clear();
+      this.cueCache.set(key, (cues = mouthCues(line.line.text, from, to)));
+    }
+    return cues;
   }
 
   /**
@@ -1705,8 +2573,9 @@ export class StoryMovieComponent {
   }
 
   get fileName(): string {
-    const title = (this.title() || 'story').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60) || 'story';
-    return `${title}-2d-movie.${this.resultExt()}`;
+    // \p{M} keeps combining marks (Hindi vowel signs), so "पुष्पा" stays whole instead of "प-ष-प".
+    const title = (this.title() || 'story').replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 60) || 'story';
+    return `${title}-${this.depthLook() ? '3d' : '2d'}-movie.${this.resultExt()}`;
   }
 
   /** Plays the movie's sound from `from` and draws each frame on its clock, until the end or a stop. */

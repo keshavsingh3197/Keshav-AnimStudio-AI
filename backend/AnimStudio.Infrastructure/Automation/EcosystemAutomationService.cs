@@ -147,7 +147,8 @@ public sealed partial class EcosystemAutomationService(
     FlowShortVoiceoverEnricher? shortVoiceoverEnricher = null,
     AnimStudio.Application.Clips.ClipMergeService? clipMerge = null,
     IMediaProbeService? mediaProbe = null,
-    CreatorTutorialVideoRenderer? creatorTutorialRenderer = null)
+    CreatorTutorialVideoRenderer? creatorTutorialRenderer = null,
+    YouTubeChannelVideosClient? channelVideos = null)
 {
     private const string WorkspaceConfigKey = "Automation:Workspace:Config";
     private const string StagingFolderName = "automation-staging";
@@ -446,6 +447,8 @@ public sealed partial class EcosystemAutomationService(
         rule.DeityFocus = draft.SourceType == AutomationSourceType.DevotionalPrarthana || !string.IsNullOrWhiteSpace(draft.DeityFocus)
             ? DevotionalPrarthanaCatalog.NormalizeDeityFocus(draft.DeityFocus)
             : null;
+        rule.YouTubePlaylistId = YouTubeChannelVideosClient.IsPlaylistId(draft.YouTubePlaylistId?.Trim()) ? draft.YouTubePlaylistId!.Trim() : null;
+        rule.AutoAddToPlaylist = draft.AutoAddToPlaylist;
         if (draft.SourceType == AutomationSourceType.DevotionalPrarthana && rule.VisualEngine == AutomationVisualEngine.Auto)
             rule.VisualEngine = AutomationVisualEngine.DevotionalImageReel;
         var (ownedVoiceId, ownedVoiceName) = await ResolveOwnedVoiceProfileAsync(userId, draft.VoiceProfileId, ct).ConfigureAwait(false);

@@ -312,6 +312,8 @@ export interface AutomationRule {
   voiceProfileId?: string | null;
   voiceProfileName?: string | null;
   deityFocus?: string | null;
+  youTubePlaylistId?: string | null;
+  autoAddToPlaylist?: boolean;
   sortOrder: number;
   lastPreparedDateKey?: string | null;
   createdAtUtc?: string;

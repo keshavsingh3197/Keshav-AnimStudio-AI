@@ -36,6 +36,7 @@ public static class MongoCollections
     public const string StoryGenres = "storyGenres";
     public const string YouTubeChannelAnalyses = "youTubeChannelAnalyses";
     public const string YouTubeSavedSuggestions = "youTubeSavedSuggestions";
+    public const string MovieScriptVersions = "movieScriptVersions";
     public const string ContentTopics = "contentTopics";
     public const string ContentPlanItems = "contentPlanItems";
     public const string ContentSourceLinks = "contentSourceLinks";

@@ -3517,6 +3517,17 @@
                   <input type="checkbox" [(ngModel)]="rDraft.includePinnedComment" />
                   <span>Auto-prepare and pin first CTA comment with website links</span>
                 </label>
+
+                <label class="toggle-inline">
+                  <input type="checkbox" [ngModel]="rDraft.autoAddToPlaylist !== false" (ngModelChange)="rDraft.autoAddToPlaylist = $event" />
+                  <span>Add every published video to a playlist on the channel</span>
+                </label>
+                @if (rDraft.autoAddToPlaylist !== false) {
+                  <label class="field">
+                    <span>Playlist ID (optional)</span>
+                    <input type="text" [(ngModel)]="rDraft.youTubePlaylistId" placeholder="PL… — leave empty to use the playlist whose title matches the feed, e.g. Panchang / पंचांग" />
+                  </label>
+                }
               }
             </div>
 

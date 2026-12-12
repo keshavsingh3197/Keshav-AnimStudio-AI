@@ -1,0 +1,274 @@
+/**
+ * The Live 2D movie page's real 3D mode ([STYLE]: 3D): each frame of the script, rendered with
+ * WebGL as a lit 3D set with modelled cartoon people and vehicles. The page draws its captions,
+ * sound pop-ups and trailer looks over this picture, so everything else about the movie stays the
+ * same. Built into frontend/src/app/features/story-agent/movie-3d-stage.js by `npm run build:movie`.
+ */
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { ActorRig, buildActor, poseActor } from './movie-actors';
+import { clamp, disposeTree, lerp } from './movie-kit';
+import { PlaceKind3D, StageSet, buildSet } from './movie-sets';
+import { VehicleKind, VehicleRig, buildVehicle } from './movie-vehicles';
+
+export type { PlaceKind3D } from './movie-sets';
+export type { VehicleKind } from './movie-vehicles';
+
+export interface Actor3D {
+  /** Stays the same for one character all movie long. */
+  readonly key: string;
+  readonly role: string;
+  readonly skin: string;
+  readonly hair: string;
+  readonly top: string;
+  readonly bottom: string;
+  readonly extras: readonly string[];
+  readonly seed: number;
+  /** The vest or chest seen in an open shirt. */
+  readonly inner?: string;
+  /** Where they stand, 0 (left edge) to 1 (right edge). */
+  readonly x: number;
+  /** 0.8-1.2: their size. */
+  readonly size: number;
+  readonly speaking: boolean;
+  readonly mouth: number;
+  readonly emotion: string;
+  readonly gesture: string;
+  readonly progress: number;
+  readonly amount: number;
+  readonly vehicle: VehicleKind | null;
+  /** How far a stunt has carried them across, as a share of the frame's width. */
+  readonly travel: number;
+  /** How high a jump or a helicopter has lifted them, in their own heights. */
+  readonly lift: number;
+  /** -1 going left, 1 going right. */
+  readonly direction: number;
+  /** A tumble's or a dodge's lean, radians. */
+  readonly tilt: number;
+  /** Where whoever they look at stands (0-1), else null. */
+  readonly lookAt: number | null;
+}
+
+export interface Camera3D {
+  readonly mode: 'auto' | 'still' | 'push' | 'turn';
+  /** How far through the scene, 0-1 (push and turn). */
+  readonly progress: number;
+  /** 1 is the wide shot; a punch-in or meme zoom goes in on `focus`'s face. */
+  readonly zoom: number;
+  /** The x (0-1) of whoever the camera is on, else null. */
+  readonly focus: number | null;
+}
+
+export interface Frame3D {
+  readonly place: PlaceKind3D | null;
+  readonly night: boolean;
+  /** Seconds into the scene. */
+  readonly t: number;
+  /** Changes when the scene changes, so the camera cuts instead of gliding. */
+  readonly shot: string;
+  readonly actors: readonly Actor3D[];
+  readonly camera: Camera3D;
+}
+
+export interface Movie3DStage {
+  render(frame: Frame3D): void;
+  resize(width: number, height: number): void;
+  dispose(): void;
+}
+
+/** World metres across the stage strip the 2D page's 0-1 positions map onto. */
+const STAGE_WIDTH = 7;
+
+interface Cast {
+  rig: ActorRig;
+  vehicle: VehicleRig | null;
+  vehicleKind: VehicleKind | null;
+  look: string;
+}
+
+export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, height: number): Movie3DStage {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(1);
+  renderer.setSize(width, height, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(room, 0.04).texture;
+  room.dispose();
+  pmrem.dispose();
+
+  const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 300);
+  let aspect = width / height;
+  const sets = new Map<string, StageSet>();
+  let current: StageSet | null = null;
+  const cast = new Map<string, Cast>();
+  const castGroup = new THREE.Group();
+  scene.add(castGroup);
+  let last = { t: -1, shot: '', pos: new THREE.Vector3(), look: new THREE.Vector3() };
+
+  const setFor = (place: PlaceKind3D | null, night: boolean): StageSet => {
+    const key = `${place ?? 'studio'}|${night}`;
+    let s = sets.get(key);
+    if (!s) {
+      s = buildSet(place, night);
+      sets.set(key, s);
+    }
+    return s;
+  };
+
+  const castFor = (a: Actor3D): Cast => {
+    // A changed look (in the character editor, or a new script) builds the person again.
+    const look = [a.role, a.skin, a.hair, a.top, a.bottom, a.inner ?? '', a.extras.join(','), a.seed].join('|');
+    let c = cast.get(a.key);
+    if (c && c.look !== look) {
+      castGroup.remove(c.rig.root);
+      disposeTree(c.rig.root);
+      if (c.vehicle) { castGroup.remove(c.vehicle.group); disposeTree(c.vehicle.group); }
+      cast.delete(a.key);
+      c = undefined;
+    }
+    if (!c) {
+      const rig = buildActor({ role: a.role, skin: a.skin, hair: a.hair, top: a.top, bottom: a.bottom, extras: a.extras, seed: a.seed, inner: a.inner });
+      castGroup.add(rig.root);
+      c = { rig, vehicle: null, vehicleKind: null, look };
+      cast.set(a.key, c);
+    }
+    if (c.vehicleKind !== a.vehicle) {
+      if (c.vehicle) { castGroup.remove(c.vehicle.group); disposeTree(c.vehicle.group); }
+      c.vehicle = a.vehicle ? buildVehicle(a.vehicle, a.top === '#f8fafc' ? '#dc2626' : '#e11d48') : null;
+      c.vehicleKind = a.vehicle;
+      if (c.vehicle) castGroup.add(c.vehicle.group);
+    }
+    return c;
+  };
+
+  const worldX = (x: number) => (clamp(x, 0, 1) - 0.5) * STAGE_WIDTH * Math.min(1.15, aspect / 1.6);
+
+  return {
+    render(frame: Frame3D): void {
+      const set = setFor(frame.place, frame.night);
+      if (current !== set) {
+        if (current) scene.remove(current.group);
+        scene.add(set.group);
+        current = set;
+        scene.background = set.sky;
+        scene.fog = set.fog;
+        scene.environmentIntensity = set.reflections;
+      }
+      set.update(frame.t);
+
+      const seen = new Set<string>();
+      const heads = new Map<string, THREE.Vector3>();
+      for (const a of frame.actors) {
+        seen.add(a.key);
+        const c = castFor(a);
+        const rig = c.rig;
+        rig.root.visible = true;
+        const x = worldX(a.x) + a.travel * STAGE_WIDTH;
+        const size = rig.scale * clamp(a.size, 0.6, 1.4);
+        rig.root.scale.setScalar(size);
+        const dir = a.direction >= 0 ? 1 : -1;
+        let turn = 0;
+        if (a.lookAt !== null) turn = clamp(Math.atan2(worldX(a.lookAt) - x, 3.2) * 0.9, -0.75, 0.75);
+        else turn = clamp(-x * 0.04, -0.2, 0.2);
+        if (c.vehicle) {
+          const v = c.vehicle;
+          const heli = v.kind === 'helicopter';
+          const lift = heli ? Math.max(0, a.lift) * 9 : 0;
+          v.group.visible = true;
+          v.group.position.set(x, lift, a.vehicle === 'truck' ? -0.6 : 0);
+          v.group.rotation.set(0, dir > 0 ? 0 : Math.PI, heli ? -0.12 * a.tilt * 4 : 0);
+          v.group.scale.setScalar(a.vehicle === 'truck' ? 0.85 : 1);
+          v.update(frame.t, a.amount > 0.05 && a.amount < 0.98 ? 9 : 3);
+          // The driver sits in the seat, facing the way the vehicle goes, head turned to the camera.
+          v.group.updateMatrixWorld(true);
+          const seat = v.seat.clone().applyMatrix4(v.group.matrixWorld);
+          rig.root.position.set(seat.x, seat.y - 0.86 * size, seat.z);
+          rig.root.rotation.set(v.group.rotation.z * 0.5, dir > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+          poseActor(rig, { speaking: a.speaking, mouth: a.mouth, emotion: a.emotion, gesture: 'none', progress: a.progress, amount: 0, side: dir, seated: true }, frame.t, -dir * 1.0, heli);
+        } else {
+          const running = a.gesture === 'run';
+          const jump = a.gesture === 'jump' ? Math.max(0, a.lift) * rig.height * size : 0;
+          rig.root.position.set(x, jump, 0);
+          const face = running ? dir * (Math.PI / 2) * 0.85 * clamp(a.amount * 3, 0, 1) : turn;
+          rig.root.rotation.set(0, face, a.gesture === 'tumble' ? dir * Math.PI * 2 * a.progress : a.tilt * 0.4);
+          if (a.gesture === 'tumble') rig.root.position.y += Math.sin(Math.PI * a.progress) * 0.5;
+          poseActor(rig, { speaking: a.speaking, mouth: a.mouth, emotion: a.emotion, gesture: a.gesture, progress: a.progress, amount: a.amount, side: a.lookAt !== null ? Math.sign(worldX(a.lookAt) - x) || 1 : x > 0 ? -1 : 1, seated: false }, frame.t, running ? 0 : turn * 0.35);
+        }
+        rig.root.updateMatrixWorld(true);
+        heads.set(a.key, rig.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.24 * size, 0)));
+      }
+      for (const [key, c] of cast) {
+        if (seen.has(key)) continue;
+        c.rig.root.visible = false;
+        if (c.vehicle) c.vehicle.group.visible = false;
+      }
+
+      // The camera.
+      const wide = aspect >= 1;
+      camera.fov = wide ? 30 : 52;
+      // Close enough to frame whoever is on stage (and where a vehicle has driven to), like a medium shot.
+      const xs = [...heads.values()].map((h) => h.x);
+      for (const c of cast.values()) {
+        if (!c.vehicle || !c.vehicle.group.visible) continue;
+        const half = c.vehicle.kind === 'truck' ? 3.4 : c.vehicle.kind === 'helicopter' ? 4.2 : c.vehicle.kind === 'jeep' || c.vehicle.kind === 'car' ? 2.4 : 1.1;
+        xs.push(c.vehicle.group.position.x - half, c.vehicle.group.position.x + half);
+      }
+      const spread = xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
+      const middle = xs.length ? (Math.max(...xs) + Math.min(...xs)) / 2 : 0;
+      const halfFov = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * aspect);
+      const D = clamp((spread + 3.2) / 2 / Math.tan(halfFov), 5.2, 16);
+      const cam = frame.camera;
+      const focusActor = cam.focus !== null ? frame.actors.reduce<Actor3D | null>((b, a) => (!b || Math.abs(a.x - cam.focus!) < Math.abs(b.x - cam.focus!) ? a : b), null) : null;
+      const focusHead = focusActor ? heads.get(focusActor.key) ?? null : null;
+      const driver = frame.actors.find((a) => a.vehicle && a.amount > 0.02);
+      const follow = driver ? heads.get(driver.key)!.x * 0.6 + middle * 0.4 : middle * 0.7 + (focusHead ? focusHead.x * 0.3 : 0);
+      const pos = new THREE.Vector3();
+      const look = new THREE.Vector3(follow, 1.2, 0);
+      const t = frame.t;
+      if (cam.zoom > 1.02 && focusHead) {
+        const dist = D / Math.pow(cam.zoom, 1.7);
+        look.copy(focusHead).add(new THREE.Vector3(0, -0.08, 0));
+        pos.set(focusHead.x + 0.15, focusHead.y + 0.05, focusHead.z + Math.max(1.4, dist));
+      } else if (cam.mode === 'push') {
+        pos.set(follow, 1.55, D * (1 - 0.3 * clamp(cam.progress, 0, 1)));
+      } else if (cam.mode === 'turn') {
+        const a = (clamp(cam.progress, 0, 1) - 0.5) * 1.3;
+        pos.set(follow + Math.sin(a) * D, 1.7, Math.cos(a) * D);
+      } else if (cam.mode === 'still') {
+        pos.set(middle, 1.55, D);
+        look.set(middle, 1.2, 0);
+      } else {
+        pos.set(follow + Math.sin(t * 0.13) * 0.5, 1.6 + Math.sin(t * 0.21) * 0.08, D * (1 - 0.08 * Math.sin(t * 0.09) ** 2));
+      }
+      if (driver && driver.vehicle === 'helicopter') look.y = Math.max(look.y, heads.get(driver.key)!.y * 0.7);
+      // Glide between frames; cut on a new scene or a jump in time.
+      const jump = frame.shot !== last.shot || frame.t < last.t || frame.t - last.t > 0.5;
+      const k = jump ? 1 : 1 - Math.exp(-(frame.t - last.t) * 4);
+      last.pos.set(lerp(last.pos.x, pos.x, k), lerp(last.pos.y, pos.y, k), lerp(last.pos.z, pos.z, k));
+      last.look.set(lerp(last.look.x, look.x, k), lerp(last.look.y, look.y, k), lerp(last.look.z, look.z, k));
+      last = { t: frame.t, shot: frame.shot, pos: last.pos, look: last.look };
+      camera.position.copy(last.pos);
+      camera.lookAt(last.look);
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+    },
+    resize(w: number, h: number): void {
+      aspect = w / h;
+      camera.aspect = aspect;
+      renderer.setSize(w, h, false);
+    },
+    dispose(): void {
+      for (const s of sets.values()) disposeTree(s.group);
+      disposeTree(castGroup);
+      scene.environment?.dispose();
+      renderer.dispose();
+    },
+  };
+}

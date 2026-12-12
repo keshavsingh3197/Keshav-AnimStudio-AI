@@ -15,11 +15,13 @@ import { StagePosition, VideoBreakdown } from './cartoon-understand';
 export type Gesture =
   | 'none' | 'explain' | 'point' | 'shrug' | 'hands-on-hips' | 'wave' | 'think' | 'laugh' | 'angry' | 'facepalm' | 'clap'
   | 'nod' | 'shake-head'
-  | 'ride-bicycle' | 'ride-motorcycle' | 'drive-car' | 'pretend-punch' | 'pretend-kick' | 'dodge' | 'tumble';
+  | 'ride-bicycle' | 'ride-motorcycle' | 'drive-car' | 'pretend-punch' | 'pretend-kick' | 'dodge' | 'tumble' | 'run'
+  | 'drive-jeep' | 'drive-truck' | 'fly-helicopter' | 'jump';
 
 export const GESTURES: readonly Gesture[] = [
   'none', 'explain', 'point', 'shrug', 'hands-on-hips', 'wave', 'think', 'laugh', 'angry', 'facepalm', 'clap', 'nod', 'shake-head',
-  'ride-bicycle', 'ride-motorcycle', 'drive-car', 'pretend-punch', 'pretend-kick', 'dodge', 'tumble',
+  'ride-bicycle', 'ride-motorcycle', 'drive-car', 'pretend-punch', 'pretend-kick', 'dodge', 'tumble', 'run',
+  'drive-jeep', 'drive-truck', 'fly-helicopter', 'jump',
 ];
 
 /** How a line is said (the server's list: VideoBreakdownRules.Emotions). */

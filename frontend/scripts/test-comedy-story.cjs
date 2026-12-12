@@ -26,8 +26,44 @@ const { parseComedyStory, readComedyStoryUpload } = load('src/app/features/story
 const { reviewComedyStory } = load('src/app/features/story-agent/comedy-review.ts');
 const { STORY_FILE_MAX_BYTES, clipPrompts } = load('src/app/features/story-agent/story-agent.utils.ts');
 const { buildPackTemplate, buildPackPrompt } = load('src/app/features/story-agent/story-pack.ts');
+const { createDefaultCastRoster, restoreComedyCast, syncCastDirectivesToScript, buildDeliveryDirection, CAST_EMOTIONS, MAX_EXTRA_DIRECTION_CHARS } = load('src/app/features/story-agent/comedy-cast-library.ts');
 
 async function main() {
+  const mild = buildDeliveryDirection('angry', 1);
+  const extreme = buildDeliveryDirection('angry', 5, 'shouting\nacross the street');
+  assert.notEqual(mild, extreme);
+  assert.match(extreme, /shouting at full volume/);
+  assert.match(extreme, /shouting across the street/);
+  assert.equal(buildDeliveryDirection('angry', 99), buildDeliveryDirection('angry', 5));
+  for (const emotion of CAST_EMOTIONS) {
+    for (let level = 1; level <= 5; level++) {
+      assert.ok(buildDeliveryDirection(emotion, level, 'x'.repeat(500)).length <= 300, `${emotion} ${level} fits the 300-char limit`);
+    }
+  }
+  const cast = createDefaultCastRoster();
+  cast[0].voiceId = 'Kore';
+  cast[0].emotion = 'embarrassed';
+  const restored = restoreComedyCast(JSON.parse(JSON.stringify(cast)));
+  assert.equal(restored.length, cast.length);
+  assert.equal(restored[0].voiceId, 'Kore');
+  assert.equal(restored[0].emotion, 'embarrassed');
+  assert.equal(restored[1].emotion, 'neutral');
+  assert.equal(restored[1].intensity, 3);
+  assert.equal(restored[1].rate, 1);
+  assert.equal(restored[1].myVoiceId, undefined);
+  const tuned = restoreComedyCast([{ ...cast[0], intensity: 5, rate: 1.3, direction: 'yelling', myVoiceId: 'vp_abc' }, cast[1]]);
+  assert.deepEqual([tuned[0].intensity, tuned[0].rate, tuned[0].direction, tuned[0].myVoiceId], [5, 1.3, 'yelling', 'vp_abc']);
+  assert.throws(() => restoreComedyCast([{ ...cast[0], intensity: 6 }, cast[1]]), /invalid/);
+  assert.throws(() => restoreComedyCast([{ ...cast[0], rate: 3 }, cast[1]]), /invalid/);
+  assert.throws(() => restoreComedyCast([{ ...cast[0], direction: 'x'.repeat(MAX_EXTRA_DIRECTION_CHARS + 1) }, cast[1]]), /invalid/);
+  assert.throws(() => restoreComedyCast([{ ...cast[0], myVoiceId: '../x' }, cast[1]]), /invalid/);
+  const script = syncCastDirectivesToScript('[पप्पू भैया]: Hello!', restored);
+  assert.equal(syncCastDirectivesToScript(script, restored), script);
+  assert.throws(() => restoreComedyCast([cast[0], cast[0]]), /duplicate/);
+  assert.throws(() => restoreComedyCast([{ ...cast[0], voiceId: 'invalid' }, cast[1]]), /invalid/);
+  assert.throws(() => restoreComedyCast([{ ...cast[0], emotion: 'invalid' }, cast[1]]), /invalid/);
+  assert.throws(() => restoreComedyCast(null), /2 to 7/);
+  assert.throws(() => restoreComedyCast(Array(8).fill(cast[0])), /2 to 7/);
   for (const language of ['hi', 'en']) {
     for (const style of ['2D', '3D']) {
       const template = comedyStoryTemplate(language, style, 30, 'CharactersOnly');

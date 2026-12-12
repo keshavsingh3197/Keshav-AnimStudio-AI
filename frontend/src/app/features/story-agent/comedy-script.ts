@@ -5,7 +5,7 @@
  * moves, the lines with how they are said, and the sound effects.
  *
  *   [TITLE]: Who ate the samosa?
- *   [STYLE]: 2D                              (2D flat, or 3D for depth, parallax and light)
+ *   [STYLE]: 2D                              (2D cartoon, or 3D: modelled people, sets and vehicles in WebGL)
  *   [FORMAT]: Wide                           (Wide 16:9, or Vertical 9:16 for Shorts)
  *   [MUSIC]: comedy                          (background music: comedy, sneaky, chase, tense, sad, happy, none)
  *   [CAST]: Pappu | youth | mustard hoodie, moustache | voice=man
@@ -15,6 +15,12 @@
  *   [NARRATOR]: Meanwhile, in the park…
  *   [SFX]: rimshot                           (an effect at the end of the line before)
  *   [MEME]: bruh | What?!                    (a meme moment: freeze, zoom, boom and the caption, after the line before)
+ *   [TRAILER]: on                            (a movie-trailer spoof: black cinema bars)
+ *   [CARD]: IN A WORLD…                      (a title card slammed on black, said by the narrator)
+ *   [Pappu]: (angry) [zoom_in] No! [shake] [fire]   (trailer looks, trailer-fx.ts; a scene can set look=flashback)
+ *   [SETTINGS]: captions=on | music_volume=40%       (the page's switches; also [PLACE], [ON STAGE], [OFF STAGE],
+ *                                                    at=1.2-3.4 and do=<action> in a line's brackets, length= and
+ *                                                    backdrop= in [SCENE], gemini= and vault= in [CAST]: script-writer.ts writes them back)
  *
  * Pure. Tested in comedy-script.spec.ts.
  */
@@ -23,9 +29,14 @@ import { VOICE_PRESETS } from '../../shared/voice/character-voice';
 import { COMEDY_FX, ComedyFx, fxFromTag, parseFx } from '../video-cartoon/comedy-fx';
 import { MUSIC_KINDS, MusicKind, musicFromWord } from '../video-cartoon/comedy-music';
 import type { Gesture } from '../video-cartoon/cartoon-script';
-import { TOON_EXTRAS, type ToonRole } from '../video-cartoon/cartoon-toon';
-import { NARRATOR, SceneCamera, normaliseName } from './story-movie';
+import { GESTURES } from '../video-cartoon/cartoon-script';
+import { TOON_EXTRAS, type ToonMood, type ToonRole } from '../video-cartoon/cartoon-toon';
+import type { ArmPose } from '../video-cartoon/cartoon-act';
+import { Facing, NARRATOR, SceneCamera, SceneEdit, ScenePlace, normaliseName } from './story-movie';
 import { STUNT_LABELS } from '../video-cartoon/cartoon-stunts';
+import { TRAILER_LOOKS, TrailerLook, lookFromTag } from '../video-cartoon/trailer-fx';
+import { MOUTH_SHAPES } from '../video-cartoon/lip-sync';
+import { MEDIA_MARKER } from './template-media';
 
 export interface ComedyRole {
   readonly name: string;
@@ -50,6 +61,107 @@ export interface ComedyScript {
   readonly musicDefault: MusicKind | 'none' | null;
   /** What was guessed or left out, to show beside the script. */
   readonly warnings: string[];
+  /** Looks laid over a whole scene (its look=…), by scene number. */
+  readonly looks: Record<number, TrailerLook[]>;
+  /** A movie-trailer spoof: black wide-screen bars over every scene ([TRAILER]). */
+  readonly letterbox: boolean;
+  /**
+   * What the page lets you change, written in the script: each scene's length, backdrop, where
+   * everyone stands, who is on or off stage and each line's times (by scene number).
+   */
+  readonly edits: Record<number, SceneEdit>;
+  /** The page's switches from [SETTINGS] (only the ones written). */
+  readonly settings: ScriptSettings;
+  /** The Gemini voice of each speaker, from CAST's gemini=… . */
+  readonly aiVoices: Record<string, string>;
+  /** The Vault character playing each speaker, by its name, from CAST's vault=… . */
+  readonly vaultCast: Record<string, string>;
+  /** Where each part of the script is, by line, so changes can be written back into it. */
+  readonly map: ScriptSourceMap;
+}
+
+/** The page's switches, as a script can set them in [SETTINGS]. */
+export interface ScriptSettings {
+  readonly captions?: boolean;
+  readonly popups?: boolean;
+  readonly sounds?: boolean;
+  readonly music?: boolean;
+  /** 0-1. */
+  readonly musicVolume?: number;
+  readonly cameraMoves?: boolean;
+  readonly backdrop?: 'auto' | 'picture' | 'vault' | 'studio';
+}
+
+export interface ScriptSceneSource {
+  readonly number: number;
+  readonly headline: string;
+  /** The [SCENE] line, or null when the lines came before any. */
+  readonly sceneLine: number | null;
+  /** The scene's first said line. */
+  readonly firstLine: number;
+  /** Its [PLACE], [ON STAGE] and [OFF STAGE] lines. */
+  readonly extraLines: number[];
+  /** Line index in the scene → the script line it was said on. */
+  readonly lineSources: number[];
+}
+
+export interface ScriptSourceMap {
+  /** The first [CAST] or [SCENE] line (where [SETTINGS] goes), or the end. */
+  readonly header: number;
+  readonly settingsLines: number[];
+  /** Normalised cast name → its [CAST] line. */
+  readonly castLines: Record<string, number>;
+  readonly scenes: ScriptSceneSource[];
+}
+
+const MOODS: readonly ToonMood[] = ['neutral', 'happy', 'angry', 'sad', 'surprised', 'laugh', 'shock', 'awkward'];
+const FACES: readonly Facing[] = ['left', 'front', 'right'];
+
+/** The emotion a word in a line's (brackets) names, or null. */
+export function emotionWord(word: string): string | null {
+  return EMOTIONS[word.trim().toLowerCase()] ?? null;
+}
+
+/** The action a word in a line's (brackets) names, or null. */
+export function gestureWord(word: string): Gesture | null {
+  return GESTURE_WORDS[word.trim().toLowerCase()] ?? null;
+}
+
+const num = (v: string): number | null => {
+  const m = /^(-?\d+(?:\.\d+)?)\s*(%)?$/.exec(v.trim());
+  if (!m) return null;
+  return m[2] ? Number(m[1]) / 100 : Number(m[1]);
+};
+const yes = (v: string): boolean | null => (/^(on|yes|true|1)$/i.test(v.trim()) ? true : /^(off|no|false|0|none)$/i.test(v.trim()) ? false : null);
+
+/** A [PLACE] line's parts after the name: x=0.3 | y=0.85 | depth=0.5 | size=1.2 | turn=45 | face=left | mood=angry | left_arm=0.4/-1.4 | from=1 | to=3. */
+function readPlace(parts: readonly string[], warn: (w: string) => void): ScenePlace {
+  const place: { -readonly [K in keyof ScenePlace]: ScenePlace[K] } = {};
+  const arms: { left?: ArmPose; right?: ArmPose } = {};
+  for (const p of parts) {
+    const kv = /^([a-z_ ]+?)\s*[:=]\s*(.+)$/i.exec(p);
+    if (!kv) { warn(`[PLACE] "${p}" isn't key=value, so it was left out.`); continue; }
+    const key = kv[1].trim().toLowerCase().replace(/\s+/g, '_');
+    const value = kv[2].trim();
+    const n = num(value);
+    if (['x', 'y', 'depth', 'size', 'from', 'to'].includes(key) && n !== null) {
+      place[key as 'x' | 'y' | 'depth' | 'size' | 'from' | 'to'] = n;
+    } else if ((key === 'turn' || key === 'yaw') && n !== null) {
+      place.yaw = n;
+    } else if (key === 'face' && FACES.includes(value.toLowerCase() as Facing)) {
+      place.face = value.toLowerCase() as Facing;
+    } else if (key === 'mood' && MOODS.includes(value.toLowerCase() as ToonMood)) {
+      place.mood = value.toLowerCase() as ToonMood;
+    } else if (key === 'left_arm' || key === 'right_arm') {
+      const [up, bend] = value.split('/').map((x) => num(x));
+      if (up != null && bend != null) arms[key === 'left_arm' ? 'left' : 'right'] = { up, bend };
+      else warn(`[PLACE] ${key}=${value} should be up/bend in radians (like 0.4/-1.4), so it was left out.`);
+    } else {
+      warn(`[PLACE] ${key}=${value} isn't something we can set, so it was left out.`);
+    }
+  }
+  if (arms.left || arms.right) place.arms = arms;
+  return place;
 }
 
 const EMOTIONS: Record<string, string> = {
@@ -71,6 +183,11 @@ const GESTURE_WORDS: Record<string, Gesture> = {
   punch: 'pretend-punch', punches: 'pretend-punch', 'pretend-punch': 'pretend-punch',
   kick: 'pretend-kick', kicks: 'pretend-kick', 'pretend-kick': 'pretend-kick',
   dodge: 'dodge', duck: 'dodge', tumble: 'tumble', fall: 'tumble', slip: 'tumble',
+  run: 'run', runs: 'run', running: 'run', bhaag: 'run', bhago: 'run', escape: 'run', chase: 'run',
+  jeep: 'drive-jeep', gypsy: 'drive-jeep', 'drive-jeep': 'drive-jeep',
+  truck: 'drive-truck', lorry: 'drive-truck', 'drive-truck': 'drive-truck',
+  helicopter: 'fly-helicopter', chopper: 'fly-helicopter', heli: 'fly-helicopter', 'fly-helicopter': 'fly-helicopter',
+  jump: 'jump', jumps: 'jump', jumping: 'jump', leap: 'jump', kood: 'jump', hop: 'jump',
 };
 
 /** Actions in the stage directions that make a sound when the line has no effect of its own. */
@@ -116,7 +233,26 @@ interface Draft {
   headline: string;
   mood: string | null;
   lines: { speaker: string; text: string; emotion: string | null; gesture: Gesture | null; target?: string }[];
+  sceneLine: number | null;
+  extraLines: number[];
+  sources: number[];
+  seconds?: number;
+  backdrop?: string;
+  places: Record<string, ScenePlace>;
+  added: string[];
+  removed: string[];
+  times: Record<number, { start: number; end: number }>;
 }
+
+const newDraft = (headline: string, mood: string | null, sceneLine: number | null): Draft => ({
+  headline, mood, lines: [], sceneLine, extraLines: [], sources: [], places: {}, added: [], removed: [], times: {},
+});
+
+/** A line's own times in its (brackets): at=1.2-3.4 (seconds on the scene's clock). */
+const AT = /(?:^|[,;\s])at\s*=\s*(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)\s*s?/i;
+/** Any action by its exact name, for the ones that have no word of their own: do=explain. */
+const DO = /(?:^|[,;\s])do\s*=\s*([a-z-]+)/i;
+const TARGET = /(?:^|[,;])\s*target\s*=\s*([^,;]+)/i;
 
 export function parseComedyScript(source: string): ComedyScript {
   let title = '';
@@ -128,9 +264,21 @@ export function parseComedyScript(source: string): ComedyScript {
   const music: Record<number, MusicKind | 'none'> = {};
   let musicDefault: MusicKind | 'none' | null = null;
   const warnings: string[] = [];
+  const sceneLooks: Record<number, TrailerLook[]> = {};
+  let letterbox = false;
+  const settings: { -readonly [K in keyof ScriptSettings]: ScriptSettings[K] } = {};
+  const aiVoices: Record<string, string> = {};
+  const vaultCast: Record<string, string> = {};
+  let header = -1;
+  const settingsLines: number[] = [];
+  const castLines: Record<string, number> = {};
+  /** The script line being read. */
+  let src = 0;
+  /** Tags on a line of their own ([SHAKE], [LOOK]: fire), put at the start of the next line said. */
+  let pending: string[] = [];
   const known = (name: string) => cast.find((c) => normaliseName(c.name) === normaliseName(name));
   const current = (): Draft => {
-    if (!drafts.length) drafts.push({ headline: 'Scene 1', mood: null, lines: [] });
+    if (!drafts.length) drafts.push(newDraft('Scene 1', null, null));
     return drafts[drafts.length - 1];
   };
   /** Puts an effect tag at the end of the last line said, wherever it was. */
@@ -141,14 +289,25 @@ export function parseComedyScript(source: string): ComedyScript {
   };
   const say = (speaker: string, rest: string) => {
     const paren = /^\s*\(([^)]*)\)\s*/.exec(rest);
-    const targetMatch = paren ? /(?:^|[,;])\s*target\s*=\s*([^,;]+)/i.exec(paren[1]) : null;
+    const targetMatch = paren ? TARGET.exec(paren[1]) : null;
     const target = targetMatch?.[1].trim();
-    const directionText = paren ? paren[1].replace(/(?:^|[,;])\s*target\s*=\s*([^,;]+)/i, '') : '';
+    const at = paren ? AT.exec(paren[1]) : null;
+    const named = paren ? DO.exec(paren[1]) : null;
+    const directionText = paren ? paren[1].replace(TARGET, '').replace(AT, ' ').replace(DO, ' ') : '';
     const directions = directionText.split(/[,;]|\s+/).map((w) => w.trim().toLowerCase()).filter(Boolean);
     let text = (paren ? rest.slice(paren[0].length) : rest).trim();
     if (!text) return;
+    if (pending.length) {
+      text = `${pending.map((t) => `[${t}]`).join(' ')} ${text}`;
+      pending = [];
+    }
     const emotion = directions.map((d) => EMOTIONS[d]).find(Boolean) ?? null;
-    const gesture = directions.map((d) => GESTURE_WORDS[d]).find(Boolean) ?? null;
+    let gesture = directions.map((d) => GESTURE_WORDS[d]).find(Boolean) ?? null;
+    if (named) {
+      const id = named[1].toLowerCase() as Gesture;
+      if ((GESTURES as readonly string[]).includes(id)) gesture = id;
+      else warnings.push(`do=${named[1]} isn't an action we have, so it was left out.`);
+    }
     if (!parseFx(text).marks.length && !(gesture && STUNT_LABELS[gesture])) {
       const action = directions.map((d) => ACTION_FX[d]).find(Boolean);
       if (action) text = `${text} [${action}]`;
@@ -158,14 +317,32 @@ export function parseComedyScript(source: string): ComedyScript {
       cast.push({ name: speaker, role: roleFor(speaker), look: '', voice: ROLE_VOICE[roleFor(speaker)] });
       warnings.push(`${speaker} isn't in a [CAST] line, so a cartoon was made for them from their name.`);
     }
-    current().lines.push({ speaker: isNarrator ? NARRATOR : known(speaker)!.name, text, emotion, gesture, ...(target ? { target } : {}) });
+    const d = current();
+    if (header < 0) header = src;
+    d.lines.push({ speaker: isNarrator ? NARRATOR : known(speaker)!.name, text, emotion, gesture, ...(target ? { target } : {}) });
+    d.sources.push(src);
+    if (at) {
+      const start = Number(at[1]);
+      const end = Number(at[2]);
+      if (end > start) d.times[d.lines.length - 1] = { start, end };
+      else warnings.push(`at=${at[1]}-${at[2]} must end after it starts, so it was left out.`);
+    }
   };
 
-  for (const raw of source.replace(/\r\n/g, '\n').split('\n')) {
+  for (const [n, raw] of source.replace(/\r\n/g, '\n').split('\n').entries()) {
+    src = n;
     const line = raw.trim();
+    // A template's recordings and pictures come last; they aren't part of the story.
+    if (line === MEDIA_MARKER) break;
     if (!line || line.startsWith('#') || line.startsWith('//')) continue;
     const directive = /^\[([^\]]+)\]\s*:\s*(.*)$/.exec(line);
     if (!directive) {
+      // Only tags on the line ([SHAKE] [ZOOM_IN]): they go with the next line said.
+      const only = parseFx(line);
+      if (!only.text && (only.marks.length || only.looks.length)) {
+        pending.push(...[...line.matchAll(/\[([^\]\n]{1,80})\]/g)].map((m) => m[1].trim()));
+        continue;
+      }
       const plain = /^([^:[\]()]{1,40}):\s*(.+)$/.exec(line);
       if (plain && (known(plain[1]) || normaliseName(plain[1]) === NARRATOR)) say(plain[1].trim(), plain[2]);
       else say(NARRATOR, line);
@@ -184,10 +361,15 @@ export function parseComedyScript(source: string): ComedyScript {
       const parts = value.split('|').map((p) => p.trim());
       const name = parts[0];
       if (!name) continue;
+      if (header < 0) header = n;
       const role = roleFor(`${parts[1] ?? ''} ${name}`);
       let voice = ROLE_VOICE[role];
       const look: string[] = [];
       for (const p of parts.slice(2)) {
+        const g = /^gemini\s*[:=]\s*(.+)$/i.exec(p);
+        if (g) { aiVoices[name] = g[1].trim(); continue; }
+        const vc = /^vault\s*[:=]\s*(.+)$/i.exec(p);
+        if (vc) { vaultCast[name] = vc[1].trim(); continue; }
         const v = /^voice\s*[:=]\s*(.+)$/i.exec(p);
         if (!v) { if (p) look.push(p); continue; }
         const id = v[1].trim().toLowerCase();
@@ -198,12 +380,29 @@ export function parseComedyScript(source: string): ComedyScript {
       const at = cast.findIndex((c) => normaliseName(c.name) === normaliseName(name));
       if (at >= 0) cast[at] = entry;
       else cast.push(entry);
+      castLines[normaliseName(name)] = n;
     } else if (k === 'SCENE' || key === 'दृश्य') {
+      if (header < 0) header = n;
       const parts = value.split('|').map((p) => p.trim()).filter(Boolean);
       const words: string[] = [];
       let camera: SceneCamera | null = null;
       let sceneMusic: MusicKind | 'none' | null = null;
+      let seconds: number | undefined;
+      let backdrop: string | undefined;
       for (const p of parts) {
+        const len = /^(?:length|seconds|duration)\s*[:=]\s*(\d+(?:\.\d+)?)\s*s?$/i.exec(p);
+        if (len) { seconds = Number(len[1]); continue; }
+        const bd = /^backdrop\s*[:=]\s*(.+)$/i.exec(p);
+        if (bd) { const b = bd[1].trim(); backdrop = /^auto$/i.test(b) ? '' : b; continue; }
+        const lk = /^looks?\s*[:=]\s*(.+)$/i.exec(p);
+        if (lk) {
+          for (const w of lk[1].split(/[,+/\s]+/).filter(Boolean)) {
+            const look = lookFromTag(w);
+            if (look && look !== 'card') (sceneLooks[drafts.length + 1] ??= []).push(look);
+            else warnings.push(`look=${w} isn't a scene look we have, so it was left out.`);
+          }
+          continue;
+        }
         const m = /^music\s*[:=]\s*(.+)$/i.exec(p);
         if (m) {
           sceneMusic = musicFromWord(m[1]);
@@ -215,11 +414,68 @@ export function parseComedyScript(source: string): ComedyScript {
         const v = c[1].trim().toLowerCase();
         camera = /360|turn|round|pan/.test(v) ? 'turn' : /push|zoom/.test(v) ? 'push' : /still|static|fixed/.test(v) ? 'still' : 'auto';
       }
-      drafts.push({ headline: words[0] || `Scene ${drafts.length + 1}`, mood: words.slice(1).join(', ') || null, lines: [] });
+      drafts.push(newDraft(words[0] || `Scene ${drafts.length + 1}`, words.slice(1).join(', ') || null, n));
+      if (seconds) drafts[drafts.length - 1].seconds = seconds;
+      if (backdrop !== undefined) drafts[drafts.length - 1].backdrop = backdrop;
       if (camera) cameras[drafts.length] = camera;
       if (sceneMusic) music[drafts.length] = sceneMusic;
+    } else if (k === 'PLACE' || k === 'POSITION') {
+      const [name, ...parts] = value.split('|').map((p) => p.trim()).filter(Boolean);
+      if (!name) continue;
+      if (!known(name)) warnings.push(`[PLACE]: ${name} isn't in a [CAST] line, so it may not be on stage.`);
+      const d = current();
+      d.places[normaliseName(name)] = readPlace(parts, (w) => warnings.push(w));
+      d.extraLines.push(n);
+    } else if (k === 'ON STAGE' || k === 'ON_STAGE' || k === 'ADD') {
+      const d = current();
+      for (const name of value.split(/[,|]/).map((x) => x.trim()).filter(Boolean)) {
+        const who = known(name)?.name ?? name;
+        if (!known(name)) warnings.push(`[ON STAGE]: ${name} isn't in a [CAST] line.`);
+        if (!d.added.some((a) => normaliseName(a) === normaliseName(who))) d.added.push(who);
+      }
+      d.extraLines.push(n);
+    } else if (k === 'OFF STAGE' || k === 'OFF_STAGE' || k === 'REMOVE') {
+      const d = current();
+      for (const name of value.split(/[,|]/).map((x) => x.trim()).filter(Boolean)) {
+        const key2 = normaliseName(name);
+        if (!d.removed.includes(key2)) d.removed.push(key2);
+      }
+      d.extraLines.push(n);
+    } else if (k === 'SETTINGS' || k === 'SETTING') {
+      settingsLines.push(n);
+      for (const p of value.split('|').map((x) => x.trim()).filter(Boolean)) {
+        const kv = /^([a-z_ ]+?)\s*[:=]\s*(.+)$/i.exec(p);
+        const name = kv?.[1].trim().toLowerCase().replace(/\s+/g, '_') ?? '';
+        const v = kv?.[2].trim() ?? '';
+        const flag = yes(v);
+        if (['captions', 'subtitles'].includes(name) && flag !== null) settings.captions = flag;
+        else if (['popups', 'pop_ups', 'words'].includes(name) && flag !== null) settings.popups = flag;
+        else if (['sounds', 'sound_effects', 'sfx'].includes(name) && flag !== null) settings.sounds = flag;
+        else if (name === 'music' && flag !== null) settings.music = flag;
+        else if (name === 'music_volume' && num(v) !== null) {
+          const vol = num(v)!;
+          settings.musicVolume = Math.min(1, Math.max(0, vol > 1 ? vol / 100 : vol));
+        } else if (name === 'camera_moves' && flag !== null) settings.cameraMoves = flag;
+        else if (name === 'backdrop' && /^(auto|picture|vault|studio)$/i.test(v)) settings.backdrop = v.toLowerCase() as ScriptSettings['backdrop'];
+        else warnings.push(`[SETTINGS] "${p}" isn't a setting we have, so it was left out.`);
+      }
+    } else if (k === 'MEDIA') {
+      // A recording or picture carried by a downloaded template; the page stores it, the story ignores it.
     } else if (k === 'NARRATOR' || key === 'सूत्रधार') {
       say(NARRATOR, value);
+    } else if (k === 'TRAILER' || k === 'SPOOF') {
+      letterbox = !/^(off|no|none|false|0)$/i.test(value);
+    } else if (k === 'CARD' || k === 'TITLE CARD' || k === 'TITLE_CARD') {
+      // A trailer title card: slammed on black while the narrator's trailer voice says it.
+      const paren = /^\s*\(([^)]*)\)\s*/.exec(value);
+      const body = paren ? value.slice(paren[0].length) : value;
+      const words = body.replace(/[[\]]/g, ' ').replace(/\s{2,}/g, ' ').trim();
+      if (words) say(NARRATOR, `${paren ? `(${paren[1]}) ` : ''}[card: ${words}] ${words}`);
+    } else if (k === 'LOOK' || k === 'VFX' || k === 'CAMERA FX') {
+      for (const w of value.split(/[,+|]+/).map((x) => x.trim()).filter(Boolean)) {
+        if (lookFromTag(w.split(':')[0])) pending.push(w);
+        else warnings.push(`[${key}]: ${w} isn't a look we have, so it was left out.`);
+      }
     } else if (k === 'SFX' || k === 'EFFECT' || k === 'SOUND') {
       if (fxFromTag(value.split(':')[0])) tagLast(value, `[${key}]: ${value}`);
       else warnings.push(`[${key}]: ${value} isn't a sound effect we have, so it was left out.`);
@@ -239,6 +495,11 @@ export function parseComedyScript(source: string): ComedyScript {
     }
   }
 
+  if (pending.length) {
+    const tags = pending.map((t) => `[${t}]`).join(' ');
+    pending = [];
+    tagLast(tags.slice(1, -1), tags);
+  }
   const spoken = drafts.filter((d) => d.lines.length);
   for (const d of spoken) {
     for (const l of d.lines) {
@@ -250,12 +511,15 @@ export function parseComedyScript(source: string): ComedyScript {
   if (drafts.length > spoken.length) warnings.push(`${drafts.length - spoken.length} scene(s) had no lines and were left out.`);
   const keptCameras: Record<number, SceneCamera> = {};
   const keptMusic: Record<number, MusicKind | 'none'> = {};
+  const keptLooks: Record<number, TrailerLook[]> = {};
   const scenes: StoryScene[] = spoken.map((d, i) => {
     const number = i + 1;
     const cam = cameras[drafts.indexOf(d) + 1];
     if (cam) keptCameras[number] = cam;
     const tune = music[drafts.indexOf(d) + 1];
     if (tune) keptMusic[number] = tune;
+    const look = sceneLooks[drafts.indexOf(d) + 1];
+    if (look?.length) keptLooks[number] = [...new Set(look)];
     const onScreen = cast.filter((c) => d.lines.some((l) => l.speaker === c.name || normaliseName(l.target ?? '') === normaliseName(c.name))).map((c) => c.name);
     const seconds = Math.round((d.lines.reduce((s, l) => s + lineSeconds(parseFx(l.text).text), 0) + 0.8) * 10) / 10;
     return {
@@ -267,7 +531,29 @@ export function parseComedyScript(source: string): ComedyScript {
     };
   });
   if (!scenes.length) warnings.push('No lines were found. Write lines as [Name]: (emotion) what they say.');
-  return { title: title || 'Untitled comedy', style, format, cast, scenes, cameras: keptCameras, music: keptMusic, musicDefault, warnings };
+  const edits: Record<number, SceneEdit> = {};
+  spoken.forEach((d, i) => {
+    const e: { -readonly [K in keyof SceneEdit]: SceneEdit[K] } = {};
+    if (d.seconds) e.seconds = d.seconds;
+    if (d.backdrop !== undefined) e.backdrop = d.backdrop || null;
+    if (Object.keys(d.places).length) e.places = d.places;
+    if (d.added.length) e.added = d.added;
+    if (d.removed.length) e.removed = d.removed;
+    if (Object.keys(d.times).length) e.times = d.times;
+    if (Object.keys(e).length) edits[i + 1] = e;
+  });
+  const map: ScriptSourceMap = {
+    header: header < 0 ? source.replace(/\r\n/g, '\n').split('\n').length : header,
+    settingsLines, castLines,
+    scenes: spoken.map((d, i) => ({
+      number: i + 1, headline: d.headline, sceneLine: d.sceneLine, firstLine: d.sources[0],
+      extraLines: d.extraLines, lineSources: d.sources,
+    })),
+  };
+  return {
+    title: title || 'Untitled comedy', style, format, cast, scenes, cameras: keptCameras, music: keptMusic, musicDefault, warnings, looks: keptLooks, letterbox,
+    edits, settings, aiVoices, vaultCast, map,
+  };
 }
 
 /** The sample comedy the demo opens with, and a template to write your own. */
@@ -312,26 +598,237 @@ export const SAMPLE_COMEDY = `# A comedy script for the live 2D movie. Lines sta
 `;
 
 /**
+ * A movie-trailer spoof in the Cartoon Smash style: title cards slammed on black, punch-in close-ups,
+ * screen shakes, speed lines, fire, flying money and a sepia flashback, all from the script.
+ */
+export const SAMPLE_TRAILER = `# A movie-TRAILER SPOOF for the live 2D movie. Lines starting with # are notes and are skipped.
+[TITLE]: पप्पू 2 — द चाय रूल (Trailer Spoof)
+[STYLE]: 3D
+[FORMAT]: Wide
+# [TRAILER]: on puts black cinema bars on every scene.
+[TRAILER]: on
+[MUSIC]: tense
+
+[CAST]: पप्पू भैया | youth | orange hoodie, cocky smirk, beard | voice=man
+[CAST]: बबलू यार | child | teal jacket, backwards cap | voice=child
+[CAST]: टपरी भैया | elder | white apron, towel on shoulder, moustache | voice=elder
+[CAST]: सुशीला आंटी | woman | red saree, scolding finger | voice=woman
+
+# [CARD]: the narrator's trailer voice says it while it is slammed on black.
+[SCENE]: street / chai tapri | night | epic | camera=push | music=tense
+[CARD]: एक ऐसी दुनिया में... जहाँ चाय उधार नहीं मिलती
+[टपरी भैया]: (angry, no) [zoom_in] पिछला हिसाब चुकाओ, फिर चाय मिलेगी! [sting]
+[CARD]: एक आदमी... झुकेगा नहीं
+[SHAKE] [DUST]
+[पप्पू भैया]: (proud, hips) [zoom_in] पप्पू नाम सुनके चाय समझे क्या? तूफ़ान है मैं! [fire]
+
+[SCENE]: street / chai tapri | day | flashback | look=flashback
+[NARRATOR]: बीस साल पहले...
+[बबलू यार]: (laughing, points) भैया, आप तो बचपन से ही उधारी किंग थे! [laugh]
+
+[SCENE]: street | day | chase | camera=auto | music=chase | look=speed_lines
+[सुशीला आंटी]: (angry, run) रुक पप्पू! मेरे दूध के पैसे दे! [whoosh] [shake]
+[पप्पू भैया]: (scared, motorcycle) भागो बबलू! आंटी फुल स्पीड में है! [dust]
+[बबलू यार]: (excited, points) भैया, पैसे उड़ रहे हैं! [money] [flash]
+
+[SCENE]: street / chai tapri | night | finale | camera=push | music=tense
+[CARD]: इस दिवाली... उधारी का अंत
+[पप्पू भैया]: (angry, pretend-punch, target=टपरी भैया) [zoom_in] चाय तो पीके ही जाऊँगा! [shake] [sparks]
+[टपरी भैया]: (surprised, dodge) [zoom_out] अरे! कप तो छोड़ दे! [crash: धड़ाम!]
+[CARD]: पप्पू 2 — द चाय रूल... जल्द आ रही है
+[MEME]: laugh | उधारी झुकेगी नहीं 😂
+`;
+
+/**
+ * A long-form gangster spoof laid out like the 10-minute cartoon spoofs: a night campfire, the gang's
+ * party table, a car showroom and a jungle clearing with jeeps, a helicopter and money in the air.
+ * It uses the action-spoof places (campfire, party, showroom, jungle), night scenes, and the fade,
+ * crowd and firelight looks. An original story with original lines.
+ */
+export const SAMPLE_GANG = `# A long GANGSTER SPOOF for the live 2D movie (an original parody). Lines starting with # are notes.
+[TITLE]: लड्डू भाई — द लकड़ी किंग (Gangster Spoof)
+[STYLE]: 2D
+[FORMAT]: Wide
+[TRAILER]: on
+[MUSIC]: epic
+
+[CAST]: लड्डू भाई | youth | white shirt, curly hair, thick beard, one shoulder up | voice=man
+[CAST]: गोलू | youth | orange shirt, short | voice=man
+[CAST]: मंगल सेठ | elder | bald, black t-shirt, moustache | voice=elder
+[CAST]: इंस्पेक्टर चक्कू | police | khaki uniform, cap, moustache | voice=man
+[CAST]: शोरूम वाले बाबू | boss | pink shirt, tie, bald | voice=man
+
+# Scene 1: night, round the fire. The firelight flickers over everyone.
+[SCENE]: jungle campfire | night | villain plans | camera=push | music=tense | look=firelight
+[CARD]: जंगल की लकड़ी... और एक आदमी
+[मंगल सेठ]: (angry) [fade_in] इस जंगल की हर लकड़ी मेरी है, समझे?
+[गोलू]: (scared) सेठ जी... लड्डू भाई ने आधा जंगल ख़रीद लिया! [sting]
+[मंगल सेठ]: (angry, no) [zoom_in] क्या?! वो लकड़ी काटता था, अब लकड़ी बेचता है? [rage]
+[गोलू]: (awkward, shrug) अब तो लकड़ी उसको सलाम करती है! [cricket] [fade_out]
+
+# Scene 2: the gang's party table, at night.
+[SCENE]: party hall | night | gang meeting | camera=auto | music=sneaky
+[ON STAGE]: लड्डू भाई
+[लड्डू भाई]: (proud, hips) [glow] नाम सुना है? लड्डू... मीठा भी, भारी भी! [crowd]
+[गोलू]: (excited, clap) भाई के आते ही पार्टी में लस्सी डबल हो गई! [laugh]
+[मंगल सेठ]: (angry, points) ये पार्टी मेरी है, लड्डू! [thud]
+[लड्डू भाई]: (calm, shrug) पार्टी आपकी, बिल मेरा। हिसाब बराबर। [rimshot]
+
+# Scene 3: the car showroom.
+[SCENE]: car showroom | day | showing off | camera=still | music=comedy
+[शोरूम वाले बाबू]: (surprised) सर, ये गाड़ी बहुत महँगी है... [scratch]
+[लड्डू भाई]: (proud) [zoom_in] दोनों पैक कर दो। और शोरूम भी! [money]
+[गोलू]: (surprised, facepalm) भाई, पार्किंग कहाँ करेंगे? जंगल में? [laugh]
+[शोरूम वाले बाबू]: (happy, clap) सर आप पहले कस्टमर हो जो मुस्कुरा के पैसे देते हो! [ding]
+
+# Scene 4: the jungle clearing: the police arrive, the helicopter, money in the air.
+[SCENE]: jungle clearing | day | finale | camera=auto | music=chase | look=dust
+[ON STAGE]: इंस्पेक्टर चक्कू, मंगल सेठ
+[इंस्पेक्टर चक्कू]: (angry, jeep) रुक जाओ! जीप भी मेरी, सायरन भी मेरा! [honk]
+[लड्डू भाई]: (calm, helicopter) [speed_lines] हम हेलिकॉप्टर से जाते हैं, इंस्पेक्टर साहब। [engine]
+[मंगल सेठ]: (shocked) [smoke] अरे! उसके हेलिकॉप्टर से तो पैसे गिर रहे हैं! [money]
+[गोलू]: (excited, run) बटोरो! सब बटोरो! [whoosh] [crowd]
+[इंस्पेक्टर चक्कू]: (surprised, tumble) [zoom_out] ये केस तो पैसे में उड़ गया! [rimshot]
+[CARD]: लड्डू भाई 2 — झुकेगा? बिल्कुल नहीं!
+[MEME]: laugh | लकड़ी किंग ज़िंदाबाद 😂
+`;
+
+/**
+ * A full mass-hero ACTION spoof in the style of the cartoon spoof channels (an original parody,
+ * no copied dialogue): hero entry with glow, jeep and truck chase, helicopter, a squash-and-stretch
+ * jump, explosion, red rage and wind, on epic dhol music. It also writes the page's settings in the
+ * script: [SETTINGS], [PLACE], [ON STAGE]/[OFF STAGE], at= line times, length= and gemini= voices.
+ */
+export const SAMPLE_SPOOF = `# A mass-hero ACTION SPOOF for the live 2D movie (an original parody). Lines starting with # are notes.
+[TITLE]: पप्पू राज 2 — द समोसा रूल (Action Spoof)
+[STYLE]: 3D
+[FORMAT]: Wide
+[TRAILER]: on
+[MUSIC]: epic
+# The page's switches, written in the script.
+[SETTINGS]: captions=on | popups=on | sounds=on | music=on | music_volume=40% | camera_moves=on | backdrop=auto
+
+[CAST]: पप्पू राज | youth | black shirt, red gamcha, beard, cocky smirk | voice=man | gemini=Fenrir
+[CAST]: बबलू | child | yellow t-shirt, backwards cap | voice=child | gemini=Leda
+[CAST]: सेठ घोटालाराम | elder | white safari suit, gold chain, moustache | voice=elder | gemini=Algenib
+[CAST]: इंस्पेक्टर डंडा | police | khaki uniform, cap, moustache | voice=man | gemini=Orus
+
+# Scene 1: the hero entry. [PLACE] sets where each one stands (x, y 0-1, size, face).
+[SCENE]: street / chai tapri | night | hero entry | camera=push | music=epic | look=wind | length=12
+[PLACE]: पप्पू राज | x=0.5 | y=0.86 | size=1.15 | face=front
+[PLACE]: बबलू | x=0.22 | y=0.88 | size=0.9 | face=right
+[CARD]: जब शहर में समोसे महँगे हुए...
+[CARD]: तब आया एक आदमी
+[बबलू]: (excited, points, at=4.2-6.6) भैया आ गए! हवा भी रुक गई! [wind]
+[पप्पू राज]: (proud, hips) [zoom_in] [glow] समोसा नाम सुनके आलू समझे क्या? मसाला है मैं! [shake]
+
+# Scene 2: the villain. Seth is on stage alone with Pappu: Babloo steps off.
+[SCENE]: office | night | villain | camera=still | music=tense
+[OFF STAGE]: बबलू
+[सेठ घोटालाराम]: (angry, no) सारे समोसे मेरे गोदाम में हैं! [sting]
+[सेठ घोटालाराम]: (laughing, clap) पूरा शहर अब उधार पे चटनी खाएगा! [money]
+[पप्पू राज]: (angry) [zoom_in] [red_tint] गोदाम खोलो सेठ... वरना मैं खोलूँगा! [fire] [shake]
+
+# Scene 3: the chase: jeep, truck, helicopter and a jump.
+[SCENE]: street | day | chase | camera=auto | music=chase | look=speed_lines
+[ON STAGE]: इंस्पेक्टर डंडा
+[इंस्पेक्टर डंडा]: (angry, jeep) रुक जा पप्पू! जीप में सायरन भी है! [honk]
+[पप्पू राज]: (excited, truck) ट्रक मेरा, सड़क मेरी, हॉर्न भी मेरा!
+[सेठ घोटालाराम]: (scared, helicopter) मैं तो हेलिकॉप्टर से भाग रहा हूँ!
+[पप्पू राज]: (proud, jump) [zoom_in] कूदना तो बचपन से आता है! [dust]
+[बबलू]: (surprised) भैया उड़ गए... फिर उतर भी गए! [laugh]
+
+# Scene 4: the flashback.
+[SCENE]: street / chai tapri | day | flashback | look=flashback | music=sad
+[NARRATOR]: बीस साल पहले...
+[बबलू]: (laughing, points) भैया तब भी एक समोसे के लिए लाइन तोड़ते थे! [laugh]
+
+# Scene 5: the finale: a pretend fight (nobody is hurt), the explosion and the last card.
+[SCENE]: street | night | finale | camera=push | music=epic
+[पप्पू राज]: (angry, pretend-punch, target=सेठ घोटालाराम) [zoom_in] ये समोसा... झुकेगा नहीं! [whoosh]
+[सेठ घोटालाराम]: (shocked, tumble) मेरा गोदाम! मेरी चटनी! [explosion]
+[इंस्पेक्टर डंडा]: (surprised, facepalm) [zoom_out] केस तो मैं भी नहीं लिख पाऊँगा! [rimshot]
+[CARD]: पप्पू राज 2 — इस होली, समोसे के दाम घटेंगे
+[MEME]: laugh | समोसा रूल ज़िंदाबाद 😂
+`;
+
+/**
  * The whole script format, every word it understands and the sample, as one text: download it
  * and give it to any AI tool (ChatGPT, Gemini, Claude…) with your idea, and paste back what it writes.
  */
-export function scriptGuide(): string {
+export type MovieStyle = '2d' | '3d';
+
+/** The script with its [STYLE] line set (replaced where there is one, else put after the [TITLE] line or at the top). */
+export function withStyleLine(script: string, style: MovieStyle): string {
+  const line = `[STYLE]: ${style === '3d' ? '3D' : '2D'}`;
+  const lines = script.split('\n');
+  const at = lines.findIndex((l) => /^\s*\[STYLE\]:/i.test(l));
+  if (at >= 0) {
+    lines[at] = line;
+    return lines.join('\n');
+  }
+  const title = lines.findIndex((l) => /^\s*\[TITLE\]:/i.test(l));
+  lines.splice(title + 1, 0, line);
+  return lines.join('\n');
+}
+
+/** What only one of the styles does, for its template. */
+function styleSection(style: MovieStyle): string {
+  if (style === '3d') {
+    return `THIS IS THE 3D TEMPLATE
+  Write [STYLE]: 3D at the top. Everything below works the same as in 2D, drawn in 3D:
+  - People are modelled from their [CAST] look: skin, hair (short, long wavy, curly, bald, pigtails) and its
+    colour, beard, stubble or moustache, glasses or sunglasses, shirt, open shirt over a vest, kurta, hoodie,
+    khaki uniform (police), saree, lungi or trousers, gold chain, cap, tilak. They blink, look at whoever
+    talks, lip-sync, and act every (emotion, action) with their whole body.
+  - Places are built in 3D with lights and shadows: campfire, forest road, police checkpost, street/market,
+    party hall, car showroom, jungle clearing, kitchen, living room, classroom, office, park; "night" in the
+    [SCENE] line lights them by moon, lamps and fire.
+  - Vehicles are modelled and move: car (convertible), jeep, truck (painted, with its load), helicopter
+    (spinning rotors, it lifts off), motorcycle, bicycle. The driver sits in the seat and turns to the camera.
+  - The camera frames everyone on stage (and their vehicles) by itself; camera=push moves in slowly,
+    camera=turn circles the place, camera=still holds, and [zoom_in] or a [MEME] goes in close on the speaker.
+  - Not in 3D: dragging people on the stage, Vault or uploaded background pictures (the 3D place is always
+    used), and [PLACE] x/y positions (the order of the cast sets who stands where).
+  Use the Character designer on the Live movie page to build each [CAST] line and see it in 3D first.`;
+  }
+  return `THIS IS THE 2D TEMPLATE
+  Write [STYLE]: 2D at the top (or leave it out). Cartoons are drawn flat with thick outlines:
+  - Your own pictures can be the background of a scene: backdrop=upload or a Vault backdrop, and
+    [SETTINGS] backdrop=picture uses the drawn places.
+  - [PLACE] lines set exactly where each character stands, how big, turned and facing, and their arm poses;
+    you can also drag them on the stage and press "Write my changes into the script".
+  - Creative Vault characters can play a part: [CAST]: Name | role | look | vault=My Vault Character.
+  Write [STYLE]: 3D to make the same script in 3D (download the 3D template for its rules).`;
+}
+
+export function scriptGuide(style: MovieStyle = '2d'): string {
   const fx = COMEDY_FX.map((f) => `  [${f.id}]  ${f.icon} ${f.label} — pops up "${f.word}"`).join('\n');
   const music = MUSIC_KINDS.map((m) => `  ${m.id}  ${m.icon} ${m.label}`).join('\n');
   const looks = [...new Set(TOON_EXTRAS.map(([, , label]) => label))].join(', ');
   const voices = VOICE_PRESETS.map((v) => v.id).join(', ');
+  const kind = style === '3d' ? '3D' : '2D';
   return `AnimStudio comedy script — the template and every rule
-=========================================================
+${kind} template · =========================================================
 
 HOW TO USE THIS WITH AN AI TOOL
 Paste this whole file into ChatGPT, Gemini, Claude or any AI chat, then write:
-  "Write a funny 2D cartoon script in this exact format about: <your idea>. Language: Hindi (or English)."
-Copy what it writes into AnimStudio → Live 2D movie → "Write your own script", then press Make the movie.
+  "Write a funny ${kind} cartoon script in this exact format about: <your idea>. Language: Hindi (or English)."
+Copy what it writes into AnimStudio → Live movie → "Write your own script", then press Make the movie.
 Every character is drawn for you, every voice is your own recording, and you can change everything afterwards.
+
+MAKING A SCRIPT FROM ONE OF YOUR OWN VIDEOS
+Give an AI tool that can watch videos (Gemini can open a YouTube link) this whole file and write:
+  "Watch <your video link>. Write it as a ${kind} script in this exact format, scene by scene, with each
+   scene's length= and each line's at= start and end in seconds, so the timing matches the video. Give each
+   character a [CAST] line describing how they look (hair, beard, clothes and colours)."
+Paste what it writes here (or open the file with "Open a template file") and press Make the movie.
+
+${styleSection(style)}
 
 THE FORMAT (one thing per line; lines starting with # are notes)
   [TITLE]: the name of the cartoon
-  [STYLE]: 2D            (or 3D: depth, parallax and light)
+  [STYLE]: ${kind}            (2D: flat cartoons; 3D: the same movie with modelled 3D people, places and vehicles)
   [FORMAT]: Wide         (Wide 16:9, or Vertical 9:16 for Shorts and Reels)
   [MUSIC]: comedy        (background music for every scene; a scene can set its own)
   [CAST]: Name | role | look | voice=preset
@@ -344,15 +841,23 @@ THE FORMAT (one thing per line; lines starting with # are notes)
 ROLES (how the cartoon is drawn)
   youth (default), child, elder, woman, judge/police/boss/teacher (a cap), monkey (bandar, with a tail and a samosa), tank
 
-LOOK (colours and funny features are drawn from the words)
-  Colours: red, blue, green, yellow, mustard, orange, purple, pink, white, black…
-  Funny features: ${looks}
+LOOK (colours and features are drawn from the words, in 2D and in 3D)
+  Colours: red, maroon, orange, saffron, mustard, yellow, green, olive, teal, blue, navy, purple, pink, white,
+    cream, grey, black, brown, khaki. The first colour is the shirt, the next what is worn below.
+  Skin: fair skin, dark skin (or leave it out). Hair colour: grey hair, brown hair, golden hair…
+  Clothes: shirt, open shirt, vest (white vest), kurta, hoodie, khaki uniform, saree, lungi/dhoti, jeans, shirtless
+  Features: ${looks}
+  Example: [CAST]: Raja | youth | dark skin, long wavy hair, full beard, blue open shirt, white vest, black lungi, gold chain
 
 VOICES (your own recording of each line is turned into this voice, the same every time)
   ${voices}
 
 PLACES (drawn for you when no picture is given)
-  kitchen, living room, park, classroom, street / chai tapri, office
+  kitchen, living room, park, classroom, street / chai tapri, office,
+  campfire (night in the woods round a log fire), party hall (string lights, a long table),
+  car showroom (glass wall, two sports cars), jungle clearing / village (trees, a dirt patch, parked jeeps),
+  checkpost / naka (police booth, street lamps, a striped barrier), forest road / highway (a road through the trees, for convoys and chases)
+  Write night (or raat / रात) in the [SCENE] line and the place is drawn at night: dark blue, with a moon and stars outside.
 
 CAMERA
   auto (follows who talks), still, push (slow push in), turn (a 360° turn round the place)
@@ -366,14 +871,20 @@ HOW A LINE IS SAID (in the brackets)
 
 ACTIONS (in the brackets; some also make a sound)
   points, wave, shrug, facepalm, clap, nod, think, hips, no (shake head)
-  slap/hit → crash, run → whoosh, knock/bonk → thud, idea → ding
+  slap/hit → crash, knock/bonk → thud, idea → ding
 
 VEHICLES & PLAYFUL STUNTS (one action per line, lasting for that line)
   bicycle / cycle / ride-bicycle: seated rider, pedalling, turning wheels, bell
   bike / motorcycle / ride-motorcycle: seated rider, rolling wheels, cartoon engine rev
   car / drive-car: driver in a cartoon car, rolling wheels, engine rev
+  jeep / gypsy / drive-jeep: an open jeep with roll bar and spare wheel, engine and brake
+  truck / lorry / drive-truck: a "HORN OK PLEASE" truck, PAAM PAAM horn, engine and brake
+  helicopter / chopper / fly-helicopter: rises and hovers with spinning rotors, CHOP CHOP CHOP
+  jump / leap / kood / hop: a squash-and-stretch jump (crouch, fly up with arms high, land and squash), boing and thud
   pretend-punch / punch, pretend-kick / kick: pretend action; partner dodges, stars, whoosh & boing
   dodge / duck, tumble / fall: duck away or tumble and get back up; no injuries
+  run / running / bhaag / chase: a cartoon run cycle (legs jointed at hip, knee and ankle, arms pumping),
+    out and back to their place, with a whoosh
   Optional partner: (happy, pretend-kick, target=Chintu). Use the exact cast name.
   Without a partner, the last other speaker or nearest character is chosen.
   A solo character mimes the action. Removed characters are never animated as partners.
@@ -403,6 +914,56 @@ MEMES
   [MEME]: angry | caption       … with a rage growl
   Put one after the punchline of a scene, and one at the very end.
 
+TRAILER / SPOOF LOOKS (a movie-trailer spoof like the cartoon spoof channels make)
+  [TRAILER]: on          black cinema bars on every scene
+  [CARD]: IN A WORLD…    a title card slammed on black, said by the narrator's trailer voice
+  [SCENE]: … | look=flashback   a look over the whole scene (flashback, speed_lines, rain, smoke, fire…)
+  Put a look tag anywhere in a line: it starts there and lasts to the line's end.
+  A line of only tags ([SHAKE] [DUST]) or [LOOK]: shake, dust goes with the next line.
+${TRAILER_LOOKS.map((l) => `  [${l.tag}]${' '.repeat(Math.max(1, 14 - l.tag.length))}${l.icon} ${l.label}`).join('\n')}
+  The face comes from the line's (emotion): (angry) [zoom_in] [shake] [fire] is the full angry hero shot.
+  Example:
+  [CARD]: ONE MAN… WILL NOT BOW
+  [Pappu]: (angry, hips) [zoom_in] Pappu naam sunke chai samjhe kya? [shake] [fire]
+  Action-spoof looks: [explosion] (fireball, smoke ring and a big shake, with a crash), [glow] (hero entry
+  light rays), [red_tint] (red rage), [wind] (leaves and papers blow). [MUSIC]: epic is the dhol-and-brass mass-hero beat.
+  Long-spoof looks: [fade_in] at the first line of a scene and [fade_out] at its last (the cut through black),
+  [night] (moonlight over any picture), [crowd] (cheering silhouettes along the bottom), [firelight]
+  (look=firelight on a campfire scene makes the fire's light flicker over everyone).
+
+THE SCRIPT HOLDS EVERYTHING (whatever you change on the page can be written here, and the page reads it back)
+  Press "Write my changes into the script" on the page and every change below is written in for you.
+  [SETTINGS]: captions=on | popups=on | sounds=on | music=on | music_volume=40% | camera_moves=on | backdrop=auto
+      (backdrop: auto, picture, vault, studio)
+  [CAST]: Name | role | look | voice=man | gemini=Fenrir | vault=My Vault Character
+      gemini= the Gemini voice for their lines; vault= the Creative Vault character who plays them (by its name)
+  [SCENE]: place | mood | camera=push | music=epic | look=wind | length=12 | backdrop=studio
+      length= the scene's seconds; backdrop= auto, picture, studio, upload (your own picture, carried in the template's [MEDIA] lines) or a Vault backdrop id
+  [PLACE]: Name | x=0.5 | y=0.86 | depth=0.5 | size=1.2 | turn=30 | face=left | mood=angry | left_arm=0.4/-1.4 | right_arm=0.4/-1.4 | from=1 | to=3
+      where they stand in the scene below the [SCENE] (x and y 0-1 across and down the stage), how big, turned, facing,
+      their face and arms; from/to the seconds of a held pose
+  [ON STAGE]: Name, Name     put someone on stage in this scene who says nothing
+  [OFF STAGE]: Name          take someone off this scene's stage
+  [Name]: (angry, at=4.2-6.6) …        the line's start and end, in seconds within the scene
+  [Name]: (happy, do=fly-helicopter) … an action by its exact id
+  A sound effect picked on the page is   written as a [tag] at the line's end.
+  Your own recorded voice takes and uploaded backdrop pictures go in the downloaded template too, at its
+  end, as [MEDIA]: take | s1-l0 | audio/webm | <base64> and [MEDIA]: backdrop | 2 | image/png | <base64>
+  lines. "Open a template file" on the page brings back the script and every recording and picture.
+
+EVERY SECOND IS WRITTEN DOWN
+  "Download the timeline (JSON)" lists every second of the movie in "seconds": the clock (0:00, 0:01…),
+  the scene and its place, who is speaking and what they say, which sound effects are heard in that second
+  and which looks are on, with a one-line "note" to read it by eye. Each line's own at= times are in the
+  script, so the template and the timeline say the same thing to the second.
+
+LIP SYNC (automatic, nothing to write)
+  The speaker's mouth snaps between drawn shapes for the sounds of the words (Hindi or English):
+${MOUTH_SHAPES.map((m) => `  ${m.id}  ${m.label}`).join('\n')}
+  The shapes follow the line's letters, timed to when the voice is heard in the recording.
+  "Download the timeline (JSON)" gives every line's mouth cues as {start, end, value} on the movie
+  clock (the Rhubarb Lip Sync format), with how the cutout characters are jointed, for any other tool.
+
 TIPS FOR A FUNNY CARTOON
   - Short lines: 5 to 12 words each. Comedy is fast.
   - Three or four characters with big, opposite personalities (the angry mummy, the innocent liar, the cheeky kid, the know-all grandpa).
@@ -411,5 +972,11 @@ TIPS FOR A FUNNY CARTOON
   - Two or three scenes, 30 to 90 seconds in all.
 
 THE SAMPLE
-${SAMPLE_COMEDY}`;
+${SAMPLE_COMEDY}
+THE TRAILER SPOOF SAMPLE
+${SAMPLE_TRAILER}
+THE ACTION SPOOF SAMPLE (vehicles, jump, explosion, glow, red rage, wind, epic music, and the page's settings written in)
+${SAMPLE_SPOOF}
+THE GANGSTER SPOOF SAMPLE (campfire at night, party hall, car showroom, jungle clearing, fades, crowd, firelight)
+${SAMPLE_GANG}`;
 }

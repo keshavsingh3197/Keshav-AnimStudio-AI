@@ -129,6 +129,9 @@ public static class MongoMappingRegistrar
             // "yss_{guid}" - YouTube details a model wrote, kept to be used again for the same kind of video.
             MapWithLiteralId<YouTubeSavedSuggestion>();
 
+            // "msv_{guid}" - a draft or saved version of a Live 2D movie script.
+            MapWithLiteralId<MovieScriptVersion>();
+
             // App-assigned GUIDs - the content calendar's topics, posts and saved links.
             MapWithLiteralId<ContentTopic>();
             MapWithLiteralId<ContentPlanItem>();

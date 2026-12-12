@@ -1,4 +1,17 @@
-import { holdPose, placeKind, reachArm, reactionTo, toonEyes, toonPose, toonSpec, TOON_REST } from './cartoon-toon';
+import { holdPose, isNight, placeKind, reachArm, reactionTo, runningLeg, toonEyes, toonPose, toonSpec, TOON_REST } from './cartoon-toon';
+
+describe('a built-in cartoon running', () => {
+  it('folds the knee to kick the foot up behind mid-swing, and lands nearly straight', () => {
+    const swing = runningLeg(0, 450, 1, 0);
+    expect(swing.knee).toEqual({ x: 0, y: 575 });
+    expect(swing.foot.x).toBeLessThan(-100);
+    expect(swing.foot.y).toBeLessThan(650);
+    const land = runningLeg(0, 450, 1, Math.PI);
+    expect(land.foot.y).toBeGreaterThan(690);
+    // Facing the other way mirrors the leg.
+    expect(runningLeg(0, 450, -1, 0).foot.x).toBeCloseTo(-swing.foot.x);
+  });
+});
 
 describe('your hold on a cartoon', () => {
   // Where the hand ends up for an arm pose (the drawing's own arm: 92 then 82 long, angles from straight down).
@@ -99,5 +112,60 @@ describe('built-in cartoons and places', () => {
     expect(placeKind('chai tapri')).toBe('street');
     expect(placeKind('पार्क')).toBe('park');
     expect(placeKind('on the moon')).toBeNull();
+  });
+
+  it('draws the action-spoof places, the specific one before the general', () => {
+    expect(placeKind('jungle campfire')).toBe('campfire');
+    expect(placeKind('अलाव')).toBe('campfire');
+    expect(placeKind('car showroom')).toBe('showroom');
+    expect(placeKind('party hall')).toBe('party');
+    expect(placeKind('दावत')).toBe('party');
+    expect(placeKind('forest clearing')).toBe('jungle');
+    expect(placeKind('जंगल')).toBe('jungle');
+    expect(placeKind('garden')).toBe('park');
+    expect(placeKind('police checkpost')).toBe('checkpost');
+    expect(placeKind('नाका')).toBe('checkpost');
+    expect(placeKind('forest road')).toBe('road');
+    expect(placeKind('highway convoy')).toBe('road');
+  });
+
+  it('knows a night scene from its words', () => {
+    expect(isNight('street | night | finale')).toBe(true);
+    expect(isNight('रात')).toBe(true);
+    expect(isNight('park | evening')).toBe(false);
+    expect(isNight(null)).toBe(false);
+  });
+});
+
+describe('a built-in cartoon from its look', () => {
+  it('reads shirtless and the skin tone', () => {
+    const bare = toonSpec('दुखी भाई', 'elder', 'shirtless, dark skin, moustache, green lungi');
+    expect(bare.skin).toBe('#8d5524');
+    expect(bare.top).toBe(bare.skin);
+    expect(bare.bottom).toBe('#16a34a');
+    expect(bare.extras).toContain('moustache');
+    expect(toonSpec('x', 'youth' as never, 'fair skin, red shirt').skin).toBe('#f3cfa3');
+    const dressed = toonSpec('y', 'scholar', 'white shirt, black lungi');
+    expect(dressed.top).toBe('#f8fafc');
+    expect(dressed.top).not.toBe(dressed.skin);
+  });
+
+  it('reads the richer looks: long hair, open shirt over a vest, lungi, chain, sunglasses, hair colour', () => {
+    const hero = toonSpec('Hero', 'scholar', 'dark skin, long wavy hair, full beard, blue open shirt, white vest, black lungi, gold chain');
+    expect(hero.extras).toEqual(expect.arrayContaining(['beard', 'longhair', 'vest', 'openshirt', 'lungi', 'chain']));
+    expect(hero.top).toBe('#2563eb');
+    expect(hero.bottom).toBe('#1f2937');
+    expect(hero.inner).toBe('#f8fafc');
+    const shades = toonSpec('Boss', 'scholar', 'black sunglasses, grey hair, white kurta');
+    expect(shades.extras).toContain('shades');
+    expect(shades.extras).not.toContain('glasses');
+    expect(shades.hair).toBe('#cbd5e1');
+    expect(shades.top).toBe('#f8fafc');
+    const vestOnly = toonSpec('Gunda', 'scholar', 'white vest, green lungi');
+    expect(vestOnly.top).toBe('#f8fafc');
+    expect(vestOnly.bottom).toBe('#16a34a');
+    expect(vestOnly.inner).toBeUndefined();
+    expect(toonSpec('x', 'king', 'tired, bored look').top).toBe('#a3a05a');
+    expect(toonSpec('x', 'scholar', 'white shirt, blue jeans').top).toBe('#f8fafc');
   });
 });

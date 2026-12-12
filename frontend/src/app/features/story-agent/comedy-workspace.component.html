@@ -4,21 +4,24 @@
   <header class="card cw-hero">
     <div class="cw-top-links">
       <a routerLink="/story-agent" class="cw-pill">← Stories</a>
+      <a routerLink="/story-agent/demo/movie" class="cw-pill" title="Paste a comedy or spoof script and watch built-in cartoons act it in 2D or 3D, with effects, places and music">▶ Live movie (2D / 3D)</a>
       <a routerLink="/automation" [queryParams]="{ source: 'FunnyComedy' }" class="cw-pill">⚡ Auto Post Queue ({{ comedyPosts().length }}) ↗</a>
     </div>
 
     <div class="cw-hero-row">
       <div class="cw-hero-copy">
-        <span class="cw-eyebrow">Keshav Director Console · 3D Prop &amp; Multi-Cast Engine</span>
-        <h1>3D Animated Comedy Studio — Desi &amp; Global Series</h1>
+        <span class="cw-eyebrow">Create · Listen · Animate</span>
+        <h1>Comedy Studio</h1>
         <p class="muted">
-          Direct multi-character <strong>3D animated MP4 episodes &amp; Shorts</strong> (up to 60 min) with live hands-on props
-          (scissors, combs, keys, teacups, gavels, mics), role-locked 3D rooms, synchronized SFX, policy checks, and peak-slot publishing.
+          Test your characters' voices first. Then choose a video setup, write a scene and generate a preview.
+          Publishing is optional; voice tests never create automation rules.
         </p>
       </div>
 
       @if (auth.isAuthenticated()) {
-        <div class="cw-hero-actions">
+        <details class="cw-publishing">
+          <summary>Automation tools</summary>
+          <div class="cw-hero-actions">
           <button type="button" class="secondary cw-hero-btn" [disabled]="busy()" (click)="bootstrapDualPipelines()">
             @if (busyAction() === 'bootstrap') {
               <span class="btn-spin" aria-hidden="true"></span> Setting up…
@@ -33,7 +36,8 @@
               ↻ Refresh Queue &amp; Channels
             }
           </button>
-        </div>
+          </div>
+        </details>
       }
     </div>
 
@@ -46,7 +50,9 @@
         <button type="button" (click)="auth.openAuthModal()">Sign In with Keshav Account</button>
       </div>
     } @else {
-      <div class="yt-strip">
+      <details class="cw-publishing">
+        <summary>Publishing &amp; channel connections (optional)</summary>
+        <div class="yt-strip">
         <div class="yt-strip-left">
           <span class="yt-lbl">📺 Target YouTube Channel</span>
           @if (connectedChannels().length === 0) {
@@ -87,7 +93,8 @@
             <button type="button" class="secondary small" (click)="startNewEpisode()">+ New Episode</button>
           }
         </div>
-      </div>
+        </div>
+      </details>
     }
   </header>
 
@@ -100,18 +107,110 @@
 
   <!-- WORKSPACE STEP TABS -->
   <nav class="cw-tabs" role="tablist" aria-label="Comedy Studio Workflow">
-    <button type="button" role="tab" class="cw-tab" [class.active]="activeTab() === 'setup'" (click)="activeTab.set('setup')">
-      <span>🎭 1. Track, Engine &amp; Cast</span>
+    <button type="button" role="tab" class="cw-tab" [attr.aria-selected]="activeTab() === 'voices'" [class.active]="activeTab() === 'voices'" (click)="activeTab.set('voices')">
+      <span>1. Test voices</span>
+    </button>
+    <button type="button" role="tab" class="cw-tab" [attr.aria-selected]="activeTab() === 'setup'" [class.active]="activeTab() === 'setup'" (click)="activeTab.set('setup')">
+      <span>2. Video setup &amp; cast</span>
       <span class="cw-tab-badge">{{ castRoster().length }}/{{ maxCastMembers }}</span>
     </button>
-    <button type="button" role="tab" class="cw-tab" [class.active]="activeTab() === 'script'" (click)="activeTab.set('script')">
-      <span>✍️ 2. Script, SFX &amp; Generate</span>
+    <button type="button" role="tab" class="cw-tab" [attr.aria-selected]="activeTab() === 'script'" [class.active]="activeTab() === 'script'" (click)="activeTab.set('script')">
+      <span>3. Script &amp; generate</span>
       <span class="cw-tab-badge" [class.ok]="ready()">{{ ready() ? 'Ready' : 'Draft' }}</span>
     </button>
-    <button type="button" role="tab" class="cw-tab" [class.active]="activeTab() === 'advanced'" (click)="activeTab.set('advanced')">
-      <span>🧩 3. External AI &amp; JSON</span>
+    <button type="button" role="tab" class="cw-tab" [attr.aria-selected]="activeTab() === 'advanced'" [class.active]="activeTab() === 'advanced'" (click)="activeTab.set('advanced')">
+      <span>Advanced</span>
     </button>
   </nav>
+
+  @if (activeTab() === 'voices') {
+    <section class="card cw-section voice-workbench">
+      <div class="section-head">
+        <div>
+          <h2>Listen before you animate</h2>
+          <p class="muted">Use the existing comedy cast. The voice stays the same for 2D or 3D; emotion changes the delivery, not the character.</p>
+        </div>
+      </div>
+      @if (voiceCharacter(); as member) {
+        <div class="form-grid voice-form">
+          <label>
+            <span>Character</span>
+            <select [disabled]="testingVoice()" [ngModel]="member.id" (ngModelChange)="selectVoiceCharacter($event)">
+              @for (character of castRoster(); track character.id) {
+                <option [value]="character.id">{{ character.name }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Voice</span>
+            <select [disabled]="testingVoice()" [ngModel]="member.voiceId" (ngModelChange)="updateCastMember(member.id, { voiceId: $event }); voiceAudioUrl.set(null)">
+              @for (voice of castVoiceOptions; track voice.id) {
+                <option [value]="voice.id">{{ voice.label }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Speak with</span>
+            <select [disabled]="testingVoice()" [ngModel]="member.myVoiceId ?? ''" (ngModelChange)="updateVoiceSettings({ myVoiceId: $event || undefined })">
+              <option value="">AI character voice</option>
+              @for (mine of myVoices(); track mine.id) {
+                <option [value]="mine.id">{{ mine.name }} (your voice, acted by {{ member.voiceId }})</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Emotion</span>
+            <select [disabled]="testingVoice()" [ngModel]="member.emotion ?? 'neutral'" (ngModelChange)="setVoiceEmotion($event)">
+              @for (emotion of voiceEmotionOptions; track emotion) {
+                <option [value]="emotion">{{ emotion | titlecase }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            <span>Strength: <strong>{{ (member.emotion ?? 'neutral') === 'neutral' ? '—' : intensityLabel(member.intensity) }}</strong></span>
+            <input type="range" min="1" max="5" step="1"
+              [disabled]="testingVoice() || (member.emotion ?? 'neutral') === 'neutral'"
+              [ngModel]="member.intensity ?? 3" (ngModelChange)="updateVoiceSettings({ intensity: +$event })"
+              aria-label="Emotion strength, 1 subtle to 5 extreme" />
+          </label>
+          <label>
+            <span>Speed: <strong>{{ member.rate ?? 1 }}x</strong></span>
+            <input type="range" [min]="minVoiceRate" [max]="maxVoiceRate" step="0.05"
+              [disabled]="testingVoice()"
+              [ngModel]="member.rate ?? 1" (ngModelChange)="updateVoiceSettings({ rate: +$event })"
+              aria-label="Speaking speed" />
+          </label>
+          <label class="voice-line">
+            <span>Acting note (optional)</span>
+            <input type="text" [maxlength]="maxDirectionChars" [disabled]="testingVoice()"
+              placeholder="e.g. shouting at a neighbour over the wall, Haryanvi accent"
+              [ngModel]="member.direction ?? ''" (ngModelChange)="updateVoiceSettings({ direction: $event })" />
+          </label>
+          <label class="voice-line">
+            <span>Test line</span>
+            <textarea rows="3" maxlength="300" [disabled]="testingVoice()" [ngModel]="voiceText()" (ngModelChange)="voiceText.set($event); voiceAudioUrl.set(null)"></textarea>
+          </label>
+          <p class="voice-line voice-direction"><span>Direction sent to the voice:</span> {{ voiceDirection() }}</p>
+        </div>
+        <div class="cw-actions">
+          <button type="button" [disabled]="testingVoice() || !voiceText().trim()" (click)="testCharacterVoice()">{{ testingVoice() ? 'Making voice test…' : 'Generate voice test' }}</button>
+          <button type="button" class="secondary" [disabled]="testingVoice()" (click)="saveCast()">Save cast &amp; voices</button>
+          <button type="button" class="secondary" [disabled]="testingVoice()" (click)="restoreSavedCast()">Restore saved cast</button>
+        </div>
+        @if (voiceAudioUrl(); as audioUrl) {
+          <div class="voice-player">
+            <strong>{{ voiceAudioLabel() }}</strong>
+            <audio controls [src]="audioUrl" (error)="onVoicePlaybackError()"></audio>
+          </div>
+        }
+      }
+      <p class="muted">Voice tests require sign-in and Gemini speech, and may consume provider quota. Raise <strong>Strength</strong> if the emotion sounds too flat; exclamation marks and stretched words in the test line also help. With <strong>your voice</strong>, the AI character acts the line first and it is then converted into your voice on this machine. The first conversion can take a couple of minutes. Identical tests reuse audio while this page is open. Saved cast settings stay on this browser; test audio is temporary.</p>
+      <div class="cw-actions">
+        <button type="button" class="secondary" (click)="activeTab.set('setup')">Edit characters &amp; choose video setup →</button>
+        <button type="button" (click)="activeTab.set('script')">Write a scene &amp; generate →</button>
+      </div>
+    </section>
+  }
 
   <!-- TAB 1: TRACK, 3D ENGINE & VOICE SETUP -->
   @if (activeTab() === 'setup') {
@@ -332,7 +431,7 @@
                   </select>
                 </label>
                 <label class="full">
-                  <span>Gemini Angry Comedy Voice</span>
+                  <span>Character voice</span>
                   <select [ngModel]="member.voiceId" (ngModelChange)="updateCastMember(member.id, { voiceId: $event })">
                     @for (v of castVoiceOptions; track v.id) {
                       <option [value]="v.id">{{ v.label }}</option>

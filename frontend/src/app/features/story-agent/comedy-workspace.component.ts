@@ -3,11 +3,12 @@ import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, timeout } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { environment } from '../../../environments/environment';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
-import { ApiResponse } from '../../core/models/api.models';
+import { ApiResponse, MyVoice } from '../../core/models/api.models';
 import { EffectClip, scopeForComedyTone } from '../../core/models/effects.models';
 import { StoryExportFile } from '../../core/models/story-agent.models';
 import { GoogleDriveStatus, YouTubeChannel } from '../../core/models/youtube.models';
@@ -43,6 +44,15 @@ import { comedyStoryTemplate } from './comedy-story-template';
 import { COMEDY_TONE_OPTIONS, ComedyToneStyle } from './comedy-templates';
 import {
   CAST_ROLE_OPTIONS,
+  CAST_EMOTIONS,
+  CastEmotion,
+  buildDeliveryDirection,
+  CHARACTER_VOICE_MODEL,
+  DEFAULT_EMOTION_INTENSITY,
+  EMOTION_INTENSITY_LABELS,
+  MAX_EXTRA_DIRECTION_CHARS,
+  MAX_VOICE_RATE,
+  MIN_VOICE_RATE,
   ComedyCastMember,
   createDefaultCastRoster,
   GEMINI_CAST_VOICE_OPTIONS,
@@ -51,6 +61,7 @@ import {
   MultiCastTemplate,
   parseCastDirectivesFromScript,
   syncCastDirectivesToScript,
+  restoreComedyCast,
 } from './comedy-cast-library';
 import { saveBlob, saveStoryFile } from './story-agent.utils';
 
@@ -157,7 +168,28 @@ export class ComedyWorkspaceComponent {
   readonly videoPrompt = signal('');
 
   // Global busy / status signals
-  readonly activeTab = signal<'setup' | 'script' | 'advanced'>('setup');
+  readonly activeTab = signal<'voices' | 'setup' | 'script' | 'advanced'>('voices');
+  readonly voiceCharacterId = signal('c1');
+  readonly voiceEmotionOptions = CAST_EMOTIONS;
+  readonly intensityLabels = EMOTION_INTENSITY_LABELS;
+  readonly minVoiceRate = MIN_VOICE_RATE;
+  readonly maxVoiceRate = MAX_VOICE_RATE;
+  readonly maxDirectionChars = MAX_EXTRA_DIRECTION_CHARS;
+  readonly myVoices = signal<MyVoice[]>([]);
+  readonly voiceText = signal('नमस्ते! आज कुछ नया करके देखते हैं।');
+  readonly testingVoice = signal(false);
+  readonly voiceAudioUrl = signal<string | null>(null);
+  readonly voiceAudioLabel = signal('');
+  readonly voiceCharacter = computed(() =>
+    this.castRoster().find((member) => member.id === this.voiceCharacterId()) ?? this.castRoster()[0]);
+  readonly voiceDirection = computed(() => {
+    const member = this.voiceCharacter();
+    return member
+      ? buildDeliveryDirection(member.emotion ?? 'neutral', member.intensity ?? DEFAULT_EMOTION_INTENSITY, member.direction ?? '')
+      : '';
+  });
+  private readonly voiceSamples = new Map<string, { url: string; label: string }>();
+  private voiceRevision = 0;
   readonly busy = signal(false);
   readonly busyAction = signal<string | null>(null);
   readonly error = signal<string | null>(null);
@@ -341,6 +373,11 @@ export class ComedyWorkspaceComponent {
   }
 
   constructor() {
+    effect(() => {
+      this.voiceCharacter();
+      this.voiceText();
+      this.voiceAudioUrl.set(null);
+    });
     this.effects.list({}, true).subscribe({
       next: (list) => {
         const preferred = scopeForComedyTone(this.comedyStyle());
@@ -363,7 +400,15 @@ export class ComedyWorkspaceComponent {
       const key = authed ? (this.auth.user()?.userId || 'authenticated') : 'guest';
       if (key === this.lastAuthKey) return;
       this.lastAuthKey = key;
+      this.clearVoiceSamples();
+      this.myVoices.set([]);
+      this.castRoster.set(createDefaultCastRoster());
+      this.restoreSavedCast(false);
       if (authed) {
+        this.studioApi.listMyVoices().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+          next: (voices) => { if (this.lastAuthKey === key) this.myVoices.set(voices); },
+          error: () => { /* own voices are optional */ },
+        });
         void this.loadWorkspaceData(this.overview() !== null);
       } else {
         this.overview.set(null);
@@ -380,7 +425,142 @@ export class ComedyWorkspaceComponent {
 
     this.destroyRef.onDestroy(() => {
       if (this.pollHandle) clearInterval(this.pollHandle);
+      this.clearVoiceSamples();
     });
+  }
+
+  private get castStorageKey(): string {
+    return `animstudio.comedy.cast.v1.${this.auth.user()?.userId ?? 'guest'}`;
+  }
+
+  saveCast(): void {
+    this.error.set(null);
+    try {
+      const roster = restoreComedyCast(this.castRoster());
+      localStorage.setItem(this.castStorageKey, JSON.stringify(roster));
+      this.notice.set('Cast, voices and preferred emotions saved on this browser. Saving again replaces this cast, not duplicates it.');
+    } catch (failure: unknown) {
+      this.error.set(this.message(failure, 'Could not save the cast on this browser.'));
+    }
+  }
+
+  restoreSavedCast(announce = true): void {
+    if (announce) this.error.set(null);
+    try {
+      const raw = localStorage.getItem(this.castStorageKey);
+      if (!raw) {
+        if (announce) this.notice.set('No saved cast yet. Choose your voices, then save the cast.');
+        return;
+      }
+      const roster = restoreComedyCast(JSON.parse(raw));
+      this.castRoster.set(roster);
+      this.applyCastRosterToScript(roster);
+      this.voiceCharacterId.set(roster[0].id);
+      if (announce) this.notice.set('Saved cast restored without adding duplicate characters.');
+    } catch (failure: unknown) {
+      this.error.set(this.message(failure, 'Could not restore the saved cast.'));
+    }
+  }
+
+  selectVoiceCharacter(id: string): void {
+    this.voiceCharacterId.set(id);
+    this.voiceAudioUrl.set(null);
+  }
+
+  setVoiceEmotion(emotion: CastEmotion): void {
+    this.updateVoiceSettings({ emotion });
+  }
+
+  updateVoiceSettings(patch: Partial<ComedyCastMember>): void {
+    const member = this.voiceCharacter();
+    if (member) this.updateCastMember(member.id, patch);
+    this.voiceAudioUrl.set(null);
+  }
+
+  intensityLabel(level: number | undefined): string {
+    return this.intensityLabels[(level ?? DEFAULT_EMOTION_INTENSITY) - 1] ?? '';
+  }
+
+  async testCharacterVoice(): Promise<void> {
+    if (this.testingVoice() || !this.requireSignIn('test a character voice')) return;
+    const member = this.voiceCharacter();
+    const text = this.voiceText().trim();
+    if (!member || !text || text.length > 300) {
+      this.error.set('Choose a character and enter a test line of 1 to 300 characters.');
+      return;
+    }
+    const authKey = this.castStorageKey;
+    const revision = this.voiceRevision;
+    const emotion = member.emotion ?? 'neutral';
+    const intensity = member.intensity ?? DEFAULT_EMOTION_INTENSITY;
+    const style = this.voiceDirection();
+    const rate = Math.min(MAX_VOICE_RATE, Math.max(MIN_VOICE_RATE, member.rate ?? 1));
+    const myVoice = this.myVoices().find((voice) => voice.id === member.myVoiceId);
+    const request = {
+      text, voiceId: member.voiceId, engine: 'gemini-tts', model: CHARACTER_VOICE_MODEL, rate, style,
+      ...(myVoice ? { myVoiceId: myVoice.id } : {}),
+    };
+    const key = JSON.stringify([authKey, request]);
+    const label = `${member.name} · ${myVoice ? `${myVoice.name} (via ${member.voiceId})` : member.voiceId}`
+      + ` · ${emotion}${emotion === 'neutral' ? '' : ` ${this.intensityLabel(intensity).toLowerCase()}`} · ${rate}x`;
+    this.error.set(null);
+    const existing = this.voiceSamples.get(key);
+    if (existing) {
+      this.voiceAudioUrl.set(existing.url);
+      this.voiceAudioLabel.set(existing.label);
+      this.notice.set('Reused this voice test. No new speech request was sent.');
+      return;
+    }
+    this.testingVoice.set(true);
+    this.voiceAudioUrl.set(null);
+    try {
+      // Converting into the user's own voice runs locally and can take a couple of minutes the first time.
+      const blob = await firstValueFrom(this.studioApi.speakLine(request)
+        .pipe(timeout(myVoice ? 300_000 : 90_000), takeUntilDestroyed(this.destroyRef)));
+      if (revision !== this.voiceRevision || this.destroyRef.destroyed) return;
+      if (!blob.size) throw new Error('The speech service returned empty audio.');
+      const sample = { url: URL.createObjectURL(blob), label };
+      if (this.voiceSamples.size >= 12) {
+        const oldest = this.voiceSamples.entries().next().value;
+        if (oldest) {
+          URL.revokeObjectURL(oldest[1].url);
+          this.voiceSamples.delete(oldest[0]);
+        }
+      }
+      this.voiceSamples.set(key, sample);
+      const current = this.voiceCharacter();
+      if (current?.id !== member.id || current.voiceId !== member.voiceId
+        || this.voiceDirection() !== style || (current.rate ?? 1) !== (member.rate ?? 1)
+        || current.myVoiceId !== member.myVoiceId || this.voiceText().trim() !== text) return;
+      this.voiceAudioLabel.set(sample.label);
+      this.voiceAudioUrl.set(sample.url);
+      this.notice.set('Voice test ready. Press Play below to listen. No video was generated or scheduled.');
+    } catch (failure: unknown) {
+      if (revision === this.voiceRevision && !this.destroyRef.destroyed) {
+        this.error.set(this.message(failure, 'Could not generate the voice test. Check the Gemini speech provider in Settings.'));
+      }
+    } finally {
+      this.testingVoice.set(false);
+    }
+  }
+
+  private clearVoiceSamples(): void {
+    this.voiceRevision++;
+    this.voiceAudioUrl.set(null);
+    for (const sample of this.voiceSamples.values()) URL.revokeObjectURL(sample.url);
+    this.voiceSamples.clear();
+  }
+
+  onVoicePlaybackError(): void {
+    const url = this.voiceAudioUrl();
+    for (const [key, sample] of this.voiceSamples) {
+      if (sample.url === url) {
+        URL.revokeObjectURL(sample.url);
+        this.voiceSamples.delete(key);
+      }
+    }
+    this.voiceAudioUrl.set(null);
+    this.error.set('The voice test could not be played. Try generating it again.');
   }
 
   async loadWorkspaceData(background = false): Promise<void> {
@@ -553,7 +733,7 @@ export class ComedyWorkspaceComponent {
   insertLineForCharacter(member: ComedyCastMember): void {
     const cleanName = (member.name || 'Character').trim();
     const cur = this.material().trimEnd();
-    this.material.set(`${cur ? cur + '\n' : ''}[${cleanName}]: (angry) `);
+    this.material.set(`${cur ? cur + '\n' : ''}[${cleanName}]: (${member.emotion ?? 'angry'}) `);
     this.notice.set(`Inserted spoken dialogue cue for "${cleanName}" at end of script.`);
   }
 
@@ -596,7 +776,13 @@ export class ComedyWorkspaceComponent {
     this.material.set(value);
     const parsed = parseCastDirectivesFromScript(value);
     if (parsed) {
-      this.castRoster.set(parsed);
+      const current = this.castRoster();
+      this.castRoster.set(parsed.map((member) => {
+        const saved = current.find((existing) => existing.name === member.name);
+        return saved
+          ? { ...member, emotion: saved.emotion, intensity: saved.intensity, rate: saved.rate, direction: saved.direction, myVoiceId: saved.myVoiceId }
+          : member;
+      }));
       if (parsed[0]) this.speakerAName.set(parsed[0].name);
       if (parsed[1]) this.speakerBName.set(parsed[1].name);
     }

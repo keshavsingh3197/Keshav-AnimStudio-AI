@@ -18,6 +18,10 @@ describe('comedy sound effects in the dialogue', () => {
     expect(fxFromTag('gussa')).toBe('rage');
     expect(fxFromTag('record scratch')).toBe('scratch');
     expect(parseFx('चुप! [crash: धड़ाम!]').marks[0]).toEqual({ fx: 'crash', pos: 1, word: 'धड़ाम!' });
+    // A news tag keeps its words for the BREAKING strip and plays no sound.
+    const news = parseFx('[news: SP ne truck pakda] Live dekhiye!');
+    expect(news.looks[0]).toEqual({ look: 'news', pos: 0, word: 'SP ne truck pakda' });
+    expect(news.marks).toEqual([]);
   });
 
   it('reads the background music asked for, in English or Hindi', () => {
@@ -25,6 +29,8 @@ describe('comedy sound effects in the dialogue', () => {
     expect(musicFromWord('जासूस')).toBe('sneaky');
     expect(musicFromWord('happy ending')).toBe('happy');
     expect(musicFromWord('off')).toBe('none');
+    expect(musicFromWord('mass hero')).toBe('epic');
+    expect(fxFromTag('dhamaka')).toBe('crash');
     expect(musicFromWord('disco')).toBeNull();
   });
 
@@ -33,6 +39,16 @@ describe('comedy sound effects in the dialogue', () => {
     expect(p.text).toBe('Page [1] then [kaboom] here');
     expect(p.marks).toEqual([]);
     expect(p.unknown).toEqual(['kaboom']);
+  });
+
+  it('takes trailer look tags out of the line: the zoom is the camera, fire also growls, a card keeps its words', () => {
+    const p = parseFx('[zoom_in] Jhukega nahi! [shake] [fire] [card: IN A WORLD: CHAI]');
+    expect(p.text).toBe('Jhukega nahi!');
+    expect(p.looks.map((l) => l.look)).toEqual(['zoom-in', 'shake', 'fire', 'card']);
+    expect(p.looks[0].pos).toBe(0);
+    expect(p.looks[1].pos).toBe(1);
+    expect(p.looks[3].word).toBe('IN A WORLD: CHAI');
+    expect(p.marks.map((m) => m.fx)).toEqual(['rage']);
   });
 
   it('shows a pop-up only while it lasts, and the shake dies away', () => {

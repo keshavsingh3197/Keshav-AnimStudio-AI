@@ -1,0 +1,117 @@
+<div class="cd">
+  <div class="cd-preview">
+    <canvas #previewCanvas width="420" height="560" aria-label="The character, moving"></canvas>
+    <div class="cd-seg" role="group" aria-label="Preview style">
+      <button type="button" [class.on]="preview() === '2d'" (click)="preview.set('2d')">2D</button>
+      <button type="button" [class.on]="preview() === '3d'" [disabled]="failed3d()" (click)="preview.set('3d')">3D</button>
+    </div>
+    @if (failed3d()) { <p class="cd-tiny">3D needs WebGL, which this browser could not start; the 2D preview is shown.</p> }
+  </div>
+
+  <div class="cd-form">
+    <div class="cd-row">
+      @if (cast().length) {
+        <label class="cd-field">
+          <span>Open from the script</span>
+          <select (change)="open($any($event.target).value)" aria-label="Open a cast member">
+            <option value="">Choose…</option>
+            @for (c of cast(); track c.name) { <option [value]="c.name">{{ c.name }}</option> }
+          </select>
+        </label>
+      }
+      <button type="button" class="secondary cd-small" (click)="startNew()">＋ New character</button>
+    </div>
+
+    <div class="cd-grid">
+      <label class="cd-field"><span>Name</span>
+        <input type="text" maxlength="40" [ngModel]="design().name" (ngModelChange)="set('name', $event)" />
+      </label>
+      <label class="cd-field"><span>Who</span>
+        <select [ngModel]="design().role" (ngModelChange)="set('role', $event)">
+          @for (r of roles; track r[0]) { <option [value]="r[0]">{{ r[1] }}</option> }
+        </select>
+      </label>
+      <label class="cd-field"><span>Skin</span>
+        <select [ngModel]="design().skin" (ngModelChange)="set('skin', $event)">
+          <option value="fair">Fair</option><option value="medium">Medium</option><option value="dark">Dark</option>
+        </select>
+      </label>
+      <label class="cd-field"><span>Hair</span>
+        <select [ngModel]="design().hair" (ngModelChange)="set('hair', $event)">
+          <option value="short">Short</option><option value="long">Long, wavy</option><option value="curly">Curly</option>
+          <option value="bald">Bald</option><option value="pigtails">Pigtails</option>
+        </select>
+      </label>
+      <label class="cd-field"><span>Hair colour</span>
+        <select [ngModel]="design().hairColour" (ngModelChange)="set('hairColour', $event)">
+          <option value="">Usual</option>
+          @for (c of hairColours; track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+      </label>
+      <label class="cd-field"><span>Face</span>
+        <select [ngModel]="design().face" (ngModelChange)="set('face', $event)">
+          <option value="none">Clean shaven</option><option value="stubble">Stubble</option><option value="moustache">Moustache</option>
+          <option value="beard">Full beard</option><option value="beard-moustache">Beard and big moustache</option>
+        </select>
+      </label>
+      <label class="cd-field"><span>Eyes</span>
+        <select [ngModel]="design().eyes" (ngModelChange)="set('eyes', $event)">
+          <option value="none">Nothing</option><option value="glasses">Glasses</option><option value="sunglasses">Sunglasses</option>
+        </select>
+      </label>
+      <label class="cd-field"><span>On top</span>
+        <select [ngModel]="design().top" (ngModelChange)="set('top', $event)" [disabled]="design().role === 'police'">
+          <option value="shirt">Shirt</option><option value="open-shirt-vest">Open shirt over a vest</option><option value="open-shirt">Open shirt</option>
+          <option value="vest">Vest</option><option value="kurta">Kurta</option><option value="hoodie">Hoodie</option>
+          <option value="uniform">Khaki uniform</option><option value="saree">Saree</option><option value="shirtless">No shirt</option>
+        </select>
+      </label>
+      <label class="cd-field"><span>Top colour</span>
+        <select [ngModel]="design().topColour" (ngModelChange)="set('topColour', $event)">
+          @for (c of colours; track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+      </label>
+      @if (design().top === 'open-shirt-vest' || design().top === 'vest') {
+        <label class="cd-field"><span>Vest colour</span>
+          <select [ngModel]="design().vestColour" (ngModelChange)="set('vestColour', $event)">
+            @for (c of colours; track c) { <option [value]="c">{{ c }}</option> }
+          </select>
+        </label>
+      }
+      <label class="cd-field"><span>Below</span>
+        <select [ngModel]="design().bottom" (ngModelChange)="set('bottom', $event)" [disabled]="design().role === 'police' || design().top === 'saree'">
+          <option value="trousers">Trousers</option><option value="jeans">Jeans</option><option value="lungi">Lungi / dhoti</option>
+        </select>
+      </label>
+      <label class="cd-field"><span>Below colour</span>
+        <select [ngModel]="design().bottomColour" (ngModelChange)="set('bottomColour', $event)" [disabled]="design().role === 'police' || design().top === 'saree'">
+          @for (c of colours; track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+      </label>
+      <label class="cd-field"><span>Voice</span>
+        <select [ngModel]="design().voice" (ngModelChange)="set('voice', $event)">
+          <option value="">Usual for the role</option>
+          @for (v of voices; track v.id) { <option [value]="v.id">{{ v.id }}</option> }
+        </select>
+      </label>
+    </div>
+
+    <div class="cd-checks">
+      <label><input type="checkbox" [ngModel]="design().chain" (ngModelChange)="set('chain', $event)" /> Gold chain</label>
+      <label><input type="checkbox" [ngModel]="design().cap" (ngModelChange)="set('cap', $event)" /> Cap</label>
+      <label><input type="checkbox" [ngModel]="design().tilak" (ngModelChange)="set('tilak', $event)" /> Tilak</label>
+      <label><input type="checkbox" [ngModel]="design().unibrow" (ngModelChange)="set('unibrow', $event)" /> Unibrow</label>
+      <label><input type="checkbox" [ngModel]="design().teeth" (ngModelChange)="set('teeth', $event)" /> Buck teeth</label>
+    </div>
+    <label class="cd-field cd-wide"><span>Anything else (written into the look as it is)</span>
+      <input type="text" maxlength="120" [ngModel]="design().extra" (ngModelChange)="set('extra', $event)" placeholder="e.g. scar, big belly" />
+    </label>
+
+    <code class="cd-line" aria-label="The script line">{{ line() }}</code>
+    <div class="cd-row">
+      <button type="button" (click)="addToScript()">➕ Put in the script</button>
+      <button type="button" class="secondary cd-small" (click)="copyLine()">⧉ Copy the line</button>
+    </div>
+    @if (status()) { <p class="cd-tiny" role="status">{{ status() }}</p> }
+  </div>
+</div>

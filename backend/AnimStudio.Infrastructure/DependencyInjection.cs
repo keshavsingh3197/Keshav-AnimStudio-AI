@@ -143,6 +143,7 @@ public static class DependencyInjection
         services.AddScoped<IYouTubeChannelAnalysisRepository, MongoYouTubeChannelAnalysisRepository>();
         services.AddScoped<IChannelStyleProfileRepository, MongoChannelStyleProfileRepository>();
         services.AddScoped<IYouTubeSavedSuggestionRepository, MongoYouTubeSavedSuggestionRepository>();
+        services.AddScoped<IMovieScriptVersionRepository, MongoMovieScriptVersionRepository>();
         services.AddScoped<ILiveStreamPresetRepository, MongoLiveStreamPresetRepository>();
         services.AddScoped<ILiveStreamHistoryRepository, MongoLiveStreamHistoryRepository>();
         services.AddScoped<IWebSettingRepository, MongoWebSettingRepository>();
@@ -423,6 +424,9 @@ public static class DependencyInjection
         services.AddSingleton(sp => new YouTubeAnalyticsClient(
             sp.GetRequiredService<ILogger<YouTubeAnalyticsClient>>()));
         services.AddScoped<YouTubeChannelAnalysisService>();
+        // Live movie: a script from one of the caller's own videos (ownership checked, then watched by Gemini).
+        services.AddScoped<AnimStudio.Application.StoryAgent.IOwnVideoScriptWriter, AnimStudio.Infrastructure.Ai.GeminiOwnVideoScriptWriter>();
+        services.AddScoped<OwnVideoScriptService>();
         services.AddScoped<AnimStudio.Application.Publishing.YouTubeSuggestionLibrary>();
 
         // The music picker: royalty-free, licence-checked tracks imported as audio assets.
@@ -459,6 +463,7 @@ public static class DependencyInjection
         services.AddScoped<StoryFaceLocator>();
         services.AddScoped<AnimStudio.Application.VideoCartoon.VideoUnderstandingService>();
         services.AddScoped<AnimStudio.Application.VideoCartoon.CartoonScriptService>();
+        services.AddScoped<AnimStudio.Application.StoryAgent.MovieScriptVersionService>();
         services.AddScoped<StoryMouthPainter>();
         services.AddScoped<IStoryStage, AssembleStage>();
         services.AddScoped<IStoryStage, RenderStage>();

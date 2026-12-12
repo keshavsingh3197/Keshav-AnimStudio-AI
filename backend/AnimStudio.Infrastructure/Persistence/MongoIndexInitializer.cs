@@ -243,6 +243,16 @@ public sealed class MongoIndexInitializer(
                     .Ascending(s => s.UserId).Ascending(s => s.Language).Descending(s => s.CreatedAtUtc))
             ], ct).ConfigureAwait(false);
 
+            // Live 2D movie script versions: one movie's versions newest first, and a person's newest across movies.
+            var movieScripts = mongo.GetCollection<MovieScriptVersion>(MongoCollections.MovieScriptVersions);
+            await movieScripts.Indexes.CreateManyAsync(
+            [
+                new CreateIndexModel<MovieScriptVersion>(Builders<MovieScriptVersion>.IndexKeys
+                    .Ascending(v => v.UserId).Ascending(v => v.MovieId).Descending(v => v.CreatedAtUtc)),
+                new CreateIndexModel<MovieScriptVersion>(Builders<MovieScriptVersion>.IndexKeys
+                    .Ascending(v => v.UserId).Descending(v => v.CreatedAtUtc))
+            ], ct).ConfigureAwait(false);
+
             // A person's saved Go Live setups.
             var liveStreamPresets = mongo.GetCollection<LiveStreamPreset>(MongoCollections.LiveStreamPresets);
             await liveStreamPresets.Indexes.CreateOneAsync(

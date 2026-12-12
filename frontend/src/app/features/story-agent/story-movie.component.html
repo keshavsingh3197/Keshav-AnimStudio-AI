@@ -1,14 +1,25 @@
 <div class="sm-page">
+  <app-story-hub-nav />
   <nav class="sm-crumbs" aria-label="Story Agent">
     @if (demo) {
       <a routerLink="/automation/comedy" class="sm-back">← Comedy studio</a>
+      <a routerLink="/story-agent" class="sm-back">📖 Stories</a>
+      <a routerLink="/studio-vault" class="sm-back">🎨 Creative Vault</a>
     } @else {
       <a [routerLink]="['/story-agent', runId]" class="sm-back">← Back to the story</a>
     }
   </nav>
 
   <header class="sm-head">
-    <h1>▶ Live 2D movie@if (demo) { · comedy demo }</h1>
+    <div class="sm-title-row">
+      <h1>▶ Live movie@if (demo) { · comedy demo }</h1>
+      <div class="sm-style-switch" role="radiogroup" aria-label="Style of the movie">
+        <button type="button" role="radio" [attr.aria-checked]="!depthLook()" [class.on]="!depthLook()" (click)="setStyle('2d')"
+                title="Flat cartoons with thick outlines; your own pictures can be the backgrounds">🎨 2D cartoon</button>
+        <button type="button" role="radio" [attr.aria-checked]="depthLook()" [class.on]="depthLook()" (click)="setStyle('3d')"
+                title="Modelled people, places and vehicles with lights and shadows (WebGL)">🧊 3D</button>
+      </div>
+    </div>
     @if (title()) {
       <p class="muted">
         <strong>{{ title() }}</strong> · {{ sceneCount() }} scenes · {{ clock(length()) }}
@@ -17,10 +28,10 @@
     }
     @if (demo) {
       <p class="muted sm-lede">
-        Write a comedy script (or paste one from the Comedy studio), press <strong>Make the movie</strong>, and it is
-        cast, staged and timed for you: a built-in cartoon for every character, a drawn place for every scene, the
-        camera, and sound effects with pop-ups where you tag them. Then go through the five steps to change anything
-        and record the lines in your own voice.
+        Write a script (or paste one from the Comedy studio, or from any AI tool given the template), choose
+        <strong>2D</strong> or <strong>3D</strong>, and press <strong>Make the movie</strong>: every character is
+        built for you, every scene gets its place, camera and sound effects. Design your characters below, then go
+        through the five steps to change anything and record the lines in your own voice.
       </p>
     } @else {
       <p class="muted sm-lede">
@@ -35,13 +46,68 @@
     <details class="card sm-script" [open]="!scenes().length || phase() === 'loading'">
       <summary>📝 Script <span class="muted sm-tiny">— edit it and make the movie again</span></summary>
       <textarea class="sm-script-text" rows="14" spellcheck="false" [ngModel]="scriptText()" (ngModelChange)="scriptText.set($event)" aria-label="Comedy script"></textarea>
-      <div class="sm-row-tools">
-        <button type="button" (click)="makeMovie()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'">🎬 Make the movie</button>
-        <button type="button" class="secondary sm-small" (click)="loadSample()">Load the sample</button>
-        <button type="button" class="secondary sm-small" (click)="copyTemplate()" title="Copies the template with every rule, effect, voice and music, for any AI tool">⧉ Copy the template</button>
-        <button type="button" class="secondary sm-small" (click)="downloadTemplate()" title="A text file with the template and every rule: give it to ChatGPT, Gemini or any AI tool with your idea">⬇ Download the template (for any AI tool)</button>
+      <div class="sm-row-tools sm-script-tools">
+        <button type="button" (click)="makeMovie()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'">🎬 Make the movie in {{ depthLook() ? '3D' : '2D' }}</button>
+        <button type="button" class="secondary sm-small" (click)="writeChangesToScript()" [disabled]="phase() !== 'ready' || !movie().length" title="Writes everything you changed on the page (places, sizes, times, actions, effects, lengths, backdrops, camera, music, voices and switches) into the script">✍️ Write my changes into the script</button>
         <button type="button" class="secondary sm-small" (click)="comparing.set(!comparing())" [attr.aria-pressed]="comparing()">⇄ Compare with my first version @if (scriptChanged()) { ({{ scriptChanged() }}) }</button>
+
+        <details class="sm-menu">
+          <summary class="secondary sm-small">📄 Templates &amp; files ▾</summary>
+          <div class="sm-menu-pop" role="menu">
+            <p class="sm-menu-head">For any AI tool (ChatGPT, Gemini…) or to keep</p>
+            <button type="button" role="menuitem" (click)="downloadTemplate('3d')" title="Every rule, the 3D people, places and vehicles, your script set to 3D, and your recordings and pictures">⬇ Download the 3D template</button>
+            <button type="button" role="menuitem" (click)="downloadTemplate('2d')" title="Every rule for flat 2D cartoons, your script set to 2D, and your recordings and pictures">⬇ Download the 2D template</button>
+            <button type="button" role="menuitem" (click)="copyTemplate()" title="Copies the template for the style chosen above">⧉ Copy the {{ depthLook() ? '3D' : '2D' }} template</button>
+            <button type="button" role="menuitem" (click)="templateFile.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="Open a downloaded template (or a script file): its script, recorded voices and pictures all come back">📂 Open a template file</button>
+            <button type="button" role="menuitem" (click)="downloadTimeline()" [disabled]="!movie().length" title="The movie as JSON: every scene, line, emotion, action, sound effect and look with its exact time">⬇ Download the timeline (JSON)</button>
+            <p class="sm-menu-head">Straight from your channel</p>
+            <button type="button" role="menuitem" (click)="toggleVideoScript()" [attr.aria-expanded]="videoScriptOpen()" title="Paste a link to one of your own videos (on a channel you connected): Gemini watches it and writes it as a script here">📺 Make a script from my YouTube video</button>
+          </div>
+        </details>
+        <input #templateFile type="file" accept=".txt,text/plain" (change)="openTemplate(templateFile)" hidden />
+
+        <details class="sm-menu">
+          <summary class="secondary sm-small">✨ Samples ▾</summary>
+          <div class="sm-menu-pop" role="menu">
+            <p class="sm-menu-head">What you typed is kept as a draft first</p>
+            <button type="button" role="menuitem" (click)="loadSample()">😂 The comedy sample</button>
+            <button type="button" role="menuitem" (click)="loadTrailerSample()" title="Title cards, punch-in close-ups, shakes, fire, flying money and a flashback">🎞️ The trailer spoof</button>
+            <button type="button" role="menuitem" (click)="loadSpoofSample()" title="Hero entry with glow, jeep and truck chase, helicopter, jump, explosion, red rage, wind and epic dhol music">💥 The action spoof</button>
+            <button type="button" role="menuitem" (click)="loadGangSample()" title="A night campfire, the gang's party table, a car showroom and a jungle clearing with jeeps, a helicopter and money in the air">🌙 The gangster spoof</button>
+          </div>
+        </details>
       </div>
+      @if (videoScriptOpen()) {
+        <form class="sm-video-script" (ngSubmit)="makeScriptFromVideo()" aria-label="Make a script from my YouTube video">
+          <p class="sm-tiny muted">
+            📺 Paste a link to one of <strong>your own</strong> videos, on a YouTube channel you connected. Gemini watches it (up to
+            10 minutes) and writes it as a script, with each character's look, each scene's length and each line's times.
+            Other people's videos are refused. What you have now is kept as a draft first.
+          </p>
+          <div class="sm-row-tools">
+            <input type="url" class="sm-video-link" name="videoLink" maxlength="2048" autocomplete="off" spellcheck="false"
+              placeholder="https://youtu.be/… or https://www.youtube.com/shorts/…" aria-label="Your YouTube video link"
+              [ngModel]="videoScriptLink()" (ngModelChange)="videoScriptLink.set($event)" [disabled]="videoScriptBusy()" />
+            <span class="sm-video-style" role="radiogroup" aria-label="Style">
+              <label><input type="radio" name="videoStyle" value="2d" [checked]="videoScriptStyle() === '2d'" (change)="videoScriptStyle.set('2d')" [disabled]="videoScriptBusy()" /> 2D</label>
+              <label><input type="radio" name="videoStyle" value="3d" [checked]="videoScriptStyle() === '3d'" (change)="videoScriptStyle.set('3d')" [disabled]="videoScriptBusy()" /> 3D</label>
+            </span>
+            <button type="submit" [disabled]="videoScriptBusy() || !videoScriptLink().trim() || phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'">
+              {{ videoScriptBusy() ? '⏳ Watching your video…' : '✨ Write the script' }}
+            </button>
+            <button type="button" class="secondary sm-small" (click)="toggleVideoScript()" [disabled]="videoScriptBusy()">Close</button>
+          </div>
+          @if (videoScriptBusy()) {
+            <p class="sm-tiny" role="status" aria-live="polite">
+              <progress aria-label="Watching your video"></progress>
+              Gemini is watching your video and writing the script… {{ elapsedLabel(videoScriptSeconds()) }} (this can take a minute or two)
+            </p>
+          }
+          @if (videoScriptError()) {
+            <p class="sm-tiny sm-video-error" role="alert">⚠ {{ videoScriptError() }}</p>
+          }
+        </form>
+      }
       @if (comparing()) {
         <div class="sm-diff" aria-label="Changes from the first version">
           @if (scriptChanged()) {
@@ -69,14 +135,118 @@
         <ul class="muted sm-tiny">
           <li><code>[TITLE]: …</code> · <code>[STYLE]: 2D</code> or <code>3D</code> (depth look) · <code>[FORMAT]: Wide</code> or <code>Vertical</code> · <code>[MUSIC]: comedy</code> (comedy, sneaky, chase, tense, sad, happy, none)</li>
           <li><code>[CAST]: Name | child / youth / woman / elder / police… | colours, clothes and funny looks | voice=child</code> — one line per character; funny looks: moustache, beard, glasses, bald, cap, pigtails, buck teeth, curly hair, unibrow. The voice is one of your own-voice presets.</li>
-          <li><code>[SCENE]: kitchen | morning | camera=push | music=chase</code> — places drawn: kitchen, living room, park, classroom, street/market, office. Camera: auto, still, push, turn (360°).</li>
+          <li><code>[SCENE]: kitchen | morning | camera=push | music=chase</code> — places drawn: kitchen, living room, park, classroom, street/market, office, campfire, party hall, car showroom, jungle clearing/village, police checkpost, forest road; add <code>night</code> for a night scene. Camera: auto, still, push, turn (360°).</li>
           <li><code>[Name]: (angry, points) What you say [crash]</code> — how it is said and what they do in brackets (points, wave, shrug, facepalm, clap, nod, think, hips, no; slap, run, fall also make a sound); a tag such as <code>[boing]</code> plays an effect at that point; <code>[crash: DHISHOOM!]</code> pops up your own word.</li>
           <li>The characters face whoever is talking; the speaker steps forward and acts. When <code>[sting]</code> goes off the others jump, at <code>[crash]</code> or <code>[rage]</code> they flinch, at <code>[laugh]</code> or <code>[rimshot]</code> they laugh, and at <code>[cricket]</code>, <code>[scratch]</code> or a meme they look at the camera.</li>
           <li><code>[NARRATOR]: …</code> · <code>[SFX]: rimshot</code> (after the line before) · <code>[MEME]: bruh | What?!</code> — a meme moment: boom, freeze, zoom on the speaker and your caption (<code>laugh</code>, <code>run</code>, <code>awkward</code>, <code>angry</code> add their sound).</li>
-          <li>Download the template to give an AI tool every rule at once; then paste what it writes here.</li>
+          <li>Download the template to give an AI tool every rule at once; then paste what it writes here. The download also carries your recorded voices and uploaded pictures, and "Open a template file" brings everything back.</li>
         </ul>
       </details>
     </details>
+
+    <details class="card sm-designer" [open]="designerOpen()" (toggle)="designerOpen.set($any($event.target).open)">
+      <summary>🧑‍🎨 Character designer <span class="muted sm-tiny">— build a character, see them in 2D and 3D, put them in the script</span></summary>
+      @if (designerOpen()) {
+        <app-character-designer [cast]="designerCast()" [style]="depthLook() ? '3d' : '2d'" (apply)="putCastLine($event)" />
+      }
+    </details>
+
+    <section class="card sm-versions" aria-labelledby="sm-versions-title">
+      <div class="sm-versions-head">
+        <h2 id="sm-versions-title">🗂 Movies, drafts &amp; saved versions</h2>
+        @if (signedIn()) {
+          <span class="pill ok" title="Every draft and version is saved in the database on your account. This browser only holds what has not reached it yet.">🗄 Saved in the database</span>
+        } @else {
+          <span class="pill warn" title="Without signing in, versions live only in this browser and are lost if its data is cleared.">💻 This browser only</span>
+          <button type="button" class="sm-small" (click)="signIn()">Sign in to save in the database</button>
+        }
+      </div>
+      @if (!signedIn()) {
+        <p class="sm-tiny sm-versions-warn">
+          You are not signed in, so drafts are kept only in this browser and can be lost. Sign in and everything here is
+          sent to the database on your account, then kept there.
+        </p>
+      }
+
+      <div class="sm-versions-movie-row">
+        @if (renamingMovie()) {
+          <input class="sm-versions-label" type="text" maxlength="200" [ngModel]="movieTitleText()" (ngModelChange)="movieTitleText.set($event)"
+                 (keydown.enter)="renameMovie()" (keydown.escape)="renamingMovie.set(false)" aria-label="Movie name" />
+          <button type="button" class="sm-small" (click)="renameMovie()" [disabled]="versionBusy() || !movieTitleText().trim()">Save name</button>
+          <button type="button" class="secondary sm-small" (click)="renamingMovie.set(false)">Cancel</button>
+        } @else {
+          <label class="sm-versions-movie">
+            <span class="muted sm-tiny">Movie ({{ movies().length || 1 }})</span>
+            <select [ngModel]="movieId()" (ngModelChange)="switchMovie($event)" [disabled]="versionBusy()" aria-label="Which movie">
+              @for (m of movies(); track m.movieId) {
+                <option [value]="m.movieId">{{ m.title || 'Untitled movie' }} · {{ m.versions }} version(s){{ m.saved ? ' · ' + m.saved + ' saved' : '' }}</option>
+              }
+              @if (!movies().length) { <option [value]="movieId()">This movie</option> }
+            </select>
+          </label>
+          <button type="button" class="secondary sm-small" (click)="startRenameMovie()" [disabled]="versionBusy()" title="Rename this movie">✎ Rename</button>
+          <button type="button" class="secondary sm-small" [class.danger]="confirmDeleteMovie()" (click)="deleteMovie()" [disabled]="versionBusy()"
+                  title="Delete this movie and all its versions">{{ confirmDeleteMovie() ? 'Yes, delete the movie and all its versions' : '🗑 Delete' }}</button>
+          @if (confirmDeleteMovie()) { <button type="button" class="secondary sm-small" (click)="confirmDeleteMovie.set(false)">Keep it</button> }
+          <button type="button" class="secondary sm-small" (click)="newMovie()" [disabled]="versionBusy()">＋ New movie</button>
+        }
+      </div>
+
+      <div class="sm-row-tools">
+        <input class="sm-versions-label" type="text" maxlength="120" placeholder="Name this version (e.g. before the showroom scene)"
+               [ngModel]="versionLabel()" (ngModelChange)="versionLabel.set($event)" (keydown.enter)="saveVersion()" aria-label="Version name" />
+        <button type="button" class="sm-small" (click)="saveVersion()" [disabled]="versionBusy()">💾 Save version</button>
+        <button type="button" class="secondary sm-small" (click)="keepVersion('draft')" [disabled]="versionBusy()" title="A draft is also kept by itself while you type">Keep a draft now</button>
+      </div>
+      @if (versionStatus()) { <p class="sm-tiny" role="status">{{ versionStatus() }}</p> }
+
+      @if (versions().length) {
+        <div class="sm-versions-filter">
+          <div class="sm-seg" role="group" aria-label="Show">
+            <button type="button" [class.on]="versionFilter() === 'all'" (click)="setVersionFilter('all')">All {{ versionCounts().all }}</button>
+            <button type="button" [class.on]="versionFilter() === 'saved'" (click)="setVersionFilter('saved')">💾 Saved {{ versionCounts().saved }}</button>
+            <button type="button" [class.on]="versionFilter() === 'draft'" (click)="setVersionFilter('draft')">✎ Drafts {{ versionCounts().draft }}</button>
+          </div>
+          <input type="search" class="sm-versions-search" placeholder="Search by name or date" [ngModel]="versionQuery()"
+                 (ngModelChange)="setVersionQuery($event)" aria-label="Search versions" />
+        </div>
+        <ul class="sm-versions-list">
+          @for (v of pageOfVersions(); track v.id) {
+            <li [class.sm-v-saved]="v.kind === 'saved'">
+              <span class="pill" [class.brand]="v.kind === 'saved'">{{ v.kind === 'saved' ? '💾 Saved' : '✎ Draft' }}</span>
+              @if (renamingId() === v.id) {
+                <input class="sm-versions-rename" type="text" maxlength="120" [placeholder]="v.kind === 'saved' ? 'New name' : 'Name to keep this draft as'"
+                       [ngModel]="renameText()" (ngModelChange)="renameText.set($event)" (keydown.enter)="renameVersion(v)" (keydown.escape)="cancelRename()"
+                       aria-label="Version name" />
+                <button type="button" class="sm-small" (click)="renameVersion(v)" [disabled]="versionBusy()">{{ v.kind === 'saved' ? 'Rename' : 'Keep as saved' }}</button>
+                <button type="button" class="secondary sm-small" (click)="cancelRename()">Cancel</button>
+              } @else {
+                <span class="sm-versions-name" [title]="v.title">{{ v.kind === 'saved' ? v.label : v.title }}</span>
+                <span class="muted sm-tiny">{{ versionTime(v.at) }} · {{ v.chars | number }} chars · {{ v.where === 'account' ? '🗄 database' : '💻 browser' }}</span>
+                <span class="sm-versions-acts">
+                  <button type="button" class="secondary sm-small" (click)="openVersion(v)" [disabled]="versionBusy()">Open</button>
+                  <button type="button" class="secondary sm-small" (click)="startRename(v)" [disabled]="versionBusy()"
+                          [title]="v.kind === 'saved' ? 'Rename' : 'Keep this draft as a saved version'">{{ v.kind === 'saved' ? '✎' : '💾' }}</button>
+                  <button type="button" class="secondary sm-small" [class.danger]="confirmDeleteId() === v.id" (click)="deleteVersion(v)" [disabled]="versionBusy()"
+                          [attr.aria-label]="confirmDeleteId() === v.id ? 'Confirm delete' : 'Delete'">{{ confirmDeleteId() === v.id ? 'Delete?' : '🗑' }}</button>
+                </span>
+              }
+            </li>
+          } @empty {
+            <li class="muted sm-tiny">Nothing matches. Clear the search or pick another filter.</li>
+          }
+        </ul>
+        @if (versionPages() > 1) {
+          <div class="sm-versions-pager">
+            <button type="button" class="secondary sm-small" (click)="pageVersions(-1)" [disabled]="currentVersionPage() === 0">‹ Newer</button>
+            <span class="muted sm-tiny">Page {{ currentVersionPage() + 1 }} of {{ versionPages() }} · {{ shownVersions().length }} shown</span>
+            <button type="button" class="secondary sm-small" (click)="pageVersions(1)" [disabled]="currentVersionPage() >= versionPages() - 1">Older ›</button>
+          </div>
+        }
+      } @else {
+        <p class="muted sm-tiny">No versions of this movie yet. The first draft is kept a few seconds after you type.</p>
+      }
+    </section>
   }
 
   @if (error(); as problem) {
@@ -101,7 +271,7 @@
           [class.sm-dragging]="!!dragging()" [class.sm-hands]="handMode() && !!selected()"
           [attr.width]="wide() ? 1280 : 720" [attr.height]="wide() ? 720 : 1280"
           (pointerdown)="stageDown($event)" (pointermove)="stageMove($event)" (pointerup)="stageUp()" (pointercancel)="stageUp()"
-          aria-label="The live 2D movie"></canvas>
+          [attr.aria-label]="depthLook() ? 'The live movie in 3D' : 'The live movie in 2D'"></canvas>
 
         @if (phase() === 'loading' || phase() === 'preparing') {
           <div class="sm-loading" role="status">
@@ -373,9 +543,9 @@
             <label class="sm-check"><input type="checkbox" [ngModel]="cameraMoves()" (ngModelChange)="cameraMoves.set($event)" /> Camera moves</label>
             <label class="sm-field">
               <span>Style</span>
-              <select [ngModel]="depthLook() ? '3d' : '2d'" (ngModelChange)="depthLook.set($event === '3d')">
-                <option value="2d">Flat 2D cartoon</option>
-                <option value="3d">3D look: depth, parallax, shadows, light</option>
+              <select [ngModel]="depthLook() ? '3d' : '2d'" (ngModelChange)="setStyle($event)">
+                <option value="2d">2D cartoon</option>
+                <option value="3d">3D: modelled people, sets and vehicles (WebGL)</option>
               </select>
             </label>
             <label class="sm-check"><input type="checkbox" [ngModel]="captions()" (ngModelChange)="captions.set($event)" /> Captions</label>

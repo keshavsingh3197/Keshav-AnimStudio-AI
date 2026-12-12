@@ -16,6 +16,7 @@ import { COMEDY_FX, ComedyFx, FxCue, parseFx } from '../video-cartoon/comedy-fx'
 import { MusicKind } from '../video-cartoon/comedy-music';
 import { ToonMood } from '../video-cartoon/cartoon-toon';
 import { stuntSounds } from '../video-cartoon/cartoon-stunts';
+import { LookCue, lookCue } from '../video-cartoon/trailer-fx';
 
 /** The narrator's speaker name in a story script (StoryCastMember.Narrator on the server). */
 export const NARRATOR = 'narrator';
@@ -597,6 +598,8 @@ export interface MovieScene {
   readonly fx: readonly FxCue[];
   /** Tags in the lines that name no effect we have, with the line they are in (1-based). */
   readonly unknownFx: readonly { line: number; tag: string }[];
+  /** Trailer looks from the tags in the lines ([zoom_in], [shake], [fire], [card: …]). */
+  readonly looks?: readonly LookCue[];
 }
 
 /**
@@ -630,6 +633,7 @@ export function planMovie(
     const times = editedTimes(fitted?.times ?? lineTimes(parsed.map((p) => p.text), duration, silences(scene)), edit?.times, duration);
     const fx: FxCue[] = [];
     const unknownFx: { line: number; tag: string }[] = [];
+    const looks: LookCue[] = [];
     let lastOther: number | null = null;
     const timed: TimedLine[] = lines.map((l, i) => {
       const speaker = idOf(l.speaker);
@@ -638,6 +642,7 @@ export function planMovie(
       if (speaker) lastOther = speaker;
       const { start, end } = times[i];
       for (const m of parsed[i].marks) fx.push({ fx: m.fx, at: start + m.pos * (end - start), word: m.word });
+      for (const l of parsed[i].looks) looks.push(lookCue(l.look, l.pos, start, end, l.word));
       const picked = edit?.lineFx?.[i];
       if (picked) fx.push({ fx: picked, at: Math.max(start, end - 0.1), word: edit?.lineWords?.[i] || null });
       for (const tag of parsed[i].unknown) unknownFx.push({ line: i + 1, tag });
@@ -655,13 +660,13 @@ export function planMovie(
     });
     const sfx = devotional ? devotionalSfxFor(scene) : null;
     // An effect at the very end of the scene (an ending meme, a ba-dum-tss) gets the time to play out.
-    const length = Math.max(duration, ...fx.map((c) => c.at + (COMEDY_FX.find((f) => f.id === c.fx)?.seconds ?? 0)));
+    const length = Math.max(duration, ...fx.map((c) => c.at + (COMEDY_FX.find((f) => f.id === c.fx)?.seconds ?? 0)), ...looks.map((l) => l.until));
     out.push({
       number: scene.number, headline: scene.headline, start, duration: length, stage,
       timeline: { duration: length, lines: timed, breaks: [] },
       // The same sound in two scenes running is dropped: a bell on every scene of a temple story is noise.
       sfx: sfx && sfx !== lastSfx ? sfx : null,
-      fx: fx.sort((a, b) => a.at - b.at), unknownFx,
+      fx: fx.sort((a, b) => a.at - b.at), unknownFx, looks: looks.sort((a, b) => a.at - b.at),
     });
     lastSfx = sfx;
     start += length;
