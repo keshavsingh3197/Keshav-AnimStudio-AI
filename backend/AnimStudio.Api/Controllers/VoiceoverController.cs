@@ -321,8 +321,11 @@ public sealed class VoiceoverController(
 
         // A line in the user's own voice is made on this machine whatever engine is picked -
         // unless they sent that voice to the engine picked, with their consent; then it speaks it.
+        // A non-Kokoro stock voice is re-voiced locally, so only the text reaches the picked engine,
+        // which may then speak the base line with its delivery style before conversion.
         string? engine = null, model = null, replicated = null;
-        if (mine is null || MyVoiceReplication.VoiceFor(mine, body.Engine?.Trim()) is not null)
+        if (mine is null || MyVoiceReplication.VoiceFor(mine, body.Engine?.Trim()) is not null
+            || MyVoiceTuning.LanguageOf(voiceId) is null)
         {
             var choice = CheckEngine(body.Engine, body.Model);
             if (choice.Failure is not null) return new(choice.Failure);

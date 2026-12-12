@@ -216,6 +216,15 @@ public sealed class AutomationRule
     /// </summary>
     public string? DeityFocus { get; set; }
 
+    /// <summary>
+    /// Playlist on the target channel that every video this rule publishes is added to. When empty, a
+    /// playlist whose title matches the rule's feed (e.g. "Panchang" / "पंचांग") is picked automatically.
+    /// </summary>
+    public string? YouTubePlaylistId { get; set; }
+
+    /// <summary>When false, published videos are never added to a playlist.</summary>
+    public bool AutoAddToPlaylist { get; set; } = true;
+
     public int SortOrder { get; set; }
     public string? LastPreparedDateKey { get; set; }
     public DateTime CreatedAtUtc { get; set; }
@@ -308,6 +317,10 @@ public sealed class AutomationPost
     /// <summary>The channel the current <see cref="PublishedVideoId"/> was uploaded to (the target can change later).</summary>
     public string? PublishedChannelId { get; set; }
     public string? PublishedChannelTitle { get; set; }
+
+    /// <summary>The playlist the published video was added to, and that video's id (so it is added only once).</summary>
+    public string? PlaylistId { get; set; }
+    public string? PlaylistVideoId { get; set; }
 
     /// <summary>When the published video was last confirmed to still exist on YouTube.</summary>
     public DateTime? YouTubeCheckedAtUtc { get; set; }

@@ -1,0 +1,547 @@
+/**
+ * The 3D movie's cartoon people: modelled from the same description as the 2D built-in cartoons
+ * (role, skin, hair, shirt and trouser colours, and extras: moustache, beard, glasses, bald, cap,
+ * pigtails, teeth, curly, unibrow, long hair, stubble, vest, open shirt, lungi, saree, gold chain,
+ * sunglasses, tilak). Big heads, jointed arms and legs, a face that blinks, brows and a
+ * mouth that follow the emotion, and poses for every gesture and stunt the script can ask for.
+ */
+import * as THREE from 'three';
+import { clamp, glow, lerp, mesh, rbox, rng, std } from './movie-kit';
+
+export interface ActorLook {
+  readonly role: string;
+  readonly skin: string;
+  readonly hair: string;
+  readonly top: string;
+  readonly bottom: string;
+  readonly extras: readonly string[];
+  readonly seed: number;
+  /** The vest (or chest) seen in an open shirt, or at the collar under a shirt. */
+  readonly inner?: string;
+}
+
+interface Limb { readonly a: THREE.Group; readonly b: THREE.Group }
+
+export interface ActorRig {
+  readonly root: THREE.Group;
+  readonly body: THREE.Group;
+  readonly torso: THREE.Group;
+  readonly head: THREE.Group;
+  readonly armL: Limb;
+  readonly armR: Limb;
+  readonly legL: Limb;
+  readonly legR: Limb;
+  readonly eyes: THREE.Group;
+  readonly pupils: readonly THREE.Object3D[];
+  readonly browL: THREE.Object3D;
+  readonly browR: THREE.Object3D;
+  readonly mouthOpen: THREE.Object3D;
+  readonly smile: THREE.Object3D;
+  readonly frown: THREE.Object3D;
+  readonly flat: THREE.Object3D;
+  /** Height to the top of the head, metres, at scale 1. */
+  readonly height: number;
+  readonly scale: number;
+  readonly seed: number;
+}
+
+const HIP_Y = 0.86;
+const HEAD_R = 0.25;
+
+function shade(hex: string, k: number): string {
+  const c = new THREE.Color(hex);
+  c.multiplyScalar(k);
+  return `#${c.getHexString()}`;
+}
+
+export function buildActor(look: ActorLook): ActorRig {
+  const has = (e: string) => look.extras.includes(e);
+  const role = look.role;
+  const monkey = role === 'monkey';
+  const woman = role === 'woman';
+  const child = role === 'child';
+  const elder = role === 'elder';
+  const police = role === 'king' && /a3a05a|4b5320/i.test(look.top + look.bottom);
+  const r = rng(look.seed || 1);
+  const skin = std(look.skin, has('bald') ? 0.38 : 0.55);
+  const top = std(look.top, 0.75);
+  const bottom = std(look.bottom, 0.8);
+  const hair = std(look.hair, 0.85);
+  const shoe = std(woman ? '#7c2d12' : '#2b2118', 0.5, 0.05);
+
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+
+  // Legs: thigh and shin in the trousers (a woman's salwar shows below her kurta), shoes.
+  const lungi = has('lungi');
+  const leg = (side: number): Limb => {
+    const a = new THREE.Group();
+    a.position.set(side * 0.11, HIP_Y, 0);
+    body.add(a);
+    mesh(new THREE.CapsuleGeometry(0.088, 0.3, 6, 14), bottom, 0, -0.21, 0, a);
+    const b = new THREE.Group();
+    b.position.y = -0.43;
+    a.add(b);
+    mesh(new THREE.CapsuleGeometry(0.076, 0.3, 6, 14), lungi ? skin : bottom, 0, -0.2, 0, b);
+    mesh(rbox(0.15, 0.1, 0.29, 0.045), shoe, 0, -0.4, 0.05, b);
+    return { a, b };
+  };
+  const legL = leg(-1);
+  const legR = leg(1);
+
+  const torso = new THREE.Group();
+  torso.position.y = HIP_Y;
+  body.add(torso);
+  const pelvis = mesh(new THREE.CylinderGeometry(0.2, 0.19, 0.2, 22), bottom, 0, 0.02, 0, torso);
+  pelvis.scale.z = 0.75;
+  const shirt = mesh(new THREE.CapsuleGeometry(0.215, 0.3, 8, 22), top, 0, 0.34, 0, torso);
+  shirt.scale.set(1, 1, 0.74);
+  // Collar, a placket of buttons, a belt.
+  // No shirt: the top is the skin, so there is no collar, placket or buttons.
+  const bare = look.top.toLowerCase() === look.skin.toLowerCase() && !monkey;
+  if (!bare) {
+    const collar = mesh(new THREE.TorusGeometry(0.08, 0.028, 8, 18), std(shade(look.top, 0.85), 0.7), 0, 0.665, 0.01, torso);
+    collar.rotation.x = Math.PI / 2;
+  } else {
+    // A hint of chest and a navel.
+    for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.09, 16, 10), skin, s * 0.085, 0.5, 0.115, torso).scale.set(1.1, 0.7, 0.45);
+    mesh(new THREE.SphereGeometry(0.012, 8, 6), std(shade(look.skin, 0.6), 0.6), 0, 0.22, 0.16, torso);
+  }
+  const openShirt = has('openshirt');
+  if (!monkey && look.inner) {
+    // An open shirt shows the vest (or the chest) down the front; a vest under a buttoned shirt shows at the collar.
+    const inner = std(look.inner, 0.8);
+    const panel = mesh(new THREE.CylinderGeometry(openShirt ? 0.09 : 0.06, 0.01, openShirt ? 0.46 : 0.14, 3), inner, 0, openShirt ? 0.42 : 0.6, 0.152, torso);
+    panel.rotation.set(Math.PI, Math.PI / 2, 0);
+    panel.scale.z = 0.25;
+    if (openShirt) {
+      for (const s of [-1, 1]) {
+        const lapel = mesh(rbox(0.06, 0.3, 0.02, 0.01), std(shade(look.top, 0.9), 0.75), s * 0.075, 0.5, 0.16, torso);
+        lapel.rotation.z = s * -0.28;
+      }
+    }
+  }
+  if (!monkey && !openShirt && !bare) {
+    mesh(new THREE.BoxGeometry(0.03, 0.42, 0.01), std(shade(look.top, 0.8), 0.7), 0, 0.38, 0.158, torso);
+    for (let i = 0; i < 4; i++) mesh(new THREE.SphereGeometry(0.012, 8, 6), std('#f8fafc', 0.4), 0, 0.2 + i * 0.11, 0.165, torso);
+  }
+  if (!monkey) {
+    if (!lungi) {
+      const belt = mesh(new THREE.TorusGeometry(0.2, 0.022, 6, 28), std(police ? '#3f2a14' : '#1f1f1f', 0.5), 0, 0.1, 0, torso);
+      belt.rotation.x = Math.PI / 2;
+      belt.scale.y = 0.75;
+      mesh(rbox(0.07, 0.05, 0.02, 0.01), std('#d4a017', 0.3, 0.9), 0, 0.1, 0.155, torso);
+    }
+  }
+  if (woman) {
+    // A kurta flaring over the hips.
+    mesh(new THREE.CylinderGeometry(0.2, 0.32, 0.6, 26, 1, true), new THREE.MeshStandardMaterial({ color: look.top, roughness: 0.75, side: THREE.DoubleSide }), 0, -0.2, 0, torso).scale.z = 0.8;
+    const dupatta = mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 24, Math.PI), std(shade(look.top, 1.25), 0.8), 0, 0.5, 0.05, torso);
+    dupatta.rotation.set(0.35, 0, Math.PI);
+  }
+  if (lungi) {
+    // A lungi wrapped from the waist to the shins, with a light border near the hem and a tucked fold.
+    const wrap = new THREE.MeshStandardMaterial({ color: look.bottom, roughness: 0.85, side: THREE.DoubleSide });
+    mesh(new THREE.CylinderGeometry(0.215, 0.27, 0.66, 28, 1, true), wrap, 0, -0.26, 0, torso).scale.z = 0.8;
+    mesh(new THREE.CylinderGeometry(0.268, 0.272, 0.035, 28, 1, true), new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.8, side: THREE.DoubleSide }), 0, -0.52, 0, torso).scale.z = 0.8;
+    mesh(rbox(0.07, 0.5, 0.02, 0.01), std(shade(look.bottom, 0.8), 0.85), 0.08, -0.22, 0.205, torso).rotation.z = -0.12;
+  }
+  if (woman && has('saree')) {
+    // The pallu across the body and over the shoulder, gold-bordered.
+    const pallu = mesh(rbox(0.14, 0.78, 0.025, 0.01), std(look.bottom, 0.7), 0.02, 0.32, 0.17, torso);
+    pallu.rotation.z = 0.62;
+    const border = mesh(rbox(0.02, 0.78, 0.03, 0.005), std('#d4a017', 0.3, 0.9), 0.07, 0.36, 0.18, torso);
+    border.rotation.z = 0.62;
+    mesh(rbox(0.16, 0.35, 0.12, 0.04), std(look.bottom, 0.7), -0.2, 0.55, -0.02, torso);
+  }
+  if (has('chain')) {
+    const chain = mesh(new THREE.TorusGeometry(0.12, 0.012, 8, 32), std('#e8b923', 0.25, 1), 0, 0.6, 0.06, torso);
+    chain.rotation.x = Math.PI / 2 - 0.55;
+    mesh(new THREE.SphereGeometry(0.025, 12, 8), std('#e8b923', 0.25, 1), 0, 0.5, 0.165, torso);
+  }
+  if (police) {
+    for (const s of [-1, 1]) mesh(rbox(0.12, 0.03, 0.14, 0.01), std('#4b5320', 0.6), s * 0.2, 0.6, 0, torso);
+    mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.01, 12), std('#d4a017', 0.3, 0.9), -0.1, 0.5, 0.16, torso).rotation.x = Math.PI / 2;
+  }
+  mesh(new THREE.CylinderGeometry(0.066, 0.072, 0.12, 14), skin, 0, 0.71, 0, torso);
+
+  // Arms: a short sleeve, a bare forearm, a round hand.
+  const arm = (side: number): Limb => {
+    const a = new THREE.Group();
+    a.position.set(side * 0.275, 0.58, 0);
+    torso.add(a);
+    mesh(new THREE.SphereGeometry(0.088, 16, 12), top, 0, 0, 0, a);
+    mesh(new THREE.CapsuleGeometry(0.074, 0.18, 6, 14), top, 0, -0.13, 0, a);
+    const b = new THREE.Group();
+    b.position.y = -0.3;
+    a.add(b);
+    mesh(new THREE.CapsuleGeometry(0.058, 0.2, 6, 14), monkey ? top : skin, 0, -0.13, 0, b);
+    const hand = mesh(new THREE.SphereGeometry(0.074, 16, 12), skin, 0, -0.29, 0.01, b);
+    hand.scale.set(1, 1.1, 0.85);
+    mesh(new THREE.CapsuleGeometry(0.025, 0.05, 4, 8), skin, side * -0.05, -0.26, 0.04, b).rotation.z = side * 0.6;
+    return { a, b };
+  };
+  const armL = arm(-1);
+  const armR = arm(1);
+
+  // The head.
+  const head = new THREE.Group();
+  head.position.y = 0.765;
+  torso.add(head);
+  const cy = HEAD_R * 0.95;
+  const skull = mesh(new THREE.SphereGeometry(HEAD_R, 40, 30), skin, 0, cy, 0, head);
+  skull.scale.set(1, 1.07, 0.97);
+  for (const s of [-1, 1]) {
+    const ear = mesh(new THREE.SphereGeometry(monkey ? 0.09 : 0.058, 14, 10), skin, s * 0.248, cy, -0.01, head);
+    ear.scale.set(0.45, 1, 0.75);
+  }
+  if (monkey) {
+    const muzzle = mesh(new THREE.SphereGeometry(0.13, 20, 14), std('#e7c49b', 0.7), 0, cy - 0.08, 0.17, head);
+    muzzle.scale.set(1.25, 0.9, 0.8);
+  }
+  const face = 0.235;
+  const beard = has('beard');
+  // Eyes: whites, dark pupils with a catchlight, on a group that squashes to blink.
+  const eyes = new THREE.Group();
+  eyes.position.set(0, cy + 0.035, face - 0.04);
+  head.add(eyes);
+  const pupils: THREE.Object3D[] = [];
+  for (const s of [-1, 1]) {
+    const white = mesh(new THREE.SphereGeometry(0.062, 20, 14), std('#ffffff', 0.25), s * 0.088, 0, 0.03, eyes);
+    white.scale.set(1, 1.18, 0.6);
+    const p = new THREE.Group();
+    p.position.set(s * 0.088, -0.004, 0.064);
+    eyes.add(p);
+    mesh(new THREE.SphereGeometry(0.032, 16, 12), std('#1b1410', 0.3), 0, 0, 0, p).scale.z = 0.6;
+    mesh(new THREE.SphereGeometry(0.009, 8, 6), glow('#ffffff'), 0.012, 0.014, 0.02, p);
+    pupils.push(p);
+  }
+  if (has('glasses')) {
+    const frame = std('#111111', 0.3, 0.4);
+    for (const s of [-1, 1]) {
+      mesh(new THREE.TorusGeometry(0.072, 0.011, 8, 28), frame, s * 0.088, cy + 0.035, face + 0.025, head);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.068, 24), new THREE.MeshStandardMaterial({ color: '#0f172a', transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.5 }));
+      lens.position.set(s * 0.088, cy + 0.035, face + 0.022);
+      head.add(lens);
+      const temple = mesh(new THREE.BoxGeometry(0.01, 0.012, 0.2), frame, s * 0.16, cy + 0.04, face - 0.09, head);
+      temple.rotation.y = s * 0.15;
+    }
+    mesh(new THREE.BoxGeometry(0.04, 0.012, 0.012), frame, 0, cy + 0.045, face + 0.03, head);
+  }
+  if (has('shades')) {
+    // Dark sunglasses: glossy lenses on a black frame, wrapping to the ears.
+    const frame = std('#0b0b0b', 0.25, 0.6);
+    const lensMat = new THREE.MeshStandardMaterial({ color: '#05070d', roughness: 0.05, metalness: 0.7 });
+    for (const s of [-1, 1]) {
+      const lens = mesh(rbox(0.13, 0.085, 0.02, 0.03), lensMat, s * 0.09, cy + 0.035, face + 0.035, head);
+      lens.rotation.y = s * 0.12;
+      const temple = mesh(new THREE.BoxGeometry(0.012, 0.014, 0.22), frame, s * 0.17, cy + 0.045, face - 0.08, head);
+      temple.rotation.y = s * 0.12;
+    }
+    mesh(new THREE.BoxGeometry(0.06, 0.016, 0.016), frame, 0, cy + 0.06, face + 0.04, head);
+  }
+  if (has('tilak') && !woman) mesh(rbox(0.018, 0.07, 0.008, 0.004), std('#dc2626', 0.5), 0, cy + 0.16, face - 0.01, head);
+  const browMat = std(has('bald') || elder ? shade(look.hair, 0.8) : look.hair, 0.8);
+  const brow = (x: number, w: number) => {
+    const b = mesh(rbox(w, 0.024, 0.03, 0.01), browMat, x, cy + 0.125, face - 0.005, head);
+    return b;
+  };
+  const uni = has('unibrow');
+  const browL = brow(uni ? 0 : -0.088, uni ? 0.25 : 0.1);
+  const browR = uni ? new THREE.Group() : brow(0.088, 0.1);
+  const nose = mesh(new THREE.SphereGeometry(0.043, 16, 12), std(shade(look.skin, 0.94), 0.55), 0, cy - 0.02, face + 0.012, head);
+  nose.scale.set(1, 0.9, 1.15);
+  // Mouth: open (talking), a smile, a frown or a flat line; one shows at a time.
+  const mz = beard ? face + 0.035 : face + 0.004;
+  const mouth = new THREE.Group();
+  mouth.position.set(0, cy - 0.11, mz);
+  head.add(mouth);
+  const open = new THREE.Group();
+  mouth.add(open);
+  const cavity = mesh(new THREE.SphereGeometry(0.052, 20, 14), std('#4a1414', 0.6), 0, 0, 0, open);
+  cavity.scale.set(1.25, 1, 0.45);
+  mesh(new THREE.SphereGeometry(0.03, 12, 8), std('#e2586b', 0.6), 0, -0.022, 0.012, open).scale.set(1.3, 0.55, 0.5);
+  mesh(rbox(0.07, 0.016, 0.01, 0.005), std('#ffffff', 0.3), 0, 0.03, 0.02, open);
+  const smile = mesh(new THREE.TorusGeometry(0.048, 0.011, 8, 20, Math.PI), std('#5b1a1a', 0.6), 0, 0.02, 0, mouth);
+  smile.rotation.z = Math.PI;
+  const frown = mesh(new THREE.TorusGeometry(0.042, 0.011, 8, 20, Math.PI), std('#5b1a1a', 0.6), 0, -0.02, 0, mouth);
+  const flat = mesh(rbox(0.07, 0.014, 0.01, 0.006), std('#5b1a1a', 0.6), 0, 0, 0, mouth);
+  if (has('teeth')) for (const s of [-1, 1]) mesh(rbox(0.024, 0.03, 0.01, 0.004), std('#ffffff', 0.3), s * 0.014, -0.022, 0.006, mouth);
+
+  // Hair.
+  const hairCap = (thetaLength: number, tilt: number, radius = HEAD_R * 1.06) => {
+    const cap = mesh(new THREE.SphereGeometry(radius, 36, 20, 0, Math.PI * 2, 0, thetaLength), hair, 0, cy, -0.005, head);
+    cap.rotation.x = -tilt;
+    cap.scale.set(1, 1.07, 0.98);
+    return cap;
+  };
+  if (monkey) {
+    hairCap(Math.PI * 0.42, 0.4, HEAD_R * 1.03);
+    // A curled tail.
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, -0.15), new THREE.Vector3(0, -0.15, -0.45), new THREE.Vector3(0, 0.2, -0.65), new THREE.Vector3(0, 0.45, -0.55)]);
+    mesh(new THREE.TubeGeometry(curve, 24, 0.035, 8), top, 0, 0.05, 0, torso);
+  } else if (has('bald') || (elder && !has('longhair') && !has('curly'))) {
+    // Bald (and an elder's usual hair): tufts over the ears.
+    for (const s of [-1, 1]) {
+      const tuft = mesh(new THREE.SphereGeometry(0.085, 14, 10), hair, s * 0.215, cy - 0.01, -0.06, head);
+      tuft.scale.set(0.55, 0.85, 1.25);
+    }
+  } else if (has('curly')) {
+    hairCap(Math.PI * 0.5, 0.55, HEAD_R * 1.02);
+    for (let i = 0; i < 34; i++) {
+      const th = Math.PI * (0.05 + r() * 0.42);
+      const ph = r() * Math.PI * 2;
+      const v = new THREE.Vector3(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)).applyAxisAngle(new THREE.Vector3(1, 0, 0), -0.5);
+      if (v.z > 0.55 && v.y < 0.55) continue;
+      mesh(new THREE.SphereGeometry(0.07 + r() * 0.025, 12, 10), hair, v.x * HEAD_R * 1.05, cy + v.y * HEAD_R * 1.1, v.z * HEAD_R * 1.02, head);
+    }
+  } else if (has('longhair')) {
+    // Long wavy hair: a full top swept back, locks over the ears and a mane to the shoulders.
+    hairCap(Math.PI * 0.58, 0.5, HEAD_R * 1.08);
+    const mane = mesh(new THREE.CapsuleGeometry(0.2, 0.22, 8, 18), hair, 0, cy - 0.16, -0.12, head);
+    mane.scale.set(1.25, 1, 0.6);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const lock = mesh(new THREE.SphereGeometry(0.075, 12, 10), hair, s * (0.23 + i * 0.012), cy - 0.02 - i * 0.09, -0.05 - i * 0.03, head);
+        lock.scale.set(0.7, 1.25, 1);
+      }
+    }
+    const sweep = mesh(new THREE.SphereGeometry(0.14, 16, 10), hair, 0.03, cy + 0.2, 0.1, head);
+    sweep.scale.set(1.6, 0.5, 0.9);
+    sweep.rotation.z = -0.15;
+  } else {
+    hairCap(Math.PI * 0.55, 0.55);
+    // A side parting swept over the forehead.
+    const fringe = mesh(new THREE.SphereGeometry(0.12, 16, 10), hair, -0.07, cy + 0.19, 0.12, head);
+    fringe.scale.set(1.5, 0.45, 0.9);
+    fringe.rotation.z = 0.25;
+  }
+  if (woman || has('pigtails')) {
+    if (has('pigtails')) {
+      for (const s of [-1, 1]) {
+        const tail = mesh(new THREE.CapsuleGeometry(0.06, 0.28, 6, 12), hair, s * 0.26, cy - 0.15, -0.05, head);
+        tail.rotation.z = s * 0.25;
+        mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 14), std('#ec4899', 0.5), s * 0.25, cy - 0.01, -0.05, head).rotation.x = Math.PI / 2;
+      }
+    } else {
+      const back = mesh(new THREE.CapsuleGeometry(0.2, 0.32, 8, 18), hair, 0, cy - 0.2, -0.1, head);
+      back.scale.set(1.15, 1, 0.55);
+      mesh(new THREE.SphereGeometry(0.1, 14, 10), hair, 0, cy + 0.05, -0.24, head);
+    }
+    mesh(new THREE.SphereGeometry(0.014, 8, 6), std('#dc2626', 0.4), 0, cy + 0.11, face + 0.005, head);
+  }
+  if (has('stubble') && !beard) {
+    const stubble = new THREE.MeshStandardMaterial({ color: look.hair, roughness: 1, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false });
+    const st = mesh(new THREE.SphereGeometry(HEAD_R * 1.005, 32, 16, Math.PI / 2 - 1.3, 2.6, Math.PI * 0.58, Math.PI * 0.3), stubble, 0, cy, 0, head);
+    st.castShadow = false;
+  }
+  if (beard) {
+    const b = mesh(new THREE.SphereGeometry(HEAD_R * 1.04, 36, 18, Math.PI / 2 - 1.35, 2.7, Math.PI * 0.56, Math.PI * 0.36), new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.95, side: THREE.DoubleSide }), 0, cy, 0.004, head);
+    b.scale.set(1.02, 1.12, 1.04);
+    for (const s of [-1, 1]) {
+      const side = mesh(new THREE.SphereGeometry(0.07, 12, 10), hair, s * 0.2, cy - 0.04, 0.08, head);
+      side.scale.set(0.6, 1.3, 1);
+    }
+  }
+  if (has('moustache') || beard) {
+    for (const s of [-1, 1]) {
+      const m = mesh(new THREE.CapsuleGeometry(0.022, 0.06, 4, 10), hair, s * 0.042, cy - 0.072, mz + 0.008, head);
+      m.rotation.z = s * (has('moustache') ? 1.25 : 1.4);
+    }
+  }
+  if (has('cap')) {
+    if (police) {
+      mesh(new THREE.CylinderGeometry(0.27, 0.25, 0.13, 28), std('#a3a05a', 0.7), 0, cy + 0.22, -0.01, head);
+      mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.05, 28), std('#1f2937', 0.6), 0, cy + 0.16, -0.01, head);
+      const brim = mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.02, 20, 1, false, 0, Math.PI), std('#111', 0.3), 0, cy + 0.15, 0.17, head);
+      brim.rotation.y = Math.PI / 2;
+      mesh(new THREE.SphereGeometry(0.03, 10, 8), std('#d4a017', 0.3, 0.9), 0, cy + 0.2, 0.25, head);
+    } else {
+      mesh(new THREE.SphereGeometry(HEAD_R * 1.09, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.42), std('#dc2626', 0.6), 0, cy + 0.01, 0, head);
+      const brim = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 20, 1, false, 0, Math.PI), std('#b91c1c', 0.6), 0, cy + 0.14, 0.2, head);
+      brim.rotation.y = Math.PI / 2;
+    }
+  }
+
+  const scale = child ? 0.7 : woman ? 0.95 : elder ? 0.97 : role === 'tank' ? 1.08 : role === 'king' ? 1.03 : 1;
+  if (child) head.scale.setScalar(1.15);
+  if (role === 'tank') torso.scale.set(1.25, 1, 1.2);
+  root.scale.setScalar(scale);
+  return {
+    root, body, torso, head, armL, armR, legL, legR, eyes, pupils, browL, browR,
+    mouthOpen: open, smile, frown, flat,
+    height: HIP_Y + 0.765 + HEAD_R * 2, scale, seed: look.seed,
+  };
+}
+
+/** What the actor is doing this frame. */
+export interface ActorState {
+  readonly speaking: boolean;
+  /** 0 shut, 1 wide open. */
+  readonly mouth: number;
+  readonly emotion: string;
+  readonly gesture: string;
+  readonly progress: number;
+  /** How far into the gesture, 0-1 (eases in and out over the line). */
+  readonly amount: number;
+  /** Which side the gesture goes to: -1 screen left, 1 screen right. */
+  readonly side: number;
+  readonly seated: boolean;
+}
+
+interface Pose {
+  lsx: number; lsz: number; lbx: number; lbz: number;
+  rsx: number; rsz: number; rbx: number; rbz: number;
+  llx: number; llk: number; rlx: number; rlk: number;
+  tx: number; tz: number; ty: number; hx: number; hy: number; hz: number; lift: number; shake: number;
+}
+
+function rest(): Pose {
+  return { lsx: 0.05, lsz: -0.12, lbx: -0.18, lbz: 0, rsx: 0.05, rsz: 0.12, rbx: -0.18, rbz: 0, llx: 0, llk: 0, rlx: 0, rlk: 0, tx: 0, tz: 0, ty: 0, hx: 0, hy: 0, hz: 0, lift: 0, shake: 0 };
+}
+
+function blend(a: Pose, b: Pose, k: number): Pose {
+  const out = { ...a };
+  for (const key of Object.keys(a) as (keyof Pose)[]) out[key] = lerp(a[key], b[key], k);
+  return out;
+}
+
+/** Hands on hips, chest out. */
+function hips(p: Pose): void {
+  p.lsz = -0.8; p.lsx = 0.25; p.lbz = 1.9; p.lbx = 0;
+  p.rsz = 0.8; p.rsx = 0.25; p.rbz = -1.9; p.rbx = 0;
+  p.tx = -0.05; p.hx = -0.08;
+}
+
+function emotionPose(emotion: string, t: number, seed: number): Pose {
+  const p = rest();
+  const w = seed % 7;
+  switch (emotion) {
+    case 'sad': p.hx = 0.3; p.tx = 0.1; p.lsz = -0.04; p.rsz = 0.04; break;
+    case 'scared':
+      p.lsx = -1.5; p.lsz = 0.25; p.lbx = -1.7; p.rsx = -1.5; p.rsz = -0.25; p.rbx = -1.7; p.tx = 0.08; p.shake = 0.012; break;
+    case 'angry': case 'shouting':
+      p.lsx = -0.55; p.lbx = -1.5; p.rsx = -0.55; p.rbx = -1.5; p.tx = 0.12; p.hx = 0.05; break;
+    case 'proud': hips(p); break;
+    case 'laughing':
+      p.lsx = -0.45; p.lbx = -1.55; p.lsz = 0.05; p.rsx = -0.45; p.rbx = -1.55; p.rsz = -0.05; p.hx = -0.28; p.tx = -0.06; p.lift = Math.abs(Math.sin(t * 9)) * 0.025; break;
+    case 'happy': p.lift = Math.abs(Math.sin(t * 5 + w)) * 0.02; p.hz = 0.06 * Math.sin(t * 2.5); break;
+    case 'excited': p.lsz = -2.3; p.rsz = 2.3; p.lbz = -0.3; p.rbz = 0.3; p.lift = Math.abs(Math.sin(t * 7)) * 0.07; break;
+    case 'surprised': p.lsz = -0.9; p.rsz = 0.9; p.lbx = -0.5; p.rbx = -0.5; p.hx = -0.12; break;
+    case 'confused': p.hz = 0.2; p.rsx = -0.6; p.rsz = 1.9; p.rbz = 1.9; p.rbx = -0.5; break;
+    case 'worried': p.lsx = -0.55; p.lsz = 0.25; p.lbx = -1.3; p.rsx = -0.55; p.rsz = -0.25; p.rbx = -1.3; p.hx = 0.12; break;
+    case 'calm': default: break;
+  }
+  return p;
+}
+
+function gesturePose(base: Pose, gesture: string, state: ActorState, t: number): Pose | null {
+  const p = { ...base };
+  const s = state.side >= 0 ? 1 : -1;
+  // The gesturing arm is the one on the side of whoever they turn to.
+  const arm = (sx: number, sz: number, bx: number, bz = 0) => {
+    if (s > 0) { p.rsx = sx; p.rsz = sz; p.rbx = bx; p.rbz = bz; } else { p.lsx = sx; p.lsz = -sz; p.lbx = bx; p.lbz = -bz; }
+  };
+  const k = state.progress;
+  switch (gesture) {
+    case 'point': arm(-1.45, 0.25, -0.08); p.tx = 0.05; break;
+    case 'wave': arm(-0.25, 2.55, 0, -0.5 + 0.45 * Math.sin(t * 11)); break;
+    case 'hands-on-hips': hips(p); break;
+    case 'shrug': p.lsz = -0.35; p.rsz = 0.35; p.lbx = -1.35; p.rbx = -1.35; p.lbz = -0.6; p.rbz = 0.6; p.hz = 0.15; p.ty = 0.02; break;
+    case 'facepalm': arm(-2.05, -0.35, -1.95); p.hx = 0.25; break;
+    case 'clap': {
+      const c = Math.abs(Math.sin(t * 12));
+      p.lsx = -1.2; p.rsx = -1.2; p.lsz = 0.15 + 0.2 * c; p.rsz = -0.15 - 0.2 * c; p.lbx = -0.6; p.rbx = -0.6; break;
+    }
+    case 'think': arm(-0.75, -0.3, -2.3); p.hz = 0.14; p.hy = 0.2; break;
+    case 'nod': p.hx = 0.22 * Math.sin(t * 9); break;
+    case 'shake-head': p.hy = 0.42 * Math.sin(t * 8); break;
+    case 'explain': {
+      p.rsx = -0.45 - 0.25 * Math.sin(t * 3); p.rbx = -1.05 + 0.3 * Math.sin(t * 5); p.rsz = 0.2;
+      p.lsx = -0.35 - 0.25 * Math.sin(t * 3 + 1.7); p.lbx = -0.95 + 0.3 * Math.sin(t * 4 + 1); p.lsz = -0.2; break;
+    }
+    case 'laugh': return emotionPose('laughing', t, 0);
+    case 'angry': p.lsx = -1.0; p.lbx = -1.6; p.rsx = -1.0; p.rbx = -1.6; p.shake = 0.01; p.tx = 0.12; break;
+    case 'pretend-punch': {
+      const hit = Math.sin(Math.PI * clamp(k * 1.4 - 0.2, 0, 1));
+      arm(-1.55 * (0.4 + 0.6 * hit), 0.1, -1.7 * (1 - hit)); p.hy = s * 0.3; p.tx = 0.15 * hit; break;
+    }
+    case 'pretend-kick': {
+      const kick = Math.sin(Math.PI * k);
+      if (s > 0) { p.rlx = -1.4 * kick; p.rlk = 0.3 * (1 - kick); } else { p.llx = -1.4 * kick; p.llk = 0.3 * (1 - kick); }
+      p.tx = -0.25 * kick; p.lsz = -0.7; p.rsz = 0.7; break;
+    }
+    case 'dodge': p.tz = -s * 0.45; p.tx = -0.2; p.lsz = -0.6; p.rsz = 0.6; break;
+    case 'tumble': p.lsz = -1.4; p.rsz = 1.4; p.llx = -0.8; p.rlx = 0.6; break;
+    case 'run': {
+      const step = Math.sin(t * 13);
+      p.llx = 0.9 * step; p.rlx = -0.9 * step; p.llk = 0.7 + 0.6 * Math.max(0, -step); p.rlk = 0.7 + 0.6 * Math.max(0, step);
+      p.lsx = -0.9 * step; p.rsx = 0.9 * step; p.lbx = -1.4; p.rbx = -1.4; p.tx = 0.22; p.lift = Math.abs(Math.cos(t * 13)) * 0.06; break;
+    }
+    case 'jump': {
+      const top = Math.sin(Math.PI * k);
+      p.llx = -0.9 * top; p.rlx = -0.9 * top; p.llk = 1.4 * top; p.rlk = 1.4 * top; p.lsz = -2.4 * top; p.rsz = 2.4 * top; break;
+    }
+    default: return null;
+  }
+  return p;
+}
+
+function seatedPose(p: Pose, t: number, helicopter: boolean): Pose {
+  return {
+    ...p, llx: -1.5, rlx: -1.5, llk: 1.5, rlk: 1.5,
+    lsx: -1.05, rsx: -1.05, lsz: 0.12, rsz: -0.12, lbx: -0.55, rbx: -0.55, lbz: 0, rbz: 0,
+    tx: -0.05, hz: helicopter ? 0 : 0.03 * Math.sin(t * 4), lift: 0, shake: 0,
+  };
+}
+
+/** Poses the actor for this frame. `look` is where they look: -1 to 1 turn, already chosen. */
+export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: number, helicopter = false): void {
+  let p = emotionPose(s.emotion, t, rig.seed);
+  if (s.speaking && (s.gesture === 'none' || !s.gesture) && !s.seated) {
+    const talk = gesturePose(p, 'explain', s, t);
+    if (talk) p = blend(p, talk, 0.75);
+  }
+  const g = gesturePose(p, s.gesture, s, t);
+  if (g) p = blend(p, g, clamp(s.amount, 0, 1));
+  if (s.seated) p = seatedPose(p, t, helicopter);
+  const breath = Math.sin(t * 2.1 + rig.seed) * 0.012;
+  rig.torso.scale.set(1, 1 + breath + p.ty, 1);
+  rig.body.position.set(p.shake ? Math.sin(t * 47) * p.shake : 0, p.lift, 0);
+  rig.body.rotation.set(0, 0, Math.sin(t * 0.9 + rig.seed) * 0.012);
+  rig.torso.rotation.set(p.tx, 0, p.tz);
+  rig.armL.a.rotation.set(p.lsx, 0, p.lsz);
+  rig.armL.b.rotation.set(p.lbx, 0, p.lbz);
+  rig.armR.a.rotation.set(p.rsx, 0, p.rsz);
+  rig.armR.b.rotation.set(p.rbx, 0, p.rbz);
+  rig.legL.a.rotation.set(p.llx, 0, 0);
+  rig.legL.b.rotation.set(p.llk, 0, 0);
+  rig.legR.a.rotation.set(p.rlx, 0, 0);
+  rig.legR.b.rotation.set(p.rlk, 0, 0);
+  const nod = s.speaking ? Math.sin(t * 6.5) * 0.04 : 0;
+  rig.head.rotation.set(p.hx + nod, p.hy + headTurn, p.hz);
+  // Blinks every few seconds; wide eyes when surprised or scared.
+  const cycle = (t + (rig.seed % 13) * 0.37) % 3.7;
+  const blink = cycle < 0.12 ? 0.12 : 1;
+  const wide = s.emotion === 'surprised' || s.emotion === 'scared' ? 1.2 : s.emotion === 'angry' ? 0.8 : 1;
+  rig.eyes.scale.set(1, blink * wide, 1);
+  for (const pupil of rig.pupils) pupil.position.x = Math.sign(pupil.position.x) * 0.088 + clamp(headTurn, -0.5, 0.5) * 0.02;
+  // Brows: down and in when angry, up in the middle when sad or worried, raised when surprised.
+  const browTilt = s.emotion === 'angry' || s.emotion === 'shouting' ? 0.38 : s.emotion === 'sad' || s.emotion === 'worried' || s.emotion === 'scared' ? -0.3 : s.emotion === 'confused' ? 0.2 : 0;
+  const browUp = s.emotion === 'surprised' || s.emotion === 'scared' ? 0.035 : s.emotion === 'angry' ? -0.015 : 0;
+  rig.browL.rotation.z = -browTilt;
+  rig.browR.rotation.z = s.emotion === 'confused' ? -0.15 : browTilt;
+  rig.browL.position.y = HEAD_R * 0.95 + 0.125 + browUp;
+  rig.browR.position.y = HEAD_R * 0.95 + 0.125 + browUp + (s.emotion === 'confused' ? 0.02 : 0);
+  // The mouth.
+  const talking = s.speaking && s.mouth > 0.05;
+  const shout = s.emotion === 'shouting' || s.emotion === 'laughing' || s.emotion === 'surprised' || s.emotion === 'scared';
+  rig.mouthOpen.visible = talking || shout;
+  rig.mouthOpen.scale.set(1, talking ? 0.35 + s.mouth * 0.9 : shout ? 0.8 : 0.3, 1);
+  const smiling = s.emotion === 'happy' || s.emotion === 'proud' || s.emotion === 'excited' || s.emotion === 'laughing';
+  const frowning = s.emotion === 'sad' || s.emotion === 'angry' || s.emotion === 'worried';
+  rig.smile.visible = !rig.mouthOpen.visible && smiling;
+  rig.frown.visible = !rig.mouthOpen.visible && frowning;
+  rig.flat.visible = !rig.mouthOpen.visible && !smiling && !frowning;
+}

@@ -551,6 +551,43 @@ public sealed partial class EcosystemAutomationService
         await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
         await TrySyncPublishedPostToEcosystemAsync(post, bearerToken: null, ct).ConfigureAwait(false);
         if (catalogWriter is not null) await catalogWriter.UpsertPublishedPostAsync(post, ct).ConfigureAwait(false);
+        await TryAddPublishedVideoToPlaylistAsync(post, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Adds a just-published video to its rule's playlist (see <see cref="AutomationPlaylistMatcher"/>).
+    /// Best effort: a missing playlist, quota or permission problem is logged and never undoes the publish.
+    /// </summary>
+    private async Task TryAddPublishedVideoToPlaylistAsync(AutomationPost post, CancellationToken ct)
+    {
+        var videoId = post.PublishedVideoId;
+        var channelId = post.PublishedChannelId ?? post.TargetChannelId;
+        if (channelVideos is null || string.IsNullOrWhiteSpace(videoId) || string.IsNullOrWhiteSpace(channelId)
+            || string.Equals(post.PlaylistVideoId, videoId, StringComparison.Ordinal))
+            return;
+        try
+        {
+            var rule = string.IsNullOrWhiteSpace(post.RuleId) ? null : await repository.GetRuleAsync(post.RuleId, ct).ConfigureAwait(false);
+            if (rule is { AutoAddToPlaylist: false }) return;
+            var token = await connections.GetAccessTokenAsync(post.UserId, channelId, ct).ConfigureAwait(false);
+            var playlists = await channelVideos.ListPlaylistsAsync(token, ct).ConfigureAwait(false);
+            var playlistId = AutomationPlaylistMatcher.Pick(rule, post.SourceType, [.. playlists.Select(p => (p.Id, p.Title))]);
+            if (playlistId is null) return;
+
+            await channelVideos.AddToPlaylistAsync(token, playlistId, videoId, ct).ConfigureAwait(false);
+            post.PlaylistId = playlistId;
+            post.PlaylistVideoId = videoId;
+            await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+            logger.LogInformation("Automation post {PostId}: added video {VideoId} to playlist {PlaylistId}", post.Id, videoId, playlistId);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Automation post {PostId}: adding video {VideoId} to a playlist failed", post.Id, videoId);
+        }
     }
 
     private async Task<AutomationPost> PublishDriveClipAsync(
@@ -824,6 +861,7 @@ public sealed partial class EcosystemAutomationService
                 await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
                 await TrySyncPublishedPostToEcosystemAsync(post, bearerToken: null, ct).ConfigureAwait(false);
                 if (catalogWriter is not null) await catalogWriter.UpsertPublishedPostAsync(post, ct).ConfigureAwait(false);
+                await TryAddPublishedVideoToPlaylistAsync(post, ct).ConfigureAwait(false);
                 return 1;
             }
             if (view.State is PublishQueueState.Failed or PublishQueueState.Cancelled)
@@ -852,6 +890,7 @@ public sealed partial class EcosystemAutomationService
                     await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
                     await TrySyncPublishedPostToEcosystemAsync(post, bearerToken: null, ct).ConfigureAwait(false);
                     if (catalogWriter is not null) await catalogWriter.UpsertPublishedPostAsync(post, ct).ConfigureAwait(false);
+                    await TryAddPublishedVideoToPlaylistAsync(post, ct).ConfigureAwait(false);
                     return 1;
                 }
                 if (status.State is YouTubeUploadState.Failed or YouTubeUploadState.Cancelled)
@@ -881,6 +920,7 @@ public sealed partial class EcosystemAutomationService
                     await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
                     await TrySyncPublishedPostToEcosystemAsync(post, bearerToken: null, ct).ConfigureAwait(false);
                     if (catalogWriter is not null) await catalogWriter.UpsertPublishedPostAsync(post, ct).ConfigureAwait(false);
+                    await TryAddPublishedVideoToPlaylistAsync(post, ct).ConfigureAwait(false);
                     return 1;
                 }
             }

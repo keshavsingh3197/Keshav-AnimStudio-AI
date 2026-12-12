@@ -55,8 +55,8 @@ const NAV_ITEM_METADATA: Readonly<Record<string, NavItemMetadata>> = {
     emoji: '📖',
     badge: 'AI',
     badgeTone: 'ai',
-    description: 'AI Stories, Series, Pipeline, Comedy & Animal Reel presets',
-    keywords: ['story', 'stories', 'agent', 'script', 'series', 'pipeline', 'episodes', 'ai'],
+    description: 'AI Stories, Series, Pipeline, Live Movie (2D & 3D), Comedy & Animal Reel presets',
+    keywords: ['story', 'stories', 'agent', 'script', 'series', 'pipeline', 'episodes', 'ai', 'live 2d movie', 'movie', 'spoof', 'cartoon'],
   },
   shorts: {
     emoji: '⚡',

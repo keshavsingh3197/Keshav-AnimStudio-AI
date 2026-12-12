@@ -27,6 +27,15 @@ const STORY_HUB_ITEMS: readonly UiHubNavItem[] = [
     title: 'Multi-episode story series',
   },
   {
+    label: 'Live Movie',
+    route: '/story-agent/demo/movie',
+    exact: true,
+    icon: '▶',
+    badge: 'New',
+    badgeTone: 'new',
+    title: 'Write a comedy or spoof script and watch it played live by built-in 2D cartoons',
+  },
+  {
     label: 'Templates',
     route: '/story-template',
     exact: true,
@@ -53,7 +62,7 @@ const STORY_HUB_ITEMS: readonly UiHubNavItem[] = [
   },
 ];
 
-/** Shared navigation bar uniting Story Agent, Pipeline Board, Series, Templates, Animal Studio & Comedy Studio. */
+/** Shared navigation bar uniting Story Agent, Pipeline Board, Series, Live Movie, Templates, Animal Studio & Comedy Studio. */
 @Component({
   selector: 'app-story-hub-nav',
   imports: [UiHubNavComponent],

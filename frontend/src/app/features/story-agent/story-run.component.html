@@ -49,7 +49,7 @@
         @if (r.script?.scenes?.length) {
           <a class="sr-movie-link" [routerLink]="['/story-agent', r.id, 'movie']"
             title="Play the script as a 2D cartoon in the browser: your Vault characters act it, with camera moves and the narration. No render needed.">
-            ▶ Live 2D movie
+            ▶ Live movie (2D / 3D)
           </a>
         }
         <button type="button" class="secondary" [disabled]="exporting()" (click)="exportStory()"

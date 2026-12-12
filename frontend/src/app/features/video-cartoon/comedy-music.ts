@@ -6,7 +6,7 @@
  * `musicFromWord` is pure and tested in comedy-fx.spec.ts.
  */
 
-export type MusicKind = 'comedy' | 'sneaky' | 'chase' | 'sad' | 'happy' | 'tense';
+export type MusicKind = 'comedy' | 'sneaky' | 'chase' | 'sad' | 'happy' | 'tense' | 'epic';
 
 export const MUSIC_KINDS: readonly { id: MusicKind; label: string; icon: string }[] = [
   { id: 'comedy', label: 'Bouncy comedy', icon: '🤡' },
@@ -15,6 +15,7 @@ export const MUSIC_KINDS: readonly { id: MusicKind; label: string; icon: string 
   { id: 'tense', label: 'Tense / suspense', icon: '😬' },
   { id: 'sad', label: 'Sad (fake drama)', icon: '😢' },
   { id: 'happy', label: 'Happy ending', icon: '🎉' },
+  { id: 'epic', label: 'Epic mass-hero (dhol + brass)', icon: '🥁' },
 ];
 
 /** The music a word asks for: a kind, 'none' for silence, or null when the word names none. */
@@ -22,6 +23,7 @@ export function musicFromWord(word: string | null | undefined): MusicKind | 'non
   const w = (word ?? '').trim().toLowerCase();
   if (!w) return null;
   if (/^(none|off|no|silence|बंद)$/.test(w)) return 'none';
+  if (/epic|mass|hero|trailer|dhol|swag|entry|ढोल/.test(w)) return 'epic';
   if (/sneak|detective|mystery|spy|jasoos|जासूस/.test(w)) return 'sneaky';
   if (/chase|panic|run|fast|action|bhaag|भाग/.test(w)) return 'chase';
   if (/tense|suspense|danger|scary|horror|dar|डर/.test(w)) return 'tense';
@@ -38,7 +40,7 @@ interface Pattern {
   readonly minor: boolean;
   /** Each bar's chord, as scale steps from the root. */
   readonly chords: readonly number[];
-  readonly bass: 'oompah' | 'walk' | 'eighths' | 'whole' | 'pulse';
+  readonly bass: 'oompah' | 'walk' | 'eighths' | 'whole' | 'pulse' | 'dhol';
   /** Scale steps per eighth note (null: a rest), over all the bars. */
   readonly melody: readonly (number | null)[];
   readonly lead: OscillatorType;
@@ -74,7 +76,25 @@ const PATTERNS: Record<MusicKind, Pattern> = {
     bpm: 120, root: 146.83, minor: false, chords: [0, 4, 5, 3], bass: 'oompah', lead: 'sine', leadGain: 0.12, short: 0.8, hats: true,
     melody: [4, 5, 7, _, 7, _, 9, 7, 6, 7, 8, _, 8, _, 6, _, 5, 6, 7, _, 9, 8, 7, 5, 4, _, 5, _, 7, _, _, _],
   },
+  epic: {
+    bpm: 104, root: 98, minor: true, chords: [0, 5, 6, 4], bass: 'dhol', lead: 'sawtooth', leadGain: 0.07, short: 0.9, hats: false,
+    melody: [7, _, 7, 8, 9, _, 7, _, 11, _, 10, 9, 8, _, _, _, 7, _, 7, 8, 9, _, 11, _, 12, _, 11, 9, 11, _, _, _],
+  },
 };
+
+/** A dhol / tom hit: a drum whose pitch falls fast, the thump of a mass-hero entry. */
+function drum(ctx: OfflineAudioContext, out: AudioNode, at: number, from: number, to: number, peak: number): void {
+  const o = ctx.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(from, at);
+  o.frequency.exponentialRampToValueAtTime(to, at + 0.22);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(peak, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
+  o.connect(g).connect(out);
+  o.start(at);
+  o.stop(at + 0.4);
+}
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const MINOR = [0, 2, 3, 5, 7, 8, 10];
@@ -165,6 +185,14 @@ export async function renderMusic(kind: MusicKind, sampleRate = 44100): Promise<
           note(ctx, out, 'sine', 55, t + b * beat, 0.12, 0.5);
           note(ctx, out, 'sine', 50, t + b * beat + 0.18, 0.12, 0.35);
         }
+        break;
+      case 'dhol':
+        // Dha (deep) and tin (high) in a bhangra-like bounce, under a held brass chord with a stab on beat 1.
+        for (const [b, deep] of [[0, true], [0.75, false], [1.5, true], [2, true], [2.75, false], [3.25, false], [3.5, true]] as const) {
+          drum(ctx, out, t + b * beat, deep ? 140 : 320, deep ? 48 : 160, deep ? 0.55 : 0.28);
+        }
+        note(ctx, out, 'sawtooth', root, t, beat * 3.9, 0.08);
+        for (const hz of triad) note(ctx, out, 'sawtooth', hz, t, beat * 0.5, 0.05);
         break;
     }
     if (p.hats) for (let e = 1; e < 8; e += 2) hat(ctx, out, t + e * beat / 2, noise);

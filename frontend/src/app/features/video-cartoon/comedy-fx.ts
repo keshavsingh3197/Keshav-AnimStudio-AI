@@ -4,8 +4,10 @@
  * word, speed lines, a shake). `[crash: DHISHOOM!]` shows your own word instead of the usual one.
  *
  * The sounds are made in the browser (Web Audio), so nothing is downloaded and no AI is used.
- * Parsing and the pop-ups' timing are pure and tested in comedy-fx.spec.ts.
+ * Parsing and the pop-ups' timing are pure and tested in comedy-fx.spec.ts. Trailer looks
+ * ([zoom_in], [shake], [card: TEXT]…, trailer-fx.ts) are taken out of the line here too.
  */
+import { TrailerLook, lookFromTag } from './trailer-fx';
 
 export type ComedyFx =
   | 'boing' | 'pop' | 'whoosh' | 'crash' | 'thud' | 'rimshot' | 'honk' | 'ding' | 'slide' | 'cricket' | 'sting' | 'laugh'
@@ -59,6 +61,7 @@ const ALIASES: Record<string, ComedyFx> = {
   pop: 'pop', plop: 'pop',
   whoosh: 'whoosh', swoosh: 'whoosh', zoom: 'whoosh', run: 'whoosh', swish: 'whoosh',
   crash: 'crash', pow: 'crash', punch: 'crash', bang: 'crash', slap: 'crash', dhishoom: 'crash', smash: 'crash', boom: 'crash',
+  explosion: 'crash', explode: 'crash', blast: 'crash', dhamaka: 'crash', bomb: 'crash',
   thud: 'thud', bonk: 'thud', bump: 'thud', knock: 'thud', gavel: 'thud',
   rimshot: 'rimshot', badumtss: 'rimshot', badumtiss: 'rimshot', drum: 'rimshot', joke: 'rimshot',
   honk: 'honk', horn: 'honk',
@@ -94,32 +97,53 @@ export interface ParsedLine {
   readonly marks: FxMark[];
   /** Tags that look like effects but aren't ones we have ([kaboom]), left in the text. */
   readonly unknown: string[];
+  /** Trailer looks ([zoom_in], [shake], [fire], [card: TEXT]…), each with where it starts. */
+  readonly looks: LookMark[];
 }
 
-const TAG = /\s*\[([^\]\n]{1,40})\]/g;
+export interface LookMark {
+  readonly look: TrailerLook;
+  /** Where in the line it starts: 0 at its start, 1 at its end. */
+  readonly pos: number;
+  /** A title card's words. */
+  readonly word: string | null;
+}
 
-/** A line's effect tags taken out, each with where it goes off. Tags we don't know stay as they are. */
+const TAG = /\s*\[([^\]\n]{1,80})\]/g;
+
+/** A line's effect and look tags taken out, each with where it goes off. Tags we don't know stay as they are. */
 export function parseFx(line: string): ParsedLine {
   const marks: { fx: ComedyFx; at: number; word: string | null }[] = [];
+  const looks: { look: TrailerLook; at: number; word: string | null }[] = [];
   const unknown: string[] = [];
   let text = '';
   let last = 0;
   for (const m of line.matchAll(TAG)) {
     const [name, ...rest] = m[1].split(':');
-    const fx = fxFromTag(name);
-    if (!fx) {
+    const look = lookFromTag(name);
+    // [zoom_in] is the camera's close-up, not the meme moment its letters also name.
+    const fx = look === 'zoom-in' || look === 'card' || look === 'news' ? null : fxFromTag(name);
+    if (!fx && !look) {
       if (/^[\p{L}\s-]+$/u.test(m[1].trim())) unknown.push(m[1].trim());
       continue;
     }
     text += line.slice(last, m.index);
     last = m.index! + m[0].length;
     const word = rest.join(':').trim();
-    marks.push({ fx, at: text.trimStart().length, word: word || null });
+    const at = text.trimStart().length;
+    if (fx) marks.push({ fx, at, word: word || null });
+    if (look) looks.push({ look, at, word: look === 'card' || look === 'news' ? word || null : null });
   }
   text += line.slice(last);
   const clean = text.replace(/\s{2,}/g, ' ').trim();
   const len = Math.max(1, clean.length);
-  return { text: clean, marks: marks.map((m) => ({ fx: m.fx, pos: Math.min(1, m.at / len), word: m.word })), unknown };
+  const pos = (at: number) => (clean.length ? Math.min(1, at / len) : 0);
+  return {
+    text: clean,
+    marks: marks.map((m) => ({ fx: m.fx, pos: pos(m.at), word: m.word })),
+    unknown,
+    looks: looks.map((l) => ({ look: l.look, pos: pos(l.at), word: l.word })),
+  };
 }
 
 /** An effect going off in a scene, on the scene's own clock. */

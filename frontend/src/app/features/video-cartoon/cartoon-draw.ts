@@ -18,7 +18,8 @@ import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { Timeline } from './cartoon-script';
 import { TOON_H, TOON_W, ToonHold, ToonReaction, ToonSpec, drawToon, holdPose, reachArm, toonPose } from './cartoon-toon';
 import { OutfitPiece } from './cartoon-wardrobe';
-import { StuntPose, drawVehicle, stuntAt } from './cartoon-stunts';
+import { RUN_STRIDE, StuntPose, drawVehicle, jumpHeight, stuntAt } from './cartoon-stunts';
+import { MouthShape, isOpenShape } from './lip-sync';
 
 /**
  * The scene behind the characters: a Creative Vault background, or a drawn cartoon room when there
@@ -71,6 +72,8 @@ export interface DrawInput {
   readonly stage: readonly StageCharacter[];
   /** Whether the sound at `t` is loud enough for the speaker's mouth to be open. */
   readonly mouthOpen: boolean;
+  /** The speaker's mouth shape at `t` (lip-sync.ts); when set, the built-in cartoons swap shapes instead of flapping. */
+  readonly mouthShape?: MouthShape | null;
   readonly background: CartoonBackground;
   readonly backdrop: ImageBitmap | null;
   readonly banner: Banner | null;
@@ -152,12 +155,15 @@ export function drawCartoonFrame(input: DrawInput): DOMMatrix | null {
     if (stunt) {
       ctx.translate(slot.x + stunt.dx, slot.floorY + stunt.dy);
       ctx.rotate(stunt.tilt);
+      if (stunt.squash !== 1) ctx.scale(1 / Math.sqrt(stunt.squash), stunt.squash);
       ctx.translate(-slot.x, -slot.floorY);
     }
     if (stunt?.vehicle) drawVehicle(ctx, stunt.vehicle, slot, input.t, stunt.direction, false);
     const riderSlot = stunt?.vehicle ? { ...slot, h: slot.h * 0.8, w: slot.w * 0.8, floorY: slot.floorY - slot.h * 0.075 } : slot;
     const directed = stunt && c.face == null && c.yaw == null ? { ...act, turn: stunt.direction * 0.9 } : act;
-    drawCharacter(ctx, c.art, riderSlot, directed, act.speaking && input.mouthOpen, input.t, input.reaction ?? null, c.hold ?? null, c.yaw ?? null, stunt);
+    const mouth = act.speaking ? input.mouthShape ?? null : null;
+    const talking = act.speaking && (mouth ? isOpenShape(mouth) : input.mouthOpen);
+    drawCharacter(ctx, c.art, riderSlot, directed, talking, input.t, input.reaction ?? null, c.hold ?? null, c.yaw ?? null, stunt, mouth);
     if (stunt?.vehicle) drawVehicle(ctx, stunt.vehicle, slot, input.t, stunt.direction, true);
     if (stunt?.reacting && stunt.progress > 0.32 && stunt.progress < 0.75) {
       ctx.font = `bold ${Math.max(14, slot.h * 0.09)}px sans-serif`;
@@ -208,7 +214,7 @@ export function hitStage(
     const angle = -(stunt?.tilt ?? 0);
     const localX = dx * Math.cos(angle) - dy * Math.sin(angle);
     const localY = dx * Math.sin(angle) + dy * Math.cos(angle);
-    const halfWidth = stunt?.vehicle ? Math.max(slot.w / 2, slot.h * 0.4) : slot.w * width / 2;
+    const halfWidth = stunt?.vehicle ? Math.max(slot.w / 2, slot.h * (stunt.vehicle === 'truck' ? 0.9 : 0.4)) : slot.w * width / 2;
     if (localY >= -slot.h - 20 && localY <= 20 && Math.abs(localX) <= halfWidth + 20) return c.id;
   }
   return null;
@@ -258,6 +264,7 @@ function drawCharacter(
   hold: ToonHold | null = null,
   yaw: number | null = null,
   stunt: StuntPose | null = null,
+  mouth: MouthShape | null = null,
 ): void {
   const seed = art.seed ?? 0;
   // Blinks keep the real clock; the motion runs at the character's own pace.
@@ -269,7 +276,7 @@ function drawCharacter(
   ctx.save();
   if (lift) ctx.translate(0, -lift);
   if (art.toon) {
-    drawLiveToon(ctx, art.toon, slot, act, talking, shut, reaction, t, seed, hold, yaw, stunt);
+    drawLiveToon(ctx, art.toon, slot, act, talking, shut, reaction, t, seed, hold, yaw, stunt, mouth);
     ctx.restore();
     return;
   }
@@ -340,9 +347,26 @@ function drawLiveToon(
   reaction: ToonReaction | null, t: number, seed: number, hold: ToonHold | null = null,
   yaw: number | null = null,
   stunt: StuntPose | null = null,
+  mouth: MouthShape | null = null,
 ): void {
   let pose = toonPose(act, talking, shut, act.speaking ? null : reaction, t, seed);
-  if (stunt) {
+  if (stunt?.gesture === 'run') {
+    // Legs in a jointed run cycle; arms pumping against them, elbows bent.
+    const stride = t * RUN_STRIDE;
+    pose = {
+      ...pose, forward: 0, stride,
+      lead: { up: 0.55 + 0.6 * Math.sin(stride + Math.PI), bend: -1.5 },
+      back: { up: 0.55 + 0.6 * Math.sin(stride), bend: -1.5 },
+    };
+  } else if (stunt?.gesture === 'jump') {
+    // Arms fling up while airborne, swing down for the squat and the landing.
+    const air = jumpHeight(stunt.progress) / 0.5;
+    pose = {
+      ...pose, forward: 0,
+      lead: { up: 0.3 + 2.4 * air, bend: -0.3 }, back: { up: 0.3 + 2.4 * air, bend: -0.3 },
+      mood: air > 0.2 ? 'happy' : pose.mood,
+    };
+  } else if (stunt) {
     const direction = Math.sign(pose.turn) || stunt.direction;
     pose = {
       ...pose, forward: 0, vehicle: stunt.vehicle, pedal: t * 7, kick: stunt.gesture === 'pretend-kick' ? stunt.amount : 0,
@@ -352,6 +376,7 @@ function drawLiveToon(
     };
   }
   pose = holdPose(pose, hold);
+  if (mouth) pose = { ...pose, mouth };
 
   const step = pose.forward * Math.sign(act.turn) * slot.w * 0.12;
   const grow = 1 + pose.forward * 0.06;

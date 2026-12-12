@@ -2,12 +2,110 @@ import type { ComedyToneStyle } from './comedy-templates';
 
 export type CastRoleKind = 'scholar' | 'child' | 'elder' | 'king' | 'woman' | 'tank';
 
+export const CAST_EMOTIONS = [
+  'neutral', 'happy', 'excited', 'embarrassed', 'angry', 'sad', 'scared', 'surprised', 'sarcastic',
+] as const;
+export type CastEmotion = typeof CAST_EMOTIONS[number];
+
+export const EMOTION_INTENSITY_LABELS = ['Subtle', 'Mild', 'Clear', 'Strong', 'Extreme'] as const;
+export const DEFAULT_EMOTION_INTENSITY = 3;
+export const MIN_VOICE_RATE = 0.7;
+export const MAX_VOICE_RATE = 1.5;
+export const MAX_EXTRA_DIRECTION_CHARS = 100;
+/**
+ * The Gemini speech model for character lines. It applies the delivery style; 2.x models
+ * (e.g. a configured 2.5 Pro default) silently drop it, so emotions would sound neutral.
+ */
+export const CHARACTER_VOICE_MODEL = 'gemini-3.8-flash-tts';
+
+/** Acting directions per emotion, weakest (1) to strongest (5). Concrete vocal cues work better than adjectives. */
+const EMOTION_DIRECTIONS: Record<Exclude<CastEmotion, 'neutral'>, readonly [string, string, string, string, string]> = {
+  happy: [
+    'a faint smile in the voice',
+    'warm and cheerful, light upward lift',
+    'clearly happy, bright tone, smiling while speaking',
+    'very happy and bubbly, big bright pitch swings, a little laugh in the words',
+    'overjoyed, laughing through the words, bouncing pitch, can barely contain delight',
+  ],
+  excited: [
+    'slightly eager',
+    'upbeat and keen, a bit faster',
+    'clearly excited, energetic, quick rising phrases',
+    'very excited, loud and rushed, words tumbling out',
+    'ecstatic, almost shouting with excitement, breathless and racing',
+  ],
+  embarrassed: [
+    'slightly self-conscious',
+    'shy and a little awkward, softer volume',
+    'clearly embarrassed, nervous half-laugh, hesitant pauses',
+    'very embarrassed, stammering, voice cracking, trailing off',
+    'mortified, stumbling over words, squeaky voice crack, nervous giggle, wants to disappear',
+  ],
+  angry: [
+    'mildly irritated, a slight edge',
+    'annoyed and curt, clipped words, firm tone',
+    'clearly angry, raised voice, hard stressed consonants',
+    'furious, loud and forceful, spitting words through clenched teeth',
+    'explosive rage, shouting at full volume, voice straining and cracking, punching every word',
+  ],
+  sad: [
+    'a little downcast',
+    'quiet and gloomy, slower',
+    'clearly sad, heavy voice, sighing between phrases',
+    'very sad, voice wobbling, close to tears',
+    'heartbroken, sobbing, shaky breath, words breaking apart',
+  ],
+  scared: [
+    'slightly uneasy',
+    'nervous and tense, quick breaths',
+    'clearly scared, trembling voice, hurried',
+    'very frightened, high-pitched panicky whisper-shout, gasping',
+    'terrified, screaming in panic, breathless and shaking',
+  ],
+  surprised: [
+    'mildly surprised',
+    'caught off guard, a quick rising pitch',
+    'clearly surprised, sharp gasp, pitch jumps up',
+    'shocked, loud exclamation, big pitch jump',
+    'utterly stunned, gasping shriek of disbelief, voice jumping very high',
+  ],
+  sarcastic: [
+    'a hint of dryness',
+    'dry and wry, slight eye-roll tone',
+    'clearly sarcastic, drawn-out mocking stress',
+    'heavily sarcastic, exaggerated sing-song mockery',
+    'dripping with over-the-top sarcasm, theatrical mocking drawl, slow exaggerated vowels',
+  ],
+};
+
+/** The delivery instruction for one line: emotion at a strength (1-5), plus an optional extra direction. */
+export function buildDeliveryDirection(emotion: CastEmotion, intensity: number, extra = ''): string {
+  const level = Math.min(5, Math.max(1, Math.round(intensity || DEFAULT_EMOTION_INTENSITY)));
+  const cue = emotion === 'neutral'
+    ? 'natural, conversational, even tone'
+    : EMOTION_DIRECTIONS[emotion][level - 1];
+  const parts = [`Comic cartoon character acting: ${cue}`];
+  const note = extra.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, MAX_EXTRA_DIRECTION_CHARS);
+  if (note) parts.push(note);
+  parts.push('keep the same character voice; say only the given words');
+  return parts.join('; ');
+}
+
 export interface ComedyCastMember {
   id: string;
   name: string;
   role: CastRoleKind;
   look: string;
   voiceId: string;
+  emotion?: CastEmotion;
+  /** Emotion strength 1 (subtle) to 5 (extreme). */
+  intensity?: number;
+  /** Speaking pace, 0.7 to 1.5. */
+  rate?: number;
+  /** Extra acting note, e.g. "shouting across the street". */
+  direction?: string;
+  /** The user's own voice the character's line is converted into; unset for the AI voice only. */
+  myVoiceId?: string;
 }
 
 export interface ComedyVoiceOption {
@@ -50,6 +148,43 @@ export const CAST_ROLE_OPTIONS: readonly { value: CastRoleKind; label: string }[
 ];
 
 export const MAX_CAST_MEMBERS = 7;
+
+export function restoreComedyCast(raw: unknown): ComedyCastMember[] {
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > MAX_CAST_MEMBERS) {
+    throw new Error('Saved cast must contain 2 to 7 characters.');
+  }
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  return raw.map((entry: unknown) => {
+    if (!entry || typeof entry !== 'object') throw new Error('Saved character is invalid.');
+    const member = entry as Partial<ComedyCastMember>;
+    const role = CAST_ROLE_OPTIONS.find((option) => option.value === member.role);
+    const voice = GEMINI_CAST_VOICE_OPTIONS.find((option) => option.id === member.voiceId);
+    if (typeof member.id !== 'string' || !member.id || ids.has(member.id)
+      || typeof member.name !== 'string' || !member.name.trim() || member.name.length > 34
+      || names.has(member.name.trim().toLowerCase())
+      || !role
+      || typeof member.look !== 'string' || member.look.length > 100
+      || !voice
+      || (member.emotion !== undefined && !CAST_EMOTIONS.includes(member.emotion))
+      || (member.intensity !== undefined && !(Number.isInteger(member.intensity) && member.intensity >= 1 && member.intensity <= 5))
+      || (member.rate !== undefined && !(typeof member.rate === 'number' && member.rate >= MIN_VOICE_RATE && member.rate <= MAX_VOICE_RATE))
+      || (member.direction !== undefined && (typeof member.direction !== 'string' || member.direction.length > MAX_EXTRA_DIRECTION_CHARS))
+      || (member.myVoiceId !== undefined && (typeof member.myVoiceId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(member.myVoiceId)))) {
+      throw new Error('Saved cast has an invalid or duplicate character. Save a valid cast again.');
+    }
+    ids.add(member.id);
+    names.add(member.name.trim().toLowerCase());
+    return {
+      id: member.id, name: member.name.trim(), role: role.value, look: member.look,
+      voiceId: voice.id, emotion: member.emotion ?? 'neutral',
+      intensity: member.intensity ?? DEFAULT_EMOTION_INTENSITY,
+      rate: member.rate ?? 1,
+      direction: member.direction ?? '',
+      ...(member.myVoiceId ? { myVoiceId: member.myVoiceId } : {}),
+    };
+  });
+}
 
 export function createDefaultCastRoster(): ComedyCastMember[] {
   return [

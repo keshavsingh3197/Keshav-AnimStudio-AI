@@ -2,6 +2,67 @@
   display: block;
 }
 
+.voice-workbench {
+  width: min(100%, 960px);
+  align-self: center;
+}
+
+.voice-form {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.voice-line {
+  grid-column: 1 / -1;
+}
+
+.voice-form input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent, #6c7cff);
+}
+
+.voice-direction {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2, rgba(255, 255, 255, 0.04));
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.voice-direction span {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.voice-player {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.voice-player audio {
+  width: 100%;
+}
+
+.cw-publishing summary {
+  cursor: pointer;
+  color: var(--text-dim);
+}
+
+.cw-publishing[open] > div {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .voice-form {
+    grid-template-columns: 1fr;
+  }
+}
+
 .cw {
   display: flex;
   flex-direction: column;
