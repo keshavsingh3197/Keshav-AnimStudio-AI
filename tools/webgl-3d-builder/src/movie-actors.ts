@@ -788,31 +788,31 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   if (rig.pistol) {
     const aiming = s.gesture === 'aim-gun' || s.gesture === 'shoot-gun';
     rig.pistol.visible = !!rig.alwaysCarryPistol || (aiming && s.amount > 0.05);
-    const shotCycle = (t * 2.6) % 1;
-    const firing = s.gesture === 'shoot-gun' && s.amount > 0.1;
+    const shotCycle = (t * 3.5) % 1;
+    const firing = s.gesture === 'shoot-gun' && s.amount > 0.05;
     if (rig.muzzleFlash) {
-      const flashOn = firing && shotCycle < 0.24;
+      const flashOn = firing && shotCycle < 0.45;
       rig.muzzleFlash.visible = flashOn;
       if (flashOn) {
         rig.muzzleFlash.rotation.z = t * 53;
-        rig.muzzleFlash.scale.setScalar(0.85 + Math.sin(shotCycle * 25) * 0.35);
+        rig.muzzleFlash.scale.setScalar(0.95 + Math.sin(shotCycle * 22) * 0.35);
       }
     }
     if (rig.bulletTracer) {
-      const traceOn = firing && shotCycle < 0.36;
+      const traceOn = firing && shotCycle < 0.68;
       rig.bulletTracer.visible = traceOn;
       if (traceOn) {
-        const u = shotCycle / 0.36;
+        const u = shotCycle / 0.68;
         rig.bulletTracer.position.z = 0.55 + u * 5.2;
       }
     }
     if (rig.gunSmoke) {
-      const smokeOn = firing && shotCycle > 0.12 && shotCycle < 0.85;
+      const smokeOn = firing && shotCycle > 0.15 && shotCycle < 0.98;
       rig.gunSmoke.visible = smokeOn;
       if (smokeOn) {
-        const u = (shotCycle - 0.12) / 0.73;
+        const u = (shotCycle - 0.15) / 0.83;
         rig.gunSmoke.position.set(0, 0.06 + u * 0.45, 0.45 + u * 0.35);
-        rig.gunSmoke.scale.setScalar(0.6 + u * 1.9);
+        rig.gunSmoke.scale.setScalar(0.65 + u * 2.0);
       }
     }
   }

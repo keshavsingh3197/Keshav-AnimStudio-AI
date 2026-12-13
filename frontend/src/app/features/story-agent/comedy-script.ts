@@ -737,7 +737,7 @@ export const SAMPLE_PUSHPA_RULE = `# Complete 10-scene Pushpa 2: The Rule Action
 [पुष्पा राज]: (angry, throw-bottle) [sparks] [shake] ये बोतल नहीं — मेरा नाम ही ब्रांड है! [glass: SMASH!]
 [एसपी शेखावत]: (angry, shoot-gun) [flash] [shake] बहुत बोलता है साले! देख मेरी बंदूक का दम! [gunshot: DHAAY!]
 [पुष्पा राज]: (angry, beard-swipe) [zoom_in] [red_tint] ये खून ही है मेरा ब्रांड! इसे मेरे सर से कोई जुदा नहीं कर सकता — कोई नहीं! [boom: BRAND!]
-[CARD]: पुष्पा 2 — द रूल [fire] [explosion]
+[CARD]: पुष्पा 2 — द रूल
 
 # Scene 2: Night Forest Top-Down Sandalwood Truck Convoy
 [SCENE]: forest road | night | camera=top | music=chase | look=rain | length=9
