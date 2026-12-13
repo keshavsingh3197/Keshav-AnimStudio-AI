@@ -50,7 +50,7 @@ export interface Actor3D {
 }
 
 export interface Camera3D {
-  readonly mode: 'auto' | 'still' | 'push' | 'turn';
+  readonly mode: 'auto' | 'still' | 'push' | 'turn' | 'chase' | 'low' | 'crane' | 'whip';
   /** How far through the scene, 0-1 (push and turn). */
   readonly progress: number;
   /** 1 is the wide shot; a punch-in or meme zoom goes in on `focus`'s face. */
@@ -110,7 +110,7 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
   const cast = new Map<string, Cast>();
   const castGroup = new THREE.Group();
   scene.add(castGroup);
-  let last = { t: -1, shot: '', pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  let last = { t: -1, shot: '', pos: new THREE.Vector3(), look: new THREE.Vector3(), roll: 0, scroll: 0 };
 
   const setFor = (place: PlaceKind3D | null, night: boolean): StageSet => {
     const key = `${place ?? 'studio'}|${night}`;
@@ -161,7 +161,20 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         scene.fog = set.fog;
         scene.environmentIntensity = set.reflections;
       }
-      set.update(frame.t);
+      const jump = frame.shot !== last.shot || frame.t < last.t || frame.t - last.t > 0.5;
+      const dt = jump ? 0 : Math.max(0, frame.t - last.t);
+
+      // Detect moving ground vehicles so the road, trees, mileposts & hills scroll past continuously.
+      const groundDriver = frame.actors.find((a) => a.vehicle && a.vehicle !== 'helicopter');
+      const groundMoving = !!groundDriver && (groundDriver.amount > 0.02 || frame.camera.mode === 'chase' || frame.camera.mode === 'low' || frame.place === 'road');
+      const roadSpeed = groundMoving
+        ? (groundDriver!.vehicle === 'bicycle' ? 6.5 : groundDriver!.vehicle === 'truck' ? 12.5 : 15.0) * (groundDriver!.direction >= 0 ? 1 : -1)
+        : 0;
+      const worldScroll = jump ? (groundMoving ? frame.t * roadSpeed : 0) : last.scroll + roadSpeed * dt;
+      const hillSlope = groundMoving
+        ? Math.sin(worldScroll * 0.055) * 0.075 + (frame.camera.mode === 'low' ? 0.04 : 0)
+        : 0;
+      set.update(frame.t, worldScroll, hillSlope);
 
       const seen = new Set<string>();
       const heads = new Map<string, THREE.Vector3>();
@@ -170,10 +183,14 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         const c = castFor(a);
         const rig = c.rig;
         rig.root.visible = true;
-        const x = worldX(a.x) + a.travel * STAGE_WIDTH;
         const size = rig.scale * clamp(a.size, 0.6, 1.4);
         rig.root.scale.setScalar(size);
         const dir = a.direction >= 0 ? 1 : -1;
+        // When the road world scrolls under a ground vehicle, keep the vehicle framed near center with dynamic overtake sway.
+        const isGroundVeh = !!c.vehicle && c.vehicle.kind !== 'helicopter';
+        const x = isGroundVeh && groundMoving
+          ? worldX(a.x) * 0.45 + a.travel * 1.45 + Math.sin(frame.t * 1.3 + a.seed) * 0.25
+          : worldX(a.x) + a.travel * STAGE_WIDTH;
         let turn = 0;
         if (a.lookAt !== null) turn = clamp(Math.atan2(worldX(a.lookAt) - x, 3.2) * 0.9, -0.75, 0.75);
         else turn = clamp(-x * 0.04, -0.2, 0.2);
@@ -181,11 +198,17 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
           const v = c.vehicle;
           const heli = v.kind === 'helicopter';
           const lift = heli ? Math.max(0, a.lift) * 9 : 0;
+          const bumpY = !heli && groundMoving
+            ? Math.sin(frame.t * 15 + a.seed) * 0.032 + Math.sin(frame.t * 29) * 0.014
+            : 0;
+          const roadPitch = !heli && groundMoving
+            ? hillSlope * dir + Math.sin(frame.t * 11 + a.seed) * 0.016
+            : 0;
           v.group.visible = true;
-          v.group.position.set(x, lift, a.vehicle === 'truck' ? -0.6 : 0);
-          v.group.rotation.set(0, dir > 0 ? 0 : Math.PI, heli ? -0.12 * a.tilt * 4 : 0);
+          v.group.position.set(x, lift + Math.max(0, bumpY), a.vehicle === 'truck' ? -0.6 : 0);
+          v.group.rotation.set(0, dir > 0 ? 0 : Math.PI, heli ? -0.12 * a.tilt * 4 : roadPitch);
           v.group.scale.setScalar(a.vehicle === 'truck' ? 0.85 : 1);
-          v.update(frame.t, a.amount > 0.05 && a.amount < 0.98 ? 9 : 3);
+          v.update(frame.t, groundMoving ? 14 : (a.amount > 0.05 && a.amount < 0.98 ? 9 : 3));
           // The driver sits in the seat, facing the way the vehicle goes, head turned to the camera.
           v.group.updateMatrixWorld(true);
           const seat = v.seat.clone().applyMatrix4(v.group.matrixWorld);
@@ -232,30 +255,94 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
       const pos = new THREE.Vector3();
       const look = new THREE.Vector3(follow, 1.2, 0);
       const t = frame.t;
+      const vehDir = groundDriver ? (groundDriver.direction >= 0 ? 1 : -1) : 1;
+      let roll = 0;
+
       if (cam.zoom > 1.02 && focusHead) {
         const dist = D / Math.pow(cam.zoom, 1.7);
         look.copy(focusHead).add(new THREE.Vector3(0, -0.08, 0));
         pos.set(focusHead.x + 0.15, focusHead.y + 0.05, focusHead.z + Math.max(1.4, dist));
+      } else if (cam.mode === 'low') {
+        // Low-angle front hero shot near asphalt looking up at oncoming truck/character as road climbs.
+        const bump = groundMoving ? Math.sin(t * 17) * 0.035 : 0;
+        pos.set(follow + vehDir * Math.min(4.6, D * 0.48), 0.78 + bump, Math.max(3.8, D * 0.68));
+        look.set(follow - vehDir * 0.4, 1.55 + hillSlope * 3.5, -0.3);
+        roll = vehDir * -0.035;
+      } else if (cam.mode === 'crane') {
+        // Dramatic crane sweep from high aerial angle down to hero eye level.
+        const p = clamp(cam.progress, 0, 1);
+        const sweepY = lerp(5.4, 1.55, Math.sin(p * Math.PI * 0.5));
+        const angle = (p - 0.5) * 0.7;
+        pos.set(follow + Math.sin(angle) * D * 0.85, sweepY, Math.cos(angle) * D * 0.92);
+        look.set(follow, 1.25, -0.2);
+      } else if (cam.mode === 'chase') {
+        // Dynamic action chase cam: alternates between front-3/4 low angle, fast side tracking, and high chase.
+        const phase = (t * 0.32) % 3;
+        const bumpX = Math.sin(t * 19) * 0.04;
+        const bumpY = Math.cos(t * 23) * 0.045;
+        if (phase < 1.1) {
+          pos.set(follow + vehDir * 4.2 + bumpX, 1.05 + bumpY, D * 0.72);
+          look.set(follow, 1.4, -0.3);
+          roll = vehDir * -0.045;
+        } else if (phase < 2.2) {
+          pos.set(follow - vehDir * 1.4 + bumpX, 1.75 + bumpY, D * 0.88);
+          look.set(follow + vehDir * 0.8, 1.3, -0.2);
+          roll = vehDir * 0.025;
+        } else {
+          pos.set(follow + vehDir * 1.2 + bumpX, 3.6 + bumpY, D * 0.85);
+          look.set(follow, 1.2, -0.3);
+          roll = 0;
+        }
+      } else if (cam.mode === 'whip') {
+        // Sharp comedy/action whip-pan onto the active speaker with punchy close framing.
+        if (focusHead) {
+          look.copy(focusHead).add(new THREE.Vector3(0, -0.08, 0));
+          pos.set(focusHead.x + Math.sin(t * 1.4) * 0.25, focusHead.y + 0.08, Math.max(3.2, D * 0.62));
+          roll = Math.sin(t * 3.1) * 0.018;
+        } else {
+          pos.set(follow, 1.55, D * 0.85);
+        }
       } else if (cam.mode === 'push') {
-        pos.set(follow, 1.55, D * (1 - 0.3 * clamp(cam.progress, 0, 1)));
+        pos.set(follow, 1.55, D * (1 - 0.34 * clamp(cam.progress, 0, 1)));
       } else if (cam.mode === 'turn') {
         const a = (clamp(cam.progress, 0, 1) - 0.5) * 1.3;
         pos.set(follow + Math.sin(a) * D, 1.7, Math.cos(a) * D);
       } else if (cam.mode === 'still') {
         pos.set(middle, 1.55, D);
         look.set(middle, 1.2, 0);
+      } else if (groundMoving) {
+        // Smart 'auto' director for moving vehicles: sweeps between low front hero, tracking side, and crane!
+        const cycle = (t * 0.26) % 3;
+        const bump = Math.sin(t * 18) * 0.032;
+        if (cycle < 1.1) {
+          pos.set(follow + vehDir * 3.8, 0.95 + bump, D * 0.74);
+          look.set(follow, 1.45, -0.3);
+          roll = vehDir * -0.03;
+        } else if (cycle < 2.2) {
+          pos.set(follow + Math.sin(t * 0.6) * 1.2, 1.7 + bump, D * 0.9);
+          look.set(follow + vehDir * 0.6, 1.25, -0.2);
+        } else {
+          pos.set(follow + vehDir * 1.0, 3.8 + bump, D * 0.88);
+          look.set(follow, 1.2, -0.3);
+        }
       } else {
-        pos.set(follow + Math.sin(t * 0.13) * 0.5, 1.6 + Math.sin(t * 0.21) * 0.08, D * (1 - 0.08 * Math.sin(t * 0.09) ** 2));
+        // Expressive auto cam for dialogue/comedy: subtle push-in on emotional punchlines.
+        const intense = focusActor && /^(angry|surprised|shocked|laughing|scared)$/i.test(focusActor.emotion);
+        const zDist = D * (intense ? 0.76 : 1 - 0.08 * Math.sin(t * 0.09) ** 2);
+        pos.set(follow + Math.sin(t * 0.18) * 0.55, 1.58 + Math.sin(t * 0.27) * 0.08, zDist);
+        if (intense && focusHead) look.set(lerp(follow, focusHead.x, 0.45), lerp(1.2, focusHead.y, 0.35), 0);
       }
       if (driver && driver.vehicle === 'helicopter') look.y = Math.max(look.y, heads.get(driver.key)!.y * 0.7);
-      // Glide between frames; cut on a new scene or a jump in time.
-      const jump = frame.shot !== last.shot || frame.t < last.t || frame.t - last.t > 0.5;
-      const k = jump ? 1 : 1 - Math.exp(-(frame.t - last.t) * 4);
+      // Glide between frames; whip-pan snaps sharply; cut on a new scene or a jump in time.
+      const smoothRate = cam.mode === 'whip' ? 14 : cam.mode === 'chase' ? 8 : 4.5;
+      const k = jump ? 1 : 1 - Math.exp(-dt * smoothRate);
       last.pos.set(lerp(last.pos.x, pos.x, k), lerp(last.pos.y, pos.y, k), lerp(last.pos.z, pos.z, k));
       last.look.set(lerp(last.look.x, look.x, k), lerp(last.look.y, look.y, k), lerp(last.look.z, look.z, k));
-      last = { t: frame.t, shot: frame.shot, pos: last.pos, look: last.look };
+      const nextRoll = lerp(last.roll, roll, k);
+      last = { t: frame.t, shot: frame.shot, pos: last.pos, look: last.look, roll: nextRoll, scroll: worldScroll };
       camera.position.copy(last.pos);
       camera.lookAt(last.look);
+      if (Math.abs(nextRoll) > 0.001) camera.rotateZ(nextRoll);
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);
     },

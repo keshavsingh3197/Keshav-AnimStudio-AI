@@ -31,7 +31,7 @@ export interface Actor3D {
 }
 
 export interface Camera3D {
-  readonly mode: 'auto' | 'still' | 'push' | 'turn';
+  readonly mode: 'auto' | 'still' | 'push' | 'turn' | 'chase' | 'low' | 'crane' | 'whip';
   readonly progress: number;
   readonly zoom: number;
   readonly focus: number | null;

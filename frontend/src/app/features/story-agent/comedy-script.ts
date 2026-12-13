@@ -412,7 +412,14 @@ export function parseComedyScript(source: string): ComedyScript {
         const c = /^camera\s*[:=]\s*(.+)$/i.exec(p);
         if (!c) { words.push(p); continue; }
         const v = c[1].trim().toLowerCase();
-        camera = /360|turn|round|pan/.test(v) ? 'turn' : /push|zoom/.test(v) ? 'push' : /still|static|fixed/.test(v) ? 'still' : 'auto';
+        camera = /chase|track|action|drive|follow/.test(v) ? 'chase'
+          : /low|front|hero|bumper|uphill/.test(v) ? 'low'
+          : /crane|high|aerial|drone|top/.test(v) ? 'crane'
+          : /whip|snap|sharp|quick/.test(v) ? 'whip'
+          : /360|turn|round|pan/.test(v) ? 'turn'
+          : /push|zoom/.test(v) ? 'push'
+          : /still|static|fixed/.test(v) ? 'still'
+          : 'auto';
       }
       drafts.push(newDraft(words[0] || `Scene ${drafts.length + 1}`, words.slice(1).join(', ') || null, n));
       if (seconds) drafts[drafts.length - 1].seconds = seconds;
@@ -860,7 +867,13 @@ PLACES (drawn for you when no picture is given)
   Write night (or raat / रात) in the [SCENE] line and the place is drawn at night: dark blue, with a moon and stars outside.
 
 CAMERA
-  auto (follows who talks), still, push (slow push in), turn (a 360° turn round the place)
+  auto (smart director: sweeps low-front, tracking & crane on moving vehicles; pushes in on emotional dialogue),
+  chase (dynamic vehicle/action chase cam with low-to-high angles, road bump shake & motion blur),
+  low (dramatic low-angle front hero shot near the road looking up as the road climbs & trees zip past),
+  crane (sweeping high crane / drone shot moving down to eye level),
+  whip (sharp whip-pan & snap-zoom between speakers for punchy comedy & action),
+  still (locked wide shot), push (slow push in), turn (360° orbit turn)
+  Tip: When a character drives a truck, car, jeep or motorcycle on forest road / jungle, the asphalt dashes, mileposts, roadside trees & distant hills scroll past automatically with rolling hill elevation and speed motion blur!
 
 MUSIC
 ${music}

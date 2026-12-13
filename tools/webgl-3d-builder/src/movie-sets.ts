@@ -17,7 +17,42 @@ export interface StageSet {
   readonly fog: THREE.Fog | null;
   /** How much the room-light reflections show (glossy floors and paint). */
   readonly reflections: number;
-  update(t: number): void;
+  /**
+   * Advances set animations.
+   * @param t Seconds into the scene.
+   * @param scroll World distance travelled along +X by a moving vehicle (scrolls road, trees & hills past).
+   * @param slope Road grade / pitch in radians (positive = climbing uphill).
+   */
+  update(t: number, scroll?: number, slope?: number): void;
+}
+
+interface ScrollProp {
+  readonly obj: THREE.Object3D;
+  readonly baseX: number;
+  readonly span: number;
+  readonly parallax: number;
+}
+
+function wrapX(baseX: number, scroll: number, parallax: number, span: number): number {
+  const half = span * 0.5;
+  const shifted = ((baseX - scroll * parallax + half) % span + span) % span;
+  return shifted - half;
+}
+
+function applyWorldScroll(
+  group: THREE.Group,
+  props: readonly ScrollProp[],
+  roadTex: THREE.CanvasTexture | null,
+  groundTex: THREE.CanvasTexture | null,
+  scroll: number,
+  slope: number,
+): void {
+  if (roadTex) roadTex.offset.x = (scroll * 24) / 160;
+  if (groundTex) groundTex.offset.x = (scroll * 40) / 160;
+  for (const p of props) {
+    p.obj.position.x = wrapX(p.baseX, scroll, p.parallax, p.span);
+  }
+  group.rotation.z = slope * 0.55;
 }
 
 const GREENS = ['#2f7d32', '#3a8f3d', '#276b2a', '#4a9c3f', '#1f6b35'];
@@ -29,7 +64,7 @@ function ground(group: THREE.Group, tex: THREE.Texture, roughness = 0.95, size =
   return g;
 }
 
-function tree(group: THREE.Group, r: () => number, x: number, z: number, s = 1, tall = false): void {
+function tree(group: THREE.Group, r: () => number, x: number, z: number, s = 1, tall = false): THREE.Group {
   const t = new THREE.Group();
   t.position.set(x, 0, z);
   t.rotation.y = r() * Math.PI * 2;
@@ -44,28 +79,37 @@ function tree(group: THREE.Group, r: () => number, x: number, z: number, s = 1, 
     leaf.scale.y = 0.85;
   }
   mesh(new THREE.IcosahedronGeometry(0.85 * s, 1), std(GREENS[Math.floor(r() * GREENS.length)], 0.85), 0, h + 0.6 * s, 0, t);
+  return t;
 }
 
-function bush(group: THREE.Group, r: () => number, x: number, z: number, s = 1): void {
-  for (let i = 0; i < 3; i++) mesh(new THREE.IcosahedronGeometry((0.35 + r() * 0.25) * s, 1), std(GREENS[Math.floor(r() * GREENS.length)], 0.9), x + (i - 1) * 0.35 * s, 0.25 * s, z + r() * 0.2, group);
+function bush(group: THREE.Group, r: () => number, x: number, z: number, s = 1): THREE.Group {
+  const b = new THREE.Group();
+  b.position.set(x, 0, z);
+  group.add(b);
+  for (let i = 0; i < 3; i++) mesh(new THREE.IcosahedronGeometry((0.35 + r() * 0.25) * s, 1), std(GREENS[Math.floor(r() * GREENS.length)], 0.9), (i - 1) * 0.35 * s, 0.25 * s, r() * 0.2, b);
+  return b;
 }
 
-function rock(group: THREE.Group, r: () => number, x: number, z: number, s = 1): void {
+function rock(group: THREE.Group, r: () => number, x: number, z: number, s = 1): THREE.Mesh {
   const m = mesh(new THREE.DodecahedronGeometry(0.3 * s, 0), std('#8a8580', 0.95), x, 0.12 * s, z, group);
   m.scale.set(1.3, 0.7, 1);
   m.rotation.set(r(), r(), r());
+  return m;
 }
 
 /** Trees behind the stage and off its sides, never in front of it. */
-function forest(group: THREE.Group, r: () => number, count: number, near = -3.2, tall = false): void {
+function forest(group: THREE.Group, r: () => number, count: number, near = -3.2, tall = false, track?: ScrollProp[]): void {
   for (let i = 0; i < count; i++) {
-    const x = (r() - 0.5) * 46;
+    const x = (r() - 0.5) * 56;
     const z = near - r() * 22;
-    tree(group, r, x, z, 0.8 + r() * 0.7, tall || r() > 0.6);
+    const t = tree(group, r, x, z, 0.8 + r() * 0.7, tall || r() > 0.6);
+    if (track) track.push({ obj: t, baseX: x, span: 56, parallax: z > -8 ? 1.0 : z > -15 ? 0.72 : 0.45 });
   }
   for (let i = 0; i < 10; i++) {
-    const x = (r() > 0.5 ? 1 : -1) * (8 + r() * 10);
-    tree(group, r, x, -1 + r() * 6, 0.9 + r() * 0.5, tall);
+    const x = (r() > 0.5 ? 1 : -1) * (8 + r() * 14);
+    const z = -1 + r() * 6;
+    const t = tree(group, r, x, z, 0.9 + r() * 0.5, tall);
+    if (track) track.push({ obj: t, baseX: x, span: 48, parallax: 1.15 });
   }
 }
 
@@ -109,23 +153,27 @@ function moon(group: THREE.Group, r: () => number): void {
   group.add(halo);
 }
 
-function lamp(group: THREE.Group, x: number, z: number, night: boolean, h = 4.2): void {
-  mesh(new THREE.CylinderGeometry(0.06, 0.09, h, 10), std('#374151', 0.5, 0.6), x, h / 2, z, group);
-  const arm = mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), std('#374151', 0.5, 0.6), x + 0.4, h, z, group);
+function lamp(group: THREE.Group, x: number, z: number, night: boolean, h = 4.2): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  group.add(g);
+  mesh(new THREE.CylinderGeometry(0.06, 0.09, h, 10), std('#374151', 0.5, 0.6), 0, h / 2, 0, g);
+  const arm = mesh(new THREE.BoxGeometry(0.9, 0.06, 0.06), std('#374151', 0.5, 0.6), 0.4, h, 0, g);
   arm.castShadow = false;
-  mesh(rbox(0.4, 0.12, 0.25, 0.04), std('#1f2937', 0.5, 0.5), x + 0.8, h - 0.05, z, group);
-  mesh(new THREE.BoxGeometry(0.32, 0.03, 0.18), glow(night ? '#ffe6a8' : '#f1f5f9'), x + 0.8, h - 0.12, z, group);
+  mesh(rbox(0.4, 0.12, 0.25, 0.04), std('#1f2937', 0.5, 0.5), 0.8, h - 0.05, 0, g);
+  mesh(new THREE.BoxGeometry(0.32, 0.03, 0.18), glow(night ? '#ffe6a8' : '#f1f5f9'), 0.8, h - 0.12, 0, g);
   if (night) {
     const l = new THREE.PointLight('#ffd9a0', 22, 14, 1.6);
-    l.position.set(x + 0.8, h - 0.3, z);
-    group.add(l);
+    l.position.set(0.8, h - 0.3, 0);
+    g.add(l);
     const cone = new THREE.Mesh(new THREE.ConeGeometry(1.6, h - 0.2, 24, 1, true), glow('#ffd9a0', 0.06, true));
-    cone.position.set(x + 0.8, (h - 0.2) / 2, z);
-    group.add(cone);
+    cone.position.set(0.8, (h - 0.2) / 2, 0);
+    g.add(cone);
   }
+  return g;
 }
 
-function road(group: THREE.Group, z = 0.4, width = 4.6): void {
+function road(group: THREE.Group, z = 0.4, width = 4.6): THREE.CanvasTexture {
   const tex = canvasTexture(512, 256, (c) => {
     c.fillStyle = '#3a3d42';
     c.fillRect(0, 0, 512, 256);
@@ -144,6 +192,7 @@ function road(group: THREE.Group, z = 0.4, width = 4.6): void {
   m.rotation.x = -Math.PI / 2;
   m.castShadow = false;
   for (const dz of [-width / 2 - 0.15, width / 2 + 0.15]) mesh(new THREE.BoxGeometry(160, 0.12, 0.3), std('#9ca3af', 0.9), 0, 0.06, z + dz, group).castShadow = false;
+  return tex;
 }
 
 function outdoor(night: boolean, dayTop = '#5aa9f0', dayHorizon = '#cfe8ff'): Pick<StageSet, 'sky' | 'fog'> {
@@ -213,22 +262,52 @@ function campfire(night: boolean): StageSet {
 function forestRoad(night: boolean): StageSet {
   const group = new THREE.Group();
   const r = rng(31);
-  ground(group, speckle('#3d6b2c', ['#4c7d35', '#2f5a24', '#5e8a3a'], 1200, [50, 50], 5));
-  road(group);
-  forest(group, r, 90, -3.6, true);
-  for (let i = 0; i < 20; i++) bush(group, r, (r() - 0.5) * 40, -3 - r() * 3, 1);
+  const props: ScrollProp[] = [];
+  const gTex = speckle('#3d6b2c', ['#4c7d35', '#2f5a24', '#5e8a3a'], 1200, [50, 50], 5);
+  ground(group, gTex);
+  const rTex = road(group);
+  forest(group, r, 96, -3.6, true, props);
+  for (let i = 0; i < 22; i++) {
+    const x = (r() - 0.5) * 52;
+    const b = bush(group, r, x, -3 - r() * 3, 1);
+    props.push({ obj: b, baseX: x, span: 52, parallax: 1.0 });
+  }
+  // Highway reflector mileposts along the road shoulder so forward velocity is unmistakable.
+  for (let i = 0; i < 10; i++) {
+    const x = -25 + i * 5.5;
+    const post = new THREE.Group();
+    post.position.set(x, 0, -2.25);
+    mesh(new THREE.BoxGeometry(0.14, 0.72, 0.14), std('#f8fafc', 0.7), 0, 0.36, 0, post);
+    mesh(new THREE.BoxGeometry(0.15, 0.18, 0.15), glow(night ? '#facc15' : '#f97316'), 0, 0.62, 0, post);
+    group.add(post);
+    props.push({ obj: post, baseX: x, span: 55, parallax: 1.0 });
+  }
   for (let i = 0; i < 6; i++) {
-    const hill = mesh(new THREE.SphereGeometry(14 + r() * 8, 24, 16), std(night ? '#1d3324' : '#4f7f45', 1), (r() - 0.5) * 120, -6, -55 - r() * 15, group);
+    const x = (r() - 0.5) * 120;
+    const hill = mesh(new THREE.SphereGeometry(14 + r() * 8, 24, 16), std(night ? '#1d3324' : '#4f7f45', 1), x, -6, -55 - r() * 15, group);
     hill.scale.y = 0.45;
     hill.castShadow = false;
+    props.push({ obj: hill, baseX: x, span: 130, parallax: 0.22 });
   }
-  sign('जंगल मार्ग', '#166534', '#ffffff', 1.4, 0.5, group, 5.6, 2.2, -2.4);
-  mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), std('#6b7280', 0.6, 0.5), 5.6, 1.1, -2.45, group);
+  const board = new THREE.Group();
+  board.position.set(5.6, 0, -2.4);
+  sign('जंगल मार्ग', '#166534', '#ffffff', 1.4, 0.5, board, 0, 2.2, 0);
+  mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), std('#6b7280', 0.6, 0.5), 0, 1.1, -0.05, board);
+  group.add(board);
+  props.push({ obj: board, baseX: 5.6, span: 56, parallax: 1.0 });
   if (night) {
     moon(group, r);
-    lamp(group, -9, -2.2, true, 4.6);
+    for (const lx of [-18, 0, 18]) {
+      const lp = lamp(group, lx, -2.2, true, 4.6);
+      props.push({ obj: lp, baseX: lx, span: 54, parallax: 1.0 });
+    }
   } else sun(group);
-  return { group, ...outdoor(night), reflections: 0.2, update: () => undefined };
+  return {
+    group,
+    ...outdoor(night),
+    reflections: 0.2,
+    update: (_t, scroll = 0, slope = 0) => applyWorldScroll(group, props, rTex, gTex, scroll, slope),
+  };
 }
 
 function checkpost(night: boolean): StageSet {
@@ -490,14 +569,24 @@ function showroom(): StageSet {
 function jungle(night: boolean): StageSet {
   const group = new THREE.Group();
   const r = rng(71);
-  ground(group, speckle('#4c8a35', ['#5a9a3e', '#3f7a2c', '#6aa84a', '#8a7a4a'], 1600, [40, 40], 9));
+  const props: ScrollProp[] = [];
+  const gTex = speckle('#4c8a35', ['#5a9a3e', '#3f7a2c', '#6aa84a', '#8a7a4a'], 1600, [40, 40], 9);
+  ground(group, gTex);
   const dirt = mesh(new THREE.CircleGeometry(6, 48), new THREE.MeshStandardMaterial({ map: speckle('#8a6f47', ['#9c7f55', '#7a613d'], 500, [4, 4], 3), roughness: 1, transparent: true, opacity: 0.85 }), 0, 0.01, -0.5, group);
   dirt.rotation.x = -Math.PI / 2;
   dirt.scale.x = 1.6;
   dirt.castShadow = false;
-  forest(group, r, 110, -4, true);
-  for (let i = 0; i < 26; i++) bush(group, r, (r() - 0.5) * 34, -3 - r() * 6, 0.8 + r() * 0.6);
-  for (let i = 0; i < 12; i++) rock(group, r, (r() - 0.5) * 18, -2.5 - r() * 4, 0.7 + r());
+  forest(group, r, 110, -4, true, props);
+  for (let i = 0; i < 26; i++) {
+    const x = (r() - 0.5) * 44;
+    const b = bush(group, r, x, -3 - r() * 6, 0.8 + r() * 0.6);
+    props.push({ obj: b, baseX: x, span: 44, parallax: 1.0 });
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = (r() - 0.5) * 30;
+    const rk = rock(group, r, x, -2.5 - r() * 4, 0.7 + r());
+    props.push({ obj: rk, baseX: x, span: 36, parallax: 1.0 });
+  }
   const jeep = parkedVehicle('jeep');
   jeep.position.set(-6.4, 0, -3.4);
   jeep.rotation.y = 0.35;
@@ -508,7 +597,12 @@ function jungle(night: boolean): StageSet {
   group.add(jeep2);
   for (const x of [-3.5, 3.6]) mesh(new THREE.CylinderGeometry(0.25, 0.27, 2, 12), std('#5b3a22', 0.95), x, 0.25, -3.0, group).rotation.z = Math.PI / 2;
   if (night) moon(group, r); else sun(group, true);
-  return { group, ...outdoor(night, '#58a6e8', '#d6ecd0'), reflections: 0.15, update: () => undefined };
+  return {
+    group,
+    ...outdoor(night, '#58a6e8', '#d6ecd0'),
+    reflections: 0.15,
+    update: (_t, scroll = 0, slope = 0) => applyWorldScroll(group, props, null, gTex, scroll, slope),
+  };
 }
 
 function kitchen(): StageSet {
