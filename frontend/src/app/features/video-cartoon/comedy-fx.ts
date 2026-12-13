@@ -378,7 +378,7 @@ function noise(ctx: Ctx, out: AudioNode, at: number, dur: number, filter: Biquad
 
 const LENGTH: Record<ComedyFx, number> = {
   boing: 0.7, pop: 0.2, whoosh: 0.7, crash: 0.9, thud: 0.4, rimshot: 1.5, honk: 0.6, ding: 1.4, slide: 0.95, cricket: 1.6, sting: 2, laugh: 2,
-  meme: 1.8, scratch: 0.6, rage: 1.3, engine: 1.2, brake: 0.9, scream: 1.1,
+  meme: 1.8, scratch: 0.6, rage: 1.3, engine: 1.2, brake: 0.9, scream: 1.1, gunshot: 0.9, glass: 0.75, gulp: 0.85,
 };
 
 /** Builds an effect's sound. */
