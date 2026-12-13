@@ -646,6 +646,212 @@ public static class VedicFestivalResolver
         return Math.Floor(365.25 * (y + 4716)) + Math.Floor(30.6001 * (m + 1)) + date.Day + b - 1524.5;
     }
 
+    /// <summary>
+    /// Deterministic Lahiri Chitrapaksha Panchak calculator (Moon sidereal longitude 300°–360°:
+    /// Kumbha &amp; Meena / Dhanishta 2nd half through Revati) evaluated across the full Panchang day
+    /// (Sunrise to next Sunrise, IST default) so evening/night starts &amp; mid-day ends are never missed.
+    /// </summary>
+    public static EcosystemPanchakSignal ComputePanchakForDate(string dateKey, double tzOffsetHours = 5.5)
+    {
+        var dateOnly = DateTime.TryParse(dateKey, out var parsed) ? parsed.Date : DateTime.UtcNow.Date;
+        var jdDayStart = ToJulianDay(dateOnly);
+        // Approximate IST sunrise (~06:30 local -> 01:00 UTC) and next sunrise (+24h)
+        var jdSunrise = jdDayStart + ((6.5 - tzOffsetHours) / 24.0);
+        var jdNextSunrise = jdSunrise + 1.0;
+
+        var moonAtSunrise = SnapshotAt(jdSunrise).MoonNirayana;
+        var moonAtNextSunrise = SnapshotAt(jdNextSunrise).MoonNirayana;
+
+        var inAtSunrise = moonAtSunrise >= 300.0;
+        var entersDuringDay = !inAtSunrise && moonAtSunrise >= 270.0 && moonAtNextSunrise >= 300.0;
+
+        if (inAtSunrise || entersDuringDay)
+        {
+            var startJd = inAtSunrise
+                ? FindMoonCrossingJd(jdSunrise, 300.0, searchForward: false)
+                : FindMoonCrossingJd(jdSunrise, 300.0, searchForward: true);
+            var endJd = FindMoonCrossingJd(Math.Max(jdSunrise, startJd), 0.0, searchForward: true);
+
+            var startLocal = FromJulianDayLocal(startJd, tzOffsetHours);
+            var endLocal = FromJulianDayLocal(endJd, tzOffsetHours);
+
+            var startsToday = !inAtSunrise && startJd >= jdSunrise && startJd < jdNextSunrise;
+            var endsToday = endJd > jdSunrise && endJd <= jdNextSunrise;
+            var isFullDay = !startsToday && !endsToday;
+
+            var startMinsFromMidnight = (startJd - jdDayStart) * 1440.0 + tzOffsetHours * 60.0;
+            var endMinsFromMidnight = (endJd - jdDayStart) * 1440.0 + tzOffsetHours * 60.0;
+
+            var (typeEn, typeHi, guideEn, guideHi) = ResolvePanchakType(startLocal.DayOfWeek);
+            var startDateDisp = startLocal.ToString("ddd, MMM dd, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+            var endDateDisp = endLocal.ToString("ddd, MMM dd, yyyy", System.Globalization.CultureInfo.InvariantCulture);
+            var startTimeDisp = startLocal.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture);
+            var endTimeDisp = endLocal.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture);
+
+            var statusBadge = startsToday
+                ? $"Starts Today · {startTimeDisp}"
+                : endsToday
+                    ? $"Ends Today · {endTimeDisp}"
+                    : "Active All Day";
+
+            var statusBadgeHi = startsToday
+                ? $"आज {FormatHindiClock(startMinsFromMidnight)} से प्रारंभ"
+                : endsToday
+                    ? $"आज {FormatHindiClock(endMinsFromMidnight)} तक"
+                    : "दिनभर प्रभावी";
+
+            var summaryEn = startsToday
+                ? $"{typeEn} begins on {startDateDisp} at {startTimeDisp} and ends on {endDateDisp} at {endTimeDisp}."
+                : endsToday
+                    ? $"{typeEn} ends today on {endDateDisp} at {endTimeDisp}."
+                    : $"{typeEn} is active all day (ends {endDateDisp} at {endTimeDisp}).";
+
+            var summaryHi = startsToday
+                ? $"आज {startLocal.Day} {HindiMonthName(startLocal.Month)} को {FormatHindiClock(startMinsFromMidnight)} से {typeHi} प्रारंभ हो रहा है, जो {endLocal.Day} {HindiMonthName(endLocal.Month)} को {FormatHindiClock((endLocal.Hour * 60) + endLocal.Minute)} तक रहेगा।"
+                : endsToday
+                    ? $"{typeHi} आज {endLocal.Day} {HindiMonthName(endLocal.Month)} को {FormatHindiClock(endMinsFromMidnight)} समाप्त हो रहा है।"
+                    : $"आज {typeHi} दिनभर प्रभावी रहेगा (समाप्ति: {endLocal.Day} {HindiMonthName(endLocal.Month)}, {FormatHindiClock((endLocal.Hour * 60) + endLocal.Minute)})।";
+
+            return new EcosystemPanchakSignal(
+                IsActive: true,
+                StartsToday: startsToday,
+                EndsToday: endsToday,
+                IsFullDay: isFullDay,
+                StatusBadge: statusBadge,
+                StatusBadgeHindi: statusBadgeHi,
+                TypeName: typeEn,
+                TypeNameHindi: typeHi,
+                StartDateKey: startLocal.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                StartDateDisplay: startDateDisp,
+                StartTimeDisplay: startTimeDisp,
+                EndDateKey: endLocal.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                EndDateDisplay: endDateDisp,
+                EndTimeDisplay: endTimeDisp,
+                SummaryEnglish: summaryEn,
+                SummaryHindi: summaryHi,
+                GuidanceEnglish: guideEn,
+                GuidanceHindi: guideHi);
+        }
+
+        var nextStartJd = FindMoonCrossingJd(jdNextSunrise, 300.0, searchForward: true);
+        var nextEndJd = FindMoonCrossingJd(nextStartJd + 0.5, 0.0, searchForward: true);
+        var nextStart = FromJulianDayLocal(nextStartJd, tzOffsetHours);
+        var nextEnd = FromJulianDayLocal(nextEndJd, tzOffsetHours);
+        var (nextTypeEn, nextTypeHi, _, _) = ResolvePanchakType(nextStart.DayOfWeek);
+
+        return new EcosystemPanchakSignal(
+            IsActive: false,
+            StartsToday: false,
+            EndsToday: false,
+            IsFullDay: false,
+            StatusBadge: "Panchak Free",
+            StatusBadgeHindi: "पंचक मुक्त",
+            TypeName: nextTypeEn,
+            TypeNameHindi: nextTypeHi,
+            StartDateKey: nextStart.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            StartDateDisplay: nextStart.ToString("ddd, MMM dd, yyyy", System.Globalization.CultureInfo.InvariantCulture),
+            StartTimeDisplay: nextStart.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture),
+            EndDateKey: nextEnd.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            EndDateDisplay: nextEnd.ToString("ddd, MMM dd, yyyy", System.Globalization.CultureInfo.InvariantCulture),
+            EndTimeDisplay: nextEnd.ToString("hh:mm tt", System.Globalization.CultureInfo.InvariantCulture),
+            SummaryEnglish: $"No Panchak today. Next {nextTypeEn} begins {nextStart:MMM dd, yyyy} at {nextStart:hh:mm tt}.",
+            SummaryHindi: $"आज पंचक नहीं है। अगला {nextTypeHi} {nextStart.Day} {HindiMonthName(nextStart.Month)} को {FormatHindiClock((nextStart.Hour * 60) + nextStart.Minute)} से प्रारंभ होगा।");
+    }
+
+    private static (string TypeEn, string TypeHi, string GuideEn, string GuideHi) ResolvePanchakType(DayOfWeek startWeekday) =>
+        startWeekday switch
+        {
+            DayOfWeek.Sunday => ("Roga Panchak", "रोग पंचक",
+                "Begins on Sunday — avoid physical strain, roof building & southward travel.",
+                "रविवार से प्रारंभ रोग पंचक — स्वास्थ्य का ध्यान रखें; दक्षिण दिशा की यात्रा व छत डलवाना टालें।"),
+            DayOfWeek.Monday => ("Raj Panchak", "राज पंचक",
+                "Begins on Monday — favorable for government/property matters, yet avoid southward travel & roof construction.",
+                "सोमवार से प्रारंभ राज पंचक — सरकारी व संपत्ति कार्यों में शुभ, किंतु दक्षिण दिशा की यात्रा व छत डलवाना टालें।"),
+            DayOfWeek.Tuesday => ("Agni Panchak", "अग्नि पंचक",
+                "Begins on Tuesday — avoid construction, fire/machinery risks & southward travel.",
+                "मंगलवार से प्रारंभ अग्नि पंचक — निर्माण, अग्नि व औज़ार संबंधी कार्यों में सावधानी रखें व दक्षिण यात्रा टालें।"),
+            DayOfWeek.Friday => ("Chora Panchak", "चोर पंचक",
+                "Begins on Friday — avoid travel & major financial transactions.",
+                "शुक्रवार से प्रारंभ चोर पंचक — यात्रा, बड़े लेन-देन व व्यापारिक सौदों में सावधानी रखें।"),
+            DayOfWeek.Saturday => ("Mrityu Panchak", "मृत्यु पंचक",
+                "Begins on Saturday — avoid risky tasks, construction & southward travel.",
+                "शनिवार से प्रारंभ मृत्यु पंचक — जोखिम भरे कार्य, निर्माण व दक्षिण दिशा की यात्रा से बचें।"),
+            _ => ("Panchak (Samanya)", "सामान्य पंचक",
+                "Standard Panchak period — avoid southward travel, roof construction & wood/fuel storage.",
+                "सामान्य पंचक — दक्षिण दिशा की यात्रा, छत डलवाना व लकड़ी संग्रह टालें।")
+        };
+
+    private static double FindMoonCrossingJd(double jdAnchor, double targetDeg, bool searchForward)
+    {
+        double EvalDiff(double jd) => Wrap180(SnapshotAt(jd).MoonNirayana - targetDeg);
+        var step = (searchForward ? 1.0 : -1.0) * (2.0 / 24.0);
+        var prevJd = jdAnchor;
+        var prevDiff = EvalDiff(prevJd);
+
+        for (var i = 1; i <= 360; i++)
+        {
+            var currJd = jdAnchor + i * step;
+            var currDiff = EvalDiff(currJd);
+            var crossed = searchForward
+                ? (prevDiff <= 0.0 && currDiff >= 0.0 && (currDiff - prevDiff) < 90.0)
+                : (currDiff <= 0.0 && prevDiff >= 0.0 && (prevDiff - currDiff) < 90.0);
+
+            if (crossed)
+            {
+                var lo = searchForward ? prevJd : currJd;
+                var hi = searchForward ? currJd : prevJd;
+                for (var b = 0; b < 32; b++)
+                {
+                    var mid = (lo + hi) * 0.5;
+                    if (EvalDiff(mid) < 0.0) lo = mid;
+                    else hi = mid;
+                }
+                return (lo + hi) * 0.5;
+            }
+
+            prevJd = currJd;
+            prevDiff = currDiff;
+        }
+
+        return jdAnchor;
+    }
+
+    private static DateTime FromJulianDayLocal(double jd, double tzOffsetHours) =>
+        new DateTime(2000, 1, 1, 12, 0, 0, DateTimeKind.Utc).AddDays(jd - 2451545.0).AddHours(tzOffsetHours);
+
+    private static string HindiMonthName(int month) => month switch
+    {
+        1 => "जनवरी", 2 => "फ़रवरी", 3 => "मार्च", 4 => "अप्रैल",
+        5 => "मई", 6 => "जून", 7 => "जुलाई", 8 => "अगस्त",
+        9 => "सितंबर", 10 => "अक्टूबर", 11 => "नवंबर", _ => "दिसंबर"
+    };
+
+    private static string FormatHindiClock(double totalMinutes)
+    {
+        var nextDay = totalMinutes >= 1440.0;
+        var rounded = ((int)Math.Round(totalMinutes) % 1440 + 1440) % 1440;
+        var h24 = rounded / 60;
+        var m = rounded % 60;
+        var h12 = h24 % 12;
+        if (h12 == 0) h12 = 12;
+        var period = h24 < 4
+            ? (nextDay ? "अगले दिन तड़के" : "तड़के")
+            : h24 < 12
+                ? (nextDay ? "अगले दिन सुबह" : "सुबह")
+                : h24 < 16
+                    ? "दोपहर"
+                    : h24 < 20
+                        ? "शाम"
+                        : "रात";
+        return $"{period} {h12:D2}:{m:D2} बजे";
+    }
+
+    private static double Wrap180(double deg)
+    {
+        var res = NormalizeDeg(deg);
+        return res > 180.0 ? res - 360.0 : res;
+    }
+
     private static double NormalizeDeg(double deg)
     {
         var res = deg % 360.0;

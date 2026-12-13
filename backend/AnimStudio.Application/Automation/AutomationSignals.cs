@@ -5,6 +5,26 @@ public sealed record EcosystemChoghadiyaPeriod(
     string Type,
     string TimeRange);
 
+public sealed record EcosystemPanchakSignal(
+    bool IsActive,
+    bool StartsToday,
+    bool EndsToday,
+    bool IsFullDay,
+    string StatusBadge,
+    string StatusBadgeHindi,
+    string TypeName,
+    string TypeNameHindi,
+    string StartDateKey,
+    string StartDateDisplay,
+    string StartTimeDisplay,
+    string EndDateKey,
+    string EndDateDisplay,
+    string EndTimeDisplay,
+    string SummaryEnglish,
+    string SummaryHindi,
+    string? GuidanceEnglish = null,
+    string? GuidanceHindi = null);
+
 public sealed record EcosystemPanchangSignal(
     string DateKey,
     string Location,
@@ -50,7 +70,9 @@ public sealed record EcosystemPanchangSignal(
     string? Shivavasa = null,
     string? Agnivasa = null,
     IReadOnlyList<EcosystemChoghadiyaPeriod>? DayChoghadiya = null,
-    IReadOnlyList<EcosystemChoghadiyaPeriod>? NightChoghadiya = null);
+    IReadOnlyList<EcosystemChoghadiyaPeriod>? NightChoghadiya = null,
+    EcosystemPanchakSignal? Panchak = null,
+    IReadOnlyList<string>? SpecialDayNames = null);
 
 public sealed record EcosystemFestivalSignal(
     string Id,

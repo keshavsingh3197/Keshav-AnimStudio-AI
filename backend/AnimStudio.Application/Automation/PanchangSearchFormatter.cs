@@ -415,10 +415,33 @@ public static partial class PanchangSearchFormatter
             return new VratSpotlight(hiName, enName, string.IsNullOrWhiteSpace(slug) ? $"Vrat{yearStr}" : $"{slug}{yearStr}", tags);
         }
 
+        if (p.SpecialDayNames is { Count: > 0 })
+        {
+            var rawSpec = p.SpecialDayNames.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s))?.Trim();
+            if (!string.IsNullOrWhiteSpace(rawSpec))
+            {
+                var cleanSpec = rawSpec.Split('(', StringSplitOptions.TrimEntries)[0].Trim();
+                var yearStr = dateInfo.Date?.Year.ToString(CultureInfo.InvariantCulture) ?? "2026";
+                var slug = BuildAsciiSlug(cleanSpec);
+                return new VratSpotlight(cleanSpec, cleanSpec, string.IsNullOrWhiteSpace(slug) ? $"SpecialDay{yearStr}" : $"{slug}{yearStr}", [cleanSpec, $"{cleanSpec} {yearStr}"]);
+            }
+        }
+
         var tithiLower = (p.Tithi ?? string.Empty).ToLowerInvariant();
         var monthHi = LocalizeMonthHindi(p.MonthPurnimanta);
         var monthEn = string.IsNullOrWhiteSpace(p.MonthPurnimanta) ? string.Empty : p.MonthPurnimanta.Trim();
         var year = dateInfo.Date?.Year.ToString(CultureInfo.InvariantCulture) ?? "2026";
+
+        if (monthEn.Contains("Margashirsha", StringComparison.OrdinalIgnoreCase)
+            && tithiLower.Contains("shukla", StringComparison.Ordinal)
+            && tithiLower.Contains("panchami", StringComparison.Ordinal))
+        {
+            return new VratSpotlight(
+                "विवाह पंचमी",
+                "Vivah Panchami",
+                $"VivahPanchami{year}",
+                ["Vivah Panchami", $"Vivah Panchami {year}", "Vivah Panchami kab hai", "विवाह पंचमी"]);
+        }
 
         if (tithiLower.Contains("amavasya", StringComparison.Ordinal) || tithiLower.Contains("अमावस्या", StringComparison.Ordinal))
         {
@@ -561,6 +584,15 @@ public static partial class PanchangSearchFormatter
         "Shorts"
     ];
 
+    public static EcosystemPanchakSignal? ResolvePanchak(EcosystemPanchangSignal p)
+    {
+        if (p.Panchak is not null)
+            return p.Panchak;
+        if (!string.IsNullOrWhiteSpace(p.DateKey) && DateOnly.TryParseExact(p.DateKey.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            return VedicFestivalResolver.ComputePanchakForDate(p.DateKey.Trim());
+        return null;
+    }
+
     public static List<string> BuildSearchTags(
         EcosystemPanchangSignal p,
         PanchangDateInfo dateInfo,
@@ -568,7 +600,8 @@ public static partial class PanchangSearchFormatter
         IReadOnlyList<string> channelTags,
         IReadOnlyList<string> channelHashtags,
         int maxCount = 26,
-        IReadOnlyList<string>? predefinedTags = null)
+        IReadOnlyList<string>? predefinedTags = null,
+        EcosystemPanchakSignal? panchak = null)
     {
         var dateSeed = new List<string>();
         if (dateInfo.Date is { } d)
@@ -583,6 +616,19 @@ public static partial class PanchangSearchFormatter
 
         if (vrat is not null)
             dateSeed.AddRange(vrat.SearchTags);
+
+        var resolvedPanchak = panchak ?? p.Panchak;
+        if (resolvedPanchak?.IsActive == true)
+        {
+            dateSeed.Add("Panchak");
+            dateSeed.Add("aaj panchak hai kya");
+            dateSeed.Add("Panchak kab hai");
+            if (!string.IsNullOrWhiteSpace(resolvedPanchak.TypeName) && !resolvedPanchak.TypeName.Equals("None", StringComparison.OrdinalIgnoreCase))
+                dateSeed.Add(resolvedPanchak.TypeName);
+            if (!string.IsNullOrWhiteSpace(resolvedPanchak.TypeNameHindi))
+                dateSeed.Add(resolvedPanchak.TypeNameHindi);
+            dateSeed.Add("पंचक");
+        }
 
         if (!string.IsNullOrWhiteSpace(p.Tithi)) dateSeed.Add(p.Tithi);
         if (!string.IsNullOrWhiteSpace(p.Nakshatra)) dateSeed.Add(p.Nakshatra);
@@ -633,7 +679,8 @@ public static partial class PanchangSearchFormatter
     public static IReadOnlyList<string> BuildCuratedHashtags(
         PanchangDateInfo dateInfo,
         VratSpotlight? vrat,
-        string? channelHashtag)
+        string? channelHashtag,
+        bool panchakActive = false)
     {
         var list = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -653,6 +700,8 @@ public static partial class PanchangSearchFormatter
         Add("AajKaChoghadiya");
         if (vrat is not null)
             Add(vrat.HashtagSlug);
+        if (panchakActive)
+            Add("Panchak");
         Add("ShubhMuhurat");
         Add("RahuKaal");
         Add(!string.IsNullOrWhiteSpace(channelHashtag) ? channelHashtag : "HinduPanchang");
@@ -664,13 +713,20 @@ public static partial class PanchangSearchFormatter
         EcosystemPanchangSignal p,
         PanchangDateInfo dateInfo,
         VratSpotlight? vrat,
-        bool isHindi)
+        bool isHindi,
+        EcosystemPanchakSignal? panchak = null)
     {
+        var resolvedPanchak = panchak ?? p.Panchak;
+        var panchakOn = resolvedPanchak?.IsActive == true;
+
         if (!isHindi)
         {
-            var enSub = vrat is not null
-                ? $"{vrat.EnglishName} • Shubh Muhurat • Rahu Kaal"
-                : $"{p.Tithi} • {p.Nakshatra} • Choghadiya";
+            var enFocus = vrat?.EnglishName ?? p.Tithi;
+            var enSub = panchakOn
+                ? $"{enFocus} • ⚠️ {resolvedPanchak!.TypeName} • Shubh Muhurat"
+                : vrat is not null
+                    ? $"{vrat.EnglishName} • Shubh Muhurat • Rahu Kaal"
+                    : $"{p.Tithi} • {p.Nakshatra} • Choghadiya";
             return ($"AAJ KA PANCHANG • {dateInfo.ShortEnglishDate.ToUpperInvariant()}", enSub);
         }
 
@@ -679,7 +735,9 @@ public static partial class PanchangSearchFormatter
         var title = string.IsNullOrWhiteSpace(dateInfo.HindiWeekday)
             ? $"आज का पंचांग • {dateInfo.HindiDate}"
             : $"आज का पंचांग • {dateInfo.HindiDate} ({dateInfo.HindiWeekday})";
-        var subtitle = $"{focus} • शुभ मुहूर्त • चौघड़िया • राहुकाल";
+        var subtitle = panchakOn
+            ? $"{focus} • ⚠️ {resolvedPanchak!.TypeNameHindi} • शुभ मुहूर्त • राहुकाल"
+            : $"{focus} • शुभ मुहूर्त • चौघड़िया • राहुकाल";
         return (title, subtitle);
     }
 
