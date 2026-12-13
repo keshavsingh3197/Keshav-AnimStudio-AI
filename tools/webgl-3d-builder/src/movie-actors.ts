@@ -320,7 +320,7 @@ export function buildActor(look: ActorLook): ActorRig {
     drop.castShadow = false;
   }
   bloodDrops.visible = false;
-  armR.b.add(bloodDrops);
+  armL.b.add(bloodDrops);
 
   // Handheld TV News Microphone for reporters (when 'mic' extra is specified).
   if (has('mic')) {
@@ -584,7 +584,12 @@ export function buildActor(look: ActorLook): ActorRig {
   const scale = child ? 0.7 : woman ? 0.95 : elder ? 0.97 : role === 'tank' ? 1.08 : massHero ? 1.05 : role === 'king' ? 1.03 : 1;
   if (child) head.scale.setScalar(1.15);
   if (role === 'tank') torso.scale.set(1.25, 1, 1.2);
-  else if (massHero) torso.scale.set(1.09, 1.03, 1.05);
+  else if (massHero) {
+    torso.scale.set(1.09, 1.03, 1.05);
+    // Pushpa's iconic asymmetric silhouette: one shoulder noticeably higher, one shoulder dropped!
+    armR.a.position.y = 0.655;
+    armL.a.position.y = 0.515;
+  }
   // Apply Blender-style cartoon ink outlines to the character body & chair so 3D silhouettes pop!
   addToonOutline(body, 1.042);
   addToonOutline(chair, 1.035);
@@ -744,11 +749,11 @@ function gesturePose(base: Pose, gesture: string, state: ActorState, t: number):
       break;
     }
     case 'blood-hand': {
-      // Dramatically raises crimson-splashed right hand in front of face/camera, staring intensely!
+      // Two-handed iconic Pushpa reveal: raises crimson-splashed LEFT hand dramatically while RIGHT hand holds the smoking bandook!
       const raise = Math.sin(Math.PI * clamp(k * 1.15, 0, 1));
-      p.rsx = -1.55 - raise * 0.35; p.rsz = -0.25 + raise * 0.2; p.rbx = -1.15 + raise * 0.35;
-      p.lsx = -0.35; p.lbx = -0.55;
-      p.tz = 0.1; p.hx = -0.1; p.hy = 0.14 * s;
+      p.lsx = -1.62 - raise * 0.35; p.lsz = 0.25 - raise * 0.18; p.lbx = -1.08 + raise * 0.32;
+      p.rsx = -0.85; p.rsz = -0.15; p.rbx = -0.35;
+      p.tz = 0.14; p.hx = -0.1; p.hy = 0.14 * s;
       break;
     }
     case 'cower': {
@@ -809,7 +814,7 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   if (s.seated) p = seatedPose(p, t, helicopter);
   const breath = Math.sin(t * 2.1 + rig.seed) * 0.012;
   const shoulderW = rig.massHero ? 1.09 : 1;
-  const swagger = rig.massHero && !s.seated && s.gesture !== 'run' && s.gesture !== 'tumble' ? 0.085 : 0;
+  const swagger = rig.massHero && !s.seated && s.gesture !== 'run' && s.gesture !== 'tumble' ? 0.145 : 0;
   rig.torso.scale.set(shoulderW, 1 + breath + p.ty, rig.massHero ? 1.05 : 1);
   rig.body.position.set(p.shake ? Math.sin(t * 47) * p.shake : 0, p.lift, 0);
   rig.body.rotation.set(0, 0, Math.sin(t * 0.9 + rig.seed) * 0.012);
@@ -848,7 +853,7 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   rig.frown.visible = !rig.mouthOpen.visible && frowning;
   rig.flat.visible = !rig.mouthOpen.visible && !smiling && !frowning;
   if (rig.pistol) {
-    const aiming = s.gesture === 'aim-gun' || s.gesture === 'shoot-gun';
+    const aiming = s.gesture === 'aim-gun' || s.gesture === 'shoot-gun' || s.gesture === 'blood-hand';
     rig.pistol.visible = !!rig.alwaysCarryPistol || (aiming && s.amount > 0.05);
     const shotCycle = (t * 3.5) % 1;
     const firing = s.gesture === 'shoot-gun' && s.amount > 0.05;

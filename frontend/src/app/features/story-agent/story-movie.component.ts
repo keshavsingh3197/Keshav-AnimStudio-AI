@@ -1201,6 +1201,102 @@ export class StoryMovieComponent {
     this.notice.set('The timeline is downloaded: every scene, line, sound effect and trailer look with its exact time, for any other tool.');
   }
 
+  /** Exports the current script's cast (names, roles, 3D/2D looks, voices) as JSON for AI review or reuse. */
+  exportCast(): void {
+    const parsed = parseComedyScript(this.scriptText());
+    const payload = {
+      title: this.title() || 'AnimStudio cast',
+      exportedAt: new Date().toISOString(),
+      cast: parsed.cast.map((c) => ({
+        name: c.name, role: c.role, look: c.look, voice: c.voice,
+        ...(parsed.aiVoices[c.name] ? { gemini: parsed.aiVoices[c.name] } : {}),
+      })),
+    };
+    const name = (this.title() || 'animstudio-cast').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'animstudio-cast';
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${name} — cast.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.notice.set(`Exported ${payload.cast.length} character(s) to "${a.download}".`);
+  }
+
+  /** Imports a cast JSON file (or array of characters) and updates the [CAST] lines in the current script. */
+  async importCast(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const raw = JSON.parse(await file.text());
+      const items: { name?: string; role?: string; look?: string; voice?: string; gemini?: string }[] =
+        Array.isArray(raw) ? raw : Array.isArray(raw?.cast) ? raw.cast : [];
+      if (!items.length) {
+        this.notice.set('No characters found in that JSON file (expected { cast: [...] }).');
+        return;
+      }
+      const castLines = items
+        .filter((c) => c.name?.trim())
+        .map((c) => {
+          const parts = [c.name!.trim(), c.role?.trim() || 'youth', c.look?.trim() || '', `voice=${c.voice?.trim() || 'man'}`];
+          if (c.gemini?.trim()) parts.push(`gemini=${c.gemini.trim()}`);
+          return `[CAST]: ${parts.join(' | ')}`;
+        });
+      const existing = this.scriptText().replace(/\r\n/g, '\n').split('\n');
+      const withoutCast = existing.filter((l) => !/^\s*\[(CAST|CHARACTERS?|पात्र)\]\s*:/i.test(l));
+      const firstScene = withoutCast.findIndex((l) => /^\s*\[(SCENE|दृश्य)\]\s*:/i.test(l));
+      const insertAt = firstScene >= 0 ? firstScene : withoutCast.length;
+      withoutCast.splice(insertAt, 0, ...castLines, '');
+      const updated = withoutCast.join('\n');
+      this.scriptText.set(updated);
+      localStorage.setItem(DEMO_SCRIPT_KEY, updated);
+      this.notice.set(`Imported ${castLines.length} character(s) into the script.`);
+      if (this.phase() === 'ready') await this.makeMovie();
+    } catch {
+      this.notice.set('Could not read that cast JSON file.');
+    }
+  }
+
+  /** Exports all scenes (places, cameras, music, placements & second-by-second lines) as JSON for frame-by-frame review. */
+  exportScenes(): void {
+    const parsed = parseComedyScript(this.scriptText());
+    const payload = {
+      title: this.title() || 'AnimStudio scenes',
+      style: this.depthLook() ? '3d' : '2d',
+      scenes: parsed.scenes.map((s) => ({
+        number: s.number,
+        headline: s.headline,
+        camera: parsed.cameras[s.number] ?? 'auto',
+        music: parsed.music[s.number] ?? parsed.musicDefault ?? 'epic',
+        looks: parsed.sceneLooks[s.number] ?? [],
+        seconds: parsed.sceneSeconds[s.number] ?? null,
+        places: parsed.places[s.number] ?? {},
+        lines: s.lines,
+      })),
+    };
+    const name = (this.title() || 'animstudio-scenes').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'animstudio-scenes';
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${name} — scenes.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.notice.set(`Exported ${payload.scenes.length} scene(s) to "${a.download}".`);
+  }
+
+  /** Downloads the recorded video if ready, otherwise starts recording the movie to a downloadable video file. */
+  downloadOrRecordVideo(): void {
+    const url = this.resultUrl();
+    if (url) {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = this.fileName;
+      a.click();
+      return;
+    }
+    void this.record();
+  }
+
   /** Makes the script as it is now the version later changes are compared with. */
   keepAsOriginal(): void {
     this.originalScript.set(this.scriptText());

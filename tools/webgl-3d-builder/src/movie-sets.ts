@@ -402,10 +402,71 @@ function checkpost(night: boolean): StageSet {
     mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 16), std('#111', 0.8), x, 0.02, 2.95, group);
   }
   for (let i = 0; i < 6; i++) mesh(rbox(0.6, 0.25, 0.35, 0.1), std('#b9a37a', 0.95), -7.2 + (i % 3) * 0.62, 0.13 + Math.floor(i / 3) * 0.24, -1.5, group);
+  // 3 captured blue sandalwood lorries lined up behind the checkpost barrier, with open rear cargo showing logs, black smoke & comical white sheep!
+  const lorryBlue = std('#1d4ed8', 0.45, 0.25);
+  const lorryGold = std('#facc15', 0.4, 0.3);
+  const lorryBed = std('#78350f', 0.85);
+  const tireMat = std('#18181b', 0.9);
+  const smokePuffs: THREE.Mesh[] = [];
+  for (let idx = 0; idx < 3; idx++) {
+    const lorry = new THREE.Group();
+    lorry.position.set(1.6 + idx * 4.2, 0, -4.4 - idx * 0.9);
+    lorry.rotation.y = idx === 0 ? -0.22 : -0.08;
+    // Cab + open rear cargo bed
+    mesh(rbox(1.4, 1.55, 1.65, 0.12), lorryBlue, 1.35, 1.25, 0, lorry);
+    mesh(rbox(0.1, 0.55, 1.4, 0.02), night ? glow('#fef08a') : glass('#bae6fd', 0.65), 2.04, 1.52, 0, lorry);
+    mesh(rbox(2.7, 1.5, 1.78, 0.08), lorryBed, -0.65, 1.3, 0, lorry);
+    mesh(rbox(2.75, 0.2, 1.82, 0.04), lorryGold, -0.65, 2.02, 0, lorry);
+    for (const wx of [-1.45, 1.25]) {
+      for (const wz of [-0.9, 0.9]) {
+        const w = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 16), tireMat, wx, 0.42, wz, lorry);
+        w.rotation.x = Math.PI / 2;
+      }
+    }
+    if (night) {
+      for (const hz of [-0.55, 0.55]) mesh(new THREE.SphereGeometry(0.11, 10, 8), glow('#fef9c3'), 2.08, 0.95, hz, lorry);
+    }
+    // Closest lorry has open tailgate revealing red sandalwood logs + comical woolly white sheep peeking out + black smoke!
+    if (idx === 0) {
+      const logMat = std('#991b1b', 0.82);
+      for (let l = 0; l < 4; l++) {
+        const log = mesh(new THREE.CylinderGeometry(0.14, 0.15, 1.5, 10), logMat, -1.5, 1.15 + (l % 2) * 0.28, -0.45 + Math.floor(l / 2) * 0.45, lorry);
+        log.rotation.z = Math.PI / 2;
+      }
+      // 2 comical woolly white sheep peeking out of the open back of the lorry!
+      const wool = std('#f8fafc', 0.92);
+      const faceMat = std('#1f2937', 0.7);
+      for (const sz of [-0.36, 0.36]) {
+        const sheep = new THREE.Group();
+        sheep.position.set(-1.95, 1.48, sz);
+        mesh(new THREE.SphereGeometry(0.32, 14, 12), wool, 0, 0, 0, sheep).scale.set(1.2, 0.95, 0.95);
+        mesh(new THREE.SphereGeometry(0.16, 12, 10), faceMat, -0.32, 0.14, 0, sheep);
+        for (const ez of [-0.07, 0.07]) mesh(new THREE.SphereGeometry(0.035, 8, 6), glow('#ffffff'), -0.44, 0.18, ez, sheep);
+        lorry.add(sheep);
+      }
+      // Rising dark smoke puffs above the captured lorry ("Kala Chandan" gag!)
+      const darkSmoke = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 1, transparent: true, opacity: 0.62 });
+      for (let s = 0; s < 5; s++) {
+        const puff = mesh(new THREE.SphereGeometry(0.34 + s * 0.08, 12, 10), darkSmoke, -1.6 + (s - 2) * 0.22, 2.3 + s * 0.42, (s % 2 ? 0.2 : -0.2), lorry);
+        puff.castShadow = false;
+        smokePuffs.push(puff);
+      }
+    }
+    group.add(lorry);
+  }
   lamp(group, -2.8, -2.4, night, 4.4);
   lamp(group, 6.0, -2.4, night, 4.4);
   if (night) moon(group, r); else sun(group);
-  return { group, ...outdoor(night), reflections: 0.2, update: () => undefined };
+  return {
+    group, ...outdoor(night), reflections: 0.2,
+    update: (t: number) => {
+      smokePuffs.forEach((p, i) => {
+        const u = (t * 0.45 + i * 0.2) % 1;
+        p.position.y = 2.2 + u * 2.1;
+        p.scale.setScalar(0.65 + u * 0.95);
+      });
+    },
+  };
 }
 
 function street(night: boolean): StageSet {
