@@ -45,14 +45,17 @@ export interface ActorRig {
   readonly seed: number;
   /** Rugged mass-hero build (long wavy hair + full beard + open shirt/chain): gives iconic tilted-shoulder swagger. */
   readonly massHero?: boolean;
-  /** 3D silver pistol/revolver in right hand (shown for gun extras or aim-gun/shoot-gun gestures). */
+  /** 3D silver pistol/revolver (bandook) in right hand + muzzle flash, bullet tracer & gunsmoke. */
   readonly pistol?: THREE.Group;
   readonly muzzleFlash?: THREE.Group;
+  readonly bulletTracer?: THREE.Mesh;
+  readonly gunSmoke?: THREE.Group;
   readonly alwaysCarryPistol?: boolean;
-  /** 3D wooden/camp chair & glass liquor bottle (for sit, drink, and throw-bottle gestures). */
+  /** 3D wooden/camp chair, glass liquor bottle & glass shatter shards (for sit, drink, and throw-bottle). */
   readonly chair?: THREE.Group;
   readonly bottle?: THREE.Group;
   readonly thrownBottle?: THREE.Group;
+  readonly bottleShards?: THREE.Group;
 }
 
 const HIP_Y = 0.86;
@@ -83,31 +86,54 @@ export function buildActor(look: ActorLook): ActorRig {
   const body = new THREE.Group();
   root.add(body);
 
-  // 3D Wooden / Camp Chair (shown automatically whenever the character uses sit, drink, or throw-bottle).
+  // 3D Wooden / Camp Chair (unmistakable slatted teak wood backrest, armrests & legs).
   const chair = new THREE.Group();
-  const wood = std('#6b4226', 0.82);
-  const frame = std('#27272a', 0.55, 0.4);
-  mesh(rbox(0.56, 0.06, 0.52, 0.02), wood, 0, 0.52, -0.04, chair);
-  mesh(rbox(0.56, 0.58, 0.06, 0.02), wood, 0, 0.84, -0.28, chair).rotation.x = -0.08;
-  for (const lx of [-0.24, 0.24]) {
-    for (const lz of [-0.26, 0.18]) {
-      mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.52, 8), frame, lx, 0.26, lz, chair);
+  const wood = std('#9a5b2c', 0.78);
+  const woodDark = std('#6b3b18', 0.85);
+  const frame = std('#3f2a1d', 0.65, 0.25);
+  // Seat cushion/plank
+  mesh(rbox(0.68, 0.08, 0.58, 0.025), wood, 0, 0.5, -0.02, chair);
+  // Tall slatted wooden backrest visible behind & above shoulders
+  for (const sx of [-0.3, 0.3]) {
+    mesh(rbox(0.065, 0.86, 0.065, 0.015), woodDark, sx, 0.88, -0.29, chair).rotation.x = -0.07;
+  }
+  for (const sy of [0.68, 0.9, 1.12, 1.26]) {
+    mesh(rbox(0.62, 0.1, 0.045, 0.015), wood, 0, sy, -0.29 - (sy - 0.5) * 0.07, chair).rotation.x = -0.07;
+  }
+  // 4 sturdy chair legs + side stretchers + armrests
+  for (const lx of [-0.29, 0.29]) {
+    for (const lz of [-0.27, 0.21]) {
+      mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.5, 10), frame, lx, 0.25, lz, chair);
     }
-    // Armrests
-    mesh(rbox(0.05, 0.04, 0.46, 0.01), wood, lx * 1.12, 0.72, -0.05, chair);
-    mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 8), frame, lx * 1.12, 0.62, 0.14, chair);
+    mesh(rbox(0.035, 0.035, 0.48, 0.01), frame, lx, 0.18, -0.03, chair);
+    // Wide armrests + front support post
+    mesh(rbox(0.08, 0.055, 0.52, 0.015), wood, lx * 1.16, 0.76, -0.04, chair);
+    mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.26, 10), woodDark, lx * 1.16, 0.63, 0.17, chair);
   }
   chair.visible = false;
   root.add(chair);
 
-  // 3D Flying Glass Bottle (arcs spinning through the air during throw-bottle!).
+  // 3D Flying Glass Bottle (arcs spinning through the air during throw-bottle!) + shattering glass shards.
   const thrownBottle = new THREE.Group();
-  const bottleGlass = glass('#15803d', 0.82);
-  mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.24, 12), bottleGlass, 0, 0, 0, thrownBottle);
-  mesh(new THREE.CylinderGeometry(0.018, 0.028, 0.1, 10), bottleGlass, 0, 0.16, 0, thrownBottle);
-  mesh(new THREE.CylinderGeometry(0.053, 0.053, 0.07, 12), std('#fef08a', 0.6), 0, -0.01, 0, thrownBottle);
+  const bottleGlass = glass('#16a34a', 0.86);
+  mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.3, 14), bottleGlass, 0, 0, 0, thrownBottle);
+  mesh(new THREE.CylinderGeometry(0.024, 0.036, 0.13, 12), bottleGlass, 0, 0.2, 0, thrownBottle);
+  mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.035, 10), std('#ef4444', 0.4), 0, 0.27, 0, thrownBottle);
+  mesh(new THREE.CylinderGeometry(0.069, 0.069, 0.09, 14), std('#fef08a', 0.55), 0, -0.01, 0, thrownBottle);
   thrownBottle.visible = false;
   root.add(thrownBottle);
+
+  const bottleShards = new THREE.Group();
+  for (let i = 0; i < 8; i++) {
+    const sh = mesh(
+      new THREE.OctahedronGeometry(0.055 + (i % 3) * 0.018, 0),
+      i % 2 === 0 ? glow('#4ade80') : glow('#fef9c3'),
+      0, 0, 0, bottleShards,
+    );
+    sh.scale.set(1.3, 0.4, 0.9);
+  }
+  bottleShards.visible = false;
+  root.add(bottleShards);
 
   // Legs: thigh and shin in the trousers (a woman's salwar shows below her kurta), shoes.
   const lungi = has('lungi');
@@ -221,35 +247,61 @@ export function buildActor(look: ActorLook): ActorRig {
   const armL = arm(-1);
   const armR = arm(1);
 
-  // 3D Silver Pistol / Revolver attached to right hand (visible when character has 'gun' extra or uses aim-gun / shoot-gun).
+  // Bold 3D Silver Revolver / Bandook attached to right hand (+ muzzle flash, bullet tracer & gunsmoke).
   const pistol = new THREE.Group();
-  pistol.position.set(0, -0.3, 0.06);
+  pistol.position.set(0, -0.31, 0.07);
   pistol.rotation.x = Math.PI / 2;
-  const steel = std('#cbd5e1', 0.22, 0.92);
-  const darkGrip = std('#1f2937', 0.75, 0.15);
-  mesh(rbox(0.042, 0.11, 0.055, 0.01), darkGrip, 0, -0.04, -0.02, pistol).rotation.x = 0.25;
-  mesh(rbox(0.044, 0.055, 0.24, 0.008), steel, 0, 0.03, 0.08, pistol);
-  mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.06, 12), std('#94a3b8', 0.25, 0.85), 0, 0.022, 0.04, pistol).rotation.x = Math.PI / 2;
-  mesh(new THREE.BoxGeometry(0.012, 0.022, 0.018), steel, 0, 0.062, 0.18, pistol);
+  const steel = std('#e2e8f0', 0.18, 0.94);
+  const darkSteel = std('#475569', 0.35, 0.85);
+  const walnutGrip = std('#6b3a19', 0.65, 0.12);
+  // Sculpted walnut grip & trigger guard
+  mesh(rbox(0.056, 0.15, 0.072, 0.014), walnutGrip, 0, -0.06, -0.03, pistol).rotation.x = 0.28;
+  mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 14), darkSteel, 0, -0.015, 0.045, pistol).rotation.y = Math.PI / 2;
+  // Receiver & heavy chrome barrel with under-lug & front sight
+  mesh(rbox(0.056, 0.08, 0.16, 0.01), steel, 0, 0.038, 0.04, pistol);
+  mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.3, 14), steel, 0, 0.055, 0.24, pistol).rotation.x = Math.PI / 2;
+  mesh(rbox(0.032, 0.034, 0.22, 0.006), darkSteel, 0, 0.025, 0.21, pistol);
+  // Revolving 6-shot cylinder & hammer
+  mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.088, 12), darkSteel, 0, 0.044, 0.065, pistol).rotation.x = Math.PI / 2;
+  mesh(rbox(0.016, 0.04, 0.028, 0.005), steel, 0, 0.088, -0.02, pistol).rotation.x = -0.45;
+  mesh(new THREE.BoxGeometry(0.014, 0.032, 0.022), steel, 0, 0.088, 0.36, pistol);
+  // Multi-spike muzzle flash + orange dynamic light
   const muzzleFlash = new THREE.Group();
-  muzzleFlash.position.set(0, 0.03, 0.23);
-  mesh(new THREE.OctahedronGeometry(0.11, 0), glow('#fef08a'), 0, 0, 0, muzzleFlash).scale.set(0.9, 0.9, 1.8);
-  mesh(new THREE.OctahedronGeometry(0.075, 0), glow('#f97316'), 0, 0, 0.05, muzzleFlash).scale.set(1.2, 1.2, 1.4);
-  const flashLight = new THREE.PointLight('#fb923c', 14, 8, 1.8);
+  muzzleFlash.position.set(0, 0.055, 0.42);
+  mesh(new THREE.OctahedronGeometry(0.18, 0), glow('#fef08a'), 0, 0, 0, muzzleFlash).scale.set(1.1, 1.1, 2.3);
+  mesh(new THREE.OctahedronGeometry(0.13, 0), glow('#f97316'), 0, 0, 0.08, muzzleFlash).scale.set(1.6, 0.55, 1.8);
+  mesh(new THREE.OctahedronGeometry(0.13, 0), glow('#f97316'), 0, 0, 0.08, muzzleFlash).scale.set(0.55, 1.6, 1.8);
+  const flashLight = new THREE.PointLight('#fb923c', 22, 11, 1.6);
   muzzleFlash.add(flashLight);
   muzzleFlash.visible = false;
   pistol.add(muzzleFlash);
+  // Glowing 3D bullet tracer streak zipping out of the barrel
+  const bulletTracer = mesh(new THREE.CylinderGeometry(0.016, 0.032, 1.1, 8), glow('#fde047'), 0, 0.055, 0.9, pistol);
+  bulletTracer.rotation.x = Math.PI / 2;
+  bulletTracer.castShadow = false;
+  bulletTracer.visible = false;
+  // Expanding 3D gunsmoke puffs drifting from the barrel
+  const gunSmoke = new THREE.Group();
+  gunSmoke.position.set(0, 0.06, 0.44);
+  const smokeMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 1, transparent: true, opacity: 0.65 });
+  for (let i = 0; i < 4; i++) {
+    const puff = mesh(new THREE.SphereGeometry(0.075 + i * 0.02, 10, 8), smokeMat, (i - 1.5) * 0.05, i * 0.06, i * 0.09, gunSmoke);
+    puff.castShadow = false;
+  }
+  gunSmoke.visible = false;
+  pistol.add(gunSmoke);
   const alwaysCarryPistol = has('gun');
   pistol.visible = alwaysCarryPistol;
   armR.b.add(pistol);
 
-  // 3D Glass Liquor Bottle in right hand (shown during drink & early wind-up of throw-bottle).
+  // Larger, clearly visible 3D Glass Liquor Bottle in right hand (for drink & early wind-up of throw-bottle).
   const bottle = new THREE.Group();
-  bottle.position.set(0, -0.3, 0.04);
+  bottle.position.set(0, -0.31, 0.05);
   bottle.rotation.x = 0.25;
-  mesh(new THREE.CylinderGeometry(0.046, 0.05, 0.23, 12), bottleGlass, 0, 0.07, 0, bottle);
-  mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.095, 10), bottleGlass, 0, 0.22, 0, bottle);
-  mesh(new THREE.CylinderGeometry(0.051, 0.051, 0.065, 12), std('#fef08a', 0.6), 0, 0.06, 0, bottle);
+  mesh(new THREE.CylinderGeometry(0.06, 0.066, 0.29, 14), bottleGlass, 0, 0.09, 0, bottle);
+  mesh(new THREE.CylinderGeometry(0.023, 0.034, 0.125, 12), bottleGlass, 0, 0.28, 0, bottle);
+  mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.032, 10), std('#ef4444', 0.4), 0, 0.35, 0, bottle);
+  mesh(new THREE.CylinderGeometry(0.067, 0.067, 0.085, 14), std('#fef08a', 0.55), 0, 0.08, 0, bottle);
   bottle.visible = false;
   armR.b.add(bottle);
 
@@ -495,8 +547,8 @@ export function buildActor(look: ActorLook): ActorRig {
     root, body, torso, head, armL, armR, legL, legR, eyes, pupils, browL, browR,
     mouthOpen: open, smile, frown, flat,
     height: HIP_Y + 0.765 + HEAD_R * 2, scale, seed: look.seed, massHero,
-    pistol, muzzleFlash, alwaysCarryPistol,
-    chair, bottle, thrownBottle,
+    pistol, muzzleFlash, bulletTracer, gunSmoke, alwaysCarryPistol,
+    chair, bottle, thrownBottle, bottleShards,
   };
 }
 
@@ -513,6 +565,8 @@ export interface ActorState {
   /** Which side the gesture goes to: -1 screen left, 1 screen right. */
   readonly side: number;
   readonly seated: boolean;
+  /** True when sitting on a wooden camp chair (keeps legs seated & chair visible during any upper-body gesture). */
+  readonly onChair?: boolean;
 }
 
 interface Pose {
@@ -684,6 +738,12 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   }
   const g = gesturePose(p, s.gesture, s, t);
   if (g) p = blend(p, g, clamp(s.amount, 0, 1));
+  const onChair = !s.seated && (!!s.onChair || ((s.gesture === 'sit' || s.gesture === 'drink' || s.gesture === 'throw-bottle') && s.amount > 0.05));
+  if (onChair) {
+    // Keep hips & knees firmly seated on the chair even while talking, drinking, beard-swiping, or aiming a gun!
+    p.llx = -1.48; p.llk = 1.48; p.rlx = -1.48; p.rlk = 1.48;
+    p.lift = -0.32;
+  }
   if (s.seated) p = seatedPose(p, t, helicopter);
   const breath = Math.sin(t * 2.1 + rig.seed) * 0.012;
   const shoulderW = rig.massHero ? 1.09 : 1;
@@ -728,26 +788,62 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   if (rig.pistol) {
     const aiming = s.gesture === 'aim-gun' || s.gesture === 'shoot-gun';
     rig.pistol.visible = !!rig.alwaysCarryPistol || (aiming && s.amount > 0.05);
+    const shotCycle = (t * 2.6) % 1;
+    const firing = s.gesture === 'shoot-gun' && s.amount > 0.1;
     if (rig.muzzleFlash) {
-      const firing = s.gesture === 'shoot-gun' && s.amount > 0.1 && ((t * 3.2) % 1) < 0.22;
-      rig.muzzleFlash.visible = firing;
-      if (firing) rig.muzzleFlash.rotation.z = t * 47;
+      const flashOn = firing && shotCycle < 0.24;
+      rig.muzzleFlash.visible = flashOn;
+      if (flashOn) {
+        rig.muzzleFlash.rotation.z = t * 53;
+        rig.muzzleFlash.scale.setScalar(0.85 + Math.sin(shotCycle * 25) * 0.35);
+      }
+    }
+    if (rig.bulletTracer) {
+      const traceOn = firing && shotCycle < 0.36;
+      rig.bulletTracer.visible = traceOn;
+      if (traceOn) {
+        const u = shotCycle / 0.36;
+        rig.bulletTracer.position.z = 0.55 + u * 5.2;
+      }
+    }
+    if (rig.gunSmoke) {
+      const smokeOn = firing && shotCycle > 0.12 && shotCycle < 0.85;
+      rig.gunSmoke.visible = smokeOn;
+      if (smokeOn) {
+        const u = (shotCycle - 0.12) / 0.73;
+        rig.gunSmoke.position.set(0, 0.06 + u * 0.45, 0.45 + u * 0.35);
+        rig.gunSmoke.scale.setScalar(0.6 + u * 1.9);
+      }
     }
   }
-  const onChair = !s.seated && (s.gesture === 'sit' || s.gesture === 'drink' || s.gesture === 'throw-bottle') && s.amount > 0.05;
   if (rig.chair) rig.chair.visible = onChair;
   if (rig.bottle) {
     const holdingBottle = (s.gesture === 'drink' && s.amount > 0.05) || (s.gesture === 'throw-bottle' && s.progress < 0.42 && s.amount > 0.05);
     rig.bottle.visible = holdingBottle;
   }
   if (rig.thrownBottle) {
-    const flying = s.gesture === 'throw-bottle' && s.progress >= 0.42 && s.progress <= 0.96 && s.amount > 0.05;
+    const flying = s.gesture === 'throw-bottle' && s.progress >= 0.42 && s.progress < 0.82 && s.amount > 0.05;
     rig.thrownBottle.visible = flying;
     if (flying) {
-      const u = clamp((s.progress - 0.42) / 0.54, 0, 1);
+      const u = clamp((s.progress - 0.42) / 0.4, 0, 1);
       // Spinning parabolic throw across the campfire!
-      rig.thrownBottle.position.set(0.32 + u * 0.6, 1.35 + Math.sin(u * Math.PI) * 1.45 - u * 1.15, 0.3 + u * 2.8);
+      rig.thrownBottle.position.set(0.32 + u * 0.65, 1.35 + Math.sin(u * Math.PI) * 1.5 - u * 1.15, 0.3 + u * 2.8);
       rig.thrownBottle.rotation.set(u * Math.PI * 6, 0, u * Math.PI * 4);
+    }
+  }
+  if (rig.bottleShards) {
+    const smashing = s.gesture === 'throw-bottle' && s.progress >= 0.8 && s.progress <= 0.99 && s.amount > 0.05;
+    rig.bottleShards.visible = smashing;
+    if (smashing) {
+      const u = clamp((s.progress - 0.8) / 0.19, 0, 1);
+      rig.bottleShards.position.set(0.95, 0.25, 3.05);
+      rig.bottleShards.children.forEach((ch, idx) => {
+        const a = (idx / 8) * Math.PI * 2;
+        const speed = 0.75 + (idx % 3) * 0.35;
+        ch.position.set(Math.cos(a) * u * speed, Math.sin(u * Math.PI) * (0.55 + (idx % 2) * 0.35), Math.sin(a) * u * speed);
+        ch.rotation.set(u * 9 + idx, u * 7, u * 5);
+        ch.scale.setScalar(Math.max(0.01, 1 - u * 0.75));
+      });
     }
   }
 }

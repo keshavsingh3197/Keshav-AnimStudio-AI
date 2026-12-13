@@ -68,9 +68,14 @@ export function movie3dFrame(input: Frame3DInput): Frame3D {
       const to = said.line.to ?? nearestOther(c.id, slots);
       lookAt = to !== null ? xOf(to) : null;
     } else if (speaker !== null) lookAt = xOf(speaker);
-    // Keep a character seated on their chair across the scene while listening if their lines in this scene use sit/drink/throw-bottle.
+    // Keep a character seated on their chair across the scene if any of their lines use sit/drink/throw-bottle,
+    // or by default in campfire scenes (unless doing a standing/moving stunt or driving a vehicle).
     const isChairGesture = (g: string | null | undefined) => g === 'sit' || g === 'drink' || g === 'throw-bottle';
-    const seatedInScene = !stunt?.vehicle && timeline.lines.some((l) => l.line.speaker === c.id && isChairGesture(l.line.gesture));
+    const standingStunt = !!stunt?.vehicle || stunt?.gesture === 'run' || stunt?.gesture === 'jump' || stunt?.gesture === 'tumble' || stunt?.gesture === 'pretend-punch' || stunt?.gesture === 'pretend-kick';
+    const seatedInScene = !standingStunt && (
+      input.place === 'campfire' ||
+      timeline.lines.some((l) => l.line.speaker === c.id && isChairGesture(l.line.gesture))
+    );
     const activeGesture = stunt?.gesture ?? (speaking && said ? said.line.gesture : seatedInScene ? 'sit' : 'none');
     const activeAmount = stunt?.amount ?? (speaking && said ? gestureAmount(said, local) : seatedInScene ? 1 : 0);
     actors.push({
@@ -87,6 +92,7 @@ export function movie3dFrame(input: Frame3DInput): Frame3D {
       direction: stunt?.direction ?? 1,
       tilt: stunt?.tilt ?? 0,
       lookAt,
+      onChair: seatedInScene,
     });
   }
   return {

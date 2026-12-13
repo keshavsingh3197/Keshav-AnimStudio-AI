@@ -728,14 +728,15 @@ export const SAMPLE_PUSHPA_RULE = `# Complete 10-scene Pushpa 2: The Rule Action
 [CAST]: सेल्समैन | elder | pink shirt, bald, glasses | voice=elder | gemini=Algenib
 [CAST]: विलेन बॉस | tank | maroon open shirt, full beard, gold chain | voice=man | gemini=Charon
 
-# Scene 1: Opening Night Hilltop Campfire (Sitting on Chairs, Drinking, Throwing Bottle & "Brand" Dialogue)
-[SCENE]: campfire | night | camera=push | music=epic | look=firelight | length=16
-[PLACE]: एसपी शेखावत | x=0.3 | y=0.86 | face=right
-[PLACE]: पुष्पा राज | x=0.7 | y=0.86 | size=1.08 | face=left
+# Scene 1: Opening Night Hilltop Campfire (Sitting on Chairs, Drinking, Throwing Bottle, Bandook Shot & "Brand" Dialogue)
+[SCENE]: campfire | night | camera=push | music=epic | look=firelight | length=20
+[PLACE]: एसपी शेखावत | x=0.28 | y=0.86 | face=right
+[PLACE]: पुष्पा राज | x=0.72 | y=0.86 | size=1.08 | face=left
 [एसपी शेखावत]: (annoyed, sit) अरे पुष्पा, चढ़ गई क्या तने? कब से ब्रांड पे ब्रांड गटके से — ये तो बता दे, के है थारो ब्रांड?
-[पुष्पा राज]: (happy, drink) अरे शेखावत साहब... पहले एक घूंट तो लेने दो, फिर बताता हूँ असली ब्रांड!
-[पुष्पा राज]: (angry, throw-bottle) [sparks] [shake] ये बोतल नहीं — मेरा नाम ही ब्रांड है!
-[पुष्पा राज]: (angry, beard-swipe) [zoom_in] ये खून ही है मेरा ब्रांड! इसे मेरे सर से कोई जुदा नहीं कर सकता — कोई नहीं! [boom: BRAND!]
+[पुष्पा राज]: (happy, drink) अरे शेखावत साहब... पहले एक घूंट तो लेने दो, फिर बताता हूँ असली ब्रांड! [gulp]
+[पुष्पा राज]: (angry, throw-bottle) [sparks] [shake] ये बोतल नहीं — मेरा नाम ही ब्रांड है! [glass: SMASH!]
+[एसपी शेखावत]: (angry, shoot-gun) [flash] [shake] बहुत बोलता है साले! देख मेरी बंदूक का दम! [gunshot: DHAAY!]
+[पुष्पा राज]: (angry, beard-swipe) [zoom_in] [red_tint] ये खून ही है मेरा ब्रांड! इसे मेरे सर से कोई जुदा नहीं कर सकता — कोई नहीं! [boom: BRAND!]
 [CARD]: पुष्पा 2 — द रूल [fire] [explosion]
 
 # Scene 2: Night Forest Top-Down Sandalwood Truck Convoy
@@ -784,7 +785,7 @@ export const SAMPLE_PUSHPA_RULE = `# Complete 10-scene Pushpa 2: The Rule Action
 [PLACE]: एसपी शेखावत | x=0.28 | y=0.86 | face=right
 [PLACE]: विलेन बॉस | x=0.14 | y=0.86 | face=right
 [PLACE]: पुष्पा राज | x=0.72 | y=0.86 | size=1.12 | face=left
-[एसपी शेखावत]: (angry, shoot-gun) [flash] [shake] हाथ ऊपर कर पुष्पा! आज तेरा खेल खत्म!
+[एसपी शेखावत]: (angry, shoot-gun) [flash] [shake] हाथ ऊपर कर पुष्पा! आज तेरा खेल खत्म! [gunshot: BANG!]
 [पुष्पा राज]: (angry, beard-swipe) [fire] [zoom_in] पुष्पा नाम सुनके फ्लावर समझे क्या? फायर नहीं — वाइल्डफायर है मैं! [explosion: WILDFIRE!]
 [पुष्पा राज]: (angry, punch, target=विलेन बॉस) [shake] [sparks] आ जा मैदान में! [crash: DHISHOOM!]
 [विलेन बॉस]: (scared, tumble) अरे बाप रे, हवा में उड़ा दिया! [boing]

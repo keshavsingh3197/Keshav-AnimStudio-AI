@@ -11,7 +11,7 @@ import { TrailerLook, lookFromTag } from './trailer-fx';
 
 export type ComedyFx =
   | 'boing' | 'pop' | 'whoosh' | 'crash' | 'thud' | 'rimshot' | 'honk' | 'ding' | 'slide' | 'cricket' | 'sting' | 'laugh'
-  | 'meme' | 'scratch' | 'rage' | 'engine' | 'brake' | 'scream';
+  | 'meme' | 'scratch' | 'rage' | 'engine' | 'brake' | 'scream' | 'gunshot' | 'glass' | 'gulp';
 
 export interface ComedyFxInfo {
   readonly id: ComedyFx;
@@ -47,6 +47,9 @@ export const COMEDY_FX: readonly ComedyFxInfo[] = [
   { id: 'engine', label: 'Cartoon engine rev', icon: '🏍', word: 'VROOM!', seconds: 1.2, shake: 0.002, look: 'speed', colour: '#38bdf8' },
   { id: 'brake', label: 'Squeaky brakes', icon: '🚗', word: 'SCREEECH!', seconds: 0.9, shake: 0.003, look: 'speed', colour: '#f97316' },
   { id: 'scream', label: 'Silly cartoon squeal (synthesized)', icon: '😱', word: 'AAAH!', seconds: 1.1, shake: 0.002, look: 'burst', colour: '#a855f7' },
+  { id: 'gunshot', label: 'Gunshot / bandook fire', icon: '🔫', word: 'BANG!', seconds: 0.85, shake: 0.018, look: 'burst', colour: '#f97316' },
+  { id: 'glass', label: 'Bottle smash / glass shatter', icon: '🍾', word: 'SMASH!', seconds: 0.95, shake: 0.012, look: 'burst', colour: '#22c55e' },
+  { id: 'gulp', label: 'Bottle drink / glug-glug', icon: '🥃', word: 'GLUG!', seconds: 0.9, shake: 0, look: 'float', colour: '#fbbf24' },
 ];
 
 const INFO = new Map(COMEDY_FX.map((f) => [f.id, f]));
@@ -60,8 +63,11 @@ const ALIASES: Record<string, ComedyFx> = {
   boing: 'boing', bounce: 'boing', spring: 'boing',
   pop: 'pop', plop: 'pop',
   whoosh: 'whoosh', swoosh: 'whoosh', zoom: 'whoosh', run: 'whoosh', swish: 'whoosh',
-  crash: 'crash', pow: 'crash', punch: 'crash', bang: 'crash', slap: 'crash', dhishoom: 'crash', smash: 'crash', boom: 'crash',
+  crash: 'crash', pow: 'crash', punch: 'crash', slap: 'crash', dhishoom: 'crash', boom: 'crash',
   explosion: 'crash', explode: 'crash', blast: 'crash', dhamaka: 'crash', bomb: 'crash',
+  gunshot: 'gunshot', bang: 'gunshot', shot: 'gunshot', shoot: 'gunshot', gun: 'gunshot', bandook: 'gunshot', goli: 'gunshot',
+  glass: 'glass', smash: 'glass', shatter: 'glass', bottle: 'glass', bottlesmash: 'glass',
+  gulp: 'gulp', glug: 'gulp', drink: 'gulp', cheers: 'gulp', sip: 'gulp',
   thud: 'thud', bonk: 'thud', bump: 'thud', knock: 'thud', gavel: 'thud',
   rimshot: 'rimshot', badumtss: 'rimshot', badumtiss: 'rimshot', drum: 'rimshot', joke: 'rimshot',
   honk: 'honk', horn: 'honk',
@@ -554,6 +560,40 @@ export async function renderFx(fx: ComedyFx, sampleRate = 44100): Promise<AudioB
         f.frequency.exponentialRampToValueAtTime(to, at + 0.15);
       }
       break;
+    case 'gunshot': {
+      // Crisp revolver/bandook crack + deep muzzle punch + canyon echo tail.
+      noise(ctx, out, 0, 0.07, 'bandpass', 2400, 1.0, 0.7, 31);
+      noise(ctx, out, 0.005, 0.42, 'lowpass', 3200, 0.85, 0.5, 37);
+      tone(ctx, out, 'sine', 210, 42, 0, 0.22, 1.0, 0.05);
+      tone(ctx, out, 'triangle', 1200, 180, 0, 0.06, 0.7);
+      // Reverberant canyon/forest echo repeat.
+      noise(ctx, out, 0.16, 0.35, 'bandpass', 1100, 0.32, 0.9, 41);
+      noise(ctx, out, 0.36, 0.38, 'bandpass', 800, 0.18, 1.1, 43);
+      break;
+    }
+    case 'glass': {
+      // Bottle impact thump + cascading crystalline glass shatter tinkles.
+      noise(ctx, out, 0, 0.14, 'highpass', 3800, 0.8, 0.7, 53);
+      noise(ctx, out, 0.02, 0.45, 'highpass', 5500, 0.45, 0.8, 59);
+      const shards: [number, number, number][] = [
+        [0.0, 3400, 0.18], [0.03, 4900, 0.16], [0.06, 2750, 0.22], [0.09, 6100, 0.15],
+        [0.14, 4200, 0.2], [0.19, 5300, 0.18], [0.26, 3800, 0.22], [0.33, 4700, 0.2],
+      ];
+      for (const [at, freq, dur] of shards) {
+        tone(ctx, out, 'sine', freq, freq * 0.96, at, dur, 0.28);
+        tone(ctx, out, 'triangle', freq * 1.48, freq * 1.42, at + 0.01, dur * 0.7, 0.14);
+      }
+      break;
+    }
+    case 'gulp': {
+      // Three comic liquid glugs rising in pitch + bottle pop.
+      for (const [at, f0, f1] of [[0, 210, 480], [0.22, 230, 520], [0.44, 250, 560]] as const) {
+        tone(ctx, out, 'sine', f0, f1, at, 0.16, 0.65, 0.1);
+        tone(ctx, out, 'triangle', f0 * 0.5, f1 * 0.5, at, 0.14, 0.25);
+      }
+      tone(ctx, out, 'sine', 680, 180, 0.64, 0.09, 0.45);
+      break;
+    }
     case 'rage': {
       // A low growl with a hiss of steam.
       const o = ctx.createOscillator();

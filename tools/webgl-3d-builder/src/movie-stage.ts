@@ -47,6 +47,8 @@ export interface Actor3D {
   readonly tilt: number;
   /** Where whoever they look at stands (0-1), else null. */
   readonly lookAt: number | null;
+  /** True when the actor is seated on a wooden camp chair for this frame/scene. */
+  readonly onChair?: boolean;
 }
 
 export interface Camera3D {
@@ -227,11 +229,14 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         } else {
           const running = a.gesture === 'run';
           const jump = a.gesture === 'jump' ? Math.max(0, a.lift) * rig.height * size : 0;
+          const onChair = !!a.onChair || a.gesture === 'sit' || a.gesture === 'drink' || a.gesture === 'throw-bottle';
           rig.root.position.set(x, jump, 0);
-          const face = running ? dir * (Math.PI / 2) * 0.85 * clamp(a.amount * 3, 0, 1) : turn;
+          // Three-quarter angle when seated on a chair so the chair backrest, armrests & bent knees are clearly visible!
+          const chairTurn = x < 0 ? 0.56 : x > 0 ? -0.56 : 0.35;
+          const face = running ? dir * (Math.PI / 2) * 0.85 * clamp(a.amount * 3, 0, 1) : onChair ? chairTurn : turn;
           rig.root.rotation.set(0, face, a.gesture === 'tumble' ? dir * Math.PI * 2 * a.progress : a.tilt * 0.4);
           if (a.gesture === 'tumble') rig.root.position.y += Math.sin(Math.PI * a.progress) * 0.5;
-          poseActor(rig, { speaking: a.speaking, mouth: a.mouth, emotion: a.emotion, gesture: a.gesture, progress: a.progress, amount: a.amount, side: a.lookAt !== null ? Math.sign(worldX(a.lookAt) - x) || 1 : x > 0 ? -1 : 1, seated: false }, frame.t, running ? 0 : turn * 0.35);
+          poseActor(rig, { speaking: a.speaking, mouth: a.mouth, emotion: a.emotion, gesture: a.gesture, progress: a.progress, amount: a.amount, side: a.lookAt !== null ? Math.sign(worldX(a.lookAt) - x) || 1 : x > 0 ? -1 : 1, seated: false, onChair }, frame.t, running ? 0 : turn * 0.35);
         }
         rig.root.updateMatrixWorld(true);
         heads.set(a.key, rig.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.24 * size, 0)));
