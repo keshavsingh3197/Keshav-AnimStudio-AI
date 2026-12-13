@@ -11,7 +11,8 @@ import { TrailerLook, lookFromTag } from './trailer-fx';
 
 export type ComedyFx =
   | 'boing' | 'pop' | 'whoosh' | 'crash' | 'thud' | 'rimshot' | 'honk' | 'ding' | 'slide' | 'cricket' | 'sting' | 'laugh'
-  | 'meme' | 'scratch' | 'rage' | 'engine' | 'brake' | 'scream' | 'gunshot' | 'glass' | 'gulp';
+  | 'meme' | 'scratch' | 'rage' | 'engine' | 'brake' | 'scream' | 'gunshot' | 'glass' | 'gulp'
+  | 'reload' | 'heartbeat' | 'fear';
 
 export interface ComedyFxInfo {
   readonly id: ComedyFx;
@@ -50,6 +51,9 @@ export const COMEDY_FX: readonly ComedyFxInfo[] = [
   { id: 'gunshot', label: 'Gunshot / bandook fire', icon: '🔫', word: 'BANG!', seconds: 0.85, shake: 0.018, look: 'burst', colour: '#f97316' },
   { id: 'glass', label: 'Bottle smash / glass shatter', icon: '🍾', word: 'SMASH!', seconds: 0.95, shake: 0.012, look: 'burst', colour: '#22c55e' },
   { id: 'gulp', label: 'Bottle drink / glug-glug', icon: '🥃', word: 'GLUG!', seconds: 0.9, shake: 0, look: 'float', colour: '#fbbf24' },
+  { id: 'reload', label: 'Revolver cock / click-clack', icon: '⚙️', word: 'CLICK-CLACK!', seconds: 0.75, shake: 0.004, look: 'burst', colour: '#cbd5e1' },
+  { id: 'heartbeat', label: 'Dramatic heartbeat suspense', icon: '❤️', word: 'THUMP-THUMP!', seconds: 1.3, shake: 0.006, look: 'burst', colour: '#dc2626' },
+  { id: 'fear', label: 'Scared gasp / trembling suspense', icon: '😨', word: 'GASP!', seconds: 1.25, shake: 0.005, look: 'float', colour: '#38bdf8' },
 ];
 
 const INFO = new Map(COMEDY_FX.map((f) => [f.id, f]));
@@ -68,6 +72,9 @@ const ALIASES: Record<string, ComedyFx> = {
   gunshot: 'gunshot', bang: 'gunshot', shot: 'gunshot', shoot: 'gunshot', gun: 'gunshot', bandook: 'gunshot', goli: 'gunshot',
   glass: 'glass', smash: 'glass', shatter: 'glass', bottle: 'glass', bottlesmash: 'glass',
   gulp: 'gulp', glug: 'gulp', drink: 'gulp', cheers: 'gulp', sip: 'gulp',
+  reload: 'reload', cock: 'reload', click: 'reload', clickclack: 'reload', chamber: 'reload',
+  heartbeat: 'heartbeat', thump: 'heartbeat', blood: 'heartbeat', pulse: 'heartbeat', suspense: 'heartbeat',
+  fear: 'fear', scared: 'fear', gasp: 'fear', tremble: 'fear', shiver: 'fear', dar: 'fear',
   thud: 'thud', bonk: 'thud', bump: 'thud', knock: 'thud', gavel: 'thud',
   rimshot: 'rimshot', badumtss: 'rimshot', badumtiss: 'rimshot', drum: 'rimshot', joke: 'rimshot',
   honk: 'honk', horn: 'honk',
@@ -379,6 +386,7 @@ function noise(ctx: Ctx, out: AudioNode, at: number, dur: number, filter: Biquad
 const LENGTH: Record<ComedyFx, number> = {
   boing: 0.7, pop: 0.2, whoosh: 0.7, crash: 0.9, thud: 0.4, rimshot: 1.5, honk: 0.6, ding: 1.4, slide: 0.95, cricket: 1.6, sting: 2, laugh: 2,
   meme: 1.8, scratch: 0.6, rage: 1.3, engine: 1.2, brake: 0.9, scream: 1.1, gunshot: 0.9, glass: 0.75, gulp: 0.85,
+  reload: 0.65, heartbeat: 1.3, fear: 1.2,
 };
 
 /** Builds an effect's sound. */
@@ -592,6 +600,51 @@ export async function renderFx(fx: ComedyFx, sampleRate = 44100): Promise<AudioB
         tone(ctx, out, 'triangle', f0 * 0.5, f1 * 0.5, at, 0.14, 0.25);
       }
       tone(ctx, out, 'sine', 680, 180, 0.64, 0.09, 0.45);
+      break;
+    }
+    case 'reload': {
+      // Metallic revolver cylinder spin ticks + sharp hammer cock click-clack.
+      for (let i = 0; i < 4; i++) {
+        const at = i * 0.065;
+        noise(ctx, out, at, 0.025, 'highpass', 4200, 0.45, 0.8, 61 + i);
+        tone(ctx, out, 'triangle', 2600 + i * 180, 1900, at, 0.03, 0.35);
+      }
+      noise(ctx, out, 0.32, 0.04, 'bandpass', 3400, 0.85, 1.2, 67);
+      tone(ctx, out, 'square', 1400, 620, 0.32, 0.045, 0.4);
+      noise(ctx, out, 0.44, 0.05, 'bandpass', 2200, 0.95, 1.0, 71);
+      tone(ctx, out, 'sine', 950, 320, 0.44, 0.06, 0.55);
+      break;
+    }
+    case 'heartbeat': {
+      // Deep cinema double-thump heartbeat (lub-dub ... lub-dub) with tense sub rumble.
+      for (const base of [0, 0.62]) {
+        tone(ctx, out, 'sine', 85, 34, base, 0.16, 0.95, 0.05);
+        tone(ctx, out, 'sine', 72, 30, base + 0.19, 0.14, 0.72, 0.05);
+        noise(ctx, out, base, 0.08, 'lowpass', 240, 0.35);
+      }
+      break;
+    }
+    case 'fear': {
+      // Dramatic suspense tremolo strings + sharp intake gasp!
+      noise(ctx, out, 0, 0.24, 'bandpass', 1800, 0.55, 1.4, 73);
+      const o1 = ctx.createOscillator();
+      const o2 = ctx.createOscillator();
+      o1.type = 'sawtooth'; o2.type = 'sawtooth';
+      o1.frequency.setValueAtTime(520, 0.08);
+      o1.frequency.linearRampToValueAtTime(640, 1.1);
+      o2.frequency.setValueAtTime(552, 0.08);
+      o2.frequency.linearRampToValueAtTime(685, 1.1);
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 18;
+      const depth = ctx.createGain();
+      depth.gain.value = 14;
+      lfo.connect(depth).connect(o1.frequency);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 1350; bp.Q.value = 2.2;
+      const g = env(ctx, 0.08, 0.12, 0.55, 0.4, 0.42);
+      o1.connect(bp); o2.connect(bp); bp.connect(g).connect(out);
+      o1.start(0.08); o2.start(0.08); lfo.start(0.08);
+      o1.stop(1.18); o2.stop(1.18); lfo.stop(1.18);
       break;
     }
     case 'rage': {

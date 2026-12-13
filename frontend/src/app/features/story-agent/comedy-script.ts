@@ -194,6 +194,8 @@ const GESTURE_WORDS: Record<string, Gesture> = {
   sit: 'sit', sits: 'sit', sitting: 'sit', chair: 'sit', seated: 'sit', baithe: 'sit',
   drink: 'drink', drinks: 'drink', drinking: 'drink', bottle: 'drink', peg: 'drink', peena: 'drink',
   'throw-bottle': 'throw-bottle', throw: 'throw-bottle', throws: 'throw-bottle', smash: 'throw-bottle', fenk: 'throw-bottle',
+  'blood-hand': 'blood-hand', blood: 'blood-hand', khoon: 'blood-hand',
+  cower: 'cower', fear: 'cower', tremble: 'cower', shiver: 'cower', dar: 'cower',
 };
 
 /** Actions in the stage directions that make a sound when the line has no effect of its own. */
@@ -728,15 +730,17 @@ export const SAMPLE_PUSHPA_RULE = `# Complete 10-scene Pushpa 2: The Rule Action
 [CAST]: सेल्समैन | elder | pink shirt, bald, glasses | voice=elder | gemini=Algenib
 [CAST]: विलेन बॉस | tank | maroon open shirt, full beard, gold chain | voice=man | gemini=Charon
 
-# Scene 1: Opening Night Hilltop Campfire (Sitting on Chairs, Drinking, Throwing Bottle, Bandook Shot & "Brand" Dialogue)
-[SCENE]: campfire | night | camera=push | music=epic | look=firelight | length=20
+# Scene 1: Opening Night Hilltop Campfire (Sitting on Chairs, Drinking, Bottle Toss+Smash, Bandook Shot, Blood Hand & Fear)
+[SCENE]: campfire | night | camera=push | music=epic | look=firelight | length=24
 [PLACE]: एसपी शेखावत | x=0.28 | y=0.86 | face=right
 [PLACE]: पुष्पा राज | x=0.72 | y=0.86 | size=1.08 | face=left
 [एसपी शेखावत]: (annoyed, sit) अरे पुष्पा, चढ़ गई क्या तने? कब से ब्रांड पे ब्रांड गटके से — ये तो बता दे, के है थारो ब्रांड?
 [पुष्पा राज]: (happy, drink) अरे शेखावत साहब... पहले एक घूंट तो लेने दो, फिर बताता हूँ असली ब्रांड! [gulp]
 [पुष्पा राज]: (angry, throw-bottle) [sparks] [shake] ये बोतल नहीं — मेरा नाम ही ब्रांड है! [glass: SMASH!]
-[एसपी शेखावत]: (angry, shoot-gun) [flash] [shake] बहुत बोलता है साले! देख मेरी बंदूक का दम! [gunshot: DHAAY!]
-[पुष्पा राज]: (angry, beard-swipe) [zoom_in] [red_tint] ये खून ही है मेरा ब्रांड! इसे मेरे सर से कोई जुदा नहीं कर सकता — कोई नहीं! [boom: BRAND!]
+[पुष्पा राज]: (angry, shoot-gun) [flash] [shake] [reload: CLICK-CLACK!] ये देख... बंदूक और खून! [gunshot: DHAAY!]
+[पुष्पा राज]: (angry, blood-hand) [zoom_in] [red_tint] [heartbeat] ये खून ही है मेरा ब्रांड! इसे मेरे सर से कोई जुदा नहीं कर सकता!
+[एसपी शेखावत]: (scared, cower) [fear: GASP!] अरे बाप रे... ये आदमी तो पागल है!
+[पुष्पा राज]: (angry, beard-swipe) [zoom_in] कोई नहीं — कोई नहीं — कोई नहीं! [boom: BRAND!]
 [CARD]: पुष्पा 2 — द रूल
 
 # Scene 2: Night Forest Top-Down Sandalwood Truck Convoy

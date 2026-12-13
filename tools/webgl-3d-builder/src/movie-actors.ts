@@ -51,11 +51,13 @@ export interface ActorRig {
   readonly bulletTracer?: THREE.Mesh;
   readonly gunSmoke?: THREE.Group;
   readonly alwaysCarryPistol?: boolean;
-  /** 3D wooden/camp chair, glass liquor bottle & glass shatter shards (for sit, drink, and throw-bottle). */
+  /** 3D wooden/camp chair, glass liquor bottle, glass shatter shards, blood hand drops & fear sweat drops. */
   readonly chair?: THREE.Group;
   readonly bottle?: THREE.Group;
   readonly thrownBottle?: THREE.Group;
   readonly bottleShards?: THREE.Group;
+  readonly bloodDrops?: THREE.Group;
+  readonly sweatDrops?: THREE.Group;
 }
 
 const HIP_Y = 0.86;
@@ -124,13 +126,13 @@ export function buildActor(look: ActorLook): ActorRig {
   root.add(thrownBottle);
 
   const bottleShards = new THREE.Group();
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 12; i++) {
     const sh = mesh(
-      new THREE.OctahedronGeometry(0.055 + (i % 3) * 0.018, 0),
+      new THREE.OctahedronGeometry(0.06 + (i % 3) * 0.02, 0),
       i % 2 === 0 ? glow('#4ade80') : glow('#fef9c3'),
       0, 0, 0, bottleShards,
     );
-    sh.scale.set(1.3, 0.4, 0.9);
+    sh.scale.set(1.4, 0.45, 0.95);
   }
   bottleShards.visible = false;
   root.add(bottleShards);
@@ -305,6 +307,21 @@ export function buildActor(look: ActorLook): ActorRig {
   bottle.visible = false;
   armR.b.add(bottle);
 
+  // Stylized 3D Crimson Hand Splash & Dripping Drops (shown during blood-hand & intense angry beard-swipe).
+  const bloodDrops = new THREE.Group();
+  bloodDrops.position.set(0, -0.3, 0.04);
+  const crimson = glow('#dc2626');
+  const darkRed = std('#991b1b', 0.25, 0.15);
+  // Crimson sheen across the palm/fingers + 5 animated falling droplets
+  mesh(new THREE.SphereGeometry(0.082, 14, 10), darkRed, 0, 0.01, 0.01, bloodDrops).scale.set(1.05, 1.15, 0.92);
+  for (let i = 0; i < 5; i++) {
+    const drop = mesh(new THREE.SphereGeometry(0.026 + (i % 2) * 0.01, 10, 8), crimson, (i - 2) * 0.042, -0.08 - i * 0.05, 0.03, bloodDrops);
+    drop.scale.set(0.85, 1.55, 0.85);
+    drop.castShadow = false;
+  }
+  bloodDrops.visible = false;
+  armR.b.add(bloodDrops);
+
   // Handheld TV News Microphone for reporters (when 'mic' extra is specified).
   if (has('mic')) {
     const mic = new THREE.Group();
@@ -323,6 +340,19 @@ export function buildActor(look: ActorLook): ActorRig {
   const cy = HEAD_R * 0.95;
   const skull = mesh(new THREE.SphereGeometry(HEAD_R, 40, 30), skin, 0, cy, 0, head);
   skull.scale.set(1, 1.07, 0.97);
+  // Cartoon blue panic/fear sweat droplets popping off the temples when scared or cowering.
+  const sweatDrops = new THREE.Group();
+  sweatDrops.position.set(0, cy + 0.14, 0.06);
+  const sweatMat = glow('#38bdf8');
+  for (let i = 0; i < 4; i++) {
+    const sgn = i % 2 === 0 ? 1 : -1;
+    const sw = mesh(new THREE.SphereGeometry(0.032, 10, 8), sweatMat, sgn * (0.28 + (i >> 1) * 0.08), (i >> 1) * 0.09, 0.04, sweatDrops);
+    sw.scale.set(0.75, 1.45, 0.75);
+    sw.rotation.z = sgn * -0.45;
+    sw.castShadow = false;
+  }
+  sweatDrops.visible = false;
+  head.add(sweatDrops);
   for (const s of [-1, 1]) {
     const ear = mesh(new THREE.SphereGeometry(monkey ? 0.09 : 0.058, 14, 10), skin, s * 0.248, cy, -0.01, head);
     ear.scale.set(0.45, 1, 0.75);
@@ -548,7 +578,7 @@ export function buildActor(look: ActorLook): ActorRig {
     mouthOpen: open, smile, frown, flat,
     height: HIP_Y + 0.765 + HEAD_R * 2, scale, seed: look.seed, massHero,
     pistol, muzzleFlash, bulletTracer, gunSmoke, alwaysCarryPistol,
-    chair, bottle, thrownBottle, bottleShards,
+    chair, bottle, thrownBottle, bottleShards, bloodDrops, sweatDrops,
   };
 }
 
@@ -599,7 +629,8 @@ function emotionPose(emotion: string, t: number, seed: number): Pose {
   switch (emotion) {
     case 'sad': p.hx = 0.3; p.tx = 0.1; p.lsz = -0.04; p.rsz = 0.04; break;
     case 'scared':
-      p.lsx = -1.5; p.lsz = 0.25; p.lbx = -1.7; p.rsx = -1.5; p.rsz = -0.25; p.rbx = -1.7; p.tx = 0.08; p.shake = 0.012; break;
+      p.lsx = -1.65; p.lsz = 0.35; p.lbx = -1.85; p.rsx = -1.65; p.rsz = -0.35; p.rbx = -1.85;
+      p.tx = -0.14; p.hx = -0.06; p.shake = 0.024; break;
     case 'angry': case 'shouting':
       p.lsx = -0.55; p.lbx = -1.5; p.rsx = -0.55; p.rbx = -1.5; p.tx = 0.12; p.hx = 0.05; break;
     case 'proud': hips(p); break;
@@ -694,6 +725,21 @@ function gesturePose(base: Pose, gesture: string, state: ActorState, t: number):
       const sweep = Math.sin(Math.PI * clamp(k * 1.25, 0, 1));
       p.rsx = -1.65; p.rsz = 0.42 - sweep * 0.75; p.rbx = -1.75 + sweep * 0.55;
       p.tz = 0.12; p.hy = -0.18 + sweep * 0.35; p.hx = -0.08;
+      break;
+    }
+    case 'blood-hand': {
+      // Dramatically raises crimson-splashed right hand in front of face/camera, staring intensely!
+      const raise = Math.sin(Math.PI * clamp(k * 1.15, 0, 1));
+      p.rsx = -1.55 - raise * 0.35; p.rsz = -0.25 + raise * 0.2; p.rbx = -1.15 + raise * 0.35;
+      p.lsx = -0.35; p.lbx = -0.55;
+      p.tz = 0.1; p.hx = -0.1; p.hy = 0.14 * s;
+      break;
+    }
+    case 'cower': {
+      // Visibly trembling & cowering back in fear with hands up!
+      p.lsx = -1.7; p.lsz = 0.38; p.lbx = -1.9;
+      p.rsx = -1.7; p.rsz = -0.38; p.rbx = -1.9;
+      p.tx = -0.18; p.hx = -0.08; p.shake = 0.028;
       break;
     }
     case 'pretend-punch': {
@@ -826,9 +872,9 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
     rig.thrownBottle.visible = flying;
     if (flying) {
       const u = clamp((s.progress - 0.42) / 0.4, 0, 1);
-      // Spinning parabolic throw across the campfire!
-      rig.thrownBottle.position.set(0.32 + u * 0.65, 1.35 + Math.sin(u * Math.PI) * 1.5 - u * 1.15, 0.3 + u * 2.8);
-      rig.thrownBottle.rotation.set(u * Math.PI * 6, 0, u * Math.PI * 4);
+      // High soaring spinning toss UP into the night air before crashing down!
+      rig.thrownBottle.position.set(0.32 + u * 0.65, 1.45 + Math.sin(u * Math.PI) * 2.25 - u * 1.2, 0.3 + u * 2.8);
+      rig.thrownBottle.rotation.set(u * Math.PI * 8, 0, u * Math.PI * 5);
     }
   }
   if (rig.bottleShards) {
@@ -836,13 +882,36 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
     rig.bottleShards.visible = smashing;
     if (smashing) {
       const u = clamp((s.progress - 0.8) / 0.19, 0, 1);
-      rig.bottleShards.position.set(0.95, 0.25, 3.05);
+      rig.bottleShards.position.set(0.95, 0.28, 3.05);
       rig.bottleShards.children.forEach((ch, idx) => {
-        const a = (idx / 8) * Math.PI * 2;
-        const speed = 0.75 + (idx % 3) * 0.35;
-        ch.position.set(Math.cos(a) * u * speed, Math.sin(u * Math.PI) * (0.55 + (idx % 2) * 0.35), Math.sin(a) * u * speed);
-        ch.rotation.set(u * 9 + idx, u * 7, u * 5);
-        ch.scale.setScalar(Math.max(0.01, 1 - u * 0.75));
+        const a = (idx / 12) * Math.PI * 2;
+        const speed = 0.85 + (idx % 3) * 0.42;
+        ch.position.set(Math.cos(a) * u * speed, Math.sin(u * Math.PI) * (0.7 + (idx % 2) * 0.45), Math.sin(a) * u * speed);
+        ch.rotation.set(u * 10 + idx, u * 8, u * 6);
+        ch.scale.setScalar(Math.max(0.01, 1 - u * 0.72));
+      });
+    }
+  }
+  if (rig.bloodDrops) {
+    const showBlood = (s.gesture === 'blood-hand' && s.amount > 0.05) || (s.gesture === 'beard-swipe' && s.emotion === 'angry' && s.amount > 0.1);
+    rig.bloodDrops.visible = showBlood;
+    if (showBlood) {
+      rig.bloodDrops.children.forEach((ch, idx) => {
+        if (idx === 0) return; // palm crimson sheen stays on hand
+        const fall = (t * 2.2 + idx * 0.23) % 1;
+        ch.position.y = -0.06 - fall * 0.55;
+        ch.scale.set(0.85, 1.4 + fall * 0.6, 0.85);
+      });
+    }
+  }
+  if (rig.sweatDrops) {
+    const panicking = s.emotion === 'scared' || s.gesture === 'cower';
+    rig.sweatDrops.visible = panicking;
+    if (panicking) {
+      rig.sweatDrops.children.forEach((ch, idx) => {
+        const sgn = idx % 2 === 0 ? 1 : -1;
+        const pop = (t * 3.8 + idx * 0.25) % 1;
+        ch.position.set(sgn * (0.26 + pop * 0.22), 0.05 + Math.sin(pop * Math.PI) * 0.16 - pop * 0.12, 0.05);
       });
     }
   }

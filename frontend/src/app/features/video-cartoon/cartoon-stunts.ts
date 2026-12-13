@@ -36,6 +36,8 @@ export const STUNT_LABELS: Partial<Record<Gesture, string>> = {
   sit: 'Sit on chair',
   drink: 'Sit & drink from bottle',
   'throw-bottle': 'Throw & smash bottle',
+  'blood-hand': 'Show blood hand (intense reveal)',
+  cower: 'Tremble & cower in fear',
 };
 
 export function vehicleFor(gesture: Gesture): Vehicle | null {
@@ -67,11 +69,13 @@ export function stuntSounds(gesture: Gesture, start: number, end: number): FxCue
     case 'dodge': return [cue('whoosh', 0.4)];
     case 'tumble': return [cue('slide', 0.25), cue('scream', 0.35), cue('boing', 0.65)];
     case 'run': return [cue('whoosh', 0)];
-    case 'aim-gun': return [cue('pop', 0.1, 'CLICK!')];
-    case 'shoot-gun': return [cue('gunshot', 0.15, 'BANG!'), cue('gunshot', 0.58, 'DHAAY!')];
+    case 'aim-gun': return [cue('reload', 0.12, 'CLICK-CLACK!')];
+    case 'shoot-gun': return [cue('reload', 0.04, 'CLICK!'), cue('gunshot', 0.18, 'BANG!'), cue('gunshot', 0.58, 'DHAAY!')];
     case 'beard-swipe': return [cue('whoosh', 0.22)];
     case 'drink': return [cue('gulp', 0.25, 'GLUG!')];
-    case 'throw-bottle': return [cue('whoosh', 0.35), cue('glass', 0.82, 'SMASH!')];
+    case 'throw-bottle': return [cue('whoosh', 0.35, 'WHOOSH!'), cue('glass', 0.82, 'SMASH!')];
+    case 'blood-hand': return [cue('heartbeat', 0.1, 'THUMP-THUMP!'), cue('sting', 0.55)];
+    case 'cower': return [cue('fear', 0.15, 'GASP!')];
     default: return [];
   }
 }
@@ -114,8 +118,8 @@ export function stuntAt(timeline: Timeline, slots: ReadonlyMap<number, StageSlot
     const { speaker, gesture } = line.line;
     const slot = slots.get(speaker)!;
     const p = (t - line.start) / Math.max(0.01, line.end - line.start);
-    const heldPose = gesture === 'sit' || gesture === 'drink' || gesture === 'throw-bottle';
-    const quickRamp = gesture === 'aim-gun' || gesture === 'shoot-gun' || gesture === 'beard-swipe';
+    const heldPose = gesture === 'sit' || gesture === 'drink' || gesture === 'throw-bottle' || gesture === 'cower';
+    const quickRamp = gesture === 'aim-gun' || gesture === 'shoot-gun' || gesture === 'beard-swipe' || gesture === 'blood-hand';
     const amount = heldPose ? 1 : quickRamp ? Math.min(1, p * 8, (1 - p) * 8) : Math.sin(Math.PI * p) ** 2;
     const partner = stuntPartner(speaker, line.line.to, slots);
     const other = partner !== null ? slots.get(partner)! : null;
@@ -147,6 +151,11 @@ export function stuntAt(timeline: Timeline, slots: ReadonlyMap<number, StageSlot
         ...pose, gesture: 'dodge', vehicle: null, reacting: true, squash: 1,
         dx: direction * Math.min(other.w * 0.2, Math.max(0, direction > 0 ? W - other.x - other.w / 2 : other.x - other.w / 2)) * amount,
         dy: other.h * 0.12 * amount, tilt: direction * 0.4 * amount,
+      });
+    } else if ((gesture === 'shoot-gun' || gesture === 'blood-hand') && partner !== null && other) {
+      reactions.set(partner, {
+        gesture: 'cower', progress: p, amount: 1, direction: -direction, vehicle: null, reacting: true, squash: 1,
+        dx: 0, dy: 0, tilt: 0,
       });
     }
   }
