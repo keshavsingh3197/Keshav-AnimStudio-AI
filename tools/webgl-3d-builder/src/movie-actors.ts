@@ -6,7 +6,7 @@
  * mouth that follow the emotion, and poses for every gesture and stunt the script can ask for.
  */
 import * as THREE from 'three';
-import { clamp, glow, lerp, mesh, rbox, rng, std } from './movie-kit';
+import { clamp, glass, glow, lerp, mesh, rbox, rng, std } from './movie-kit';
 
 export interface ActorLook {
   readonly role: string;
@@ -49,6 +49,10 @@ export interface ActorRig {
   readonly pistol?: THREE.Group;
   readonly muzzleFlash?: THREE.Group;
   readonly alwaysCarryPistol?: boolean;
+  /** 3D wooden/camp chair & glass liquor bottle (for sit, drink, and throw-bottle gestures). */
+  readonly chair?: THREE.Group;
+  readonly bottle?: THREE.Group;
+  readonly thrownBottle?: THREE.Group;
 }
 
 const HIP_Y = 0.86;
@@ -78,6 +82,32 @@ export function buildActor(look: ActorLook): ActorRig {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
+
+  // 3D Wooden / Camp Chair (shown automatically whenever the character uses sit, drink, or throw-bottle).
+  const chair = new THREE.Group();
+  const wood = std('#6b4226', 0.82);
+  const frame = std('#27272a', 0.55, 0.4);
+  mesh(rbox(0.56, 0.06, 0.52, 0.02), wood, 0, 0.52, -0.04, chair);
+  mesh(rbox(0.56, 0.58, 0.06, 0.02), wood, 0, 0.84, -0.28, chair).rotation.x = -0.08;
+  for (const lx of [-0.24, 0.24]) {
+    for (const lz of [-0.26, 0.18]) {
+      mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.52, 8), frame, lx, 0.26, lz, chair);
+    }
+    // Armrests
+    mesh(rbox(0.05, 0.04, 0.46, 0.01), wood, lx * 1.12, 0.72, -0.05, chair);
+    mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.2, 8), frame, lx * 1.12, 0.62, 0.14, chair);
+  }
+  chair.visible = false;
+  root.add(chair);
+
+  // 3D Flying Glass Bottle (arcs spinning through the air during throw-bottle!).
+  const thrownBottle = new THREE.Group();
+  const bottleGlass = glass('#15803d', 0.82);
+  mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.24, 12), bottleGlass, 0, 0, 0, thrownBottle);
+  mesh(new THREE.CylinderGeometry(0.018, 0.028, 0.1, 10), bottleGlass, 0, 0.16, 0, thrownBottle);
+  mesh(new THREE.CylinderGeometry(0.053, 0.053, 0.07, 12), std('#fef08a', 0.6), 0, -0.01, 0, thrownBottle);
+  thrownBottle.visible = false;
+  root.add(thrownBottle);
 
   // Legs: thigh and shin in the trousers (a woman's salwar shows below her kurta), shoes.
   const lungi = has('lungi');
@@ -212,6 +242,16 @@ export function buildActor(look: ActorLook): ActorRig {
   const alwaysCarryPistol = has('gun');
   pistol.visible = alwaysCarryPistol;
   armR.b.add(pistol);
+
+  // 3D Glass Liquor Bottle in right hand (shown during drink & early wind-up of throw-bottle).
+  const bottle = new THREE.Group();
+  bottle.position.set(0, -0.3, 0.04);
+  bottle.rotation.x = 0.25;
+  mesh(new THREE.CylinderGeometry(0.046, 0.05, 0.23, 12), bottleGlass, 0, 0.07, 0, bottle);
+  mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.095, 10), bottleGlass, 0, 0.22, 0, bottle);
+  mesh(new THREE.CylinderGeometry(0.051, 0.051, 0.065, 12), std('#fef08a', 0.6), 0, 0.06, 0, bottle);
+  bottle.visible = false;
+  armR.b.add(bottle);
 
   // Handheld TV News Microphone for reporters (when 'mic' extra is specified).
   if (has('mic')) {
@@ -456,6 +496,7 @@ export function buildActor(look: ActorLook): ActorRig {
     mouthOpen: open, smile, frown, flat,
     height: HIP_Y + 0.765 + HEAD_R * 2, scale, seed: look.seed, massHero,
     pistol, muzzleFlash, alwaysCarryPistol,
+    chair, bottle, thrownBottle,
   };
 }
 
@@ -547,6 +588,39 @@ function gesturePose(base: Pose, gesture: string, state: ActorState, t: number):
     }
     case 'laugh': return emotionPose('laughing', t, 0);
     case 'angry': p.lsx = -1.0; p.lbx = -1.6; p.rsx = -1.0; p.rbx = -1.6; p.shake = 0.01; p.tx = 0.12; break;
+    case 'sit':
+      // Seated comfortably on a wooden/camp chair facing the scene/conversation partner.
+      p.llx = -1.48; p.llk = 1.48; p.rlx = -1.48; p.rlk = 1.48;
+      p.lift = -0.3;
+      p.lsx = -0.35; p.lbx = -0.55;
+      p.rsx = -0.35; p.rbx = -0.55;
+      p.tx = -0.04;
+      break;
+    case 'drink': {
+      // Seated on chair, raising a glass bottle to the mouth, tilting head back to gulp, then lowering!
+      p.llx = -1.48; p.llk = 1.48; p.rlx = -1.48; p.rlk = 1.48;
+      p.lift = -0.3;
+      const gulp = Math.sin(Math.PI * clamp(k * 1.15, 0, 1));
+      p.rsx = -0.45 - gulp * 1.35; p.rsz = -0.22 * gulp; p.rbx = -0.55 - gulp * 1.15;
+      p.lsx = -0.35; p.lbx = -0.55;
+      p.hx = -0.38 * gulp; p.tx = -0.08 * gulp;
+      break;
+    }
+    case 'throw-bottle': {
+      // Seated on chair, winds right arm back with bottle, then whips forward hurling it across the campfire!
+      p.llx = -1.48; p.llk = 1.48; p.rlx = -1.48; p.rlk = 1.48;
+      p.lift = -0.3;
+      if (k < 0.35) {
+        const w = k / 0.35;
+        p.rsx = -0.5 + w * 1.4; p.rsz = -0.35 * w; p.rbx = -0.6 - w * 0.7;
+        p.tx = -0.15 * w;
+      } else {
+        const f = clamp((k - 0.35) / 0.3, 0, 1);
+        p.rsx = 0.9 - f * 2.55; p.rsz = -0.25 + f * 0.35; p.rbx = -1.3 + f * 1.1;
+        p.tx = -0.15 + f * 0.32; p.hy = 0.25 * s * f;
+      }
+      break;
+    }
     case 'aim-gun':
       // Aims silver pistol straight ahead with intense stance.
       p.rsx = -1.52; p.rsz = -0.14; p.rbx = -0.06;
@@ -658,6 +732,22 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
       const firing = s.gesture === 'shoot-gun' && s.amount > 0.1 && ((t * 3.2) % 1) < 0.22;
       rig.muzzleFlash.visible = firing;
       if (firing) rig.muzzleFlash.rotation.z = t * 47;
+    }
+  }
+  const onChair = !s.seated && (s.gesture === 'sit' || s.gesture === 'drink' || s.gesture === 'throw-bottle') && s.amount > 0.05;
+  if (rig.chair) rig.chair.visible = onChair;
+  if (rig.bottle) {
+    const holdingBottle = (s.gesture === 'drink' && s.amount > 0.05) || (s.gesture === 'throw-bottle' && s.progress < 0.42 && s.amount > 0.05);
+    rig.bottle.visible = holdingBottle;
+  }
+  if (rig.thrownBottle) {
+    const flying = s.gesture === 'throw-bottle' && s.progress >= 0.42 && s.progress <= 0.96 && s.amount > 0.05;
+    rig.thrownBottle.visible = flying;
+    if (flying) {
+      const u = clamp((s.progress - 0.42) / 0.54, 0, 1);
+      // Spinning parabolic throw across the campfire!
+      rig.thrownBottle.position.set(0.32 + u * 0.6, 1.35 + Math.sin(u * Math.PI) * 1.45 - u * 1.15, 0.3 + u * 2.8);
+      rig.thrownBottle.rotation.set(u * Math.PI * 6, 0, u * Math.PI * 4);
     }
   }
 }

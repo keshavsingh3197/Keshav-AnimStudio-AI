@@ -16,12 +16,12 @@ export type Gesture =
   | 'none' | 'explain' | 'point' | 'shrug' | 'hands-on-hips' | 'wave' | 'think' | 'laugh' | 'angry' | 'facepalm' | 'clap'
   | 'nod' | 'shake-head'
   | 'ride-bicycle' | 'ride-motorcycle' | 'drive-car' | 'pretend-punch' | 'pretend-kick' | 'dodge' | 'tumble' | 'run'
-  | 'drive-jeep' | 'drive-truck' | 'fly-helicopter' | 'jump' | 'aim-gun' | 'shoot-gun' | 'beard-swipe';
+  | 'drive-jeep' | 'drive-truck' | 'fly-helicopter' | 'jump' | 'aim-gun' | 'shoot-gun' | 'beard-swipe' | 'sit' | 'drink' | 'throw-bottle';
 
 export const GESTURES: readonly Gesture[] = [
   'none', 'explain', 'point', 'shrug', 'hands-on-hips', 'wave', 'think', 'laugh', 'angry', 'facepalm', 'clap', 'nod', 'shake-head',
   'ride-bicycle', 'ride-motorcycle', 'drive-car', 'pretend-punch', 'pretend-kick', 'dodge', 'tumble', 'run',
-  'drive-jeep', 'drive-truck', 'fly-helicopter', 'jump', 'aim-gun', 'shoot-gun', 'beard-swipe',
+  'drive-jeep', 'drive-truck', 'fly-helicopter', 'jump', 'aim-gun', 'shoot-gun', 'beard-swipe', 'sit', 'drink', 'throw-bottle',
 ];
 
 /** How a line is said (the server's list: VideoBreakdownRules.Emotions). */

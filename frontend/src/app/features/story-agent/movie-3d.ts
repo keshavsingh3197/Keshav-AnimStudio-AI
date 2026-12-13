@@ -68,14 +68,19 @@ export function movie3dFrame(input: Frame3DInput): Frame3D {
       const to = said.line.to ?? nearestOther(c.id, slots);
       lookAt = to !== null ? xOf(to) : null;
     } else if (speaker !== null) lookAt = xOf(speaker);
+    // Keep a character seated on their chair across the scene while listening if their lines in this scene use sit/drink/throw-bottle.
+    const isChairGesture = (g: string | null | undefined) => g === 'sit' || g === 'drink' || g === 'throw-bottle';
+    const seatedInScene = !stunt?.vehicle && timeline.lines.some((l) => l.line.speaker === c.id && isChairGesture(l.line.gesture));
+    const activeGesture = stunt?.gesture ?? (speaking && said ? said.line.gesture : seatedInScene ? 'sit' : 'none');
+    const activeAmount = stunt?.amount ?? (speaking && said ? gestureAmount(said, local) : seatedInScene ? 1 : 0);
     actors.push({
       key: input.keyOf(c.id), role: spec.role, skin: spec.skin, hair: spec.hair, top: spec.top, bottom: spec.bottom,
       extras: spec.extras, seed: spec.seed, inner: spec.inner, x: slot.x / W, size: c.size,
       speaking, mouth: speaking ? input.mouth : 0,
       emotion: feelingAt(timeline, c.id, local),
-      gesture: stunt?.gesture ?? (speaking && said ? said.line.gesture : 'none'),
+      gesture: activeGesture,
       progress: stunt?.progress ?? (speaking && said ? (local - said.start) / Math.max(0.01, said.end - said.start) : 0),
-      amount: stunt?.amount ?? (speaking && said ? gestureAmount(said, local) : 0),
+      amount: activeAmount,
       vehicle: stunt?.vehicle ?? null,
       travel: stunt ? stunt.dx / W : 0,
       lift: stunt ? -stunt.dy / Math.max(1, slot.h) : 0,

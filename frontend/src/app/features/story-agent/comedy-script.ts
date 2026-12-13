@@ -191,6 +191,9 @@ const GESTURE_WORDS: Record<string, Gesture> = {
   gun: 'aim-gun', pistol: 'aim-gun', revolver: 'aim-gun', aim: 'aim-gun', bandook: 'aim-gun', 'aim-gun': 'aim-gun',
   shoot: 'shoot-gun', shoots: 'shoot-gun', shooting: 'shoot-gun', gunshot: 'shoot-gun', goli: 'shoot-gun', 'shoot-gun': 'shoot-gun',
   'beard-swipe': 'beard-swipe', beardswipe: 'beard-swipe', swipe: 'beard-swipe', pushpa: 'beard-swipe', jhukega: 'beard-swipe',
+  sit: 'sit', sits: 'sit', sitting: 'sit', chair: 'sit', seated: 'sit', baithe: 'sit',
+  drink: 'drink', drinks: 'drink', drinking: 'drink', bottle: 'drink', peg: 'drink', peena: 'drink',
+  'throw-bottle': 'throw-bottle', throw: 'throw-bottle', throws: 'throw-bottle', smash: 'throw-bottle', fenk: 'throw-bottle',
 };
 
 /** Actions in the stage directions that make a sound when the line has no effect of its own. */
@@ -725,11 +728,13 @@ export const SAMPLE_PUSHPA_RULE = `# Complete 10-scene Pushpa 2: The Rule Action
 [CAST]: सेल्समैन | elder | pink shirt, bald, glasses | voice=elder | gemini=Algenib
 [CAST]: विलेन बॉस | tank | maroon open shirt, full beard, gold chain | voice=man | gemini=Charon
 
-# Scene 1: Opening Night Hilltop Campfire ("Brand" Dialogue & Beard Swipe)
-[SCENE]: campfire | night | camera=push | music=epic | look=firelight | length=12
-[PLACE]: एसपी शेखावत | x=0.32 | y=0.86 | face=right
-[PLACE]: पुष्पा राज | x=0.68 | y=0.86 | size=1.08 | face=left
-[एसपी शेखावत]: (annoyed, point) अरे पुष्पा, चढ़ गई क्या तने? कब से ब्रांड पे ब्रांड गटके से — ये तो बता दे, के है थारो ब्रांड?
+# Scene 1: Opening Night Hilltop Campfire (Sitting on Chairs, Drinking, Throwing Bottle & "Brand" Dialogue)
+[SCENE]: campfire | night | camera=push | music=epic | look=firelight | length=16
+[PLACE]: एसपी शेखावत | x=0.3 | y=0.86 | face=right
+[PLACE]: पुष्पा राज | x=0.7 | y=0.86 | size=1.08 | face=left
+[एसपी शेखावत]: (annoyed, sit) अरे पुष्पा, चढ़ गई क्या तने? कब से ब्रांड पे ब्रांड गटके से — ये तो बता दे, के है थारो ब्रांड?
+[पुष्पा राज]: (happy, drink) अरे शेखावत साहब... पहले एक घूंट तो लेने दो, फिर बताता हूँ असली ब्रांड!
+[पुष्पा राज]: (angry, throw-bottle) [sparks] [shake] ये बोतल नहीं — मेरा नाम ही ब्रांड है!
 [पुष्पा राज]: (angry, beard-swipe) [zoom_in] ये खून ही है मेरा ब्रांड! इसे मेरे सर से कोई जुदा नहीं कर सकता — कोई नहीं! [boom: BRAND!]
 [CARD]: पुष्पा 2 — द रूल [fire] [explosion]
 

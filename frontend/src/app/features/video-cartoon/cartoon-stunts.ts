@@ -33,6 +33,9 @@ export const STUNT_LABELS: Partial<Record<Gesture, string>> = {
   'aim-gun': 'Aim silver pistol',
   'shoot-gun': 'Shoot pistol (recoil + muzzle flash)',
   'beard-swipe': 'Beard swipe (Pushpa swag)',
+  sit: 'Sit on chair',
+  drink: 'Sit & drink from bottle',
+  'throw-bottle': 'Throw & smash bottle',
 };
 
 export function vehicleFor(gesture: Gesture): Vehicle | null {
@@ -66,6 +69,7 @@ export function stuntSounds(gesture: Gesture, start: number, end: number): FxCue
     case 'run': return [cue('whoosh', 0)];
     case 'shoot-gun': return [cue('crash', 0.2, 'BANG!')];
     case 'beard-swipe': return [cue('whoosh', 0.22)];
+    case 'throw-bottle': return [cue('whoosh', 0.4), cue('crash', 0.85, 'SMASH!')];
     default: return [];
   }
 }

@@ -234,14 +234,46 @@ function campfire(night: boolean): StageSet {
   const n = 60;
   embers.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
   group.add(new THREE.Points(embers, new THREE.PointsMaterial({ color: '#ffb347', size: 0.06, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })));
-  // Sitting logs, 3 liquor bottles around the campfire, and the forest round the clearing.
-  for (const x of [-3.2, 3.2]) mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.6, 12), std('#5b3a22', 0.95), x, 0.22, -2.6, group).rotation.z = Math.PI / 2;
-  for (const [bx, bz, col] of [[-1.15, -0.75, '#15803d'], [-0.88, -0.62, '#b45309'], [1.05, -0.78, '#047857']] as const) {
-    mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.28, 12), glass(col, 0.72), bx, 0.14, bz, group);
-    mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.11, 10), glass(col, 0.75), bx, 0.32, bz, group);
+  // Giant gnarled hero hilltop tree arching over the campfire clearing (just like the Pushpa intro!).
+  const heroTree = new THREE.Group();
+  heroTree.position.set(0.5, 0, -4.4);
+  mesh(new THREE.CylinderGeometry(0.42, 0.72, 4.6, 12), std('#3d2514', 0.95), 0, 2.3, 0, heroTree);
+  for (const [bx, by, bz, rz] of [[-1.6, 4.1, 0.4, 0.55], [1.7, 4.3, 0.3, -0.52], [-0.4, 4.7, 1.1, 0.2]] as const) {
+    const br = mesh(new THREE.CylinderGeometry(0.16, 0.28, 3.2, 9), std('#3d2514', 0.95), bx, by, bz, heroTree);
+    br.rotation.z = rz;
   }
-  forest(group, r, 70, -4.5, true);
-  for (let i = 0; i < 16; i++) bush(group, r, (r() - 0.5) * 24, -3.5 - r() * 5, 0.9);
+  for (const [lx, ly, lz, rad] of [
+    [-2.4, 5.2, 0.5, 1.85], [0, 5.8, 0.2, 2.25], [2.5, 5.3, 0.4, 1.9],
+    [-1.2, 4.9, 1.5, 1.45], [1.4, 5.0, 1.4, 1.5], [0, 5.1, -1.2, 1.95],
+  ] as const) {
+    const c = mesh(new THREE.IcosahedronGeometry(rad, 1), std('#1a3d24', 0.9), lx, ly, lz, heroTree);
+    c.scale.set(1.25, 0.72, 1.05);
+  }
+  group.add(heroTree);
+
+  // Layered moonlit mountain silhouettes in the distance.
+  for (let i = 0; i < 7; i++) {
+    const m = mesh(new THREE.ConeGeometry(16 + r() * 10, 14 + r() * 8, 7), std('#142038', 1), -48 + i * 16, 4, -52 - r() * 14, group);
+    m.scale.set(1.4, 0.75, 0.8);
+    m.castShadow = false;
+  }
+
+  // Wooden campfire crate/table with 3 liquor bottles & 2 glasses + sitting logs & boulders.
+  const crate = new THREE.Group();
+  crate.position.set(0, 0, -2.35);
+  mesh(rbox(1.15, 0.52, 0.65, 0.04), std('#5b3a22', 0.9), 0, 0.26, 0, crate);
+  for (const [bx, bz, col] of [[-0.32, 0.06, '#15803d'], [0.02, -0.05, '#b45309'], [0.34, 0.08, '#047857']] as const) {
+    mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.28, 12), glass(col, 0.78), bx, 0.66, bz, crate);
+    mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.11, 10), glass(col, 0.82), bx, 0.84, bz, crate);
+  }
+  for (const gx of [-0.15, 0.18]) {
+    mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.11, 12), glass('#fde68a', 0.55), gx, 0.58, 0.18, crate);
+  }
+  group.add(crate);
+  for (const x of [-3.8, 3.8]) mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.6, 12), std('#5b3a22', 0.95), x, 0.22, -2.9, group).rotation.z = Math.PI / 2;
+  for (let i = 0; i < 8; i++) rock(group, r, (r() - 0.5) * 14, -2.8 - r() * 3.5, 0.9 + r() * 0.8);
+  forest(group, r, 70, -6.5, true);
+  for (let i = 0; i < 18; i++) bush(group, r, (r() - 0.5) * 24, -3.5 - r() * 5, 0.95);
   if (night) moon(group, r); else sun(group, true);
   return {
     group, ...outdoor(night), reflections: 0.15,
