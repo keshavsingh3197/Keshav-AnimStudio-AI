@@ -1535,6 +1535,43 @@ public sealed partial class EcosystemAutomationService
     }
 
     /// <summary>
+    /// <summary>
+    /// Marks a post as GeneratingVideo immediately so HTTP callers can return without waiting
+    /// on long-running Clip Template / TTS / 2D / 3D renders (preventing Render/Cloudflare 100s timeouts).
+    /// </summary>
+    public async Task<AutomationPost> BeginAutoGeneratePostVideoAsync(
+        string userId,
+        string postId,
+        CancellationToken ct = default)
+    {
+        var post = await LoadOwnedPostAsync(userId, postId, ct).ConfigureAwait(false);
+        if (post.Status is AutomationPostStatus.Publishing or AutomationPostStatus.Published)
+            throw EditingException.Conflict("post-locked", "Cannot regenerate video once uploading or published.");
+
+        post.Status = AutomationPostStatus.GeneratingVideo;
+        post.StoryProgressPercent = 5;
+        post.StoryStageSummary = "Starting video generation…";
+        post.LastError = null;
+        post.UpdatedAtUtc = UtcNow;
+        await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+        return post;
+    }
+
+    public async Task MarkAutoGenerateFailedAsync(
+        string userId,
+        string postId,
+        string errorMessage)
+    {
+        var post = await LoadOwnedPostAsync(userId, postId, CancellationToken.None).ConfigureAwait(false);
+        var hasVideo = !string.IsNullOrWhiteSpace(post.AttachedRenderJobId) || !string.IsNullOrWhiteSpace(post.AttachedHandoffId);
+        post.Status = hasVideo ? AutomationPostStatus.VideoReadyForReview : AutomationPostStatus.Failed;
+        post.LastError = string.IsNullOrWhiteSpace(errorMessage) ? "Video generation failed." : errorMessage.Trim();
+        post.StoryStageSummary = "Generation failed";
+        post.UpdatedAtUtc = UtcNow;
+        await repository.UpsertPostAsync(post, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// One-click automatic video, thumbnail, and SEO generation for any single prepared post —
     /// skips the multi-step wizard by preferring Clip Templates + Gemini TTS (with Fast 2D / Procedural fallback).
     /// </summary>
@@ -1586,6 +1623,12 @@ public sealed partial class EcosystemAutomationService
             var usedClipTemplates = false;
             if (settings.UseClipTemplatesForAutomation)
             {
+                post.Status = AutomationPostStatus.GeneratingVideo;
+                post.StoryProgressPercent = 15;
+                post.StoryStageSummary = "Rendering Clip Template + Gemini Voiceover…";
+                post.UpdatedAtUtc = UtcNow;
+                await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+
                 try
                 {
                     usedClipTemplates = await TryAttachClipTemplateVoiceoverAsync(
@@ -1594,16 +1637,25 @@ public sealed partial class EcosystemAutomationService
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     logger.LogInformation(ex, "Clip template voiceover fallback for post {PostId}: {Message}", post.Id, ex.Message);
+                    post.Notes = $"Clip template fallback: {ex.Message}";
                 }
             }
 
             if (!usedClipTemplates)
             {
                 if (post.SourceType is AutomationSourceType.HinduPanchang or AutomationSourceType.DailyRashifal
-                    && (string.IsNullOrWhiteSpace(post.Script) || !post.Script.Contains("[SCENE]:", StringComparison.OrdinalIgnoreCase)))
+                    && post.VisualEngine != AutomationVisualEngine.Procedural3D)
                 {
                     post.PreferFast2DAnimation = true;
                 }
+
+                post.Status = AutomationPostStatus.GeneratingVideo;
+                post.StoryProgressPercent = 35;
+                post.StoryStageSummary = post.PreferFast2DAnimation
+                    ? "Rendering fast 2D animated video…"
+                    : "Rendering animated video…";
+                post.UpdatedAtUtc = UtcNow;
+                await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
 
                 post = await GenerateAnimatedVideoAsync(
                     userId,
@@ -1616,10 +1668,25 @@ public sealed partial class EcosystemAutomationService
             generatedNow = true;
         }
 
+        post.StoryProgressPercent = 88;
+        post.StoryStageSummary = "Finalizing thumbnail & SEO…";
+        post.UpdatedAtUtc = UtcNow;
+        await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+
         post = await AutoFillMissingDetailsAsync(userId, post.Id, ct).ConfigureAwait(false);
         if (generatedNow || string.IsNullOrWhiteSpace(post.ThumbnailStorageKey))
         {
             await TryGenerateAndSaveSceneThumbnailAsync(post, ct).ConfigureAwait(false);
+            post.UpdatedAtUtc = UtcNow;
+            await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
+        }
+
+        if (post.Status == AutomationPostStatus.GeneratingVideo
+            && (!string.IsNullOrWhiteSpace(post.AttachedRenderJobId) || !string.IsNullOrWhiteSpace(post.AttachedHandoffId)))
+        {
+            post.Status = AutomationPostStatus.VideoReadyForReview;
+            post.StoryProgressPercent = 100;
+            post.StoryStageSummary = "Video ready";
             post.UpdatedAtUtc = UtcNow;
             await repository.UpsertPostAsync(post, ct).ConfigureAwait(false);
         }

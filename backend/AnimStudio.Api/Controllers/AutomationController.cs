@@ -107,7 +107,9 @@ public sealed record AddGeminiVoiceoverRequest(
 [Route("api/automation")]
 public sealed class AutomationController(
     EcosystemAutomationService automation,
-    ICurrentUser currentUser) : ControllerBase
+    ICurrentUser currentUser,
+    IServiceScopeFactory scopeFactory,
+    ILogger<AutomationController> logger) : ControllerBase
 {
     private ActionResult<ApiResponse<T>>? RequireAuthenticatedUser<T>()
     {
@@ -629,11 +631,34 @@ public sealed class AutomationController(
         CancellationToken ct = default)
     {
         if (RequireAuthenticatedUser<AutomationPost>() is { } denied) return denied;
-        return Ok(ApiResponse<AutomationPost>.Ok(await automation.AutoGeneratePostVideoAsync(
-            currentUser.UserId,
-            id,
-            request,
-            ct)));
+        var userId = currentUser.UserId;
+        var queued = await automation.BeginAutoGeneratePostVideoAsync(userId, id, ct);
+
+        // Execute video/TTS/FFmpeg render in a detached DI scope so long renders never hit
+        // Cloudflare/Render's ~100s HTTP timeout or cancel when the client disconnects.
+        _ = Task.Run(async () =>
+        {
+            using var scope = scopeFactory.CreateScope();
+            var scopedAutomation = scope.ServiceProvider.GetRequiredService<EcosystemAutomationService>();
+            try
+            {
+                await scopedAutomation.AutoGeneratePostVideoAsync(userId, id, request, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Background auto-generate failed for post {PostId}", id);
+                try
+                {
+                    await scopedAutomation.MarkAutoGenerateFailedAsync(userId, id, ex.Message).ConfigureAwait(false);
+                }
+                catch (Exception saveEx)
+                {
+                    logger.LogWarning(saveEx, "Could not persist failure status for post {PostId}", id);
+                }
+            }
+        });
+
+        return Ok(ApiResponse<AutomationPost>.Ok(queued));
     }
 
     [HttpGet("video-templates")]
