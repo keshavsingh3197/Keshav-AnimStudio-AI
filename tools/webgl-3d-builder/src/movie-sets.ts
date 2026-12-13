@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { canvasTexture, glass, glow, mesh, rbox, rng, sign, skyTexture, speckle, std } from './movie-kit';
-import { parkedVehicle } from './movie-vehicles';
+import { buildVehicle, parkedVehicle } from './movie-vehicles';
 
 export type PlaceKind3D =
   | 'campfire' | 'party' | 'showroom' | 'jungle' | 'checkpost' | 'road'
@@ -272,16 +272,20 @@ function forestRoad(night: boolean): StageSet {
     const b = bush(group, r, x, -3 - r() * 3, 1);
     props.push({ obj: b, baseX: x, span: 52, parallax: 1.0 });
   }
-  // Highway reflector mileposts along the road shoulder so forward velocity is unmistakable.
-  for (let i = 0; i < 10; i++) {
-    const x = -25 + i * 5.5;
-    const post = new THREE.Group();
-    post.position.set(x, 0, -2.25);
-    mesh(new THREE.BoxGeometry(0.14, 0.72, 0.14), std('#f8fafc', 0.7), 0, 0.36, 0, post);
-    mesh(new THREE.BoxGeometry(0.15, 0.18, 0.15), glow(night ? '#facc15' : '#f97316'), 0, 0.62, 0, post);
-    group.add(post);
-    props.push({ obj: post, baseX: x, span: 55, parallax: 1.0 });
-  }
+  // Multi-vehicle highway convoy (escort jeep + second lorry) that cruises in formation when the road is moving.
+  const escortJeep = buildVehicle('jeep', '#1e3a8a');
+  escortJeep.group.scale.setScalar(0.88);
+  escortJeep.group.visible = false;
+  // Flashing red/blue roof beacon on the escort/chase jeep.
+  const sirenRed = mesh(new THREE.BoxGeometry(0.28, 0.14, 0.24), glow('#ef4444'), -0.05, 2.42, 0.3, escortJeep.group);
+  const sirenBlue = mesh(new THREE.BoxGeometry(0.28, 0.14, 0.24), glow('#3b82f6'), -0.05, 2.42, -0.3, escortJeep.group);
+  group.add(escortJeep.group);
+
+  const convoyTruck = buildVehicle('truck', '#d97706');
+  convoyTruck.group.scale.setScalar(0.76);
+  convoyTruck.group.visible = false;
+  group.add(convoyTruck.group);
+
   for (let i = 0; i < 6; i++) {
     const x = (r() - 0.5) * 120;
     const hill = mesh(new THREE.SphereGeometry(14 + r() * 8, 24, 16), std(night ? '#1d3324' : '#4f7f45', 1), x, -6, -55 - r() * 15, group);
@@ -306,7 +310,27 @@ function forestRoad(night: boolean): StageSet {
     group,
     ...outdoor(night),
     reflections: 0.2,
-    update: (_t, scroll = 0, slope = 0) => applyWorldScroll(group, props, rTex, gTex, scroll, slope),
+    update: (t, scroll = 0, slope = 0) => {
+      applyWorldScroll(group, props, rTex, gTex, scroll, slope);
+      const moving = Math.abs(scroll) > 0.05;
+      const dir = scroll >= 0 ? 1 : -1;
+      escortJeep.group.visible = moving;
+      convoyTruck.group.visible = moving;
+      if (moving) {
+        const bounce1 = Math.max(0, Math.sin(t * 16 + 1.2) * 0.032);
+        const bounce2 = Math.max(0, Math.sin(t * 14 + 2.7) * 0.028);
+        escortJeep.group.position.set(-dir * 5.8 + Math.sin(t * 1.1) * 0.45, bounce1, 1.35);
+        escortJeep.group.rotation.set(0, dir > 0 ? 0 : Math.PI, slope * dir);
+        escortJeep.update(t, 14);
+        const flash = Math.floor(t * 9) % 2 === 0;
+        sirenRed.visible = flash;
+        sirenBlue.visible = !flash;
+
+        convoyTruck.group.position.set(dir * 7.4 + Math.cos(t * 0.9) * 0.5, bounce2, -1.15);
+        convoyTruck.group.rotation.set(0, dir > 0 ? 0 : Math.PI, slope * dir);
+        convoyTruck.update(t, 13.5);
+      }
+    },
   };
 }
 

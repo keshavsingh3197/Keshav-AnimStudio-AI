@@ -318,8 +318,8 @@ export function facingTurn(face: Facing | null | undefined): number | null {
   return face === 'left' ? -0.9 : face === 'right' ? 0.9 : face === 'front' ? 0 : null;
 }
 
-/** How a scene's camera moves: directed, still, push, 360° turn, chase, low-angle front hero, high crane, or sharp whip-pan. */
-export type SceneCamera = 'auto' | 'still' | 'push' | 'turn' | 'chase' | 'low' | 'crane' | 'whip';
+/** How a scene's camera moves: directed, still, push, 360° turn, chase, low-angle front hero, high crane, top-down aerial, or sharp whip-pan. */
+export type SceneCamera = 'auto' | 'still' | 'push' | 'turn' | 'chase' | 'low' | 'crane' | 'whip' | 'top';
 
 /** What you changed in a scene, on top of what the script gives it. Everything is optional. */
 export interface SceneEdit {

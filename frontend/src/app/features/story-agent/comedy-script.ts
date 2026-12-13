@@ -414,7 +414,8 @@ export function parseComedyScript(source: string): ComedyScript {
         const v = c[1].trim().toLowerCase();
         camera = /chase|track|action|drive|follow/.test(v) ? 'chase'
           : /low|front|hero|bumper|uphill/.test(v) ? 'low'
-          : /crane|high|aerial|drone|top/.test(v) ? 'crane'
+          : /top|bird|overhead/.test(v) ? 'top'
+          : /crane|high|aerial|drone/.test(v) ? 'crane'
           : /whip|snap|sharp|quick/.test(v) ? 'whip'
           : /360|turn|round|pan/.test(v) ? 'turn'
           : /push|zoom/.test(v) ? 'push'
@@ -871,9 +872,10 @@ CAMERA
   chase (dynamic vehicle/action chase cam with low-to-high angles, road bump shake & motion blur),
   low (dramatic low-angle front hero shot near the road looking up as the road climbs & trees zip past),
   crane (sweeping high crane / drone shot moving down to eye level),
+  top (bird's-eye top-down aerial sweep left-to-right over the highway & multi-vehicle convoy),
   whip (sharp whip-pan & snap-zoom between speakers for punchy comedy & action),
   still (locked wide shot), push (slow push in), turn (360° orbit turn)
-  Tip: When a character drives a truck, car, jeep or motorcycle on forest road / jungle, the asphalt dashes, mileposts, roadside trees & distant hills scroll past automatically with rolling hill elevation and speed motion blur!
+  Tip: When a character drives a truck, car, jeep or motorcycle on forest road / jungle, a 3-vehicle highway convoy, scrolling asphalt dashes, passing trees & distant hills, rolling hill elevation, tire water-splash spray, and speed motion blur activate automatically! Running characters also kick up dust puffs & speed streaks.
 
 MUSIC
 ${music}

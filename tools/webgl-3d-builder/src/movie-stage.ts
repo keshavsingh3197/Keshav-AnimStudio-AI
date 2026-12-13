@@ -50,7 +50,7 @@ export interface Actor3D {
 }
 
 export interface Camera3D {
-  readonly mode: 'auto' | 'still' | 'push' | 'turn' | 'chase' | 'low' | 'crane' | 'whip';
+  readonly mode: 'auto' | 'still' | 'push' | 'turn' | 'chase' | 'low' | 'crane' | 'whip' | 'top';
   /** How far through the scene, 0-1 (push and turn). */
   readonly progress: number;
   /** 1 is the wide shot; a punch-in or meme zoom goes in on `focus`'s face. */
@@ -110,6 +110,14 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
   const cast = new Map<string, Cast>();
   const castGroup = new THREE.Group();
   scene.add(castGroup);
+  // 3D particle spray for tire water-splashes / road dust & running footstep dust puffs.
+  const SPRAY_COUNT = 96;
+  const sprayGeo = new THREE.BufferGeometry();
+  sprayGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(SPRAY_COUNT * 3), 3));
+  const sprayMat = new THREE.PointsMaterial({ color: '#dbeafe', size: 0.2, transparent: true, opacity: 0.72, depthWrite: false });
+  const sprayPoints = new THREE.Points(sprayGeo, sprayMat);
+  sprayPoints.frustumCulled = false;
+  scene.add(sprayPoints);
   let last = { t: -1, shot: '', pos: new THREE.Vector3(), look: new THREE.Vector3(), roll: 0, scroll: 0 };
 
   const setFor = (place: PlaceKind3D | null, night: boolean): StageSet => {
@@ -233,6 +241,33 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         if (c.vehicle) c.vehicle.group.visible = false;
       }
 
+      // Emit 3D tire water-splash / spray behind moving vehicles, or dust puffs behind running characters.
+      const runner = !groundMoving ? frame.actors.find((a) => a.gesture === 'run' && a.amount > 0.05) : null;
+      const sprayActive = groundMoving || !!runner;
+      sprayPoints.visible = sprayActive;
+      if (sprayActive) {
+        const spPos = sprayGeo.getAttribute('position') as THREE.BufferAttribute;
+        sprayMat.color.set(groundMoving ? (frame.night ? '#bae6fd' : '#e0f2fe') : '#d6c3a5');
+        sprayMat.size = groundMoving ? 0.22 : 0.16;
+        const originC = groundMoving ? cast.get(groundDriver!.key) : cast.get(runner!.key);
+        const ox = groundMoving ? (originC?.vehicle?.group.position.x ?? 0) : (originC?.rig.root.position.x ?? 0);
+        const oz = groundMoving ? (originC?.vehicle?.group.position.z ?? 0) : (originC?.rig.root.position.z ?? 0);
+        const sdir = (groundMoving ? groundDriver!.direction : runner!.direction) >= 0 ? 1 : -1;
+        const rearX = groundMoving ? ox - sdir * (groundDriver!.vehicle === 'truck' ? 2.2 : 1.35) : ox - sdir * 0.25;
+        for (let i = 0; i < SPRAY_COUNT; i++) {
+          const life = (frame.t * (groundMoving ? 2.4 : 1.9) + i / SPRAY_COUNT) % 1;
+          const sideSign = i % 2 === 0 ? 1 : -1;
+          const spreadZ = groundMoving
+            ? sideSign * (0.75 + life * 0.95 + Math.sin(i * 7.1) * 0.18)
+            : (Math.sin(i * 11.3) * 0.35 * (0.4 + life));
+          const trailX = rearX - sdir * (life * (groundMoving ? 3.8 : 1.6) + (i % 5) * 0.12);
+          // Parabolic water-split arc up from the tire then falling back to the asphalt.
+          const arcY = Math.max(0.05, Math.sin(life * Math.PI) * (groundMoving ? 1.15 : 0.62) + (i % 3) * 0.06);
+          spPos.setXYZ(i, trailX, arcY, oz + spreadZ);
+        }
+        spPos.needsUpdate = true;
+      }
+
       // The camera.
       const wide = aspect >= 1;
       camera.fov = wide ? 30 : 52;
@@ -268,6 +303,12 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         pos.set(follow + vehDir * Math.min(4.6, D * 0.48), 0.78 + bump, Math.max(3.8, D * 0.68));
         look.set(follow - vehDir * 0.4, 1.55 + hillSlope * 3.5, -0.3);
         roll = vehDir * -0.035;
+      } else if (cam.mode === 'top') {
+        // High bird's-eye top-down aerial sweep left-to-right showing road, passing trees & multi-vehicle convoy.
+        const p = clamp(cam.progress, 0, 1);
+        const sweepX = follow + (p - 0.5) * 6.5 * vehDir;
+        pos.set(sweepX, 9.8, 4.4);
+        look.set(follow + (p - 0.5) * 2.0 * vehDir, 0.5, -0.3);
       } else if (cam.mode === 'crane') {
         // Dramatic crane sweep from high aerial angle down to hero eye level.
         const p = clamp(cam.progress, 0, 1);
@@ -276,20 +317,24 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         pos.set(follow + Math.sin(angle) * D * 0.85, sweepY, Math.cos(angle) * D * 0.92);
         look.set(follow, 1.25, -0.2);
       } else if (cam.mode === 'chase') {
-        // Dynamic action chase cam: alternates between front-3/4 low angle, fast side tracking, and high chase.
-        const phase = (t * 0.32) % 3;
+        // Dynamic action chase cam: cycles low front-3/4, wide left-to-right convoy tracking, top-down aerial, and high crane.
+        const phase = (t * 0.34) % 4;
         const bumpX = Math.sin(t * 19) * 0.04;
         const bumpY = Math.cos(t * 23) * 0.045;
-        if (phase < 1.1) {
-          pos.set(follow + vehDir * 4.2 + bumpX, 1.05 + bumpY, D * 0.72);
+        if (phase < 1.0) {
+          pos.set(follow + vehDir * 4.4 + bumpX, 1.05 + bumpY, D * 0.72);
           look.set(follow, 1.4, -0.3);
           roll = vehDir * -0.045;
-        } else if (phase < 2.2) {
-          pos.set(follow - vehDir * 1.4 + bumpX, 1.75 + bumpY, D * 0.88);
-          look.set(follow + vehDir * 0.8, 1.3, -0.2);
+        } else if (phase < 2.0) {
+          pos.set(follow - vehDir * 1.6 + bumpX, 1.85 + bumpY, D * 1.05);
+          look.set(follow + vehDir * 0.6, 1.25, -0.2);
           roll = vehDir * 0.025;
+        } else if (phase < 3.0) {
+          pos.set(follow + Math.sin(t * 0.6) * 2.2, 8.8, 4.8);
+          look.set(follow, 0.6, -0.3);
+          roll = 0;
         } else {
-          pos.set(follow + vehDir * 1.2 + bumpX, 3.6 + bumpY, D * 0.85);
+          pos.set(follow + vehDir * 1.4 + bumpX, 3.8 + bumpY, D * 0.95);
           look.set(follow, 1.2, -0.3);
           roll = 0;
         }
@@ -311,18 +356,21 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         pos.set(middle, 1.55, D);
         look.set(middle, 1.2, 0);
       } else if (groundMoving) {
-        // Smart 'auto' director for moving vehicles: sweeps between low front hero, tracking side, and crane!
-        const cycle = (t * 0.26) % 3;
+        // Smart 'auto' director for moving vehicles: cycles low front hero, wide convoy left-to-right, top-down aerial, and crane!
+        const cycle = (t * 0.28) % 4;
         const bump = Math.sin(t * 18) * 0.032;
-        if (cycle < 1.1) {
+        if (cycle < 1.0) {
           pos.set(follow + vehDir * 3.8, 0.95 + bump, D * 0.74);
           look.set(follow, 1.45, -0.3);
           roll = vehDir * -0.03;
-        } else if (cycle < 2.2) {
-          pos.set(follow + Math.sin(t * 0.6) * 1.2, 1.7 + bump, D * 0.9);
-          look.set(follow + vehDir * 0.6, 1.25, -0.2);
+        } else if (cycle < 2.0) {
+          pos.set(follow + Math.sin(t * 0.55) * 1.6, 1.85 + bump, D * 1.06);
+          look.set(follow + vehDir * 0.5, 1.25, -0.2);
+        } else if (cycle < 3.0) {
+          pos.set(follow + Math.sin(t * 0.5) * 2.0, 8.6, 4.8);
+          look.set(follow, 0.6, -0.3);
         } else {
-          pos.set(follow + vehDir * 1.0, 3.8 + bump, D * 0.88);
+          pos.set(follow + vehDir * 1.0, 3.8 + bump, D * 0.92);
           look.set(follow, 1.2, -0.3);
         }
       } else {
@@ -354,6 +402,8 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
     dispose(): void {
       for (const s of sets.values()) disposeTree(s.group);
       disposeTree(castGroup);
+      sprayGeo.dispose();
+      sprayMat.dispose();
       scene.environment?.dispose();
       renderer.dispose();
     },

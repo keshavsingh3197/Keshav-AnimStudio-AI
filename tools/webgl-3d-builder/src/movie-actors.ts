@@ -43,6 +43,8 @@ export interface ActorRig {
   readonly height: number;
   readonly scale: number;
   readonly seed: number;
+  /** Rugged mass-hero build (long wavy hair + full beard + open shirt/chain): gives iconic tilted-shoulder swagger. */
+  readonly massHero?: boolean;
 }
 
 const HIP_Y = 0.86;
@@ -208,14 +210,29 @@ export function buildActor(look: ActorLook): ActorRig {
   head.add(eyes);
   const pupils: THREE.Object3D[] = [];
   for (const s of [-1, 1]) {
-    const white = mesh(new THREE.SphereGeometry(0.062, 20, 14), std('#ffffff', 0.25), s * 0.088, 0, 0.03, eyes);
+    const white = mesh(new THREE.SphereGeometry(0.062, 20, 14), std('#ffffff', 0.22), s * 0.088, 0, 0.03, eyes);
     white.scale.set(1, 1.18, 0.6);
+    // Subtle upper eyelid rim for sharper, more expressive cartoon eyes.
+    const lid = mesh(new THREE.TorusGeometry(0.056, 0.008, 6, 18, Math.PI), std(shade(look.skin, 0.72), 0.6), s * 0.088, 0.018, 0.048, eyes);
+    lid.scale.set(1.04, 1.05, 0.5);
     const p = new THREE.Group();
     p.position.set(s * 0.088, -0.004, 0.064);
     eyes.add(p);
-    mesh(new THREE.SphereGeometry(0.032, 16, 12), std('#1b1410', 0.3), 0, 0, 0, p).scale.z = 0.6;
-    mesh(new THREE.SphereGeometry(0.009, 8, 6), glow('#ffffff'), 0.012, 0.014, 0.02, p);
+    // Warm brown iris ring + deep black pupil + dual catchlights.
+    mesh(new THREE.SphereGeometry(0.036, 16, 12), std('#3d2314', 0.25), 0, 0, -0.003, p).scale.z = 0.55;
+    mesh(new THREE.SphereGeometry(0.024, 16, 12), std('#0c0a09', 0.2), 0, 0, 0.004, p).scale.z = 0.55;
+    mesh(new THREE.SphereGeometry(0.0095, 8, 6), glow('#ffffff'), 0.012, 0.014, 0.02, p);
+    mesh(new THREE.SphereGeometry(0.0045, 6, 6), glow('#ffffff'), -0.01, -0.01, 0.018, p);
     pupils.push(p);
+  }
+  if (!beard && !monkey) {
+    // Soft cheek warmth for lively cartoon faces.
+    const blush = new THREE.MeshStandardMaterial({ color: '#e87979', roughness: 0.9, transparent: true, opacity: child || woman ? 0.22 : 0.12 });
+    for (const s of [-1, 1]) {
+      const ch = mesh(new THREE.SphereGeometry(0.048, 12, 10), blush, s * 0.145, cy - 0.055, face - 0.045, head);
+      ch.scale.set(1.2, 0.75, 0.35);
+      ch.castShadow = false;
+    }
   }
   if (has('glasses')) {
     const frame = std('#111111', 0.3, 0.4);
@@ -297,19 +314,31 @@ export function buildActor(look: ActorLook): ActorRig {
       mesh(new THREE.SphereGeometry(0.07 + r() * 0.025, 12, 10), hair, v.x * HEAD_R * 1.05, cy + v.y * HEAD_R * 1.1, v.z * HEAD_R * 1.02, head);
     }
   } else if (has('longhair')) {
-    // Long wavy hair: a full top swept back, locks over the ears and a mane to the shoulders.
-    hairCap(Math.PI * 0.58, 0.5, HEAD_R * 1.08);
-    const mane = mesh(new THREE.CapsuleGeometry(0.2, 0.22, 8, 18), hair, 0, cy - 0.16, -0.12, head);
-    mane.scale.set(1.25, 1, 0.6);
+    // Sculpted mass-hero / Pushpa wavy hair: voluminous swept top, layered wavy side locks, forehead curl & shoulder mane.
+    hairCap(Math.PI * 0.6, 0.48, HEAD_R * 1.1);
+    const mane = mesh(new THREE.CapsuleGeometry(0.21, 0.28, 8, 20), hair, 0, cy - 0.19, -0.12, head);
+    mane.scale.set(1.32, 1.05, 0.64);
+    // Layered wavy locks cascading down both sides past the ears & jaw.
     for (const s of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        const lock = mesh(new THREE.SphereGeometry(0.075, 12, 10), hair, s * (0.23 + i * 0.012), cy - 0.02 - i * 0.09, -0.05 - i * 0.03, head);
-        lock.scale.set(0.7, 1.25, 1);
+      for (let i = 0; i < 5; i++) {
+        const lock = mesh(
+          new THREE.SphereGeometry(0.072 - i * 0.004, 14, 10),
+          hair,
+          s * (0.235 + Math.sin(i * 1.1) * 0.022),
+          cy + 0.04 - i * 0.078,
+          -0.02 - i * 0.026,
+          head,
+        );
+        lock.scale.set(0.68, 1.32, 1.05);
+        lock.rotation.z = s * (0.14 + (i % 2) * 0.12);
       }
     }
-    const sweep = mesh(new THREE.SphereGeometry(0.14, 16, 10), hair, 0.03, cy + 0.2, 0.1, head);
-    sweep.scale.set(1.6, 0.5, 0.9);
-    sweep.rotation.z = -0.15;
+    // Voluminous swept-back wavy crest + signature rugged forehead wave.
+    const sweep = mesh(new THREE.SphereGeometry(0.155, 18, 12), hair, 0.02, cy + 0.215, 0.09, head);
+    sweep.scale.set(1.68, 0.56, 1.02);
+    sweep.rotation.z = -0.14;
+    const wave = mesh(new THREE.CapsuleGeometry(0.045, 0.11, 6, 10), hair, -0.11, cy + 0.19, 0.18, head);
+    wave.rotation.set(0.35, 0.2, 0.85);
   } else {
     hairCap(Math.PI * 0.55, 0.55);
     // A side parting swept over the forehead.
@@ -337,17 +366,23 @@ export function buildActor(look: ActorLook): ActorRig {
     st.castShadow = false;
   }
   if (beard) {
-    const b = mesh(new THREE.SphereGeometry(HEAD_R * 1.04, 36, 18, Math.PI / 2 - 1.35, 2.7, Math.PI * 0.56, Math.PI * 0.36), new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.95, side: THREE.DoubleSide }), 0, cy, 0.004, head);
-    b.scale.set(1.02, 1.12, 1.04);
+    // Full rugged sculpted beard with strong jawline, chin volume & sideburns connecting into the hair.
+    const b = mesh(new THREE.SphereGeometry(HEAD_R * 1.055, 36, 18, Math.PI / 2 - 1.38, 2.76, Math.PI * 0.55, Math.PI * 0.39), new THREE.MeshStandardMaterial({ color: look.hair, roughness: 0.94, side: THREE.DoubleSide }), 0, cy, 0.008, head);
+    b.scale.set(1.04, 1.16, 1.06);
+    const chin = mesh(new THREE.SphereGeometry(0.105, 16, 12), hair, 0, cy - 0.205, 0.11, head);
+    chin.scale.set(1.22, 0.88, 0.92);
     for (const s of [-1, 1]) {
-      const side = mesh(new THREE.SphereGeometry(0.07, 12, 10), hair, s * 0.2, cy - 0.04, 0.08, head);
-      side.scale.set(0.6, 1.3, 1);
+      const side = mesh(new THREE.SphereGeometry(0.075, 12, 10), hair, s * 0.205, cy - 0.05, 0.085, head);
+      side.scale.set(0.62, 1.38, 1.05);
     }
   }
   if (has('moustache') || beard) {
     for (const s of [-1, 1]) {
-      const m = mesh(new THREE.CapsuleGeometry(0.022, 0.06, 4, 10), hair, s * 0.042, cy - 0.072, mz + 0.008, head);
-      m.rotation.z = s * (has('moustache') ? 1.25 : 1.4);
+      const m = mesh(new THREE.CapsuleGeometry(0.025, 0.072, 4, 10), hair, s * 0.048, cy - 0.072, mz + 0.01, head);
+      m.rotation.z = s * (has('moustache') ? 1.2 : 1.35);
+      // Slight heroic curved tip on full beard / handlebar moustache.
+      const tip = mesh(new THREE.CapsuleGeometry(0.014, 0.032, 4, 8), hair, s * 0.095, cy - 0.078, mz + 0.002, head);
+      tip.rotation.z = s * 0.55;
     }
   }
   if (has('cap')) {
@@ -364,14 +399,16 @@ export function buildActor(look: ActorLook): ActorRig {
     }
   }
 
-  const scale = child ? 0.7 : woman ? 0.95 : elder ? 0.97 : role === 'tank' ? 1.08 : role === 'king' ? 1.03 : 1;
+  const massHero = has('longhair') && beard && (openShirt || has('chain') || lungi);
+  const scale = child ? 0.7 : woman ? 0.95 : elder ? 0.97 : role === 'tank' ? 1.08 : massHero ? 1.05 : role === 'king' ? 1.03 : 1;
   if (child) head.scale.setScalar(1.15);
   if (role === 'tank') torso.scale.set(1.25, 1, 1.2);
+  else if (massHero) torso.scale.set(1.09, 1.03, 1.05);
   root.scale.setScalar(scale);
   return {
     root, body, torso, head, armL, armR, legL, legR, eyes, pupils, browL, browR,
     mouthOpen: open, smile, frown, flat,
-    height: HIP_Y + 0.765 + HEAD_R * 2, scale, seed: look.seed,
+    height: HIP_Y + 0.765 + HEAD_R * 2, scale, seed: look.seed, massHero,
   };
 }
 
@@ -507,10 +544,12 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   if (g) p = blend(p, g, clamp(s.amount, 0, 1));
   if (s.seated) p = seatedPose(p, t, helicopter);
   const breath = Math.sin(t * 2.1 + rig.seed) * 0.012;
-  rig.torso.scale.set(1, 1 + breath + p.ty, 1);
+  const shoulderW = rig.massHero ? 1.09 : 1;
+  const swagger = rig.massHero && !s.seated && s.gesture !== 'run' && s.gesture !== 'tumble' ? 0.085 : 0;
+  rig.torso.scale.set(shoulderW, 1 + breath + p.ty, rig.massHero ? 1.05 : 1);
   rig.body.position.set(p.shake ? Math.sin(t * 47) * p.shake : 0, p.lift, 0);
   rig.body.rotation.set(0, 0, Math.sin(t * 0.9 + rig.seed) * 0.012);
-  rig.torso.rotation.set(p.tx, 0, p.tz);
+  rig.torso.rotation.set(p.tx, 0, p.tz + swagger);
   rig.armL.a.rotation.set(p.lsx, 0, p.lsz);
   rig.armL.b.rotation.set(p.lbx, 0, p.lbz);
   rig.armR.a.rotation.set(p.rsx, 0, p.rsz);

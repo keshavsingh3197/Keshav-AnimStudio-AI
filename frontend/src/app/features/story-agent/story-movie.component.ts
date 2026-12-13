@@ -2295,7 +2295,7 @@ export class StoryMovieComponent {
     // While paused the camera holds still, so what you drag (a character, a hand) is where it goes.
     const placing = this.phase() === 'ready';
     const camera: SceneCamera = placing || chosen === 'still' ? 'still'
-      : chosen === 'push' || chosen === 'turn' || chosen === 'chase' || chosen === 'low' || chosen === 'crane' || chosen === 'whip' ? chosen
+      : chosen === 'push' || chosen === 'turn' || chosen === 'chase' || chosen === 'low' || chosen === 'crane' || chosen === 'whip' || chosen === 'top' ? chosen
       : this.cameraMoves() ? 'auto' : 'still';
     const popping = this.popups() ? activeFx(scene.fx, local) : [];
     const shake = fxShake(popping, W);
