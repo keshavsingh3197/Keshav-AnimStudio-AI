@@ -48,7 +48,7 @@ import { loudness, mouthFromLoudness } from '../video-cartoon/cartoon-voice';
 import { MouthCue, MouthShape, mouthCues, mouthShapeAt, speakingShape, voicedFrames, voicedSpan } from '../video-cartoon/lip-sync';
 import { COMEDY_FX, ComedyFx, activeFx, drawFx, fxInfo, fxShake, parseFx, renderFx } from '../video-cartoon/comedy-fx';
 import { MUSIC_KINDS, MusicKind, renderMusic } from '../video-cartoon/comedy-music';
-import { ComedyScript, EMOTION_WORDS, SAMPLE_COMEDY, SAMPLE_GANG, SAMPLE_SPOOF, SAMPLE_TRAILER, ScriptSettings, parseComedyScript, scriptGuide, MovieStyle, withStyleLine } from './comedy-script';
+import { ComedyScript, EMOTION_WORDS, SAMPLE_COMEDY, SAMPLE_GANG, SAMPLE_PUSHPA_RULE, SAMPLE_SPOOF, SAMPLE_TRAILER, ScriptSettings, parseComedyScript, scriptGuide, MovieStyle, withStyleLine } from './comedy-script';
 import { CharacterDesignerComponent, DesignerCast } from './character-designer.component';
 import { withCastLine } from './character-designer';
 import { mergeScriptEdits, mergeScriptSettings, scriptWithEdits } from './script-writer';
@@ -994,6 +994,13 @@ export class StoryMovieComponent {
   }
 
   /** The movie-trailer spoof sample: title cards, punch-ins, shakes, fire, money and a flashback. */
+  loadPushpaRuleSample(): void {
+    this.keepLocalBeforeReplace();
+    this.scriptText.set(SAMPLE_PUSHPA_RULE);
+    this.keepAsOriginal();
+    this.notice.set('Pushpa 2 Complete 3D Spoof (10 scenes: campfire, top-down convoy, news raid, bar, showroom, chase, helicopter dollars, pistol showdown, flashback & climax) is loaded. Press "Make the movie in 3D"!');
+  }
+
   loadTrailerSample(): void {
     this.keepLocalBeforeReplace();
     this.scriptText.set(SAMPLE_TRAILER);

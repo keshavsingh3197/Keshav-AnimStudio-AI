@@ -30,6 +30,9 @@ export const STUNT_LABELS: Partial<Record<Gesture, string>> = {
   dodge: 'Duck / dodge',
   tumble: 'Funny tumble & get up',
   run: 'Run (cartoon run cycle)',
+  'aim-gun': 'Aim silver pistol',
+  'shoot-gun': 'Shoot pistol (recoil + muzzle flash)',
+  'beard-swipe': 'Beard swipe (Pushpa swag)',
 };
 
 export function vehicleFor(gesture: Gesture): Vehicle | null {
@@ -61,6 +64,8 @@ export function stuntSounds(gesture: Gesture, start: number, end: number): FxCue
     case 'dodge': return [cue('whoosh', 0.4)];
     case 'tumble': return [cue('slide', 0.25), cue('scream', 0.35), cue('boing', 0.65)];
     case 'run': return [cue('whoosh', 0)];
+    case 'shoot-gun': return [cue('crash', 0.2, 'BANG!')];
+    case 'beard-swipe': return [cue('whoosh', 0.22)];
     default: return [];
   }
 }

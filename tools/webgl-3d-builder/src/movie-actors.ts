@@ -45,6 +45,10 @@ export interface ActorRig {
   readonly seed: number;
   /** Rugged mass-hero build (long wavy hair + full beard + open shirt/chain): gives iconic tilted-shoulder swagger. */
   readonly massHero?: boolean;
+  /** 3D silver pistol/revolver in right hand (shown for gun extras or aim-gun/shoot-gun gestures). */
+  readonly pistol?: THREE.Group;
+  readonly muzzleFlash?: THREE.Group;
+  readonly alwaysCarryPistol?: boolean;
 }
 
 const HIP_Y = 0.86;
@@ -186,6 +190,39 @@ export function buildActor(look: ActorLook): ActorRig {
   };
   const armL = arm(-1);
   const armR = arm(1);
+
+  // 3D Silver Pistol / Revolver attached to right hand (visible when character has 'gun' extra or uses aim-gun / shoot-gun).
+  const pistol = new THREE.Group();
+  pistol.position.set(0, -0.3, 0.06);
+  pistol.rotation.x = Math.PI / 2;
+  const steel = std('#cbd5e1', 0.22, 0.92);
+  const darkGrip = std('#1f2937', 0.75, 0.15);
+  mesh(rbox(0.042, 0.11, 0.055, 0.01), darkGrip, 0, -0.04, -0.02, pistol).rotation.x = 0.25;
+  mesh(rbox(0.044, 0.055, 0.24, 0.008), steel, 0, 0.03, 0.08, pistol);
+  mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.06, 12), std('#94a3b8', 0.25, 0.85), 0, 0.022, 0.04, pistol).rotation.x = Math.PI / 2;
+  mesh(new THREE.BoxGeometry(0.012, 0.022, 0.018), steel, 0, 0.062, 0.18, pistol);
+  const muzzleFlash = new THREE.Group();
+  muzzleFlash.position.set(0, 0.03, 0.23);
+  mesh(new THREE.OctahedronGeometry(0.11, 0), glow('#fef08a'), 0, 0, 0, muzzleFlash).scale.set(0.9, 0.9, 1.8);
+  mesh(new THREE.OctahedronGeometry(0.075, 0), glow('#f97316'), 0, 0, 0.05, muzzleFlash).scale.set(1.2, 1.2, 1.4);
+  const flashLight = new THREE.PointLight('#fb923c', 14, 8, 1.8);
+  muzzleFlash.add(flashLight);
+  muzzleFlash.visible = false;
+  pistol.add(muzzleFlash);
+  const alwaysCarryPistol = has('gun');
+  pistol.visible = alwaysCarryPistol;
+  armR.b.add(pistol);
+
+  // Handheld TV News Microphone for reporters (when 'mic' extra is specified).
+  if (has('mic')) {
+    const mic = new THREE.Group();
+    mic.position.set(0, -0.3, 0.05);
+    mic.rotation.x = 0.7;
+    mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.16, 10), std('#111827', 0.5, 0.3), 0, 0.04, 0, mic);
+    mesh(new THREE.SphereGeometry(0.036, 14, 10), std('#374151', 0.85), 0, 0.135, 0, mic);
+    mesh(rbox(0.046, 0.038, 0.046, 0.005), std('#dc2626', 0.4), 0, 0.08, 0, mic);
+    armR.b.add(mic);
+  }
 
   // The head.
   const head = new THREE.Group();
@@ -409,6 +446,7 @@ export function buildActor(look: ActorLook): ActorRig {
     root, body, torso, head, armL, armR, legL, legR, eyes, pupils, browL, browR,
     mouthOpen: open, smile, frown, flat,
     height: HIP_Y + 0.765 + HEAD_R * 2, scale, seed: look.seed, massHero,
+    pistol, muzzleFlash, alwaysCarryPistol,
   };
 }
 
@@ -500,6 +538,27 @@ function gesturePose(base: Pose, gesture: string, state: ActorState, t: number):
     }
     case 'laugh': return emotionPose('laughing', t, 0);
     case 'angry': p.lsx = -1.0; p.lbx = -1.6; p.rsx = -1.0; p.rbx = -1.6; p.shake = 0.01; p.tx = 0.12; break;
+    case 'aim-gun':
+      // Aims silver pistol straight ahead with intense stance.
+      p.rsx = -1.52; p.rsz = -0.14; p.rbx = -0.06;
+      p.lsx = -0.35; p.lbx = -0.5;
+      p.tx = 0.06; p.hy = 0.12 * s;
+      break;
+    case 'shoot-gun': {
+      // Fires pistol with sharp recoil kick and muzzle flash burst!
+      const recoil = Math.pow(Math.sin(Math.PI * clamp((t * 3.2) % 1, 0, 1)), 4);
+      p.rsx = -1.52 - recoil * 0.42; p.rsz = -0.14; p.rbx = -0.06 - recoil * 0.25;
+      p.lsx = -0.4; p.lbx = -0.55;
+      p.tx = 0.06 - recoil * 0.08; p.shake = recoil * 0.025;
+      break;
+    }
+    case 'beard-swipe': {
+      // Pushpa's iconic chin-to-jaw beard swipe with tilted swagger!
+      const sweep = Math.sin(Math.PI * clamp(k * 1.25, 0, 1));
+      p.rsx = -1.65; p.rsz = 0.42 - sweep * 0.75; p.rbx = -1.75 + sweep * 0.55;
+      p.tz = 0.12; p.hy = -0.18 + sweep * 0.35; p.hx = -0.08;
+      break;
+    }
     case 'pretend-punch': {
       const hit = Math.sin(Math.PI * clamp(k * 1.4 - 0.2, 0, 1));
       arm(-1.55 * (0.4 + 0.6 * hit), 0.1, -1.7 * (1 - hit)); p.hy = s * 0.3; p.tx = 0.15 * hit; break;
@@ -583,4 +642,13 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   rig.smile.visible = !rig.mouthOpen.visible && smiling;
   rig.frown.visible = !rig.mouthOpen.visible && frowning;
   rig.flat.visible = !rig.mouthOpen.visible && !smiling && !frowning;
+  if (rig.pistol) {
+    const aiming = s.gesture === 'aim-gun' || s.gesture === 'shoot-gun';
+    rig.pistol.visible = !!rig.alwaysCarryPistol || (aiming && s.amount > 0.05);
+    if (rig.muzzleFlash) {
+      const firing = s.gesture === 'shoot-gun' && s.amount > 0.1 && ((t * 3.2) % 1) < 0.22;
+      rig.muzzleFlash.visible = firing;
+      if (firing) rig.muzzleFlash.rotation.z = t * 47;
+    }
+  }
 }

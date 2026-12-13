@@ -188,6 +188,9 @@ const GESTURE_WORDS: Record<string, Gesture> = {
   truck: 'drive-truck', lorry: 'drive-truck', 'drive-truck': 'drive-truck',
   helicopter: 'fly-helicopter', chopper: 'fly-helicopter', heli: 'fly-helicopter', 'fly-helicopter': 'fly-helicopter',
   jump: 'jump', jumps: 'jump', jumping: 'jump', leap: 'jump', kood: 'jump', hop: 'jump',
+  gun: 'aim-gun', pistol: 'aim-gun', revolver: 'aim-gun', aim: 'aim-gun', bandook: 'aim-gun', 'aim-gun': 'aim-gun',
+  shoot: 'shoot-gun', shoots: 'shoot-gun', shooting: 'shoot-gun', gunshot: 'shoot-gun', goli: 'shoot-gun', 'shoot-gun': 'shoot-gun',
+  'beard-swipe': 'beard-swipe', beardswipe: 'beard-swipe', swipe: 'beard-swipe', pushpa: 'beard-swipe', jhukega: 'beard-swipe',
 };
 
 /** Actions in the stage directions that make a sound when the line has no effect of its own. */
@@ -707,6 +710,90 @@ export const SAMPLE_GANG = `# A long GANGSTER SPOOF for the live 2D movie (an or
  * jump, explosion, red rage and wind, on epic dhol music. It also writes the page's settings in the
  * script: [SETTINGS], [PLACE], [ON STAGE]/[OFF STAGE], at= line times, length= and gemini= voices.
  */
+export const SAMPLE_PUSHPA_RULE = `# Complete 10-scene Pushpa 2: The Rule Action Spoof (upgraded 3D end-to-end with campfire intro, top-down truck convoy, news raid, bar plot, showroom supercar, highway chase, helicopter dollar rain, pistol showdown, B&W flashback & climax).
+[TITLE]: पुष्पा 2: द रूल — महा एक्शन स्पूफ (3D Complete)
+[STYLE]: 3D
+[FORMAT]: Wide
+[TRAILER]: on
+[MUSIC]: epic
+[SETTINGS]: captions=on | popups=on | sounds=on | music=on | music_volume=38% | camera_moves=on | backdrop=auto
+
+[CAST]: पुष्पा राज | youth | dark skin, long wavy hair, full beard, pink open shirt, white vest, brown lungi, gold chain | voice=man | gemini=Fenrir
+[CAST]: एसपी शेखावत | police | bald, thick moustache, khaki uniform, pistol | voice=man | gemini=Orus
+[CAST]: केशवा | child | orange vest, black shorts | voice=child | gemini=Leda
+[CAST]: रिपोर्टर | youth | navy suit, glasses, mic | voice=man | gemini=Puck
+[CAST]: सेल्समैन | elder | pink shirt, bald, glasses | voice=elder | gemini=Algenib
+[CAST]: विलेन बॉस | tank | maroon open shirt, full beard, gold chain | voice=man | gemini=Charon
+
+# Scene 1: Opening Night Hilltop Campfire ("Brand" Dialogue & Beard Swipe)
+[SCENE]: campfire | night | camera=push | music=epic | look=firelight | length=12
+[PLACE]: एसपी शेखावत | x=0.32 | y=0.86 | face=right
+[PLACE]: पुष्पा राज | x=0.68 | y=0.86 | size=1.08 | face=left
+[एसपी शेखावत]: (annoyed, point) अरे पुष्पा, चढ़ गई क्या तने? कब से ब्रांड पे ब्रांड गटके से — ये तो बता दे, के है थारो ब्रांड?
+[पुष्पा राज]: (angry, beard-swipe) [zoom_in] ये खून ही है मेरा ब्रांड! इसे मेरे सर से कोई जुदा नहीं कर सकता — कोई नहीं! [boom: BRAND!]
+[CARD]: पुष्पा 2 — द रूल [fire] [explosion]
+
+# Scene 2: Night Forest Top-Down Sandalwood Truck Convoy
+[SCENE]: forest road | night | camera=top | music=chase | look=rain | length=9
+[PLACE]: पुष्पा राज | x=0.5 | y=0.86 | face=right
+[NARRATOR]: रात के अंधेरे में जंगल मार्ग से लाल चंदन के ट्रकों का महा-काफिला निकल पड़ा!
+[पुष्पा राज]: (proud, truck) [speed_lines] फुल स्पीड लगा दे केशवा — आज रात सारा माल बॉर्डर पार होगा! [honk]
+
+# Scene 3: Breaking News — SP Shekhawat's 10-Lorry Raid ("Kala Chandan" Gag)
+[SCENE]: checkpost | night | camera=whip | music=sneaky | look=news: BREAKING NEWS — 10 CHANDAN LORRY CAUGHT | length=12
+[PLACE]: रिपोर्टर | x=0.22 | y=0.86 | face=right
+[PLACE]: एसपी शेखावत | x=0.68 | y=0.86 | face=left
+[रिपोर्टर]: (surprised, explain) ब्रेकिंग न्यूज़! एसपी शेखावत ने पुष्पा की दस चंदन की लॉरी को रंगे हाथों पकड़ा है! [flash]
+[एसपी शेखावत]: (confused, facepalm) [smoke] अरे ये क्या?! ये तो लाल चंदन नहीं, कुछ काला-काला निकल गया... लगता है काला चंदन है! [rimshot]
+
+# Scene 4: Villains' Night Bar Revenge Meeting
+[SCENE]: party hall | night | camera=whip | music=tense | length=10
+[PLACE]: विलेन बॉस | x=0.34 | y=0.86 | size=1.1 | face=right
+[PLACE]: एसपी शेखावत | x=0.68 | y=0.86 | face=left
+[विलेन बॉस]: (angry, point) एक ही तो था मेरा साला... पुष्पा ने उड़ा डाला! अब मैं उसका इंजन फोड़ दूंगा! [rage]
+[एसपी शेखावत]: (angry, aim-gun) झुकेगा नहीं साला बोलता है ना? इस बार हम दिखाएंगे कि झुकते कैसे हैं! [sting]
+
+# Scene 5: Luxury Supercar Showroom — Orange Supercar ("Bina Jhuke Chalayega")
+[SCENE]: car showroom | day | camera=push | music=comedy | length=13
+[PLACE]: पुष्पा राज | x=0.34 | y=0.86 | size=1.08 | face=right
+[PLACE]: केशवा | x=0.16 | y=0.88 | face=right
+[PLACE]: सेल्समैन | x=0.72 | y=0.86 | face=left
+[पुष्पा राज]: (happy, point) माल तो मस्त है केशवा, चल उठा ले इस स्पोर्ट्स कार को!
+[सेल्समैन]: (confused, shrug) सर, खरीद तो सकते हैं, पर चलाने के लिए झुकना पड़ेगा!
+[पुष्पा राज]: (angry, beard-swipe) [dashboard] [zoom_in] मैं तो इसको बिना झुके ही चला सकता है — पुष्पाराज हरगिज़ झुकेगा नहीं साला! [boom]
+
+# Scene 6: High-Speed Forest Highway Chase (Convoy, Tire Water Splash & Motion Blur)
+[SCENE]: forest road | day | camera=chase | music=chase | look=speed_lines | length=11
+[PLACE]: पुष्पा राज | x=0.58 | y=0.86 | face=right
+[PLACE]: एसपी शेखावत | x=0.26 | y=0.86 | face=right
+[पुष्पा राज]: (laughing, car) पुष्पा को नेशनल खिलाड़ी समझे क्या? इंटरनेशनल है! [whoosh]
+[एसपी शेखावत]: (angry, jeep) रोक गाड़ी रोक! आज तू जंगल रोड से बच के नहीं जा पाएगा! [siren]
+
+# Scene 7: Red Helicopter Dollar Rain
+[SCENE]: jungle clearing | day | camera=crane | music=epic | look=money | length=9
+[PLACE]: केशवा | x=0.5 | y=0.86 | face=right
+[केशवा]: (laughing, helicopter) [glow] अबे गरीबों, ये लो इंटरनेशनल पैसा — डॉलर से खेलो! [confetti]
+
+# Scene 8: Climax Pistol Showdown — "Flower Samjhe Kya? WILDFIRE!"
+[SCENE]: jungle clearing | day | camera=low | music=epic | length=14
+[PLACE]: एसपी शेखावत | x=0.28 | y=0.86 | face=right
+[PLACE]: विलेन बॉस | x=0.14 | y=0.86 | face=right
+[PLACE]: पुष्पा राज | x=0.72 | y=0.86 | size=1.12 | face=left
+[एसपी शेखावत]: (angry, shoot-gun) [flash] [shake] हाथ ऊपर कर पुष्पा! आज तेरा खेल खत्म!
+[पुष्पा राज]: (angry, beard-swipe) [fire] [zoom_in] पुष्पा नाम सुनके फ्लावर समझे क्या? फायर नहीं — वाइल्डफायर है मैं! [explosion: WILDFIRE!]
+[पुष्पा राज]: (angry, punch, target=विलेन बॉस) [shake] [sparks] आ जा मैदान में! [crash: DHISHOOM!]
+[विलेन बॉस]: (scared, tumble) अरे बाप रे, हवा में उड़ा दिया! [boing]
+
+# Scene 9: B&W Night Street Flashback & Final Punchline
+[SCENE]: street | night | camera=still | music=sad | look=bw_flashback | length=8
+[PLACE]: एसपी शेखावत | x=0.45 | y=0.86 | face=front
+[एसपी शेखावत]: (sad, facepalm) तूने मारे को सबके सामने रुला दिया था ना पुष्पा... अब बदला लूंगा! [cricket]
+
+# Scene 10: Final Hero Swag
+[SCENE]: jungle clearing | day | camera=low | music=epic | look=glow | length=8
+[PLACE]: पुष्पा राज | x=0.5 | y=0.86 | size=1.15 | face=front
+[पुष्पा राज]: (proud, beard-swipe) [crowd] हरगिज़ झुकेगा नहीं साले — बोला ना, झुकेगा नहीं! [boom: THE RULE!]`;
+
 export const SAMPLE_SPOOF = `# A mass-hero ACTION SPOOF for the live 2D movie (an original parody). Lines starting with # are notes.
 [TITLE]: पप्पू राज 2 — द समोसा रूल (Action Spoof)
 [STYLE]: 3D
