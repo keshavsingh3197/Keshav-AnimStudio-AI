@@ -332,6 +332,19 @@ export function buildActor(look: ActorLook): ActorRig {
     mesh(rbox(0.046, 0.038, 0.046, 0.005), std('#dc2626', 0.4), 0, 0.08, 0, mic);
     armR.b.add(mic);
   }
+  // Shoulder-mounted TV Broadcast Video Camera for cameramen (when 'camera' extra is specified).
+  if (has('camera')) {
+    const cam = new THREE.Group();
+    cam.position.set(0.24, 0.74, 0.04);
+    const bodyMat = std('#1e293b', 0.45, 0.45);
+    const lensMat = std('#0f172a', 0.2, 0.8);
+    mesh(rbox(0.18, 0.18, 0.36, 0.02), bodyMat, 0, 0, 0, cam);
+    mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.16, 16), lensMat, 0, 0, 0.24, cam).rotation.x = Math.PI / 2;
+    mesh(rbox(0.16, 0.14, 0.04, 0.01), bodyMat, 0, 0, 0.33, cam); // matte box
+    mesh(new THREE.SphereGeometry(0.022, 10, 8), glow('#ef4444'), 0.075, 0.085, 0.16, cam); // glowing red REC tally light!
+    mesh(rbox(0.06, 0.04, 0.14, 0.01), bodyMat, 0, 0.11, 0.02, cam); // top handle
+    torso.add(cam);
+  }
 
   // The head.
   const head = new THREE.Group();

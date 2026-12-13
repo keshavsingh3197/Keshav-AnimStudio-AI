@@ -74,6 +74,7 @@ export function movie3dFrame(input: Frame3DInput): Frame3D {
     const standingStunt = !!stunt?.vehicle || stunt?.gesture === 'run' || stunt?.gesture === 'jump' || stunt?.gesture === 'tumble' || stunt?.gesture === 'pretend-punch' || stunt?.gesture === 'pretend-kick';
     const seatedInScene = !standingStunt && (
       input.place === 'campfire' ||
+      input.place === 'party' ||
       timeline.lines.some((l) => l.line.speaker === c.id && isChairGesture(l.line.gesture))
     );
     const activeGesture = stunt?.gesture ?? (speaking && said ? said.line.gesture : seatedInScene ? 'sit' : 'none');
