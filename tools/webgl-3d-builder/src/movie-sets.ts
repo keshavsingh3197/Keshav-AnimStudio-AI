@@ -355,14 +355,14 @@ function forestRoad(night: boolean): StageSet {
       if (moving) {
         const bounce1 = Math.max(0, Math.sin(t * 16 + 1.2) * 0.032);
         const bounce2 = Math.max(0, Math.sin(t * 14 + 2.7) * 0.028);
-        escortJeep.group.position.set(-dir * 5.8 + Math.sin(t * 1.1) * 0.45, bounce1, 1.35);
+        escortJeep.group.position.set(-dir * 10.8 + Math.sin(t * 1.1) * 0.45, bounce1, 1.45);
         escortJeep.group.rotation.set(0, dir > 0 ? 0 : Math.PI, slope * dir);
         escortJeep.update(t, 14);
         const flash = Math.floor(t * 9) % 2 === 0;
         sirenRed.visible = flash;
         sirenBlue.visible = !flash;
 
-        convoyTruck.group.position.set(dir * 7.4 + Math.cos(t * 0.9) * 0.5, bounce2, -1.15);
+        convoyTruck.group.position.set(dir * 11.6 + Math.cos(t * 0.9) * 0.5, bounce2, -1.25);
         convoyTruck.group.rotation.set(0, dir > 0 ? 0 : Math.PI, slope * dir);
         convoyTruck.update(t, 13.5);
       }

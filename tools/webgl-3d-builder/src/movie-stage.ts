@@ -218,6 +218,31 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
 
       const seen = new Set<string>();
       const heads = new Map<string, THREE.Vector3>();
+      // Compute guaranteed non-overlapping highway spacing & lane offsets for all ground vehicles in this frame.
+      const vehPos = new Map<string, { x: number; z: number }>();
+      const groundVehActors = frame.actors.filter((a) => a.vehicle && a.vehicle !== 'helicopter');
+      if (groundVehActors.length > 0) {
+        const halfLen = (v: VehicleKind | null) => v === 'truck' ? 3.2 : v === 'car' || v === 'jeep' ? 2.3 : 1.3;
+        const sorted = [...groundVehActors].sort((a, b) => a.x - b.x);
+        const xs = sorted.map((a) =>
+          groundMoving
+            ? worldX(a.x) * 0.85 + a.travel * 1.45 + Math.sin(frame.t * 1.3 + a.seed) * 0.2
+            : worldX(a.x) + a.travel * STAGE_WIDTH,
+        );
+        for (let i = 1; i < sorted.length; i++) {
+          const minGap = halfLen(sorted[i - 1].vehicle) + halfLen(sorted[i].vehicle) + 1.1;
+          if (xs[i] - xs[i - 1] < minGap) xs[i] = xs[i - 1] + minGap;
+        }
+        // Re-center the convoy so it stays cleanly framed on camera.
+        const mid = (xs[0] + xs[xs.length - 1]) * 0.5;
+        const shift = sorted.length > 1 ? -mid : 0;
+        sorted.forEach((a, i) => {
+          const laneZ = sorted.length === 1
+            ? (a.vehicle === 'truck' ? -0.5 : 0)
+            : (i % 2 === 0 ? -1.05 : 1.1);
+          vehPos.set(a.key, { x: xs[i] + shift, z: laneZ });
+        });
+      }
       for (const a of frame.actors) {
         seen.add(a.key);
         const c = castFor(a);
@@ -226,11 +251,9 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         const size = rig.scale * clamp(a.size, 0.6, 1.4);
         rig.root.scale.setScalar(size);
         const dir = a.direction >= 0 ? 1 : -1;
-        // When the road world scrolls under a ground vehicle, keep the vehicle framed near center with dynamic overtake sway.
-        const isGroundVeh = !!c.vehicle && c.vehicle.kind !== 'helicopter';
-        const x = isGroundVeh && groundMoving
-          ? worldX(a.x) * 0.45 + a.travel * 1.45 + Math.sin(frame.t * 1.3 + a.seed) * 0.25
-          : worldX(a.x) + a.travel * STAGE_WIDTH;
+        const vp = vehPos.get(a.key);
+        const x = vp ? vp.x : worldX(a.x) + a.travel * STAGE_WIDTH;
+        const vehZ = vp ? vp.z : 0;
         let turn = 0;
         if (a.lookAt !== null) turn = clamp(Math.atan2(worldX(a.lookAt) - x, 3.2) * 0.9, -0.75, 0.75);
         else turn = clamp(-x * 0.04, -0.2, 0.2);
@@ -245,7 +268,7 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
             ? hillSlope * dir + Math.sin(frame.t * 11 + a.seed) * 0.016
             : 0;
           v.group.visible = true;
-          v.group.position.set(x, lift + Math.max(0, bumpY), a.vehicle === 'truck' ? -0.6 : 0);
+          v.group.position.set(x, lift + Math.max(0, bumpY), heli ? 0 : vehZ);
           v.group.rotation.set(0, dir > 0 ? 0 : Math.PI, heli ? -0.12 * a.tilt * 4 : roadPitch);
           v.group.scale.setScalar(a.vehicle === 'truck' ? 0.85 : 1);
           v.update(frame.t, groundMoving ? 14 : (a.amount > 0.05 && a.amount < 0.98 ? 9 : 3));
