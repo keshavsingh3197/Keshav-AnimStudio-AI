@@ -136,6 +136,8 @@ public static class AutomationContentComposer
     {
         var dateInfo = PanchangSearchFormatter.ParseDateInfo(p.DateKey, p.Vaara);
         var vrat = PanchangSearchFormatter.ResolveTodayVratSpotlight(p, upcomingFestivals, dateInfo);
+        var panchak = PanchangSearchFormatter.ResolvePanchak(p);
+        var panchakActive = panchak?.IsActive == true;
         var shubhChoghadiya = PanchangSearchFormatter.ExtractTopShubhChoghadiya(p);
         var (dishaHi, dishaRemedyHi) = PanchangSearchFormatter.LocalizeDishaShool(p.DishaShool, dateInfo.Date?.DayOfWeek);
         var abhijitUnavailable = PanchangSearchFormatter.IsAbhijitUnavailable(p.AbhijitMuhurat);
@@ -195,7 +197,16 @@ public static class AutomationContentComposer
         var dishaSpokenHi = !string.IsNullOrWhiteSpace(dishaHi)
             ? $" आज {dishaHi} में दिशा शूल है, आवश्यक यात्रा में {dishaRemedyHi}।"
             : string.Empty;
-        var vratHookHi = vrat is not null ? $" — आज पावन {vrat.HindiName} है!" : string.Empty;
+        var panchakSpokenHi = panchakActive
+            ? $" विशेष ध्यान दें — {panchak!.SummaryHindi}"
+            : " आज पंचक नहीं है।";
+        var panchakSpokenEn = panchakActive
+            ? $" Note on Panchak: {panchak!.SummaryEnglish}"
+            : " Today is Panchak-free.";
+        var panchakCardLineHi = panchakActive
+            ? $"• ⚠️ पंचक: {panchak!.TypeNameHindi} ({panchak.StatusBadgeHindi}) — {panchak.SummaryHindi}\n"
+            : "• ✅ पंचक: आज पंचक नहीं है\n";
+        var vratHookHi = vrat is not null ? $" — आज पावन {vrat.HindiName} का विशेष पर्व है!" : string.Empty;
         var monthPrefixHi = !string.IsNullOrWhiteSpace(monthHi) ? $"{monthHi} " : string.Empty;
         var sutraLine = !string.IsNullOrWhiteSpace(p.DailySanskritSutra)
             ? $"\n[{speakerA}]: (praying) आज का पावन संस्कृत सूत्र याद रखें — {p.DailySanskritSutra}। अर्थात् {p.DailySutraMeaning}"
@@ -212,7 +223,7 @@ public static class AutomationContentComposer
                 आज {monthPrefixHi}{(string.IsNullOrWhiteSpace(pakshaHi) ? "" : $"{pakshaHi} की ")}{tithiDetailHi} तिथि है। नक्षत्र {nakDetailHi}, योग {yogaHi} और करण {karanaHi} रहेगा।
                 [SCENE]: temple | dawn | glowing
                 भारतीय मानक समय अनुसार सूर्योदय {p.Sunrise} और सूर्यास्त {p.Sunset} पर होगा, जो मुंबई, वाराणसी और बेंगलुरु में कुछ मिनट भिन्न रहता है। {shubhMuhuratSpokenHi}।{choghadiyaSpokenHi}
-                राहुकाल {p.RahuKaal} तक रहेगा, इस समय शुभ कार्य टालें।{dishaSpokenHi}
+                राहुकाल {p.RahuKaal} तक रहेगा, इस समय शुभ कार्य टालें।{panchakSpokenHi}{dishaSpokenHi}
                 [SCENE]: river ghat | dawn | peaceful
                 {PanchangInviteHi} हर हर महादेव!
                 """;
@@ -225,8 +236,8 @@ public static class AutomationContentComposer
                 [{speakerB}]: (waving) गुरुदेव, आज {dateInfo.HindiDate} को कौन सी पावन तिथि, पक्ष, नक्षत्र और शुभ योग बन रहे हैं?
                 [{speakerA}]: (proud, book) शुभ दिन! आज {dateInfo.HindiWeekday}, {monthPrefixHi}{pakshaHi} की {tithiDetailHi} तिथि है। नक्षत्र {nakDetailHi}, योग {yogaHi} तथा करण {karanaHi} रहेगा।
                 [SCENE]: temple | dawn | glowing
-                [{speakerB}]: (confused) आचार्य, आज सूर्योदय, शुभ मुहूर्त, चौघड़िया और किस समय सावधान रहना चाहिए — कृपया स्पष्ट बताइए।
-                [{speakerA}]: (pointing, diya) सूर्योदय लगभग {p.Sunrise} व सूर्यास्त {p.Sunset} (IST) के आसपास रहेगा। {shubhMuhuratSpokenHi}।{choghadiyaSpokenHi} वहीं राहुकाल {p.RahuKaal} रहेगा — इस दौरान नया शुभ आरंभ टालें।{dishaSpokenHi}{sutraLine}
+                [{speakerB}]: (confused) आचार्य, आज सूर्योदय, शुभ मुहूर्त, चौघड़िया, पंचक और किस समय सावधान रहना चाहिए — कृपया स्पष्ट बताइए।
+                [{speakerA}]: (pointing, diya) सूर्योदय लगभग {p.Sunrise} व सूर्यास्त {p.Sunset} (IST) के आसपास रहेगा। {shubhMuhuratSpokenHi}।{choghadiyaSpokenHi} वहीं राहुकाल {p.RahuKaal} रहेगा — इस दौरान नया शुभ आरंभ टालें।{panchakSpokenHi}{dishaSpokenHi}{sutraLine}
                 [SCENE]: river ghat | dawn | peaceful
                 [सूत्रधार]: (praying) आज की जीवन सीख — समय, तिथि और शुभ मुहूर्त के अनुरूप अनुशासित कर्म करने से हर प्रयास मंगलमय बनता है।
                 [{speakerB}]: (waving) {PanchangInviteHi}
@@ -237,11 +248,11 @@ public static class AutomationContentComposer
             script = $"""
                 [HOOK 0-4s] हर हर महादेव! आइए जानते हैं {dateInfo.HindiDate}, {dateInfo.HindiWeekday} का संपूर्ण पंचांग और शुभ चौघड़िया{vratHookHi}
                 [CORE PANCHANG 4-38s]
-                • तिथि: {monthPrefixHi}{tithiDetailHi} | पक्ष: {pakshaHi}
+                {(vrat is not null ? $"• 🪔 विशेष पर्व / व्रत: {vrat.HindiName} ({vrat.EnglishName})\n" : string.Empty)}• तिथि: {monthPrefixHi}{tithiDetailHi} | पक्ष: {pakshaHi}
                 • नक्षत्र: {nakDetailHi} | योग: {yogaHi} | करण: {karanaHi}
                 • सूर्योदय (IST): ~{p.Sunrise} | सूर्यास्त: ~{p.Sunset}
                 • शुभ मुहूर्त: {shubhMuhuratSpokenHi}
-                {(string.IsNullOrWhiteSpace(choghadiyaListHi) ? string.Empty : $"• शुभ चौघड़िया: {choghadiyaListHi}\n")}• राहुकाल (अशुभ): {p.RahuKaal}{(string.IsNullOrWhiteSpace(dishaHi) ? string.Empty : $" | दिशा शूल: {dishaHi}")}
+                {(string.IsNullOrWhiteSpace(choghadiyaListHi) ? string.Empty : $"• शुभ चौघड़िया: {choghadiyaListHi}\n")}{panchakCardLineHi}• राहुकाल (अशुभ): {p.RahuKaal}{(string.IsNullOrWhiteSpace(dishaHi) ? string.Empty : $" | दिशा शूल: {dishaHi}")}
                 [WEBSITE CTA 38-48s] {PanchangInviteHi}
                 """;
         }
@@ -251,15 +262,15 @@ public static class AutomationContentComposer
                 ? $"Abhijit Muhurat is avoided on {dateInfo.EnglishWeekday}; choose Amrit Kaal ({p.AmritKaal}) or Brahma Muhurat ({p.BrahmaMuhurat})."
                 : $"Abhijit Muhurat ({p.AbhijitMuhurat}), Brahma Muhurat ({p.BrahmaMuhurat}), and Amrit Kaal ({p.AmritKaal}) are highly auspicious.";
             var choghEn = !string.IsNullOrWhiteSpace(choghadiyaListEn) ? $" Best Shubh Choghadiya: {choghadiyaListEn}." : string.Empty;
-            var vratEn = vrat is not null ? $" Today also marks {vrat.EnglishName}!" : string.Empty;
+            var vratEn = vrat is not null ? $" Today is the sacred special day of {vrat.EnglishName}!" : string.Empty;
 
             script = fullStory
                 ? $"""
                   [Narrator]: Welcome to today's complete Vedic Panchang guide for {dateInfo.EnglishDate} ({dateInfo.EnglishWeekday}, {panIndiaRefEn}).{vratEn}
                   [{speakerB}]: Teacher, what is today's Tithi, Paksha, and Nakshatra for {dateInfo.EnglishDate}?
                   [{speakerA}]: Today is {p.Vaara ?? dateInfo.EnglishWeekday} under Tithi {tithiDetailEn}, Nakshatra {p.Nakshatra}, Yoga {p.Yoga}, and Karana {p.Karana}. Standard IST Sunrise is around {p.Sunrise} and Sunset around {p.Sunset}.
-                  [{speakerB}]: Which windows are best for new starts and Choghadiya, and when is Rahu Kaal?
-                  [{speakerA}]: {shubhEn}{choghEn} Pause important starts during Rahu Kaal ({p.RahuKaal}).
+                  [{speakerB}]: Which windows are best for new starts and Choghadiya, and is Panchak or Rahu Kaal active?
+                  [{speakerA}]: {shubhEn}{choghEn} Pause important starts during Rahu Kaal ({p.RahuKaal}).{panchakSpokenEn}
                   [Narrator]: Moral of the day — aligning action with mindful timing turns ordinary hours into sacred progress.
                   [{speakerB}]: {PanchangInviteEn}
                   """
@@ -267,27 +278,43 @@ public static class AutomationContentComposer
                   Namaste! Here is Aaj Ka Panchang for {dateInfo.EnglishDate}, {dateInfo.EnglishWeekday}.{vratEn}
                   Tithi is {tithiDetailEn}, Nakshatra {p.Nakshatra}, Yoga {p.Yoga}, and Karana {p.Karana}.
                   Sunrise is around {p.Sunrise} and Sunset {p.Sunset} IST. {shubhEn}{choghEn}
-                  Avoid new beginnings during Rahu Kaal ({p.RahuKaal}).
+                  Avoid new beginnings during Rahu Kaal ({p.RahuKaal}).{panchakSpokenEn}
                   {PanchangInviteEn}
                   """;
         }
 
-        var prompt = ApplyPromptOverride(rule,
-            $"Create a devotional luminous {ratioLabel} video with glowing golden temple bells, rising morning Surya rays over sacred Ganga ghats, clean Devanagari/English calendar lower-third cards showing '{dateInfo.HindiDate} {dateInfo.HindiWeekday}', Tithi '{tithiHi}', Nakshatra '{nakshatraHi}', Shubh Choghadiya, and Rahu Kaal '{p.RahuKaal}'. Warm saffron-gold cinematic color grade, calm spiritual flute + tanpura atmosphere, zero modern logos.");
+        var specialVisualClause = vrat is not null ? $", golden special-day highlight badge '{vrat.HindiName}'" : string.Empty;
+        var panchakVisualClause = panchakActive
+            ? $", crimson alert pill '⚠️ {panchak!.TypeNameHindi} ({panchak.StatusBadgeHindi})'"
+            : ", subtle green status badge '✅ पंचक मुक्त'";
 
-        var thumbPrompt = $"High-contrast devotional sunrise poster background, radiant temple kalash, warm saffron & gold light, crisp bold text space for '{dateInfo.HindiDate}' & '{(vrat?.HindiName ?? tithiHi)}', ultra sharp 4K.";
+        var prompt = ApplyPromptOverride(rule,
+            $"Create a devotional luminous {ratioLabel} video with glowing golden temple bells, rising morning Surya rays over sacred Ganga ghats, clean Devanagari/English calendar lower-third cards showing '{dateInfo.HindiDate} {dateInfo.HindiWeekday}', Tithi '{tithiHi}', Nakshatra '{nakshatraHi}', Shubh Choghadiya, Rahu Kaal '{p.RahuKaal}'{specialVisualClause}{panchakVisualClause}. Warm saffron-gold cinematic color grade, calm spiritual flute + tanpura atmosphere, zero modern logos.");
+
+        var thumbFocus = vrat?.HindiName ?? tithiHi;
+        var thumbPanchak = panchakActive ? $" & '⚠️ {panchak!.TypeNameHindi}'" : string.Empty;
+        var thumbPrompt = $"High-contrast devotional sunrise poster background, radiant temple kalash, warm saffron & gold light, crisp bold text space for '{dateInfo.HindiDate}', '{thumbFocus}'{thumbPanchak}, ultra sharp 4K.";
 
         var tags = PanchangSearchFormatter.BuildSearchTags(
-            p, dateInfo, vrat, baseTags, baseHashtags, MaxTagCount, predefinedPanchangTags);
+            p, dateInfo, vrat, baseTags, baseHashtags, MaxTagCount, predefinedPanchangTags, panchak);
         var channelHashtag = baseHashtags.FirstOrDefault()
             ?? (!string.IsNullOrWhiteSpace(channelMeta?.Handle) ? channelMeta.Handle.TrimStart('@') : null)
             ?? (!string.IsNullOrWhiteSpace(rule.TargetChannelHandle) ? rule.TargetChannelHandle.TrimStart('@') : null);
-        var curatedHashtags = PanchangSearchFormatter.BuildCuratedHashtags(dateInfo, vrat, channelHashtag);
+        var curatedHashtags = PanchangSearchFormatter.BuildCuratedHashtags(dateInfo, vrat, channelHashtag, panchakActive);
+
+        var exactTodayFestival = upcomingFestivals?
+            .Where(f => string.Equals(f.DateKey, p.DateKey, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(f => f.IsMajorFestival)
+            .FirstOrDefault();
 
         var descBody = new StringBuilder();
         descBody.AppendLine($"🙏 हर हर महादेव! आज का पंचांग / कल का पंचांग — {dateInfo.HindiDate}, {dateInfo.HindiWeekday} ({dateInfo.EnglishDate}, {dateInfo.EnglishWeekday} | {panIndiaRefHi})");
         if (vrat is not null)
+        {
             descBody.AppendLine($"🪔 विशेष व्रत / पर्व: {vrat.HindiName} ({vrat.EnglishName})");
+            if (!string.IsNullOrWhiteSpace(exactTodayFestival?.Description))
+                descBody.AppendLine($"   महत्व: {exactTodayFestival.Description.Trim()}");
+        }
         if (!string.IsNullOrWhiteSpace(p.VikramSamvat) || !string.IsNullOrWhiteSpace(monthHi))
             descBody.AppendLine($"📆 विक्रम संवत: {p.VikramSamvat ?? "2083"} | मास: {(string.IsNullOrWhiteSpace(monthHi) ? p.MonthPurnimanta : monthHi)} | पक्ष: {(string.IsNullOrWhiteSpace(pakshaHi) ? p.Paksha : pakshaHi)}");
         descBody.AppendLine($"🔱 तिथि: {tithiDetailHi} ({tithiDetailEn})");
@@ -311,8 +338,28 @@ public static class AutomationContentComposer
         descBody.AppendLine($"⛔ अशुभ समय — {string.Join(" | ", ashubhParts)}");
         if (!string.IsNullOrWhiteSpace(dishaHi))
             descBody.AppendLine($"🧭 दिशा शूल: {dishaHi} (उपाय: {dishaRemedyHi})");
-        if (!string.IsNullOrWhiteSpace(p.PanchakStatus) && !p.PanchakStatus.Contains("None", StringComparison.OrdinalIgnoreCase))
+        if (panchakActive)
+        {
+            descBody.AppendLine($"⚠️ पंचक स्थिति: {panchak!.TypeNameHindi} ({panchak.TypeName}) — {panchak.SummaryHindi}");
+            if (!string.IsNullOrWhiteSpace(panchak.StartDateDisplay) && !string.IsNullOrWhiteSpace(panchak.EndDateDisplay))
+                descBody.AppendLine($"   प्रारंभ (Begins): {panchak.StartDateDisplay}, {panchak.StartTimeDisplay} | समाप्ति (Ends): {panchak.EndDateDisplay}, {panchak.EndTimeDisplay}");
+            if (!string.IsNullOrWhiteSpace(panchak.GuidanceHindi))
+                descBody.AppendLine($"   मार्गदर्शन: {panchak.GuidanceHindi}");
+        }
+        else if (panchak is not null)
+        {
+            descBody.AppendLine($"✅ पंचक स्थिति: {panchak.SummaryHindi}");
+            if (!string.IsNullOrWhiteSpace(panchak.StartDateDisplay) && !string.IsNullOrWhiteSpace(panchak.EndDateDisplay))
+                descBody.AppendLine($"   आगामी पंचक ({panchak.TypeNameHindi}): {panchak.StartDateDisplay}, {panchak.StartTimeDisplay} से {panchak.EndDateDisplay}, {panchak.EndTimeDisplay} तक");
+        }
+        else if (!string.IsNullOrWhiteSpace(p.PanchakStatus) && !p.PanchakStatus.Contains("None", StringComparison.OrdinalIgnoreCase))
+        {
             descBody.AppendLine($"⚠️ पंचक स्थिति: {p.PanchakStatus}");
+        }
+        else
+        {
+            descBody.AppendLine("✅ पंचक स्थिति: आज पंचक नहीं है (Panchak Free)");
+        }
         if (!string.IsNullOrWhiteSpace(p.DailySanskritSutra))
             descBody.AppendLine($"📜 सुभाषित: {p.DailySanskritSutra} — {p.DailySutraMeaning}");
         descBody.AppendLine();
@@ -320,7 +367,10 @@ public static class AutomationContentComposer
         descBody.AppendLine($"• {dateInfo.EnglishDate} ({dateInfo.HindiDate}) का संपूर्ण पंचांग — Aaj Ka Panchang & Kal Ka Panchang");
         descBody.AppendLine($"• आज की तिथि, पक्ष, नक्षत्र, योग, करण व चंद्र राशि (Aaj Ki Tithi, Aaj Kaun Si Tithi Hai, Nakshatra)");
         descBody.AppendLine($"• आज का शुभ मुहूर्त — ब्रह्म मुहूर्त, अभिजीत मुहूर्त, अमृत काल व दिन का शुभ चौघड़िया (Shubh Muhurat & Choghadiya)");
-        descBody.AppendLine($"• अशुभ समय — राहुकाल, यमगण्ड, गुलिक काल और दिशा शूल का उपाय (Aaj Ka Rahu Kaal & Disha Shool)");
+        descBody.AppendLine($"• अशुभ समय — राहुकाल, यमगण्ड, गुलिक काल, पंचक विचार और दिशा शूल का उपाय (Aaj Ka Rahu Kaal & Disha Shool, Panchak)");
+        if (vrat is not null)
+            descBody.AppendLine($"• आज का विशेष पर्व / व्रत: {vrat.HindiName} ({vrat.EnglishName}) — महत्व व शुभ संयोग");
+        descBody.AppendLine($"• आज पंचक है या नहीं — पंचक प्रारंभ व समाप्ति समय (Panchak Dates & Timings)");
         descBody.AppendLine($"• सूर्योदय-सूर्यास्त (IST) एवं व्रत-त्योहार जानकारी (Sunrise, Sunset, Hindu Calendar & Vrat Tyohar)");
         descBody.AppendLine($"ℹ️ नोट: सभी समय भारतीय मानक समय (IST) के अनुसार हैं; शहर अनुसार सूर्योदय व चौघड़िया में कुछ मिनट का अंतर रहता है — अपने शहर के सटीक समय के लिए नीचे वेबसाइट लिंक खोलें।");
 
@@ -349,8 +399,11 @@ public static class AutomationContentComposer
                 links)
             : null;
 
-        var bannerCopy = PanchangSearchFormatter.BuildVideoBannerCopy(p, dateInfo, vrat, isHindi);
-        var sourceSummary = $"{dateInfo.HindiWeekday} • {tithiDetailHi} • {nakshatraHi}" + (vrat is not null ? $" • {vrat.HindiName}" : string.Empty);
+        var bannerCopy = PanchangSearchFormatter.BuildVideoBannerCopy(p, dateInfo, vrat, isHindi, panchak);
+        var panchakSummaryTag = panchakActive ? $" • ⚠️ {panchak!.TypeNameHindi}" : string.Empty;
+        var sourceSummary = $"{dateInfo.HindiWeekday} • {tithiDetailHi} • {nakshatraHi}"
+            + (vrat is not null ? $" • 🪔 {vrat.HindiName}" : string.Empty)
+            + panchakSummaryTag;
 
         return new ComposedAutomationContent(
             $"panchang:{dateKey}",

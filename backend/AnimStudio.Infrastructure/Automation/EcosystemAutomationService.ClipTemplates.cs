@@ -858,13 +858,23 @@ public sealed partial class EcosystemAutomationService
             var focusFromTitle = titleParts.Length >= 2
                 ? titleParts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[0].Trim()
                 : string.Empty;
+            var hasPanchakAlert = !string.IsNullOrWhiteSpace(post.SourceSummary)
+                && (post.SourceSummary.Contains("पंचक", StringComparison.Ordinal) || post.SourceSummary.Contains("Panchak", StringComparison.OrdinalIgnoreCase));
             var sub = isHindi
                 ? (!string.IsNullOrWhiteSpace(focusFromTitle)
-                    ? $"{focusFromTitle} • शुभ मुहूर्त • चौघड़िया • राहुकाल"
-                    : "तिथि • नक्षत्र • चौघड़िया • शुभ मुहूर्त • राहुकाल")
+                    ? (hasPanchakAlert
+                        ? $"{focusFromTitle} • ⚠️ पंचक • शुभ मुहूर्त • राहुकाल"
+                        : $"{focusFromTitle} • शुभ मुहूर्त • चौघड़िया • राहुकाल")
+                    : (hasPanchakAlert
+                        ? "तिथि • नक्षत्र • ⚠️ पंचक • शुभ मुहूर्त • राहुकाल"
+                        : "तिथि • नक्षत्र • चौघड़िया • शुभ मुहूर्त • राहुकाल"))
                 : (!string.IsNullOrWhiteSpace(focusFromTitle)
-                    ? $"{focusFromTitle} • Shubh Muhurat • Choghadiya • Rahu Kaal"
-                    : "Tithi • Nakshatra • Choghadiya • Rahu Kaal");
+                    ? (hasPanchakAlert
+                        ? $"{focusFromTitle} • ⚠️ Panchak • Shubh Muhurat • Rahu Kaal"
+                        : $"{focusFromTitle} • Shubh Muhurat • Choghadiya • Rahu Kaal")
+                    : (hasPanchakAlert
+                        ? "Tithi • Nakshatra • ⚠️ Panchak • Rahu Kaal"
+                        : "Tithi • Nakshatra • Choghadiya • Rahu Kaal"));
             if (sub.Length > 58) sub = sub[..57].TrimEnd(' ', '•', '|', ',') + "…";
             return (topTitle, sub);
         }

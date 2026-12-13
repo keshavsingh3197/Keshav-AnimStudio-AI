@@ -186,6 +186,41 @@ public sealed class EcosystemSignalsClient(
                 ?? AutomationFactVerifier.ExtractIsoDateKey(pr.Date)
                 ?? effectiveDate;
             var panchangMatches = string.Equals(resolvedPDate, effectiveDate, StringComparison.Ordinal);
+            var panchakSignal = pr.Extended?.Panchak is { } pk
+                ? new EcosystemPanchakSignal(
+                    IsActive: pk.IsActive,
+                    StartsToday: pk.StartsToday,
+                    EndsToday: pk.EndsToday,
+                    IsFullDay: pk.IsFullDay,
+                    StatusBadge: pk.StatusBadge ?? string.Empty,
+                    StatusBadgeHindi: pk.StatusBadgeHindi ?? string.Empty,
+                    TypeName: pk.TypeName ?? "None",
+                    TypeNameHindi: pk.TypeNameHindi ?? "पंचक नहीं",
+                    StartDateKey: pk.StartDateKey ?? string.Empty,
+                    StartDateDisplay: pk.StartDateDisplay ?? string.Empty,
+                    StartTimeDisplay: pk.StartTimeDisplay ?? string.Empty,
+                    EndDateKey: pk.EndDateKey ?? string.Empty,
+                    EndDateDisplay: pk.EndDateDisplay ?? string.Empty,
+                    EndTimeDisplay: pk.EndTimeDisplay ?? string.Empty,
+                    SummaryEnglish: pk.SummaryEnglish ?? string.Empty,
+                    SummaryHindi: pk.SummaryHindi ?? string.Empty,
+                    GuidanceEnglish: pk.GuidanceEnglish,
+                    GuidanceHindi: pk.GuidanceHindi)
+                : VedicFestivalResolver.ComputePanchakForDate(resolvedPDate);
+
+            var resolvedPanchakStatus = panchakSignal.IsActive
+                ? (!string.IsNullOrWhiteSpace(pr.Extended?.PanchakStatus) && !pr.Extended!.PanchakStatus!.Contains("None", StringComparison.OrdinalIgnoreCase)
+                    ? pr.Extended.PanchakStatus
+                    : $"{panchakSignal.TypeName} ({panchakSignal.StatusBadge})")
+                : (pr.Extended?.PanchakStatus ?? "None (Panchak Free)");
+
+            var specialDayNames = pr.SpecialDays?
+                .Select(s => !string.IsNullOrWhiteSpace(s.NameHindi) ? s.NameHindi!.Trim() : s.NameEnglish?.Trim())
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Cast<string>()
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
             panchang = new EcosystemPanchangSignal(
                 DateKey: resolvedPDate,
                 Location: string.IsNullOrWhiteSpace(pr.Location) || pr.Location.Contains("New Delhi", StringComparison.OrdinalIgnoreCase)
@@ -219,7 +254,7 @@ public sealed class EcosystemSignalsClient(
                 NextNakshatra: pr.Extended?.NextNakshatra,
                 MoonSign: pr.MoonSign,
                 SunSign: pr.SunSign,
-                PanchakStatus: pr.Extended?.PanchakStatus,
+                PanchakStatus: resolvedPanchakStatus,
                 ChandrabalamGoodRashis: pr.Extended?.ChandrabalamGoodRashis,
                 YogaEndTime: pr.YogaEndTime,
                 KaranaEndTime: pr.KaranaEndTime,
@@ -241,7 +276,9 @@ public sealed class EcosystemSignalsClient(
                 NightChoghadiya: pr.NightChoghadiya?
                     .Where(c => !string.IsNullOrWhiteSpace(c.Name) && !string.IsNullOrWhiteSpace(c.TimeRange))
                     .Select(c => new EcosystemChoghadiyaPeriod(c.Name!.Trim(), c.Type?.Trim() ?? "Shubh", c.TimeRange!.Trim()))
-                    .ToList());
+                    .ToList(),
+                Panchak: panchakSignal,
+                SpecialDayNames: specialDayNames);
         }
 
         var festivals = (festivalsTask.Result ?? [])
@@ -646,17 +683,46 @@ public sealed class EcosystemSignalsClient(
         List<ChoghadiyaPayload>? NightChoghadiya,
         string? DailySanskritSutra,
         string? DailySutraMeaning,
-        PanchangExtendedPayload? Extended);
+        PanchangExtendedPayload? Extended,
+        List<SpecialDayPayload>? SpecialDays = null);
+
+    private sealed record SpecialDayPayload(
+        string? Id,
+        string? NameHindi,
+        string? NameEnglish,
+        string? Tithi,
+        string? Description);
 
     private sealed record ChoghadiyaPayload(
         string? Name,
         string? Type,
         string? TimeRange);
 
+    private sealed record PanchakPayload(
+        bool IsActive,
+        bool StartsToday,
+        bool EndsToday,
+        bool IsFullDay,
+        string? StatusBadge,
+        string? StatusBadgeHindi,
+        string? TypeName,
+        string? TypeNameHindi,
+        string? StartDateKey,
+        string? StartDateDisplay,
+        string? StartTimeDisplay,
+        string? EndDateKey,
+        string? EndDateDisplay,
+        string? EndTimeDisplay,
+        string? SummaryEnglish,
+        string? SummaryHindi,
+        string? GuidanceEnglish,
+        string? GuidanceHindi);
+
     private sealed record PanchangExtendedPayload(
         string? NextTithi,
         string? NextNakshatra,
         string? PanchakStatus,
+        PanchakPayload? Panchak,
         string? DishaShool,
         string? VijayaMuhurat,
         string? GodhuliMuhurat,
