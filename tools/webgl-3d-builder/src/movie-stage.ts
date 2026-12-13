@@ -5,6 +5,7 @@
  * same. Built into frontend/src/app/features/story-agent/movie-3d-stage.js by `npm run build:movie`.
  */
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ActorRig, buildActor, poseActor } from './movie-actors';
 import { clamp, disposeTree, lerp } from './movie-kit';
@@ -49,6 +50,8 @@ export interface Actor3D {
   readonly lookAt: number | null;
   /** True when the actor is seated on a wooden camp chair for this frame/scene. */
   readonly onChair?: boolean;
+  /** Optional Blender-exported .glb/.gltf model URL to render instead of the built-in procedural rig. */
+  readonly modelUrl?: string;
 }
 
 export interface Camera3D {
@@ -112,6 +115,13 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
   const cast = new Map<string, Cast>();
   const castGroup = new THREE.Group();
   scene.add(castGroup);
+  // Three-point studio rim backlight so characters pop cleanly against dark night/campfire backgrounds!
+  const rimLight = new THREE.DirectionalLight('#bae6fd', 1.35);
+  rimLight.position.set(0, 5.5, -6.5);
+  scene.add(rimLight);
+  // Optional Blender .glb/.gltf custom character loader cache.
+  const gltfLoader = new GLTFLoader();
+  const gltfCache = new Map<string, THREE.Group>();
   // 3D particle spray for tire water-splashes / road dust & running footstep dust puffs.
   const SPRAY_COUNT = 96;
   const sprayGeo = new THREE.BufferGeometry();
@@ -145,6 +155,25 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
     }
     if (!c) {
       const rig = buildActor({ role: a.role, skin: a.skin, hair: a.hair, top: a.top, bottom: a.bottom, extras: a.extras, seed: a.seed, inner: a.inner });
+      if (a.modelUrl) {
+        const cached = gltfCache.get(a.modelUrl);
+        if (cached) {
+          rig.body.visible = false;
+          rig.root.add(cached.clone(true));
+        } else {
+          gltfLoader.load(a.modelUrl, (gltf) => {
+            const box = new THREE.Box3().setFromObject(gltf.scene);
+            const h = Math.max(0.01, box.max.y - box.min.y);
+            const norm = new THREE.Group();
+            gltf.scene.scale.setScalar(rig.height / h);
+            gltf.scene.position.y = -box.min.y * (rig.height / h);
+            norm.add(gltf.scene);
+            gltfCache.set(a.modelUrl!, norm);
+            rig.body.visible = false;
+            rig.root.add(norm.clone(true));
+          }, undefined, () => { /* keep procedural rig on load error */ });
+        }
+      }
       castGroup.add(rig.root);
       c = { rig, vehicle: null, vehicleKind: null, look };
       cast.set(a.key, c);

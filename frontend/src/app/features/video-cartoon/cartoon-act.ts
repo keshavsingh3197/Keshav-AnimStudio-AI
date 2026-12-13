@@ -149,6 +149,22 @@ export function gestureArms(g: Gesture, t: number, seed: number): { lead: ArmPos
       return { lead: { up: 0.25 + s(0.06, 3), bend: -0.9 + s(0.2, 3.4) }, back: { up: 0.12, bend: -0.4 }, head: s(0.07, 7) };
     case 'shake-head':
       return { lead: { up: 0.3, bend: -1.0 + s(0.15, 3) }, back: { up: 0.2, bend: -0.7 }, head: s(0.11, 8) };
+    case 'sit':
+      return { lead: { up: 0.3, bend: -0.75 + s(0.05, 2) }, back: { up: 0.25, bend: -0.65 }, head: s(0.03, 2) };
+    case 'drink':
+      return { lead: { up: 0.72 + s(0.18, 3.2), bend: -2.25 + s(0.2, 3.2) }, back: { up: 0.2, bend: -0.5 }, head: -0.22 - Math.abs(s(0.14, 3.2)) };
+    case 'throw-bottle':
+      return { lead: { up: 1.85 + s(0.6, 5.5), bend: -0.35 + s(0.45, 5.5) }, back: { up: 0.35, bend: -0.8 }, head: 0.08 };
+    case 'aim-gun':
+      return { lead: { up: 1.52, bend: 0.02 }, back: { up: 0.28, bend: -0.65 }, head: 0.04 };
+    case 'shoot-gun':
+      return { lead: { up: 1.52 + Math.abs(s(0.32, 16)), bend: -0.05 - Math.abs(s(0.18, 16)) }, back: { up: 0.32, bend: -0.75 }, head: -0.06 + s(0.05, 18) };
+    case 'beard-swipe':
+      return { lead: { up: 0.52 + s(0.24, 5), bend: -2.38 + s(0.22, 5) }, back: { up: 0.65, bend: -1.7 }, head: -0.08 + s(0.1, 4) };
+    case 'blood-hand':
+      return { lead: { up: 1.38 + s(0.08, 3.5), bend: -0.75 + s(0.1, 3.5) }, back: { up: 0.25, bend: -0.6 }, head: -0.08 };
+    case 'cower':
+      return { lead: { up: 0.65 + s(0.08, 22), bend: -2.4 + s(0.12, 24) }, back: { up: 0.65 - s(0.08, 22), bend: -2.4 - s(0.12, 24) }, head: -0.14 + s(0.08, 26) };
     case 'none':
     default:
       // Talking without a named gesture: loose explaining hands, the lead hand busier.

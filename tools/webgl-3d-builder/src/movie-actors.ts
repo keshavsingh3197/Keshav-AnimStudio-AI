@@ -6,7 +6,7 @@
  * mouth that follow the emotion, and poses for every gesture and stunt the script can ask for.
  */
 import * as THREE from 'three';
-import { clamp, glass, glow, lerp, mesh, rbox, rng, std } from './movie-kit';
+import { addToonOutline, clamp, glass, glow, lerp, mesh, rbox, rng, std } from './movie-kit';
 
 export interface ActorLook {
   readonly role: string;
@@ -585,6 +585,9 @@ export function buildActor(look: ActorLook): ActorRig {
   if (child) head.scale.setScalar(1.15);
   if (role === 'tank') torso.scale.set(1.25, 1, 1.2);
   else if (massHero) torso.scale.set(1.09, 1.03, 1.05);
+  // Apply Blender-style cartoon ink outlines to the character body & chair so 3D silhouettes pop!
+  addToonOutline(body, 1.042);
+  addToonOutline(chair, 1.035);
   root.scale.setScalar(scale);
   return {
     root, body, torso, head, armL, armR, legL, legR, eyes, pupils, browL, browR,

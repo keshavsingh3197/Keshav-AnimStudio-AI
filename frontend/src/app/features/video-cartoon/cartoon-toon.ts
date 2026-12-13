@@ -193,6 +193,7 @@ export interface ToonPose {
   readonly mouth?: MouthShape | null;
   /** Running: where the legs are in their stride, radians (one stride a turn). */
   readonly stride?: number | null;
+  readonly gesture?: string;
 }
 
 const HANG: ArmPose = { up: 0.1, bend: -0.12 };
@@ -212,8 +213,8 @@ export function toonMood(emotion: string | null | undefined): ToonMood {
 
 /** How the people listening react to the effects going off now (the strongest wins). */
 export function reactionTo(fx: readonly string[]): ToonReaction | null {
-  if (fx.includes('sting')) return 'shock';
-  if (fx.includes('crash') || fx.includes('thud') || fx.includes('slide') || fx.includes('rage')) return 'flinch';
+  if (fx.includes('sting') || fx.includes('glass') || fx.includes('fear') || fx.includes('heartbeat')) return 'shock';
+  if (fx.includes('crash') || fx.includes('thud') || fx.includes('slide') || fx.includes('rage') || fx.includes('gunshot')) return 'flinch';
   if (fx.includes('laugh') || fx.includes('rimshot')) return 'laugh';
   if (fx.includes('cricket') || fx.includes('meme') || fx.includes('scratch')) return 'awkward';
   return null;
@@ -309,6 +310,7 @@ export function toonPose(
       head: g.head * act.strength,
       mood: toonMood(act.line?.line.emotion),
       forward: act.speaking ? act.strength : 0,
+      gesture: act.gesture,
     };
   }
   const wobble = (amp: number, speed: number) => amp * Math.sin(t * speed + seed);
@@ -357,7 +359,7 @@ function shape(ctx: CanvasRenderingContext2D, fill: string, path: () => void): v
 }
 
 /** One arm from the shoulder: `up` swings it out from the side, `bend` folds the forearm (negative in, toward the chest). */
-function drawArm(ctx: CanvasRenderingContext2D, spec: ToonSpec, side: number, arm: ArmPose, sx: number, sy: number): void {
+function drawArm(ctx: CanvasRenderingContext2D, spec: ToonSpec, side: number, arm: ArmPose, sx: number, sy: number, gesture?: string, isLead = false): void {
   const a1 = arm.up;
   const a2 = arm.up + arm.bend;
   const elbow = { x: sx + side * Math.sin(a1) * 92, y: sy + Math.cos(a1) * 92 };
@@ -389,6 +391,55 @@ function drawArm(ctx: CanvasRenderingContext2D, spec: ToonSpec, side: number, ar
       ctx.closePath();
     });
     ctx.lineWidth = 6;
+  }
+  if (isLead) {
+    const dir = side >= 0 ? 1 : -1;
+    // 2D Bandook / Silver Revolver (+ bright muzzle flash & golden tracer when shoot-gun).
+    const aiming = gesture === 'aim-gun' || gesture === 'shoot-gun';
+    if (aiming || has(spec, 'gun')) {
+      ctx.save();
+      ctx.translate(hand.x, hand.y);
+      ctx.scale(dir, 1);
+      shape(ctx, '#6b3a19', () => ctx.roundRect(-8, -4, 18, 34, 5));
+      shape(ctx, '#cbd5e1', () => ctx.roundRect(-4, -22, 68, 22, 4));
+      shape(ctx, '#475569', () => ctx.roundRect(10, -18, 20, 16, 4));
+      if (gesture === 'shoot-gun') {
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.moveTo(64, -12); ctx.lineTo(94, -30); ctx.lineTo(82, -12); ctx.lineTo(114, -12);
+        ctx.lineTo(82, -4); ctx.lineTo(94, 14); ctx.lineTo(64, -6); ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#f97316'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(92, -11); ctx.lineTo(220, -11); ctx.stroke();
+      }
+      ctx.restore();
+    } else if (gesture === 'drink' || gesture === 'throw-bottle') {
+      // 2D Green Glass Liquor Bottle with yellow label.
+      ctx.save();
+      ctx.translate(hand.x, hand.y - 12);
+      ctx.rotate(gesture === 'drink' ? -dir * 0.45 : dir * 0.35);
+      shape(ctx, '#16a34a', () => ctx.roundRect(-14, -36, 28, 54, 8));
+      shape(ctx, '#16a34a', () => ctx.roundRect(-7, -62, 14, 28, 4));
+      shape(ctx, '#fef08a', () => ctx.roundRect(-14, -18, 28, 18, 2));
+      ctx.restore();
+    } else if (gesture === 'blood-hand') {
+      // 2D Stylized Crimson Hand Splash & Dripping Drops.
+      ctx.save();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.arc(hand.x, hand.y, 18, 0, Math.PI * 2); ctx.fill();
+      for (const [dx, dy] of [[-12, 26], [4, 38], [16, 22]]) {
+        ctx.beginPath(); ctx.ellipse(hand.x + dx, hand.y + dy, 5, 10, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    } else if (has(spec, 'mic')) {
+      // 2D Handheld News Microphone.
+      ctx.save();
+      ctx.translate(hand.x, hand.y - 10);
+      shape(ctx, '#111827', () => ctx.roundRect(-6, -24, 12, 34, 4));
+      shape(ctx, '#dc2626', () => ctx.roundRect(-12, -32, 24, 14, 4));
+      shape(ctx, '#374151', () => ctx.arc(0, -40, 14, 0, Math.PI * 2));
+      ctx.restore();
+    }
   }
 }
 
@@ -430,8 +481,19 @@ function drawPerson(ctx: CanvasRenderingContext2D, spec: ToonSpec, g: ReturnType
   const turned = Math.abs(f) > 0.3;
   const shoulderY = SHOULDER_Y;
   // The arm on the side faced leads; turned away, the other one is behind the body.
-  const arms = [{ side: towards, arm: p.lead }, { side: -towards, arm: p.back }];
-  const drawArms = (which: typeof arms) => which.forEach((a) => drawArm(ctx, spec, a.side, a.arm, cx + a.side * 84 * (1 - 0.1 * Math.abs(f)), shoulderY));
+  const arms = [{ side: towards, arm: p.lead, isLead: true }, { side: -towards, arm: p.back, isLead: false }];
+  const drawArms = (which: typeof arms) => which.forEach((a) => drawArm(ctx, spec, a.side, a.arm, cx + a.side * 84 * (1 - 0.1 * Math.abs(f)), shoulderY, p.gesture, a.isLead));
+
+  // 2D Wooden Camp Chair behind the character when seated (sit / drink / throw-bottle).
+  const onChair = !p.vehicle && (p.gesture === 'sit' || p.gesture === 'drink' || p.gesture === 'throw-bottle');
+  if (onChair) {
+    shape(ctx, '#8b4f26', () => ctx.roundRect(cx - 118, 250, 236, 240, 18)); // backrest
+    shape(ctx, '#6b3b18', () => ctx.roundRect(cx - 130, 465, 260, 34, 10)); // seat
+    for (const lx of [-106, 106]) {
+      shape(ctx, '#3f2a1d', () => ctx.roundRect(cx + lx - 10, 496, 20, 208, 6)); // chair legs
+      shape(ctx, '#9a5b2c', () => ctx.roundRect(cx + lx - 18, 392, 36, 22, 6)); // armrests
+    }
+  }
 
   // Long hair falls behind the head and shoulders (a man's long hair to the shoulders).
   if (woman) shape(ctx, spec.hair, () => ctx.roundRect(cx - headR * 1.05 - f * 10, headY - headR * 0.6, headR * 2.1, headR * 2.3, headR));
@@ -589,6 +651,17 @@ function drawPerson(ctx: CanvasRenderingContext2D, spec: ToonSpec, g: ReturnType
     ctx.restore();
   }
   ctx.restore();
+  // 2D Shoulder-Mounted TV Camera for cameramen ('camera' extra).
+  if (has(spec, 'camera')) {
+    ctx.save();
+    ctx.translate(cx + towards * 76, 236);
+    ctx.scale(towards, 1);
+    shape(ctx, '#1e293b', () => ctx.roundRect(-42, -32, 86, 56, 10));
+    shape(ctx, '#0f172a', () => ctx.roundRect(42, -24, 34, 40, 6));
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.arc(28, -18, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   drawArms(turned ? arms.slice(0, 1) : arms);
 
   // Neck, then the head, tilted about the neck.
@@ -598,6 +671,17 @@ function drawPerson(ctx: CanvasRenderingContext2D, spec: ToonSpec, g: ReturnType
   ctx.rotate(p.head);
   ctx.translate(-cx, -(headY + headR * 0.9));
   drawHead(ctx, spec, g, p, cx, f);
+  // 2D Blue Cartoon Sweat Drops when cowering or shocked!
+  if (p.gesture === 'cower' || p.mood === 'shock') {
+    for (const [dx, dy] of [[-headR - 22, headY - 38], [headR + 22, headY - 26]]) {
+      shape(ctx, '#38bdf8', () => {
+        ctx.moveTo(cx + dx, dy - 16);
+        ctx.quadraticCurveTo(cx + dx + 12, dy + 6, cx + dx, dy + 14);
+        ctx.quadraticCurveTo(cx + dx - 12, dy + 6, cx + dx, dy - 16);
+        ctx.closePath();
+      });
+    }
+  }
   ctx.restore();
 }
 
