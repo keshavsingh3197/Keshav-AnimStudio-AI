@@ -1284,19 +1284,6 @@ export class StoryMovieComponent {
     this.notice.set(`Exported ${payload.scenes.length} scene(s) to "${a.download}".`);
   }
 
-  /** Downloads the recorded video if ready, otherwise starts recording the movie to a downloadable video file. */
-  downloadOrRecordVideo(): void {
-    const url = this.resultUrl();
-    if (url) {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = this.fileName;
-      a.click();
-      return;
-    }
-    void this.record();
-  }
-
   /** Makes the script as it is now the version later changes are compared with. */
   keepAsOriginal(): void {
     this.originalScript.set(this.scriptText());
@@ -2699,8 +2686,8 @@ export class StoryMovieComponent {
     const sink = audio.createMediaStreamDestination();
     const stream = this.canvas().nativeElement.captureStream(30);
     for (const track of sink.stream.getAudioTracks()) stream.addTrack(track);
-    const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m));
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+    const mime = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m));
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_500_000 });
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     const stopped = new Promise<void>((resolve) => (rec.onstop = () => resolve()));
@@ -2715,8 +2702,14 @@ export class StoryMovieComponent {
     const type = rec.mimeType || 'video/webm';
     this.recorded = new Blob(chunks, { type });
     this.resultExt.set(type.includes('mp4') ? 'mp4' : 'webm');
-    this.resultUrl.set(URL.createObjectURL(this.recorded));
+    const url = URL.createObjectURL(this.recorded);
+    this.resultUrl.set(url);
     this.phase.set('ready');
+    // Auto-download immediately so the video file saves with zero extra click.
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = this.fileName;
+    a.click();
   }
 
   get fileName(): string {

@@ -294,15 +294,14 @@
               <button type="button" class="secondary" (click)="stop()">■ Stop</button>
             } @else {
               <button type="button" (click)="play()">▶ Play</button>
-              <button type="button" class="secondary" (click)="record()" title="Plays the whole movie once and saves it as a video file">● Record video</button>
-              <button type="button" class="secondary" (click)="downloadOrRecordVideo()" title="Download the video file (or record & save if not recorded yet)">⬇ Download</button>
+              <button type="button" class="secondary" (click)="record()" title="Records the movie and downloads the video file automatically (click Stop anytime to save a quick preview)">● Record video</button>
             }
             <input type="range" class="sm-seek" min="0" [max]="length()" step="0.1" [value]="at()"
               [disabled]="phase() !== 'ready'" (input)="seek(+$any($event.target).value)" aria-label="Where in the movie" />
             <span class="sm-time">{{ clock(at()) }} / {{ clock(length()) }}</span>
           </div>
           @if (phase() === 'recording') {
-            <p class="muted" role="status">Recording… it plays through once. Keep this tab in front.</p>
+            <p class="muted" role="status">Recording… auto-downloads when done. Click <strong>Stop</strong> anytime to download what's recorded so far!</p>
           }
           @if (resultUrl(); as url) {
             <div class="notice sm-result">
