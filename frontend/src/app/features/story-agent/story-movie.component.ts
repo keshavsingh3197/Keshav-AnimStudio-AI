@@ -1268,9 +1268,9 @@ export class StoryMovieComponent {
         headline: s.headline,
         camera: parsed.cameras[s.number] ?? 'auto',
         music: parsed.music[s.number] ?? parsed.musicDefault ?? 'epic',
-        looks: parsed.sceneLooks[s.number] ?? [],
-        seconds: parsed.sceneSeconds[s.number] ?? null,
-        places: parsed.places[s.number] ?? {},
+        looks: parsed.looks[s.number] ?? [],
+        seconds: parsed.edits[s.number]?.seconds ?? null,
+        places: parsed.edits[s.number]?.places ?? {},
         lines: s.lines,
       })),
     };
