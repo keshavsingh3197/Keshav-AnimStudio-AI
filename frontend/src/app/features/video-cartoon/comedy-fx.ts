@@ -74,7 +74,7 @@ const ALIASES: Record<string, ComedyFx> = {
   gulp: 'gulp', glug: 'gulp', drink: 'gulp', cheers: 'gulp', sip: 'gulp',
   reload: 'reload', cock: 'reload', click: 'reload', clickclack: 'reload', chamber: 'reload',
   heartbeat: 'heartbeat', thump: 'heartbeat', blood: 'heartbeat', pulse: 'heartbeat', suspense: 'heartbeat',
-  fear: 'fear', scared: 'fear', gasp: 'fear', tremble: 'fear', shiver: 'fear', dar: 'fear',
+  fear: 'fear', scared: 'fear', panic: 'fear', tremble: 'fear', shiver: 'fear', dar: 'fear',
   thud: 'thud', bonk: 'thud', bump: 'thud', knock: 'thud', gavel: 'thud',
   rimshot: 'rimshot', badumtss: 'rimshot', badumtiss: 'rimshot', drum: 'rimshot', joke: 'rimshot',
   honk: 'honk', horn: 'honk',
