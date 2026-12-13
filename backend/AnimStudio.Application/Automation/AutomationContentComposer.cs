@@ -217,13 +217,14 @@ public static class AutomationContentComposer
         {
             // High-retention 35-45s Short Reel narration with [SCENE]: transitions for 3D renderers
             // (FlowShortVoiceoverEnricher strips [SCENE]: cleanly before Gemini TTS narration).
+            // Place Special Day and Panchak early (right after Tithi/Nakshatra) so they are always spoken prominently and never truncated.
             script = $"""
                 [SCENE]: cosmos | dawn | serene
                 हर हर महादेव! आइए जानते हैं {dateInfo.HindiDate}, {dateInfo.HindiWeekday} का {panIndiaRefHi} अनुसार संपूर्ण पंचांग और शुभ चौघड़िया{vratHookHi}
-                आज {monthPrefixHi}{(string.IsNullOrWhiteSpace(pakshaHi) ? "" : $"{pakshaHi} की ")}{tithiDetailHi} तिथि है। नक्षत्र {nakDetailHi}, योग {yogaHi} और करण {karanaHi} रहेगा।
+                आज {monthPrefixHi}{(string.IsNullOrWhiteSpace(pakshaHi) ? "" : $"{pakshaHi} की ")}{tithiDetailHi} तिथि है। नक्षत्र {nakDetailHi}, योग {yogaHi} और करण {karanaHi} रहेगा।{panchakSpokenHi}
                 [SCENE]: temple | dawn | glowing
                 भारतीय मानक समय अनुसार सूर्योदय {p.Sunrise} और सूर्यास्त {p.Sunset} पर होगा, जो मुंबई, वाराणसी और बेंगलुरु में कुछ मिनट भिन्न रहता है। {shubhMuhuratSpokenHi}।{choghadiyaSpokenHi}
-                राहुकाल {p.RahuKaal} तक रहेगा, इस समय शुभ कार्य टालें।{panchakSpokenHi}{dishaSpokenHi}
+                राहुकाल {p.RahuKaal} तक रहेगा, इस समय शुभ कार्य टालें।{dishaSpokenHi}
                 [SCENE]: river ghat | dawn | peaceful
                 {PanchangInviteHi} हर हर महादेव!
                 """;
@@ -231,13 +232,13 @@ public static class AutomationContentComposer
         else if (isHindiChar)
         {
             script = $"""
-                [सूत्रधार]: (waving) हर हर महादेव! आज {dateInfo.HindiDate}, {dateInfo.HindiWeekday} को {panIndiaRefHi} के अनुसार नक्षत्र-ग्रहों की स्थिति, चौघड़िया और शुभ मुहूर्त क्या हैं{vratHookHi} आइए गुरु और शिष्य के संवाद से पूरा पंचांग समझते हैं।
+                [सूत्रधार]: (waving) हर हर महादेव! आज {dateInfo.HindiDate}, {dateInfo.HindiWeekday} को {panIndiaRefHi} के अनुसार नक्षत्र-ग्रहों की स्थिति, पंचक और शुभ मुहूर्त क्या हैं{vratHookHi} आइए गुरु और शिष्य के संवाद से पूरा पंचांग समझते हैं।
                 [SCENE]: cosmos | dawn | serene
-                [{speakerB}]: (waving) गुरुदेव, आज {dateInfo.HindiDate} को कौन सी पावन तिथि, पक्ष, नक्षत्र और शुभ योग बन रहे हैं?
-                [{speakerA}]: (proud, book) शुभ दिन! आज {dateInfo.HindiWeekday}, {monthPrefixHi}{pakshaHi} की {tithiDetailHi} तिथि है। नक्षत्र {nakDetailHi}, योग {yogaHi} तथा करण {karanaHi} रहेगा।
+                [{speakerB}]: (waving) गुरुदेव, आज {dateInfo.HindiDate} को कौन सी पावन तिथि, नक्षत्र और क्या आज पंचक है?
+                [{speakerA}]: (proud, book) शुभ दिन! आज {dateInfo.HindiWeekday}, {monthPrefixHi}{pakshaHi} की {tithiDetailHi} तिथि है। नक्षत्र {nakDetailHi}, योग {yogaHi} तथा करण {karanaHi} रहेगा।{panchakSpokenHi}
                 [SCENE]: temple | dawn | glowing
-                [{speakerB}]: (confused) आचार्य, आज सूर्योदय, शुभ मुहूर्त, चौघड़िया, पंचक और किस समय सावधान रहना चाहिए — कृपया स्पष्ट बताइए।
-                [{speakerA}]: (pointing, diya) सूर्योदय लगभग {p.Sunrise} व सूर्यास्त {p.Sunset} (IST) के आसपास रहेगा। {shubhMuhuratSpokenHi}।{choghadiyaSpokenHi} वहीं राहुकाल {p.RahuKaal} रहेगा — इस दौरान नया शुभ आरंभ टालें।{panchakSpokenHi}{dishaSpokenHi}{sutraLine}
+                [{speakerB}]: (confused) आचार्य, आज सूर्योदय, शुभ मुहूर्त, चौघड़िया और राहुकाल का समय भी बताइए।
+                [{speakerA}]: (pointing, diya) सूर्योदय लगभग {p.Sunrise} व सूर्यास्त {p.Sunset} (IST) रहेगा। {shubhMuhuratSpokenHi}।{choghadiyaSpokenHi} राहुकाल {p.RahuKaal} रहेगा — इस दौरान नया शुभ आरंभ टालें।{dishaSpokenHi}{sutraLine}
                 [SCENE]: river ghat | dawn | peaceful
                 [सूत्रधार]: (praying) आज की जीवन सीख — समय, तिथि और शुभ मुहूर्त के अनुरूप अनुशासित कर्म करने से हर प्रयास मंगलमय बनता है।
                 [{speakerB}]: (waving) {PanchangInviteHi}
