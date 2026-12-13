@@ -437,6 +437,15 @@ export function buildActor(look: ActorLook): ActorRig {
   }
 
   const massHero = has('longhair') && beard && (openShirt || has('chain') || lungi);
+  if (massHero) {
+    // Pushpa's iconic golden jhumka earring + signature red-painted nails on left hand!
+    const gold = std('#facc15', 0.22, 0.95);
+    mesh(new THREE.ConeGeometry(0.026, 0.05, 12), gold, -0.255, cy - 0.055, -0.005, head);
+    mesh(new THREE.SphereGeometry(0.015, 10, 8), gold, -0.255, cy - 0.085, -0.005, head);
+    for (let f = -1; f <= 1; f++) {
+      mesh(new THREE.SphereGeometry(0.014, 8, 6), std('#dc2626', 0.25, 0.2), f * 0.022, -0.355, 0.03, armL.b);
+    }
+  }
   const scale = child ? 0.7 : woman ? 0.95 : elder ? 0.97 : role === 'tank' ? 1.08 : massHero ? 1.05 : role === 'king' ? 1.03 : 1;
   if (child) head.scale.setScalar(1.15);
   if (role === 'tank') torso.scale.set(1.25, 1, 1.2);

@@ -784,15 +784,17 @@ export const SAMPLE_PUSHPA_RULE = `# Complete 10-scene Pushpa 2: The Rule Action
 [पुष्पा राज]: (angry, punch, target=विलेन बॉस) [shake] [sparks] आ जा मैदान में! [crash: DHISHOOM!]
 [विलेन बॉस]: (scared, tumble) अरे बाप रे, हवा में उड़ा दिया! [boing]
 
-# Scene 9: B&W Night Street Flashback & Final Punchline
-[SCENE]: street | night | camera=still | music=sad | look=bw_flashback | length=8
-[PLACE]: एसपी शेखावत | x=0.45 | y=0.86 | face=front
-[एसपी शेखावत]: (sad, facepalm) तूने मारे को सबके सामने रुला दिया था ना पुष्पा... अब बदला लूंगा! [cricket]
+# Scene 9: B&W Night Street Dog Flashback & Lungi Tug-of-War
+[SCENE]: street | night | camera=still | music=sad | look=bw_flashback | length=9
+[PLACE]: एसपी शेखावत | x=0.48 | y=0.86 | face=front
+[एसपी शेखावत]: (sad, facepalm) तूने मारे को कुत्ते के सामने बेइज़्ज़त किया था ना पुष्पा... अब मैं थारे को सबके सामने दिखाऊंगा! [cricket]
 
-# Scene 10: Final Hero Swag
-[SCENE]: jungle clearing | day | camera=low | music=epic | look=glow | length=8
-[PLACE]: पुष्पा राज | x=0.5 | y=0.86 | size=1.15 | face=front
-[पुष्पा राज]: (proud, beard-swipe) [crowd] हरगिज़ झुकेगा नहीं साले — बोला ना, झुकेगा नहीं! [boom: THE RULE!]`;
+# Scene 10: Lungi Tug-of-War & Final Pushpa Swag ("Jhukega Nahi Saala!")
+[SCENE]: jungle clearing | day | camera=low | music=epic | look=glow | length=12
+[PLACE]: एसपी शेखावत | x=0.3 | y=0.86 | face=right
+[PLACE]: पुष्पा राज | x=0.62 | y=0.86 | size=1.15 | face=left
+[एसपी शेखावत]: (angry, point) अबे देख क्या रहा है, खींच इसकी लुंगी — आज झुका के रहूंगा! [boing]
+[पुष्पा राज]: (proud, beard-swipe) [zoom_in] [crowd] हरगिज़ झुकेगा नहीं साले — मैं नहीं झुकेगा, बोला ना झुकेगा नहीं! [boom: THE RULE!]`;
 
 export const SAMPLE_SPOOF = `# A mass-hero ACTION SPOOF for the live 2D movie (an original parody). Lines starting with # are notes.
 [TITLE]: पप्पू राज 2 — द समोसा रूल (Action Spoof)

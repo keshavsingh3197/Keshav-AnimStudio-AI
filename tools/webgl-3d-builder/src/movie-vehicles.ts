@@ -89,9 +89,9 @@ function sportsCar(color: string): VehicleRig {
   return { kind: 'car', group, seat: new THREE.Vector3(-0.55, 0.75, 0.38), update: (t, v) => spinWheels(wheels, t, v, 0.36) };
 }
 
-function jeep(): VehicleRig {
+function jeep(color = '#f8fafc'): VehicleRig {
   const group = new THREE.Group();
-  const paint = std('#4d6b2f', 0.6, 0.15);
+  const paint = std(color, 0.45, 0.22);
   mesh(rbox(3.5, 0.75, 1.75, 0.12), paint, 0, 0.92, 0, group);
   mesh(rbox(1.2, 0.35, 1.7, 0.1), paint, 1.15, 1.42, 0, group);
   mesh(rbox(0.08, 0.5, 1.6, 0.03), std('#1f2a17', 0.7), 1.78, 1.0, 0, group);
@@ -160,15 +160,21 @@ function truckSideTexture(): THREE.CanvasTexture {
   });
 }
 
-function truck(): VehicleRig {
+function truck(cabColor = '#2563eb'): VehicleRig {
   const group = new THREE.Group();
   // Chassis and wheels.
   mesh(new THREE.BoxGeometry(6.2, 0.25, 1.4), std('#1f2937', 0.7, 0.3), -0.6, 0.75, 0, group);
-  // The cab: yellow, with an open side window so the driver shows.
-  const cab = std('#facc15', 0.45, 0.2);
+  // The cab: painted with open side window so the driver shows + glowing forward headlight beams.
+  const cab = std(cabColor, 0.42, 0.24);
   mesh(rbox(1.9, 1.05, 2.25, 0.12), cab, 1.75, 1.42, 0, group);
   mesh(rbox(1.9, 0.3, 2.25, 0.12), cab, 1.75, 2.85, 0, group);
   for (const x of [2.62, 0.88]) for (const z of [1.05, -1.05]) mesh(new THREE.BoxGeometry(0.14, 1.2, 0.14), cab, x, 2.2, z, group);
+  for (const z of [0.78, -0.78]) {
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(0.95, 5.2, 16, 1, true), glow('#fef08a', 0.08, true));
+    beam.position.set(5.2, 1.15, z);
+    beam.rotation.z = Math.PI / 2;
+    group.add(beam);
+  }
   mesh(new THREE.BoxGeometry(0.14, 1.2, 2.1), glass('#bfe3ff', 0.35), 2.66, 2.2, 0, group).castShadow = false;
   mesh(new THREE.BoxGeometry(0.1, 1.2, 2.2), cab, 0.85, 2.2, 0, group);
   // A painted visor with a black nazar tassel, bumper, lights.
@@ -197,8 +203,9 @@ function truck(): VehicleRig {
 
 function helicopter(): VehicleRig {
   const group = new THREE.Group();
-  const body = std('#1e3a8a', 0.3, 0.45);
-  const white = std('#f1f5f9', 0.35, 0.2);
+  // Bright red fuselage with yellow flame stripe matching the iconic action spoof helicopter!
+  const body = std('#dc2626', 0.26, 0.5);
+  const white = std('#facc15', 0.32, 0.3);
   // Tail half of the fuselage, the pilot's glass bubble at the front.
   const rear = mesh(new THREE.SphereGeometry(1, 32, 24), body, -0.55, 1.45, 0, group);
   rear.scale.set(1.35, 0.95, 0.95);
@@ -288,11 +295,11 @@ function bicycle(): VehicleRig {
   return { kind: 'bicycle', group, seat: new THREE.Vector3(-0.25, 0.95, 0), update: (t, v) => spinWheels(wheels, t, v, 0.35) };
 }
 
-export function buildVehicle(kind: VehicleKind, color = '#e11d48'): VehicleRig {
+export function buildVehicle(kind: VehicleKind, color = '#f97316'): VehicleRig {
   switch (kind) {
     case 'car': return sportsCar(color);
-    case 'jeep': return jeep();
-    case 'truck': return truck();
+    case 'jeep': return jeep(color === '#f97316' ? '#f8fafc' : color);
+    case 'truck': return truck(color === '#f97316' ? '#2563eb' : color);
     case 'helicopter': return helicopter();
     case 'motorcycle': return motorcycle();
     default: return bicycle();

@@ -149,7 +149,8 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
     }
     if (c.vehicleKind !== a.vehicle) {
       if (c.vehicle) { castGroup.remove(c.vehicle.group); disposeTree(c.vehicle.group); }
-      c.vehicle = a.vehicle ? buildVehicle(a.vehicle, a.top === '#f8fafc' ? '#dc2626' : '#e11d48') : null;
+      const vehColor = a.vehicle === 'car' ? '#f97316' : a.vehicle === 'jeep' ? '#f8fafc' : a.vehicle === 'truck' ? '#2563eb' : '#dc2626';
+      c.vehicle = a.vehicle ? buildVehicle(a.vehicle, vehColor) : null;
       c.vehicleKind = a.vehicle;
       if (c.vehicle) castGroup.add(c.vehicle.group);
     }

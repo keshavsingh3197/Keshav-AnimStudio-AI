@@ -234,8 +234,12 @@ function campfire(night: boolean): StageSet {
   const n = 60;
   embers.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
   group.add(new THREE.Points(embers, new THREE.PointsMaterial({ color: '#ffb347', size: 0.06, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })));
-  // Sitting logs and the forest round the clearing.
+  // Sitting logs, 3 liquor bottles around the campfire, and the forest round the clearing.
   for (const x of [-3.2, 3.2]) mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.6, 12), std('#5b3a22', 0.95), x, 0.22, -2.6, group).rotation.z = Math.PI / 2;
+  for (const [bx, bz, col] of [[-1.15, -0.75, '#15803d'], [-0.88, -0.62, '#b45309'], [1.05, -0.78, '#047857']] as const) {
+    mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.28, 12), glass(col, 0.72), bx, 0.14, bz, group);
+    mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.11, 10), glass(col, 0.75), bx, 0.32, bz, group);
+  }
   forest(group, r, 70, -4.5, true);
   for (let i = 0; i < 16; i++) bush(group, r, (r() - 0.5) * 24, -3.5 - r() * 5, 0.9);
   if (night) moon(group, r); else sun(group, true);
@@ -272,17 +276,17 @@ function forestRoad(night: boolean): StageSet {
     const b = bush(group, r, x, -3 - r() * 3, 1);
     props.push({ obj: b, baseX: x, span: 52, parallax: 1.0 });
   }
-  // Multi-vehicle highway convoy (escort jeep + second lorry) that cruises in formation when the road is moving.
-  const escortJeep = buildVehicle('jeep', '#1e3a8a');
-  escortJeep.group.scale.setScalar(0.88);
+  // Multi-vehicle highway convoy (white Thar/Jeep SUV with siren + blue sandalwood lorry) cruising in formation.
+  const escortJeep = buildVehicle('jeep', '#f8fafc');
+  escortJeep.group.scale.setScalar(0.9);
   escortJeep.group.visible = false;
   // Flashing red/blue roof beacon on the escort/chase jeep.
   const sirenRed = mesh(new THREE.BoxGeometry(0.28, 0.14, 0.24), glow('#ef4444'), -0.05, 2.42, 0.3, escortJeep.group);
   const sirenBlue = mesh(new THREE.BoxGeometry(0.28, 0.14, 0.24), glow('#3b82f6'), -0.05, 2.42, -0.3, escortJeep.group);
   group.add(escortJeep.group);
 
-  const convoyTruck = buildVehicle('truck', '#d97706');
-  convoyTruck.group.scale.setScalar(0.76);
+  const convoyTruck = buildVehicle('truck', '#2563eb');
+  convoyTruck.group.scale.setScalar(0.78);
   convoyTruck.group.visible = false;
   group.add(convoyTruck.group);
 
@@ -611,14 +615,18 @@ function jungle(night: boolean): StageSet {
     const rk = rock(group, r, x, -2.5 - r() * 4, 0.7 + r());
     props.push({ obj: rk, baseX: x, span: 36, parallax: 1.0 });
   }
-  const jeep = parkedVehicle('jeep');
-  jeep.position.set(-6.4, 0, -3.4);
-  jeep.rotation.y = 0.35;
-  group.add(jeep);
-  const jeep2 = parkedVehicle('jeep');
-  jeep2.position.set(6.8, 0, -4.2);
-  jeep2.rotation.y = Math.PI - 0.4;
-  group.add(jeep2);
+  // Climax open field: 4 White Thar/Jeep SUVs lined up behind the villains + Pushpa's bright orange supercar!
+  for (const [jx, jz, jr] of [[-8.6, -4.4, 0.42], [-5.2, -4.6, 0.28], [-1.8, -4.8, 0.16], [1.6, -4.7, -0.08]] as const) {
+    const suv = parkedVehicle('jeep', '#f8fafc');
+    suv.position.set(jx, 0, jz);
+    suv.rotation.y = jr;
+    suv.scale.setScalar(0.86);
+    group.add(suv);
+  }
+  const heroCar = parkedVehicle('car', '#f97316');
+  heroCar.position.set(6.2, 0, -3.2);
+  heroCar.rotation.y = Math.PI - 0.38;
+  group.add(heroCar);
   for (const x of [-3.5, 3.6]) mesh(new THREE.CylinderGeometry(0.25, 0.27, 2, 12), std('#5b3a22', 0.95), x, 0.25, -3.0, group).rotation.z = Math.PI / 2;
   if (night) moon(group, r); else sun(group, true);
   return {
