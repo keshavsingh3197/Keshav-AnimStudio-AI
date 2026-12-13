@@ -12,7 +12,7 @@ import { TrailerLook, lookFromTag } from './trailer-fx';
 export type ComedyFx =
   | 'boing' | 'pop' | 'whoosh' | 'crash' | 'thud' | 'rimshot' | 'honk' | 'ding' | 'slide' | 'cricket' | 'sting' | 'laugh'
   | 'meme' | 'scratch' | 'rage' | 'engine' | 'brake' | 'scream' | 'gunshot' | 'glass' | 'gulp'
-  | 'reload' | 'heartbeat' | 'fear' | 'intro' | 'siren' | 'cash' | 'cheer';
+  | 'reload' | 'heartbeat' | 'fear' | 'intro' | 'siren' | 'cash' | 'cheer' | 'sad';
 
 export interface ComedyFxInfo {
   readonly id: ComedyFx;
@@ -58,6 +58,7 @@ export const COMEDY_FX: readonly ComedyFxInfo[] = [
   { id: 'siren', label: 'Police jeep siren', icon: '🚨', word: 'WEE-OO!', seconds: 1.4, shake: 0.004, look: 'speed', colour: '#ef4444' },
   { id: 'cash', label: 'Dollar rain ka-ching', icon: '💵', word: 'KA-CHING!', seconds: 1.1, shake: 0.002, look: 'float', colour: '#22c55e' },
   { id: 'cheer', label: 'Mass hero crowd cheer', icon: '🔥', word: 'MASS!', seconds: 1.6, shake: 0.005, look: 'float', colour: '#f59e0b' },
+  { id: 'sad', label: 'Sad violin sigh', icon: '😢', word: '', seconds: 1.4, shake: 0, look: 'float', colour: '#60a5fa' },
 ];
 
 const INFO = new Map(COMEDY_FX.map((f) => [f.id, f]));
@@ -83,6 +84,7 @@ const ALIASES: Record<string, ComedyFx> = {
   siren: 'siren', police: 'siren', weeoo: 'siren',
   cash: 'cash', kaching: 'cash', dollar: 'cash', coins: 'cash',
   cheer: 'cheer', mass: 'cheer', applause: 'cheer', whistle: 'cheer',
+  sad: 'sad', cry: 'sad', crying: 'sad', dukh: 'sad', wahwah: 'sad',
   thud: 'thud', bonk: 'thud', bump: 'thud', knock: 'thud', gavel: 'thud',
   rimshot: 'rimshot', badumtss: 'rimshot', badumtiss: 'rimshot', drum: 'rimshot', joke: 'rimshot',
   honk: 'honk', horn: 'honk',
@@ -158,12 +160,14 @@ export function parseFx(line: string): ParsedLine {
   text += line.slice(last);
   const clean = text.replace(/\s{2,}/g, ' ').trim();
   const len = Math.max(1, clean.length);
-  const pos = (at: number) => (clean.length ? Math.min(1, at / len) : 0);
+  const silentBeat = clean.length === 0 || clean === '♪';
+  const pos = (at: number, idx: number, total: number) =>
+    silentBeat && total > 1 ? idx / total : clean.length ? Math.min(1, at / len) : 0;
   return {
     text: clean,
-    marks: marks.map((m) => ({ fx: m.fx, pos: pos(m.at), word: m.word })),
+    marks: marks.map((m, i) => ({ fx: m.fx, pos: pos(m.at, i, marks.length), word: m.word })),
     unknown,
-    looks: looks.map((l) => ({ look: l.look, pos: pos(l.at), word: l.word })),
+    looks: looks.map((l) => ({ look: l.look, pos: clean.length ? Math.min(1, l.at / len) : 0, word: l.word })),
   };
 }
 
@@ -394,7 +398,7 @@ function noise(ctx: Ctx, out: AudioNode, at: number, dur: number, filter: Biquad
 const LENGTH: Record<ComedyFx, number> = {
   boing: 0.7, pop: 0.2, whoosh: 0.7, crash: 0.9, thud: 0.4, rimshot: 1.5, honk: 0.6, ding: 1.4, slide: 0.95, cricket: 1.6, sting: 2, laugh: 2,
   meme: 1.8, scratch: 0.6, rage: 1.3, engine: 1.2, brake: 0.9, scream: 1.1, gunshot: 0.9, glass: 0.75, gulp: 0.85,
-  reload: 0.65, heartbeat: 1.3, fear: 1.2, intro: 1.85, siren: 1.45, cash: 1.1, cheer: 1.65,
+  reload: 0.65, heartbeat: 1.3, fear: 1.2, intro: 1.85, siren: 1.45, cash: 1.1, cheer: 1.65, sad: 1.45,
 };
 
 /** Builds an effect's sound. */
@@ -698,6 +702,16 @@ export async function renderFx(fx: ComedyFx, sampleRate = 44100): Promise<AudioB
       noise(ctx, out, 0.05, 1.4, 'bandpass', 2100, 0.3, 1.1, 97);
       tone(ctx, out, 'sine', 1900, 2950, 0.18, 0.24, 0.35);
       tone(ctx, out, 'sine', 2950, 2200, 0.42, 0.28, 0.3);
+      break;
+    }
+    case 'sad': {
+      // Mournful descending 3-note sad violin/trombone sigh.
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 1100; lp.connect(out);
+      for (const [at, f0, f1, dur] of [[0, 392, 370, 0.38], [0.42, 349, 330, 0.38], [0.84, 311, 261, 0.56]] as const) {
+        tone(ctx, lp, 'sawtooth', f0, f1, at, dur, 0.26);
+        tone(ctx, lp, 'triangle', f0 * 0.5, f1 * 0.5, at, dur, 0.18);
+      }
       break;
     }
     case 'rage': {
