@@ -17,7 +17,7 @@ export type ToonRole = 'scholar' | 'child' | 'elder' | 'king' | 'woman' | 'tank'
 /** Funny features read from a character's look. */
 export type ToonExtra =
   | 'moustache' | 'beard' | 'glasses' | 'bald' | 'cap' | 'pigtails' | 'teeth' | 'curly' | 'unibrow'
-  | 'longhair' | 'stubble' | 'vest' | 'openshirt' | 'lungi' | 'saree' | 'chain' | 'shades' | 'tilak';
+  | 'longhair' | 'stubble' | 'vest' | 'openshirt' | 'lungi' | 'saree' | 'chain' | 'shades' | 'tilak' | 'gun' | 'mic';
 
 export const TOON_EXTRAS: readonly [RegExp, ToonExtra, string][] = [
   [/moustache|mustache|mooch|मूंछ|मूँछ/i, 'moustache', 'moustache'],
@@ -38,6 +38,8 @@ export const TOON_EXTRAS: readonly [RegExp, ToonExtra, string][] = [
   [/chain|chaini|चेन/i, 'chain', 'gold chain'],
   [/sun(?:-|\s)?glasses|shades|goggles|kala chashma|काला चश्मा/i, 'shades', 'sunglasses'],
   [/tilak|tika\b|तिलक/i, 'tilak', 'tilak'],
+  [/\bgun\b|pistol|revolver|bandook|पिस्तौल|बंदूक/i, 'gun', 'pistol'],
+  [/\bmic\b|microphone|माइक/i, 'mic', 'news mic'],
 ];
 
 export interface ToonSpec {

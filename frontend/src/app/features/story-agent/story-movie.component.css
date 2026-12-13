@@ -122,7 +122,8 @@
 .sm-times input { width: 4.6rem; }
 
 /* Comedy demo: the script, the effects */
-.sm-script { margin-bottom: 1rem; display: grid; gap: .6rem; }
+.sm-script { position: relative; z-index: 5; overflow: visible; margin-bottom: 1rem; display: grid; gap: .6rem; }
+.sm-script:has(.sm-menu[open]) { z-index: 50; }
 .sm-script > summary { cursor: pointer; font-weight: 700; }
 .sm-script-text {
   width: 100%; min-height: 14rem; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: .85rem;
@@ -176,18 +177,22 @@
 
 /* The script's toolbar: the main actions, and the rest in two small menus. */
 .sm-script-tools { align-items: center; }
-.sm-menu { position: relative; }
+.sm-menu { position: relative; z-index: 10; }
+.sm-menu[open] { z-index: 60; }
 .sm-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; padding: .3rem .75rem; border: 1px solid var(--border); border-radius: 8px; font-size: .82rem; background: var(--surface-2); }
 .sm-menu > summary::-webkit-details-marker { display: none; }
 .sm-menu[open] > summary { border-color: var(--brand); }
 .sm-menu-pop {
-  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 16rem; display: grid; gap: 2px; padding: .35rem;
-  border: 1px solid var(--border); border-radius: 10px; background: var(--surface, #111827); box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+  position: absolute; z-index: 70; top: calc(100% + 6px); left: 0; min-width: 17rem; max-width: min(22rem, 90vw);
+  display: grid; gap: 3px; padding: .45rem;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: #111827; box-shadow: 0 16px 36px rgba(0, 0, 0, .6);
 }
-.sm-menu-pop button { text-align: left; border: 0; background: transparent; color: var(--text); padding: .45rem .6rem; border-radius: 6px; font-size: .85rem; box-shadow: none; }
+.sm-menu-pop button { text-align: left; border: 0; background: transparent; color: var(--text); padding: .5rem .65rem; border-radius: 6px; font-size: .85rem; box-shadow: none; width: 100%; justify-content: flex-start; }
 .sm-menu-pop button:hover:not(:disabled) { background: var(--brand-subtle); }
-.sm-menu-head { margin: .1rem .4rem .3rem; font-size: .72rem; color: var(--text-muted); }
-.sm-designer { margin-bottom: 1rem; }
+.sm-menu-head { margin: .25rem .45rem .2rem; font-size: .72rem; color: var(--text-muted); }
+.sm-designer { position: relative; z-index: 2; margin-bottom: 1rem; }
+.sm-versions { position: relative; z-index: 1; }
 .sm-designer > summary { cursor: pointer; font-weight: 600; }
 .sm-designer[open] > summary { margin-bottom: .8rem; }
 

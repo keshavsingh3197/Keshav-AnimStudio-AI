@@ -48,7 +48,7 @@ import { loudness, mouthFromLoudness } from '../video-cartoon/cartoon-voice';
 import { MouthCue, MouthShape, mouthCues, mouthShapeAt, speakingShape, voicedFrames, voicedSpan } from '../video-cartoon/lip-sync';
 import { COMEDY_FX, ComedyFx, activeFx, drawFx, fxInfo, fxShake, parseFx, renderFx } from '../video-cartoon/comedy-fx';
 import { MUSIC_KINDS, MusicKind, renderMusic } from '../video-cartoon/comedy-music';
-import { ComedyScript, EMOTION_WORDS, SAMPLE_COMEDY, SAMPLE_GANG, SAMPLE_SPOOF, SAMPLE_TRAILER, ScriptSettings, parseComedyScript, scriptGuide, MovieStyle, withStyleLine } from './comedy-script';
+import { ComedyScript, EMOTION_WORDS, SAMPLE_COMEDY, SAMPLE_GANG, SAMPLE_PUSHPA_RULE, SAMPLE_SPOOF, SAMPLE_TRAILER, ScriptSettings, parseComedyScript, scriptGuide, MovieStyle, withStyleLine } from './comedy-script';
 import { CharacterDesignerComponent, DesignerCast } from './character-designer.component';
 import { withCastLine } from './character-designer';
 import { mergeScriptEdits, mergeScriptSettings, scriptWithEdits } from './script-writer';
@@ -994,6 +994,13 @@ export class StoryMovieComponent {
   }
 
   /** The movie-trailer spoof sample: title cards, punch-ins, shakes, fire, money and a flashback. */
+  loadPushpaRuleSample(): void {
+    this.keepLocalBeforeReplace();
+    this.scriptText.set(SAMPLE_PUSHPA_RULE);
+    this.keepAsOriginal();
+    this.notice.set('Pushpa 2 Complete 3D Spoof (10 scenes: campfire, top-down convoy, news raid, bar, showroom, chase, helicopter dollars, pistol showdown, flashback & climax) is loaded. Press "Make the movie in 3D"!');
+  }
+
   loadTrailerSample(): void {
     this.keepLocalBeforeReplace();
     this.scriptText.set(SAMPLE_TRAILER);
@@ -2295,7 +2302,7 @@ export class StoryMovieComponent {
     // While paused the camera holds still, so what you drag (a character, a hand) is where it goes.
     const placing = this.phase() === 'ready';
     const camera: SceneCamera = placing || chosen === 'still' ? 'still'
-      : chosen === 'push' || chosen === 'turn' ? chosen
+      : chosen === 'push' || chosen === 'turn' || chosen === 'chase' || chosen === 'low' || chosen === 'crane' || chosen === 'whip' || chosen === 'top' ? chosen
       : this.cameraMoves() ? 'auto' : 'still';
     const popping = this.popups() ? activeFx(scene.fx, local) : [];
     const shake = fxShake(popping, W);
@@ -2318,13 +2325,29 @@ export class StoryMovieComponent {
       ctx.translate(-W / 2, -H / 2);
     }
     const three = this.depthLook() && !this.stage3dFailed() ? this.ensure3d(W, H) : null;
+    const activeStunts = stuntAt(scene.timeline, stageSlots(stage, W, H), local, W);
+    let motionIntensity = 0;
+    let motionDir = 1;
+    if (!placing) {
+      for (const st of activeStunts.values()) {
+        if (st.vehicle && st.vehicle !== 'helicopter' && (st.amount > 0.02 || camera === 'chase' || camera === 'low')) {
+          motionIntensity = Math.max(motionIntensity, st.vehicle === 'bicycle' ? 0.45 : 0.85);
+          motionDir = st.direction >= 0 ? 1 : -1;
+        } else if (st.gesture === 'run' && st.amount > 0.05) {
+          motionIntensity = Math.max(motionIntensity, 0.55);
+          motionDir = st.direction >= 0 ? 1 : -1;
+        }
+      }
+      if (camera === 'chase') motionIntensity = Math.max(motionIntensity, 0.72);
+      else if (camera === 'whip') motionIntensity = Math.max(motionIntensity, 0.32);
+    }
     if (three && this.stage3dCanvas) {
       // The real 3D style: the scene as a lit 3D set with modelled people and vehicles.
       const slots = stageSlots(stage, W, H);
       const story = this.scenes().find((x) => x.number === scene.number);
       three.render(movie3dFrame({
         shot: `${scene.number}`, timeline: scene.timeline, local, stage, slots,
-        stunts: stuntAt(scene.timeline, slots, local, W), W,
+        stunts: activeStunts, W,
         place: placeKind(story?.background ?? scene.headline),
         night: isNight(`${story?.headline ?? scene.headline} ${story?.mood ?? ''}`),
         mouth: this.mouthAt(scene, local) ? 0.85 : 0.1,
@@ -2337,12 +2360,13 @@ export class StoryMovieComponent {
       ctx, t: local, timeline: scene.timeline, stage, mouthOpen: this.mouthAt(scene, local),
       mouthShape: this.mouthShapeAt(scene, local),
       background: backdrop ? 'vault' : 'studio', backdrop, banner: null,
-      camera: camera === 'auto', depth: this.depthLook(), reaction,
+      camera: camera === 'auto' || camera === 'chase' || camera === 'whip' || camera === 'low', depth: this.depthLook(), reaction,
       // A slow push over the picture when asked for, or when nobody is on stage, so a narrated scene still moves.
-      cameraOverride: meme ?? punch ?? (camera === 'push' || (camera === 'auto' && stage.length === 0) ? kenBurns(local, scene.duration, W, H, index) : null),
+      cameraOverride: meme ?? punch ?? (camera === 'push' || camera === 'crane' || (camera === 'auto' && stage.length === 0) ? kenBurns(local, scene.duration, W, H, index) : null),
       // A 360° view: the place turns round behind the characters, who stay where they were placed.
       turn: camera === 'turn' ? turnAround(local, scene.duration) : null,
     });
+    if (motionIntensity > 0.05) this.drawMotionBlur(ctx, W, H, local, motionIntensity, motionDir);
     ctx.restore();
     if (looks.length) drawLooks(ctx, looks, W, H);
     if (popping.length) drawFx(ctx, popping, W, H);
@@ -2353,6 +2377,33 @@ export class StoryMovieComponent {
       ctx.fillStyle = `rgba(0,0,0,${dip.toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
     }
+  }
+
+  /** Draws crisp horizontal speed streaks & subtle edge motion blur during fast vehicle drives, chases & sprints. */
+  private drawMotionBlur(ctx: CanvasRenderingContext2D, W: number, H: number, t: number, intensity: number, dir: number): void {
+    ctx.save();
+    const count = Math.round(14 + intensity * 20);
+    for (let i = 0; i < count; i++) {
+      const seed = (i + 1) * 97.31;
+      const lane = (Math.sin(seed) * 0.5 + 0.5);
+      // Keep center clear for faces/dialogue; concentrate streaks near top, bottom (road) and edges.
+      const y = lane < 0.35 ? lane * H * 0.72 : lane > 0.65 ? H * (0.68 + (lane - 0.65) * 0.9) : lane * H;
+      const speed = 1.6 + (i % 5) * 0.45;
+      const rawX = ((Math.cos(seed * 1.7) * 0.5 + 0.5) - dir * t * speed) % 1;
+      const x = (rawX < 0 ? rawX + 1 : rawX) * (W + 260) - 130;
+      const len = (75 + (i % 4) * 55) * (0.6 + intensity * 0.65);
+      const alpha = (0.08 + (i % 3) * 0.045) * intensity;
+      const grad = ctx.createLinearGradient(x, y, x - dir * len, y);
+      grad.addColorStop(0, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = y > H * 0.72 ? 2.4 : 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - dir * len, y);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /**

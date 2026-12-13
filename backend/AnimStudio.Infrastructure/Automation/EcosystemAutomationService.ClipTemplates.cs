@@ -858,22 +858,50 @@ public sealed partial class EcosystemAutomationService
             var focusFromTitle = titleParts.Length >= 2
                 ? titleParts[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[0].Trim()
                 : string.Empty;
-            var hasPanchakAlert = !string.IsNullOrWhiteSpace(post.SourceSummary)
-                && (post.SourceSummary.Contains("पंचक", StringComparison.Ordinal) || post.SourceSummary.Contains("Panchak", StringComparison.OrdinalIgnoreCase));
+            var combinedText = $"{post.SourceSummary}\n{post.Script}\n{post.Description}";
+            var hasActivePanchak = !string.IsNullOrWhiteSpace(combinedText)
+                && (combinedText.Contains("राज पंचक", StringComparison.Ordinal)
+                    || combinedText.Contains("रोग पंचक", StringComparison.Ordinal)
+                    || combinedText.Contains("अग्नि पंचक", StringComparison.Ordinal)
+                    || combinedText.Contains("चोर पंचक", StringComparison.Ordinal)
+                    || combinedText.Contains("मृत्यु पंचक", StringComparison.Ordinal)
+                    || combinedText.Contains("सामान्य पंचक", StringComparison.Ordinal)
+                    || combinedText.Contains("Raj Panchak", StringComparison.OrdinalIgnoreCase)
+                    || combinedText.Contains("Roga Panchak", StringComparison.OrdinalIgnoreCase)
+                    || combinedText.Contains("Agni Panchak", StringComparison.OrdinalIgnoreCase)
+                    || combinedText.Contains("Chora Panchak", StringComparison.OrdinalIgnoreCase)
+                    || combinedText.Contains("Mrityu Panchak", StringComparison.OrdinalIgnoreCase))
+                && !combinedText.Contains("आज पंचक नहीं है", StringComparison.Ordinal)
+                && !combinedText.Contains("Panchak Free", StringComparison.OrdinalIgnoreCase);
+
+            var panchakBadgeHi = combinedText.Contains("राज पंचक", StringComparison.Ordinal) || combinedText.Contains("Raj Panchak", StringComparison.OrdinalIgnoreCase) ? "राज पंचक"
+                : combinedText.Contains("रोग पंचक", StringComparison.Ordinal) || combinedText.Contains("Roga Panchak", StringComparison.OrdinalIgnoreCase) ? "रोग पंचक"
+                : combinedText.Contains("अग्नि पंचक", StringComparison.Ordinal) || combinedText.Contains("Agni Panchak", StringComparison.OrdinalIgnoreCase) ? "अग्नि पंचक"
+                : combinedText.Contains("चोर पंचक", StringComparison.Ordinal) || combinedText.Contains("Chora Panchak", StringComparison.OrdinalIgnoreCase) ? "चोर पंचक"
+                : combinedText.Contains("मृत्यु पंचक", StringComparison.Ordinal) || combinedText.Contains("Mrityu Panchak", StringComparison.OrdinalIgnoreCase) ? "मृत्यु पंचक"
+                : "पंचक";
+            var panchakBadgeEn = combinedText.Contains("Raj Panchak", StringComparison.OrdinalIgnoreCase) || combinedText.Contains("राज पंचक", StringComparison.Ordinal) ? "Raj Panchak"
+                : combinedText.Contains("Roga Panchak", StringComparison.OrdinalIgnoreCase) || combinedText.Contains("रोग पंचक", StringComparison.Ordinal) ? "Roga Panchak"
+                : combinedText.Contains("Agni Panchak", StringComparison.OrdinalIgnoreCase) || combinedText.Contains("अग्नि पंचक", StringComparison.Ordinal) ? "Agni Panchak"
+                : combinedText.Contains("Chora Panchak", StringComparison.OrdinalIgnoreCase) || combinedText.Contains("चोर पंचक", StringComparison.Ordinal) ? "Chora Panchak"
+                : combinedText.Contains("Mrityu Panchak", StringComparison.OrdinalIgnoreCase) || combinedText.Contains("मृत्यु पंचक", StringComparison.Ordinal) ? "Mrityu Panchak"
+                : "Panchak";
+
+            // Use crisp Devanagari/ASCII text (no emoji) so FFmpeg/libass renders cleanly on Linux/Render fonts.
             var sub = isHindi
                 ? (!string.IsNullOrWhiteSpace(focusFromTitle)
-                    ? (hasPanchakAlert
-                        ? $"{focusFromTitle} • ⚠️ पंचक • शुभ मुहूर्त • राहुकाल"
+                    ? (hasActivePanchak
+                        ? $"{focusFromTitle} • {panchakBadgeHi} • शुभ मुहूर्त • राहुकाल"
                         : $"{focusFromTitle} • शुभ मुहूर्त • चौघड़िया • राहुकाल")
-                    : (hasPanchakAlert
-                        ? "तिथि • नक्षत्र • ⚠️ पंचक • शुभ मुहूर्त • राहुकाल"
+                    : (hasActivePanchak
+                        ? $"तिथि • नक्षत्र • {panchakBadgeHi} • शुभ मुहूर्त • राहुकाल"
                         : "तिथि • नक्षत्र • चौघड़िया • शुभ मुहूर्त • राहुकाल"))
                 : (!string.IsNullOrWhiteSpace(focusFromTitle)
-                    ? (hasPanchakAlert
-                        ? $"{focusFromTitle} • ⚠️ Panchak • Shubh Muhurat • Rahu Kaal"
+                    ? (hasActivePanchak
+                        ? $"{focusFromTitle} • {panchakBadgeEn} • Shubh Muhurat • Rahu Kaal"
                         : $"{focusFromTitle} • Shubh Muhurat • Choghadiya • Rahu Kaal")
-                    : (hasPanchakAlert
-                        ? "Tithi • Nakshatra • ⚠️ Panchak • Rahu Kaal"
+                    : (hasActivePanchak
+                        ? $"Tithi • Nakshatra • {panchakBadgeEn} • Rahu Kaal"
                         : "Tithi • Nakshatra • Choghadiya • Rahu Kaal"));
             if (sub.Length > 58) sub = sub[..57].TrimEnd(' ', '•', '|', ',') + "…";
             return (topTitle, sub);
@@ -895,19 +923,38 @@ public sealed partial class EcosystemAutomationService
     private static string TrimSpokenScriptForShort(string rawScript, string language)
     {
         var normalized = FlowShortVoiceoverEnricher.NormalizeSpokenScript(rawScript, language);
-        if (normalized.Length <= 780)
+        if (normalized.Length <= 860)
             return normalized;
 
         var sentences = FlowShortVoiceoverEnricher.SplitIntoSentences(normalized);
         var acc = new StringBuilder();
+        var includedPanchak = false;
+        string? droppedPanchakSentence = null;
+
         foreach (var s in sentences)
         {
-            if (acc.Length > 0 && acc.Length + s.Length + 1 > 760)
-                break;
+            var isPanchakSentence = s.Contains("पंचक", StringComparison.Ordinal)
+                || s.Contains("Panchak", StringComparison.OrdinalIgnoreCase);
+
+            if (acc.Length > 0 && acc.Length + s.Length + 1 > 820)
+            {
+                if (isPanchakSentence && !includedPanchak && droppedPanchakSentence is null)
+                    droppedPanchakSentence = s;
+                continue;
+            }
+
             if (acc.Length > 0) acc.Append(' ');
             acc.Append(s);
+            if (isPanchakSentence) includedPanchak = true;
         }
-        return acc.Length > 0 ? acc.ToString() : normalized[..760].TrimEnd();
+
+        if (!includedPanchak && !string.IsNullOrWhiteSpace(droppedPanchakSentence))
+        {
+            if (acc.Length > 0) acc.Append(' ');
+            acc.Append(droppedPanchakSentence);
+        }
+
+        return acc.Length > 0 ? acc.ToString() : normalized[..820].TrimEnd();
     }
 
     private async Task<AutomationVideoTemplate> SaveFileAsVideoTemplateAsync(

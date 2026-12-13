@@ -3785,9 +3785,15 @@ export class AutomationHubComponent implements OnInit {
         this.api.autoGeneratePostVideo(post.id, { forceRegenerate: true, refreshMetadata: true })
       );
       this.syncUpdatedPostState(updated, true);
-      this.status.showNotice(
-        `Auto-generated video, thumbnail & SEO for "${updated.title}" (${updated.attachedVideoSourceLabel ?? 'Ready'}).`
-      );
+      if (updated.status === 'GeneratingVideo') {
+        this.status.showNotice(
+          `Video generation started for "${updated.title}" — live progress will update automatically.`
+        );
+      } else {
+        this.status.showNotice(
+          `Auto-generated video, thumbnail & SEO for "${updated.title}" (${updated.attachedVideoSourceLabel ?? 'Ready'}).`
+        );
+      }
       await this.loadOverview(true);
     });
   }
