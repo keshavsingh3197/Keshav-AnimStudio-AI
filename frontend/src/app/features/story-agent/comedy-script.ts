@@ -16,6 +16,7 @@
  *   [SFX]: rimshot                           (an effect at the end of the line before)
  *   [MEME]: bruh | What?!                    (a meme moment: freeze, zoom, boom and the caption, after the line before)
  *   [TRAILER]: on                            (a movie-trailer spoof: black cinema bars)
+ *   [HEADER]: MASS ENTRY                     (the badge a server-rendered video wears; none hides it. Read, not spoken)
  *   [CARD]: IN A WORLD…                      (a title card slammed on black, said by the narrator)
  *   [Pappu]: (angry) [zoom_in] No! [shake] [fire]   (trailer looks, trailer-fx.ts; a scene can set look=flashback)
  *   [SETTINGS]: captions=on | music_volume=40%       (the page's switches; also [PLACE], [ON STAGE], [OFF STAGE],
@@ -32,7 +33,7 @@ import type { Gesture } from '../video-cartoon/cartoon-script';
 import { GESTURES } from '../video-cartoon/cartoon-script';
 import { TOON_EXTRAS, type ToonMood, type ToonRole } from '../video-cartoon/cartoon-toon';
 import type { ArmPose } from '../video-cartoon/cartoon-act';
-import { Facing, NARRATOR, SceneCamera, SceneEdit, ScenePlace, normaliseName } from './story-movie';
+import { Facing, NARRATOR, SceneCamera, SceneEdit, ScenePlace, normaliseName, stageSide } from './story-movie';
 import { STUNT_LABELS } from '../video-cartoon/cartoon-stunts';
 import { TRAILER_LOOKS, TrailerLook, lookFromTag } from '../video-cartoon/trailer-fx';
 import { MOUTH_SHAPES } from '../video-cartoon/lip-sync';
@@ -66,6 +67,12 @@ export interface ComedyScript {
   /** A movie-trailer spoof: black wide-screen bars over every scene ([TRAILER]). */
   readonly letterbox: boolean;
   /**
+   * What a [HEADER] line asks for (the small badge at the top of a rendered video): '' when it says none, null when the
+   * script has no such line. Read the way the server's renderer reads it, so one script means the same on both; the live
+   * movie draws no badge, but the line is not a character speaking.
+   */
+  readonly badge: string | null;
+  /**
    * What the page lets you change, written in the script: each scene's length, backdrop, where
    * everyone stands, who is on or off stage and each line's times (by scene number).
    */
@@ -89,6 +96,8 @@ export interface ScriptSettings {
   /** 0-1. */
   readonly musicVolume?: number;
   readonly cameraMoves?: boolean;
+  /** Long actions (a drink, a revolver, a long talk) are cut into short beats with their own sounds and camera moves. */
+  readonly actionBoost?: boolean;
   readonly backdrop?: 'auto' | 'picture' | 'vault' | 'studio';
 }
 
@@ -125,6 +134,16 @@ export function emotionWord(word: string): string | null {
 /** The action a word in a line's (brackets) names, or null. */
 export function gestureWord(word: string): Gesture | null {
   return GESTURE_WORDS[word.trim().toLowerCase()] ?? null;
+}
+
+/** Longest header badge kept, in characters (the server's SceneDirectives.MaxHeaderLength). */
+export const MAX_BADGE_LENGTH = 60;
+
+/** The badge a [HEADER] line asks for: '' for none (or nothing), else its words on one line, kept to 60 characters. */
+export function readBadge(value: string): string {
+  const body = value.replace(/^[\s:=]+/, '').split(/\s+/).filter(Boolean).join(' ');
+  if (!body || /^(none|off|no|-|कोई नहीं)$/i.test(body)) return '';
+  return body.length > MAX_BADGE_LENGTH ? body.slice(0, MAX_BADGE_LENGTH).trimEnd() : body;
 }
 
 const num = (v: string): number | null => {
@@ -193,9 +212,14 @@ const GESTURE_WORDS: Record<string, Gesture> = {
   'beard-swipe': 'beard-swipe', beardswipe: 'beard-swipe', swipe: 'beard-swipe', pushpa: 'beard-swipe', jhukega: 'beard-swipe',
   sit: 'sit', sits: 'sit', sitting: 'sit', chair: 'sit', seated: 'sit', baithe: 'sit',
   drink: 'drink', drinks: 'drink', drinking: 'drink', bottle: 'drink', peg: 'drink', peena: 'drink',
+  'take-bottle': 'take-bottle', 'grab-bottle': 'take-bottle', 'pick-bottle': 'take-bottle', 'new-bottle': 'take-bottle', 'next-bottle': 'take-bottle',
+  'check-gun': 'check-gun', checkgun: 'check-gun', 'check-bullets': 'check-gun', bullets: 'check-gun', cylinder: 'check-gun',
+  'spin-cylinder': 'check-gun', reload: 'check-gun', reloading: 'check-gun', 'count-bullets': 'check-gun',
   'throw-bottle': 'throw-bottle', throw: 'throw-bottle', throws: 'throw-bottle', smash: 'throw-bottle', fenk: 'throw-bottle',
   'blood-hand': 'blood-hand', blood: 'blood-hand', khoon: 'blood-hand',
   cower: 'cower', fear: 'cower', tremble: 'cower', shiver: 'cower', dar: 'cower',
+  'fly-away': 'fly-away', flyaway: 'fly-away', flung: 'fly-away', knocked: 'fly-away', launched: 'fly-away', thrown: 'fly-away', udgaya: 'fly-away', hawa: 'fly-away',
+  walk: 'walk', walks: 'walk', walking: 'walk', 'walk-over': 'walk', goes: 'walk', chal: 'walk', chalo: 'walk', jao: 'walk',
 };
 
 /** Actions in the stage directions that make a sound when the line has no effect of its own. */
@@ -274,6 +298,7 @@ export function parseComedyScript(source: string): ComedyScript {
   const warnings: string[] = [];
   const sceneLooks: Record<number, TrailerLook[]> = {};
   let letterbox = false;
+  let badge: string | null = null;
   const settings: { -readonly [K in keyof ScriptSettings]: ScriptSettings[K] } = {};
   const aiVoices: Record<string, string> = {};
   const vaultCast: Record<string, string> = {};
@@ -348,7 +373,7 @@ export function parseComedyScript(source: string): ComedyScript {
       // Only tags on the line ([SHAKE] [ZOOM_IN]): they go with the next line said.
       const only = parseFx(line);
       if (!only.text && (only.marks.length || only.looks.length)) {
-        pending.push(...[...line.matchAll(/\[([^\]\n]{1,80})\]/g)].map((m) => m[1].trim()));
+        pending.push(...[...line.matchAll(/\[([^\]\n]{1,240})\]/g)].map((m) => m[1].trim()));
         continue;
       }
       const plain = /^([^:[\]()]{1,40}):\s*(.+)$/.exec(line);
@@ -472,6 +497,7 @@ export function parseComedyScript(source: string): ComedyScript {
           const vol = num(v)!;
           settings.musicVolume = Math.min(1, Math.max(0, vol > 1 ? vol / 100 : vol));
         } else if (name === 'camera_moves' && flag !== null) settings.cameraMoves = flag;
+        else if (['action_boost', 'action_beats', 'actions'].includes(name) && flag !== null) settings.actionBoost = flag;
         else if (name === 'backdrop' && /^(auto|picture|vault|studio)$/i.test(v)) settings.backdrop = v.toLowerCase() as ScriptSettings['backdrop'];
         else warnings.push(`[SETTINGS] "${p}" isn't a setting we have, so it was left out.`);
       }
@@ -481,6 +507,10 @@ export function parseComedyScript(source: string): ComedyScript {
       say(NARRATOR, value);
     } else if (k === 'TRAILER' || k === 'SPOOF') {
       letterbox = !/^(off|no|none|false|0)$/i.test(value);
+    } else if (k === 'HEADER' || k === 'BADGE' || key === 'हेडर') {
+      // The server's renderer reads this line (SceneDirectives.ReadHeader); here it must not become a character called
+      // HEADER who says it. The first one wins, as there.
+      if (badge === null) badge = readBadge(value);
     } else if (k === 'CARD' || k === 'TITLE CARD' || k === 'TITLE_CARD') {
       // A trailer title card: slammed on black while the narrator's trailer voice says it.
       const paren = /^\s*\(([^)]*)\)\s*/.exec(value);
@@ -519,7 +549,7 @@ export function parseComedyScript(source: string): ComedyScript {
   const spoken = drafts.filter((d) => d.lines.length);
   for (const d of spoken) {
     for (const l of d.lines) {
-      if (l.target && (!known(l.target) || normaliseName(l.target) === normaliseName(l.speaker))) {
+      if (l.target && stageSide(l.target) === null && (!known(l.target) || normaliseName(l.target) === normaliseName(l.speaker))) {
         warnings.push(`${l.speaker}'s partner "${l.target}" must be another cast member; an on-stage partner will be chosen automatically.`);
       }
     }
@@ -567,7 +597,7 @@ export function parseComedyScript(source: string): ComedyScript {
     })),
   };
   return {
-    title: title || 'Untitled comedy', style, format, cast, scenes, cameras: keptCameras, music: keptMusic, musicDefault, warnings, looks: keptLooks, letterbox,
+    title: title || 'Untitled comedy', style, format, cast, scenes, cameras: keptCameras, music: keptMusic, musicDefault, warnings, looks: keptLooks, letterbox, badge,
     edits, settings, aiVoices, vaultCast, map,
   };
 }
@@ -768,16 +798,16 @@ export const SAMPLE_PUSHPA_RULE = `# Complete A-to-Z 10-Minute (10:03) 11-Scene 
 [एसपी शेखावत]: (angry, drive-truck, at=58.0-61.5) [brake: SCREEECH!] [fade_out]
 
 # ── Scene 3 · 2:22–3:18 · Night Police Checkpost — Breaking News 10-Lorry Raid & Sheep Reveal (3 Characters)
-[SCENE]: checkpost / naka | night | breaking news | camera=whip | music=tense | length=56
-[PLACE]: रिपोर्टर | x=0.20 | y=0.86 | face=right
-[PLACE]: कैमरामैन | x=0.38 | y=0.86 | face=right
-[PLACE]: एसपी शेखावत | x=0.72 | y=0.86 | face=left
+[SCENE]: checkpost / naka | night | breaking news | camera=whip | music=tense | look=parked_truck | length=56
+[PLACE]: रिपोर्टर | x=0.14 | y=0.86 | face=right
+[PLACE]: कैमरामैन | x=0.30 | y=0.86 | face=right
+[PLACE]: एसपी शेखावत | x=0.48 | y=0.86 | face=left
 [रिपोर्टर]: (excited, points, at=0.5-15.0) [news: BREAKING NEWS — एसपी शेखावत ने पुष्पा की 10 चंदन की लॉरी को रंगे हाथों पकड़ा] ब्रेकिंग न्यूज़! एसपी शेखावत ने पुष्पा की दस चंदन की लॉरी को रंगे हाथों पकड़ा! चलिए हम आपको ये पूरी घटना लाइव दिखाते हैं, आप देखते रहिए हम दिखाते रहेंगे! [flash]
 [एसपी शेखावत]: (proud, hips, at=15.0-18.8) [zoom_in] जी हाँ, मैं हूँ खलनायक! [laugh] [siren]
-[एसपी शेखावत]: (surprised, facepalm, at=18.8-29.0) [smoke] ये क्या?! ट्रक से काला धुआँ कैसे निकल रहा है?! [whoosh] [sting]
+[एसपी शेखावत]: (surprised, walk, target=right, at=18.8-29.0) ये क्या?! [truck_open] [crash] [smoke] ट्रक से काला धुआँ कैसे निकल रहा है?! [whoosh] [sting]
 [रिपोर्टर]: (confused, points, at=29.0-39.0) अरे ये क्या! ये तो लाल चंदन नहीं, कुछ काला-काला निकल रहा है यहाँ से! लगता है काला चंदन है... काला चंदन! [scratch]
 [कैमरामैन]: (laughing, clap, at=39.0-46.5) अरे क्या हो गया सर जी? धन्य हो गया मैं! [laugh] [rimshot]
-[एसपी शेखावत]: (angry, shouting, at=46.5-55.5) [zoom_in] [red_tint] आआआआ! ट्रक में तो भेड़ें भरी हैं! [rage] [shake] [fade_out]
+[एसपी शेखावत]: (angry, jump, at=46.5-55.5) [zoom_in] [red_tint] आआआआ! ट्रक में तो भेड़ें भरी हैं! [rage] [shake] [fade_out]
 [MEME]: awkward | लाल चंदन की जगह बकरी निकल गई 🐐
 
 # ── Scene 4 · 3:18–3:50 · Day Market Street — Eagle Dive, Red Car & Mass Hero Entry
@@ -786,7 +816,9 @@ export const SAMPLE_PUSHPA_RULE = `# Complete A-to-Z 10-Minute (10:03) 11-Scene 
 [PLACE]: पुष्पा राज | x=0.54 | y=0.86 | size=1.14 | face=front
 [PLACE]: बुग्गा रेड्डी | x=0.82 | y=0.86 | face=left
 [NARRATOR]: (at=0.0-6.5) [fade_in] [whoosh] [engine] ♪
+[पुष्पा राज]: (proud, walk, target=left, at=0.5-6.5) ♪
 [पुष्पा राज]: (proud, beard-swipe, at=6.5-26.0) [zoom_in] [glow] [crowd] [cheer] पुष्पा... पुष्पा! ♪
+[बुग्गा रेड्डी]: (scared, cower, at=19.0-25.5) ♪
 [मंगलम श्रीनु]: (angry, no, at=26.0-31.5) [rage] ♪
 
 # ── Scene 5 · 3:50–5:30 · Night Party Hall — Villains' Bar Meeting, B&W Flashbacks & "Galti Se Mistake" (4 Characters)
@@ -813,14 +845,14 @@ export const SAMPLE_PUSHPA_RULE = `# Complete A-to-Z 10-Minute (10:03) 11-Scene 
 [PLACE]: केशव | x=0.16 | y=0.88 | face=right
 [PLACE]: शोरूम वाला | x=0.76 | y=0.86 | face=left
 [पुष्पा राज]: (proud, beard-swipe, at=0.0-4.5) [zoom_in] मैं झुकेगा नहीं साला!
-[पुष्पा राज]: (happy, points, at=4.5-10.5) माल तो मस्त है! चल उठा ले इसको, चल चल चल! [ding]
+[पुष्पा राज]: (happy, walk, target=right, at=4.5-10.5) माल तो मस्त है! चल उठा ले इसको, चल चल चल! [ding]
 [शोरूम वाला]: (worried, no, at=10.5-15.5) अरे सर, ख़रीद तो सकते हैं पर चला नहीं पाएंगे!
 [पुष्पा राज]: (angry, points, at=15.5-17.5) क्यों बे?
 [शोरूम वाला]: (worried, shrug, at=17.5-27.5) अरे सर, इसको चलाने के लिए झुकना पड़ेगा, पर आप तो झुकने वाले नहीं दिखते! [cricket]
 [पुष्पा राज]: (proud, beard-swipe, at=27.5-32.0) ना धिन-धिन-ना! पर मैं तो इसको बिना झुके ही चला सकता है! [ding]
 [शोरूम वाला]: (surprised, shrug, at=32.0-34.5) कैसे सर?
-[केशव]: (excited, points, at=34.5-38.0) हमको भी थोड़ा बता दो ना!
-[पुष्पा राज]: (angry, no, at=38.0-39.8) चल हट, हट! [whoosh]
+[केशव]: (excited, run, at=34.5-38.0) हमको भी थोड़ा बता दो ना!
+[पुष्पा राज]: (angry, pretend-punch, target=केशव, at=38.0-39.8) चल हट, हट! [whoosh]
 
 # ── Scene 7 · 6:10–6:52 · Day Forest Highway Chase (Orange Lamborghini vs White Thar Jeeps)
 [SCENE]: forest road | day | the chase | camera=chase | music=chase | look=speed_lines | length=42
@@ -839,6 +871,7 @@ export const SAMPLE_PUSHPA_RULE = `# Complete A-to-Z 10-Minute (10:03) 11-Scene 
 [PLACE]: पुष्पा राज | x=0.66 | y=0.86 | size=1.10 | face=front
 [PLACE]: मंगलम श्रीनु | x=0.84 | y=0.86 | face=left
 [NARRATOR]: (at=0.0-8.5) [crowd] [cheer] ♪
+[पुष्पा राज]: (proud, walk, target=left, at=1.0-8.0) ♪
 [पुष्पा राज]: (proud, hips, at=8.5-15.0) [zoom_in] पुष्पा को नेशनल खिलाड़ी समझे क्या?
 [पुष्पा राज]: (proud, beard-swipe, at=15.0-25.0) [glow] इंटरनेशनल है! [shake] [cheer]
 [हेलिकॉप्टर वाला]: (excited, helicopter, at=25.0-35.0) [money] [cash: KA-CHING!] अबे ग़रीबों, यस ये लो, ये लो इंटरनेशनल पैसा! डॉलर से खेलो, डॉलर डॉलर! [confetti] [engine]
@@ -858,6 +891,9 @@ export const SAMPLE_PUSHPA_RULE = `# Complete A-to-Z 10-Minute (10:03) 11-Scene 
 [मंगलम श्रीनु]: (confused, shrug, at=18.0-20.5) क्या, मोमबत्ती? [cricket]
 [पुष्पा राज]: (angry, blood-hand, at=20.5-24.0) [zoom_in] [fire] वाइल्ड फायर! [explosion: WILDFIRE!] [shake]
 [पुष्पा राज]: (angry, pretend-punch, target=एसपी शेखावत, at=24.0-36.5) [speed_lines] [crash: धड़ाम!] [whoosh] सब हवा में उड़ गए! [thud]
+[एसपी शेखावत]: (scared, fly-away, at=26.0-31.0) ♪
+[मंगलम श्रीनु]: (scared, fly-away, at=26.7-32.0) ♪
+[बुग्गा रेड्डी]: (scared, fly-away, at=27.4-33.0) ♪
 
 # ── Scene 10 · 8:41–9:42 · Climax Payback — B&W Dog Flashback, Lungi Tug-of-War & Helicopter Saree Rescue (5 Characters)
 [SCENE]: jungle clearing | day | the payback | camera=whip | music=tense | length=61
@@ -868,10 +904,11 @@ export const SAMPLE_PUSHPA_RULE = `# Complete A-to-Z 10-Minute (10:03) 11-Scene 
 [PLACE]: बुग्गा रेड्डी | x=0.86 | y=0.86 | face=left
 [एसपी शेखावत]: (angry, points, at=0.0-11.0) [bw_flashback] तूने मारे को कुतिया के सामने नंगा किया था ना? [sting]
 [एसपी शेखावत]: (shouting, points, at=11.0-21.5) [zoom_in] [red_tint] अब मैं थारे को इन सारे कुत्तों के सामने नंगा करूँगा! [rage] [shake]
-[मंगलम श्रीनु]: (excited, points, at=21.5-26.5) अबे देख क्या रहा है? खींच, खींच, खींच! [whoosh]
-[पुष्पा राज]: (scared, cower, at=26.5-37.5) नहीं! [scream: AAAH!] [fear: GASP!]
+[मंगलम श्रीनु]: (excited, run, at=21.5-26.5) अबे देख क्या रहा है? खींच, खींच, खींच! [whoosh]
+[पुष्पा राज]: (scared, tumble, at=26.5-37.5) नहीं! [scream: AAAH!] [fear: GASP!]
 [हेलिकॉप्टर वाला]: (excited, helicopter, at=37.5-47.0) [wind] अरे भाऊ तू फ़िकर मत कर, मैं है इधर! तेरी इज़्ज़त को ऐसे लूटने नहीं देगा जी! [whoosh]
 [पुष्पा राज]: (proud, hips, at=47.0-60.5) [flash] [glow] [sparks] मेकअप और साड़ी तैयार! [ding]
+[एसपी शेखावत]: (scared, fly-away, at=51.0-57.0) ♪
 
 # ── Scene 11 · 9:42–10:03 · Grand Finale — Saree Swag & Final "Harghiz Jhukega Nahi Saala!"
 [SCENE]: jungle clearing | day | finale | camera=low | music=epic | look=wind | length=21
@@ -881,6 +918,7 @@ export const SAMPLE_PUSHPA_RULE = `# Complete A-to-Z 10-Minute (10:03) 11-Scene 
 [PLACE]: एसपी शेखावत | x=0.84 | y=0.86 | face=left
 [पुष्पा राज]: (proud, beard-swipe, at=0.0-11.5) [zoom_in] [glow] [cheer] हरगिज़ झुकेगा नहीं साले!
 [पुष्पा राज]: (angry, blood-hand, at=11.5-15.5) [red_tint] मैं नहीं झुकेगा!
+[एसपी शेखावत]: (scared, cower, at=11.5-20.0) ♪
 [पुष्पा राज]: (shouting, beard-swipe, at=15.5-20.5) [fire] [shake] बोला ना, झुकेगा नहीं! [explosion: THE RULE!] [fade_out]
 [MEME]: laugh | साड़ी पहन के भी पुष्पा नहीं झुका 😂`;
 
@@ -1069,6 +1107,8 @@ ACTIONS (in the brackets; some also make a sound)
     drink / bottle / peg: sits & drinks from a 3D green glass liquor bottle ([gulp] GLUG-GLUG!)
     throw-bottle / smash / fenk: hurls the spinning 3D bottle high up & shatters into 12 glass shards ([glass: SMASH!])
     aim-gun / pistol / bandook: aims a 3D silver revolver ([reload: CLICK-CLACK!])
+    check-gun / bullets / cylinder / reload: checks the revolver: a close-up of the cylinder spinning and clicking round every bullet (1/6 … 6/6) and locking ([spin: CLICK-CLICK-CLACK!])
+    take-bottle / grab-bottle / pick-bottle: reaches for the next bottle and clinks it against the last ([clink: CLINK!])
     shoot-gun / gunshot / goli: fires the 3D revolver with bright muzzle flash, golden bullet tracer, gunsmoke & recoil ([gunshot: BANG!]); partner automatically cowers in fear!
     beard-swipe / pushpa / jhukega: Pushpa's iconic chin-to-jaw beard swipe with tilted swagger
     blood-hand / blood / khoon: dramatically raises crimson-splashed hand with glowing dripping drops ([heartbeat: THUMP-THUMP!]); partner automatically cowers in fear!
@@ -1087,6 +1127,16 @@ SECOND-BY-SECOND TIMING RULES (FOR GEMINI / AI SCRIPT WRITERS)
     [NARRATOR]: (at=0.0-4.5) [intro] [glow] [sparks] ♪
   - Never invent unknown [tags]: only use SOUND EFFECTS and TRAILER LOOKS listed below.
 
+ACTION BOOST (on by default): EVERY SECOND SHOULD HAVE SOMETHING HAPPENING
+  A long action never stays one slow pose. Give a line ONE action for its whole time and the movie cuts it into short
+  beats, each with its own sound and camera move (and anything you wrote on the line is kept):
+    drink, 6 s or more:   drink → take the next bottle → throw it and smash → drink again … (clink, glug, whoosh, smash)
+    shoot-gun, 3 s or more: check the revolver (a close-up of the cylinder counting 1/6 … 6/6) → aim → fire on the muzzle flashes
+    aim-gun, 3.8 s or more: check the revolver → aim · throw-bottle, 3.6 s or more: take a bottle → throw it
+    a long spoken line (5.6 s or more): the body language changes every few seconds with the mood (angry: fists, points, hips; happy: laughs, claps)
+  So for a long scene write the action once with its at=<start>-<end> and let the movie block it, or write each beat
+  yourself with its own at= times (take-bottle, check-gun, aim-gun, shoot-gun, throw-bottle …).
+
 VEHICLES & PLAYFUL STUNTS (one action per line, lasting for that line)
   bicycle / cycle / ride-bicycle: seated rider, pedalling, turning wheels, bell
   bike / motorcycle / ride-motorcycle: seated rider, rolling wheels, cartoon engine rev
@@ -1099,6 +1149,12 @@ VEHICLES & PLAYFUL STUNTS (one action per line, lasting for that line)
   dodge / duck, tumble / fall: duck away or tumble and get back up; no injuries
   run / running / bhaag / chase: a cartoon run cycle (legs jointed at hip, knee and ankle, arms pumping),
     out and back to their place, with a whoosh
+  fly-away / flung / knocked / launched: sent flying up into the air, spinning, and back down with a thud
+    (give it to whoever is hit: [Villain]: (scared, fly-away) Aaaah!)
+  walk / walks / chalo / jao: walks over, stops there for the middle of the line, and walks back to their place
+  Send a walk, a run or a vehicle to a side of the stage with target=left or target=right:
+    (surprised, walk, target=right). Park a lorry there with look=parked_truck on the [SCENE] line and write
+    [truck_open] in the line where it is opened: its doors swing open and the load pours out, and it stays open.
   Optional partner: (happy, pretend-kick, target=Chintu). Use the exact cast name.
   Without a partner, the last other speaker or nearest character is chosen.
   A solo character mimes the action. Removed characters are never animated as partners.
@@ -1148,7 +1204,7 @@ ${TRAILER_LOOKS.map((l) => `  [${l.tag}]${' '.repeat(Math.max(1, 14 - l.tag.leng
 THE SCRIPT HOLDS EVERYTHING (whatever you change on the page can be written here, and the page reads it back)
   Press "Write my changes into the script" on the page and every change below is written in for you.
   [SETTINGS]: captions=on | popups=on | sounds=on | music=on | music_volume=40% | camera_moves=on | backdrop=auto
-      (backdrop: auto, picture, vault, studio)
+      (backdrop: auto, picture, vault, studio; action_boost=off turns the automatic action beats off)
   [CAST]: Name | role | look | voice=man | gemini=Fenrir | vault=My Vault Character
       gemini= the Gemini voice for their lines; vault= the Creative Vault character who plays them (by its name)
   [SCENE]: place | mood | camera=push | music=epic | look=wind | length=12 | backdrop=studio

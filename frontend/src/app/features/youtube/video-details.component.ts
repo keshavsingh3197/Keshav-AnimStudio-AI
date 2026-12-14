@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subscription, catchError, of } from 'rxjs';
 
-import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
+import { errorMessage } from '../../core/utils/error-message';
 import {
   YouTubeChannel, YouTubePrivacy, YouTubeSuggestEngine, YouTubeVideoInspection,
 } from '../../core/models/youtube.models';
@@ -290,7 +290,7 @@ export class VideoDetailsComponent implements OnInit {
         finish();
       },
       error: (e: unknown) => {
-        this.patch(id, { status: 'error', error: message(e) });
+        this.patch(id, { status: 'error', error: errorMessage(e) });
         finish();
       },
     });
@@ -380,7 +380,7 @@ export class VideoDetailsComponent implements OnInit {
         applyError: res.warnings.length > 0 ? res.warnings.join(' ') : null,
         result: { ...r, title: res.video.title, description: res.video.description, tags: res.video.tags },
       }),
-      error: (e: unknown) => this.patch(item.videoId, { applying: false, applyError: message(e) }),
+      error: (e: unknown) => this.patch(item.videoId, { applying: false, applyError: errorMessage(e) }),
     });
   }
 
@@ -546,8 +546,4 @@ function download(name: string, content: string, type: string): void {
 
 function stamp(): string {
   return new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-}
-
-function message(e: unknown): string {
-  return e instanceof ApiFailure || e instanceof Error ? e.message : 'Something went wrong.';
 }

@@ -1,11 +1,11 @@
 import { YouTubeCheckupBrand, YouTubeCheckupPlaylist, YouTubeCheckupVideo } from '../../core/models/youtube.models';
 import {
-  HandoffSettings, cleanLine, cleanText, extractJson, hasRetiredLink, isRecord, joinLines, promptRules, replaceRetiredLinks,
-  replaceRetiredNames,
+  HandoffSettings, cleanLine, cleanText, extractJson, hasRetiredLink, joinLines, promptRules, replaceRetiredLinks, replaceRetiredNames,
 } from './checkup-ai-handoff';
+import { isRecord } from '../../core/utils/guards';
 import { FILE_NAME_TITLE, HASHTAG, SHORT_DESCRIPTION_CHARS, TAGS_BUDGET, hasFooter, splitTags } from './checkup-draft';
 import { rank } from './checkup-match';
-import { csvCell } from './csv';
+import { csvCell } from '../../core/utils/csv';
 
 /**
  * Export the channel's videos to a file another AI tool (or a spreadsheet) fills in, and read

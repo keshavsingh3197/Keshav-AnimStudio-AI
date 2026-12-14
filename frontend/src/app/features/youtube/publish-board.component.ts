@@ -20,7 +20,7 @@ import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
-import { csvCell } from './csv';
+import { csvCell } from '../../core/utils/csv';
 import { YtNavComponent } from './yt-nav.component';
 
 type BoardConfirm = {

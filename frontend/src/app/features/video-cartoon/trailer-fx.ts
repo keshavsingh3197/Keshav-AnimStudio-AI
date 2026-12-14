@@ -18,7 +18,7 @@ export type TrailerLook =
   | 'sparks' | 'confetti' | 'rain' | 'flash' | 'flashback' | 'card'
   | 'explosion' | 'glow' | 'red-tint' | 'wind'
   | 'fade-in' | 'fade-out' | 'night' | 'crowd' | 'flicker'
-  | 'news' | 'mono' | 'dashboard';
+  | 'news' | 'mono' | 'dashboard' | 'truck' | 'truck-open' | 'gun-check';
 
 export interface TrailerLookInfo {
   readonly id: TrailerLook;
@@ -30,6 +30,8 @@ export interface TrailerLookInfo {
   readonly seconds: number;
   /** A hit (shake, flash…): it lasts just its seconds, not the rest of the line. */
   readonly burst?: boolean;
+  /** Something that stays once it has happened (an opened truck): it lasts to the end of its scene. */
+  readonly hold?: boolean;
 }
 
 export const TRAILER_LOOKS: readonly TrailerLookInfo[] = [
@@ -58,7 +60,10 @@ export const TRAILER_LOOKS: readonly TrailerLookInfo[] = [
   { id: 'flicker', tag: 'firelight', label: 'Firelight: warm light flickering over the scene (campfire, torches)', icon: '🕯️', seconds: 2 },
   { id: 'news', tag: 'news: TEXT', label: 'News camera: REC and LIVE in the frame, with a BREAKING NEWS strip of your words', icon: '📹', seconds: 2 },
   { id: 'mono', tag: 'bw_flashback', label: 'Black-and-white flashback with a soft vignette', icon: '🎞️', seconds: 2 },
+  { id: 'truck', tag: 'parked_truck', label: 'A lorry parked at the edge of the frame, its back doors shut (use as a scene look; add ": left" for the other side)', icon: '🚚', seconds: 2 },
+  { id: 'truck-open', tag: 'truck_open', label: 'The lorry\'s back doors swing open and its load pours out in a heap; it stays open for the rest of the scene', icon: '📦', seconds: 4, hold: true },
   { id: 'dashboard', tag: 'dashboard', label: "Driver's view: steering wheel and speed dials across the bottom (driving scenes)", icon: '🏎️', seconds: 2 },
+  { id: 'gun-check', tag: 'gun_check', label: 'Revolver close-up: the cylinder spins and clicks round every bullet (6/6), then locks', icon: '🔫', seconds: 1.7, burst: true },
 ];
 
 const INFO = new Map(TRAILER_LOOKS.map((l) => [l.id, l]));
@@ -87,7 +92,10 @@ const ALIASES: Record<string, TrailerLook> = {
   crowd: 'crowd', bheed: 'crowd', audience: 'crowd', cheer: 'crowd', cheering: 'crowd', fans: 'crowd', janta: 'crowd',
   news: 'news', breakingnews: 'news', breaking: 'news', livenews: 'news', rec: 'news', newscamera: 'news', khabar: 'news',
   bwflashback: 'mono', bw: 'mono', blackandwhite: 'mono', mono: 'mono', grayscale: 'mono', greyscale: 'mono',
+  parkedtruck: 'truck', truckparked: 'truck', parkedlorry: 'truck', lorryparked: 'truck', khadatruck: 'truck',
+  truckopen: 'truck-open', opentruck: 'truck-open', lorryopen: 'truck-open', openlorry: 'truck-open', truckkholo: 'truck-open', opendoors: 'truck-open',
   dashboard: 'dashboard', steering: 'dashboard', cockpit: 'dashboard', driverview: 'dashboard', drivingpov: 'dashboard',
+  guncheck: 'gun-check', gunclose: 'gun-check', bulletcheck: 'gun-check', cylinder: 'gun-check', revolver: 'gun-check', bullets: 'gun-check', rounds: 'gun-check', chambers: 'gun-check',
   firelight: 'flicker', flicker: 'flicker', campfire: 'flicker', bonfire: 'flicker', alaav: 'flicker', torch: 'flicker', mashaal: 'flicker',
 };
 
@@ -176,9 +184,24 @@ export function rand(seed: number, i: number, salt = 0): number {
   return x - Math.floor(x);
 }
 
+/** How tall each wide-screen bar is, px. */
+export function letterboxBar(W: number, H: number): number {
+  return Math.round(Math.min(H * 0.1, Math.max(0, (H - W / 2.39) / 2)) || H * 0.08);
+}
+
+/**
+ * The part of the picture a framed look (the news camera) is drawn in: clear of the wide-screen bars, and clear of the
+ * two caption lines at the bottom, so its REC and battery are not cut off and its strip is not written over.
+ */
+export function lookFrame(W: number, H: number, letterbox: boolean, captions: boolean): { top: number; bottom: number } {
+  const bar = letterbox ? letterboxBar(W, H) : 0;
+  const captionRoom = captions ? Math.ceil(H * 0.05 + 2 * Math.round(Math.min(W, H) * 0.045) * 1.3) : 0;
+  return { top: bar, bottom: Math.max(bar, captionRoom) };
+}
+
 /** Black bars at the top and bottom, the wide-screen trailer frame. */
 export function drawLetterbox(ctx: CanvasRenderingContext2D, W: number, H: number): void {
-  const bar = Math.round(Math.min(H * 0.1, Math.max(0, (H - W / 2.39) / 2)) || H * 0.08);
+  const bar = letterboxBar(W, H);
   ctx.save();
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, bar);
@@ -187,13 +210,21 @@ export function drawLetterbox(ctx: CanvasRenderingContext2D, W: number, H: numbe
 }
 
 /** Draws the overlay looks showing (everything except the camera's zoom and shake) over the picture. */
-export function drawLooks(ctx: CanvasRenderingContext2D, active: readonly ActiveLook[], W: number, H: number): void {
+export function drawLooks(
+  ctx: CanvasRenderingContext2D, active: readonly ActiveLook[], W: number, H: number,
+  frame: { readonly top: number; readonly bottom: number } = { top: 0, bottom: 0 },
+  /** 'inset': the 3D stage has its own close-ups, so the revolver check is a small round window in the corner instead of covering the picture. */
+  style: 'full' | 'inset' = 'full',
+): void {
   const order: TrailerLook[] = [
     'flashback', 'mono', 'night', 'flicker', 'red-tint', 'rain', 'wind', 'smoke', 'fire', 'dust', 'crowd', 'speed-lines',
-    'explosion', 'sparks', 'money', 'confetti', 'glow', 'dashboard', 'news', 'flash', 'fade-in', 'fade-out', 'card',
+    'truck', 'truck-open', 'explosion', 'sparks', 'money', 'confetti', 'glow', 'gun-check', 'dashboard', 'news', 'flash', 'fade-in', 'fade-out', 'card',
   ];
   const sorted = [...active].sort((a, b) => order.indexOf(a.cue.look) - order.indexOf(b.cue.look));
+  const opened = active.some((a) => a.cue.look === 'truck-open');
   for (const a of sorted) {
+    // Once the lorry has been opened, the shut one parked in the scene is the same lorry: it is not drawn twice.
+    if (opened && a.cue.look === 'truck') continue;
     ctx.save();
     switch (a.cue.look) {
       case 'flashback': drawFlashback(ctx, a, W, H); break;
@@ -209,6 +240,7 @@ export function drawLooks(ctx: CanvasRenderingContext2D, active: readonly Active
       case 'card': drawCard(ctx, a, W, H); break;
       case 'explosion': drawExplosion(ctx, a, W, H); break;
       case 'glow': drawGlow(ctx, a, W, H); break;
+      case 'gun-check': drawGunCheck(ctx, a, W, H, style === 'inset', frame.top, frame.bottom); break;
       case 'red-tint': drawRedTint(ctx, a, W, H); break;
       case 'wind': drawWind(ctx, a, W, H); break;
       case 'fade-in': drawFade(ctx, 1 - easeOut(a.k), W, H); break;
@@ -216,13 +248,150 @@ export function drawLooks(ctx: CanvasRenderingContext2D, active: readonly Active
       case 'night': drawNight(ctx, a, W, H); break;
       case 'crowd': drawCrowd(ctx, a, W, H); break;
       case 'flicker': drawFlicker(ctx, a, W, H); break;
-      case 'news': drawNews(ctx, a, W, H); break;
+      case 'news':
+        ctx.translate(0, frame.top);
+        drawNews(ctx, a, W, Math.max(H * 0.5, H - frame.top - frame.bottom));
+        break;
       case 'mono': drawMono(ctx, a, W, H); break;
       case 'dashboard': drawDashboard(ctx, a, W, H); break;
+      case 'truck': drawTruck(ctx, a, W, H, 0, 0); break;
+      case 'truck-open': drawTruck(ctx, a, W, H, truckDoors(a.age), truckSpill(a.age)); break;
       default: break;
     }
     ctx.restore();
   }
+}
+
+/** How far the lorry's doors have swung, 0 shut to 1 wide open: a beat of rattling, then they fly open. */
+export function truckDoors(age: number): number {
+  return easeOut((age - 0.5) / 0.9);
+}
+
+/** How much of the load has poured out, 0 to 1: it starts as the doors clear and takes about two and a half seconds. */
+export function truckSpill(age: number): number {
+  return Math.min(1, Math.max(0, (age - 1.1) / 2.5));
+}
+
+/** Which edge of the frame the lorry stands at: the right, unless its tag says left ([truck_open: left]). */
+export function truckSide(word: string | null): -1 | 1 {
+  return /^(left|baen|bayen|बाएँ|बाएं)$/i.test((word ?? '').trim()) ? -1 : 1;
+}
+
+/**
+ * A lorry seen from behind at the edge of the frame. `doors` swings its two back doors open (0-1) and `spill` pours
+ * its load out into a heap on the ground towards the middle of the frame (0-1), with dust coming up off it.
+ */
+function drawTruck(ctx: CanvasRenderingContext2D, a: ActiveLook, W: number, H: number, doors: number, spill: number): void {
+  const side = truckSide(a.cue.word);
+  const m = Math.min(W, H);
+  const floor = H * 0.88;
+  const w = m * 0.44;
+  const h = m * 0.44;
+  // Drawn as if on the right; mirrored for the left.
+  ctx.translate(side > 0 ? 0 : W, 0);
+  ctx.scale(side, 1);
+  // Only its back end is in the frame, so it does not stand in front of the people.
+  const x = W - w * 0.62;
+  const top = floor - h - m * 0.09;
+  // It rattles before the doors give.
+  const rattle = doors < 0.05 && a.age > 0.1 && a.cue.look === 'truck-open' ? Math.sin(a.age * 60) * m * 0.004 : 0;
+  ctx.translate(rattle, 0);
+  // Wheels, mudguards and the bumper.
+  ctx.fillStyle = '#111827';
+  for (const wx of [x + w * 0.16, x + w * 0.84]) {
+    ctx.beginPath();
+    ctx.ellipse(wx, floor - m * 0.055, m * 0.045, m * 0.06, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#374151';
+  ctx.fillRect(x - w * 0.02, floor - m * 0.13, w * 1.04, m * 0.045);
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(x + w * 0.02, floor - m * 0.125, w * 0.08, m * 0.03);
+  ctx.fillRect(x + w * 0.9, floor - m * 0.125, w * 0.08, m * 0.03);
+  // The body, and the dark inside seen once the doors part.
+  ctx.fillStyle = '#92400e';
+  ctx.fillRect(x, top, w, h);
+  ctx.fillStyle = '#0b0f19';
+  const ix = x + w * 0.06;
+  const iy = top + h * 0.07;
+  const iw = w * 0.88;
+  const ih = h * 0.88;
+  ctx.fillRect(ix, iy, iw, ih);
+  // What is left of the load, sinking as it pours out.
+  const lump = (cx: number, cy: number, r: number, i: number) => {
+    ctx.fillStyle = i % 3 === 0 ? '#44403c' : i % 3 === 1 ? '#292524' : '#1c1917';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r * (1 + 0.3 * rand(a.index, i, 7)), r * (0.75 + 0.2 * rand(a.index, i, 8)), rand(a.index, i, 9) * 3, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  if (doors > 0.02) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ix, iy, iw, ih);
+    ctx.clip();
+    for (let i = 0; i < 22; i++) {
+      const row = Math.floor(i / 6);
+      lump(ix + iw * (0.1 + 0.16 * (i % 6) + 0.05 * rand(a.index, i, 1)), iy + ih * (0.95 - row * 0.2 + spill * 0.75), m * 0.045, i);
+    }
+    ctx.restore();
+  }
+  // The two doors, hinged at the body's edges: they narrow as they swing, then show their backs past square.
+  const swing = Math.cos(doors * 1.95);
+  for (const hinge of [-1, 1]) {
+    const hx = hinge < 0 ? ix : ix + iw;
+    const dw = (iw / 2) * swing * -hinge;
+    const lean = (1 - Math.abs(swing)) * m * 0.02 * (swing < 0 ? 1.6 : 1);
+    ctx.fillStyle = swing >= 0 ? '#b45309' : '#78350f';
+    ctx.beginPath();
+    ctx.moveTo(hx, iy);
+    ctx.lineTo(hx + dw, iy - lean);
+    ctx.lineTo(hx + dw, iy + ih + lean);
+    ctx.lineTo(hx, iy + ih);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = Math.max(1.5, m * 0.004);
+    ctx.stroke();
+    if (Math.abs(swing) > 0.25) {
+      // A locking bar on each door.
+      ctx.beginPath();
+      ctx.moveTo(hx + dw * 0.8, iy + ih * 0.12);
+      ctx.lineTo(hx + dw * 0.8, iy + ih * 0.88);
+      ctx.stroke();
+    }
+  }
+  ctx.translate(-rattle, 0);
+  if (spill <= 0) return;
+  // The heap on the ground, growing towards the middle of the frame, and the lumps still in the air.
+  const reach = m * 0.5 * easeOut(spill);
+  ctx.fillStyle = '#1c1917';
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.5, floor + m * 0.01);
+  ctx.quadraticCurveTo(x - reach * 0.35, floor - m * 0.26 * easeOut(spill), x - reach, floor + m * 0.01);
+  ctx.closePath();
+  ctx.fill();
+  for (let i = 0; i < 30; i++) {
+    const start = (i / 30) * 0.8;
+    const k = Math.min(1, Math.max(0, (spill - start) / 0.2));
+    if (k <= 0) continue;
+    const landX = x + w * 0.3 - reach * (0.05 + 0.9 * rand(a.index, i, 2));
+    const landY = floor - m * 0.2 * easeOut(spill) * (1 - Math.abs((landX - (x - reach * 0.35)) / (reach * 0.9 + 1))) * rand(a.index, i, 3);
+    const fromX = ix + iw * (0.2 + 0.6 * rand(a.index, i, 4));
+    const fromY = iy + ih * 0.85;
+    // Out of the back, up a little, and down onto the heap.
+    lump(fromX + (landX - fromX) * k, fromY + (landY - fromY) * k * k - Math.sin(Math.PI * k) * m * 0.07, m * (0.028 + 0.022 * rand(a.index, i, 5)), i);
+  }
+  // Dark dust rolling up off the heap while it lands, thinning afterwards.
+  const dust = Math.min(1, spill * 3) * (spill < 1 ? 1 : Math.max(0.25, 1 - (a.age - 3.6) / 3));
+  for (let i = 0; i < 14; i++) {
+    const drift = (a.age * (0.12 + 0.1 * rand(a.index, i, 11)) + rand(a.index, i, 12)) % 1;
+    ctx.globalAlpha = 0.42 * dust * (1 - drift);
+    ctx.fillStyle = i % 2 ? '#57534e' : '#3f3a36';
+    ctx.beginPath();
+    ctx.arc(x + w * 0.2 - reach * rand(a.index, i, 13), floor - m * (0.05 + 0.38 * drift), m * (0.05 + 0.07 * drift), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 /** Fades a look in and out over its edges. */
@@ -235,6 +404,17 @@ function edgeFade(a: ActiveLook, inSec = 0.2, outSec = 0.3): number {
 export function newsText(word: string | null): string {
   const w = (word ?? '').trim();
   return w ? w.toUpperCase() : 'BREAKING NEWS';
+}
+
+/**
+ * The marks of a camera's focus scale, left to right: x from -1 to 1 across the scale, a number under every whole
+ * step (3 2 1 0 1 2 3) and a short unnumbered tick at every half step between them.
+ */
+export function focusMarks(steps = 3): { x: number; label: string | null }[] {
+  const n = Math.max(1, Math.min(6, Math.floor(steps)));
+  const out: { x: number; label: string | null }[] = [];
+  for (let i = -n * 2; i <= n * 2; i++) out.push({ x: i / (n * 2), label: i % 2 === 0 ? String(Math.abs(i / 2)) : null });
+  return out;
 }
 
 function drawNews(ctx: CanvasRenderingContext2D, a: ActiveLook, W: number, H: number): void {
@@ -276,6 +456,38 @@ function drawNews(ctx: CanvasRenderingContext2D, a: ActiveLook, W: number, H: nu
   const secs = Math.floor(a.age);
   ctx.textAlign = 'left';
   ctx.fillText(`00:${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`, pad + m * 0.03, H - pad - m * 0.16);
+  // The camera's own read-outs: the aperture by the clock, a centre cross, and the focus scale with its needle.
+  ctx.textAlign = 'right';
+  ctx.fillText('F5.6', W - pad - m * 0.03, H - pad - m * 0.16);
+  ctx.lineWidth = Math.max(1, m * 0.003);
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - m * 0.03, H / 2);
+  ctx.lineTo(W / 2 + m * 0.03, H / 2);
+  ctx.moveTo(W / 2, H / 2 - m * 0.03);
+  ctx.lineTo(W / 2, H / 2 + m * 0.03);
+  ctx.stroke();
+  const scaleW = m * 0.34;
+  const scaleY = H - pad - m * 0.17;
+  ctx.font = `600 ${Math.round(font * 0.55)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.beginPath();
+  for (const mark of focusMarks()) {
+    const x = W / 2 + mark.x * scaleW;
+    ctx.moveTo(x, scaleY);
+    ctx.lineTo(x, scaleY - m * (mark.label ? 0.022 : 0.012));
+    if (mark.label) ctx.fillText(mark.label, x, scaleY + font * 0.45);
+  }
+  ctx.stroke();
+  // The needle hunts a little, the way a hand-held camera does.
+  const needle = W / 2 + Math.sin(a.age * 1.7) * scaleW * 0.18;
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.moveTo(needle, scaleY - m * 0.026);
+  ctx.lineTo(needle - m * 0.008, scaleY - m * 0.042);
+  ctx.lineTo(needle + m * 0.008, scaleY - m * 0.042);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
   // The BREAKING NEWS strip along the bottom, its words scrolling.
   const bandH = m * 0.08;
   const y = H - pad - bandH;
@@ -637,6 +849,219 @@ function drawConfetti(ctx: CanvasRenderingContext2D, a: ActiveLook, W: number, H
     ctx.fillStyle = colours[i % colours.length];
     ctx.fillRect(-s / 2, -s, s, s * 2);
     ctx.restore();
+  }
+}
+
+// ---- the revolver close-up
+
+/**
+ * When each of the six chambers clicks past the hammer in a revolver check, seconds from the start of the look: a fast
+ * ratchet that runs down. The sound (comedy-fx.ts, 'spin') and the close-up use the same times, so the picture clicks with it.
+ */
+export const GUN_CHECK_TICKS: readonly number[] = [0.16, 0.24, 0.34, 0.47, 0.64, 0.86];
+/** When the cylinder is snapped shut after the last click, seconds from the start of the look. */
+export const GUN_CHECK_LOCK = 1.08;
+
+const CHAMBER_STEP = (Math.PI * 2) / 6;
+
+/** How many bullets have been counted (chambers that have clicked past) `age` seconds into the close-up: 0-6. */
+export function gunCheckCount(age: number): number {
+  return GUN_CHECK_TICKS.filter((t) => age >= t).length;
+}
+
+/** How far the cylinder has turned `age` seconds in, radians: a click for every chamber, then a small bounce as it settles. */
+export function gunCheckAngle(age: number): number {
+  const ticks = GUN_CHECK_TICKS;
+  const last = ticks[ticks.length - 1];
+  if (age >= last) {
+    const since = age - last;
+    return ticks.length * CHAMBER_STEP + 0.05 * Math.exp(-since * 16) * Math.sin(since * 60);
+  }
+  const i = ticks.findIndex((t) => age < t);
+  const from = i === 0 ? ticks[0] - 0.12 : ticks[i - 1];
+  const u = Math.min(1, Math.max(0, (age - from) / (ticks[i] - from)));
+  return i * CHAMBER_STEP + CHAMBER_STEP * (1 - Math.pow(1 - u, 3));
+}
+
+/** A revolver's cylinder seen from behind, centred on the origin: steel with six bullets, the one at the top lit. */
+function drawCylinder(ctx: CanvasRenderingContext2D, R: number, lit: number): void {
+  const TAU = Math.PI * 2;
+  const body = ctx.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R);
+  body.addColorStop(0, '#f1f5f9');
+  body.addColorStop(0.5, '#94a3b8');
+  body.addColorStop(1, '#334155');
+  ctx.fillStyle = body;
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = R * 0.05;
+  ctx.beginPath();
+  ctx.arc(0, 0, R, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  // The scallops cut into the rim between the chambers.
+  ctx.fillStyle = '#1e293b';
+  for (let i = 0; i < 6; i++) {
+    const a = (i + 0.5) * CHAMBER_STEP - Math.PI / 2;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * R * 0.99, Math.sin(a) * R * 0.99, R * 0.12, 0, TAU);
+    ctx.fill();
+  }
+  for (let i = 0; i < 6; i++) {
+    const a = i * CHAMBER_STEP - Math.PI / 2;
+    const x = Math.cos(a) * R * 0.62;
+    const y = Math.sin(a) * R * 0.62;
+    // The chamber, and the brass of the bullet in it.
+    ctx.fillStyle = '#0b1220';
+    ctx.beginPath();
+    ctx.arc(x, y, R * 0.22, 0, TAU);
+    ctx.fill();
+    const brass = ctx.createRadialGradient(x - R * 0.05, y - R * 0.05, R * 0.02, x, y, R * 0.18);
+    brass.addColorStop(0, '#fde68a');
+    brass.addColorStop(0.6, '#d4a017');
+    brass.addColorStop(1, '#92620e');
+    ctx.fillStyle = brass;
+    ctx.beginPath();
+    ctx.arc(x, y, R * 0.175, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#f5d061';
+    ctx.lineWidth = R * 0.022;
+    ctx.stroke();
+    // The primer in the middle of the base.
+    ctx.fillStyle = '#8a5a14';
+    ctx.beginPath();
+    ctx.arc(x, y, R * 0.065, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#3b2a0a';
+    ctx.lineWidth = R * 0.014;
+    ctx.stroke();
+    if (i === lit) {
+      ctx.strokeStyle = 'rgba(253,224,71,0.95)';
+      ctx.lineWidth = R * 0.04;
+      ctx.beginPath();
+      ctx.arc(x, y, R * 0.235, 0, TAU);
+      ctx.stroke();
+    }
+  }
+  // The star the cylinder turns on.
+  ctx.fillStyle = '#cbd5e1';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = R * 0.03;
+  ctx.beginPath();
+  ctx.arc(0, 0, R * 0.16, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(0, 0, R * 0.055, 0, TAU);
+  ctx.fill();
+}
+
+/**
+ * The revolver check as a close-up over the picture: the cylinder spins, a chamber clicks past the hammer with every tick
+ * of the sound while a counter goes 1/6 … 6/6, and it snaps shut. It is a film's insert shot, so it reads the same over
+ * the 2D and the 3D scene and needs nothing from either.
+ */
+function drawGunCheck(ctx: CanvasRenderingContext2D, a: ActiveLook, W: number, H: number, inset = false, top = 0, bottom = 0): void {
+  const length = Math.max(0.5, a.cue.until - a.cue.at);
+  const alpha = Math.min(easeOut(a.age / 0.14), Math.min(1, Math.max(0, (length - a.age) / 0.22)));
+  if (alpha <= 0) return;
+  const TAU = Math.PI * 2;
+  // Whole picture: the cylinder, the count and the words under it all sit between the letterbox bar and the captions.
+  const room = Math.max(H * 0.5, H - top - bottom);
+  const R = Math.min(Math.min(W, H) * 0.26, room * 0.3) * (inset ? 0.42 : 1) * (0.86 + 0.14 * easeOut(a.age / 0.22));
+  const cx = inset ? W - R * 1.9 : W / 2;
+  const cy = inset ? top + R * 1.9 : top + room * 0.03 + R * 1.3;
+  const locked = a.age >= GUN_CHECK_LOCK;
+  ctx.globalAlpha = alpha;
+  if (inset) {
+    // An insert shot, as films cut to one: a round window in the corner of the live picture, so the 3D close-up stays whole.
+    ctx.fillStyle = 'rgba(4,6,12,0.86)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 1.42, 0, TAU);
+    ctx.fill();
+    ctx.lineWidth = R * 0.08;
+    ctx.strokeStyle = locked ? '#86efac' : '#fde047';
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = 'rgba(4,6,12,0.68)';
+    ctx.fillRect(0, 0, W, H);
+    const vg = ctx.createRadialGradient(cx, cy, R * 0.8, cx, cy, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.6)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  const angle = gunCheckAngle(a.age);
+  const count = gunCheckCount(a.age);
+  const lastClick = count > 0 ? a.age - GUN_CHECK_TICKS[count - 1] : 1;
+  const pulse = Math.max(0, 1 - lastClick / 0.09);
+  // The chamber under the pointer at the top is the one just counted.
+  const lit = count > 0 ? ((Math.round(-angle / CHAMBER_STEP) % 6) + 6) % 6 : -1;
+  const speed = Math.abs(gunCheckAngle(a.age + 0.016) - angle) / 0.016;
+  const blur = Math.min(0.5, speed * 0.012);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1 + 0.014 * pulse, 1 + 0.014 * pulse);
+  // A soft shadow under it, and a ghost behind while it spins fast.
+  if (!inset) {
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.beginPath();
+    ctx.ellipse(0, R * 1.1, R * 0.9, R * 0.1, 0, 0, TAU);
+    ctx.fill();
+  }
+  if (blur > 0.04) {
+    for (const g of [blur, blur * 0.5]) {
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.22;
+      ctx.rotate(angle - g);
+      drawCylinder(ctx, R, -1);
+      ctx.restore();
+    }
+  }
+  ctx.save();
+  ctx.rotate(angle);
+  drawCylinder(ctx, R, lit);
+  ctx.restore();
+  // The hammer's pointer at the top, bright as each chamber clicks past.
+  ctx.fillStyle = pulse > 0.05 ? '#fde047' : '#e2e8f0';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = R * 0.03;
+  ctx.beginPath();
+  ctx.moveTo(0, -R * 1.02);
+  ctx.lineTo(-R * 0.1, -R * 1.2);
+  ctx.lineTo(R * 0.1, -R * 1.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // The count, and what it means.
+  const size = R * (inset ? 0.62 : 0.46);
+  const labelY = inset ? cy + R * 1.42 + size * 0.62 : cy + R * 1.45;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.font = `bold ${Math.round(size)}px Impact, 'Arial Black', sans-serif`;
+  ctx.lineWidth = size * 0.16;
+  ctx.strokeStyle = '#0f172a';
+  ctx.fillStyle = locked ? '#86efac' : '#fde047';
+  const label = `${count}/6`;
+  ctx.strokeText(label, cx, labelY);
+  ctx.fillText(label, cx, labelY);
+  if (!inset) {
+    ctx.font = `bold ${Math.round(size * 0.36)}px Impact, 'Arial Black', sans-serif`;
+    ctx.lineWidth = size * 0.07;
+    ctx.fillStyle = '#f8fafc';
+    const caption = locked ? 'LOCKED & LOADED' : 'COUNTING THE ROUNDS';
+    ctx.strokeText(caption, cx, labelY + size * 0.62);
+    ctx.fillText(caption, cx, labelY + size * 0.62);
+  }
+  // A short white flash as it locks shut.
+  const snap = a.age - GUN_CHECK_LOCK;
+  if (!inset && snap >= 0 && snap < 0.14) {
+    ctx.globalAlpha = alpha * 0.4 * (1 - snap / 0.14);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
   }
 }
 

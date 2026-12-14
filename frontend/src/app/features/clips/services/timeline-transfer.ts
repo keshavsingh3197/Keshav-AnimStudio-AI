@@ -2,6 +2,7 @@ import { Clip, TimelineItem, TimelineItemTransform } from '../../../core/models/
 import {
   ClipAudioSetting, ClipColorSetting, ClipRow, ClipTextSetting, JunctionSetting, MusicTrackRow, isVoiceoverTrack,
 } from '../models/clip-studio.models';
+import { asRecord } from '../../../core/utils/guards';
 
 /**
  * Taking part of one timeline into another - another cut of the same project, a cut of a
@@ -107,10 +108,6 @@ function trackLayer(track: MusicTrackRow): TransferLayer {
 
 function asArray<T>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
-}
-
-function asRecord<T>(v: unknown): Record<string, T> {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, T>) : {};
 }
 
 function asEntries<T>(v: unknown): [string, T][] {

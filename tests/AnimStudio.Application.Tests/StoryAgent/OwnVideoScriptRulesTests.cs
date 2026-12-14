@@ -86,7 +86,7 @@ public sealed class OwnVideoScriptRulesTests
     public void Clean_keeps_names_in_any_script()
     {
         var script = OwnVideoScriptRules.CleanReply("[SCENE]: street | night | length=8\n[बबलू]: (excited, at=1-2) भैया आ गए!");
-        Assert.Contains("[बबलू]: (excited, at=1-2) भैया आ गए!", script);
+        Assert.Contains("[बबलू]: (excited, at=1.0-2.0) भैया आ गए!", script);
     }
 
     [Theory]

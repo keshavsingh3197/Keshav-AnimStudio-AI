@@ -14,6 +14,16 @@ describe('the template carries recordings and pictures', () => {
     expect([...base64ToBytes(read.media[0].base64)]).toEqual([1, 2, 250, 255]);
   });
 
+  it('carries a character\'s imported picture and 3D model by their name, and refuses one of the wrong kind', () => {
+    const face = { kind: 'character' as const, key: 'एसपी शेखावत', type: 'image/png', base64: bytesToBase64(new Uint8Array([137, 80, 78, 71])) };
+    const body = { kind: 'model' as const, key: 'raju', type: 'model/gltf-binary', base64: bytesToBase64(new Uint8Array([0x67, 0x6c, 0x54, 0x46])) };
+    const text = `[Raju]: Hi\n${mediaSection([face, body])}[MEDIA]: model | raju | image/png | AAAA\n[MEDIA]: character | a/b | image/png | AAAA\n[MEDIA]: character | raju | text/html | AAAA`;
+    const read = readTemplate(text);
+    expect(read.media).toEqual([face, body]);
+    expect(read.script).toBe('[Raju]: Hi');
+    expect(mediaSection([face, body])).toContain('uploaded pictures and models (2)');
+  });
+
   it('reads a plain script with its [MEDIA] lines, skipping broken ones, and the story ignores them', () => {
     const script = `[CAST]: Pappu | youth\n[SCENE]: street\n[Pappu]: (happy) Hello!\n${mediaSection([take])}[MEDIA]: take | nope | audio/webm | AAAA\n[MEDIA]: backdrop | 3 | text/html | AAAA`;
     const read = readTemplate(script);

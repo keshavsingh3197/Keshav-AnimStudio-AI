@@ -16,6 +16,7 @@
  */
 import { ScriptSettings, emotionWord, gestureWord, parseComedyScript } from './comedy-script';
 import { SceneEdit, ScenePlace, normaliseName } from './story-movie';
+import { isRecord } from '../../core/utils/guards';
 
 /** What else the page knows, written into the script with the scene changes. */
 export interface ScriptExtras {
@@ -38,6 +39,7 @@ export function settingsLine(s: ScriptSettings): string | null {
   if (s.music != null) parts.push(`music=${onOff(s.music)}`);
   if (s.musicVolume != null) parts.push(`music_volume=${Math.round(s.musicVolume * 100)}%`);
   if (s.cameraMoves != null) parts.push(`camera_moves=${onOff(s.cameraMoves)}`);
+  if (s.actionBoost != null) parts.push(`action_boost=${onOff(s.actionBoost)}`);
   if (s.backdrop) parts.push(`backdrop=${s.backdrop}`);
   return parts.length ? `[SETTINGS]: ${parts.join(' | ')}` : null;
 }
@@ -207,7 +209,6 @@ export function scriptWithEdits(source: string, edits: Readonly<Record<number, S
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * Your page changes with the script's changes laid over them: only what the script changed since

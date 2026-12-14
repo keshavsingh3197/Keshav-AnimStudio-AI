@@ -1,5 +1,5 @@
 import { FullJoints } from '../motion-copy/sprite-rig';
-import { actAt, actingJoints, lineAt, lookTarget } from './cartoon-act';
+import { actAt, actingJoints, gestureArms, lineAt, lookTarget } from './cartoon-act';
 import { ScriptLine, Timeline } from './cartoon-script';
 
 const line = (id: string, speaker: number, to: number | null, gesture: ScriptLine['gesture'] = 'explain', emotion = 'neutral'): ScriptLine =>
@@ -75,5 +75,28 @@ describe('acting the script', () => {
     const hand = (j: typeof point, side: 'lW' | 'rW') => Math.hypot(j[side]!.x - REST[side].x, j[side]!.y - REST[side].y);
     expect(Math.max(hand(point, 'lW'), hand(point, 'rW'))).toBeGreaterThan(Math.max(hand(still, 'lW'), hand(still, 'rW')) + 10);
     expect(point.lA!.y).toBeCloseTo(still.lA!.y, 0);
+  });
+});
+
+describe('acting the beats of a longer action', () => {
+  it('settles a beat inside its own time so the next beat starts from rest; a whole line settles after its end', () => {
+    const beats: Timeline = {
+      duration: 8, breaks: [],
+      lines: [
+        { start: 1, end: 3, line: { ...line('b1', 1, null, 'take-bottle', 'happy'), start: 1, end: 3, beat: true } },
+        { start: 3, end: 5, line: { ...line('b2', 1, null, 'throw-bottle', 'happy'), start: 3, end: 5, beat: true } },
+      ],
+    };
+    expect(actAt(beats, [1, 2], 2).get(1)!.strength).toBe(1);
+    expect(actAt(beats, [1, 2], 2.95).get(1)!.strength).toBeLessThan(0.1);
+    expect(actAt(beats, [1, 2], 3).get(1)!.strength).toBe(0);
+    const whole: Timeline = { duration: 8, breaks: [], lines: [{ start: 1, end: 3, line: line('w', 1, null, 'shrug') }] };
+    expect(actAt(whole, [1, 2], 3.1).get(1)!.strength).toBeGreaterThan(0);
+  });
+
+  it('holds the revolver up to look at its cylinder, and reaches across for the next bottle', () => {
+    expect(gestureArms('check-gun', 1, 1).lead.up).toBeGreaterThan(0.5);
+    expect(gestureArms('check-gun', 1, 1).back.up).toBeGreaterThan(0.4);
+    expect(gestureArms('take-bottle', 1, 1).lead.up).toBeGreaterThan(0.7);
   });
 });

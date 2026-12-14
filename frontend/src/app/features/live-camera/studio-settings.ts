@@ -5,7 +5,7 @@
  * which keeps only known values.
  */
 
-import { CharacterDesign, defaultDesign, sanitizeDesign } from './character-designer';
+import { CharacterDesign, color, defaultDesign, sanitizeDesign } from './character-designer';
 import { GESTURE_ACTION_IDS, GESTURE_IDS, GestureBindings, defaultBindings } from './gestures';
 
 export type SourceMode = 'camera' | 'screen' | 'screen-camera' | 'video';
@@ -385,7 +385,6 @@ const LOOKS: readonly LookFilter[] = ['none', 'warm', 'cool', 'mono', 'vintage',
 const AVATAR: readonly AvatarBody[] = ['off', 'overlay', 'replace'];
 const FINISHES: readonly SealFinish[] = ['gold', 'silver', 'rose', 'accent'];
 const MASCOT: readonly MascotMode[] = ['idle', 'mirror'];
-const COLOR = /^#[0-9a-f]{6}$/i;
 /** Link schemes a QR code may carry. Anything else that looks like a scheme is refused. */
 const QR_SCHEMES = ['http', 'https', 'mailto', 'tel', 'sms', 'upi', 'geo'];
 const CHARACTER = /^(?:[a-z]{2,16}|upload|project:[A-Za-z0-9_-]{1,64})$/;
@@ -411,10 +410,6 @@ function bool(value: unknown, fallback: boolean): boolean {
 function text(value: unknown, max: number, fallback: string): string {
   if (typeof value !== 'string') return fallback;
   return value.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, max);
-}
-
-function color(value: unknown, fallback: string): string {
-  return typeof value === 'string' && COLOR.test(value) ? value : fallback;
 }
 
 /**

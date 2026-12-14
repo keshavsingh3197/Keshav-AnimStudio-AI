@@ -395,11 +395,13 @@ function drawArm(ctx: CanvasRenderingContext2D, spec: ToonSpec, side: number, ar
   if (isLead) {
     const dir = side >= 0 ? 1 : -1;
     // 2D Bandook / Silver Revolver (+ bright muzzle flash & golden tracer when shoot-gun).
-    const aiming = gesture === 'aim-gun' || gesture === 'shoot-gun';
+    const aiming = gesture === 'aim-gun' || gesture === 'shoot-gun' || gesture === 'check-gun';
     if (aiming || has(spec, 'gun')) {
       ctx.save();
       ctx.translate(hand.x, hand.y);
       ctx.scale(dir, 1);
+      // Checking the bullets, the revolver is held up with its barrel in the air so the cylinder faces the eyes.
+      if (gesture === 'check-gun') ctx.rotate(-0.95);
       shape(ctx, '#6b3a19', () => ctx.roundRect(-8, -4, 18, 34, 5));
       shape(ctx, '#cbd5e1', () => ctx.roundRect(-4, -22, 68, 22, 4));
       shape(ctx, '#475569', () => ctx.roundRect(10, -18, 20, 16, 4));
@@ -413,11 +415,11 @@ function drawArm(ctx: CanvasRenderingContext2D, spec: ToonSpec, side: number, ar
         ctx.beginPath(); ctx.moveTo(92, -11); ctx.lineTo(220, -11); ctx.stroke();
       }
       ctx.restore();
-    } else if (gesture === 'drink' || gesture === 'throw-bottle') {
+    } else if (gesture === 'drink' || gesture === 'throw-bottle' || gesture === 'take-bottle') {
       // 2D Green Glass Liquor Bottle with yellow label.
       ctx.save();
       ctx.translate(hand.x, hand.y - 12);
-      ctx.rotate(gesture === 'drink' ? -dir * 0.45 : dir * 0.35);
+      ctx.rotate(gesture === 'drink' ? -dir * 0.45 : gesture === 'take-bottle' ? dir * 0.18 : dir * 0.35);
       shape(ctx, '#16a34a', () => ctx.roundRect(-14, -36, 28, 54, 8));
       shape(ctx, '#16a34a', () => ctx.roundRect(-7, -62, 14, 28, 4));
       shape(ctx, '#fef08a', () => ctx.roundRect(-14, -18, 28, 18, 2));
@@ -485,7 +487,7 @@ function drawPerson(ctx: CanvasRenderingContext2D, spec: ToonSpec, g: ReturnType
   const drawArms = (which: typeof arms) => which.forEach((a) => drawArm(ctx, spec, a.side, a.arm, cx + a.side * 84 * (1 - 0.1 * Math.abs(f)), shoulderY, p.gesture, a.isLead));
 
   // 2D Wooden Camp Chair behind the character when seated (sit / drink / throw-bottle).
-  const onChair = !p.vehicle && (p.gesture === 'sit' || p.gesture === 'drink' || p.gesture === 'throw-bottle');
+  const onChair = !p.vehicle && (p.gesture === 'sit' || p.gesture === 'drink' || p.gesture === 'throw-bottle' || p.gesture === 'take-bottle');
   if (onChair) {
     shape(ctx, '#8b4f26', () => ctx.roundRect(cx - 118, 250, 236, 240, 18)); // backrest
     shape(ctx, '#6b3b18', () => ctx.roundRect(cx - 130, 465, 260, 34, 10)); // seat

@@ -48,15 +48,8 @@ export function errorText(err: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Copies text; resolves false when the browser refuses (no permission, insecure context). */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
+/** Copies text to the clipboard (one shared copy, with a fallback for browsers that refuse the async API). */
+export { copyText } from '../../core/utils/clipboard';
 
 /** Only https links are ever rendered as hrefs. */
 export function safeHttps(url: string | null | undefined): string | null {

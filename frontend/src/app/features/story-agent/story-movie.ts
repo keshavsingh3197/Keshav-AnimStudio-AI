@@ -16,7 +16,7 @@ import { COMEDY_FX, ComedyFx, FxCue, parseFx } from '../video-cartoon/comedy-fx'
 import { MusicKind } from '../video-cartoon/comedy-music';
 import { ToonMood } from '../video-cartoon/cartoon-toon';
 import { stuntSounds } from '../video-cartoon/cartoon-stunts';
-import { LookCue, lookCue } from '../video-cartoon/trailer-fx';
+import { LookCue, lookCue, lookInfo } from '../video-cartoon/trailer-fx';
 
 /** The narrator's speaker name in a story script (StoryCastMember.Narrator on the server). */
 export const NARRATOR = 'narrator';
@@ -532,6 +532,17 @@ export interface MovieCheckInput {
   readonly places: (scene: number) => Readonly<Record<string, ScenePlace>>;
 }
 
+/** target=left / right (बाएँ / दाएँ): a side of the stage to move towards, not a partner. */
+export function stageSide(target: string | null | undefined): -1 | 1 | null {
+  const t = (target ?? '').trim().toLowerCase();
+  if (/^(left|stage[- ]left|baen|bayen|बाएँ|बाएं|बायें)$/.test(t)) return -1;
+  if (/^(right|stage[- ]right|daen|dayen|दाएँ|दाएं|दायें)$/.test(t)) return 1;
+  return null;
+}
+
+/** A line nobody says: empty, or only the music-beat mark. */
+const isBeat = (text: string): boolean => /^[\s♪]*$/.test(text);
+
 /** Everything worth fixing before the movie is recorded, in the order the steps go. */
 export function checkMovie(input: MovieCheckInput): MovieIssue[] {
   const out: MovieIssue[] = [];
@@ -554,15 +565,20 @@ export function checkMovie(input: MovieCheckInput): MovieIssue[] {
   for (const name of input.speakers) {
     if (!input.voiceOf(name)) out.push({ level: 'note', step: 'voices', scene: null, text: `${name} has no fixed voice yet.` });
   }
-  for (const s of input.movie) {
-    if (!input.heard(s.number)) out.push({ level: 'problem', step: 'voices', scene: s.number, text: `Scene ${s.number} is silent: record its lines or build the story's voice.` });
+  const silent = input.movie.filter((s) => !input.heard(s.number));
+  if (silent.length > 2 && silent.length === input.movie.length) {
+    // Nothing has a voice yet: said once, not once a scene, so the other things to fix are not buried under it.
+    out.push({ level: 'problem', step: 'voices', scene: null, text: `All ${silent.length} scenes are silent: record their lines or build the story's voice.` });
+  } else {
+    for (const s of silent) out.push({ level: 'problem', step: 'voices', scene: s.number, text: `Scene ${s.number} is silent: record its lines or build the story's voice.` });
   }
   for (const s of input.movie) {
     const lines = s.timeline.lines;
     lines.forEach((l, i) => {
       if (l.end - l.start < MIN_LINE_SECONDS + 0.05) {
         out.push({ level: 'problem', step: 'edit', scene: s.number, text: `Scene ${s.number}, line ${i + 1} is too short to be said.` });
-      } else if (i > 0 && l.start < lines[i - 1].end - 0.05) {
+      } else if (i > 0 && l.start < lines[i - 1].end - 0.05 && !isBeat(l.line.text) && !isBeat(lines[i - 1].line.text)) {
+        // Two spoken lines on top of each other; a wordless music beat (♪) under a title card is meant to overlap.
         out.push({ level: 'note', step: 'edit', scene: s.number, text: `Scene ${s.number}, line ${i + 1} starts before line ${i} ends.` });
       }
     });
@@ -600,6 +616,11 @@ export interface MovieScene {
   readonly unknownFx: readonly { line: number; tag: string }[];
   /** Trailer looks from the tags in the lines ([zoom_in], [shake], [fire], [card: …]). */
   readonly looks?: readonly LookCue[];
+  /**
+   * The lines the people are drawn from when the Action Director (action-director.ts) cut long actions into beats: the same
+   * lines, finer. Speech, mouths, captions, recordings and edits keep using `timeline`. Absent when nothing was cut.
+   */
+  readonly staged?: Timeline;
 }
 
 /**
@@ -651,16 +672,26 @@ export function planMovie(
       const gesture = acted?.gesture ?? (acted?.emotion ? gestureFor(acted.emotion) : l.gesture);
       if (speaker && !parsed[i].marks.length && !picked) fx.push(...stuntSounds(gesture, start, end));
       const target = acted?.target ?? l.target;
-      const targetId = target ? idOf(target) : 0;
+      const side = stageSide(target);
+      const targetId = target && side === null ? idOf(target) : 0;
       const line: ScriptLine = {
         id: `s${scene.number}-l${i}`, speaker, to: targetId && targetId !== speaker ? targetId : to, text: parsed[i].text, emotion, gesture,
-        start, end,
+        start, end, ...(side !== null ? { heading: side } : {}),
       };
       return { line, start, end };
     });
     const sfx = devotional ? devotionalSfxFor(scene) : null;
     // An effect at the very end of the scene (an ending meme, a ba-dum-tss) gets the time to play out.
-    const length = Math.max(duration, ...fx.map((c) => c.at + (COMEDY_FX.find((f) => f.id === c.fx)?.seconds ?? 0)), ...looks.map((l) => l.until));
+    // A scene whose length you set keeps exactly that length: a script timed to a reference video (length= on
+    // every scene) must not drift, so an effect still sounding at the cut is cut by it, not waited for.
+    const pinned = !!edit?.seconds && edit.seconds > 0;
+    // What has happened stays happened: an opened lorry is still open when the next line is said.
+    for (let i = 0; i < looks.length; i++) {
+      if (lookInfo(looks[i].look).hold && looks[i].until < duration) looks[i] = { ...looks[i], until: duration };
+    }
+    const length = pinned
+      ? duration
+      : Math.max(duration, ...fx.map((c) => c.at + (COMEDY_FX.find((f) => f.id === c.fx)?.seconds ?? 0)), ...looks.map((l) => l.until));
     out.push({
       number: scene.number, headline: scene.headline, start, duration: length, stage,
       timeline: { duration: length, lines: timed, breaks: [] },

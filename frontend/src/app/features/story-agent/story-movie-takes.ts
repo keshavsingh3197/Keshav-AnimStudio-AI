@@ -1,3 +1,5 @@
+import { KeyValueDb } from '../../core/utils/key-value-db';
+
 /**
  * The lines you record in your own voice for a story's live movie, kept in this browser
  * (IndexedDB) so they survive a reload. Each take is the raw recording; the character's voice
@@ -9,43 +11,7 @@ const DB = 'animstudio-story-movie';
 const STORE = 'takes';
 const VERSION = 1;
 
-function open(): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
-    try {
-      if (typeof indexedDB === 'undefined') return resolve(null);
-      const req = indexedDB.open(DB, VERSION);
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T> | void): Promise<T | null> {
-  const db = await open();
-  if (!db) return null;
-  return new Promise<T | null>((resolve) => {
-    try {
-      const tx = db.transaction(STORE, mode);
-      const req = work(tx.objectStore(STORE));
-      const done = (value: T | null) => {
-        db.close();
-        resolve(value);
-      };
-      tx.oncomplete = () => done(req ? (req.result as T) ?? null : null);
-      tx.onerror = () => done(null);
-      tx.onabort = () => done(null);
-    } catch {
-      db.close();
-      resolve(null);
-    }
-  });
-}
+const takesDb = new KeyValueDb(DB, STORE, VERSION);
 
 /** The key of one line's take in one story. */
 export function takeKey(runId: string, lineId: string): string {
@@ -56,7 +22,7 @@ export function takeKey(runId: string, lineId: string): string {
 export async function loadTakes(runId: string): Promise<Map<string, Blob>> {
   const prefix = `${runId}|`;
   const out = new Map<string, Blob>();
-  const db = await open();
+  const db = await takesDb.open();
   if (!db) return out;
   return new Promise((resolve) => {
     try {
@@ -84,11 +50,11 @@ export async function loadTakes(runId: string): Promise<Map<string, Blob>> {
 }
 
 export async function saveTake(runId: string, lineId: string, take: Blob): Promise<void> {
-  await run('readwrite', (s) => s.put(take, takeKey(runId, lineId)));
+  await takesDb.run('readwrite', (s) => s.put(take, takeKey(runId, lineId)));
 }
 
 export async function deleteTake(runId: string, lineId: string): Promise<void> {
-  await run('readwrite', (s) => s.delete(takeKey(runId, lineId)));
+  await takesDb.run('readwrite', (s) => s.delete(takeKey(runId, lineId)));
 }
 
 /** Your own background pictures, per scene: kept beside the takes under a key their prefix never matches. */
@@ -97,14 +63,35 @@ function backdropKey(runId: string, scene: number): string {
 }
 
 export async function saveBackdrop(runId: string, scene: number, picture: Blob): Promise<void> {
-  await run('readwrite', (s) => s.put(picture, backdropKey(runId, scene)));
+  await takesDb.run('readwrite', (s) => s.put(picture, backdropKey(runId, scene)));
 }
 
 export async function loadBackdrop(runId: string, scene: number): Promise<Blob | null> {
-  const value = await run<unknown>('readonly', (s) => s.get(backdropKey(runId, scene)));
+  const value = await takesDb.run<unknown>('readonly', (s) => s.get(backdropKey(runId, scene)));
   return value instanceof Blob ? value : null;
 }
 
 export async function deleteBackdrop(runId: string, scene: number): Promise<void> {
-  await run('readwrite', (s) => s.delete(backdropKey(runId, scene)));
+  await takesDb.run('readwrite', (s) => s.delete(backdropKey(runId, scene)));
+}
+
+/** Artwork you imported for a character: 'picture' for the 2D movie, 'model' (a .glb) for the 3D movie. */
+export type OwnArtKind = 'picture' | 'model';
+
+/** Kept beside the takes and backdrops, under a key neither of their prefixes matches. `name` is the character's normalised name. */
+function ownArtKey(runId: string, kind: OwnArtKind, name: string): string {
+  return `${runId}#${kind === 'picture' ? 'ch' : '3d'}|${name}`;
+}
+
+export async function saveOwnArt(runId: string, kind: OwnArtKind, name: string, file: Blob): Promise<void> {
+  await takesDb.run('readwrite', (s) => s.put(file, ownArtKey(runId, kind, name)));
+}
+
+export async function loadOwnArt(runId: string, kind: OwnArtKind, name: string): Promise<Blob | null> {
+  const value = await takesDb.run<unknown>('readonly', (s) => s.get(ownArtKey(runId, kind, name)));
+  return value instanceof Blob ? value : null;
+}
+
+export async function deleteOwnArt(runId: string, kind: OwnArtKind, name: string): Promise<void> {
+  await takesDb.run('readwrite', (s) => s.delete(ownArtKey(runId, kind, name)));
 }

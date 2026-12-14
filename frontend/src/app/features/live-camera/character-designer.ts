@@ -68,7 +68,8 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
-function color(value: unknown, fallback: string): string {
+/** A #rrggbb colour from untrusted data, or the fallback. */
+export function color(value: unknown, fallback: string): string {
   return typeof value === 'string' && COLOR.test(value) ? value : fallback;
 }
 

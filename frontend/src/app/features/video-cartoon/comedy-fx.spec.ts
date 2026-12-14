@@ -1,4 +1,4 @@
-import { activeFx, fxFromTag, fxShake, parseFx, popScale } from './comedy-fx';
+import { activeFx, fitPeak, fxFromTag, fxShake, parseFx, popScale } from './comedy-fx';
 import { musicFromWord } from './comedy-music';
 
 describe('comedy sound effects in the dialogue', () => {
@@ -20,6 +20,16 @@ describe('comedy sound effects in the dialogue', () => {
     expect(parseFx('चुप! [crash: धड़ाम!]').marks[0]).toEqual({ fx: 'crash', pos: 1, word: 'धड़ाम!' });
     // A news tag keeps its words for the BREAKING strip and plays no sound.
     const news = parseFx('[news: SP ne truck pakda] Live dekhiye!');
+    // A whole headline fits in the tag (it used to stop at 80 characters, and the tag was then read out as the line).
+    const headline = 'BREAKING NEWS — एसपी साहब ने दस लॉरियाँ रंगे हाथों पकड़ीं, पूरा इलाका हैरान, देखिए सीधा प्रसारण!';
+    expect(headline.length).toBeGreaterThan(80);
+    const long = parseFx(`[news: ${headline}] Live dekhiye!`);
+    expect(long.text).toBe('Live dekhiye!');
+    expect(long.looks).toEqual([{ look: 'news', pos: 0, word: headline }]);
+    // The lorry's tag keeps the side it names, and is a look, not a sound.
+    const lorry = parseFx('Kholo! [truck_open: left]');
+    expect(lorry.looks).toEqual([{ look: 'truck-open', pos: 1, word: 'left' }]);
+    expect(lorry.marks).toEqual([]);
     expect(news.looks[0]).toEqual({ look: 'news', pos: 0, word: 'SP ne truck pakda' });
     expect(news.marks).toEqual([]);
   });
@@ -59,5 +69,28 @@ describe('comedy sound effects in the dialogue', () => {
     expect(fxShake(activeFx(cues, 2.6), 1000)).toEqual({ dx: 0, dy: 0 });
     expect(popScale(0.15)).toBeCloseTo(1.25, 5);
     expect(popScale(1)).toBeCloseTo(0, 9);
+  });
+
+  it('scales a rendered effect down only when its loudest sample is over the ceiling', () => {
+    const fake = (values: number[]) => {
+      const data = Float32Array.from(values);
+      return { numberOfChannels: 1, getChannelData: () => data, data } as unknown as AudioBuffer & { data: Float32Array };
+    };
+    const loud = fake([0.2, -1.6, 0.8]);
+    fitPeak(loud, 0.97);
+    expect(Math.max(...Array.from(loud.data, Math.abs))).toBeCloseTo(0.97, 5);
+    expect(loud.data[0] / loud.data[2]).toBeCloseTo(0.25, 5);
+    const quiet = fake([0.1, -0.5, 0.9]);
+    fitPeak(quiet, 0.97);
+    expect(Array.from(quiet.data)).toEqual(Array.from(Float32Array.from([0.1, -0.5, 0.9])));
+  });
+});
+
+describe('the sounds of drinking with a friend and of checking a revolver', () => {
+  it('reads the clink and the cylinder tags by the names you would type', () => {
+    expect([fxFromTag('clink'), fxFromTag('clank'), fxFromTag('next bottle')]).toEqual(['clink', 'clink', 'clink']);
+    expect([fxFromTag('spin'), fxFromTag('cylinder'), fxFromTag('bullet check')]).toEqual(['spin', 'spin', 'spin']);
+    const p = parseFx('Dekh! [cylinder: CLICK-CLICK-CLACK!]');
+    expect(p.marks).toEqual([{ fx: 'spin', pos: 1, word: 'CLICK-CLICK-CLACK!' }]);
   });
 });

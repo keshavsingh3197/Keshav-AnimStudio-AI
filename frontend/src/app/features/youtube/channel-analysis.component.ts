@@ -11,7 +11,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { StoryAgentService } from '../../core/services/story-agent.service';
 import { YouTubeAnalysisService } from '../../core/services/youtube-analysis.service';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
-import { csvCell } from './csv';
+import { csvCell } from '../../core/utils/csv';
 import { YtNavComponent } from './yt-nav.component';
 import { YouTubePolicyAuditComponent } from './youtube-policy-audit.component';
 

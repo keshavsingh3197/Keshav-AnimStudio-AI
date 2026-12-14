@@ -7,12 +7,13 @@
  * Parsing and the pop-ups' timing are pure and tested in comedy-fx.spec.ts. Trailer looks
  * ([zoom_in], [shake], [card: TEXT]…, trailer-fx.ts) are taken out of the line here too.
  */
-import { TrailerLook, lookFromTag } from './trailer-fx';
+import { GUN_CHECK_LOCK, GUN_CHECK_TICKS, TrailerLook, lookFromTag } from './trailer-fx';
 
 export type ComedyFx =
   | 'boing' | 'pop' | 'whoosh' | 'crash' | 'thud' | 'rimshot' | 'honk' | 'ding' | 'slide' | 'cricket' | 'sting' | 'laugh'
   | 'meme' | 'scratch' | 'rage' | 'engine' | 'brake' | 'scream' | 'gunshot' | 'glass' | 'gulp'
-  | 'reload' | 'heartbeat' | 'fear' | 'intro' | 'siren' | 'cash' | 'cheer' | 'sad';
+  | 'reload' | 'heartbeat' | 'fear' | 'intro' | 'siren' | 'cash' | 'cheer' | 'sad'
+  | 'clink' | 'spin';
 
 export interface ComedyFxInfo {
   readonly id: ComedyFx;
@@ -59,6 +60,8 @@ export const COMEDY_FX: readonly ComedyFxInfo[] = [
   { id: 'cash', label: 'Dollar rain ka-ching', icon: '💵', word: 'KA-CHING!', seconds: 1.1, shake: 0.002, look: 'float', colour: '#22c55e' },
   { id: 'cheer', label: 'Mass hero crowd cheer', icon: '🔥', word: 'MASS!', seconds: 1.6, shake: 0.005, look: 'float', colour: '#f59e0b' },
   { id: 'sad', label: 'Sad violin sigh', icon: '😢', word: '', seconds: 1.4, shake: 0, look: 'float', colour: '#60a5fa' },
+  { id: 'clink', label: 'Bottle clink / grab the next bottle', icon: '🍾', word: 'CLINK!', seconds: 0.6, shake: 0, look: 'burst', colour: '#86efac' },
+  { id: 'spin', label: 'Revolver cylinder spin / check the bullets', icon: '🔄', word: 'CLICK-CLICK-CLACK!', seconds: 1.5, shake: 0.003, look: 'burst', colour: '#cbd5e1' },
 ];
 
 const INFO = new Map(COMEDY_FX.map((f) => [f.id, f]));
@@ -99,6 +102,8 @@ const ALIASES: Record<string, ComedyFx> = {
   engine: 'engine', rev: 'engine', vroom: 'engine',
   brake: 'brake', brakes: 'brake', screech: 'brake',
   scream: 'scream', screaming: 'scream', squeal: 'scream',
+  clink: 'clink', clank: 'clink', clinking: 'clink', nextbottle: 'clink', grabbottle: 'clink',
+  spin: 'spin', cylinder: 'spin', cylinderspin: 'spin', revolverspin: 'spin', spinner: 'spin', bulletcheck: 'spin', checkgun: 'spin', roulette: 'spin',
 };
 
 /** The effect a tag names, or null when it names none. */
@@ -132,7 +137,9 @@ export interface LookMark {
   readonly word: string | null;
 }
 
-const TAG = /\s*\[([^\]\n]{1,80})\]/g;
+// A tag can carry words ([news: a whole headline], [card: …]); Hindi counts several characters a letter, so the room
+// is generous. A long bracket that is no tag we know is still left in the line as it was.
+const TAG = /\s*\[([^\]\n]{1,240})\]/g;
 
 /** A line's effect and look tags taken out, each with where it goes off. Tags we don't know stay as they are. */
 export function parseFx(line: string): ParsedLine {
@@ -145,7 +152,7 @@ export function parseFx(line: string): ParsedLine {
     const [name, ...rest] = m[1].split(':');
     const look = lookFromTag(name);
     // [zoom_in] is the camera's close-up, not the meme moment its letters also name.
-    const fx = look === 'zoom-in' || look === 'card' || look === 'news' ? null : fxFromTag(name);
+    const fx = look === 'zoom-in' || look === 'card' || look === 'news' || look === 'truck' || look === 'truck-open' ? null : fxFromTag(name);
     if (!fx && !look) {
       if (/^[\p{L}\s-]+$/u.test(m[1].trim())) unknown.push(m[1].trim());
       continue;
@@ -155,7 +162,7 @@ export function parseFx(line: string): ParsedLine {
     const word = rest.join(':').trim();
     const at = text.trimStart().length;
     if (fx) marks.push({ fx, at, word: word || null });
-    if (look) looks.push({ look, at, word: look === 'card' || look === 'news' ? word || null : null });
+    if (look) looks.push({ look, at, word: look === 'card' || look === 'news' || look === 'truck' || look === 'truck-open' ? word || null : null });
   }
   text += line.slice(last);
   const clean = text.replace(/\s{2,}/g, ' ').trim();
@@ -395,14 +402,70 @@ function noise(ctx: Ctx, out: AudioNode, at: number, dur: number, filter: Biquad
   return f;
 }
 
+/**
+ * A soft limiter for the busy action sounds (shatter, gunshot, ratchet): it passes anything under 0.6 untouched and bends
+ * louder peaks smoothly under 0.9, so a stack of shards or a gun crack can be loud and punchy without hard-clipping.
+ * The bus halves what goes in and the curve doubles it back, so the curve covers peaks up to 2 before it flattens.
+ */
+function softLimit(ctx: Ctx, out: AudioNode): AudioNode {
+  const pre = ctx.createGain();
+  pre.gain.value = 0.5;
+  const shaper = ctx.createWaveShaper();
+  const curve = new Float32Array(2049);
+  for (let i = 0; i < curve.length; i++) {
+    const x = ((i / 1024) - 1) * 2;
+    const a = Math.abs(x);
+    const y = a < 0.6 ? a : 0.6 + 0.3 * Math.tanh((a - 0.6) / 0.3);
+    curve[i] = Math.sign(x) * y;
+  }
+  shaper.curve = curve;
+  shaper.oversample = '2x';
+  pre.connect(shaper).connect(out);
+  return pre;
+}
+
+/**
+ * A small metal click: a few milliseconds of bright noise for the strike, a ringing band of metal at `freq`, and, when
+ * `body` is given, a low knock of the frame behind it, so a hammer or a cylinder sounds like steel and not like a beep.
+ */
+function metalClick(ctx: Ctx, out: AudioNode, at: number, freq: number, peak: number, seed: number, body = 0): void {
+  noise(ctx, out, at, 0.007, 'highpass', 3200, peak, 0.7, seed);
+  noise(ctx, out, at, 0.045, 'bandpass', freq, peak * 1.6, 14, seed + 1);
+  tone(ctx, out, 'triangle', freq * 0.62, freq * 0.45, at, 0.025, peak * 0.35);
+  if (body > 0) {
+    tone(ctx, out, 'sine', body, body * 0.6, at, 0.07, peak * 0.7, 0.04);
+    noise(ctx, out, at, 0.03, 'lowpass', 900, peak * 0.5, 0.7, seed + 2);
+  }
+}
+
+/** A repeatable 0-1 number for a variant and a salt; variant 0 is the plain sound, so it always gives the middle. */
+function variantRand(variant: number, salt: number): number {
+  if (!variant) return 0.5;
+  let s = (Math.round(variant * 1000) * 2654435761 + salt * 40503 + 1) >>> 0;
+  for (let i = 0; i < 3; i++) s = (s * 1664525 + 1013904223) >>> 0;
+  return s / 4294967296;
+}
+
+/** A short room: exponentially dying noise for a convolver, the same every time, so a shot has walls around it. */
+function roomImpulse(ctx: Ctx, seconds: number, seed: number): AudioBuffer {
+  const buf = noiseBuffer(ctx, seconds, seed);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] *= Math.exp((-6 * i) / d.length);
+  return buf;
+}
+
 const LENGTH: Record<ComedyFx, number> = {
   boing: 0.7, pop: 0.2, whoosh: 0.7, crash: 0.9, thud: 0.4, rimshot: 1.5, honk: 0.6, ding: 1.4, slide: 0.95, cricket: 1.6, sting: 2, laugh: 2,
   meme: 1.8, scratch: 0.6, rage: 1.3, engine: 1.2, brake: 0.9, scream: 1.1, gunshot: 0.9, glass: 0.75, gulp: 0.85,
   reload: 0.65, heartbeat: 1.3, fear: 1.2, intro: 1.85, siren: 1.45, cash: 1.1, cheer: 1.65, sad: 1.45,
+  clink: 0.6, spin: 1.6,
 };
 
-/** Builds an effect's sound. */
-export async function renderFx(fx: ComedyFx, sampleRate = 44100): Promise<AudioBuffer> {
+/**
+ * Builds an effect's sound. `variant` (optional, for example the cue's time in seconds) nudges the gunshot's pitch and
+ * crack so back-to-back shots are not identical copies; it is repeatable, and 0 (the default) gives the plain sound.
+ */
+export async function renderFx(fx: ComedyFx, sampleRate = 44100, variant = 0): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(1, Math.ceil(sampleRate * LENGTH[fx]), sampleRate);
   const out = ctx.createGain();
   out.gain.value = 0.9;
@@ -458,6 +521,17 @@ export async function renderFx(fx: ComedyFx, sampleRate = 44100): Promise<AudioB
       bp.frequency.exponentialRampToValueAtTime(500, 0.65);
       src.connect(bp).connect(env(ctx, 0, 0.28, 0, 0.35, 0.9)).connect(out);
       src.start(0);
+      // A low air layer that peaks with the bright one, so a thrown bottle or a swung fist has weight going past.
+      const body = ctx.createBufferSource();
+      body.buffer = noiseBuffer(ctx, 0.7, 12);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 2;
+      lp.frequency.setValueAtTime(160, 0);
+      lp.frequency.exponentialRampToValueAtTime(700, 0.3);
+      lp.frequency.exponentialRampToValueAtTime(180, 0.65);
+      body.connect(lp).connect(env(ctx, 0.05, 0.23, 0, 0.35, 0.35)).connect(out);
+      body.start(0);
       break;
     }
     case 'crash':
@@ -581,50 +655,119 @@ export async function renderFx(fx: ComedyFx, sampleRate = 44100): Promise<AudioB
       }
       break;
     case 'gunshot': {
-      // Crisp revolver/bandook crack + deep muzzle punch + canyon echo tail.
-      noise(ctx, out, 0, 0.07, 'bandpass', 2400, 1.0, 0.7, 31);
-      noise(ctx, out, 0.005, 0.42, 'lowpass', 3200, 0.85, 0.5, 37);
-      tone(ctx, out, 'sine', 210, 42, 0, 0.22, 1.0, 0.05);
-      tone(ctx, out, 'triangle', 1200, 180, 0, 0.06, 0.7);
-      // Reverberant canyon/forest echo repeat.
-      noise(ctx, out, 0.16, 0.35, 'bandpass', 1100, 0.32, 0.9, 41);
-      noise(ctx, out, 0.36, 0.38, 'bandpass', 800, 0.18, 1.1, 43);
+      // A revolver shot in three layers, all through the soft limiter so it hits hard without clipping: a sharp
+      // few-millisecond crack, the muzzle's body (a falling sub punch and dark blast noise), then the room answering
+      // through a short convolver tail. `variant` nudges pitch and crack a little so two shots in a row differ.
+      const bus = softLimit(ctx, out);
+      const k = 0.94 + variantRand(variant, 1) * 0.12;
+      const crack = 2600 * (0.9 + variantRand(variant, 2) * 0.2);
+      const seed = 31 + Math.floor(variantRand(variant, 3) * 40);
+      // The transient: a click of white noise, then a bright band of crack.
+      noise(ctx, bus, 0, 0.012, 'highpass', 1500, 1.4, 0.7, seed);
+      noise(ctx, bus, 0.002, 0.06, 'bandpass', crack, 1.1, 0.9, seed + 1);
+      tone(ctx, bus, 'triangle', 1400 * k, 200 * k, 0, 0.05, 0.6);
+      // The body: a sub punch dropping fast and the blast itself.
+      tone(ctx, bus, 'sine', 170 * k, 42 * k, 0, 0.26, 1.1, 0.07);
+      noise(ctx, bus, 0.004, 0.32, 'lowpass', 1900 * k, 0.9, 0.6, seed + 2);
+      // The room: the first half-second of the shot fed to a dying-noise impulse, dark and well under the dry hit.
+      const room = ctx.createConvolver();
+      room.buffer = roomImpulse(ctx, 0.55, seed + 3);
+      const wet = ctx.createGain();
+      wet.gain.value = 0.32;
+      const dark = ctx.createBiquadFilter();
+      dark.type = 'lowpass';
+      dark.frequency.value = 2400;
+      room.connect(dark).connect(wet).connect(bus);
+      noise(ctx, room, 0, 0.08, 'bandpass', 1200 * k, 0.9, 0.7, seed + 4);
+      tone(ctx, room, 'sine', 160 * k, 50 * k, 0, 0.18, 0.7, 0.06);
+      // One slap back off a far wall.
+      noise(ctx, bus, 0.21, 0.3, 'bandpass', 850 * k, 0.16, 1.1, seed + 5);
       break;
     }
     case 'glass': {
-      // Bottle impact thump + cascading crystalline glass shatter tinkles.
-      noise(ctx, out, 0, 0.14, 'highpass', 3800, 0.8, 0.7, 53);
-      noise(ctx, out, 0.02, 0.45, 'highpass', 5500, 0.45, 0.8, 59);
-      const shards: [number, number, number][] = [
-        [0.0, 3400, 0.18], [0.03, 4900, 0.16], [0.06, 2750, 0.22], [0.09, 6100, 0.15],
-        [0.14, 4200, 0.2], [0.19, 5300, 0.18], [0.26, 3800, 0.22], [0.33, 4700, 0.2],
-      ];
-      for (const [at, freq, dur] of shards) {
-        tone(ctx, out, 'sine', freq, freq * 0.96, at, dur, 0.28);
-        tone(ctx, out, 'triangle', freq * 1.48, freq * 1.42, at + 0.01, dur * 0.7, 0.14);
+      // A bottle smashed: the low thump of it landing, a hard crack as it breaks, a fizz of fine glass, then many
+      // shards tinkling down - dense at first and thinning out, each its own pitch, the same every time.
+      const bus = softLimit(ctx, out);
+      tone(ctx, bus, 'sine', 120, 45, 0, 0.18, 0.75, 0.06);
+      noise(ctx, bus, 0, 0.05, 'lowpass', 700, 0.5, 0.7, 51);
+      noise(ctx, bus, 0.004, 0.035, 'highpass', 2000, 1.1, 0.7, 53);
+      noise(ctx, bus, 0.006, 0.05, 'bandpass', 3300, 0.9, 1.4, 55);
+      noise(ctx, bus, 0.02, 0.42, 'highpass', 6000, 0.32, 0.8, 59);
+      let s = 977;
+      const rand = (): number => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+      for (let i = 0; i < 20; i++) {
+        const u = (i + rand()) / 20;
+        const at = 0.015 + 0.52 * u * u;
+        const freq = 2600 + rand() * 5200;
+        const dur = 0.05 + rand() * 0.09;
+        const peak = 0.24 * (1 - u * 0.7);
+        tone(ctx, bus, 'sine', freq, freq * 0.97, at, dur, peak);
+        tone(ctx, bus, 'sine', freq * 2.7, freq * 2.62, at + 0.002, dur * 0.5, peak * 0.4);
       }
       break;
     }
     case 'gulp': {
-      // Three comic liquid glugs rising in pitch + bottle pop.
-      for (const [at, f0, f1] of [[0, 210, 480], [0.22, 230, 520], [0.44, 250, 560]] as const) {
-        tone(ctx, out, 'sine', f0, f1, at, 0.16, 0.65, 0.1);
-        tone(ctx, out, 'triangle', f0 * 0.5, f1 * 0.5, at, 0.14, 0.25);
-      }
-      tone(ctx, out, 'sine', 680, 180, 0.64, 0.09, 0.45);
+      // Three swallows from the bottle: each a low throat "glk" (a falling thump and a wet click), a bloop of liquid
+      // rising in the neck, and a few small bubbles after it, a little higher each time as the bottle empties.
+      const bus = softLimit(ctx, out);
+      [0.03, 0.28, 0.53].forEach((at, i) => {
+        tone(ctx, bus, 'sine', 165 - i * 8, 70, at, 0.12, 0.6, 0.08);
+        noise(ctx, bus, at, 0.03, 'lowpass', 900, 0.35, 0.7, 111 + i);
+        const f = 260 + i * 45;
+        tone(ctx, bus, 'sine', f, f * 2.4, at + 0.035, 0.07, 0.34, 0.05);
+        noise(ctx, bus, at + 0.02, 0.16, 'bandpass', 650 + i * 60, 0.3, 3, 121 + i);
+        for (let j = 0; j < 3; j++) {
+          const b = 720 + i * 90 + j * 170;
+          tone(ctx, bus, 'sine', b, b * 1.6, at + 0.09 + j * 0.035, 0.04, 0.12 - j * 0.02, 0.03);
+        }
+      });
       break;
     }
     case 'reload': {
-      // Metallic revolver cylinder spin ticks + sharp hammer cock click-clack.
-      for (let i = 0; i < 4; i++) {
-        const at = i * 0.065;
-        noise(ctx, out, at, 0.025, 'highpass', 4200, 0.45, 0.8, 61 + i);
-        tone(ctx, out, 'triangle', 2600 + i * 180, 1900, at, 0.03, 0.35);
-      }
-      noise(ctx, out, 0.32, 0.04, 'bandpass', 3400, 0.85, 1.2, 67);
-      tone(ctx, out, 'square', 1400, 620, 0.32, 0.045, 0.4);
-      noise(ctx, out, 0.44, 0.05, 'bandpass', 2200, 0.95, 1.0, 71);
-      tone(ctx, out, 'sine', 950, 320, 0.44, 0.06, 0.55);
+      // The hammer drawn back on a revolver: a short scrape of metal as the thumb pulls it, the light click of the
+      // sear catching, and then the heavier clack of it locking at full cock, with the frame knocking behind it.
+      const bus = softLimit(ctx, out);
+      const scrape = noise(ctx, bus, 0, 0.13, 'bandpass', 2200, 0.2, 3, 61);
+      scrape.frequency.exponentialRampToValueAtTime(4200, 0.13);
+      metalClick(ctx, bus, 0.14, 3800, 0.45, 63);
+      metalClick(ctx, bus, 0.36, 2600, 0.7, 67, 240);
+      break;
+    }
+    case 'clink': {
+      // A glass bottle tapped: a tiny bright strike, then the glass rings with its own uneven overtones (higher ones
+      // dying first), and a softer second tap from a neighbouring bottle.
+      const bus = softLimit(ctx, out);
+      const taps: [number, number, number][] = [[0, 2450, 0.34], [0.11, 3050, 0.18]];
+      taps.forEach(([at, freq, peak], i) => {
+        noise(ctx, bus, at, 0.006, 'highpass', 5000, peak * 1.4, 0.8, 79 + i);
+        const partials: [number, number, number][] = [[1, 1, 0.42], [2.32, 0.5, 0.26], [4.25, 0.3, 0.14], [6.63, 0.18, 0.08]];
+        for (const [ratio, level, dur] of partials) {
+          const p = freq * ratio;
+          tone(ctx, bus, 'sine', p, p * 0.997, at, dur, peak * level);
+        }
+      });
+      break;
+    }
+    case 'spin': {
+      // The cylinder spun with a thumb: a metal ratchet that runs down, one click for every chamber, on the same
+      // times as the close-up's counter (trailer-fx.ts), so the picture clicks with the sound; a low whir of the
+      // turning cylinder fades under the clicks as it slows.
+      const bus = softLimit(ctx, out);
+      const first = GUN_CHECK_TICKS[0];
+      const last = GUN_CHECK_TICKS[GUN_CHECK_TICKS.length - 1];
+      const whir = noise(ctx, bus, first - 0.02, last - first + 0.06, 'bandpass', 3200, 0.07, 2, 81);
+      whir.frequency.exponentialRampToValueAtTime(1500, last + 0.04);
+      GUN_CHECK_TICKS.forEach((at, i) => metalClick(ctx, bus, at, 4200 - i * 180, 0.5 - i * 0.03, 83 + i * 3));
+      // …then it is snapped shut - the heaviest sound, steel on steel with the frame knocking - and the hammer
+      // cocked: click, clack.
+      const lock = GUN_CHECK_LOCK;
+      metalClick(ctx, bus, lock, 2400, 0.8, 97, 200);
+      tone(ctx, bus, 'sine', 140, 60, lock, 0.1, 0.45, 0.05);
+      metalClick(ctx, bus, lock + 0.2, 3800, 0.42, 101);
+      metalClick(ctx, bus, lock + 0.29, 2600, 0.65, 105, 240);
       break;
     }
     case 'heartbeat': {
@@ -736,5 +879,25 @@ export async function renderFx(fx: ComedyFx, sampleRate = 44100): Promise<AudioB
       break;
     }
   }
-  return ctx.startRendering();
+  const buffer = await ctx.startRendering();
+  fitPeak(buffer, 0.97);
+  return buffer;
+}
+
+/**
+ * Scales a rendered effect down, only if it has to, so its loudest sample sits at `ceiling`: the last guard against a
+ * stack of layers clipping when the effect is mixed under the dialogue. Quieter effects are left exactly as they are.
+ */
+export function fitPeak(buffer: AudioBuffer, ceiling: number): void {
+  let peak = 0;
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const d = buffer.getChannelData(c);
+    for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+  }
+  if (peak <= ceiling) return;
+  const scale = ceiling / peak;
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const d = buffer.getChannelData(c);
+    for (let i = 0; i < d.length; i++) d[i] *= scale;
+  }
 }

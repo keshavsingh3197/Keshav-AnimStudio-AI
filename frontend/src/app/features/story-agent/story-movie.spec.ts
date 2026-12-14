@@ -1,7 +1,7 @@
 import {
   MIN_LINE_SECONDS, MovieSceneInput, SceneEdit, checkMovie, cutDip, describeEdits, devotionalSfxFor, diffLines, editedStage, facingTurn,
   gestureFor, lineTimes, matchBackdrop, matchPuppet, movieLength, placeSize, placeX, planMovie, sceneAt, sceneLines, sceneStage, silencesIn,
-  undoEdit, poseHeldAt, spokenTimes, geminiVoiceFor, geminiPrompts, dragPlace, placeY, placeDepth, placeYaw,
+  undoEdit, poseHeldAt, stageSide, spokenTimes, geminiVoiceFor, geminiPrompts, dragPlace, placeY, placeDepth, placeYaw,
 } from './story-movie';
 
 const puppets = [
@@ -143,6 +143,58 @@ describe('story → live 2D movie', () => {
     expect(placeX({ x: 1.4 })).toBe(1);
     expect(placeX({})).toBeNull();
     expect(placeSize({ size: 9 })).toBe(1.5);
+  });
+
+  it('keeps a scene whose length you set exactly that long, so a script timed to a video does not drift', () => {
+    const closing = scene({ lines: [{ speaker: 'Narrator', text: 'And that is that [rimshot] [fade_out]' }] });
+    const free = planMovie([closing, scene({ number: 2 })], () => true, () => 6);
+    // Left to itself the scene waits for its closing effect, so everything after it starts late...
+    expect(free[0].duration).toBeGreaterThan(6);
+    expect(free[1].start).toBe(free[0].duration);
+    // ...but a length you set is kept: the effect still sounding at the cut is cut by it.
+    const pinned = planMovie([closing, scene({ number: 2 })], () => true, () => 6, undefined, false, (x) => (x.number === 1 ? { seconds: 6 } : null));
+    expect(pinned.map((m) => [m.start, m.duration])).toEqual([[0, 6], [6, 6]]);
+    expect(movieLength(pinned)).toBe(12);
+    expect(pinned[0].fx.map((c) => c.fx)).toEqual(['rimshot']);
+    expect(pinned[0].looks?.map((c) => c.look)).toEqual(['fade-out']);
+  });
+
+  it('sends a moving action to the side of the stage the script names, and keeps an opened lorry open to the end of the scene', () => {
+    const s = scene({ onScreen: ['Ram', 'Hanuman'], lines: [
+      { speaker: 'Ram', text: 'Dekho! [truck_open]', gesture: 'walk', target: 'right' },
+      { speaker: 'Hanuman', text: 'Jai', target: 'Ram' },
+      { speaker: 'Ram', text: 'Chalo', gesture: 'walk', target: 'बाएँ' },
+    ] });
+    const [m] = planMovie([s], () => true, () => 12);
+    expect(m.timeline.lines.map((l) => l.line.heading ?? null)).toEqual([1, null, -1]);
+    expect(m.timeline.lines[0].line.gesture).toBe('walk');
+    // A side is not a partner: whom the line is said to is still worked out as before.
+    expect(m.timeline.lines[1].line.to).toBe(1);
+    const lorry = m.looks!.find((l) => l.look === 'truck-open')!;
+    expect(lorry.at).toBeLessThanOrEqual(m.timeline.lines[0].end);
+    expect(lorry.until).toBe(m.duration);
+    expect([stageSide('right'), stageSide('Left'), stageSide('Ram'), stageSide(null)]).toEqual([1, -1, null, null]);
+  });
+
+  it('says once that the whole movie is silent, and scene by scene when only some of it is', () => {
+    const movie = planMovie([1, 2, 3, 4].map((number) => scene({ number })), () => true, () => 6);
+    const check = (heard: (n: number) => boolean) => checkMovie({
+      people: [], speakers: [], cast: () => 'ok', voiceOf: () => 'divine', movie, heard, backdrop: () => true, places: () => ({}),
+    }).filter((i) => i.step === 'voices');
+    expect(check(() => false)).toEqual([{ level: 'problem', step: 'voices', scene: null, text: "All 4 scenes are silent: record their lines or build the story's voice." }]);
+    expect(check((n) => n > 2).map((i) => i.scene)).toEqual([1, 2]);
+    expect(check(() => true)).toEqual([]);
+  });
+
+  it('does not call a wordless music beat under another line an overlap, but does two spoken lines', () => {
+    const over = (second: string) => {
+      const s = scene({ lines: [{ speaker: 'Narrator', text: 'In a world' }, { speaker: 'Narrator', text: second }] });
+      const movie = planMovie([s], () => true, () => 6, undefined, false, () => ({ times: { 0: { start: 0, end: 4 }, 1: { start: 0, end: 4 } } }));
+      return checkMovie({ people: [], speakers: [], cast: () => 'ok', voiceOf: () => 'divine', movie, heard: () => true, backdrop: () => true, places: () => ({}) })
+        .filter((i) => i.step === 'edit').map((i) => i.text);
+    };
+    expect(over('♪')).toEqual([]);
+    expect(over('of cartoons')).toEqual(['Scene 1, line 2 starts before line 1 ends.']);
   });
 
   it('lists what would spoil the movie, each with the step that fixes it', () => {

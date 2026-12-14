@@ -573,18 +573,18 @@ public sealed class ProceduralTemplateAndDialogueTests
         Assert.Contains("loudnorm=I=-16:TP=-1.5:LRA=9,aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,asplit=2[sp1][sp2]", speechAndBgm);
         Assert.Contains(",volume=0.45[bg]", speechAndBgm);
         Assert.Contains("sidechaincompress=threshold=0.025:ratio=3.5:attack=25:release=380", speechAndBgm);
-        Assert.Contains("amix=inputs=2:duration=first:normalize=0,aresample=async=1:min_hard_comp=0.005:first_pts=0,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo", speechAndBgm);
-        Assert.Contains("-c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a 192k", speechAndBgm);
+        Assert.Contains("amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9:attack=5:release=80:level=disabled,aresample=async=1:min_hard_comp=0.005:first_pts=0,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo", speechAndBgm);
+        Assert.Contains("-c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a 256k", speechAndBgm);
 
         var speechOnly = string.Join(' ', ProceduralVideoGeneratorService.BuildFfmpegArguments(
             720, 1280, 24, 30, hasSpeech: true, hasBgm: false, hasSubtitles: true));
         Assert.Contains("loudnorm=I=-16:TP=-1.5:LRA=9,aresample=async=1:min_hard_comp=0.005:first_pts=0,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo", speechOnly);
-        Assert.Contains("-c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a 192k", speechOnly);
+        Assert.Contains("-c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a 256k", speechOnly);
 
         var bgmOnly = string.Join(' ', ProceduralVideoGeneratorService.BuildFfmpegArguments(
             720, 1280, 24, 30, hasSpeech: false, hasBgm: true, hasSubtitles: false));
         Assert.Contains("aresample=async=1:min_hard_comp=0.005:first_pts=0,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo", bgmOnly);
-        Assert.Contains("-c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a 192k", bgmOnly);
+        Assert.Contains("-c:a aac -profile:a aac_low -ar 48000 -ac 2 -b:a 256k", bgmOnly);
     }
 
     [Fact]

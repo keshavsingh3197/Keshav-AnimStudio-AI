@@ -7,10 +7,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { ActorRig, buildActor, poseActor } from './movie-actors';
+import { ActorRig, SHOTS_PER_SECOND, buildActor, poseActor } from './movie-actors';
 import { clamp, disposeTree, lerp } from './movie-kit';
 import { PlaceKind3D, StageSet, buildSet } from './movie-sets';
 import { VehicleKind, VehicleRig, buildVehicle } from './movie-vehicles';
+import { MovieGunShot, createMovieVfx } from './vfx';
 
 export type { PlaceKind3D } from './movie-sets';
 export type { VehicleKind } from './movie-vehicles';
@@ -84,6 +85,18 @@ export interface Movie3DStage {
 /** World metres across the stage strip the 2D page's 0-1 positions map onto. */
 const STAGE_WIDTH = 7;
 
+/**
+ * Action gestures the camera punches in on, ranked: when two people act at once the camera goes to
+ * the higher one (checking a revolver beats someone sipping in the background).
+ */
+const ACTION_RANK: Readonly<Record<string, number>> = {
+  'check-gun': 7, 'shoot-gun': 6, 'throw-bottle': 5, 'aim-gun': 4, 'blood-hand': 4,
+  'take-bottle': 3, 'drink': 2, 'beard-swipe': 1,
+};
+
+/** Where a forearm's hand sits in the forearm's own space (movie-actors.ts builds it there). */
+const HAND_IN_FOREARM = new THREE.Vector3(0, -0.29, 0.01);
+
 interface Cast {
   rig: ActorRig;
   vehicle: VehicleRig | null;
@@ -130,6 +143,8 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
   const sprayPoints = new THREE.Points(sprayGeo, sprayMat);
   sprayPoints.frustumCulled = false;
   scene.add(sprayPoints);
+  // Gunshot smoke, sparks and muzzle light; bottle-smash glitter, liquor splash and fire flares.
+  const vfx = createMovieVfx(scene);
   let last = { t: -1, shot: '', pos: new THREE.Vector3(), look: new THREE.Vector3(), roll: 0, scroll: 0 };
 
   const setFor = (place: PlaceKind3D | null, night: boolean): StageSet => {
@@ -281,7 +296,7 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         } else {
           const running = a.gesture === 'run';
           const jump = a.gesture === 'jump' ? Math.max(0, a.lift) * rig.height * size : 0;
-          const onChair = !!a.onChair || a.gesture === 'sit' || a.gesture === 'drink' || a.gesture === 'throw-bottle';
+          const onChair = !!a.onChair || a.gesture === 'sit' || a.gesture === 'drink' || a.gesture === 'throw-bottle' || a.gesture === 'take-bottle';
           rig.root.position.set(x, jump, 0);
           // Three-quarter angle when seated on a chair so the chair backrest, armrests & bent knees are clearly visible!
           const chairTurn = x < 0 ? 0.56 : x > 0 ? -0.56 : 0.35;
@@ -325,6 +340,49 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         }
         spPos.needsUpdate = true;
       }
+
+      // Action effects, keyed off what each person's gesture is doing this frame: the revolver fires
+      // on the rig's 3.5-a-second scene clock (flash for the first 45% of each cycle), a thrown bottle
+      // flies at progress 0.42-0.82 and shatters from 0.8, and a revolver being checked glints.
+      const guns: MovieGunShot[] = [];
+      const smashes: { key: string; pos: THREE.Vector3 }[] = [];
+      const glints: THREE.Vector3[] = [];
+      let flyingBottle: THREE.Vector3 | null = null;
+      let smashAt: THREE.Vector3 | null = null;
+      let snapShake = 0;
+      for (const a of frame.actors) {
+        const c = cast.get(a.key);
+        if (!c || c.vehicle || a.amount <= 0.05) continue;
+        const rig = c.rig;
+        if (a.gesture === 'shoot-gun') {
+          const cycle = frame.t * SHOTS_PER_SECOND;
+          if (cycle - Math.floor(cycle) < 0.45) {
+            const shot = Math.floor(cycle);
+            const pos = rig.muzzleFlash ? rig.muzzleFlash.getWorldPosition(new THREE.Vector3()) : rig.armR.b.localToWorld(HAND_IN_FOREARM.clone());
+            // The flash group's +Z runs down the barrel; without a gun model, fire the way they face.
+            const dir = rig.muzzleFlash
+              ? rig.muzzleFlash.getWorldDirection(new THREE.Vector3())
+              : new THREE.Vector3(Math.sin(rig.root.rotation.y), 0, Math.cos(rig.root.rotation.y));
+            guns.push({ key: a.key, shot, shotT: shot / SHOTS_PER_SECOND, pos, dir });
+          }
+        } else if (a.gesture === 'throw-bottle') {
+          if (rig.thrownBottle?.visible) flyingBottle = rig.thrownBottle.getWorldPosition(new THREE.Vector3());
+          if (a.progress >= 0.8 && a.progress <= 0.99) {
+            // The rig places its shards where the bottle lands; drop the burst to just above the ground.
+            const pos = rig.bottleShards ? rig.bottleShards.getWorldPosition(new THREE.Vector3()) : rig.root.localToWorld(new THREE.Vector3(0.95, 0.28, 3.05));
+            pos.y = Math.max(0.12, Math.min(pos.y, 0.6));
+            smashes.push({ key: a.key, pos });
+            smashAt = pos;
+          }
+        } else if (a.gesture === 'check-gun') {
+          glints.push(rig.armR.b.localToWorld(HAND_IN_FOREARM.clone()));
+          // The rig flicks the cylinder shut at 0.8-0.87 of the beat: a small jolt sells the snap.
+          snapShake = Math.max(snapShake, 0.45 * Math.sin(clamp((a.progress - 0.8) / 0.07, 0, 1) * Math.PI));
+        }
+      }
+      const fireAt = set.fire ?? null;
+      const fx = vfx.update({ t: frame.t, jump, guns, smashes, glints, fire: fireAt });
+      set.flare?.(fx.flare);
 
       // The camera.
       const wide = aspect >= 1;
@@ -438,17 +496,128 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         pos.set(follow + Math.sin(t * 0.18) * 0.55, 1.58 + Math.sin(t * 0.27) * 0.08, zDist);
         if (intense && focusHead) look.set(lerp(follow, focusHead.x, 0.45), lerp(1.2, focusHead.y, 0.35), 0);
       }
+      // 'still' is the page's "camera moves off" and also how it holds the shot while you drag people
+      // about, so it stays exactly where it is: no drift, no punch-ins, no shake.
+      const moving = cam.mode !== 'still';
+      // Slow dolly-in plus a gentle drift on the people shots, so even a talking scene never freezes.
+      // The vehicle set pieces (chase, low, top, crane, moving auto) already sweep on their own.
+      const peopleShot = moving && !groundMoving && cam.mode !== 'chase' && cam.mode !== 'top' && cam.mode !== 'crane' && cam.mode !== 'low';
+      if (peopleShot) {
+        const dolly = 1 - 0.08 * (1 - Math.exp(-t / 5));
+        pos.sub(look).multiplyScalar(dolly).add(look);
+        pos.x += Math.sin(t * 0.23 + 1.3) * 0.22;
+        pos.y += Math.sin(t * 0.31) * 0.05;
+      }
+
+      // Punch in on whoever is doing something: a tight close-up of the hands checking a revolver,
+      // over the shoulder down the barrel for a gunshot, the bottle at the lips for a drink, and a
+      // whip up after a thrown bottle and down onto where it smashes. A meme zoom (cam.zoom) wins.
+      let smoothRate = cam.mode === 'whip' ? 14 : cam.mode === 'chase' ? 8 : 4.5;
+      const actor = peopleShot && !(cam.zoom > 1.02 && focusHead)
+        ? frame.actors
+          .filter((a) => !a.vehicle && a.amount > 0.05 && ACTION_RANK[a.gesture] !== undefined && heads.has(a.key))
+          .sort((p, q) => ACTION_RANK[q.gesture] - ACTION_RANK[p.gesture] || q.amount - p.amount)[0]
+        : undefined;
+      if (actor) {
+        const rig = cast.get(actor.key)!.rig;
+        const head = heads.get(actor.key)!.clone().add(new THREE.Vector3(0, -0.18, 0));
+        const hand = rig.armR.b.localToWorld(HAND_IN_FOREARM.clone());
+        const aPos = new THREE.Vector3();
+        const aLook = new THREE.Vector3();
+        let aRoll = 0;
+        let strength = 0.7;
+        // Long lines (a 19-second drink) breathe in and out and orbit a little instead of parking.
+        const breathe = 0.75 + 0.25 * Math.sin(t * 0.45);
+        const orbit = Math.sin(t * 0.21) * 0.5;
+        switch (actor.gesture) {
+          case 'check-gun': {
+            aLook.copy(hand).add(new THREE.Vector3(0, 0.02, 0));
+            aPos.copy(hand).add(new THREE.Vector3(0.26 + orbit * 0.2, 0.16, 1.05));
+            aRoll = 0.03;
+            strength = 0.95;
+            smoothRate = 6;
+            break;
+          }
+          case 'shoot-gun':
+          case 'aim-gun': {
+            const muzzle = rig.muzzleFlash ? rig.muzzleFlash.getWorldPosition(new THREE.Vector3()) : hand;
+            const aim = Math.sign(muzzle.x - head.x) || 1;
+            aLook.lerpVectors(head, muzzle, 0.45);
+            aPos.copy(aLook).add(new THREE.Vector3(-aim * 0.65, 0.12, Math.max(2.1, D * 0.42)));
+            aRoll = aim * 0.04;
+            strength = actor.gesture === 'shoot-gun' ? 0.8 : 0.7;
+            break;
+          }
+          case 'throw-bottle': {
+            if (smashAt) {
+              aLook.copy(smashAt);
+              aPos.copy(smashAt).add(new THREE.Vector3(0.45, 0.75, 2.6));
+              smoothRate = 9;
+            } else if (flyingBottle) {
+              // Whip after the bottle as it soars, keeping the thrower in the corner of the frame.
+              aLook.lerpVectors(head, flyingBottle, 0.75);
+              aPos.lerpVectors(head, flyingBottle, 0.4).add(new THREE.Vector3(0, 0.35, 3.3));
+              aRoll = Math.sign(flyingBottle.x - head.x) * 0.05;
+              smoothRate = 10;
+            } else {
+              aLook.copy(head);
+              aPos.copy(head).add(new THREE.Vector3(0.3, 0.05, 2.4));
+            }
+            strength = 0.85;
+            break;
+          }
+          case 'blood-hand': {
+            const left = rig.armL.b.localToWorld(HAND_IN_FOREARM.clone());
+            aLook.lerpVectors(head, left, 0.4);
+            aPos.copy(aLook).add(new THREE.Vector3(orbit * 0.4, 0.05, 2.0));
+            strength = 0.75;
+            break;
+          }
+          case 'beard-swipe': {
+            aLook.copy(head);
+            aPos.copy(head).add(new THREE.Vector3(0.2 + orbit * 0.4, 0.04, 1.8));
+            strength = 0.65;
+            break;
+          }
+          default: {
+            // drink / take-bottle: the bottle at the lips, the camera slowly circling.
+            aLook.copy(head).add(new THREE.Vector3(0, -0.04, 0));
+            aPos.copy(head).add(new THREE.Vector3(orbit, 0.06, Math.max(1.9, D * 0.38)));
+            strength = 0.62 * breathe;
+            break;
+          }
+        }
+        const pk = clamp(actor.amount * 1.6, 0, 1) * strength;
+        pos.lerp(aPos, pk);
+        look.lerp(aLook, pk);
+        roll = lerp(roll, aRoll, pk);
+      }
+
       if (driver && driver.vehicle === 'helicopter') look.y = Math.max(look.y, heads.get(driver.key)!.y * 0.7);
       // Glide between frames; whip-pan snaps sharply; cut on a new scene or a jump in time.
-      const smoothRate = cam.mode === 'whip' ? 14 : cam.mode === 'chase' ? 8 : 4.5;
       const k = jump ? 1 : 1 - Math.exp(-dt * smoothRate);
       last.pos.set(lerp(last.pos.x, pos.x, k), lerp(last.pos.y, pos.y, k), lerp(last.pos.z, pos.z, k));
       last.look.set(lerp(last.look.x, look.x, k), lerp(last.look.y, look.y, k), lerp(last.look.z, look.z, k));
       const nextRoll = lerp(last.roll, roll, k);
       last = { t: frame.t, shot: frame.shot, pos: last.pos, look: last.look, roll: nextRoll, scroll: worldScroll };
-      camera.position.copy(last.pos);
-      camera.lookAt(last.look);
-      if (Math.abs(nextRoll) > 0.001) camera.rotateZ(nextRoll);
+      // Handheld sway and impact shake ride on top of the smoothed camera (they are never fed back
+      // into `last`, or the glide would swallow them). Both come from t alone, so a frame re-renders
+      // the same. A shot or a smash also kicks the lens in a touch, like a crash zoom.
+      const shake = moving ? fx.shake + snapShake : 0;
+      const sway = new THREE.Vector3();
+      if (moving) {
+        sway.set(
+          Math.sin(t * 1.7) * 0.012 + Math.sin(t * 2.9 + 1) * 0.008 + Math.sin(t * 91) * 0.06 * shake,
+          Math.sin(t * 2.3 + 0.5) * 0.01 + Math.sin(t * 3.7) * 0.005 + Math.cos(t * 77) * 0.05 * shake,
+          Math.sin(t * 63) * 0.04 * shake,
+        );
+      }
+      const shakeRoll = moving ? Math.sin(t * 1.3) * 0.006 + Math.sin(t * 83 + 0.7) * 0.025 * shake : 0;
+      camera.position.copy(last.pos).add(sway);
+      camera.lookAt(last.look.clone().addScaledVector(sway, 0.4));
+      const totalRoll = nextRoll + shakeRoll;
+      if (Math.abs(totalRoll) > 0.001) camera.rotateZ(totalRoll);
+      camera.fov -= Math.min(1, shake) * 2.4;
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);
     },
@@ -462,6 +631,7 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
       disposeTree(castGroup);
       sprayGeo.dispose();
       sprayMat.dispose();
+      vfx.dispose();
       scene.environment?.dispose();
       renderer.dispose();
     },

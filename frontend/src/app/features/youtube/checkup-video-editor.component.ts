@@ -5,7 +5,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
-import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
+import { errorMessage } from '../../core/utils/error-message';
 import { ContentTopic } from '../../core/models/calendar.models';
 import {
   MAX_THUMBNAIL_UPLOAD_BYTES, YouTubeCategory, YouTubeCheckupPlaylist, YouTubeCheckupVideo, YouTubePrivacy, YouTubeSuggestEngine, YouTubeThumbnailChoice,
@@ -355,7 +355,7 @@ export class CheckupVideoEditorComponent {
     this.contextLoad?.unsubscribe();
     this.contextLoad = this.api.videoContext(channelId, videoId).subscribe({
       next: (c) => this.context.set(c),
-      error: (e: unknown) => this.contextError.set(`The channel setup couldn't be loaded: ${message(e)}`),
+      error: (e: unknown) => this.contextError.set(`The channel setup couldn't be loaded: ${errorMessage(e)}`),
     });
   }
 
@@ -427,7 +427,7 @@ export class CheckupVideoEditorComponent {
       error: (e: unknown) => {
         if (generation !== this.generation) return;
         this.commentBusy.set(false);
-        this.commentError.set(message(e));
+        this.commentError.set(errorMessage(e));
       },
     });
   }
@@ -600,7 +600,7 @@ export class CheckupVideoEditorComponent {
       },
       error: (e: unknown) => {
         this.topicBusy.set(false);
-        if (generation === this.generation) this.topicError.set(message(e));
+        if (generation === this.generation) this.topicError.set(errorMessage(e));
       },
     });
   }
@@ -707,7 +707,7 @@ export class CheckupVideoEditorComponent {
       error: (e: unknown) => {
         if (generation !== this.generation) return;
         this.thumbBusy.set(false);
-        this.thumbError.set(message(e));
+        this.thumbError.set(errorMessage(e));
       },
     });
   }
@@ -817,8 +817,4 @@ export class CheckupVideoEditorComponent {
   toneLabel(t: string): string {
     return toneLabel(t);
   }
-}
-
-function message(e: unknown): string {
-  return e instanceof ApiFailure || e instanceof Error ? e.message : 'Something went wrong.';
 }

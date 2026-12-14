@@ -6,7 +6,10 @@
  */
 import { Traits, actWithTraits } from './cartoon-traits';
 import { JointName, V2, skin } from '../motion-copy/sprite-rig';
-import { Acting, actAt, actingJoints } from './cartoon-act';
+import {
+  ActionClock, Acting, ArmPose, actAt, drinkPhase, actingJoints, actionJolt, checkGunTimes, gestureArms, isSteppedAction, listeningLife, recoilAt,
+  shotTimesOf, throwTimes,
+} from './cartoon-act';
 import { LimbLimits, autoBlink, limitLimbs } from './cartoon-body';
 import { StageSlot, coverFit, placeOnStage, wrapTitle } from './cartoon-layout';
 import { Camera, applyCamera, cameraAt, panoramaTiles } from './cartoon-camera';
@@ -16,9 +19,9 @@ import { PuppetFacing } from './cartoon-puppet';
 import { PuppetViewArt, drawPuppet, withoutLocked } from './cartoon-puppet-draw';
 import { CharacterFigure, CharacterRig, moved } from './cartoon-rig';
 import { Timeline } from './cartoon-script';
-import { TOON_H, TOON_W, ToonHold, ToonReaction, ToonSpec, drawToon, holdPose, reachArm, toonPose } from './cartoon-toon';
+import { TOON_H, TOON_W, ToonHold, ToonPose, ToonReaction, ToonSpec, drawToon, holdPose, reachArm, toonPose } from './cartoon-toon';
 import { OutfitPiece } from './cartoon-wardrobe';
-import { RUN_STRIDE, StuntPose, drawVehicle, jumpHeight, stuntAt } from './cartoon-stunts';
+import { RUN_STRIDE, StuntPose, WALK_STRIDE, drawVehicle, jumpHeight, stuntAt, walkMoving } from './cartoon-stunts';
 import { MouthShape, isOpenShape } from './lip-sync';
 
 /**
@@ -68,6 +71,11 @@ export interface DrawInput {
   readonly ctx: CanvasRenderingContext2D;
   readonly t: number;
   readonly timeline: Timeline;
+  /**
+   * The lines the people are acted from, when they are cut finer than `timeline` (the Action Director's beats, story-agent/
+   * action-director.ts). The camera keeps following `timeline`, so one long action stays one shot and does not cut at every beat.
+   */
+  readonly staged?: Timeline;
   /** Left to right. */
   readonly stage: readonly StageCharacter[];
   /** Whether the sound at `t` is loud enough for the speaker's mouth to be open. */
@@ -132,8 +140,13 @@ export function drawCartoonFrame(input: DrawInput): DOMMatrix | null {
   applyCamera(ctx, cam, W, H, 1);
   const stageTransform = ctx.getTransform();
   const stageIds = [...input.stage].sort((a, b) => (slots.get(a.id)?.x ?? 0) - (slots.get(b.id)?.x ?? 0)).map((c) => c.id);
-  const scripted = actAt(input.timeline, stageIds, input.t);
-  const stunts = stuntAt(input.timeline, slots, input.t, W);
+  const acted = input.staged ?? input.timeline;
+  // A gunshot or a bottle smashing jolts the picture for a few frames (after the transform kept for picking, so a drag
+  // still lands where it is aimed).
+  const jolt = input.camera === false ? 0 : actionJolt(acted, input.t);
+  if (jolt > 0.01) ctx.translate(Math.sin(input.t * 97) * jolt * W * 0.008, Math.cos(input.t * 83) * jolt * H * 0.006);
+  const scripted = actAt(acted, stageIds, input.t);
+  const stunts = stuntAt(acted, slots, input.t, W);
   const acting = new Map([...scripted].map(([id, a]) => {
     const character = input.stage.find((c) => c.id === id);
     const face = character?.yaw != null ? turnView(character.yaw).turn : character?.face;
@@ -350,6 +363,25 @@ function drawLiveToon(
   mouth: MouthShape | null = null,
 ): void {
   let pose = toonPose(act, talking, shut, act.speaking ? null : reaction, t, seed);
+  // An action with steps (drink, take the bottle, throw it, check the revolver, fire) is played from its line's clock so
+  // each step lands on its sound; toonPose gave it the gesture (it is acting it, not reacting), so only the arms change.
+  const stepped = act.clock && pose.gesture === act.gesture && isSteppedAction(act.gesture) ? act.clock : null;
+  if (stepped) {
+    const g = gestureArms(act.gesture, t, seed, stepped);
+    // The resting arms toonPose eases from (cartoon-toon.ts HANG, breathing), eased the same way by the gesture's strength.
+    const breathe = Math.sin(t * 1.6 + seed) * 0.04;
+    const idle: ArmPose = { up: 0.1 + breathe, bend: -0.12 - breathe };
+    const k = act.strength;
+    const ease = (a: ArmPose, b: ArmPose): ArmPose => ({ up: a.up + (b.up - a.up) * k, bend: a.bend + (b.bend - a.bend) * k });
+    pose = {
+      ...pose, lead: ease(idle, g.lead), back: ease(idle, g.back), head: g.head * k,
+      // Once thrown, the bottle has left the hand (it is drawn flying below); still seated, so the chair stays.
+      gesture: act.gesture === 'throw-bottle' && stepped.at >= throwTimes(stepped.span).release ? 'sit' : pose.gesture,
+    };
+  }
+  // Standing and listening, nobody is ever a statue: a slow head tilt, a nod now and then, a sway and a breath.
+  const life = !act.speaking && act.strength < 0.01 && !reaction && !stunt && !hold ? listeningLife(t, seed) : null;
+  if (life) pose = { ...pose, head: pose.head + life.head };
   if (stunt?.gesture === 'run') {
     // Legs in a jointed run cycle; arms pumping against them, elbows bent.
     const stride = t * RUN_STRIDE;
@@ -358,6 +390,16 @@ function drawLiveToon(
       lead: { up: 0.55 + 0.6 * Math.sin(stride + Math.PI), bend: -1.5 },
       back: { up: 0.55 + 0.6 * Math.sin(stride), bend: -1.5 },
     };
+  } else if (stunt?.gesture === 'walk') {
+    // Walking: legs in an easy stride, arms swinging a little. Stopped where it went, it stands and talks as usual.
+    if (walkMoving(stunt.progress)) {
+      const stride = t * WALK_STRIDE;
+      pose = {
+        ...pose, forward: 0, stride,
+        lead: { up: 0.25 + 0.3 * Math.sin(stride + Math.PI), bend: -0.5 },
+        back: { up: 0.25 + 0.3 * Math.sin(stride), bend: -0.5 },
+      };
+    }
   } else if (stunt?.gesture === 'jump') {
     // Arms fling up while airborne, swing down for the squat and the landing.
     const air = jumpHeight(stunt.progress) / 0.5;
@@ -372,7 +414,7 @@ function drawLiveToon(
       ...pose, forward: 0, vehicle: stunt.vehicle, pedal: t * 7, kick: stunt.gesture === 'pretend-kick' ? stunt.amount : 0,
       lead: stunt.vehicle ? reachArm(direction * 20, 110, direction) : stunt.gesture === 'pretend-punch' ? { up: 1.5 * stunt.amount, bend: -1.5 * (1 - stunt.amount) } : pose.lead,
       back: stunt.vehicle ? reachArm(direction * 150, 100, -direction) : pose.back,
-      mood: stunt.reacting || stunt.gesture === 'tumble' ? 'surprised' : pose.mood,
+      mood: stunt.reacting || stunt.gesture === 'tumble' || stunt.gesture === 'fly-away' ? 'surprised' : pose.mood,
     };
   }
   pose = holdPose(pose, hold);
@@ -382,10 +424,239 @@ function drawLiveToon(
   const grow = 1 + pose.forward * 0.06;
   const bob = (talking ? Math.sin(t * 22) * 0.004 : Math.sin(t * 2 + seed) * 0.002) - pose.hop;
   ctx.save();
-  ctx.translate(slot.x + step, slot.floorY + bob * slot.h);
-  ctx.scale((grow * slot.w) / TOON_W, (grow * slot.h) / TOON_H);
+  ctx.translate(slot.x + step + (life ? life.sway * slot.w : 0), slot.floorY + bob * slot.h);
+  // Breathing lifts the whole figure a touch from its feet.
+  ctx.scale((grow * slot.w) / TOON_W, ((grow * slot.h) / TOON_H) * (1 + (life ? life.breath : 0)));
   ctx.translate(-TOON_W / 2, -TOON_H);
-  drawToon(ctx, spec, yaw === null ? pose : { ...pose, yaw, turn: turnView(yaw).turn });
+  const drawn: ToonPose = yaw === null ? pose : { ...pose, yaw, turn: turnView(yaw).turn };
+  drawToon(ctx, spec, drawn);
+  if (stepped && spec.role !== 'tank') drawActionProps(ctx, spec, drawn, act, stepped, t, seed);
+  ctx.restore();
+}
+
+/** How much smaller the built-in cartoon draws a role, standing on the same floor (cartoon-toon.ts geometry). */
+const toonRoleScale = (spec: ToonSpec): number => (spec.role === 'child' ? 0.78 : spec.role === 'monkey' ? 0.72 : 1);
+
+/**
+ * Where a built-in cartoon's leading hand is, in its picture (TOON_W x TOON_H), for `lead` (by default the pose's own):
+ * the arm worked out the way cartoon-toon.ts drawArm draws it, then scaled about the feet as drawToon does. `side` is the
+ * way the hand's side faces (1 the picture's right) and `scale` the role's size, for drawing props at that hand.
+ */
+function toonHand(spec: ToonSpec, p: ToonPose, lead: ArmPose = p.lead): { x: number; y: number; side: number; scale: number } {
+  const view = p.yaw != null ? turnView(p.yaw) : null;
+  const f = Math.max(-1, Math.min(1, view ? view.turn : p.turn));
+  const side = f >= 0 ? 1 : -1;
+  const sx = TOON_W / 2 + side * 84 * (1 - 0.1 * Math.abs(f));
+  const sy = 282;
+  const ex = sx + side * Math.sin(lead.up) * 92;
+  const ey = sy + Math.cos(lead.up) * 92;
+  const hx = ex + side * Math.sin(lead.up + lead.bend) * 82;
+  const hy = ey + Math.cos(lead.up + lead.bend) * 82;
+  const s = toonRoleScale(spec);
+  return { x: TOON_W / 2 + (hx - TOON_W / 2) * s * (view?.width ?? 1), y: TOON_H + (hy - TOON_H) * s, side, scale: s };
+}
+
+/** The toon's green liquor bottle (as cartoon-toon.ts draws it in the hand), centred on the origin. */
+function drawBottleShape(ctx: CanvasRenderingContext2D): void {
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#1f2937';
+  for (const [fill, x, y, w, h, r] of [['#16a34a', -14, -10, 28, 54, 8], ['#16a34a', -7, -36, 14, 28, 4], ['#fef08a', -14, 8, 28, 18, 2]] as const) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+/** A comic burst: a spiky star of `points` points between radius `inner` and `outer`. */
+function burst(ctx: CanvasRenderingContext2D, x: number, y: number, inner: number, outer: number, points: number, fill: string, spin = 0): void {
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const a = spin + (i * Math.PI) / points;
+    const r = i % 2 ? inner : outer;
+    if (i === 0) ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    else ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * What an action does beyond the arms, drawn over a built-in cartoon in its own picture's pixels: the revolver's cylinder
+ * swung out and spinning, then the snap as it shuts; the thrown bottle arcing out and smashing into shards; the muzzle
+ * burst and smoke of each shot; a glint on a freshly taken bottle. All from the line's clock, so the same frame always
+ * draws the same way (a recording matches the preview).
+ */
+function drawActionProps(ctx: CanvasRenderingContext2D, spec: ToonSpec, p: ToonPose, act: Acting, clock: ActionClock, t: number, seed: number): void {
+  const k = act.strength;
+  if (k < 0.05) return;
+  const { at, span } = clock;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  switch (act.gesture) {
+    case 'check-gun': {
+      const { open, snap } = checkGunTimes(span);
+      const hand = toonHand(spec, p);
+      // Into the revolver's own frame, as cartoon-toon.ts draws it for a check: at the hand, barrel tipped up.
+      ctx.translate(hand.x, hand.y);
+      ctx.scale(hand.side * hand.scale, hand.scale);
+      ctx.rotate(-0.95);
+      if (at >= open && at < snap) {
+        // The cylinder swung out beside the frame, spinning fast then slowing, its six rounds counted one by one.
+        const u = (at - open) / Math.max(0.01, snap - open);
+        const spin = (at - open) * 16 - (at - open) * (at - open) * 3;
+        ctx.save();
+        ctx.translate(20, 20);
+        ctx.fillStyle = '#94a3b8';
+        ctx.strokeStyle = '#1f2937';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        const counted = Math.min(6, Math.floor(u * 7));
+        for (let i = 0; i < 6; i++) {
+          const a = spin + (i * Math.PI) / 3;
+          ctx.fillStyle = i < counted ? '#fbbf24' : '#b45309';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * 9, Math.sin(a) * 9, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#1f2937';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, Math.PI * 2);
+        ctx.fill();
+        // Speed lines round it while it whirls.
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 25, spin, spin + 1.3);
+        ctx.stroke();
+        ctx.restore();
+      } else if (at >= snap && at < snap + 0.14) {
+        // The snap: a sharp white-and-gold burst where the cylinder slams home.
+        const u = (at - snap) / 0.14;
+        burst(ctx, 20, -10, 10 + 8 * u, 30 + 18 * u, 8, `rgba(254, 240, 138, ${1 - u})`);
+        burst(ctx, 20, -10, 5, 16, 8, `rgba(255, 255, 255, ${1 - u})`, 0.4);
+      }
+      break;
+    }
+    case 'throw-bottle': {
+      const { release, smash } = throwTimes(span);
+      if (at < release || at > smash + 0.8) break;
+      // From where the hand let go (the pose at the release) to the ground a couple of body widths ahead.
+      const thrown = gestureArms('throw-bottle', t, seed, { ...clock, at: release });
+      const from = toonHand(spec, p, thrown.lead);
+      const to = { x: TOON_W / 2 + from.side * 430, y: TOON_H - 10 };
+      if (at < smash) {
+        const u = (at - release) / Math.max(0.01, smash - release);
+        const x = from.x + (to.x - from.x) * u;
+        const y = from.y + (to.y - from.y) * u - 170 * 4 * u * (1 - u);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(from.scale, from.scale);
+        ctx.rotate(from.side * u * 9);
+        drawBottleShape(ctx);
+        ctx.restore();
+        // A whoosh trail behind it.
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        const back = Math.max(0, u - 0.18);
+        ctx.moveTo(from.x + (to.x - from.x) * back, from.y + (to.y - from.y) * back - 170 * 4 * back * (1 - back));
+        ctx.lineTo(x - from.side * 20, y);
+        ctx.stroke();
+        break;
+      }
+      const tau = at - smash;
+      const fade = Math.max(0, 1 - tau / 0.8);
+      // The spilt drink spreading on the ground.
+      ctx.fillStyle = `rgba(251, 191, 36, ${0.6 * fade})`;
+      ctx.beginPath();
+      ctx.ellipse(to.x, to.y, 30 + 90 * Math.min(1, tau * 3), 8 + 14 * Math.min(1, tau * 3), 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (tau < 0.12) burst(ctx, to.x, to.y - 20, 22, 70, 9, `rgba(255, 255, 255, ${1 - tau / 0.12})`);
+      // Shards fanning up and out, falling back to the ground.
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI * (0.08 + (0.84 * i) / 9);
+        const v = 240 + ((i * 53) % 130);
+        const x = to.x + Math.cos(a) * v * tau;
+        const y = Math.min(to.y, to.y - 10 + Math.sin(a) * v * tau + 0.5 * 1100 * tau * tau);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(tau * (8 + i) * (i % 2 ? 1 : -1));
+        ctx.fillStyle = i % 3 === 0 ? `rgba(187, 247, 208, ${fade})` : `rgba(22, 163, 74, ${fade})`;
+        ctx.beginPath();
+        ctx.moveTo(-9, 6);
+        ctx.lineTo(0, -10);
+        ctx.lineTo(8, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      break;
+    }
+    case 'shoot-gun': {
+      const hand = toonHand(spec, p);
+      const now = clock.start + at;
+      const muzzle = { x: hand.x + hand.side * 96 * hand.scale, y: hand.y - 12 * hand.scale };
+      for (const shot of shotTimesOf(clock)) {
+        const tau = now - shot;
+        if (tau < 0 || tau > 0.9) continue;
+        if (tau < 0.09) {
+          // The flash of the shot itself, bigger than the gun's own flame.
+          burst(ctx, muzzle.x, muzzle.y, 22 * hand.scale, 62 * hand.scale, 10, `rgba(254, 240, 138, ${1 - tau / 0.09})`, shot);
+          burst(ctx, muzzle.x, muzzle.y, 10 * hand.scale, 28 * hand.scale, 10, `rgba(255, 255, 255, ${1 - tau / 0.09})`, shot + 0.3);
+        }
+        // A curl of smoke drifting up off the barrel.
+        for (let i = 0; i < 3; i++) {
+          const life = tau - i * 0.08;
+          if (life < 0) continue;
+          ctx.fillStyle = `rgba(203, 213, 225, ${0.5 * Math.max(0, 1 - life / 0.82)})`;
+          ctx.beginPath();
+          ctx.arc(muzzle.x + hand.side * (14 + 40 * life + i * 8) * hand.scale, muzzle.y - 80 * life * hand.scale, (9 + 26 * life) * hand.scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // The kick shows on the arm (cartoon-act.ts); a few motion lines behind the hand sell it.
+      const kick = recoilAt(shotTimesOf(clock), now);
+      if (kick > 0.3) {
+        ctx.strokeStyle = `rgba(255,255,255,${Math.min(1, kick) * 0.8})`;
+        ctx.lineWidth = 4;
+        for (const dy of [-18, 0, 18]) {
+          ctx.beginPath();
+          ctx.moveTo(hand.x - hand.side * 30, hand.y + dy);
+          ctx.lineTo(hand.x - hand.side * 62, hand.y + dy + 10);
+          ctx.stroke();
+        }
+      }
+      break;
+    }
+    case 'take-bottle': {
+      // Lifted to the eyes, the fresh bottle catches the light.
+      const u = at - span * 0.3;
+      if (u < 0.35 || u > 1.2) break;
+      const hand = toonHand(spec, p);
+      const glint = Math.sin(Math.min(1, (u - 0.35) / 0.85) * Math.PI);
+      burst(ctx, hand.x + hand.side * 10, hand.y - 52 * hand.scale, 3, 16 * glint + 2, 4, `rgba(255, 255, 255, ${glint})`, t * 2);
+      break;
+    }
+    case 'drink': {
+      // Each gulp sends a bubble up the tipped bottle.
+      const { phase } = drinkPhase(clock);
+      if (phase < 0.22 || phase > 0.6) break;
+      const hand = toonHand(spec, p);
+      const rise = ((phase - 0.22) * 9) % 1;
+      ctx.fillStyle = `rgba(236, 253, 245, ${0.9 * (1 - rise)})`;
+      ctx.beginPath();
+      ctx.arc(hand.x - hand.side * 14 * rise * hand.scale, hand.y - (10 + 46 * rise) * hand.scale, 5 * hand.scale, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+  }
   ctx.restore();
 }
 

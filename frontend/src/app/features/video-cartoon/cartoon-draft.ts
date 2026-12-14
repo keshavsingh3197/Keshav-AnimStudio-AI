@@ -1,3 +1,5 @@
+import { KeyValueDb } from '../../core/utils/key-value-db';
+
 /**
  * The work in progress on Video → Cartoon, kept in this browser (IndexedDB) so nothing is lost on a
  * reload, a click to another page or a closed tab: the video itself, the AI's reading, the script,
@@ -58,64 +60,23 @@ export function savedAgo(savedAt: number, now = Date.now()): string {
   return unit(Math.floor(s / 86400), 'day');
 }
 
-function open(): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
-    try {
-      if (typeof indexedDB === 'undefined') return resolve(null);
-      const req = indexedDB.open(DB, VERSION);
-      req.onupgradeneeded = () => {
-        if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T> | void): Promise<T | null> {
-  const db = await open();
-  if (!db) return null;
-  return new Promise<T | null>((resolve) => {
-    try {
-      const tx = db.transaction(STORE, mode);
-      const req = work(tx.objectStore(STORE));
-      tx.oncomplete = () => {
-        db.close();
-        resolve(req ? (req.result as T) ?? null : null);
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve(null);
-      };
-      tx.onabort = () => {
-        db.close();
-        resolve(null);
-      };
-    } catch {
-      db.close();
-      resolve(null);
-    }
-  });
-}
+const draftsDb = new KeyValueDb(DB, STORE, VERSION);
 
 /** The saved draft, or null when there is none (or it can't be read). */
 export async function loadDraft(): Promise<CartoonDraft | null> {
-  const d = await run<CartoonDraft>('readonly', (s) => s.get(KEY));
+  const d = await draftsDb.run<CartoonDraft>('readonly', (s) => s.get(KEY));
   const script = d?.script as { lines?: unknown } | null | undefined;
   return d && d.version === 2 && Array.isArray(script?.lines) && Array.isArray(d.picks) ? d : null;
 }
 
 export async function loadDraftVideo(): Promise<Blob | null> {
-  const v = await run<Blob>('readonly', (s) => s.get(VIDEO_KEY));
+  const v = await draftsDb.run<Blob>('readonly', (s) => s.get(VIDEO_KEY));
   return v instanceof Blob ? v : null;
 }
 
 /** Saves the draft; the video too when given (it changed). True when it was written. */
 export async function saveDraft(draft: CartoonDraft, video: Blob | null): Promise<boolean> {
-  const done = await run<IDBValidKey>('readwrite', (s) => {
+  const done = await draftsDb.run<IDBValidKey>('readwrite', (s) => {
     if (video) s.put(video, VIDEO_KEY);
     return s.put(draft, KEY);
   });
@@ -123,7 +84,7 @@ export async function saveDraft(draft: CartoonDraft, video: Blob | null): Promis
 }
 
 export async function clearDraft(): Promise<void> {
-  await run('readwrite', (s) => {
+  await draftsDb.run('readwrite', (s) => {
     s.delete(KEY);
     s.delete(VIDEO_KEY);
   });

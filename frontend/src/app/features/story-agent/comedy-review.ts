@@ -1,4 +1,5 @@
 import { StoryExportFile } from '../../core/models/story-agent.models';
+import { asRecord as object } from '../../core/utils/guards';
 
 export interface ComedyReviewScene {
   headline: string;
@@ -13,10 +14,6 @@ export interface ComedyReview {
   scenes: ComedyReviewScene[];
   warnings: string[];
   prompt: string;
-}
-
-function object(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
 function text(value: unknown): string {

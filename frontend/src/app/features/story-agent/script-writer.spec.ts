@@ -1,5 +1,5 @@
 import { SAMPLE_SPOOF, parseComedyScript } from './comedy-script';
-import { mergeScriptEdits, mergeScriptSettings, scriptWithEdits } from './script-writer';
+import { mergeScriptEdits, mergeScriptSettings, scriptWithEdits, settingsLine } from './script-writer';
 import { SceneEdit } from './story-movie';
 
 const SCRIPT = `[TITLE]: Test
@@ -79,5 +79,18 @@ describe('the script holds everything', () => {
     expect(mergeScriptEdits({ 1: { seconds: 8 } }, null, { 1: { seconds: 10 } })).toEqual({ 1: { seconds: 10 } });
     expect(mergeScriptSettings({ captions: true, music: true }, { captions: false, music: true })).toEqual({ captions: false });
     expect(mergeScriptSettings(null, { music: true })).toEqual({ music: true });
+  });
+});
+
+describe('the Action boost switch in the script', () => {
+  it('is read from [SETTINGS] by any of its names, and written back', () => {
+    for (const name of ['action_boost', 'action beats', 'actions']) {
+      expect(parseComedyScript(`[SETTINGS]: ${name}=off\n[SCENE]: x\n[A]: hi`).settings.actionBoost).toBe(false);
+      expect(parseComedyScript(`[SETTINGS]: ${name}=on\n[SCENE]: x\n[A]: hi`).settings.actionBoost).toBe(true);
+    }
+    expect(parseComedyScript('[SETTINGS]: action_boost=off\n[CAST]: A | youth\n[SCENE]: x\n[A]: hi').warnings).toEqual([]);
+    expect(settingsLine({ cameraMoves: true, actionBoost: false })).toBe('[SETTINGS]: camera_moves=on | action_boost=off');
+    expect(settingsLine({ captions: true })).toBe('[SETTINGS]: captions=on');
+    expect(mergeScriptSettings({ actionBoost: true }, { actionBoost: false })).toEqual({ actionBoost: false });
   });
 });

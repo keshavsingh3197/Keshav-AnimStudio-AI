@@ -47,6 +47,9 @@ export interface ActorRig {
   readonly massHero?: boolean;
   /** 3D silver pistol/revolver (bandook) in right hand + muzzle flash, bullet tracer & gunsmoke. */
   readonly pistol?: THREE.Group;
+  /** The revolver's swing-out crane (rotates on the barrel axis) and the six-shot drum inside it (spins). */
+  readonly cylinderCrane?: THREE.Group;
+  readonly cylinder?: THREE.Group;
   readonly muzzleFlash?: THREE.Group;
   readonly bulletTracer?: THREE.Mesh;
   readonly gunSmoke?: THREE.Group;
@@ -263,8 +266,27 @@ export function buildActor(look: ActorLook): ActorRig {
   mesh(rbox(0.056, 0.08, 0.16, 0.01), steel, 0, 0.038, 0.04, pistol);
   mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.3, 14), steel, 0, 0.055, 0.24, pistol).rotation.x = Math.PI / 2;
   mesh(rbox(0.032, 0.034, 0.22, 0.006), darkSteel, 0, 0.025, 0.21, pistol);
-  // Revolving 6-shot cylinder & hammer
-  mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.088, 12), darkSteel, 0, 0.044, 0.065, pistol).rotation.x = Math.PI / 2;
+  // Revolving 6-shot cylinder on its own crane, so the 'check-gun' beat can swing it out sideways,
+  // spin it chamber by chamber and snap it shut. The crane pivots on the barrel axis just below the
+  // drum (like a real double-action revolver); the drum spins on its own axis inside the crane.
+  const cylinderCrane = new THREE.Group();
+  cylinderCrane.position.set(0, 0.004, 0.065);
+  pistol.add(cylinderCrane);
+  const cylinder = new THREE.Group();
+  cylinder.position.set(0, 0.04, 0);
+  cylinderCrane.add(cylinder);
+  mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.088, 12), darkSteel, 0, 0, 0, cylinder).rotation.x = Math.PI / 2;
+  // Six brass rounds in the chambers, seen on the breech face once the drum swings out; one chamber
+  // left empty and one steel flute make the spin readable even at a distance.
+  const brass = std('#d4a017', 0.3, 0.9);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const round = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.012, 10), i === 5 ? std('#0f172a', 0.6, 0.4) : brass, Math.cos(a) * 0.027, Math.sin(a) * 0.027, -0.044, cylinder);
+    round.rotation.x = Math.PI / 2;
+    round.castShadow = false;
+  }
+  mesh(new THREE.BoxGeometry(0.012, 0.006, 0.07), steel, 0, 0.043, 0, cylinder).castShadow = false;
+  mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 8), steel, 0, -0.02, 0.02, cylinderCrane).rotation.x = Math.PI / 2;
   mesh(rbox(0.016, 0.04, 0.028, 0.005), steel, 0, 0.088, -0.02, pistol).rotation.x = -0.45;
   mesh(new THREE.BoxGeometry(0.014, 0.032, 0.022), steel, 0, 0.088, 0.36, pistol);
   // Multi-spike muzzle flash + orange dynamic light
@@ -598,7 +620,7 @@ export function buildActor(look: ActorLook): ActorRig {
     root, body, torso, head, armL, armR, legL, legR, eyes, pupils, browL, browR,
     mouthOpen: open, smile, frown, flat,
     height: HIP_Y + 0.765 + HEAD_R * 2, scale, seed: look.seed, massHero,
-    pistol, muzzleFlash, bulletTracer, gunSmoke, alwaysCarryPistol,
+    pistol, cylinderCrane, cylinder, muzzleFlash, bulletTracer, gunSmoke, alwaysCarryPistol,
     chair, bottle, thrownBottle, bottleShards, bloodDrops, sweatDrops,
   };
 }
@@ -625,10 +647,60 @@ interface Pose {
   rsx: number; rsz: number; rbx: number; rbz: number;
   llx: number; llk: number; rlx: number; rlk: number;
   tx: number; tz: number; ty: number; hx: number; hy: number; hz: number; lift: number; shake: number;
+  /** Torso yaw: positive swings the right shoulder back (wind-ups), negative brings it through. */
+  twist: number;
 }
 
 function rest(): Pose {
-  return { lsx: 0.05, lsz: -0.12, lbx: -0.18, lbz: 0, rsx: 0.05, rsz: 0.12, rbx: -0.18, rbz: 0, llx: 0, llk: 0, rlx: 0, rlk: 0, tx: 0, tz: 0, ty: 0, hx: 0, hy: 0, hz: 0, lift: 0, shake: 0 };
+  return { lsx: 0.05, lsz: -0.12, lbx: -0.18, lbz: 0, rsx: 0.05, rsz: 0.12, rbx: -0.18, rbz: 0, llx: 0, llk: 0, rlx: 0, rlk: 0, tx: 0, tz: 0, ty: 0, hx: 0, hy: 0, hz: 0, lift: 0, shake: 0, twist: 0 };
+}
+
+/** 0 before `a`, 1 after `b`, a smooth S between: the local progress of one phase of a gesture. */
+function phase(k: number, a: number, b: number): number {
+  const u = clamp((k - a) / (b - a), 0, 1);
+  return u * u * (3 - 2 * u);
+}
+
+/** Fast start, soft landing: used for snaps and clicks that should land on a beat. */
+function easeOut(u: number): number {
+  const v = 1 - clamp(u, 0, 1);
+  return 1 - v * v * v;
+}
+
+/** A cheap deterministic hash of an integer and a seed to 0..1, so idle life repeats exactly per take. */
+function hash01(n: number, seed: number): number {
+  const x = Math.sin(n * 127.1 + seed * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/**
+ * The gun's recoil kick for the stage's shot rhythm: the muzzle flash shows for the first 45% of
+ * every 1/3.5 s cycle on the scene clock, so the kick peaks right at the start of the cycle and
+ * decays before the next shot, keeping the arm jolt locked to the flash and the gunshot sound.
+ */
+export const SHOTS_PER_SECOND = 3.5;
+function recoilAt(t: number): number {
+  const c = (t * SHOTS_PER_SECOND) % 1;
+  return c < 0.05 ? c / 0.05 : Math.exp(-(c - 0.05) * 7);
+}
+
+/**
+ * Where the revolver's drum is during a 'check-gun' beat: crane swing-out angle (radians, 0 shut)
+ * and spin angle. The spin runs in six clicks across 0.2-0.75 of the line, each click one sixth of
+ * that window; every click lands exactly on a chamber detent, the first carrying the drum a full
+ * turn and each later one fewer chambers, so the spin reads as fast-then-slowing with six ticks.
+ */
+export function cylinderState(k: number): { swing: number; spin: number; click: number } {
+  const out = phase(k, 0.04, 0.18) * (1 - phase(k, 0.8, 0.86));
+  const swing = out * 1.35;
+  const u = clamp((k - 0.2) / 0.55, 0, 1);
+  const j = Math.min(5, Math.floor(u * 6));
+  const v = u * 6 - j;
+  let chambers = 0;
+  for (let i = 0; i < j; i++) chambers += 6 - i;
+  chambers += (6 - j) * easeOut(clamp(v / 0.55, 0, 1));
+  if (u >= 1) chambers = 21;
+  return { swing, spin: chambers * (Math.PI / 3), click: u > 0 && u < 1 ? j : -1 };
 }
 
 function blend(a: Pose, b: Pose, k: number): Pose {
@@ -703,42 +775,111 @@ function gesturePose(base: Pose, gesture: string, state: ActorState, t: number):
       p.tx = -0.04;
       break;
     case 'drink': {
-      // Seated on chair, raising a glass bottle to the mouth, tilting head back to gulp, then lowering!
+      // A clear chug: bottle up to the lips, head and torso tip back, the head bobs with each gulp
+      // while the bottle is up, then the bottle comes down to the knee and the other hand wipes the
+      // mouth with the back of the wrist. Legs stay seated; poseActor keeps the chair in place.
       p.llx = -1.48; p.llk = 1.48; p.rlx = -1.48; p.rlk = 1.48;
       p.lift = -0.3;
-      const gulp = Math.sin(Math.PI * clamp(k * 1.15, 0, 1));
-      p.rsx = -0.45 - gulp * 1.35; p.rsz = -0.22 * gulp; p.rbx = -0.55 - gulp * 1.15;
-      p.lsx = -0.35; p.lbx = -0.55;
-      p.hx = -0.38 * gulp; p.tx = -0.08 * gulp;
+      const up = phase(k, 0, 0.16) * (1 - phase(k, 0.76, 0.86));
+      // Four gulps across the hold, each a quick head dip and a small chest swell (the throat).
+      const hold = clamp((k - 0.18) / 0.56, 0, 1);
+      const gulp = hold > 0 && hold < 1 ? Math.pow(Math.max(0, Math.sin(hold * Math.PI * 4)), 3) : 0;
+      p.rsx = lerp(-0.4, -2.05, up); p.rsz = lerp(0.1, -0.32, up); p.rbx = lerp(-0.6, -1.95, up) + gulp * 0.08;
+      p.hx = -0.55 * up + gulp * 0.12 * up; p.tx = -0.16 * up; p.ty = gulp * 0.025 * up;
+      p.hy = -0.06 * up;
+      // Back-of-hand mouth wipe with the left arm, swiping across the lips near the end.
+      const wipe = phase(k, 0.8, 0.88) * (1 - phase(k, 0.95, 1));
+      const swipe = Math.sin(clamp((k - 0.84) / 0.1, 0, 1) * Math.PI);
+      p.lsx = lerp(-0.35, -1.75, wipe); p.lsz = lerp(-0.12, 0.35 + swipe * 0.35, wipe); p.lbx = lerp(-0.55, -2.1, wipe); p.lbz = -0.25 * wipe;
+      p.hy += 0.18 * swipe * wipe; p.hx += 0.05 * wipe;
+      break;
+    }
+    case 'take-bottle': {
+      // Lean out over the arm of the chair, reach down beside it to the crate, close on a fresh
+      // bottle, lift it to the chest and give it a look. The bottle shows from the grab (0.38) on.
+      p.llx = -1.48; p.llk = 1.48; p.rlx = -1.48; p.rlk = 1.48;
+      p.lift = -0.3;
+      const reach = phase(k, 0, 0.32) * (1 - phase(k, 0.42, 0.72));
+      const lift = phase(k, 0.42, 0.72);
+      p.tz = -0.32 * reach; p.tx = 0.3 * reach + 0.04 * lift;
+      p.rsx = lerp(-0.35, -0.15, reach); p.rsz = lerp(0.12, 0.62, reach); p.rbx = lerp(-0.55, -0.1, reach);
+      // The grab: a little dip and squeeze as the hand closes on the neck.
+      const grab = Math.sin(clamp((k - 0.32) / 0.1, 0, 1) * Math.PI);
+      p.rsz += grab * 0.06; p.tx += grab * 0.04;
+      if (lift > 0) { p.rsx = lerp(p.rsx, -0.75, lift); p.rsz = lerp(p.rsz, -0.2, lift); p.rbx = lerp(p.rbx, -1.65, lift); }
+      p.hy = 0.42 * reach - 0.16 * lift; p.hx = 0.32 * reach + 0.22 * lift;
+      // The free hand braces on the knee while leaning out.
+      p.lsx = -0.45; p.lsz = -0.05; p.lbx = -0.7;
+      // A slow appraising swirl of the bottle once it is up.
+      const look = phase(k, 0.74, 0.82);
+      p.rbz = 0.12 * Math.sin(t * 5) * look; p.hz = 0.08 * look;
       break;
     }
     case 'throw-bottle': {
-      // Seated on chair, winds right arm back with bottle, then whips forward hurling it across the campfire!
+      // Seated: a big wind-up over the shoulder with the torso twisting back, a whip through that
+      // releases at 0.42 (when the flying bottle appears), a follow-through across the body, then
+      // leaning in to watch it smash at 0.8. Release and smash timing must not move: the sounds sit on them.
       p.llx = -1.48; p.llk = 1.48; p.rlx = -1.48; p.rlk = 1.48;
       p.lift = -0.3;
-      if (k < 0.35) {
-        const w = k / 0.35;
-        p.rsx = -0.5 + w * 1.4; p.rsz = -0.35 * w; p.rbx = -0.6 - w * 0.7;
-        p.tx = -0.15 * w;
-      } else {
-        const f = clamp((k - 0.35) / 0.3, 0, 1);
-        p.rsx = 0.9 - f * 2.55; p.rsz = -0.25 + f * 0.35; p.rbx = -1.3 + f * 1.1;
-        p.tx = -0.15 + f * 0.32; p.hy = 0.25 * s * f;
-      }
+      const wind = phase(k, 0, 0.3);
+      const whip = phase(k, 0.3, 0.42);
+      const follow = phase(k, 0.42, 0.56);
+      const recover = phase(k, 0.6, 0.78);
+      // Over the shoulder: upper arm up and back past vertical, forearm dropped behind the head.
+      let rsx = lerp(-0.4, -2.95, wind); let rbx = lerp(-0.6, -1.7, wind); let rsz = lerp(0.1, 0.3, wind);
+      let twist = 0.5 * wind; let tx = -0.16 * wind;
+      rsx = lerp(rsx, -1.35, whip); rbx = lerp(rbx, -0.12, whip); rsz = lerp(rsz, -0.05, whip);
+      twist = lerp(twist, -0.3, whip); tx = lerp(tx, 0.22, whip);
+      rsx = lerp(rsx, -0.55, follow); rsz = lerp(rsz, -0.55, follow); rbx = lerp(rbx, -0.35, follow);
+      twist = lerp(twist, -0.42, follow); tx = lerp(tx, 0.3, follow);
+      rsx = lerp(rsx, -0.4, recover); rsz = lerp(rsz, 0.05, recover); rbx = lerp(rbx, -0.6, recover);
+      twist = lerp(twist, -0.1, recover); tx = lerp(tx, 0.12, recover);
+      p.rsx = rsx; p.rbx = rbx; p.rsz = rsz; p.twist = twist; p.tx = tx;
+      // The free arm counter-swings for balance, and the head follows the bottle out.
+      p.lsx = lerp(-0.35, -0.95, wind) * (1 - follow) + -0.3 * follow; p.lsz = -0.12 - 0.35 * wind * (1 - follow); p.lbx = -0.7;
+      p.hy = (-0.2 * wind + 0.3 * follow) * (s > 0 ? 1 : -1); p.hx = -0.1 * wind + 0.12 * follow;
+      // A satisfied flinch when it shatters.
+      const smash = Math.sin(clamp((k - 0.8) / 0.08, 0, 1) * Math.PI);
+      p.hx -= 0.1 * smash; p.shake = 0.012 * smash;
       break;
     }
-    case 'aim-gun':
-      // Aims silver pistol straight ahead with intense stance.
-      p.rsx = -1.52; p.rsz = -0.14; p.rbx = -0.06;
-      p.lsx = -0.35; p.lbx = -0.5;
-      p.tx = 0.06; p.hy = 0.12 * s;
+    case 'check-gun': {
+      // Checking the revolver: bring it up across the chest near the face, swing the cylinder out
+      // (crane animation in poseActor), spin it with the left hand in six clicks while looking
+      // down at it, flick the wrist to snap it shut at ~0.83, then settle with it ready.
+      const up = phase(k, 0, 0.14) * (1 - 0.35 * phase(k, 0.9, 1));
+      p.rsx = lerp(-0.2, -1.05, up); p.rsz = lerp(0.12, -0.5, up); p.rbx = lerp(-0.4, -1.55, up);
+      // The left hand comes to the drum and gives it a thumb-flick on each of the six clicks.
+      const spinWin = clamp((k - 0.2) / 0.55, 0, 1);
+      const atDrum = phase(k, 0.08, 0.2) * (1 - phase(k, 0.76, 0.84));
+      const flick = spinWin > 0 && spinWin < 1 ? Math.pow(Math.max(0, Math.sin(spinWin * 6 * Math.PI * 2)), 4) : 0;
+      p.lsx = lerp(-0.35, -1.15, atDrum); p.lsz = lerp(-0.12, 0.6, atDrum); p.lbx = lerp(-0.55, -1.55, atDrum); p.lbz = -0.25 * flick * atDrum;
+      // Eyes on the chambers: head tilts down and toward the gun.
+      const look = phase(k, 0.1, 0.22) * (1 - phase(k, 0.84, 0.95));
+      p.hx = 0.32 * look; p.hy = 0.1 * look; p.hz = -0.06 * look; p.tx = 0.08 * look;
+      // The snap-shut wrist flick: a sharp sideways jerk of the forearm, then a small bounce.
+      const snap = Math.sin(clamp((k - 0.8) / 0.07, 0, 1) * Math.PI);
+      p.rbz = 0.45 * snap; p.rbx -= 0.15 * snap; p.shake = 0.008 * snap;
+      // Settle: a confident head lift and slight lean back once it is shut.
+      const settle = phase(k, 0.88, 1);
+      p.hx -= 0.1 * settle; p.tx -= 0.05 * settle;
       break;
+    }
+    case 'aim-gun': {
+      // Aims the revolver straight ahead, left hand cupping under the grip, with a faint live sway.
+      p.rsx = -1.52 + 0.025 * Math.sin(t * 1.7); p.rsz = -0.14 + 0.02 * Math.sin(t * 1.3 + 1); p.rbx = -0.06;
+      p.lsx = -1.25; p.lsz = 0.42; p.lbx = -0.55;
+      p.tx = 0.06; p.hy = 0.12 * s; p.hx = 0.04;
+      break;
+    }
     case 'shoot-gun': {
-      // Fires pistol with sharp recoil kick and muzzle flash burst!
-      const recoil = Math.pow(Math.sin(Math.PI * clamp((t * 3.2) % 1, 0, 1)), 4);
-      p.rsx = -1.52 - recoil * 0.42; p.rsz = -0.14; p.rbx = -0.06 - recoil * 0.25;
-      p.lsx = -0.4; p.lbx = -0.55;
-      p.tx = 0.06 - recoil * 0.08; p.shake = recoil * 0.025;
+      // Fires on the stage's shot rhythm: each shot the arm kicks up and back, the elbow buckles,
+      // the head snaps and the body jolts, decaying before the next flash.
+      const recoil = recoilAt(t);
+      p.rsx = -1.52 - recoil * 0.62; p.rsz = -0.14 + recoil * 0.05; p.rbx = -0.06 - recoil * 0.45;
+      p.lsx = -1.2 - recoil * 0.3; p.lsz = 0.4; p.lbx = -0.6;
+      p.tx = 0.08 - recoil * 0.16; p.hx = -0.1 * recoil; p.twist = 0.08 * recoil;
+      p.shake = recoil * 0.03;
       break;
     }
     case 'beard-swipe': {
@@ -796,6 +937,70 @@ function seatedPose(p: Pose, t: number, helicopter: boolean): Pose {
   };
 }
 
+/** Eye openness for the blink: one blink somewhere in every 3.6 s slot, a quarter of them doubled. */
+function blinkAt(t: number, seed: number): number {
+  const tt = t + (seed % 13) * 0.37;
+  const slot = Math.floor(tt / 3.6);
+  const lt = tt - (slot * 3.6 + hash01(slot, seed) * 2.2);
+  if (lt >= 0 && lt < 0.12) return 0.12;
+  if (hash01(slot + 31, seed) < 0.25 && lt >= 0.22 && lt < 0.32) return 0.12;
+  return 1;
+}
+
+/**
+ * Keeps people alive between and under their lines, so nobody stands frozen while someone else
+ * talks: breathing in the shoulders, a slow weight shift from foot to foot (or shuffling on the
+ * chair), occasional glances and listening nods, and, while speaking, chopping hand beats and a
+ * forward push on the louder syllables. It fades out as a real gesture takes over (`amount`), and
+ * every wobble comes from t and the seed only, so a re-recorded take moves exactly the same.
+ * Returns the sideways body offset of the weight shift, which poseActor adds to the body position.
+ */
+function aliveLayer(p: Pose, s: ActorState, t: number, seed: number, gesturing: boolean, onChair: boolean): number {
+  const busy = gesturing && s.gesture !== 'sit' ? clamp(s.amount, 0, 1) : 0;
+  const free = 1 - busy;
+  const ph = (seed % 97) * 0.731;
+  const br = Math.sin(t * 2.1 + seed);
+  p.lsz -= 0.025 * br * (0.4 + 0.6 * free); p.rsz += 0.025 * br * (0.4 + 0.6 * free); p.hx -= 0.012 * br;
+  // Whole-body moves own the legs, but only while they are actually playing: the stage can keep the
+  // gesture name with amount 0 between beats, and that person should stay alive, not freeze.
+  const bodyMove = (s.gesture === 'run' || s.gesture === 'tumble' || s.gesture === 'jump') && s.amount > 0.05;
+  if (s.seated || free < 0.02 || bodyMove) return 0;
+  let shift = 0;
+  if (onChair) {
+    // Shuffling on the chair: a slow side-to-side settle, now and then leaning in, one knee drifting out.
+    p.tz += 0.05 * Math.sin(t * 0.42 + ph) * free;
+    p.tx += 0.05 * Math.max(0, Math.sin(t * 0.27 + ph * 1.3)) * free;
+    p.rlx += 0.1 * Math.sin(t * 0.31 + ph) * free;
+  } else {
+    // Weight from one foot to the other every few seconds, with the unweighted knee relaxing.
+    const w = clamp(Math.sin(t * 0.55 + ph) * 1.8, -1, 1);
+    shift = 0.025 * w * free;
+    p.tz += 0.04 * w * free;
+    p.llk += 0.12 * Math.max(0, w) * free; p.llx -= 0.05 * Math.max(0, w) * free;
+    p.rlk += 0.12 * Math.max(0, -w) * free; p.rlx -= 0.05 * Math.max(0, -w) * free;
+  }
+  // Glances and nods: each 3.3 s slot is either a look-around, a listening nod, or nothing.
+  const tt = t + ph;
+  const slot = Math.floor(tt / 3.3);
+  const lt = tt - slot * 3.3;
+  const pick = hash01(slot, seed);
+  if (pick < 0.4) {
+    p.hy += (hash01(slot + 7, seed) - 0.5) * 0.7 * Math.sin(Math.PI * clamp(lt / 1.5, 0, 1)) * free;
+  } else if (pick < 0.75 && !s.speaking && lt < 0.9) {
+    p.hx += 0.09 * Math.sin((lt / 0.45) * Math.PI * 2) * Math.sin(Math.PI * lt / 0.9) * free;
+  }
+  if (s.speaking) {
+    // Talking with the body: chopping hand beats with the right hand, a forward push on loud
+    // syllables, and a little torso turn into the words.
+    const chop = Math.pow(Math.max(0, Math.sin(t * Math.PI / 0.8 + ph)), 6);
+    p.rsx -= 0.18 * chop * free; p.rbx -= 0.3 * chop * free;
+    p.tx += 0.06 * clamp(s.mouth, 0, 1) * free + 0.03 * chop * free;
+    p.twist += 0.07 * Math.sin(t * 1.3 + ph) * free;
+    p.hx += 0.05 * chop * free;
+  }
+  return shift;
+}
+
 /** Poses the actor for this frame. `look` is where they look: -1 to 1 turn, already chosen. */
 export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: number, helicopter = false): void {
   let p = emotionPose(s.emotion, t, rig.seed);
@@ -805,20 +1010,27 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   }
   const g = gesturePose(p, s.gesture, s, t);
   if (g) p = blend(p, g, clamp(s.amount, 0, 1));
-  const onChair = !s.seated && (!!s.onChair || ((s.gesture === 'sit' || s.gesture === 'drink' || s.gesture === 'throw-bottle') && s.amount > 0.05));
+  if (s.speaking && !s.seated && s.gesture === 'sit') {
+    // Talking from the chair still uses the hands; the legs are put back on the chair just below.
+    const talk = gesturePose(p, 'explain', s, t);
+    if (talk) p = blend(p, talk, 0.6);
+  }
+  const chairGesture = s.gesture === 'sit' || s.gesture === 'drink' || s.gesture === 'throw-bottle' || s.gesture === 'take-bottle';
+  const onChair = !s.seated && (!!s.onChair || (chairGesture && s.amount > 0.05));
   if (onChair) {
     // Keep hips & knees firmly seated on the chair even while talking, drinking, beard-swiping, or aiming a gun!
     p.llx = -1.48; p.llk = 1.48; p.rlx = -1.48; p.rlk = 1.48;
     p.lift = -0.32;
   }
   if (s.seated) p = seatedPose(p, t, helicopter);
+  const shift = aliveLayer(p, s, t, rig.seed, !!g, onChair);
   const breath = Math.sin(t * 2.1 + rig.seed) * 0.012;
   const shoulderW = rig.massHero ? 1.09 : 1;
   const swagger = rig.massHero && !s.seated && s.gesture !== 'run' && s.gesture !== 'tumble' ? 0.145 : 0;
   rig.torso.scale.set(shoulderW, 1 + breath + p.ty, rig.massHero ? 1.05 : 1);
-  rig.body.position.set(p.shake ? Math.sin(t * 47) * p.shake : 0, p.lift, 0);
+  rig.body.position.set((p.shake ? Math.sin(t * 47) * p.shake : 0) + shift, p.lift, 0);
   rig.body.rotation.set(0, 0, Math.sin(t * 0.9 + rig.seed) * 0.012);
-  rig.torso.rotation.set(p.tx, 0, p.tz + swagger);
+  rig.torso.rotation.set(p.tx, p.twist, p.tz + swagger);
   rig.armL.a.rotation.set(p.lsx, 0, p.lsz);
   rig.armL.b.rotation.set(p.lbx, 0, p.lbz);
   rig.armR.a.rotation.set(p.rsx, 0, p.rsz);
@@ -829,9 +1041,9 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   rig.legR.b.rotation.set(p.rlk, 0, 0);
   const nod = s.speaking ? Math.sin(t * 6.5) * 0.04 : 0;
   rig.head.rotation.set(p.hx + nod, p.hy + headTurn, p.hz);
-  // Blinks every few seconds; wide eyes when surprised or scared.
-  const cycle = (t + (rig.seed % 13) * 0.37) % 3.7;
-  const blink = cycle < 0.12 ? 0.12 : 1;
+  // Blinks at irregular (but per-seed repeatable) 2.5-5 s gaps, sometimes a quick double blink;
+  // wide eyes when surprised or scared.
+  const blink = blinkAt(t, rig.seed);
   const wide = s.emotion === 'surprised' || s.emotion === 'scared' ? 1.2 : s.emotion === 'angry' ? 0.8 : 1;
   rig.eyes.scale.set(1, blink * wide, 1);
   for (const pupil of rig.pupils) pupil.position.x = Math.sign(pupil.position.x) * 0.088 + clamp(headTurn, -0.5, 0.5) * 0.02;
@@ -853,9 +1065,17 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   rig.frown.visible = !rig.mouthOpen.visible && frowning;
   rig.flat.visible = !rig.mouthOpen.visible && !smiling && !frowning;
   if (rig.pistol) {
-    const aiming = s.gesture === 'aim-gun' || s.gesture === 'shoot-gun' || s.gesture === 'blood-hand';
+    const aiming = s.gesture === 'aim-gun' || s.gesture === 'shoot-gun' || s.gesture === 'blood-hand' || s.gesture === 'check-gun';
     rig.pistol.visible = !!rig.alwaysCarryPistol || (aiming && s.amount > 0.05);
-    const shotCycle = (t * 3.5) % 1;
+    // The cylinder check: crane swings the drum out, the drum clicks round six times, then the wrist
+    // flick snaps it shut. The whole gun also rolls a little toward the camera while it is open so
+    // the brass in the chambers reads, and outside the beat everything sits shut and square.
+    const checking = s.gesture === 'check-gun' && s.amount > 0.05;
+    const cyl = checking ? cylinderState(s.progress) : { swing: 0, spin: 0, click: -1 };
+    if (rig.cylinderCrane) rig.cylinderCrane.rotation.z = cyl.swing;
+    if (rig.cylinder) rig.cylinder.rotation.z = cyl.spin;
+    rig.pistol.rotation.set(Math.PI / 2, 0, checking ? -0.5 * (cyl.swing / 1.35) : 0);
+    const shotCycle = (t * SHOTS_PER_SECOND) % 1;
     const firing = s.gesture === 'shoot-gun' && s.amount > 0.05;
     if (rig.muzzleFlash) {
       const flashOn = firing && shotCycle < 0.45;
@@ -885,7 +1105,8 @@ export function poseActor(rig: ActorRig, s: ActorState, t: number, headTurn: num
   }
   if (rig.chair) rig.chair.visible = onChair;
   if (rig.bottle) {
-    const holdingBottle = (s.gesture === 'drink' && s.amount > 0.05) || (s.gesture === 'throw-bottle' && s.progress < 0.42 && s.amount > 0.05);
+    const holdingBottle = (s.gesture === 'drink' && s.amount > 0.05) || (s.gesture === 'throw-bottle' && s.progress < 0.42 && s.amount > 0.05)
+      || (s.gesture === 'take-bottle' && s.progress >= 0.38 && s.amount > 0.05);
     rig.bottle.visible = holdingBottle;
   }
   if (rig.thrownBottle) {

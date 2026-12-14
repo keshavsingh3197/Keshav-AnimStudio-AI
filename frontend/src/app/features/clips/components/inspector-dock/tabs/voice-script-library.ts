@@ -1,4 +1,5 @@
 import { parseVoiceScript } from './voice-script';
+import { isRecord } from '../../../../../core/utils/guards';
 
 /**
  * The voiceover scripts kept for one project, so writing a new one doesn't mean losing the
@@ -196,6 +197,3 @@ function toScript(item: unknown): SavedScript | null {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}

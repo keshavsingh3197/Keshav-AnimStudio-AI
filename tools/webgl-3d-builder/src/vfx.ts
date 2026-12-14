@@ -595,3 +595,356 @@ export function updateVfxRig(
     vfx.brakeSmokeGroup.visible = false;
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The Live movie page's 3D stage (movie-stage.ts): gunshot and bottle-smash effects.
+// ---------------------------------------------------------------------------------------------
+
+/** One revolver shot the movie stage saw this frame: whose gun, which shot and where its muzzle points. */
+export interface MovieGunShot {
+  readonly key: string;
+  /** The rig fires 3.5 shots a second on the scene clock; this is floor(t * 3.5). */
+  readonly shot: number;
+  /** Scene seconds the shot went off (shot / 3.5), so a frame that lands late still ages it right. */
+  readonly shotT: number;
+  readonly pos: THREE.Vector3;
+  /** World direction the barrel points (unit length). */
+  readonly dir: THREE.Vector3;
+}
+
+export interface MovieVfxInput {
+  readonly t: number;
+  /** True on a cut or a seek: every remembered shot and smash is forgotten. */
+  readonly jump: boolean;
+  readonly guns: readonly MovieGunShot[];
+  /** Actors whose thrown bottle is smashing this frame, and where it shatters. */
+  readonly smashes: readonly { readonly key: string; readonly pos: THREE.Vector3 }[];
+  /** Hands checking a revolver (open cylinder, count rounds): they catch a steel glint. */
+  readonly glints: readonly THREE.Vector3[];
+  /** Where the set's fire burns, if it has one. */
+  readonly fire: THREE.Vector3 | null;
+}
+
+export interface MovieVfxOutput {
+  /** 0 (calm) to ~1.6: how hard the camera should shake for the gunshots and smashes in flight. */
+  readonly shake: number;
+  /** 0-1: how much the set's fire should flare from liquor splashed near it. */
+  readonly flare: number;
+}
+
+export interface MovieVfx {
+  update(input: MovieVfxInput): MovieVfxOutput;
+  dispose(): void;
+}
+
+interface ShotEvent { key: string; shot: number; t0: number; pos: THREE.Vector3; dir: THREE.Vector3 }
+interface SmashEvent { key: string; t0: number; pos: THREE.Vector3; nearFire: boolean }
+
+const SHOT_LIFE = 1.8;
+const SPARK_LIFE = 0.42;
+const SMASH_LIFE = 1.5;
+const MAX_SHOTS = 7;
+const MAX_SMASHES = 2;
+const SMOKE_PER_SHOT = 3;
+const SPARKS_PER_SHOT = 12;
+const GLITTER_PER_SMASH = 32;
+const DROPS_PER_SMASH = 18;
+/** A bottle shattering this close (metres) to the fire splashes enough liquor to make it flare. */
+const FLARE_RANGE = 5;
+
+/** Deterministic 0-1 noise, so a re-rendered frame (export, seek) shows the same sparks. */
+const hash01 = (n: number): number => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/** A soft round dot used by the smoke puffs and the glint: bright centre, transparent edge. */
+function softDotTexture(): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = 64;
+  cv.height = 64;
+  const c = cv.getContext('2d')!;
+  const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Additive points coloured per vertex: fading a spark to black makes it vanish, no per-point alpha needed. */
+function glowPoints(count: number, size: number, map: THREE.Texture): { points: THREE.Points; pos: THREE.BufferAttribute; col: THREE.BufferAttribute } {
+  const geo = new THREE.BufferGeometry();
+  const pos = new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3);
+  const col = new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3);
+  geo.setAttribute('position', pos);
+  geo.setAttribute('color', col);
+  const mat = new THREE.PointsMaterial({
+    size, map, vertexColors: true, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, toneMapped: false, sizeAttenuation: true,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  return { points, pos, col };
+}
+
+/**
+ * Gunshot and smash effects for the 3D movie stage: a muzzle flash that lights the set, smoke puffs
+ * drifting off the barrel, hot sparks (and ejected brass glints) per shot; a glass smash with
+ * glitter, a liquor splash and puddle, a white flash and a fire flare when it lands near a campfire.
+ * Everything is pooled (fixed geometry, materials and particle counts) so a long gunfight costs
+ * the same as one shot, and particles are placed from each event's age so frames are repeatable.
+ */
+export function createMovieVfx(scene: THREE.Scene): MovieVfx {
+  const group = new THREE.Group();
+  group.name = 'movie-vfx';
+  scene.add(group);
+  const dot = softDotTexture();
+
+  // Lights stay visible at intensity 0 when idle: toggling a light's visibility recompiles every shader.
+  const muzzleLight = new THREE.PointLight('#ffb35c', 0, 9, 1.8);
+  group.add(muzzleLight);
+  const smashLight = new THREE.PointLight('#fff1c2', 0, 6, 1.8);
+  group.add(smashLight);
+
+  const smoke: THREE.Sprite[] = [];
+  for (let i = 0; i < MAX_SHOTS * SMOKE_PER_SHOT; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: '#9ca3af', transparent: true, opacity: 0, depthWrite: false }));
+    s.visible = false;
+    group.add(s);
+    smoke.push(s);
+  }
+  const sparks = glowPoints(MAX_SHOTS * SPARKS_PER_SHOT, 0.06, dot);
+  group.add(sparks.points);
+  const glitter = glowPoints(MAX_SMASHES * GLITTER_PER_SMASH, 0.07, dot);
+  group.add(glitter.points);
+
+  // Liquor droplets: one instanced mesh, each drop scaled to zero when unused.
+  const dropGeo = new THREE.SphereGeometry(0.035, 8, 6);
+  const dropMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.15, metalness: 0, transparent: true, opacity: 0.85, emissive: '#7c2d12', emissiveIntensity: 0.35 });
+  const drops = new THREE.InstancedMesh(dropGeo, dropMat, MAX_SMASHES * DROPS_PER_SMASH);
+  drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  drops.frustumCulled = false;
+  group.add(drops);
+  const puddleGeo = new THREE.CircleGeometry(1, 24);
+  const puddles: THREE.Mesh[] = [];
+  for (let i = 0; i < MAX_SMASHES; i++) {
+    const m = new THREE.Mesh(puddleGeo, new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.05, transparent: true, opacity: 0, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.visible = false;
+    group.add(m);
+    puddles.push(m);
+  }
+  const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: '#f8fafc', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  glint.visible = false;
+  group.add(glint);
+
+  let shots: ShotEvent[] = [];
+  let smashes: SmashEvent[] = [];
+  let smashing = new Set<string>();
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const v = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+
+  return {
+    update(input: MovieVfxInput): MovieVfxOutput {
+      const t = input.t;
+      if (input.jump) {
+        shots = [];
+        smashes = [];
+        smashing = new Set();
+      }
+      // Remember each new shot once, with where the barrel was when it went off.
+      for (const g of input.guns) {
+        if (shots.some((s) => s.key === g.key && s.shot === g.shot)) continue;
+        shots.push({ key: g.key, shot: g.shot, t0: g.shotT, pos: g.pos.clone(), dir: g.dir.clone().normalize() });
+        if (shots.length > MAX_SHOTS) shots.shift();
+      }
+      const nowSmashing = new Set<string>();
+      for (const s of input.smashes) {
+        nowSmashing.add(s.key);
+        if (smashing.has(s.key)) continue;
+        const nearFire = !!input.fire && Math.hypot(s.pos.x - input.fire.x, s.pos.z - input.fire.z) < FLARE_RANGE;
+        smashes.push({ key: s.key, t0: t, pos: s.pos.clone(), nearFire });
+        if (smashes.length > MAX_SMASHES) smashes.shift();
+      }
+      smashing = nowSmashing;
+      shots = shots.filter((s) => t - s.t0 >= 0 && t - s.t0 < SHOT_LIFE);
+      smashes = smashes.filter((s) => t - s.t0 >= 0 && t - s.t0 < SMASH_LIFE);
+
+      let shake = 0;
+      let flare = 0;
+
+      // Muzzle flash light: a hard spike on the newest shot that dies in a tenth of a second.
+      const newest = shots[shots.length - 1];
+      if (newest) {
+        const age = t - newest.t0;
+        muzzleLight.intensity = age < 0.14 ? 70 * Math.exp(-age * 28) : 0;
+        muzzleLight.position.copy(newest.pos).addScaledVector(newest.dir, 0.18);
+      } else {
+        muzzleLight.intensity = 0;
+      }
+
+      // Smoke puffs and sparks, one block of pooled slots per remembered shot.
+      let si = 0;
+      const sPos = sparks.pos;
+      const sCol = sparks.col;
+      for (let k = 0; k < MAX_SHOTS; k++) {
+        const shot = shots[k];
+        const age = shot ? t - shot.t0 : -1;
+        if (shot && age < 0.3) shake += Math.exp(-age * 22);
+        if (shot) side.crossVectors(shot.dir, UP).normalize();
+        for (let p = 0; p < SMOKE_PER_SHOT; p++) {
+          const s = smoke[k * SMOKE_PER_SHOT + p];
+          if (!shot) { s.visible = false; continue; }
+          const life = age / SHOT_LIFE;
+          const spread = 1 + p * 0.45;
+          const out = (1 - Math.exp(-age * 3.2)) * 0.55 * spread;
+          s.position.copy(shot.pos)
+            .addScaledVector(shot.dir, 0.08 + out)
+            .addScaledVector(side, (hash01(shot.shot * 3.1 + p) - 0.5) * 0.25 * life)
+            .addScaledVector(UP, age * (0.22 + p * 0.06));
+          s.scale.setScalar(0.12 + age * 0.75 * spread);
+          (s.material as THREE.SpriteMaterial).opacity = 0.5 * Math.min(1, age * 18) * Math.pow(1 - life, 1.6);
+          s.visible = true;
+        }
+        for (let p = 0; p < SPARKS_PER_SHOT; p++) {
+          const idx = k * SPARKS_PER_SHOT + p;
+          if (!shot || age > SPARK_LIFE) {
+            sCol.setXYZ(idx, 0, 0, 0);
+            sPos.setXYZ(idx, 0, -50, 0);
+            continue;
+          }
+          const h1 = hash01(shot.shot * 17.3 + p * 1.7);
+          const h2 = hash01(shot.shot * 5.9 + p * 3.3);
+          const h3 = hash01(shot.shot * 11.1 + p * 7.9);
+          // The last three sparks are hot flecks thrown out sideways from the cylinder, like ejected brass.
+          const eject = p >= SPARKS_PER_SHOT - 3;
+          if (eject) {
+            v.copy(side).multiplyScalar(1.3 + h1).addScaledVector(UP, 1.6 + h2).addScaledVector(shot.dir, -0.4);
+          } else {
+            v.copy(shot.dir).multiplyScalar(3 + h1 * 3)
+              .addScaledVector(side, (h2 - 0.5) * 2.2)
+              .addScaledVector(UP, (h3 - 0.3) * 1.8);
+          }
+          const fade = 1 - age / SPARK_LIFE;
+          sPos.setXYZ(idx,
+            shot.pos.x + v.x * age,
+            shot.pos.y + v.y * age - 4.9 * age * age,
+            shot.pos.z + v.z * age);
+          if (eject) sCol.setXYZ(idx, 1.0 * fade, 0.82 * fade, 0.35 * fade);
+          else sCol.setXYZ(idx, 1.0 * fade, (0.55 + 0.4 * fade) * fade, 0.18 * fade * fade);
+          si++;
+        }
+      }
+      sPos.needsUpdate = true;
+      sCol.needsUpdate = true;
+      sparks.points.visible = si > 0;
+
+      // Bottle smashes: white flash, glitter of glass, a splash of liquor and a spreading puddle.
+      const gPos = glitter.pos;
+      const gCol = glitter.col;
+      let smashLightK = 0;
+      let gi = 0;
+      for (let k = 0; k < MAX_SMASHES; k++) {
+        const sm = smashes[k];
+        const age = sm ? t - sm.t0 : -1;
+        if (sm) {
+          shake += 1.4 * Math.exp(-age * 7);
+          smashLightK = Math.max(smashLightK, Math.exp(-age * 12));
+          if (sm.nearFire) flare = Math.max(flare, Math.min(1, age * 8) * Math.exp(-age * 1.6));
+          smashLight.position.set(sm.pos.x, sm.pos.y + 0.3, sm.pos.z);
+        }
+        for (let p = 0; p < GLITTER_PER_SMASH; p++) {
+          const idx = k * GLITTER_PER_SMASH + p;
+          const gAge = age;
+          if (!sm || gAge > 0.9) {
+            gCol.setXYZ(idx, 0, 0, 0);
+            gPos.setXYZ(idx, 0, -50, 0);
+            continue;
+          }
+          const a = hash01(p * 2.3 + k * 9.1) * Math.PI * 2;
+          const speed = 1.2 + hash01(p * 4.7 + k) * 2.4;
+          const up = 1.4 + hash01(p * 8.9 + k * 3.3) * 2.6;
+          const y = Math.max(0.02, sm.pos.y + up * gAge - 4.9 * gAge * gAge);
+          gPos.setXYZ(idx, sm.pos.x + Math.cos(a) * speed * gAge, y, sm.pos.z + Math.sin(a) * speed * gAge);
+          // Glass catches the light in flickers as it tumbles.
+          const twinkle = 0.55 + 0.45 * Math.sin(gAge * 40 + p * 1.3);
+          const fade = (1 - gAge / 0.9) * twinkle;
+          gCol.setXYZ(idx, 0.85 * fade, 0.95 * fade, 1.0 * fade);
+          gi++;
+        }
+        for (let p = 0; p < DROPS_PER_SMASH; p++) {
+          const idx = k * DROPS_PER_SMASH + p;
+          if (!sm || age > 0.8) {
+            m4.makeScale(0, 0, 0);
+            drops.setMatrixAt(idx, m4);
+            continue;
+          }
+          const a = hash01(p * 6.1 + k * 2.9) * Math.PI * 2;
+          const speed = 0.6 + hash01(p * 3.7 + k * 5.3) * 1.6;
+          const up = 1.0 + hash01(p * 9.7 + k) * 1.8;
+          const y = sm.pos.y + up * age - 4.9 * age * age;
+          const landed = y <= 0.03;
+          v.set(sm.pos.x + Math.cos(a) * speed * age, Math.max(0.02, y), sm.pos.z + Math.sin(a) * speed * age);
+          const s = landed ? 0.35 : 1 - age * 0.5;
+          sc.set(s, landed ? 0.2 : s * 1.3, s);
+          m4.compose(v, q, sc);
+          drops.setMatrixAt(idx, m4);
+        }
+        const puddle = puddles[k];
+        if (sm) {
+          const grow = 1 - Math.exp(-age * 4);
+          puddle.position.set(sm.pos.x, 0.015 + k * 0.002, sm.pos.z);
+          puddle.scale.setScalar(0.05 + grow * 0.55);
+          (puddle.material as THREE.MeshStandardMaterial).opacity = 0.7 * Math.min(1, age * 6) * (1 - age / SMASH_LIFE);
+          puddle.visible = true;
+        } else {
+          puddle.visible = false;
+        }
+      }
+      smashLight.intensity = 30 * smashLightK;
+      gPos.needsUpdate = true;
+      gCol.needsUpdate = true;
+      glitter.points.visible = gi > 0;
+      drops.instanceMatrix.needsUpdate = true;
+      drops.visible = smashes.length > 0;
+
+      // Checking the revolver: a steel glint that twinkles on the gun every so often.
+      const hand = input.glints[0];
+      if (hand) {
+        const k = Math.pow(Math.max(0, Math.sin(t * 4.2)), 10);
+        glint.position.set(hand.x + 0.04, hand.y + 0.05, hand.z + 0.08);
+        glint.scale.setScalar(0.08 + 0.22 * k);
+        (glint.material as THREE.SpriteMaterial).opacity = 0.25 + 0.75 * k;
+        (glint.material as THREE.SpriteMaterial).rotation = t * 2;
+        glint.visible = true;
+      } else {
+        glint.visible = false;
+      }
+
+      return { shake: Math.min(1.6, shake), flare };
+    },
+    dispose(): void {
+      scene.remove(group);
+      for (const s of smoke) s.material.dispose();
+      for (const p of puddles) (p.material as THREE.Material).dispose();
+      glint.material.dispose();
+      for (const p of [sparks.points, glitter.points]) {
+        p.geometry.dispose();
+        (p.material as THREE.Material).dispose();
+      }
+      puddleGeo.dispose();
+      dropGeo.dispose();
+      dropMat.dispose();
+      drops.dispose();
+      dot.dispose();
+    },
+  };
+}
