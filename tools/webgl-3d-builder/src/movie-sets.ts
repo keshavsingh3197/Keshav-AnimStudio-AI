@@ -234,10 +234,46 @@ function campfire(night: boolean): StageSet {
   const n = 60;
   embers.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
   group.add(new THREE.Points(embers, new THREE.PointsMaterial({ color: '#ffb347', size: 0.06, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })));
-  // Sitting logs and the forest round the clearing.
-  for (const x of [-3.2, 3.2]) mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.6, 12), std('#5b3a22', 0.95), x, 0.22, -2.6, group).rotation.z = Math.PI / 2;
-  forest(group, r, 70, -4.5, true);
-  for (let i = 0; i < 16; i++) bush(group, r, (r() - 0.5) * 24, -3.5 - r() * 5, 0.9);
+  // Giant gnarled hero hilltop tree arching over the campfire clearing (just like the Pushpa intro!).
+  const heroTree = new THREE.Group();
+  heroTree.position.set(0.5, 0, -4.4);
+  mesh(new THREE.CylinderGeometry(0.42, 0.72, 4.6, 12), std('#3d2514', 0.95), 0, 2.3, 0, heroTree);
+  for (const [bx, by, bz, rz] of [[-1.6, 4.1, 0.4, 0.55], [1.7, 4.3, 0.3, -0.52], [-0.4, 4.7, 1.1, 0.2]] as const) {
+    const br = mesh(new THREE.CylinderGeometry(0.16, 0.28, 3.2, 9), std('#3d2514', 0.95), bx, by, bz, heroTree);
+    br.rotation.z = rz;
+  }
+  for (const [lx, ly, lz, rad] of [
+    [-2.4, 5.2, 0.5, 1.85], [0, 5.8, 0.2, 2.25], [2.5, 5.3, 0.4, 1.9],
+    [-1.2, 4.9, 1.5, 1.45], [1.4, 5.0, 1.4, 1.5], [0, 5.1, -1.2, 1.95],
+  ] as const) {
+    const c = mesh(new THREE.IcosahedronGeometry(rad, 1), std('#1a3d24', 0.9), lx, ly, lz, heroTree);
+    c.scale.set(1.25, 0.72, 1.05);
+  }
+  group.add(heroTree);
+
+  // Layered moonlit mountain silhouettes in the distance.
+  for (let i = 0; i < 7; i++) {
+    const m = mesh(new THREE.ConeGeometry(16 + r() * 10, 14 + r() * 8, 7), std('#142038', 1), -48 + i * 16, 4, -52 - r() * 14, group);
+    m.scale.set(1.4, 0.75, 0.8);
+    m.castShadow = false;
+  }
+
+  // Wooden campfire crate/table with 3 liquor bottles & 2 glasses + sitting logs & boulders.
+  const crate = new THREE.Group();
+  crate.position.set(0, 0, -2.35);
+  mesh(rbox(1.15, 0.52, 0.65, 0.04), std('#5b3a22', 0.9), 0, 0.26, 0, crate);
+  for (const [bx, bz, col] of [[-0.32, 0.06, '#15803d'], [0.02, -0.05, '#b45309'], [0.34, 0.08, '#047857']] as const) {
+    mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.28, 12), glass(col, 0.78), bx, 0.66, bz, crate);
+    mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.11, 10), glass(col, 0.82), bx, 0.84, bz, crate);
+  }
+  for (const gx of [-0.15, 0.18]) {
+    mesh(new THREE.CylinderGeometry(0.045, 0.035, 0.11, 12), glass('#fde68a', 0.55), gx, 0.58, 0.18, crate);
+  }
+  group.add(crate);
+  for (const x of [-3.8, 3.8]) mesh(new THREE.CylinderGeometry(0.22, 0.24, 1.6, 12), std('#5b3a22', 0.95), x, 0.22, -2.9, group).rotation.z = Math.PI / 2;
+  for (let i = 0; i < 8; i++) rock(group, r, (r() - 0.5) * 14, -2.8 - r() * 3.5, 0.9 + r() * 0.8);
+  forest(group, r, 70, -6.5, true);
+  for (let i = 0; i < 18; i++) bush(group, r, (r() - 0.5) * 24, -3.5 - r() * 5, 0.95);
   if (night) moon(group, r); else sun(group, true);
   return {
     group, ...outdoor(night), reflections: 0.15,
@@ -272,17 +308,17 @@ function forestRoad(night: boolean): StageSet {
     const b = bush(group, r, x, -3 - r() * 3, 1);
     props.push({ obj: b, baseX: x, span: 52, parallax: 1.0 });
   }
-  // Multi-vehicle highway convoy (escort jeep + second lorry) that cruises in formation when the road is moving.
-  const escortJeep = buildVehicle('jeep', '#1e3a8a');
-  escortJeep.group.scale.setScalar(0.88);
+  // Multi-vehicle highway convoy (white Thar/Jeep SUV with siren + blue sandalwood lorry) cruising in formation.
+  const escortJeep = buildVehicle('jeep', '#f8fafc');
+  escortJeep.group.scale.setScalar(0.9);
   escortJeep.group.visible = false;
   // Flashing red/blue roof beacon on the escort/chase jeep.
   const sirenRed = mesh(new THREE.BoxGeometry(0.28, 0.14, 0.24), glow('#ef4444'), -0.05, 2.42, 0.3, escortJeep.group);
   const sirenBlue = mesh(new THREE.BoxGeometry(0.28, 0.14, 0.24), glow('#3b82f6'), -0.05, 2.42, -0.3, escortJeep.group);
   group.add(escortJeep.group);
 
-  const convoyTruck = buildVehicle('truck', '#d97706');
-  convoyTruck.group.scale.setScalar(0.76);
+  const convoyTruck = buildVehicle('truck', '#2563eb');
+  convoyTruck.group.scale.setScalar(0.78);
   convoyTruck.group.visible = false;
   group.add(convoyTruck.group);
 
@@ -319,14 +355,14 @@ function forestRoad(night: boolean): StageSet {
       if (moving) {
         const bounce1 = Math.max(0, Math.sin(t * 16 + 1.2) * 0.032);
         const bounce2 = Math.max(0, Math.sin(t * 14 + 2.7) * 0.028);
-        escortJeep.group.position.set(-dir * 5.8 + Math.sin(t * 1.1) * 0.45, bounce1, 1.35);
+        escortJeep.group.position.set(-dir * 10.8 + Math.sin(t * 1.1) * 0.45, bounce1, 1.45);
         escortJeep.group.rotation.set(0, dir > 0 ? 0 : Math.PI, slope * dir);
         escortJeep.update(t, 14);
         const flash = Math.floor(t * 9) % 2 === 0;
         sirenRed.visible = flash;
         sirenBlue.visible = !flash;
 
-        convoyTruck.group.position.set(dir * 7.4 + Math.cos(t * 0.9) * 0.5, bounce2, -1.15);
+        convoyTruck.group.position.set(dir * 11.6 + Math.cos(t * 0.9) * 0.5, bounce2, -1.25);
         convoyTruck.group.rotation.set(0, dir > 0 ? 0 : Math.PI, slope * dir);
         convoyTruck.update(t, 13.5);
       }
@@ -366,10 +402,71 @@ function checkpost(night: boolean): StageSet {
     mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 16), std('#111', 0.8), x, 0.02, 2.95, group);
   }
   for (let i = 0; i < 6; i++) mesh(rbox(0.6, 0.25, 0.35, 0.1), std('#b9a37a', 0.95), -7.2 + (i % 3) * 0.62, 0.13 + Math.floor(i / 3) * 0.24, -1.5, group);
+  // 3 captured blue sandalwood lorries lined up behind the checkpost barrier, with open rear cargo showing logs, black smoke & comical white sheep!
+  const lorryBlue = std('#1d4ed8', 0.45, 0.25);
+  const lorryGold = std('#facc15', 0.4, 0.3);
+  const lorryBed = std('#78350f', 0.85);
+  const tireMat = std('#18181b', 0.9);
+  const smokePuffs: THREE.Mesh[] = [];
+  for (let idx = 0; idx < 3; idx++) {
+    const lorry = new THREE.Group();
+    lorry.position.set(1.6 + idx * 4.2, 0, -4.4 - idx * 0.9);
+    lorry.rotation.y = idx === 0 ? -0.22 : -0.08;
+    // Cab + open rear cargo bed
+    mesh(rbox(1.4, 1.55, 1.65, 0.12), lorryBlue, 1.35, 1.25, 0, lorry);
+    mesh(rbox(0.1, 0.55, 1.4, 0.02), night ? glow('#fef08a') : glass('#bae6fd', 0.65), 2.04, 1.52, 0, lorry);
+    mesh(rbox(2.7, 1.5, 1.78, 0.08), lorryBed, -0.65, 1.3, 0, lorry);
+    mesh(rbox(2.75, 0.2, 1.82, 0.04), lorryGold, -0.65, 2.02, 0, lorry);
+    for (const wx of [-1.45, 1.25]) {
+      for (const wz of [-0.9, 0.9]) {
+        const w = mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 16), tireMat, wx, 0.42, wz, lorry);
+        w.rotation.x = Math.PI / 2;
+      }
+    }
+    if (night) {
+      for (const hz of [-0.55, 0.55]) mesh(new THREE.SphereGeometry(0.11, 10, 8), glow('#fef9c3'), 2.08, 0.95, hz, lorry);
+    }
+    // Closest lorry has open tailgate revealing red sandalwood logs + comical woolly white sheep peeking out + black smoke!
+    if (idx === 0) {
+      const logMat = std('#991b1b', 0.82);
+      for (let l = 0; l < 4; l++) {
+        const log = mesh(new THREE.CylinderGeometry(0.14, 0.15, 1.5, 10), logMat, -1.5, 1.15 + (l % 2) * 0.28, -0.45 + Math.floor(l / 2) * 0.45, lorry);
+        log.rotation.z = Math.PI / 2;
+      }
+      // 2 comical woolly white sheep peeking out of the open back of the lorry!
+      const wool = std('#f8fafc', 0.92);
+      const faceMat = std('#1f2937', 0.7);
+      for (const sz of [-0.36, 0.36]) {
+        const sheep = new THREE.Group();
+        sheep.position.set(-1.95, 1.48, sz);
+        mesh(new THREE.SphereGeometry(0.32, 14, 12), wool, 0, 0, 0, sheep).scale.set(1.2, 0.95, 0.95);
+        mesh(new THREE.SphereGeometry(0.16, 12, 10), faceMat, -0.32, 0.14, 0, sheep);
+        for (const ez of [-0.07, 0.07]) mesh(new THREE.SphereGeometry(0.035, 8, 6), glow('#ffffff'), -0.44, 0.18, ez, sheep);
+        lorry.add(sheep);
+      }
+      // Rising dark smoke puffs above the captured lorry ("Kala Chandan" gag!)
+      const darkSmoke = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 1, transparent: true, opacity: 0.62 });
+      for (let s = 0; s < 5; s++) {
+        const puff = mesh(new THREE.SphereGeometry(0.34 + s * 0.08, 12, 10), darkSmoke, -1.6 + (s - 2) * 0.22, 2.3 + s * 0.42, (s % 2 ? 0.2 : -0.2), lorry);
+        puff.castShadow = false;
+        smokePuffs.push(puff);
+      }
+    }
+    group.add(lorry);
+  }
   lamp(group, -2.8, -2.4, night, 4.4);
   lamp(group, 6.0, -2.4, night, 4.4);
   if (night) moon(group, r); else sun(group);
-  return { group, ...outdoor(night), reflections: 0.2, update: () => undefined };
+  return {
+    group, ...outdoor(night), reflections: 0.2,
+    update: (t: number) => {
+      smokePuffs.forEach((p, i) => {
+        const u = (t * 0.45 + i * 0.2) % 1;
+        p.position.y = 2.2 + u * 2.1;
+        p.scale.setScalar(0.65 + u * 0.95);
+      });
+    },
+  };
 }
 
 function street(night: boolean): StageSet {
@@ -611,14 +708,18 @@ function jungle(night: boolean): StageSet {
     const rk = rock(group, r, x, -2.5 - r() * 4, 0.7 + r());
     props.push({ obj: rk, baseX: x, span: 36, parallax: 1.0 });
   }
-  const jeep = parkedVehicle('jeep');
-  jeep.position.set(-6.4, 0, -3.4);
-  jeep.rotation.y = 0.35;
-  group.add(jeep);
-  const jeep2 = parkedVehicle('jeep');
-  jeep2.position.set(6.8, 0, -4.2);
-  jeep2.rotation.y = Math.PI - 0.4;
-  group.add(jeep2);
+  // Climax open field: 4 White Thar/Jeep SUVs lined up behind the villains + Pushpa's bright orange supercar!
+  for (const [jx, jz, jr] of [[-8.6, -4.4, 0.42], [-5.2, -4.6, 0.28], [-1.8, -4.8, 0.16], [1.6, -4.7, -0.08]] as const) {
+    const suv = parkedVehicle('jeep', '#f8fafc');
+    suv.position.set(jx, 0, jz);
+    suv.rotation.y = jr;
+    suv.scale.setScalar(0.86);
+    group.add(suv);
+  }
+  const heroCar = parkedVehicle('car', '#f97316');
+  heroCar.position.set(6.2, 0, -3.2);
+  heroCar.rotation.y = Math.PI - 0.38;
+  group.add(heroCar);
   for (const x of [-3.5, 3.6]) mesh(new THREE.CylinderGeometry(0.25, 0.27, 2, 12), std('#5b3a22', 0.95), x, 0.25, -3.0, group).rotation.z = Math.PI / 2;
   if (night) moon(group, r); else sun(group, true);
   return {

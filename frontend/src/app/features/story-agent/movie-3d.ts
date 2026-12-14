@@ -7,7 +7,7 @@ import type { Actor3D, Camera3D, Frame3D, PlaceKind3D } from './movie-3d-stage';
 import { StageCharacter } from '../video-cartoon/cartoon-draw';
 import { StageSlot } from '../video-cartoon/cartoon-layout';
 import { TimedLine, Timeline } from '../video-cartoon/cartoon-script';
-import { StuntPose } from '../video-cartoon/cartoon-stunts';
+import { StuntPose, vehicleFor } from '../video-cartoon/cartoon-stunts';
 import { PlaceKind, ToonSpec } from '../video-cartoon/cartoon-toon';
 
 /** Every drawn place has a 3D set. */
@@ -68,20 +68,38 @@ export function movie3dFrame(input: Frame3DInput): Frame3D {
       const to = said.line.to ?? nearestOther(c.id, slots);
       lookAt = to !== null ? xOf(to) : null;
     } else if (speaker !== null) lookAt = xOf(speaker);
+    // Keep a character inside their ground vehicle across the entire scene (e.g. highway chase) so they never pop out onto the asphalt while another character speaks!
+    const sceneVehicle = timeline.lines
+      .filter((l) => l.line.speaker === c.id)
+      .map((l) => vehicleFor(l.line.gesture))
+      .find((v) => v !== null && v !== 'helicopter') ?? null;
+    const activeVehicle = stunt?.vehicle ?? sceneVehicle;
+    // Keep a character seated on their chair across the scene if any of their lines use sit/drink/throw-bottle,
+    // or by default in campfire/party scenes (unless doing a standing/moving stunt or driving a vehicle).
+    const isChairGesture = (g: string | null | undefined) => g === 'sit' || g === 'drink' || g === 'throw-bottle';
+    const standingStunt = !!activeVehicle || stunt?.gesture === 'run' || stunt?.gesture === 'jump' || stunt?.gesture === 'tumble' || stunt?.gesture === 'pretend-punch' || stunt?.gesture === 'pretend-kick';
+    const seatedInScene = !standingStunt && (
+      input.place === 'campfire' ||
+      input.place === 'party' ||
+      timeline.lines.some((l) => l.line.speaker === c.id && isChairGesture(l.line.gesture))
+    );
+    const activeGesture = stunt?.gesture ?? (speaking && said ? said.line.gesture : seatedInScene ? 'sit' : 'none');
+    const activeAmount = stunt?.amount ?? (speaking && said ? gestureAmount(said, local) : activeVehicle ? 0.75 : seatedInScene ? 1 : 0);
     actors.push({
       key: input.keyOf(c.id), role: spec.role, skin: spec.skin, hair: spec.hair, top: spec.top, bottom: spec.bottom,
       extras: spec.extras, seed: spec.seed, inner: spec.inner, x: slot.x / W, size: c.size,
       speaking, mouth: speaking ? input.mouth : 0,
       emotion: feelingAt(timeline, c.id, local),
-      gesture: stunt?.gesture ?? (speaking && said ? said.line.gesture : 'none'),
+      gesture: activeGesture,
       progress: stunt?.progress ?? (speaking && said ? (local - said.start) / Math.max(0.01, said.end - said.start) : 0),
-      amount: stunt?.amount ?? (speaking && said ? gestureAmount(said, local) : 0),
-      vehicle: stunt?.vehicle ?? null,
+      amount: activeAmount,
+      vehicle: activeVehicle,
       travel: stunt ? stunt.dx / W : 0,
       lift: stunt ? -stunt.dy / Math.max(1, slot.h) : 0,
       direction: stunt?.direction ?? 1,
       tilt: stunt?.tilt ?? 0,
       lookAt,
+      onChair: seatedInScene,
     });
   }
   return {

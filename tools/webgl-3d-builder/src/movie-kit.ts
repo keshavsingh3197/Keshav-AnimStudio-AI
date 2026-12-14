@@ -48,6 +48,34 @@ export function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 
   return m;
 }
 
+const OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: '#0b0f19', side: THREE.BackSide });
+
+/**
+ * Blender Solidify-style Inverted-Hull Cartoon Ink Outline: clones opaque solid meshes in `root`
+ * as a slightly expanded BackSide dark ink shell so 3D characters pop like stylized 3D cartoons.
+ */
+export function addToonOutline(root: THREE.Object3D, thickness = 1.045): void {
+  const targets: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o.userData['isOutline'] || !o.castShadow) return;
+    const mat = o.material;
+    if (mat instanceof THREE.MeshBasicMaterial) return; // skip glowing eyes/muzzle/sparks/drops
+    if (mat instanceof THREE.MeshStandardMaterial && mat.transparent) return; // skip glass/smoke/blush
+    // Skip very small facial detail meshes (tiny teeth, nostrils, eyelids, buttons)
+    o.geometry.computeBoundingSphere();
+    if (!o.geometry.boundingSphere || o.geometry.boundingSphere.radius < 0.055) return;
+    targets.push(o);
+  });
+  for (const m of targets) {
+    const shell = new THREE.Mesh(m.geometry, OUTLINE_MAT);
+    shell.userData['isOutline'] = true;
+    shell.scale.setScalar(thickness);
+    shell.castShadow = false;
+    shell.receiveShadow = false;
+    m.add(shell);
+  }
+}
+
 export function rbox(w: number, h: number, d: number, r = 0.05, seg = 3): THREE.BufferGeometry {
   return new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
 }

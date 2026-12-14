@@ -28,6 +28,8 @@ export interface Actor3D {
   readonly direction: number;
   readonly tilt: number;
   readonly lookAt: number | null;
+  readonly onChair?: boolean;
+  readonly modelUrl?: string;
 }
 
 export interface Camera3D {

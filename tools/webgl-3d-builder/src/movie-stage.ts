@@ -5,6 +5,7 @@
  * same. Built into frontend/src/app/features/story-agent/movie-3d-stage.js by `npm run build:movie`.
  */
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { ActorRig, buildActor, poseActor } from './movie-actors';
 import { clamp, disposeTree, lerp } from './movie-kit';
@@ -47,6 +48,10 @@ export interface Actor3D {
   readonly tilt: number;
   /** Where whoever they look at stands (0-1), else null. */
   readonly lookAt: number | null;
+  /** True when the actor is seated on a wooden camp chair for this frame/scene. */
+  readonly onChair?: boolean;
+  /** Optional Blender-exported .glb/.gltf model URL to render instead of the built-in procedural rig. */
+  readonly modelUrl?: string;
 }
 
 export interface Camera3D {
@@ -110,6 +115,13 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
   const cast = new Map<string, Cast>();
   const castGroup = new THREE.Group();
   scene.add(castGroup);
+  // Three-point studio rim backlight so characters pop cleanly against dark night/campfire backgrounds!
+  const rimLight = new THREE.DirectionalLight('#bae6fd', 1.35);
+  rimLight.position.set(0, 5.5, -6.5);
+  scene.add(rimLight);
+  // Optional Blender .glb/.gltf custom character loader cache.
+  const gltfLoader = new GLTFLoader();
+  const gltfCache = new Map<string, THREE.Group>();
   // 3D particle spray for tire water-splashes / road dust & running footstep dust puffs.
   const SPRAY_COUNT = 96;
   const sprayGeo = new THREE.BufferGeometry();
@@ -143,13 +155,33 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
     }
     if (!c) {
       const rig = buildActor({ role: a.role, skin: a.skin, hair: a.hair, top: a.top, bottom: a.bottom, extras: a.extras, seed: a.seed, inner: a.inner });
+      if (a.modelUrl) {
+        const cached = gltfCache.get(a.modelUrl);
+        if (cached) {
+          rig.body.visible = false;
+          rig.root.add(cached.clone(true));
+        } else {
+          gltfLoader.load(a.modelUrl, (gltf) => {
+            const box = new THREE.Box3().setFromObject(gltf.scene);
+            const h = Math.max(0.01, box.max.y - box.min.y);
+            const norm = new THREE.Group();
+            gltf.scene.scale.setScalar(rig.height / h);
+            gltf.scene.position.y = -box.min.y * (rig.height / h);
+            norm.add(gltf.scene);
+            gltfCache.set(a.modelUrl!, norm);
+            rig.body.visible = false;
+            rig.root.add(norm.clone(true));
+          }, undefined, () => { /* keep procedural rig on load error */ });
+        }
+      }
       castGroup.add(rig.root);
       c = { rig, vehicle: null, vehicleKind: null, look };
       cast.set(a.key, c);
     }
     if (c.vehicleKind !== a.vehicle) {
       if (c.vehicle) { castGroup.remove(c.vehicle.group); disposeTree(c.vehicle.group); }
-      c.vehicle = a.vehicle ? buildVehicle(a.vehicle, a.top === '#f8fafc' ? '#dc2626' : '#e11d48') : null;
+      const vehColor = a.vehicle === 'car' ? '#f97316' : a.vehicle === 'jeep' ? '#f8fafc' : a.vehicle === 'truck' ? '#2563eb' : '#dc2626';
+      c.vehicle = a.vehicle ? buildVehicle(a.vehicle, vehColor) : null;
       c.vehicleKind = a.vehicle;
       if (c.vehicle) castGroup.add(c.vehicle.group);
     }
@@ -186,6 +218,31 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
 
       const seen = new Set<string>();
       const heads = new Map<string, THREE.Vector3>();
+      // Compute guaranteed non-overlapping highway spacing & lane offsets for all ground vehicles in this frame.
+      const vehPos = new Map<string, { x: number; z: number }>();
+      const groundVehActors = frame.actors.filter((a) => a.vehicle && a.vehicle !== 'helicopter');
+      if (groundVehActors.length > 0) {
+        const halfLen = (v: VehicleKind | null) => v === 'truck' ? 3.2 : v === 'car' || v === 'jeep' ? 2.3 : 1.3;
+        const sorted = [...groundVehActors].sort((a, b) => a.x - b.x);
+        const xs = sorted.map((a) =>
+          groundMoving
+            ? worldX(a.x) * 0.85 + a.travel * 1.45 + Math.sin(frame.t * 1.3 + a.seed) * 0.2
+            : worldX(a.x) + a.travel * STAGE_WIDTH,
+        );
+        for (let i = 1; i < sorted.length; i++) {
+          const minGap = halfLen(sorted[i - 1].vehicle) + halfLen(sorted[i].vehicle) + 1.1;
+          if (xs[i] - xs[i - 1] < minGap) xs[i] = xs[i - 1] + minGap;
+        }
+        // Re-center the convoy so it stays cleanly framed on camera.
+        const mid = (xs[0] + xs[xs.length - 1]) * 0.5;
+        const shift = sorted.length > 1 ? -mid : 0;
+        sorted.forEach((a, i) => {
+          const laneZ = sorted.length === 1
+            ? (a.vehicle === 'truck' ? -0.5 : 0)
+            : (i % 2 === 0 ? -1.05 : 1.1);
+          vehPos.set(a.key, { x: xs[i] + shift, z: laneZ });
+        });
+      }
       for (const a of frame.actors) {
         seen.add(a.key);
         const c = castFor(a);
@@ -194,11 +251,9 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         const size = rig.scale * clamp(a.size, 0.6, 1.4);
         rig.root.scale.setScalar(size);
         const dir = a.direction >= 0 ? 1 : -1;
-        // When the road world scrolls under a ground vehicle, keep the vehicle framed near center with dynamic overtake sway.
-        const isGroundVeh = !!c.vehicle && c.vehicle.kind !== 'helicopter';
-        const x = isGroundVeh && groundMoving
-          ? worldX(a.x) * 0.45 + a.travel * 1.45 + Math.sin(frame.t * 1.3 + a.seed) * 0.25
-          : worldX(a.x) + a.travel * STAGE_WIDTH;
+        const vp = vehPos.get(a.key);
+        const x = vp ? vp.x : worldX(a.x) + a.travel * STAGE_WIDTH;
+        const vehZ = vp ? vp.z : 0;
         let turn = 0;
         if (a.lookAt !== null) turn = clamp(Math.atan2(worldX(a.lookAt) - x, 3.2) * 0.9, -0.75, 0.75);
         else turn = clamp(-x * 0.04, -0.2, 0.2);
@@ -213,7 +268,7 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
             ? hillSlope * dir + Math.sin(frame.t * 11 + a.seed) * 0.016
             : 0;
           v.group.visible = true;
-          v.group.position.set(x, lift + Math.max(0, bumpY), a.vehicle === 'truck' ? -0.6 : 0);
+          v.group.position.set(x, lift + Math.max(0, bumpY), heli ? 0 : vehZ);
           v.group.rotation.set(0, dir > 0 ? 0 : Math.PI, heli ? -0.12 * a.tilt * 4 : roadPitch);
           v.group.scale.setScalar(a.vehicle === 'truck' ? 0.85 : 1);
           v.update(frame.t, groundMoving ? 14 : (a.amount > 0.05 && a.amount < 0.98 ? 9 : 3));
@@ -226,11 +281,14 @@ export function createMovie3DStage(canvas: HTMLCanvasElement, width: number, hei
         } else {
           const running = a.gesture === 'run';
           const jump = a.gesture === 'jump' ? Math.max(0, a.lift) * rig.height * size : 0;
+          const onChair = !!a.onChair || a.gesture === 'sit' || a.gesture === 'drink' || a.gesture === 'throw-bottle';
           rig.root.position.set(x, jump, 0);
-          const face = running ? dir * (Math.PI / 2) * 0.85 * clamp(a.amount * 3, 0, 1) : turn;
+          // Three-quarter angle when seated on a chair so the chair backrest, armrests & bent knees are clearly visible!
+          const chairTurn = x < 0 ? 0.56 : x > 0 ? -0.56 : 0.35;
+          const face = running ? dir * (Math.PI / 2) * 0.85 * clamp(a.amount * 3, 0, 1) : onChair ? chairTurn : turn;
           rig.root.rotation.set(0, face, a.gesture === 'tumble' ? dir * Math.PI * 2 * a.progress : a.tilt * 0.4);
           if (a.gesture === 'tumble') rig.root.position.y += Math.sin(Math.PI * a.progress) * 0.5;
-          poseActor(rig, { speaking: a.speaking, mouth: a.mouth, emotion: a.emotion, gesture: a.gesture, progress: a.progress, amount: a.amount, side: a.lookAt !== null ? Math.sign(worldX(a.lookAt) - x) || 1 : x > 0 ? -1 : 1, seated: false }, frame.t, running ? 0 : turn * 0.35);
+          poseActor(rig, { speaking: a.speaking, mouth: a.mouth, emotion: a.emotion, gesture: a.gesture, progress: a.progress, amount: a.amount, side: a.lookAt !== null ? Math.sign(worldX(a.lookAt) - x) || 1 : x > 0 ? -1 : 1, seated: false, onChair }, frame.t, running ? 0 : turn * 0.35);
         }
         rig.root.updateMatrixWorld(true);
         heads.set(a.key, rig.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.24 * size, 0)));

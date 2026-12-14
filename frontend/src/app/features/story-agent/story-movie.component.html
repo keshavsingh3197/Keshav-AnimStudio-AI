@@ -60,11 +60,16 @@
             <button type="button" role="menuitem" (click)="copyTemplate()" title="Copies the template for the style chosen above">⧉ Copy the {{ depthLook() ? '3D' : '2D' }} template</button>
             <button type="button" role="menuitem" (click)="templateFile.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="Open a downloaded template (or a script file): its script, recorded voices and pictures all come back">📂 Open a template file</button>
             <button type="button" role="menuitem" (click)="downloadTimeline()" [disabled]="!movie().length" title="The movie as JSON: every scene, line, emotion, action, sound effect and look with its exact time">⬇ Download the timeline (JSON)</button>
+            <p class="sm-menu-head">Characters &amp; scenes (for AI review)</p>
+            <button type="button" role="menuitem" (click)="exportCast()" title="Export all characters (looks, props, voices) as JSON to review or improve with any AI tool">⬇ Export characters (JSON)</button>
+            <button type="button" role="menuitem" (click)="castFile.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="Import characters from a cast JSON file into this script">⬆ Import characters (JSON)</button>
+            <button type="button" role="menuitem" (click)="exportScenes()" title="Export every scene (background, camera, music, placements & second-by-second lines) as JSON">⬇ Export scenes (JSON)</button>
             <p class="sm-menu-head">Straight from your channel</p>
             <button type="button" role="menuitem" (click)="toggleVideoScript()" [attr.aria-expanded]="videoScriptOpen()" title="Paste a link to one of your own videos (on a channel you connected): Gemini watches it and writes it as a script here">📺 Make a script from my YouTube video</button>
           </div>
         </details>
         <input #templateFile type="file" accept=".txt,text/plain" (change)="openTemplate(templateFile)" hidden />
+        <input #castFile type="file" accept=".json,application/json" (change)="importCast(castFile)" hidden />
 
         <details class="sm-menu">
           <summary class="secondary sm-small">✨ Samples ▾</summary>
@@ -289,14 +294,14 @@
               <button type="button" class="secondary" (click)="stop()">■ Stop</button>
             } @else {
               <button type="button" (click)="play()">▶ Play</button>
-              <button type="button" class="secondary" (click)="record()" title="Plays the whole movie once and saves it as a video file">● Record video</button>
+              <button type="button" class="secondary" (click)="record()" title="Records the movie and downloads the video file automatically (click Stop anytime to save a quick preview)">● Record video</button>
             }
             <input type="range" class="sm-seek" min="0" [max]="length()" step="0.1" [value]="at()"
               [disabled]="phase() !== 'ready'" (input)="seek(+$any($event.target).value)" aria-label="Where in the movie" />
             <span class="sm-time">{{ clock(at()) }} / {{ clock(length()) }}</span>
           </div>
           @if (phase() === 'recording') {
-            <p class="muted" role="status">Recording… it plays through once. Keep this tab in front.</p>
+            <p class="muted" role="status">Recording… auto-downloads when done. Click <strong>Stop</strong> anytime to download what's recorded so far!</p>
           }
           @if (resultUrl(); as url) {
             <div class="notice sm-result">
