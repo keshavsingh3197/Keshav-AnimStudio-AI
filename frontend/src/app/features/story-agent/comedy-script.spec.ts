@@ -1,8 +1,8 @@
 import { isNight, placeKind } from '../video-cartoon/cartoon-toon';
 import { COMEDY_FX } from '../video-cartoon/comedy-fx';
-import { SAMPLE_COMEDY, SAMPLE_GANG, SAMPLE_SPOOF, SAMPLE_TRAILER, parseComedyScript, scriptGuide, withStyleLine } from './comedy-script';
+import { SAMPLE_COMEDY, SAMPLE_GANG, SAMPLE_PUSHPA_RULE, SAMPLE_SPOOF, SAMPLE_TRAILER, parseComedyScript, scriptGuide, withStyleLine } from './comedy-script';
 import { movieTimeline } from './movie-timeline';
-import { planMovie } from './story-movie';
+import { movieLength, planMovie } from './story-movie';
 
 describe('comedy script → movie', () => {
   it('reads a trailer spoof: bars, narrated title cards, scene looks and tag lines for the next line', () => {
@@ -194,6 +194,55 @@ Chintu: Not me!`);
     expect(s.warnings).toEqual([]);
   });
 
+  it('reads [HEADER] as the video badge, the way the server does, and not as a character who speaks it', () => {
+    const s = parseComedyScript(`[HEADER]:   ACTION KATHA   •  MASS ENTRY
+[CAST]: Raju | youth | blue shirt
+[SCENE]: street | day
+[Raju]: Hello!
+[HEADER]: a second one is ignored`);
+    expect(s.cast.map((c) => c.name)).toEqual(['Raju']);
+    expect((s.scenes[0].lines ?? []).map((l) => l.speaker)).toEqual(['Raju']);
+    expect(s.warnings).toEqual([]);
+    expect(s.badge).toBe('ACTION KATHA • MASS ENTRY');
+
+    // "none" (and its friends, in either script) hides the badge: an empty one, not a missing one.
+    for (const off of ['none', 'OFF', 'no', '-', 'कोई नहीं', '']) {
+      expect(parseComedyScript(`[HEADER]: ${off}\n[Raju]: Hi`).badge).toBe('');
+    }
+    expect(parseComedyScript('[BADGE]: NEW\n[Raju]: Hi').badge).toBe('NEW');
+    expect(parseComedyScript('[हेडर]: एक्शन कथा\n[Raju]: Hi').badge).toBe('एक्शन कथा');
+    // No such line at all is "not asked for", which is different from "asked for none".
+    expect(parseComedyScript('[Raju]: Hi').badge).toBeNull();
+    // Kept to the server's 60 characters.
+    expect(parseComedyScript(`[HEADER]: ${'word '.repeat(30)}\n[Raju]: Hi`).badge!.length).toBeLessThanOrEqual(60);
+  });
+
+  it('reads a walk to a side of the stage and a lorry being opened, with no partner warning', () => {
+    const s = parseComedyScript(`[CAST]: SP | police | khaki
+[CAST]: Raju | youth | blue shirt
+[SCENE]: checkpost | night | look=parked_truck
+[SP]: (surprised, walk, target=right) Yeh kya? [truck_open]
+[Raju]: (happy, chalo, target=left) Chalo!
+[SP]: (scared, knocked) Aaaah!`);
+    expect(s.warnings).toEqual([]);
+    expect(s.scenes[0].lines?.map((l) => [l.gesture, l.target])).toEqual([['walk', 'right'], ['walk', 'left'], ['fly-away', undefined]]);
+    expect(s.looks[1]).toEqual(['truck']);
+  });
+
+  it('plans the built-in Pushpa spoof to exactly the length each scene asks for, so it ends when the video it follows ends', () => {
+    const s = parseComedyScript(SAMPLE_PUSHPA_RULE);
+    const asked = s.scenes.map((x) => s.edits[x.number]?.seconds ?? 0);
+    expect(s.scenes.length).toBe(11);
+    expect(asked.every((x) => x > 0)).toBe(true);
+    expect(s.warnings).toEqual([]);
+    const movie = planMovie(s.scenes, () => true, (x) => x.estimatedSeconds, () => [], false, (x) => s.edits[x.number]);
+    // An ending effect or look used to stretch a scene (about 9 s over the whole movie), so the scenes after it started late.
+    expect(movie.map((m) => m.duration)).toEqual(asked);
+    expect(movie.map((m) => m.start)).toEqual(asked.map((_, i) => asked.slice(0, i).reduce((a, b) => a + b, 0)));
+    expect(movieLength(movie)).toBe(asked.reduce((a, b) => a + b, 0));
+    expect(movieLength(movie)).toBe(603);
+  });
+
   it('writes a 2D and a 3D template, and sets the style line of a script', () => {
     const two = scriptGuide('2d');
     const three = scriptGuide('3d');
@@ -210,5 +259,34 @@ Chintu: Not me!`);
     expect(withStyleLine('[TITLE]: T\n[SCENE]: x', '3d')).toBe('[TITLE]: T\n[STYLE]: 3D\n[SCENE]: x');
     expect(withStyleLine('[SCENE]: x', '2d')).toBe('[STYLE]: 2D\n[SCENE]: x');
     expect(parseComedyScript(withStyleLine('[TITLE]: T\n[SCENE]: x\n[A]: hi', '3d')).style).toBe('3d');
+  });
+});
+
+describe('the next-bottle and revolver-check actions', () => {
+  const lines = (script: string) => parseComedyScript(`[TITLE]: T\n[CAST]: Pushpa | youth | white shirt\n[SCENE]: campfire | night\n${script}`).scenes[0].lines!;
+
+  it('are written by the names a person or an AI tool would use', () => {
+    const got = lines(`[Pushpa]: (happy, grab-bottle, at=0-2) ♪
+[Pushpa]: (angry, bullets, at=2-4) ♪
+[Pushpa]: (angry, spin-cylinder, at=4-6) ♪
+[Pushpa]: (angry, do=check-gun, at=6-8) ♪
+[Pushpa]: (happy, do=take-bottle, at=8-9) ♪`);
+    expect(got.map((l) => l.gesture)).toEqual(['take-bottle', 'check-gun', 'check-gun', 'check-gun', 'take-bottle']);
+  });
+
+  it('are in the guide an AI tool is given, with the Action boost', () => {
+    const guide = scriptGuide('3d');
+    expect(guide).toContain('check-gun');
+    expect(guide).toContain('take-bottle');
+    expect(guide).toContain('ACTION BOOST');
+    expect(guide).toContain('action_boost=off');
+  });
+
+  it('have sounds and a close-up of their own that a script can name', () => {
+    const script = parseComedyScript('[TITLE]: T\n[CAST]: Pushpa | youth | white shirt\n[SCENE]: campfire | night | length=10\n[Pushpa]: (angry, aim-gun, at=0-3) [cylinder] Dekh!');
+    const movie = planMovie(script.scenes, () => true, (s) => s.estimatedSeconds, undefined, false, (s) => script.edits[s.number]);
+    expect(movie[0].fx.some((c) => c.fx === 'spin')).toBe(true);
+    expect((movie[0].looks ?? []).some((l) => l.look === 'gun-check')).toBe(true);
+    expect(movie[0].unknownFx).toEqual([]);
   });
 });

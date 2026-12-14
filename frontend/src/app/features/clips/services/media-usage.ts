@@ -1,6 +1,7 @@
 import { Clip, TimelineItem } from '../../../core/models/api.models';
 import { ClipAudioSetting, ClipRow, MusicTrackRow, isVoiceoverTrack } from '../models/clip-studio.models';
 import { baseAssetId } from './timeline-transfer';
+import { asRecord } from '../../../core/utils/guards';
 
 /**
  * Which library files a saved timeline actually uses, and where. Pure functions over the
@@ -28,10 +29,6 @@ export type DraftUsage = Map<string, Partial<Record<UsageRole, number>>>;
 
 function asArray<T>(v: unknown): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
-}
-
-function asRecord<T>(v: unknown): Record<string, T> {
-  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, T>) : {};
 }
 
 function itemRole(item: TimelineItem): UsageRole | null {

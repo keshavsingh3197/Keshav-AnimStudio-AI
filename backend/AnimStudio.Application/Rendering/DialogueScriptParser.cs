@@ -1475,6 +1475,10 @@ public static partial class DialogueScriptParser
             "thunder" or "lightning" or "thunderclap" or "bijli" or "बिजली" or "गड़गड़ाहट" => "thunder",
             "explosion" or "blast" or "explode" or "dhamaka" or "धमाका" => "explosion",
             "impact" or "thud" or "smash" or "crash" or "hit" => "impact",
+            "gunshot" or "gun" or "shot" or "bang" or "goli" or "bandook" or "गोली" or "बंदूक" => "gunshot",
+            "siren" or "police" or "ambulance" or "सायरन" => "siren",
+            "glass" or "glassbreak" or "glasssmash" or "shatter" or "bottlesmash" => "glass",
+            "heartbeat" or "heart" or "thump" or "dhadkan" or "धड़कन" => "heartbeat",
             _ => tag.Length > 0 ? tag : null
         };
     }

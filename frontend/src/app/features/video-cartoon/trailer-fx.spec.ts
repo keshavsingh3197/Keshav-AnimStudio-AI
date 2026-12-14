@@ -1,4 +1,4 @@
-import { activeLooks, cardShowing, flickerLevel, lookCue, newsText, lookFromTag, lookShake, lookZoom, sceneLookCue, wrapCard } from './trailer-fx';
+import { GUN_CHECK_LOCK, GUN_CHECK_TICKS, activeLooks, cardShowing, flickerLevel, focusMarks, gunCheckAngle, gunCheckCount, letterboxBar, lookCue, lookFrame, newsText, lookFromTag, lookInfo, lookShake, lookZoom, sceneLookCue, truckDoors, truckSide, truckSpill, wrapCard } from './trailer-fx';
 
 describe('trailer / spoof looks', () => {
   it('reads the tags you would naturally type', () => {
@@ -19,6 +19,28 @@ describe('trailer / spoof looks', () => {
     expect(lookFromTag('steering')).toBe('dashboard');
     expect(newsText('  sp ne truck pakda ')).toBe('SP NE TRUCK PAKDA');
     expect(newsText(null)).toBe('BREAKING NEWS');
+    // The news camera's focus scale reads 3 2 1 0 1 2 3, evenly spread, with a plain tick between each pair.
+    const marks = focusMarks();
+    expect(marks.filter((x) => x.label).map((x) => x.label).join(' ')).toBe('3 2 1 0 1 2 3');
+    expect(marks.length).toBe(13);
+    expect([marks[0].x, marks[6].x, marks[12].x]).toEqual([-1, 0, 1]);
+    expect(focusMarks(99).length).toBe(25);
+    // A parked lorry, and the moment it is opened: the doors go first, the load pours after, and it stays open.
+    expect([lookFromTag('parked_truck'), lookFromTag('truck_open'), lookFromTag('open lorry')]).toEqual(['truck', 'truck-open', 'truck-open']);
+    expect(lookInfo('truck-open').hold).toBe(true);
+    expect([truckDoors(0.3), truckDoors(1.4), truckDoors(9)]).toEqual([0, 1, 1]);
+    expect(truckSpill(1)).toBe(0);
+    expect(truckSpill(2)).toBeGreaterThan(0);
+    expect(truckSpill(2)).toBeLessThan(1);
+    expect(truckSpill(4)).toBe(1);
+    expect([truckSide(null), truckSide(' Left '), truckSide('right')]).toEqual([1, -1, 1]);
+    // The camera frame stays clear of the wide-screen bars and of the two caption lines under it.
+    expect(lookFrame(1280, 720, false, false)).toEqual({ top: 0, bottom: 0 });
+    expect(lookFrame(1280, 720, true, false)).toEqual({ top: letterboxBar(1280, 720), bottom: letterboxBar(1280, 720) });
+    const withCaptions = lookFrame(1280, 720, true, true);
+    expect(withCaptions.top).toBe(72);
+    expect(withCaptions.bottom).toBeGreaterThan(72);
+    expect(720 - withCaptions.bottom).toBeLessThanOrEqual(720 * 0.95 - 2 * 32 * 1.3);
   });
 
   it('fades in for a moment but fades out to the end of its line', () => {
@@ -64,5 +86,33 @@ describe('trailer / spoof looks', () => {
     expect(lookFromTag('aandhi')).toBe('wind');
     const blast = [lookCue('explosion', 0, 1, 3)];
     expect(Math.abs(lookShake(activeLooks(blast, 1.1), 1000).dx) + Math.abs(lookShake(activeLooks(blast, 1.1), 1000).dy)).toBeGreaterThan(0);
+  });
+});
+
+describe('the revolver close-up', () => {
+  it('reads the tags you would naturally type, and shows for as long as its count and the click shut', () => {
+    for (const tag of ['gun_check', 'cylinder', 'bullets', 'revolver', 'guncheck']) expect(lookFromTag(tag)).toBe('gun-check');
+    expect(lookInfo('gun-check').burst).toBe(true);
+    expect(lookInfo('gun-check').seconds).toBeGreaterThan(GUN_CHECK_LOCK);
+    expect(GUN_CHECK_LOCK).toBeGreaterThan(GUN_CHECK_TICKS[GUN_CHECK_TICKS.length - 1]);
+  });
+
+  it('counts the bullets one by one as the cylinder clicks round, 1/6 to 6/6', () => {
+    expect(gunCheckCount(0)).toBe(0);
+    GUN_CHECK_TICKS.forEach((t, i) => expect(gunCheckCount(t + 0.001)).toBe(i + 1));
+    expect(gunCheckCount(GUN_CHECK_LOCK)).toBe(6);
+    expect(gunCheckCount(9)).toBe(6);
+  });
+
+  it('turns the cylinder forward a chamber at a time, a full circle by the last click', () => {
+    const last = GUN_CHECK_TICKS[GUN_CHECK_TICKS.length - 1];
+    let was = gunCheckAngle(0);
+    for (let age = 0.01; age <= last; age += 0.01) {
+      const now = gunCheckAngle(age);
+      expect(now).toBeGreaterThanOrEqual(was - 1e-9);
+      was = now;
+    }
+    expect(gunCheckAngle(last)).toBeCloseTo(Math.PI * 2, 6);
+    expect(gunCheckAngle(GUN_CHECK_LOCK + 1)).toBeCloseTo(Math.PI * 2, 2);
   });
 });

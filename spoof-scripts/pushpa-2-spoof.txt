@@ -1,0 +1,140 @@
+# Pushpa 2: The Rule — Movie Spoof (Cartoon Smash), rebuilt as an AnimStudio Live 2D movie script.
+# Timed to the original video (10:03): every scene's length= and every line's at= follow the original,
+# so the downloaded timeline's "seconds" list matches the video second by second.
+# Lines are the video's own dialogue (from its Hindi captions). "♪" lines are the music beats where
+# nobody speaks; their brackets carry the action and the look shown in that stretch.
+# Close-ups of the revolver and the blood on the shirt are played as punch-in close-ups with a red tint.
+# Lines starting with # are notes and are skipped.
+
+[TITLE]: पुष्पा 2: द रूल — मूवी स्पूफ़
+[STYLE]: 2D
+[FORMAT]: Wide
+[TRAILER]: on
+[MUSIC]: epic
+[SETTINGS]: captions=on | popups=on | sounds=on | music=on | music_volume=40% | camera_moves=on | backdrop=picture
+
+[CAST]: पुष्पा | youth | white shirt, black lungi, thick beard, curly hair, one shoulder up | voice=man
+[CAST]: मंगलम | youth | bald, black t-shirt, moustache | voice=man
+[CAST]: एसपी शेखावत | police | bald, khaki uniform, moustache | voice=man
+[CAST]: रिपोर्टर | youth | navy suit, tie, microphone | voice=man
+[CAST]: कैमरामैन | youth | green jacket, cap | voice=man
+[CAST]: दुखी भाई | elder | shirtless, dark skin, moustache | voice=elder
+[CAST]: गैंग वाला | youth | yellow shirt, beard | voice=man
+[CAST]: केशव | youth | orange striped shirt, curly hair | voice=man
+[CAST]: शोरूम वाला | boss | pink shirt, bald, moustache | voice=man
+[CAST]: भाऊ | youth | blue shirt, beard | voice=man
+[CAST]: लुंगी वाला | elder | green lungi, shirtless, moustache | voice=elder
+
+# ── Scene 1 · 0:00–1:20 · night, round the campfire in the jungle
+[SCENE]: jungle campfire | night | the brand | camera=push | music=tense | look=firelight | length=80
+[CARD]: (at=0.5-7) 😜 CARTOON SMASH
+[NARRATOR]: (at=8-22) [fade_in] ♪
+[मंगलम]: (laughing, drink, at=23.8-28.7) ए पुष्पा, चढ़ गई क्या तने? कब से ब्रांड पे...
+[मंगलम]: (confused, points, at=28.7-36.9) ब्रांड गट के से? ये तो बता दे के है थारो ब्रांड?
+[पुष्पा]: (angry, aim-gun, at=38-53.9) [zoom_in] [sting] ♪
+[मंगलम]: (scared, cower, at=40-53) ♪
+[पुष्पा]: (angry, points, at=53.9-56) ये... ये...
+[पुष्पा]: (angry, blood-hand, at=56-59.2) [zoom_in] [red_tint] खून ही है मेरा ब्रांड।
+[पुष्पा]: (proud, hips, at=59.2-63.2) इसे मेरे सर से कोई जुदा नहीं कर सकता।
+[पुष्पा]: (shouting, aim-gun, at=63.2-74.6) [shake] कोई नहीं, कोई नहीं, कोई नहीं।
+[मंगलम]: (laughing, clap, at=74.6-79.5) चौंक गए पुष्पा जी? अब ले, टाइम सिर्फ़ ₹1 में। [rimshot] [fade_out]
+
+# ── Scene 2 · 1:20–2:22 · the title, then the sandalwood trucks on the forest road at night
+[SCENE]: forest road | night | the convoy | camera=auto | music=epic | length=62
+[CARD]: (at=2.5-12) पुष्पा 2 — द रूल · एनिमेटेड स्पूफ़
+[पुष्पा]: (proud, at=13-24) [zoom_in] [glow] ♪
+[पुष्पा]: (proud, truck, at=24-44) [speed_lines] ♪ [engine]
+[पुष्पा]: (excited, jump, at=50-58) [whoosh] ♪ [dust]
+[NARRATOR]: (at=58-61) [fade_out] ♪
+
+# ── Scene 3 · 2:22–3:18 · the police checkpost at night, live on the news: the SP walks to the lorry, opens it, and the load pours out
+[SCENE]: police checkpost | night | breaking news | camera=still | music=tense | look=parked_truck | length=56
+[PLACE]: रिपोर्टर | x=0.14 | y=0.86 | face=right
+[PLACE]: कैमरामैन | x=0.30 | y=0.86 | face=right
+[PLACE]: एसपी शेखावत | x=0.48 | y=0.86 | face=left
+[रिपोर्टर]: (excited, points, at=0.7-16) [news: एसपी शेखावत ने पुष्पा की 10 चंदन की लॉरी रंगे हाथों पकड़ी] ब्रेकिंग न्यूज़! एसपी शेखावत ने पुष्पा की 10 चंदन की लॉरी को रंगे हाथों पकड़ा। चलिए हम आपको ये पूरी घटना लाइव दिखाते हैं। आप देखते रहिए, हम दिखाते रहेंगे।
+[एसपी शेखावत]: (proud, hips, at=16.6-18.4) [zoom_in] मैं हूँ।
+[एसपी शेखावत]: (surprised, walk, target=right, at=18.4-29.8) [truck_open] [crash] [crowd] ♪ [laugh]
+[एसपी शेखावत]: (surprised, facepalm, at=29.8-36.4) [smoke] अरे ये क्या? ये तो लाल चंदन नहीं, कुछ काला-काला निकल गया यहाँ से।
+[रिपोर्टर]: (surprised, points, at=36.4-43.1) लगता है काला चंदन है। काला चंदन! [sting]
+[कैमरामैन]: (happy, clap, at=43.1-54) अरे क्या हो गया सर जी... धन्य हो गया मैं। [rimshot] [fade_out]
+
+# ── Scene 4 · 3:18–3:50 · day, the market street: the hero walks in through the crowd
+[SCENE]: market street | day | hero entry | camera=push | music=epic | look=wind | length=32
+[NARRATOR]: (at=0-10) [fade_in] ♪
+[पुष्पा]: (proud, walk, at=1-10) ♪
+[पुष्पा]: (proud, hips, at=10-31.5) [glow] [crowd] ♪
+
+# ── Scene 5 · 3:50–5:30 · night, the gang's party table
+[SCENE]: party hall | night | gang meeting | camera=auto | music=sneaky | length=100
+[ON STAGE]: पुष्पा
+[OFF STAGE]: पुष्पा
+[दुखी भाई]: (sad, drink, at=9.9-16.9) एक ही तो था मेरा साला।
+[दुखी भाई]: (sad, facepalm, at=16.9-19.4) सिर्फ़ साला नहीं।
+[दुखी भाई]: (sad, shrug, at=19.4-25.7) था वो मेरा घर वाला।
+[दुखी भाई]: (angry, throw-bottle, at=25.7-33.6) और उसको ही पुष्पा ने उड़ा डाला। [sting]
+[दुखी भाई]: (sad, facepalm, at=33.6-39.8) [bw_flashback] सदमे में आके... मेरी खुद की बीवी ने मेरा ही काट डाला।
+[मंगलम]: (confused, shrug, at=39.8-46.3) वालेकुम है? गला, गला, गला... बोल रहे बाबू, गला गला। हाँ, गलत। [scratch]
+[मंगलम]: (angry, points, at=46.3-53.2) तेरी साली को मारा। सरेआम मेरे इंजन को फोड़ा।
+[मंगलम]: (angry, hips, at=53.2-65.6) [red_tint] अब मैं तेरा इंजन फोड़ दूँगा। और सिखा हुआ... सर को तो... कहीं का नहीं।
+[मंगलम]: (angry, points, at=65.6-71.7) झुकेगा नहीं। यही बोलता है ना साला।
+[गैंग वाला]: (worried, cower, at=71.7-76.9) भाई, गलती से मिस्टेक हो गया है।
+[मंगलम]: (angry, points, at=76.9-89.4) गलती से मिस्टेक क्या है कि वो "साला" "झुकेगा नहीं" के बाद आता है। आपने पूरा आख़िरी में लगा दिया। ये तो मिस्टेक हो गया ना। [rimshot]
+[मंगलम]: (angry, aim-gun, at=89.4-98.5) [zoom_in] अब हम उसे दिखाएंगे कि जूते कैसे हैं। [shake] [fade_out]
+
+# ── Scene 6 · 5:30–6:10 · day, the car showroom
+[SCENE]: car showroom | day | showing off | camera=still | music=comedy | length=40
+[पुष्पा]: (proud, hips, at=0.7-4.7) [zoom_in] मैं झुकेगा नहीं साला।
+[पुष्पा]: (happy, walk, at=4.7-10.2) माल तो मस्त है। चल उठा ले इसको। चल चल चल।
+[शोरूम वाला]: (worried, no, at=10.2-15.6) अरे सर, ख़रीद तो सकते हैं पर चला नहीं पाएंगे।
+[पुष्पा]: (angry, at=15.6-17.4) क्यों बे?
+[शोरूम वाला]: (worried, shrug, at=17.4-28.5) अरे सर, इसको चलाने के लिए झुकना पड़ेगा। पर अब तो हमें झुकने वाले नहीं दिखते। ना धिन धिन... [cricket]
+[पुष्पा]: (proud, at=28.5-32) पर मैं तो इसको बिना झुके ही चला सकता है। [ding]
+[शोरूम वाला]: (surprised, shrug, at=32-34.2) कैसे सर?
+[केशव]: (excited, run, at=34.2-38.6) हमको भी थोड़ा बता दो ना।
+[पुष्पा]: (angry, pretend-punch, target=केशव, at=38.6-39.5) हट हट! [whoosh]
+
+# ── Scene 7 · 6:10–6:52 · day, the sports car on the forest road, the jeeps behind
+[SCENE]: forest road | day | the chase | camera=auto | music=chase | length=42
+[पुष्पा]: (proud, drive-car, at=0-5.5) [dashboard] ♪ [engine]
+[पुष्पा]: (proud, drive-car, at=5.5-16) [dashboard] [zoom_in] पुष्पराज... हरगिज़ झुकेगा नहीं साला।
+[पुष्पा]: (excited, drive-car, at=16-32) [speed_lines] ♪ [engine]
+[मंगलम]: (angry, jeep, at=32-41.5) [dust] ♪ [brake]
+
+# ── Scene 8 · 6:52–8:04 · day, the jungle clearing: the gang and their jeeps, the helicopter, the dollars
+[SCENE]: jungle clearing | day | international | camera=auto | music=epic | look=dust | length=72
+[ON STAGE]: मंगलम, गैंग वाला, भाऊ
+[NARRATOR]: (at=0-9.3) [crowd] ♪
+[पुष्पा]: (proud, hips, at=9.3-15) [zoom_in] पुष्पा को नेशनल खिलाड़ी समझे क्या?
+[पुष्पा]: (proud, at=15-26.9) [glow] इंटरनेशनल है! [shake]
+[पुष्पा]: (happy, helicopter, at=26.9-37.5) [money] [fire] अबे ग़रीबों, ये लो ये लो इंटरनेशनल पैसा! डॉलर से खेलो, डॉलर डॉलर! अरे अरे, हाँ हाँ!
+[पुष्पा]: (happy, helicopter, at=37.5-64.8) [money] अगर तुम लोग भी मेरी तरह डॉलर से खेलना चाहते हो तो 2D एनिमेशन सीखो। हेलो? हम? क्या? कहाँ से? अरे अरे, पिछले वीडियो में ही तो बोला था, भूल गए क्या? तो दोबारा बोल लेता हूँ। अगर तुम लोग भी इस तरह का कार्टून वीडियो कैसे बनता है ये सीखना चाहते हो तो डिस्क्रिप्शन पे दिए गए लिंक पे जाके तुरंत रजिस्टर कर लो। उसमें क्या है कि हम आपको डायरेक्ट सिखाएंगे।
+[पुष्पा]: (excited, helicopter, at=64.8-71.5) [money] अरे मैं भूल ही गया! अरे पुष्पा बाबू का डॉलर! अरे डॉलर ले लो ले लो, चलो डॉलर ले लो! [laugh]
+
+# ── Scene 9 · 8:04–8:41 · the clearing: "Pushpa naam sunke…"
+[SCENE]: jungle clearing | day | not a flower | camera=push | music=epic | length=37
+[पुष्पा]: (proud, hips, at=4.6-8.8) [zoom_in] पुष्पा नाम सुनके...
+[पुष्पा]: (proud, at=8.8-13.4) फ्लावर समझे क्या?
+[केशव]: (excited, points, at=13.4-16.6) फायर है तू?
+[मंगलम]: (confused, shrug, at=16.6-19.7) पिचकारी? [cricket]
+[भाऊ]: (confused, shrug, at=19.7-21.7) क्या... मोमबत्ती? [rimshot]
+[पुष्पा]: (angry, pretend-punch, target=मंगलम, at=21.7-36.5) [zoom_in] [fire] वाइल्ड फायर! [shake]
+[मंगलम]: (scared, fly-away, at=25-30) ♪
+[भाऊ]: (scared, fly-away, at=25.7-31) ♪
+
+# ── Scene 10 · 8:41–9:42 · the clearing: the cloth tug of war
+[SCENE]: jungle clearing | day | the payback | camera=auto | music=tense | length=61
+[ON STAGE]: लुंगी वाला
+[मंगलम]: (angry, points, at=6-16.8) तूने मारे को कुतिए के सामने नंगा किया था ना?
+[मंगलम]: (laughing, at=16.8-23.6) अब मैं थारे ओ इन सारे कुत्तों के सामने कैसे करूंगा?
+[मंगलम]: (shouting, run, at=23.6-28) अबे देख क्या रहा है? खींच, खींच! [whoosh]
+[लुंगी वाला]: (scared, tumble, at=28-39.6) खींच नहीं! [scream]
+[भाऊ]: (calm, helicopter, at=39.6-46.7) अरे भाऊ, तू फ़िकर मत कर। मैं है इधर। तेरे इज़्ज़त को ऐसे लूटने नहीं देगा।
+[लुंगी वाला]: (happy, nod, at=46.7-59) जी। [ding]
+
+# ── Scene 11 · 9:42–10:03 · the finale: the helicopter takes the cloth, the last word
+[SCENE]: jungle clearing | day | finale | camera=push | music=epic | look=wind | length=21
+[पुष्पा]: (proud, helicopter, at=0-11) [glow] ♪
+[पुष्पा]: (proud, hips, at=11-15.9) [zoom_in] हरगिज़ झुकेगा नहीं साले।
+[पुष्पा]: (angry, at=15.9-18.6) मैं नहीं झुकेगा।
+[पुष्पा]: (shouting, at=18.6-19.8) [shake] बोला ना, झुकेगा नहीं! [fade_out]

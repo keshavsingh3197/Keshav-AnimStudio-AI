@@ -5,13 +5,16 @@
  *
  *   [MEDIA]: take | s1-l0 | audio/webm | GkXfo59ChoEBQveBAULygQRC…
  *   [MEDIA]: backdrop | 2 | image/png | iVBORw0KGgoAAAANSUhEUgAA…
+ *   [MEDIA]: character | Raju | image/png | iVBORw0KGgo…      (an imported 2D picture of a cast member)
+ *   [MEDIA]: model | Raju | model/gltf-binary | Z2xURgIAAAA…   (their imported 3D model)
  */
 export const SCRIPT_MARKER = '==================== YOUR SCRIPT WITH ALL CHANGES ====================';
 export const MEDIA_MARKER = '==================== YOUR RECORDINGS AND PICTURES ====================';
 const SCRIPT_NOTE = '(Paste this back into AnimStudio';
 const MEDIA_NOTE = '(Your own voice takes';
 
-export type MediaKind = 'take' | 'backdrop';
+/** A recorded line, a scene's background, a character's 2D picture, or a character's 3D model (.glb). */
+export type MediaKind = 'take' | 'backdrop' | 'character' | 'model';
 
 export interface TemplateMedia {
   readonly kind: MediaKind;
@@ -28,14 +31,18 @@ export interface ReadTemplate {
   readonly template: boolean;
 }
 
-const MEDIA_LINE = /^\[MEDIA\]\s*:\s*(take|backdrop)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([A-Za-z0-9+/=]+)\s*$/i;
+const MEDIA_LINE = /^\[MEDIA\]\s*:\s*(take|backdrop|character|model)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([A-Za-z0-9+/=]+)\s*$/i;
 
 function validKey(kind: MediaKind, key: string): boolean {
-  return kind === 'take' ? /^s\d+-l\d+$/.test(key) : /^\d+$/.test(key);
+  if (kind === 'take') return /^s\d+-l\d+$/.test(key);
+  if (kind === 'backdrop') return /^\d+$/.test(key);
+  // A cast member's name: letters, marks, digits and spaces, as the script's own names are compared.
+  return key.length <= 80 && /^[\p{L}\p{M}\p{N} ]+$/u.test(key);
 }
 
 function validType(kind: MediaKind, type: string): boolean {
-  return (kind === 'take' ? /^audio\//i : /^image\//i).test(type) && !/\s/.test(type);
+  const wanted = kind === 'take' ? /^audio\//i : kind === 'model' ? /^model\/gltf-binary$/i : /^image\//i;
+  return wanted.test(type) && !/\s/.test(type);
 }
 
 /** One recording or picture as a template line. */
@@ -49,7 +56,7 @@ export function mediaSection(media: readonly TemplateMedia[]): string {
   if (!usable.length) return '';
   const takes = usable.filter((m) => m.kind === 'take').length;
   return `\n${MEDIA_MARKER}\n` +
-    `${MEDIA_NOTE} (${takes}) and uploaded backdrop pictures (${usable.length - takes}), so this file holds everything. ` +
+    `${MEDIA_NOTE} (${takes}) and uploaded pictures and models (${usable.length - takes}), so this file holds everything. ` +
     `Open this file with "Open a template file" on the Live movie page and they come back. Other tools can skip these lines.)\n` +
     `${usable.map(mediaLine).join('\n')}\n`;
 }

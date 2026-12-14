@@ -12,7 +12,7 @@ import {
 } from '../../core/models/youtube.models';
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import { AuthService } from '../../core/services/auth.service';
-import { csvCell } from './csv';
+import { csvCell } from '../../core/utils/csv';
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 

@@ -339,15 +339,8 @@ export function naturalCompare(a: string, b: string): number {
   return comparePictureFileNames(a, b);
 }
 
-/** Puts text on the clipboard; false when the browser would not allow it (no permission, or an insecure page). */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
+/** Copies text to the clipboard (one shared copy, with a fallback for browsers that refuse the async API). */
+export { copyText } from '../../core/utils/clipboard';
 
 /** What the picture upload accepts: the three kinds the server reads. */
 export const PICTURE_ACCEPT = 'image/png,image/jpeg,image/webp';

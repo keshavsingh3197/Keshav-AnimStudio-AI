@@ -1,3 +1,5 @@
+import { isRecord as isObject } from '../../core/utils/guards';
+
 /**
  * Video → Cartoon: what the AI video reader understood about the clip: who is in it, where each
  * mostly stands, the script (who says what, how, and to whom), the places and the cut-aways. The
@@ -124,9 +126,6 @@ export function readBreakdown(raw: unknown): VideoBreakdown | null {
   };
 }
 
-function isObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
-}
 function isNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }

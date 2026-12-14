@@ -17,13 +17,13 @@ export type Gesture =
   | 'nod' | 'shake-head'
   | 'ride-bicycle' | 'ride-motorcycle' | 'drive-car' | 'pretend-punch' | 'pretend-kick' | 'dodge' | 'tumble' | 'run'
   | 'drive-jeep' | 'drive-truck' | 'fly-helicopter' | 'jump' | 'aim-gun' | 'shoot-gun' | 'beard-swipe' | 'sit' | 'drink' | 'throw-bottle'
-  | 'blood-hand' | 'cower';
+  | 'blood-hand' | 'cower' | 'walk' | 'fly-away' | 'check-gun' | 'take-bottle';
 
 export const GESTURES: readonly Gesture[] = [
   'none', 'explain', 'point', 'shrug', 'hands-on-hips', 'wave', 'think', 'laugh', 'angry', 'facepalm', 'clap', 'nod', 'shake-head',
   'ride-bicycle', 'ride-motorcycle', 'drive-car', 'pretend-punch', 'pretend-kick', 'dodge', 'tumble', 'run',
   'drive-jeep', 'drive-truck', 'fly-helicopter', 'jump', 'aim-gun', 'shoot-gun', 'beard-swipe', 'sit', 'drink', 'throw-bottle',
-  'blood-hand', 'cower',
+  'blood-hand', 'cower', 'walk', 'fly-away', 'check-gun', 'take-bottle',
 ];
 
 /** How a line is said (the server's list: VideoBreakdownRules.Emotions). */
@@ -57,6 +57,13 @@ export interface ScriptLine {
   /** When it is said in the video, seconds. */
   readonly start: number;
   readonly end: number;
+  /** Which way a moving action (walk, run, a vehicle) goes when the script says so: -1 stage left, 1 stage right. */
+  readonly heading?: -1 | 1 | null;
+  /**
+   * One short beat of a longer action, cut by the Action Director (story-agent/action-director.ts): its pose eases
+   * in and out by itself, so the beats of one action run into each other. Only the pictures use it; a script never has it.
+   */
+  readonly beat?: boolean;
 }
 
 /** A stretch with none of the people in it (a meme, a close-up), in the video's time. */

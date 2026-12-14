@@ -1,5 +1,6 @@
 import { StoryExportFile } from '../../core/models/story-agent.models';
 import { normalizeEmotion, STORY_EMOTIONS, STORY_FILE_MAX_BYTES } from './story-agent.utils';
+import { isRecord as isObject } from '../../core/utils/guards';
 
 /**
  * A story pack: many episodes in one file, sharing one cast and one meme list. It is what the Story Template Studio
@@ -636,6 +637,3 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}

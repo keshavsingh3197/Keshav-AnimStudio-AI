@@ -5,7 +5,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
 
-import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
+import { errorMessage } from '../../core/utils/error-message';
 import {
   YouTubeCategory, YouTubeChannel, YouTubeCheckup, YouTubeCheckupVideo, YouTubeSuggestEngine, YouTubeSuggestion, YouTubeUrlSeoResult,
 } from '../../core/models/youtube.models';
@@ -22,7 +22,7 @@ import {
   Draft, EMPTY_STATE, HASHTAG, HASHTAGS, RowState, YOUTUBE_LANGUAGES, draftDiffers, fitTags, fromLocalInput, insertAboveFooter, languageLabel, scheduleDiffers, splitTags, toLocalInput, toneLabel,
 } from './checkup-draft';
 import { CheckupVideoEditorComponent } from './checkup-video-editor.component';
-import { csvCell } from './csv';
+import { csvCell } from '../../core/utils/csv';
 import { YtNavComponent } from './yt-nav.component';
 import { YouTubePolicyAuditComponent } from './youtube-policy-audit.component';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
@@ -380,7 +380,7 @@ export class YouTubeCheckupComponent implements OnInit {
   ngOnInit(): void {
     this.loadingChannels.set(true);
     this.api.status().pipe(
-      catchError((e: unknown) => { this.error.set(message(e)); return of(null); }),
+      catchError((e: unknown) => { this.error.set(errorMessage(e)); return of(null); }),
       // Re-read each channel's name and @handle from YouTube first: a renamed channel then gets its
       // new name and link in everything written here, without reconnecting. Not fatal if it fails.
       switchMap((s) => !s || !s.configured || s.channels.length === 0
@@ -445,7 +445,7 @@ export class YouTubeCheckupComponent implements OnInit {
     this.startTimer();
     this.api.checkup(channel.channelId, this.max()).subscribe({
       next: (c) => { this.checkup.set(c); this.loading.set(false); this.stopTimer(); this.openPending(); },
-      error: (e: unknown) => { this.error.set(message(e)); this.loading.set(false); this.stopTimer(); },
+      error: (e: unknown) => { this.error.set(errorMessage(e)); this.loading.set(false); this.stopTimer(); },
     });
   }
 
@@ -585,7 +585,7 @@ export class YouTubeCheckupComponent implements OnInit {
   reconnect(): void {
     this.api.startConnect('/youtube/checkup').subscribe({
       next: (url) => { window.location.href = url; },
-      error: (e: unknown) => this.error.set(message(e)),
+      error: (e: unknown) => this.error.set(errorMessage(e)),
     });
   }
 
@@ -692,7 +692,7 @@ export class YouTubeCheckupComponent implements OnInit {
         });
       },
       error: (e: unknown) => {
-        this.patch(v.videoId, { busy: null, error: message(e) });
+        this.patch(v.videoId, { busy: null, error: errorMessage(e) });
       },
     });
   }
@@ -1108,7 +1108,7 @@ export class YouTubeCheckupComponent implements OnInit {
           sub.complete();
         },
         error: (e: unknown) => {
-          this.patch(v.videoId, { busy: null, error: message(e) });
+          this.patch(v.videoId, { busy: null, error: errorMessage(e) });
           sub.next(false);
           sub.complete();
         },
@@ -1153,7 +1153,7 @@ export class YouTubeCheckupComponent implements OnInit {
           : this.api.scheduleVideo(channelId, v.videoId, publishAt).pipe(
             map((s) => ({ ...res, video: { ...res.video, privacy: s.privacy, scheduledAt: s.scheduledAt } })),
             // The details are saved; a refused schedule is reported on the row, not lost with them.
-            catchError((e: unknown) => of({ ...res, warnings: [...res.warnings, `Details saved, but the schedule wasn't: ${message(e)}`] })),
+            catchError((e: unknown) => of({ ...res, warnings: [...res.warnings, `Details saved, but the schedule wasn't: ${errorMessage(e)}`] })),
           )),
       ).subscribe({
         next: (res) => {
@@ -1163,7 +1163,7 @@ export class YouTubeCheckupComponent implements OnInit {
           sub.complete();
         },
         error: (e: unknown) => {
-          this.patch(v.videoId, { busy: null, error: message(e) });
+          this.patch(v.videoId, { busy: null, error: errorMessage(e) });
           sub.next(false);
           sub.complete();
         },
@@ -1279,7 +1279,7 @@ export class YouTubeCheckupComponent implements OnInit {
         this.urlSeoBusy.set(false);
       },
       error: (e: unknown) => {
-        this.urlSeoError.set(message(e));
+        this.urlSeoError.set(errorMessage(e));
         this.urlSeoBusy.set(false);
       },
     });
@@ -1335,8 +1335,4 @@ function loadCheckSize(): number {
   } catch {
     return DEFAULT_CHECK_SIZE;
   }
-}
-
-function message(e: unknown): string {
-  return e instanceof ApiFailure || e instanceof Error ? e.message : 'Something went wrong.';
 }

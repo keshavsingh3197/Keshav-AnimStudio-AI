@@ -24,6 +24,13 @@ export interface StageSet {
    * @param slope Road grade / pitch in radians (positive = climbing uphill).
    */
   update(t: number, scroll?: number, slope?: number): void;
+  /** Where the set's open fire burns (world space), so a bottle smashed near it can make it flare. */
+  readonly fire?: THREE.Vector3;
+  /**
+   * Flares the set's fire for this frame (0 calm to 1 a full whoosh of burning liquor). Called after
+   * update(), which resets the flames, so a flare never sticks.
+   */
+  flare?(amount: number): void;
 }
 
 interface ScrollProp {
@@ -229,11 +236,50 @@ function campfire(night: boolean): StageSet {
   fire.castShadow = true;
   fire.shadow.mapSize.set(512, 512);
   group.add(fire);
-  // Embers rising.
-  const embers = new THREE.BufferGeometry();
-  const n = 60;
-  embers.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
-  group.add(new THREE.Points(embers, new THREE.PointsMaterial({ color: '#ffb347', size: 0.06, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })));
+  // Embers rising, swirling in the breeze and fading, plus sparks popping out of the logs and a thin
+  // smoke column, so the background is alive every second even while the people only talk. Both
+  // particle sets are coloured per point and drawn additively: fading a point to black hides it.
+  const dot = canvasTexture(32, 32, (c) => {
+    const g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.4, 'rgba(255,255,255,0.6)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 32, 32);
+  });
+  const glowCloud = (count: number, size: number): THREE.BufferGeometry => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size, map: dot, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    pts.frustumCulled = false;
+    group.add(pts);
+    return geo;
+  };
+  const n = 140;
+  const embers = glowCloud(n, 0.085);
+  const SPARKS = 40;
+  const sparks = glowCloud(SPARKS, 0.06);
+  const smoke: THREE.Sprite[] = [];
+  for (let i = 0; i < 7; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: night ? '#475569' : '#9ca3af', transparent: true, opacity: 0, depthWrite: false }));
+    group.add(s);
+    smoke.push(s);
+  }
+  // A ball of burning liquor that only shows while the fire flares.
+  const flareBall = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 12), glow('#ff8a2a', 0, true));
+  flareBall.position.set(0, 0.9, -1.4);
+  flareBall.visible = false;
+  group.add(flareBall);
+  // Warm light pooled on the dirt round the fire, breathing with the flicker.
+  const ember = mesh(new THREE.CircleGeometry(1.5, 32), glow('#ff6a1a', 0.22, true), 0, 0.02, -1.4, group);
+  ember.rotation.x = -Math.PI / 2;
+  ember.castShadow = false;
+  ember.receiveShadow = false;
+  const hash = (k: number) => {
+    const s = Math.sin(k * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
   // Giant gnarled hero hilltop tree arching over the campfire clearing (just like the Pushpa intro!).
   const heroTree = new THREE.Group();
   heroTree.position.set(0.5, 0, -4.4);
@@ -277,20 +323,78 @@ function campfire(night: boolean): StageSet {
   if (night) moon(group, r); else sun(group, true);
   return {
     group, ...outdoor(night), reflections: 0.15,
+    fire: new THREE.Vector3(0, 0.9, -1.4),
     update: (t) => {
+      // Firelight flickers from several out-of-step waves, so it never settles into an obvious beat,
+      // and the light itself jitters a little so the shadows dance.
+      const flicker = 1 + 0.17 * Math.sin(t * 11.3) + 0.1 * Math.sin(t * 23.7 + 1.1) + 0.07 * Math.sin(t * 37.1 + 2.3) + 0.06 * Math.sin(t * 4.1);
       flames.forEach((f, i) => {
         const k = 1 + 0.28 * Math.sin(t * 13 + i * 1.7) + 0.12 * Math.sin(t * 29 + i);
         f.scale.set(1 + 0.08 * Math.sin(t * 17 + i), k, 1);
         f.position.y = 0.45 * k;
         f.rotation.y = t * (0.5 + i * 0.1);
       });
-      fire.intensity = 34 + 10 * Math.sin(t * 11) + 6 * Math.sin(t * 23);
+      fire.intensity = 36 * flicker;
+      fire.position.set(Math.sin(t * 7.1) * 0.07, 0.9 + Math.sin(t * 9.3) * 0.05, -1.4 + Math.sin(t * 5.7) * 0.04);
+      (ember.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.08 * flicker;
+      flareBall.visible = false;
       const pos = embers.getAttribute('position') as THREE.BufferAttribute;
+      const col = embers.getAttribute('color') as THREE.BufferAttribute;
       for (let i = 0; i < n; i++) {
-        const life = (t * 0.35 + i / n) % 1;
-        pos.setXYZ(i, Math.sin(i * 12.9) * 0.4 + Math.sin(t + i) * 0.15 * life, 0.5 + life * 3.2, -1.4 + Math.cos(i * 7.3) * 0.3);
+        const h = hash(i);
+        const life = (t * (0.18 + h * 0.22) + hash(i + 400)) % 1;
+        // The breeze bends the column the higher an ember climbs; each one also swirls on its own.
+        const x = Math.sin(i * 12.9) * 0.35 + life * life * 1.1 + Math.sin(t * 1.3 + i) * 0.2 * life;
+        const z = -1.4 + Math.cos(i * 7.3) * 0.3 + Math.sin(t * 0.9 + i * 2.1) * 0.15 * life;
+        pos.setXYZ(i, x, 0.45 + life * (2.6 + h * 2.4), z);
+        const glowK = Math.min(1, life * 10) * Math.pow(1 - life, 1.3) * (0.7 + 0.3 * Math.sin(t * 9 + i));
+        col.setXYZ(i, glowK, glowK * (0.75 - life * 0.45), glowK * 0.25 * (1 - life));
       }
       pos.needsUpdate = true;
+      col.needsUpdate = true;
+      // Sparks pop in short bursts: each one is live for the first third of its own cycle.
+      const sPos = sparks.getAttribute('position') as THREE.BufferAttribute;
+      const sCol = sparks.getAttribute('color') as THREE.BufferAttribute;
+      for (let i = 0; i < SPARKS; i++) {
+        const cycleT = t * (0.9 + hash(i + 50) * 0.8) + hash(i + 90);
+        const cycle = Math.floor(cycleT);
+        const u = cycleT - cycle;
+        if (u > 0.33) {
+          sCol.setXYZ(i, 0, 0, 0);
+          sPos.setXYZ(i, 0, -50, 0);
+          continue;
+        }
+        const age = u * 1.6;
+        const seed = i * 13.1 + cycle * 7.7;
+        const vx = (hash(seed) - 0.5) * 2.4;
+        const vy = 2.2 + hash(seed + 1) * 2.4;
+        const vz = (hash(seed + 2) - 0.5) * 1.6;
+        sPos.setXYZ(i, vx * age, 0.35 + vy * age - 4.9 * age * age, -1.4 + vz * age);
+        const fade = 1 - u / 0.33;
+        sCol.setXYZ(i, fade, fade * (0.6 + 0.35 * fade), fade * fade * 0.3);
+      }
+      sPos.needsUpdate = true;
+      sCol.needsUpdate = true;
+      smoke.forEach((s, i) => {
+        const life = (t * 0.11 + i / smoke.length) % 1;
+        s.position.set(Math.sin(i * 2.7) * 0.15 + life * life * 1.4, 1.3 + life * 3.6, -1.5);
+        s.scale.setScalar(0.5 + life * 2.4);
+        (s.material as THREE.SpriteMaterial).opacity = 0.16 * Math.sin(life * Math.PI);
+      });
+    },
+    flare: (k) => {
+      if (k <= 0.01) return;
+      fire.intensity += 95 * k;
+      flames.forEach((f) => {
+        f.scale.y *= 1 + 1.5 * k;
+        f.scale.x *= 1 + 0.6 * k;
+        f.position.y *= 1 + 1.5 * k;
+      });
+      flareBall.visible = true;
+      flareBall.scale.set(0.5 + k * 1.3, 0.4 + k * 2.1, 0.5 + k * 1.3);
+      flareBall.position.y = 0.6 + k * 1.1;
+      (flareBall.material as THREE.MeshBasicMaterial).opacity = 0.55 * k;
+      (ember.material as THREE.MeshBasicMaterial).opacity += 0.25 * k;
     },
   };
 }

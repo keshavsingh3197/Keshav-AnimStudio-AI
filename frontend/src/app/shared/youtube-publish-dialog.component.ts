@@ -17,7 +17,7 @@ import { ContentCalendarService } from '../core/services/content-calendar.servic
 import { ProjectStore } from '../core/services/project-store';
 import { YouTubePublishService } from '../core/services/youtube-publish.service';
 import { PublishQueueService } from '../core/services/publish-queue.service';
-import { CategorySuggestion, PublishQueueItem, PublishQueueMode, PublishSlot } from '../core/models/publish-queue.models';
+import { CategorySuggestion, PublishQueueItem, PublishQueueMode, PublishSlot, fromLocalInput, toLocalInput } from '../core/models/publish-queue.models';
 import { TopicPickerComponent } from './topic-picker.component';
 import { AuthService } from '../core/services/auth.service';
 import { LoadingStateComponent } from './loading-state.component';
@@ -61,19 +61,6 @@ const MAX_SCHEDULE_AHEAD_MS = 365 * 24 * 60 * 60 * 1000;
 const PLAN_LOOKAHEAD_DAYS = 60;
 /** Posts still waiting for a video; Scheduled/Published/Skipped already have one or never will. */
 const OPEN_PLAN_STATUSES: readonly ContentPlanStatus[] = ['Idea', 'InProgress', 'Ready'];
-
-/** A Date as a datetime-local value (the viewer's own time zone), e.g. 2026-10-28T18:00. */
-function toLocalInput(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/** A datetime-local value back to a Date; a string without a zone is read as local time. */
-function fromLocalInput(value: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value)) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
 
 /** "Tue 28 Oct, 18:00" in the viewer's locale and time zone. */
 function formatWhen(date: Date): string {

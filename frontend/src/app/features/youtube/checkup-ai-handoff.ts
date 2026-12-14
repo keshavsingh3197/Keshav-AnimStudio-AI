@@ -1,4 +1,5 @@
 import { YouTubeCheckupVideo } from '../../core/models/youtube.models';
+import { isRecord } from '../../core/utils/guards';
 
 /**
  * Hand-off to the creator's own AI tool (ChatGPT, Gemini, …): a prompt to copy that asks for
@@ -277,10 +278,6 @@ export function extractJson(text: string): string {
   const start = body.search(/[[{]/);
   const end = Math.max(body.lastIndexOf(']'), body.lastIndexOf('}'));
   return start >= 0 && end > start ? body.slice(start, end + 1) : body;
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** One line: no control characters or angle brackets (YouTube refuses those in titles and tags). */

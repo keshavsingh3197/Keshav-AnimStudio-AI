@@ -344,7 +344,8 @@ public static class ProceduralAudioSynthesizer
         LaughChuckle, SadTrombone, ElectricZap, HornHonk, SnakeHiss,
         TireBrakeScreech, VehicleEngineRev, AchievementChime, CoinCashDing,
         RimshotPunch, SlideWhistleUp, SlideWhistleDown, DramaticGasp, PaperOfficeFlip, CricketChirp, WaterGush,
-        Thunder, Explosion, ImpactThud
+        Thunder, Explosion, ImpactThud,
+        Gunshot, Siren, GlassSmash, Heartbeat
     }
 
     internal static IReadOnlyList<(double Time, ComedySfxKind Kind, double Gain)> CollectComedySfxEvents(
@@ -517,10 +518,29 @@ public static class ProceduralAudioSynthesizer
                 events.Add((turn.StartSeconds + 0.12, ComedySfxKind.EatingPop, 0.30));
 
             // Explicit or contextual SFX cues derived from vehicle, office, achievement, cash, and punchline speech beats
-            if (comedyIntensity && !string.IsNullOrWhiteSpace(turn.SfxCue))
+            // A cue the script writer typed always sounds; only the inferred ones are comedy-only (the parser infers none outside comedy).
+            if (!string.IsNullOrWhiteSpace(turn.SfxCue))
             {
                 switch (turn.SfxCue.Trim().ToLowerInvariant())
                 {
+                    case "gunshot":
+                        events.Add((turn.StartSeconds + 0.04, ComedySfxKind.Gunshot, 0.85));
+                        break;
+                    case "siren":
+                        events.Add((turn.StartSeconds + 0.05, ComedySfxKind.Siren, 0.50));
+                        break;
+                    case "glass":
+                        events.Add((turn.StartSeconds + 0.05, ComedySfxKind.GlassSmash, 0.72));
+                        break;
+                    case "heartbeat":
+                        // A double thump now, then again while the line lasts (at most three).
+                        for (var beat = 0; beat < 3; beat++)
+                        {
+                            var at = turn.StartSeconds + 0.05 + beat * 0.85;
+                            if (beat == 0 || at + 0.6 < turn.EndSeconds)
+                                events.Add((at, ComedySfxKind.Heartbeat, 0.70));
+                        }
+                        break;
                     case "brake":
                         if (action != "brakeStop")
                         {
@@ -676,6 +696,10 @@ public static class ProceduralAudioSynthesizer
 
     private static double SfxDurationSeconds(ComedySfxKind kind) => kind switch
     {
+        ComedySfxKind.Siren => 1.6,
+        ComedySfxKind.GlassSmash => 1.1,
+        ComedySfxKind.Gunshot => 0.9,
+        ComedySfxKind.Heartbeat => 0.75,
         ComedySfxKind.WaterGush => 2.4,
         ComedySfxKind.Thunder => 2.8,
         ComedySfxKind.Explosion => 1.6,
@@ -710,6 +734,52 @@ public static class ProceduralAudioSynthesizer
         ref double lpNoise,
         Random rng)
     {
+        if (kind == ComedySfxKind.Gunshot)
+        {
+            // A sharp muzzle crack (broadband noise, gone in ~15 ms), a low body "boom" falling from 185 to 55 Hz,
+            // and a rumbling room tail (low-passed noise).
+            var white = rng.NextDouble() * 2.0 - 1.0;
+            var crack = white * Math.Exp(-u * 160.0);
+            phase += 2.0 * Math.PI * (55.0 + 130.0 * Math.Exp(-u * 22.0)) / SampleRate;
+            var boom = Math.Sin(phase) * Math.Exp(-u * 9.0);
+            lpNoise = 0.08 * white + 0.92 * lpNoise;
+            var tail = lpNoise * Math.Exp(-u * 4.5) * 2.2;
+            return Math.Tanh((0.95 * crack + 0.85 * boom + 0.45 * tail) * 1.5);
+        }
+
+        if (kind == ComedySfxKind.Siren)
+        {
+            // A police wail: the pitch rises and falls between ~640 and ~1160 Hz about once a second, with a soft edge.
+            var f = 900.0 + 260.0 * Math.Sin(2.0 * Math.PI * 1.1 * u - Math.PI / 2.0);
+            phase += 2.0 * Math.PI * f / SampleRate;
+            var wailGain = Math.Min(1.0, u / 0.08) * Math.Min(1.0, Math.Max(0.0, sfxDur - u) / 0.25);
+            return 0.5 * wailGain * (Math.Sin(phase) + 0.28 * Math.Sin(2.0 * phase));
+        }
+
+        if (kind == ComedySfxKind.GlassSmash)
+        {
+            // The hit (bright noise burst), two ringing glass partials, then shards tinkling and thinning out.
+            var white = rng.NextDouble() * 2.0 - 1.0;
+            var hp = white - lpNoise;
+            lpNoise = 0.35 * white + 0.65 * lpNoise;
+            var burst = hp * Math.Exp(-u * 26.0);
+            phase += 2.0 * Math.PI * 3150.0 / SampleRate;
+            phase2 += 2.0 * Math.PI * 4720.0 / SampleRate;
+            var ring = (0.5 * Math.Sin(phase) + 0.35 * Math.Sin(phase2)) * Math.Exp(-u * 14.0);
+            var click = rng.NextDouble() < 0.0012 * Math.Exp(-u * 2.8) ? rng.NextDouble() * 2.0 - 1.0 : 0.0;
+            return Math.Tanh((0.7 * burst + 0.8 * ring + 0.6 * click) * 1.4);
+        }
+
+        if (kind == ComedySfxKind.Heartbeat)
+        {
+            // "Lub-dub": two low thumps (62 Hz falling from ~100 Hz), the second a little softer, 0.26 s apart.
+            var t = u < 0.26 ? u : u - 0.26;
+            if (t > 0.2) return 0.0;
+            var amp = u < 0.26 ? 1.0 : 0.72;
+            phase += 2.0 * Math.PI * (62.0 + 40.0 * Math.Exp(-t * 30.0)) / SampleRate;
+            return Math.Sin(phase) * Math.Exp(-t * 17.0) * Math.Min(1.0, t / 0.006) * amp * 1.15;
+        }
+
         if (kind == ComedySfxKind.ScissorSnip)
         {
             // Two unmistakable stainless-steel barber scissor shears per cue (0.01s and 0.21s):

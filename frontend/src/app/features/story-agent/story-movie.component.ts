@@ -50,6 +50,7 @@ import { COMEDY_FX, ComedyFx, activeFx, drawFx, fxInfo, fxShake, parseFx, render
 import { MUSIC_KINDS, MusicKind, renderMusic } from '../video-cartoon/comedy-music';
 import { ComedyScript, EMOTION_WORDS, SAMPLE_COMEDY, SAMPLE_GANG, SAMPLE_PUSHPA_RULE, SAMPLE_SPOOF, SAMPLE_TRAILER, ScriptSettings, parseComedyScript, scriptGuide, MovieStyle, withStyleLine } from './comedy-script';
 import { CharacterDesignerComponent, DesignerCast } from './character-designer.component';
+import { MovieCodePanelComponent } from './movie-code-panel.component';
 import { withCastLine } from './character-designer';
 import { mergeScriptEdits, mergeScriptSettings, scriptWithEdits } from './script-writer';
 import { movieTimeline } from './movie-timeline';
@@ -59,7 +60,7 @@ import {
   newMovieId, readLocalVersions, titleOfScript, versionTime, writeLocalVersions,
   VERSIONS_PAGE, VersionFilter, filterVersions, withChange, withMovieTitle, withoutMovie, withoutVersion,
 } from './movie-versions';
-import { TrailerLook, activeLooks, cardShowing, drawLetterbox, drawLooks, lookShake, lookZoom, sceneLookCue } from '../video-cartoon/trailer-fx';
+import { TrailerLook, activeLooks, cardShowing, drawLetterbox, drawLooks, lookFrame, lookShake, lookZoom, sceneLookCue } from '../video-cartoon/trailer-fx';
 import { VOICE_PRESETS, voiceFromPreset } from '../../shared/voice/character-voice';
 import { VoiceChain } from '../../shared/voice/voice-chain';
 import { VoiceTester } from '../../shared/voice/voice-tester';
@@ -69,12 +70,19 @@ import {
   normaliseName, placeSize, placeX, placeY, placeDepth, placeYaw, dragPlace, planMovie, sceneAt, sceneLines, silencesIn, undoEdit,
   GEMINI_VOICES, geminiPrompts, geminiVoiceFor, poseHeldAt,
 } from './story-movie';
-import { deleteBackdrop, deleteTake, loadBackdrop, loadTakes, saveBackdrop, saveTake } from './story-movie-takes';
+import { directMovie } from './action-director';
+import { deleteBackdrop, deleteOwnArt, deleteTake, loadBackdrop, loadOwnArt, loadTakes, saveBackdrop, saveOwnArt, saveTake } from './story-movie-takes';
+import {
+  ARTWORK_MAX_FILES, ARTWORK_MAX_MODEL_BYTES, ARTWORK_MAX_PICTURE_BYTES, artworkBrief, checkBackdropPicture, checkCharacterPicture,
+  looksLikeGlb, matchArtwork,
+} from './artwork-pack';
 import { base64ToBytes, bytesToBase64, MediaKind, mediaSection, readTemplate, SCRIPT_MARKER, TemplateMedia } from './template-media';
 
 /** Loudness windows per second of narration (the mouth's resolution). */
 const HOP = 1 / 30;
 const SAMPLE_RATE = 32000;
+/** How many slightly different gunshots are made, so a burst of shots does not repeat one sample. */
+const GUNSHOT_TAKES = 4;
 /** A recorded line stops by itself after this long. */
 const TAKE_MAX_SECONDS = 30;
 /** The run id of the comedy demo: a script you type, played by built-in cartoons, with no Story Agent run. */
@@ -138,7 +146,7 @@ export const MOVIE_STEPS: readonly { id: MovieStep; label: string; hint: string 
 @Component({
   selector: 'app-story-movie',
   standalone: true,
-  imports: [FormsModule, RouterLink, DecimalPipe, StoryHubNavComponent, CharacterDesignerComponent],
+  imports: [FormsModule, RouterLink, DecimalPipe, StoryHubNavComponent, CharacterDesignerComponent, MovieCodePanelComponent],
   templateUrl: './story-movie.component.html',
   styleUrl: './story-movie.component.css',
 })
@@ -230,9 +238,14 @@ export class StoryMovieComponent {
   readonly cast = signal<Record<string, string>>({});
   readonly backdropMode = signal<BackdropMode>('auto');
   readonly cameraMoves = signal(true);
+  /** Long actions (a drink, a revolver, a long talk) are cut into short beats, each with its own sound and camera move. */
+  readonly actionBoost = signal(true);
+  readonly studioIntro = signal(true);
   readonly depthLook = signal(true);
   /** The character designer is open (it draws only while open). */
   readonly designerOpen = signal(false);
+  /** The Movie code card (brief for an AI tool, script checker, second by second) is open. */
+  readonly codeOpen = signal(false);
   /** The script's cast, for the designer to open one of them. */
   readonly designerCast = computed<DesignerCast[]>(() => (this.demoScript()?.cast ?? []).map((c) => ({
     name: c.name,
@@ -343,7 +356,7 @@ export class StoryMovieComponent {
     const edits = this.edits();
     const takes = this.takes();
     this.soundsVersion();
-    return planMovie(
+    const planned = planMovie(
       this.scenes(), hasPuppet,
       (s) => this.sceneSound.get(s.number)?.buffer.duration ?? s.audioSeconds ?? s.estimatedSeconds,
       (s) => this.sceneSound.get(s.number)?.silences ?? [],
@@ -351,6 +364,8 @@ export class StoryMovieComponent {
       (s) => edits[s.number],
       (s, i) => takes[`s${s.number}-l${i}`] ?? null,
     );
+    // Every long action becomes short beats with their own sounds and camera (the script's lines and times are not touched).
+    return this.actionBoost() ? directMovie(planned) : planned;
   });
   readonly length = computed(() => movieLength(this.movie()));
   /** Everything you changed from what was made automatically. */
@@ -430,9 +445,17 @@ export class StoryMovieComponent {
   private readonly art = new Map<string, CharacterArt>();
   private readonly pictures = new Map<number, ImageBitmap>();
   private readonly vaultBackdrops = new Map<string, ImageBitmap>();
+  /** Artwork you imported, by the character's normalised name: their picture (cut into a puppet) for 2D, their model's address for 3D. */
+  private readonly ownArt = new Map<string, CharacterArt>();
+  private readonly ownModels = new Map<string, string>();
+  /** How many characters have imported artwork (pictures, models), for the page to say so. */
+  readonly ownArtCount = signal({ pictures: 0, models: 0 });
   private readonly sfx = new Map<DevotionalSfx, AudioBuffer>();
   /** The comedy effects' sounds, made in the browser. */
   private readonly fxSound = new Map<ComedyFx, AudioBuffer>();
+  /** A few takes of the gunshot, so a burst of shots does not sound like one sample repeated. */
+  private readonly gunshotTakes: AudioBuffer[] = [];
+  private readonly introAudio = new Map<string, AudioBuffer>();
   /** How each built-in cartoon is drawn, by its id. */
   private readonly toonSpecs = new Map<string, ToonSpec>();
   private musicBuffer: AudioBuffer | null = null;
@@ -569,6 +592,7 @@ export class StoryMovieComponent {
     if (s.music != null) this.music.set(s.music);
     if (s.musicVolume != null) this.musicVolume.set(s.musicVolume);
     if (s.cameraMoves != null) this.cameraMoves.set(s.cameraMoves);
+    if (s.actionBoost != null) this.actionBoost.set(s.actionBoost);
     if (s.backdrop) this.backdropMode.set(s.backdrop);
     const changed = (a: Record<string, string> | undefined, b: Record<string, string>) =>
       Object.keys(b).filter((k) => !was || a?.[k] !== b[k]);
@@ -590,7 +614,7 @@ export class StoryMovieComponent {
   private pageSettings(): ScriptSettings {
     return {
       captions: this.captions(), popups: this.popups(), sounds: this.sounds(), music: this.music(),
-      musicVolume: this.musicVolume(), cameraMoves: this.cameraMoves(), backdrop: this.backdropMode(),
+      musicVolume: this.musicVolume(), cameraMoves: this.cameraMoves(), actionBoost: this.actionBoost(), backdrop: this.backdropMode(),
     };
   }
 
@@ -1108,6 +1132,12 @@ export class StoryMovieComponent {
       const picture = await loadBackdrop(this.runId, s.number);
       if (picture) out.push(await as('backdrop', String(s.number), picture));
     }
+    for (const name of new Set(this.people().map((p) => normaliseName(p)))) {
+      const picture = await loadOwnArt(this.runId, 'picture', name);
+      if (picture) out.push(await as('character', name, picture));
+      const model = await loadOwnArt(this.runId, 'model', name);
+      if (model) out.push({ ...(await as('model', name, model)), type: 'model/gltf-binary' });
+    }
     return out;
   }
 
@@ -1127,6 +1157,12 @@ export class StoryMovieComponent {
         this.takeSound.delete(m.key);
         taken.push(m.key);
         kept.takes++;
+      } else if (m.kind === 'character' || m.kind === 'model') {
+        // Checked like any imported file: a template is text from outside.
+        if (blob.size > (m.kind === 'model' ? ARTWORK_MAX_MODEL_BYTES : ARTWORK_MAX_PICTURE_BYTES)) continue;
+        if (m.kind === 'model' && !looksLikeGlb(new Uint8Array(await blob.slice(0, 12).arrayBuffer()))) continue;
+        await saveOwnArt(this.runId, m.kind === 'model' ? 'model' : 'picture', normaliseName(m.key), blob);
+        kept.pictures++;
       } else {
         const scene = Number(m.key);
         await saveBackdrop(this.runId, scene, blob);
@@ -1173,6 +1209,16 @@ export class StoryMovieComponent {
     if (this.phase() === 'ready' || this.phase() === 'loading') await this.makeMovie();
     const carried = taken && (taken.takes || taken.pictures) ? ` and ${taken.takes} recording(s) and ${taken.pictures} picture(s)` : '';
     this.notice.set(`Opened "${file.name}": its script${carried} are back. "Compare with my first version" shows what changed.`);
+  }
+
+  /** Puts a script the Movie code card repaired into the script box; what was there is kept as a draft first. */
+  async applyMovieCode(script: string): Promise<void> {
+    if (!this.demo || script === this.scriptText()) return;
+    this.keepLocalBeforeReplace();
+    this.scriptText.set(script);
+    localStorage.setItem(DEMO_SCRIPT_KEY, script);
+    if (this.phase() === 'ready' || this.phase() === 'loading') await this.makeMovie();
+    this.notice.set('Your script is changed. "Compare with my first version" shows what changed.');
   }
 
   /** Saves the movie as a JSON timeline (every scene, line, effect and look with its time) for any other tool. */
@@ -1371,7 +1417,7 @@ export class StoryMovieComponent {
     }
     this.status.set('Bringing in the cast…');
     await this.loadCast();
-    await Promise.all([this.loadMusic(), this.devotional() ? this.loadSfx() : Promise.resolve(), this.loadTakes(), this.loadComedyFx(), this.loadUploads()]);
+    await Promise.all([this.loadMusic(), this.devotional() ? this.loadSfx() : Promise.resolve(), this.loadTakes(), this.loadComedyFx(), this.loadUploads(), this.loadOwnArtwork()]);
     await this.loadVaultBackdrops();
     this.progress.set(0);
     this.phase.set('ready');
@@ -1478,6 +1524,13 @@ export class StoryMovieComponent {
         this.fxSound.set(f.id, await renderFx(f.id, SAMPLE_RATE));
       } catch {
         // That effect stays silent; its pop-up still shows.
+      }
+    }
+    for (let v = this.gunshotTakes.length + 1; v <= GUNSHOT_TAKES; v++) {
+      try {
+        this.gunshotTakes.push(await renderFx('gunshot', SAMPLE_RATE, v));
+      } catch {
+        break; // The plain gunshot plays for every shot.
       }
     }
   }
@@ -1646,6 +1699,140 @@ export class StoryMovieComponent {
     this.picturesVersion.update((v) => v + 1);
   }
 
+  // ---- artwork made outside the app (artwork-pack.ts)
+
+  /** Downloads the sheet for an image tool: a prompt and a file name for every character and every place in the script. */
+  downloadArtworkBrief(): void {
+    const script = this.demoScript() ?? parseComedyScript(this.scriptText());
+    const text = artworkBrief(script.title, script.cast, script.scenes, this.depthLook() ? '3d' : '2d', script.format !== 'Vertical');
+    const name = (script.title || 'animstudio-movie').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'animstudio-movie';
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${name} - artwork prompts.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.notice.set('The artwork sheet is downloaded: a prompt and a file name for every character and place. Make the pictures, then use "Import artwork pack".');
+  }
+
+  /**
+   * Brings in a pack of artwork picked together: character pictures (2D), character models (.glb, 3D) and scene
+   * backgrounds, each matched to the script by its file name and checked before it is kept (in this browser).
+   */
+  async importArtwork(input: HTMLInputElement): Promise<void> {
+    const files = [...(input.files ?? [])].slice(0, ARTWORK_MAX_FILES);
+    input.value = '';
+    if (!files.length) return;
+    const script = this.demoScript() ?? parseComedyScript(this.scriptText());
+    const cast = this.people().map((name) => ({ name }));
+    const { matched, unmatched } = matchArtwork(files.map((f) => f.name), cast, script.scenes);
+    const refused: string[] = unmatched.map((f) => `${f}: its name matches no character or scene`);
+    const notes: string[] = [];
+    const done = { pictures: 0, models: 0, backdrops: 0 };
+    const stored = new Set<string>();
+    for (const m of matched) {
+      const file = files.find((f) => f.name === m.file);
+      if (!file) continue;
+      try {
+        if (m.kind === 'model') {
+          if (file.size > ARTWORK_MAX_MODEL_BYTES) { refused.push(`${file.name}: a model must be under 25 MB`); continue; }
+          if (!looksLikeGlb(new Uint8Array(await file.slice(0, 12).arrayBuffer()))) { refused.push(`${file.name}: it is not a .glb (binary glTF 2) file`); continue; }
+          await saveOwnArt(this.runId, 'model', normaliseName(m.name!), new Blob([await file.arrayBuffer()], { type: 'model/gltf-binary' }));
+          done.models++;
+          continue;
+        }
+        if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > ARTWORK_MAX_PICTURE_BYTES) { refused.push(`${file.name}: a picture must be PNG, JPG or WebP under 15 MB`); continue; }
+        const bitmap = await createImageBitmap(file).catch(() => null);
+        if (!bitmap) { refused.push(`${file.name}: it could not be read as a picture`); continue; }
+        if (m.kind === 'backdrop') {
+          const check = checkBackdropPicture(bitmap.width, bitmap.height, this.wide());
+          bitmap.close();
+          if (!check.ok) { refused.push(`${file.name}: ${check.problems.join(' ')}`); continue; }
+          if (!stored.has(file.name)) notes.push(...check.notes.map((n) => `${file.name}: ${n}`));
+          stored.add(file.name);
+          await saveBackdrop(this.runId, m.scene!, file);
+          this.uploads.get(m.scene!)?.close();
+          this.uploads.delete(m.scene!);
+          this.setSceneBackdrop(m.scene!, 'upload');
+          done.backdrops++;
+          continue;
+        }
+        // A character: looked at at no more than 1024 px, which is all the check needs.
+        const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+        const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+        const ctx = canvas.getContext('2d');
+        ctx?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const pixels = ctx?.getImageData(0, 0, canvas.width, canvas.height);
+        const check = pixels
+          ? checkCharacterPicture(pixels.data, canvas.width, canvas.height)
+          : { ok: false, problems: ['it could not be read as a picture'], notes: [] };
+        const tall = Math.round(canvas.height / scale);
+        bitmap.close();
+        // The size is judged on the picture itself, not on the copy it was looked at in.
+        const problems = check.problems.filter((p) => !/px high/.test(p)).concat(tall < 400 ? [`It is only ${tall} px high; a character needs at least 400.`] : []);
+        if (problems.length) { refused.push(`${file.name}: ${problems.join(' ')}`); continue; }
+        notes.push(...check.notes.filter((n) => !/px high/.test(n)).map((n) => `${file.name}: ${n}`));
+        await saveOwnArt(this.runId, 'picture', normaliseName(m.name!), file);
+        done.pictures++;
+      } catch {
+        refused.push(`${file.name}: it could not be kept in this browser`);
+      }
+    }
+    await Promise.all([this.loadUploads(), this.loadOwnArtwork(true)]);
+    if (this.phase() === 'ready') this.draw(this.at());
+    const got = [
+      done.pictures ? `${done.pictures} character picture(s) for 2D` : '', done.models ? `${done.models} character model(s) for 3D` : '',
+      done.backdrops ? `${done.backdrops} scene background(s)` : '',
+    ].filter(Boolean).join(', ');
+    this.notice.set(
+      `${got ? `Imported ${got}.` : 'Nothing was imported.'}` +
+      `${refused.length ? ` Left out: ${refused.slice(0, 6).join('; ')}${refused.length > 6 ? `; and ${refused.length - 6} more` : ''}.` : ''}` +
+      `${notes.length ? ` Worth a look: ${notes.slice(0, 4).join('; ')}.` : ''}`,
+    );
+  }
+
+  /** Takes every imported character picture and model off this movie; the built-in cartoons play again. Backgrounds are removed per scene. */
+  async removeArtwork(): Promise<void> {
+    for (const name of new Set(this.people().map((p) => normaliseName(p)))) {
+      await deleteOwnArt(this.runId, 'picture', name);
+      await deleteOwnArt(this.runId, 'model', name);
+    }
+    await this.loadOwnArtwork(true);
+    if (this.phase() === 'ready') this.draw(this.at());
+    this.notice.set('The imported character pictures and models are removed; the built-in cartoons play again.');
+  }
+
+  /** Loads the artwork you imported for this movie's characters (once each, or afresh after an import). */
+  private async loadOwnArtwork(afresh = false): Promise<void> {
+    if (afresh) {
+      for (const url of this.ownModels.values()) URL.revokeObjectURL(url);
+      this.ownModels.clear();
+      this.ownArt.clear();
+    }
+    const W = this.wide() ? 1280 : 720;
+    const H = this.wide() ? 720 : 1280;
+    for (const name of new Set(this.people().map((p) => normaliseName(p)))) {
+      if (!name) continue;
+      if (!this.ownArt.has(name)) {
+        const picture = await loadOwnArt(this.runId, 'picture', name);
+        const bitmap = picture ? await blobToBitmap(picture, true).catch(() => null) : null;
+        if (bitmap) {
+          // The same cut into moving parts a Vault character gets; one picture serves the open and the shut mouth.
+          const art = await loadCharacterArt(
+            { closedMouthUrl: 'own', openMouthUrl: null, puppetViews: [], outfit: null, plainBody: false, bareClosedMouthUrl: null, bareOpenMouthUrl: null, design: null },
+            async (url) => (url === 'own' ? bitmap : null), this.engine, W, H, 100 + this.ownArt.size,
+          ).catch(() => null);
+          if (art) this.ownArt.set(name, art);
+        }
+      }
+      if (!this.ownModels.has(name)) {
+        const model = await loadOwnArt(this.runId, 'model', name);
+        if (model) this.ownModels.set(name, URL.createObjectURL(model));
+      }
+    }
+    this.ownArtCount.set({ pictures: this.ownArt.size, models: this.ownModels.size });
+  }
+
   private async loadUploads(): Promise<void> {
     for (const s of this.scenes()) {
       const blob = await loadBackdrop(this.runId, s.number);
@@ -1727,6 +1914,12 @@ export class StoryMovieComponent {
       this.musicLoops.set(kind, buffer);
     }
     return buffer;
+  }
+
+  /** One of the gunshot's takes, picked from when the shot goes off, so the same movie always sounds the same. */
+  private gunshotTake(at: number): AudioBuffer | null {
+    const n = this.gunshotTakes.length;
+    return n ? this.gunshotTakes[Math.abs(Math.round(at * 7)) % n] : null;
   }
 
   /** The effects in a scene, as icons, in the order they go off. */
@@ -2348,15 +2541,17 @@ export class StoryMovieComponent {
     const p = this.stagePoint(e);
     const screen = new DOMPoint(p.x * canvas.width, p.y * canvas.height);
     const point = this.stageTransform ? screen.matrixTransform(this.stageTransform.inverse()) : screen;
-    const id = hitStage(stage, slots, point.x, point.y, stuntAt(now.scene.timeline, slots, now.local, canvas.width));
+    const id = hitStage(stage, slots, point.x, point.y, stuntAt(now.scene.staged ?? now.scene.timeline, slots, now.local, canvas.width));
     return id === null ? null : { scene: now.scene, name: now.scene.stage[id - 1] };
   }
 
   /** The characters on stage in a scene, where you placed them and at the size you set; at `local` seconds into it, how you posed them if that pose holds then. */
   private stageFor(scene: MovieScene, local?: number): StageCharacter[] {
     const stage: StageCharacter[] = [];
+    const flat = !this.depthLook();
     scene.stage.forEach((name, i) => {
-      const art = this.art.get(this.castOf(this.cast(), name));
+      // Your imported picture plays them in the 2D movie; in 3D the built-in body (or your model) does.
+      const art = (flat ? this.ownArt.get(normaliseName(name)) : undefined) ?? this.art.get(this.castOf(this.cast(), name));
       const place = this.placeOf(scene.number, name);
       const held = local === undefined || poseHeldAt(place, local);
       if (art) {
@@ -2408,7 +2603,9 @@ export class StoryMovieComponent {
       ctx.translate(-W / 2, -H / 2);
     }
     const three = this.depthLook() && !this.stage3dFailed() ? this.ensure3d(W, H) : null;
-    const activeStunts = stuntAt(scene.timeline, stageSlots(stage, W, H), local, W);
+    // What people do is drawn from the beats (a long drink is sip, next bottle, throw …); who speaks and when stays on the lines.
+    const acted = scene.staged ?? scene.timeline;
+    const activeStunts = stuntAt(acted, stageSlots(stage, W, H), local, W);
     let motionIntensity = 0;
     let motionDir = 1;
     if (!placing) {
@@ -2429,18 +2626,21 @@ export class StoryMovieComponent {
       const slots = stageSlots(stage, W, H);
       const story = this.scenes().find((x) => x.number === scene.number);
       three.render(movie3dFrame({
-        shot: `${scene.number}`, timeline: scene.timeline, local, stage, slots,
+        // Who speaks, the mouth and whom they look at follow the lines; the body acts the beats.
+        shot: `${scene.number}`, timeline: scene.timeline, staged: scene.staged, local, stage, slots,
         stunts: activeStunts, W,
         place: placeKind(story?.background ?? scene.headline),
         night: isNight(`${story?.headline ?? scene.headline} ${story?.mood ?? ''}`),
         mouth: this.mouthAt(scene, local) ? 0.85 : 0.1,
         camera: { mode: camera, progress: local / Math.max(1, scene.duration), zoom: meme?.zoom ?? punch?.zoom ?? 1 },
-        keyOf: (id) => this.castOf(this.cast(), scene.stage[id - 1] ?? '') || `${id}`,
+        // A character with an imported model gets a key of its own, so the stage builds them afresh with it.
+        keyOf: (id) => `${this.castOf(this.cast(), scene.stage[id - 1] ?? '') || id}${this.ownModels.has(normaliseName(scene.stage[id - 1] ?? '')) ? '+model' : ''}`,
+        modelOf: (id) => this.ownModels.get(normaliseName(scene.stage[id - 1] ?? '')),
       }));
       ctx.drawImage(this.stage3dCanvas, 0, 0, W, H);
       this.stageTransform = null;
     } else this.stageTransform = drawCartoonFrame({
-      ctx, t: local, timeline: scene.timeline, stage, mouthOpen: this.mouthAt(scene, local),
+      ctx, t: local, timeline: scene.timeline, staged: scene.staged, stage, mouthOpen: this.mouthAt(scene, local),
       mouthShape: this.mouthShapeAt(scene, local),
       background: backdrop ? 'vault' : 'studio', backdrop, banner: null,
       camera: camera === 'auto' || camera === 'chase' || camera === 'whip' || camera === 'low', depth: this.depthLook(), reaction,
@@ -2451,7 +2651,8 @@ export class StoryMovieComponent {
     });
     if (motionIntensity > 0.05) this.drawMotionBlur(ctx, W, H, local, motionIntensity, motionDir);
     ctx.restore();
-    if (looks.length) drawLooks(ctx, looks, W, H);
+    // The 3D stage cuts to its own close-ups, so the revolver check is a small window in the corner there (the whole picture in 2D).
+    if (looks.length) drawLooks(ctx, looks, W, H, lookFrame(W, H, this.letterbox(), this.captions()), three && this.stage3dCanvas ? 'inset' : 'full');
     if (popping.length) drawFx(ctx, popping, W, H);
     if (this.letterbox()) drawLetterbox(ctx, W, H);
     if (this.captions() && !cardShowing(looks)) this.drawCaption(ctx, scene, local, W, H);
@@ -2691,7 +2892,13 @@ export class StoryMovieComponent {
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     const stopped = new Promise<void>((resolve) => (rec.onstop = () => resolve()));
-    this.draw(0);
+    if (this.studioIntro()) {
+      const c = this.canvas().nativeElement;
+      const g = c.getContext('2d');
+      if (g) { g.fillStyle = '#07090e'; g.fillRect(0, 0, c.width, c.height); }
+    } else {
+      this.draw(0);
+    }
     rec.start(250);
     try {
       await this.perform(0, sink);
@@ -2718,6 +2925,91 @@ export class StoryMovieComponent {
     return `${title}-${this.depthLook() ? '3d' : '2d'}-movie.${this.resultExt()}`;
   }
 
+  /** Plays the bundled AnimStudio AI studio intro on the live canvas and mixes its audio into `out`. */
+  private async playStudioIntro(audio: AudioContext, out: GainNode): Promise<void> {
+    const url = this.wide() ? 'studio-brand/intro-wide.mp4' : 'studio-brand/intro-vertical.mp4';
+    let buffer = this.introAudio.get(url);
+    if (!buffer) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) return;
+        buffer = await audio.decodeAudioData(await res.arrayBuffer());
+        this.introAudio.set(url, buffer);
+      } catch {
+        return;
+      }
+    }
+    if (this.stopFlag) return;
+
+    const video = document.createElement('video');
+    video.src = url;
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+
+    const ready = await new Promise<boolean>((resolve) => {
+      let done = false;
+      const finish = (ok: boolean) => { if (!done) { done = true; resolve(ok); } };
+      video.onloadeddata = () => finish(true);
+      video.onerror = () => finish(false);
+      setTimeout(() => finish(video.readyState >= 2), 4000);
+    });
+    if (!ready || this.stopFlag) {
+      video.src = '';
+      return;
+    }
+
+    const canvas = this.canvas().nativeElement;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      video.src = '';
+      return;
+    }
+
+    const src = audio.createBufferSource();
+    src.buffer = buffer;
+    src.connect(out);
+
+    let handle = 0;
+    try {
+      video.currentTime = 0;
+      await video.play();
+      const startAt = audio.currentTime;
+      const duration = Math.min(video.duration || buffer.duration, buffer.duration);
+      src.start(startAt);
+
+      await new Promise<void>((resolve) => {
+        const drawIntro = () => {
+          const elapsed = audio.currentTime - startAt;
+          if (this.stopFlag || video.ended || elapsed >= duration) {
+            resolve();
+            return;
+          }
+          const cw = canvas.width;
+          const ch = canvas.height;
+          ctx.fillStyle = '#07090e';
+          ctx.fillRect(0, 0, cw, ch);
+          if (video.videoWidth > 0 && video.videoHeight > 0) {
+            const scale = Math.max(cw / video.videoWidth, ch / video.videoHeight);
+            const dw = video.videoWidth * scale;
+            const dh = video.videoHeight * scale;
+            ctx.drawImage(video, (cw - dw) / 2, (ch - dh) / 2, dw, dh);
+          }
+          handle = requestAnimationFrame(drawIntro);
+        };
+        handle = requestAnimationFrame(drawIntro);
+      });
+    } catch {
+      // Skip intro gracefully if browser blocks video playback.
+    } finally {
+      cancelAnimationFrame(handle);
+      try { src.stop(); } catch { /* already ended */ }
+      src.disconnect();
+      video.pause();
+      video.src = '';
+    }
+  }
+
   /** Plays the movie's sound from `from` and draws each frame on its clock, until the end or a stop. */
   private async perform(from: number, sink: MediaStreamAudioDestinationNode | null): Promise<void> {
     const audio = this.audio!;
@@ -2726,6 +3018,13 @@ export class StoryMovieComponent {
     const out = audio.createGain();
     out.connect(audio.destination);
     if (sink) out.connect(sink);
+    if (from <= 0.05 && this.studioIntro()) {
+      await this.playStudioIntro(audio, out);
+      if (this.stopFlag) {
+        out.disconnect();
+        return;
+      }
+    }
     const movie = this.movie();
     const end = this.length();
     // One voice per speaker, the same all through the movie; made before the clock starts.
@@ -2786,7 +3085,7 @@ export class StoryMovieComponent {
         sources.push(src);
       }
       for (const fx of this.sounds() ? scene.fx : []) {
-        const buffer = this.fxSound.get(fx.fx);
+        const buffer = (fx.fx === 'gunshot' ? this.gunshotTake(fx.at) : null) ?? this.fxSound.get(fx.fx);
         const at = scene.start + fx.at;
         if (!buffer || at < from) continue;
         const src = audio.createBufferSource();

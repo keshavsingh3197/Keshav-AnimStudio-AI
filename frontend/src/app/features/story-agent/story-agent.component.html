@@ -75,8 +75,11 @@
       @case ('stories') {
         <!-- ================================================================== the stories so far -->
         <section class="card sa-list" aria-label="Your stories">
+          <!-- The same failure (usually "the server can't be reached") is already shown above; say it once. -->
           @if (listError(); as problem) {
-            <div class="notice error" role="alert">{{ problem }}</div>
+            @if (problem !== capsError()) {
+              <div class="notice error" role="alert">{{ problem }}</div>
+            }
           }
           @if (runs(); as list) {
             @if (list.length === 0) {

@@ -1,0 +1,108 @@
+ARTWORK PACK FOR: पुष्पा 2: द रूल — कंप्लीट A-to-Z 3D स्पूफ़
+
+Make each picture below in your image tool, save it under the file name given, then use
+"Import artwork pack" on the Live movie page and pick all the files at once.
+Keep one drawing style for every character and every background (paste the same style words each time).
+Use your own original characters: no real people, and no characters copied from films, shows or other channels.
+
+== CHARACTERS (2D) ==
+Rules, so the app can cut the picture into moving parts (head, body, arms, legs):
+  - one character only, whole body from the top of the hair to the soles of the feet, nothing cut off
+  - facing the camera, standing straight, arms held a little away from the body, legs slightly apart
+  - hands and feet visible; nothing held across the body; mouth closed, calm face
+  - flat colours with clean dark outlines; plain pure white background; no shadow, no floor, no text
+  - tall picture (3:4), at least 1024 px high
+
+1. पुष्पा राज
+   File: character - पुष्पा राज.png   (or: character 1.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, young adult, dark skin, long wavy hair, full beard, white open shirt, brown lungi, gold chain, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+2. एसपी शेखावत
+   File: character - एसपी शेखावत.png   (or: character 2.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, boss, fair skin, bald, big moustache, black shirt, khaki trousers, pistol, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+3. रिपोर्टर
+   File: character - रिपोर्टर.png   (or: character 3.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, young adult, navy suit, grey trousers, glasses, mic, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+4. कैमरामैन
+   File: character - कैमरामैन.png   (or: character 4.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, young adult, green jacket, black jeans, cap, stubble, camera, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+5. मंगलम श्रीनु
+   File: character - मंगलम श्रीनु.png   (or: character 5.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, elder, shirtless, dark skin, big moustache, green lungi, gold chain, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+6. बुग्गा रेड्डी
+   File: character - बुग्गा रेड्डी.png   (or: character 6.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, young adult, blue shirt, black trousers, full beard, gold chain, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+7. जाली रेड्डी
+   File: character - जाली रेड्डी.png   (or: character 7.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, young adult, mustard shirt, black trousers, moustache, beard, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+8. भाऊ
+   File: character - भाऊ.png   (or: character 8.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, tank, white open shirt, white vest, black trousers, full beard, gold chain, black sunglasses, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+9. केशव
+   File: character - केशव.png   (or: character 9.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, child, orange shirt, blue jeans, curly hair, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+10. शोरूम वाला
+   File: character - शोरूम वाला.png   (or: character 10.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, elder, pink shirt, black trousers, bald, big moustache, gold chain, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+11. हेलिकॉप्टर वाला
+   File: character - हेलिकॉप्टर वाला.png   (or: character 11.png)
+   Prompt: Full-body 2D cartoon character, front view, standing straight in an A-pose with arms slightly away from the body, young adult, red shirt, black jeans, curly hair, flat colours, clean dark outlines, mouth closed, plain pure white background, no shadow, no text, whole body visible head to feet.
+
+== CHARACTERS (3D) ==
+For the 3D movie each character can also have a model. Give the 2D picture above to an image-to-3D tool and export:
+  - one .glb file per character (binary glTF, textures inside the file), under 25 MB
+  - standing upright, feet on the ground, facing forward
+  A model replaces the built-in 3D body. It moves across the stage, turns, jumps and rides as a whole;
+  its own arms and legs do not bend. A character without a model keeps the built-in 3D body.
+
+1. पुष्पा राज   File: character - पुष्पा राज.glb   (or: character 1.glb)
+2. एसपी शेखावत   File: character - एसपी शेखावत.glb   (or: character 2.glb)
+3. रिपोर्टर   File: character - रिपोर्टर.glb   (or: character 3.glb)
+4. कैमरामैन   File: character - कैमरामैन.glb   (or: character 4.glb)
+5. मंगलम श्रीनु   File: character - मंगलम श्रीनु.glb   (or: character 5.glb)
+6. बुग्गा रेड्डी   File: character - बुग्गा रेड्डी.glb   (or: character 6.glb)
+7. जाली रेड्डी   File: character - जाली रेड्डी.glb   (or: character 7.glb)
+8. भाऊ   File: character - भाऊ.glb   (or: character 8.glb)
+9. केशव   File: character - केशव.glb   (or: character 9.glb)
+10. शोरूम वाला   File: character - शोरूम वाला.glb   (or: character 10.glb)
+11. हेलिकॉप्टर वाला   File: character - हेलिकॉप्टर वाला.glb   (or: character 11.glb)
+
+== BACKGROUNDS (used by the 2D movie; the 3D movie builds its own sets) ==
+Rules: 16:9, 1920 x 1080; no people, no animals in front, no text or logos; the lower third open, level ground for the characters to stand on.
+
+- campfire   (scene 1)
+   File: place - campfire.png   (one scene only: scene 1.png)
+   Prompt: 2D cartoon background painting, campfire, night, the brand, wide establishing view, empty of people, open level ground across the lower third, flat colours with clean outlines, 16:9, 1920 x 1080, no text.
+
+- forest road   (scenes 2, 7)
+   File: place - forest road.png   (one scene only: scene 2.png)
+   Prompt: 2D cartoon background painting, forest road, night, the convoy, wide establishing view, empty of people, open level ground across the lower third, flat colours with clean outlines, 16:9, 1920 x 1080, no text.
+
+- checkpost / naka   (scene 3)
+   File: place - checkpost naka.png   (one scene only: scene 3.png)
+   Prompt: 2D cartoon background painting, checkpost / naka, night, breaking news, wide establishing view, empty of people, open level ground across the lower third, flat colours with clean outlines, 16:9, 1920 x 1080, no text.
+
+- street / chai tapri   (scene 4)
+   File: place - street chai tapri.png   (one scene only: scene 4.png)
+   Prompt: 2D cartoon background painting, street / chai tapri, day, hero entry, wide establishing view, empty of people, open level ground across the lower third, flat colours with clean outlines, 16:9, 1920 x 1080, no text.
+
+- party hall   (scene 5)
+   File: place - party hall.png   (one scene only: scene 5.png)
+   Prompt: 2D cartoon background painting, party hall, night, gang meeting, wide establishing view, empty of people, open level ground across the lower third, flat colours with clean outlines, 16:9, 1920 x 1080, no text.
+
+- car showroom   (scene 6)
+   File: place - car showroom.png   (one scene only: scene 6.png)
+   Prompt: 2D cartoon background painting, car showroom, day, showing off, wide establishing view, empty of people, open level ground across the lower third, flat colours with clean outlines, 16:9, 1920 x 1080, no text.
+
+- jungle clearing   (scenes 8, 9, 10, 11)
+   File: place - jungle clearing.png   (one scene only: scene 8.png)
+   Prompt: 2D cartoon background painting, jungle clearing, day, international, wide establishing view, empty of people, open level ground across the lower third, flat colours with clean outlines, 16:9, 1920 x 1080, no text.

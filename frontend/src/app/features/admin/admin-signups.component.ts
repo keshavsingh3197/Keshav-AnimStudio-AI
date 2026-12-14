@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
+import { errorMessage } from '../../core/utils/error-message';
 import { AdminMember, AdminSignupItem, SignupStatus } from '../../core/models/signup.models';
 import { SignupService } from '../../core/services/signup.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
@@ -192,7 +192,7 @@ export class AdminSignupsComponent implements OnInit {
         this.loaded.set(true);
         this.selected.update((s) => new Set([...s].filter((id) => list.some((i) => i.id === id && i.status === 'Pending'))));
       },
-      error: (e: unknown) => { this.loading.set(false); this.loaded.set(true); this.error.set(message(e)); },
+      error: (e: unknown) => { this.loading.set(false); this.loaded.set(true); this.error.set(errorMessage(e)); },
     });
   }
 
@@ -201,7 +201,7 @@ export class AdminSignupsComponent implements OnInit {
     this.error.set(null);
     this.api.members().subscribe({
       next: (list) => { this.members.set(list); this.loading.set(false); this.membersLoaded.set(true); },
-      error: (e: unknown) => { this.loading.set(false); this.membersLoaded.set(true); this.error.set(message(e)); },
+      error: (e: unknown) => { this.loading.set(false); this.membersLoaded.set(true); this.error.set(errorMessage(e)); },
     });
   }
 
@@ -212,7 +212,7 @@ export class AdminSignupsComponent implements OnInit {
     this.openBusy.set(true);
     this.api.setOpen(next).subscribe({
       next: (o) => { this.open.set(o); this.openBusy.set(false); this.notice.set(o ? 'Access requests are open.' : 'Access requests are closed. Waiting requests stay in the queue.'); },
-      error: (e: unknown) => { this.openBusy.set(false); this.error.set(message(e)); },
+      error: (e: unknown) => { this.openBusy.set(false); this.error.set(errorMessage(e)); },
     });
   }
 
@@ -279,7 +279,7 @@ export class AdminSignupsComponent implements OnInit {
       this.working.set(d.ids[index]);
       run(d.ids[index]).subscribe({
         next: () => { done++; next(index + 1); },
-        error: (e: unknown) => { failures.push(message(e)); next(index + 1); },
+        error: (e: unknown) => { failures.push(errorMessage(e)); next(index + 1); },
       });
     };
     next(0);
@@ -300,7 +300,7 @@ export class AdminSignupsComponent implements OnInit {
         this.memberBusy.set(null);
         this.notice.set(active ? `${m.displayName || m.email} can sign in again.` : `${m.displayName || m.email} is switched off and signed out everywhere.`);
       },
-      error: (e: unknown) => { this.memberBusy.set(null); this.error.set(message(e)); },
+      error: (e: unknown) => { this.memberBusy.set(null); this.error.set(errorMessage(e)); },
     });
   }
 
@@ -335,8 +335,4 @@ export class AdminSignupsComponent implements OnInit {
     this.notice.set(null);
     this.error.set(null);
   }
-}
-
-function message(e: unknown): string {
-  return e instanceof ApiFailure || e instanceof Error ? e.message : 'Something went wrong.';
 }

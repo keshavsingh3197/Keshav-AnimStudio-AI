@@ -1144,7 +1144,7 @@ public sealed class ProceduralVideoGeneratorService(
                 // Loudness-normalize speech to -16 LUFS, resample back from loudnorm's 192kHz to 48kHz stereo, then duck loopable BGM cleanly.
                 var videoFilter = hasSubtitles ? "[0:v]ass=in/subs.ass[vout];" : string.Empty;
                 var audioFilter = string.Create(CultureInfo.InvariantCulture,
-                    $"[{speechIdx}:a]aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur={durStr},loudnorm=I=-16:TP=-1.5:LRA=9,aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,asplit=2[sp1][sp2];[{bgmIdx}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume={bgmGainStr}[bg];[bg][sp1]sidechaincompress=threshold=0.025:ratio=3.5:attack=25:release=380[bgd];[sp2][bgd]amix=inputs=2:duration=first:normalize=0,aresample=async=1:min_hard_comp=0.005:first_pts=0,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,afade=t=in:st=0:d=0.15,afade=t=out:st={fadeOutStart}:d=0.6[aout]");
+                    $"[{speechIdx}:a]aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur={durStr},loudnorm=I=-16:TP=-1.5:LRA=9,aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,asplit=2[sp1][sp2];[{bgmIdx}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume={bgmGainStr}[bg];[bg][sp1]sidechaincompress=threshold=0.025:ratio=3.5:attack=25:release=380[bgd];[sp2][bgd]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9:attack=5:release=80:level=disabled,aresample=async=1:min_hard_comp=0.005:first_pts=0,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,afade=t=in:st=0:d=0.15,afade=t=out:st={fadeOutStart}:d=0.6[aout]");
 
                 args.AddRange([
                     "-filter_complex", videoFilter + audioFilter,
@@ -1205,7 +1205,7 @@ public sealed class ProceduralVideoGeneratorService(
             if (hasSpeech && hasBgm)
             {
                 fc.Append(CultureInfo.InvariantCulture,
-                    $"[{speechIdx}:a]aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur={durStr},loudnorm=I=-16:TP=-1.5:LRA=9,aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,asplit=2[sp1][sp2];[{bgmIdx}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume={bgmGainStr}[bg];[bg][sp1]sidechaincompress=threshold=0.025:ratio=3.5:attack=25:release=380[bgd];[sp2][bgd]amix=inputs=2:duration=first:normalize=0,aresample=async=1:min_hard_comp=0.005:first_pts=0,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,afade=t=in:st=0:d=0.15,afade=t=out:st={fadeOutStart}:d=0.6[{baseAudioLabel}];");
+                    $"[{speechIdx}:a]aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur={durStr},loudnorm=I=-16:TP=-1.5:LRA=9,aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,asplit=2[sp1][sp2];[{bgmIdx}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume={bgmGainStr}[bg];[bg][sp1]sidechaincompress=threshold=0.025:ratio=3.5:attack=25:release=380[bgd];[sp2][bgd]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9:attack=5:release=80:level=disabled,aresample=async=1:min_hard_comp=0.005:first_pts=0,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,afade=t=in:st=0:d=0.15,afade=t=out:st={fadeOutStart}:d=0.6[{baseAudioLabel}];");
                 audioMap = $"[{baseAudioLabel}]";
             }
             else if (hasSpeech)
@@ -1226,7 +1226,7 @@ public sealed class ProceduralVideoGeneratorService(
                 if (audioMap is not null)
                 {
                     fc.Append(CultureInfo.InvariantCulture,
-                        $"[{sfxIdx}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume=1.02[sfx];{audioMap}[sfx]amix=inputs=2:duration=first:normalize=0[aout];");
+                        $"[{sfxIdx}:a]aresample=48000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume=1.02[sfx];{audioMap}[sfx]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9:attack=5:release=80:level=disabled[aout];");
                     audioMap = "[aout]";
                 }
                 else
@@ -1251,15 +1251,19 @@ public sealed class ProceduralVideoGeneratorService(
         args.AddRange(
         [
             "-c:v", "libx264",
-            "-preset", "veryfast",
-            "-crf", "22",
+            // Higher quality than the old veryfast/22: slower preset, lower CRF, and the animation tune that keeps flat colour and
+            // hard edges (cartoon and CG) clean instead of blocky.
+            "-preset", "fast",
+            "-crf", "18",
+            "-tune", "animation",
+            "-profile:v", "high",
             "-pix_fmt", "yuv420p",
             "-movflags", "+faststart"
         ]);
 
         if (hasSpeech || hasBgm || hasSfx)
         {
-            args.AddRange(["-c:a", "aac", "-profile:a", "aac_low", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-t", durStr, "-shortest"]);
+            args.AddRange(["-c:a", "aac", "-profile:a", "aac_low", "-ar", "48000", "-ac", "2", "-b:a", "256k", "-t", durStr, "-shortest"]);
         }
         else
         {

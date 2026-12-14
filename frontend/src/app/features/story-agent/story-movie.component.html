@@ -60,6 +60,12 @@
             <button type="button" role="menuitem" (click)="copyTemplate()" title="Copies the template for the style chosen above">⧉ Copy the {{ depthLook() ? '3D' : '2D' }} template</button>
             <button type="button" role="menuitem" (click)="templateFile.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="Open a downloaded template (or a script file): its script, recorded voices and pictures all come back">📂 Open a template file</button>
             <button type="button" role="menuitem" (click)="downloadTimeline()" [disabled]="!movie().length" title="The movie as JSON: every scene, line, emotion, action, sound effect and look with its exact time">⬇ Download the timeline (JSON)</button>
+            <p class="sm-menu-head">Artwork from an image tool (characters &amp; backgrounds)</p>
+            <button type="button" role="menuitem" (click)="downloadArtworkBrief()" title="A prompt and a file name for every character and every place in your script, with the rules that make a picture animate cleanly">⬇ Artwork prompts for this script</button>
+            <button type="button" role="menuitem" (click)="artworkFiles.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="Pick all the files at once: character pictures (2D), character .glb models (3D) and scene backgrounds. Each is matched by its file name and checked before it is used">⬆ Import artwork pack{{ ownArtCount().pictures || ownArtCount().models ? ' (' + ownArtCount().pictures + ' pictures, ' + ownArtCount().models + ' models in use)' : '' }}</button>
+            @if (ownArtCount().pictures || ownArtCount().models) {
+              <button type="button" role="menuitem" (click)="removeArtwork()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="The built-in cartoons play again; scene backgrounds are removed per scene in step 2">✕ Remove imported character artwork</button>
+            }
             <p class="sm-menu-head">Characters &amp; scenes (for AI review)</p>
             <button type="button" role="menuitem" (click)="exportCast()" title="Export all characters (looks, props, voices) as JSON to review or improve with any AI tool">⬇ Export characters (JSON)</button>
             <button type="button" role="menuitem" (click)="castFile.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="Import characters from a cast JSON file into this script">⬆ Import characters (JSON)</button>
@@ -70,6 +76,7 @@
         </details>
         <input #templateFile type="file" accept=".txt,text/plain" (change)="openTemplate(templateFile)" hidden />
         <input #castFile type="file" accept=".json,application/json" (change)="importCast(castFile)" hidden />
+        <input #artworkFiles type="file" accept=".png,.jpg,.jpeg,.webp,.glb,image/png,image/jpeg,image/webp,model/gltf-binary" multiple (change)="importArtwork(artworkFiles)" hidden />
 
         <details class="sm-menu">
           <summary class="secondary sm-small">✨ Samples ▾</summary>
@@ -148,6 +155,14 @@
           <li>Download the template to give an AI tool every rule at once; then paste what it writes here. The download also carries your recorded voices and uploaded pictures, and "Open a template file" brings everything back.</li>
         </ul>
       </details>
+    </details>
+
+    <details class="card sm-code" [open]="codeOpen()" (toggle)="codeOpen.set($any($event.target).open)">
+      <summary>🧠 Movie code <span class="muted sm-tiny">— every second as code: a brief for any AI tool, a script checker and a second-by-second sheet</span></summary>
+      @if (codeOpen()) {
+        <app-movie-code [script]="scriptText()" [movieStyle]="depthLook() ? '3d' : '2d'" [movieFormat]="wide() ? 'Wide' : 'Vertical'"
+          [busy]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" [actionBoost]="actionBoost()" (apply)="applyMovieCode($event)" />
+      }
     </details>
 
     <details class="card sm-designer" [open]="designerOpen()" (toggle)="designerOpen.set($any($event.target).open)">
@@ -552,6 +567,8 @@
               </select>
             </label>
             <label class="sm-check"><input type="checkbox" [ngModel]="cameraMoves()" (ngModelChange)="cameraMoves.set($event)" /> Camera moves</label>
+            <label class="sm-check" title="A long drink becomes sip, next bottle, throw and smash; a revolver is checked (cylinder close-up), aimed and fired; long talks change body language. Every beat has its own sound and camera move. Your script's lines and times stay as they are."><input type="checkbox" [ngModel]="actionBoost()" (ngModelChange)="actionBoost.set($event)" /> Action boost: something happens every second</label>
+            <label class="sm-check"><input type="checkbox" [ngModel]="studioIntro()" (ngModelChange)="studioIntro.set($event)" /> Studio intro (AnimStudio AI)</label>
             <label class="sm-field">
               <span>Style</span>
               <select [ngModel]="depthLook() ? '3d' : '2d'" (ngModelChange)="setStyle($event)">

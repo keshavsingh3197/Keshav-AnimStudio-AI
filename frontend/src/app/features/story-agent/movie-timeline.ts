@@ -86,14 +86,24 @@ export function secondBySecond(movie: readonly MovieScene[]): TimelineSecond[] {
     const s = movie.find((m) => t >= m.start && t < m.start + m.duration) ?? (t < movie[0].start ? movie[0] : last);
     const local = t - s.start;
     const nameOf = (id: number | null | undefined) => (id && id > 0 ? s.stage[id - 1] ?? null : id === 0 ? NARRATOR : null);
-    const speaking = s.timeline.lines
+    // What each person does comes from the beats when the Action boost cut a long action up (same speaker, words and times).
+    const speaking = (s.staged ?? s.timeline).lines
       .filter((l) => l.start < local + 1 && l.end > local)
       .map((l) => ({ speaker: nameOf(l.line.speaker), text: l.line.text, emotion: l.line.emotion || null, action: l.line.gesture || null }));
     const soundEffects = s.fx
       .filter((c) => c.at >= local && c.at < local + 1)
       .map((c) => ({ effect: c.fx as string, at: r2(s.start + c.at), word: c.word ?? null }));
     const looks = [...new Set((s.looks ?? []).filter((c) => c.at < local + 1 && c.until > local).map((c) => c.look as string))];
-    const said = speaking.map((p) => `${p.speaker ?? '?'}${p.emotion ? ` (${p.emotion})` : ''}: ${p.text}`).join(' / ');
+    // Beats of one line say the same words: they are told once, with the actions in the order they come.
+    const told = new Map<string, { speaker: string | null; emotion: string | null; text: string; actions: string[] }>();
+    for (const p of speaking) {
+      const key = `${p.speaker}|${p.emotion}|${p.text}`;
+      const entry = told.get(key) ?? { speaker: p.speaker, emotion: p.emotion, text: p.text, actions: [] };
+      if (p.action && !entry.actions.includes(p.action)) entry.actions.push(p.action);
+      told.set(key, entry);
+    }
+    const said = [...told.values()]
+      .map((p) => `${p.speaker ?? '?'}${p.emotion ? ` (${p.emotion})` : ''}${p.actions.length > 1 ? ` [${p.actions.join(' → ')}]` : ''}: ${p.text}`).join(' / ');
     const note = [
       `${clockOf(t)} scene ${s.number} · ${s.headline}`,
       said || 'no one speaks',
@@ -117,6 +127,11 @@ export function movieTimeline(input: TimelineInput): Record<string, unknown> {
       music: input.musicOf(s.number),
       looks: [...input.sceneLooks(s.number)],
       onStage: [...s.stage],
+      // The beats the Action boost cut long actions into: the same speaker and words as their line, finer actions.
+      ...(s.staged ? { beats: s.staged.lines.filter((l) => l.line.beat).map((l) => ({
+        of: l.line.id.replace(/#\d+$/, ''), speaker: nameOf(l.line.speaker), action: l.line.gesture || null,
+        start: r2(s.start + l.start), end: r2(s.start + l.end), sceneStart: r2(l.start), sceneEnd: r2(l.end),
+      })) } : {}),
       lines: s.timeline.lines.map((l) => ({
         id: l.line.id,
         speaker: nameOf(l.line.speaker),
@@ -133,9 +148,11 @@ export function movieTimeline(input: TimelineInput): Record<string, unknown> {
           : {}),
       })),
       soundEffects: s.fx.map((c) => ({ effect: c.fx, at: r2(s.start + c.at), sceneAt: r2(c.at), word: c.word })),
-      trailerLooks: (s.looks ?? []).map((c) => ({
-        look: c.look, from: r2(s.start + c.at), to: r2(s.start + c.until), sceneFrom: r2(c.at), sceneTo: r2(c.until), text: c.word,
-      })),
+      trailerLooks: (s.looks ?? []).map((c) => {
+        // A scene with a set length is cut where it ends, so a look still running then ends there.
+        const until = Math.min(c.until, s.duration);
+        return { look: c.look, from: r2(s.start + c.at), to: r2(s.start + until), sceneFrom: r2(c.at), sceneTo: r2(until), text: c.word };
+      }),
     };
   });
   const last = input.movie.at(-1);
