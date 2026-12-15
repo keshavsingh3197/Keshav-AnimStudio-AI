@@ -18,8 +18,8 @@
               [class.open]="openMenu() === 'ecosystem'"
               (click)="toggleMenu('ecosystem', $event)"
               [attr.aria-expanded]="openMenu() === 'ecosystem'"
-              aria-label="Switch Keshav Ecosystem apps"
-              title="Keshav Ecosystem apps">
+              [attr.aria-label]="locale.t('studio.shell.ecosystemAria')"
+              [title]="locale.t('studio.shell.ecosystemTitle')">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
                 <circle cx="5" cy="5" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="19" cy="5" r="1.8"/>
                 <circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>
@@ -28,8 +28,8 @@
             </button>
 
             @if (openMenu() === 'ecosystem') {
-              <div class="shell-menu shell-menu-left" role="menu" aria-label="Keshav Ecosystem">
-                <div class="shell-menu-head">Keshav Ecosystem</div>
+              <div class="shell-menu shell-menu-left" role="menu" [attr.aria-label]="locale.t('studio.shell.ecosystem')">
+                <div class="shell-menu-head">{{ locale.t('studio.shell.ecosystem') }}</div>
                 @for (site of ecosystem.websites(); track site.key) {
                   <a
                     class="shell-menu-item"
@@ -44,7 +44,7 @@
                         {{ site.shortLabel || site.name }}
                       </strong>
                       @if (site.key === 'studio') {
-                        <span class="studio-badge studio-badge--studio">Current</span>
+                        <span class="studio-badge studio-badge--studio">{{ locale.t('studio.shell.current') }}</span>
                       }
                     </span>
                     @if (site.tagline || site.description) {
@@ -59,7 +59,7 @@
       </div>
 
       <!-- Desktop 5-Group Primary Navigation (plus Admin in right utilities = 6 workspaces total) -->
-      <nav class="shell-nav" aria-label="Main Studio Navigation">
+      <nav class="shell-nav" [attr.aria-label]="locale.t('studio.shell.mainNav')">
         @for (group of uiNav.workspaceGroups(); track group.id) {
           @if (group.items.length === 1) {
             @let only = group.items[0];
@@ -68,7 +68,7 @@
               routerLinkActive="active"
               [routerLinkActiveOptions]="{ exact: only.path === '/live' }"
               class="shell-nav-btn"
-              [title]="only.description || only.label"
+              [title]="navDescription(only) || locale.tabLabel(only.id, only.label)"
               (click)="closeAllMenus()">
               <span>{{ locale.tabLabel(only.id, only.label) }}</span>
               @if (only.id === 'shorts' && shortsAttention() > 0) {
@@ -95,7 +95,7 @@
               </button>
 
               @if (openMenu() === group.id) {
-                <div class="shell-menu" role="menu" [attr.aria-label]="group.fallbackLabel">
+                <div class="shell-menu" role="menu" [attr.aria-label]="locale.t(group.labelKey, group.fallbackLabel)">
                   <div class="shell-menu-head">{{ locale.t(group.labelKey, group.fallbackLabel) }}</div>
                   @for (item of group.items; track item.id) {
                     <a
@@ -114,15 +114,15 @@
                         </strong>
                         <span class="shell-menu-pills">
                           @if (item.badge) {
-                            <span [class]="badgeClass(item.badgeTone)">{{ item.badge }}</span>
+                            <span [class]="badgeClass(item.badgeTone)">{{ badgeLabel(item) }}</span>
                           }
                           @if (item.id === 'shorts' && shortsAttention() > 0) {
                             <span class="shell-badge warn">{{ shortsAttention() }}</span>
                           }
                         </span>
                       </span>
-                      @if (item.description) {
-                        <small>{{ item.description }}</small>
+                      @if (navDescription(item)) {
+                        <small>{{ navDescription(item) }}</small>
                       }
                     </a>
                   }
@@ -140,13 +140,13 @@
           type="button"
           class="shell-search-btn"
           (click)="openCommandPalette()"
-          aria-label="Search studio tools and pages (Ctrl+K)"
-          title="Search studio tools, AI labs, hubs & settings (Ctrl+K)">
+          [attr.aria-label]="locale.t('studio.shell.searchAria')"
+          [title]="locale.t('studio.shell.searchTitle')">
           <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/>
             <line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
-          <span class="shell-search-text">Search studio&hellip;</span>
+          <span class="shell-search-text">{{ locale.t('studio.shell.searchShort') }}</span>
           <kbd class="shell-search-kbd">Ctrl K</kbd>
         </button>
 
@@ -157,8 +157,8 @@
           [class.is-running]="activeJobCount() > 0"
           [class.has-failed]="activeJobCount() === 0 && failedJobCount() > 0"
           (click)="toggleActivityPanel()"
-          [attr.aria-label]="activeJobCount() > 0 ? activeJobCount() + ' active background tasks' : 'Background activity'"
-          title="Uploads, renders, exports and downloads">
+          [attr.aria-label]="activeJobCount() > 0 ? locale.t('studio.shell.activeTasks', '', { n: activeJobCount() }) : locale.t('studio.shell.backgroundActivity')"
+          [title]="locale.t('studio.shell.activityTitle')">
           <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
             <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
@@ -176,7 +176,7 @@
         @if (status.busy()) {
           <span class="shell-working shell-hide-md" role="status" aria-live="polite">
             <span class="shell-busy-dot"></span>
-            <span>Working&hellip;</span>
+            <span>{{ locale.t('studio.shell.working') }}</span>
           </span>
         }
 
@@ -186,7 +186,7 @@
             [routerLink]="uiNav.adminNavItems()[0].path"
             routerLinkActive="active"
             class="shell-nav-btn shell-admin-btn"
-            title="Platform administration and server settings"
+            [title]="locale.t('studio.shell.adminTitle')"
             (click)="closeAllMenus()">
             <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             <span class="shell-hide-sm">{{ locale.t('studio.nav.admin', 'Admin') }}</span>
@@ -201,14 +201,14 @@
               (click)="toggleMenu('admin', $event)"
               [attr.aria-expanded]="openMenu() === 'admin'"
               aria-haspopup="menu"
-              title="Admin console and logs">
+              [title]="locale.t('studio.shell.adminMenuTitle')">
               <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               <span class="shell-hide-sm">{{ locale.t('studio.nav.admin', 'Admin') }}</span>
               <svg class="shell-chev" viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2.4" fill="none" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
 
             @if (openMenu() === 'admin') {
-              <div class="shell-menu shell-menu-right" role="menu" aria-label="Administration">
+              <div class="shell-menu shell-menu-right" role="menu" [attr.aria-label]="locale.t('studio.shell.administration')">
                 @for (item of uiNav.adminNavItems(); track item.id) {
                   <a
                     [routerLink]="item.path"
@@ -223,15 +223,15 @@
                       </strong>
                       <span class="shell-menu-pills">
                         @if (item.badge) {
-                          <span [class]="badgeClass(item.badgeTone)">{{ item.badge }}</span>
+                          <span [class]="badgeClass(item.badgeTone)">{{ badgeLabel(item) }}</span>
                         }
                         @if (item.id === 'logs' && status.logEntries().length > 0) {
                           <span class="shell-badge">{{ status.logEntries().length }}</span>
                         }
                       </span>
                     </span>
-                    @if (item.description) {
-                      <small>{{ item.description }}</small>
+                    @if (navDescription(item)) {
+                      <small>{{ navDescription(item) }}</small>
                     }
                   </a>
                 }
@@ -252,7 +252,7 @@
               (click)="toggleMenu('account', $event)"
               [attr.aria-expanded]="openMenu() === 'account'"
               aria-haspopup="menu"
-              [title]="auth.user()?.email || 'Account menu'">
+              [title]="auth.user()?.email || locale.t('studio.shell.accountMenu')">
               <span class="shell-avatar">{{ userInitial() }}</span>
               <span class="shell-account-name shell-hide-sm">{{ userShortName() }}</span>
               @if (sessionTimeout.isWarning() || sessionTimeout.isUrgent()) {
@@ -263,20 +263,20 @@
             </button>
 
             @if (openMenu() === 'account') {
-              <div class="shell-menu shell-menu-right shell-account-menu" role="menu" aria-label="Account & Preferences">
+              <div class="shell-menu shell-menu-right shell-account-menu" role="menu" [attr.aria-label]="locale.t('studio.shell.accountPrefs')">
                 <div class="shell-acct-head">
                   <span class="shell-avatar lg">{{ userInitial() }}</span>
                   <div class="shell-acct-meta">
-                    <strong>{{ auth.user()?.displayName || 'Studio Member' }}</strong>
+                    <strong>{{ auth.user()?.displayName || locale.t('studio.shell.member') }}</strong>
                     <small>{{ auth.user()?.email }}</small>
                   </div>
                   @if (auth.isAdmin()) {
-                    <span class="studio-badge studio-badge--pro">Admin</span>
+                    <span class="studio-badge studio-badge--pro">{{ locale.t('studio.nav.admin') }}</span>
                   }
                 </div>
 
                 <div class="shell-acct-row">
-                  <span class="shell-acct-lbl">Session timer</span>
+                  <span class="shell-acct-lbl">{{ locale.t('studio.shell.sessionTimer') }}</span>
                   <span
                     class="shell-acct-val"
                     [class.warn]="sessionTimeout.isWarning()"
@@ -286,21 +286,21 @@
                 </div>
 
                 <div class="shell-acct-row">
-                  <span class="shell-acct-lbl">Appearance</span>
+                  <span class="shell-acct-lbl">{{ locale.t('studio.shell.appearance') }}</span>
                   <button type="button" class="shell-seg-btn" (click)="theme.toggle()">
-                    {{ theme.theme() === 'dark' ? 'Dark' : 'Light' }} · Switch
+                    {{ theme.theme() === 'dark' ? locale.t('studio.ui.themeDark') : locale.t('studio.ui.themeLight') }} · {{ locale.t('studio.shell.switch') }}
                   </button>
                 </div>
 
                 @if (locale.showPicker()) {
                   <div class="shell-acct-row">
                     <span class="shell-acct-lbl">{{ locale.t('studio.language.label', 'Language') }}</span>
-                    <div class="shell-lang-group">
+                    <div class="shell-lang-group" role="group" [attr.aria-label]="locale.t('studio.language.label')">
                       @if (locale.availableLanguages().includes('en')) {
-                        <button type="button" class="shell-lang-btn" [class.active]="locale.locale() === 'en'" (click)="locale.setLocale('en')">EN</button>
+                        <button type="button" class="shell-lang-btn" lang="en" [class.active]="locale.locale() === 'en'" [attr.aria-pressed]="locale.locale() === 'en'" [title]="locale.t('studio.shell.langEnglish')" (click)="locale.setLocale('en')">EN</button>
                       }
                       @if (locale.availableLanguages().includes('hi')) {
-                        <button type="button" class="shell-lang-btn" [class.active]="locale.locale() === 'hi'" (click)="locale.setLocale('hi')">हिं</button>
+                        <button type="button" class="shell-lang-btn" lang="hi" [class.active]="locale.locale() === 'hi'" [attr.aria-pressed]="locale.locale() === 'hi'" [title]="locale.t('studio.shell.langHindi')" (click)="locale.setLocale('hi')">हिं</button>
                       }
                     </div>
                   </div>
@@ -308,7 +308,7 @@
 
                 <div class="shell-acct-foot">
                   <button type="button" class="ui-btn ui-btn-danger ui-btn-sm shell-signout-btn" (click)="signOut()" [disabled]="signingOut()">
-                    {{ signingOut() ? 'Signing out…' : locale.t('studio.ui.signOut', 'Sign out') }}
+                    {{ signingOut() ? locale.t('studio.shell.signingOut') : locale.t('studio.ui.signOut', 'Sign out') }}
                   </button>
                 </div>
               </div>
@@ -321,8 +321,8 @@
             role="switch"
             [attr.aria-checked]="theme.theme() === 'light'"
             (click)="theme.toggle()"
-            [attr.aria-label]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'"
-            [title]="theme.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'">
+            [attr.aria-label]="theme.theme() === 'dark' ? locale.t('studio.shell.toLight') : locale.t('studio.shell.toDark')"
+            [title]="theme.theme() === 'dark' ? locale.t('studio.shell.toLight') : locale.t('studio.shell.toDark')">
             @if (theme.theme() === 'dark') {
               <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
             } @else {
@@ -333,10 +333,10 @@
           @if (locale.showPicker()) {
             <div class="shell-lang-group shell-hide-sm" role="group" [attr.aria-label]="locale.t('studio.language.label', 'Studio UI Language')">
               @if (locale.availableLanguages().includes('en')) {
-                <button type="button" class="shell-lang-btn" [class.active]="locale.locale() === 'en'" (click)="locale.setLocale('en')">EN</button>
+                <button type="button" class="shell-lang-btn" lang="en" [class.active]="locale.locale() === 'en'" [attr.aria-pressed]="locale.locale() === 'en'" [title]="locale.t('studio.shell.langEnglish')" (click)="locale.setLocale('en')">EN</button>
               }
               @if (locale.availableLanguages().includes('hi')) {
-                <button type="button" class="shell-lang-btn" [class.active]="locale.locale() === 'hi'" (click)="locale.setLocale('hi')">हिं</button>
+                <button type="button" class="shell-lang-btn" lang="hi" [class.active]="locale.locale() === 'hi'" [attr.aria-pressed]="locale.locale() === 'hi'" [title]="locale.t('studio.shell.langHindi')" (click)="locale.setLocale('hi')">हिं</button>
               }
             </div>
           }
@@ -353,7 +353,7 @@
           (click)="toggleMobileNav()"
           [attr.aria-expanded]="mobileNavOpen()"
           aria-controls="studio-mobile-nav"
-          [attr.aria-label]="mobileNavOpen() ? 'Close menu' : 'Open menu'">
+          [attr.aria-label]="mobileNavOpen() ? locale.t('studio.shell.closeMenu') : locale.t('studio.shell.openMenu')">
           <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
             @if (mobileNavOpen()) {
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -367,14 +367,14 @@
 
     <!-- Mobile Grouped Navigation Drawer -->
     @if (mobileNavOpen()) {
-      <nav id="studio-mobile-nav" class="shell-mobile-drawer" aria-label="Mobile Studio Navigation">
+      <nav id="studio-mobile-nav" class="shell-mobile-drawer" [attr.aria-label]="locale.t('studio.shell.mobileNav')">
         <div class="wrap shell-mobile-inner">
           <div class="shell-mob-search-row">
             <button type="button" class="shell-mob-search-btn" (click)="openCommandPalette()">
               <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.1" fill="none" aria-hidden="true">
                 <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
               </svg>
-              <span>Search studio tools, AI labs &amp; settings&hellip;</span>
+              <span>{{ locale.t('studio.shell.searchLong') }}</span>
             </button>
           </div>
 
@@ -394,13 +394,13 @@
                         @if (item.emoji) { <span aria-hidden="true">{{ item.emoji }}</span> }
                         <span>{{ locale.tabLabel(item.id, item.label) }}</span>
                       </span>
-                      @if (item.description) {
-                        <small class="shell-mob-link-desc">{{ item.description }}</small>
+                      @if (navDescription(item)) {
+                        <small class="shell-mob-link-desc">{{ navDescription(item) }}</small>
                       }
                     </span>
                     <span class="shell-menu-pills">
                       @if (item.badge) {
-                        <span [class]="badgeClass(item.badgeTone)">{{ item.badge }}</span>
+                        <span [class]="badgeClass(item.badgeTone)">{{ badgeLabel(item) }}</span>
                       }
                       @if (item.id === 'shorts' && shortsAttention() > 0) {
                         <span class="shell-badge warn">{{ shortsAttention() }}</span>
@@ -414,7 +414,7 @@
 
           @if (uiNav.adminNavItems().length > 0) {
             <div class="shell-mob-group">
-              <div class="shell-mob-heading">Administration</div>
+              <div class="shell-mob-heading">{{ locale.t('studio.shell.administration') }}</div>
               <div class="shell-mob-links">
                 @for (item of uiNav.adminNavItems(); track item.id) {
                   <a [routerLink]="item.path" routerLinkActive="active" class="shell-mob-link" (click)="closeAllMenus()">
@@ -423,7 +423,7 @@
                       <span>{{ locale.tabLabel(item.id, item.label) }}</span>
                     </span>
                     @if (item.badge) {
-                      <span [class]="badgeClass(item.badgeTone)">{{ item.badge }}</span>
+                      <span [class]="badgeClass(item.badgeTone)">{{ badgeLabel(item) }}</span>
                     }
                   </a>
                 }
@@ -448,7 +448,7 @@
               <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" fill="none" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
               <span>{{ message }}</span>
             </div>
-            <button class="secondary small" type="button" (click)="status.clearError()">Dismiss</button>
+            <button class="secondary small" type="button" (click)="status.clearError()">{{ locale.t('studio.shell.dismiss') }}</button>
           </div>
         }
 
@@ -458,7 +458,7 @@
               <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" fill="none" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
               <span>{{ notice }}</span>
             </div>
-            <button class="secondary small" type="button" (click)="status.dismissNotice()">Dismiss</button>
+            <button class="secondary small" type="button" (click)="status.dismissNotice()">{{ locale.t('studio.shell.dismiss') }}</button>
           </div>
         }
       </div>
@@ -484,10 +484,10 @@
       <div class="app-footer-top">
         <div class="app-footer-about">
           <a routerLink="/projects" class="brand">{{ ecosystem.config().studioTitle || 'AnimStudio' }}<span>AI</span></a>
-          <p class="app-footer-tagline">{{ ecosystem.config().studioTagline || 'Script to screen: scenes, clips, live broadcast, and renders in one studio.' }}</p>
+          <p class="app-footer-tagline">{{ ecosystem.config().studioTagline || locale.t('studio.shell.footer.tagline') }}</p>
           @if (ecosystem.creatorName(); as cname) {
             <p class="app-footer-creator">
-              Created by
+              {{ locale.t('studio.shell.footer.createdBy') }}
               @if (ecosystem.creatorPortfolioUrl(); as curl) {
                 <a [href]="curl" target="_blank" rel="noopener noreferrer">{{ cname }}</a>
               } @else {
@@ -509,8 +509,8 @@
           </div>
         </div>
 
-        <nav class="app-footer-col" aria-label="Studio">
-          <h2>Studio</h2>
+        <nav class="app-footer-col" [attr.aria-label]="locale.t('studio.shell.footer.studio')">
+          <h2>{{ locale.t('studio.shell.footer.studio') }}</h2>
           <ul class="app-footer-links">
             @for (tab of uiNav.visibleNavItems(); track tab.id) {
               <li><a [routerLink]="tab.path">{{ locale.tabLabel(tab.id, tab.label) }}</a></li>
@@ -518,30 +518,30 @@
           </ul>
         </nav>
 
-        <nav class="app-footer-col" aria-label="Company">
-          <h2>Company</h2>
+        <nav class="app-footer-col" [attr.aria-label]="locale.t('studio.shell.footer.company')">
+          <h2>{{ locale.t('studio.shell.footer.company') }}</h2>
           <ul class="app-footer-links app-footer-links-stack">
             @if (ecosystem.creatorPortfolioUrl(); as curl) {
-              <li><a [href]="curl" target="_blank" rel="noopener noreferrer">About the creator</a></li>
+              <li><a [href]="curl" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.shell.footer.aboutCreator') }}</a></li>
             }
             @for (site of ecosystem.websites(); track site.key) {
               @if (site.key !== 'studio') {
                 <li><a [href]="site.url" target="_blank" rel="noopener noreferrer">{{ site.shortLabel || site.name }}</a></li>
               }
             }
-            <li><a routerLink="/contact">Contact us</a></li>
-            <li><a routerLink="/terms">Terms &amp; Conditions</a></li>
-            <li><a routerLink="/privacy">Privacy Policy</a></li>
+            <li><a routerLink="/contact">{{ locale.t('studio.shell.footer.contact') }}</a></li>
+            <li><a routerLink="/terms">{{ locale.t('studio.shell.footer.terms') }}</a></li>
+            <li><a routerLink="/privacy">{{ locale.t('studio.shell.footer.privacy') }}</a></li>
           </ul>
         </nav>
       </div>
 
       <div class="app-footer-bottom">
-        <span>{{ ecosystem.copyrightNotice() || ('© ' + year + ' AnimStudio AI. All rights reserved.') }}</span>
+        <span>{{ ecosystem.copyrightNotice() || locale.t('studio.shell.footer.rights', '', { year: year }) }}</span>
         @if (ecosystem.creatorPortfolioUrl(); as curl) {
           <span>
-            Designed &amp; built by
-            <a [href]="curl" target="_blank" rel="noopener noreferrer">{{ ecosystem.creatorName() || 'Creator' }}</a>
+            {{ locale.t('studio.shell.footer.builtBy') }}
+            <a [href]="curl" target="_blank" rel="noopener noreferrer">{{ ecosystem.creatorName() || locale.t('studio.shell.footer.creator') }}</a>
           </span>
         }
       </div>

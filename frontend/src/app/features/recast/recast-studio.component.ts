@@ -17,6 +17,9 @@ import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { effectLabel, toggleEffect } from './recast-effects';
 import { toWebVtt, vttFileName } from './recast-vtt';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, liveT } from '../../core/i18n/live.i18n';
+
 /** Who plays one source speaker: a 3D Kit character (by id) or a typed name. */
 interface CastPick {
   kitId: string;
@@ -44,6 +47,8 @@ const SOURCE_TEXT: Record<string, string> = {
   styleUrls: ['./recast-studio.component.css'],
 })
 export class RecastStudioComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly recast = inject(RecastService);
   private readonly kit = inject(KitService);
   private readonly api = inject(ApiService);
@@ -182,7 +187,7 @@ export class RecastStudioComponent {
   });
 
   constructor() {
-    this.recast.vocabulary().subscribe({ next: (v) => this.vocab.set(v), error: () => this.error.set('Could not load the recast lists.') });
+    this.recast.vocabulary().subscribe({ next: (v) => this.vocab.set(v), error: () => this.error.set(liveT('studio.live.couldNotLoadRecastLists')) });
     let loadedFor: string | null = null;
     effect(() => {
       const pid = this.store.projectId();
@@ -202,7 +207,7 @@ export class RecastStudioComponent {
         this.sources.set(list);
         if (!this.scriptId() && list.length) this.scriptId.set(list[0].scriptId);
       },
-      error: () => this.error.set('Could not load this project\'s imported videos.'),
+      error: () => this.error.set(liveT('studio.live.couldNotLoadProjectS')),
     });
     this.kit.list(pid).subscribe({
       next: (items) => this.kitCast.set(items.filter((i) => i.kind === 'Character')),
@@ -215,16 +220,16 @@ export class RecastStudioComponent {
     const pid = this.store.projectId();
     if (!pid || !this.url.trim()) return;
     if (!this.attest) {
-      this.error.set('Confirm you have the right to use this video first.');
+      this.error.set(liveT('studio.live.confirmYouHaveRightUse'));
       return;
     }
-    await this.run('Importing the video\'s captions…', async () => {
+    await this.run(liveT('studio.live.importingVideoSCaptions'), async () => {
       const result = await firstValueFrom(this.api.ingest(pid, {
         source: 'YouTubeCaptions',
         url: this.url.trim(),
         rightsAttestation: { isOwnerOrLicensed: true, basisCode: this.basisCode, attestedByName: 'Local user' },
       }));
-      if (!result.scriptId) throw new Error('That video gave no transcript.');
+      if (!result.scriptId) throw new Error(liveT('studio.live.videoGaveNoTranscript'));
       this.sources.set(await firstValueFrom(this.recast.sources(pid)));
       this.scriptId.set(result.scriptId);
     });
@@ -235,7 +240,7 @@ export class RecastStudioComponent {
     const pid = this.store.projectId();
     const sid = this.scriptId();
     if (!pid || !sid) return;
-    await this.run(this.useAi() ? 'Reading the video with AI…' : 'Reading the video…', async () => {
+    await this.run(this.useAi() ? liveT('studio.live.readingVideoAi') : liveT('studio.live.readingVideo'), async () => {
       const d = await firstValueFrom(this.recast.analyze(pid, sid, this.useAi()));
       this.draft.set(d);
       this.include.set(new Set(d.scenes.map((s) => s.index)));
@@ -375,7 +380,7 @@ export class RecastStudioComponent {
     const d = this.draft();
     if (!pid || !d) return null;
     let result: RecastComposeResult | null = null;
-    await this.run('Writing the 3D script…', async () => {
+    await this.run(liveT('studio.live.writing3dScript'), async () => {
       const cast = this.speakerKeys().map((key) => {
         const p = this.pick(key);
         return { speakerKey: key, name: p.name.trim() || this.speakerLabel(key), role: p.role || null, look: p.look.trim() || null };
@@ -400,7 +405,7 @@ export class RecastStudioComponent {
     const pid = this.store.projectId();
     const script = this.composed() ?? (await this.compose());
     if (!pid || !script) return;
-    await this.run('Rendering in 3D… this can take several minutes.', async () => {
+    await this.run(liveT('studio.live.rendering3dCanTakeSeveral'), async () => {
       const res = await firstValueFrom(this.animate.generateProceduralRenderJob({
         title: script.title,
         script: script.script,
@@ -442,7 +447,7 @@ export class RecastStudioComponent {
       await work();
     } catch (e: unknown) {
       this.error.set(e instanceof ApiFailure ? (e.hint ? `${e.message} ${e.hint}` : e.message)
-        : e instanceof Error && e.message ? e.message : 'That did not work. Please try again.');
+        : e instanceof Error && e.message ? e.message : liveT('studio.live.didNotWorkPleaseTry'));
     } finally {
       this.busy.set(null);
     }

@@ -5,13 +5,13 @@
     <!-- Header: where we are in the list, and the way out -->
     <header class="ve-head">
       <div class="ve-nav">
-        <button type="button" class="ve-nav-btn" (click)="move.emit(-1)" [disabled]="!hasPrev() || !!st.busy" aria-label="Previous video" title="Previous video (Alt+Left)">
+        <button type="button" class="ve-nav-btn" (click)="move.emit(-1)" [disabled]="!hasPrev() || !!st.busy" [attr.aria-label]="tx('studio.live.previousVideo')" [title]="tx('studio.live.previousVideoAltLeft')">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
         @if (position()) {
           <span class="ve-pos-badge">{{ position() }}</span>
         }
-        <button type="button" class="ve-nav-btn" (click)="move.emit(1)" [disabled]="!hasNext() || !!st.busy" aria-label="Next video" title="Next video (Alt+Right)">
+        <button type="button" class="ve-nav-btn" (click)="move.emit(1)" [disabled]="!hasNext() || !!st.busy" [attr.aria-label]="tx('studio.live.nextVideo')" [title]="tx('studio.live.nextVideoAltRight')">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
       </div>
@@ -19,25 +19,25 @@
       <div class="ve-head-title-wrap">
         <h2 id="ve-title" class="ve-title" [title]="v.title">
           @if (isShort()) {
-            <span class="ve-badge-short" title="YouTube Short">⚡ SHORT</span>
+            <span class="ve-badge-short" [title]="tx('studio.live.youtubeShort')">{{ tx('studio.live.short4') }}</span>
           }
-          {{ v.title || '(no title)' }}
+          {{ v.title || tx('studio.live.noTitle') }}
         </h2>
       </div>
 
       <div class="ve-head-actions">
         <div class="ve-status">
           @if (st.busy === 'suggest') {
-            <span class="ve-pill ve-pill-ai"><span class="ve-spin-dot"></span> Generating AI Draft…</span>
+            <span class="ve-pill ve-pill-ai"><span class="ve-spin-dot"></span> {{ tx('studio.live.generatingAiDraft') }}</span>
           } @else if (st.busy === 'save') {
-            <span class="ve-pill ve-pill-saving"><span class="ve-spin-dot"></span> Saving to YouTube…</span>
+            <span class="ve-pill ve-pill-saving"><span class="ve-spin-dot"></span> {{ tx('studio.live.savingYoutube') }}</span>
           } @else if (st.saved && !dirty()) {
-            <span class="ve-pill ve-pill-saved">✓ Saved to YouTube</span>
+            <span class="ve-pill ve-pill-saved">{{ tx('studio.live.savedYoutube') }}</span>
           } @else if (dirty()) {
-            <span class="ve-pill ve-pill-dirty">● Unsaved changes</span>
+            <span class="ve-pill ve-pill-dirty">{{ tx('studio.live.unsavedChanges') }}</span>
           }
         </div>
-        <button type="button" class="ve-close-btn" (click)="closed.emit()" aria-label="Close" title="Close (Esc)">
+        <button type="button" class="ve-close-btn" (click)="closed.emit()" [attr.aria-label]="tx('studio.live.close')" [title]="tx('studio.live.closeEsc')">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
@@ -51,11 +51,11 @@
           <section class="ve-card ve-player-card">
             <div class="ve-player-stage" [class.vertical]="isShort()">
               @if (playing() && embedUrl(); as src) {
-                <iframe [src]="src" title="Video player" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
+                <iframe [src]="src" [title]="tx('studio.live.videoPlayer')" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
                         referrerpolicy="strict-origin-when-cross-origin"></iframe>
               } @else {
-                <button type="button" class="ve-poster" (click)="playing.set(true)" [attr.aria-label]="'Play ' + v.title">
-                  <img [src]="currentThumb()" alt="Video thumbnail preview" referrerpolicy="no-referrer" />
+                <button type="button" class="ve-poster" (click)="playing.set(true)" [attr.aria-label]="tx('studio.live.playP0', { p0: (v.title) })">
+                  <img [src]="currentThumb()" [alt]="tx('studio.live.videoThumbnailPreview')" referrerpolicy="no-referrer" />
                   <div class="ve-poster-overlay">
                     <span class="ve-play-icon" aria-hidden="true">
                       <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
@@ -65,7 +65,7 @@
                     <span class="ve-dur-tag">{{ clock(v.durationSeconds) }}</span>
                   }
                   @if (isShort()) {
-                    <span class="ve-stage-badge">⚡ Short</span>
+                    <span class="ve-stage-badge">{{ tx('studio.live.short5') }}</span>
                   }
                 </button>
               }
@@ -74,26 +74,26 @@
             <div class="ve-player-footer">
               <div class="ve-meta-tags">
                 @if (v.publishedAt) {
-                  <span class="ve-meta-date">{{ v.publishedAt | date: 'mediumDate' }}</span>
+                  <span class="ve-meta-date">{{ v.publishedAt | liveDate: 'mediumDate' : tx.intl() }}</span>
                 }
                 <span class="ve-privacy-pill" [class.public]="v.privacy === 'public'" [class.private]="v.privacy === 'private'">
-                  <span class="ve-dot"></span> {{ v.privacy || 'unknown' }}
+                  <span class="ve-dot"></span> {{ v.privacy || tx('studio.live.unknown') }}
                 </span>
                 @if (v.privacy === 'private' && v.scheduledAt) {
-                  <span class="ve-format-pill ve-scheduled-pill" [title]="'Goes public by itself on ' + (v.scheduledAt | date: 'full')">
-                    ⏰ Scheduled · goes public {{ v.scheduledAt | date: 'MMM d, h:mm a' }}
+                  <span class="ve-format-pill ve-scheduled-pill" [title]="tx('studio.live.goesPublicItselfP0', { p0: ((v.scheduledAt | liveDate: 'full' : tx.intl())) })">
+                    {{ tx('studio.live.scheduledGoesPublicP0', { p0: (v.scheduledAt | liveDate: 'MMM d, h:mm a' : tx.intl()) }) }}
                   </span>
                 }
                 @if (v.isShort) {
-                  <span class="ve-format-pill">9:16 Short</span>
+                  <span class="ve-format-pill">{{ tx('studio.live.n916Short') }}</span>
                 }
               </div>
               <div class="ve-player-links">
-                <a [href]="v.studioUrl" target="_blank" rel="noopener noreferrer" class="ve-link-btn" title="Open safely in YouTube Studio editor (avoids self-views)">
-                  Studio (Safe) ↗
+                <a [href]="v.studioUrl" target="_blank" rel="noopener noreferrer" class="ve-link-btn" [title]="tx('studio.live.openSafelyYoutubeStudioEditor')">
+                  {{ tx('studio.live.studioSafe') }}
                 </a>
-                <a [href]="v.videoUrl" target="_blank" rel="noopener noreferrer" class="ve-link-btn" title="Public watch link — avoid rewatching your own uploads from this creator device/account">
-                  Public Link ↗
+                <a [href]="v.videoUrl" target="_blank" rel="noopener noreferrer" class="ve-link-btn" [title]="tx('studio.live.publicWatchLinkAvoidRewatching')">
+                  {{ tx('studio.live.publicLink') }}
                 </a>
               </div>
             </div>
@@ -105,24 +105,24 @@
               <div class="ve-card-title-group">
                 <h3 id="ve-thumb-label">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-                  Thumbnail
+                  {{ tx('studio.live.thumbnail') }}
                 </h3>
               </div>
-              <div class="ve-segmented" role="radiogroup" aria-label="Thumbnail source">
+              <div class="ve-segmented" role="radiogroup" [attr.aria-label]="tx('studio.live.thumbnailSource')">
                 <button type="button" role="radio" [class.active]="thumbMode() === 'current'" [attr.aria-checked]="thumbMode() === 'current'"
-                        (click)="setThumbMode('current')" [disabled]="thumbBusy()">Current</button>
+                        (click)="setThumbMode('current')" [disabled]="thumbBusy()">{{ tx('studio.live.current') }}</button>
                 <button type="button" role="radio" [class.active]="thumbMode() === 'youtube'" [attr.aria-checked]="thumbMode() === 'youtube'"
-                        (click)="setThumbMode('youtube')" [disabled]="thumbBusy()" title="Pictures YouTube made from the video">YouTube</button>
+                        (click)="setThumbMode('youtube')" [disabled]="thumbBusy()" [title]="tx('studio.live.picturesYoutubeMadeVideo')">{{ tx('studio.live.youtube') }}</button>
                 @if (canUseFrames()) {
                   <button type="button" role="radio" [class.active]="thumbMode() === 'frame'" [attr.aria-checked]="thumbMode() === 'frame'"
-                          (click)="setThumbMode('frame')" [disabled]="thumbBusy()" title="A frame of the AnimStudio render">Render</button>
+                          (click)="setThumbMode('frame')" [disabled]="thumbBusy()" [title]="tx('studio.live.frameAnimstudioRender')">{{ tx('studio.live.render') }}</button>
                 }
                 @if (project()) {
                   <button type="button" role="radio" [class.active]="thumbMode() === 'library'" [attr.aria-checked]="thumbMode() === 'library'"
-                          (click)="setThumbMode('library')" [disabled]="thumbBusy()" title="A picture from the project's assets">Library</button>
+                          (click)="setThumbMode('library')" [disabled]="thumbBusy()" [title]="tx('studio.live.pictureProjectSAssets')">{{ tx('studio.live.library') }}</button>
                 }
                 <button type="button" role="radio" [class.active]="thumbMode() === 'upload'" [attr.aria-checked]="thumbMode() === 'upload'"
-                        (click)="setThumbMode('upload')" [disabled]="thumbBusy()">Upload</button>
+                        (click)="setThumbMode('upload')" [disabled]="thumbBusy()">{{ tx('studio.live.upload') }}</button>
               </div>
             </div>
 
@@ -131,35 +131,35 @@
                  (dragover)="onThumbDragOver($event)" (dragleave)="thumbDragOver.set(false)" (drop)="onThumbDrop($event)">
               @if (thumbPreview(); as src) {
                 <div class="ve-thumb-box" [class.vertical]="isShort()">
-                  <img [src]="src" alt="Thumbnail preview" referrerpolicy="no-referrer" (load)="onThumbLoad($event)" />
+                  <img [src]="src" [alt]="tx('studio.live.thumbnailPreview')" referrerpolicy="no-referrer" (load)="onThumbLoad($event)" />
                   @if (thumbMode() === 'frame' && frameAt() !== null) {
-                    <span class="ve-thumb-tag">Frame at {{ clock(frameAt()) }}</span>
+                    <span class="ve-thumb-tag">{{ tx('studio.live.frameP0', { p0: (clock(frameAt())) }) }}</span>
                   }
                   @if (thumbMode() === 'upload') {
-                    <span class="ve-thumb-tag">Custom Image</span>
+                    <span class="ve-thumb-tag">{{ tx('studio.live.customImage') }}</span>
                   }
                   @if (thumbMode() === 'youtube') {
-                    <span class="ve-thumb-tag">YouTube still</span>
+                    <span class="ve-thumb-tag">{{ tx('studio.live.youtubeStill') }}</span>
                   }
                   @if (thumbMode() === 'library') {
-                    <span class="ve-thumb-tag">Project asset</span>
+                    <span class="ve-thumb-tag">{{ tx('studio.live.projectAsset') }}</span>
                   }
                 </div>
               } @else if (thumbMode() === 'frame') {
                 <div class="ve-thumb-empty">
-                  <span>Pick a frame from the options below.</span>
+                  <span>{{ tx('studio.live.pickFrameOptionsBelow') }}</span>
                 </div>
               } @else if (thumbMode() === 'youtube') {
                 <div class="ve-thumb-empty">
-                  <span>Pick one of YouTube's own pictures below.</span>
+                  <span>{{ tx('studio.live.pickOneYoutubeSOwn') }}</span>
                 </div>
               } @else if (thumbMode() === 'library') {
                 <div class="ve-thumb-empty">
-                  <span>Choose a picture from the project's assets.</span>
+                  <span>{{ tx('studio.live.choosePictureProjectSAssets') }}</span>
                 </div>
               } @else {
                 <div class="ve-thumb-empty">
-                  <span>Drop a JPG or PNG here, paste one (Ctrl+V), or click choose below.</span>
+                  <span>{{ tx('studio.live.dropJpgPngHerePaste') }}</span>
                 </div>
               }
             </div>
@@ -172,34 +172,34 @@
 
             @if (thumbMode() === 'youtube') {
               <div class="ve-frames-section">
-                <div class="ve-frames" role="listbox" aria-label="Pictures YouTube made from the video">
+                <div class="ve-frames" role="listbox" [attr.aria-label]="tx('studio.live.picturesYoutubeMadeVideo')">
                   @for (s of stills; track s.key) {
                     <button type="button" role="option" class="ve-frame" [class.selected]="ytStillPick() === s.key" [attr.aria-selected]="ytStillPick() === s.key"
                             [disabled]="thumbBusy()" (click)="pickYouTubeStill(s)">
                       <img [src]="'https://i.ytimg.com/vi/' + v.videoId + '/' + s.file" alt="" loading="lazy" referrerpolicy="no-referrer" />
-                      <span class="ve-frame-time">{{ s.label }}</span>
+                      <span class="ve-frame-time">{{ tx.text(s.label) }}</span>
                     </button>
                   }
                 </div>
-                <p class="ve-help-text">These are made by YouTube and are usually 4:3, so a Short's picture may have bars. Best for a quick fix; a custom picture looks sharper.</p>
+                <p class="ve-help-text">{{ tx('studio.live.theseMadeYoutubeUsually4') }}</p>
               </div>
             } @else if (thumbMode() === 'library') {
               <div class="ve-upload-section">
                 <div class="ve-upload-buttons">
                   <button type="button" class="ve-btn-outline" (click)="libraryOpen.set(true)" [disabled]="thumbBusy()">
-                    {{ thumbSource() === 'library' ? '🔁 Choose another asset' : '🖼 Choose from project assets' }}
+                    {{ thumbSource() === 'library' ? tx('studio.live.chooseAnotherAsset') : tx('studio.live.chooseProjectAssets') }}
                   </button>
                   @if (thumbSource() === 'library') {
-                    <button type="button" class="ve-btn-ghost" (click)="clearUploadedThumb()" [disabled]="thumbBusy()">✕ Cancel</button>
+                    <button type="button" class="ve-btn-ghost" (click)="clearUploadedThumb()" [disabled]="thumbBusy()">{{ tx('studio.live.cancel') }}</button>
                   }
                 </div>
-                <p class="ve-help-text">Only JPG and PNG assets can be used.</p>
+                <p class="ve-help-text">{{ tx('studio.live.onlyJpgPngAssetsCan') }}</p>
               </div>
             }
 
             @if (thumbMode() === 'frame') {
               <div class="ve-frames-section">
-                <div class="ve-frames" [class.vertical]="isShort()" role="listbox" aria-label="Frames from the render">
+                <div class="ve-frames" [class.vertical]="isShort()" role="listbox" [attr.aria-label]="tx('studio.live.framesRender')">
                   @for (f of frames(); track f.at) {
                     <button type="button" role="option" class="ve-frame" [class.selected]="frameAt() === f.at" [attr.aria-selected]="frameAt() === f.at"
                             [disabled]="f.failed || thumbBusy()" (click)="pickFrame(f.at)">
@@ -213,7 +213,7 @@
                   }
                 </div>
                 <button type="button" class="ve-btn-subtle" (click)="loadFrames(true)" [disabled]="thumbBusy()">
-                  ↻ Load other moments
+                  {{ tx('studio.live.loadOtherMoments') }}
                 </button>
               </div>
             } @else if (thumbMode() === 'upload') {
@@ -221,33 +221,33 @@
                 <input #thumbFile type="file" class="ve-sr" accept="image/jpeg,image/png" tabindex="-1" aria-hidden="true" (change)="onThumbFile(thumbFile)" />
                 <div class="ve-upload-buttons">
                   <button type="button" class="ve-btn-outline" (click)="thumbFile.click()" [disabled]="thumbBusy()">
-                    {{ thumbImage() ? '🔁 Replace image' : '⬆ Choose JPG/PNG' }}
+                    {{ thumbImage() ? tx('studio.live.replaceImage') : tx('studio.live.chooseJpgPng') }}
                   </button>
                   @if (thumbImage()) {
-                    <button type="button" class="ve-btn-ghost" (click)="clearUploadedThumb()" [disabled]="thumbBusy()" title="Revert to current thumbnail">
-                      ✕ Cancel
+                    <button type="button" class="ve-btn-ghost" (click)="clearUploadedThumb()" [disabled]="thumbBusy()" [title]="tx('studio.live.revertCurrentThumbnail')">
+                      {{ tx('studio.live.cancel') }}
                     </button>
                   }
                 </div>
-                <p class="ve-help-text">Recommended: 1280×720 (16:9) or 720×1280 (9:16); JPG/PNG up to 8 MB.</p>
+                <p class="ve-help-text">{{ tx('studio.live.recommended1280720169') }}</p>
               </div>
             }
 
             @if (thumbMode() !== 'current') {
               <div class="ve-thumb-apply-box">
                 <button type="button" class="ve-btn-primary" (click)="applyThumbnail()" [disabled]="!thumbChoice() || thumbBusy()">
-                  {{ thumbBusy() ? 'Applying…' : '🖼 Set as thumbnail on YouTube' }}
+                  {{ thumbBusy() ? tx('studio.live.applying') : tx('studio.live.setThumbnailYoutube') }}
                 </button>
-                <p class="ve-help-text">Updates thumbnail immediately on YouTube via API. Custom thumbnails require an account with verified status.</p>
+                <p class="ve-help-text">{{ tx('studio.live.updatesThumbnailImmediatelyYoutubeVia') }}</p>
                 @if (isShort()) {
-                  <p class="ve-help-text">For a Short, the custom thumbnail shows on your channel page and in search - the Shorts feed picks its own frame.</p>
+                  <p class="ve-help-text">{{ tx('studio.live.shortCustomThumbnailShowsChannel') }}</p>
                 }
               </div>
             }
 
             @if (thumbDone()) {
               <div class="ve-alert-success">
-                <span>✓ Thumbnail set on YouTube! Changes may take a few minutes to propagate.</span>
+                <span>{{ tx('studio.live.thumbnailSetYoutubeChangesMay') }}</span>
               </div>
             }
             @if (thumbError(); as e) {
@@ -263,13 +263,13 @@
               <div class="ve-card-title-group">
                 <h3 id="ve-check-label">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                  Metadata Checklist
+                  {{ tx('studio.live.metadataChecklist') }}
                 </h3>
               </div>
               @if (missing() === 0) {
-                <span class="ve-pill ve-pill-ok">All Set ✓</span>
+                <span class="ve-pill ve-pill-ok">{{ tx('studio.live.allSet') }}</span>
               } @else {
-                <span class="ve-pill ve-pill-warn">{{ missing() }} Missing</span>
+                <span class="ve-pill ve-pill-warn">{{ tx('studio.live.p0Missing', { p0: (missing()) }) }}</span>
               }
             </div>
 
@@ -290,9 +290,9 @@
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                     }
                   </span>
-                  <span class="ve-check-label-text">{{ i.label }}</span>
+                  <span class="ve-check-label-text">{{ tx.text(i.label) }}</span>
                   @if (i.optional && !i.ok) {
-                    <span class="ve-check-optional-badge">Optional</span>
+                    <span class="ve-check-optional-badge">{{ tx('studio.live.optional') }}</span>
                   }
                 </li>
               }
@@ -305,7 +305,7 @@
               <div class="ve-card-title-group">
                 <h3 id="ve-seo-label">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                  Search score
+                  {{ tx('studio.live.searchScore') }}
                 </h3>
               </div>
               <span class="ve-pill" [class.ve-pill-ok]="seo().score >= 80" [class.ve-pill-warn]="seo().score < 80">{{ seo().score }}/100</span>
@@ -314,69 +314,69 @@
               <div class="ve-progress-bar" [class.is-low]="seo().score < 50" [style.width.%]="seo().score"></div>
             </div>
             @if (seoTips().length === 0) {
-              <p class="ve-help-text">Everything we check for YouTube search is in place.</p>
+              <p class="ve-help-text">{{ tx('studio.live.everythingWeCheckYoutubeSearch') }}</p>
             } @else {
               <ul class="ve-seo-list">
                 @for (c of seoTips(); track c.id) {
                   <li class="ve-seo-item" [class.is-bad]="c.status === 'bad'">
                     <span class="ve-seo-dot" aria-hidden="true"></span>
                     <div>
-                      <strong>{{ c.label }}</strong>
-                      <span class="ve-seo-tip">{{ c.tip }}</span>
+                      <strong>{{ tx.text(c.label) }}</strong>
+                      <span class="ve-seo-tip">{{ tx.text(c.tip) }}</span>
                     </div>
                   </li>
                 }
               </ul>
             }
-            <p class="ve-help-text">Based on commonly published YouTube search practice - guidance, not a ranking promise.</p>
+            <p class="ve-help-text">{{ tx('studio.live.basedCommonlyPublishedYoutubeSearch') }}</p>
           </section>
 
           <!-- Project & Channel Setup Card -->
           <section class="ve-card ve-context-card" aria-labelledby="ve-ctx-label">
             <h3 id="ve-ctx-label">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-              Project &amp; Channel
+              {{ tx('studio.live.projectChannel') }}
             </h3>
             @if (contextError(); as e) {
               <div class="ve-alert-error">{{ e }}</div>
             }
             @if (!context() && !contextError()) {
               <div class="ve-context-loading">
-                <span class="ve-spin-dot"></span> Loading channel context…
+                <span class="ve-spin-dot"></span> {{ tx('studio.live.loadingChannelContext') }}
               </div>
             }
             @if (context(); as c) {
               @if (c.project; as p) {
                 <div class="ve-context-block">
-                  <span class="ve-context-heading">AnimStudio Project</span>
+                  <span class="ve-context-heading">{{ tx('studio.live.animstudioProject') }}</span>
                   <a [routerLink]="['/projects', p.id, 'render']" class="ve-project-link">
-                    📁 {{ p.name || 'Untitled Project' }} ↗
+                    📁 {{ p.name || tx('studio.live.untitledProject') }} ↗
                   </a>
                   @if (p.description.trim()) {
                     <p class="ve-context-desc" [title]="p.description">{{ preview(p.description) }}</p>
                     <button type="button" class="ve-btn-outline ve-btn-sm" (click)="addProjectDescription()" [disabled]="!projectDescriptionUsable()">
-                      {{ projectDescriptionUsable() ? '+ Insert into description' : '✓ Description already added' }}
+                      {{ projectDescriptionUsable() ? tx('studio.live.insertIntoDescription') : tx('studio.live.descriptionAlreadyAdded') }}
                     </button>
                   }
                 </div>
               } @else {
                 <div class="ve-context-block">
-                  <p class="ve-help-text">Direct YouTube upload (not linked to an AnimStudio project).</p>
+                  <p class="ve-help-text">{{ tx('studio.live.directYoutubeUploadNotLinked') }}</p>
                 </div>
               }
 
               <div class="ve-context-block">
-                <span class="ve-context-heading">Channel Publishing Config{{ c.brandChannelName ? ': ' + c.brandChannelName : '' }}</span>
+                <span class="ve-context-heading">{{ tx('studio.live.channelPublishingConfigP0', { p0: (c.brandChannelName ? ': ' + c.brandChannelName : '') }) }}</span>
                 @if (c.descriptionFooter; as f) {
                   <div class="ve-footer-preview-box">
                     <pre class="ve-footer-code">{{ f }}</pre>
                   </div>
                 } @else {
-                  <p class="ve-help-text">No channel footer is configured. Set default links &amp; credits in Settings › Channels.</p>
+                  <p class="ve-help-text">{{ tx('studio.live.noChannelFooterConfiguredSet') }}</p>
                 }
                 @if (c.defaultTags.length) {
                   <div class="ve-channel-tags-row">
-                    <span class="ve-context-sub">Channel tags:</span>
+                    <span class="ve-context-sub">{{ tx('studio.live.channelTags') }}</span>
                     <div class="ve-channel-tag-chips">
                       @for (ct of c.defaultTags; track ct) {
                         <span class="ve-channel-tag">{{ ct }}</span>
@@ -396,25 +396,25 @@
             <div class="ve-ai-left">
               <div class="ve-ai-icon-badge">✨</div>
               <div class="ve-ai-info">
-                <span class="ve-ai-title">AI Video Optimization Assistant</span>
-                <span class="ve-ai-desc">{{ aiSummary() }} · keeps existing high-quality text and completes missing fields.</span>
+                <span class="ve-ai-title">{{ tx('studio.live.aiVideoOptimizationAssistant') }}</span>
+                <span class="ve-ai-desc">{{ tx('studio.live.p0KeepsExistingHighQuality', { p0: (aiSummary()) }) }}</span>
               </div>
             </div>
             <div class="ve-ai-buttons">
               <button type="button" class="ve-ai-btn-generate" (click)="suggest.emit()" [disabled]="!!st.busy">
-                ✨ {{ st.busy === 'suggest' ? 'Generating…' : 'Write with AI' }}
+                ✨ {{ st.busy === 'suggest' ? tx('studio.live.generating') : tx('studio.live.writeAi') }}
               </button>
               <button type="button" class="ve-ai-btn-prompt" (click)="suggestFresh.emit()" [disabled]="!!st.busy"
-                      title="Ask for a completely new take instead of a repeat of the last answer">
-                ↻ New take
+                      [title]="tx('studio.live.askCompletelyNewTakeInstead')">
+                {{ tx('studio.live.newTake') }}
               </button>
               <button type="button" class="ve-ai-btn-prompt" (click)="copyPrompt.emit()" [disabled]="!!st.busy"
-                      title="Copies formatted prompt for ChatGPT, Gemini, Claude, or any LLM.">
-                {{ promptCopied() ? '✓ Prompt Copied' : '📋 Prompt for my AI' }}
+                      [title]="tx('studio.live.copiesFormattedPromptChatgptGemini')">
+                {{ promptCopied() ? tx('studio.live.promptCopied') : tx('studio.live.promptMyAi') }}
               </button>
               <button type="button" class="ve-ai-btn-prompt" [class.is-active]="aiOpen()" (click)="aiOpen.set(!aiOpen())" [attr.aria-expanded]="aiOpen()"
-                      title="Language, tone, AI engine and notes for the writer">
-                ⚙ Language &amp; tone
+                      [title]="tx('studio.live.languageToneAiEngineNotes')">
+                {{ tx('studio.live.languageTone') }}
               </button>
             </div>
           </div>
@@ -422,15 +422,15 @@
           @if (aiOpen()) {
             <div class="ve-ai-settings">
               <label class="ve-ai-field">
-                <span class="ve-ai-field-label">Language</span>
+                <span class="ve-ai-field-label">{{ tx('studio.live.language') }}</span>
                 <select class="ve-select" [ngModel]="language()" (ngModelChange)="language.set($event)">
                   @for (l of languages; track l.id) {
-                    <option [value]="l.id">{{ l.label }}</option>
+                    <option [value]="l.id">{{ tx.text(l.label) }}</option>
                   }
                 </select>
               </label>
               <label class="ve-ai-field">
-                <span class="ve-ai-field-label">Tone</span>
+                <span class="ve-ai-field-label">{{ tx('studio.live.tone') }}</span>
                 <select class="ve-select" [ngModel]="tone()" (ngModelChange)="tone.set($event)">
                   @for (t of tones(); track t) {
                     <option [value]="t">{{ toneLabel(t) }}</option>
@@ -440,34 +440,34 @@
                 </select>
               </label>
               <label class="ve-ai-field">
-                <span class="ve-ai-field-label">AI engine</span>
+                <span class="ve-ai-field-label">{{ tx('studio.live.aiEngine') }}</span>
                 <select class="ve-select" [ngModel]="engine()" (ngModelChange)="engine.set($event)">
-                  <option value="">Auto</option>
+                  <option value="">{{ tx('studio.live.auto') }}</option>
                   @for (e of engines(); track e.id) {
-                    <option [value]="e.id">{{ e.name }}{{ e.runsLocally ? ' (local)' : '' }}</option>
+                    <option [value]="e.id">{{ e.name }}{{ e.runsLocally ? (' ' + tx('studio.live.local')) : '' }}</option>
                   }
                 </select>
               </label>
               <label class="ve-ai-field ve-ai-field-wide">
-                <span class="ve-ai-field-label">Notes for the AI <span class="ve-sublabel">(applied to every video)</span></span>
+                <span class="ve-ai-field-label">{{ tx('studio.live.notesAi') }} <span class="ve-sublabel">{{ tx('studio.live.appliedEveryVideo') }}</span></span>
                 <textarea rows="2" maxlength="1000" class="ve-textarea ve-textarea-sm" [ngModel]="brief()" (ngModelChange)="brief.set($event)"
-                          placeholder="e.g. 3D devotional songs of Lord Shiva; mention our channel; keep titles short"></textarea>
+                          [placeholder]="tx('studio.live.eG3dDevotionalSongs')"></textarea>
               </label>
-              <p class="ve-help-text ve-ai-field-wide">Saved in this browser. Applies to the next “Write with AI”, “New take” or bulk draft.</p>
+              <p class="ve-help-text ve-ai-field-wide">{{ tx('studio.live.savedBrowserAppliesNextWrite') }}</p>
             </div>
           }
 
           @if (d.writtenBy) {
             <div class="ve-ai-status">
-              <span>Last written by <strong>{{ engineName(d.writtenBy) }}</strong></span>
+              <span>{{ tx('studio.live.lastWritten') }} <strong>{{ engineName(d.writtenBy) }}</strong></span>
               <span class="ve-sep">·</span>
               @switch (d.transcriptSource) {
-                @case ('youtube-captions') { <span class="ve-ai-ok">✓ from the video's YouTube captions</span> }
-                @case ('render-audio') { <span class="ve-ai-ok">✓ from what is sung in the AnimStudio render</span> }
-                @default { <span class="ve-ai-warn">no transcript - written from title, description and tags</span> }
+                @case ('youtube-captions') { <span class="ve-ai-ok">{{ tx('studio.live.videoSYoutubeCaptions') }}</span> }
+                @case ('render-audio') { <span class="ve-ai-ok">{{ tx('studio.live.whatSungAnimstudioRender') }}</span> }
+                @default { <span class="ve-ai-warn">{{ tx('studio.live.noTranscriptWrittenTitleDescription') }}</span> }
               }
               @if (currentTopic(); as t) {
-                <span class="ve-sep">·</span><span>topic <strong>{{ t.name }}</strong></span>
+                <span class="ve-sep">·</span><span>{{ tx('studio.live.topic') }} <strong>{{ t.name }}</strong></span>
               }
             </div>
             @for (n of d.aiNotes ?? []; track n) {
@@ -482,27 +482,27 @@
           <!-- Topic: the content series this video belongs to -->
           <div class="ve-field-group ve-topic-group">
             <div class="ve-field-header">
-              <label for="ve-topic-input" class="ve-label">Topic <span class="ve-sublabel">(steers the AI, tags and playlist picks)</span></label>
+              <label for="ve-topic-input" class="ve-label">{{ tx('studio.live.topic2') }} <span class="ve-sublabel">{{ tx('studio.live.steersAiTagsPlaylistPicks') }}</span></label>
               <div class="ve-field-tools">
                 @if (topicTagsToAdd().length) {
                   <button type="button" class="ve-tool-chip" (click)="addTopicTags()" [title]="topicTagsToAdd().join(', ')">
-                    + Topic tags ({{ topicTagsToAdd().length }})
+                    {{ tx('studio.live.topicTagsP0', { p0: (topicTagsToAdd().length) }) }}
                   </button>
                 }
-                <a routerLink="/calendar" class="ve-link-btn" title="Plan posts and cadence for topics">Manage topics ↗</a>
+                <a routerLink="/calendar" class="ve-link-btn" [title]="tx('studio.live.planPostsCadenceTopics')">{{ tx('studio.live.manageTopics') }}</a>
               </div>
             </div>
             @if (currentTopic(); as t) {
               <div class="ve-picked-row">
                 <span class="ve-picked-chip" [style.border-color]="t.color">
                   <span class="ve-topic-dot" [style.background]="t.color"></span>{{ t.name }}
-                  <button type="button" class="ve-tag-remove" (click)="pickTopic(null)" [attr.aria-label]="'Remove topic ' + t.name">✕</button>
+                  <button type="button" class="ve-tag-remove" (click)="pickTopic(null)" [attr.aria-label]="tx('studio.live.removeTopicP0', { p0: (t.name) })">✕</button>
                 </span>
               </div>
             } @else {
               <div class="ve-combo">
                 <input id="ve-topic-input" type="text" class="ve-input" maxlength="80" autocomplete="off"
-                       placeholder="Search topics, or type a new one…"
+                       [placeholder]="tx('studio.live.searchTopicsTypeNewOne')"
                        [ngModel]="topicQuery()" (ngModelChange)="topicQuery.set($event); topicOpen.set(true)"
                        (focus)="topicOpen.set(true)" (blur)="topicOpen.set(false)" (keydown.enter)="onTopicEnter($event)" (keydown.escape)="topicOpen.set(false); $event.stopPropagation()"
                        role="combobox" [attr.aria-expanded]="topicOpen()" aria-controls="ve-topic-list" />
@@ -518,7 +518,7 @@
                     @if (canCreateTopic()) {
                       <li role="option" aria-selected="false">
                         <button type="button" class="ve-combo-item ve-combo-create" (mousedown)="$event.preventDefault()" (click)="createTopic()" [disabled]="topicBusy()">
-                          {{ topicBusy() ? 'Creating…' : '+ Create topic “' + topicQuery().trim() + '”' }}
+                          {{ topicBusy() ? tx('studio.live.creating') : tx('studio.live.createTopicP0', { p0: topicQuery().trim() }) }}
                         </button>
                       </li>
                     }
@@ -527,7 +527,7 @@
               </div>
               @if (suggestedTopic(); as s) {
                 <div class="ve-suggestions-row">
-                  <span class="ve-suggestions-label">Looks like:</span>
+                  <span class="ve-suggestions-label">{{ tx('studio.live.looksLike') }}</span>
                   <button type="button" class="ve-suggestion-chip" (click)="pickTopic(s)">+ {{ s.name }}</button>
                 </div>
               }
@@ -543,17 +543,17 @@
           <!-- Video Title -->
           <div class="ve-field-group">
             <div class="ve-field-header">
-              <label for="ve-title-input" class="ve-label">Title</label>
+              <label for="ve-title-input" class="ve-label">{{ tx('studio.live.title') }}</label>
               <div class="ve-field-tools">
                 <button type="button" class="ve-tool-chip" (click)="suggestTitleOnly.emit()" [disabled]="!!st.busy"
-                        title="Rewrite ONLY the video title using AI while keeping description, tags, and schedule intact">
-                  {{ st.busy === 'suggest-title' ? 'Rewriting…' : '✨ AI Title Only' }}
+                        [title]="tx('studio.live.rewriteOnlyVideoTitleUsing')">
+                  {{ st.busy === 'suggest-title' ? tx('studio.live.rewriting') : tx('studio.live.aiTitleOnly') }}
                 </button>
                 @if (titleChanged()) {
-                  <button type="button" class="ve-tool-chip" (click)="revertTitle()" title="Back to the title YouTube has now">↺ Original</button>
+                  <button type="button" class="ve-tool-chip" (click)="revertTitle()" [title]="tx('studio.live.backTitleYoutubeHasNow')">{{ tx('studio.live.original') }}</button>
                 }
                 <button type="button" class="ve-tool-chip" (click)="copyField('title', d.title)" [disabled]="!d.title.trim()">
-                  {{ copiedKey() === 'title' ? '✓ Copied' : '📋 Copy Title' }}
+                  {{ copiedKey() === 'title' ? tx('studio.live.copied') : tx('studio.live.copyTitle') }}
                 </button>
                 <span class="ve-counter" [class.ve-counter-warn]="d.title.length > 70" [class.ve-counter-err]="d.title.length > 100">
                   {{ d.title.length }}/100
@@ -561,14 +561,14 @@
               </div>
             </div>
             <div class="ve-input-wrap">
-              <input id="ve-title-input" type="text" maxlength="100" class="ve-input" [ngModel]="d.title" (ngModelChange)="set({ title: $event })" placeholder="Add a title that catches attention" />
+              <input id="ve-title-input" type="text" maxlength="100" class="ve-input" [ngModel]="d.title" (ngModelChange)="set({ title: $event })" [placeholder]="tx('studio.live.addTitleCatchesAttention')" />
             </div>
             @if (d.title.length > 70) {
-              <span class="ve-hint-line ve-hint-warn">Titles over about 70 characters are cut off in search and suggested videos. Put the main words first.</span>
+              <span class="ve-hint-line ve-hint-warn">{{ tx('studio.live.titlesOverAbout70Characters') }}</span>
             }
             @if (d.titleOptions.length) {
               <div class="ve-suggestions-row">
-                <span class="ve-suggestions-label">AI Title Suggestions:</span>
+                <span class="ve-suggestions-label">{{ tx('studio.live.aiTitleSuggestions') }}</span>
                 <div class="ve-suggestions-chips">
                   @for (t of d.titleOptions; track t) {
                     <button type="button" class="ve-suggestion-chip" (click)="set({ title: t })" [title]="t">
@@ -583,29 +583,29 @@
           <!-- Video Description -->
           <div class="ve-field-group">
             <div class="ve-field-header">
-              <label for="ve-desc" class="ve-label">Description</label>
+              <label for="ve-desc" class="ve-label">{{ tx('studio.live.description') }}</label>
               <div class="ve-field-tools">
                 @if (descriptionChanged()) {
-                  <button type="button" class="ve-tool-chip" (click)="revertDescription()" title="Back to the description YouTube has now">↺ Original</button>
+                  <button type="button" class="ve-tool-chip" (click)="revertDescription()" [title]="tx('studio.live.backDescriptionYoutubeHasNow')">{{ tx('studio.live.original') }}</button>
                 }
                 <button type="button" class="ve-tool-chip" (click)="copyField('desc', d.description)" [disabled]="!d.description.trim()">
-                  {{ copiedKey() === 'desc' ? '✓ Copied' : '📋 Copy Description' }}
+                  {{ copiedKey() === 'desc' ? tx('studio.live.copied') : tx('studio.live.copyDescription') }}
                 </button>
                 @if (footer()) {
                   <button type="button" class="ve-tool-chip" (click)="addFooter()" [disabled]="footerIncluded()"
-                          title="Appends standard channel footer, socials &amp; credits">
-                    {{ footerIncluded() ? '✓ Footer Included' : '+ Channel Footer' }}
+                          [title]="tx('studio.live.appendsStandardChannelFooterSocials')">
+                    {{ footerIncluded() ? tx('studio.live.footerIncluded') : tx('studio.live.channelFooter') }}
                   </button>
                 }
                 @if (projectDescriptionUsable()) {
-                  <button type="button" class="ve-tool-chip" (click)="addProjectDescription()" title="Insert project storyline / notes">
-                    + Project Notes
+                  <button type="button" class="ve-tool-chip" (click)="addProjectDescription()" [title]="tx('studio.live.insertProjectStorylineNotes')">
+                    {{ tx('studio.live.projectNotes') }}
                   </button>
                 }
                 <span class="ve-desc-counter" [class.ve-error]="descriptionBytes(d.description) > 5000" [title]="descCounterTooltip(d.description)">
-                  <span>{{ d.description.length.toLocaleString() }} chars</span>
+                  <span>{{ tx('studio.live.p0Chars', { p0: (d.description.length.toLocaleString(tx.intl())) }) }}</span>
                   <span class="ve-sep">·</span>
-                  <span><strong>{{ descriptionBytes(d.description).toLocaleString() }}</strong>/5000 UTF-8 bytes</span>
+                  <span><strong>{{ descriptionBytes(d.description).toLocaleString(tx.intl()) }}</strong>{{ tx('studio.live.n5000Utf8Bytes') }}</span>
                 </span>
               </div>
             </div>
@@ -615,37 +615,36 @@
                 <div class="ve-byte-notice-icon">⚠️</div>
                 <div class="ve-byte-notice-content">
                   <div class="ve-byte-notice-title">
-                    <strong>Description exceeds YouTube API limit by {{ descriptionBytes(d.description) - 5000 }} bytes</strong>
+                    <strong>{{ tx('studio.live.descriptionExceedsYoutubeApiLimit', { p0: (descriptionBytes(d.description) - 5000) }) }}</strong>
                   </div>
                   <p class="ve-byte-notice-desc">
-                    Your text has <strong>{{ d.description.length.toLocaleString() }} characters</strong>, but requires <strong>{{ descriptionBytes(d.description).toLocaleString() }} bytes</strong> in UTF-8.
-                    Devanagari (Hindi) characters take 3 bytes each and emojis take 3–4 bytes each.
+                    {{ tx('studio.live.textHas') }} <strong>{{ tx('studio.live.p0Characters', { p0: (d.description.length.toLocaleString(tx.intl())) }) }}</strong>{{ tx('studio.live.butRequires') }} <strong>{{ tx('studio.live.p0Bytes', { p0: (descriptionBytes(d.description).toLocaleString(tx.intl())) }) }}</strong> {{ tx('studio.live.utf8DevanagariHindiCharacters') }}
                   </p>
                   <div class="ve-byte-notice-actions">
                     <button type="button" class="ve-trim-btn" (click)="trimDescription()">
-                      ✂️ Auto-trim to 5,000 bytes
+                      {{ tx('studio.live.autoTrim5000Bytes') }}
                     </button>
-                    <span class="ve-help-text">Safely trims excess text at word boundaries so YouTube API allows saving.</span>
+                    <span class="ve-help-text">{{ tx('studio.live.safelyTrimsExcessTextWord') }}</span>
                   </div>
                 </div>
               </div>
             }
 
-            <textarea id="ve-desc" rows="12" class="ve-textarea" [ngModel]="d.description" (ngModelChange)="set({ description: $event })" placeholder="Tell viewers about your video (chapters, links, credits, keywords)..."></textarea>
+            <textarea id="ve-desc" rows="12" class="ve-textarea" [ngModel]="d.description" (ngModelChange)="set({ description: $event })" [placeholder]="tx('studio.live.tellViewersAboutVideoChapters')"></textarea>
 
             <div class="ve-desc-insights">
               <span class="ve-insight" [class.ve-insight-warn]="hashtagCount() > 15"
-                    title="YouTube shows the first 3 hashtags above the title and ignores all of them if a video has more than 15.">
-                # {{ hashtagCount() }} hashtag{{ hashtagCount() === 1 ? '' : 's' }}{{ hashtagCount() > 15 ? ' - over 15, YouTube ignores them all' : '' }}
+                    [title]="tx('studio.live.youtubeShowsFirst3Hashtags')">
+                {{ tx('studio.live.p0HashtagP1P2', { p0: (hashtagCount()), p1: (hashtagCount() === 1 ? '' : 's'), p2: (hashtagCount() > 15 ? (' ' + tx('studio.live.over15YoutubeIgnoresThem')) : '') }) }}
               </span>
               @if (tagsToHashtag().length > 0) {
-                <button type="button" class="ve-tool-chip" (click)="addHashtagsFromTags()" [title]="'Adds ' + tagsToHashtag().join(' ') + ' to the end'">
-                  + Hashtags from tags
+                <button type="button" class="ve-tool-chip" (click)="addHashtagsFromTags()" [title]="tx('studio.live.addsP0End', { p0: (tagsToHashtag().join(' ')) })">
+                  {{ tx('studio.live.hashtagsTags') }}
                 </button>
               }
               @if (aboveFold()) {
                 <details class="ve-fold">
-                  <summary>Preview before “…more”</summary>
+                  <summary>{{ tx('studio.live.previewBeforeMore') }}</summary>
                   <pre class="ve-fold-text">{{ aboveFold() }}</pre>
                 </details>
               }
@@ -653,11 +652,11 @@
 
             @if (d.descriptionOptions.length) {
               <div class="ve-suggestions-row">
-                <span class="ve-suggestions-label">Alternative AI Descriptions:</span>
+                <span class="ve-suggestions-label">{{ tx('studio.live.alternativeAiDescriptions') }}</span>
                 <div class="ve-suggestions-chips">
                   @for (o of d.descriptionOptions; track $index) {
                     <button type="button" class="ve-suggestion-chip" [title]="preview(o)" (click)="set({ description: footer() ? withFooterText(o) : o })">
-                      Use Variation {{ $index + 1 }}
+                      {{ tx('studio.live.useVariationP0', { p0: ($index + 1) }) }}
                     </button>
                   }
                 </div>
@@ -668,32 +667,32 @@
           <!-- Video Tags -->
           <div class="ve-field-group">
             <div class="ve-field-header">
-              <label for="ve-tags" class="ve-label">Tags <span class="ve-sublabel">(comma separated)</span></label>
+              <label for="ve-tags" class="ve-label">{{ tx('studio.live.tags') }} <span class="ve-sublabel">{{ tx('studio.live.commaSeparated') }}</span></label>
               <div class="ve-field-tools">
                 @if (tagsChanged()) {
-                  <button type="button" class="ve-tool-chip" (click)="revertTags()" title="Back to the tags YouTube has now">↺ Original</button>
+                  <button type="button" class="ve-tool-chip" (click)="revertTags()" [title]="tx('studio.live.backTagsYoutubeHasNow')">{{ tx('studio.live.original') }}</button>
                 }
                 @if (tags(d.tagsText).length) {
-                  <button type="button" class="ve-tool-chip" (click)="clearTags()">✕ Clear</button>
+                  <button type="button" class="ve-tool-chip" (click)="clearTags()">{{ tx('studio.live.clear') }}</button>
                 }
                 <button type="button" class="ve-tool-chip" (click)="copyField('tags', d.tagsText)" [disabled]="!d.tagsText.trim()">
-                  {{ copiedKey() === 'tags' ? '✓ Copied' : '📋 Copy Tags' }}
+                  {{ copiedKey() === 'tags' ? tx('studio.live.copied') : tx('studio.live.copyTags') }}
                 </button>
                 @if (channelTagsToAdd().length) {
                   <button type="button" class="ve-tool-chip" (click)="addChannelTags()" [title]="channelTagsToAdd().join(', ')">
-                    + Channel Tags ({{ channelTagsToAdd().length }})
+                    {{ tx('studio.live.channelTagsP0', { p0: (channelTagsToAdd().length) }) }}
                   </button>
                 }
                 <span class="ve-counter" [class.ve-counter-warn]="tagsLength(d.tagsText) > 450" [class.ve-counter-err]="tagsLength(d.tagsText) > 500">
-                  {{ tagsLength(d.tagsText) }}/500 chars
+                  {{ tx('studio.live.p0500Chars', { p0: (tagsLength(d.tagsText)) }) }}
                 </span>
               </div>
             </div>
 
             <div class="ve-input-wrap">
-              <input id="ve-tags" type="text" class="ve-input" [ngModel]="d.tagsText" (ngModelChange)="set({ tagsText: $event })" placeholder="e.g. animation, 3d, short, devotional, hindi" />
+              <input id="ve-tags" type="text" class="ve-input" [ngModel]="d.tagsText" (ngModelChange)="set({ tagsText: $event })" [placeholder]="tx('studio.live.eGAnimation3dShort')" />
             </div>
-            <div class="ve-budget" role="presentation" [title]="tagsLength(d.tagsText) + ' of 500 characters used'">
+            <div class="ve-budget" role="presentation" [title]="tx('studio.live.p0500CharactersUsed', { p0: (tagsLength(d.tagsText)) })">
               <span [style.width.%]="Math.min(100, tagsLength(d.tagsText) / 5)" [class.warn]="tagsLength(d.tagsText) > 450" [class.err]="tagsLength(d.tagsText) > 500"></span>
             </div>
 
@@ -702,7 +701,7 @@
                 @for (t of tags(d.tagsText); track t) {
                   <span class="ve-tag-pill">
                     <span class="ve-tag-text">{{ t }}</span>
-                    <button type="button" class="ve-tag-remove" (click)="removeTag(t)" [attr.aria-label]="'Remove tag ' + t">✕</button>
+                    <button type="button" class="ve-tag-remove" (click)="removeTag(t)" [attr.aria-label]="tx('studio.live.removeTagP0', { p0: (t) })">✕</button>
                   </span>
                 }
               </div>
@@ -710,7 +709,7 @@
 
             @if (d.tagIdeas.length) {
               <div class="ve-suggestions-row">
-                <span class="ve-suggestions-label">Suggested Tag Ideas:</span>
+                <span class="ve-suggestions-label">{{ tx('studio.live.suggestedTagIdeas') }}</span>
                 <div class="ve-suggestions-chips">
                   @for (t of d.tagIdeas; track t) {
                     <button type="button" class="ve-suggestion-chip" (click)="addTag(t)">
@@ -726,19 +725,19 @@
           <div class="ve-comments-seo-grid">
             <div class="ve-field-group">
               <div class="ve-field-header">
-                <label class="ve-label">📌 Pinned Comment <span class="ve-sublabel">(1-click copy)</span></label>
+                <label class="ve-label">{{ tx('studio.live.pinnedComment') }} <span class="ve-sublabel">{{ tx('studio.live.n1ClickCopy') }}</span></label>
                 <button type="button" class="ve-tool-chip" (click)="copyField('pinned', d.pinnedComment ?? '')" [disabled]="!d.pinnedComment?.trim()">
-                  {{ copiedKey() === 'pinned' ? '✓ Copied!' : '📋 Copy Pinned Comment' }}
+                  {{ copiedKey() === 'pinned' ? tx('studio.live.copied2') : tx('studio.live.copyPinnedComment') }}
                 </button>
                 <button type="button" class="ve-tool-chip" (click)="postPinnedComment()"
                         [disabled]="!d.pinnedComment?.trim() || commentBusy() || !canPostComment() || !!commentPostedUrl()"
-                        [title]="canPostComment() ? 'Post it as the channel now. YouTube cannot pin it through its API - pin it in Studio.' : 'Comments can only be posted on a public or unlisted video that is not made for kids.'">
-                  {{ commentBusy() ? 'Posting…' : commentPostedUrl() ? '✓ Posted' : '💬 Post as comment' }}
+                        [title]="canPostComment() ? tx('studio.live.postChannelNowYoutubeCannot') : tx('studio.live.commentsCanOnlyPostedPublic')">
+                  {{ commentBusy() ? tx('studio.live.posting') : commentPostedUrl() ? tx('studio.live.posted') : tx('studio.live.postComment') }}
                 </button>
               </div>
-              <textarea rows="3" class="ve-textarea ve-textarea-sm" [ngModel]="d.pinnedComment ?? ''" placeholder="Write a comment to post on this video as the channel…" (ngModelChange)="set({ pinnedComment: $event })"></textarea>
+              <textarea rows="3" class="ve-textarea ve-textarea-sm" [ngModel]="d.pinnedComment ?? ''" [placeholder]="tx('studio.live.writeCommentPostVideoChannel')" (ngModelChange)="set({ pinnedComment: $event })"></textarea>
               @if (commentPostedUrl(); as url) {
-                <span class="ve-schedule-msg">Posted. <a [href]="url" target="_blank" rel="noopener noreferrer" class="ve-link-btn">Pin it in Studio ↗</a></span>
+                <span class="ve-schedule-msg">{{ tx('studio.live.posted2') }} <a [href]="url" target="_blank" rel="noopener noreferrer" class="ve-link-btn">{{ tx('studio.live.pinStudio') }}</a></span>
               }
               @if (commentError(); as e) {
                 <span class="ve-schedule-msg ve-error" role="alert">{{ e }}</span>
@@ -747,9 +746,9 @@
             @if (d.engagementComment !== undefined) {
               <div class="ve-field-group">
                 <div class="ve-field-header">
-                  <label class="ve-label">💬 Engagement Comment <span class="ve-sublabel">(1-click copy)</span></label>
+                  <label class="ve-label">{{ tx('studio.live.engagementComment') }} <span class="ve-sublabel">{{ tx('studio.live.n1ClickCopy') }}</span></label>
                   <button type="button" class="ve-tool-chip" (click)="copyField('engage', d.engagementComment)" [disabled]="!d.engagementComment.trim()">
-                    {{ copiedKey() === 'engage' ? '✓ Copied!' : '📋 Copy Engagement' }}
+                    {{ copiedKey() === 'engage' ? tx('studio.live.copied2') : tx('studio.live.copyEngagement') }}
                   </button>
                 </div>
                 <textarea rows="3" class="ve-textarea ve-textarea-sm" [ngModel]="d.engagementComment" (ngModelChange)="set({ engagementComment: $event })"></textarea>
@@ -760,9 +759,9 @@
           @if (d.transcriptText) {
             <details class="ve-transcript-box">
               <summary class="ve-transcript-summary">
-                <span>📜 Extracted Spoken Transcript / Lyrics ({{ d.transcriptText.length }} chars)</span>
+                <span>{{ tx('studio.live.extractedSpokenTranscriptLyricsP0', { p0: (d.transcriptText.length) }) }}</span>
                 <button type="button" class="ve-tool-chip" (click)="copyField('transcript', d.transcriptText); $event.stopPropagation()">
-                  {{ copiedKey() === 'transcript' ? '✓ Copied!' : '📋 Copy Transcript' }}
+                  {{ copiedKey() === 'transcript' ? tx('studio.live.copied2') : tx('studio.live.copyTranscript') }}
                 </button>
               </summary>
               <pre class="ve-transcript-pre">{{ d.transcriptText }}</pre>
@@ -772,7 +771,7 @@
           <!-- Category, Visibility & Audience Grid -->
           <div class="ve-meta-grid">
             <div class="ve-field-group">
-              <label for="ve-cat" class="ve-label">Category</label>
+              <label for="ve-cat" class="ve-label">{{ tx('studio.live.category') }}</label>
               <select id="ve-cat" class="ve-select" [ngModel]="d.categoryId" (ngModelChange)="set({ categoryId: $event })">
                 @for (cat of categories(); track cat.id) {
                   <option [value]="cat.id">{{ cat.name }}</option>
@@ -781,42 +780,42 @@
             </div>
 
             <div class="ve-field-group">
-              <label for="ve-priv" class="ve-label">Visibility</label>
+              <label for="ve-priv" class="ve-label">{{ tx('studio.live.visibility') }}</label>
               <select id="ve-priv" class="ve-select" [ngModel]="visibility(d)" (ngModelChange)="setVisibility($event)">
-                <option value="public">🌐 Public</option>
-                <option value="unlisted">🔗 Unlisted</option>
-                <option value="private">🔒 Private</option>
-                <option value="scheduled" [disabled]="!canSchedule()">⏰ Scheduled (private, then public)</option>
+                <option value="public">{{ tx('studio.live.public') }}</option>
+                <option value="unlisted">{{ tx('studio.live.unlisted') }}</option>
+                <option value="private">{{ tx('studio.live.private') }}</option>
+                <option value="scheduled" [disabled]="!canSchedule()">{{ tx('studio.live.scheduledPrivateThenPublic') }}</option>
               </select>
               @if (!canSchedule()) {
-                <span class="ve-sublabel">Already public - YouTube can only schedule a video that has never been public.</span>
+                <span class="ve-sublabel">{{ tx('studio.live.alreadyPublicYoutubeCanOnly') }}</span>
               }
             </div>
 
             @if (d.scheduled) {
               <div class="ve-field-group ve-schedule-group">
-                <label for="ve-publish-at" class="ve-label">Goes public at <span class="ve-sublabel">({{ zone }})</span></label>
+                <label for="ve-publish-at" class="ve-label">{{ tx('studio.live.goesPublic') }} <span class="ve-sublabel">({{ zone }})</span></label>
                 <input id="ve-publish-at" type="datetime-local" class="ve-input" [min]="minSchedule()"
                        [ngModel]="d.publishAtLocal" (ngModelChange)="set({ publishAtLocal: $event })"
                        [class.ve-input-error]="!!scheduleError()" [attr.aria-invalid]="!!scheduleError()" />
                 @if (scheduleError(); as problem) {
                   <span class="ve-schedule-msg ve-error" role="alert">{{ problem }}</span>
                 } @else {
-                  <span class="ve-schedule-msg">Stays private until then; YouTube makes it public by itself.</span>
+                  <span class="ve-schedule-msg">{{ tx('studio.live.staysPrivateUntilThenYoutube') }}</span>
                 }
               </div>
             }
 
             <fieldset class="ve-field-group ve-audience-group" [class.needs-attention]="d.madeForKids === null">
-              <legend class="ve-label">Audience <span class="ve-sublabel">(COPPA requirement)</span></legend>
+              <legend class="ve-label">{{ tx('studio.live.audience') }} <span class="ve-sublabel">{{ tx('studio.live.coppaRequirement') }}</span></legend>
               <div class="ve-audience-radios">
                 <label class="ve-radio-card" [class.selected]="d.madeForKids === false">
                   <input type="radio" name="ve-kids" [checked]="d.madeForKids === false" (change)="set({ madeForKids: false })" />
-                  <span class="ve-radio-label">Not made for kids</span>
+                  <span class="ve-radio-label">{{ tx('studio.live.notMadeKids') }}</span>
                 </label>
                 <label class="ve-radio-card" [class.selected]="d.madeForKids === true">
                   <input type="radio" name="ve-kids" [checked]="d.madeForKids === true" (change)="set({ madeForKids: true })" />
-                  <span class="ve-radio-label">Made for kids</span>
+                  <span class="ve-radio-label">{{ tx('studio.live.madeKids') }}</span>
                 </label>
               </div>
             </fieldset>
@@ -827,29 +826,29 @@
             <fieldset class="ve-field-group ve-playlists-group">
               <div class="ve-field-header">
                 <legend class="ve-label">
-                  Playlists <span class="ve-sublabel">(groups related videos for series &amp; recommendations)</span>
+                  {{ tx('studio.live.playlists') }} <span class="ve-sublabel">{{ tx('studio.live.groupsRelatedVideosSeriesRecommendations') }}</span>
                 </legend>
                 <a [href]="studioPlaylistsUrl()" target="_blank" rel="noopener noreferrer" class="ve-link-btn">
-                  Manage in YouTube Studio ↗
+                  {{ tx('studio.live.manageYoutubeStudio') }}
                 </a>
               </div>
               @if (inPlaylists().length || pickedPlaylists().length) {
                 <div class="ve-picked-row">
                   @for (p of inPlaylists(); track p.id) {
-                    <span class="ve-picked-chip is-existing" title="Already in this playlist">✓ {{ p.title }}</span>
+                    <span class="ve-picked-chip is-existing" [title]="tx('studio.live.alreadyPlaylist')">✓ {{ p.title }}</span>
                   }
                   @for (p of pickedPlaylists(); track p.id) {
                     <span class="ve-picked-chip is-new">
                       + {{ p.title }}
-                      @if ((d.autoPlaylistIds ?? []).includes(p.id)) { <span class="ve-playlist-badge">auto-picked</span> }
-                      <button type="button" class="ve-tag-remove" (click)="togglePlaylist(p.id)" [attr.aria-label]="'Remove ' + p.title">✕</button>
+                      @if ((d.autoPlaylistIds ?? []).includes(p.id)) { <span class="ve-playlist-badge">{{ tx('studio.live.autoPicked') }}</span> }
+                      <button type="button" class="ve-tag-remove" (click)="togglePlaylist(p.id)" [attr.aria-label]="tx('studio.live.removeP0', { p0: (p.title) })">✕</button>
                     </span>
                   }
                 </div>
               }
               @if (suggestedPlaylists().length) {
                 <div class="ve-suggestions-row">
-                  <span class="ve-suggestions-label">Best fits:</span>
+                  <span class="ve-suggestions-label">{{ tx('studio.live.bestFits') }}</span>
                   <div class="ve-suggestions-chips">
                     @for (p of suggestedPlaylists(); track p.id) {
                       <button type="button" class="ve-suggestion-chip" (click)="togglePlaylist(p.id)">+ {{ p.title }}</button>
@@ -858,23 +857,23 @@
                 </div>
               }
               <div class="ve-combo">
-                <input type="search" class="ve-input" autocomplete="off" aria-label="Search playlists"
-                       [placeholder]="'Search ' + playlists().length.toLocaleString() + ' playlists…'"
+                <input type="search" class="ve-input" autocomplete="off" [attr.aria-label]="tx('studio.live.searchPlaylists')"
+                       [placeholder]="tx('studio.live.searchP0Playlists', { p0: (playlists().length.toLocaleString(tx.intl())) })"
                        [ngModel]="playlistQuery()" (ngModelChange)="playlistQuery.set($event)"
                        (keydown.enter)="addFirstPlaylist($event)" (keydown.escape)="playlistQuery.set(''); $event.stopPropagation()" />
                 @if (playlistQuery().trim()) {
-                  <ul class="ve-combo-list" role="listbox" aria-label="Matching playlists">
+                  <ul class="ve-combo-list" role="listbox" [attr.aria-label]="tx('studio.live.matchingPlaylists')">
                     @for (p of playlistResultsShown(); track p.id) {
                       <li role="option" aria-selected="false">
                         <button type="button" class="ve-combo-item" (click)="togglePlaylist(p.id)">
-                          {{ p.title }} <span class="ve-sublabel">{{ p.itemCount }} videos</span>
+                          {{ p.title }} <span class="ve-sublabel">{{ tx('studio.live.p0Videos', { p0: (p.itemCount) }) }}</span>
                         </button>
                       </li>
                     } @empty {
-                      <li class="ve-combo-empty">No playlist matches “{{ playlistQuery().trim() }}”.</li>
+                      <li class="ve-combo-empty">{{ tx('studio.live.noPlaylistMatchesP0', { p0: (playlistQuery().trim()) }) }}</li>
                     }
                     @if (playlistResults().length > playlistResultsShown().length) {
-                      <li class="ve-combo-empty">{{ playlistResults().length - playlistResultsShown().length }} more - keep typing to narrow.</li>
+                      <li class="ve-combo-empty">{{ tx('studio.live.p0MoreKeepTypingNarrow', { p0: (playlistResults().length - playlistResultsShown().length) }) }}</li>
                     }
                   </ul>
                 }
@@ -883,12 +882,12 @@
           } @else if (playlistsKnown()) {
             <div class="ve-field-group ve-playlists-empty">
               <div class="ve-field-header">
-                <span class="ve-label">Playlists</span>
+                <span class="ve-label">{{ tx('studio.live.playlists') }}</span>
                 <a [href]="studioPlaylistsUrl()" target="_blank" rel="noopener noreferrer" class="ve-link-btn">
-                  Create Playlists in Studio ↗
+                  {{ tx('studio.live.createPlaylistsStudio') }}
                 </a>
               </div>
-              <p class="ve-help-text">No playlists exist on this channel yet. Creating playlists helps organize series and boosts YouTube search ranking.</p>
+              <p class="ve-help-text">{{ tx('studio.live.noPlaylistsExistChannelYet') }}</p>
             </div>
           }
         </main>
@@ -898,29 +897,29 @@
       <footer class="ve-foot">
         <div class="ve-foot-left">
           <button type="button" class="ve-btn-ghost" (click)="resetRequested.emit()" [disabled]="!!st.busy || !dirty()">
-            ↺ Revert Changes
+            {{ tx('studio.live.revertChanges') }}
           </button>
-          <span class="ve-foot-hint">Esc closes · Ctrl+Enter saves · Alt+←/→ switches video · drafts are kept</span>
+          <span class="ve-foot-hint">{{ tx('studio.live.escClosesCtrlEnterSaves') }}</span>
         </div>
 
         <div class="ve-foot-right">
           @if (d.madeForKids === null) {
-            <span class="ve-status-warn">⚠️ Declare audience (Made for kids or Not)</span>
+            <span class="ve-status-warn">{{ tx('studio.live.declareAudienceMadeKidsNot') }}</span>
           } @else if (descriptionBytes(d.description) > 5000) {
-            <span class="ve-status-warn">⚠️ Description is {{ descriptionBytes(d.description) - 5000 }} bytes over limit</span>
+            <span class="ve-status-warn">{{ tx('studio.live.descriptionP0BytesOverLimit', { p0: (descriptionBytes(d.description) - 5000) }) }}</span>
           } @else if (tagsLength(d.tagsText) > 500) {
-            <span class="ve-status-warn">⚠️ Tags exceed 500 characters</span>
+            <span class="ve-status-warn">{{ tx('studio.live.tagsExceed500Characters') }}</span>
           } @else if (d.title.trim().length === 0) {
-            <span class="ve-status-warn">⚠️ Title is required</span>
+            <span class="ve-status-warn">{{ tx('studio.live.titleRequired') }}</span>
           }
 
           <button type="button" class="ve-btn-save-current" (click)="save.emit({ next: false })" [disabled]="!canSave()">
-            {{ st.busy === 'save' ? 'Saving…' : '💾 Save to YouTube' }}
+            {{ st.busy === 'save' ? tx('studio.live.saving') : tx('studio.live.saveYoutube') }}
           </button>
 
           @if (hasNext()) {
-            <button type="button" class="ve-btn-save-next" (click)="save.emit({ next: true })" [disabled]="!canSave()" title="Save changes and advance to the next video (Ctrl+Shift+Enter)">
-              💾 Save &amp; Next ›
+            <button type="button" class="ve-btn-save-next" (click)="save.emit({ next: true })" [disabled]="!canSave()" [title]="tx('studio.live.saveChangesAdvanceNextVideo')">
+              {{ tx('studio.live.saveNext') }}
             </button>
           }
         </div>

@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { EcosystemConfigService } from '../../core/services/ecosystem-config.service';
+import { LocaleService } from '../../core/services/locale.service';
 import { SocialIconComponent } from '../../shared/social-icon.component';
 import { INFO_PAGE_STYLES } from './info-page.styles';
 
@@ -13,10 +14,9 @@ import { INFO_PAGE_STYLES } from './info-page.styles';
     <article class="info-page">
       <header class="page-head">
         <div>
-          <h1>Contact us</h1>
+          <h1>{{ locale.t('studio.info.contact.title') }}</h1>
           <p class="muted">
-            Questions, bug reports, feature ideas or collaboration - AnimStudio AI is built and run by
-            {{ creator().name }}. Pick whichever channel suits you.
+            {{ locale.t('studio.info.contact.lead', '', { name: creator().name }) }}
           </p>
         </div>
       </header>
@@ -35,20 +35,20 @@ import { INFO_PAGE_STYLES } from './info-page.styles';
       </div>
 
       <section class="card">
-        <h2>Reporting a problem</h2>
-        <p>To help us fix it quickly, include:</p>
+        <h2>{{ locale.t('studio.info.contact.reportTitle') }}</h2>
+        <p>{{ locale.t('studio.info.contact.reportLead') }}</p>
         <ul>
-          <li>the page you were on and what you clicked;</li>
-          <li>what you expected and what happened instead;</li>
-          <li>your browser and device.</li>
+          <li>{{ locale.t('studio.info.contact.report1') }}</li>
+          <li>{{ locale.t('studio.info.contact.report2') }}</li>
+          <li>{{ locale.t('studio.info.contact.report3') }}</li>
         </ul>
-        <p>Please don't send passwords, access tokens or anyone's personal data - we will never ask for them.</p>
+        <p>{{ locale.t('studio.info.contact.noSecrets') }}</p>
       </section>
 
-      <nav class="info-related" aria-label="Related pages">
-        <a routerLink="/terms">Terms &amp; Conditions</a>
-        <a routerLink="/privacy">Privacy Policy</a>
-        <a routerLink="/projects">Back to the studio</a>
+      <nav class="info-related" [attr.aria-label]="locale.t('studio.info.related')">
+        <a routerLink="/terms">{{ locale.t('studio.shell.footer.terms') }}</a>
+        <a routerLink="/privacy">{{ locale.t('studio.shell.footer.privacy') }}</a>
+        <a routerLink="/projects">{{ locale.t('studio.info.backToStudio') }}</a>
       </nav>
     </article>
   `,
@@ -106,10 +106,11 @@ import { INFO_PAGE_STYLES } from './info-page.styles';
 })
 export class ContactComponent {
   readonly ecosystem = inject(EcosystemConfigService);
+  protected readonly locale = inject(LocaleService);
   private readonly _eco = (() => { this.ecosystem.ensureLoaded(); return true; })();
   readonly creator = computed(() => ({
-    name: this.ecosystem.creatorName() || 'Studio Team',
-    role: 'Creator & lead contributor',
+    name: this.ecosystem.creatorName() || this.locale.t('studio.info.studioTeam'),
+    role: this.locale.t('studio.info.creatorRole'),
     portfolioUrl: this.ecosystem.creatorPortfolioUrl(),
   }));
   readonly links = computed(() => {
@@ -126,10 +127,10 @@ export class ContactComponent {
       items.unshift({
         key: 'portfolio',
         id: 'portfolio',
-        label: 'Portfolio',
+        label: this.locale.t('studio.info.contact.portfolio'),
         handle: portfolioUrl.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''),
         url: portfolioUrl,
-        description: 'Projects, background and direct links across the ecosystem.',
+        description: this.locale.t('studio.info.contact.portfolioDesc'),
       });
     }
     return items;

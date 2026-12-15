@@ -23,6 +23,9 @@ import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { csvCell } from '../../core/utils/csv';
 import { YtNavComponent } from './yt-nav.component';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, liveT, liveIntl } from '../../core/i18n/live.i18n';
+
 type BoardConfirm = {
   kind: 'publish' | 'cancel' | 'remove';
   item: PublishQueueItem;
@@ -85,6 +88,8 @@ interface EditForm {
   styleUrl: './publish-board.component.css',
 })
 export class PublishBoardComponent implements OnInit {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly queue = inject(PublishQueueService);
   private readonly youtube = inject(YouTubePublishService);
   private readonly api = inject(ApiService);
@@ -203,7 +208,7 @@ export class PublishBoardComponent implements OnInit {
 
     const groups: DayGroup[] = [];
     const attention = slice.filter(needsAttention);
-    if (attention.length) groups.push({ key: 'attention', label: '⚠ Needs attention', items: attention });
+    if (attention.length) groups.push({ key: 'attention', label: liveT('studio.live.needsAttention3'), items: attention });
 
     const dated = slice.filter((i) => !needsAttention(i) && i.scheduledAt);
     const byDay = new Map<string, PublishQueueItem[]>();
@@ -215,7 +220,7 @@ export class PublishBoardComponent implements OnInit {
     for (const [key, list] of byDay) groups.push({ key, label: this.dayLabel(new Date(list[0].scheduledAt!)), items: list });
 
     const undated = slice.filter((i) => !needsAttention(i) && !i.scheduledAt);
-    if (undated.length) groups.push({ key: 'undated', label: '⏸ No time yet', items: undated });
+    if (undated.length) groups.push({ key: 'undated', label: liveT('studio.live.noTimeYet2'), items: undated });
     return groups;
   });
 
@@ -226,11 +231,11 @@ export class PublishBoardComponent implements OnInit {
     const recentFirst = (a: PublishQueueItem, b: PublishQueueItem) =>
       Date.parse(b.finishedAt ?? b.updatedAt) - Date.parse(a.finishedAt ?? a.updatedAt);
     return [
-      { state: 'Held', label: 'Held', hint: 'Paused or no time yet', items: items.filter((i) => i.state === 'Held').sort(byTime) },
-      { state: 'Waiting', label: 'Scheduled', hint: 'Goes out on its own', items: items.filter((i) => i.state === 'Waiting').sort(byTime) },
-      { state: 'Uploading', label: 'Uploading', hint: 'On its way', items: items.filter((i) => i.state === 'Uploading') },
-      { state: 'Published', label: 'Published', hint: 'On YouTube', items: items.filter((i) => i.state === 'Published').sort(recentFirst) },
-      { state: 'Ended', label: 'Failed / cancelled', hint: 'Fix, retry or remove', items: items.filter((i) => i.state === 'Failed' || i.state === 'Cancelled').sort(recentFirst) },
+      { state: 'Held', label: liveT('studio.live.held'), hint: liveT('studio.live.pausedNoTimeYet'), items: items.filter((i) => i.state === 'Held').sort(byTime) },
+      { state: 'Waiting', label: liveT('studio.live.scheduled2'), hint: liveT('studio.live.goesOutItsOwn'), items: items.filter((i) => i.state === 'Waiting').sort(byTime) },
+      { state: 'Uploading', label: liveT('studio.live.uploading'), hint: liveT('studio.live.itsWay'), items: items.filter((i) => i.state === 'Uploading') },
+      { state: 'Published', label: liveT('studio.live.published'), hint: liveT('studio.live.youtube2'), items: items.filter((i) => i.state === 'Published').sort(recentFirst) },
+      { state: 'Ended', label: liveT('studio.live.failedCancelled'), hint: liveT('studio.live.fixRetryRemove'), items: items.filter((i) => i.state === 'Failed' || i.state === 'Cancelled').sort(recentFirst) },
     ];
   });
 
@@ -253,7 +258,7 @@ export class PublishBoardComponent implements OnInit {
   readonly weekLabel = computed(() => {
     const days = this.weekDays();
     const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
-    return `${days[0].date.toLocaleDateString(undefined, opts)} – ${days[6].date.toLocaleDateString(undefined, opts)}`;
+    return `${days[0].date.toLocaleDateString(liveIntl(), opts)} – ${days[6].date.toLocaleDateString(liveIntl(), opts)}`;
   });
 
   // --- the drawer (one item, played and edited) ---
@@ -315,13 +320,13 @@ export class PublishBoardComponent implements OnInit {
   readonly bulkPlan = computed(() => {
     const picked = this.pickedCandidates();
     switch (this.bulkStrategy()) {
-      case 'Slots': return picked.map((c, n) => ({ c, at: this.bulkSlots()[n]?.at ?? null, note: this.bulkSlots()[n]?.reason ?? 'Held: no free slot found' }));
+      case 'Slots': return picked.map((c, n) => ({ c, at: this.bulkSlots()[n]?.at ?? null, note: this.bulkSlots()[n]?.reason ?? liveT('studio.live.heldNoFreeSlotFound') }));
       case 'Interval': {
         const start = fromLocalInput(this.bulkStartLocal()) ?? new Date(this.now());
         return picked.map((c, n) => ({ c, at: new Date(start.getTime() + n * this.bulkInterval() * 3_600_000).toISOString(), note: '' }));
       }
-      case 'Now': return picked.map((c) => ({ c, at: null, note: 'As soon as possible' }));
-      default: return picked.map((c) => ({ c, at: null, note: 'Held - schedule later' }));
+      case 'Now': return picked.map((c) => ({ c, at: null, note: liveT('studio.live.soonPossible') }));
+      default: return picked.map((c) => ({ c, at: null, note: liveT('studio.live.heldScheduleLater') }));
     }
   });
 
@@ -431,21 +436,21 @@ export class PublishBoardComponent implements OnInit {
     const today = new Date(this.now());
     const tomorrow = new Date(today);
     tomorrow.setDate(today.getDate() + 1);
-    if (d.toDateString() === today.toDateString()) return 'Today';
-    if (d.toDateString() === tomorrow.toDateString()) return 'Tomorrow';
-    return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+    if (d.toDateString() === today.toDateString()) return liveT('studio.live.today2');
+    if (d.toDateString() === tomorrow.toDateString()) return liveT('studio.live.tomorrow');
+    return d.toLocaleDateString(liveIntl(), { weekday: 'long', day: 'numeric', month: 'short' });
   }
 
   time(iso: string): string {
-    return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    return new Date(iso).toLocaleTimeString(liveIntl(), { hour: '2-digit', minute: '2-digit' });
   }
 
   modeLabel(mode: PublishQueueMode): string {
-    return QUEUE_MODE_LABELS[mode];
+    return this.tx.text(QUEUE_MODE_LABELS[mode]);
   }
 
   weekday(d: Date): string {
-    return d.toLocaleDateString(undefined, { weekday: 'short' });
+    return d.toLocaleDateString(liveIntl(), { weekday: 'short' });
   }
 
   rel(iso: string): string {
@@ -454,28 +459,28 @@ export class PublishBoardComponent implements OnInit {
 
   stateLabel(i: PublishQueueItem): string {
     switch (i.state) {
-      case 'Waiting': return i.error ? 'Retrying' : 'Scheduled';
-      case 'Held': return 'Held';
-      case 'Uploading': return 'Uploading';
-      case 'Published': return i.youTubePublishAt && Date.parse(i.youTubePublishAt) > this.now() ? 'Uploaded · releases soon' : 'Published';
-      case 'Failed': return 'Failed';
-      default: return 'Cancelled';
+      case 'Waiting': return i.error ? liveT('studio.live.retrying') : liveT('studio.live.scheduled2');
+      case 'Held': return liveT('studio.live.held');
+      case 'Uploading': return liveT('studio.live.uploading');
+      case 'Published': return i.youTubePublishAt && Date.parse(i.youTubePublishAt) > this.now() ? liveT('studio.live.uploadedReleasesSoon') : liveT('studio.live.published');
+      case 'Failed': return liveT('studio.live.failed');
+      default: return liveT('studio.live.cancelled2');
     }
   }
 
   /** What happens next, in a few words. */
   nextStep(i: PublishQueueItem): string {
     if (i.state === 'Waiting' && i.dueAt) {
-      if (i.error) return `Retry ${this.rel(i.dueAt)}`;
+      if (i.error) return liveT('studio.live.retryP0', { p0: this.rel(i.dueAt) });
       return i.effectiveMode === 'ReleaseOnYouTube' && i.scheduledAt && i.dueAt !== i.scheduledAt
-        ? `Uploads ${this.rel(i.dueAt)} · public ${this.time(i.scheduledAt)}`
-        : `Uploads ${this.rel(i.dueAt)}`;
+        ? liveT('studio.live.uploadsP0PublicP1', { p0: this.rel(i.dueAt), p1: this.time(i.scheduledAt) })
+        : liveT('studio.live.uploadsP0', { p0: this.rel(i.dueAt) });
     }
-    if (i.state === 'Uploading') return `${i.percent ?? 0}% sent`;
+    if (i.state === 'Uploading') return liveT('studio.live.p0Sent2', { p0: i.percent ?? 0 });
     if (i.state === 'Published' && i.youTubePublishAt && Date.parse(i.youTubePublishAt) > this.now())
-      return `YouTube makes it public ${this.rel(i.youTubePublishAt)}`;
-    if (i.state === 'Published' && i.finishedAt) return `Went up ${this.rel(i.finishedAt)}`;
-    if (i.state === 'Held') return i.scheduledAt ? `Paused · was ${this.when(i.scheduledAt)}` : 'Pick a time to schedule';
+      return liveT('studio.live.youtubeMakesPublicP0', { p0: this.rel(i.youTubePublishAt) });
+    if (i.state === 'Published' && i.finishedAt) return liveT('studio.live.wentUpP0', { p0: this.rel(i.finishedAt) });
+    if (i.state === 'Held') return i.scheduledAt ? liveT('studio.live.pausedWasP0', { p0: this.when(i.scheduledAt) }) : liveT('studio.live.pickTimeSchedule');
     return '';
   }
 
@@ -545,60 +550,60 @@ export class PublishBoardComponent implements OnInit {
     this.pendingConfirm.set({
       kind: 'publish',
       item: i,
-      title: 'Publish to YouTube now?',
-      message: `Send "${i.title}" to ${i.channelTitle} now (${i.privacy})?`,
-      confirmLabel: 'Publish now',
+      title: liveT('studio.live.publishYoutubeNow'),
+      message: liveT('studio.live.sendP0P1NowP2', { p0: i.title, p1: i.channelTitle, p2: i.privacy }),
+      confirmLabel: liveT('studio.live.publishNow2'),
       tone: 'warn',
     });
   }
 
   hold(i: PublishQueueItem): void {
-    this.run(i, this.queue.hold(i.id), 'Paused. It keeps its time but won\'t go out until you resume it.');
+    this.run(i, this.queue.hold(i.id), liveT('studio.live.pausedKeepsItsTimeBut'));
   }
 
   resume(i: PublishQueueItem): void {
     // A time that has passed needs a new one; open the drawer to pick it.
     if (!i.scheduledAt || Date.parse(i.scheduledAt) < this.now() - 5 * 60_000) {
       this.open(i);
-      this.formError.set('Pick a new time, then press "Save & schedule".');
+      this.formError.set(liveT('studio.live.pickNewTimeThenPress'));
       return;
     }
-    this.run(i, this.queue.schedule(i.id), 'Back on the schedule.');
+    this.run(i, this.queue.schedule(i.id), liveT('studio.live.backSchedule'));
   }
 
   retry(i: PublishQueueItem): void {
-    this.run(i, this.queue.publishNow(i.id), 'Trying again now.');
+    this.run(i, this.queue.publishNow(i.id), liveT('studio.live.tryingAgainNow'));
   }
 
   /** +1 hour, +1 day: quick moves without opening the drawer. */
   shift(i: PublishQueueItem, hours: number): void {
     const base = i.scheduledAt && Date.parse(i.scheduledAt) > this.now() ? Date.parse(i.scheduledAt) : this.now();
     const at = new Date(base + hours * 3_600_000).toISOString();
-    this.run(i, i.state === 'Waiting' ? this.queue.update(i.id, { scheduledAt: at }) : this.queue.schedule(i.id, at), `Moved to ${this.when(at)}.`);
+    this.run(i, i.state === 'Waiting' ? this.queue.update(i.id, { scheduledAt: at }) : this.queue.schedule(i.id, at), liveT('studio.live.movedP0', { p0: this.when(at) }));
   }
 
   cancel(i: PublishQueueItem): void {
-    const msg = i.state === 'Uploading' ? `Stop uploading "${i.title}"?` : `Cancel "${i.title}"? It stays on the board so you can reschedule it.`;
+    const msg = i.state === 'Uploading' ? liveT('studio.live.stopUploadingP0', { p0: i.title }) : liveT('studio.live.cancelP0StaysBoardSo', { p0: i.title });
     this.pendingConfirm.set({
       kind: 'cancel',
       item: i,
-      title: i.state === 'Uploading' ? 'Stop upload?' : 'Cancel scheduled publish?',
+      title: i.state === 'Uploading' ? liveT('studio.live.stopUpload2') : liveT('studio.live.cancelScheduledPublish'),
       message: msg,
-      confirmLabel: i.state === 'Uploading' ? 'Stop upload' : 'Cancel publish',
+      confirmLabel: i.state === 'Uploading' ? liveT('studio.live.stopUpload') : liveT('studio.live.cancelPublish'),
       tone: 'warn',
     });
   }
 
   remove(i: PublishQueueItem): void {
     const msg = i.state === 'Published'
-      ? `Remove "${i.title}" from the board? The video stays on YouTube.`
-      : `Remove "${i.title}" from the board? It won't be published.`;
+      ? liveT('studio.live.removeP0BoardVideoStays', { p0: i.title })
+      : liveT('studio.live.removeP0BoardWonT', { p0: i.title });
     this.pendingConfirm.set({
       kind: 'remove',
       item: i,
-      title: 'Remove from publishing board?',
+      title: liveT('studio.live.removePublishingBoard'),
       message: msg,
-      confirmLabel: 'Remove',
+      confirmLabel: liveT('studio.live.remove'),
       tone: 'danger',
     });
   }
@@ -609,11 +614,11 @@ export class PublishBoardComponent implements OnInit {
     if (!dlg) return;
     const i = dlg.item;
     if (dlg.kind === 'publish') {
-      this.run(i, this.queue.publishNow(i.id), 'Upload started.');
+      this.run(i, this.queue.publishNow(i.id), liveT('studio.live.uploadStarted'));
       return;
     }
     if (dlg.kind === 'cancel') {
-      this.run(i, this.queue.cancel(i.id), 'Cancelled.');
+      this.run(i, this.queue.cancel(i.id), liveT('studio.live.cancelled'));
       return;
     }
     this.busyId.set(i.id);
@@ -622,7 +627,7 @@ export class PublishBoardComponent implements OnInit {
         this.busyId.set(null);
         if (this.openId() === i.id) this.closeDrawer();
         this.board.update((b) => (b ? { ...b, items: b.items.filter((x) => x.id !== i.id) } : b));
-        this.notify('Removed from the board.');
+        this.notify(liveT('studio.live.removedBoard'));
       },
       error: (e: Error) => {
         this.busyId.set(null);
@@ -638,7 +643,7 @@ export class PublishBoardComponent implements OnInit {
         this.busyId.set(null);
         this.replace(updated);
         this.notify(updated.state === 'Waiting' && updated.errorCode === 'youtube-too-many-uploads'
-          ? 'All your upload slots are busy; it goes as soon as one is free.'
+          ? liveT('studio.live.allUploadSlotsBusyGoes')
           : message);
         this.load(true);
       },
@@ -736,15 +741,15 @@ export class PublishBoardComponent implements OnInit {
 
     const at = f.scheduledLocal ? fromLocalInput(f.scheduledLocal) : null;
     if (f.scheduledLocal && !at) {
-      this.formError.set('That date and time can\'t be read.');
+      this.formError.set(liveT('studio.live.dateTimeCanTRead'));
       return;
     }
     if (andSchedule && !at) {
-      this.formError.set('Pick when it should go out.');
+      this.formError.set(liveT('studio.live.pickWhenShouldGoOut'));
       return;
     }
     if (at && at.getTime() < Date.now() - 5 * 60_000) {
-      this.formError.set('That time has passed. Pick a time from now on.');
+      this.formError.set(liveT('studio.live.timeHasPassedPickTime'));
       return;
     }
 
@@ -770,12 +775,12 @@ export class PublishBoardComponent implements OnInit {
       next: (updated) => {
         if (andSchedule && updated.state !== 'Waiting') {
           this.queue.schedule(updated.id, at!.toISOString()).subscribe({
-            next: (scheduled) => this.saved(scheduled, `Scheduled for ${this.when(scheduled.scheduledAt!)}.`),
+            next: (scheduled) => this.saved(scheduled, liveT('studio.live.scheduledP0', { p0: this.when(scheduled.scheduledAt!) })),
             error: (e: Error) => this.saveFailed(e),
           });
           return;
         }
-        this.saved(updated, 'Saved.');
+        this.saved(updated, liveT('studio.live.saved5'));
       },
       error: (e: Error) => this.saveFailed(e),
     });
@@ -844,7 +849,7 @@ export class PublishBoardComponent implements OnInit {
     if (!jobIds.length || !this.bulkChannel()) return;
     const start = fromLocalInput(this.bulkStartLocal());
     if (this.bulkStrategy() === 'Interval' && !start) {
-      this.bulkError.set('Pick when the first one goes out.');
+      this.bulkError.set(liveT('studio.live.pickWhenFirstOneGoes'));
       return;
     }
 
@@ -872,7 +877,7 @@ export class PublishBoardComponent implements OnInit {
         this.load(true);
         if (result.failed === 0) {
           this.addOpen.set(false);
-          this.notify(`${result.started} video${result.started === 1 ? '' : 's'} added to the board${result.skipped ? `, ${result.skipped} skipped` : ''}.`);
+          this.notify(liveT('studio.live.p0VideoP1AddedBoard', { p0: result.started, p1: result.started === 1 ? '' : 's', p2: result.skipped ? `, ${result.skipped} skipped` : '' }));
         }
       },
       error: (e: Error) => {

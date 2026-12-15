@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, input, model, signal, viewChild } from
 
 import { AdminIconComponent } from './admin-channel-kit';
 import { TagRules, addTags, tagBudget } from './admin-publishing.logic';
+import { injectAdminT, tr } from './admin-i18n';
 
 /**
  * A tag field made of chips. Typing a comma (or Enter) turns the text into a tag, pasting a list
@@ -15,11 +16,13 @@ import { TagRules, addTags, tagBudget } from './admin-publishing.logic';
   styleUrl: './admin-tag-editor.component.css',
 })
 export class AdminTagEditorComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   readonly tags = model<string[]>([]);
   readonly rules = input.required<TagRules>();
   /** Matches the `for` of the label outside, so the label focuses the field. */
   readonly inputId = input.required<string>();
-  readonly placeholder = input('Type a tag, then press Enter or comma');
+  readonly placeholder = input('');
   readonly prefix = input('');
   readonly error = input<string | null>(null);
 
@@ -57,7 +60,7 @@ export class AdminTagEditorComponent {
     } else if (e.key === 'Backspace' && !el.value && this.tags().length > 0) {
       const last = this.tags()[this.tags().length - 1];
       this.tags.set(this.tags().slice(0, -1));
-      this.note.set({ kind: 'info', text: `Removed “${last}”.` });
+      this.note.set({ kind: 'info', get text() { return tr('studio.admin.tag-editor.removed', [last]); } });
     } else if (e.key === 'Escape' && el.value) {
       el.value = '';
       this.note.set(null);
@@ -81,14 +84,14 @@ export class AdminTagEditorComponent {
 
   remove(tag: string): void {
     this.tags.set(this.tags().filter((t) => t !== tag));
-    this.note.set({ kind: 'info', text: `Removed “${tag}”.` });
+    this.note.set({ kind: 'info', get text() { return tr('studio.admin.tag-editor.removed', [tag]); } });
     this.focus();
   }
 
   clear(): void {
     const n = this.tags().length;
     this.tags.set([]);
-    this.note.set({ kind: 'info', text: `Removed all ${n} ${this.rules().noun}${n === 1 ? '' : 's'}.` });
+    this.note.set({ kind: 'info', text: tr('studio.admin.tag-editor.removed-all', [n, this.rules().noun, n === 1 ? '' : 's']) });
     this.focus();
   }
 
@@ -99,12 +102,12 @@ export class AdminTagEditorComponent {
     el.value = '';
 
     const said: string[] = [];
-    if (result.added.length > 0) said.push(`Added ${result.added.length} ${rules.noun}${result.added.length === 1 ? '' : 's'}.`);
-    if (result.duplicates.length > 0) said.push(`${result.duplicates.length} already there.`);
-    for (const r of result.rejected.slice(0, 2)) said.push(`“${r.tag}” not added: ${r.reason}`);
-    if (result.rejected.length > 2) said.push(`${result.rejected.length - 2} more not allowed.`);
-    for (const r of result.overflow.slice(0, 1)) said.push(`“${r.tag}” not added: ${r.reason}`);
-    if (result.overflow.length > 1) said.push(`${result.overflow.length - 1} more left out.`);
+    if (result.added.length > 0) said.push(tr('studio.admin.tag-editor.added-n', [result.added.length, rules.noun, result.added.length === 1 ? '' : 's']));
+    if (result.duplicates.length > 0) said.push(tr('studio.admin.tag-editor.already-there', [result.duplicates.length]));
+    for (const r of result.rejected.slice(0, 2)) said.push(tr('studio.admin.tag-editor.not-added', [r.tag, r.reason]));
+    if (result.rejected.length > 2) said.push(tr('studio.admin.tag-editor.more-not-allowed', [result.rejected.length - 2]));
+    for (const r of result.overflow.slice(0, 1)) said.push(tr('studio.admin.tag-editor.not-added', [r.tag, r.reason]));
+    if (result.overflow.length > 1) said.push(tr('studio.admin.tag-editor.more-left-out', [result.overflow.length - 1]));
     const bad = result.rejected.length + result.overflow.length > 0;
     this.note.set(said.length ? { kind: bad ? 'warn' : 'info', text: said.join(' ') } : null);
   }

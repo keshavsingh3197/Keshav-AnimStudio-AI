@@ -5,6 +5,7 @@ import { ScenePictureMatchReason } from '../../shared/scene-batch-media';
 import {
   AWAITING_SCRIPT_SUMMARIES, FULL_VIDEO_MAX_SECONDS, MAX_TEMPLATE_BYTES, REVIEW_SUMMARY_PREFIX, SHORT_MAX_SECONDS, StageSide, TEMPLATE_TYPES,
 } from './automation-hub.options';
+import { liveT, liveIntl } from '../../core/i18n/live.i18n';
 
 /* Pure helpers for the automation hub: formatting, labels and checks that need no component state. */
 /* The component calls them directly and re-exposes the ones its template uses. */
@@ -37,28 +38,28 @@ export function maxSecondsFor(format: AutomationVideoFormat | null | undefined):
 
 export function backdropMotionHint(motion: AutomationBackdropMotion | undefined): string {
   switch (motion) {
-    case 'AutoSmooth': return 'Silky non-shaking cycle alternating smoothly across Zoom In, Orbit Round, Zoom Out, Slow Pan, and Gentle Rotate.';
-    case 'OrbitRound': return 'Smooth circular orbital camera sweep around the deity/subject with zero shake.';
-    case 'GentleRotate': return 'Silky continuous small-angle camera tilt combined with a subtle zoom breath — completely shake-free.';
-    case 'ZoomOut': return 'Starts pushed slightly closer on the subject and smoothly pulls back across the frame.';
-    case 'GentleZoom': return 'A calm breathing push-in and pull-back (~7%) with zero camera jitter.';
-    case 'SlowPan': return 'Glides smoothly side-to-side across the artwork without any shake.';
-    default: return 'The picture stays still, so elements stand exactly where placed.';
+    case 'AutoSmooth': return liveT('studio.live.silkyNonShakingCycleAlternating');
+    case 'OrbitRound': return liveT('studio.live.smoothCircularOrbitalCameraSweep');
+    case 'GentleRotate': return liveT('studio.live.silkyContinuousSmallAngleCamera');
+    case 'ZoomOut': return liveT('studio.live.startsPushedSlightlyCloserSubject');
+    case 'GentleZoom': return liveT('studio.live.calmBreathingPushPullBack');
+    case 'SlowPan': return liveT('studio.live.glidesSmoothlySideSideAcross');
+    default: return liveT('studio.live.pictureStaysStillSoElements');
   }
 }
 
 export function promptBasisLabel(basis: string): string {
   switch (basis) {
-    case 'location': return 'your location';
-    case 'script': return "the script's first scene";
-    case 'topic': return 'the post topic';
-    default: return 'the event type';
+    case 'location': return liveT('studio.live.location');
+    case 'script': return liveT('studio.live.scriptSFirstScene');
+    case 'topic': return liveT('studio.live.postTopic');
+    default: return liveT('studio.live.eventType');
   }
 }
 
 export function characterName(post: AutomationPost, side: StageSide): string {
   const name = side === 'left' ? post.speakerAName : post.speakerBName;
-  return name?.trim() || (side === 'left' ? 'Character A' : 'Character B');
+  return name?.trim() || (side === 'left' ? liveT('studio.live.character3') : liveT('studio.live.characterB'));
 }
 
 export function pct(value: number): string {
@@ -68,17 +69,17 @@ export function pct(value: number): string {
 export function checkPictureFile(file: File): string | null {
   // Quick checks for a clear message; the server validates the real file type and size again.
   if (!TEMPLATE_TYPES.includes(file.type) && !/\.(png|jpe?g|webp)$/i.test(file.name)) {
-    return `${file.name}: pick a PNG, JPG or WebP picture.`;
+    return liveT('studio.live.p0PickPngJpgWebp', { p0: file.name });
   }
-  if (file.size > MAX_TEMPLATE_BYTES) return `${file.name} is larger than 25 MB.`;
+  if (file.size > MAX_TEMPLATE_BYTES) return liveT('studio.live.p0LargerThan25Mb', { p0: file.name });
   return null;
 }
 
 export function matchReasonLabel(reason: ScenePictureMatchReason): string {
   switch (reason) {
-    case 'number': return 'by number';
-    case 'setting': return 'by setting';
-    default: return 'by order';
+    case 'number': return liveT('studio.live.number');
+    case 'setting': return liveT('studio.live.setting2');
+    default: return liveT('studio.live.order2');
   }
 }
 
@@ -107,17 +108,17 @@ export function youtubeTagsLength(tags: readonly string[]): number {
 }
 
 export function formatLocalSchedule(utcIso?: string | null): string {
-  if (!utcIso) return 'Not scheduled';
+  if (!utcIso) return liveT('studio.live.notScheduled');
   const d = new Date(utcIso);
   if (Number.isNaN(d.getTime())) return utcIso;
-  return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString(liveIntl(), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatDisplay(format?: string | null): string {
-  if (format === 'Wide') return '📺 Video (16:9)';
-  if (format === 'Vertical') return '📱 Short (9:16)';
-  if (format === 'CommunityPost') return '🖼 Community (1:1)';
-  return format || 'Video';
+  if (format === 'Wide') return liveT('studio.live.video169');
+  if (format === 'Vertical') return liveT('studio.live.short916');
+  if (format === 'CommunityPost') return liveT('studio.live.community11');
+  return format || liveT('studio.live.video');
 }
 
 export function isFutureUtc(utcIso?: string | null): boolean {
@@ -128,12 +129,12 @@ export function isFutureUtc(utcIso?: string | null): boolean {
 
 export function privacyDisplay(post: AutomationPost): string {
   if (post.status === 'Published' && isFutureUtc(post.scheduledAtUtc)) {
-    return '🔒 Private (Releases at Scheduled Time)';
+    return liveT('studio.live.privateReleasesScheduledTime');
   }
   const p = (post.privacy ?? '').toLowerCase();
-  if (p === 'private') return '🔒 Private';
-  if (p === 'unlisted') return '🔗 Unlisted';
-  return `👁 ${post.privacy || 'Public'}`;
+  if (p === 'private') return liveT('studio.live.private');
+  if (p === 'unlisted') return liveT('studio.live.unlisted');
+  return `👁 ${post.privacy || liveT('studio.live.public2')}`;
 }
 
 export function toLocalDateTimeInput(utcIso?: string | null): string {
@@ -168,9 +169,9 @@ export function isSingleStoragePicker(
 }
 
 export function removalActionLabel(form: AutomationYouTubeRemoval): string {
-  const first = form.deleteOnYouTube ? 'Delete on YouTube' : 'Mark as removed';
-  if (!form.republishNow) return form.targetChannelId ? `${first} & move card` : first;
-  return form.targetChannelId ? `${first} & publish to new channel` : `${first} & publish again`;
+  const first = form.deleteOnYouTube ? liveT('studio.live.deleteYoutube2') : liveT('studio.live.markRemoved');
+  if (!form.republishNow) return form.targetChannelId ? liveT('studio.live.p0MoveCard', { p0: first }) : first;
+  return form.targetChannelId ? liveT('studio.live.p0PublishNewChannel', { p0: first }) : liveT('studio.live.p0PublishAgain', { p0: first });
 }
 
 /** An error's message for the user, or the fallback when it has no readable, non-empty one. */
@@ -217,21 +218,21 @@ export function postReadiness(post: AutomationPost, categoryLabel: string, hasTh
   const spamOk = !SPAM_BAIT.test(`${post.title ?? ''} ${post.description ?? ''}`);
 
   const items = [
-    { label: 'Title', ok: titleOk, hint: titleOk ? 'Title within 100 chars' : 'Title required (<= 100 chars)' },
-    { label: 'Description', ok: descOk, hint: descOk ? 'SEO description ready' : 'Add a detailed description (30+ chars)' },
-    { label: 'Tags', ok: tagsOk, hint: tagsOk ? `${post.tags.length} tags` : 'Add at least 3 tags (<= 500 chars total)' },
-    { label: 'Category', ok: catOk, hint: catOk ? categoryLabel : 'Pick a YouTube category' },
-    { label: 'Channel', ok: channelOk, hint: channelOk ? (post.targetChannelTitle || 'Channel assigned') : 'Assign a target channel' },
-    { label: 'Schedule', ok: schedOk, hint: schedOk ? formatLocalSchedule(post.scheduledAtUtc) : 'Pick scheduled upload time' },
-    { label: 'Video', ok: videoOk, hint: videoOk ? (post.attachedVideoSourceLabel || 'Video attached') : 'Generate or attach video' },
-    { label: 'Thumbnail', ok: thumbOk, hint: thumbOk ? (post.thumbnailSource || 'Thumbnail set') : 'Upload or AI-generate a thumbnail' },
+    { label: liveT('studio.live.title'), ok: titleOk, hint: titleOk ? liveT('studio.live.titleWithin100Chars') : liveT('studio.live.titleRequired100Chars') },
+    { label: liveT('studio.live.description'), ok: descOk, hint: descOk ? liveT('studio.live.seoDescriptionReady') : liveT('studio.live.addDetailedDescription30Chars') },
+    { label: liveT('studio.live.tags'), ok: tagsOk, hint: tagsOk ? `${post.tags.length} tags` : liveT('studio.live.addLeast3Tags500') },
+    { label: liveT('studio.live.category'), ok: catOk, hint: catOk ? categoryLabel : liveT('studio.live.pickYoutubeCategory') },
+    { label: liveT('studio.live.channel'), ok: channelOk, hint: channelOk ? (post.targetChannelTitle || liveT('studio.live.channelAssigned')) : liveT('studio.live.assignTargetChannel') },
+    { label: liveT('studio.live.schedule2'), ok: schedOk, hint: schedOk ? formatLocalSchedule(post.scheduledAtUtc) : liveT('studio.live.pickScheduledUploadTime') },
+    { label: liveT('studio.live.video'), ok: videoOk, hint: videoOk ? (post.attachedVideoSourceLabel || liveT('studio.live.videoAttached2')) : liveT('studio.live.generateAttachVideo') },
+    { label: liveT('studio.live.thumbnail'), ok: thumbOk, hint: thumbOk ? (post.thumbnailSource || liveT('studio.live.thumbnailSet')) : liveT('studio.live.uploadAiGenerateThumbnail') },
     {
-      label: 'Hashtags', ok: hashtagsOk,
-      hint: hashtagsOk ? `${hashtags} of at most ${MAX_HASHTAGS}` : `${hashtags} hashtags: keep 3–8, more than ${MAX_HASHTAGS} is treated as spam`,
+      label: liveT('studio.live.hashtags'), ok: hashtagsOk,
+      hint: hashtagsOk ? liveT('studio.live.p0MostP1', { p0: hashtags, p1: MAX_HASHTAGS }) : liveT('studio.live.p0HashtagsKeep38', { p0: hashtags, p1: MAX_HASHTAGS }),
     },
     {
-      label: 'No spam bait', ok: spamOk,
-      hint: spamOk ? 'No sub-for-sub, view-buying or link-shortener text' : 'Remove sub-for-sub, view-buying or bit.ly/tinyurl links',
+      label: liveT('studio.live.noSpamBait'), ok: spamOk,
+      hint: spamOk ? liveT('studio.live.noSubSubViewBuying') : liveT('studio.live.removeSubSubViewBuying'),
     },
   ];
   const readyCount = items.filter((i) => i.ok).length;
@@ -241,7 +242,7 @@ export function postReadiness(post: AutomationPost, categoryLabel: string, hasTh
     readyCount,
     totalCount: items.length,
     missingCount: missing.length,
-    summary: missing.length === 0 ? 'All details ready' : `Missing: ${missing.join(', ')}`,
+    summary: missing.length === 0 ? liveT('studio.live.allDetailsReady') : liveT('studio.live.missingP0', { p0: missing.join(', ') }),
   };
 }
 
@@ -262,19 +263,19 @@ export function humanizeCodeLabel(raw?: string | null): string {
   if (!value) return '';
   if (value.includes(' ')) return value;
   const known: Record<string, string> = {
-    AajKaItihaas: 'Aaj Ka Itihaas',
-    HinduPanchang: 'Hindu Panchang',
-    HinduFestival: 'Hindu Festival',
-    DailyKatha: 'Daily Katha',
-    DailyRashifal: 'Daily Rashifal',
-    DevotionalPrarthana: 'Devotional Prarthana',
-    EcosystemSpotlight: 'Ecosystem Spotlight',
-    FunnyComedy: 'Comedy Shorts',
-    CreatorTips: 'Creator Tips',
-    CustomPrompt: 'Custom Prompt',
-    PreviewOnly: 'Preview Only',
-    AutoVideoAndPreview: 'Auto Video & Review',
-    FullAutopilot: 'Full Autopilot',
+    AajKaItihaas: liveT('studio.live.aajKaItihaas'),
+    HinduPanchang: liveT('studio.live.hinduPanchang2'),
+    HinduFestival: liveT('studio.live.hinduFestival'),
+    DailyKatha: liveT('studio.live.dailyKatha'),
+    DailyRashifal: liveT('studio.live.dailyRashifal'),
+    DevotionalPrarthana: liveT('studio.live.devotionalPrarthana2'),
+    EcosystemSpotlight: liveT('studio.live.ecosystemSpotlight'),
+    FunnyComedy: liveT('studio.live.comedyShorts'),
+    CreatorTips: liveT('studio.live.creatorTips'),
+    CustomPrompt: liveT('studio.live.customPrompt'),
+    PreviewOnly: liveT('studio.live.previewOnly'),
+    AutoVideoAndPreview: liveT('studio.live.autoVideoReview'),
+    FullAutopilot: liveT('studio.live.fullAutopilot'),
   };
   if (known[value]) return known[value];
   return value.replace(/([a-z0-9])([A-Z])/g, '$1 $2');

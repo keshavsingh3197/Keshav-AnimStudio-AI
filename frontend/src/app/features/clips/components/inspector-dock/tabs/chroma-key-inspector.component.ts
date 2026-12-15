@@ -4,6 +4,7 @@ import { Component, computed, inject } from '@angular/core';
 import { TimelineChromaKey } from '../../../../../core/models/api.models';
 import { DEFAULT_CHROMA_KEY } from '../../../../effects/effect-placement';
 import { StudioStateService } from '../../../services/studio-state.service';
+import { StudioTextPipe } from '../../../i18n/studio-text.pipe';
 
 /** Overlay lanes a picture or video can be keyed on. */
 const KEYABLE_TRACKS = new Set(['V2', 'V3', 'IMG1', 'IMG']);
@@ -16,35 +17,35 @@ const KEYABLE_TRACKS = new Set(['V2', 'V3', 'IMG1', 'IMG']);
 @Component({
   selector: 'app-chroma-key-inspector',
   standalone: true,
-  imports: [DecimalPipe],
+  imports: [StudioTextPipe, DecimalPipe],
   template: `
     @if (item(); as it) {
       @let key = current();
       <div class="ck">
         <label class="ck-head">
           <input type="checkbox" [checked]="key.enabled" (change)="set(it.id, { enabled: $any($event.target).checked })" />
-          <span class="ck-title">🟩 Green screen (remove a colour)</span>
+          <span class="ck-title">{{ 'studio.clips.chromaKeyInspector.greenScreenRemoveAColour' | st }}</span>
         </label>
         @if (key.enabled) {
           <div class="ck-row">
-            <span class="ck-k">Colour</span>
-            <input type="color" [value]="key.color" (input)="set(it.id, { color: $any($event.target).value })" aria-label="Colour to remove" />
-            <button type="button" class="ck-chip" (click)="set(it.id, { color: '#00ff00' })" title="Green screen">Green</button>
-            <button type="button" class="ck-chip" (click)="set(it.id, { color: '#0000ff' })" title="Blue screen">Blue</button>
+            <span class="ck-k">{{ 'studio.clips.chromaKeyInspector.colour' | st }}</span>
+            <input type="color" [value]="key.color" (input)="set(it.id, { color: $any($event.target).value })" [attr.aria-label]="'studio.clips.chromaKeyInspector.colourToRemove' | st" />
+            <button type="button" class="ck-chip" (click)="set(it.id, { color: '#00ff00' })" [title]="'studio.clips.chromaKeyInspector.greenScreen' | st">{{ 'studio.clips.chromaKeyInspector.green' | st }}</button>
+            <button type="button" class="ck-chip" (click)="set(it.id, { color: '#0000ff' })" [title]="'studio.clips.chromaKeyInspector.blueScreen' | st">{{ 'studio.clips.chromaKeyInspector.blue' | st }}</button>
           </div>
           <label class="ck-row">
-            <span class="ck-k">Range</span>
+            <span class="ck-k">{{ 'studio.clips.chromaKeyInspector.range' | st }}</span>
             <input type="range" min="0.01" max="0.8" step="0.01" [value]="key.similarity"
                    (input)="set(it.id, { similarity: num($event, key.similarity) })" />
             <span class="ck-v">{{ key.similarity | number:'1.2-2' }}</span>
           </label>
           <label class="ck-row">
-            <span class="ck-k">Soft edge</span>
+            <span class="ck-k">{{ 'studio.clips.chromaKeyInspector.softEdge' | st }}</span>
             <input type="range" min="0" max="0.5" step="0.01" [value]="key.blend"
                    (input)="set(it.id, { blend: num($event, key.blend) })" />
             <span class="ck-v">{{ key.blend | number:'1.2-2' }}</span>
           </label>
-          <p class="ck-hint">Applied in the export. The monitor shows the clip as shot. Raise Range if green edges remain; lower it if the subject turns see-through.</p>
+          <p class="ck-hint">{{ 'studio.clips.chromaKeyInspector.appliedInTheExportTheMonitor' | st }}</p>
         }
       </div>
     }

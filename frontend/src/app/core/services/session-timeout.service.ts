@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { AuthService } from './auth.service';
 import { StatusService } from './status.service';
 
+import { LocaleService } from './locale.service';
 export const SESSION_TIMEOUT_STORAGE_KEY = 'animstudio_session_timeout_min';
 export const SESSION_WARNING_STORAGE_KEY = 'animstudio_session_warning_min';
 
@@ -12,6 +13,7 @@ const SLIDING_TOKEN_REFRESH_THRESHOLD_MS = 2 * 60 * 1000; // 2 minutes before to
 
 @Injectable({ providedIn: 'root' })
 export class SessionTimeoutService {
+  private readonly locale = inject(LocaleService);
   private readonly auth = inject(AuthService);
   private readonly status = inject(StatusService);
 
@@ -97,12 +99,12 @@ export class SessionTimeoutService {
     // Call backend/IdP token refresh to ensure server-side session survives
     this.auth.refreshSession().subscribe({
       next: () => {
-        this.status.showNotice(`Session extended for another ${this.timeoutMinutes()} minutes.`);
+        this.status.showNotice(this.locale.t('studio.session.extended', '', { m: this.timeoutMinutes() }));
       },
       error: () => {
         // If refresh fails, try system session check
         this.auth.fetchSystemSession().subscribe();
-        this.status.showNotice('Session refreshed.');
+        this.status.showNotice(this.locale.t('studio.session.refreshed'));
       },
     });
   }
@@ -215,7 +217,7 @@ export class SessionTimeoutService {
     this.remainingSeconds.set(0);
 
     this.auth.signOut();
-    this.status.showNotice('Your session expired due to inactivity. Please sign in again.');
+    this.status.showNotice(this.locale.t('studio.session.expired'));
     this.auth.openAuthModal();
   }
 

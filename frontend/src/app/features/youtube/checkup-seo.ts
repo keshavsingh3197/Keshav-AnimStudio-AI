@@ -1,4 +1,5 @@
 import { HASHTAGS, splitTags } from './checkup-draft';
+import { liveT } from '../../core/i18n/live.i18n';
 
 export type SeoStatus = 'ok' | 'warn' | 'bad';
 
@@ -43,47 +44,47 @@ export function seoChecks(input: SeoInput): SeoCheck[] {
 
   const full = input.isShort ? 50 : 60;
   checks.push({
-    id: 'title-length', label: `Title fits (about ${full} characters show in full)`, weight: 15,
+    id: 'title-length', label: liveT('studio.live.titleFitsAboutP0Characters', { p0: full }), weight: 15,
     status: title.length === 0 ? 'bad' : title.length <= full ? 'ok' : title.length <= 75 ? 'warn' : 'bad',
-    tip: `Your title is ${title.length} characters. Longer titles are cut off${input.isShort ? ' on a phone' : ' in search'} - move the main words to the front or trim the end.`,
+    tip: liveT('studio.live.titleP0CharactersLongerTitles', { p0: title.length, p1: input.isShort ? ' on a phone' : ' in search' }),
   });
 
   const shouting = title.split(/\s+/).filter((w) => w.length > 3 && w === w.toUpperCase() && /\p{Lu}/u.test(w)).length;
   checks.push({
-    id: 'title-caps', label: 'No ALL-CAPS words in the title', weight: 5,
+    id: 'title-caps', label: liveT('studio.live.noAllCapsWordsTitle'), weight: 5,
     status: shouting === 0 ? 'ok' : shouting <= 1 ? 'warn' : 'bad',
-    tip: 'ALL-CAPS words read as shouting and can lower clicks. Keep capitals for names.',
+    tip: liveT('studio.live.allCapsWordsReadShouting'),
   });
 
   const lead = title.toLowerCase().slice(0, 45);
   const firstTag = tags[0] ? words(tags[0]) : [];
   checks.push({
-    id: 'title-keyword', label: 'Title starts with the main search phrase', weight: 15,
+    id: 'title-keyword', label: liveT('studio.live.titleStartsMainSearchPhrase'), weight: 15,
     status: firstTag.length === 0 ? 'warn' : firstTag.some((w) => lead.includes(w)) ? 'ok' : 'bad',
     tip: firstTag.length === 0
-      ? 'Add tags first - the first tag should be the phrase people type to find this video.'
-      : `Put “${tags[0]}” (your first tag) or its main words in the first few words of the title.`,
+      ? liveT('studio.live.addTagsFirstFirstTag')
+      : liveT('studio.live.putP0FirstTagIts', { p0: tags[0] }),
   });
 
   checks.push({
-    id: 'description-opening', label: 'First 125 characters carry the subject', weight: 15,
+    id: 'description-opening', label: liveT('studio.live.first125CharactersCarrySubject'), weight: 15,
     status: description.length < 40 ? 'bad' : titleWords.some((w) => w.length >= 4 && opening.includes(w)) ? 'ok' : 'warn',
-    tip: 'Search shows only the first ~125 characters of the description. Start with what the video is and the main search phrase, not a greeting.',
+    tip: liveT('studio.live.searchShowsOnlyFirst125'),
   });
 
   const wordCount = description.split(/\s+/).filter(Boolean).length;
   const wantWords = input.isShort ? 15 : 80;
   checks.push({
-    id: 'description-length', label: input.isShort ? 'Description gives some context' : 'Description is detailed (80+ words)', weight: 10,
+    id: 'description-length', label: input.isShort ? liveT('studio.live.descriptionGivesSomeContext') : liveT('studio.live.descriptionDetailed80Words'), weight: 10,
     status: wordCount >= wantWords ? 'ok' : wordCount >= wantWords / 2 ? 'warn' : 'bad',
     tip: input.isShort
-      ? 'Add a line or two about the subject so YouTube understands the video.'
-      : 'Longer descriptions give YouTube more to understand. Explain the subject in a few short paragraphs.',
+      ? liveT('studio.live.addLineTwoAboutSubject')
+      : liveT('studio.live.longerDescriptionsGiveYoutubeMore'),
   });
 
-  const tagNote = hashtags.size > 15 ? 'More than 15 hashtags makes YouTube ignore all of them.' : 'Use three to five relevant hashtags at the end of the description; the first three show above the title.';
+  const tagNote = hashtags.size > 15 ? liveT('studio.live.moreThan15HashtagsMakes') : liveT('studio.live.useThreeFiveRelevantHashtags');
   checks.push({
-    id: 'hashtags', label: 'Three to five hashtags', weight: 10,
+    id: 'hashtags', label: liveT('studio.live.threeFiveHashtags'), weight: 10,
     status: hashtags.size > 15 ? 'bad' : hashtags.size >= 3 && hashtags.size <= 5 ? 'ok' : hashtags.size >= 1 ? 'warn' : 'bad',
     tip: tagNote,
   });
@@ -93,28 +94,28 @@ export function seoChecks(input: SeoInput): SeoCheck[] {
     checks.push({
       id: 'shorts-tag', label: '#Shorts is included', weight: 5,
       status: hasShorts ? 'ok' : 'warn',
-      tip: 'Add #Shorts to the title or description so the video is clearly a Short.',
+      tip: liveT('studio.live.addShortsTitleDescriptionSo'),
     });
   }
 
   checks.push({
-    id: 'tags', label: 'A useful tag list (8–25 tags, under 450 characters)', weight: 10,
+    id: 'tags', label: liveT('studio.live.usefulTagList825'), weight: 10,
     status: tags.length === 0 ? 'bad' : tags.length >= 8 && tags.length <= 25 && tagChars <= 450 ? 'ok' : tagChars > 500 ? 'bad' : 'warn',
-    tip: `You have ${tags.length} tag${tags.length === 1 ? '' : 's'} (${tagChars} characters). Start with the exact search phrase, then variants, spellings and the broader topic.`,
+    tip: liveT('studio.live.youHaveP0TagP1', { p0: tags.length, p1: tags.length === 1 ? '' : 's', p2: tagChars }),
   });
 
   if (!input.isShort && (input.durationSeconds ?? 0) >= 300) {
     checks.push({
-      id: 'chapters', label: 'Chapters (timestamps) for a longer video', weight: 10,
+      id: 'chapters', label: liveT('studio.live.chaptersTimestampsLongerVideo'), weight: 10,
       status: /(^|\n)\s*0?0:00\b/.test(description) ? 'ok' : 'warn',
-      tip: 'Videos over five minutes do better with chapters. Start with 0:00 and list at least three.',
+      tip: liveT('studio.live.videosOverFiveMinutesDo'),
     });
   }
 
   checks.push({
-    id: 'pinned', label: 'A pinned comment ready', weight: 5,
+    id: 'pinned', label: liveT('studio.live.pinnedCommentReady'), weight: 5,
     status: (input.pinnedComment ?? '').trim().length > 0 ? 'ok' : 'warn',
-    tip: 'A pinned question or invitation sparks the first comments, which helps early engagement.',
+    tip: liveT('studio.live.pinnedQuestionInvitationSparksFirst'),
   });
 
   return checks;

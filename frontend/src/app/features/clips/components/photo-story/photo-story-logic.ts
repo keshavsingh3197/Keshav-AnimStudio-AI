@@ -1,6 +1,7 @@
 import { ImageCameraMotion, ImageLook } from '../../../../core/models/api.models';
 import { IMAGE_MOTION_DEFAULT, autoMotion } from '../../services/cinematic-image';
 import { CelebrationKind } from '../../services/celebration';
+import { uiMark } from '../../i18n/studio-text.pipe';
 
 /**
  * Pure helpers behind Photo Story's bulk tools: ordering, timing and style presets. Kept
@@ -156,39 +157,39 @@ const cycle = (moves: readonly ImageCameraMotion[]) => (k: number) => moves[k % 
 
 export const STORY_PRESETS: readonly StoryPreset[] = [
   {
-    id: 'ken-burns', label: 'Ken Burns', icon: '🎞', hint: 'Slow push-ins and pull-outs, long dissolves - the documentary classic',
+    id: 'ken-burns', label: uiMark('Ken Burns'), icon: '🎞', hint: uiMark('Slow push-ins and pull-outs, long dissolves - the documentary classic'),
     seconds: 6, transition: 'Dissolve', transitionSeconds: 1.2, intensity: 0.12, easing: 'ease',
     motionAt: cycle(['zoom-in', 'zoom-out', 'drift']),
   },
   {
-    id: 'energetic', label: 'Energetic', icon: '⚡', hint: 'Quick cuts, strong moves and slides - for upbeat music',
+    id: 'energetic', label: uiMark('Energetic'), icon: '⚡', hint: uiMark('Quick cuts, strong moves and slides - for upbeat music'),
     seconds: 2.5, transition: 'SlideLeft', transitionSeconds: 0.4, intensity: 0.25, easing: 'linear',
     motionAt: autoMotion,
   },
   {
-    id: 'memories', label: 'Memories', icon: '💭', hint: 'Soft fades, gentle breathing zooms and a warm vintage grade',
+    id: 'memories', label: uiMark('Memories'), icon: '💭', hint: uiMark('Soft fades, gentle breathing zooms and a warm vintage grade'),
     seconds: 5, transition: 'Fade', transitionSeconds: 1.5, intensity: 0.08, easing: 'ease',
     motionAt: cycle(['breathe', 'zoom-in', 'drift']), look: 'vintage', vignette: true, grain: true,
   },
   {
-    id: 'cinematic', label: 'Cinematic', icon: '🎬', hint: 'Drifts and pans with a film grade and cinema bars',
+    id: 'cinematic', label: uiMark('Cinematic'), icon: '🎬', hint: uiMark('Drifts and pans with a film grade and cinema bars'),
     seconds: 5, transition: 'Dissolve', transitionSeconds: 1, intensity: IMAGE_MOTION_DEFAULT, easing: 'ease',
     motionAt: cycle(['drift', 'pan-right', 'zoom-in', 'pan-left']), look: 'cinematic', vignette: true, cinemaBars: true,
   },
   {
-    id: 'festive', label: 'Festive', icon: '🎉', hint: 'Bright, lively moves with a flower shower to open and confetti to close - for festivals and birthdays',
+    id: 'festive', label: uiMark('Festive'), icon: '🎉', hint: uiMark('Bright, lively moves with a flower shower to open and confetti to close - for festivals and birthdays'),
     seconds: 4, transition: 'Dissolve', transitionSeconds: 0.8, intensity: 0.18, easing: 'ease',
     motionAt: cycle(['zoom-in', 'pan-right', 'breathe', 'pan-left']), look: 'vivid', vignette: true,
     celebrationAt: (k, n) => (k === 0 ? 'flowers' : k === n - 1 ? 'cannon' : null),
   },
   {
-    id: 'devotional', label: 'Devotional', icon: '🙏', hint: 'Slow, reverent push-ins, warm light and petals drifting down over every picture',
+    id: 'devotional', label: uiMark('Devotional'), icon: '🙏', hint: uiMark('Slow, reverent push-ins, warm light and petals drifting down over every picture'),
     seconds: 6, transition: 'Fade', transitionSeconds: 1.4, intensity: 0.1, easing: 'ease',
     motionAt: cycle(['zoom-in', 'breathe', 'drift']), look: 'warm', vignette: true,
     celebrationAt: (k) => (k % 2 === 0 ? 'flowers' : 'petals'),
   },
   {
-    id: 'slideshow', label: 'Slideshow', icon: '🖼', hint: 'Still pictures with simple fades - nothing moves',
+    id: 'slideshow', label: uiMark('Slideshow'), icon: '🖼', hint: uiMark('Still pictures with simple fades - nothing moves'),
     seconds: 4, transition: 'Fade', transitionSeconds: 0.8, intensity: IMAGE_MOTION_DEFAULT, easing: 'ease',
     motionAt: () => 'none',
   },

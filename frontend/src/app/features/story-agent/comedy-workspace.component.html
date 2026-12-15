@@ -3,37 +3,36 @@
 
   <header class="card cw-hero">
     <div class="cw-top-links">
-      <a routerLink="/story-agent" class="cw-pill">← Stories</a>
-      <a routerLink="/story-agent/demo/movie" class="cw-pill" title="Paste a comedy or spoof script and watch built-in cartoons act it in 2D or 3D, with effects, places and music">▶ Live movie (2D / 3D)</a>
-      <a routerLink="/automation" [queryParams]="{ source: 'FunnyComedy' }" class="cw-pill">⚡ Auto Post Queue ({{ comedyPosts().length }}) ↗</a>
+      <a routerLink="/story-agent" class="cw-pill">{{ t('studio.comedyWorkspace.stories') }}</a>
+      <a routerLink="/story-agent/demo/movie" class="cw-pill" [title]="t('studio.comedyWorkspace.paste_a_comedy_or_spoof_script')">{{ t('studio.comedyWorkspace.live_movie_2d_3d') }}</a>
+      <a routerLink="/automation" [queryParams]="{ source: 'FunnyComedy' }" class="cw-pill">{{ t('studio.comedyWorkspace.auto_post_queue', [comedyPosts().length]) }}</a>
     </div>
 
     <div class="cw-hero-row">
       <div class="cw-hero-copy">
-        <span class="cw-eyebrow">Create · Listen · Animate</span>
-        <h1>Comedy Studio</h1>
+        <span class="cw-eyebrow">{{ t('studio.comedyWorkspace.create_listen_animate') }}</span>
+        <h1>{{ t('studio.comedyWorkspace.comedy_studio') }}</h1>
         <p class="muted">
-          Test your characters' voices first. Then choose a video setup, write a scene and generate a preview.
-          Publishing is optional; voice tests never create automation rules.
+          {{ t('studio.comedyWorkspace.test_your_characters_voices_first_then') }}
         </p>
       </div>
 
       @if (auth.isAuthenticated()) {
         <details class="cw-publishing">
-          <summary>Automation tools</summary>
+          <summary>{{ t('studio.comedyWorkspace.automation_tools') }}</summary>
           <div class="cw-hero-actions">
           <button type="button" class="secondary cw-hero-btn" [disabled]="busy()" (click)="bootstrapDualPipelines()">
             @if (busyAction() === 'bootstrap') {
-              <span class="btn-spin" aria-hidden="true"></span> Setting up…
+              <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.comedyWorkspace.setting_up') }}
             } @else {
-              ⚡ Setup Dual Local + International Pipelines ({{ comedyRules().length }})
+              {{ t('studio.comedyWorkspace.setup_dual_local_international_pipelines', [comedyRules().length]) }}
             }
           </button>
           <button type="button" class="secondary cw-hero-btn" [disabled]="loadingWorkspace() || busy()" (click)="loadWorkspaceData(false)">
             @if (loadingWorkspace()) {
-              <span class="btn-spin" aria-hidden="true"></span> Refreshing…
+              <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.comedyWorkspace.refreshing') }}
             } @else {
-              ↻ Refresh Queue &amp; Channels
+              {{ t('studio.comedyWorkspace.refresh_queue_channels') }}
             }
           </button>
           </div>
@@ -44,53 +43,52 @@
     @if (!auth.isAuthenticated()) {
       <div class="notice warn-box" role="status">
         <div>
-          <strong>Guest Preview Mode:</strong> Try comedy presets, script builders &amp; JSON templates offline.
-          Sign in to unlock <strong>3D MP4 rendering, AI Auto Backgrounds, Studio Storage &amp; direct YouTube Publishing</strong>.
+          <strong>{{ t('studio.comedyWorkspace.guest_preview_mode') }}</strong> {{ t('studio.comedyWorkspace.try_comedy_presets_script_builders_json') }} <strong>{{ t('studio.comedyWorkspace.3d_mp4_rendering_ai_auto_backgrounds') }}</strong>.
         </div>
-        <button type="button" (click)="auth.openAuthModal()">Sign In with Keshav Account</button>
+        <button type="button" (click)="auth.openAuthModal()">{{ t('studio.comedyWorkspace.sign_in_with_keshav_account') }}</button>
       </div>
     } @else {
       <details class="cw-publishing">
-        <summary>Publishing &amp; channel connections (optional)</summary>
+        <summary>{{ t('studio.comedyWorkspace.publishing_channel_connections_optional') }}</summary>
         <div class="yt-strip">
         <div class="yt-strip-left">
-          <span class="yt-lbl">📺 Target YouTube Channel</span>
+          <span class="yt-lbl">{{ t('studio.comedyWorkspace.target_youtube_channel') }}</span>
           @if (connectedChannels().length === 0) {
-            <span class="muted">No YouTube channel connected yet.</span>
-            <a routerLink="/youtube" class="cta-link-btn">Connect YouTube Channel ↗</a>
+            <span class="muted">{{ t('studio.comedyWorkspace.no_youtube_channel_connected_yet') }}</span>
+            <a routerLink="/youtube" class="cta-link-btn">{{ t('studio.comedyWorkspace.connect_youtube_channel') }}</a>
           } @else {
-            <select [ngModel]="selectedChannelId()" (ngModelChange)="selectedChannelId.set($event)" aria-label="Target YouTube Channel">
+            <select [ngModel]="selectedChannelId()" (ngModelChange)="selectedChannelId.set($event)" [attr.aria-label]="t('studio.comedyWorkspace.target_youtube_channel_2')">
               @for (ch of connectedChannels(); track ch.channelId) {
                 <option [value]="ch.channelId">
                   {{ ch.channelTitle }} {{ ch.channelHandle ? '(' + ch.channelHandle + ')' : '' }}
-                  {{ ch.needsReconnect ? '⚠ Reconnect needed' : '✓ Ready' }}
+                  {{ ch.needsReconnect ? t('studio.comedyWorkspace.reconnect_needed') : t('studio.comedyWorkspace.ready') }}
                 </option>
               }
             </select>
             @if (selectedChannel(); as sc) {
               <span class="pill" [class.ok]="!sc.needsReconnect && !isSeriousChannelSelected()" [class.err]="sc.needsReconnect" [class.warn]="!sc.needsReconnect && isSeriousChannelSelected()">
-                {{ sc.needsReconnect ? '⚠ Expired' : isSeriousChannelSelected() ? '⚠ Devotional channel selected — pick comedy/world channel' : '✓ Comedy Channel Ready' }}
+                {{ sc.needsReconnect ? t('studio.comedyWorkspace.expired') : isSeriousChannelSelected() ? t('studio.comedyWorkspace.devotional_channel_selected_pick_comedy_world') : t('studio.comedyWorkspace.comedy_channel_ready') }}
               </span>
               @if (sc.needsReconnect || !sc.canComment) {
                 <button type="button" class="secondary small" [disabled]="reconnectingOAuth() !== null" (click)="reconnectSelectedChannel()">
-                  {{ reconnectingOAuth() === 'channel' ? 'Opening Google…' : sc.needsReconnect ? '🔄 Reconnect Channel' : '🔓 Upgrade Permissions' }}
+                  {{ reconnectingOAuth() === 'channel' ? t('studio.comedyWorkspace.opening_google') : sc.needsReconnect ? t('studio.comedyWorkspace.reconnect_channel') : t('studio.comedyWorkspace.upgrade_permissions') }}
                 </button>
               }
             }
             @if (selectedChannelDrive(); as dr) {
               <button type="button" class="secondary small" [disabled]="reconnectingOAuth() !== null" (click)="reconnectDrive()">
-                {{ reconnectingOAuth() === 'drive' ? 'Opening Google…' : !dr.connected ? '💾 Connect Drive' : dr.needsReconnect ? '⚠️ Reconnect Drive' : '✓ Drive' }}
+                {{ reconnectingOAuth() === 'drive' ? t('studio.comedyWorkspace.opening_google') : !dr.connected ? t('studio.comedyWorkspace.connect_drive') : dr.needsReconnect ? t('studio.comedyWorkspace.reconnect_drive') : t('studio.comedyWorkspace.drive') }}
               </button>
             } @else {
-              <button type="button" class="secondary small" [disabled]="reconnectingOAuth() !== null" (click)="reconnectDrive()">💾 Connect Drive</button>
+              <button type="button" class="secondary small" [disabled]="reconnectingOAuth() !== null" (click)="reconnectDrive()">{{ t('studio.comedyWorkspace.connect_drive') }}</button>
             }
-            <a routerLink="/youtube" class="cw-pill">Manage Channels ↗</a>
+            <a routerLink="/youtube" class="cw-pill">{{ t('studio.comedyWorkspace.manage_channels') }}</a>
           }
         </div>
         <div class="yt-strip-right">
           @if (activePostId(); as draftId) {
-            <span class="pill cw-info-pill">Editing Draft: {{ draftId }}</span>
-            <button type="button" class="secondary small" (click)="startNewEpisode()">+ New Episode</button>
+            <span class="pill cw-info-pill">{{ t('studio.comedyWorkspace.editing_draft', [draftId]) }}</span>
+            <button type="button" class="secondary small" (click)="startNewEpisode()">{{ t('studio.comedyWorkspace.new_episode') }}</button>
           }
         </div>
         </div>
@@ -106,20 +104,20 @@
   }
 
   <!-- WORKSPACE STEP TABS -->
-  <nav class="cw-tabs" role="tablist" aria-label="Comedy Studio Workflow">
+  <nav class="cw-tabs" role="tablist" [attr.aria-label]="t('studio.comedyWorkspace.comedy_studio_workflow')">
     <button type="button" role="tab" class="cw-tab" [attr.aria-selected]="activeTab() === 'voices'" [class.active]="activeTab() === 'voices'" (click)="activeTab.set('voices')">
-      <span>1. Test voices</span>
+      <span>{{ t('studio.comedyWorkspace.test_voices') }}</span>
     </button>
     <button type="button" role="tab" class="cw-tab" [attr.aria-selected]="activeTab() === 'setup'" [class.active]="activeTab() === 'setup'" (click)="activeTab.set('setup')">
-      <span>2. Video setup &amp; cast</span>
+      <span>{{ t('studio.comedyWorkspace.video_setup_cast') }}</span>
       <span class="cw-tab-badge">{{ castRoster().length }}/{{ maxCastMembers }}</span>
     </button>
     <button type="button" role="tab" class="cw-tab" [attr.aria-selected]="activeTab() === 'script'" [class.active]="activeTab() === 'script'" (click)="activeTab.set('script')">
-      <span>3. Script &amp; generate</span>
-      <span class="cw-tab-badge" [class.ok]="ready()">{{ ready() ? 'Ready' : 'Draft' }}</span>
+      <span>{{ t('studio.comedyWorkspace.script_generate') }}</span>
+      <span class="cw-tab-badge" [class.ok]="ready()">{{ ready() ? t('studio.comedyWorkspace.ready_2') : t('studio.comedyWorkspace.draft') }}</span>
     </button>
     <button type="button" role="tab" class="cw-tab" [attr.aria-selected]="activeTab() === 'advanced'" [class.active]="activeTab() === 'advanced'" (click)="activeTab.set('advanced')">
-      <span>Advanced</span>
+      <span>{{ t('studio.comedyWorkspace.advanced') }}</span>
     </button>
   </nav>
 
@@ -127,14 +125,14 @@
     <section class="card cw-section voice-workbench">
       <div class="section-head">
         <div>
-          <h2>Listen before you animate</h2>
-          <p class="muted">Use the existing comedy cast. The voice stays the same for 2D or 3D; emotion changes the delivery, not the character.</p>
+          <h2>{{ t('studio.comedyWorkspace.listen_before_you_animate') }}</h2>
+          <p class="muted">{{ t('studio.comedyWorkspace.use_the_existing_comedy_cast_the') }}</p>
         </div>
       </div>
       @if (voiceCharacter(); as member) {
         <div class="form-grid voice-form">
           <label>
-            <span>Character</span>
+            <span>{{ t('studio.comedyWorkspace.character') }}</span>
             <select [disabled]="testingVoice()" [ngModel]="member.id" (ngModelChange)="selectVoiceCharacter($event)">
               @for (character of castRoster(); track character.id) {
                 <option [value]="character.id">{{ character.name }}</option>
@@ -142,7 +140,7 @@
             </select>
           </label>
           <label>
-            <span>Voice</span>
+            <span>{{ t('studio.comedyWorkspace.voice') }}</span>
             <select [disabled]="testingVoice()" [ngModel]="member.voiceId" (ngModelChange)="updateCastMember(member.id, { voiceId: $event }); voiceAudioUrl.set(null)">
               @for (voice of castVoiceOptions; track voice.id) {
                 <option [value]="voice.id">{{ voice.label }}</option>
@@ -150,16 +148,16 @@
             </select>
           </label>
           <label>
-            <span>Speak with</span>
+            <span>{{ t('studio.comedyWorkspace.speak_with') }}</span>
             <select [disabled]="testingVoice()" [ngModel]="member.myVoiceId ?? ''" (ngModelChange)="updateVoiceSettings({ myVoiceId: $event || undefined })">
-              <option value="">AI character voice</option>
+              <option value="">{{ t('studio.comedyWorkspace.ai_character_voice') }}</option>
               @for (mine of myVoices(); track mine.id) {
-                <option [value]="mine.id">{{ mine.name }} (your voice, acted by {{ member.voiceId }})</option>
+                <option [value]="mine.id">{{ t('studio.comedyWorkspace.your_voice_acted_by', [mine.name, member.voiceId]) }}</option>
               }
             </select>
           </label>
           <label>
-            <span>Emotion</span>
+            <span>{{ t('studio.comedyWorkspace.emotion') }}</span>
             <select [disabled]="testingVoice()" [ngModel]="member.emotion ?? 'neutral'" (ngModelChange)="setVoiceEmotion($event)">
               @for (emotion of voiceEmotionOptions; track emotion) {
                 <option [value]="emotion">{{ emotion | titlecase }}</option>
@@ -167,35 +165,35 @@
             </select>
           </label>
           <label>
-            <span>Strength: <strong>{{ (member.emotion ?? 'neutral') === 'neutral' ? '—' : intensityLabel(member.intensity) }}</strong></span>
+            <span>{{ t('studio.comedyWorkspace.strength') }} <strong>{{ (member.emotion ?? 'neutral') === 'neutral' ? '—' : intensityLabel(member.intensity) }}</strong></span>
             <input type="range" min="1" max="5" step="1"
               [disabled]="testingVoice() || (member.emotion ?? 'neutral') === 'neutral'"
               [ngModel]="member.intensity ?? 3" (ngModelChange)="updateVoiceSettings({ intensity: +$event })"
-              aria-label="Emotion strength, 1 subtle to 5 extreme" />
+              [attr.aria-label]="t('studio.comedyWorkspace.emotion_strength_subtle_to_extreme')" />
           </label>
           <label>
-            <span>Speed: <strong>{{ member.rate ?? 1 }}x</strong></span>
+            <span>{{ t('studio.comedyWorkspace.speed') }} <strong>{{ member.rate ?? 1 }}x</strong></span>
             <input type="range" [min]="minVoiceRate" [max]="maxVoiceRate" step="0.05"
               [disabled]="testingVoice()"
               [ngModel]="member.rate ?? 1" (ngModelChange)="updateVoiceSettings({ rate: +$event })"
-              aria-label="Speaking speed" />
+              [attr.aria-label]="t('studio.comedyWorkspace.speaking_speed')" />
           </label>
           <label class="voice-line">
-            <span>Acting note (optional)</span>
+            <span>{{ t('studio.comedyWorkspace.acting_note_optional') }}</span>
             <input type="text" [maxlength]="maxDirectionChars" [disabled]="testingVoice()"
-              placeholder="e.g. shouting at a neighbour over the wall, Haryanvi accent"
+              [placeholder]="t('studio.comedyWorkspace.e_g_shouting_at_a_neighbour')"
               [ngModel]="member.direction ?? ''" (ngModelChange)="updateVoiceSettings({ direction: $event })" />
           </label>
           <label class="voice-line">
-            <span>Test line</span>
+            <span>{{ t('studio.comedyWorkspace.test_line') }}</span>
             <textarea rows="3" maxlength="300" [disabled]="testingVoice()" [ngModel]="voiceText()" (ngModelChange)="voiceText.set($event); voiceAudioUrl.set(null)"></textarea>
           </label>
-          <p class="voice-line voice-direction"><span>Direction sent to the voice:</span> {{ voiceDirection() }}</p>
+          <p class="voice-line voice-direction"><span>{{ t('studio.comedyWorkspace.direction_sent_to_the_voice') }}</span> {{ voiceDirection() }}</p>
         </div>
         <div class="cw-actions">
-          <button type="button" [disabled]="testingVoice() || !voiceText().trim()" (click)="testCharacterVoice()">{{ testingVoice() ? 'Making voice test…' : 'Generate voice test' }}</button>
-          <button type="button" class="secondary" [disabled]="testingVoice()" (click)="saveCast()">Save cast &amp; voices</button>
-          <button type="button" class="secondary" [disabled]="testingVoice()" (click)="restoreSavedCast()">Restore saved cast</button>
+          <button type="button" [disabled]="testingVoice() || !voiceText().trim()" (click)="testCharacterVoice()">{{ testingVoice() ? t('studio.comedyWorkspace.making_voice_test') : t('studio.comedyWorkspace.generate_voice_test') }}</button>
+          <button type="button" class="secondary" [disabled]="testingVoice()" (click)="saveCast()">{{ t('studio.comedyWorkspace.save_cast_voices') }}</button>
+          <button type="button" class="secondary" [disabled]="testingVoice()" (click)="restoreSavedCast()">{{ t('studio.comedyWorkspace.restore_saved_cast') }}</button>
         </div>
         @if (voiceAudioUrl(); as audioUrl) {
           <div class="voice-player">
@@ -204,10 +202,10 @@
           </div>
         }
       }
-      <p class="muted">Voice tests require sign-in and Gemini speech, and may consume provider quota. Raise <strong>Strength</strong> if the emotion sounds too flat; exclamation marks and stretched words in the test line also help. With <strong>your voice</strong>, the AI character acts the line first and it is then converted into your voice on this machine. The first conversion can take a couple of minutes. Identical tests reuse audio while this page is open. Saved cast settings stay on this browser; test audio is temporary.</p>
+      <p class="muted">{{ t('studio.comedyWorkspace.voice_tests_require_sign_in_and') }} <strong>{{ t('studio.comedyWorkspace.strength_2') }}</strong> {{ t('studio.comedyWorkspace.if_the_emotion_sounds_too_flat') }} <strong>{{ t('studio.comedyWorkspace.your_voice') }}</strong>{{ t('studio.comedyWorkspace.the_ai_character_acts_the_line') }}</p>
       <div class="cw-actions">
-        <button type="button" class="secondary" (click)="activeTab.set('setup')">Edit characters &amp; choose video setup →</button>
-        <button type="button" (click)="activeTab.set('script')">Write a scene &amp; generate →</button>
+        <button type="button" class="secondary" (click)="activeTab.set('setup')">{{ t('studio.comedyWorkspace.edit_characters_choose_video_setup') }}</button>
+        <button type="button" (click)="activeTab.set('script')">{{ t('studio.comedyWorkspace.write_a_scene_generate') }}</button>
       </div>
     </section>
   }
@@ -218,20 +216,20 @@
     <section class="card cw-section">
       <div class="section-head">
         <div>
-          <h2>1. Track, 3D Engine &amp; Voice Setup</h2>
-          <p class="muted">Pick your channel audience track and rendering engine — separated so Hindi &amp; English SEO tags never collide.</p>
+          <h2>{{ t('studio.comedyWorkspace.track_3d_engine_voice_setup') }}</h2>
+          <p class="muted">{{ t('studio.comedyWorkspace.pick_your_channel_audience_track_and') }}</p>
         </div>
       </div>
 
       <div class="presets-bar">
-        <span class="presets-label">Signature Presets:</span>
-        <button type="button" class="secondary small" [disabled]="busy()" (click)="applyAutoComedyPreset('desi')">🫖 Midnight Tapri Sitcom</button>
-        <button type="button" class="secondary small" [disabled]="busy()" (click)="applyAutoComedyPreset('mjo-barber')">💈 Salon Scissor Kaand</button>
-        <button type="button" class="secondary small" [disabled]="busy()" (click)="applyAutoComedyPreset('mjo-gate')">🚪 Mohalla Gate Drama</button>
-        <button type="button" class="secondary small" [disabled]="busy()" (click)="applyAutoComedyPreset('international')">🌍 Doorway Slapstick</button>
-        <button type="button" class="secondary small" [disabled]="busy()" (click)="applyAutoComedyPreset('tank')">🛡️ Tank Arena EP</button>
+        <span class="presets-label">{{ t('studio.comedyWorkspace.signature_presets') }}</span>
+        <button type="button" class="secondary small" [disabled]="busy()" (click)="applyAutoComedyPreset('desi')">{{ t('studio.comedyWorkspace.midnight_tapri_sitcom') }}</button>
+        <button type="button" class="secondary small" [disabled]="busy()" (click)="applyAutoComedyPreset('mjo-barber')">{{ t('studio.comedyWorkspace.salon_scissor_kaand') }}</button>
+        <button type="button" class="secondary small" [disabled]="busy()" (click)="applyAutoComedyPreset('mjo-gate')">{{ t('studio.comedyWorkspace.mohalla_gate_drama') }}</button>
+        <button type="button" class="secondary small" [disabled]="busy()" (click)="applyAutoComedyPreset('international')">{{ t('studio.comedyWorkspace.doorway_slapstick') }}</button>
+        <button type="button" class="secondary small" [disabled]="busy()" (click)="applyAutoComedyPreset('tank')">{{ t('studio.comedyWorkspace.tank_arena_ep') }}</button>
         <button type="button" class="small" [disabled]="busy()" (click)="showTemplateDrawer.set(!showTemplateDrawer())">
-          {{ showTemplateDrawer() ? '✕ Close Templates' : '📋 + Insert Template' }}
+          {{ showTemplateDrawer() ? t('studio.comedyWorkspace.close_templates') : t('studio.comedyWorkspace.insert_template') }}
         </button>
       </div>
 
@@ -239,8 +237,8 @@
         <div class="template-drawer">
           <div class="section-head">
             <div>
-              <strong>🎬 Multi-Character Comedy Templates (MJO Angry Banter Ready)</strong>
-              <p class="muted">Insert any multi-character episode into your script while keeping your chosen 9:16 Vertical or 16:9 Wide format.</p>
+              <strong>{{ t('studio.comedyWorkspace.multi_character_comedy_templates_mjo_angry') }}</strong>
+              <p class="muted">{{ t('studio.comedyWorkspace.insert_any_multi_character_episode_into') }}</p>
             </div>
           </div>
           <div class="template-grid">
@@ -248,12 +246,12 @@
               <div class="template-card">
                 <div class="track-top">
                   <strong>{{ tpl.label }}</strong>
-                  <span class="pill ok">{{ tpl.cast.length }} Cast</span>
+                  <span class="pill ok">{{ t('studio.comedyWorkspace.cast', [tpl.cast.length]) }}</span>
                 </div>
                 <small class="muted">{{ tpl.summary }}</small>
                 <div class="cw-actions">
-                  <button type="button" class="small" (click)="insertMultiCastTemplate(tpl, 'replace')">Replace Script</button>
-                  <button type="button" class="secondary small" (click)="insertMultiCastTemplate(tpl, 'append')">+ Append Scene</button>
+                  <button type="button" class="small" (click)="insertMultiCastTemplate(tpl, 'replace')">{{ t('studio.comedyWorkspace.replace_script') }}</button>
+                  <button type="button" class="secondary small" (click)="insertMultiCastTemplate(tpl, 'append')">{{ t('studio.comedyWorkspace.append_scene') }}</button>
                 </div>
               </div>
             }
@@ -267,10 +265,10 @@
                 [class.selected]="audienceTrack() === 'local'"
                 (click)="selectAudienceTrack('local')">
           <div class="track-top">
-            <strong>🇮🇳 Local / Desi 3D Comedy</strong>
-            <span class="pill ok">&#64;KESHAV-ANIM-FF</span>
+            <strong>{{ t('studio.comedyWorkspace.local_desi_3d_comedy') }}</strong>
+            <span class="pill ok">{{ t('studio.comedyWorkspace.keshav_anim_ff') }}</span>
           </div>
-          <small>Hindi / Hinglish Khadi Bhasha &amp; Tu-Tadak buddy banter, desi tapri props, reaction meme cuts &amp; Indian comedy SEO tags.</small>
+          <small>{{ t('studio.comedyWorkspace.hindi_hinglish_khadi_bhasha_tu_tadak') }}</small>
         </button>
 
         <button type="button"
@@ -278,25 +276,25 @@
                 [class.selected]="audienceTrack() === 'international'"
                 (click)="selectAudienceTrack('international')">
           <div class="track-top">
-            <strong>🌍 International 3D Loop</strong>
-            <span class="pill cw-info-pill">Global · EN</span>
+            <strong>{{ t('studio.comedyWorkspace.international_3d_loop') }}</strong>
+            <span class="pill cw-info-pill">{{ t('studio.comedyWorkspace.global_en') }}</span>
           </div>
-          <small>Worldwide visual doorway slapstick loops, expressive physical comedy &amp; Cartoon Tank episodes built for global traffic.</small>
+          <small>{{ t('studio.comedyWorkspace.worldwide_visual_doorway_slapstick_loops_express') }}</small>
         </button>
       </div>
 
       <div class="engine-wrap">
-        <span class="field-title">Visual Rendering Engine <span class="pill ok">Default: Built-in 3D Animated</span></span>
+        <span class="field-title">{{ t('studio.comedyWorkspace.visual_rendering_engine') }} <span class="pill ok">{{ t('studio.comedyWorkspace.default_built_in_3d_animated') }}</span></span>
         <div class="engine-grid">
           <button type="button"
                   class="engine-card"
                   [class.selected]="visualEngine() === 'Procedural3D'"
                   (click)="visualEngine.set('Procedural3D'); style.set('3D')">
             <div class="track-top">
-              <strong>🎬 Built-in 3D Animated Engine</strong>
-              <span class="pill ok">Recommended</span>
+              <strong>{{ t('studio.comedyWorkspace.built_in_3d_animated_engine') }}</strong>
+              <span class="pill ok">{{ t('studio.comedyWorkspace.recommended') }}</span>
             </div>
-            <small>Renders live 3D cartoon characters, expressions, subtitles, reaction memes &amp; backdrops straight to MP4. Fast with zero extra video API cost.</small>
+            <small>{{ t('studio.comedyWorkspace.renders_live_3d_cartoon_characters_expressions') }}</small>
           </button>
 
           <button type="button"
@@ -304,10 +302,10 @@
                   [class.selected]="visualEngine() === 'AiRealisticStory'"
                   (click)="visualEngine.set('AiRealisticStory')">
             <div class="track-top">
-              <strong>✨ AI Story Images</strong>
-              <span class="pill cw-info-pill">Scene-by-Scene AI</span>
+              <strong>{{ t('studio.comedyWorkspace.ai_story_images') }}</strong>
+              <span class="pill cw-info-pill">{{ t('studio.comedyWorkspace.scene_by_scene_ai') }}</span>
             </div>
-            <small>Generates scene-by-scene illustrated images with AI voices &amp; camera motion for narrated comedy storytelling.</small>
+            <small>{{ t('studio.comedyWorkspace.generates_scene_by_scene_illustrated_images') }}</small>
           </button>
 
           <button type="button"
@@ -315,61 +313,61 @@
                   [class.selected]="visualEngine() === 'StorageImagesStory'"
                   (click)="visualEngine.set('StorageImagesStory')">
             <div class="track-top">
-              <strong>📁 Storage Images</strong>
-              <span class="pill">Custom Pics</span>
+              <strong>{{ t('studio.comedyWorkspace.storage_images') }}</strong>
+              <span class="pill">{{ t('studio.comedyWorkspace.custom_pics') }}</span>
             </div>
-            <small>Animates your uploaded or generated Studio Storage images into voiced shorts with music &amp; karaoke captions.</small>
+            <small>{{ t('studio.comedyWorkspace.animates_your_uploaded_or_generated_studio') }}</small>
           </button>
         </div>
       </div>
 
       <div class="cw-form-grid">
         <label>
-          <span>Language</span>
+          <span>{{ t('studio.comedyWorkspace.language') }}</span>
           <select [ngModel]="language()" (ngModelChange)="language.set($event); selectAudienceTrack($event === 'en' ? 'international' : 'local')">
-            <option value="hi">Hindi / Hinglish (भारत / Local)</option>
-            <option value="en">English (Worldwide / International)</option>
+            <option value="hi">{{ t('studio.comedyWorkspace.hindi_hinglish_local') }}</option>
+            <option value="en">{{ t('studio.comedyWorkspace.english_worldwide_international') }}</option>
           </select>
         </label>
         <label>
-          <span>Video Format</span>
+          <span>{{ t('studio.comedyWorkspace.video_format') }}</span>
           <select [ngModel]="format()" (ngModelChange)="format.set($event)">
-            <option value="Vertical">9:16 Vertical (Shorts / Reels)</option>
-            <option value="Wide">16:9 Wide (Full Episode / Tank Series)</option>
+            <option value="Vertical">{{ t('studio.comedyWorkspace.vertical_shorts_reels') }}</option>
+            <option value="Wide">{{ t('studio.comedyWorkspace.wide_full_episode_tank_series') }}</option>
           </select>
         </label>
         <label>
-          <span>Narrative Pace</span>
+          <span>{{ t('studio.comedyWorkspace.narrative_pace') }}</span>
           <select [ngModel]="narrativeMode()" (ngModelChange)="narrativeMode.set($event)">
-            <option value="ShortReel">Short Reel (Punchy Cuts)</option>
-            <option value="FullStory">Full Story (Multi-Scene Arc)</option>
+            <option value="ShortReel">{{ t('studio.comedyWorkspace.short_reel_punchy_cuts') }}</option>
+            <option value="FullStory">{{ t('studio.comedyWorkspace.full_story_multi_scene_arc') }}</option>
           </select>
         </label>
         <label>
-          <span>Target Length</span>
+          <span>{{ t('studio.comedyWorkspace.target_length') }}</span>
           <select [ngModel]="targetSeconds()" (ngModelChange)="targetSeconds.set(+$event)">
-            <option [ngValue]="20">20 seconds (Ultra-fast Short)</option>
-            <option [ngValue]="30">30 seconds (Sweet Spot)</option>
-            <option [ngValue]="45">45 seconds (Mid-build Skit)</option>
-            <option [ngValue]="60">60 seconds (Full Short)</option>
-            <option [ngValue]="90">90 seconds (MJO Skit Short 1:30)</option>
-            <option [ngValue]="120">2 minutes (Extended Short)</option>
-            <option [ngValue]="150">2½ minutes (Max Short &lt;3m)</option>
+            <option [ngValue]="20">{{ t('studio.comedyWorkspace.seconds_ultra_fast_short') }}</option>
+            <option [ngValue]="30">{{ t('studio.comedyWorkspace.seconds_sweet_spot') }}</option>
+            <option [ngValue]="45">{{ t('studio.comedyWorkspace.seconds_mid_build_skit') }}</option>
+            <option [ngValue]="60">{{ t('studio.comedyWorkspace.seconds_full_short') }}</option>
+            <option [ngValue]="90">{{ t('studio.comedyWorkspace.seconds_mjo_skit_short') }}</option>
+            <option [ngValue]="120">{{ t('studio.comedyWorkspace.minutes_extended_short') }}</option>
+            <option [ngValue]="150">{{ t('studio.comedyWorkspace.minutes_max_short_3m') }}</option>
             @if (format() === 'Wide') {
-              <option [ngValue]="300">5 minutes (Short Episode 16:9)</option>
-              <option [ngValue]="480">8 minutes (Classic MJO Episode)</option>
-              <option [ngValue]="600">10 minutes (Full Episode)</option>
-              <option [ngValue]="780">13 minutes (Long Episode)</option>
-              <option [ngValue]="900">15 minutes (Feature Episode)</option>
-              <option [ngValue]="1200">20 minutes (MJO Blockbuster Story)</option>
-              <option [ngValue]="1800">30 minutes (Half-Hour Feature)</option>
-              <option [ngValue]="2700">45 minutes (Extended Feature)</option>
-              <option [ngValue]="3600">60 minutes (1 Hour Full Story)</option>
+              <option [ngValue]="300">{{ t('studio.comedyWorkspace.minutes_short_episode') }}</option>
+              <option [ngValue]="480">{{ t('studio.comedyWorkspace.minutes_classic_mjo_episode') }}</option>
+              <option [ngValue]="600">{{ t('studio.comedyWorkspace.minutes_full_episode') }}</option>
+              <option [ngValue]="780">{{ t('studio.comedyWorkspace.minutes_long_episode') }}</option>
+              <option [ngValue]="900">{{ t('studio.comedyWorkspace.minutes_feature_episode') }}</option>
+              <option [ngValue]="1200">{{ t('studio.comedyWorkspace.minutes_mjo_blockbuster_story') }}</option>
+              <option [ngValue]="1800">{{ t('studio.comedyWorkspace.minutes_half_hour_feature') }}</option>
+              <option [ngValue]="2700">{{ t('studio.comedyWorkspace.minutes_extended_feature') }}</option>
+              <option [ngValue]="3600">{{ t('studio.comedyWorkspace.minutes_hour_full_story') }}</option>
             }
           </select>
         </label>
         <label>
-          <span>Comedy Tone / Dialect</span>
+          <span>{{ t('studio.comedyWorkspace.comedy_tone_dialect') }}</span>
           <select [ngModel]="comedyStyle()" (ngModelChange)="comedyStyle.set($event)">
             @for (tone of comedyToneOptions; track tone.id) {
               <option [value]="tone.id">{{ tone.label }}</option>
@@ -377,19 +375,19 @@
           </select>
         </label>
         <label>
-          <span>Subtitle Motion Style</span>
+          <span>{{ t('studio.comedyWorkspace.subtitle_motion_style') }}</span>
           <select [ngModel]="subtitlePreset()" (ngModelChange)="subtitlePreset.set($event)">
-            <option value="karaoke-pulse">Karaoke Word Pulse</option>
-            <option value="event-glow">Event Color Glow</option>
-            <option value="classic-clean">Classic Clean Bottom</option>
+            <option value="karaoke-pulse">{{ t('studio.comedyWorkspace.karaoke_word_pulse') }}</option>
+            <option value="event-glow">{{ t('studio.comedyWorkspace.event_color_glow') }}</option>
+            <option value="classic-clean">{{ t('studio.comedyWorkspace.classic_clean_bottom') }}</option>
           </select>
         </label>
         <label>
-          <span>Lead Character (Speaker A)</span>
+          <span>{{ t('studio.comedyWorkspace.lead_character_speaker_a') }}</span>
           <input type="text" maxlength="40" [ngModel]="speakerAName()" (ngModelChange)="speakerAName.set($event)" />
         </label>
         <label>
-          <span>Co-Star / Rival (Speaker B)</span>
+          <span>{{ t('studio.comedyWorkspace.co_star_rival_speaker_b') }}</span>
           <input type="text" maxlength="40" [ngModel]="speakerBName()" (ngModelChange)="speakerBName.set($event)" />
         </label>
       </div>
@@ -397,11 +395,11 @@
       <div class="cast-roster-panel">
         <div class="section-head">
           <div>
-            <strong>🎭 3D Cast &amp; Voices ({{ castRoster().length }}/{{ maxCastMembers }} Characters)</strong>
-            <p class="muted">Add extra 3D cast members, assign distinct Gemini voices &amp; click <code>+ Line</code> to insert angry banter.</p>
+            <strong>{{ t('studio.comedyWorkspace.3d_cast_voices_characters', [castRoster().length, maxCastMembers]) }}</strong>
+            <p class="muted">{{ t('studio.comedyWorkspace.add_extra_3d_cast_members_assign') }} <code>+ Line</code> {{ t('studio.comedyWorkspace.to_insert_angry_banter') }}</p>
           </div>
           <button type="button" class="small" [disabled]="castRoster().length >= maxCastMembers" (click)="addCastMember()">
-            + Add Character
+            {{ t('studio.comedyWorkspace.add_character') }}
           </button>
         </div>
 
@@ -409,21 +407,21 @@
           @for (member of castRoster(); track member.id; let idx = $index) {
             <div class="cast-member-card">
               <div class="cast-member-head">
-                <span class="pill ok">#{{ idx + 1 }} {{ idx === 0 ? 'Lead A' : idx === 1 ? 'Lead B' : 'Cast' }}</span>
+                <span class="pill ok">#{{ idx + 1 }} {{ idx === 0 ? t('studio.comedyWorkspace.lead_a') : idx === 1 ? t('studio.comedyWorkspace.lead_b') : t('studio.comedyWorkspace.cast_2') }}</span>
                 <div class="cw-actions">
-                  <button type="button" class="secondary small" (click)="insertLineForCharacter(member)">+ Line</button>
+                  <button type="button" class="secondary small" (click)="insertLineForCharacter(member)">{{ t('studio.comedyWorkspace.line') }}</button>
                   @if (castRoster().length > 2 && idx >= 2) {
-                    <button type="button" class="secondary small" (click)="removeCastMember(member.id)" aria-label="Remove character">✕</button>
+                    <button type="button" class="secondary small" (click)="removeCastMember(member.id)" [attr.aria-label]="t('studio.comedyWorkspace.remove_character')">✕</button>
                   }
                 </div>
               </div>
               <div class="cast-member-fields">
                 <label>
-                  <span>Name</span>
+                  <span>{{ t('studio.comedyWorkspace.name') }}</span>
                   <input type="text" maxlength="34" [ngModel]="member.name" (ngModelChange)="updateCastMember(member.id, { name: $event })" />
                 </label>
                 <label>
-                  <span>3D Look / Role</span>
+                  <span>{{ t('studio.comedyWorkspace.3d_look_role') }}</span>
                   <select [ngModel]="member.role" (ngModelChange)="updateCastMember(member.id, { role: $event })">
                     @for (r of castRoleOptions; track r.value) {
                       <option [value]="r.value">{{ r.label }}</option>
@@ -431,7 +429,7 @@
                   </select>
                 </label>
                 <label class="full">
-                  <span>Character voice</span>
+                  <span>{{ t('studio.comedyWorkspace.character_voice') }}</span>
                   <select [ngModel]="member.voiceId" (ngModelChange)="updateCastMember(member.id, { voiceId: $event })">
                     @for (v of castVoiceOptions; track v.id) {
                       <option [value]="v.id">{{ v.label }}</option>
@@ -439,7 +437,7 @@
                   </select>
                 </label>
                 <label class="full">
-                  <span>Outfit &amp; Glasses Cue</span>
+                  <span>{{ t('studio.comedyWorkspace.outfit_glasses_cue') }}</span>
                   <input type="text" maxlength="100" [ngModel]="member.look" (ngModelChange)="updateCastMember(member.id, { look: $event })" />
                 </label>
               </div>
@@ -450,8 +448,8 @@
 
       <div class="cw-voice-badge" role="note">{{ voiceDeliverySummary() }}</div>
       <div class="cw-step-footer">
-        <span class="muted">Track: <strong>{{ audienceTrack() === 'international' ? 'Global English' : 'Local Desi' }}</strong> · Cast: <strong>{{ castRoster().length }}</strong></span>
-        <button type="button" class="primary" (click)="activeTab.set('script')">Next: Script, SFX &amp; Generate →</button>
+        <span class="muted">{{ t('studio.comedyWorkspace.track') }} <strong>{{ audienceTrack() === 'international' ? t('studio.comedyWorkspace.global_english') : t('studio.comedyWorkspace.local_desi') }}</strong> {{ t('studio.comedyWorkspace.cast_3') }} <strong>{{ castRoster().length }}</strong></span>
+        <button type="button" class="primary" (click)="activeTab.set('script')">{{ t('studio.comedyWorkspace.next_script_sfx_generate') }}</button>
       </div>
     </section>
   }
@@ -459,39 +457,39 @@
   @if (activeTab() === 'script') {
     <!-- RIGHT COLUMN: SCRIPT, MEMES, MUSIC, AUTO BACKGROUNDS & GENERATE CTA -->
     <section class="card cw-section">
-      <h2>2. Script, Auto Background Tools &amp; Generate MP4</h2>
+      <h2>{{ t('studio.comedyWorkspace.script_auto_background_tools_generate_mp4') }}</h2>
 
       <label for="cw-title">
-        <span>Episode Title (used for 3D Video &amp; YouTube SEO)</span>
+        <span>{{ t('studio.comedyWorkspace.episode_title_used_for_3d_video') }}</span>
         <input id="cw-title" type="text" maxlength="160" [ngModel]="title()" (ngModelChange)="title.set($event)"
-               [placeholder]="audienceTrack() === 'international' ? 'e.g. Sneaky Doorway Trophy Heist 😂 | #Shorts' : 'e.g. टपरी पर दोस्ती और उधार कांड 😂 | EP 01'" />
+               [placeholder]="audienceTrack() === 'international' ? t('studio.comedyWorkspace.e_g_sneaky_doorway_trophy_heist') : t('studio.comedyWorkspace.e_g_ep')" />
       </label>
 
       <label for="cw-material">
-        <span>Story Idea or Directed Script (accepts [SCENE]: &amp; [Speaker]: lines)</span>
+        <span>{{ t('studio.comedyWorkspace.story_idea_or_directed_script_accepts') }}</span>
         <textarea #materialBox id="cw-material" rows="5" maxlength="20000" [ngModel]="material()" (ngModelChange)="onScriptEdited($event)"
-                  placeholder="Write your dialogue lines or plot idea here — or enter a Title and let Comedy Composer auto-generate your script!"></textarea>
+                  [placeholder]="t('studio.comedyWorkspace.write_your_dialogue_lines_or_plot')"></textarea>
       </label>
 
-      <div class="cw-tag-bar" role="toolbar" aria-label="Insert action and scene tags">
-        <span class="cw-tag-bar-label">Insert at cursor:</span>
-        @for (chip of scriptTagChips; track chip.label) {
+      <div class="cw-tag-bar" role="toolbar" [attr.aria-label]="t('studio.comedyWorkspace.insert_action_and_scene_tags')">
+        <span class="cw-tag-bar-label">{{ t('studio.comedyWorkspace.insert_at_cursor') }}</span>
+        @for (chip of scriptTagChips(); track chip.label) {
           <button type="button" class="secondary small chip-btn" [title]="chip.hint"
                   (click)="insertScriptTag(chip.insert, materialBox)">{{ chip.label }}</button>
         }
       </div>
       <p class="muted cw-tag-hint">
-        Spoken words (<code>केंची</code>, <code>चाबी</code>, <code>फ़ोन</code>, <code>चाय</code>, <code>ऑर्डर</code>, <code>माइक</code>, <code>इंजेक्शन</code>, <code>मुक्का</code>) and <code>[PROP]</code>/<code>[SCENE]</code> tags automatically equip 3D tools in characters&apos; hands &amp; sync SFX.
+        {{ t('studio.comedyWorkspace.spoken_words') }}<code>केंची</code>, <code>चाबी</code>, <code>फ़ोन</code>, <code>चाय</code>, <code>ऑर्डर</code>, <code>माइक</code>, <code>इंजेक्शन</code>, <code>मुक्का</code>{{ t('studio.comedyWorkspace.and') }} <code>[PROP]</code>/<code>[SCENE]</code> {{ t('studio.comedyWorkspace.tags_automatically_equip_3d_tools_in') }}
       </p>
 
       @if (directorRadar(); as radar) {
-        <div class="cw-director-hud" aria-label="Live 3D Prop and Stage Radar">
+        <div class="cw-director-hud" [attr.aria-label]="t('studio.comedyWorkspace.live_3d_prop_and_stage_radar')">
           <div class="hud-row">
             <span class="hud-badge hud-set">{{ radar.setLabel }}</span>
-            <span class="hud-badge hud-cast">🎭 Cast: {{ radar.activeCast.join(' · ') }}</span>
+            <span class="hud-badge hud-cast">{{ t('studio.comedyWorkspace.cast_4', [radar.activeCast.join(' · ')]) }}</span>
           </div>
           <div class="hud-props-row">
-            <span class="hud-label">🧰 Auto-Equipped 3D Props &amp; Actions:</span>
+            <span class="hud-label">{{ t('studio.comedyWorkspace.auto_equipped_3d_props_actions') }}</span>
             @for (prop of radar.props; track prop) {
               <span class="hud-prop">{{ prop }}</span>
             }
@@ -502,17 +500,17 @@
       <div class="cw-inline-controls">
         <label class="inline-check">
           <input type="checkbox" [ngModel]="includeMidMemes()" (ngModelChange)="includeMidMemes.set($event)" />
-          <span>Auto-Insert Mid-Video &amp; Climax Memes</span>
+          <span>{{ t('studio.comedyWorkspace.auto_insert_mid_video_climax_memes') }}</span>
         </label>
         <label class="inline-check">
           <input type="checkbox" [ngModel]="includeBackgroundMusic()" (ngModelChange)="includeBackgroundMusic.set($event)" />
-          <span>Include Background Music</span>
+          <span>{{ t('studio.comedyWorkspace.include_background_music') }}</span>
         </label>
         @if (includeBackgroundMusic() && songs().length > 0) {
           <label class="compact-select">
-            <span>Song:</span>
+            <span>{{ t('studio.comedyWorkspace.song') }}</span>
             <select [ngModel]="attachedSongId()" (ngModelChange)="attachedSongId.set($event)">
-              <option value="">Built-in Comedy Beat (Auto)</option>
+              <option value="">{{ t('studio.comedyWorkspace.built_in_comedy_beat_auto') }}</option>
               @for (s of songs(); track s.id) {
                 <option [value]="s.id">{{ s.title }} ({{ s.language }})</option>
               }
@@ -529,21 +527,21 @@
               class="cw-picker-search"
               [ngModel]="memeQuery()"
               (ngModelChange)="onMemeQueryChange($event)"
-              placeholder="Search {{ memeLibrary().length }} memes &amp; reactions…"
-              aria-label="Search reaction memes" />
+              [placeholder]="t('studio.comedyWorkspace.search_memes_reactions', [memeLibrary().length])"
+              [attr.aria-label]="t('studio.comedyWorkspace.search_reaction_memes')" />
             @if (memeQuery().trim()) {
-              <button type="button" class="secondary small" (click)="onMemeQueryChange('')">Clear</button>
+              <button type="button" class="secondary small" (click)="onMemeQueryChange('')">{{ t('studio.comedyWorkspace.clear') }}</button>
             }
-            <span class="muted">{{ selectedMemeNames().length }} selected · {{ filteredMemes().length }} of {{ memeLibrary().length }} memes</span>
+            <span class="muted">{{ t('studio.comedyWorkspace.selected_of_memes', [selectedMemeNames().length, filteredMemes().length, memeLibrary().length]) }}</span>
           </div>
           @if (filteredMemes().length === 0) {
-            <p class="muted">No memes match “{{ memeQuery() }}”.</p>
+            <p class="muted">{{ t('studio.comedyWorkspace.no_memes_match', [memeQuery()]) }}</p>
           } @else {
             <div class="chips-wrap">
               @for (meme of pagedMemes(); track meme.id) {
                 <button type="button" class="secondary small chip-btn"
                         [class.active]="selectedMemeNames().includes(meme.name)"
-                        [title]="(meme.description || meme.name) + (meme.scopes?.length ? ' · Scope: ' + meme.scopes.join(', ') : '')"
+                        [title]="(meme.description || meme.name) + (meme.scopes?.length ? t('studio.comedyWorkspace.scope', [meme.scopes.join(', ')]) : '')"
                         (click)="toggleMemeName(meme.name)">
                   {{ selectedMemeNames().includes(meme.name) ? '✓' : '+' }} {{ meme.name }}
                 </button>
@@ -555,7 +553,7 @@
               [total]="filteredMemes().length"
               [pageSizeOptions]="memePageSizeOptions"
               [compact]="true"
-              itemLabel="memes"
+              [itemLabel]="t('studio.comedyWorkspace.memes')"
               (pageChange)="memePage.set($event)"
               (pageSizeChange)="onMemePageSizeChange($event)" />
           }
@@ -566,51 +564,51 @@
       <div class="bg-tools-box">
         <div class="section-head">
           <div>
-            <h3>🖼️ Auto Background Tools</h3>
-            <p class="muted">Use the built-in 3D cartoon stage or attach a custom / AI-generated backdrop plate.</p>
+            <h3>{{ t('studio.comedyWorkspace.auto_background_tools') }}</h3>
+            <p class="muted">{{ t('studio.comedyWorkspace.use_the_built_in_3d_cartoon') }}</p>
           </div>
           <div class="bg-mode-pills">
             <button type="button" class="secondary small" [class.active]="!useCustomBackground()" (click)="clearCustomBackground()">
-              Dynamic 3D Stage
+              {{ t('studio.comedyWorkspace.dynamic_3d_stage') }}
             </button>
             <button type="button" class="secondary small" [class.active]="useCustomBackground()" (click)="useCustomBackground.set(true)">
-              Custom / AI Backdrop
+              {{ t('studio.comedyWorkspace.custom_ai_backdrop') }}
             </button>
           </div>
         </div>
 
         <div class="cw-form-grid">
           <label>
-            <span>Scene Location Prompt</span>
+            <span>{{ t('studio.comedyWorkspace.scene_location_prompt') }}</span>
             <input type="text" maxlength="200" [ngModel]="locationPrompt()" (ngModelChange)="locationPrompt.set($event)"
-                   placeholder="e.g. Indian roadside chai tapri, bright 3D cartoon style" />
+                   [placeholder]="t('studio.comedyWorkspace.e_g_indian_roadside_chai_tapri')" />
           </label>
           <label>
-            <span>Background Motion</span>
+            <span>{{ t('studio.comedyWorkspace.background_motion') }}</span>
             <select [ngModel]="backgroundMotion()" (ngModelChange)="backgroundMotion.set($event)">
-              <option value="Still">Still (Characters Grounded)</option>
-              <option value="GentleZoom">Gentle Zoom (Slow Push-in)</option>
-              <option value="SlowPan">Slow Pan (Horizontal Glide)</option>
+              <option value="Still">{{ t('studio.comedyWorkspace.still_characters_grounded') }}</option>
+              <option value="GentleZoom">{{ t('studio.comedyWorkspace.gentle_zoom_slow_push_in') }}</option>
+              <option value="SlowPan">{{ t('studio.comedyWorkspace.slow_pan_horizontal_glide') }}</option>
             </select>
           </label>
         </div>
 
         <div class="cw-actions">
           <button type="button" class="secondary small" [disabled]="busy()" (click)="buildBackgroundPrompt()">
-            @if (busyAction() === 'bg-prompt') { <span class="btn-spin" aria-hidden="true"></span> Building… }
-            @else { ✍️ Auto-Build Prompt }
+            @if (busyAction() === 'bg-prompt') { <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.comedyWorkspace.building') }} }
+            @else { {{ t('studio.comedyWorkspace.auto_build_prompt') }} }
           </button>
           <button type="button" class="small" [disabled]="busy()" (click)="generateAiBackground()">
-            @if (busyAction() === 'bg-generate') { <span class="btn-spin" aria-hidden="true"></span> Generating… }
-            @else { ✨ Generate AI Background }
+            @if (busyAction() === 'bg-generate') { <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.comedyWorkspace.generating') }} }
+            @else { {{ t('studio.comedyWorkspace.generate_ai_background') }} }
           </button>
           <label class="file-pill" [class.disabled]="busy()">
-            @if (busyAction() === 'bg-upload') { <span class="btn-spin" aria-hidden="true"></span> Uploading… }
-            @else { ⬆ Upload Backdrop }
+            @if (busyAction() === 'bg-upload') { <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.comedyWorkspace.uploading') }} }
+            @else { {{ t('studio.comedyWorkspace.upload_backdrop') }} }
             <input type="file" accept="image/png,image/jpeg,image/webp" [disabled]="busy()" (change)="uploadBackgroundImage($event)" hidden />
           </label>
           <button type="button" class="secondary small" [disabled]="busy()" (click)="toggleStoragePicker()">
-            {{ showStoragePicker() ? 'Hide Storage' : '📁 Studio Storage' }}
+            {{ showStoragePicker() ? t('studio.comedyWorkspace.hide_storage') : t('studio.comedyWorkspace.studio_storage') }}
           </button>
         </div>
 
@@ -618,13 +616,13 @@
           <div class="bg-prompt-box">
             <div class="section-head">
               <small class="muted">
-                AI Prompt
+                {{ t('studio.comedyWorkspace.ai_prompt') }}
                 @if (bgPromptData(); as bp) { ({{ bp.aspectRatio }} · {{ bp.width }}×{{ bp.height }}) }
               </small>
               <div class="cw-actions">
-                <button type="button" class="secondary small" (click)="copyText(bgPromptText(), 'Background prompt copied!')">Copy</button>
+                <button type="button" class="secondary small" (click)="copyText(bgPromptText(), 'Background prompt copied!')">{{ t('studio.comedyWorkspace.copy') }}</button>
                 @if (bgPromptData()?.negativePrompt; as neg) {
-                  <button type="button" class="secondary small" (click)="copyText(neg, 'Negative prompt copied!')">Copy Negative</button>
+                  <button type="button" class="secondary small" (click)="copyText(neg, 'Negative prompt copied!')">{{ t('studio.comedyWorkspace.copy_negative') }}</button>
                 }
               </div>
             </div>
@@ -634,21 +632,21 @@
 
         @if (backgroundTemplateAssetId(); as bgId) {
           <div class="bg-preview-bar">
-            <img [src]="bgPreviewUrl(bgId)" alt="Selected 3D comedy stage background" class="bg-preview-img" />
+            <img [src]="bgPreviewUrl(bgId)" [alt]="t('studio.comedyWorkspace.selected_3d_comedy_stage_background')" class="bg-preview-img" />
             <div class="bg-preview-info">
-              <strong>✓ Custom Background Attached</strong>
-              <p class="muted">Asset: <code>{{ bgId }}</code> · Motion: {{ backgroundMotion() }}</p>
-              <button type="button" class="secondary small" (click)="clearCustomBackground()">Use Built-in 3D Stage</button>
+              <strong>{{ t('studio.comedyWorkspace.custom_background_attached') }}</strong>
+              <p class="muted">{{ t('studio.comedyWorkspace.asset') }} <code>{{ bgId }}</code> {{ t('studio.comedyWorkspace.motion', [backgroundMotion()]) }}</p>
+              <button type="button" class="secondary small" (click)="clearCustomBackground()">{{ t('studio.comedyWorkspace.use_built_in_3d_stage') }}</button>
             </div>
           </div>
         }
 
         @if (showStoragePicker()) {
           @if (loadingStorage()) {
-            <app-loading-state mode="inline" [compact]="true" title="Loading Studio Storage catalog…" />
+            <app-loading-state mode="inline" [compact]="true" [title]="t('studio.comedyWorkspace.loading_studio_storage_catalog')" />
           } @else if (storageCatalog(); as cat) {
             @if (cat.images.length === 0) {
-              <p class="muted">No images found in Studio Storage yet. Upload one or click Generate AI Background above.</p>
+              <p class="muted">{{ t('studio.comedyWorkspace.no_images_found_in_studio_storage') }}</p>
             } @else {
               <div class="cw-picker-box">
                 <div class="cw-picker-bar">
@@ -657,15 +655,15 @@
                     class="cw-picker-search"
                     [ngModel]="storageQuery()"
                     (ngModelChange)="onStorageQueryChange($event)"
-                    placeholder="Search {{ cat.images.length }} storage images…"
-                    aria-label="Search storage images" />
+                    [placeholder]="t('studio.comedyWorkspace.search_storage_images', [cat.images.length])"
+                    [attr.aria-label]="t('studio.comedyWorkspace.search_storage_images_2')" />
                   @if (storageQuery().trim()) {
-                    <button type="button" class="secondary small" (click)="onStorageQueryChange('')">Clear</button>
+                    <button type="button" class="secondary small" (click)="onStorageQueryChange('')">{{ t('studio.comedyWorkspace.clear') }}</button>
                   }
-                  <span class="muted">{{ filteredStorageImages().length }} of {{ cat.images.length }} images</span>
+                  <span class="muted">{{ t('studio.comedyWorkspace.of_images', [filteredStorageImages().length, cat.images.length]) }}</span>
                 </div>
                 @if (filteredStorageImages().length === 0) {
-                  <p class="muted">No storage images match “{{ storageQuery() }}”.</p>
+                  <p class="muted">{{ t('studio.comedyWorkspace.no_storage_images_match', [storageQuery()]) }}</p>
                 } @else {
                   <div class="storage-grid">
                     @for (img of pagedStorageImages(); track img.id) {
@@ -673,9 +671,9 @@
                         <img [src]="assetThumbUrl(img.id)" [alt]="img.name" loading="lazy" />
                         <small class="clamp-1" [title]="img.name">{{ img.name }}</small>
                         <div class="storage-item-btns">
-                          <button type="button" class="secondary small" (click)="selectStorageBackground(img.id)">Use BG</button>
+                          <button type="button" class="secondary small" (click)="selectStorageBackground(img.id)">{{ t('studio.comedyWorkspace.use_bg') }}</button>
                           <button type="button" class="secondary small" (click)="toggleAttachedStoryAsset(img.id)">
-                            {{ selectedStorageAssetIds().includes(img.id) ? '✓ Pic' : '+ Pic' }}
+                            {{ selectedStorageAssetIds().includes(img.id) ? t('studio.comedyWorkspace.pic') : t('studio.comedyWorkspace.pic_2') }}
                           </button>
                         </div>
                       </div>
@@ -687,7 +685,7 @@
                     [total]="filteredStorageImages().length"
                     [pageSizeOptions]="storagePageSizeOptions"
                     [compact]="true"
-                    itemLabel="images"
+                    [itemLabel]="t('studio.comedyWorkspace.images')"
                     (pageChange)="storagePage.set($event)"
                     (pageSizeChange)="onStoragePageSizeChange($event)" />
                 }
@@ -698,7 +696,7 @@
       </div>
 
       <div class="engine-choice">
-        <strong>Video engine for the 3D video</strong>
+        <strong>{{ t('studio.comedyWorkspace.video_engine_for_the_3d_video') }}</strong>
         <app-engine-picker [value]="renderEngine()" (valueChange)="setRenderEngine($event)" />
       </div>
 
@@ -706,34 +704,34 @@
       <div class="cta-bar">
         <button type="button" class="cta-main" [disabled]="busy() || title().trim().length < 3" (click)="createOrRenderPost('render3d')">
           @if (busyAction() === 'studio-render3d') {
-            <span class="btn-spin" aria-hidden="true"></span> Rendering 3D Comedy Video…
+            <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.comedyWorkspace.rendering_3d_comedy_video') }}
           } @else {
-            🎬 Create &amp; Generate 3D Comedy Video (MP4)
+            {{ t('studio.comedyWorkspace.create_generate_3d_comedy_video_mp4') }}
           }
         </button>
         @if (visualEngine() !== 'Procedural3D') {
           <button type="button" [disabled]="busy() || title().trim().length < 3" (click)="createOrRenderPost('renderAi')">
             @if (busyAction() === 'studio-renderAi') {
-              <span class="btn-spin" aria-hidden="true"></span> Starting {{ visualEngine() }}…
+              <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.comedyWorkspace.starting', [visualEngine()]) }}
             } @else {
-              ✨ Generate {{ visualEngine() === 'StorageImagesStory' ? 'Storage Video' : 'AI Story' }}
+              {{ t('studio.comedyWorkspace.generate', [visualEngine() === 'StorageImagesStory' ? t('studio.comedyWorkspace.storage_video') : t('studio.comedyWorkspace.ai_story')]) }}
             }
           </button>
         }
         <button type="button" class="secondary" [disabled]="busy() || title().trim().length < 3" (click)="createOrRenderPost('draft')">
           @if (busyAction() === 'studio-draft') {
-            <span class="btn-spin" aria-hidden="true"></span> Saving…
+            <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.comedyWorkspace.saving') }}
           } @else {
-            💾 Save Draft + SEO Only
+            {{ t('studio.comedyWorkspace.save_draft_seo_only') }}
           }
         </button>
       </div>
       @if (title().trim().length < 3) {
-        <small class="muted cta-hint">Tip: Click a Starter Preset in Tab 1 or enter an Episode Title (3+ chars) above to unlock 3D MP4 rendering.</small>
+        <small class="muted cta-hint">{{ t('studio.comedyWorkspace.tip_click_a_starter_preset_in') }}</small>
       }
       <div class="cw-step-footer">
-        <button type="button" class="secondary" (click)="activeTab.set('setup')">← Back to Track &amp; Cast</button>
-        <a class="btn primary" routerLink="/automation" [queryParams]="{ source: 'FunnyComedy' }">Next: Queue &amp; Publish in Automation ({{ comedyPosts().length }}) →</a>
+        <button type="button" class="secondary" (click)="activeTab.set('setup')">{{ t('studio.comedyWorkspace.back_to_track_cast') }}</button>
+        <a class="btn primary" routerLink="/automation" [queryParams]="{ source: 'FunnyComedy' }">{{ t('studio.comedyWorkspace.next_queue_publish_in_automation', [comedyPosts().length]) }}</a>
       </div>
     </section>
   }
@@ -744,87 +742,87 @@
   <section class="card cw-section cw-advanced">
     <div class="section-head">
       <div>
-        <h2>🛠️ External AI Story JSON Converter, Template Exporter &amp; Story Agent Import</h2>
-        <p class="muted">Export a template, send to an external AI model, and import reviewed Story JSON back into your queue.</p>
+        <h2>{{ t('studio.comedyWorkspace.external_ai_story_json_converter_template') }}</h2>
+        <p class="muted">{{ t('studio.comedyWorkspace.export_a_template_send_to_an') }}</p>
       </div>
     </div>
     <div class="cw-advanced-body">
       <div class="cw-subblock">
-        <h3>Story Template (.json)</h3>
-        <p class="muted">Download an example Story JSON file, edit or send to an external AI tool, then paste or upload it back below.</p>
+        <h3>{{ t('studio.comedyWorkspace.story_template_json') }}</h3>
+        <p class="muted">{{ t('studio.comedyWorkspace.download_an_example_story_json_file') }}</p>
         <div class="cw-actions">
-          <button type="button" class="secondary small" (click)="downloadTemplate()">Download story template (.json)</button>
+          <button type="button" class="secondary small" (click)="downloadTemplate()">{{ t('studio.comedyWorkspace.download_story_template_json') }}</button>
           <label class="file-pill">
-            Load idea script (.txt)
+            {{ t('studio.comedyWorkspace.load_idea_script_txt') }}
             <input type="file" accept=".txt,text/plain" (change)="pickScript($event)" hidden />
           </label>
         </div>
         <label for="cw-reference">
-          <span>Reference link or observations (optional)</span>
-          <input id="cw-reference" type="text" maxlength="1000" [ngModel]="reference()" (ngModelChange)="reference.set($event)" placeholder="A video link and notes" />
+          <span>{{ t('studio.comedyWorkspace.reference_link_or_observations_optional') }}</span>
+          <input id="cw-reference" type="text" maxlength="1000" [ngModel]="reference()" (ngModelChange)="reference.set($event)" [placeholder]="t('studio.comedyWorkspace.a_video_link_and_notes')" />
         </label>
         <div class="cw-actions">
           <button type="button" class="small" [disabled]="!ready() || busy()" (click)="convert()">
-            @if (busyAction() === 'json-convert') { <span class="btn-spin" aria-hidden="true"></span> Converting… }
-            @else { Convert Script to JSON via Configured AI }
+            @if (busyAction() === 'json-convert') { <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.comedyWorkspace.converting') }} }
+            @else { {{ t('studio.comedyWorkspace.convert_script_to_json_via_configured') }} }
           </button>
-          <button type="button" class="secondary small" [disabled]="!ready() || busy()" (click)="preparePrompt()">Prepare External AI Prompt</button>
+          <button type="button" class="secondary small" [disabled]="!ready() || busy()" (click)="preparePrompt()">{{ t('studio.comedyWorkspace.prepare_external_ai_prompt') }}</button>
         </div>
       </div>
 
       @if (prompt()) {
         <div class="cw-subblock">
-          <h3>External AI Prompt</h3>
-          <textarea aria-label="External AI prompt" rows="7" readonly [value]="prompt()"></textarea>
+          <h3>{{ t('studio.comedyWorkspace.external_ai_prompt') }}</h3>
+          <textarea [attr.aria-label]="t('studio.comedyWorkspace.external_ai_prompt_2')" rows="7" readonly [value]="prompt()"></textarea>
           <div class="cw-actions">
-            <button type="button" class="secondary small" (click)="copyPrompt()">Copy prompt</button>
-            <button type="button" class="secondary small" (click)="downloadPrompt()">Download prompt</button>
+            <button type="button" class="secondary small" (click)="copyPrompt()">{{ t('studio.comedyWorkspace.copy_prompt') }}</button>
+            <button type="button" class="secondary small" (click)="downloadPrompt()">{{ t('studio.comedyWorkspace.download_prompt') }}</button>
           </div>
         </div>
       }
 
       <div class="cw-subblock">
-        <h3>Review &amp; Import Story JSON into Story Agent</h3>
+        <h3>{{ t('studio.comedyWorkspace.review_import_story_json_into_story') }}</h3>
         <div>
           <label class="file-pill">
-            Upload completed Story JSON / .txt
+            {{ t('studio.comedyWorkspace.upload_completed_story_json_txt') }}
             <input type="file" accept=".json,.txt,application/json,text/plain" [disabled]="busy()" (change)="pickStory($event)" hidden />
           </label>
         </div>
         <textarea id="cw-reply" rows="7" [ngModel]="reply()" (ngModelChange)="updateReply($event)"
-                  placeholder="Paste the complete animstudio-story JSON response here."></textarea>
+                  [placeholder]="t('studio.comedyWorkspace.paste_the_complete_animstudio_story_json')"></textarea>
         <div class="cw-actions">
-          <button type="button" class="secondary small" [disabled]="!reply().trim() || busy()" (click)="loadPastedStory()">Load and review script</button>
+          <button type="button" class="secondary small" [disabled]="!reply().trim() || busy()" (click)="loadPastedStory()">{{ t('studio.comedyWorkspace.load_and_review_script') }}</button>
           <button type="button" class="small" [disabled]="!reply().trim() || busy()" (click)="importStory()">
-            @if (busyAction() === 'import-story') { <span class="btn-spin" aria-hidden="true"></span> Importing… }
-            @else { Import into Story Agent }
+            @if (busyAction() === 'import-story') { <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.comedyWorkspace.importing') }} }
+            @else { {{ t('studio.comedyWorkspace.import_into_story_agent') }} }
           </button>
-          <button type="button" class="secondary small" [disabled]="!reply().trim() || busy()" (click)="downloadStory()">Download story JSON</button>
+          <button type="button" class="secondary small" [disabled]="!reply().trim() || busy()" (click)="downloadStory()">{{ t('studio.comedyWorkspace.download_story_json') }}</button>
         </div>
       </div>
 
       @if (review(); as script) {
         <div class="cw-subblock">
-          <h3>Reviewed Performance: {{ script.title }}</h3>
+          <h3>{{ t('studio.comedyWorkspace.reviewed_performance', [script.title]) }}</h3>
           @if (script.warnings.length) {
             <div class="notice error" role="alert">
-              <strong>Check before producing:</strong>
+              <strong>{{ t('studio.comedyWorkspace.check_before_producing') }}</strong>
               <ul>@for (warning of script.warnings; track $index) { <li>{{ warning }}</li> }</ul>
             </div>
           }
           @for (scene of script.scenes; track $index) {
             <article class="cw-review-scene">
               <h4>{{ $index + 1 }}. {{ scene.headline }}</h4>
-              <p class="cw-dialogue"><strong>Dialogue:</strong> {{ scene.dialogue || 'Missing dialogue' }}</p>
-              <p><strong>Setting:</strong> {{ scene.image || 'Not specified' }}</p>
+              <p class="cw-dialogue"><strong>{{ t('studio.comedyWorkspace.dialogue') }}</strong> {{ scene.dialogue || t('studio.comedyWorkspace.missing_dialogue') }}</p>
+              <p><strong>{{ t('studio.comedyWorkspace.setting') }}</strong> {{ scene.image || t('studio.comedyWorkspace.not_specified') }}</p>
             </article>
           }
-          <button type="button" class="secondary small" [disabled]="script.warnings.length > 0" (click)="prepareVideoPrompt()">Prepare External Video Prompt</button>
+          <button type="button" class="secondary small" [disabled]="script.warnings.length > 0" (click)="prepareVideoPrompt()">{{ t('studio.comedyWorkspace.prepare_external_video_prompt') }}</button>
           @if (videoPrompt()) {
             <textarea id="cw-video-prompt" rows="6" readonly [value]="videoPrompt()"></textarea>
             <div class="cw-actions">
-              <button type="button" class="secondary small" (click)="copyVideoPrompt()">Copy video prompt</button>
-              <button type="button" class="secondary small" (click)="downloadVideoPrompt()">Download video prompt</button>
+              <button type="button" class="secondary small" (click)="copyVideoPrompt()">{{ t('studio.comedyWorkspace.copy_video_prompt') }}</button>
+              <button type="button" class="secondary small" (click)="downloadVideoPrompt()">{{ t('studio.comedyWorkspace.download_video_prompt') }}</button>
             </div>
           }
         </div>

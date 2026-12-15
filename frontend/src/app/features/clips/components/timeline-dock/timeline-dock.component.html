@@ -7,18 +7,18 @@
     <!-- Timeline Toolbar -->
     <div class="tl-toolbar">
       <div class="tool-group">
-        <button class="tool-btn icon-only" type="button" title="Undo (Ctrl+Z)" (click)="state.undo()" [disabled]="!state.canUndo()">
-          <span class="tool-btn-icon">↩</span><span class="tool-btn-label">Undo</span>
+        <button class="tool-btn icon-only" type="button" [title]="'studio.clips.timelineDock.undoCtrlZ' | st" (click)="state.undo()" [disabled]="!state.canUndo()">
+          <span class="tool-btn-icon">↩</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.undo' | st }}</span>
         </button>
-        <button class="tool-btn icon-only" type="button" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" (click)="state.redo()" [disabled]="!state.canRedo()">
-          <span class="tool-btn-icon">↪</span><span class="tool-btn-label">Redo</span>
+        <button class="tool-btn icon-only" type="button" [title]="'studio.clips.timelineDock.redoCtrlYCtrlShiftZ' | st" (click)="state.redo()" [disabled]="!state.canRedo()">
+          <span class="tool-btn-icon">↪</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.redo' | st }}</span>
         </button>
-        <button class="tool-btn icon-only btn-danger-action" type="button" (click)="state.deleteOrRemoveCurrentSelection()" [disabled]="!state.hasAnySelection()" title="Delete / Remove selected (Del / Backspace)">
-          <span class="tool-btn-icon">🗑</span><span class="tool-btn-label">Delete</span>
+        <button class="tool-btn icon-only btn-danger-action" type="button" (click)="state.deleteOrRemoveCurrentSelection()" [disabled]="!state.hasAnySelection()" [title]="'studio.clips.timelineDock.deleteRemoveSelectedDelBackspace' | st">
+          <span class="tool-btn-icon">🗑</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.delete' | st }}</span>
         </button>
         @if (state.hasAnySelection()) {
-          <button class="tool-btn icon-only btn-clear-action" type="button" (click)="state.clearAllSelections()" title="Deselect all (Esc)">
-            <span class="tool-btn-icon">✕</span><span class="tool-btn-label">Deselect</span>
+          <button class="tool-btn icon-only btn-clear-action" type="button" (click)="state.clearAllSelections()" [title]="'studio.clips.timelineDock.deselectAllEsc' | st">
+            <span class="tool-btn-icon">✕</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.deselect' | st }}</span>
           </button>
         }
       </div>
@@ -26,14 +26,14 @@
       <div class="tl-toolbar-sep"></div>
 
       <div class="tool-group">
-        <button class="tool-btn icon-only" type="button" (click)="state.splitClipAtPlayhead()" title="Split clip at playhead needle (S)">
-          <span class="tool-btn-icon">✂</span><span class="tool-btn-label">Split</span>
+        <button class="tool-btn icon-only" type="button" (click)="state.splitClipAtPlayhead()" [title]="'studio.clips.timelineDock.splitClipAtPlayheadNeedleS' | st">
+          <span class="tool-btn-icon">✂</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.split' | st }}</span>
         </button>
-        <button class="tool-btn icon-only" type="button" [disabled]="!state.canMergeClips()" (click)="state.mergeSelectedOrAdjacentClips()" title="Merge adjacent parts of the same clip back together (Join)">
-          <span class="tool-btn-icon">🔗</span><span class="tool-btn-label">Merge</span>
+        <button class="tool-btn icon-only" type="button" [disabled]="!state.canMergeClips()" (click)="state.mergeSelectedOrAdjacentClips()" [title]="'studio.clips.timelineDock.mergeAdjacentPartsOfTheSame' | st">
+          <span class="tool-btn-icon">🔗</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.merge' | st }}</span>
         </button>
-        <button class="tool-btn icon-only" type="button" [disabled]="!state.hasAnySelection()" (click)="state.duplicateSelectedTimelineItem()" title="Duplicate selected timeline clip or overlay (Ctrl+D)">
-          <span class="tool-btn-icon">⧉</span><span class="tool-btn-label">Duplicate</span>
+        <button class="tool-btn icon-only" type="button" [disabled]="!state.hasAnySelection()" (click)="state.duplicateSelectedTimelineItem()" [title]="'studio.clips.timelineDock.duplicateSelectedTimelineClipOrOverlay' | st">
+          <span class="tool-btn-icon">⧉</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.duplicate' | st }}</span>
         </button>
       </div>
 
@@ -44,34 +44,34 @@
         <button class="tool-btn icon-only" type="button"
                 [disabled]="!state.canNudgeSelected()"
                 (click)="state.nudgeAnySelected(-1)"
-                title="Move selected earlier (◀ or ←)">
-          <span class="tool-btn-icon">◀</span><span class="tool-btn-label">Earlier</span>
+                [title]="'studio.clips.timelineDock.moveSelectedEarlierOr' | st">
+          <span class="tool-btn-icon">◀</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.earlier' | st }}</span>
         </button>
         <button class="tool-btn icon-only" type="button"
                 [disabled]="!state.canNudgeSelected()"
                 (click)="state.nudgeAnySelected(1)"
-                title="Move selected later (▶ or →)">
-          <span class="tool-btn-icon">▶</span><span class="tool-btn-label">Later</span>
+                [title]="'studio.clips.timelineDock.moveSelectedLaterOr' | st">
+          <span class="tool-btn-icon">▶</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.later' | st }}</span>
         </button>
         <button class="tool-btn icon-only" type="button"
                 [disabled]="state.selectedCutIndices().length === 0"
                 (click)="state.copySelectedClips()"
-                title="Copy selected clips (Ctrl+C)">
-          <span class="tool-btn-icon">📄</span><span class="tool-btn-label">Copy</span>
+                [title]="'studio.clips.timelineDock.copySelectedClipsCtrlC' | st">
+          <span class="tool-btn-icon">📄</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.copy' | st }}</span>
         </button>
         <button class="tool-btn icon-only" type="button"
                 [disabled]="state.clipboardCount() === 0"
                 (click)="state.pasteClips()"
-                [title]="state.clipboardCount() === 0 ? 'Nothing copied yet' : 'Paste ' + state.clipboardCount() + ' clip(s) ' + state.insertPointLabel() + ' (Ctrl+V)'">
-          <span class="tool-btn-icon">📋</span><span class="tool-btn-label">Paste</span>
+                [title]="state.clipboardCount() === 0 ? ('studio.clips.timelineDock.nothingCopiedYet' | st) : ('studio.clips.timelineDock.paste' | st) + state.clipboardCount() + ('studio.clips.timelineDock.clipS' | st) + state.insertPointLabel() + ('studio.clips.timelineDock.ctrlV' | st)">
+          <span class="tool-btn-icon">📋</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.paste2' | st }}</span>
           @if (state.clipboardCount() > 0) {
             <span class="tool-badge-count">{{ state.clipboardCount() }}</span>
           }
         </button>
         <button class="tool-btn icon-only tool-btn-subtle" type="button"
                 (click)="state.moveInsertCaretToPlayhead()"
-                [title]="'Insert caret is ' + state.insertPointLabel() + ' — click to move it to the playhead'">
-          <span class="tool-btn-icon">⌶</span><span class="tool-btn-label">Caret</span>
+                [title]="('studio.clips.timelineDock.insertCaretIsClickToMove' | st : (state.insertPointLabel()))">
+          <span class="tool-btn-icon">⌶</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.caret' | st }}</span>
         </button>
       </div>
 
@@ -79,12 +79,12 @@
 
       <!-- Quick Timeline Inserts (inspector categories live in the Inspector Dock) -->
       <div class="tool-group">
-        <button class="tool-btn icon-only tool-btn-subtle" type="button" (click)="state.addTextOverlay()" title="Add Text / Subtitle Overlay on TXT1">
-          <span class="tool-btn-icon">𝐓+</span><span class="tool-btn-label">Add text</span>
+        <button class="tool-btn icon-only tool-btn-subtle" type="button" (click)="state.addTextOverlay()" [title]="'studio.clips.timelineDock.addTextSubtitleOverlayOnTxt1' | st">
+          <span class="tool-btn-icon">𝐓+</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.addText' | st }}</span>
         </button>
         <button class="tool-btn icon-only tool-btn-subtle" type="button" (click)="state.addCelebration('flowers')"
-                title="Add a celebration at the playhead (flower shower, confetti, hearts…) on FX1">
-          <span class="tool-btn-icon">🎉</span><span class="tool-btn-label">Celebrate</span>
+                [title]="'studio.clips.timelineDock.addACelebrationAtThePlayhead' | st">
+          <span class="tool-btn-icon">🎉</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.celebrate' | st }}</span>
         </button>
       </div>
 
@@ -94,24 +94,24 @@
       <div class="tool-group">
         <div class="tl-stats-badge mono">
           <span class="stat-dot"></span>
-          <span>{{ state.included().length }} clips · {{ state.totalSeconds() | number:'1.1-1' }}s</span>
+          <span>{{ 'studio.clips.timelineDock.clipsS' | st : (state.included().length) : (state.totalSeconds() | number:'1.1-1') }}</span>
         </div>
 
         <button class="tool-btn icon-only" type="button"
                 [class.active]="state.timelineThumbnailMode() === 'filmstrip'"
                 (click)="state.timelineThumbnailMode.set(state.timelineThumbnailMode() === 'filmstrip' ? 'simple' : 'filmstrip')"
-                [title]="state.timelineThumbnailMode() === 'filmstrip' ? 'Switch to Compact timeline view' : 'Switch to Filmstrip thumbnails view'">
-          <span class="tool-btn-icon">{{ state.timelineThumbnailMode() === 'filmstrip' ? '🖼' : '☰' }}</span><span class="tool-btn-label">View</span>
+                [title]="state.timelineThumbnailMode() === 'filmstrip' ? ('studio.clips.timelineDock.switchToCompactTimelineView' | st) : ('studio.clips.timelineDock.switchToFilmstripThumbnailsView' | st)">
+          <span class="tool-btn-icon">{{ state.timelineThumbnailMode() === 'filmstrip' ? '🖼' : '☰' }}</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.view' | st }}</span>
         </button>
 
-        <button class="tool-btn icon-only" type="button" (click)="fitTimeline()" title="Fit timeline to screen (Zoom Fit)">
-          <span class="tool-btn-icon">⤢</span><span class="tool-btn-label">Fit</span>
+        <button class="tool-btn icon-only" type="button" (click)="fitTimeline()" [title]="'studio.clips.timelineDock.fitTimelineToScreenZoomFit' | st">
+          <span class="tool-btn-icon">⤢</span><span class="tool-btn-label">{{ 'studio.clips.timelineDock.fit' | st }}</span>
         </button>
 
         <div class="tl-zoom-ctrl">
-          <button class="zoom-stepper-btn" type="button" (click)="state.zoom(-8)" title="Zoom out">−</button>
-          <span class="zoom-value-text mono">{{ state.pxPerSecond() | number:'1.0-0' }}px/s</span>
-          <button class="zoom-stepper-btn" type="button" (click)="state.zoom(8)" title="Zoom in">+</button>
+          <button class="zoom-stepper-btn" type="button" (click)="state.zoom(-8)" [title]="'studio.clips.timelineDock.zoomOut' | st">−</button>
+          <span class="zoom-value-text mono">{{ 'studio.clips.timelineDock.pxS' | st : (state.pxPerSecond() | number:'1.0-0') }}</span>
+          <button class="zoom-stepper-btn" type="button" (click)="state.zoom(8)" [title]="'studio.clips.timelineDock.zoomIn' | st">+</button>
         </div>
       </div>
     </div>
@@ -132,7 +132,7 @@
                style="will-change: left;">
             <div class="tl-playhead-head"
                  (pointerdown)="onPlayheadPointerDown($event)"
-                 title="Drag to scrub timeline"></div>
+                 [title]="'studio.clips.timelineDock.dragToScrubTimeline' | st"></div>
             <div class="tl-playhead-bubble">{{ state.formattedPlayheadTime() }}</div>
           </div>
 
@@ -145,12 +145,12 @@
           <div class="tl-row tl-ruler-row"
                (pointerdown)="onRulerPointerDown($event)">
             <div class="tl-ruler-corner">
-              <button class="tl-ruler-add-track-btn" type="button" (click)="openAddTrackDialog($event)" title="Add &amp; Manage Tracks">
+              <button class="tl-ruler-add-track-btn" type="button" (click)="openAddTrackDialog($event)" [title]="'studio.clips.timelineDock.addManageTracks' | st">
                 <svg class="add-track-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
-                <span class="add-track-label">Track</span>
+                <span class="add-track-label">{{ 'studio.clips.timelineDock.track' | st }}</span>
               </button>
             </div>
             <div class="tl-ruler-track" [style.width.px]="state.secondsToPx(state.timelineSeconds())">
@@ -165,17 +165,17 @@
             <div class="tl-row tl-track-row tl-row-fx">
               <div class="tl-header-col tl-header-fx">
                 <div class="tl-h-top">
-                  <span class="tl-badge tl-badge-fx">FX1</span>
-                  <span class="tl-h-label">Celebrate</span>
+                  <span class="tl-badge tl-badge-fx">{{ 'studio.clips.timelineDock.fx1' | st }}</span>
+                  <span class="tl-h-label">{{ 'studio.clips.timelineDock.celebrate' | st }}</span>
                   @if (state.itemsForTrack('FX1').length === 0) {
-                    <button class="tl-h-close-btn" type="button" (click)="state.hideTrack('FX1')" title="Hide empty Celebrations track">×</button>
+                    <button class="tl-h-close-btn" type="button" (click)="state.hideTrack('FX1')" [title]="'studio.clips.timelineDock.hideEmptyCelebrationsTrack' | st">×</button>
                   }
                 </div>
                 <div class="tl-h-actions">
-                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackLock('FX1')" [title]="state.isTrackLocked('FX1') ? 'Unlock FX1' : 'Lock FX1'">
+                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackLock('FX1')" [title]="state.isTrackLocked('FX1') ? ('studio.clips.timelineDock.unlockFx1' | st) : ('studio.clips.timelineDock.lockFx1' | st)">
                     {{ state.isTrackLocked('FX1') ? '🔒' : '🔓' }}
                   </button>
-                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackVisibility('FX1')" [title]="state.isTrackVisible('FX1') ? 'Hide FX1' : 'Show FX1'">
+                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackVisibility('FX1')" [title]="state.isTrackVisible('FX1') ? ('studio.clips.timelineDock.hideFx1' | st) : ('studio.clips.timelineDock.showFx1' | st)">
                     {{ state.isTrackVisible('FX1') ? '👁' : '🚫' }}
                   </button>
                 </div>
@@ -188,20 +188,20 @@
                        [style.width.px]="state.secondsToPx(item.duration)"
                        (pointerdown)="onItemPointerDown(item, $event)"
                        (click)="$event.stopPropagation(); state.selectTimelineItem(item.id, $event)">
-                    <span class="tl-trim-handle left" (pointerdown)="onItemTrimPointerDown(item, 'left', $event)" title="Drag to trim start"></span>
+                    <span class="tl-trim-handle left" (pointerdown)="onItemTrimPointerDown(item, 'left', $event)" [title]="'studio.clips.timelineDock.dragToTrimStart' | st"></span>
                     <span class="tl-item-badge">{{ celebrationIcon(item.src) }}</span>
-                    <span class="tl-item-name">{{ item.name || 'Celebration' }}</span>
-                    <span class="tl-item-dur mono">{{ item.duration | number:'1.1-1' }}s</span>
+                    <span class="tl-item-name">{{ item.name || ('studio.clips.timelineDock.celebration' | st) }}</span>
+                    <span class="tl-item-dur mono">{{ 'studio.clips.timelineDock.s' | st : (item.duration | number:'1.1-1') }}</span>
                     <button class="tl-item-remove" type="button"
                             (pointerdown)="$event.stopPropagation()"
                             (click)="onRemoveItemClick($event, item.id)"
-                            title="Remove celebration" aria-label="Remove">×</button>
-                    <span class="tl-trim-handle right" (pointerdown)="onItemTrimPointerDown(item, 'right', $event)" title="Drag to trim end"></span>
+                            [title]="'studio.clips.timelineDock.removeCelebration' | st" [attr.aria-label]="'studio.clips.timelineDock.remove' | st">×</button>
+                    <span class="tl-trim-handle right" (pointerdown)="onItemTrimPointerDown(item, 'right', $event)" [title]="'studio.clips.timelineDock.dragToTrimEnd' | st"></span>
                   </div>
                 }
                 @if (state.itemsForTrack('FX1').length === 0) {
                   <div class="tl-lane-placeholder" (click)="$event.stopPropagation(); state.addCelebration('flowers')">
-                    Click to add a flower shower here, or pick a celebration under ✨ Effects
+                    {{ 'studio.clips.timelineDock.clickToAddAFlowerShower' | st }}
                   </div>
                 }
               </div>
@@ -213,17 +213,17 @@
             <div class="tl-row tl-track-row tl-row-txt">
               <div class="tl-header-col tl-header-txt">
                 <div class="tl-h-top">
-                  <span class="tl-badge tl-badge-txt track-badge-txt1">TXT1</span>
-                  <span class="tl-h-label">Text</span>
+                  <span class="tl-badge tl-badge-txt track-badge-txt1">{{ 'studio.clips.timelineDock.txt1' | st }}</span>
+                  <span class="tl-h-label">{{ 'studio.clips.timelineDock.text' | st }}</span>
                   @if (state.itemsForTrack('TXT1').length === 0) {
-                    <button class="tl-h-close-btn" type="button" (click)="state.hideTrack('TXT1')" title="Hide empty Text track">×</button>
+                    <button class="tl-h-close-btn" type="button" (click)="state.hideTrack('TXT1')" [title]="'studio.clips.timelineDock.hideEmptyTextTrack' | st">×</button>
                   }
                 </div>
                 <div class="tl-h-actions">
-                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackLock('TXT1')" [title]="state.isTrackLocked('TXT1') ? 'Unlock TXT1' : 'Lock TXT1'">
+                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackLock('TXT1')" [title]="state.isTrackLocked('TXT1') ? ('studio.clips.timelineDock.unlockTxt1' | st) : ('studio.clips.timelineDock.lockTxt1' | st)">
                     {{ state.isTrackLocked('TXT1') ? '🔒' : '🔓' }}
                   </button>
-                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackVisibility('TXT1')" [title]="state.isTrackVisible('TXT1') ? 'Hide TXT1' : 'Show TXT1'">
+                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackVisibility('TXT1')" [title]="state.isTrackVisible('TXT1') ? ('studio.clips.timelineDock.hideTxt1' | st) : ('studio.clips.timelineDock.showTxt1' | st)">
                     {{ state.isTrackVisible('TXT1') ? '👁' : '🚫' }}
                   </button>
                 </div>
@@ -242,26 +242,26 @@
                        [style.width.px]="state.secondsToPx(item.duration)"
                        (pointerdown)="onItemPointerDown(item, $event)"
                        (click)="$event.stopPropagation(); state.selectTimelineItem(item.id, $event)">
-                    <span class="tl-trim-handle left" (pointerdown)="onItemTrimPointerDown(item, 'left', $event)" title="Drag to trim start"></span>
+                    <span class="tl-trim-handle left" (pointerdown)="onItemTrimPointerDown(item, 'left', $event)" [title]="'studio.clips.timelineDock.dragToTrimStart' | st"></span>
                     @if (item.textStyle?.transitionIn && item.textStyle.transitionIn !== 'none') {
-                      <span class="tl-trans-in-badge" [title]="'In: ' + item.textStyle.transitionIn + ' (' + (item.textStyle.transitionInDuration ?? 0.5) + 's)'">⚡ {{ item.textStyle.transitionIn }}</span>
+                      <span class="tl-trans-in-badge" [title]="('studio.clips.timelineDock.inS' | st : (item.textStyle.transitionIn) : ((item.textStyle.transitionInDuration ?? 0.5)))">⚡ {{ item.textStyle.transitionIn }}</span>
                     }
-                    <span class="tl-item-badge" [title]="item.overlay ? 'Plays over the picture' : 'Its own slot, on a card'">{{ item.overlay ? 'OVER' : 'CARD' }}</span>
-                    <span class="tl-item-name">{{ item.src || item.name || 'Text' }}</span>
-                    <span class="tl-item-dur mono">{{ item.duration | number:'1.1-1' }}s</span>
+                    <span class="tl-item-badge" [title]="item.overlay ? ('studio.clips.timelineDock.playsOverThePicture' | st) : ('studio.clips.timelineDock.itsOwnSlotOnACard' | st)">{{ item.overlay ? ('studio.clips.timelineDock.badgeOver' | st) : ('studio.clips.timelineDock.badgeCard' | st) }}</span>
+                    <span class="tl-item-name">{{ item.src || item.name || ('studio.clips.timelineDock.text' | st) }}</span>
+                    <span class="tl-item-dur mono">{{ 'studio.clips.timelineDock.s' | st : (item.duration | number:'1.1-1') }}</span>
                     @if (item.textStyle?.transitionOut && item.textStyle.transitionOut !== 'none') {
-                      <span class="tl-trans-out-badge" [title]="'Out: ' + item.textStyle.transitionOut + ' (' + (item.textStyle.transitionOutDuration ?? 0.5) + 's)'">⚡ {{ item.textStyle.transitionOut }}</span>
+                      <span class="tl-trans-out-badge" [title]="('studio.clips.timelineDock.outS' | st : (item.textStyle.transitionOut) : ((item.textStyle.transitionOutDuration ?? 0.5)))">⚡ {{ item.textStyle.transitionOut }}</span>
                     }
                     <button class="tl-item-remove" type="button"
                             (pointerdown)="$event.stopPropagation()"
                             (click)="onRemoveItemClick($event, item.id)"
-                            title="Remove text overlay" aria-label="Remove">×</button>
-                    <span class="tl-trim-handle right" (pointerdown)="onItemTrimPointerDown(item, 'right', $event)" title="Drag to trim end"></span>
+                            [title]="'studio.clips.timelineDock.removeTextOverlay' | st" [attr.aria-label]="'studio.clips.timelineDock.remove' | st">×</button>
+                    <span class="tl-trim-handle right" (pointerdown)="onItemTrimPointerDown(item, 'right', $event)" [title]="'studio.clips.timelineDock.dragToTrimEnd' | st"></span>
                   </div>
                 }
                 @if (state.itemsForTrack('TXT1').length === 0) {
                   <div class="tl-lane-placeholder" (click)="$event.stopPropagation(); state.addTextOverlay('Subtitle Text')">
-                    Click here or "+ Overlay" in toolbar to add text overlay
+                    {{ 'studio.clips.timelineDock.clickHereOrOverlayInToolbar' | st }}
                   </div>
                 }
               </div>
@@ -273,17 +273,17 @@
             <div class="tl-row tl-track-row tl-row-img" [class.has-thumbnails]="state.timelineThumbnailMode() === 'filmstrip'">
               <div class="tl-header-col tl-header-img" [class.has-thumbnails]="state.timelineThumbnailMode() === 'filmstrip'">
                 <div class="tl-h-top">
-                  <span class="tl-badge tl-badge-img track-badge-img">IMG1</span>
-                  <span class="tl-h-label">Image</span>
+                  <span class="tl-badge tl-badge-img track-badge-img">{{ 'studio.clips.timelineDock.img1' | st }}</span>
+                  <span class="tl-h-label">{{ 'studio.clips.timelineDock.image' | st }}</span>
                   @if (state.itemsForTrack('IMG1').length === 0) {
-                    <button class="tl-h-close-btn" type="button" (click)="state.hideTrack('IMG1')" title="Hide empty Image track">×</button>
+                    <button class="tl-h-close-btn" type="button" (click)="state.hideTrack('IMG1')" [title]="'studio.clips.timelineDock.hideEmptyImageTrack' | st">×</button>
                   }
                 </div>
                 <div class="tl-h-actions">
-                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackLock('IMG1')" [title]="state.isTrackLocked('IMG1') ? 'Unlock Image track' : 'Lock Image track'">
+                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackLock('IMG1')" [title]="state.isTrackLocked('IMG1') ? ('studio.clips.timelineDock.unlockImageTrack' | st) : ('studio.clips.timelineDock.lockImageTrack' | st)">
                     {{ state.isTrackLocked('IMG1') ? '🔒' : '🔓' }}
                   </button>
-                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackVisibility('IMG1')" [title]="state.isTrackVisible('IMG1') ? 'Hide Image track' : 'Show Image track'">
+                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackVisibility('IMG1')" [title]="state.isTrackVisible('IMG1') ? ('studio.clips.timelineDock.hideImageTrack' | st) : ('studio.clips.timelineDock.showImageTrack' | st)">
                     {{ state.isTrackVisible('IMG1') ? '👁' : '🚫' }}
                   </button>
                 </div>
@@ -311,28 +311,28 @@
 
                     <div class="tl-clip-img-content">
                       @if (item.transform?.transitionIn && item.transform.transitionIn !== 'none') {
-                        <span class="tl-trans-in-badge" [title]="'In: ' + item.transform.transitionIn + ' (' + (item.transform.transitionInDuration ?? 0.5) + 's)'">⚡ {{ item.transform.transitionIn }}</span>
+                        <span class="tl-trans-in-badge" [title]="('studio.clips.timelineDock.inS' | st : (item.transform.transitionIn) : ((item.transform.transitionInDuration ?? 0.5)))">⚡ {{ item.transform.transitionIn }}</span>
                       }
                       <div class="tl-clip-img-thumb-wrap">
                         <img [src]="state.itemImageUrl(item)" class="tl-clip-img-thumb" alt="" (error)="$any($event.target).style.display='none'" />
                         <span class="tl-clip-fallback-icon">🖼</span>
                       </div>
-                      <span class="tl-item-badge">IMG</span>
+                      <span class="tl-item-badge">{{ 'studio.clips.timelineDock.img' | st }}</span>
                       <span class="tl-item-name">{{ item.name || item.src }}</span>
-                      <span class="tl-item-dur mono">{{ item.duration | number:'1.1-1' }}s</span>
+                      <span class="tl-item-dur mono">{{ 'studio.clips.timelineDock.s' | st : (item.duration | number:'1.1-1') }}</span>
                       @if (item.transform?.transitionOut && item.transform.transitionOut !== 'none') {
-                        <span class="tl-trans-out-badge" [title]="'Out: ' + item.transform.transitionOut + ' (' + (item.transform.transitionOutDuration ?? 0.5) + 's)'">⚡ {{ item.transform.transitionOut }}</span>
+                        <span class="tl-trans-out-badge" [title]="('studio.clips.timelineDock.outS' | st : (item.transform.transitionOut) : ((item.transform.transitionOutDuration ?? 0.5)))">⚡ {{ item.transform.transitionOut }}</span>
                       }
                       <button class="tl-item-remove" type="button"
                               (pointerdown)="$event.stopPropagation()"
                               (click)="onRemoveItemClick($event, item.id)"
-                              title="Remove image overlay" aria-label="Remove">×</button>
+                              [title]="'studio.clips.timelineDock.removeImageOverlay' | st" [attr.aria-label]="'studio.clips.timelineDock.remove' | st">×</button>
                     </div>
                     <span class="tl-trim-handle right" (pointerdown)="onItemTrimPointerDown(item, 'right', $event)"></span>
                   </div>
                 }
                 @if (state.itemsForTrack('IMG1').length === 0) {
-                  <div class="tl-lane-placeholder">Drop Image Overlays (PNG / JPG / Stickers / Logos)</div>
+                  <div class="tl-lane-placeholder">{{ 'studio.clips.timelineDock.dropImageOverlaysPngJpgStickers' | st }}</div>
                 }
               </div>
             </div>
@@ -343,17 +343,17 @@
             <div class="tl-row tl-track-row tl-row-v2" [class.has-thumbnails]="state.timelineThumbnailMode() === 'filmstrip'">
               <div class="tl-header-col tl-header-v2" [class.has-thumbnails]="state.timelineThumbnailMode() === 'filmstrip'">
                 <div class="tl-h-top">
-                  <span class="tl-badge tl-badge-vid track-badge-v2">V2</span>
-                  <span class="tl-h-label">Overlay</span>
+                  <span class="tl-badge tl-badge-vid track-badge-v2">{{ 'studio.clips.timelineDock.v2' | st }}</span>
+                  <span class="tl-h-label">{{ 'studio.clips.timelineDock.overlay' | st }}</span>
                   @if (state.itemsForTrack('V2').length === 0) {
-                    <button class="tl-h-close-btn" type="button" (click)="state.hideTrack('V2')" title="Hide empty V2 Overlay track">×</button>
+                    <button class="tl-h-close-btn" type="button" (click)="state.hideTrack('V2')" [title]="'studio.clips.timelineDock.hideEmptyV2OverlayTrack' | st">×</button>
                   }
                 </div>
                 <div class="tl-h-actions">
-                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackLock('V2')" [title]="state.isTrackLocked('V2') ? 'Unlock V2' : 'Lock V2'">
+                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackLock('V2')" [title]="state.isTrackLocked('V2') ? ('studio.clips.timelineDock.unlockV2' | st) : ('studio.clips.timelineDock.lockV2' | st)">
                     {{ state.isTrackLocked('V2') ? '🔒' : '🔓' }}
                   </button>
-                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackVisibility('V2')" [title]="state.isTrackVisible('V2') ? 'Hide V2' : 'Show V2'">
+                  <button class="tl-h-btn" type="button" (click)="state.toggleTrackVisibility('V2')" [title]="state.isTrackVisible('V2') ? ('studio.clips.timelineDock.hideV2' | st) : ('studio.clips.timelineDock.showV2' | st)">
                     {{ state.isTrackVisible('V2') ? '👁' : '🚫' }}
                   </button>
                 </div>
@@ -372,31 +372,31 @@
                        (click)="$event.stopPropagation(); state.selectTimelineItem(item.id, $event)">
                     <span class="tl-trim-handle left" (pointerdown)="onItemTrimPointerDown(item, 'left', $event)"></span>
                     @if (item.transform?.transitionIn && item.transform.transitionIn !== 'none') {
-                      <span class="tl-trans-in-badge" [title]="'In: ' + item.transform.transitionIn + ' (' + (item.transform.transitionInDuration ?? 0.5) + 's)'">⚡ {{ item.transform.transitionIn }}</span>
+                      <span class="tl-trans-in-badge" [title]="('studio.clips.timelineDock.inS' | st : (item.transform.transitionIn) : ((item.transform.transitionInDuration ?? 0.5)))">⚡ {{ item.transform.transitionIn }}</span>
                     }
                     <div class="tl-clip-img-thumb-wrap">
                       <img [src]="state.assetThumbnailUrl(item.src)" loading="lazy" class="tl-clip-img-thumb" (error)="$any($event.target).style.display='none'" alt="" />
                       <span class="tl-clip-fallback-icon">🎞</span>
                     </div>
-                    <span class="tl-item-badge">V2</span>
+                    <span class="tl-item-badge">{{ 'studio.clips.timelineDock.v2' | st }}</span>
                     <span class="tl-item-name">{{ item.name || item.src }}</span>
-                    <span class="tl-item-dur mono">{{ item.duration | number:'1.1-1' }}s</span>
+                    <span class="tl-item-dur mono">{{ 'studio.clips.timelineDock.s' | st : (item.duration | number:'1.1-1') }}</span>
                     @if (item.transform?.transitionOut && item.transform.transitionOut !== 'none') {
-                      <span class="tl-trans-out-badge" [title]="'Out: ' + item.transform.transitionOut + ' (' + (item.transform.transitionOutDuration ?? 0.5) + 's)'">⚡ {{ item.transform.transitionOut }}</span>
+                      <span class="tl-trans-out-badge" [title]="('studio.clips.timelineDock.outS' | st : (item.transform.transitionOut) : ((item.transform.transitionOutDuration ?? 0.5)))">⚡ {{ item.transform.transitionOut }}</span>
                     }
                     <button class="tl-inspect-btn" type="button"
                             (pointerdown)="$event.stopPropagation()"
                             (click)="$event.stopPropagation(); state.inspectTimelineItem(item)"
-                            title="Inspect - play it and read, search and copy what is said, with timeline times" aria-label="Inspect and transcript">📝</button>
+                            [title]="'studio.clips.timelineDock.inspectPlayItAndReadSearch' | st" [attr.aria-label]="'studio.clips.timelineDock.inspectAndTranscript' | st">📝</button>
                     <button class="tl-item-remove" type="button"
                             (pointerdown)="$event.stopPropagation()"
                             (click)="onRemoveItemClick($event, item.id)"
-                            title="Remove video overlay" aria-label="Remove">×</button>
+                            [title]="'studio.clips.timelineDock.removeVideoOverlay' | st" [attr.aria-label]="'studio.clips.timelineDock.remove' | st">×</button>
                     <span class="tl-trim-handle right" (pointerdown)="onItemTrimPointerDown(item, 'right', $event)"></span>
                   </div>
                 }
                 @if (state.itemsForTrack('V2').length === 0) {
-                  <div class="tl-lane-placeholder">Drop B-Roll / Video Overlays here (PiP, cutaways)</div>
+                  <div class="tl-lane-placeholder">{{ 'studio.clips.timelineDock.dropBRollVideoOverlaysHere' | st }}</div>
                 }
               </div>
             </div>
@@ -406,14 +406,14 @@
           <div class="tl-row tl-track-row tl-row-v1" [class.has-thumbnails]="state.timelineThumbnailMode() === 'filmstrip'">
             <div class="tl-header-col tl-header-v1" [class.has-thumbnails]="state.timelineThumbnailMode() === 'filmstrip'">
               <div class="tl-h-top">
-                <span class="tl-badge tl-badge-v1 track-badge-v1">V1</span>
-                <span class="tl-h-label">Video</span>
+                <span class="tl-badge tl-badge-v1 track-badge-v1">{{ 'studio.clips.timelineDock.v1' | st }}</span>
+                <span class="tl-h-label">{{ 'studio.clips.timelineDock.video' | st }}</span>
               </div>
               <div class="tl-h-actions">
-                <button class="tl-h-btn" type="button" (click)="state.toggleTrackLock('V1')" [title]="state.isTrackLocked('V1') ? 'Unlock V1' : 'Lock V1'">
+                <button class="tl-h-btn" type="button" (click)="state.toggleTrackLock('V1')" [title]="state.isTrackLocked('V1') ? ('studio.clips.timelineDock.unlockV1' | st) : ('studio.clips.timelineDock.lockV1' | st)">
                   {{ state.isTrackLocked('V1') ? '🔒' : '🔓' }}
                 </button>
-                <button class="tl-h-btn" type="button" (click)="state.toggleTrackVisibility('V1')" [title]="state.isTrackVisible('V1') ? 'Hide V1' : 'Show V1'">
+                <button class="tl-h-btn" type="button" (click)="state.toggleTrackVisibility('V1')" [title]="state.isTrackVisible('V1') ? ('studio.clips.timelineDock.hideV1' | st) : ('studio.clips.timelineDock.showV1' | st)">
                   {{ state.isTrackVisible('V1') ? '👁' : '🚫' }}
                 </button>
               </div>
@@ -429,7 +429,7 @@
               -->
               <div class="tl-insert-caret"
                    [style.left.px]="state.secondsToPx(insertCaretSeconds())"
-                   [title]="'New and pasted clips land ' + state.insertPointLabel()">
+                   [title]="('studio.clips.timelineDock.newAndPastedClipsLand' | st : (state.insertPointLabel()))">
                 <span class="tl-insert-caret-flag">{{ state.effectiveInsertIndex() + 1 }}</span>
               </div>
 
@@ -442,13 +442,13 @@
                       (pointerdown)="$event.stopPropagation()"
                       (mousedown)="$event.stopPropagation()"
                       (click)="$event.stopPropagation(); state.openEndCardDialog()"
-                      [title]="!state.endCard() ? 'No end card yet - click to set one up'
-                        : state.endCardTailSeconds() === 0 ? state.endCard()!.label + ' - left out of the export. Click to change.'
-                        : state.endCard()!.label + ' (' + state.endCard()!.seconds + 's) - added by the export' + (state.endCardInPreview() ? ' and played in the preview' : '') + '. Click for options.'">
+                      [title]="!state.endCard() ? ('studio.clips.timelineDock.noEndCardYetClickTo' | st)
+                        : state.endCardTailSeconds() === 0 ? state.endCard()!.label + ('studio.clips.timelineDock.leftOutOfTheExportClick' | st)
+                        : state.endCard()!.label + ' (' + state.endCard()!.seconds + ('studio.clips.timelineDock.sAddedByTheExport' | st) + (state.endCardInPreview() ? ('studio.clips.timelineDock.andPlayedInThePreview' | st) : '') + '. Click for options.'">
                 <span class="tl-end-card-marker-text">
-                  @if (!state.endCard()) { ＋ End card }
-                  @else if (state.endCardTailSeconds() === 0) { 🏁 End card · off }
-                  @else { 🏁 End card{{ state.endCardInPreview() ? '' : ' · export only' }}{{ state.outroHoldSeconds() > 0 ? ' · after audio' : '' }} }
+                  @if (!state.endCard()) { {{ 'studio.clips.timelineDock.endCard' | st }} }
+                  @else if (state.endCardTailSeconds() === 0) { {{ 'studio.clips.timelineDock.endCardOff' | st }} }
+                  @else { {{ 'studio.clips.timelineDock.endCard2' | st : (state.endCardInPreview() ? '' : ('studio.clips.timelineDock.exportOnly' | st)) : (state.outroHoldSeconds() > 0 ? ('studio.clips.timelineDock.afterAudio' | st) : '') }} }
                 </span>
               </button>
 
@@ -468,11 +468,11 @@
                      (drop)="onTrackDrop('V1', $event)"
                      (dragend)="endClipDrag()"
                      [title]="sched.clip.name">
-                  <button class="tl-clip-remove" type="button" (pointerdown)="$event.stopPropagation(); state.removeTimelineClipAtIndex(sched.clip.id, i)" (click)="$event.stopPropagation(); state.removeTimelineClipAtIndex(sched.clip.id, i)" title="Remove clip from timeline cut">×</button>
+                  <button class="tl-clip-remove" type="button" (pointerdown)="$event.stopPropagation(); state.removeTimelineClipAtIndex(sched.clip.id, i)" (click)="$event.stopPropagation(); state.removeTimelineClipAtIndex(sched.clip.id, i)" [title]="'studio.clips.timelineDock.removeClipFromTimelineCut' | st">×</button>
                   <button class="tl-clip-inspect" type="button" draggable="false"
                           (pointerdown)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()"
                           (click)="$event.stopPropagation(); state.inspectScheduledClip(sched)"
-                          title="Inspect - play it and read, search and copy what is said, with timeline times" aria-label="Inspect and transcript">📝</button>
+                          [title]="'studio.clips.timelineDock.inspectPlayItAndReadSearch' | st" [attr.aria-label]="'studio.clips.timelineDock.inspectAndTranscript' | st">📝</button>
                   @if (state.timelineThumbnailMode() === 'filmstrip') {
                     <div class="tl-clip-backdrop-thumb">
                       <img [src]="state.assetThumbnailUrl(sched.clip.id)" loading="lazy" class="tl-clip-thumb-media backdrop" alt="" (error)="$any($event.target).style.display='none'" />
@@ -485,12 +485,12 @@
                       <div class="tl-clip-details">
                         <span class="tl-clip-name">{{ sched.clip.name }}</span>
                         <div class="tl-clip-subline">
-                          <span class="tl-clip-dur mono">{{ sched.clip.durationSeconds ?? 0 | number:'1.0-1' }}s</span>
+                          <span class="tl-clip-dur mono">{{ 'studio.clips.timelineDock.s' | st : (sched.clip.durationSeconds ?? 0 | number:'1.0-1') }}</span>
                           @if (state.clipTrim(sched.clip.id)) {
-                            <span class="tl-clip-tag trim-tag">Trim</span>
+                            <span class="tl-clip-tag trim-tag">{{ 'studio.clips.timelineDock.trim' | st }}</span>
                           }
                           @if (state.isClipSplit(sched.clip)) {
-                            <span class="tl-clip-tag split-tag" [title]="'Split part: ' + sched.clip.name">✂ {{ state.getClipPartBadge(sched.clip) }}</span>
+                            <span class="tl-clip-tag split-tag" [title]="('studio.clips.timelineDock.splitPart' | st : (sched.clip.name))">✂ {{ state.getClipPartBadge(sched.clip) }}</span>
                           }
                         </div>
                       </div>
@@ -505,7 +505,7 @@
                       @if (state.isClipSplit(sched.clip)) {
                         <span class="tl-clip-tag split-tag">✂ {{ state.getClipPartBadge(sched.clip) }}</span>
                       }
-                      <span class="tl-clip-dur mono">{{ sched.clip.durationSeconds ?? 0 | number:'1.0-1' }}s</span>
+                      <span class="tl-clip-dur mono">{{ 'studio.clips.timelineDock.s' | st : (sched.clip.durationSeconds ?? 0 | number:'1.0-1') }}</span>
                     </div>
                   }
                   @let cSound = state.clipSound(sched.clip.id);
@@ -516,7 +516,7 @@
                     @let cEnd = state.Math.min(offsets.endOffset, cAssetDur);
                     @let cLeft = (cAssetDur > 0 ? (cStart / cAssetDur) * 100 : 0);
                     @let cWidth = (cAssetDur > 0 ? ((cEnd - cStart) / cAssetDur) * 100 : 100);
-                    <div style="position:absolute;bottom:0;left:0;right:0;height:4px;background:rgba(0,0,0,0.6);overflow:hidden;z-index:4;" title="Custom Voice-Over active">
+                    <div style="position:absolute;bottom:0;left:0;right:0;height:4px;background:rgba(0,0,0,0.6);overflow:hidden;z-index:4;" [title]="'studio.clips.timelineDock.customVoiceOverActive' | st">
                       <div style="position:absolute;top:0;bottom:0;background:var(--ok, #10b981);opacity:.9;border-radius:1px;transition:all .2s"
                            [style.left.%]="cLeft" [style.width.%]="state.Math.max(cWidth, 2)"></div>
                     </div>
@@ -531,7 +531,7 @@
                   <button type="button" class="tl-caret-drop"
                           [style.left.px]="state.secondsToPx(state.clipSchedule()[i + 1].startSeconds)"
                           (click)="$event.stopPropagation(); state.setInsertIndex(i + 1)"
-                          title="Put the insert caret here"></button>
+                          [title]="'studio.clips.timelineDock.putTheInsertCaretHere' | st"></button>
                   <div class="tl-junction"
                        [class.is-hard-cut]="junction.transition === 'None'"
                        [class.has-transition]="junction.transition !== 'None'"
@@ -544,14 +544,14 @@
                       <div class="tl-junction-zone"
                            [style.left.px]="-state.secondsToPx(junction.seconds / 2)"
                            [style.width.px]="state.secondsToPx(junction.seconds)"
-                           [title]="junction.transition + ' (' + (junction.seconds | number:'1.1-1') + 's)'"></div>
+                           [title]="('studio.clips.timelineDock.s2' | st : (junction.transition) : ((junction.seconds | number:'1.1-1')))"></div>
                     }
                     <button class="tl-junction-chip" type="button"
                             [class.has-trans]="junction.transition !== 'None'"
                             [class.selected]="state.selectedJunctionKey() === junction.key"
                             (click)="$event.stopPropagation(); state.onJunctionChipClicked(junction.key)"
                             (dblclick)="$event.stopPropagation(); state.cycleJunctionTransition(junction)"
-                            [title]="(junction.transition === 'None' ? 'Cut point — Click to edit transition in top-right box' : junction.transition + ' (' + junction.seconds + 's) — Click to edit in top-right box')">
+                            [title]="(junction.transition === 'None' ? ('studio.clips.timelineDock.cutPointClickToEditTransition' | st) : junction.transition + ' (' + junction.seconds + ('studio.clips.timelineDock.sClickToEditInTop' | st))">
                       @if (junction.transition === 'None') {
                         <span class="j-icon">✂</span>
                       } @else {
@@ -566,27 +566,27 @@
                             <span class="tl-pop-icon" [class.has-trans]="junction.transition !== 'None'">
                               {{ junction.transition === 'None' ? '✂' : '⚡' }}
                             </span>
-                            <span>{{ junction.transition === 'None' ? 'Cut Point' : junction.transition }}</span>
+                            <span>{{ junction.transition === 'None' ? ('studio.clips.timelineDock.cutPoint' | st) : junction.transition }}</span>
                           </div>
                           <div class="tl-pop-actions">
                             <button class="tl-pop-btn-icon" type="button"
                                     (click)="$event.stopPropagation(); state.onJunctionChipClicked(junction.key)"
-                                    title="Open Transition in Top-Right Inspector Box">
+                                    [title]="'studio.clips.timelineDock.openTransitionInTopRightInspector' | st">
                               ↗
                             </button>
                             <button class="tl-pop-btn-icon" type="button"
                                     (click)="$event.stopPropagation(); state.openTransitionDialog(junction.key)"
-                                    title="Open Centered Dialog Modal">
+                                    [title]="'studio.clips.timelineDock.openCenteredDialogModal' | st">
                               ⛶
                             </button>
                             <button class="tl-pop-btn-icon" type="button"
                                     (click)="state.cycleJunctionTransition(junction)"
-                                    title="Cycle next transition style (or double-click seam chip)">
+                                    [title]="'studio.clips.timelineDock.cycleNextTransitionStyleOrDouble' | st">
                               ↻
                             </button>
                             <button class="tl-pop-btn-icon close" type="button"
                                     (click)="$event.stopPropagation(); state.closeJunctionEditor()"
-                                    title="Close editor">
+                                    [title]="'studio.clips.timelineDock.closeEditor' | st">
                               ✕
                             </button>
                           </div>
@@ -597,35 +597,35 @@
                           <button type="button" class="tl-pop-pill"
                                   [class.active]="junction.transition === 'None'"
                                   (click)="state.setJunctionTransition(junction, 'None')">
-                            ✂ Cut
+                            {{ 'studio.clips.timelineDock.cut' | st }}
                           </button>
                           <button type="button" class="tl-pop-pill"
                                   [class.active]="junction.transition === 'Dissolve'"
                                   (click)="state.setJunctionTransition(junction, 'Dissolve')">
-                            ⧉ Dissolve
+                            {{ 'studio.clips.timelineDock.dissolve' | st }}
                           </button>
                           <button type="button" class="tl-pop-pill"
                                   [class.active]="junction.transition === 'Fade'"
                                   (click)="state.setJunctionTransition(junction, 'Fade')">
-                            ◐ Fade
+                            {{ 'studio.clips.timelineDock.fade' | st }}
                           </button>
                           <button type="button" class="tl-pop-pill"
                                   [class.active]="junction.transition === 'WipeLeft'"
                                   (click)="state.setJunctionTransition(junction, 'WipeLeft')">
-                            ◀ Wipe
+                            {{ 'studio.clips.timelineDock.wipe' | st }}
                           </button>
                         </div>
 
                         <!-- Style Dropdown -->
                         <div class="tl-pop-field">
-                          <label class="tl-pop-label">All Transitions</label>
+                          <label class="tl-pop-label">{{ 'studio.clips.timelineDock.allTransitions' | st }}</label>
                           <div class="tl-pop-select-wrap">
                             <select class="tl-pop-select"
                                     [ngModel]="junction.transition"
                                     (ngModelChange)="state.setJunctionTransition(junction, $event)"
                                     [disabled]="!state.studio()?.transitionsAvailable">
                               @for (option of state.transitions; track option) {
-                                <option [value]="option">{{ option === 'None' ? 'Hard Cut (None)' : option }}</option>
+                                <option [value]="option">{{ option === 'None' ? ('studio.clips.timelineDock.hardCutNone' | st) : option }}</option>
                               }
                             </select>
                             <span class="tl-pop-select-arrow">▾</span>
@@ -636,8 +636,8 @@
                         @if (junction.transition !== 'None') {
                           <div class="tl-pop-field">
                             <div class="tl-pop-field-row">
-                              <label class="tl-pop-label">Duration</label>
-                              <span class="tl-pop-value">{{ junction.seconds | number:'1.1-1' }}s</span>
+                              <label class="tl-pop-label">{{ 'studio.clips.timelineDock.duration' | st }}</label>
+                              <span class="tl-pop-value">{{ 'studio.clips.timelineDock.s' | st : (junction.seconds | number:'1.1-1') }}</span>
                             </div>
                             <input type="range" class="tl-pop-slider" min="0.1" max="3" step="0.1"
                                    [ngModel]="junction.seconds"
@@ -647,7 +647,7 @@
                                 <button type="button" class="tl-pop-dur-btn"
                                         [class.active]="junction.seconds === sec"
                                         (click)="state.setJunctionSeconds(junction, sec)">
-                                  {{ sec }}s
+                                  {{ 'studio.clips.timelineDock.s' | st : (sec) }}
                                 </button>
                               }
                             </div>
@@ -658,23 +658,23 @@
                         <div class="tl-pop-footer">
                           <button type="button" class="tl-pop-btn-primary"
                                   (click)="state.openPreview(junction)">
-                            ▶ Preview
+                            {{ 'studio.clips.timelineDock.preview' | st }}
                           </button>
                           <button type="button" class="tl-pop-btn-subtle"
                                   (click)="state.onJunctionChipClicked(junction.key)"
-                                  title="Open Transition in Top-Right Inspector Dock">
-                            ↗ Inspector
+                                  [title]="'studio.clips.timelineDock.openTransitionInTopRightInspector2' | st">
+                            {{ 'studio.clips.timelineDock.inspector' | st }}
                           </button>
                           <button type="button" class="tl-pop-btn-subtle"
                                   (click)="state.openTransitionDialog(junction.key)"
-                                  title="Open in Centered Dialog Modal">
-                            ⛶ Dialog
+                                  [title]="'studio.clips.timelineDock.openInCenteredDialogModal' | st">
+                            {{ 'studio.clips.timelineDock.dialog' | st }}
                           </button>
                           @if (state.isJunctionCustom(junction.key)) {
                             <button type="button" class="tl-pop-btn-subtle"
                                     (click)="state.resetJunction(junction.key)"
-                                    title="Reset to project default transition">
-                              ↺ Default
+                                    [title]="'studio.clips.timelineDock.resetToProjectDefaultTransition' | st">
+                              {{ 'studio.clips.timelineDock.default' | st }}
                             </button>
                           }
                         </div>
@@ -693,24 +693,24 @@
               <div class="tl-header-col tl-header-a1"
                    [class.has-thumbnails]="state.timelineThumbnailMode() === 'filmstrip'"
                    (click)="state.onTimelineAudioClicked()"
-                   title="Click to open Audio Inspector">
+                   [title]="'studio.clips.timelineDock.clickToOpenAudioInspector' | st">
                 <div class="tl-h-top">
                   <span class="tl-badge tl-badge-a1 track-badge-a1">{{ lane.id }}</span>
-                  <span class="tl-h-label">{{ lane.label }}</span>
+                  <span class="tl-h-label">{{ lane.label | stEn }}</span>
                   @if (state.itemsForTrack(lane.id).length === 0 && state.musicTracksForLane(lane.id).length === 0) {
-                    <button class="tl-h-close-btn" type="button" (click)="$event.stopPropagation(); state.hideTrack(lane.id)" [title]="'Hide empty ' + lane.label + ' track'">×</button>
+                    <button class="tl-h-close-btn" type="button" (click)="$event.stopPropagation(); state.hideTrack(lane.id)" [title]="('studio.clips.timelineDock.hideEmptyTrack' | st : (lane.label | stEn))">×</button>
                   }
                 </div>
                 <div class="tl-h-actions">
-                  <button class="tl-h-btn" type="button" (click)="$event.stopPropagation(); state.toggleTrackLock(lane.id)" [title]="state.isTrackLocked(lane.id) ? 'Unlock ' + lane.id : 'Lock ' + lane.id">
+                  <button class="tl-h-btn" type="button" (click)="$event.stopPropagation(); state.toggleTrackLock(lane.id)" [title]="state.isTrackLocked(lane.id) ? ('studio.clips.timelineDock.unlock' | st) + lane.id : ('studio.clips.timelineDock.lock' | st) + lane.id">
                     {{ state.isTrackLocked(lane.id) ? '🔒' : '🔓' }}
                   </button>
-                  <button class="tl-h-btn" type="button" (click)="$event.stopPropagation(); state.toggleTrackMute(lane.id)" [title]="state.isTrackMuted(lane.id) ? 'Unmute ' + lane.id : 'Mute ' + lane.id">
+                  <button class="tl-h-btn" type="button" (click)="$event.stopPropagation(); state.toggleTrackMute(lane.id)" [title]="state.isTrackMuted(lane.id) ? ('studio.clips.timelineDock.unmute' | st) + lane.id : ('studio.clips.timelineDock.mute' | st) + lane.id">
                     {{ state.isTrackMuted(lane.id) ? '🔇' : '🔊' }}
                   </button>
                   @if (lane.id === 'A2') {
                     <button class="tl-h-btn" type="button" (click)="$event.stopPropagation(); state.cycleProjectOverlapRule()"
-                            [title]="'Project default when video sound and music overlap: ' + state.overlapRuleLabel(state.projectOverlapRule()) + ' — click to cycle'">
+                            [title]="('studio.clips.timelineDock.projectDefaultWhenVideoSoundAnd' | st : (state.overlapRuleLabel(state.projectOverlapRule())))">
                       {{ state.projectOverlapRule() === 'MusicOnly' ? '🎵' : state.projectOverlapRule() === 'DuckVideo' ? '🔉' : state.projectOverlapRule() === 'DuckMusic' ? '🗣' : '🔊' }}
                     </button>
                   }
@@ -729,19 +729,19 @@
                        [style.width.px]="state.secondsToPx(item.duration)"
                        (pointerdown)="onItemPointerDown(item, $event)"
                        (click)="$event.stopPropagation(); state.selectTimelineItem(item.id, $event); state.onTimelineAudioClicked()"
-                       title="Click to open Audio Inspector · Use ← / → arrow keys to move">
+                       [title]="'studio.clips.timelineDock.clickToOpenAudioInspectorUse' | st">
                     <span class="tl-trim-handle left" (pointerdown)="onItemTrimPointerDown(item, 'left', $event)"></span>
                     <span class="tl-item-badge">{{ lane.id }}</span>
                     <span class="tl-item-name">{{ item.name || item.src }}</span>
-                    <span class="tl-item-dur mono">{{ item.duration | number:'1.1-1' }}s</span>
+                    <span class="tl-item-dur mono">{{ 'studio.clips.timelineDock.s' | st : (item.duration | number:'1.1-1') }}</span>
                     <button class="tl-inspect-btn" type="button"
                             (pointerdown)="$event.stopPropagation()"
                             (click)="$event.stopPropagation(); state.inspectTimelineItem(item)"
-                            title="Inspect - play it and read, search and copy what is said, with timeline times" aria-label="Inspect and transcript">📝</button>
+                            [title]="'studio.clips.timelineDock.inspectPlayItAndReadSearch' | st" [attr.aria-label]="'studio.clips.timelineDock.inspectAndTranscript' | st">📝</button>
                     <button class="tl-item-remove" type="button"
                             (pointerdown)="$event.stopPropagation()"
                             (click)="onRemoveItemClick($event, item.id)"
-                            title="Remove audio item" aria-label="Remove">×</button>
+                            [title]="'studio.clips.timelineDock.removeAudioItem' | st" [attr.aria-label]="'studio.clips.timelineDock.remove' | st">×</button>
                     <span class="tl-trim-handle right" (pointerdown)="onItemTrimPointerDown(item, 'right', $event)"></span>
                   </div>
                 }
@@ -755,7 +755,7 @@
                        [style.width.px]="state.secondsToPx(state.musicTrackDurationSeconds(track))"
                        (pointerdown)="onMusicBlockPointerDown(track, $event)"
                        (click)="$event.stopPropagation(); state.selectMusicTrack(track.key)"
-                       title="Click to select Audio · Use ← / → arrow keys to move in time">
+                       [title]="'studio.clips.timelineDock.clickToSelectAudioUseArrow' | st">
                     <span class="tl-trim-handle left" (pointerdown)="onMusicTrimPointerDown(track, 'start', $event)"></span>
                     @if (state.timelineThumbnailMode() === 'filmstrip') {
                       <div class="tl-music-inner">
@@ -769,7 +769,7 @@
                         <div class="tl-music-info">
                           <span class="tl-music-name">{{ state.musicTrackName(track) }}</span>
                           <span class="tl-music-dur mono">
-                            {{ track.trimStartSeconds ?? 0 | number:'1.1-1' }}s – {{ track.trimEndSeconds ?? (state.musicTrackAsset(track)?.durationSeconds ?? 0) | number:'1.1-1' }}s
+                            {{ 'studio.clips.timelineDock.sS' | st : (track.trimStartSeconds ?? 0 | number:'1.1-1') : (track.trimEndSeconds ?? (state.musicTrackAsset(track)?.durationSeconds ?? 0) | number:'1.1-1') }}
                           </span>
                         </div>
                       </div>
@@ -777,23 +777,23 @@
                       <span class="tl-music-name">
                         {{ state.musicTrackName(track) }}
                         <small style="opacity:.8;font-weight:normal;background:rgba(0,0,0,.3);padding:.1rem .3rem;border-radius:3px;font-size:.72rem">
-                          {{ track.trimStartSeconds ?? 0 | number:'1.1-1' }}s – {{ track.trimEndSeconds ?? (state.musicTrackAsset(track)?.durationSeconds ?? 0) | number:'1.1-1' }}s
+                          {{ 'studio.clips.timelineDock.sS' | st : (track.trimStartSeconds ?? 0 | number:'1.1-1') : (track.trimEndSeconds ?? (state.musicTrackAsset(track)?.durationSeconds ?? 0) | number:'1.1-1') }}
                         </small>
                       </span>
                     }
                     <button class="tl-inspect-btn" type="button"
                             (pointerdown)="$event.stopPropagation()"
                             (click)="$event.stopPropagation(); state.inspectMusicTrack(track.key)"
-                            title="Inspect - play it and read, search and copy what is said, with timeline times" aria-label="Inspect and transcript">📝</button>
+                            [title]="'studio.clips.timelineDock.inspectPlayItAndReadSearch' | st" [attr.aria-label]="'studio.clips.timelineDock.inspectAndTranscript' | st">📝</button>
                     <button class="tl-music-remove" type="button"
                             (pointerdown)="$event.stopPropagation()"
                             (click)="onRemoveMusicClick($event, track.key)"
-                            [title]="'Remove ' + lane.label.toLowerCase() + ' clip'" aria-label="Remove">×</button>
+                            [title]="('studio.clips.timelineDock.removeClip' | st : (lane.label.toLowerCase()))" [attr.aria-label]="'studio.clips.timelineDock.remove' | st">×</button>
                     <span class="tl-trim-handle right" (pointerdown)="onMusicTrimPointerDown(track, 'end', $event)"></span>
                   </div>
                 }
                 @if (state.musicTracksForLane(lane.id).length === 0 && state.itemsForTrack(lane.id).length === 0) {
-                  <div class="tl-lane-placeholder">{{ lane.placeholder }}</div>
+                  <div class="tl-lane-placeholder">{{ lane.placeholder | stEn }}</div>
                 }
               </div>
             </div>
@@ -807,20 +807,20 @@
     <!-- Dedicated Horizontal Scrollbar & View Navigator Footer -->
     <div class="tl-footer-scrollbar">
       <!-- Left step scroll button -->
-      <button type="button" class="tl-scroll-step-btn" (click)="scrollTimelineBy(-300)" title="Scroll Left (◀)">
+      <button type="button" class="tl-scroll-step-btn" (click)="scrollTimelineBy(-300)" [title]="'studio.clips.timelineDock.scrollLeft' | st">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
       </button>
 
       <!-- Scrollbar Track & Thumb -->
-      <div #scrollbarTrack class="tl-scroll-track" (click)="onScrollbarTrackClick($event)" title="Click anywhere to jump view or drag thumb to pan">
+      <div #scrollbarTrack class="tl-scroll-track" (click)="onScrollbarTrackClick($event)" [title]="'studio.clips.timelineDock.clickAnywhereToJumpViewOr' | st">
         <div class="tl-scroll-thumb"
              [style.width.px]="scrollThumbWidth()"
              [style.left.px]="scrollThumbLeft()"
              [class.is-dragging]="isCustomScrollDragging()"
              (pointerdown)="onScrollbarThumbPointerDown($event)"
-             title="Drag to pan timeline left/right">
+             [title]="'studio.clips.timelineDock.dragToPanTimelineLeftRight' | st">
           <div class="tl-thumb-grip">
             <span></span><span></span><span></span>
           </div>
@@ -828,7 +828,7 @@
       </div>
 
       <!-- Right step scroll button -->
-      <button type="button" class="tl-scroll-step-btn" (click)="scrollTimelineBy(300)" title="Scroll Right (▶)">
+      <button type="button" class="tl-scroll-step-btn" (click)="scrollTimelineBy(300)" [title]="'studio.clips.timelineDock.scrollRight' | st">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="9 18 15 12 9 6"></polyline>
         </svg>
@@ -836,10 +836,10 @@
 
       <!-- Quick Scroll & View Utility Controls -->
       <div class="tl-scroll-actions">
-        <button type="button" class="tl-scroll-action-pill" (click)="scrollTimelineToStart()" title="Scroll view to beginning (00:00)">
+        <button type="button" class="tl-scroll-action-pill" (click)="scrollTimelineToStart()" [title]="'studio.clips.timelineDock.scrollViewToBeginning0000' | st">
           ⏮ 0:00
         </button>
-        <div class="tl-scroll-info mono" title="Current Playhead / Total Timeline Duration">
+        <div class="tl-scroll-info mono" [title]="'studio.clips.timelineDock.currentPlayheadTotalTimelineDuration' | st">
           <span class="tl-scroll-time-now">{{ state.formattedPlayheadTime() }}</span>
           <span class="tl-scroll-time-sep">/</span>
           <span class="tl-scroll-time-total">{{ state.formatRulerTimestamp(state.timelineSeconds()) }}</span>
@@ -858,13 +858,13 @@
       <div class="tl-dialog-header">
         <div class="tl-dialog-title">
           <span class="tl-dialog-icon">➕</span>
-          <span>Add &amp; Manage Tracks</span>
+          <span>{{ 'studio.clips.timelineDock.addManageTracks' | st }}</span>
         </div>
-        <button class="tl-dialog-close-btn" type="button" (click)="closeAddTrackDialog()" title="Close (Esc)">✕</button>
+        <button class="tl-dialog-close-btn" type="button" (click)="closeAddTrackDialog()" [title]="'studio.clips.timelineDock.closeEsc' | st">✕</button>
       </div>
       
       <div class="tl-dialog-body">
-        <p class="tl-dialog-subtitle">Configure which swimlane tracks appear in your timeline editor:</p>
+        <p class="tl-dialog-subtitle">{{ 'studio.clips.timelineDock.configureWhichSwimlaneTracksAppearIn' | st }}</p>
 
         <div class="tl-dialog-cards">
           <!-- Primary Video Track (V1) -->
@@ -872,14 +872,14 @@
             <div class="tl-card-icon vid">🎬</div>
             <div class="tl-card-info">
               <div class="tl-card-title-row">
-                <span class="tl-card-title">Primary Video Track (V1)</span>
-                <span class="tl-status-pill core">Core Sequence</span>
+                <span class="tl-card-title">{{ 'studio.clips.timelineDock.primaryVideoTrackV1' | st }}</span>
+                <span class="tl-status-pill core">{{ 'studio.clips.timelineDock.coreSequence' | st }}</span>
               </div>
-              <div class="tl-card-desc">Main A-roll video cuts and story sequencing ({{ state.included().length }} clips · {{ state.totalSeconds() | number:'1.1-1' }}s)</div>
+              <div class="tl-card-desc">{{ 'studio.clips.timelineDock.mainARollVideoCutsAnd' | st : (state.included().length) : (state.totalSeconds() | number:'1.1-1') }}</div>
             </div>
             <div class="tl-card-action">
               <button type="button" class="tl-card-btn btn-add" (click)="addVideoClipsToTimeline()">
-                + Add Video
+                {{ 'studio.clips.timelineDock.addVideo' | st }}
               </button>
             </div>
           </div>
@@ -889,23 +889,23 @@
             <div class="tl-card-icon vid">🎞</div>
             <div class="tl-card-info">
               <div class="tl-card-title-row">
-                <span class="tl-card-title">Video Overlay Track (V2)</span>
+                <span class="tl-card-title">{{ 'studio.clips.timelineDock.videoOverlayTrackV2' | st }}</span>
                 @if (state.showV2Track()) {
-                  <span class="tl-status-pill active">Active</span>
+                  <span class="tl-status-pill active">{{ 'studio.clips.timelineDock.active' | st }}</span>
                 } @else {
-                  <span class="tl-status-pill hidden">Hidden</span>
+                  <span class="tl-status-pill hidden">{{ 'studio.clips.timelineDock.hidden' | st }}</span>
                 }
               </div>
-              <div class="tl-card-desc">Secondary B-roll video clips, cutaways &amp; picture-in-picture layers</div>
+              <div class="tl-card-desc">{{ 'studio.clips.timelineDock.secondaryBRollVideoClipsCutaways' | st }}</div>
             </div>
             <div class="tl-card-action">
               @if (state.showV2Track()) {
                 <button type="button" class="tl-card-btn btn-hide" (click)="toggleTrack('V2')">
-                  Hide
+                  {{ 'studio.clips.timelineDock.hide' | st }}
                 </button>
               } @else {
                 <button type="button" class="tl-card-btn btn-add" (click)="addTrack('V2')">
-                  + Add Track
+                  {{ 'studio.clips.timelineDock.addTrack' | st }}
                 </button>
               }
             </div>
@@ -916,23 +916,23 @@
             <div class="tl-card-icon txt">📝</div>
             <div class="tl-card-info">
               <div class="tl-card-title-row">
-                <span class="tl-card-title">Text Track (TXT1)</span>
+                <span class="tl-card-title">{{ 'studio.clips.timelineDock.textTrackTxt1' | st }}</span>
                 @if (state.showTxtTrack()) {
-                  <span class="tl-status-pill active">Active</span>
+                  <span class="tl-status-pill active">{{ 'studio.clips.timelineDock.active' | st }}</span>
                 } @else {
-                  <span class="tl-status-pill hidden">Hidden</span>
+                  <span class="tl-status-pill hidden">{{ 'studio.clips.timelineDock.hidden' | st }}</span>
                 }
               </div>
-              <div class="tl-card-desc">Subtitles, animated captions, lower-thirds &amp; title overlays</div>
+              <div class="tl-card-desc">{{ 'studio.clips.timelineDock.subtitlesAnimatedCaptionsLowerThirdsTitl' | st }}</div>
             </div>
             <div class="tl-card-action">
               @if (state.showTxtTrack()) {
                 <button type="button" class="tl-card-btn btn-hide" (click)="toggleTrack('TXT1')">
-                  Hide
+                  {{ 'studio.clips.timelineDock.hide' | st }}
                 </button>
               } @else {
                 <button type="button" class="tl-card-btn btn-add" (click)="addTrack('TXT1')">
-                  + Add Track
+                  {{ 'studio.clips.timelineDock.addTrack' | st }}
                 </button>
               }
             </div>
@@ -943,23 +943,23 @@
             <div class="tl-card-icon img">🖼</div>
             <div class="tl-card-info">
               <div class="tl-card-title-row">
-                <span class="tl-card-title">Image Track (IMG1)</span>
+                <span class="tl-card-title">{{ 'studio.clips.timelineDock.imageTrackImg1' | st }}</span>
                 @if (state.showImgTrack()) {
-                  <span class="tl-status-pill active">Active</span>
+                  <span class="tl-status-pill active">{{ 'studio.clips.timelineDock.active' | st }}</span>
                 } @else {
-                  <span class="tl-status-pill hidden">Hidden</span>
+                  <span class="tl-status-pill hidden">{{ 'studio.clips.timelineDock.hidden' | st }}</span>
                 }
               </div>
-              <div class="tl-card-desc">Logos, PNG watermarks, stickers, PIP &amp; graphic elements</div>
+              <div class="tl-card-desc">{{ 'studio.clips.timelineDock.logosPngWatermarksStickersPipGraphic' | st }}</div>
             </div>
             <div class="tl-card-action">
               @if (state.showImgTrack()) {
                 <button type="button" class="tl-card-btn btn-hide" (click)="toggleTrack('IMG1')">
-                  Hide
+                  {{ 'studio.clips.timelineDock.hide' | st }}
                 </button>
               } @else {
                 <button type="button" class="tl-card-btn btn-add" (click)="addTrack('IMG1')">
-                  + Add Track
+                  {{ 'studio.clips.timelineDock.addTrack' | st }}
                 </button>
               }
             </div>
@@ -971,23 +971,23 @@
               <div class="tl-card-icon aud">{{ lane.id === 'A1' ? '🎙' : '🎵' }}</div>
               <div class="tl-card-info">
                 <div class="tl-card-title-row">
-                  <span class="tl-card-title">{{ lane.label }} Track ({{ lane.id }})</span>
+                  <span class="tl-card-title">{{ 'studio.clips.timelineDock.track2' | st : (lane.label | stEn) : (lane.id) }}</span>
                   @if (lane.id === 'A1' ? state.showA1Track() : state.showA2Track()) {
-                    <span class="tl-status-pill active">Active</span>
+                    <span class="tl-status-pill active">{{ 'studio.clips.timelineDock.active' | st }}</span>
                   } @else {
-                    <span class="tl-status-pill hidden">Hidden</span>
+                    <span class="tl-status-pill hidden">{{ 'studio.clips.timelineDock.hidden' | st }}</span>
                   }
                 </div>
-                <div class="tl-card-desc">{{ lane.desc }}</div>
+                <div class="tl-card-desc">{{ lane.desc | stEn }}</div>
               </div>
               <div class="tl-card-action">
                 @if (lane.id === 'A1' ? state.showA1Track() : state.showA2Track()) {
                   <button type="button" class="tl-card-btn btn-hide" (click)="toggleTrack(lane.id)">
-                    Hide
+                    {{ 'studio.clips.timelineDock.hide' | st }}
                   </button>
                 } @else {
                   <button type="button" class="tl-card-btn btn-add" (click)="addTrack(lane.id)">
-                    + Add Track
+                    {{ 'studio.clips.timelineDock.addTrack' | st }}
                   </button>
                 }
               </div>
@@ -997,8 +997,8 @@
       </div>
 
       <div class="tl-dialog-footer">
-        <span class="tl-dialog-esc-hint">Press <kbd>Esc</kbd> or click outside to dismiss</span>
-        <button type="button" class="tl-btn-primary" (click)="closeAddTrackDialog()">Done</button>
+        <span class="tl-dialog-esc-hint">{{ 'studio.clips.timelineDock.press' | st }} <kbd>{{ 'studio.clips.timelineDock.esc' | st }}</kbd> {{ 'studio.clips.timelineDock.orClickOutsideToDismiss' | st }}</span>
+        <button type="button" class="tl-btn-primary" (click)="closeAddTrackDialog()">{{ 'studio.clips.timelineDock.done' | st }}</button>
       </div>
     </div>
   </div>

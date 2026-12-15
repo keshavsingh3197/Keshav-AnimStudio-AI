@@ -19,8 +19,8 @@ import { BrandWatermarkStageComponent } from './brand-watermark-stage.component'
 import { DraftStore } from './branding-draft';
 import {
   BACKDROPS, CHUNK_EXAMPLES, CHUNK_FIELDS, CHUNK_PRESETS, CONTRAST_BACKDROPS, DEFAULT_PREFS, DEFAULT_WATERMARK_STYLE, END_FORMATS,
-  IMAGE_PRESETS, OUTRO_FIELDS, OUTRO_LIMITS, PREFS_KEY, PREVIEW_ASPECTS, POSITION_ARROW, POSITION_GRID, POSITION_LABEL,
-  WATERMARK_FIELDS, WM_LIMITS,
+  IMAGE_PRESETS, OUTRO_FIELDS, OUTRO_KIND_LABEL, OUTRO_LIMITS, PREFS_KEY, PREVIEW_ASPECTS, POSITION_ARROW, POSITION_GRID, POSITION_LABEL,
+  WATERMARK_FIELDS, WATERMARK_KIND_LABEL, WM_LIMITS,
   checkQrSize, checkUpload, chunkPlan, contrastRatio, diffDrafts, effectiveInsetPct, formatDuration, framesToSeconds,
   normalizeHex, outroBodyFromDraft, outroDraftFromBody, parsePrefs, parseRgb, placementHint, round, scriptLang, secondsToFrames,
   stepPosition, suggestBackplate, summarizeChanges, textMarkContrast, transitionLabel, trimNumber, validateChunkSeconds,
@@ -28,6 +28,7 @@ import {
   type Aspect, type ChunkDraft, type EndCardFormat, type FieldChange, type OutroDraft, type PreviewBackdrop, type QrCheck,
   type WatermarkDraft,
 } from './branding.logic';
+import { injectAdminT, intlLocale, pluralWord as plural, tr } from './admin-i18n';
 
 type BrandingSection = 'watermark' | 'outro' | 'chunking';
 type PreviewMode = 'layout' | 'render';
@@ -56,25 +57,25 @@ interface LanguagePreset {
 
 const HEADINGS: Record<BrandingSection | 'all', { title: string; subtitle: string }> = {
   watermark: {
-    title: 'Watermark',
-    subtitle: 'The mark stamped on every video of a channel. Projects on that channel follow it unless they set their own.',
+    get title() { return tr('studio.admin.branding.watermark-2'); },
+    get subtitle() { return tr('studio.admin.branding.the-mark-stamped-on-every-video'); },
   },
   outro: {
-    title: 'End card',
-    subtitle: 'What each channel\'s videos finish with: a bumper video, a graphic, or a support card with a QR code.',
+    get title() { return tr('studio.admin.branding.end-card-2'); },
+    get subtitle() { return tr('studio.admin.branding.what-each-channel-s-videos-finish'); },
   },
   chunking: {
-    title: 'Video chunking',
-    subtitle: 'How long videos are cut into clips, and how long an image plays when it joins a timeline.',
+    get title() { return tr('studio.admin.branding.video-chunking'); },
+    get subtitle() { return tr('studio.admin.branding.how-long-videos-are-cut-into'); },
   },
-  all: { title: 'Branding & video defaults', subtitle: 'Watermarks, end cards and video segmentation.' },
+  all: { get title() { return tr('studio.admin.branding.branding-video-defaults'); }, get subtitle() { return tr('studio.admin.branding.watermarks-end-cards-and-video-segmentation'); } },
 };
 
 /** The route's leave guard: asks about unsaved edits before the page is left. */
 const leaveGuard: CanDeactivateFn<AdminBrandingComponent> = (component) => component.confirmLeave();
 
 function messageOf(error: unknown): string {
-  return error instanceof ApiFailure ? error.message : 'Something went wrong.';
+  return error instanceof ApiFailure ? error.message : tr('studio.admin.branding.something-went-wrong');
 }
 
 function readValue(event: Event): string {
@@ -105,6 +106,8 @@ type AnyDraftStore = DraftStore<WatermarkDraft> | DraftStore<OutroDraft> | Draft
   host: { '(document:keydown)': 'onKeydown($event)' },
 })
 export class AdminBrandingComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly api = inject(ApiService);
   private readonly mediaTools = inject(MediaToolsService);
   private readonly route = inject(ActivatedRoute);
@@ -115,22 +118,22 @@ export class AdminBrandingComponent {
   // --- Static options -----------------------------------------------------------------------
 
   readonly watermarkKinds: readonly { kind: WatermarkKind; title: string; hint: string }[] = [
-    { kind: 'None', title: 'No watermark', hint: 'Videos export clean' },
-    { kind: 'Text', title: 'Text mark', hint: 'A brand name or web address' },
-    { kind: 'Logo', title: 'Logo image', hint: 'A PNG with a transparent background' },
+    { kind: 'None', get title() { return tr('studio.admin.branding.no-watermark'); }, get hint() { return tr('studio.admin.branding.videos-export-clean'); } },
+    { kind: 'Text', get title() { return tr('studio.admin.branding.text-mark'); }, get hint() { return tr('studio.admin.branding.a-brand-name-or-web-address'); } },
+    { kind: 'Logo', get title() { return tr('studio.admin.branding.logo-image'); }, get hint() { return tr('studio.admin.branding.a-png-with-a-transparent-background'); } },
   ];
   readonly outroKinds: readonly { kind: OutroKind; title: string; hint: string }[] = [
-    { kind: 'None', title: 'No end card', hint: 'Videos end on their last scene' },
-    { kind: 'Video', title: 'Bumper video', hint: 'MP4, WebM or MOV' },
-    { kind: 'Image', title: 'End graphic', hint: 'PNG, JPG or WEBP' },
-    { kind: 'Card', title: 'Support card', hint: 'A QR code and a message' },
+    { kind: 'None', get title() { return tr('studio.admin.branding.no-end-card'); }, get hint() { return tr('studio.admin.branding.videos-end-on-their-last-scene'); } },
+    { kind: 'Video', get title() { return tr('studio.admin.branding.bumper-video'); }, get hint() { return tr('studio.admin.branding.mp4-webm-or-mov'); } },
+    { kind: 'Image', get title() { return tr('studio.admin.branding.end-graphic'); }, get hint() { return tr('studio.admin.branding.png-jpg-or-webp'); } },
+    { kind: 'Card', get title() { return tr('studio.admin.branding.support-card'); }, get hint() { return tr('studio.admin.branding.a-qr-code-and-a-message'); } },
   ];
   readonly outroTransitions: readonly string[] = ['Fade', 'Dissolve', 'None', 'WipeLeft', 'WipeRight'];
   readonly transitionLabel = transitionLabel;
   readonly aspects = PREVIEW_ASPECTS;
   readonly endFormats = END_FORMATS;
   readonly backdropOptions: readonly { id: PreviewBackdrop; label: string }[] = [
-    { id: 'scene', label: 'Scene' }, { id: 'dark', label: 'Dark' }, { id: 'mid', label: 'Mid' }, { id: 'bright', label: 'Bright' },
+    { id: 'scene', get label() { return tr('studio.admin.branding.scene'); } }, { id: 'dark', get label() { return tr('studio.admin.branding.dark'); } }, { id: 'mid', get label() { return tr('studio.admin.branding.mid'); } }, { id: 'bright', get label() { return tr('studio.admin.branding.bright'); } },
   ];
   readonly positionRows = POSITION_GRID.map((row) => ({
     clear: row.every((cell) => cell === null),
@@ -141,9 +144,9 @@ export class AdminBrandingComponent {
   readonly wmLimits = WM_LIMITS;
   readonly outroLimits = OUTRO_LIMITS;
   readonly looks = [
-    { id: 'subtle', label: 'Subtle', hint: 'small, see-through', opacity: 0.6, height: 4.5, margin: 3 },
-    { id: 'standard', label: 'Standard', hint: 'the studio default', opacity: 0.8, height: 5.5, margin: 4 },
-    { id: 'bold', label: 'Bold', hint: 'large and solid', opacity: 1, height: 8, margin: 4 },
+    { id: 'subtle', get label() { return tr('studio.admin.branding.subtle'); }, get hint() { return tr('studio.admin.branding.small-see-through'); }, opacity: 0.6, height: 4.5, margin: 3 },
+    { id: 'standard', get label() { return tr('studio.admin.branding.standard'); }, get hint() { return tr('studio.admin.branding.the-studio-default'); }, opacity: 0.8, height: 5.5, margin: 4 },
+    { id: 'bold', get label() { return tr('studio.admin.branding.bold'); }, get hint() { return tr('studio.admin.branding.large-and-solid'); }, opacity: 1, height: 8, margin: 4 },
   ] as const;
   readonly chunkPresets = CHUNK_PRESETS;
   readonly imagePresets = IMAGE_PRESETS;
@@ -251,7 +254,7 @@ export class AdminBrandingComponent {
 
   selectChannel(id: string): void {
     if (id === this.selectedChannelId()) return;
-    void this.confirmUnsaved('switch channels').then((ok) => {
+    void this.confirmUnsaved(tr('studio.admin.branding.switch-channels')).then((ok) => {
       if (!ok) return;
       this.selectedChannelId.set(id);
       this.resetRender();
@@ -367,7 +370,7 @@ export class AdminBrandingComponent {
 
   /** Re-reads everything this page shows from the server (asks first when edits would be lost). */
   requestReload(): void {
-    void this.confirmUnsaved('reload').then((ok) => {
+    void this.confirmUnsaved(tr('studio.admin.branding.verb-reload')).then((ok) => {
       if (ok) this.reload();
     });
   }
@@ -447,7 +450,7 @@ export class AdminBrandingComponent {
   readonly saveError = signal<string | null>(null);
   readonly recentlySaved = signal(false);
   readonly savedAt = signal<Date | null>(null);
-  readonly savedAtLabel = computed(() => this.savedAt()?.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) ?? '');
+  readonly savedAtLabel = computed(() => this.savedAt()?.toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' }) ?? '');
   private savedTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly chunkError = computed(() => validateChunkSeconds(this.chunk.draft().chunkSeconds));
@@ -540,7 +543,7 @@ export class AdminBrandingComponent {
   private saveImage(): SaveStep {
     const sent = Number(this.chunk.draft().imageSeconds);
     if (!Number.isFinite(sent) || sent < 0.5 || sent > 120) {
-      this.status.notify(['Image duration must be between 0.5 and 120 seconds.']);
+      this.status.notify([tr('studio.admin.branding.image-duration-must-be-between-0')]);
       return EMPTY;
     }
     return this.mediaTools.updateImageDuration(sent).pipe(tap((saved) => this.settleChunk('imageSeconds', sent, saved)));
@@ -596,7 +599,7 @@ export class AdminBrandingComponent {
   confirmDiscard(): void {
     this.dialog.set(null);
     this.discardAll();
-    this.showFlash('Changes discarded.', true);
+    this.showFlash(tr('studio.admin.branding.changes-discarded'), true);
   }
 
   /** The "you have unsaved changes" prompt shown before leaving, switching channel or reloading. */
@@ -610,7 +613,7 @@ export class AdminBrandingComponent {
 
   /** For the route's canDeactivate guard. */
   confirmLeave(): Promise<boolean> {
-    return this.confirmUnsaved('leave this page');
+    return this.confirmUnsaved(tr('studio.admin.branding.leave-this-page'));
   }
 
   promptStay(): void {
@@ -735,13 +738,13 @@ export class AdminBrandingComponent {
 
   readonly contrastMessage = computed(() => {
     const c = this.contrast();
-    if (c.verdict === 'good') return 'Reads clearly on dark, mid-tone and bright scenes.';
-    const weakest = c.bright <= c.mid && c.bright <= c.dark ? 'very bright scenes'
-      : c.dark <= c.mid ? 'dark scenes' : 'mid-tone scenes';
+    if (c.verdict === 'good') return tr('studio.admin.branding.reads-clearly-on-dark-mid-tone');
+    const weakest = c.bright <= c.mid && c.bright <= c.dark ? tr('studio.admin.branding.very-bright-scenes')
+      : c.dark <= c.mid ? tr('studio.admin.branding.dark-scenes') : tr('studio.admin.branding.mid-tone-scenes');
     const ratio = `${round(c.worst, 1)}:1`;
     return c.verdict === 'poor'
-      ? `This can disappear on ${weakest} (${ratio}). Add shading, change the colour or raise the opacity.`
-      : `Readable, but weak on ${weakest} (${ratio}).`;
+      ? tr('studio.admin.branding.this-can-disappear-on-add-shading', [weakest, ratio])
+      : tr('studio.admin.branding.readable-but-weak-on', [weakest, ratio]);
   });
 
   /** The mark drawn over each test backdrop, so the numbers have a picture next to them. */
@@ -754,9 +757,9 @@ export class AdminBrandingComponent {
     const plate = d.backplate > 0 ? `rgba(0, 0, 0, ${d.backplate})` : 'transparent';
     const ring = d.backplate > 0 ? `0 0 0 3px rgba(0, 0, 0, ${d.backplate})` : 'none';
     return [
-      { id: 'dark', label: 'Dark scene', bg: grey(CONTRAST_BACKDROPS.dark), ratio: round(c.dark, 1), ink, plate, ring },
-      { id: 'mid', label: 'Mid-tone scene', bg: grey(CONTRAST_BACKDROPS.mid), ratio: round(c.mid, 1), ink, plate, ring },
-      { id: 'bright', label: 'Very bright scene', bg: grey(CONTRAST_BACKDROPS.bright), ratio: round(c.bright, 1), ink, plate, ring },
+      { id: 'dark', get label() { return tr('studio.admin.branding.dark-scene'); }, bg: grey(CONTRAST_BACKDROPS.dark), ratio: round(c.dark, 1), ink, plate, ring },
+      { id: 'mid', get label() { return tr('studio.admin.branding.mid-tone-scene'); }, bg: grey(CONTRAST_BACKDROPS.mid), ratio: round(c.mid, 1), ink, plate, ring },
+      { id: 'bright', get label() { return tr('studio.admin.branding.very-bright-scene'); }, bg: grey(CONTRAST_BACKDROPS.bright), ratio: round(c.bright, 1), ink, plate, ring },
     ];
   });
 
@@ -765,15 +768,15 @@ export class AdminBrandingComponent {
   /** Sits under the text field: a text mark with no text draws nothing. */
   readonly wmTextNote = computed<Note | null>(() => {
     const d = this.wm.draft();
-    return d.kind === 'Text' && !d.text.trim() ? { tone: 'warn', text: 'No text yet, so nothing will be drawn on the video.' } : null;
+    return d.kind === 'Text' && !d.text.trim() ? { tone: 'warn', get text() { return tr('studio.admin.branding.no-text-yet-so-nothing-will'); } } : null;
   });
 
   /** Sits under the sliders: values that tend to disappoint. */
   readonly wmStyleNotes = computed<Note[]>(() => {
     const d = this.wm.draft();
     const notes: Note[] = [];
-    if (d.opacity < 0.5) notes.push({ tone: 'info', text: 'Below 50% opacity a mark can fade away when YouTube re-compresses the video.' });
-    if (d.height < 3) notes.push({ tone: 'info', text: 'Very small marks are hard to read on a phone.' });
+    if (d.opacity < 0.5) notes.push({ tone: 'info', get text() { return tr('studio.admin.branding.below-50-opacity-a-mark-can'); } });
+    if (d.height < 3) notes.push({ tone: 'info', get text() { return tr('studio.admin.branding.very-small-marks-are-hard-to'); } });
     return notes;
   });
 
@@ -835,7 +838,7 @@ export class AdminBrandingComponent {
 
   resetStyle(): void {
     this.wm.patch({ ...DEFAULT_WATERMARK_STYLE });
-    this.showFlash('Style reset to the defaults.', true);
+    this.showFlash(tr('studio.admin.branding.style-reset-to-the-defaults'), true);
   }
 
   applyShading(backplate: number): void {
@@ -855,7 +858,7 @@ export class AdminBrandingComponent {
       this.logoNote.set({ tone: 'error', text: problem });
       return;
     }
-    this.logoNote.set({ tone: 'info', text: `Uploading ${file.name}…` });
+    this.logoNote.set({ tone: 'info', get text() { return tr('studio.admin.branding.uploading', [file.name]); } });
     const channel = this.selectedChannelId();
     this.status.run(
       this.api.uploadGlobalLogo(file, channel).pipe(tap({ error: (e) => this.logoNote.set({ tone: 'error', text: messageOf(e) }) })),
@@ -866,7 +869,7 @@ export class AdminBrandingComponent {
         this.wm.patch(attached);
         this.wm.adoptSaved(attached);
         this.logoStamp.set(Date.now());
-        this.logoNote.set({ tone: 'ok', text: 'Logo uploaded and attached to this channel.' });
+        this.logoNote.set({ tone: 'ok', get text() { return tr('studio.admin.branding.logo-uploaded-and-attached-to-this'); } });
       },
     );
   }
@@ -887,10 +890,10 @@ export class AdminBrandingComponent {
     const o = this.outro.draft();
     if (o.kind === 'Card') {
       return this.fadeSeconds() > o.durationSeconds / 2
-        ? `A card's fade is capped at half its length, so this one fades in over ${this.effectiveFade()} s.`
-        : 'How long the card takes to fade up from black. It never exceeds half the card\'s length.';
+        ? tr('studio.admin.branding.a-card-s-fade-is-capped', [this.effectiveFade()])
+        : tr('studio.admin.branding.how-long-the-card-takes-to');
     }
-    return 'How long the last scene and the end card overlap. Clamped to half of the shorter clip.';
+    return tr('studio.admin.branding.how-long-the-last-scene-and');
   });
 
   readonly activeLanguage = computed(() => {
@@ -934,7 +937,7 @@ export class AdminBrandingComponent {
   readonly cardNote = computed<Note | null>(() => {
     const o = this.outro.draft();
     return o.kind === 'Card' && !o.qrAssetId && !o.headline.trim() && !o.headlineSecondary.trim()
-      ? { tone: 'warn', text: 'A card needs a QR code or a headline. Without either, exports end without it.' } : null;
+      ? { tone: 'warn', get text() { return tr('studio.admin.branding.a-card-needs-a-qr-code'); } } : null;
   });
 
   setOutroKind(kind: OutroKind): void {
@@ -994,7 +997,7 @@ export class AdminBrandingComponent {
       this.mediaNote.set({ tone: 'error', text: problem });
       return;
     }
-    this.mediaNote.set({ tone: 'info', text: `Uploading ${file.name}…` });
+    this.mediaNote.set({ tone: 'info', get text() { return tr('studio.admin.branding.uploading', [file.name]); } });
     const channel = this.selectedChannelId();
     this.status.run(
       this.api.uploadGlobalOutro(file, channel).pipe(tap({ error: (e) => this.mediaNote.set({ tone: 'error', text: messageOf(e) }) })),
@@ -1004,7 +1007,7 @@ export class AdminBrandingComponent {
         this.outro.patch(attached);
         this.outro.adoptSaved(attached);
         this.mediaStamp.set(Date.now());
-        this.mediaNote.set({ tone: 'ok', text: 'File uploaded and attached to this channel.' });
+        this.mediaNote.set({ tone: 'ok', get text() { return tr('studio.admin.branding.file-uploaded-and-attached-to-this'); } });
       },
     );
   }
@@ -1046,7 +1049,7 @@ export class AdminBrandingComponent {
   }
 
   private sendOutroQr(file: File): void {
-    this.qrNote.set({ tone: 'info', text: 'Uploading the QR code…' });
+    this.qrNote.set({ tone: 'info', get text() { return tr('studio.admin.branding.uploading-the-qr-code'); } });
     const channel = this.selectedChannelId();
     this.status.run(
       this.api.uploadGlobalOutroQr(file, channel).pipe(tap({ error: (e) => this.qrNote.set({ tone: 'error', text: messageOf(e) }) })),
@@ -1055,7 +1058,7 @@ export class AdminBrandingComponent {
         const attached = { kind: 'Card' as const, qrAssetId: res.qrAssetId ?? '' };
         this.outro.patch(attached);
         this.outro.adoptSaved(attached);
-        this.qrNote.set({ tone: 'ok', text: 'QR code uploaded and attached to this channel.' });
+        this.qrNote.set({ tone: 'ok', get text() { return tr('studio.admin.branding.qr-code-uploaded-and-attached-to'); } });
       },
     );
   }
@@ -1072,7 +1075,7 @@ export class AdminBrandingComponent {
   }
 
   onQrBroken(): void {
-    this.qrInfo.set({ tone: 'warn', text: 'The QR image could not be loaded. It may have been removed; upload it again.' });
+    this.qrInfo.set({ tone: 'warn', get text() { return tr('studio.admin.branding.the-qr-image-could-not-be'); } });
   }
 
   // --- The exact render (the server draws the card to an MP4) -------------------------------------------
@@ -1115,7 +1118,7 @@ export class AdminBrandingComponent {
         this.setRender(null, '');
         this.outroPreviewBusy.set(false);
         this.outroPreviewError.set(e instanceof ApiFailure && e.message
-          ? e.message : 'Could not render the end card. Add a QR code or a headline, then try again.');
+          ? e.message : tr('studio.admin.branding.could-not-render-the-end-card'));
       },
     });
   }
@@ -1162,11 +1165,11 @@ export class AdminBrandingComponent {
     const plan = this.chunkPlan();
     if (!plan) return '';
     const parts: string[] = [];
-    if (plan.fullClips > 0) parts.push(`${plan.fullClips} of ${formatDuration(this.chunk.draft().chunkSeconds)}`);
+    if (plan.fullClips > 0) parts.push(tr('studio.admin.branding.of', [plan.fullClips, formatDuration(this.chunk.draft().chunkSeconds)]));
     if (plan.fullClips < plan.count) {
-      parts.push(`${plan.fullClips > 0 ? 'a last one' : 'one'} of ${formatDuration(plan.lastSeconds)}`);
+      parts.push(tr(plan.fullClips > 0 ? 'studio.admin.branding.plan-a-last-one-of' : 'studio.admin.branding.plan-one-of', [formatDuration(plan.lastSeconds)]));
     }
-    return parts.join(' and ');
+    return parts.join(tr('studio.admin.branding.and'));
   });
 
   /** One bar per clip, as wide as the clip is long; a very long run is drawn as a single ruled bar. */
@@ -1187,12 +1190,12 @@ export class AdminBrandingComponent {
   readonly shortsNote = computed(() => {
     const c = this.chunk.draft().chunkSeconds;
     if (!(c > 0)) return null;
-    return c <= 60 ? 'Each clip is 60 s or less, so it fits a YouTube Short.' : 'Longer than 60 s: too long for a classic Short.';
+    return c <= 60 ? tr('studio.admin.branding.each-clip-is-60-s-or') : tr('studio.admin.branding.longer-than-60-s-too-long');
   });
 
   readonly imageExample = computed(() => {
     const s = this.chunk.draft().imageSeconds;
-    return Number.isFinite(s) && s > 0 ? `10 images play for ${formatDuration(s * 10)}.` : null;
+    return Number.isFinite(s) && s > 0 ? tr('studio.admin.branding.10-images-play-for', [formatDuration(s * 10)]) : null;
   });
 
   setChunkSeconds(seconds: number): void {
@@ -1233,8 +1236,8 @@ export class AdminBrandingComponent {
   channelSummary(c: BrandChannel): string {
     const outro = this.copyTarget() === 'outro';
     const kind = outro ? c.outro?.kind : c.watermark?.kind;
-    if (!kind || kind === 'None') return outro ? 'No end card' : 'No watermark';
-    return outro ? `${kind} end card` : `${kind} watermark`;
+    if (!kind || kind === 'None') return outro ? tr('studio.admin.branding.no-end-card') : tr('studio.admin.branding.no-watermark');
+    return outro ? OUTRO_KIND_LABEL[kind as OutroKind] ?? kind : WATERMARK_KIND_LABEL[kind as WatermarkKind] ?? kind;
   }
 
   openCopy(): void {
@@ -1251,7 +1254,7 @@ export class AdminBrandingComponent {
     if (this.copyTarget() === 'outro') this.outro.set(outroDraftFromBody(source.outro));
     else this.wm.set(watermarkDraftFromBody(source.watermark));
     this.dialog.set(null);
-    this.showFlash(`Copied from ${source.name}. Review it, then save.`, true);
+    this.showFlash(tr('studio.admin.branding.copied-from-review-it-then-save', [source.name]), true);
   }
 
   readonly applyBusy = signal(false);
@@ -1306,7 +1309,7 @@ export class AdminBrandingComponent {
         toArray(),
         tap({
           error: (e) => this.applyError.set(
-            `${messageOf(e)} ${this.applyDone()} of ${targets.length} channels were updated before it stopped.`),
+            tr('studio.admin.branding.of-channels-were-updated-before-it', [messageOf(e), this.applyDone(), targets.length])),
         }),
         finalize(() => {
           this.applyBusy.set(false);
@@ -1316,7 +1319,7 @@ export class AdminBrandingComponent {
       () => {
         this.dialog.set(null);
         this.savedAt.set(new Date());
-        this.showFlash(`Watermark applied to ${targets.length} ${targets.length === 1 ? 'channel' : 'channels'}.`);
+        this.showFlash(tr('studio.admin.branding.watermark-applied-to', [plural(targets.length, 'channel')]));
       },
     );
   }

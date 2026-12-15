@@ -1,11 +1,11 @@
 <div class="te" [class.is-over]="over() || !!error()">
   <div class="te-box" (click)="focus()">
     @if (tags().length > 0) {
-      <ul class="te-chips" [attr.aria-label]="'Current ' + rules().noun + 's'">
+      <ul class="te-chips" [attr.aria-label]="tr('studio.admin.tag-editor.current-nouns', [rules().noun])">
         @for (t of tags(); track t) {
           <li class="te-chip">
             <span class="te-text" [title]="t">{{ prefix() }}{{ t }}</span>
-            <button type="button" class="te-x" (click)="remove(t); $event.stopPropagation()" [attr.aria-label]="'Remove ' + t">
+            <button type="button" class="te-x" (click)="remove(t); $event.stopPropagation()" [attr.aria-label]="tr('studio.admin.tag-editor.remove-tag', [t])">
               <app-ico name="x" [size]="12" />
             </button>
           </li>
@@ -13,7 +13,7 @@
       </ul>
     }
     <input #field type="text" class="te-input" autocomplete="off" spellcheck="false" [id]="inputId()"
-           [placeholder]="tags().length === 0 ? placeholder() : 'Add another…'"
+           [placeholder]="tags().length === 0 ? (placeholder() || tr('studio.admin.tag-editor.type-a-tag-then-press-enter')) : tr('studio.admin.tag-editor.add-another')"
            [attr.aria-describedby]="inputId() + '-help'" [attr.aria-invalid]="over() || error() ? 'true' : null"
            (input)="onInput($event)" (keydown)="onKey($event)" (paste)="onPaste($event)" (blur)="commit()" />
   </div>
@@ -25,20 +25,20 @@
     </span>
     <span class="te-meter" [class.is-over]="over()" [class.is-warn]="warn()">
       @if (budget(); as b) {
-        <span title="YouTube counts the tags as typed, with commas between them and quotes around any tag that has a space.">
-          {{ b.used }} / {{ b.limit }} {{ b.unit }} · {{ b.left >= 0 ? b.left + ' left' : (-b.left) + ' over' }}
+        <span [title]="tr('studio.admin.tag-editor.youtube-counts-the-tags-as-typed')">
+          {{ b.used }} / {{ b.limit }} {{ b.unit }} · {{ b.left >= 0 ? b.left + (' ' + tr('studio.admin.tag-editor.left')) : (-b.left) + (' ' + tr('studio.admin.tag-editor.over')) }}
         </span>
         <span class="te-sep" aria-hidden="true">·</span>
       }
-      <span>{{ tags().length }} / {{ rules().maxCount }} {{ rules().noun }}s</span>
+      <span>{{ tr('studio.admin.tag-editor.s', [tags().length, rules().maxCount, rules().noun]) }}</span>
       @if (tags().length > 0) {
-        <button type="button" class="te-clear" (click)="clear()">Clear all</button>
+        <button type="button" class="te-clear" (click)="clear()">{{ tr('studio.admin.tag-editor.clear-all') }}</button>
       }
     </span>
   </div>
 
   @if (budget(); as b) {
     <div class="te-bar" role="progressbar" [attr.aria-valuenow]="b.used" aria-valuemin="0" [attr.aria-valuemax]="b.limit"
-         [attr.aria-label]="'Tag budget used'"><i [style.width.%]="percent()"></i></div>
+         [attr.aria-label]="tr('studio.admin.tag-editor.tag-budget-used')"><i [style.width.%]="percent()"></i></div>
   }
 </div>

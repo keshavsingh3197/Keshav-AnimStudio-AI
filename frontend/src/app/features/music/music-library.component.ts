@@ -9,6 +9,8 @@ import { MusicLibraryService } from '../../core/services/music-library.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLabel, storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 interface SortTab {
   id: MusicSort;
@@ -40,6 +42,17 @@ const SORT_TABS: SortTab[] = [
   styleUrls: ['./music-library.component.css'],
 })
 export class MusicLibraryComponent implements OnInit {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
+  /** A fixed English label that comes from data, shown in the UI language. */
+  protected tl(english: string): string {
+    return storyLabel(english, this.i18n.locale());
+  }
+
   private readonly api = inject(MusicLibraryService);
   private readonly status = inject(StatusService);
   readonly store = inject(ProjectStore);
@@ -87,7 +100,7 @@ export class MusicLibraryComponent implements OnInit {
     this.audio.preload = 'none';
     this.audio.addEventListener('ended', () => this.playingId.set(null));
     this.audio.addEventListener('error', () => {
-      if (this.playingId()) this.status.notify(['That preview could not be played.']);
+      if (this.playingId()) this.status.notify([this.t('studio.musicLibrary.that_preview_could_not_be_played')]);
       this.playingId.set(null);
     });
     inject(DestroyRef).onDestroy(() => {
@@ -173,12 +186,12 @@ export class MusicLibraryComponent implements OnInit {
         if (target === 'timeline') {
           if (this.playingId()) this.togglePreview(track);
           this.addToTimeline.emit(result.asset);
-          this.status.notify([`"${track.title}" added to the timeline.`]);
+          this.status.notify([this.t('studio.musicLibrary.added_to_the_timeline', [track.title])]);
           return;
         }
         this.status.notify([result.usedAsBackground
-          ? `"${track.title}" is now the background music.`
-          : result.alreadyAdded ? `"${track.title}" is already in your assets.` : `"${track.title}" added to your assets.`]);
+          ? this.t('studio.musicLibrary.is_now_the_background_music', [track.title])
+          : result.alreadyAdded ? this.t('studio.musicLibrary.is_already_in_your_assets', [track.title]) : this.t('studio.musicLibrary.added_to_your_assets', [track.title])]);
       },
       error: (e: unknown) => {
         this.importingId.set(null);
@@ -235,6 +248,6 @@ export class MusicLibraryComponent implements OnInit {
   }
 
   private message(e: unknown): string {
-    return e instanceof ApiFailure ? e.message : 'Something went wrong. Try again.';
+    return e instanceof ApiFailure ? e.message : this.t('studio.musicLibrary.something_went_wrong_try_again');
   }
 }

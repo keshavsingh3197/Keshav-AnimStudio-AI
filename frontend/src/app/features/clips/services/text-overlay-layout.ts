@@ -1,5 +1,6 @@
 import { OverlayMotion, OverlayShape, TextBoxStyle, TextCardEffect, TimelineItemTextStyle } from '../../../core/models/api.models';
 import { MAX_MOTION_SECONDS } from './frame-media';
+import { uiMark } from '../i18n/studio-text.pipe';
 
 /*
  * Text overlay layout - the SAME rules as TextOverlayLayout.cs on the server. drawtext
@@ -48,9 +49,9 @@ export const DEFAULT_TEXT_CARD: Required<Pick<TimelineItemTextStyle, 'cardColor'
 };
 
 export const TEXT_CARD_EFFECTS: readonly { id: TextCardEffect; label: string }[] = [
-  { id: 'none', label: 'Still' },
-  { id: 'fade', label: 'Fade in & out' },
-  { id: 'vignette', label: 'Vignette' },
+  { id: 'none', label: uiMark('Still') },
+  { id: 'fade', label: uiMark('Fade in & out') },
+  { id: 'vignette', label: uiMark('Vignette') },
 ];
 
 export interface TextCard {
@@ -279,18 +280,18 @@ export interface TextDesign {
 }
 
 export const TEXT_DESIGNS: TextDesign[] = [
-  { id: 'caption', label: 'Caption', style: { color: '#ffffff', accentColor: undefined, boxStyle: 'box', boxColor: '#000000', boxOpacity: 0.6, outlineWidth: 0, shadow: false, uppercase: false } },
-  { id: 'word-pop', label: 'Word Pop', style: { color: '#ffffff', accentColor: '#facc15', boxStyle: 'box', boxColor: '#090d16', boxOpacity: 0.72, outlineColor: '#000000', outlineWidth: 3, shadow: true, uppercase: true } },
-  { id: 'comparison', label: 'Name Diff', style: { color: '#ffffff', accentColor: '#facc15', boxStyle: 'box', boxColor: '#0f172a', boxOpacity: 0.88, outlineColor: '#38bdf8', outlineWidth: 1.5, shadow: true, uppercase: false } },
-  { id: 'glass-pill', label: 'Glass Pill', style: { color: '#f8fafc', accentColor: '#38bdf8', boxStyle: 'box', boxColor: '#0f172a', boxOpacity: 0.82, outlineColor: '#38bdf8', outlineWidth: 1.5, shadow: true, uppercase: false } },
-  { id: 'cta-pulse', label: 'CTA Button', style: { color: '#0f172a', accentColor: '#e11d48', boxStyle: 'box', boxColor: '#facc15', boxOpacity: 0.98, outlineColor: '#ffffff', outlineWidth: 1.5, shadow: true, uppercase: true } },
-  { id: 'outline', label: 'Bold outline', style: { color: '#ffffff', accentColor: undefined, boxStyle: 'none', outlineColor: '#000000', outlineWidth: 2.5, shadow: true, uppercase: false } },
-  { id: 'punch', label: 'Yellow punch', style: { color: '#ffd400', accentColor: '#ffffff', boxStyle: 'none', outlineColor: '#000000', outlineWidth: 2.5, shadow: false, uppercase: true } },
-  { id: 'headline', label: 'Headline band', style: { color: '#ffffff', accentColor: '#facc15', boxStyle: 'band', boxColor: '#e11d48', boxOpacity: 1, outlineWidth: 0, shadow: false, uppercase: true } },
-  { id: 'news', label: 'News strip', style: { color: '#ffffff', accentColor: '#facc15', boxStyle: 'band', boxColor: '#1d4ed8', boxOpacity: 0.95, outlineWidth: 0, shadow: false, uppercase: false } },
-  { id: 'paper', label: 'Paper', style: { color: '#111827', accentColor: '#e11d48', boxStyle: 'box', boxColor: '#ffffff', boxOpacity: 0.92, outlineWidth: 0, shadow: false, uppercase: false } },
-  { id: 'neon', label: 'Neon', style: { color: '#22d3ee', accentColor: '#facc15', boxStyle: 'none', outlineColor: '#0b1020', outlineWidth: 1.5, shadow: true, uppercase: true } },
-  { id: 'minimal', label: 'Minimal', style: { color: '#ffffff', accentColor: undefined, boxStyle: 'none', outlineWidth: 0, shadow: true, uppercase: false } },
+  { id: 'caption', label: uiMark('Caption'), style: { color: '#ffffff', accentColor: undefined, boxStyle: 'box', boxColor: '#000000', boxOpacity: 0.6, outlineWidth: 0, shadow: false, uppercase: false } },
+  { id: 'word-pop', label: uiMark('Word Pop'), style: { color: '#ffffff', accentColor: '#facc15', boxStyle: 'box', boxColor: '#090d16', boxOpacity: 0.72, outlineColor: '#000000', outlineWidth: 3, shadow: true, uppercase: true } },
+  { id: 'comparison', label: uiMark('Name Diff'), style: { color: '#ffffff', accentColor: '#facc15', boxStyle: 'box', boxColor: '#0f172a', boxOpacity: 0.88, outlineColor: '#38bdf8', outlineWidth: 1.5, shadow: true, uppercase: false } },
+  { id: 'glass-pill', label: uiMark('Glass Pill'), style: { color: '#f8fafc', accentColor: '#38bdf8', boxStyle: 'box', boxColor: '#0f172a', boxOpacity: 0.82, outlineColor: '#38bdf8', outlineWidth: 1.5, shadow: true, uppercase: false } },
+  { id: 'cta-pulse', label: uiMark('CTA Button'), style: { color: '#0f172a', accentColor: '#e11d48', boxStyle: 'box', boxColor: '#facc15', boxOpacity: 0.98, outlineColor: '#ffffff', outlineWidth: 1.5, shadow: true, uppercase: true } },
+  { id: 'outline', label: uiMark('Bold outline'), style: { color: '#ffffff', accentColor: undefined, boxStyle: 'none', outlineColor: '#000000', outlineWidth: 2.5, shadow: true, uppercase: false } },
+  { id: 'punch', label: uiMark('Yellow punch'), style: { color: '#ffd400', accentColor: '#ffffff', boxStyle: 'none', outlineColor: '#000000', outlineWidth: 2.5, shadow: false, uppercase: true } },
+  { id: 'headline', label: uiMark('Headline band'), style: { color: '#ffffff', accentColor: '#facc15', boxStyle: 'band', boxColor: '#e11d48', boxOpacity: 1, outlineWidth: 0, shadow: false, uppercase: true } },
+  { id: 'news', label: uiMark('News strip'), style: { color: '#ffffff', accentColor: '#facc15', boxStyle: 'band', boxColor: '#1d4ed8', boxOpacity: 0.95, outlineWidth: 0, shadow: false, uppercase: false } },
+  { id: 'paper', label: uiMark('Paper'), style: { color: '#111827', accentColor: '#e11d48', boxStyle: 'box', boxColor: '#ffffff', boxOpacity: 0.92, outlineWidth: 0, shadow: false, uppercase: false } },
+  { id: 'neon', label: uiMark('Neon'), style: { color: '#22d3ee', accentColor: '#facc15', boxStyle: 'none', outlineColor: '#0b1020', outlineWidth: 1.5, shadow: true, uppercase: true } },
+  { id: 'minimal', label: uiMark('Minimal'), style: { color: '#ffffff', accentColor: undefined, boxStyle: 'none', outlineWidth: 0, shadow: true, uppercase: false } },
 ];
 
 // --- frame layout (Shorts bars) ----------------------------------------------------
@@ -437,10 +438,10 @@ export function defaultSubtitleStyle(): TimelineItemTextStyle {
 export function newFrameText(existing: FrameText[]): FrameText {
   const n = existing.length;
   if (n === 0) {
-    return { id: newLayerId('ft'), label: 'Headline', text: '', style: frameStyle(FRAME_TOP_Y, 26, { color: '#ffffff', uppercase: true }, ['slide-down', 'fade']) };
+    return { id: newLayerId('ft'), label: uiMark('Headline'), text: '', style: frameStyle(FRAME_TOP_Y, 26, { color: '#ffffff', uppercase: true }, ['slide-down', 'fade']) };
   }
   if (n === 1) {
-    return { id: newLayerId('ft'), label: 'Caption', text: '', style: frameStyle(FRAME_BOTTOM_Y, 20, { color: '#ffffff' }, ['slide-up', 'fade']) };
+    return { id: newLayerId('ft'), label: uiMark('Caption'), text: '', style: frameStyle(FRAME_BOTTOM_Y, 20, { color: '#ffffff' }, ['slide-up', 'fade']) };
   }
   return {
     id: newLayerId('ft'),
@@ -488,42 +489,42 @@ export interface FrameDesign {
 
 export const FRAME_DESIGNS: FrameDesign[] = [
   {
-    id: 'cosmic-glass', label: 'Cosmic Ad', bars: 'color', barColor: '#070b19', topSize: 24, bottomSize: 20,
+    id: 'cosmic-glass', label: uiMark('Cosmic Ad'), bars: 'color', barColor: '#070b19', topSize: 24, bottomSize: 20,
     top: { color: '#f8fafc', accentColor: '#facc15', boxStyle: 'box', boxColor: '#0f172a', boxOpacity: 0.85, uppercase: true, outlineColor: '#38bdf8', outlineWidth: 1.5, shadow: true },
     bottom: { color: '#0f172a', accentColor: '#e11d48', boxStyle: 'box', boxColor: '#facc15', boxOpacity: 0.96, uppercase: true, outlineColor: '#ffffff', outlineWidth: 1, shadow: true },
   },
   {
-    id: 'gold-report', label: 'Gold Showcase', bars: 'color', barColor: '#0c0a09', topSize: 25, bottomSize: 19,
+    id: 'gold-report', label: uiMark('Gold Showcase'), bars: 'color', barColor: '#0c0a09', topSize: 25, bottomSize: 19,
     top: { color: '#fef08a', accentColor: '#ffffff', boxStyle: 'band', boxColor: '#1c1917', boxOpacity: 0.92, uppercase: true, outlineColor: '#ca8a04', outlineWidth: 1.5, shadow: true },
     bottom: { color: '#fafaf9', accentColor: '#facc15', boxStyle: 'box', boxColor: '#292524', boxOpacity: 0.85, uppercase: false, outlineWidth: 0, shadow: true },
   },
   {
-    id: 'midnight', label: 'Midnight', bars: 'color', barColor: '#0f172a', topSize: 26, bottomSize: 20,
+    id: 'midnight', label: uiMark('Midnight'), bars: 'color', barColor: '#0f172a', topSize: 26, bottomSize: 20,
     top: { color: '#ffffff', boxStyle: 'none', uppercase: true, outlineWidth: 0, shadow: false },
     bottom: { color: '#facc15', boxStyle: 'none', uppercase: false, outlineWidth: 0, shadow: false },
   },
   {
-    id: 'headline', label: 'Headline', bars: 'color', barColor: '#000000', topSize: 24, bottomSize: 20,
+    id: 'headline', label: uiMark('Headline'), bars: 'color', barColor: '#000000', topSize: 24, bottomSize: 20,
     top: { color: '#ffffff', boxStyle: 'band', boxColor: '#e11d48', boxOpacity: 1, uppercase: true, outlineWidth: 0, shadow: false },
     bottom: { color: '#ffffff', boxStyle: 'none', uppercase: false, outlineWidth: 0, shadow: false },
   },
   {
-    id: 'meme', label: 'Meme', bars: 'color', barColor: '#ffffff', topSize: 28, bottomSize: 22,
+    id: 'meme', label: uiMark('Meme'), bars: 'color', barColor: '#ffffff', topSize: 28, bottomSize: 22,
     top: { color: '#000000', boxStyle: 'none', uppercase: true, outlineWidth: 0, shadow: false },
     bottom: { color: '#000000', boxStyle: 'none', uppercase: false, outlineWidth: 0, shadow: false },
   },
   {
-    id: 'podcast', label: 'Podcast', bars: 'color', barColor: '#1e1b4b', topSize: 24, bottomSize: 18,
+    id: 'podcast', label: uiMark('Podcast'), bars: 'color', barColor: '#1e1b4b', topSize: 24, bottomSize: 18,
     top: { color: '#ffffff', boxStyle: 'box', boxColor: '#7c3aed', boxOpacity: 1, uppercase: true, outlineWidth: 0, shadow: false },
     bottom: { color: '#c4b5fd', boxStyle: 'none', uppercase: false, outlineWidth: 0, shadow: false },
   },
   {
-    id: 'sunset', label: 'Sunset', bars: 'color', barColor: '#ea580c', topSize: 26, bottomSize: 20,
+    id: 'sunset', label: uiMark('Sunset'), bars: 'color', barColor: '#ea580c', topSize: 26, bottomSize: 20,
     top: { color: '#ffffff', boxStyle: 'none', uppercase: true, outlineColor: '#7c2d12', outlineWidth: 1.5, shadow: false },
     bottom: { color: '#fff7ed', boxStyle: 'none', uppercase: false, outlineWidth: 0, shadow: false },
   },
   {
-    id: 'blur', label: 'Soft blur', bars: 'blur', barColor: '#111827', topSize: 26, bottomSize: 20,
+    id: 'blur', label: uiMark('Soft blur'), bars: 'blur', barColor: '#111827', topSize: 26, bottomSize: 20,
     top: { color: '#ffffff', boxStyle: 'none', uppercase: true, outlineColor: '#000000', outlineWidth: 2.5, shadow: true },
     bottom: { color: '#ffffff', boxStyle: 'none', uppercase: false, outlineColor: '#000000', outlineWidth: 2, shadow: true },
   },

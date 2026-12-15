@@ -1,9 +1,9 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { ServerLogEntry, ServerLogFileItem } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
+import { LocaleService } from '../../core/services/locale.service';
 import { AppLogEntry, StatusService } from '../../core/services/status.service';
 import { UiMarksService } from '../../core/services/ui-marks.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
@@ -19,8 +19,6 @@ const AUTO_TAIL_MS = 5_000;
 @Component({
   selector: 'app-logs',
   imports: [
-    DatePipe,
-    DecimalPipe,
     FormsModule,
     LoadingStateComponent,
     UiEmptyStateComponent,
@@ -230,8 +228,20 @@ export class AppLogsComponent implements OnInit {
   private readonly marks = inject(UiMarksService);
   private readonly destroyRef = inject(DestroyRef);
   readonly status = inject(StatusService);
+  protected readonly locale = inject(LocaleService);
 
   readonly lineLimits = LINE_LIMITS;
+
+  /** Log level chip/pill text in the UI language (the level values themselves are unchanged). */
+  levelLabel(level: string): string {
+    switch (level) {
+      case 'ALL': return this.locale.t('studio.logs.level.all');
+      case 'INFO': return this.locale.t('studio.logs.level.info');
+      case 'WARN': return this.locale.t('studio.logs.level.warn');
+      case 'ERROR': return this.locale.t('studio.logs.level.error');
+      default: return level;
+    }
+  }
   readonly activeTab = signal<'server' | 'client'>('server');
 
   // Server log state
@@ -395,7 +405,7 @@ export class AppLogsComponent implements OnInit {
           this.loadingServer.set(false);
           if (!silent || this.serverEntries().length === 0) {
             this.serverError.set(
-              err?.error?.message ?? 'Could not load server rolling logs.'
+              err?.error?.message ?? this.locale.t('studio.logs.loadFailed')
             );
           }
         },
@@ -560,7 +570,7 @@ export class AppLogsComponent implements OnInit {
         this.copiedKey.update((curr) => (curr === key ? null : curr));
       }, 1500);
     } catch {
-      this.status.notify(['Could not copy line to clipboard.']);
+      this.status.notify([this.locale.t('studio.logs.copyFailed')]);
     }
   }
 

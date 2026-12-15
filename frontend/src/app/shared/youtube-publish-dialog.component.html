@@ -1,38 +1,36 @@
     <div class="yt-backdrop" (click)="closed.emit()">
-      <div class="yt-dialog" role="dialog" aria-modal="true" aria-label="Publish to YouTube" (click)="$event.stopPropagation()">
+      <div class="yt-dialog" role="dialog" aria-modal="true" [attr.aria-label]="locale.t('studio.ytpub.publish-to-youtube')" (click)="$event.stopPropagation()">
         <header class="yt-head">
           <h4><span class="yt-logo" [class.music]="isMusic()" aria-hidden="true">{{ isMusic() ? '♪' : '▶' }}</span>
             {{ reviewing() ? 'Review before uploading' : isMusic() ? 'Publish to YouTube Music' : 'Publish to YouTube' }}</h4>
-          <button type="button" class="yt-x" aria-label="Close" (click)="closed.emit()">✕</button>
+          <button type="button" class="yt-x" [attr.aria-label]="locale.t('studio.ytpub.close')" (click)="closed.emit()">✕</button>
         </header>
 
         <div class="yt-body">
         @if (auth.isAnonymous()) {
           <div style="padding: 2.5rem 1.5rem; text-align: center">
             <div style="font-size: 2.2rem; margin-bottom: 0.5rem">🔒</div>
-            <h4 style="color: var(--c-red); margin: 0 0 0.5rem">Authentication Required</h4>
+            <h4 style="color: var(--c-red); margin: 0 0 0.5rem">{{ locale.t('studio.ytpub.authentication-required') }}</h4>
             <p class="yt-muted" style="max-width: 480px; margin: 0 auto 1.5rem">
-              Publishing renders to YouTube or Google Drive requires an authenticated member account.
-              Anonymous visitors cannot connect or publish to external cloud services.
+              {{ locale.t('studio.ytpub.publishing-renders-to-youtube-or-google') }}
             </p>
             <div style="display: flex; gap: 0.75rem; justify-content: center">
               <button type="button" class="btn-primary-glow" (click)="auth.openAuthModal(); closed.emit()">
-                Sign In to Publish
+                {{ locale.t('studio.ytpub.sign-in-to-publish') }}
               </button>
               <button type="button" class="btn-outline" (click)="closed.emit()">
-                Cancel
+                {{ locale.t('studio.ytpub.cancel') }}
               </button>
             </div>
           </div>
         } @else if (loading()) {
-          <app-loading-state mode="list" [count]="3" [compact]="true" title="Checking YouTube &amp; Drive status…" />
+          <app-loading-state mode="list" [count]="3" [compact]="true" [title]="locale.t('studio.ytpub.checking-youtube-amp-drive-status')" />
         } @else if (status(); as st) {
           @if (!st.configured) {
-            <p class="yt-err">Publishing to YouTube isn't set up on this server. An admin needs to set
-              <code>YouTube:Publish:ClientId</code>, <code>ClientSecret</code> and <code>RedirectUri</code>.</p>
+            <p class="yt-err">{{ locale.t('studio.ytpub.publishing-to-youtube-isn-t-set') }}</p>
           } @else if (reviewing()) {
             <div class="yt-review">
-              <p class="yt-muted">Check everything once more. Nothing is sent to YouTube until you confirm.</p>
+              <p class="yt-muted">{{ locale.t('studio.ytpub.check-everything-once-more-nothing-is') }}</p>
               <div class="yt-review-grid">
                 <!-- What goes up: the video itself, its shape and its thumbnail. -->
                 <aside class="yt-review-media">
@@ -41,57 +39,56 @@
                   </div>
                   @if (draft(); as d) {
                     <dl class="yt-facts">
-                      @if (d.video.durationSeconds != null) { <div><dt>Length</dt><dd>{{ clock(d.video.durationSeconds) }}</dd></div> }
-                      @if (d.video.width && d.video.height) { <div><dt>Picture</dt><dd>{{ d.video.width }}×{{ d.video.height }}</dd></div> }
-                      <div><dt>Type</dt><dd>{{ d.video.isVertical && (d.video.durationSeconds ?? 0) <= 180 ? 'Short' : 'Video' }}</dd></div>
+                      @if (d.video.durationSeconds != null) { <div><dt>{{ locale.t('studio.ytpub.length') }}</dt><dd>{{ clock(d.video.durationSeconds) }}</dd></div> }
+                      @if (d.video.width && d.video.height) { <div><dt>{{ locale.t('studio.ytpub.picture') }}</dt><dd>{{ d.video.width }}×{{ d.video.height }}</dd></div> }
+                      <div><dt>{{ locale.t('studio.ytpub.type') }}</dt><dd>{{ d.video.isVertical && (d.video.durationSeconds ?? 0) <= 180 ? 'Short' : 'Video' }}</dd></div>
                     </dl>
                   }
                   <div class="yt-review-thumb-box">
-                    <span class="yt-label">Thumbnail</span>
-                    @if (route() === 'phone') { <span class="yt-muted">Picked in the YouTube app</span> }
+                    <span class="yt-label">{{ locale.t('studio.ytpub.thumbnail') }}</span>
+                    @if (route() === 'phone') { <span class="yt-muted">{{ locale.t('studio.ytpub.picked-in-the-youtube-app') }}</span> }
                     @else if (thumbPreview(); as src) {
                       <img class="yt-review-thumb" [class.vertical]="draft()?.video?.isVertical && (thumbMode() === 'auto' || thumbMode() === 'frame')"
-                           [src]="src" alt="Chosen thumbnail" />
-                    } @else { <span class="yt-muted">YouTube picks automatically</span> }
+                           [src]="src" [alt]="locale.t('studio.ytpub.chosen-thumbnail')" />
+                    } @else { <span class="yt-muted">{{ locale.t('studio.ytpub.youtube-picks-automatically') }}</span> }
                   </div>
                 </aside>
 
                 <div class="yt-review-main">
                   <section class="yt-card yt-review-card" aria-labelledby="yt-review-where">
-                    <span class="yt-label" id="yt-review-where">Where it goes</span>
+                    <span class="yt-label" id="yt-review-where">{{ locale.t('studio.ytpub.where-it-goes') }}</span>
                     <dl>
-                      <div><dt>Destination</dt><dd>{{ isMusic() ? 'YouTube + YouTube Music (Music category)' : 'YouTube' }}</dd></div>
+                      <div><dt>{{ locale.t('studio.ytpub.destination') }}</dt><dd>{{ isMusic() ? 'YouTube + YouTube Music (Music category)' : 'YouTube' }}</dd></div>
                       @if (route() === 'phone') {
-                        <div><dt>Upload from</dt><dd>📱 Your phone - via Google Drive folder "{{ folderName().trim() }}"{{ muteAudio() ? ', without its own sound' : '' }}</dd></div>
+                        <div><dt>{{ locale.t('studio.ytpub.upload-from') }}</dt><dd>📱 Your phone - via Google Drive folder "{{ folderName().trim() }}"{{ muteAudio() ? ', without its own sound' : '' }}</dd></div>
                       }
-                      <div><dt>Channel</dt><dd>{{ selectedChannel()?.channelTitle }}</dd></div>
-                      <div><dt>Visibility</dt><dd>{{ privacyLabel() }}{{ notify() && privacy() === 'public' ? ' · subscribers notified' : '' }}</dd></div>
+                      <div><dt>{{ locale.t('studio.ytpub.channel') }}</dt><dd>{{ selectedChannel()?.channelTitle }}</dd></div>
+                      <div><dt>{{ locale.t('studio.ytpub.visibility') }}</dt><dd>{{ privacyLabel() }}{{ notify() && privacy() === 'public' ? ' · subscribers notified' : '' }}</dd></div>
                       @if (route() !== 'phone' && selectedPlan(); as post) {
-                        <div><dt>Calendar post</dt><dd><span class="yt-plan-dot" [style.background]="planTopic(post)?.color ?? null" aria-hidden="true"></span>
+                        <div><dt>{{ locale.t('studio.ytpub.calendar-post') }}</dt><dd><span class="yt-plan-dot" [style.background]="planTopic(post)?.color ?? null" aria-hidden="true"></span>
                           {{ post.title }}{{ planTopic(post) ? ' · ' + planTopic(post)!.name : '' }}</dd></div>
                       }
-                      <div><dt>Audience</dt><dd>{{ madeForKids() ? 'Made for kids' : 'Not made for kids' }}</dd></div>
-                      <div><dt>Category</dt><dd>{{ categoryName() }}</dd></div>
+                      <div><dt>{{ locale.t('studio.ytpub.audience') }}</dt><dd>{{ madeForKids() ? 'Made for kids' : 'Not made for kids' }}</dd></div>
+                      <div><dt>{{ locale.t('studio.ytpub.category') }}</dt><dd>{{ categoryName() }}</dd></div>
                       @if (relatedSelected().length) {
                         <div><dt>Related ({{ relatedSelected().length }})</dt><dd>{{ relatedTitles() }}</dd></div>
                       }
                     </dl>
                     @for (c of warnings(); track c.code) { <p class="yt-warn">⚠ {{ c.message }}</p> }
                     @if (route() === 'phone') {
-                      <p class="yt-muted">Nothing goes to YouTube from here. The video goes to Google Drive; these details are put on
-                        the Short once you upload it from the YouTube app.</p>
+                      <p class="yt-muted">{{ locale.t('studio.ytpub.nothing-goes-to-youtube-from-here') }}</p>
                     } @else if (privacy() === 'public') {
-                      <p class="yt-warn">This goes live publicly as soon as YouTube finishes processing it.</p>
+                      <p class="yt-warn">{{ locale.t('studio.ytpub.this-goes-live-publicly-as-soon') }}</p>
                     } @else if (scheduled() && scheduleDate(); as at) {
                       <p class="yt-muted">Uploads as private now. YouTube makes it public on {{ when(at) }} ({{ timeZone }}).</p>
                     }
                   </section>
 
                   <section class="yt-card yt-review-card yt-review-words" aria-labelledby="yt-review-what">
-                    <span class="yt-label" id="yt-review-what">What viewers see</span>
+                    <span class="yt-label" id="yt-review-what">{{ locale.t('studio.ytpub.what-viewers-see') }}</span>
                     <div class="yt-review-title">{{ title().trim() }}</div>
                     <div class="yt-review-block">
-                      <span class="yt-review-key">Description</span>
+                      <span class="yt-review-key">{{ locale.t('studio.ytpub.description') }}</span>
                       <pre>{{ finalDescription() || '—' }}</pre>
                     </div>
                     <div class="yt-review-block">
@@ -102,7 +99,7 @@
                     </div>
                     @if (firstComment().trim()) {
                       <div class="yt-review-block">
-                        <span class="yt-review-key">First comment</span>
+                        <span class="yt-review-key">{{ locale.t('studio.ytpub.first-comment') }}</span>
                         <pre>{{ firstComment().trim() }}</pre>
                       </div>
                     }
@@ -112,55 +109,49 @@
             </div>
           } @else {
             <!-- Where it should be found. Either way it is one upload with one video id. -->
-            <div class="yt-dest" role="radiogroup" aria-label="Publish to">
+            <div class="yt-dest" role="radiogroup" [attr.aria-label]="locale.t('studio.ytpub.publish-to')">
               <button type="button" role="radio" class="yt-dest-opt" [class.active]="!isMusic()" [attr.aria-checked]="!isMusic()"
                       (click)="setDestination('youtube')" [disabled]="uploading() || isRelease()"
                       [title]="isRelease() ? 'A song always goes up as Music' : 'An ordinary video, in the category you pick'">
                 <span class="yt-dest-icon" aria-hidden="true">▶</span>
-                <span><strong>YouTube</strong><small>A video, in the category you pick</small></span>
+                <span><strong>{{ locale.t('studio.ytpub.youtube') }}</strong><small>{{ locale.t('studio.ytpub.a-video-in-the-category-you') }}</small></span>
               </button>
               <button type="button" role="radio" class="yt-dest-opt music" [class.active]="isMusic()" [attr.aria-checked]="isMusic()"
                       (click)="setDestination('music')" [disabled]="uploading()">
                 <span class="yt-dest-icon" aria-hidden="true">♪</span>
-                <span><strong>YouTube Music</strong><small>Music category · also listed in the YouTube Music app</small></span>
+                <span><strong>{{ locale.t('studio.ytpub.youtube-music') }}</strong><small>{{ locale.t('studio.ytpub.music-category-also-listed-in-the') }}</small></span>
               </button>
             </div>
             @if (isMusic()) {
               <p class="yt-dest-note">
-                <strong>One upload, two places.</strong> The video goes up on YouTube as usual and, being in the Music
-                category, is listed on YouTube Music under the channel too - same video, same views, likes and comments,
-                two links: <code>youtube.com</code> and <code>music.youtube.com</code>. Official audio-only songs
-                ("Art Tracks") on YouTube Music still only come from a music distributor.
+                <strong>{{ locale.t('studio.ytpub.one-upload-two-places') }}</strong> {{ locale.t('studio.ytpub.the-video-goes-up-on-youtube') }}
               </p>
             }
             @if (!isRelease()) {
               <!-- How it goes up: straight from here, or via the phone for a licensed Shorts sound. -->
-              <div class="yt-dest yt-route" role="radiogroup" aria-label="Upload from">
+              <div class="yt-dest yt-route" role="radiogroup" [attr.aria-label]="locale.t('studio.ytpub.upload-from')">
                 <button type="button" role="radio" class="yt-dest-opt" [class.active]="route() === 'direct'" [attr.aria-checked]="route() === 'direct'"
                         (click)="setRoute('direct')" [disabled]="uploading() || sendingToDrive()">
                   <span class="yt-dest-icon" aria-hidden="true">⇪</span>
-                  <span><strong>Upload from here</strong><small>One click, straight to the channel</small></span>
+                  <span><strong>{{ locale.t('studio.ytpub.upload-from-here') }}</strong><small>{{ locale.t('studio.ytpub.one-click-straight-to-the-channel') }}</small></span>
                 </button>
                 <button type="button" role="radio" class="yt-dest-opt" [class.active]="route() === 'phone'" [attr.aria-checked]="route() === 'phone'"
                         (click)="setRoute('phone')" [disabled]="uploading() || sendingToDrive()">
                   <span class="yt-dest-icon" aria-hidden="true">📱</span>
-                  <span><strong>From my phone</strong><small>Add a Shorts sound in the YouTube app - no copyright claim</small></span>
+                  <span><strong>{{ locale.t('studio.ytpub.from-my-phone') }}</strong><small>{{ locale.t('studio.ytpub.add-a-shorts-sound-in-the') }}</small></span>
                 </button>
               </div>
               @if (route() === 'phone') {
-                <section class="yt-card yt-phone" aria-label="Send to phone">
+                <section class="yt-card yt-phone" [attr.aria-label]="locale.t('studio.ytpub.send-to-phone')">
                   <p class="yt-dest-note">
-                    <strong>How it works.</strong> AnimStudio puts the video in your Google Drive. On your phone, upload it as a
-                    Short from the YouTube app and add a song with <em>Add sound</em> - a song added there is licensed for Shorts,
-                    so it isn't claimed. Leave the title as anything: as soon as the Short appears on the channel, AnimStudio puts
-                    the title, description, tags and settings below on it.
+                    <strong>{{ locale.t('studio.ytpub.how-it-works') }}</strong> {{ locale.t('studio.ytpub.animstudio-puts-the-video-in-your') }} <em>{{ locale.t('studio.ytpub.add-sound') }}</em> - {{ locale.t('studio.ytpub.a-song-added-there-is-licensed') }}
                   </p>
                   @if (drive(); as dr) {
                     @if (!dr.connected) {
                       <div class="yt-phone-row">
-                        <span>Google Drive isn't connected. AnimStudio only gets access to the files it adds, not the rest of your Drive.</span>
+                        <span>{{ locale.t('studio.ytpub.google-drive-isn-t-connected-animstudio') }}</span>
                         <span class="yt-phone-actions">
-                          <button type="button" (click)="connectDrive(false)" [disabled]="busy()">Connect my Google Drive</button>
+                          <button type="button" (click)="connectDrive(false)" [disabled]="busy()">{{ locale.t('studio.ytpub.connect-my-google-drive') }}</button>
                           @if (selectedChannel(); as ch) {
                             <button type="button" class="link" (click)="connectDrive(true)" [disabled]="busy()">or a Drive just for {{ ch.channelTitle }}</button>
                           }
@@ -172,20 +163,20 @@
                           @if (dr.channelId) {
                             <small class="yt-muted"> - {{ dr.ownDrive ? 'the Drive just for ' + dr.channelTitle : 'your Drive, in the folder for ' + dr.channelTitle }}</small>
                           }
-                          @if (dr.needsReconnect) { <span class="yt-err-inline"> - access expired</span> }</span>
+                          @if (dr.needsReconnect) { <span class="yt-err-inline"> - {{ locale.t('studio.ytpub.access-expired') }}</span> }</span>
                         <span class="yt-phone-actions">
                           @if (dr.needsReconnect) {
-                            <button type="button" (click)="connectDrive(!!dr.ownDrive)" [disabled]="busy()">Reconnect</button>
+                            <button type="button" (click)="connectDrive(!!dr.ownDrive)" [disabled]="busy()">{{ locale.t('studio.ytpub.reconnect') }}</button>
                           } @else {
                             @if (dr.channelId && !dr.ownDrive) {
                               <button type="button" class="link" (click)="connectDrive(true)" [disabled]="busy()">Use a separate Drive for {{ dr.channelTitle }}</button>
                             }
-                            <button type="button" class="link" (click)="disconnectDrive()" [disabled]="busy() || sendingToDrive()">Disconnect</button>
+                            <button type="button" class="link" (click)="disconnectDrive()" [disabled]="busy() || sendingToDrive()">{{ locale.t('studio.ytpub.disconnect') }}</button>
                           }
                         </span>
                       </div>
                       <label class="yt-phone-field">
-                        <span class="yt-label">Drive folder <small class="yt-muted">- pick one AnimStudio made, or type a new name</small></span>
+                        <span class="yt-label">{{ locale.t('studio.ytpub.drive-folder') }} <small class="yt-muted">- {{ locale.t('studio.ytpub.pick-one-animstudio-made-or-type') }}</small></span>
                         <input type="text" maxlength="100" list="yt-drive-folders" [ngModel]="folderName()" (ngModelChange)="folderName.set($event)"
                                [disabled]="sendingToDrive()" [class.invalid]="fieldError('folderName')" [placeholder]="dr.folderName" />
                         <datalist id="yt-drive-folders">
@@ -195,11 +186,11 @@
                       @if (folderName().trim() !== dr.folderName && !fieldError('folderName')) {
                         <button type="button" class="link" (click)="saveDefaultFolder()" [disabled]="busy()">Use "{{ folderName().trim() }}" every time{{ dr.channelId ? ' for ' + dr.channelTitle : '' }}</button>
                       }
-                      <app-topic-picker label="Topic (optional - files the copy in the Drive library)" [(value)]="topicId" [disabled]="savingCopy()" />
+                      <app-topic-picker [label]="locale.t('studio.ytpub.topic-optional-files-the-copy-in')" [(value)]="topicId" [disabled]="savingCopy()" />
                       <div class="yt-phone-row">
-                        <span class="yt-muted">Only want the file? Save a copy to Drive - nothing goes to YouTube.</span>
+                        <span class="yt-muted">{{ locale.t('studio.ytpub.only-want-the-file-save-a') }}</span>
                         <button type="button" (click)="saveCopyToDrive()"
-                                [disabled]="busy() || dr.needsReconnect || savingCopy() || !folderNameValid()">Save a copy to Drive</button>
+                                [disabled]="busy() || dr.needsReconnect || savingCopy() || !folderNameValid()">{{ locale.t('studio.ytpub.save-a-copy-to-drive') }}</button>
                       </div>
                       @if (driveCopy(); as c) {
                         @switch (c.state) {
@@ -208,8 +199,8 @@
                             <p class="yt-muted">Saving to Google Drive… {{ c.percent }}% - you can close this window; it carries on.</p>
                           }
                           @case ('Saved') {
-                            <p class="ok">✓ Saved: <strong>{{ c.folderName }}</strong> / {{ c.fileName }}
-                              @if (c.driveUrl) { · <a [href]="c.driveUrl" target="_blank" rel="noopener noreferrer">Open in Drive ↗</a> }</p>
+                            <p class="ok">✓ {{ locale.t('studio.ytpub.saved') }} <strong>{{ c.folderName }}</strong> / {{ c.fileName }}
+                              @if (c.driveUrl) { · <a [href]="c.driveUrl" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.ytpub.open-in-drive') }}</a> }</p>
                           }
                           @case ('Failed') { <p class="yt-err">{{ c.error }}</p> }
                           @case ('Cancelled') { <p class="yt-muted">{{ c.error || 'Stopped.' }}</p> }
@@ -217,19 +208,19 @@
                       }
                     }
                   } @else {
-                    <p class="yt-muted">Checking Google Drive…</p>
+                    <p class="yt-muted">{{ locale.t('studio.ytpub.checking-google-drive') }}</p>
                   }
                   <label class="yt-check">
                     <input type="checkbox" [ngModel]="muteAudio()" (ngModelChange)="muteAudio.set($event)" [disabled]="sendingToDrive()" />
-                    <span>Take out the video's own sound, so the Shorts sound replaces it
-                      <small>Leave this off to keep a voice-over; you can still lower it under <em>Volume</em> in the YouTube app.</small></span>
+                    <span>{{ locale.t('studio.ytpub.take-out-the-video-s-own') }}
+                      <small>{{ locale.t('studio.ytpub.leave-this-off-to-keep-a') }} <em>{{ locale.t('studio.ytpub.volume') }}</em> {{ locale.t('studio.ytpub.in-the-youtube-app') }}</small></span>
                   </label>
                   @if (draft(); as d) {
                     @if (!d.video.isVertical || (d.video.durationSeconds ?? 0) > 180) {
-                      <p class="yt-warn">⚠ Shorts sounds are only offered for vertical videos up to 3 minutes. This one would go up as an ordinary video.</p>
+                      <p class="yt-warn">⚠ {{ locale.t('studio.ytpub.shorts-sounds-are-only-offered-for') }}</p>
                     }
                   }
-                  <p class="yt-muted">The thumbnail and "notify subscribers" are set in the YouTube app for a phone upload.</p>
+                  <p class="yt-muted">{{ locale.t('studio.ytpub.the-thumbnail-and-notify-subscribers-are') }}</p>
                 </section>
               }
             }
@@ -241,17 +232,17 @@
                 </div>
                 @if (draft(); as d) {
                   <dl class="yt-facts">
-                    @if (d.video.durationSeconds != null) { <div><dt>Length</dt><dd>{{ clock(d.video.durationSeconds) }}</dd></div> }
-                    @if (d.video.width && d.video.height) { <div><dt>Picture</dt><dd>{{ d.video.width }}×{{ d.video.height }}</dd></div> }
-                    @if (d.video.sizeBytes) { <div><dt>Size</dt><dd>{{ d.video.sizeBytes / 1048576 | number: '1.0-1' }} MB</dd></div> }
-                    <div><dt>Type</dt><dd>{{ d.video.isVertical && (d.video.durationSeconds ?? 0) <= 180 ? 'Short' : 'Video' }}</dd></div>
+                    @if (d.video.durationSeconds != null) { <div><dt>{{ locale.t('studio.ytpub.length') }}</dt><dd>{{ clock(d.video.durationSeconds) }}</dd></div> }
+                    @if (d.video.width && d.video.height) { <div><dt>{{ locale.t('studio.ytpub.picture') }}</dt><dd>{{ d.video.width }}×{{ d.video.height }}</dd></div> }
+                    @if (d.video.sizeBytes) { <div><dt>{{ locale.t('studio.ytpub.size') }}</dt><dd>{{ d.video.sizeBytes / 1048576 | number: '1.0-1' }} MB</dd></div> }
+                    <div><dt>{{ locale.t('studio.ytpub.type') }}</dt><dd>{{ d.video.isVertical && (d.video.durationSeconds ?? 0) <= 180 ? 'Short' : 'Video' }}</dd></div>
                   </dl>
                 }
                 <!-- Thumbnail: YouTube's own pick, a frame of this video, or a picture of the user's. -->
                 <section class="yt-card yt-thumb" aria-labelledby="yt-thumb-label">
                   <div class="yt-thumb-head">
-                    <span class="yt-label" id="yt-thumb-label">Thumbnail</span>
-                    <div class="yt-seg" role="radiogroup" aria-label="Thumbnail source">
+                    <span class="yt-label" id="yt-thumb-label">{{ locale.t('studio.ytpub.thumbnail') }}</span>
+                    <div class="yt-seg" role="radiogroup" [attr.aria-label]="locale.t('studio.ytpub.thumbnail-source')">
                       @for (m of thumbModes; track m.id) {
                         <button type="button" role="radio" [class.on]="thumbMode() === m.id" [attr.aria-checked]="thumbMode() === m.id"
                                 [disabled]="uploading()" (click)="setThumbMode(m.id)" [title]="m.hint">{{ m.label }}</button>
@@ -263,22 +254,22 @@
                        (dragover)="onThumbDragOver($event)" (dragleave)="thumbDragOver.set(false)" (drop)="onThumbDrop($event)"
                        [class.over]="thumbDragOver()">
                     @if (thumbPreview(); as src) {
-                      <img [src]="src" alt="Chosen thumbnail" />
+                      <img [src]="src" [alt]="locale.t('studio.ytpub.chosen-thumbnail')" />
                       @if (thumbMode() === 'frame' && thumbFrameAt() !== null) { <span class="yt-thumb-badge">Frame at {{ clock(thumbFrameAt()!) }}</span> }
-                      @if (thumbMode() === 'upload') { <span class="yt-thumb-badge">Your picture</span> }
+                      @if (thumbMode() === 'upload') { <span class="yt-thumb-badge">{{ locale.t('studio.ytpub.your-picture') }}</span> }
                       @if (thumbMode() === 'library' && libPicked(); as p) { <span class="yt-thumb-badge" [title]="p.name">♻️ {{ p.name }}</span> }
                     } @else if (thumbMode() === 'auto') {
-                      <span>YouTube picks a frame on its own.<br />Drop a picture here to use your own instead.</span>
+                      <span>{{ locale.t('studio.ytpub.youtube-picks-a-frame-on-its') }}<br />{{ locale.t('studio.ytpub.drop-a-picture-here-to-use') }}</span>
                     } @else if (thumbMode() === 'frame') {
                       <span>{{ grabbing() ? 'Taking frames…' : 'Pick a frame below, or pause the video and use that frame.' }}</span>
                     } @else if (thumbMode() === 'library') {
                       <span>{{ libPicking() ? 'Loading picture…' : 'Pick a picture below - from this project or another one.' }}</span>
                     } @else {
-                      <span>Drop a JPG or PNG here, or choose one below.</span>
+                      <span>{{ locale.t('studio.ytpub.drop-a-jpg-or-png-here') }}</span>
                     }
                   </div>
                   @if (thumbMode() === 'frame') {
-                    <div class="yt-frames" [class.vertical]="draft()?.video?.isVertical" role="listbox" aria-label="Frames from the video">
+                    <div class="yt-frames" [class.vertical]="draft()?.video?.isVertical" role="listbox" [attr.aria-label]="locale.t('studio.ytpub.frames-from-the-video')">
                       @for (f of frames(); track f.at) {
                         <button type="button" role="option" class="yt-frame" [class.on]="thumbFrameAt() === f.at" [attr.aria-selected]="thumbFrameAt() === f.at"
                                 [disabled]="uploading() || !f.url" (click)="pickFrame(f.at)" [attr.aria-label]="'Frame at ' + clock(f.at)">
@@ -289,23 +280,23 @@
                     </div>
                     <div class="yt-links">
                       <button type="button" class="link" (click)="useCurrentFrame()" [disabled]="uploading() || grabbing()"
-                              title="Pause the video where you like it, then use that exact frame">📸 Use the paused frame</button>
-                      <button type="button" class="link" (click)="loadFrames(true)" [disabled]="uploading() || grabbing()" title="Show other moments">🔄 Other moments</button>
+                              [title]="locale.t('studio.ytpub.pause-the-video-where-you-like')">📸 {{ locale.t('studio.ytpub.use-the-paused-frame') }}</button>
+                      <button type="button" class="link" (click)="loadFrames(true)" [disabled]="uploading() || grabbing()" [title]="locale.t('studio.ytpub.show-other-moments')">🔄 {{ locale.t('studio.ytpub.other-moments') }}</button>
                     </div>
                   } @else if (thumbMode() === 'library') {
                     <div class="yt-lib">
                       <div class="yt-lib-tools">
-                        <div class="yt-seg yt-seg-sm" role="radiogroup" aria-label="Where to look">
+                        <div class="yt-seg yt-seg-sm" role="radiogroup" [attr.aria-label]="locale.t('studio.ytpub.where-to-look')">
                           <button type="button" role="radio" [class.on]="libScope() === 'project'" [attr.aria-checked]="libScope() === 'project'"
-                                  (click)="setLibScope('project')" [disabled]="uploading()">This project</button>
+                                  (click)="setLibScope('project')" [disabled]="uploading()">{{ locale.t('studio.ytpub.this-project') }}</button>
                           <button type="button" role="radio" [class.on]="libScope() === 'other'" [attr.aria-checked]="libScope() === 'other'"
-                                  (click)="setLibScope('other')" [disabled]="uploading()">♻️ Other projects</button>
+                                  (click)="setLibScope('other')" [disabled]="uploading()">♻️ {{ locale.t('studio.ytpub.other-projects') }}</button>
                         </div>
                         <input type="search" class="yt-lib-search" [ngModel]="libQuery()" (ngModelChange)="setLibQuery($event)"
-                               maxlength="80" placeholder="Search pictures…" aria-label="Search pictures" />
+                               maxlength="80" [placeholder]="locale.t('studio.ytpub.search-pictures')" [attr.aria-label]="locale.t('studio.ytpub.search-pictures-2')" />
                         @if (libItems().length) { <span class="yt-lib-count">{{ libItems().length }} picture{{ libItems().length === 1 ? '' : 's' }}</span> }
                       </div>
-                      <div class="yt-lib-grid" role="listbox" aria-label="Pictures">
+                      <div class="yt-lib-grid" role="listbox" [attr.aria-label]="locale.t('studio.ytpub.pictures')">
                         @for (a of libItems(); track a.id) {
                           <button type="button" role="option" class="yt-lib-item" [class.on]="libPicked()?.id === a.id"
                                   [attr.aria-selected]="libPicked()?.id === a.id" [disabled]="uploading() || libPicking() === a.id"
@@ -331,7 +322,7 @@
                            (change)="onThumbFile(thumbFile)" />
                     <button type="button" class="secondary yt-thumb-choose" (click)="thumbFile.click()" [disabled]="uploading()">
                       {{ thumbImage() ? '🔁 Replace picture' : '⬆ Choose a picture' }}</button>
-                    <p class="yt-muted">JPG or PNG. 1280×720 (16:9) looks best; bigger photos are shrunk for you.</p>
+                    <p class="yt-muted">{{ locale.t('studio.ytpub.jpg-or-png-1280-720-16') }}</p>
                   }
                   @if (thumbError()) { <p class="yt-err">{{ thumbError() }}</p> }
                   @if (thumbMode() !== 'auto') {
@@ -343,20 +334,20 @@
                 <ul class="yt-checks">
                   @for (c of problems(); track c.code + c.field) { <li class="err">✕ {{ c.message }}</li> }
                   @for (c of warnings(); track c.code) { <li class="warn">⚠ {{ c.message }}</li> }
-                  @if (problems().length === 0 && !upload()) { <li class="ok">✓ Ready to publish</li> }
+                  @if (problems().length === 0 && !upload()) { <li class="ok">✓ {{ locale.t('studio.ytpub.ready-to-publish') }}</li> }
                 </ul>
 
                 <section class="yt-card">
-                  <span class="yt-label">Channel</span>
+                  <span class="yt-label">{{ locale.t('studio.ytpub.channel') }}</span>
                   <div class="yt-channel">
                     @if (st.channels.length === 0) {
-                      <span class="yt-muted">No channel connected yet.</span>
-                      <button type="button" (click)="connect()" [disabled]="busy()">Connect a YouTube channel</button>
+                      <span class="yt-muted">{{ locale.t('studio.ytpub.no-channel-connected-yet') }}</span>
+                      <button type="button" (click)="connect()" [disabled]="busy()">{{ locale.t('studio.ytpub.connect-a-youtube-channel') }}</button>
                     } @else {
                       @if (selectedChannel(); as ch) {
                         @if (ch.thumbnailUrl) { <img [src]="ch.thumbnailUrl" alt="" referrerpolicy="no-referrer" /> }
                       }
-                      <select [ngModel]="channelId()" (ngModelChange)="channelId.set($event)" aria-label="Channel" [disabled]="uploading()">
+                      <select [ngModel]="channelId()" (ngModelChange)="channelId.set($event)" [attr.aria-label]="locale.t('studio.ytpub.channel')" [disabled]="uploading()">
                         @for (ch of st.channels; track ch.channelId) {
                           <option [value]="ch.channelId">{{ ch.channelTitle }}{{ ch.needsReconnect ? ' (reconnect needed)' : '' }}</option>
                         }
@@ -365,45 +356,45 @@
                   </div>
                   @if (st.channels.length > 0) {
                     <div class="yt-links">
-                      <button type="button" class="link" (click)="connect()" [disabled]="busy() || uploading()" title="Connect another channel or brand account">＋ Add channel</button>
+                      <button type="button" class="link" (click)="connect()" [disabled]="busy() || uploading()" [title]="locale.t('studio.ytpub.connect-another-channel-or-brand-account')">＋ {{ locale.t('studio.ytpub.add-channel') }}</button>
                       @if (selectedChannel(); as ch) {
                         @if (ch.needsReconnect) {
-                          <button type="button" class="link" (click)="connect()" [disabled]="busy()">Reconnect</button>
+                          <button type="button" class="link" (click)="connect()" [disabled]="busy()">{{ locale.t('studio.ytpub.reconnect') }}</button>
                         }
-                        <button type="button" class="link" (click)="disconnect(ch.channelId)" [disabled]="busy() || uploading()">Disconnect</button>
+                        <button type="button" class="link" (click)="disconnect(ch.channelId)" [disabled]="busy() || uploading()">{{ locale.t('studio.ytpub.disconnect') }}</button>
                       }
                     </div>
                   }
                   @if (draft(); as d) {
                     @if (brandLinked()) {
-                      <p class="yt-muted">Brand channel <strong>{{ d.brandChannelName }}</strong> publishes here; details start from its defaults.</p>
+                      <p class="yt-muted">{{ locale.t('studio.ytpub.brand-channel') }} <strong>{{ d.brandChannelName }}</strong> {{ locale.t('studio.ytpub.publishes-here-details-start-from-its') }}</p>
                     } @else if (brandMissing()) {
-                      <p class="yt-warn">Brand channel <strong>{{ d.brandChannelName }}</strong> publishes to a YouTube channel you haven't connected. Use ＋ Add channel.</p>
+                      <p class="yt-warn">{{ locale.t('studio.ytpub.brand-channel') }} <strong>{{ d.brandChannelName }}</strong> {{ locale.t('studio.ytpub.publishes-to-a-youtube-channel-you') }}</p>
                     }
                   }
                 </section>
 
                 <section class="yt-card">
                   <div class="yt-row">
-                    <label>Category
+                    <label>{{ locale.t('studio.ytpub.category') }}
                       <select [ngModel]="categoryId()" (ngModelChange)="categoryId.set($event)" [disabled]="uploading() || isMusic()"
                               [title]="isMusic() ? 'YouTube Music needs the Music category. Switch to YouTube above to pick another.' : ''">
                         @for (c of st.categories; track c.id) { <option [value]="c.id">{{ c.name }}</option> }
                       </select>
                     </label>
-                    <label>Visibility
+                    <label>{{ locale.t('studio.ytpub.visibility') }}
                       <select [ngModel]="visibility()" (ngModelChange)="setVisibility($event)" [disabled]="uploading()">
-                        <option value="public">Public</option>
-                        <option value="unlisted">Unlisted</option>
-                        <option value="private">Private</option>
-                        <option value="scheduled" [disabled]="route() === 'phone'">Scheduled</option>
+                        <option value="public">{{ locale.t('studio.ytpub.public') }}</option>
+                        <option value="unlisted">{{ locale.t('studio.ytpub.unlisted') }}</option>
+                        <option value="private">{{ locale.t('studio.ytpub.private') }}</option>
+                        <option value="scheduled" [disabled]="route() === 'phone'">{{ locale.t('studio.ytpub.scheduled') }}</option>
                       </select>
                     </label>
                   </div>
                   @if (!isMusic()) {
-                    <div class="yt-cat-ideas" aria-label="Suggested categories">
+                    <div class="yt-cat-ideas" [attr.aria-label]="locale.t('studio.ytpub.suggested-categories')">
                       <button type="button" class="yt-chip ghost" (click)="suggestCategory()" [disabled]="uploading() || suggestingCategory()"
-                              title="Suggest a category from the title, tags and description">{{ suggestingCategory() ? '…' : '✨ Suggest category' }}</button>
+                              [title]="locale.t('studio.ytpub.suggest-a-category-from-the-title')">{{ suggestingCategory() ? '…' : '✨ Suggest category' }}</button>
                       @for (c of categoryIdeas(); track c.categoryId) {
                         <button type="button" class="yt-chip" [class.on]="c.categoryId === categoryId()" [attr.data-confidence]="c.confidence"
                                 (click)="categoryId.set(c.categoryId)" [disabled]="uploading()" [title]="c.reason">{{ c.name }}</button>
@@ -411,14 +402,14 @@
                     </div>
                     @if (categoryIdeas()[0]; as best) {
                       @if (best.categoryId !== categoryId() && best.confidence !== 'weak') {
-                        <p class="yt-muted">Suggested: <strong>{{ best.name }}</strong> - {{ best.reason }}</p>
+                        <p class="yt-muted">{{ locale.t('studio.ytpub.suggested') }} <strong>{{ best.name }}</strong> - {{ best.reason }}</p>
                       }
                     }
                   }
                   @if (route() === 'phone') {
-                    <p class="yt-muted">Scheduled is not available for a phone upload; set a time in the YouTube app instead.</p>
+                    <p class="yt-muted">{{ locale.t('studio.ytpub.scheduled-is-not-available-for-a') }}</p>
                   } @else if (scheduled()) {
-                    <label class="yt-schedule">Goes public at
+                    <label class="yt-schedule">{{ locale.t('studio.ytpub.goes-public-at') }}
                       <input type="datetime-local" [ngModel]="publishAtLocal()" (ngModelChange)="publishAtLocal.set($event)"
                              [min]="scheduleMin()" [max]="scheduleMax()" [class.invalid]="fieldError('publishAt')" [disabled]="uploading()" />
                       <small class="yt-muted">Your time ({{ timeZone }}). Uploads as private now; YouTube makes it public then.</small>
@@ -426,9 +417,9 @@
                     @if (scheduleProblem(); as p) { <p class="yt-err">{{ p }}</p> }
                   }
                   @if (route() !== 'phone' && planOptions().length) {
-                    <label class="yt-plan">Calendar post
+                    <label class="yt-plan">{{ locale.t('studio.ytpub.calendar-post') }}
                       <select [ngModel]="selectedPlan()?.id ?? ''" (ngModelChange)="choosePlan($event)" [disabled]="uploading()">
-                        <option value="">None</option>
+                        <option value="">{{ locale.t('studio.ytpub.none') }}</option>
                         @for (p of planOptions(); track p.id) {
                           <option [value]="p.id">{{ when(p.publishAt) }} · {{ p.title }}{{ planTopic(p) ? ' (' + planTopic(p)!.name + ')' : '' }}</option>
                         }
@@ -440,14 +431,13 @@
                     }
                   }
                   <fieldset class="yt-audience" [disabled]="uploading()">
-                    <legend>Audience</legend>
-                    <label class="inline"><input type="radio" name="kids" [checked]="madeForKids() === false" (change)="madeForKids.set(false)" /> Not made for kids</label>
-                    <label class="inline"><input type="radio" name="kids" [checked]="madeForKids() === true" (change)="madeForKids.set(true)" /> Made for kids</label>
+                    <legend>{{ locale.t('studio.ytpub.audience') }}</legend>
+                    <label class="inline"><input type="radio" name="kids" [checked]="madeForKids() === false" (change)="madeForKids.set(false)" /> {{ locale.t('studio.ytpub.not-made-for-kids') }}</label>
+                    <label class="inline"><input type="radio" name="kids" [checked]="madeForKids() === true" (change)="madeForKids.set(true)" /> {{ locale.t('studio.ytpub.made-for-kids') }}</label>
                   </fieldset>
-                  <label class="inline"><input type="checkbox" [ngModel]="notify()" (ngModelChange)="notify.set($event)" [disabled]="uploading()" /> Notify subscribers</label>
+                  <label class="inline"><input type="checkbox" [ngModel]="notify()" (ngModelChange)="notify.set($event)" [disabled]="uploading()" /> {{ locale.t('studio.ytpub.notify-subscribers') }}</label>
                   @if (visibility() === 'private') {
-                    <p class="yt-muted">Private works as a draft: only you can see it until you change its visibility in YouTube Studio,
-                      where you can also add an end screen and playlists.</p>
+                    <p class="yt-muted">{{ locale.t('studio.ytpub.private-works-as-a-draft-only') }}</p>
                   }
                 </section>
               </aside>
@@ -458,34 +448,34 @@
                 @if (!isRelease()) {
                 <section class="yt-ai">
                   <div class="yt-ai-head">
-                    <strong>✨ AI writer</strong>
+                    <strong>✨ {{ locale.t('studio.ytpub.ai-writer') }}</strong>
                     <span class="yt-ai-lang">Writing in {{ language() === 'hi' ? 'हिन्दी (Hindi)' : 'English' }} — whatever language the audio is in</span>
                   </div>
                   <div class="yt-suggest">
                     <button type="button" class="yt-ai-go" (click)="suggest()" [disabled]="suggesting() || uploading()"
-                            title="Write titles, descriptions and tags from the project, its clips, captions and your notes">
+                            [title]="locale.t('studio.ytpub.write-titles-descriptions-and-tags-from')">
                       {{ suggesting() ? 'Writing…' : suggestedOnce() ? '✨ Suggest again' : '✨ Suggest with AI' }}
                     </button>
-                    <select [ngModel]="tone()" (ngModelChange)="tone.set($event)" aria-label="Tone" title="Tone" [disabled]="suggesting() || uploading()">
+                    <select [ngModel]="tone()" (ngModelChange)="tone.set($event)" [attr.aria-label]="locale.t('studio.ytpub.tone')" [title]="locale.t('studio.ytpub.tone')" [disabled]="suggesting() || uploading()">
                       @for (t of tones(); track t) { <option [value]="t">{{ toneLabel(t) }}</option> }
                     </select>
-                    <select [ngModel]="language()" (ngModelChange)="language.set($event)" aria-label="Suggestion language"
-                            title="Language the title, description and tags are written in" [disabled]="suggesting() || uploading()">
-                      <option value="hi">हिन्दी (Hindi)</option>
-                      <option value="en">English</option>
+                    <select [ngModel]="language()" (ngModelChange)="language.set($event)" [attr.aria-label]="locale.t('studio.ytpub.suggestion-language')"
+                            [title]="locale.t('studio.ytpub.language-the-title-description-and-tags')" [disabled]="suggesting() || uploading()">
+                      <option value="hi">हिन्दी {{ locale.t('studio.ytpub.hindi') }}</option>
+                      <option value="en">{{ locale.t('studio.ytpub.english') }}</option>
                     </select>
-                    <select [ngModel]="engine()" (ngModelChange)="engine.set($event)" aria-label="AI engine"
-                            title="Auto tries your providers in order. Local engines use the Claude Code / Copilot CLI signed in on this machine - no API key."
+                    <select [ngModel]="engine()" (ngModelChange)="engine.set($event)" [attr.aria-label]="locale.t('studio.ytpub.ai-engine')"
+                            [title]="locale.t('studio.ytpub.auto-tries-your-providers-in-order')"
                             [disabled]="suggesting() || uploading()">
-                      <option value="">Auto (provider chain)</option>
+                      <option value="">{{ locale.t('studio.ytpub.auto-provider-chain') }}</option>
                       @for (e of engines(); track e.id) {
                         <option [value]="e.id">{{ e.runsLocally ? '💻 ' : '🔑 ' }}{{ e.name }}</option>
                       }
                     </select>
                   </div>
                   <input type="text" class="yt-brief" maxlength="1000" [ngModel]="brief()" (ngModelChange)="brief.set($event)"
-                         [disabled]="suggesting() || uploading()" aria-label="What's it about? (optional, helps the AI)"
-                         placeholder="Optional notes for the AI - e.g. Day 1 of Navratri, for devotees, keep it short" />
+                         [disabled]="suggesting() || uploading()" [attr.aria-label]="locale.t('studio.ytpub.what-s-it-about-optional-helps')"
+                         [placeholder]="locale.t('studio.ytpub.optional-notes-for-the-ai-e')" />
                   @if (suggestNote()) { <p class="yt-muted">{{ suggestNote() }}</p> }
                 </section>
                 }
@@ -495,15 +485,15 @@
                 <div class="yt-col">
                 <section class="yt-field">
                   <div class="yt-field-head">
-                    <label for="yt-title">Title</label>
+                    <label for="yt-title">{{ locale.t('studio.ytpub.title') }}</label>
                     <span class="yt-count" [class.over]="title().trim().length > st.limits.maxTitleLength">
                       {{ title().trim().length }} / {{ st.limits.maxTitleLength }}</span>
                   </div>
                   <input id="yt-title" type="text" [ngModel]="title()" (ngModelChange)="title.set($event)" [disabled]="uploading()"
                          [class.invalid]="fieldError('title')" maxlength="200" />
                   @if (titleOptions().length) {
-                    <div class="yt-ideas" role="group" aria-label="Title ideas">
-                      <span class="yt-ideas-label">Title ideas</span>
+                    <div class="yt-ideas" role="group" [attr.aria-label]="locale.t('studio.ytpub.title-ideas')">
+                      <span class="yt-ideas-label">{{ locale.t('studio.ytpub.title-ideas') }}</span>
                       @for (t of titleOptions(); track t) {
                         <button type="button" class="yt-chip" [class.active]="t === title()" (click)="title.set(t)"
                                 [disabled]="uploading()">{{ t }}</button>
@@ -511,8 +501,8 @@
                     </div>
                   }
                   @if (savedTitles().length) {
-                    <div class="yt-ideas" role="group" aria-label="Titles from your similar videos">
-                      <span class="yt-ideas-label">From your similar videos</span>
+                    <div class="yt-ideas" role="group" [attr.aria-label]="locale.t('studio.ytpub.titles-from-your-similar-videos')">
+                      <span class="yt-ideas-label">{{ locale.t('studio.ytpub.from-your-similar-videos') }}</span>
                       @for (t of savedTitles(); track t) {
                         <button type="button" class="yt-chip" [class.active]="t === title()" (click)="title.set(t)"
                                 [disabled]="uploading()">{{ t }}</button>
@@ -523,12 +513,12 @@
 
                 <section class="yt-field">
                   <div class="yt-field-head">
-                    <label for="yt-description">Description</label>
+                    <label for="yt-description">{{ locale.t('studio.ytpub.description') }}</label>
                     <span class="yt-count" [class.over]="descriptionBytes() > st.limits.maxDescriptionBytes">
                       {{ descriptionBytes() | number }} / {{ st.limits.maxDescriptionBytes | number }}{{ relatedSelected().length ? ' incl. related videos' : '' }}</span>
                   </div>
                   @if (descriptionOptions().length > 1) {
-                    <div class="yt-tabs" role="tablist" aria-label="Description versions">
+                    <div class="yt-tabs" role="tablist" [attr.aria-label]="locale.t('studio.ytpub.description-versions')">
                       @for (d of descriptionOptions(); track $index) {
                         <button type="button" role="tab" class="yt-tab" [class.active]="d === description()"
                                 [attr.aria-selected]="d === description()" [title]="preview(d)"
@@ -536,7 +526,7 @@
                           {{ descriptionLabel($index) }}
                         </button>
                       }
-                      @if (!descriptionOptions().includes(description())) { <span class="yt-tab-edited">✎ Edited</span> }
+                      @if (!descriptionOptions().includes(description())) { <span class="yt-tab-edited">✎ {{ locale.t('studio.ytpub.edited') }}</span> }
                     </div>
                   }
                   <textarea id="yt-description" rows="11" [ngModel]="description()" (ngModelChange)="description.set($event)" [disabled]="uploading()"
@@ -545,25 +535,25 @@
 
                 <section class="yt-field">
                   <div class="yt-field-head">
-                    <label for="yt-tags">{{ draft()?.channelTags?.length ? 'More tags for this video' : 'Tags' }} <span class="yt-muted">(comma-separated)</span></label>
+                    <label for="yt-tags">{{ draft()?.channelTags?.length ? 'More tags for this video' : 'Tags' }} <span class="yt-muted">{{ locale.t('studio.ytpub.comma-separated') }}</span></label>
                     <span class="yt-count" [class.over]="tagsLength() > st.limits.maxTagsLength">
                       {{ tags().length }} tags · {{ tagsLength() }} / {{ st.limits.maxTagsLength }}</span>
                   </div>
                   <input id="yt-tags" type="text" [ngModel]="tagsText()" (ngModelChange)="tagsText.set($event)" [disabled]="uploading()"
-                         [class.invalid]="fieldError('tags')" placeholder="HoneyBadger, Wildlife, NatureComedy" />
+                         [class.invalid]="fieldError('tags')" [placeholder]="locale.t('studio.ytpub.honeybadger-wildlife-naturecomedy')" />
                   @if (tagIdeasLeft().length) {
-                    <div class="yt-ideas" role="group" aria-label="Tag ideas">
-                      <span class="yt-ideas-label">Tag ideas</span>
+                    <div class="yt-ideas" role="group" [attr.aria-label]="locale.t('studio.ytpub.tag-ideas')">
+                      <span class="yt-ideas-label">{{ locale.t('studio.ytpub.tag-ideas') }}</span>
                       @for (t of tagIdeasLeft(); track t) {
                         <button type="button" class="yt-chip yt-chip-add" (click)="addTag(t)" [disabled]="uploading()"
                                 [attr.aria-label]="'Add tag ' + t">＋ {{ t }}</button>
                       }
-                      <button type="button" class="link" (click)="addAllTagIdeas()" [disabled]="uploading()">Add all that fit</button>
+                      <button type="button" class="link" (click)="addAllTagIdeas()" [disabled]="uploading()">{{ locale.t('studio.ytpub.add-all-that-fit') }}</button>
                     </div>
                   }
                   @if (draft()?.channelTags?.length) {
-                    <div class="yt-chips" aria-label="Channel default tags">
-                      <span class="yt-ideas-label">From channel settings</span>
+                    <div class="yt-chips" [attr.aria-label]="locale.t('studio.ytpub.channel-default-tags')">
+                      <span class="yt-ideas-label">{{ locale.t('studio.ytpub.from-channel-settings') }}</span>
                       @for (t of draft()!.channelTags; track t) {
                         <span class="chip" [class.off]="excludedChannelTags().has(t)">
                           {{ t }}
@@ -579,23 +569,23 @@
                 <!-- First comment: posted on the video as soon as the upload finishes. -->
                 <section class="yt-field">
                   <div class="yt-field-head">
-                    <label for="yt-first-comment">First comment <span class="yt-muted">(posted automatically once the video is up)</span></label>
+                    <label for="yt-first-comment">{{ locale.t('studio.ytpub.first-comment') }} <span class="yt-muted">{{ locale.t('studio.ytpub.posted-automatically-once-the-video-is') }}</span></label>
                     <span class="yt-muted">{{ firstComment().trim().length }}/{{ maxCommentLength }}</span>
                   </div>
                   <textarea id="yt-first-comment" rows="3" [ngModel]="firstComment()" (ngModelChange)="firstComment.set($event)"
                             [disabled]="uploading()" [class.invalid]="fieldError('firstComment')"
-                            placeholder="Thanks for watching! Which part was your favourite? 👇"></textarea>
+                            [placeholder]="locale.t('studio.ytpub.thanks-for-watching-which-part-was')"></textarea>
                   @if (pinnedCommentIdea() || engagementCommentIdea()) {
-                    <div class="yt-ideas" role="group" aria-label="AI Comment Suggestions">
-                      <span class="yt-ideas-label">Comment ideas</span>
+                    <div class="yt-ideas" role="group" [attr.aria-label]="locale.t('studio.ytpub.ai-comment-suggestions')">
+                      <span class="yt-ideas-label">{{ locale.t('studio.ytpub.comment-ideas') }}</span>
                       @if (pinnedCommentIdea(); as pc) {
                         <button type="button" class="yt-chip" [class.active]="firstComment() === pc" (click)="firstComment.set(pc)" [disabled]="uploading()" [title]="pc">
-                          📌 Use Pinned Comment
+                          📌 {{ locale.t('studio.ytpub.use-pinned-comment') }}
                         </button>
                       }
                       @if (engagementCommentIdea(); as ec) {
                         <button type="button" class="yt-chip" [class.active]="firstComment() === ec" (click)="firstComment.set(ec)" [disabled]="uploading()" [title]="ec">
-                          💬 Use Engagement Question
+                          💬 {{ locale.t('studio.ytpub.use-engagement-question') }}
                         </button>
                       }
                     </div>
@@ -603,7 +593,7 @@
                   @if (firstComment().trim() && selectedChannel(); as ch) {
                     @if (!ch.canComment) {
                       <p class="yt-warn">{{ ch.channelTitle }} was connected before AnimStudio could post comments.
-                        <button type="button" class="link" (click)="connect()" [disabled]="busy()">Reconnect it</button> or leave this empty.</p>
+                        <button type="button" class="link" (click)="connect()" [disabled]="busy()">{{ locale.t('studio.ytpub.reconnect-it') }}</button> {{ locale.t('studio.ytpub.or-leave-this-empty') }}</p>
                     } @else if (privacy() === 'private' || madeForKids()) {
                       <p class="yt-muted">Not posted on {{ madeForKids() ? 'videos made for kids' : 'private videos' }} - YouTube has comments off there.</p>
                     }
@@ -615,11 +605,11 @@
                 <!-- Related videos: the user's own uploads from AnimStudio, linked at the end of the description. -->
                 <section class="yt-field yt-related">
                   <div class="yt-field-head">
-                    <span class="yt-label">Related videos <span class="yt-muted">(linked at the end of the description, in this order)</span></span>
+                    <span class="yt-label">{{ locale.t('studio.ytpub.related-videos') }} <span class="yt-muted">{{ locale.t('studio.ytpub.linked-at-the-end-of-the') }}</span></span>
                     <span class="yt-count">{{ relatedSelected().length }} / {{ maxRelated }}</span>
                   </div>
                   @if (relatedSelected().length) {
-                    <ol class="yt-rel-chosen" aria-label="Chosen related videos">
+                    <ol class="yt-rel-chosen" [attr.aria-label]="locale.t('studio.ytpub.chosen-related-videos')">
                       @for (v of relatedSelected(); track v.videoId; let i = $index, first = $first, last = $last) {
                         <li class="yt-rel-row chosen">
                           <span class="yt-rel-num" aria-hidden="true">{{ i + 1 }}</span>
@@ -627,30 +617,30 @@
                           <span class="yt-rel-text"><strong [title]="v.title">{{ v.title }}</strong>
                             <small>{{ v.channelTitle }} · {{ ago(v.publishedAt) }}</small></span>
                           <span class="yt-rel-actions">
-                            <button type="button" class="yt-icon" [disabled]="uploading() || first" (click)="moveRelated(v.videoId, -1)" [attr.aria-label]="'Move up: ' + v.title" title="Move up">↑</button>
-                            <button type="button" class="yt-icon" [disabled]="uploading() || last" (click)="moveRelated(v.videoId, 1)" [attr.aria-label]="'Move down: ' + v.title" title="Move down">↓</button>
-                            <button type="button" class="yt-icon danger" [disabled]="uploading()" (click)="removeRelated(v.videoId)" [attr.aria-label]="'Remove: ' + v.title" title="Remove">✕</button>
+                            <button type="button" class="yt-icon" [disabled]="uploading() || first" (click)="moveRelated(v.videoId, -1)" [attr.aria-label]="'Move up: ' + v.title" [title]="locale.t('studio.ytpub.move-up')">↑</button>
+                            <button type="button" class="yt-icon" [disabled]="uploading() || last" (click)="moveRelated(v.videoId, 1)" [attr.aria-label]="'Move down: ' + v.title" [title]="locale.t('studio.ytpub.move-down')">↓</button>
+                            <button type="button" class="yt-icon danger" [disabled]="uploading()" (click)="removeRelated(v.videoId)" [attr.aria-label]="'Remove: ' + v.title" [title]="locale.t('studio.ytpub.remove')">✕</button>
                           </span>
                         </li>
                       }
                     </ol>
                   }
                   @if (videosAvailable().length === 0) {
-                    <p class="yt-muted">Videos you publish from AnimStudio will appear here to link.</p>
+                    <p class="yt-muted">{{ locale.t('studio.ytpub.videos-you-publish-from-animstudio-will') }}</p>
                   } @else {
                     <div class="yt-rel-picker">
                       <div class="yt-rel-tools">
                         <input type="search" [ngModel]="relatedQuery()" (ngModelChange)="relatedQuery.set($event)" [disabled]="uploading()"
-                               [placeholder]="'Search your ' + videosAvailable().length + ' videos…'" aria-label="Search your videos" />
+                               [placeholder]="'Search your ' + videosAvailable().length + ' videos…'" [attr.aria-label]="locale.t('studio.ytpub.search-your-videos')" />
                         @if (selectedChannel(); as ch) {
                           <label class="inline yt-rel-only" [title]="'Only show videos on ' + ch.channelTitle">
                             <input type="checkbox" [ngModel]="relatedSameChannel()" (ngModelChange)="relatedSameChannel.set($event)" [disabled]="uploading()" />
-                            This channel only</label>
+                            {{ locale.t('studio.ytpub.this-channel-only') }}</label>
                         }
                       </div>
                       @let full = relatedSelected().length >= maxRelated;
                       @if (full) { <p class="yt-muted">That's the most YouTube descriptions take nicely ({{ maxRelated }}). Remove one to add another.</p> }
-                      <ul class="yt-rel-list" aria-label="Your videos">
+                      <ul class="yt-rel-list" [attr.aria-label]="locale.t('studio.ytpub.your-videos')">
                         @for (v of relatedOptions(); track v.videoId) {
                           <li>
                             <button type="button" class="yt-rel-row" [disabled]="uploading() || full" (click)="addRelated(v.videoId)"
@@ -684,27 +674,27 @@
             <div class="yt-foot-status">
               @if (queued(); as q) {
                 <p class="ok">📋 On the publishing board{{ q.scheduledAt ? ' for ' + when(q.scheduledAt) + ' (' + timeZone + ')' : ', held until you schedule it' }}.
-                  <a routerLink="/youtube/queue" (click)="closed.emit()">Open the board</a></p>
+                  <a routerLink="/youtube/queue" (click)="closed.emit()">{{ locale.t('studio.ytpub.open-the-board') }}</a></p>
                 <p class="yt-muted">{{ q.effectiveMode === 'ReleaseOnYouTube' && q.scheduledAt
                   ? 'It uploads ahead as private; YouTube makes it public on time.'
                   : 'The server uploads it at that time - you can close AnimStudio.' }}</p>
               } @else if (queueing()) {
                 <div class="yt-queue">
                   <div class="yt-queue-row">
-                    <label>Goes out at
+                    <label>{{ locale.t('studio.ytpub.goes-out-at') }}
                       <input type="datetime-local" [ngModel]="queueAtLocal()" (ngModelChange)="queueAtLocal.set($event)" [disabled]="queueHold() || busy()" />
                     </label>
-                    <label>How the time is kept
+                    <label>{{ locale.t('studio.ytpub.how-the-time-is-kept') }}
                       <select [ngModel]="privacy() === 'public' ? queueMode() : 'UploadAtTime'" (ngModelChange)="queueMode.set($event)" [disabled]="privacy() !== 'public' || busy()">
-                        <option value="ReleaseOnYouTube">Upload ahead · YouTube releases on time</option>
-                        <option value="UploadAtTime">Upload at the time</option>
+                        <option value="ReleaseOnYouTube">{{ locale.t('studio.ytpub.upload-ahead-youtube-releases-on-time') }}</option>
+                        <option value="UploadAtTime">{{ locale.t('studio.ytpub.upload-at-the-time') }}</option>
                       </select>
                     </label>
-                    <label class="inline"><input type="checkbox" [ngModel]="queueHold()" (ngModelChange)="queueHold.set($event)" [disabled]="busy()" /> Hold - no time yet</label>
+                    <label class="inline"><input type="checkbox" [ngModel]="queueHold()" (ngModelChange)="queueHold.set($event)" [disabled]="busy()" /> {{ locale.t('studio.ytpub.hold-no-time-yet') }}</label>
                   </div>
                   @if (queueSlots().length && !queueHold()) {
-                    <div class="yt-queue-slots" aria-label="Suggested times">
-                      <span class="yt-muted">✨ Good times:</span>
+                    <div class="yt-queue-slots" [attr.aria-label]="locale.t('studio.ytpub.suggested-times')">
+                      <span class="yt-muted">✨ {{ locale.t('studio.ytpub.good-times') }}</span>
                       @for (s of queueSlots(); track s.at) {
                         <button type="button" class="yt-chip" [class.on]="queueAtLocal() === localInput(s.at)" (click)="queueAtLocal.set(localInput(s.at))" [title]="s.reason">{{ when(s.at) }}</button>
                       }
@@ -721,25 +711,25 @@
                       - you can close this window; it carries on.</p>
                   }
                   @case ('WaitingForPhone') {
-                    <p class="ok">✓ In your Google Drive: <strong>{{ h.folderName }}</strong> / {{ h.fileName }}
-                      @if (h.driveUrl) { · <a [href]="h.driveUrl" target="_blank" rel="noopener noreferrer">Open in Drive ↗</a> }</p>
+                    <p class="ok">✓ {{ locale.t('studio.ytpub.in-your-google-drive') }} <strong>{{ h.folderName }}</strong> / {{ h.fileName }}
+                      @if (h.driveUrl) { · <a [href]="h.driveUrl" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.ytpub.open-in-drive') }}</a> }</p>
                     <ol class="yt-steps">
-                      <li>On your phone, open the <strong>YouTube</strong> app on <strong>{{ h.channelTitle }}</strong> and tap <strong>＋ → Create a Short</strong>.</li>
-                      <li>Tap the gallery, open <strong>Drive</strong> (or Files → Google Drive) and pick <strong>{{ h.fileName }}</strong>.</li>
-                      <li>Tap <strong>Add sound</strong>, choose the song{{ h.muted ? '' : ', and lower the video\'s own sound under Volume if you like' }}.</li>
-                      <li>Tap <strong>Next → Upload</strong>. Any title will do.</li>
+                      <li>{{ locale.t('studio.ytpub.on-your-phone-open-the') }} <strong>{{ locale.t('studio.ytpub.youtube') }}</strong> {{ locale.t('studio.ytpub.app-on') }} <strong>{{ h.channelTitle }}</strong> {{ locale.t('studio.ytpub.and-tap') }} <strong>＋ → {{ locale.t('studio.ytpub.create-a-short') }}</strong>.</li>
+                      <li>{{ locale.t('studio.ytpub.tap-the-gallery-open') }} <strong>{{ locale.t('studio.ytpub.drive') }}</strong> {{ locale.t('studio.ytpub.or-files-google-drive-and-pick') }} <strong>{{ h.fileName }}</strong>.</li>
+                      <li>{{ locale.t('studio.ytpub.tap') }} <strong>{{ locale.t('studio.ytpub.add-sound') }}</strong>, choose the song{{ h.muted ? '' : ', and lower the video\'s own sound under Volume if you like' }}.</li>
+                      <li>{{ locale.t('studio.ytpub.tap') }} <strong>{{ locale.t('studio.ytpub.next-upload') }}</strong>. {{ locale.t('studio.ytpub.any-title-will-do') }}</li>
                     </ol>
                     <p class="yt-muted">AnimStudio checks the channel every minute and puts these details on the Short by itself.
                       @if (h.lastCheckedAt) { Last checked {{ ago(h.lastCheckedAt) === 'today' ? timeOf(h.lastCheckedAt) : ago(h.lastCheckedAt) }}. }</p>
                   }
                   @case ('Applied') {
                     <p class="ok">✓ Details applied to your Short on {{ h.channelTitle }}.
-                      @if (h.videoUrl) { <a [href]="h.videoUrl" target="_blank" rel="noopener noreferrer">Watch ↗</a> · }
-                      @if (h.studioUrl) { <a [href]="h.studioUrl" target="_blank" rel="noopener noreferrer">Open in YouTube Studio ↗</a> }</p>
-                    @if (h.commentPosted) { <p class="yt-muted">💬 First comment posted.</p> }
+                      @if (h.videoUrl) { <a [href]="h.videoUrl" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.ytpub.watch') }}</a> · }
+                      @if (h.studioUrl) { <a [href]="h.studioUrl" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.ytpub.open-in-youtube-studio') }}</a> }</p>
+                    @if (h.commentPosted) { <p class="yt-muted">💬 {{ locale.t('studio.ytpub.first-comment-posted') }}</p> }
                   }
                   @case ('Expired') {
-                    <p class="yt-warn">No matching Short turned up in time. If you did upload it, pick it below to apply the details.</p>
+                    <p class="yt-warn">{{ locale.t('studio.ytpub.no-matching-short-turned-up-in') }}</p>
                   }
                   @case ('Failed') { <p class="yt-err">{{ h.error }}</p> }
                   @case ('Cancelled') { <p class="yt-muted">{{ h.error || 'Stopped. Nothing was changed on YouTube.' }}</p> }
@@ -749,14 +739,14 @@
                   @if (h.state === 'WaitingForPhone' || h.state === 'Expired') {
                     @if (list.length) {
                       <p class="yt-muted">{{ someLikely() ?'More than one new video could be it - pick yours:' : 'New videos on the channel - pick the one you uploaded:' }}</p>
-                      <ul class="yt-rel-list yt-candidates" aria-label="New videos on the channel">
+                      <ul class="yt-rel-list yt-candidates" [attr.aria-label]="locale.t('studio.ytpub.new-videos-on-the-channel')">
                         @for (c of list; track c.videoId) {
                           <li>
                             <button type="button" class="yt-rel-row" [disabled]="busy()" (click)="applyHandoff(c)" [attr.aria-label]="'Apply the details to ' + c.title">
                               <img class="yt-rel-thumb" [src]="c.thumbnailUrl || 'https://i.ytimg.com/vi/' + c.videoId + '/mqdefault.jpg'" alt="" loading="lazy" referrerpolicy="no-referrer" />
                               <span class="yt-rel-text"><strong [title]="c.title">{{ c.title || '(no title)' }}</strong>
                                 <small>{{ c.publishedAt ? timeOf(c.publishedAt) : '' }}{{ c.durationSeconds != null ? ' · ' + clock(c.durationSeconds) : '' }}{{ c.likely ? ' · ✓ same length' : '' }}</small></span>
-                              <span class="yt-rel-add" aria-hidden="true">Use</span>
+                              <span class="yt-rel-add" aria-hidden="true">{{ locale.t('studio.ytpub.use') }}</span>
                             </button>
                           </li>
                         }
@@ -771,20 +761,20 @@
                   @case ('Completed') {
                     <p class="ok">@if (u.publishAt) { ✓ Uploaded to {{ u.channelTitle }} as private - goes public {{ when(u.publishAt) }} ({{ timeZone }}). }
                       @else { ✓ Published to {{ u.channelTitle }} ({{ u.privacy }}). }
-                      <a [href]="u.videoUrl" target="_blank" rel="noopener noreferrer">Watch on YouTube ↗</a> ·
-                      @if (u.musicUrl) { <a [href]="u.musicUrl" target="_blank" rel="noopener noreferrer">Play on YouTube Music ↗</a> · }
-                      <a [href]="u.studioUrl" target="_blank" rel="noopener noreferrer">Open in YouTube Studio ↗</a></p>
+                      <a [href]="u.videoUrl" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.ytpub.watch-on-youtube') }}</a> ·
+                      @if (u.musicUrl) { <a [href]="u.musicUrl" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.ytpub.play-on-youtube-music') }}</a> · }
+                      <a [href]="u.studioUrl" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.ytpub.open-in-youtube-studio') }}</a></p>
                     @if (u.musicUrl) {
-                      <p class="yt-muted">Both links open the same video. YouTube Music may take a while to list it under the channel.</p>
+                      <p class="yt-muted">{{ locale.t('studio.ytpub.both-links-open-the-same-video') }}</p>
                     }
                     <p class="yt-muted">YouTube may still be processing HD versions for a few minutes.
                       @if (u.privacy === 'private' && !u.publishAt) { Finish the details and publish it from YouTube Studio. }</p>
                     @if (u.linkedPlanItemId) {
                       <p class="yt-muted">📅 Linked to calendar post{{ linkedPlan() ? ' "' + linkedPlan()!.title + '"' : '' }}.
-                        <a routerLink="/calendar" [queryParams]="{ post: u.linkedPlanItemId }" (click)="closed.emit()">Open in calendar</a></p>
+                        <a routerLink="/calendar" [queryParams]="{ post: u.linkedPlanItemId }" (click)="closed.emit()">{{ locale.t('studio.ytpub.open-in-calendar') }}</a></p>
                     }
-                    @if (u.commentId) { <p class="yt-muted">💬 First comment posted. Pin it from YouTube Studio if you want it on top.</p> }
-                    @if (u.thumbnailSet) { <p class="yt-muted">🖼 Custom thumbnail set.</p> }
+                    @if (u.commentId) { <p class="yt-muted">💬 {{ locale.t('studio.ytpub.first-comment-posted-pin-it-from') }}</p> }
+                    @if (u.thumbnailSet) { <p class="yt-muted">🖼 {{ locale.t('studio.ytpub.custom-thumbnail-set') }}</p> }
                     @if (u.warning) { <p class="yt-warn">⚠ {{ u.warning }}</p> }
                   }
                   @case ('Failed') { <p class="yt-err">{{ u.error }}</p> }
@@ -804,33 +794,33 @@
             </div>
             <div class="yt-actions">
               @if (queueing() && !queued()) {
-                <button type="button" class="secondary" (click)="queueing.set(false)" [disabled]="busy()">Back to edit</button>
+                <button type="button" class="secondary" (click)="queueing.set(false)" [disabled]="busy()">{{ locale.t('studio.ytpub.back-to-edit') }}</button>
                 <button type="button" (click)="addToQueue()" [disabled]="!canQueue()">{{ busy() ? 'Adding…' : queueHold() ? 'Add to the board (held)' : 'Confirm & add to queue' }}</button>
               } @else if (queued()) {
-                <button type="button" class="secondary" (click)="queued.set(null); queueing.set(false)">Queue another</button>
-                <button type="button" (click)="closed.emit()">Close</button>
+                <button type="button" class="secondary" (click)="queued.set(null); queueing.set(false)">{{ locale.t('studio.ytpub.queue-another') }}</button>
+                <button type="button" (click)="closed.emit()">{{ locale.t('studio.ytpub.close') }}</button>
               } @else if (reviewing()) {
-                <button type="button" class="secondary" (click)="reviewing.set(false)" [disabled]="busy()">Back to edit</button>
+                <button type="button" class="secondary" (click)="reviewing.set(false)" [disabled]="busy()">{{ locale.t('studio.ytpub.back-to-edit') }}</button>
                 <button type="button" (click)="publish()" [disabled]="!canPublish()">
                   {{ busy() ? 'Starting…' : route() === 'phone' ? 'Confirm & send to Drive' : scheduled() ? 'Confirm & schedule' : privacy() === 'private' ? 'Confirm & upload as draft' : 'Confirm & upload' }}
                 </button>
               } @else if (route() === 'phone' && handoff() && sendingToDrive()) {
-                <button type="button" class="secondary" (click)="cancelHandoff()">Stop copying</button>
-                <button type="button" (click)="closed.emit()">Close</button>
+                <button type="button" class="secondary" (click)="cancelHandoff()">{{ locale.t('studio.ytpub.stop-copying') }}</button>
+                <button type="button" (click)="closed.emit()">{{ locale.t('studio.ytpub.close') }}</button>
               } @else if (route() === 'phone' && (handoff()?.state === 'WaitingForPhone' || handoff()?.state === 'Expired')) {
                 @if (handoff()?.state === 'WaitingForPhone') {
-                  <button type="button" class="secondary" (click)="cancelHandoff()" [disabled]="busy()" title="Stop looking for the phone upload">Stop waiting</button>
+                  <button type="button" class="secondary" (click)="cancelHandoff()" [disabled]="busy()" [title]="locale.t('studio.ytpub.stop-looking-for-the-phone-upload')">{{ locale.t('studio.ytpub.stop-waiting') }}</button>
                 }
                 <button type="button" class="secondary" (click)="checkHandoff()" [disabled]="busy()">{{ checking() ? 'Checking…' : '🔄 Check now' }}</button>
-                <button type="button" (click)="closed.emit()">Close</button>
+                <button type="button" (click)="closed.emit()">{{ locale.t('studio.ytpub.close') }}</button>
               } @else if (uploading()) {
-                <button type="button" class="secondary" (click)="cancelUpload()">Cancel upload</button>
-                <button type="button" (click)="closed.emit()">Close</button>
+                <button type="button" class="secondary" (click)="cancelUpload()">{{ locale.t('studio.ytpub.cancel-upload') }}</button>
+                <button type="button" (click)="closed.emit()">{{ locale.t('studio.ytpub.close') }}</button>
               } @else {
                 <button type="button" class="secondary" (click)="closed.emit()">{{ upload()?.state === 'Completed' ? 'Close' : 'Cancel' }}</button>
                 @if (canQueueHere()) {
                   <button type="button" class="secondary" (click)="startQueue()" [disabled]="!canQueue()"
-                          title="Put it on the publishing board to go out at a time you pick">📋 Add to queue…</button>
+                          [title]="locale.t('studio.ytpub.put-it-on-the-publishing-board')">📋 {{ locale.t('studio.ytpub.add-to-queue') }}</button>
                 }
                 <button type="button" (click)="review()" [disabled]="!canPublish()">
                   @if (route() === 'phone') { {{ handoff()?.state === 'Applied' ? 'Send another to phone…' : 'Review & send to phone…' }} }

@@ -6,6 +6,7 @@ import { isRecord } from '../../core/utils/guards';
 import { FILE_NAME_TITLE, HASHTAG, SHORT_DESCRIPTION_CHARS, TAGS_BUDGET, hasFooter, splitTags } from './checkup-draft';
 import { rank } from './checkup-match';
 import { csvCell } from '../../core/utils/csv';
+import { liveT } from '../../core/i18n/live.i18n';
 
 /**
  * Export the channel's videos to a file another AI tool (or a spreadsheet) fills in, and read
@@ -167,8 +168,8 @@ interface RawRow {
 export function parseImport(text: string, videos: ReadonlyMap<string, YouTubeCheckupVideo>, ctx: SheetContext): ImportResult {
   const empty = (error: string): ImportResult => ({ items: [], skipped: [], error });
   const body = text.replace(/^﻿/, '');
-  if (!body.trim()) return empty('The file or answer is empty.');
-  if (body.length > MAX_IMPORT_CHARS) return empty('That is too much to read at once. Split it into smaller files.');
+  if (!body.trim()) return empty(liveT('studio.live.fileAnswerEmpty'));
+  if (body.length > MAX_IMPORT_CHARS) return empty(liveT('studio.live.tooMuchReadOnceSplit'));
 
   const read = looksLikeCsv(body) ? readCsv(body) : readJson(body);
   if (typeof read === 'string') return empty(read);
@@ -179,11 +180,11 @@ export function parseImport(text: string, videos: ReadonlyMap<string, YouTubeChe
   let blank = 0;
   for (const row of read) {
     if (!videos.has(row.videoId)) {
-      skipped.push(`${row.label}: "${row.videoId.slice(0, 20) || 'no videoId'}" isn't one of the videos checked on this page.`);
+      skipped.push(liveT('studio.live.p0P1IsnTOne', { p0: row.label, p1: row.videoId.slice(0, 20) || 'no videoId' }));
       continue;
     }
     if (seen.has(row.videoId)) {
-      skipped.push(`${row.label}: ${row.videoId} appears twice; the first one was used.`);
+      skipped.push(liveT('studio.live.p0P1AppearsTwiceFirst', { p0: row.label, p1: row.videoId }));
       continue;
     }
     const item = checkRow(row, videos.get(row.videoId)!, ctx);
@@ -191,10 +192,12 @@ export function parseImport(text: string, videos: ReadonlyMap<string, YouTubeChe
     seen.add(row.videoId);
     items.push(item);
   }
-  if (blank > 0) skipped.push(`${blank} video${blank === 1 ? ' was' : 's were'} left blank in the file, so ${blank === 1 ? 'it was' : 'they were'} left alone.`);
+  if (blank > 0) {
+    skipped.push(blank === 1 ? liveT('studio.live.n1VideoWasLeftBlank') : liveT('studio.live.p0VideosWereLeftBlank', { p0: blank }));
+  }
   markDuplicates(items, videos);
 
-  return { items, skipped, error: items.length === 0 && skipped.length === 0 ? 'No videos found in it.' : null };
+  return { items, skipped, error: items.length === 0 && skipped.length === 0 ? liveT('studio.live.noVideosFound') : null };
 }
 
 /** One row checked against YouTube's limits and the video it is for; null when nothing was filled in. */
@@ -218,16 +221,16 @@ function checkRow(row: RawRow, v: YouTubeCheckupVideo, ctx: SheetContext): Impor
 
   if (!title && !description && tagList.length === 0 && playlistNames.length === 0) return null;
 
-  if (!title) problems.push('No title.');
-  else if (title.length > MAX_TITLE) problems.push(`The title is ${title.length} characters; YouTube allows ${MAX_TITLE}.`);
-  else if (FILE_NAME_TITLE.test(title)) problems.push('The title looks like a file name.');
+  if (!title) problems.push(liveT('studio.live.noTitle2'));
+  else if (title.length > MAX_TITLE) problems.push(liveT('studio.live.titleP0CharactersYoutubeAllows', { p0: title.length, p1: MAX_TITLE }));
+  else if (FILE_NAME_TITLE.test(title)) problems.push(liveT('studio.live.titleLooksLikeFileName'));
 
   if (hasRetiredLink(description, retiredUrls)) {
     if (channelUrl) {
       description = replaceRetiredLinks(description, channelUrl, retiredUrls);
-      warnings.push(`The old channel link was changed to ${channelUrl}.`);
+      warnings.push(liveT('studio.live.oldChannelLinkWasChanged', { p0: channelUrl }));
     } else {
-      warnings.push(`It still links ${retiredUrls.join(', ')}, which no longer opens.`);
+      warnings.push(liveT('studio.live.stillLinksP0WhichNo', { p0: retiredUrls.join(', ') }));
     }
   }
   if (description) {
@@ -237,25 +240,25 @@ function checkRow(row: RawRow, v: YouTubeCheckupVideo, ctx: SheetContext): Impor
     if (finished.leftOut) warnings.push(finished.leftOut);
   }
   const bytes = new TextEncoder().encode(description).length;
-  if (!description) problems.push('No description.');
-  else if (bytes > MAX_DESCRIPTION_BYTES) problems.push(`The description is ${bytes} bytes; YouTube allows ${MAX_DESCRIPTION_BYTES} (Hindi letters and emoji count as 3-4 each).`);
-  else if (description.length < SHORT_DESCRIPTION_CHARS) warnings.push('The description is only a line or two.');
+  if (!description) problems.push(liveT('studio.live.noDescription'));
+  else if (bytes > MAX_DESCRIPTION_BYTES) problems.push(liveT('studio.live.descriptionP0BytesYoutubeAllows', { p0: bytes, p1: MAX_DESCRIPTION_BYTES }));
+  else if (description.length < SHORT_DESCRIPTION_CHARS) warnings.push(liveT('studio.live.descriptionOnlyLineTwo'));
 
-  if (tagList.length === 0) problems.push('No tags.');
+  if (tagList.length === 0) problems.push(liveT('studio.live.noTags'));
   const finishedTags = finishTags(tagList, brand?.tags ?? []);
   const tags = finishedTags.tags;
-  if (tagList.length > 0 && finishedTags.brandAdded > 0) added.push(`${finishedTags.brandAdded} channel tag${finishedTags.brandAdded === 1 ? '' : 's'}`);
+  if (tagList.length > 0 && finishedTags.brandAdded > 0) added.push(liveT('studio.live.p0ChannelTagP1', { p0: finishedTags.brandAdded, p1: finishedTags.brandAdded === 1 ? '' : 's' }));
   if (finishedTags.ownDropped > 0) {
-    warnings.push(`${finishedTags.ownDropped} of the AI's tag${finishedTags.ownDropped === 1 ? '' : 's'} left out to stay within YouTube's tag limit${finishedTags.brandAdded > 0 ? ' with the channel tags' : ''}.`);
+    warnings.push(liveT('studio.live.p0AiSTagP1', { p0: finishedTags.ownDropped, p1: finishedTags.ownDropped === 1 ? '' : 's', p2: finishedTags.brandAdded > 0 ? ' with the channel tags' : '' }));
   }
 
-  if (description && !HASHTAG.test(`${title}\n${description}`)) warnings.push('No hashtags.');
-  else if (v.isShort && description && !/#shorts\b/i.test(`${title}\n${description}`)) warnings.push('A Short without #shorts.');
+  if (description && !HASHTAG.test(`${title}\n${description}`)) warnings.push(liveT('studio.live.noHashtags'));
+  else if (v.isShort && description && !/#shorts\b/i.test(`${title}\n${description}`)) warnings.push(liveT('studio.live.shortWithoutShorts'));
 
   const playlistIds: string[] = [];
   for (const name of playlistNames.slice(0, MAX_PLAYLISTS)) {
     const match = ctx.playlists.find((p) => p.id === name || p.title.trim().toLowerCase() === name.toLowerCase());
-    if (!match) warnings.push(`There is no playlist called "${name.slice(0, 60)}" on this channel; it was left out.`);
+    if (!match) warnings.push(liveT('studio.live.thereNoPlaylistCalledP0', { p0: name.slice(0, 60) }));
     else if (!v.playlistIds.includes(match.id) && !playlistIds.includes(match.id)) playlistIds.push(match.id);
   }
   // A video in no playlist gets the one whose name clearly fits it, as the AI drafts do.
@@ -263,18 +266,18 @@ function checkRow(row: RawRow, v: YouTubeCheckupVideo, ctx: SheetContext): Impor
     const best = rank(ctx.playlists, (p) => p.title, `${title}\n${tags.join(',')}\n${description.slice(0, 600)}`, null, 1)[0];
     if (best) {
       playlistIds.push(best.item.id);
-      added.push(`playlist "${best.item.title.slice(0, 60)}" (it matches the title)`);
+      added.push(liveT('studio.live.playlistP0MatchesTitle', { p0: best.item.title.slice(0, 60) }));
     }
   }
 
-  if (v.madeForKids === null) warnings.push('The audience (made for kids or not) was never set - it is set from the choice above when you save.');
+  if (v.madeForKids === null) warnings.push(liveT('studio.live.audienceMadeKidsNotWas'));
 
   const unchanged = title === v.title && description === v.description
     && tags.join(',') === v.tags.join(',') && playlistIds.length === 0;
   const comment = (value: unknown) => (typeof value === 'string' && value.trim() ? replaceRetiredNames(cleanText(value), channelName, retiredNames).slice(0, 1000) : undefined);
   const pinned = comment(row.pinnedComment);
   const pinnedComment = pinned ? commentWithLinks(pinned, brand, ctx.settings.language) : undefined;
-  if (pinned && pinnedComment !== pinned) added.push('the channel link to the pinned comment');
+  if (pinned && pinnedComment !== pinned) added.push(liveT('studio.live.channelLinkPinnedComment2'));
   return {
     videoId: v.videoId, title, description, tags, playlistIds, added, problems, warnings, unchanged,
     pinnedComment, engagementComment: comment(row.engagementComment),
@@ -319,8 +322,8 @@ export function finishDescription(
   const hashNote = added.length > 0 ? [`hashtags ${added.join(' ')}`] : [];
   const tries: { text: string; added: string[]; leftOut: string | null }[] = [
     { text: join(body, block, hashLine, foot), added: [...(block ? ['credits'] : []), ...hashNote, ...(foot ? ['channel footer'] : [])], leftOut: null },
-    { text: join(body, hashLine, foot), added: [...hashNote, ...(foot ? ['channel footer'] : [])], leftOut: block ? 'The credits were left out to stay within YouTube\'s 5000-byte limit.' : null },
-    { text: join(body, hashLine), added: hashNote, leftOut: block || foot ? 'The credits and channel footer were left out to stay within YouTube\'s 5000-byte limit - shorten the description to fit them.' : null },
+    { text: join(body, hashLine, foot), added: [...hashNote, ...(foot ? ['channel footer'] : [])], leftOut: block ? liveT('studio.live.creditsWereLeftOutStay') : null },
+    { text: join(body, hashLine), added: hashNote, leftOut: block || foot ? liveT('studio.live.creditsChannelFooterWereLeft') : null },
   ];
   return tries.find((t) => fits(t.text)) ?? { text: description, added: [], leftOut: null };
 }
@@ -381,10 +384,10 @@ function markDuplicates(items: ImportItem[], videos: ReadonlyMap<string, YouTube
   for (const item of items) {
     const title = item.title.trim().toLowerCase();
     const sameTitle = title ? [...finalTitle].filter(([id, t]) => id !== item.videoId && t === title).length : 0;
-    if (sameTitle > 0) item.warnings.push(`The same title as ${sameTitle} other video${sameTitle === 1 ? '' : 's'} - make each one unique.`);
+    if (sameTitle > 0) item.warnings.push(liveT('studio.live.sameTitleP0OtherVideo', { p0: sameTitle, p1: sameTitle === 1 ? '' : 's' }));
     const body = item.description.trim();
     const sameBody = body ? [...finalBody].filter(([id, d]) => id !== item.videoId && d === body).length : 0;
-    if (sameBody > 0) item.warnings.push(`The same description as ${sameBody} other video${sameBody === 1 ? '' : 's'}.`);
+    if (sameBody > 0) item.warnings.push(liveT('studio.live.sameDescriptionP0OtherVideo', { p0: sameBody, p1: sameBody === 1 ? '' : 's' }));
   }
 }
 
@@ -409,11 +412,11 @@ function readJson(text: string): RawRow[] | string {
     try {
       data = JSON.parse(extractJson(text));
     } catch {
-      return 'It isn\'t valid JSON or CSV. Ask your AI tool to reply with only the JSON, or save the spreadsheet as CSV.';
+      return liveT('studio.live.isnTValidJsonCsv');
     }
   }
   const list = Array.isArray(data) ? data : isRecord(data) && Array.isArray(data['videos']) ? data['videos'] : isRecord(data) ? [data] : null;
-  if (!list) return 'It should be a list of videos.';
+  if (!list) return liveT('studio.live.shouldListVideos');
   return list.map((item: unknown, i: number): RawRow => {
     const label = `Item ${i + 1}`;
     if (!isRecord(item)) return { label, videoId: '', title: '', description: '', tags: [], playlists: [] };
@@ -434,11 +437,11 @@ function readJson(text: string): RawRow[] | string {
 /** Rows from a spreadsheet; the "new_" columns win over plain ones when both are there. */
 function readCsv(text: string): RawRow[] | string {
   const table = parseCsv(text);
-  if (table.length < 2) return 'The spreadsheet has no rows under its header.';
+  if (table.length < 2) return liveT('studio.live.spreadsheetHasNoRowsUnder');
   const header = table[0].map((h) => h.trim().toLowerCase().replace(/[\s-]+/g, '_'));
   const col = (...names: string[]) => names.map((n) => header.indexOf(n)).find((i) => i >= 0) ?? -1;
   const id = col('videoid', 'video_id', 'id');
-  if (id < 0) return 'The spreadsheet needs a videoId column.';
+  if (id < 0) return liveT('studio.live.spreadsheetNeedsVideoidColumn');
   const title = col('new_title', 'title');
   const description = col('new_description', 'description');
   const tags = col('new_tags', 'tags');

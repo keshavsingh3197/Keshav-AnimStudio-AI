@@ -1,7 +1,7 @@
 @if (access(); as access) {
   @if (access.canAdminister) {
     <div class="settings-layout studio-wide-page">
-    <aside class="settings-nav" aria-label="Settings">
+    <aside class="settings-nav" [attr.aria-label]="tr('studio.admin.shell.settings')">
       <div class="settings-nav-head">
         <div class="settings-title-row">
           <div class="studio-icon-badge" style="width: 2.1rem; height: 2.1rem; border-radius: 8px">
@@ -11,10 +11,10 @@
             </svg>
           </div>
           <div>
-            <h1>Settings</h1>
+            <h1>{{ tr('studio.admin.shell.settings') }}</h1>
           </div>
         </div>
-        <p class="muted">How this copy of AnimStudio runs. None of it is needed to make a video.</p>
+        <p class="muted">{{ tr('studio.admin.shell.how-this-copy-of-animstudio-runs') }}</p>
       </div>
 
       <button type="button" class="settings-nav-toggle" (click)="navOpen.set(!navOpen())"
@@ -22,7 +22,7 @@
         <span class="ico" aria-hidden="true">{{ current().icon }}</span>
         <span class="lbl">{{ current().label }}</span>
         @if (pendingSignups() > 0) {
-          <span class="settings-badge" [title]="pendingSignups() + ' access requests waiting'">{{ pendingSignups() }}</span>
+          <span class="settings-badge" [title]="tr('studio.admin.shell.n-access-requests-waiting', [pendingSignups()])">{{ pendingSignups() }}</span>
         }
         <span class="settings-nav-caret" [class.is-open]="navOpen()" aria-hidden="true">▾</span>
       </button>
@@ -32,7 +32,7 @@
         <svg class="settings-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
         </svg>
-        <input #search type="search" placeholder="Search settings…" aria-label="Search settings"
+        <input #search type="search" [placeholder]="tr('studio.admin.shell.search-settings')" [attr.aria-label]="tr('studio.admin.shell.search-settings-2')"
                [value]="query()" (input)="query.set(search.value)"
                (keydown.enter)="openFirst()" (keydown.escape)="query.set(''); search.blur()" />
         @if (!query()) {
@@ -47,26 +47,26 @@
               <span class="ico">{{ r.page.icon }}</span>
               <span class="txt">
                 <span class="lbl">{{ r.page.label }}</span>
-                <span class="sub">{{ r.via ? 'has “' + r.via + '”' : r.page.group }}</span>
+                <span class="sub">{{ r.via ? tr('studio.admin.shell.has-keyword', [r.via]) : groupLabel(r.page.group) }}</span>
               </span>
             </a>
           } @empty {
-            <p class="muted none">No setting matches “{{ query() }}”.</p>
+            <p class="muted none">{{ tr('studio.admin.shell.no-setting-matches', [query()]) }}</p>
           }
         </div>
       } @else {
         <div class="settings-group">
-          <span class="settings-group-name">Admin Workspaces</span>
+          <span class="settings-group-name">{{ tr('studio.admin.shell.admin-workspaces') }}</span>
           @for (w of workspaces; track w.group) {
             <a
               class="settings-link"
               [routerLink]="w.defaultRoute"
               [class.active]="activeWorkspace().group === w.group"
-              [title]="w.pages.length > 1 ? (w.pages.length + ' sections') : w.pages[0].description">
+              [title]="w.pages.length > 1 ? tr('studio.admin.shell.n-sections', [w.pages.length]) : w.pages[0].description">
               <span class="ico">{{ w.icon }}</span>
-              <span class="lbl">{{ w.group }}</span>
+              <span class="lbl">{{ groupLabel(w.group) }}</span>
               @if (w.group === 'Access & Users' && pendingSignups() > 0) {
-                <span class="settings-badge" [title]="pendingSignups() + ' waiting for a decision'">{{ pendingSignups() }}</span>
+                <span class="settings-badge" [title]="tr('studio.admin.shell.n-waiting-for-a-decision', [pendingSignups()])">{{ pendingSignups() }}</span>
               } @else if (w.pages.length > 1) {
                 <span class="settings-count">{{ w.pages.length }}</span>
               }
@@ -79,7 +79,7 @@
 
     <main class="settings-main">
       @if (activeWorkspace().pages.length > 1) {
-        <nav class="admin-subtabs" [attr.aria-label]="activeWorkspace().group + ' sections'">
+        <nav class="admin-subtabs" [attr.aria-label]="tr('studio.admin.shell.group-sections', [groupLabel(activeWorkspace().group)])">
           @for (p of activeWorkspace().pages; track p.id) {
             <a class="admin-subtab" [routerLink]="p.route" routerLinkActive="active" [title]="p.description">
               <span aria-hidden="true">{{ p.icon }}</span>
@@ -98,18 +98,18 @@
   <div class="unauthorized-container" style="display: flex; justify-content: center; align-items: center; min-height: 60vh; padding: 2rem;">
     <div class="empty" style="max-width: 480px; text-align: center; background: color-mix(in srgb, var(--surface-2) 90%, transparent); border: 1px solid rgba(148,163,184,0.16); border-radius: 14px; padding: 2.5rem 2rem; box-shadow: 0 16px 40px rgba(0,0,0,0.5);">
       <div class="notice error" style="margin-bottom: 1.25rem;">{{ access.explanation }}</div>
-      <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--text); margin-bottom: 0.5rem;">Access Restricted</h2>
+      <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--text); margin-bottom: 0.5rem;">{{ tr('studio.admin.shell.access-restricted') }}</h2>
       <p class="muted" style="color: var(--text-dim); font-size: 0.9rem; line-height: 1.5; margin-bottom: 1.5rem;">
-        Sign in with an account that has the Administrator role to access server settings.
+        {{ tr('studio.admin.shell.sign-in-with-an-account-that') }}
       </p>
       <div style="display: flex; gap: 0.75rem; justify-content: center;">
-        <button class="btn btn-secondary" (click)="recheckAccess()">Verify Access</button>
-        <button class="btn btn-primary" (click)="openSignIn()">Sign In</button>
+        <button class="btn btn-secondary" (click)="recheckAccess()">{{ tr('studio.admin.shell.verify-access') }}</button>
+        <button class="btn btn-primary" (click)="openSignIn()">{{ tr('studio.admin.shell.sign-in') }}</button>
       </div>
     </div>
   </div>
 }
 } @else {
-  <app-loading-state mode="list" [count]="4" title="Loading Admin console…" />
+  <app-loading-state mode="list" [count]="4" [title]="tr('studio.admin.shell.loading-admin-console')" />
 }
 

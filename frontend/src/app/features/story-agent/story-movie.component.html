@@ -1,77 +1,73 @@
 <div class="sm-page">
   <app-story-hub-nav />
-  <nav class="sm-crumbs" aria-label="Story Agent">
+  <nav class="sm-crumbs" [attr.aria-label]="t('studio.storyMovie.story_agent')">
     @if (demo) {
-      <a routerLink="/automation/comedy" class="sm-back">← Comedy studio</a>
-      <a routerLink="/story-agent" class="sm-back">📖 Stories</a>
-      <a routerLink="/studio-vault" class="sm-back">🎨 Creative Vault</a>
+      <a routerLink="/automation/comedy" class="sm-back">{{ t('studio.storyMovie.comedy_studio') }}</a>
+      <a routerLink="/story-agent" class="sm-back">{{ t('studio.storyMovie.stories') }}</a>
+      <a routerLink="/studio-vault" class="sm-back">{{ t('studio.storyMovie.creative_vault') }}</a>
     } @else {
-      <a [routerLink]="['/story-agent', runId]" class="sm-back">← Back to the story</a>
+      <a [routerLink]="['/story-agent', runId]" class="sm-back">{{ t('studio.storyMovie.back_to_the_story') }}</a>
     }
   </nav>
 
   <header class="sm-head">
     <div class="sm-title-row">
-      <h1>▶ Live movie@if (demo) { · comedy demo }</h1>
-      <div class="sm-style-switch" role="radiogroup" aria-label="Style of the movie">
+      <h1>{{ t('studio.storyMovie.live_movie') }}@if (demo) { {{ t('studio.storyMovie.comedy_demo') }} }</h1>
+      <div class="sm-style-switch" role="radiogroup" [attr.aria-label]="t('studio.storyMovie.style_of_the_movie')">
         <button type="button" role="radio" [attr.aria-checked]="!depthLook()" [class.on]="!depthLook()" (click)="setStyle('2d')"
-                title="Flat cartoons with thick outlines; your own pictures can be the backgrounds">🎨 2D cartoon</button>
+                [title]="t('studio.storyMovie.flat_cartoons_with_thick_outlines_your')">{{ t('studio.storyMovie.2d_cartoon') }}</button>
         <button type="button" role="radio" [attr.aria-checked]="depthLook()" [class.on]="depthLook()" (click)="setStyle('3d')"
-                title="Modelled people, places and vehicles with lights and shadows (WebGL)">🧊 3D</button>
+                [title]="t('studio.storyMovie.modelled_people_places_and_vehicles_with')">🧊 3D</button>
       </div>
     </div>
     @if (title()) {
       <p class="muted">
-        <strong>{{ title() }}</strong> · {{ sceneCount() }} scenes · {{ clock(length()) }}
-        @if (devotional()) { · <span class="pill brand">🪔 Devotional</span> }
+        <strong>{{ title() }}</strong> {{ t('studio.storyMovie.scenes', [sceneCount(), clock(length())]) }}
+        @if (devotional()) { · <span class="pill brand">{{ t('studio.storyMovie.devotional') }}</span> }
       </p>
     }
     @if (demo) {
       <p class="muted sm-lede">
-        Write a script (or paste one from the Comedy studio, or from any AI tool given the template), choose
-        <strong>2D</strong> or <strong>3D</strong>, and press <strong>Make the movie</strong>: every character is
-        built for you, every scene gets its place, camera and sound effects. Design your characters below, then go
-        through the five steps to change anything and record the lines in your own voice.
+        {{ t('studio.storyMovie.write_a_script_or_paste_one') }}
+        <strong>2D</strong> {{ t('studio.storyMovie.or') }} <strong>3D</strong>{{ t('studio.storyMovie.and_press') }} <strong>{{ t('studio.storyMovie.make_the_movie') }}</strong>{{ t('studio.storyMovie.every_character_is_built_for_you') }}
       </p>
     } @else {
       <p class="muted sm-lede">
-        Make the story a cartoon in five steps: pick who plays each character, set up the scenes, give every character
-        their one voice, check it, then place, time and record. Your Vault characters act the script in the browser with
-        their mouths, gestures and turns; nothing is rendered on the server.
+        {{ t('studio.storyMovie.make_the_story_a_cartoon_in') }}
       </p>
     }
   </header>
 
   @if (demo) {
     <details class="card sm-script" [open]="!scenes().length || phase() === 'loading'">
-      <summary>📝 Script <span class="muted sm-tiny">— edit it and make the movie again</span></summary>
-      <textarea class="sm-script-text" rows="14" spellcheck="false" [ngModel]="scriptText()" (ngModelChange)="scriptText.set($event)" aria-label="Comedy script"></textarea>
+      <summary>{{ t('studio.storyMovie.script') }} <span class="muted sm-tiny">{{ t('studio.storyMovie.edit_it_and_make_the_movie') }}</span></summary>
+      <textarea class="sm-script-text" rows="14" spellcheck="false" [ngModel]="scriptText()" (ngModelChange)="scriptText.set($event)" [attr.aria-label]="t('studio.storyMovie.comedy_script')"></textarea>
       <div class="sm-row-tools sm-script-tools">
-        <button type="button" (click)="makeMovie()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'">🎬 Make the movie in {{ depthLook() ? '3D' : '2D' }}</button>
-        <button type="button" class="secondary sm-small" (click)="writeChangesToScript()" [disabled]="phase() !== 'ready' || !movie().length" title="Writes everything you changed on the page (places, sizes, times, actions, effects, lengths, backdrops, camera, music, voices and switches) into the script">✍️ Write my changes into the script</button>
-        <button type="button" class="secondary sm-small" (click)="comparing.set(!comparing())" [attr.aria-pressed]="comparing()">⇄ Compare with my first version @if (scriptChanged()) { ({{ scriptChanged() }}) }</button>
+        <button type="button" (click)="makeMovie()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'">{{ t('studio.storyMovie.make_the_movie_in', [depthLook() ? '3D' : '2D']) }}</button>
+        <button type="button" class="secondary sm-small" (click)="writeChangesToScript()" [disabled]="phase() !== 'ready' || !movie().length" [title]="t('studio.storyMovie.writes_everything_you_changed_on_the')">{{ t('studio.storyMovie.write_my_changes_into_the_script') }}</button>
+        <button type="button" class="secondary sm-small" (click)="comparing.set(!comparing())" [attr.aria-pressed]="comparing()">{{ t('studio.storyMovie.compare_with_my_first_version') }} @if (scriptChanged()) { ({{ scriptChanged() }}) }</button>
 
         <details class="sm-menu">
-          <summary class="secondary sm-small">📄 Templates &amp; files ▾</summary>
+          <summary class="secondary sm-small">{{ t('studio.storyMovie.templates_files') }}</summary>
           <div class="sm-menu-pop" role="menu">
-            <p class="sm-menu-head">For any AI tool (ChatGPT, Gemini…) or to keep</p>
-            <button type="button" role="menuitem" (click)="downloadTemplate('3d')" title="Every rule, the 3D people, places and vehicles, your script set to 3D, and your recordings and pictures">⬇ Download the 3D template</button>
-            <button type="button" role="menuitem" (click)="downloadTemplate('2d')" title="Every rule for flat 2D cartoons, your script set to 2D, and your recordings and pictures">⬇ Download the 2D template</button>
-            <button type="button" role="menuitem" (click)="copyTemplate()" title="Copies the template for the style chosen above">⧉ Copy the {{ depthLook() ? '3D' : '2D' }} template</button>
-            <button type="button" role="menuitem" (click)="templateFile.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="Open a downloaded template (or a script file): its script, recorded voices and pictures all come back">📂 Open a template file</button>
-            <button type="button" role="menuitem" (click)="downloadTimeline()" [disabled]="!movie().length" title="The movie as JSON: every scene, line, emotion, action, sound effect and look with its exact time">⬇ Download the timeline (JSON)</button>
-            <p class="sm-menu-head">Artwork from an image tool (characters &amp; backgrounds)</p>
-            <button type="button" role="menuitem" (click)="downloadArtworkBrief()" title="A prompt and a file name for every character and every place in your script, with the rules that make a picture animate cleanly">⬇ Artwork prompts for this script</button>
-            <button type="button" role="menuitem" (click)="artworkFiles.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="Pick all the files at once: character pictures (2D), character .glb models (3D) and scene backgrounds. Each is matched by its file name and checked before it is used">⬆ Import artwork pack{{ ownArtCount().pictures || ownArtCount().models ? ' (' + ownArtCount().pictures + ' pictures, ' + ownArtCount().models + ' models in use)' : '' }}</button>
+            <p class="sm-menu-head">{{ t('studio.storyMovie.for_any_ai_tool_chatgpt_gemini') }}</p>
+            <button type="button" role="menuitem" (click)="downloadTemplate('3d')" [title]="t('studio.storyMovie.every_rule_the_3d_people_places')">{{ t('studio.storyMovie.download_the_3d_template') }}</button>
+            <button type="button" role="menuitem" (click)="downloadTemplate('2d')" [title]="t('studio.storyMovie.every_rule_for_flat_2d_cartoons')">{{ t('studio.storyMovie.download_the_2d_template') }}</button>
+            <button type="button" role="menuitem" (click)="copyTemplate()" [title]="t('studio.storyMovie.copies_the_template_for_the_style')">{{ t('studio.storyMovie.copy_the_template', [depthLook() ? '3D' : '2D']) }}</button>
+            <button type="button" role="menuitem" (click)="templateFile.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" [title]="t('studio.storyMovie.open_a_downloaded_template_or_a')">{{ t('studio.storyMovie.open_a_template_file') }}</button>
+            <button type="button" role="menuitem" (click)="downloadTimeline()" [disabled]="!movie().length" [title]="t('studio.storyMovie.the_movie_as_json_every_scene')">{{ t('studio.storyMovie.download_the_timeline_json') }}</button>
+            <p class="sm-menu-head">{{ t('studio.storyMovie.artwork_from_an_image_tool_characters') }}</p>
+            <button type="button" role="menuitem" (click)="downloadArtworkBrief()" [title]="t('studio.storyMovie.a_prompt_and_a_file_name')">{{ t('studio.storyMovie.artwork_prompts_for_this_script') }}</button>
+            <button type="button" role="menuitem" (click)="artworkFiles.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" [title]="t('studio.storyMovie.pick_all_the_files_at_once')">{{ t('studio.storyMovie.import_artwork_pack', [ownArtCount().pictures || ownArtCount().models ? t('studio.storyMovie.pictures_models_in_use', [ownArtCount().pictures, ownArtCount().models]) : '']) }}</button>
             @if (ownArtCount().pictures || ownArtCount().models) {
-              <button type="button" role="menuitem" (click)="removeArtwork()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="The built-in cartoons play again; scene backgrounds are removed per scene in step 2">✕ Remove imported character artwork</button>
+              <button type="button" role="menuitem" (click)="removeArtwork()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" [title]="t('studio.storyMovie.the_built_in_cartoons_play_again')">{{ t('studio.storyMovie.remove_imported_character_artwork') }}</button>
             }
-            <p class="sm-menu-head">Characters &amp; scenes (for AI review)</p>
-            <button type="button" role="menuitem" (click)="exportCast()" title="Export all characters (looks, props, voices) as JSON to review or improve with any AI tool">⬇ Export characters (JSON)</button>
-            <button type="button" role="menuitem" (click)="castFile.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" title="Import characters from a cast JSON file into this script">⬆ Import characters (JSON)</button>
-            <button type="button" role="menuitem" (click)="exportScenes()" title="Export every scene (background, camera, music, placements & second-by-second lines) as JSON">⬇ Export scenes (JSON)</button>
-            <p class="sm-menu-head">Straight from your channel</p>
-            <button type="button" role="menuitem" (click)="toggleVideoScript()" [attr.aria-expanded]="videoScriptOpen()" title="Paste a link to one of your own videos (on a channel you connected): Gemini watches it and writes it as a script here">📺 Make a script from my YouTube video</button>
+            <p class="sm-menu-head">{{ t('studio.storyMovie.characters_scenes_for_ai_review') }}</p>
+            <button type="button" role="menuitem" (click)="exportCast()" [title]="t('studio.storyMovie.export_all_characters_looks_props_voices')">{{ t('studio.storyMovie.export_characters_json') }}</button>
+            <button type="button" role="menuitem" (click)="castFile.click()" [disabled]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" [title]="t('studio.storyMovie.import_characters_from_a_cast_json')">{{ t('studio.storyMovie.import_characters_json') }}</button>
+            <button type="button" role="menuitem" (click)="exportScenes()" [title]="t('studio.storyMovie.export_every_scene_background_camera_music')">{{ t('studio.storyMovie.export_scenes_json') }}</button>
+            <p class="sm-menu-head">{{ t('studio.storyMovie.straight_from_your_channel') }}</p>
+            <button type="button" role="menuitem" (click)="toggleVideoScript()" [attr.aria-expanded]="videoScriptOpen()" [title]="t('studio.storyMovie.paste_a_link_to_one_of')">{{ t('studio.storyMovie.make_a_script_from_my_youtube') }}</button>
           </div>
         </details>
         <input #templateFile type="file" accept=".txt,text/plain" (change)="openTemplate(templateFile)" hidden />
@@ -79,41 +75,39 @@
         <input #artworkFiles type="file" accept=".png,.jpg,.jpeg,.webp,.glb,image/png,image/jpeg,image/webp,model/gltf-binary" multiple (change)="importArtwork(artworkFiles)" hidden />
 
         <details class="sm-menu">
-          <summary class="secondary sm-small">✨ Samples ▾</summary>
+          <summary class="secondary sm-small">{{ t('studio.storyMovie.samples') }}</summary>
           <div class="sm-menu-pop" role="menu">
-            <p class="sm-menu-head">What you typed is kept as a draft first</p>
-            <button type="button" role="menuitem" (click)="loadPushpaRuleSample()" title="Complete 10-scene Pushpa 2 3D spoof: campfire intro, top-down truck convoy, news raid, bar plot, showroom supercar, highway chase, helicopter dollar rain, pistol showdown, B&W flashback & climax">🔥 Pushpa 2 Complete Spoof (3D)</button>
-            <button type="button" role="menuitem" (click)="loadSample()">😂 The comedy sample</button>
-            <button type="button" role="menuitem" (click)="loadTrailerSample()" title="Title cards, punch-in close-ups, shakes, fire, flying money and a flashback">🎞️ The trailer spoof</button>
-            <button type="button" role="menuitem" (click)="loadSpoofSample()" title="Hero entry with glow, jeep and truck chase, helicopter, jump, explosion, red rage, wind and epic dhol music">💥 The action spoof</button>
-            <button type="button" role="menuitem" (click)="loadGangSample()" title="A night campfire, the gang's party table, a car showroom and a jungle clearing with jeeps, a helicopter and money in the air">🌙 The gangster spoof</button>
+            <p class="sm-menu-head">{{ t('studio.storyMovie.what_you_typed_is_kept_as') }}</p>
+            <button type="button" role="menuitem" (click)="loadPushpaRuleSample()" [title]="t('studio.storyMovie.complete_scene_pushpa_3d_spoof_campfire')">{{ t('studio.storyMovie.pushpa_complete_spoof_3d') }}</button>
+            <button type="button" role="menuitem" (click)="loadSample()">{{ t('studio.storyMovie.the_comedy_sample') }}</button>
+            <button type="button" role="menuitem" (click)="loadTrailerSample()" [title]="t('studio.storyMovie.title_cards_punch_in_close_ups')">{{ t('studio.storyMovie.the_trailer_spoof') }}</button>
+            <button type="button" role="menuitem" (click)="loadSpoofSample()" [title]="t('studio.storyMovie.hero_entry_with_glow_jeep_and')">{{ t('studio.storyMovie.the_action_spoof') }}</button>
+            <button type="button" role="menuitem" (click)="loadGangSample()" [title]="t('studio.storyMovie.a_night_campfire_the_gang_s')">{{ t('studio.storyMovie.the_gangster_spoof') }}</button>
           </div>
         </details>
       </div>
       @if (videoScriptOpen()) {
-        <form class="sm-video-script" (ngSubmit)="makeScriptFromVideo()" aria-label="Make a script from my YouTube video">
+        <form class="sm-video-script" (ngSubmit)="makeScriptFromVideo()" [attr.aria-label]="t('studio.storyMovie.make_a_script_from_my_youtube_2')">
           <p class="sm-tiny muted">
-            📺 Paste a link to one of <strong>your own</strong> videos, on a YouTube channel you connected. Gemini watches it (up to
-            10 minutes) and writes it as a script, with each character's look, each scene's length and each line's times.
-            Other people's videos are refused. What you have now is kept as a draft first.
+            {{ t('studio.storyMovie.paste_a_link_to_one_of_2') }} <strong>{{ t('studio.storyMovie.your_own') }}</strong> {{ t('studio.storyMovie.videos_on_a_youtube_channel_you') }}
           </p>
           <div class="sm-row-tools">
             <input type="url" class="sm-video-link" name="videoLink" maxlength="2048" autocomplete="off" spellcheck="false"
-              placeholder="https://youtu.be/… or https://www.youtube.com/shorts/…" aria-label="Your YouTube video link"
+              [placeholder]="t('studio.storyMovie.https_youtu_be_or_https_www')" [attr.aria-label]="t('studio.storyMovie.your_youtube_video_link')"
               [ngModel]="videoScriptLink()" (ngModelChange)="videoScriptLink.set($event)" [disabled]="videoScriptBusy()" />
-            <span class="sm-video-style" role="radiogroup" aria-label="Style">
+            <span class="sm-video-style" role="radiogroup" [attr.aria-label]="t('studio.storyMovie.style')">
               <label><input type="radio" name="videoStyle" value="2d" [checked]="videoScriptStyle() === '2d'" (change)="videoScriptStyle.set('2d')" [disabled]="videoScriptBusy()" /> 2D</label>
               <label><input type="radio" name="videoStyle" value="3d" [checked]="videoScriptStyle() === '3d'" (change)="videoScriptStyle.set('3d')" [disabled]="videoScriptBusy()" /> 3D</label>
             </span>
             <button type="submit" [disabled]="videoScriptBusy() || !videoScriptLink().trim() || phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'">
-              {{ videoScriptBusy() ? '⏳ Watching your video…' : '✨ Write the script' }}
+              {{ videoScriptBusy() ? t('studio.storyMovie.watching_your_video') : t('studio.storyMovie.write_the_script') }}
             </button>
-            <button type="button" class="secondary sm-small" (click)="toggleVideoScript()" [disabled]="videoScriptBusy()">Close</button>
+            <button type="button" class="secondary sm-small" (click)="toggleVideoScript()" [disabled]="videoScriptBusy()">{{ t('studio.storyMovie.close') }}</button>
           </div>
           @if (videoScriptBusy()) {
             <p class="sm-tiny" role="status" aria-live="polite">
-              <progress aria-label="Watching your video"></progress>
-              Gemini is watching your video and writing the script… {{ elapsedLabel(videoScriptSeconds()) }} (this can take a minute or two)
+              <progress [attr.aria-label]="t('studio.storyMovie.watching_your_video_2')"></progress>
+              {{ t('studio.storyMovie.gemini_is_watching_your_video_and', [elapsedLabel(videoScriptSeconds())]) }}
             </p>
           }
           @if (videoScriptError()) {
@@ -122,7 +116,7 @@
         </form>
       }
       @if (comparing()) {
-        <div class="sm-diff" aria-label="Changes from the first version">
+        <div class="sm-diff" [attr.aria-label]="t('studio.storyMovie.changes_from_the_first_version')">
           @if (scriptChanged()) {
             @for (d of scriptDiff(); track $index) {
               <div class="sm-diff-line" [class.sm-diff-added]="d.op === 'added'" [class.sm-diff-removed]="d.op === 'removed'">
@@ -130,11 +124,11 @@
               </div>
             }
           } @else {
-            <p class="muted sm-tiny">No changes from the first version.</p>
+            <p class="muted sm-tiny">{{ t('studio.storyMovie.no_changes_from_the_first_version') }}</p>
           }
           <div class="sm-row-tools">
-            <button type="button" class="secondary sm-small" (click)="restoreOriginal()" [disabled]="!scriptChanged()">↺ Put the first version back</button>
-            <button type="button" class="secondary sm-small" (click)="keepAsOriginal()" [disabled]="!scriptChanged()">✓ Keep this as my first version</button>
+            <button type="button" class="secondary sm-small" (click)="restoreOriginal()" [disabled]="!scriptChanged()">{{ t('studio.storyMovie.put_the_first_version_back') }}</button>
+            <button type="button" class="secondary sm-small" (click)="keepAsOriginal()" [disabled]="!scriptChanged()">{{ t('studio.storyMovie.keep_this_as_my_first_version') }}</button>
           </div>
         </div>
       }
@@ -144,21 +138,21 @@
         </ul>
       }
       <details class="sm-help">
-        <summary>How to write it</summary>
+        <summary>{{ t('studio.storyMovie.how_to_write_it') }}</summary>
         <ul class="muted sm-tiny">
-          <li><code>[TITLE]: …</code> · <code>[STYLE]: 2D</code> or <code>3D</code> (depth look) · <code>[FORMAT]: Wide</code> or <code>Vertical</code> · <code>[MUSIC]: comedy</code> (comedy, sneaky, chase, tense, sad, happy, none)</li>
-          <li><code>[CAST]: Name | child / youth / woman / elder / police… | colours, clothes and funny looks | voice=child</code> — one line per character; funny looks: moustache, beard, glasses, bald, cap, pigtails, buck teeth, curly hair, unibrow. The voice is one of your own-voice presets.</li>
-          <li><code>[SCENE]: kitchen | morning | camera=chase | music=chase</code> — places drawn: kitchen, living room, park, classroom, street/market, office, campfire, party hall, car showroom, jungle clearing/village, police checkpost, forest road; add <code>night</code> for a night scene. Camera: auto, chase (convoy, road &amp; blur), low (low front hero), top (bird's-eye left-to-right), crane (high-to-low), whip (sharp cuts), still, push, turn (360°).</li>
-          <li><code>[Name]: (angry, points) What you say [crash]</code> — how it is said and what they do in brackets (points, wave, shrug, facepalm, clap, nod, think, hips, no; slap, run, fall also make a sound); a tag such as <code>[boing]</code> plays an effect at that point; <code>[crash: DHISHOOM!]</code> pops up your own word.</li>
-          <li>The characters face whoever is talking; the speaker steps forward and acts. When <code>[sting]</code> goes off the others jump, at <code>[crash]</code> or <code>[rage]</code> they flinch, at <code>[laugh]</code> or <code>[rimshot]</code> they laugh, and at <code>[cricket]</code>, <code>[scratch]</code> or a meme they look at the camera.</li>
-          <li><code>[NARRATOR]: …</code> · <code>[SFX]: rimshot</code> (after the line before) · <code>[MEME]: bruh | What?!</code> — a meme moment: boom, freeze, zoom on the speaker and your caption (<code>laugh</code>, <code>run</code>, <code>awkward</code>, <code>angry</code> add their sound).</li>
-          <li>Download the template to give an AI tool every rule at once; then paste what it writes here. The download also carries your recorded voices and uploaded pictures, and "Open a template file" brings everything back.</li>
+          <li><code>[TITLE]: …</code> · <code>[STYLE]: 2D</code> {{ t('studio.storyMovie.or') }} <code>3D</code> {{ t('studio.storyMovie.depth_look') }} <code>[FORMAT]: Wide</code> {{ t('studio.storyMovie.or') }} <code>Vertical</code> · <code>[MUSIC]: comedy</code> {{ t('studio.storyMovie.comedy_sneaky_chase_tense_sad_happy') }}</li>
+          <li><code>[CAST]: Name | child / youth / woman / elder / police… | colours, clothes and funny looks | voice=child</code> {{ t('studio.storyMovie.one_line_per_character_funny_looks') }}</li>
+          <li><code>[SCENE]: kitchen | morning | camera=chase | music=chase</code> {{ t('studio.storyMovie.places_drawn_kitchen_living_room_park') }} <code>night</code> {{ t('studio.storyMovie.for_a_night_scene_camera_auto') }}</li>
+          <li><code>[Name]: (angry, points) What you say [crash]</code> {{ t('studio.storyMovie.how_it_is_said_and_what') }} <code>[boing]</code> {{ t('studio.storyMovie.plays_an_effect_at_that_point') }} <code>[crash: DHISHOOM!]</code> {{ t('studio.storyMovie.pops_up_your_own_word') }}</li>
+          <li>{{ t('studio.storyMovie.the_characters_face_whoever_is_talking') }} <code>[sting]</code> {{ t('studio.storyMovie.goes_off_the_others_jump_at') }} <code>[crash]</code> {{ t('studio.storyMovie.or') }} <code>[rage]</code> {{ t('studio.storyMovie.they_flinch_at') }} <code>[laugh]</code> {{ t('studio.storyMovie.or') }} <code>[rimshot]</code> {{ t('studio.storyMovie.they_laugh_and_at') }} <code>[cricket]</code>, <code>[scratch]</code> {{ t('studio.storyMovie.or_a_meme_they_look_at') }}</li>
+          <li><code>[NARRATOR]: …</code> · <code>[SFX]: rimshot</code> {{ t('studio.storyMovie.after_the_line_before') }} <code>[MEME]: bruh | What?!</code> {{ t('studio.storyMovie.a_meme_moment_boom_freeze_zoom') }}<code>laugh</code>, <code>run</code>, <code>awkward</code>, <code>angry</code> {{ t('studio.storyMovie.add_their_sound') }}</li>
+          <li>{{ t('studio.storyMovie.download_the_template_to_give_an') }}</li>
         </ul>
       </details>
     </details>
 
     <details class="card sm-code" [open]="codeOpen()" (toggle)="codeOpen.set($any($event.target).open)">
-      <summary>🧠 Movie code <span class="muted sm-tiny">— every second as code: a brief for any AI tool, a script checker and a second-by-second sheet</span></summary>
+      <summary>{{ t('studio.storyMovie.movie_code') }} <span class="muted sm-tiny">{{ t('studio.storyMovie.every_second_as_code_a_brief') }}</span></summary>
       @if (codeOpen()) {
         <app-movie-code [script]="scriptText()" [movieStyle]="depthLook() ? '3d' : '2d'" [movieFormat]="wide() ? 'Wide' : 'Vertical'"
           [busy]="phase() === 'preparing' || phase() === 'playing' || phase() === 'recording'" [actionBoost]="actionBoost()" (apply)="applyMovieCode($event)" />
@@ -166,7 +160,7 @@
     </details>
 
     <details class="card sm-designer" [open]="designerOpen()" (toggle)="designerOpen.set($any($event.target).open)">
-      <summary>🧑‍🎨 Character designer <span class="muted sm-tiny">— build a character, see them in 2D and 3D, put them in the script</span></summary>
+      <summary>{{ t('studio.storyMovie.character_designer') }} <span class="muted sm-tiny">{{ t('studio.storyMovie.build_a_character_see_them_in') }}</span></summary>
       @if (designerOpen()) {
         <app-character-designer [cast]="designerCast()" [style]="depthLook() ? '3d' : '2d'" (apply)="putCastLine($event)" />
       }
@@ -174,98 +168,97 @@
 
     <section class="card sm-versions" aria-labelledby="sm-versions-title">
       <div class="sm-versions-head">
-        <h2 id="sm-versions-title">🗂 Movies, drafts &amp; saved versions</h2>
+        <h2 id="sm-versions-title">{{ t('studio.storyMovie.movies_drafts_saved_versions') }}</h2>
         @if (signedIn()) {
-          <span class="pill ok" title="Every draft and version is saved in the database on your account. This browser only holds what has not reached it yet.">🗄 Saved in the database</span>
+          <span class="pill ok" [title]="t('studio.storyMovie.every_draft_and_version_is_saved')">{{ t('studio.storyMovie.saved_in_the_database') }}</span>
         } @else {
-          <span class="pill warn" title="Without signing in, versions live only in this browser and are lost if its data is cleared.">💻 This browser only</span>
-          <button type="button" class="sm-small" (click)="signIn()">Sign in to save in the database</button>
+          <span class="pill warn" [title]="t('studio.storyMovie.without_signing_in_versions_live_only')">{{ t('studio.storyMovie.this_browser_only') }}</span>
+          <button type="button" class="sm-small" (click)="signIn()">{{ t('studio.storyMovie.sign_in_to_save_in_the') }}</button>
         }
       </div>
       @if (!signedIn()) {
         <p class="sm-tiny sm-versions-warn">
-          You are not signed in, so drafts are kept only in this browser and can be lost. Sign in and everything here is
-          sent to the database on your account, then kept there.
+          {{ t('studio.storyMovie.you_are_not_signed_in_so') }}
         </p>
       }
 
       <div class="sm-versions-movie-row">
         @if (renamingMovie()) {
           <input class="sm-versions-label" type="text" maxlength="200" [ngModel]="movieTitleText()" (ngModelChange)="movieTitleText.set($event)"
-                 (keydown.enter)="renameMovie()" (keydown.escape)="renamingMovie.set(false)" aria-label="Movie name" />
-          <button type="button" class="sm-small" (click)="renameMovie()" [disabled]="versionBusy() || !movieTitleText().trim()">Save name</button>
-          <button type="button" class="secondary sm-small" (click)="renamingMovie.set(false)">Cancel</button>
+                 (keydown.enter)="renameMovie()" (keydown.escape)="renamingMovie.set(false)" [attr.aria-label]="t('studio.storyMovie.movie_name')" />
+          <button type="button" class="sm-small" (click)="renameMovie()" [disabled]="versionBusy() || !movieTitleText().trim()">{{ t('studio.storyMovie.save_name') }}</button>
+          <button type="button" class="secondary sm-small" (click)="renamingMovie.set(false)">{{ t('studio.storyMovie.cancel') }}</button>
         } @else {
           <label class="sm-versions-movie">
-            <span class="muted sm-tiny">Movie ({{ movies().length || 1 }})</span>
-            <select [ngModel]="movieId()" (ngModelChange)="switchMovie($event)" [disabled]="versionBusy()" aria-label="Which movie">
+            <span class="muted sm-tiny">{{ t('studio.storyMovie.movie', [movies().length || 1]) }}</span>
+            <select [ngModel]="movieId()" (ngModelChange)="switchMovie($event)" [disabled]="versionBusy()" [attr.aria-label]="t('studio.storyMovie.which_movie')">
               @for (m of movies(); track m.movieId) {
-                <option [value]="m.movieId">{{ m.title || 'Untitled movie' }} · {{ m.versions }} version(s){{ m.saved ? ' · ' + m.saved + ' saved' : '' }}</option>
+                <option [value]="m.movieId">{{ t('studio.storyMovie.version_s', [m.title || t('studio.storyMovie.untitled_movie'), m.versions, m.saved ? t('studio.storyMovie.saved', [m.saved]) : '']) }}</option>
               }
-              @if (!movies().length) { <option [value]="movieId()">This movie</option> }
+              @if (!movies().length) { <option [value]="movieId()">{{ t('studio.storyMovie.this_movie') }}</option> }
             </select>
           </label>
-          <button type="button" class="secondary sm-small" (click)="startRenameMovie()" [disabled]="versionBusy()" title="Rename this movie">✎ Rename</button>
+          <button type="button" class="secondary sm-small" (click)="startRenameMovie()" [disabled]="versionBusy()" [title]="t('studio.storyMovie.rename_this_movie')">{{ t('studio.storyMovie.rename') }}</button>
           <button type="button" class="secondary sm-small" [class.danger]="confirmDeleteMovie()" (click)="deleteMovie()" [disabled]="versionBusy()"
-                  title="Delete this movie and all its versions">{{ confirmDeleteMovie() ? 'Yes, delete the movie and all its versions' : '🗑 Delete' }}</button>
-          @if (confirmDeleteMovie()) { <button type="button" class="secondary sm-small" (click)="confirmDeleteMovie.set(false)">Keep it</button> }
-          <button type="button" class="secondary sm-small" (click)="newMovie()" [disabled]="versionBusy()">＋ New movie</button>
+                  [title]="t('studio.storyMovie.delete_this_movie_and_all_its')">{{ confirmDeleteMovie() ? t('studio.storyMovie.yes_delete_the_movie_and_all') : t('studio.storyMovie.delete') }}</button>
+          @if (confirmDeleteMovie()) { <button type="button" class="secondary sm-small" (click)="confirmDeleteMovie.set(false)">{{ t('studio.storyMovie.keep_it') }}</button> }
+          <button type="button" class="secondary sm-small" (click)="newMovie()" [disabled]="versionBusy()">{{ t('studio.storyMovie.new_movie') }}</button>
         }
       </div>
 
       <div class="sm-row-tools">
-        <input class="sm-versions-label" type="text" maxlength="120" placeholder="Name this version (e.g. before the showroom scene)"
-               [ngModel]="versionLabel()" (ngModelChange)="versionLabel.set($event)" (keydown.enter)="saveVersion()" aria-label="Version name" />
-        <button type="button" class="sm-small" (click)="saveVersion()" [disabled]="versionBusy()">💾 Save version</button>
-        <button type="button" class="secondary sm-small" (click)="keepVersion('draft')" [disabled]="versionBusy()" title="A draft is also kept by itself while you type">Keep a draft now</button>
+        <input class="sm-versions-label" type="text" maxlength="120" [placeholder]="t('studio.storyMovie.name_this_version_e_g_before')"
+               [ngModel]="versionLabel()" (ngModelChange)="versionLabel.set($event)" (keydown.enter)="saveVersion()" [attr.aria-label]="t('studio.storyMovie.version_name')" />
+        <button type="button" class="sm-small" (click)="saveVersion()" [disabled]="versionBusy()">{{ t('studio.storyMovie.save_version') }}</button>
+        <button type="button" class="secondary sm-small" (click)="keepVersion('draft')" [disabled]="versionBusy()" [title]="t('studio.storyMovie.a_draft_is_also_kept_by')">{{ t('studio.storyMovie.keep_a_draft_now') }}</button>
       </div>
       @if (versionStatus()) { <p class="sm-tiny" role="status">{{ versionStatus() }}</p> }
 
       @if (versions().length) {
         <div class="sm-versions-filter">
-          <div class="sm-seg" role="group" aria-label="Show">
-            <button type="button" [class.on]="versionFilter() === 'all'" (click)="setVersionFilter('all')">All {{ versionCounts().all }}</button>
-            <button type="button" [class.on]="versionFilter() === 'saved'" (click)="setVersionFilter('saved')">💾 Saved {{ versionCounts().saved }}</button>
-            <button type="button" [class.on]="versionFilter() === 'draft'" (click)="setVersionFilter('draft')">✎ Drafts {{ versionCounts().draft }}</button>
+          <div class="sm-seg" role="group" [attr.aria-label]="t('studio.storyMovie.show')">
+            <button type="button" [class.on]="versionFilter() === 'all'" (click)="setVersionFilter('all')">{{ t('studio.storyMovie.all', [versionCounts().all]) }}</button>
+            <button type="button" [class.on]="versionFilter() === 'saved'" (click)="setVersionFilter('saved')">{{ t('studio.storyMovie.saved_2', [versionCounts().saved]) }}</button>
+            <button type="button" [class.on]="versionFilter() === 'draft'" (click)="setVersionFilter('draft')">{{ t('studio.storyMovie.drafts', [versionCounts().draft]) }}</button>
           </div>
-          <input type="search" class="sm-versions-search" placeholder="Search by name or date" [ngModel]="versionQuery()"
-                 (ngModelChange)="setVersionQuery($event)" aria-label="Search versions" />
+          <input type="search" class="sm-versions-search" [placeholder]="t('studio.storyMovie.search_by_name_or_date')" [ngModel]="versionQuery()"
+                 (ngModelChange)="setVersionQuery($event)" [attr.aria-label]="t('studio.storyMovie.search_versions')" />
         </div>
         <ul class="sm-versions-list">
           @for (v of pageOfVersions(); track v.id) {
             <li [class.sm-v-saved]="v.kind === 'saved'">
-              <span class="pill" [class.brand]="v.kind === 'saved'">{{ v.kind === 'saved' ? '💾 Saved' : '✎ Draft' }}</span>
+              <span class="pill" [class.brand]="v.kind === 'saved'">{{ v.kind === 'saved' ? t('studio.storyMovie.saved_3') : t('studio.storyMovie.draft') }}</span>
               @if (renamingId() === v.id) {
-                <input class="sm-versions-rename" type="text" maxlength="120" [placeholder]="v.kind === 'saved' ? 'New name' : 'Name to keep this draft as'"
+                <input class="sm-versions-rename" type="text" maxlength="120" [placeholder]="v.kind === 'saved' ? t('studio.storyMovie.new_name') : t('studio.storyMovie.name_to_keep_this_draft_as')"
                        [ngModel]="renameText()" (ngModelChange)="renameText.set($event)" (keydown.enter)="renameVersion(v)" (keydown.escape)="cancelRename()"
-                       aria-label="Version name" />
-                <button type="button" class="sm-small" (click)="renameVersion(v)" [disabled]="versionBusy()">{{ v.kind === 'saved' ? 'Rename' : 'Keep as saved' }}</button>
-                <button type="button" class="secondary sm-small" (click)="cancelRename()">Cancel</button>
+                       [attr.aria-label]="t('studio.storyMovie.version_name')" />
+                <button type="button" class="sm-small" (click)="renameVersion(v)" [disabled]="versionBusy()">{{ v.kind === 'saved' ? t('studio.storyMovie.rename_2') : t('studio.storyMovie.keep_as_saved') }}</button>
+                <button type="button" class="secondary sm-small" (click)="cancelRename()">{{ t('studio.storyMovie.cancel') }}</button>
               } @else {
                 <span class="sm-versions-name" [title]="v.title">{{ v.kind === 'saved' ? v.label : v.title }}</span>
-                <span class="muted sm-tiny">{{ versionTime(v.at) }} · {{ v.chars | number }} chars · {{ v.where === 'account' ? '🗄 database' : '💻 browser' }}</span>
+                <span class="muted sm-tiny">{{ t('studio.storyMovie.chars', [versionTime(v.at), (v.chars | number), v.where === 'account' ? t('studio.storyMovie.database') : t('studio.storyMovie.browser')]) }}</span>
                 <span class="sm-versions-acts">
-                  <button type="button" class="secondary sm-small" (click)="openVersion(v)" [disabled]="versionBusy()">Open</button>
+                  <button type="button" class="secondary sm-small" (click)="openVersion(v)" [disabled]="versionBusy()">{{ t('studio.storyMovie.open') }}</button>
                   <button type="button" class="secondary sm-small" (click)="startRename(v)" [disabled]="versionBusy()"
-                          [title]="v.kind === 'saved' ? 'Rename' : 'Keep this draft as a saved version'">{{ v.kind === 'saved' ? '✎' : '💾' }}</button>
+                          [title]="v.kind === 'saved' ? t('studio.storyMovie.rename_2') : t('studio.storyMovie.keep_this_draft_as_a_saved')">{{ v.kind === 'saved' ? '✎' : '💾' }}</button>
                   <button type="button" class="secondary sm-small" [class.danger]="confirmDeleteId() === v.id" (click)="deleteVersion(v)" [disabled]="versionBusy()"
-                          [attr.aria-label]="confirmDeleteId() === v.id ? 'Confirm delete' : 'Delete'">{{ confirmDeleteId() === v.id ? 'Delete?' : '🗑' }}</button>
+                          [attr.aria-label]="confirmDeleteId() === v.id ? t('studio.storyMovie.confirm_delete') : t('studio.storyMovie.delete_2')">{{ confirmDeleteId() === v.id ? t('studio.storyMovie.delete_3') : '🗑' }}</button>
                 </span>
               }
             </li>
           } @empty {
-            <li class="muted sm-tiny">Nothing matches. Clear the search or pick another filter.</li>
+            <li class="muted sm-tiny">{{ t('studio.storyMovie.nothing_matches_clear_the_search_or') }}</li>
           }
         </ul>
         @if (versionPages() > 1) {
           <div class="sm-versions-pager">
-            <button type="button" class="secondary sm-small" (click)="pageVersions(-1)" [disabled]="currentVersionPage() === 0">‹ Newer</button>
-            <span class="muted sm-tiny">Page {{ currentVersionPage() + 1 }} of {{ versionPages() }} · {{ shownVersions().length }} shown</span>
-            <button type="button" class="secondary sm-small" (click)="pageVersions(1)" [disabled]="currentVersionPage() >= versionPages() - 1">Older ›</button>
+            <button type="button" class="secondary sm-small" (click)="pageVersions(-1)" [disabled]="currentVersionPage() === 0">{{ t('studio.storyMovie.newer') }}</button>
+            <span class="muted sm-tiny">{{ t('studio.storyMovie.page_of_shown', [currentVersionPage() + 1, versionPages(), shownVersions().length]) }}</span>
+            <button type="button" class="secondary sm-small" (click)="pageVersions(1)" [disabled]="currentVersionPage() >= versionPages() - 1">{{ t('studio.storyMovie.older') }}</button>
           </div>
         }
       } @else {
-        <p class="muted sm-tiny">No versions of this movie yet. The first draft is kept a few seconds after you type.</p>
+        <p class="muted sm-tiny">{{ t('studio.storyMovie.no_versions_of_this_movie_yet') }}</p>
       }
     </section>
   }
@@ -273,32 +266,32 @@
   @if (error(); as problem) {
     <div class="notice error" role="alert">{{ problem }}</div>
   } @else {
-    <nav class="sm-steps" aria-label="Steps">
+    <nav class="sm-steps" [attr.aria-label]="t('studio.storyMovie.steps')">
       @for (s of steps; track s.id; let i = $index) {
         <button type="button" class="sm-step" [class.active]="step() === s.id" [attr.aria-current]="step() === s.id ? 'step' : null" (click)="goTo(s.id)">
           <span class="sm-step-n">{{ i + 1 }}</span>
           <span class="sm-step-label">{{ s.label }}<small>{{ s.hint }}</small></span>
           @if (s.id === 'check' ? problems() : stepIssues()[s.id]; as n) {
-            <span class="sm-step-badge" [attr.aria-label]="n + ' to look at'">{{ n }}</span>
+            <span class="sm-step-badge" [attr.aria-label]="t('studio.storyMovie.to_look_at', [n])">{{ n }}</span>
           } @else if (s.id !== 'edit' && phase() !== 'loading') {
-            <span class="sm-step-ok" aria-label="done">✓</span>
+            <span class="sm-step-ok" [attr.aria-label]="t('studio.storyMovie.done')">✓</span>
           }
         </button>
       }
     </nav>
     <div class="sm-layout">
-      <section class="sm-stage-col" aria-label="The movie">
+      <section class="sm-stage-col" [attr.aria-label]="t('studio.storyMovie.the_movie')">
         <canvas #stage class="sm-stage" [class.sm-vertical]="!wide()" [class.sm-placing]="phase() === 'ready' || phase() === 'playing'"
           [class.sm-dragging]="!!dragging()" [class.sm-hands]="handMode() && !!selected()"
           [attr.width]="wide() ? 1280 : 720" [attr.height]="wide() ? 720 : 1280"
           (pointerdown)="stageDown($event)" (pointermove)="stageMove($event)" (pointerup)="stageUp()" (pointercancel)="stageUp()"
-          [attr.aria-label]="depthLook() ? 'The live movie in 3D' : 'The live movie in 2D'"></canvas>
+          [attr.aria-label]="depthLook() ? t('studio.storyMovie.the_live_movie_in_3d') : t('studio.storyMovie.the_live_movie_in_2d')"></canvas>
 
         @if (phase() === 'loading' || phase() === 'preparing') {
           <div class="sm-loading" role="status">
             <span class="spinner" aria-hidden="true"></span> {{ status() }}
             @if (phase() === 'preparing') {
-              <div class="bar" role="progressbar" aria-label="Getting ready" [attr.aria-valuenow]="(progress() * 100) | number: '1.0-0'" aria-valuemin="0" aria-valuemax="100">
+              <div class="bar" role="progressbar" [attr.aria-label]="t('studio.storyMovie.getting_ready')" [attr.aria-valuenow]="(progress() * 100) | number: '1.0-0'" aria-valuemin="0" aria-valuemax="100">
                 <span [style.width.%]="progress() * 100"></span>
               </div>
             }
@@ -306,300 +299,300 @@
         } @else {
           <div class="sm-transport">
             @if (phase() === 'playing' || phase() === 'recording') {
-              <button type="button" class="secondary" (click)="stop()">■ Stop</button>
+              <button type="button" class="secondary" (click)="stop()">{{ t('studio.storyMovie.stop') }}</button>
             } @else {
-              <button type="button" (click)="play()">▶ Play</button>
-              <button type="button" class="secondary" (click)="record()" title="Records the movie and downloads the video file automatically (click Stop anytime to save a quick preview)">● Record video</button>
+              <button type="button" (click)="play()">{{ t('studio.storyMovie.play') }}</button>
+              <button type="button" class="secondary" (click)="record()" [title]="t('studio.storyMovie.records_the_movie_and_downloads_the')">{{ t('studio.storyMovie.record_video') }}</button>
             }
             <input type="range" class="sm-seek" min="0" [max]="length()" step="0.1" [value]="at()"
-              [disabled]="phase() !== 'ready'" (input)="seek(+$any($event.target).value)" aria-label="Where in the movie" />
+              [disabled]="phase() !== 'ready'" (input)="seek(+$any($event.target).value)" [attr.aria-label]="t('studio.storyMovie.where_in_the_movie')" />
             <span class="sm-time">{{ clock(at()) }} / {{ clock(length()) }}</span>
           </div>
           @if (phase() === 'recording') {
-            <p class="muted" role="status">Recording… auto-downloads when done. Click <strong>Stop</strong> anytime to download what's recorded so far!</p>
+            <p class="muted" role="status">{{ t('studio.storyMovie.recording_auto_downloads_when_done_click') }} <strong>{{ t('studio.storyMovie.stop_2') }}</strong> {{ t('studio.storyMovie.anytime_to_download_what_s_recorded') }}</p>
           }
           @if (resultUrl(); as url) {
             <div class="notice sm-result">
-              <span>Your movie is ready.</span>
-              <a [href]="url" [download]="fileName">⬇ Download {{ resultExt().toUpperCase() }}</a>
+              <span>{{ t('studio.storyMovie.your_movie_is_ready') }}</span>
+              <a [href]="url" [download]="fileName">{{ t('studio.storyMovie.download', [resultExt().toUpperCase()]) }}</a>
             </div>
           }
           @if (voiced() < sceneCount() && !demo) {
-            <p class="muted">{{ sceneCount() - voiced() }} of {{ sceneCount() }} scenes have no narration yet, so they play silent for their estimated length unless you record their lines in step 5.</p>
+            <p class="muted">{{ t('studio.storyMovie.of_scenes_have_no_narration_yet', [sceneCount() - voiced(), sceneCount()]) }}</p>
           } @else if (demo && !hasTakes()) {
-            <p class="muted">No AI voices: the lines are silent (only the effects play) until you record them in your own voice in step 5, Edit & play.</p>
+            <p class="muted">{{ t('studio.storyMovie.no_ai_voices_the_lines_are') }}</p>
           }
         }
       </section>
 
       <aside class="sm-side">
         @if (picked(); as c) {
-          <section class="card sm-panel sm-inspector" [attr.aria-label]="'Change ' + c.name">
+          <section class="card sm-panel sm-inspector" [attr.aria-label]="t('studio.storyMovie.change', [c.name])">
             <div class="sm-row-head">
-              <h2>✎ {{ c.name }} <small class="muted">· scene {{ c.scene.number }}</small></h2>
-              <button type="button" class="secondary sm-small" (click)="closePanel()" aria-label="Close the character panel">✕</button>
+              <h2>✎ {{ c.name }} <small class="muted">{{ t('studio.storyMovie.scene', [c.scene.number]) }}</small></h2>
+              <button type="button" class="secondary sm-small" (click)="closePanel()" [attr.aria-label]="t('studio.storyMovie.close_the_character_panel')">✕</button>
             </div>
             @if (!c.onStage) {
-              <p class="muted sm-tiny">{{ c.name }} isn't on the stage in this scene.</p>
-              <button type="button" class="secondary sm-small" (click)="addToScene(c.scene.number, c.name)">Put {{ c.name }} on the stage</button>
+              <p class="muted sm-tiny">{{ t('studio.storyMovie.isn_t_on_the_stage_in', [c.name]) }}</p>
+              <button type="button" class="secondary sm-small" (click)="addToScene(c.scene.number, c.name)">{{ t('studio.storyMovie.put_on_the_stage', [c.name]) }}</button>
             } @else {
-              <h3>Place</h3>
+              <h3>{{ t('studio.storyMovie.place') }}</h3>
               <div class="sm-place">
-                <label>Left / right <input type="range" min="0" max="100" [ngModel]="placePercent(c.scene, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { x: +$event / 100 })" [attr.aria-label]="c.name + ' across the stage'" /></label>
-                <label>Up / down <input type="range" min="0" max="100" [ngModel]="heightPercent(c.scene, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { y: +$event / 100 })" [attr.aria-label]="c.name + ' up or down'" /></label>
-                <label>Near / far <input type="range" min="0" max="100" [ngModel]="depthPercent(c.scene.number, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { depth: +$event / 100 })" [attr.aria-label]="c.name + ' near or far'" /></label>
-                <label>Size <input type="range" min="50" max="150" [ngModel]="sizePercent(c.scene.number, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { size: +$event / 100 })" [attr.aria-label]="c.name + ' size'" /></label>
+                <label>{{ t('studio.storyMovie.left_right') }} <input type="range" min="0" max="100" [ngModel]="placePercent(c.scene, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { x: +$event / 100 })" [attr.aria-label]="t('studio.storyMovie.across_the_stage', [c.name])" /></label>
+                <label>{{ t('studio.storyMovie.up_down') }} <input type="range" min="0" max="100" [ngModel]="heightPercent(c.scene, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { y: +$event / 100 })" [attr.aria-label]="t('studio.storyMovie.up_or_down', [c.name])" /></label>
+                <label>{{ t('studio.storyMovie.near_far') }} <input type="range" min="0" max="100" [ngModel]="depthPercent(c.scene.number, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { depth: +$event / 100 })" [attr.aria-label]="t('studio.storyMovie.near_or_far', [c.name])" /></label>
+                <label>{{ t('studio.storyMovie.size') }} <input type="range" min="50" max="150" [ngModel]="sizePercent(c.scene.number, c.name)" (ngModelChange)="setPlace(c.scene.number, c.name, { size: +$event / 100 })" [attr.aria-label]="t('studio.storyMovie.size_2', [c.name])" /></label>
               </div>
-              <button type="button" class="secondary sm-small" (click)="resetPosition(c.scene.number, c.name)">Reset position &amp; depth</button>
-              <p class="muted sm-tiny">Drag in any direction. Up/down places the feet; Near/far changes perspective size and which character is in front. Background objects are painted scenery, not 3D surfaces.</p>
-              <h3>Turn</h3>
+              <button type="button" class="secondary sm-small" (click)="resetPosition(c.scene.number, c.name)">{{ t('studio.storyMovie.reset_position_depth') }}</button>
+              <p class="muted sm-tiny">{{ t('studio.storyMovie.drag_in_any_direction_up_down') }}</p>
+              <h3>{{ t('studio.storyMovie.turn') }}</h3>
               <label class="sm-field">
-                <span>Full turn: {{ c.yaw === null ? 'auto / preset' : c.yaw + '°' }}</span>
-                <input type="range" min="0" max="360" step="1" [ngModel]="c.yaw ?? (c.face === 'left' ? 270 : c.face === 'right' ? 90 : 0)" (ngModelChange)="setYaw(c.scene.number, c.name, +$event)" [attr.aria-label]="c.name + ' rotation degrees'" />
+                <span>{{ t('studio.storyMovie.full_turn', [c.yaw === null ? t('studio.storyMovie.auto_preset') : c.yaw + '°']) }}</span>
+                <input type="range" min="0" max="360" step="1" [ngModel]="c.yaw ?? (c.face === 'left' ? 270 : c.face === 'right' ? 90 : 0)" (ngModelChange)="setYaw(c.scene.number, c.name, +$event)" [attr.aria-label]="t('studio.storyMovie.rotation_degrees', [c.name])" />
               </label>
-              <p class="muted sm-tiny">0° front · 90° right · 180° back · 270° left · 360° front. {{ c.toon ? 'A stylized 2.5D turn with a drawn back view.' : 'This artwork turns as a flat card; a real back view needs additional artwork or a 3D model.' }}</p>
-              <span class="sm-face" role="group" [attr.aria-label]="c.name + ' faces'">
-                <button type="button" class="secondary sm-small" [class.active]="c.face === 'left'" (click)="setFace(c.scene.number, c.name, 'left')">⟲ Left</button>
-                <button type="button" class="secondary sm-small" [class.active]="c.face === 'front'" (click)="setFace(c.scene.number, c.name, 'front')">● Us</button>
-                <button type="button" class="secondary sm-small" [class.active]="c.face === 'right'" (click)="setFace(c.scene.number, c.name, 'right')">⟳ Right</button>
-                <button type="button" class="secondary sm-small" [class.active]="c.yaw === 180" (click)="setYaw(c.scene.number, c.name, 180)">Back</button>
-                <button type="button" class="secondary sm-small" [class.active]="!c.face && c.yaw === null" (click)="setFace(c.scene.number, c.name, null)">auto</button>
+              <p class="muted sm-tiny">{{ t('studio.storyMovie.front_right_back_left_front', [c.toon ? t('studio.storyMovie.a_stylized_5d_turn_with_a') : t('studio.storyMovie.this_artwork_turns_as_a_flat')]) }}</p>
+              <span class="sm-face" role="group" [attr.aria-label]="t('studio.storyMovie.faces', [c.name])">
+                <button type="button" class="secondary sm-small" [class.active]="c.face === 'left'" (click)="setFace(c.scene.number, c.name, 'left')">{{ t('studio.storyMovie.left') }}</button>
+                <button type="button" class="secondary sm-small" [class.active]="c.face === 'front'" (click)="setFace(c.scene.number, c.name, 'front')">{{ t('studio.storyMovie.us') }}</button>
+                <button type="button" class="secondary sm-small" [class.active]="c.face === 'right'" (click)="setFace(c.scene.number, c.name, 'right')">{{ t('studio.storyMovie.right') }}</button>
+                <button type="button" class="secondary sm-small" [class.active]="c.yaw === 180" (click)="setYaw(c.scene.number, c.name, 180)">{{ t('studio.storyMovie.back') }}</button>
+                <button type="button" class="secondary sm-small" [class.active]="!c.face && c.yaw === null" (click)="setFace(c.scene.number, c.name, null)">{{ t('studio.storyMovie.auto') }}</button>
               </span>
               @if (c.toon) {
-                <h3>Face</h3>
-                <div class="sm-chips" role="group" [attr.aria-label]="c.name + '\'s face'">
-                  <button type="button" class="secondary sm-small" [class.active]="!c.mood" (click)="setMood(c.scene.number, c.name, '')">auto</button>
+                <h3>{{ t('studio.storyMovie.face') }}</h3>
+                <div class="sm-chips" role="group" [attr.aria-label]="t('studio.storyMovie.s_face', [c.name])">
+                  <button type="button" class="secondary sm-small" [class.active]="!c.mood" (click)="setMood(c.scene.number, c.name, '')">{{ t('studio.storyMovie.auto') }}</button>
                   @for (mo of moods; track mo) {
                     <button type="button" class="secondary sm-small" [class.active]="c.mood === mo" (click)="setMood(c.scene.number, c.name, mo)">{{ mo }}</button>
                   }
                 </div>
-                <h3>Hands</h3>
-                <div class="sm-chips" role="group" [attr.aria-label]="c.name + '\'s hands'">
-                  <button type="button" class="secondary sm-small" [class.active]="!c.posed" (click)="setArmPose(c.scene.number, c.name, '')">auto (gestures)</button>
+                <h3>{{ t('studio.storyMovie.hands') }}</h3>
+                <div class="sm-chips" role="group" [attr.aria-label]="t('studio.storyMovie.s_hands', [c.name])">
+                  <button type="button" class="secondary sm-small" [class.active]="!c.posed" (click)="setArmPose(c.scene.number, c.name, '')">{{ t('studio.storyMovie.auto_gestures') }}</button>
                   @for (a of armPoses; track a.id) {
                     <button type="button" class="secondary sm-small" (click)="setArmPose(c.scene.number, c.name, a.id)">{{ a.label }}</button>
                   }
                 </div>
                 <label class="sm-check">
                   <input type="checkbox" [ngModel]="handMode()" (ngModelChange)="handMode.set($event)" />
-                  ✋ Move hands: drag on {{ c.name }} to put the hand on that side there
+                  {{ t('studio.storyMovie.move_hands_drag_on_to_put', [c.name]) }}
                 </label>
               }
-              <h3>⏱ How long the turn, face and hands hold</h3>
+              <h3>{{ t('studio.storyMovie.how_long_the_turn_face_and') }}</h3>
               <div class="sm-times">
-                <label>from <input type="number" min="0" [max]="tenth(c.length)" step="0.1" [ngModel]="c.from" placeholder="start" [attr.aria-label]="c.name + '\'s pose holds from, seconds'" (change)="setHold(c.scene.number, c.name, 'from', $any($event.target).value)" /> s</label>
-                <label>to <input type="number" min="0" [max]="tenth(c.length)" step="0.1" [ngModel]="c.to" placeholder="end" [attr.aria-label]="c.name + '\'s pose holds to, seconds'" (change)="setHold(c.scene.number, c.name, 'to', $any($event.target).value)" /> s</label>
+                <label>{{ t('studio.storyMovie.from') }} <input type="number" min="0" [max]="tenth(c.length)" step="0.1" [ngModel]="c.from" [placeholder]="t('studio.storyMovie.start')" [attr.aria-label]="t('studio.storyMovie.s_pose_holds_from_seconds', [c.name])" (change)="setHold(c.scene.number, c.name, 'from', $any($event.target).value)" /> s</label>
+                <label>{{ t('studio.storyMovie.to') }} <input type="number" min="0" [max]="tenth(c.length)" step="0.1" [ngModel]="c.to" [placeholder]="t('studio.storyMovie.end')" [attr.aria-label]="t('studio.storyMovie.s_pose_holds_to_seconds', [c.name])" (change)="setHold(c.scene.number, c.name, 'to', $any($event.target).value)" /> s</label>
               </div>
-              <div class="sm-chips" role="group" [attr.aria-label]="'How long ' + c.name + '\'s pose holds'">
-                <button type="button" class="secondary sm-small" [class.active]="c.from === null && c.to === null" (click)="holdFromNow(c.scene.number, c.name, null)">Whole scene</button>
-                <button type="button" class="secondary sm-small" (click)="holdFromNow(c.scene.number, c.name, 1)">From now · 1 s</button>
+              <div class="sm-chips" role="group" [attr.aria-label]="t('studio.storyMovie.how_long_s_pose_holds', [c.name])">
+                <button type="button" class="secondary sm-small" [class.active]="c.from === null && c.to === null" (click)="holdFromNow(c.scene.number, c.name, null)">{{ t('studio.storyMovie.whole_scene') }}</button>
+                <button type="button" class="secondary sm-small" (click)="holdFromNow(c.scene.number, c.name, 1)">{{ t('studio.storyMovie.from_now_s') }}</button>
                 <button type="button" class="secondary sm-small" (click)="holdFromNow(c.scene.number, c.name, 2)">2 s</button>
                 <button type="button" class="secondary sm-small" (click)="holdFromNow(c.scene.number, c.name, 4)">4 s</button>
                 @for (l of c.lines; track l.index) {
-                  <button type="button" class="secondary sm-small" (click)="holdForLine(c.scene.number, c.name, l.index)" [title]="l.text">While line {{ l.index + 1 }}</button>
+                  <button type="button" class="secondary sm-small" (click)="holdForLine(c.scene.number, c.name, l.index)" [title]="l.text">{{ t('studio.storyMovie.while_line', [l.index + 1]) }}</button>
                 }
               </div>
-              <p class="muted sm-tiny">Drag {{ c.name }} on the stage to move them{{ c.toon ? ' (with Move hands off)' : '' }}. Outside that time they act by themselves again.</p>
+              <p class="muted sm-tiny">{{ t('studio.storyMovie.drag_on_the_stage_to_move', [c.name, c.toon ? t('studio.storyMovie.with_move_hands_off') : '']) }}</p>
             }
 
-            <h3>{{ c.name }}'s lines here</h3>
+            <h3>{{ t('studio.storyMovie.s_lines_here', [c.name]) }}</h3>
             @for (l of c.lines; track l.index) {
               <div class="sm-act">
                 <p class="sm-line-text">{{ l.text }}</p>
                 <label class="sm-field">
-                  <span>How it's said</span>
+                  <span>{{ t('studio.storyMovie.how_it_s_said') }}</span>
                   <select [ngModel]="l.emotion" (ngModelChange)="setLineAct(c.scene.number, l.index, { emotion: $event })">
-                    <option value="">As written ({{ l.scriptEmotion }})</option>
+                    <option value="">{{ t('studio.storyMovie.as_written', [l.scriptEmotion]) }}</option>
                     @for (em of emotions; track em) { <option [value]="em">{{ em }}</option> }
                   </select>
                 </label>
                 <label class="sm-field">
-                  <span>Action</span>
+                  <span>{{ t('studio.storyMovie.action') }}</span>
                   <select [ngModel]="l.gesture" (ngModelChange)="setLineAct(c.scene.number, l.index, { gesture: $event })">
-                    <option value="">As written ({{ l.scriptGesture || 'auto' }})</option>
+                    <option value="">{{ t('studio.storyMovie.as_written', [l.scriptGesture || 'auto']) }}</option>
                     @for (g of gestures; track g) { <option [value]="g">{{ stuntLabels[g] || g }}</option> }
                   </select>
                 </label>
                 <label class="sm-field">
-                  <span>Action partner</span>
+                  <span>{{ t('studio.storyMovie.action_partner') }}</span>
                   <select [ngModel]="l.target" (ngModelChange)="setLineAct(c.scene.number, l.index, { target: $event })">
-                    <option value="">As written / automatic{{ l.scriptTarget ? ' (' + l.scriptTarget + ')' : '' }}</option>
+                    <option value="">{{ t('studio.storyMovie.as_written_automatic', [l.scriptTarget ? ' (' + l.scriptTarget + ')' : '']) }}</option>
                     @for (name of c.scene.stage; track name) {
                       @if (name !== c.name) { <option [value]="name">{{ name }}</option> }
                     }
                   </select>
                 </label>
-                <p class="muted sm-tiny">Vehicles and stunts last for this line. Pretend punches/kicks make the partner dodge; nobody is injured. Edit the line times in step 5 for duration. An explicit effect replaces the automatic action sound.</p>
+                <p class="muted sm-tiny">{{ t('studio.storyMovie.vehicles_and_stunts_last_for_this') }}</p>
                 <label class="sm-field">
-                  <span>Effect / meme at the end</span>
+                  <span>{{ t('studio.storyMovie.effect_meme_at_the_end') }}</span>
                   <select [ngModel]="l.fx" (ngModelChange)="setLineFx(c.scene.number, l.index, $event)">
-                    <option value="">No extra effect (action sounds stay)</option>
+                    <option value="">{{ t('studio.storyMovie.no_extra_effect_action_sounds_stay') }}</option>
                     @for (f of comedyFx; track f.id) { <option [value]="f.id">{{ f.icon }} {{ f.label }}</option> }
                   </select>
                 </label>
                 @if (l.fx) {
                   <label class="sm-field">
-                    <span>Pop-up word</span>
-                    <input type="text" maxlength="40" [ngModel]="l.word" (change)="setLineWord(c.scene.number, l.index, $any($event.target).value)" placeholder="The effect's own word" />
+                    <span>{{ t('studio.storyMovie.pop_up_word') }}</span>
+                    <input type="text" maxlength="40" [ngModel]="l.word" (change)="setLineWord(c.scene.number, l.index, $any($event.target).value)" [placeholder]="t('studio.storyMovie.the_effect_s_own_word')" />
                   </label>
                 }
-                <button type="button" class="secondary sm-small" (click)="playFrom(c.scene, c.scene.timeline.lines[l.index].start)" [disabled]="phase() !== 'ready'">▶ Play this line</button>
+                <button type="button" class="secondary sm-small" (click)="playFrom(c.scene, c.scene.timeline.lines[l.index].start)" [disabled]="phase() !== 'ready'">{{ t('studio.storyMovie.play_this_line') }}</button>
               </div>
             } @empty {
-              <p class="muted sm-tiny">No lines in this scene: {{ c.name }} listens and reacts.</p>
+              <p class="muted sm-tiny">{{ t('studio.storyMovie.no_lines_in_this_scene_listens', [c.name]) }}</p>
             }
             @if (c.onStage) {
-              <button type="button" class="secondary sm-small sm-remove" (click)="removeFromScene(c.scene.number, c.name); closePanel()">✕ Take {{ c.name }} off the stage</button>
+              <button type="button" class="secondary sm-small sm-remove" (click)="removeFromScene(c.scene.number, c.name); closePanel()">{{ t('studio.storyMovie.take_off_the_stage', [c.name]) }}</button>
             }
           </section>
         }
-        <section class="card sm-panel" [attr.aria-label]="'Step: ' + step()">
+        <section class="card sm-panel" [attr.aria-label]="t('studio.storyMovie.step', [step()])">
         @switch (step()) {
           @case ('characters') {
-            <h2>1 · Characters</h2>
+            <h2>{{ t('studio.storyMovie.characters') }}</h2>
             @if (demo) {
-              <p class="muted">Each person in the script is played by a built-in cartoon drawn from their <code>[CAST]</code> line. If you made them in your Creative Vault, pick yours instead.</p>
+              <p class="muted">{{ t('studio.storyMovie.each_person_in_the_script_is') }} <code>[CAST]</code> {{ t('studio.storyMovie.line_if_you_made_them_in') }}</p>
             } @else {
-              <p class="muted">Each person in the story is played by a character from your Creative Vault, matched by name. Check each one, or make a new one.</p>
+              <p class="muted">{{ t('studio.storyMovie.each_person_in_the_story_is') }}</p>
             }
             @if (phase() === 'loading') {
-              <p class="muted">Loading…</p>
+              <p class="muted">{{ t('studio.storyMovie.loading') }}</p>
             } @else {
               @for (name of people(); track name) {
                 <div class="sm-cast-row">
                   <div class="sm-row-head">
                     <span class="sm-cast-name">{{ name }}</span>
                     @switch (castStatus(name)) {
-                      @case ('ok') { <span class="pill ok">✓ Ready</span> }
-                      @case ('no-picture') { <span class="pill warn">Needs a picture</span> }
-                      @default { <span class="pill warn">No character</span> }
+                      @case ('ok') { <span class="pill ok">{{ t('studio.storyMovie.ready') }}</span> }
+                      @case ('no-picture') { <span class="pill warn">{{ t('studio.storyMovie.needs_a_picture') }}</span> }
+                      @default { <span class="pill warn">{{ t('studio.storyMovie.no_character') }}</span> }
                     }
                   </div>
-                  <select [ngModel]="cast()[name] ?? ''" (ngModelChange)="setCast(name, $event)" [disabled]="phase() === 'playing' || phase() === 'recording'" [attr.aria-label]="'Who plays ' + name">
-                    <option value="">— not on screen —</option>
+                  <select [ngModel]="cast()[name] ?? ''" (ngModelChange)="setCast(name, $event)" [disabled]="phase() === 'playing' || phase() === 'recording'" [attr.aria-label]="t('studio.storyMovie.who_plays', [name])">
+                    <option value="">{{ t('studio.storyMovie.not_on_screen') }}</option>
                     @for (c of drawable(); track c.id) {
-                      <option [value]="c.id">{{ c.name }}{{ isToon(c.id) ? ' (built-in cartoon)' : '' }}</option>
+                      <option [value]="c.id">{{ c.name }}{{ isToon(c.id) ? t('studio.storyMovie.built_in_cartoon') : '' }}</option>
                     }
                   </select>
                   @if (castStatus(name) === 'no-picture') {
-                    <a class="sm-link" [routerLink]="['/studio-vault']" [queryParams]="{ tab: 'characters' }" target="_blank">Add {{ undrawnFor(name)?.name }}'s picture in the Vault ↗</a>
+                    <a class="sm-link" [routerLink]="['/studio-vault']" [queryParams]="{ tab: 'characters' }" target="_blank">{{ t('studio.storyMovie.add_s_picture_in_the_vault', [undrawnFor(name)?.name]) }}</a>
                   } @else if (castStatus(name) === 'missing') {
-                    <a class="sm-link" [routerLink]="['/studio-vault']" [queryParams]="{ newCharacter: name }" target="_blank">＋ Create {{ name }} in the Vault ↗</a>
+                    <a class="sm-link" [routerLink]="['/studio-vault']" [queryParams]="{ newCharacter: name }" target="_blank">{{ t('studio.storyMovie.create_in_the_vault', [name]) }}</a>
                   }
                 </div>
               } @empty {
-                <p class="muted">The narrator tells this story alone.</p>
+                <p class="muted">{{ t('studio.storyMovie.the_narrator_tells_this_story_alone') }}</p>
               }
-              <button type="button" class="secondary sm-small" (click)="refreshVault()">↻ I made a character, reload the Vault</button>
+              <button type="button" class="secondary sm-small" (click)="refreshVault()">{{ t('studio.storyMovie.i_made_a_character_reload_the') }}</button>
             }
           }
 
           @case ('scenes') {
-            <h2>2 · Scenes</h2>
-            <p class="muted">What is behind the characters and how the camera moves, scene by scene. Click a scene to see it.</p>
+            <h2>{{ t('studio.storyMovie.scenes_2') }}</h2>
+            <p class="muted">{{ t('studio.storyMovie.what_is_behind_the_characters_and') }}</p>
             <ol class="sm-scenes">
               @for (m of movie(); track m.number) {
                 <li class="sm-scene-set" [class.active]="focus()?.number === m.number">
                   <button type="button" class="sm-scene" [disabled]="phase() !== 'ready'" (click)="focusOn(m.number)">
                     <span class="sm-scene-time">{{ clock(m.start) }}</span>
-                    <span class="sm-scene-title">{{ m.headline || 'Scene ' + m.number }}</span>
+                    <span class="sm-scene-title">{{ m.headline || t('studio.storyMovie.scene_2', [m.number]) }}</span>
                     <span class="sm-scene-who">{{ m.stage.length ? m.stage.join(', ') : 'narration' }}@if (m.sfx) { · 🔔 {{ m.sfx }} }</span>
-                    @if (m.fx.length) { <span class="sm-scene-fx" [attr.aria-label]="m.fx.length + ' sound effects'">{{ sceneFxIcons(m) }}</span> }
+                    @if (m.fx.length) { <span class="sm-scene-fx" [attr.aria-label]="t('studio.storyMovie.sound_effects', [m.fx.length])">{{ sceneFxIcons(m) }}</span> }
                   </button>
                   <div class="sm-scene-opts">
                     <label class="sm-field">
-                      <span>Background</span>
+                      <span>{{ t('studio.storyMovie.background') }}</span>
                       <select [ngModel]="sceneEdit(m.number).backdrop ?? ''" (ngModelChange)="setSceneBackdrop(m.number, $event)">
-                        <option value="">Automatic</option>
-                        @if (hasUpload(m.number)) { <option value="upload">📷 My own picture</option> }
-                        @if (hasPicture(m.number)) { <option value="picture">{{ demo ? 'The drawn place' : "The scene's own picture" }}</option> }
+                        <option value="">{{ t('studio.storyMovie.automatic') }}</option>
+                        @if (hasUpload(m.number)) { <option value="upload">{{ t('studio.storyMovie.my_own_picture') }}</option> }
+                        @if (hasPicture(m.number)) { <option value="picture">{{ demo ? t('studio.storyMovie.the_drawn_place') : "The scene's own picture" }}</option> }
                         @for (bg of backgrounds(); track bg.assetId) {
                           <option [value]="bg.assetId">{{ bg.name }}</option>
                         }
-                        <option value="studio">The drawn room</option>
+                        <option value="studio">{{ t('studio.storyMovie.the_drawn_room') }}</option>
                       </select>
                     </label>
                     <div class="sm-row-tools">
                       <label class="secondary sm-small sm-file">
-                        📷 {{ hasUpload(m.number) ? 'Change my picture' : 'Use my own picture' }}
-                        <input type="file" accept="image/*" (change)="useOwnBackdrop(m.number, $any($event.target))" [attr.aria-label]="'Your own background for scene ' + m.number" />
+                        📷 {{ hasUpload(m.number) ? t('studio.storyMovie.change_my_picture') : t('studio.storyMovie.use_my_own_picture') }}
+                        <input type="file" accept="image/*" (change)="useOwnBackdrop(m.number, $any($event.target))" [attr.aria-label]="t('studio.storyMovie.your_own_background_for_scene', [m.number])" />
                       </label>
                       @if (hasUpload(m.number)) {
-                        <button type="button" class="secondary sm-small" (click)="removeOwnBackdrop(m.number)" title="Remove my picture">✕</button>
+                        <button type="button" class="secondary sm-small" (click)="removeOwnBackdrop(m.number)" [title]="t('studio.storyMovie.remove_my_picture')">✕</button>
                       }
                     </div>
                     <label class="sm-field">
-                      <span>Camera</span>
+                      <span>{{ t('studio.storyMovie.camera') }}</span>
                       <select [ngModel]="cameraOf(m.number)" (ngModelChange)="setSceneCamera(m.number, $event)">
-                        <option value="auto">Directed (smart camera &amp; vehicle angles)</option>
-                        <option value="chase">Chase (low/high tracking, road shake &amp; blur)</option>
-                        <option value="low">Low front (hero angle looking up)</option>
-                        <option value="top">Top-down bird's-eye (left to right convoy)</option>
-                        <option value="crane">High crane (sweeps down from above)</option>
-                        <option value="whip">Whip-pan (sharp snappy cuts)</option>
-                        <option value="still">Still</option>
-                        <option value="push">Slow push in</option>
-                        <option value="turn">Turn around 360° (needs a background picture)</option>
+                        <option value="auto">{{ t('studio.storyMovie.directed_smart_camera_vehicle_angles') }}</option>
+                        <option value="chase">{{ t('studio.storyMovie.chase_low_high_tracking_road_shake') }}</option>
+                        <option value="low">{{ t('studio.storyMovie.low_front_hero_angle_looking_up') }}</option>
+                        <option value="top">{{ t('studio.storyMovie.top_down_bird_s_eye_left') }}</option>
+                        <option value="crane">{{ t('studio.storyMovie.high_crane_sweeps_down_from_above') }}</option>
+                        <option value="whip">{{ t('studio.storyMovie.whip_pan_sharp_snappy_cuts') }}</option>
+                        <option value="still">{{ t('studio.storyMovie.still') }}</option>
+                        <option value="push">{{ t('studio.storyMovie.slow_push_in') }}</option>
+                        <option value="turn">{{ t('studio.storyMovie.turn_around_needs_a_background_picture') }}</option>
                       </select>
                     </label>
                     <label class="sm-field">
-                      <span>Music</span>
+                      <span>{{ t('studio.storyMovie.music') }}</span>
                       <select [ngModel]="musicOf(m.number)" (ngModelChange)="setSceneMusic(m.number, $event)">
                         @for (k of musicKinds; track k.id) { <option [value]="k.id">{{ k.icon }} {{ k.label }}</option> }
-                        <option value="none">{{ demo || !run()?.music ? 'No music' : "The story's own music" }}</option>
+                        <option value="none">{{ demo || !run()?.music ? t('studio.storyMovie.no_music') : "The story's own music" }}</option>
                       </select>
                     </label>
                   </div>
                   @if (cameraOf(m.number) === 'turn') {
-                    <p class="muted sm-hint">The background turns a full circle behind the characters over the scene (part way in scenes under 16 s). A wide panorama (2:1) wraps all the way round; an ordinary picture turns there and back.</p>
+                    <p class="muted sm-hint">{{ t('studio.storyMovie.the_background_turns_a_full_circle') }}</p>
                   }
                 </li>
               }
             </ol>
-            <h3>For the whole movie</h3>
+            <h3>{{ t('studio.storyMovie.for_the_whole_movie') }}</h3>
             <label class="sm-field">
-              <span>Automatic background</span>
+              <span>{{ t('studio.storyMovie.automatic_background') }}</span>
               <select [ngModel]="backdropMode()" (ngModelChange)="backdropMode.set($event)">
-                <option value="auto">Vault place, else the scene's picture</option>
-                <option value="picture">The scene's own picture</option>
-                <option value="vault">Vault backgrounds only</option>
-                <option value="studio">The drawn room</option>
+                <option value="auto">{{ t('studio.storyMovie.vault_place_else_the_scene_s') }}</option>
+                <option value="picture">{{ t('studio.storyMovie.the_scene_s_own_picture') }}</option>
+                <option value="vault">{{ t('studio.storyMovie.vault_backgrounds_only') }}</option>
+                <option value="studio">{{ t('studio.storyMovie.the_drawn_room') }}</option>
               </select>
             </label>
-            <label class="sm-check"><input type="checkbox" [ngModel]="cameraMoves()" (ngModelChange)="cameraMoves.set($event)" /> Camera moves</label>
-            <label class="sm-check" title="A long drink becomes sip, next bottle, throw and smash; a revolver is checked (cylinder close-up), aimed and fired; long talks change body language. Every beat has its own sound and camera move. Your script's lines and times stay as they are."><input type="checkbox" [ngModel]="actionBoost()" (ngModelChange)="actionBoost.set($event)" /> Action boost: something happens every second</label>
-            <label class="sm-check"><input type="checkbox" [ngModel]="studioIntro()" (ngModelChange)="studioIntro.set($event)" /> Studio intro (AnimStudio AI)</label>
+            <label class="sm-check"><input type="checkbox" [ngModel]="cameraMoves()" (ngModelChange)="cameraMoves.set($event)" /> {{ t('studio.storyMovie.camera_moves') }}</label>
+            <label class="sm-check" [title]="t('studio.storyMovie.a_long_drink_becomes_sip_next')"><input type="checkbox" [ngModel]="actionBoost()" (ngModelChange)="actionBoost.set($event)" /> {{ t('studio.storyMovie.action_boost_something_happens_every_second') }}</label>
+            <label class="sm-check"><input type="checkbox" [ngModel]="studioIntro()" (ngModelChange)="studioIntro.set($event)" /> {{ t('studio.storyMovie.studio_intro_animstudio_ai') }}</label>
             <label class="sm-field">
-              <span>Style</span>
+              <span>{{ t('studio.storyMovie.style') }}</span>
               <select [ngModel]="depthLook() ? '3d' : '2d'" (ngModelChange)="setStyle($event)">
-                <option value="2d">2D cartoon</option>
-                <option value="3d">3D: modelled people, sets and vehicles (WebGL)</option>
+                <option value="2d">{{ t('studio.storyMovie.2d_cartoon_2') }}</option>
+                <option value="3d">{{ t('studio.storyMovie.3d_modelled_people_sets_and_vehicles') }}</option>
               </select>
             </label>
-            <label class="sm-check"><input type="checkbox" [ngModel]="captions()" (ngModelChange)="captions.set($event)" /> Captions</label>
-            <label class="sm-check"><input type="checkbox" [ngModel]="sounds()" (ngModelChange)="sounds.set($event)" /> Sound effects@if (devotional()) { (bell, damaru, shankh, om, aarti) }</label>
-            <label class="sm-check"><input type="checkbox" [ngModel]="popups()" (ngModelChange)="popups.set($event)" /> Pop-up words and shake</label>
+            <label class="sm-check"><input type="checkbox" [ngModel]="captions()" (ngModelChange)="captions.set($event)" /> {{ t('studio.storyMovie.captions') }}</label>
+            <label class="sm-check"><input type="checkbox" [ngModel]="sounds()" (ngModelChange)="sounds.set($event)" /> {{ t('studio.storyMovie.sound_effects_2') }}@if (devotional()) { {{ t('studio.storyMovie.bell_damaru_shankh_om_aarti') }} }</label>
+            <label class="sm-check"><input type="checkbox" [ngModel]="popups()" (ngModelChange)="popups.set($event)" /> {{ t('studio.storyMovie.pop_up_words_and_shake') }}</label>
 
-            <h3>Comedy sound effects</h3>
+            <h3>{{ t('studio.storyMovie.comedy_sound_effects') }}</h3>
             <p class="muted sm-tiny">
-              Type a tag in any line where it should go off: <code>[boing]</code>, <code>[crash]</code>, <code>[rimshot]</code>…
-              (<code>[crash: DHISHOOM!]</code> shows your own word), or pick one for a line's end in step 5. Press ▶ to hear each.
+              {{ t('studio.storyMovie.type_a_tag_in_any_line') }} <code>[boing]</code>, <code>[crash]</code>, <code>[rimshot]</code>…
+              (<code>[crash: DHISHOOM!]</code> {{ t('studio.storyMovie.shows_your_own_word_or_pick') }}
             </p>
             <div class="sm-fx-grid">
               @for (f of comedyFx; track f.id) {
-                <button type="button" class="secondary sm-small sm-fx" (click)="previewFx(f.id)" [title]="'Tag: [' + f.id + ']'">
+                <button type="button" class="secondary sm-small sm-fx" (click)="previewFx(f.id)" [title]="t('studio.storyMovie.tag', [f.id])">
                   <span aria-hidden="true">{{ f.icon }}</span> {{ f.label }} <code>[{{ f.id }}]</code>
                 </button>
               }
             </div>
-            <label class="sm-check"><input type="checkbox" [ngModel]="music()" (ngModelChange)="music.set($event)" /> Background music</label>
+            <label class="sm-check"><input type="checkbox" [ngModel]="music()" (ngModelChange)="music.set($event)" /> {{ t('studio.storyMovie.background_music') }}</label>
             <label class="sm-field">
-              <span>Music level</span>
+              <span>{{ t('studio.storyMovie.music_level') }}</span>
               <input type="range" min="0" max="1" step="0.05" [ngModel]="musicVolume()" (ngModelChange)="musicVolume.set(+$event)" />
             </label>
-            <div class="sm-fx-grid" aria-label="Hear the music">
+            <div class="sm-fx-grid" [attr.aria-label]="t('studio.storyMovie.hear_the_music')">
               @for (k of musicKinds; track k.id) {
-                <button type="button" class="secondary sm-small sm-fx" (click)="previewMusic(k.id)" [title]="'music=' + k.id">
+                <button type="button" class="secondary sm-small sm-fx" (click)="previewMusic(k.id)" [title]="t('studio.storyMovie.music_2', [k.id])">
                   <span aria-hidden="true">{{ k.icon }}</span> {{ k.label }}
                 </button>
               }
@@ -607,192 +600,191 @@
           }
 
           @case ('voices') {
-            <h2>3 · Voices</h2>
+            <h2>{{ t('studio.storyMovie.voices') }}</h2>
             <p class="muted">
-              Each character speaks in one voice, every time. Two ways: <strong>🤖 a Gemini AI voice</strong> (made for you, funny and expressive),
-              or <strong>🎙 your own voice</strong>, changed (a child, an elder, a god…). Your own recordings always win over Gemini.
+              {{ t('studio.storyMovie.each_character_speaks_in_one_voice') }} <strong>{{ t('studio.storyMovie.a_gemini_ai_voice') }}</strong> {{ t('studio.storyMovie.made_for_you_funny_and_expressive') }} <strong>{{ t('studio.storyMovie.your_own_voice') }}</strong>{{ t('studio.storyMovie.changed_a_child_an_elder_a') }}
             </p>
             <div class="sm-ai-box">
               <div class="sm-row-head">
-                <strong>🤖 Gemini voices</strong>
-                <span class="muted sm-tiny">{{ aiCounts().made }} line{{ aiCounts().made === 1 ? '' : 's' }} made · {{ aiCounts().todo }} to make</span>
+                <strong>{{ t('studio.storyMovie.gemini_voices') }}</strong>
+                <span class="muted sm-tiny">{{ t('studio.storyMovie.line_made_to_make', [aiCounts().made, aiCounts().made === 1 ? '' : 's', aiCounts().todo]) }}</span>
               </div>
               @if (aiProgress(); as p) {
                 <progress [value]="p.done" [max]="p.total"></progress>
-                <span class="muted sm-tiny" role="status">Speaking line {{ p.done + 1 }} of {{ p.total }}…</span>
+                <span class="muted sm-tiny" role="status">{{ t('studio.storyMovie.speaking_line_of', [p.done + 1, p.total]) }}</span>
               } @else {
                 <div class="sm-row-tools">
-                  <button type="button" (click)="speakWithGemini()" [disabled]="!aiCounts().todo || phase() !== 'ready'">🤖 Make all lines with Gemini voices</button>
+                  <button type="button" (click)="speakWithGemini()" [disabled]="!aiCounts().todo || phase() !== 'ready'">{{ t('studio.storyMovie.make_all_lines_with_gemini_voices') }}</button>
                   @if (aiCounts().made) {
-                    <button type="button" class="secondary sm-small" (click)="clearGemini()">✕ Take Gemini voices off</button>
+                    <button type="button" class="secondary sm-small" (click)="clearGemini()">{{ t('studio.storyMovie.take_gemini_voices_off') }}</button>
                   }
                 </div>
               }
-              <p class="muted sm-tiny">Change a line, its mood or a voice, and only that line is made again. Needs the AnimStudio server and sign-in.</p>
+              <p class="muted sm-tiny">{{ t('studio.storyMovie.change_a_line_its_mood_or') }}</p>
             </div>
             @for (name of speakers(); track name) {
               <div class="sm-cast-row">
                 <div class="sm-row-head">
                   <span class="sm-cast-name">{{ name }}</span>
-                  <span class="muted sm-tiny">{{ voiceKeptInVault(name) ? 'kept on the Vault character' : 'this story only' }}</span>
+                  <span class="muted sm-tiny">{{ voiceKeptInVault(name) ? t('studio.storyMovie.kept_on_the_vault_character') : t('studio.storyMovie.this_story_only') }}</span>
                 </div>
                 <label class="sm-ai-voice">
-                  <span>🤖 Gemini voice</span>
-                  <select [ngModel]="aiVoiceOf(name)" (ngModelChange)="setAiVoice(name, $event)" [attr.aria-label]="name + '\'s Gemini voice'">
+                  <span>{{ t('studio.storyMovie.gemini_voice') }}</span>
+                  <select [ngModel]="aiVoiceOf(name)" (ngModelChange)="setAiVoice(name, $event)" [attr.aria-label]="t('studio.storyMovie.s_gemini_voice', [name])">
                     @for (v of geminiVoices; track v.id) { <option [value]="v.id">{{ v.label }}</option> }
                   </select>
-                  <button type="button" class="secondary sm-small" (click)="hearAiVoice(name)" [disabled]="savingVoice() === name || phase() !== 'ready'">{{ savingVoice() === name ? '…' : '🔊 Hear' }}</button>
+                  <button type="button" class="secondary sm-small" (click)="hearAiVoice(name)" [disabled]="savingVoice() === name || phase() !== 'ready'">{{ savingVoice() === name ? '…' : t('studio.storyMovie.hear') }}</button>
                 </label>
-                <span class="muted sm-tiny">🎙 My voice as:</span>
-                <select [ngModel]="voiceOf(name) ?? ''" (ngModelChange)="setVoice(name, $event)" [disabled]="savingVoice() === name" [attr.aria-label]="name + '\'s voice'">
-                  <option value="" disabled>Pick a voice…</option>
+                <span class="muted sm-tiny">{{ t('studio.storyMovie.my_voice_as') }}</span>
+                <select [ngModel]="voiceOf(name) ?? ''" (ngModelChange)="setVoice(name, $event)" [disabled]="savingVoice() === name" [attr.aria-label]="t('studio.storyMovie.s_voice', [name])">
+                  <option value="" disabled>{{ t('studio.storyMovie.pick_a_voice') }}</option>
                   @for (p of voicePresets; track p.id) {
                     <option [value]="p.id" [title]="p.hint">{{ p.icon }} {{ p.label }}</option>
                   }
                 </select>
                 <div class="sm-row-tools">
                   @if (testName() === name && testState() === 'recording') {
-                    <button type="button" class="danger sm-small" (click)="testStop()">■ Stop</button>
-                    <span class="muted sm-tiny" role="status">Speak now…</span>
+                    <button type="button" class="danger sm-small" (click)="testStop()">{{ t('studio.storyMovie.stop') }}</button>
+                    <span class="muted sm-tiny" role="status">{{ t('studio.storyMovie.speak_now') }}</span>
                   } @else {
-                    <button type="button" class="secondary sm-small" (click)="testRecord(name)" [disabled]="testState() === 'recording'">🎙 Try it</button>
+                    <button type="button" class="secondary sm-small" (click)="testRecord(name)" [disabled]="testState() === 'recording'">{{ t('studio.storyMovie.try_it') }}</button>
                     @if (testName() === name && testState() === 'playing') {
-                      <button type="button" class="secondary sm-small" (click)="testStop()">■ Stop</button>
+                      <button type="button" class="secondary sm-small" (click)="testStop()">{{ t('studio.storyMovie.stop') }}</button>
                     } @else if (testState() !== 'idle') {
-                      <button type="button" class="secondary sm-small" (click)="testPlay(name)">▶ Hear my test as {{ name }}</button>
+                      <button type="button" class="secondary sm-small" (click)="testPlay(name)">{{ t('studio.storyMovie.hear_my_test_as', [name]) }}</button>
                     }
                   }
                 </div>
               </div>
             } @empty {
-              <p class="muted">Nobody speaks in this script.</p>
+              <p class="muted">{{ t('studio.storyMovie.nobody_speaks_in_this_script') }}</p>
             }
-            <p class="muted sm-hint">Record or make each line in step 5 too; the story's built narration plays where no line has a voice.</p>
+            <p class="muted sm-hint">{{ t('studio.storyMovie.record_or_make_each_line_in') }}</p>
           }
 
           @case ('check') {
-            <h2>4 · Check</h2>
+            <h2>{{ t('studio.storyMovie.check') }}</h2>
             @if (issues().length) {
-              <p class="muted">{{ problems() }} to fix, {{ issues().length - problems() }} worth a look.</p>
+              <p class="muted">{{ t('studio.storyMovie.to_fix_worth_a_look', [problems(), issues().length - problems()]) }}</p>
               <ul class="sm-issues">
                 @for (i of issues(); track $index) {
                   <li [class.problem]="i.level === 'problem'">
                     <span>{{ i.level === 'problem' ? '⚠' : 'ℹ' }} {{ i.text }}</span>
-                    <button type="button" class="secondary sm-small" (click)="goTo(i.step, i.scene)">Fix</button>
+                    <button type="button" class="secondary sm-small" (click)="goTo(i.step, i.scene)">{{ t('studio.storyMovie.fix') }}</button>
                   </li>
                 }
               </ul>
             } @else {
-              <p class="notice">✓ Everything checks out: every character is placed, voiced and heard.</p>
+              <p class="notice">{{ t('studio.storyMovie.everything_checks_out_every_character_is') }}</p>
             }
           }
 
           @case ('edit') {
-            <h2>5 · Edit & play</h2>
+            <h2>{{ t('studio.storyMovie.edit_play') }}</h2>
             @if (focus(); as m) {
               <label class="sm-field">
-                <span>Scene</span>
+                <span>{{ t('studio.storyMovie.scene_3') }}</span>
                 <select [ngModel]="m.number" (ngModelChange)="focusOn(+$event)">
                   @for (s of movie(); track s.number) {
-                    <option [value]="s.number">{{ s.number }}. {{ s.headline || 'Scene ' + s.number }}</option>
+                    <option [value]="s.number">{{ s.number }}. {{ s.headline || t('studio.storyMovie.scene_2', [s.number]) }}</option>
                   }
                 </select>
               </label>
               <label class="sm-field">
-                <span>Length, seconds</span>
+                <span>{{ t('studio.storyMovie.length_seconds') }}</span>
                 <input type="number" min="1" [max]="maxScene" step="0.1" [ngModel]="tenth(m.duration)" (change)="setSceneSeconds(m.number, $any($event.target).value)" />
               </label>
 
-              <h3>Where they stand</h3>
-              <p class="muted sm-tiny">Drag a character left/right or up/down — even while it plays (it pauses there). <strong>Click a character</strong> for near/far depth, a full 360° turn, face, hands and actions.</p>
+              <h3>{{ t('studio.storyMovie.where_they_stand') }}</h3>
+              <p class="muted sm-tiny">{{ t('studio.storyMovie.drag_a_character_left_right_or') }} <strong>{{ t('studio.storyMovie.click_a_character') }}</strong> {{ t('studio.storyMovie.for_near_far_depth_a_full') }}</p>
               <label class="sm-field">
-                <span>Music</span>
+                <span>{{ t('studio.storyMovie.music') }}</span>
                 <select [ngModel]="musicOf(m.number)" (ngModelChange)="setSceneMusic(m.number, $event)">
                   @for (k of musicKinds; track k.id) { <option [value]="k.id">{{ k.icon }} {{ k.label }}</option> }
-                  <option value="none">{{ demo || !run()?.music ? 'No music' : "The story's own music" }}</option>
+                  <option value="none">{{ demo || !run()?.music ? t('studio.storyMovie.no_music') : "The story's own music" }}</option>
                 </select>
               </label>
               @for (name of m.stage; track name) {
                 <div class="sm-place">
-                  <button type="button" class="sm-link sm-cast-name" (click)="selectCharacter(m.number, name)" [title]="'Change ' + name">✎ {{ name }}</button>
-                  <label>↔ <input type="range" min="0" max="100" [ngModel]="placePercent(m, name)" (ngModelChange)="setPlace(m.number, name, { x: +$event / 100 })" [attr.aria-label]="name + ' across the stage'" /></label>
-                  <label>⤢ <input type="range" min="50" max="150" [ngModel]="sizePercent(m.number, name)" (ngModelChange)="setPlace(m.number, name, { size: +$event / 100 })" [attr.aria-label]="name + ' size'" /></label>
-                  <span class="sm-face" role="group" [attr.aria-label]="name + ' faces'">
-                    <button type="button" class="secondary sm-small" [class.active]="placeOf(m.number, name).face === 'left'" (click)="setFace(m.number, name, 'left')" title="Always face left">⟲</button>
-                    <button type="button" class="secondary sm-small" [class.active]="placeOf(m.number, name).face === 'front'" (click)="setFace(m.number, name, 'front')" title="Always face us">●</button>
-                    <button type="button" class="secondary sm-small" [class.active]="placeOf(m.number, name).face === 'right'" (click)="setFace(m.number, name, 'right')" title="Always face right">⟳</button>
-                    <button type="button" class="secondary sm-small" [class.active]="!placeOf(m.number, name).face && placeOf(m.number, name).yaw == null" (click)="setFace(m.number, name, null)" title="Turn to whoever talks">auto</button>
-                                        <button type="button" class="secondary sm-small sm-remove" (click)="removeFromScene(m.number, name)" [title]="'Take ' + name + ' off the stage in this scene (their lines are still heard)'" [attr.aria-label]="'Take ' + name + ' off the stage'">✕ Remove</button>
+                  <button type="button" class="sm-link sm-cast-name" (click)="selectCharacter(m.number, name)" [title]="t('studio.storyMovie.change', [name])">✎ {{ name }}</button>
+                  <label>↔ <input type="range" min="0" max="100" [ngModel]="placePercent(m, name)" (ngModelChange)="setPlace(m.number, name, { x: +$event / 100 })" [attr.aria-label]="t('studio.storyMovie.across_the_stage', [name])" /></label>
+                  <label>⤢ <input type="range" min="50" max="150" [ngModel]="sizePercent(m.number, name)" (ngModelChange)="setPlace(m.number, name, { size: +$event / 100 })" [attr.aria-label]="t('studio.storyMovie.size_2', [name])" /></label>
+                  <span class="sm-face" role="group" [attr.aria-label]="t('studio.storyMovie.faces', [name])">
+                    <button type="button" class="secondary sm-small" [class.active]="placeOf(m.number, name).face === 'left'" (click)="setFace(m.number, name, 'left')" [title]="t('studio.storyMovie.always_face_left')">⟲</button>
+                    <button type="button" class="secondary sm-small" [class.active]="placeOf(m.number, name).face === 'front'" (click)="setFace(m.number, name, 'front')" [title]="t('studio.storyMovie.always_face_us')">●</button>
+                    <button type="button" class="secondary sm-small" [class.active]="placeOf(m.number, name).face === 'right'" (click)="setFace(m.number, name, 'right')" [title]="t('studio.storyMovie.always_face_right')">⟳</button>
+                    <button type="button" class="secondary sm-small" [class.active]="!placeOf(m.number, name).face && placeOf(m.number, name).yaw == null" (click)="setFace(m.number, name, null)" [title]="t('studio.storyMovie.turn_to_whoever_talks')">{{ t('studio.storyMovie.auto') }}</button>
+                                        <button type="button" class="secondary sm-small sm-remove" (click)="removeFromScene(m.number, name)" [title]="t('studio.storyMovie.take_off_the_stage_in_this', [name])" [attr.aria-label]="t('studio.storyMovie.take_off_the_stage_2', [name])">{{ t('studio.storyMovie.remove') }}</button>
                   </span>
                 </div>
               } @empty {
-                <p class="muted sm-tiny">Nobody is on stage in this scene.</p>
+                <p class="muted sm-tiny">{{ t('studio.storyMovie.nobody_is_on_stage_in_this') }}</p>
               }
               @if (addable(m); as more) {
                 @if (more.length) {
                   <label class="sm-field">
-                    <span>Put on the stage</span>
-                    <select [ngModel]="''" (ngModelChange)="addToScene(m.number, $event)" aria-label="Put a character on the stage">
-                      <option value="">Choose a character…</option>
+                    <span>{{ t('studio.storyMovie.put_on_the_stage_2') }}</span>
+                    <select [ngModel]="''" (ngModelChange)="addToScene(m.number, $event)" [attr.aria-label]="t('studio.storyMovie.put_a_character_on_the_stage')">
+                      <option value="">{{ t('studio.storyMovie.choose_a_character') }}</option>
                       @for (p of more; track p) { <option [value]="p">{{ p }}</option> }
                     </select>
                   </label>
                 }
               }
 
-              <h3>Lines</h3>
+              <h3>{{ t('studio.storyMovie.lines') }}</h3>
               <ol class="sm-lines">
                 @for (l of focusLines(); track l.id) {
                   <li>
                     <div class="sm-row-head">
                       <strong>{{ l.speaker }}</strong>
-                      <button type="button" class="secondary sm-small" (click)="playFrom(m, l.start)" [disabled]="phase() !== 'ready'" title="Play from this line" [attr.aria-label]="'Play from ' + l.speaker + '\'s line'">▶</button>
+                      <button type="button" class="secondary sm-small" (click)="playFrom(m, l.start)" [disabled]="phase() !== 'ready'" [title]="t('studio.storyMovie.play_from_this_line')" [attr.aria-label]="t('studio.storyMovie.play_from_s_line', [l.speaker])">▶</button>
                     </div>
-                    <p class="sm-line-text">{{ l.text }}@for (t of l.tagged; track $index) { <span class="sm-line-fx" [title]="t.label">{{ t.icon }}</span> }</p>
+                    <p class="sm-line-text">{{ l.text }}@for (tag of l.tagged; track $index) { <span class="sm-line-fx" [title]="tag.label">{{ tag.icon }}</span> }</p>
                     <label class="sm-field sm-line-fx-pick">
-                      <span>Effect at the end</span>
-                      <select [ngModel]="l.fx" (ngModelChange)="setLineFx(m.number, l.index, $event)" [attr.aria-label]="'Sound effect after ' + l.speaker + '\'s line'">
-                        <option value="">No extra effect (action sounds stay)</option>
+                      <span>{{ t('studio.storyMovie.effect_at_the_end') }}</span>
+                      <select [ngModel]="l.fx" (ngModelChange)="setLineFx(m.number, l.index, $event)" [attr.aria-label]="t('studio.storyMovie.sound_effect_after_s_line', [l.speaker])">
+                        <option value="">{{ t('studio.storyMovie.no_extra_effect_action_sounds_stay') }}</option>
                         @for (f of comedyFx; track f.id) { <option [value]="f.id">{{ f.icon }} {{ f.label }}</option> }
                       </select>
                     </label>
                     <div class="sm-times">
-                      <label>from <input type="number" min="0" [max]="tenth(m.duration)" step="0.1" [ngModel]="tenth(l.start)" [attr.aria-label]="l.speaker + '\'s line starts at, seconds'" (change)="setLineTime(m.number, l.index, 'start', $any($event.target).value)" /> s</label>
-                      <label>to <input type="number" [min]="tenth(l.start + minLine)" [max]="tenth(m.duration)" step="0.1" [ngModel]="tenth(l.end)" [attr.aria-label]="l.speaker + '\'s line ends at, seconds'" (change)="setLineTime(m.number, l.index, 'end', $any($event.target).value)" /> s</label>
+                      <label>{{ t('studio.storyMovie.from') }} <input type="number" min="0" [max]="tenth(m.duration)" step="0.1" [ngModel]="tenth(l.start)" [attr.aria-label]="t('studio.storyMovie.s_line_starts_at_seconds', [l.speaker])" (change)="setLineTime(m.number, l.index, 'start', $any($event.target).value)" /> s</label>
+                      <label>{{ t('studio.storyMovie.to') }} <input type="number" [min]="tenth(l.start + minLine)" [max]="tenth(m.duration)" step="0.1" [ngModel]="tenth(l.end)" [attr.aria-label]="t('studio.storyMovie.s_line_ends_at_seconds', [l.speaker])" (change)="setLineTime(m.number, l.index, 'end', $any($event.target).value)" /> s</label>
                     </div>
                     <div class="sm-row-tools">
                       @if (recordingLine() === l.id) {
-                        <button type="button" class="danger sm-small" (click)="stopTake()">■ Stop recording</button>
+                        <button type="button" class="danger sm-small" (click)="stopTake()">{{ t('studio.storyMovie.stop_recording') }}</button>
                       } @else {
-                        <button type="button" class="secondary sm-small" (click)="recordTake(l.id)" [disabled]="!!recordingLine() || phase() !== 'ready'">🎙 {{ l.take ? 'Re-record' : 'Record my voice' }}</button>
+                        <button type="button" class="secondary sm-small" (click)="recordTake(l.id)" [disabled]="!!recordingLine() || phase() !== 'ready'">🎙 {{ l.take ? t('studio.storyMovie.re_record') : t('studio.storyMovie.record_my_voice') }}</button>
                       }
                       @if (l.take) {
-                        @if (isAiLine(l.id)) { <span class="pill ok" title="Spoken by a Gemini voice">🤖 Gemini</span> }
+                        @if (isAiLine(l.id)) { <span class="pill ok" [title]="t('studio.storyMovie.spoken_by_a_gemini_voice')">{{ t('studio.storyMovie.gemini') }}</span> }
                         <button type="button" class="secondary sm-small" (click)="hearTake(l.id)">▶ {{ tenth(l.take) }} s</button>
-                        <button type="button" class="secondary sm-small" (click)="removeTake(l.id)" [title]="isAiLine(l.id) ? 'Take off the Gemini voice' : 'Delete my recording'">✕</button>
+                        <button type="button" class="secondary sm-small" (click)="removeTake(l.id)" [title]="isAiLine(l.id) ? t('studio.storyMovie.take_off_the_gemini_voice') : t('studio.storyMovie.delete_my_recording')">✕</button>
                       }
                       @if (!l.take || isAiLine(l.id)) {
-                        <button type="button" class="secondary sm-small" (click)="speakWithGemini(l.id)" [disabled]="!!aiProgress() || phase() !== 'ready'" title="Speak this line in the character's Gemini voice">🤖 {{ l.take ? 'Again' : 'Gemini voice' }}</button>
+                        <button type="button" class="secondary sm-small" (click)="speakWithGemini(l.id)" [disabled]="!!aiProgress() || phase() !== 'ready'" [title]="t('studio.storyMovie.speak_this_line_in_the_character')">🤖 {{ l.take ? t('studio.storyMovie.again') : t('studio.storyMovie.gemini_voice_2') }}</button>
                       }
                     </div>
                   </li>
                 }
               </ol>
-              <button type="button" class="secondary sm-small" (click)="resetScene(m.number)">↺ Undo my changes to this scene</button>
+              <button type="button" class="secondary sm-small" (click)="resetScene(m.number)">{{ t('studio.storyMovie.undo_my_changes_to_this_scene') }}</button>
 
-              <h3>What I changed</h3>
+              <h3>{{ t('studio.storyMovie.what_i_changed') }}</h3>
               @if (changes().length) {
                 <ul class="sm-changes">
                   @for (c of changes(); track c.scene + c.key) {
                     <li>
-                      <span><button type="button" class="sm-link" (click)="focusOn(c.scene)">Scene {{ c.scene }}</button> · {{ c.label }}</span>
-                      <button type="button" class="secondary sm-small" (click)="undoChange(c.scene, c.key)" [attr.aria-label]="'Undo: ' + c.label">↺</button>
+                      <span><button type="button" class="sm-link" (click)="focusOn(c.scene)">{{ t('studio.storyMovie.scene_2', [c.scene]) }}</button> · {{ c.label }}</span>
+                      <button type="button" class="secondary sm-small" (click)="undoChange(c.scene, c.key)" [attr.aria-label]="t('studio.storyMovie.undo', [c.label])">↺</button>
                     </li>
                   }
                 </ul>
-                <button type="button" class="secondary sm-small" (click)="undoAll()">↺ Undo everything I changed</button>
+                <button type="button" class="secondary sm-small" (click)="undoAll()">{{ t('studio.storyMovie.undo_everything_i_changed') }}</button>
               } @else {
-                <p class="muted sm-tiny">Nothing yet — the movie is as it was made automatically.</p>
+                <p class="muted sm-tiny">{{ t('studio.storyMovie.nothing_yet_the_movie_is_as') }}</p>
               }
             }
           }
@@ -801,7 +793,7 @@
           <p class="muted sm-hint" role="status">{{ n }}</p>
         }
         @if (step() !== 'edit') {
-          <div class="sm-next"><button type="button" (click)="nextStep()">Next →</button></div>
+          <div class="sm-next"><button type="button" (click)="nextStep()">{{ t('studio.storyMovie.next') }}</button></div>
         }
         </section>
       </aside>

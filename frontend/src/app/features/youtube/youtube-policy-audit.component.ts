@@ -1,8 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, output, signal, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { YouTubeMonetizationAuditReport, YouTubePolicyFinding } from '../../core/models/youtube.models';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, liveT } from '../../core/i18n/live.i18n';
 
 type VerdictFilter = 'all' | 'wrong' | 'good' | 'verify';
 
@@ -22,18 +25,18 @@ const DEFAULT_POLICY_URL = 'https://support.google.com/youtube/answer/1311392?hl
     <section class="ypa-card" aria-labelledby="ypa-title">
       <div class="ypa-head">
         <div class="ypa-head-copy">
-          <div class="ypa-kicker">YouTube Partner Program &amp; Recommendation Rules</div>
-          <h3 id="ypa-title">🛡️ Monetization &amp; Originality Policy Audit</h3>
+          <div class="ypa-kicker">{{ tx('studio.live.youtubePartnerProgramRecommendationRules') }}</div>
+          <h3 id="ypa-title">{{ tx('studio.live.monetizationOriginalityPolicyAudit') }}</h3>
           @if (audit(); as a) {
             <p class="ypa-sub">
-              Evaluated {{ a.videosEvaluated }} upload{{ a.videosEvaluated === 1 ? '' : 's' }} ·
-              <strong>{{ a.appUploadedCount }}</strong> via AnimStudio ·
-              <strong>{{ a.mobileOrExternalCount }}</strong> uploaded externally (mobile / YouTube Studio)
+              {{ tx('studio.live.evaluatedP0UploadP1', { p0: (a.videosEvaluated), p1: (a.videosEvaluated === 1 ? '' : 's') }) }}
+              <strong>{{ a.appUploadedCount }}</strong> {{ tx('studio.live.viaAnimstudio') }}
+              <strong>{{ a.mobileOrExternalCount }}</strong> {{ tx('studio.live.uploadedExternallyMobileYoutubeStudio') }}
             </p>
           } @else {
             <p class="ypa-sub">
-              Based on YouTube's official channel monetization policies (Inauthentic Content, Reused Content, Metadata &amp; Altered Media).
-              @if (needsRefreshHint()) { Press <strong>Refresh numbers</strong> above to run the full metadata check on this channel's uploads. }
+              {{ tx('studio.live.basedYoutubeSOfficialChannel') }}
+              @if (needsRefreshHint()) { {{ tx('studio.live.press') }} <strong>{{ tx('studio.live.refreshNumbers3') }}</strong> {{ tx('studio.live.aboveRunFullMetadataCheck') }} }
             </p>
           }
         </div>
@@ -45,14 +48,14 @@ const DEFAULT_POLICY_URL = 'https://support.google.com/youtube/answer/1311392?hl
             </span>
           }
           <a [href]="policyUrl()" target="_blank" rel="noopener noreferrer" class="ypa-link-pill">
-            Official Policy (answer/1311392) ↗
+            {{ tx('studio.live.officialPolicyAnswer1311392') }}
           </a>
           <a href="https://studio.youtube.com" target="_blank" rel="noopener noreferrer" class="ypa-link-pill ghost">
-            YouTube Studio ↗
+            {{ tx('studio.live.youtubeStudio2') }}
           </a>
           @if (showCheckupLink()) {
             <a routerLink="/youtube/checkup" class="ypa-link-pill ghost">
-              Open Details Checkup →
+              {{ tx('studio.live.openDetailsCheckup') }}
             </a>
           }
         </div>
@@ -63,25 +66,24 @@ const DEFAULT_POLICY_URL = 'https://support.google.com/youtube/answer/1311392?hl
           <div class="ypa-mobile-note" role="note">
             <span aria-hidden="true">📱</span>
             <div>
-              <strong>Note on mobile / external uploads:</strong>
-              {{ a.mobileOrExternalCount }} upload{{ a.mobileOrExternalCount === 1 ? ' was' : 's were' }} posted outside AnimStudio.
-              We audit titles, descriptions, tags, audience and playlists automatically, <strong>but APIs cannot watch your video frames, hear voiceover/music, or confirm YouTube Studio flags</strong> — review the “Verify Manually” checklist below.
+              <strong>{{ tx('studio.live.noteMobileExternalUploads') }}</strong>
+              {{ tx('studio.live.p0UploadP1PostedOutside', { p0: (a.mobileOrExternalCount), p1: (a.mobileOrExternalCount === 1 ? (' ' + tx('studio.live.was')) : tx('studio.live.sWere')) }) }} <strong>{{ tx('studio.live.butApisCannotWatchVideo') }}</strong> {{ tx('studio.live.reviewVerifyManuallyChecklistBelow') }}
             </div>
           </div>
         }
 
-        <div class="ypa-tabs" role="tablist" aria-label="Filter policy checks">
+        <div class="ypa-tabs" role="tablist" [attr.aria-label]="tx('studio.live.filterPolicyChecks')">
           <button type="button" role="tab" [class.active]="filter() === 'all'" [attr.aria-selected]="filter() === 'all'" (click)="filter.set('all')">
-            All checks ({{ a.items.length }})
+            {{ tx('studio.live.allChecksP0', { p0: (a.items.length) }) }}
           </button>
           <button type="button" role="tab" class="tab-wrong" [class.active]="filter() === 'wrong'" [attr.aria-selected]="filter() === 'wrong'" (click)="filter.set('wrong')">
-            ⚠️ Needs Fixing ({{ counts().wrong }})
+            {{ tx('studio.live.needsFixingP0', { p0: (counts().wrong) }) }}
           </button>
           <button type="button" role="tab" class="tab-good" [class.active]="filter() === 'good'" [attr.aria-selected]="filter() === 'good'" (click)="filter.set('good')">
-            ✅ Doing Good ({{ counts().good }})
+            {{ tx('studio.live.doingGoodP0', { p0: (counts().good) }) }}
           </button>
           <button type="button" role="tab" class="tab-verify" [class.active]="filter() === 'verify'" [attr.aria-selected]="filter() === 'verify'" (click)="filter.set('verify')">
-            📱 Verify Manually ({{ counts().verify }})
+            {{ tx('studio.live.verifyManuallyP0', { p0: (counts().verify) }) }}
           </button>
         </div>
 
@@ -106,13 +108,13 @@ const DEFAULT_POLICY_URL = 'https://support.google.com/youtube/answer/1311392?hl
               @if (item.issueCode && (item.affectedVideoIds?.length ?? 0) > 0 && showFilterAction()) {
                 <div class="ypa-item-foot">
                   <button type="button" class="ypa-filter-btn" (click)="filterIssue.emit(item.issueCode!)">
-                    Show matching videos ({{ item.affectedVideoIds!.length }}) ↓
+                    {{ tx('studio.live.showMatchingVideosP0', { p0: (item.affectedVideoIds!.length) }) }}
                   </button>
                 </div>
               }
             </article>
           } @empty {
-            <p class="ypa-empty">No items in this filter.</p>
+            <p class="ypa-empty">{{ tx('studio.live.noItemsFilter') }}</p>
           }
         </div>
       }
@@ -186,6 +188,8 @@ const DEFAULT_POLICY_URL = 'https://support.google.com/youtube/answer/1311392?hl
   `],
 })
 export class YouTubePolicyAuditComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   readonly audit = input<YouTubeMonetizationAuditReport | null | undefined>(null);
   readonly showCheckupLink = input(false);
   readonly showFilterAction = input(false);
@@ -215,9 +219,9 @@ export class YouTubePolicyAuditComponent {
 
   statusLabel(status: string): string {
     switch (status) {
-      case 'Strong': return 'Policy Strong';
-      case 'AtRisk': return 'Action Required';
-      default: return 'Needs Attention';
+      case 'Strong': return liveT('studio.live.policyStrong');
+      case 'AtRisk': return liveT('studio.live.actionRequired');
+      default: return liveT('studio.live.needsAttention2');
     }
   }
 
@@ -231,9 +235,9 @@ export class YouTubePolicyAuditComponent {
 
   verdictLabel(verdict: string): string {
     switch (verdict) {
-      case 'good': return 'Doing Good';
-      case 'wrong': return 'Needs Fixing';
-      default: return 'Verify Manually';
+      case 'good': return liveT('studio.live.doingGood');
+      case 'wrong': return liveT('studio.live.needsFixing');
+      default: return liveT('studio.live.verifyManually');
     }
   }
 }

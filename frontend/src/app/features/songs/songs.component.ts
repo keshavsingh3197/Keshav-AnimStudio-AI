@@ -15,6 +15,8 @@ import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { MusicHubNavComponent } from '../../shared/ui/music-hub-nav.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { saveBlob } from '../story-agent/story-agent.utils';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyDate, storyLabel, storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 const STYLES: ReadonlyArray<{ value: string; label: string }> = [
   { value: 'high-energy Bollywood EDM trap, fast dholak and heavy bass drop', label: '🔥 High-Energy Comedy / Action Trap' },
@@ -88,6 +90,22 @@ export function parsePastedSong(reply: string): PastedSong {
   styleUrl: './songs.component.css',
 })
 export class SongsComponent implements OnInit, OnDestroy {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
+  /** A fixed English label that comes from data, shown in the UI language. */
+  protected tl(english: string): string {
+    return storyLabel(english, this.i18n.locale());
+  }
+
+  /** A date in the UI language (Intl, hi-IN / en-IN). */
+  protected fmtDate(value: string | number | Date | null | undefined, options?: Intl.DateTimeFormatOptions): string {
+    return storyDate(value, this.i18n.locale(), options);
+  }
+
   private readonly api = inject(SongsService);
   private readonly router = inject(Router);
   private readonly marks = inject(UiMarksService);
@@ -142,10 +160,10 @@ export class SongsComponent implements OnInit, OnDestroy {
   readonly songPage = signal(1);
   readonly songPageSize = signal(10);
   readonly songPageSizeOptions: readonly number[] = [10, 20, 40];
-  readonly songSortOptions: readonly UiSortOption[] = [
-    { value: 'newest', label: 'Newest' },
-    { value: 'title', label: 'Title A–Z' },
-  ];
+  readonly songSortOptions = computed<readonly UiSortOption[]>(() => [
+    { value: 'newest', label: this.t('studio.songs.newest') },
+    { value: 'title', label: this.t('studio.songs.title_a_z') },
+  ]);
 
   readonly confirmState = signal<
     | { kind: 'replace-lyrics'; title: string; message: string; confirmLabel: string; tone: 'warn' | 'danger' }
@@ -167,10 +185,10 @@ export class SongsComponent implements OnInit, OnDestroy {
     const full = list.length - clip;
     const marked = list.filter((s) => this.marks.hasAnyMark('songs', s.id)).length;
     return [
-      { id: 'all', label: 'All', count: list.length },
-      { id: 'full', label: 'Full', count: full, tone: 'brand' },
-      { id: 'clip', label: 'Clip', count: clip, tone: 'ok' },
-      { id: 'marked', label: 'Marked', count: marked, icon: '★', tone: 'warn' },
+      { id: 'all', label: this.t('studio.songs.all'), count: list.length },
+      { id: 'full', label: this.t('studio.songs.full'), count: full, tone: 'brand' },
+      { id: 'clip', label: this.t('studio.songs.clip'), count: clip, tone: 'ok' },
+      { id: 'marked', label: this.t('studio.songs.marked'), count: marked, icon: '★', tone: 'warn' },
     ];
   });
 
@@ -298,7 +316,7 @@ export class SongsComponent implements OnInit, OnDestroy {
       this.composerConfigured.set(list.composerConfigured);
       this.maxLyricsChars.set(list.maxLyricsChars);
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'Your songs could not be loaded.'));
+      this.error.set(this.message(failure, this.t('studio.songs.your_songs_could_not_be_loaded')));
     } finally {
       this.loading.set(false);
     }
@@ -309,9 +327,9 @@ export class SongsComponent implements OnInit, OnDestroy {
     if (this.lyrics().trim()) {
       this.confirmState.set({
         kind: 'replace-lyrics',
-        title: 'Replace current lyrics?',
-        message: 'Replace the lyrics you have with a new AI draft?',
-        confirmLabel: 'Replace lyrics',
+        title: this.t('studio.songs.replace_current_lyrics'),
+        message: this.t('studio.songs.replace_the_lyrics_you_have_with_2'),
+        confirmLabel: this.t('studio.songs.replace_lyrics'),
         tone: 'warn',
       });
       return;
@@ -331,9 +349,9 @@ export class SongsComponent implements OnInit, OnDestroy {
       this.lyrics.set(draft.lyrics);
       this.instrumental.set(false);
       if (draft.musicStyle && !this.mood().trim()) this.mood.set(draft.musicStyle.slice(0, 80));
-      this.notice.set(`Lyrics drafted by ${draft.provider}. Read and edit them before composing.`);
+      this.notice.set(this.t('studio.songs.lyrics_drafted_by_read_and_edit', [draft.provider]));
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'The lyrics could not be written.'));
+      this.error.set(this.message(failure, this.t('studio.songs.the_lyrics_could_not_be_written')));
     } finally {
       this.busy.set(null);
     }
@@ -343,9 +361,9 @@ export class SongsComponent implements OnInit, OnDestroy {
     this.clearMessages();
     try {
       await navigator.clipboard.writeText(this.lyricsTemplate());
-      this.notice.set('Template copied. Paste it into ChatGPT, Gemini or Claude, then paste the whole answer below.');
+      this.notice.set(this.t('studio.songs.template_copied_paste_it_into_chatgpt'));
     } catch {
-      this.error.set('Copy did not work in this browser. Select the template text and copy it by hand.');
+      this.error.set(this.t('studio.songs.copy_did_not_work_in_this'));
     }
   }
 
@@ -354,16 +372,16 @@ export class SongsComponent implements OnInit, OnDestroy {
     this.clearMessages();
     const parsed = parsePastedSong(this.templateReply());
     if (!parsed.lyrics && !parsed.title) {
-      this.error.set('No TITLE or LYRICS found in that answer. Paste the full reply of your AI tool.');
+      this.error.set(this.t('studio.songs.no_title_or_lyrics_found_in'));
       return;
     }
     if (this.lyrics().trim() && parsed.lyrics) {
       this.confirmState.set({
         kind: 'replace-pasted',
         parsed,
-        title: 'Replace current lyrics?',
-        message: 'Replace the lyrics you have with the pasted ones?',
-        confirmLabel: 'Replace lyrics',
+        title: this.t('studio.songs.replace_current_lyrics'),
+        message: this.t('studio.songs.replace_the_lyrics_you_have_with'),
+        confirmLabel: this.t('studio.songs.replace_lyrics'),
         tone: 'warn',
       });
       return;
@@ -379,8 +397,8 @@ export class SongsComponent implements OnInit, OnDestroy {
       this.instrumental.set(false);
     }
     this.notice.set(this.lyrics().length > this.maxLyricsChars()
-      ? 'Pasted. The lyrics are longer than Lyria accepts: shorten a verse before composing.'
-      : 'Pasted into the form below. Read and edit the lyrics, then compose.');
+      ? this.t('studio.songs.pasted_the_lyrics_are_longer_than')
+      : this.t('studio.songs.pasted_into_the_form_below_read'));
   }
 
   /** A new, specific music direction (raga, tempo, instruments, voice) so the next song gets a fresh tune. */
@@ -399,20 +417,20 @@ export class SongsComponent implements OnInit, OnDestroy {
       if (!this.theme().trim()) {
         this.theme.set('Two unstoppable duck heroes charging in a golden dust tornado to crush an arrogant leopard bully — high-energy victory anthem');
       }
-      this.notice.set('Applied 🔥 High-Energy Comedy / Action Trap preset (138 BPM)! Click Draft Lyrics or Compose.');
+      this.notice.set(this.t('studio.songs.applied_high_energy_comedy_action_trap'));
     } else if (kind === 'phonk-dhol') {
       this.style.set(STYLES[1].value);
       this.mood.set('140 BPM viral Phonk cowbell + desi dholki + explosive transition drops');
       this.instrumental.set(true);
       if (!this.title().trim()) this.title.set('Viral Action Phonk & Dholki Beat ⚡');
-      this.notice.set('Applied ⚡ Viral Phonk + Dholki Instrumental preset (140 BPM) — ideal for Reels & Action Shorts!');
+      this.notice.set(this.t('studio.songs.applied_viral_phonk_dholki_instrumental_preset'));
     } else {
       this.style.set(STYLES[2].value);
       this.mood.set('128 BPM roaring shankh, Shiva damaru drums, heroic chorus, epic energy');
       if (!this.theme().trim()) {
         this.theme.set('Powerful Devotional Tandav — fearless faith, sunrise temple bells, shankh resonance and divine strength');
       }
-      this.notice.set('Applied 🔱 Power Bhakti Tandav EDM preset (128 BPM)!');
+      this.notice.set(this.t('studio.songs.applied_power_bhakti_tandav_edm_preset'));
     }
   }
 
@@ -426,9 +444,9 @@ export class SongsComponent implements OnInit, OnDestroy {
     ].join('\n');
     try {
       await navigator.clipboard.writeText(packet);
-      this.notice.set('Copied Title, Energetic Music Style & Lyrics!');
+      this.notice.set(this.t('studio.songs.copied_title_energetic_music_style_lyrics'));
     } catch {
-      this.error.set('Could not copy to clipboard.');
+      this.error.set(this.t('studio.songs.could_not_copy_to_clipboard'));
     }
   }
 
@@ -451,9 +469,9 @@ export class SongsComponent implements OnInit, OnDestroy {
       this.songs.update((list) => [song, ...list]);
       this.expanded.set(song.id);
       await this.play(song);
-      this.notice.set(`"${song.title}" is ready. Listen below; download it to use in a video or the Music Release kit.`);
+      this.notice.set(this.t('studio.songs.is_ready_listen_below_download_it', [song.title]));
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'The song could not be composed.'));
+      this.error.set(this.message(failure, this.t('studio.songs.the_song_could_not_be_composed')));
     } finally {
       this.busy.set(null);
     }
@@ -467,7 +485,7 @@ export class SongsComponent implements OnInit, OnDestroy {
       const url = URL.createObjectURL(blob);
       this.audioUrls.update((urls) => ({ ...urls, [song.id]: url }));
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'The song could not be loaded.'));
+      this.error.set(this.message(failure, this.t('studio.songs.the_song_could_not_be_loaded')));
     }
   }
 
@@ -477,7 +495,7 @@ export class SongsComponent implements OnInit, OnDestroy {
       const ext = song.mimeType === 'audio/mpeg' ? 'mp3' : 'wav';
       saveBlob(blob, `${song.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'song'}.${ext}`);
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'The song could not be downloaded.'));
+      this.error.set(this.message(failure, this.t('studio.songs.the_song_could_not_be_downloaded')));
     }
   }
 
@@ -485,9 +503,9 @@ export class SongsComponent implements OnInit, OnDestroy {
     this.confirmState.set({
       kind: 'delete-song',
       song,
-      title: 'Delete song?',
-      message: `Delete “${song.title}”? This cannot be undone.`,
-      confirmLabel: 'Delete song',
+      title: this.t('studio.songs.delete_song_2'),
+      message: this.t('studio.songs.delete_this_cannot_be_undone', [song.title]),
+      confirmLabel: this.t('studio.songs.delete_song'),
       tone: 'danger',
     });
   }
@@ -513,7 +531,7 @@ export class SongsComponent implements OnInit, OnDestroy {
       this.songs.update((list) => list.filter((s) => s.id !== state.song.id));
       this.confirmState.set(null);
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'The song could not be deleted.'));
+      this.error.set(this.message(failure, this.t('studio.songs.the_song_could_not_be_deleted')));
       this.confirmState.set(null);
     } finally {
       this.confirmBusy.set(false);
@@ -529,7 +547,7 @@ export class SongsComponent implements OnInit, OnDestroy {
     this.mood.set(song.mood ?? '');
     this.lyrics.set(song.lyrics ?? '');
     this.instrumental.set(song.instrumental);
-    this.notice.set(`Loaded "${song.title}". Change anything, then compose again.`);
+    this.notice.set(this.t('studio.songs.loaded_change_anything_then_compose_again', [song.title]));
     this.error.set(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -555,7 +573,7 @@ export class SongsComponent implements OnInit, OnDestroy {
     if (typeof seed.title === 'string') this.title.set(seed.title.slice(0, 120));
     if (seed.language === 'hi' || seed.language === 'en') this.language.set(seed.language);
     if (typeof seed.postId === 'string') this.sourcePostId.set(seed.postId.slice(0, 80));
-    if (seed.theme) this.notice.set('The auto post\'s story is filled in below. Draft lyrics with AI, or write your own.');
+    if (seed.theme) this.notice.set(this.t('studio.songs.the_auto_post_s_story_is'));
   }
 
   private clearMessages(): void {

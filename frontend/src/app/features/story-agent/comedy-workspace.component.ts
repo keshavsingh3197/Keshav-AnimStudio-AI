@@ -64,6 +64,8 @@ import {
   restoreComedyCast,
 } from './comedy-cast-library';
 import { saveBlob, saveStoryFile } from './story-agent.utils';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 export type ComedyAudienceTrack = 'local' | 'international';
 
@@ -85,6 +87,12 @@ const ALLOWED_BG_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
   styleUrl: './comedy-workspace.component.css',
 })
 export class ComedyWorkspaceComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -438,9 +446,9 @@ export class ComedyWorkspaceComponent {
     try {
       const roster = restoreComedyCast(this.castRoster());
       localStorage.setItem(this.castStorageKey, JSON.stringify(roster));
-      this.notice.set('Cast, voices and preferred emotions saved on this browser. Saving again replaces this cast, not duplicates it.');
+      this.notice.set(this.t('studio.comedyWorkspace.cast_voices_and_preferred_emotions_saved'));
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'Could not save the cast on this browser.'));
+      this.error.set(this.message(failure, this.t('studio.comedyWorkspace.could_not_save_the_cast_on')));
     }
   }
 
@@ -449,16 +457,16 @@ export class ComedyWorkspaceComponent {
     try {
       const raw = localStorage.getItem(this.castStorageKey);
       if (!raw) {
-        if (announce) this.notice.set('No saved cast yet. Choose your voices, then save the cast.');
+        if (announce) this.notice.set(this.t('studio.comedyWorkspace.no_saved_cast_yet_choose_your'));
         return;
       }
       const roster = restoreComedyCast(JSON.parse(raw));
       this.castRoster.set(roster);
       this.applyCastRosterToScript(roster);
       this.voiceCharacterId.set(roster[0].id);
-      if (announce) this.notice.set('Saved cast restored without adding duplicate characters.');
+      if (announce) this.notice.set(this.t('studio.comedyWorkspace.saved_cast_restored_without_adding_duplicate'));
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'Could not restore the saved cast.'));
+      this.error.set(this.message(failure, this.t('studio.comedyWorkspace.could_not_restore_the_saved_cast')));
     }
   }
 
@@ -486,7 +494,7 @@ export class ComedyWorkspaceComponent {
     const member = this.voiceCharacter();
     const text = this.voiceText().trim();
     if (!member || !text || text.length > 300) {
-      this.error.set('Choose a character and enter a test line of 1 to 300 characters.');
+      this.error.set(this.t('studio.comedyWorkspace.choose_a_character_and_enter_a'));
       return;
     }
     const authKey = this.castStorageKey;
@@ -508,7 +516,7 @@ export class ComedyWorkspaceComponent {
     if (existing) {
       this.voiceAudioUrl.set(existing.url);
       this.voiceAudioLabel.set(existing.label);
-      this.notice.set('Reused this voice test. No new speech request was sent.');
+      this.notice.set(this.t('studio.comedyWorkspace.reused_this_voice_test_no_new'));
       return;
     }
     this.testingVoice.set(true);
@@ -534,10 +542,10 @@ export class ComedyWorkspaceComponent {
         || current.myVoiceId !== member.myVoiceId || this.voiceText().trim() !== text) return;
       this.voiceAudioLabel.set(sample.label);
       this.voiceAudioUrl.set(sample.url);
-      this.notice.set('Voice test ready. Press Play below to listen. No video was generated or scheduled.');
+      this.notice.set(this.t('studio.comedyWorkspace.voice_test_ready_press_play_below'));
     } catch (failure: unknown) {
       if (revision === this.voiceRevision && !this.destroyRef.destroyed) {
-        this.error.set(this.message(failure, 'Could not generate the voice test. Check the Gemini speech provider in Settings.'));
+        this.error.set(this.message(failure, this.t('studio.comedyWorkspace.could_not_generate_the_voice_test')));
       }
     } finally {
       this.testingVoice.set(false);
@@ -560,7 +568,7 @@ export class ComedyWorkspaceComponent {
       }
     }
     this.voiceAudioUrl.set(null);
-    this.error.set('The voice test could not be played. Try generating it again.');
+    this.error.set(this.t('studio.comedyWorkspace.the_voice_test_could_not_be'));
   }
 
   async loadWorkspaceData(background = false): Promise<void> {
@@ -604,7 +612,7 @@ export class ComedyWorkspaceComponent {
       }
     } catch (failure: unknown) {
       if (!background) {
-        this.error.set(this.message(failure, 'Could not load Comedy Auto-Post workspace.'));
+        this.error.set(this.message(failure, this.t('studio.comedyWorkspace.could_not_load_comedy_auto_post')));
       }
     } finally {
       if (!background) this.loadingWorkspace.set(false);
@@ -705,7 +713,7 @@ export class ComedyWorkspaceComponent {
     const nextRoster: ComedyCastMember[] = [...cur, { id: `c${Date.now()}_${cur.length}`, ...nextTpl }];
     this.castRoster.set(nextRoster);
     this.applyCastRosterToScript(nextRoster);
-    this.notice.set(`Added character "${nextTpl.name}" (${nextRoster.length}/${MAX_CAST_MEMBERS} cast ready)!`);
+    this.notice.set(this.t('studio.comedyWorkspace.added_character_cast_ready', [nextTpl.name, nextRoster.length, MAX_CAST_MEMBERS]));
   }
 
   removeCastMember(id: string): void {
@@ -734,7 +742,7 @@ export class ComedyWorkspaceComponent {
     const cleanName = (member.name || 'Character').trim();
     const cur = this.material().trimEnd();
     this.material.set(`${cur ? cur + '\n' : ''}[${cleanName}]: (${member.emotion ?? 'angry'}) `);
-    this.notice.set(`Inserted spoken dialogue cue for "${cleanName}" at end of script.`);
+    this.notice.set(this.t('studio.comedyWorkspace.inserted_spoken_dialogue_cue_for_at', [cleanName]));
   }
 
   insertMultiCastTemplate(tpl: MultiCastTemplate, mode: 'replace' | 'append'): void {
@@ -762,7 +770,7 @@ export class ComedyWorkspaceComponent {
     }
     this.showTemplateDrawer.set(false);
     this.notice.set(
-      `${mode === 'replace' ? 'Loaded' : 'Inserted'} "${tpl.label}" (${clonedCast.length} Cast · ${this.format() === 'Vertical' ? '9:16 Shorts' : '16:9 Wide'})!`,
+      this.t('studio.comedyWorkspace.cast_5', [mode === 'replace' ? 'Loaded' : 'Inserted', tpl.label, clonedCast.length, this.format() === 'Vertical' ? '9:16 Shorts' : '16:9 Wide']),
     );
   }
 
@@ -819,7 +827,7 @@ export class ComedyWorkspaceComponent {
         '[MEME]: brain_buffering | LOOK BEHIND THE DOOR!\n' +
         '[Cuppy Mug]: (laughing) Spoiler alert: both doors open straight onto the bouncy sky bridge!',
       );
-      this.notice.set('Applied International 3D Slapstick Loop preset (multi-scene action blocking).');
+      this.notice.set(this.t('studio.comedyWorkspace.applied_international_3d_slapstick_loop_preset'));
     } else if (track === 'tank') {
       this.selectAudienceTrack('international');
       this.comedyStyle.set('TankSeries');
@@ -834,15 +842,15 @@ export class ComedyWorkspaceComponent {
         '[KV-Tiny Tank]: (confused) Wait... why did my super cannon shoot a bouncy rubber duck?!\n' +
         '[Blitz Tank]: (laughing) Victory by rubber ducky — see you next episode!',
       );
-      this.notice.set('Applied International Cartoon Tank Series (| EP XX) preset.');
+      this.notice.set(this.t('studio.comedyWorkspace.applied_international_cartoon_tank_series_ep'));
     } else if (track === 'mjo-barber') {
       const barberTpl = MULTI_CAST_TEMPLATES[0];
       this.insertMultiCastTemplate(barberTpl, 'replace');
-      this.notice.set(`Applied ${barberTpl.label} (${this.format() === 'Vertical' ? '9:16 Shorts' : '16:9 Wide'}, 4-Cast angry MJO logic & progressive Takla reveal)!`);
+      this.notice.set(this.t('studio.comedyWorkspace.applied_cast_angry_mjo_logic_progressive', [barberTpl.label, this.format() === 'Vertical' ? '9:16 Shorts' : '16:9 Wide']));
     } else if (track === 'mjo-gate') {
       const gateTpl = MULTI_CAST_TEMPLATES.find((t) => t.id === 'mjo-mohalla-gate') ?? MULTI_CAST_TEMPLATES[0];
       this.insertMultiCastTemplate(gateTpl, 'replace');
-      this.notice.set(`Applied ${gateTpl.label} (${this.format() === 'Vertical' ? '9:16 Shorts' : '16:9 Wide'}, 4-Cast angry Mohalla drama)!`);
+      this.notice.set(this.t('studio.comedyWorkspace.applied_cast_angry_mohalla_drama', [gateTpl.label, this.format() === 'Vertical' ? '9:16 Shorts' : '16:9 Wide']));
     } else {
       this.selectAudienceTrack('local');
       this.comedyStyle.set('DesiKhadiSitcom');
@@ -860,7 +868,7 @@ export class ComedyWorkspaceComponent {
         '[पप्पू भैया]: (shocked) अरे नहीं यार! मैं तो बस चेक कर रहा था कि कड़ाही गरम है या ठंडी!\n' +
         '[बबलू यार]: (facepalm, laughing) अबे पूरी रबड़ी चाट के टेम्परेचर चेक होता है क्या?!',
       );
-      this.notice.set('Applied Desi MJO-Style Multi-Scene Action Sitcom preset (Bedroom -> Kitchen + SFX).');
+      this.notice.set(this.t('studio.comedyWorkspace.applied_desi_mjo_style_multi_scene'));
     }
     const preferred = scopeForComedyTone(this.comedyStyle());
     const autoPick = [...this.memeLibrary()]
@@ -879,7 +887,7 @@ export class ComedyWorkspaceComponent {
     this.backgroundTemplateAssetId.set(null);
     this.bgPromptData.set(null);
     this.bgPromptText.set('');
-    this.notice.set('Started a fresh episode draft.');
+    this.notice.set(this.t('studio.comedyWorkspace.started_a_fresh_episode_draft'));
     this.error.set(null);
   }
 
@@ -892,8 +900,8 @@ export class ComedyWorkspaceComponent {
       await this.loadWorkspaceData(false);
       this.notice.set(
         res.createdCount > 0
-          ? `Ready! Added ${res.createdCount} new pipeline(s). Both Local (@KESHAV-ANIM-FF) & International 3D channels are configured (${res.rules.length} total rules).`
-          : `Both Local & International 3D Comedy pipelines are already active (${res.rules.length} rules).`,
+          ? this.t('studio.comedyWorkspace.ready_added_new_pipeline_s_both', [res.createdCount, res.rules.length])
+          : this.t('studio.comedyWorkspace.both_local_international_3d_comedy_pipelines', [res.rules.length]),
       );
     });
   }
@@ -907,7 +915,7 @@ export class ComedyWorkspaceComponent {
   async createOrRenderPost(action: 'draft' | 'render3d' | 'renderAi'): Promise<void> {
     if (!this.requireSignIn('create and render 3D Comedy MP4 videos')) return;
     if (this.title().trim().length < 3) {
-      this.error.set('Enter an episode title (at least 3 characters) or click a starter preset above.');
+      this.error.set(this.t('studio.comedyWorkspace.enter_an_episode_title_at_least'));
       return;
     }
 
@@ -986,10 +994,10 @@ export class ComedyWorkspaceComponent {
       await this.loadWorkspaceData(false);
       this.notice.set(
         action === 'draft'
-          ? 'Saved the Comedy episode draft. Review, publish or schedule it in the Automation Hub.'
+          ? this.t('studio.comedyWorkspace.saved_the_comedy_episode_draft_review')
           : action === 'render3d'
-            ? '3D Comedy render started. Preview, check and publish it in the Automation Hub.'
-            : 'AI Video generation triggered! Live status updates automatically every 5 seconds.',
+            ? this.t('studio.comedyWorkspace.3d_comedy_render_started_preview_check')
+            : this.t('studio.comedyWorkspace.ai_video_generation_triggered_live_status'),
       );
     });
   }
@@ -1048,7 +1056,7 @@ export class ComedyWorkspaceComponent {
       const built = await firstValueFrom(this.automation.backgroundPicturePrompt(postId, this.currentStageSettings()));
       this.bgPromptData.set(built);
       this.bgPromptText.set(built.prompt);
-      this.notice.set(`Built ${built.aspectRatio} background prompt (${built.width}x${built.height}). Edit or generate with AI!`);
+      this.notice.set(this.t('studio.comedyWorkspace.built_background_prompt_x_edit_or', [built.aspectRatio, built.width, built.height]));
     });
   }
 
@@ -1066,7 +1074,7 @@ export class ComedyWorkspaceComponent {
       await firstValueFrom(this.automation.saveStage(postId, this.currentStageSettings()));
       this.storageCatalog.set(null);
       await this.loadWorkspaceData(true);
-      this.notice.set(`Generated AI background image (${result.provider}) & saved to Studio Storage!`);
+      this.notice.set(this.t('studio.comedyWorkspace.generated_ai_background_image_saved_to', [result.provider]));
     });
   }
 
@@ -1077,11 +1085,11 @@ export class ComedyWorkspaceComponent {
     input.value = '';
     if (!file) return;
     if (!ALLOWED_BG_MIME.has(file.type)) {
-      this.error.set('Pick a PNG, JPG, or WebP background image.');
+      this.error.set(this.t('studio.comedyWorkspace.pick_a_png_jpg_or_webp'));
       return;
     }
     if (file.size > MAX_BG_BYTES) {
-      this.error.set('Background image exceeds 25 MB limit.');
+      this.error.set(this.t('studio.comedyWorkspace.background_image_exceeds_mb_limit'));
       return;
     }
     await this.runBusy('bg-upload', async () => {
@@ -1093,7 +1101,7 @@ export class ComedyWorkspaceComponent {
         await firstValueFrom(this.automation.saveStage(this.activePostId()!, this.currentStageSettings()));
       }
       this.storageCatalog.set(null);
-      this.notice.set('Uploaded background image & attached to your Comedy 3D stage.');
+      this.notice.set(this.t('studio.comedyWorkspace.uploaded_background_image_attached_to_your'));
     });
   }
 
@@ -1107,7 +1115,7 @@ export class ComedyWorkspaceComponent {
         const cat = await firstValueFrom(this.automation.getStorageMediaCatalog());
         this.storageCatalog.set(cat);
       } catch (failure: unknown) {
-        this.error.set(this.message(failure, 'Could not load Studio Storage catalog.'));
+        this.error.set(this.message(failure, this.t('studio.comedyWorkspace.could_not_load_studio_storage_catalog')));
       } finally {
         this.loadingStorage.set(false);
       }
@@ -1120,7 +1128,7 @@ export class ComedyWorkspaceComponent {
     if (!this.selectedStorageAssetIds().includes(assetId)) {
       this.selectedStorageAssetIds.set([...this.selectedStorageAssetIds(), assetId]);
     }
-    this.notice.set('Selected Studio Storage image as 3D stage background.');
+    this.notice.set(this.t('studio.comedyWorkspace.selected_studio_storage_image_as_3d'));
   }
 
   toggleAttachedStoryAsset(assetId: string): void {
@@ -1133,7 +1141,7 @@ export class ComedyWorkspaceComponent {
   clearCustomBackground(): void {
     this.backgroundTemplateAssetId.set(null);
     this.useCustomBackground.set(false);
-    this.notice.set('Switched back to built-in dynamic 3D cartoon comedy stage.');
+    this.notice.set(this.t('studio.comedyWorkspace.switched_back_to_built_in_dynamic'));
   }
 
   readonly voiceDeliverySummary = computed(() =>
@@ -1143,33 +1151,33 @@ export class ComedyWorkspaceComponent {
   );
 
   /** Script helper chips: tags the parser turns into 3D actions, camera moves, SFX and place ambience. */
-  readonly scriptTagChips: readonly { label: string; insert: string; hint: string }[] = [
-    { label: '😡 Angry Shout', insert: '(angry) ', hint: 'Loud explosive @MakeJokeOf shouting, red flush, ear steam & snappy 0.05s cut-off' },
-    { label: '😂 Laugh', insert: '(laughing) ', hint: 'Teasing crescent-eye chuckle with bouncy laugh SFX' },
-    { label: '🪞 Mirror Check', insert: '(look in mirror) ', hint: 'Customer turns & inspects haircut/look inside live salon mirror' },
-    { label: '💥 Smash Zoom', insert: '\n[SHOT]: crashPunch\n', hint: 'Sudden MJO close-up camera punch on punchline or shock' },
-    { label: '👊 Punch', insert: '(punch) ', hint: 'Jab-cross combo, POW flash, punch SFX; the other character recoils' },
-    { label: '🦵 Kick', insert: '(kick) ', hint: 'Snap kick with thud SFX; the other character falls back' },
-    { label: '🤕 Ouch', insert: '(ouch) ', hint: 'Hit reaction / recoil' },
-    { label: '🏃 Run', insert: '(running) ', hint: 'Running cycle with footstep SFX' },
-    { label: '💃 Dance', insert: '(dancing) ', hint: 'Dance groove with boing SFX' },
-    { label: '🤦 Facepalm', insert: '(facepalm) ', hint: 'Forehead slap with bonk SFX & dizzy stars' },
-    { label: '😱 Shocked', insert: '(surprised) ', hint: 'Shock fall, crash zoom & vine boom' },
-    { label: '✂️ Scissors', insert: '(cutting) ', hint: '3D Chrome Scissors & Comb in hands + triple चक-चक-चक scissor snip SFX' },
-    { label: '🔑 Key', insert: '[PROP]: key\n', hint: 'Gleaming brass key in speaker hand' },
-    { label: '📱 Phone', insert: '(phone) ', hint: 'Character holds glowing smartphone to ear + ring ding SFX' },
-    { label: '🫖 Tea', insert: '(tea) ', hint: 'Steaming teacup / kulhad in hand with sipping pose' },
-    { label: '🔨 Gavel', insert: '(gavel) ', hint: 'Judge bangs wooden gavel on courtroom bench' },
-    { label: '🎤 Mic', insert: '(mic) ', hint: 'Handheld stage/quiz mic with close-up spotlight' },
-    { label: '💈 Salon Set', insert: '\n[SCENE]: barber shop | day | funny\n', hint: '3D Barber Salon with mirror, hydraulic chair & rotating pole' },
-    { label: '🚪 Gate Set', insert: '\n[SCENE]: neighborhood gate | sunset | dramatic\n', hint: '3D Colony Gate set with lanterns, padlock & brick wall' },
-    { label: '⚖️ Court Set', insert: '\n[SCENE]: courtroom | day | dramatic\n', hint: '3D Courtroom with judge bench, witness box & scales' },
-    { label: '🌳 Forest scene', insert: '\n[SCENE]: forest | day | calm\n', hint: 'Forest set with birds & breeze ambience' },
-    { label: '🌊 River ghat', insert: '\n[SCENE]: river ghat | dawn | calm\n', hint: 'River ghat with flowing-water ambience' },
-    { label: '🏔️ Himalaya', insert: '\n[SCENE]: himalaya | day | dramatic\n', hint: 'Mountain set with wind ambience' },
-    { label: '🏙️ City', insert: '\n[SCENE]: city | sunset | playful\n', hint: 'City street with traffic ambience' },
-    { label: '🌙 Village night', insert: '\n[SCENE]: village | night | mysterious\n', hint: 'Village at night with crickets' },
-  ];
+  readonly scriptTagChips = computed<readonly { label: string; insert: string; hint: string }[]>(() => [
+    { label: this.t('studio.comedyWorkspace.angry_shout'), insert: '(angry) ', hint: this.t('studio.comedyWorkspace.loud_explosive_makejokeof_shouting_red_flush') },
+    { label: this.t('studio.comedyWorkspace.laugh'), insert: '(laughing) ', hint: this.t('studio.comedyWorkspace.teasing_crescent_eye_chuckle_with_bouncy') },
+    { label: this.t('studio.comedyWorkspace.mirror_check'), insert: '(look in mirror) ', hint: this.t('studio.comedyWorkspace.customer_turns_inspects_haircut_look_inside') },
+    { label: this.t('studio.comedyWorkspace.smash_zoom'), insert: '\n[SHOT]: crashPunch\n', hint: this.t('studio.comedyWorkspace.sudden_mjo_close_up_camera_punch') },
+    { label: this.t('studio.comedyWorkspace.punch'), insert: '(punch) ', hint: this.t('studio.comedyWorkspace.jab_cross_combo_pow_flash_punch') },
+    { label: this.t('studio.comedyWorkspace.kick'), insert: '(kick) ', hint: this.t('studio.comedyWorkspace.snap_kick_with_thud_sfx_the') },
+    { label: this.t('studio.comedyWorkspace.ouch'), insert: '(ouch) ', hint: this.t('studio.comedyWorkspace.hit_reaction_recoil') },
+    { label: this.t('studio.comedyWorkspace.run'), insert: '(running) ', hint: this.t('studio.comedyWorkspace.running_cycle_with_footstep_sfx') },
+    { label: this.t('studio.comedyWorkspace.dance'), insert: '(dancing) ', hint: this.t('studio.comedyWorkspace.dance_groove_with_boing_sfx') },
+    { label: this.t('studio.comedyWorkspace.facepalm'), insert: '(facepalm) ', hint: this.t('studio.comedyWorkspace.forehead_slap_with_bonk_sfx_dizzy') },
+    { label: this.t('studio.comedyWorkspace.shocked'), insert: '(surprised) ', hint: this.t('studio.comedyWorkspace.shock_fall_crash_zoom_vine_boom') },
+    { label: this.t('studio.comedyWorkspace.scissors'), insert: '(cutting) ', hint: this.t('studio.comedyWorkspace.3d_chrome_scissors_comb_in_hands') },
+    { label: this.t('studio.comedyWorkspace.key'), insert: '[PROP]: key\n', hint: this.t('studio.comedyWorkspace.gleaming_brass_key_in_speaker_hand') },
+    { label: this.t('studio.comedyWorkspace.phone'), insert: '(phone) ', hint: this.t('studio.comedyWorkspace.character_holds_glowing_smartphone_to_ear') },
+    { label: this.t('studio.comedyWorkspace.tea'), insert: '(tea) ', hint: this.t('studio.comedyWorkspace.steaming_teacup_kulhad_in_hand_with') },
+    { label: this.t('studio.comedyWorkspace.gavel'), insert: '(gavel) ', hint: this.t('studio.comedyWorkspace.judge_bangs_wooden_gavel_on_courtroom') },
+    { label: this.t('studio.comedyWorkspace.mic'), insert: '(mic) ', hint: this.t('studio.comedyWorkspace.handheld_stage_quiz_mic_with_close') },
+    { label: this.t('studio.comedyWorkspace.salon_set'), insert: '\n[SCENE]: barber shop | day | funny\n', hint: this.t('studio.comedyWorkspace.3d_barber_salon_with_mirror_hydraulic') },
+    { label: this.t('studio.comedyWorkspace.gate_set'), insert: '\n[SCENE]: neighborhood gate | sunset | dramatic\n', hint: this.t('studio.comedyWorkspace.3d_colony_gate_set_with_lanterns') },
+    { label: this.t('studio.comedyWorkspace.court_set'), insert: '\n[SCENE]: courtroom | day | dramatic\n', hint: this.t('studio.comedyWorkspace.3d_courtroom_with_judge_bench_witness') },
+    { label: this.t('studio.comedyWorkspace.forest_scene'), insert: '\n[SCENE]: forest | day | calm\n', hint: this.t('studio.comedyWorkspace.forest_set_with_birds_breeze_ambience') },
+    { label: this.t('studio.comedyWorkspace.river_ghat'), insert: '\n[SCENE]: river ghat | dawn | calm\n', hint: this.t('studio.comedyWorkspace.river_ghat_with_flowing_water_ambience') },
+    { label: this.t('studio.comedyWorkspace.himalaya'), insert: '\n[SCENE]: himalaya | day | dramatic\n', hint: this.t('studio.comedyWorkspace.mountain_set_with_wind_ambience') },
+    { label: this.t('studio.comedyWorkspace.city'), insert: '\n[SCENE]: city | sunset | playful\n', hint: this.t('studio.comedyWorkspace.city_street_with_traffic_ambience') },
+    { label: this.t('studio.comedyWorkspace.village_night'), insert: '\n[SCENE]: village | night | mysterious\n', hint: this.t('studio.comedyWorkspace.village_at_night_with_crickets') },
+  ]);
 
   insertScriptTag(insert: string, textarea: HTMLTextAreaElement): void {
     const value = this.material();
@@ -1199,7 +1207,7 @@ export class ComedyWorkspaceComponent {
       this.notice.set(feedback);
       this.error.set(null);
     } catch {
-      this.error.set('Clipboard blocked by browser; copy text manually.');
+      this.error.set(this.t('studio.comedyWorkspace.clipboard_blocked_by_browser_copy_text'));
     }
   }
 
@@ -1231,12 +1239,12 @@ export class ComedyWorkspaceComponent {
         `${environment.apiUrl}/api/comedy-workspace/convert`, this.body()));
       if (!response.data?.reply) throw new Error('The model returned an empty response.');
       this.updateReply(response.data.reply);
-      this.notice.set(`Response from ${response.data.provider}. Review it before importing.`);
+      this.notice.set(this.t('studio.comedyWorkspace.response_from_review_it_before_importing', [response.data.provider]));
     });
   }
 
   async copyPrompt(): Promise<void> {
-    await this.copyText(this.prompt(), 'Prompt copied.');
+    await this.copyText(this.prompt(), this.t('studio.comedyWorkspace.prompt_copied'));
   }
 
   downloadPrompt(): void {
@@ -1246,7 +1254,7 @@ export class ComedyWorkspaceComponent {
   downloadTemplate(): void {
     saveStoryFile(comedyStoryTemplate(this.language(), this.style(), this.targetSeconds(), this.voicing()), 'comedy-template');
     this.error.set(null);
-    this.notice.set('Example template downloaded. Replace its two sample scenes before importing.');
+    this.notice.set(this.t('studio.comedyWorkspace.example_template_downloaded_replace_its_two'));
   }
 
   async pickScript(event: Event): Promise<void> {
@@ -1255,7 +1263,7 @@ export class ComedyWorkspaceComponent {
     input.value = '';
     if (!file) return;
     if (file.size > 80 * 1024) {
-      this.error.set('The text file is too large. Use up to 20,000 characters.');
+      this.error.set(this.t('studio.comedyWorkspace.the_text_file_is_too_large'));
       return;
     }
     try {
@@ -1264,7 +1272,7 @@ export class ComedyWorkspaceComponent {
       this.material.set(text);
       this.error.set(null);
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'The text file could not be read.'));
+      this.error.set(this.message(failure, this.t('studio.comedyWorkspace.the_text_file_could_not_be')));
     }
   }
 
@@ -1279,7 +1287,7 @@ export class ComedyWorkspaceComponent {
     if (file.story.targetSeconds === 30 || file.story.targetSeconds === 60) this.targetSeconds.set(file.story.targetSeconds);
     if (file.story.voicing === 'CharactersOnly' || file.story.voicing === 'Narrated') this.voicing.set(file.story.voicing);
     this.error.set(null);
-    this.notice.set(`Loaded "${file.story.title || 'story'}" with ${file.script?.scenes.length ?? 0} scenes. Review the JSON before importing.`);
+    this.notice.set(this.t('studio.comedyWorkspace.loaded_with_scenes_review_the_json', [file.story.title || 'story', file.script?.scenes.length ?? 0]));
   }
 
   updateReply(value: string): void {
@@ -1292,12 +1300,12 @@ export class ComedyWorkspaceComponent {
     const review = this.review();
     if (!review) return;
     this.videoPrompt.set(review.prompt);
-    this.notice.set('Video prompt prepared from the reviewed JSON. Check it before sending it to a video tool.');
+    this.notice.set(this.t('studio.comedyWorkspace.video_prompt_prepared_from_the_reviewed'));
     this.error.set(null);
   }
 
   async copyVideoPrompt(): Promise<void> {
-    await this.copyText(this.videoPrompt(), 'Video prompt copied.');
+    await this.copyText(this.videoPrompt(), this.t('studio.comedyWorkspace.video_prompt_copied'));
   }
 
   downloadVideoPrompt(): void {
@@ -1309,7 +1317,7 @@ export class ComedyWorkspaceComponent {
       const file = await parseComedyStory(this.reply());
       this.showStory(file, this.reply());
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'The story could not be read.'));
+      this.error.set(this.message(failure, this.t('studio.comedyWorkspace.the_story_could_not_be_read')));
       this.notice.set(null);
     }
   }
@@ -1323,7 +1331,7 @@ export class ComedyWorkspaceComponent {
       const { story, text } = await readComedyStoryUpload(picked);
       this.showStory(story, text);
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'The story file could not be read.'));
+      this.error.set(this.message(failure, this.t('studio.comedyWorkspace.the_story_file_could_not_be_2')));
       this.notice.set(null);
     }
   }
@@ -1333,9 +1341,9 @@ export class ComedyWorkspaceComponent {
       const file = await parseComedyStory(this.reply());
       saveStoryFile(file, file.story.title || 'comedy');
       this.error.set(null);
-      this.notice.set('Story file downloaded. The script is checked when imported.');
+      this.notice.set(this.t('studio.comedyWorkspace.story_file_downloaded_the_script_is'));
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'The story file could not be prepared.'));
+      this.error.set(this.message(failure, this.t('studio.comedyWorkspace.the_story_file_could_not_be')));
     }
   }
 
@@ -1352,7 +1360,7 @@ export class ComedyWorkspaceComponent {
 
   private requireSignIn(goal: string): boolean {
     if (this.auth.isAuthenticated()) return true;
-    this.error.set(`Please sign in first to ${goal}.`);
+    this.error.set(this.t('studio.comedyWorkspace.please_sign_in_first_to', [goal]));
     this.auth.openAuthModal();
     return false;
   }
@@ -1365,7 +1373,7 @@ export class ComedyWorkspaceComponent {
     try {
       await work();
     } catch (failure: unknown) {
-      const msg = this.message(failure, 'Operation failed.');
+      const msg = this.message(failure, this.t('studio.comedyWorkspace.operation_failed'));
       this.error.set(msg);
       this.status.showError(msg);
     } finally {

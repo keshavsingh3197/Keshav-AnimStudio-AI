@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { finalize, firstValueFrom } from 'rxjs';
 import { Component, HostListener, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -8,6 +7,8 @@ import {
   BrandChannel, CANVAS_PRESETS, DEFAULT_BRAND_CHANNEL, DISTRIBUTION_INTENTS, ParentAssetMode, Project, aspectRatioLabel, videoFormat,
 } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
+import { LocaleService } from '../../core/services/locale.service';
+import { titleSlug } from '../../core/i18n/shell.i18n';
 import { StatusService } from '../../core/services/status.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { optimizeThumbnailImage } from '../../core/utils/image-utils';
@@ -26,7 +27,6 @@ export type StartingPoint = 'prompt' | 'bundle' | 'import' | 'clips' | 'scenes';
 @Component({
   selector: 'app-project-list',
   imports: [
-    DatePipe,
     FormsModule,
     RouterLink,
     FileDropDirective,
@@ -48,6 +48,7 @@ export class ProjectListComponent {
   readonly marks = inject(UiMarksService);
 
   readonly status = inject(StatusService);
+  protected readonly locale = inject(LocaleService);
   readonly projects = signal<Project[]>([]);
   readonly loadingProjects = signal(true);
 
@@ -110,7 +111,7 @@ export class ProjectListComponent {
   readonly menuPos = signal<{ top: number | null; bottom: number | null; right: number }>(
     { top: 0, bottom: null, right: 0 });
 
-/** The channel a project publishes under; no channel is the default one. */  channelName(p: Project): string {    const id = p.brandChannelId || DEFAULT_BRAND_CHANNEL;    return this.channels().find((c) => c.id === id)?.name ?? 'Default';  }
+/** The channel a project publishes under; no channel is the default one. */  channelName(p: Project): string {    const id = p.brandChannelId || DEFAULT_BRAND_CHANNEL;    return this.channels().find((c) => c.id === id)?.name ?? this.locale.t('studio.common.default');  }
   constructor() {
     this.loadSavedPreferences();
     // Reactively load and reload projects & brand channels whenever user signs in or out
@@ -213,7 +214,7 @@ export class ProjectListComponent {
   }
 
   channelFilterLabel(id: string): string {
-    return this.channels().find((c) => c.id === id)?.name ?? 'Channel';
+    return this.channels().find((c) => c.id === id)?.name ?? this.locale.t('studio.common.channel');
   }
 
   onSearchChange(value: string): void {
@@ -393,11 +394,11 @@ export class ProjectListComponent {
   openMoveProjects(list: Project[], targetId?: string): void {
     const movable = this.movable(list);
     if (movable.length === 0) {
-      this.status.showError('Projects that contain sub-projects cannot be moved. Move their sub-projects out first.');
+      this.status.showError(this.locale.t('studio.projects.err.moveParents'));
       return;
     }
     if (movable.length < list.length) {
-      this.status.showNotice(`${list.length - movable.length} project(s) with sub-projects were skipped.`);
+      this.status.showNotice(this.locale.t('studio.projects.moveSkipped', '', { n: list.length - movable.length }));
     }
     this.movingProjects.set(movable);
     this.moveSearch.set('');
@@ -481,7 +482,11 @@ export class ProjectListComponent {
       }
       this.movingProjects.set([]);
     } catch (err) {
-      this.status.showError(`Moved ${moved} of ${moving.length} project(s): ${(err as { message?: string })?.message ?? 'request failed'}`);
+      this.status.showError(this.locale.t('studio.projects.err.movePartial', '', {
+        done: moved,
+        total: moving.length,
+        reason: (err as { message?: string })?.message ?? this.locale.t('studio.common.requestFailed'),
+      }));
       this.movingProjects.set(moving.slice(moved));
     } finally {
       this.moveBusy.set(false);
@@ -493,8 +498,11 @@ export class ProjectListComponent {
       this.expandedProjectIds.set(set);
     }
     if (moved > 0) {
-      const noun = moved === 1 ? `"${moving[0].name}"` : `${moved} projects`;
-      this.status.notify([makeTopLevel ? `${noun} ${moved === 1 ? 'is' : 'are'} top-level again.` : `${noun} moved into the parent project.`]);
+      const t = this.locale;
+      const msg = makeTopLevel
+        ? (moved === 1 ? t.t('studio.projects.topLevel1', '', { name: moving[0].name }) : t.t('studio.projects.topLevelN', '', { n: moved }))
+        : (moved === 1 ? t.t('studio.projects.moved1', '', { name: moving[0].name }) : t.t('studio.projects.movedN', '', { n: moved }));
+      this.status.notify([msg]);
     }
   }
 
@@ -748,7 +756,7 @@ export class ProjectListComponent {
       (updated) => {
         this.projects.update(list => list.map(x => x.id === p.id ? updated : x));
         this.renamingProject.set(null);
-        this.status.notify([`Project renamed to "${nextName}".`]);
+        this.status.notify([this.locale.t('studio.project.renamed', '', { name: nextName })]);
       }
     );
   }
@@ -756,12 +764,12 @@ export class ProjectListComponent {
   duplicateProject(p: Project, event?: Event): void {
     if (event) event.stopPropagation();
     this.closeMenus();
-    this.status.notify(['Cloning project, scenes, characters, and assets...']);
+    this.status.notify([this.locale.t('studio.projects.cloning')]);
     this.status.run(
       this.api.duplicateProject(p.id),
       (cloned) => {
         this.projects.update(list => [cloned, ...list]);
-        this.status.notify([`Project "${cloned.name}" duplicated with all scenes and cast.`]);
+        this.status.notify([this.locale.t('studio.projects.duplicated', '', { name: cloned.name })]);
       }
     );
   }
@@ -771,7 +779,7 @@ export class ProjectListComponent {
     this.closeMenus();
     const url = this.api.bundleExportUrl(p.id, false);
     window.open(url, '_blank');
-    this.status.notify([`Downloading bundle ZIP for "${p.name}"...`]);
+    this.status.notify([this.locale.t('studio.projects.downloadingBundle', '', { name: p.name })]);
   }
 
   confirmDelete(projectId: string, event?: Event): void {
@@ -798,7 +806,7 @@ export class ProjectListComponent {
         }
         return updated;
       });
-      this.status.notify(['Project deleted.']);
+      this.status.notify([this.locale.t('studio.projects.deleted1')]);
     });
   }
 
@@ -839,24 +847,38 @@ export class ProjectListComponent {
       this.confirmingBulkDelete.set(false);
     } catch (err) {
       this.status.showError(
-        `Deleted ${deleted} of ${ids.length} project(s): ${(err as { message?: string })?.message ?? 'request failed'}`,
+        this.locale.t('studio.projects.err.deletePartial', '', {
+          done: deleted,
+          total: ids.length,
+          reason: (err as { message?: string })?.message ?? this.locale.t('studio.common.requestFailed'),
+        }),
       );
     } finally {
       this.bulkDeleteBusy.set(false);
     }
 
     if (deleted > 0) {
-      this.status.notify([`Deleted ${deleted} project${deleted === 1 ? '' : 's'}.`]);
+      this.status.notify([deleted === 1 ? this.locale.t('studio.projects.deleted1') : this.locale.t('studio.projects.deletedN', '', { n: deleted })]);
     }
+  }
+
+  /** Canvas preset label in the UI language (keyed by the English label's slug). */
+  presetLabel(label: string): string {
+    return this.locale.t(`studio.preset.${titleSlug(label)}`, label);
+  }
+
+  /** Distribution intent shown in the UI language; the stored value stays English. */
+  intentLabel(intent: string): string {
+    return this.locale.t(`studio.common.intent.${intent.toLowerCase()}`, intent);
   }
 
   heading(point: StartingPoint): string {
     switch (point) {
-      case 'prompt': return 'AI Prompt to Video — Describe your concept';
-      case 'bundle': return 'Batch CSV Import — Bulk project creator';
-      case 'import': return 'Script & Voiceover — Timed production';
-      case 'clips': return 'New Video Project — Multi-Track NLE Timeline';
-      default: return 'New Project — Scenes & Cast Creator';
+      case 'prompt': return this.locale.t('studio.projects.head.prompt');
+      case 'bundle': return this.locale.t('studio.projects.head.bundle');
+      case 'import': return this.locale.t('studio.projects.head.import');
+      case 'clips': return this.locale.t('studio.projects.head.clips');
+      default: return this.locale.t('studio.projects.head.scenes');
     }
   }
 
@@ -929,11 +951,11 @@ export class ProjectListComponent {
         }),
         (updated) => {
           this.projects.update(list => list.map(x => x.id === p.id ? updated : x));
-          this.status.notify(['Thumbnail updated successfully.']);
+          this.status.notify([this.locale.t('studio.projects.thumbUpdated')]);
         }
       );
     } catch {
-      this.status.notify(['Failed to process image for thumbnail.']);
+      this.status.notify([this.locale.t('studio.projects.thumbFailed')]);
     }
   }
 
@@ -954,7 +976,7 @@ export class ProjectListComponent {
       const blob = await firstValueFrom(this.api.assetContent(assetId));
       await this.setThumbnail(new File([blob], 'asset', { type: blob.type || 'image/png' }), p);
     } catch {
-      this.status.notify(['Failed to use that asset as thumbnail.']);
+      this.status.notify([this.locale.t('studio.projects.thumbAssetFailed')]);
     }
   }
 
@@ -976,7 +998,7 @@ export class ProjectListComponent {
       }),
       (updated) => {
         this.projects.update(list => list.map(x => x.id === p.id ? updated : x));
-        this.status.notify(['Thumbnail reset to default.']);
+        this.status.notify([this.locale.t('studio.projects.thumbReset')]);
       }
     );
   }

@@ -57,6 +57,8 @@ import {
   FrameMediaCandidate, MediaUsagePlace, MonitorEraseRegion, MonitorFrameMedia, MonitorShot, MonitorTextBlock, MonitorTextCard,
   PhotoStoryOptions, PhotoStorySlide, ResolvedOverlap, ShotTarget, photoStoryCelebrationId,
 } from './studio-state.models';
+import { LocaleService } from '../../../core/services/locale.service';
+import { registerStudioLocale, ui, uiMark } from '../i18n/studio-text.pipe';
 
 export * from './studio-state.models';
 export * from './studio-style-presets';
@@ -69,13 +71,13 @@ const DRAFT_KEY_PREFIX = 'animstudio_studio_draft_';
 /** The lanes every cut opens with; a new copy each time so no cut shares another's mute/lock state. */
 function defaultTimelineTracks(): TrackControlState[] {
   return [
-    { id: 'FX1', name: 'Celebrations', label: 'FX1', kind: 'image', muted: false, locked: false, visible: true, color: '#f59e0b' },
-    { id: 'TXT1', name: 'Text', label: 'TXT1', kind: 'text', muted: false, locked: false, visible: true, color: '#10b981' },
-    { id: 'IMG1', name: 'Image', label: 'IMG1', kind: 'image', muted: false, locked: false, visible: true, color: '#10b981' },
-    { id: 'V2', name: 'Video Overlay', label: 'V2', kind: 'video', muted: false, locked: false, visible: true, color: '#06b6d4' },
-    { id: 'V1', name: 'Primary Video', label: 'V1', kind: 'video', muted: false, locked: false, visible: true, color: '#3b82f6' },
-    { id: 'A1', name: 'Voiceover', label: 'A1', kind: 'audio', muted: false, locked: false, visible: true, color: '#8b5cf6' },
-    { id: 'A2', name: 'Music Bed', label: 'A2', kind: 'audio', muted: false, locked: false, visible: true, color: '#a855f7' },
+    { id: 'FX1', name: uiMark('Celebrations'), label: 'FX1', kind: 'image', muted: false, locked: false, visible: true, color: '#f59e0b' },
+    { id: 'TXT1', name: uiMark('Text'), label: 'TXT1', kind: 'text', muted: false, locked: false, visible: true, color: '#10b981' },
+    { id: 'IMG1', name: uiMark('Image'), label: 'IMG1', kind: 'image', muted: false, locked: false, visible: true, color: '#10b981' },
+    { id: 'V2', name: uiMark('Video Overlay'), label: 'V2', kind: 'video', muted: false, locked: false, visible: true, color: '#06b6d4' },
+    { id: 'V1', name: uiMark('Primary Video'), label: 'V1', kind: 'video', muted: false, locked: false, visible: true, color: '#3b82f6' },
+    { id: 'A1', name: uiMark('Voiceover'), label: 'A1', kind: 'audio', muted: false, locked: false, visible: true, color: '#8b5cf6' },
+    { id: 'A2', name: uiMark('Music Bed'), label: 'A2', kind: 'audio', muted: false, locked: false, visible: true, color: '#a855f7' },
   ];
 }
 
@@ -130,6 +132,8 @@ export class StudioStateService implements OnDestroy {
   readonly api = inject(ApiService);
   readonly store = inject(ProjectStore);
   readonly status = inject(StatusService);
+  /** Lets `ui()` follow the UI language picker for status lines built here. */
+  private readonly uiLocale = registerStudioLocale(inject(LocaleService));
   private readonly activity = inject(ActivityService);
   private readonly mediaTools = inject(MediaToolsService);
 
@@ -472,15 +476,15 @@ export class StudioStateService implements OnDestroy {
         ? this.store.assets().find((a) => a.id === own.assetId) : undefined;
       return {
         source: 'project',
-        label: own.kind === 'Video' ? 'Project outro video' : 'Project end-card graphic',
+        label: own.kind === 'Video' ? ui('Project outro video') : ui('Project end-card graphic'),
         seconds: asset?.durationSeconds || own.durationSeconds || 4,
       };
     }
     const g = this.globalOutro();
     if (g && g.kind !== 'None') {
-      const what = g.kind === 'Card' ? 'QR end card' : `outro ${g.kind.toLowerCase()}`;
+      const what = g.kind === 'Card' ? ui('QR end card') : ui('outro {0}', g.kind.toLowerCase());
       const channel = this.brandChannelName() ?? 'Default';
-      return { source: 'global', label: `"${channel}" channel ${what}`, seconds: g.durationSeconds || 4 };
+      return { source: 'global', label: ui('"{0}" channel {1}', channel, what), seconds: g.durationSeconds || 4 };
     }
     return null;
   });
@@ -557,7 +561,7 @@ export class StudioStateService implements OnDestroy {
       },
       error: () => {
         this.endCardRendering.set(false);
-        this.endCardRenderError.set('Could not render the end card. Check Settings › End card.');
+        this.endCardRenderError.set(ui('Could not render the end card. Check Settings › End card.'));
       },
     });
   }
@@ -686,9 +690,9 @@ export class StudioStateService implements OnDestroy {
 
   readonly exportPipelineMode = computed<string>(() => {
     if (this.hasNonCutTransitions()) {
-      return 'Multi-Batch Crossfade Blending (High Quality)';
+      return ui('Multi-Batch Crossfade Blending (High Quality)');
     }
-    return 'Lossless Concat Demuxer Stream-Copy (Ultra-Fast)';
+    return ui('Lossless Concat Demuxer Stream-Copy (Ultra-Fast)');
   });
 
   readonly timelineMatrixItems = computed(() => {
@@ -752,29 +756,29 @@ export class StudioStateService implements OnDestroy {
     const stages = [
       {
         id: 'Preparing',
-        name: 'Step 1: Asset Preparation & Media Staging',
-        summary: 'Resolving media sources, local caching and pre-flight validation',
+        name: ui('Step 1: Asset Preparation & Media Staging'),
+        summary: ui('Resolving media sources, local caching and pre-flight validation'),
         icon: '📁',
         durationSec: durations['Preparing'] ?? 0,
       },
       {
         id: 'RenderingScene',
-        name: 'Step 2: Clip Conformance & Filter Graph Encoding',
-        summary: isDone ? `Conformed and encoded ${itemsCount} clip streams` : `${this.scenesDone()} of ${this.scenesTotal()} items processed (${this.scenesRemaining()} remaining)`,
+        name: ui('Step 2: Clip Conformance & Filter Graph Encoding'),
+        summary: isDone ? ui('Conformed and encoded {0} clip streams', itemsCount) : ui('{0} of {1} items processed ({2} remaining)', this.scenesDone(), this.scenesTotal(), this.scenesRemaining()),
         icon: '🎬',
         durationSec: durations['RenderingScene'] ?? 0,
       },
       {
         id: 'Merging',
-        name: 'Step 3: Stream Concat & Seamless Transitions',
-        summary: 'Crossfade blending, multi-batch cascades & timeline assembly',
+        name: ui('Step 3: Stream Concat & Seamless Transitions'),
+        summary: ui('Crossfade blending, multi-batch cascades & timeline assembly'),
         icon: '🔀',
         durationSec: durations['Merging'] ?? 0,
       },
       {
         id: 'Publishing',
-        name: 'Step 4: Final Multiplexing & MP4 FastStart',
-        summary: 'Validating output container, FastStart atom placement & storage upload',
+        name: ui('Step 4: Final Multiplexing & MP4 FastStart'),
+        summary: ui('Validating output container, FastStart atom placement & storage upload'),
         icon: '📦',
         durationSec: durations['Publishing'] ?? 0,
       },
@@ -980,10 +984,10 @@ export class StudioStateService implements OnDestroy {
   readonly insertPointLabel = computed<string>(() => {
     const cut = this.included();
     const at = this.effectiveInsertIndex();
-    if (cut.length === 0) return 'as the first clip';
-    if (at >= cut.length) return `at the end (after ${cut[cut.length - 1].clip.name})`;
-    if (at === 0) return `at the start (before ${cut[0].clip.name})`;
-    return `after ${cut[at - 1].clip.name}`;
+    if (cut.length === 0) return ui('as the first clip');
+    if (at >= cut.length) return ui('at the end (after {0})', cut[cut.length - 1].clip.name);
+    if (at === 0) return ui('at the start (before {0})', cut[0].clip.name);
+    return ui('after {0}', cut[at - 1].clip.name);
   });
 
   /**
@@ -1008,10 +1012,10 @@ export class StudioStateService implements OnDestroy {
   readonly insertPromptOptions = computed<{ index: number; label: string }[]>(() => {
     const cut = this.included();
     const options: { index: number; label: string }[] = [
-      { index: 0, label: cut.length === 0 ? 'As the first clip' : `At the start — before #1 ${cut[0].clip.name}` },
+      { index: 0, label: cut.length === 0 ? ui('As the first clip') : ui('At the start — before #1 {0}', cut[0].clip.name) },
     ];
     cut.forEach((row, i) => {
-      options.push({ index: i + 1, label: `After #${i + 1} ${row.clip.name}` });
+      options.push({ index: i + 1, label: ui('After #{0} {1}', i + 1, row.clip.name) });
     });
     return options;
   });
@@ -1034,8 +1038,8 @@ export class StudioStateService implements OnDestroy {
     const cut = this.included();
     const at = Math.max(0, Math.min(cut.length, this.insertPromptIndex()));
     return {
-      before: at > 0 ? `#${at} ${cut[at - 1].clip.name}` : 'start of the timeline',
-      after: at < cut.length ? `#${at + 1} ${cut[at].clip.name}` : 'end of the timeline',
+      before: at > 0 ? `#${at} ${cut[at - 1].clip.name}` : ui('start of the timeline'),
+      after: at < cut.length ? `#${at + 1} ${cut[at].clip.name}` : ui('end of the timeline'),
     };
   });
 
@@ -1101,8 +1105,8 @@ export class StudioStateService implements OnDestroy {
   /** True when the split point is too close to either end to produce two usable clips. */
   readonly splitPromptInvalid = computed<string | null>(() => {
     const MIN = 0.05;
-    if (this.splitPromptPart1Duration() < MIN) return 'Split point is too close to the start of the clip.';
-    if (this.splitPromptPart2Duration() < MIN) return 'Split point is too close to the end of the clip.';
+    if (this.splitPromptPart1Duration() < MIN) return ui('Split point is too close to the start of the clip.');
+    if (this.splitPromptPart2Duration() < MIN) return ui('Split point is too close to the end of the clip.');
     return null;
   });
 
@@ -1180,7 +1184,7 @@ export class StudioStateService implements OnDestroy {
     }
 
     if (leftIdx < 0 || rightIdx < 0) {
-      this.status.notify(['Select two adjacent parts of the same clip to merge.']);
+      this.status.notify([ui('Select two adjacent parts of the same clip to merge.')]);
       return;
     }
 
@@ -1221,7 +1225,7 @@ export class StudioStateService implements OnDestroy {
       this.selectedClipId.set(mergedClip.id);
       this.markDirty();
       this.saveOrder();
-      this.status.notify([`Merged "${mergedClip.name}" into a single continuous clip (${mergedDur.toFixed(2)}s).`]);
+      this.status.notify([ui('Merged "{0}" into a single continuous clip ({1}s).', mergedClip.name, mergedDur.toFixed(2))]);
     }
   }
 
@@ -1546,18 +1550,18 @@ export class StudioStateService implements OnDestroy {
   copySelectedClips(): void {
     const indices = this.selectedCutIndices();
     if (indices.length === 0) {
-      this.status.notify(['Select one or more clips on the timeline first.']);
+      this.status.notify([ui('Select one or more clips on the timeline first.')]);
       return;
     }
     const cut = this.included();
     this.clipboard.set({ clips: indices.map((i) => cut[i].clip), wasCut: false });
-    this.status.notify([`Copied ${indices.length} clip(s). Ctrl+V pastes ${this.insertPointLabel()}.`]);
+    this.status.notify([ui('Copied {0} clip(s). Ctrl+V pastes {1}.', indices.length, this.insertPointLabel())]);
   }
 
   cutSelectedClips(): void {
     const indices = this.selectedCutIndices();
     if (indices.length === 0) {
-      this.status.notify(['Select one or more clips on the timeline first.']);
+      this.status.notify([ui('Select one or more clips on the timeline first.')]);
       return;
     }
     const cut = this.included();
@@ -1585,13 +1589,13 @@ export class StudioStateService implements OnDestroy {
     this.selectionAnchorIndex.set(null);
     this.insertIndex.set(caretTarget);
     this.markDirty();
-    this.status.notify([`Cut ${clips.length} clip(s). Move the caret and press Ctrl+V.`]);
+    this.status.notify([ui('Cut {0} clip(s). Move the caret and press Ctrl+V.', clips.length)]);
   }
 
   pasteClips(): void {
     const board = this.clipboard();
     if (!board || board.clips.length === 0) {
-      this.status.notify(['Nothing to paste.']);
+      this.status.notify([ui('Nothing to paste.')]);
       return;
     }
     if (this.askWhereToInsert('paste', [], board.clips.length)) return;
@@ -1609,7 +1613,7 @@ export class StudioStateService implements OnDestroy {
     if (board.wasCut) this.clipboard.set(null);
 
     this.saveOrder();
-    this.status.notify([`Pasted ${board.clips.length} clip(s) ${where}.`]);
+    this.status.notify([ui('Pasted {0} clip(s) {1}.', board.clips.length, where)]);
   }
 
   /**
@@ -1619,7 +1623,7 @@ export class StudioStateService implements OnDestroy {
   moveSelectedClips(direction: 1 | -1): void {
     const indices = this.selectedCutIndices();
     if (indices.length === 0) {
-      this.status.notify(['Select a clip on the timeline first.']);
+      this.status.notify([ui('Select a clip on the timeline first.')]);
       return;
     }
 
@@ -1684,7 +1688,7 @@ export class StudioStateService implements OnDestroy {
     this.selectionAnchorIndex.set(target);
     this.applyCutSelection([target]);
     this.saveOrder();
-    this.status.notify([`Moved "${moved.clip.name}" to position ${target + 1}.`]);
+    this.status.notify([ui('Moved "{0}" to position {1}.', moved.clip.name, target + 1)]);
   }
 
   nudgeMusicTrack(key: string, deltaSeconds: number): void {
@@ -2514,7 +2518,7 @@ export class StudioStateService implements OnDestroy {
       next.add(trackId);
       return next;
     });
-    this.status.notify([`Added ${trackId} track to timeline.`]);
+    this.status.notify([ui('Added {0} track to timeline.', trackId)]);
   }
 
   hideTrack(trackId: string): void {
@@ -2529,7 +2533,7 @@ export class StudioStateService implements OnDestroy {
     if (trackId === 'A1' && this.activeInspectorTab() === 'audio') {
       this.activeInspectorTab.set('clip');
     }
-    this.status.notify([`Collapsed empty ${trackId} track.`]);
+    this.status.notify([ui('Collapsed empty {0} track.', trackId)]);
   }
 
   itemImageUrl(item: TimelineItem): string {
@@ -2773,14 +2777,14 @@ export class StudioStateService implements OnDestroy {
 
   readonly activeInspectorTabLabel = computed(() => {
     switch (this.activeInspectorTab()) {
-      case 'clip': return '📐 Framing';
-      case 'color': return '🎨 Color';
-      case 'audio': return '🎵 Audio';
-      case 'text': return 'T Text';
-      case 'layout': return '🖼 Frame & Titles';
-      case 'effects': return '✨ Effects';
-      case 'transitions': return '⚡ Transitions';
-      default: return '📐 Framing';
+      case 'clip': return ui('📐 Framing');
+      case 'color': return ui('🎨 Color');
+      case 'audio': return ui('🎵 Audio');
+      case 'text': return ui('T Text');
+      case 'layout': return ui('🖼 Frame & Titles');
+      case 'effects': return ui('✨ Effects');
+      case 'transitions': return ui('⚡ Transitions');
+      default: return ui('📐 Framing');
     }
   });
 
@@ -3165,7 +3169,7 @@ export class StudioStateService implements OnDestroy {
         this.selectedTimelineClipIndex.set(null);
         this.selectedClipId.set(null);
       }
-      this.status.notify(['Removed clip from timeline cut.']);
+      this.status.notify([ui('Removed clip from timeline cut.')]);
     }
   }
 
@@ -3208,7 +3212,7 @@ export class StudioStateService implements OnDestroy {
         this.selectedTimelineClipIndex.set(foundIdx + 1);
         this.markDirty();
         this.saveOrder();
-        this.status.notify([`Duplicated clip "${targetRow.clip.name}" on timeline cut.`]);
+        this.status.notify([ui('Duplicated clip "{0}" on timeline cut.', targetRow.clip.name)]);
         return;
       }
     }
@@ -3229,7 +3233,7 @@ export class StudioStateService implements OnDestroy {
       this.selectedTimelineItemId.set(newItemId);
       this.selectedTimelineItemIds.set(new Set([newItemId]));
       this.markDirty();
-      this.status.notify([`Duplicated item on track ${tlItem.trackId}.`]);
+      this.status.notify([ui('Duplicated item on track {0}.', tlItem.trackId)]);
     }
   }
 
@@ -3348,7 +3352,7 @@ export class StudioStateService implements OnDestroy {
     if (assetType === 'audio') {
       // Audio routes strictly to audio track
       this.addMusicTrackFromAsset(clip.id);
-      this.status.notify([`Added audio "${clip.name}" to audio track.`]);
+      this.status.notify([ui('Added audio "{0}" to audio track.', clip.name)]);
       return;
     }
 
@@ -3394,7 +3398,7 @@ export class StudioStateService implements OnDestroy {
         this.rows.update((r) => r.filter((row) => row.clip.id !== clipId));
       }
       this.markDirty();
-      this.status.notify([`Added image "${clip.name}" to Image track (IMG).`]);
+      this.status.notify([ui('Added image "{0}" to Image track (IMG).', clip.name)]);
       return;
     }
 
@@ -3411,7 +3415,7 @@ export class StudioStateService implements OnDestroy {
     } else {
       this.insertRowsAtCaret([{ clip, included: true }]);
     }
-    this.status.notify([`Added "${clip.name}" ${where}.`]);
+    this.status.notify([ui('Added "{0}" {1}.', clip.name, where)]);
   }
 
   removeClipFromTimeline(clipOrAssetId: string): void {
@@ -3450,14 +3454,14 @@ export class StudioStateService implements OnDestroy {
 
     if (removed) {
       this.markDirty();
-      this.status.notify(['Removed from timeline cut.']);
+      this.status.notify([ui('Removed from timeline cut.')]);
     }
   }
 
   addSelectedToTimeline(): void {
     const unplaced = [...this.selectedLibraryIds()].filter((id) => !this.isClipOnTimeline(id));
     if (unplaced.length === 0) {
-      this.status.notify(['The selected media is already on the timeline.']);
+      this.status.notify([ui('The selected media is already on the timeline.')]);
       return;
     }
     if (this.askWhereToInsert('add', unplaced, unplaced.length)) return;
@@ -3467,7 +3471,7 @@ export class StudioStateService implements OnDestroy {
   /** The per-clip "Add to Cut" button. Asks where, exactly like the bulk button. */
   addClipToCutWithPrompt(clipId: string): void {
     if (this.isClipOnTimeline(clipId)) {
-      this.status.notify(['That clip is already in the cut.']);
+      this.status.notify([ui('That clip is already in the cut.')]);
       return;
     }
     if (this.askWhereToInsert('add', [clipId], 1)) return;
@@ -3500,7 +3504,7 @@ export class StudioStateService implements OnDestroy {
 
     this.saveOrder();
     if (added > 0) {
-      this.status.notify([`Added ${added} clip${added > 1 ? 's' : ''} to the cut.`]);
+      this.status.notify([ui('Added {0} clip{1} to the cut.', added, added > 1 ? 's' : '')]);
     }
   }
 
@@ -3531,7 +3535,7 @@ export class StudioStateService implements OnDestroy {
 
     this.clearAllSelections();
     this.markDirty();
-    this.status.notify(['Removed selected items from timeline.']);
+    this.status.notify([ui('Removed selected items from timeline.')]);
   }
 
   deleteOrRemoveCurrentSelection(): void {
@@ -3544,7 +3548,7 @@ export class StudioStateService implements OnDestroy {
       this.selectedTimelineItemIds.set(new Set());
       this.selectedTimelineItemId.set(null);
       this.markDirty();
-      this.status.notify(['Removed timeline item(s).']);
+      this.status.notify([ui('Removed timeline item(s).')]);
       return;
     }
 
@@ -3563,7 +3567,7 @@ export class StudioStateService implements OnDestroy {
       } else {
         // Nothing selected is in the cut, so "remove" would be a no-op: delete from the library instead.
         this.confirmingDelete.set(true);
-        this.status.notify(['Confirm with Delete in the media panel to remove the selected media.']);
+        this.status.notify([ui('Confirm with Delete in the media panel to remove the selected media.')]);
       }
       return;
     }
@@ -3587,7 +3591,7 @@ export class StudioStateService implements OnDestroy {
       this.selectedTimelineItemIds.set(new Set());
       this.selectedTimelineItemId.set(null);
       this.markDirty();
-      this.status.notify(['Removed timeline item(s).']);
+      this.status.notify([ui('Removed timeline item(s).')]);
       return;
     }
     // The library's trash button deletes what is picked in the library; selectedClipId
@@ -3615,7 +3619,7 @@ export class StudioStateService implements OnDestroy {
 
     if (!projectId || ids.length === 0) {
       this.confirmingDelete.set(false);
-      this.status.notify(['Nothing to delete - reload the project and try again.']);
+      this.status.notify([ui('Nothing to delete - reload the project and try again.')]);
       return;
     }
 
@@ -3635,7 +3639,7 @@ export class StudioStateService implements OnDestroy {
   play(): void {
     // An empty timeline has no end, so the clock would run on forever over nothing.
     if (!this.canPlay()) {
-      this.status.notify(['Nothing to play yet - add a clip, picture, title or sound to the timeline.']);
+      this.status.notify([ui('Nothing to play yet - add a clip, picture, title or sound to the timeline.')]);
       return;
     }
     if (this.getCurrentTimeExact() >= this.previewEndSeconds() - 0.05) {
@@ -3968,7 +3972,7 @@ export class StudioStateService implements OnDestroy {
   setProjectOverlapRule(rule: AudioOverlapRule): void {
     this.projectOverlapRule.set(rule);
     this.markDirty();
-    this.status.notify([`Project default: ${this.overlapRuleLabel(rule)}.`]);
+    this.status.notify([ui('Project default: {0}.', this.overlapRuleLabel(rule))]);
   }
 
   /** Steps the project default through the four rules - used by the timeline header button. */
@@ -3979,11 +3983,11 @@ export class StudioStateService implements OnDestroy {
   }
 
   overlapRuleLabel(rule: AudioOverlapRuleOrInherit): string {
-    if (rule === 'DuckMusic') return 'Duck music';
-    if (rule === 'DuckVideo') return 'Duck video';
-    if (rule === 'MusicOnly') return 'Music only';
-    if (rule === 'Inherit') return 'Inherit';
-    return 'Play both';
+    if (rule === 'DuckMusic') return ui('Duck music');
+    if (rule === 'DuckVideo') return ui('Duck video');
+    if (rule === 'MusicOnly') return ui('Music only');
+    if (rule === ui('Inherit')) return 'Inherit';
+    return ui('Play both');
   }
 
   setMusicTrackOverlapRule(key: string, rule: AudioOverlapRuleOrInherit): void {
@@ -4168,13 +4172,13 @@ export class StudioStateService implements OnDestroy {
     }[] = [
       {
         id: 'selected',
-        label: `Selected clips (${this.explicitSelectionCount()})`,
+        label: ui('Selected clips ({0})', this.explicitSelectionCount()),
         icon: '🎯',
         count: this.explicitSelectionCount(),
       },
       {
         id: 'current',
-        label: 'Clip under the playhead',
+        label: ui('Clip under the playhead'),
         icon: '▶',
         count: this.currentScheduledClip() ? 1 : 0,
       },
@@ -4184,7 +4188,7 @@ export class StudioStateService implements OnDestroy {
     if (this.clipsUnderMusic().length > 0) {
       options.push({
         id: 'under_music',
-        label: `Clips under music (${this.clipsUnderMusic().length})`,
+        label: ui('Clips under music ({0})', this.clipsUnderMusic().length),
         icon: '🎵',
         count: this.clipsUnderMusic().length,
       });
@@ -4192,7 +4196,7 @@ export class StudioStateService implements OnDestroy {
     if (this.selectedMusicTrackKey() && this.clipsUnderSelectedMusic().length > 0) {
       options.push({
         id: 'under_selected_music',
-        label: `Clips under this music track (${this.clipsUnderSelectedMusic().length})`,
+        label: ui('Clips under this music track ({0})', this.clipsUnderSelectedMusic().length),
         icon: '🎶',
         count: this.clipsUnderSelectedMusic().length,
       });
@@ -4200,7 +4204,7 @@ export class StudioStateService implements OnDestroy {
 
     options.push({
       id: 'all',
-      label: `All clips (${this.included().length})`,
+      label: ui('All clips ({0})', this.included().length),
       icon: '☰',
       count: this.included().length,
     });
@@ -4211,7 +4215,7 @@ export class StudioStateService implements OnDestroy {
   readonly targetScopeLabel = computed<string>(() => {
     const scope = this.targetScope();
     const match = this.scopeOptions().find((o) => o.id === scope);
-    return match?.label ?? `Selected clips (${this.explicitSelectionCount()})`;
+    return match?.label ?? ui('Selected clips ({0})', this.explicitSelectionCount());
   });
 
   /**
@@ -4984,7 +4988,7 @@ export class StudioStateService implements OnDestroy {
     const sched = this.clipSchedule();
     const hit = sched.find((c) => t > c.startSeconds + 0.05 && t < c.endSeconds - 0.05);
     if (!hit) {
-      this.status.notify(['No clip under playhead to split.']);
+      this.status.notify([ui('No clip under playhead to split.')]);
       return;
     }
     // Open the dialog; nothing is changed until Confirm.
@@ -5069,7 +5073,7 @@ export class StudioStateService implements OnDestroy {
       this.selectedClipId.set(clipB.id);
       this.markDirty();
       this.saveOrder();
-      this.status.notify(['Split clip into two parts.']);
+      this.status.notify([ui('Split clip into two parts.')]);
     }
   }
 
@@ -5098,7 +5102,7 @@ export class StudioStateService implements OnDestroy {
         trimStartSeconds: origTrimStart,
         trimEndSeconds: origTrimStart + splitOffset,
       };
-      this.status.notify([`Trimmed clip "${origClip.name}" — kept Part 1 (${splitOffset.toFixed(2)}s).`]);
+      this.status.notify([ui('Trimmed clip "{0}" — kept Part 1 ({1}s).', origClip.name, splitOffset.toFixed(2))]);
     } else {
       // Keep Part 2 only (discard everything before split point)
       const remainingDur = origDur - splitOffset;
@@ -5108,7 +5112,7 @@ export class StudioStateService implements OnDestroy {
         trimStartSeconds: origTrimStart + splitOffset,
         trimEndSeconds: origTrimStart + origDur,
       };
-      this.status.notify([`Trimmed clip "${origClip.name}" — kept Part 2 (${remainingDur.toFixed(2)}s).`]);
+      this.status.notify([ui('Trimmed clip "{0}" — kept Part 2 ({1}s).', origClip.name, remainingDur.toFixed(2))]);
     }
 
     rows[rowIdx] = { ...rows[rowIdx], clip: updatedClip };
@@ -5125,8 +5129,8 @@ export class StudioStateService implements OnDestroy {
 
   getClipPartBadge(clip: Clip): string | null {
     const match = clip.name.match(/\(Part (\d+)\)$/);
-    if (match) return `Part ${match[1]}`;
-    if (clip.id.includes('_part_')) return 'Split';
+    if (match) return ui('Part {0}', match[1]);
+    if (clip.id.includes('_part_')) return ui('Split');
     return null;
   }
 
@@ -5205,14 +5209,14 @@ export class StudioStateService implements OnDestroy {
   selectClipsUnderMusic(): void {
     const clips = this.clipsUnderMusic();
     if (clips.length === 0) {
-      this.status.notify(['No video clips currently overlap with background music.']);
+      this.status.notify([ui('No video clips currently overlap with background music.')]);
       return;
     }
     const ids = new Set(clips.map((c) => c.id));
     this.selectedLibraryIds.set(ids);
     this.selectedClipId.set(clips[0].id);
     this.setTargetScope('under_music');
-    this.status.notify([`Selected ${clips.length} clip(s) under background music.`]);
+    this.status.notify([ui('Selected {0} clip(s) under background music.', clips.length)]);
   }
 
   onTimelineAudioClicked(): void {
@@ -5250,7 +5254,7 @@ export class StudioStateService implements OnDestroy {
     }
     this.setInspectorTab('audio');
     this.setAudioInspectorView('clip');
-    this.status.notify([`Selected ${clips.length} clip(s) under "${name}".`]);
+    this.status.notify([ui('Selected {0} clip(s) under "{1}".', clips.length, name)]);
   }
 
   blockWidthPx(clip: Clip): number {
@@ -5372,7 +5376,7 @@ export class StudioStateService implements OnDestroy {
     this.settleSlots();
     this.seekTo(this.timelineItems().find((it) => it.id === newItem.id)?.startTime ?? validStart);
     this.markDirty();
-    this.status.notify(['Added text to TXT1.']);
+    this.status.notify([ui('Added text to TXT1.')]);
   }
 
   /**
@@ -5386,7 +5390,7 @@ export class StudioStateService implements OnDestroy {
       this.timelineTracks.update((tracks) => [defaultTimelineTracks()[0], ...tracks]);
     }
     if (this.isTrackLocked('FX1')) {
-      this.status.notify(['The Celebrations track is locked.']);
+      this.status.notify([ui('The Celebrations track is locked.')]);
       return;
     }
     this.explicitlyShownTracks.update((set) => new Set(set).add('FX1'));
@@ -5412,7 +5416,7 @@ export class StudioStateService implements OnDestroy {
     this.activeInspectorTab.set('effects');
     this.seekTo(item.startTime);
     this.markDirty();
-    this.status.notify([`Added ${option?.label ?? 'a celebration'} at ${item.startTime.toFixed(1)}s on FX1.`]);
+    this.status.notify([ui('Added {0} at {1}s on FX1.', ui(option?.label ?? 'a celebration'), item.startTime.toFixed(1))]);
   }
 
   /** Changes a celebration's kind or settings; the item's name follows a kind change. */
@@ -5468,7 +5472,7 @@ export class StudioStateService implements OnDestroy {
       return next;
     });
     this.markDirty();
-    this.status.notify(['Removed timeline item.']);
+    this.status.notify([ui('Removed timeline item.')]);
   }
 
   updateTextItemContent(itemId: string, content: string): void {
@@ -5508,8 +5512,8 @@ export class StudioStateService implements OnDestroy {
     this.seekTo(this.timelineItems().find((it) => it.id === itemId)?.startTime ?? at);
     this.markDirty();
     this.status.notify([overlay
-      ? 'The text now plays over the picture - nothing moves to make room.'
-      : 'The text now has its own slot, on a card.']);
+      ? ui('The text now plays over the picture - nothing moves to make room.')
+      : ui('The text now has its own slot, on a card.')]);
   }
 
   updateTextItemStyle(itemId: string, styleUpdates: Partial<TimelineItemTextStyle>): void {
@@ -5588,7 +5592,7 @@ export class StudioStateService implements OnDestroy {
   addFrameText(): void {
     const layout = this.frameLayout();
     if (layout.texts.length >= MAX_FRAME_TEXTS) {
-      this.status.notify([`Up to ${MAX_FRAME_TEXTS} text layers.`]);
+      this.status.notify([ui('Up to {0} text layers.', MAX_FRAME_TEXTS)]);
       return;
     }
     const text = newFrameText(layout.texts);
@@ -5668,7 +5672,7 @@ export class StudioStateService implements OnDestroy {
     }));
     this.selectedFrameLayer.set(null);
     this.markDirty();
-    this.status.notify(['Restored Full-Frame Standard Cut (cleared ad layout layers).']);
+    this.status.notify([ui('Restored Full-Frame Standard Cut (cleared ad layout layers).')]);
   }
 
   /**
@@ -5798,8 +5802,8 @@ export class StudioStateService implements OnDestroy {
       this.markDirty();
       this.status.notify([
         bands.length > 0
-          ? `Applied 3-Row Stack layout (${layoutEnd ? `${layoutStart}s–${layoutEnd}s hook` : 'whole video'}).`
-          : 'Applied 3-Row Stack frame — add up to 3 videos/pictures in Pictures & Videos below.',
+          ? ui('Applied 3-Row Stack layout ({0}).', layoutEnd ? ui('{0}s–{1}s hook', layoutStart, layoutEnd) : ui('whole video'))
+          : ui('Applied 3-Row Stack frame — add up to 3 videos/pictures in Pictures & Videos below.'),
       ]);
       return;
     }
@@ -5862,7 +5866,7 @@ export class StudioStateService implements OnDestroy {
         });
       }
       this.markDirty();
-      this.status.notify([`Applied 50/50 Talking Head + Document Showcase layout (${layoutEnd ? `${layoutStart}s–${layoutEnd}s hook` : 'whole video'}).`]);
+      this.status.notify([ui('Applied 50/50 Talking Head + Document Showcase layout ({0}).', layoutEnd ? ui('{0}s–{1}s hook', layoutStart, layoutEnd) : ui('whole video'))]);
       return;
     }
 
@@ -5924,7 +5928,7 @@ export class StudioStateService implements OnDestroy {
       }));
       this.setInspectorTab('layout');
       this.markDirty();
-      this.status.notify([`Applied Cosmic Glassmorphic Card + Comparison Strip (${layoutEnd ? `${layoutStart}s–${layoutEnd}s hook` : 'whole video'}).`]);
+      this.status.notify([ui('Applied Cosmic Glassmorphic Card + Comparison Strip ({0}).', layoutEnd ? ui('{0}s–{1}s hook', layoutStart, layoutEnd) : ui('whole video'))]);
       return;
     }
 
@@ -5989,7 +5993,7 @@ export class StudioStateService implements OnDestroy {
       }
       this.setInspectorTab('layout');
       this.markDirty();
-      this.status.notify([`Applied 3D Report Mockup + Social Proof Badge (${layoutEnd ? `${layoutStart}s–${layoutEnd}s hook` : 'whole video'}).`]);
+      this.status.notify([ui('Applied 3D Report Mockup + Social Proof Badge ({0}).', layoutEnd ? ui('{0}s–{1}s hook', layoutStart, layoutEnd) : ui('whole video'))]);
     }
   }
 
@@ -6014,7 +6018,7 @@ export class StudioStateService implements OnDestroy {
       transitionOut: 'none',
       transitionOutDuration: 0.1,
     });
-    this.status.notify(['Applied 1-Word Kinetic Pop style to subtitles.']);
+    this.status.notify([ui('Applied 1-Word Kinetic Pop style to subtitles.')]);
   }
 
   resetFrameLayout(): void {
@@ -6075,7 +6079,7 @@ export class StudioStateService implements OnDestroy {
   ): FrameImage | null {
     const layout = this.frameLayout();
     if (layout.images.length >= MAX_FRAME_IMAGES) {
-      this.status.notify([`Up to ${MAX_FRAME_IMAGES} pictures and videos on the frame.`]);
+      this.status.notify([ui('Up to {0} pictures and videos on the frame.', MAX_FRAME_IMAGES)]);
       return null;
     }
     const candidate = this.frameMediaCandidates().find((c) => c.id === assetId);
@@ -6133,7 +6137,7 @@ export class StudioStateService implements OnDestroy {
     const projectId = this.store.projectId();
     if (!projectId) return;
     if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
-      this.status.notify(['Choose a PNG, JPEG, WebP or GIF image.']);
+      this.status.notify([ui('Choose a PNG, JPEG, WebP or GIF image.')]);
       return;
     }
     this.frameImageUploading.set(true);
@@ -6145,7 +6149,7 @@ export class StudioStateService implements OnDestroy {
           this.store.refreshAssets();
           this.loadStudio();
         },
-        error: () => this.status.error.set(`Failed to upload ${file.name}`),
+        error: () => this.status.error.set(ui('Failed to upload {0}', file.name)),
       });
   }
 
@@ -6222,7 +6226,7 @@ export class StudioStateService implements OnDestroy {
     if (row) {
       const kind = this.getClipType(row.clip);
       if (kind !== 'image' && kind !== 'video') {
-        this.status.notify(['Drop a picture or a video on the preview. Audio goes on the timeline.']);
+        this.status.notify([ui('Drop a picture or a video on the preview. Audio goes on the timeline.')]);
         return false;
       }
       const end = kind === 'video' ? Math.round((t + (row.clip.durationSeconds ?? 5)) * 100) / 100 : clipEnd;
@@ -6303,7 +6307,7 @@ export class StudioStateService implements OnDestroy {
   /** A new two-second cue at the playhead, ready to type into. */
   addSubtitleCue(): string | null {
     if (this.frameLayout().subtitles.cues.length >= MAX_SUBTITLE_CUES) {
-      this.status.notify([`Up to ${MAX_SUBTITLE_CUES} subtitle lines.`]);
+      this.status.notify([ui('Up to {0} subtitle lines.', MAX_SUBTITLE_CUES)]);
       return null;
     }
     const duration = Math.max(this.contentDurationSeconds(), MIN_CUE_SECONDS);
@@ -6354,7 +6358,7 @@ export class StudioStateService implements OnDestroy {
   subtitlesFromScript(script: string, wordsPerCue: number): number {
     const duration = this.contentDurationSeconds();
     if (duration <= 0) {
-      this.status.notify(['Add clips to the timeline first - subtitles are timed across the video.']);
+      this.status.notify([ui('Add clips to the timeline first - subtitles are timed across the video.')]);
       return 0;
     }
     const cues = cuesFromScript(script, 0, duration, wordsPerCue);
@@ -6366,18 +6370,18 @@ export class StudioStateService implements OnDestroy {
   /** Reads an .srt or .vtt file into cues, replacing or adding to the ones there are. */
   async importSubtitleFile(file: File, mode: 'replace' | 'append'): Promise<number> {
     if (file.size > 2 * 1024 * 1024) {
-      this.status.notify(['That subtitle file is too large (2 MB at most).']);
+      this.status.notify([ui('That subtitle file is too large (2 MB at most).')]);
       return 0;
     }
     let cues: SubtitleCue[];
     try {
       cues = parseSubtitleFile(await file.text());
     } catch {
-      this.status.notify(['That file could not be read.']);
+      this.status.notify([ui('That file could not be read.')]);
       return 0;
     }
     if (cues.length === 0) {
-      this.status.notify(['No timed lines found - use an .srt or .vtt file.']);
+      this.status.notify([ui('No timed lines found - use an .srt or .vtt file.')]);
       return 0;
     }
     this.setSubtitleCues((existing) => (mode === 'append' ? [...existing, ...cues] : cues));
@@ -6600,7 +6604,7 @@ export class StudioStateService implements OnDestroy {
         items.map((it) => (it.id === itemId ? { ...it, startTime: newStart, duration: newDur } : it))
       );
       this.markDirty();
-      this.status.notify([`Fitted text overlay to clip "${targetClip.clip.name}" (${newDur.toFixed(1)}s).`]);
+      this.status.notify([ui('Fitted text overlay to clip "{0}" ({1}s).', targetClip.clip.name, newDur.toFixed(1))]);
     }
   }
 
@@ -6616,7 +6620,7 @@ export class StudioStateService implements OnDestroy {
         items.map((it) => (it.id === itemId ? { ...it, startTime: target.startSeconds, duration: dur } : it))
       );
       this.markDirty();
-      this.status.notify([`Fitted text overlay to audio track (${dur.toFixed(1)}s).`]);
+      this.status.notify([ui('Fitted text overlay to audio track ({0}s).', dur.toFixed(1))]);
     }
   }
 
@@ -6629,7 +6633,7 @@ export class StudioStateService implements OnDestroy {
         items.map((it) => (it.id === itemId ? { ...it, startTime: 0, duration: total } : it))
       );
       this.markDirty();
-      this.status.notify([`Fitted text overlay to entire timeline (${total.toFixed(1)}s).`]);
+      this.status.notify([ui('Fitted text overlay to entire timeline ({0}s).', total.toFixed(1))]);
     }
   }
 
@@ -6641,7 +6645,7 @@ export class StudioStateService implements OnDestroy {
       items.map((it) => (it.id === itemId ? { ...it, duration: safeDur } : it))
     );
     this.markDirty();
-    this.status.notify([`Updated text overlay duration to ${safeDur.toFixed(1)}s.`]);
+    this.status.notify([ui('Updated text overlay duration to {0}s.', safeDur.toFixed(1))]);
   }
 
   clipTrim(clipId: string): { startSeconds: number; endSeconds: number } | undefined {
@@ -6685,7 +6689,7 @@ export class StudioStateService implements OnDestroy {
       this.selectedMusicTrackKey.set(remaining.length > 0 ? remaining[0].key : null);
     }
     this.markDirty();
-    this.status.notify(['Music track removed from timeline.']);
+    this.status.notify([ui('Music track removed from timeline.')]);
   }
 
   setMusicTrackVolume(key: string, volume: number): void {
@@ -6763,7 +6767,7 @@ export class StudioStateService implements OnDestroy {
       } : t))
     );
     this.markDirty();
-    this.status.notify([`Swapped audio to ${cand?.name || 'new asset'}`]);
+    this.status.notify([ui('Swapped audio to {0}', cand?.name || ui('new asset'))]);
   }
 
   duplicateMusicTrack(key: string): void {
@@ -6779,7 +6783,7 @@ export class StudioStateService implements OnDestroy {
     this.musicTracks.update((tracks) => [...tracks, newTrack]);
     this.selectedMusicTrackKey.set(newKey);
     this.markDirty();
-    this.status.notify([`Duplicated music track at ${newTrack.startSeconds.toFixed(1)}s.`]);
+    this.status.notify([ui('Duplicated music track at {0}s.', newTrack.startSeconds.toFixed(1))]);
   }
 
   seekToMusicTrack(key: string): void {
@@ -6847,7 +6851,7 @@ export class StudioStateService implements OnDestroy {
   addAssetToTrack(trackId: string, row: ClipRow, dropTime = 0): void {
     const track = this.timelineTracks().find((t) => t.id === trackId);
     if (!track || track.locked) {
-      if (track?.locked) this.status.notify([`Track ${track.name} is locked.`]);
+      if (track?.locked) this.status.notify([ui('Track {0} is locked.', track.name)]);
       return;
     }
 
@@ -6858,13 +6862,13 @@ export class StudioStateService implements OnDestroy {
 
     let targetTrackId = trackId;
     if (trackId === 'TXT1') {
-      this.status.notify(['Use the Text tab or "+ Text" button to place subtitle/text overlays on TXT1.']);
+      this.status.notify([ui('Use the Text tab or "+ Text" button to place subtitle/text overlays on TXT1.')]);
       return;
     }
 
     if (trackId === 'V2' || trackId === 'V3') {
       if (assetType === 'audio') {
-        this.status.notify(['Audio clips belong on the Audio track (A1).']);
+        this.status.notify([ui('Audio clips belong on the Audio track (A1).')]);
         return;
       }
       targetTrackId = 'V2';
@@ -6872,10 +6876,10 @@ export class StudioStateService implements OnDestroy {
       if (assetType !== 'image') {
         if (assetType === 'video') {
           this.addClipToTimeline(row.clip.id);
-          this.status.notify(['Videos belong on the V1 or V2 video tracks. Added to V1.']);
+          this.status.notify([ui('Videos belong on the V1 or V2 video tracks. Added to V1.')]);
           return;
         } else {
-          this.status.notify(['Only image overlays can be placed on Image track (IMG1).']);
+          this.status.notify([ui('Only image overlays can be placed on Image track (IMG1).')]);
           return;
         }
       }
@@ -6886,18 +6890,18 @@ export class StudioStateService implements OnDestroy {
       if (assetType !== 'audio') {
         if (assetType === 'image') {
           targetTrackId = 'IMG1';
-          this.status.notify(['Images belong on the Image track. Placed overlay on IMG1.']);
+          this.status.notify([ui('Images belong on the Image track. Placed overlay on IMG1.')]);
         } else if (assetType === 'video') {
           this.addClipToTimeline(row.clip.id);
-          this.status.notify(['Videos belong on the V1 video track. Added to V1.']);
+          this.status.notify([ui('Videos belong on the V1 video track. Added to V1.')]);
           return;
         } else {
-          this.status.notify(['Only audio clips can be placed on audio lanes.']);
+          this.status.notify([ui('Only audio clips can be placed on audio lanes.')]);
           return;
         }
       } else {
         this.addMusicTrackFromAsset(row.clip.id, dropTime, trackId);
-        this.status.notify([`Added audio "${assetName}" to ${trackId} at ${dropTime.toFixed(1)}s.`]);
+        this.status.notify([ui('Added audio "{0}" to {1} at {2}s.', assetName, trackId, dropTime.toFixed(1))]);
         return;
       }
     }
@@ -6905,11 +6909,11 @@ export class StudioStateService implements OnDestroy {
     if (trackId === 'V1') {
       if (assetType === 'audio') {
         this.addMusicTrackFromAsset(row.clip.id);
-        this.status.notify(['Audio belongs on audio tracks. Added to audio track.']);
+        this.status.notify([ui('Audio belongs on audio tracks. Added to audio track.')]);
         return;
       } else if (assetType === 'image') {
         targetTrackId = 'IMG1';
-        this.status.notify(['Images belong on the Image track (IMG). Placed on IMG track.']);
+        this.status.notify([ui('Images belong on the Image track (IMG). Placed on IMG track.')]);
       } else {
         this.addClipToTimeline(row.clip.id);
         return;
@@ -6947,7 +6951,7 @@ export class StudioStateService implements OnDestroy {
     this.selectedTimelineClipIndex.set(null);
     this.showTrackManually(targetTrackId);
     this.markDirty();
-    this.status.notify([`Added ${assetName} to ${targetTrackId} at ${validStart.toFixed(1)}s.`]);
+    this.status.notify([ui('Added {0} to {1} at {2}s.', assetName, targetTrackId, validStart.toFixed(1))]);
   }
 
   // Transitions & Junctions
@@ -7823,10 +7827,10 @@ export class StudioStateService implements OnDestroy {
       this.uploadConflicts.set([]);
       this.pendingNonConflictFiles.set([]);
       if (nonConflicts.length > 0) {
-        this.status.notify([`Skipped ${conflicts.length} duplicate file(s). Uploading ${nonConflicts.length} new file(s).`]);
+        this.status.notify([ui('Skipped {0} duplicate file(s). Uploading {1} new file(s).', conflicts.length, nonConflicts.length)]);
         this.executeUpload(nonConflicts);
       } else {
-        this.status.notify([`Skipped ${conflicts.length} duplicate file(s). No new files to upload.`]);
+        this.status.notify([ui('Skipped {0} duplicate file(s). No new files to upload.', conflicts.length)]);
       }
       return;
     }
@@ -7843,7 +7847,7 @@ export class StudioStateService implements OnDestroy {
         renamedFiles.push(renamed);
       }
       const allFiles = [...nonConflicts, ...renamedFiles];
-      this.status.notify([`Auto-renamed ${conflicts.length} duplicate file(s) to avoid collisions.`]);
+      this.status.notify([ui('Auto-renamed {0} duplicate file(s) to avoid collisions.', conflicts.length)]);
       this.executeUpload(allFiles);
       return;
     }
@@ -7855,7 +7859,7 @@ export class StudioStateService implements OnDestroy {
       this.uploadConflicts.set([]);
       this.pendingNonConflictFiles.set([]);
 
-      this.overwriteAndUpload(existingIds, filesToUpload, `Overwriting ${existingIds.length} existing file(s)...`);
+      this.overwriteAndUpload(existingIds, filesToUpload, ui('Overwriting {0} existing file(s)...', existingIds.length));
       return;
     }
   }
@@ -7888,14 +7892,14 @@ export class StudioStateService implements OnDestroy {
     this.pendingNonConflictFiles.set([]);
 
     if (idsToDelete.length > 0) {
-      this.overwriteAndUpload(idsToDelete, filesToUpload, `Overwriting ${idsToDelete.length} existing file(s)...`);
+      this.overwriteAndUpload(idsToDelete, filesToUpload, ui('Overwriting {0} existing file(s)...', idsToDelete.length));
     } else if (filesToUpload.length > 0) {
       if (skippedCount > 0) {
-        this.status.notify([`Skipped ${skippedCount} duplicate(s). Uploading ${filesToUpload.length} file(s).`]);
+        this.status.notify([ui('Skipped {0} duplicate(s). Uploading {1} file(s).', skippedCount, filesToUpload.length)]);
       }
       this.executeUpload(filesToUpload);
     } else {
-      this.status.notify([`Skipped all duplicate files. No new files to upload.`]);
+      this.status.notify([ui('Skipped all duplicate files. No new files to upload.')]);
     }
   }
 
@@ -7903,7 +7907,7 @@ export class StudioStateService implements OnDestroy {
     this.uploadConflictModalOpen.set(false);
     this.uploadConflicts.set([]);
     this.pendingNonConflictFiles.set([]);
-    this.status.notify(['Upload cancelled.']);
+    this.status.notify([ui('Upload cancelled.')]);
   }
 
   private overwriteAndUpload(existingIdsToDelete: string[], filesToUpload: File[], statusMsg?: string): void {
@@ -7948,7 +7952,7 @@ export class StudioStateService implements OnDestroy {
           ).pipe(
             map(() => ({ ok: true })),
             catchError(() => {
-              this.status.error.set(`Failed to upload ${file.name}`);
+              this.status.error.set(ui('Failed to upload {0}', file.name));
               return of({ ok: false });
             }),
             finalize(() => {
@@ -7960,7 +7964,7 @@ export class StudioStateService implements OnDestroy {
           this.uploading.set(false);
           this.store.refreshAssets();
           this.loadStudio();
-          this.status.notify(['Upload completed successfully.']);
+          this.status.notify([ui('Upload completed successfully.')]);
         })
       )
       .subscribe();
@@ -8043,13 +8047,13 @@ export class StudioStateService implements OnDestroy {
   addEffect(effect: EffectClip, mode: EffectPlacementMode, at?: { trackId: string; time: number }): void {
     const projectId = this.loadedProjectId;
     if (!this.ownsCurrentProject(projectId)) {
-      this.status.notify(['Open one of your projects to add effects to it.']);
+      this.status.notify([ui('Open one of your projects to add effects to it.')]);
       return;
     }
     if (this.addingEffectIds().has(effect.id)) return;
     const cutSeconds = mode === 'cut' ? this.effectCutSeconds() : null;
     if (mode === 'cut' && cutSeconds == null) {
-      this.status.notify(['Add at least two adjacent clips before placing a transition at a cut.']);
+      this.status.notify([ui('Add at least two adjacent clips before placing a transition at a cut.')]);
       return;
     }
     if (this.isPlaying()) this.pause();
@@ -8071,7 +8075,7 @@ export class StudioStateService implements OnDestroy {
       },
       error: (err: unknown) => {
         setAdding(false);
-        this.status.notify([err instanceof ApiFailure ? err.message : `Could not add "${effect.name}". Try again.`]);
+        this.status.notify([err instanceof ApiFailure ? err.message : ui('Could not add "{0}". Try again.', effect.name)]);
       },
     });
   }
@@ -8095,7 +8099,7 @@ export class StudioStateService implements OnDestroy {
         ? at.trackId
         : busy('A1') && !busy('A2') ? 'A2' : 'A1';
       this.addMusicTrackFromAsset(asset.id, start, lane);
-      this.status.notify([`Added "${effect.name}" to ${lane} at ${start.toFixed(1)}s.`]);
+      this.status.notify([ui('Added "{0}" to {1} at {2}s.', effect.name, lane, start.toFixed(1))]);
       return;
     }
 
@@ -8122,8 +8126,8 @@ export class StudioStateService implements OnDestroy {
     const projectId = this.loadedProjectId;
     if (!this.ownsCurrentProject(projectId)) return;
     this.effectsApi.saveFromAsset(projectId, this.resolveAssetId(clip)).subscribe({
-      next: (effect) => this.status.notify([`"${effect.name}" is in your effects library - add it to any video from ✨ Effects.`]),
-      error: (err: unknown) => this.status.notify([err instanceof ApiFailure ? err.message : 'Could not save that to your effects library.']),
+      next: (effect) => this.status.notify([ui('"{0}" is in your effects library - add it to any video from ✨ Effects.', effect.name)]),
+      error: (err: unknown) => this.status.notify([err instanceof ApiFailure ? err.message : ui('Could not save that to your effects library.')]),
     });
   }
 
@@ -8171,7 +8175,7 @@ export class StudioStateService implements OnDestroy {
 
     const uniqueAssetIds = Array.from(new Set(this.rows().map((row) => this.resolveAssetId(row.clip))));
     this.api.saveClipOrder(projectId, uniqueAssetIds).subscribe({
-      error: () => this.status.notify(['Could not save the video order. Try the move again.']),
+      error: () => this.status.notify([ui('Could not save the video order. Try the move again.')]),
     });
   }
 
@@ -8275,7 +8279,7 @@ export class StudioStateService implements OnDestroy {
     const previous = this.undoStack.pop()!;
     this.redoStack.push(this.historyBaseline ?? this.historySnapshot());
     this.restoreHistory(previous);
-    this.status.notify(['Undone.']);
+    this.status.notify([ui('Undone.')]);
   }
 
   redo(): void {
@@ -8284,7 +8288,7 @@ export class StudioStateService implements OnDestroy {
     const next = this.redoStack.pop()!;
     this.undoStack.push(this.historyBaseline ?? this.historySnapshot());
     this.restoreHistory(next);
-    this.status.notify(['Redone.']);
+    this.status.notify([ui('Redone.')]);
   }
 
   private restoreHistory(snapshot: string): void {
@@ -8680,7 +8684,7 @@ export class StudioStateService implements OnDestroy {
     this.hasUnsavedChanges.set(false);
     this.lastSavedTime.set(draftData.savedAt);
     this.restoredDraftTime.set(null);
-    this.status.notify(['Saved to database & local storage.']);
+    this.status.notify([ui('Saved to database & local storage.')]);
 
     this.persistEditDraft(projectId, editId, draftJson).subscribe({
       next: () => {},
@@ -8909,7 +8913,7 @@ export class StudioStateService implements OnDestroy {
         this.studio.set(studio);
         then?.();
       },
-      error: () => this.status.error.set('Could not refresh the media library.'),
+      error: () => this.status.error.set(ui('Could not refresh the media library.')),
     });
   }
 
@@ -9032,7 +9036,7 @@ export class StudioStateService implements OnDestroy {
       });
     };
 
-    place(current?.id ?? '', current?.name ?? 'This video', current?.format ?? null, true, this.currentDraftUsage());
+    place(current?.id ?? '', current?.name ?? ui('This video'), current?.format ?? null, true, this.currentDraftUsage());
     const cache = this.otherEditUsage();
     for (const e of this.projectEdits()) {
       if (e.id === current?.id) continue;
@@ -9054,14 +9058,14 @@ export class StudioStateService implements OnDestroy {
         this.projectEdits.update((list) => list.map((x) => (x.id === e.id ? e : x)));
       },
       error: (err: unknown) => this.status.error.set(err instanceof ApiFailure && err.status === 409 && err.message
-        ? err.message : 'Could not update this video.'),
+        ? err.message : ui('Could not update this video.')),
     });
   }
 
   keepDraft(): void {
     this.saveDraft();
     this.restoredDraftTime.set(null);
-    this.status.notify(['Draft kept and saved.']);
+    this.status.notify([ui('Draft kept and saved.')]);
   }
 
   discardDraft(): void {
@@ -9073,7 +9077,7 @@ export class StudioStateService implements OnDestroy {
     }
     this.restoredDraftTime.set(null);
     this.loadStudio();
-    this.status.notify(['Draft discarded.']);
+    this.status.notify([ui('Draft discarded.')]);
   }
 
   /**
@@ -9216,7 +9220,7 @@ export class StudioStateService implements OnDestroy {
                 next: (saved) => { if (this.loadedEditId === loadingEditId) this.currentEdit.set(saved); },
                 error: (err) => console.warn('Failed to save the trimmed cut', err),
               });
-              this.status.notify([`Kept ${this.formatTimecode(edit.pendingRangeStart)} – ${this.formatTimecode(edit.pendingRangeEnd)} of the original.`]);
+              this.status.notify([ui('Kept {0} – {1} of the original.', this.formatTimecode(edit.pendingRangeStart), this.formatTimecode(edit.pendingRangeEnd))]);
             } else {
               this.writeLocalDraft(projectId, loadingEditId, edit.draftJson);
             }
@@ -9286,7 +9290,7 @@ export class StudioStateService implements OnDestroy {
         });
       },
       error: () => {
-        this.status.error.set('Failed to load clip studio');
+        this.status.error.set(ui('Failed to load clip studio'));
       },
     });
   }
@@ -9394,7 +9398,7 @@ export class StudioStateService implements OnDestroy {
         if (this.loadedProjectId !== projectId || this.loadedEditId !== editId) return;
         const laid = timeline.scenes.length > 0 ? this.sceneLayout(timeline) : null;
         if (!laid || laid.pictures === 0) {
-          this.status.notify(['This project has no scenes with pictures to lay out.']);
+          this.status.notify([ui('This project has no scenes with pictures to lay out.')]);
           return;
         }
         this.closeHistoryBurst();
@@ -9406,7 +9410,7 @@ export class StudioStateService implements OnDestroy {
       },
       error: (err: unknown) => {
         this.layingOutScenes.set(false);
-        this.status.error.set(err instanceof ApiFailure && err.message ? err.message : "The project's scenes could not be read.");
+        this.status.error.set(err instanceof ApiFailure && err.message ? err.message : ui("The project's scenes could not be read."));
       },
     });
   }
@@ -9424,12 +9428,12 @@ export class StudioStateService implements OnDestroy {
   }
 
   private sceneLayoutSummary(laid: SceneLayout): string {
-    const parts = [`${laid.pictures} picture${laid.pictures === 1 ? '' : 's'}`];
-    if (laid.narration > 0) parts.push(`${laid.narration} narration clip${laid.narration === 1 ? '' : 's'}`);
-    if (laid.captions > 0) parts.push(`${laid.captions} subtitle${laid.captions === 1 ? '' : 's'}`);
-    if (laid.music > 0) parts.push('the music');
-    const missing = laid.missing > 0 ? ` ${laid.missing} scene${laid.missing === 1 ? ' has' : 's have'} no picture in the library and ${laid.missing === 1 ? 'was' : 'were'} left out.` : '';
-    return `Laid out from the scenes: ${parts.join(', ')}.${missing}`;
+    const parts = [ui('{0} picture{1}', laid.pictures, laid.pictures === 1 ? '' : 's')];
+    if (laid.narration > 0) parts.push(ui('{0} narration clip{1}', laid.narration, laid.narration === 1 ? '' : 's'));
+    if (laid.captions > 0) parts.push(ui('{0} subtitle{1}', laid.captions, laid.captions === 1 ? '' : 's'));
+    if (laid.music > 0) parts.push(ui('the music'));
+    const missing = laid.missing > 0 ? ui(' {0} scene{1} no picture in the library and {2} left out.', laid.missing, laid.missing === 1 ? ' has' : 's have', laid.missing === 1 ? 'was' : 'were') : '';
+    return ui('Laid out from the scenes: {0}.{1}', parts.join(', '), missing);
   }
 
   reload(then?: () => void): void {
@@ -9899,13 +9903,13 @@ export class StudioStateService implements OnDestroy {
   private explainWarning(code: string): string {
     switch (code) {
       case 'TRANSITION_SHORTENED':
-        return 'Some transitions were shortened to fit the clips they join.';
+        return ui('Some transitions were shortened to fit the clips they join.');
       case 'BLUR_BACKDROP_UNAVAILABLE':
-        return 'This server\'s renderer cannot blur, so letterboxed clips got black bars.';
+        return ui('This server\'s renderer cannot blur, so letterboxed clips got black bars.');
       case 'WATERMARK_UNAVAILABLE':
-        return 'This server has no font available, so the text watermark was left off. A logo image would work.';
+        return ui('This server has no font available, so the text watermark was left off. A logo image would work.');
       case 'TEXT_OVERLAY_UNAVAILABLE':
-        return 'This server has no font that can draw some of your text, so those titles or captions were left off.';
+        return ui('This server has no font that can draw some of your text, so those titles or captions were left off.');
       default:
         return code;
     }
@@ -9965,7 +9969,7 @@ export class StudioStateService implements OnDestroy {
 
   build(): void {
     if (!this.hasCutContent()) {
-      this.status.notify(['Add a clip, picture, title or music to the timeline first.']);
+      this.status.notify([ui('Add a clip, picture, title or music to the timeline first.')]);
       return;
     }
     const res = this.exportResolution();
@@ -9976,7 +9980,7 @@ export class StudioStateService implements OnDestroy {
       width: size.width,
       height: size.height,
       slots: this.slotsPayload(),
-      started: 'Export started successfully.',
+      started: ui('Export started successfully.'),
     });
   }
 
@@ -9985,7 +9989,7 @@ export class StudioStateService implements OnDestroy {
     const picked = !!clipIds && clipIds.length > 0;
     const ids = picked ? clipIds : this.included().map((r) => r.clip.id);
     if (ids.length === 0 && !this.hasCutContent()) {
-      this.status.notify(['Add a clip, picture, title or music to the timeline first.']);
+      this.status.notify([ui('Add a clip, picture, title or music to the timeline first.')]);
       return;
     }
     const fit = this.fit();
@@ -9995,7 +9999,7 @@ export class StudioStateService implements OnDestroy {
       width: 1080,
       height: 1920,
       slots: picked ? null : this.slotsPayload(),
-      started: 'Started building vertical Short (9:16) video!',
+      started: ui('Started building vertical Short (9:16) video!'),
     });
   }
 
@@ -10113,7 +10117,7 @@ export class StudioStateService implements OnDestroy {
     const projectId = this.store.projectId();
     if (!projectId) return;
     const images = files.filter((f) => /^image\/(png|jpeg|webp|gif)$/.test(f.type));
-    if (images.length < files.length) this.status.notify(['Only PNG, JPEG, WebP and GIF pictures can go in a photo story.']);
+    if (images.length < files.length) this.status.notify([ui('Only PNG, JPEG, WebP and GIF pictures can go in a photo story.')]);
     if (images.length === 0) return;
 
     this.photoStoryUploading.update((n) => n + images.length);
@@ -10121,7 +10125,7 @@ export class StudioStateService implements OnDestroy {
       concatMap((file) => this.api.uploadAsset(projectId, file).pipe(
         map((asset) => ({ id: asset.id, name: asset.name })),
         catchError(() => {
-          this.status.error.set(`Failed to upload ${file.name}`);
+          this.status.error.set(ui('Failed to upload {0}', file.name));
           return of(null);
         }),
         finalize(() => this.photoStoryUploading.update((n) => Math.max(0, n - 1))),
@@ -10144,7 +10148,7 @@ export class StudioStateService implements OnDestroy {
     const projectId = this.loadedProjectId;
     if (!this.ownsCurrentProject(projectId) || this.blockedReason() !== null) return;
     if (slides.length === 0) {
-      this.status.notify(['Add at least one picture to the story.']);
+      this.status.notify([ui('Add at least one picture to the story.')]);
       return;
     }
 
@@ -10243,7 +10247,7 @@ export class StudioStateService implements OnDestroy {
         this.trackExport(job);
         this.photoStoryOpen.set(false);
         this.openExportProgress();
-        this.status.notify([`Rendering your photo story: ${slides.length} shots, ${Math.round(at)}s.`]);
+        this.status.notify([ui('Rendering your photo story: {0} shots, {1}s.', slides.length, Math.round(at))]);
       }
     );
   }
@@ -10313,7 +10317,7 @@ export class StudioStateService implements OnDestroy {
         // The server queued a Drive copy per short; follow those too.
         if (body.saveToDrive) this.activity.resumeServerWork();
         const n = result.jobs.length;
-        this.status.notify([`Rendering ${n} short${n === 1 ? '' : 's'} - follow them in the activity panel or on the Shorts page.`]);
+        this.status.notify([ui('Rendering {0} short{1} - follow them in the activity panel or on the Shorts page.', n, n === 1 ? '' : 's')]);
         done(result);
       },
     );
@@ -10681,7 +10685,7 @@ export class StudioStateService implements OnDestroy {
     this.seekTo(firstClipStart);
     this.styleStudioOpen.set(false);
     this.status.notify([
-      `Applied "${preset.label}" style to timeline (${targetClipIds.size} clip${targetClipIds.size === 1 ? '' : 's'}) — live preview active!`,
+      ui('Applied "{0}" style to timeline ({1} clip{2}) — live preview active!', ui(preset.label), targetClipIds.size, targetClipIds.size === 1 ? '' : 's'),
     ]);
   }
 
@@ -10715,10 +10719,10 @@ export class StudioStateService implements OnDestroy {
         this.running.set(false);
         this.stopPolling();
         this.stopExportTimer();
-        this.status.notify(['Job canceled.']);
+        this.status.notify([ui('Job canceled.')]);
       },
       error: () => {
-        this.status.error.set('Failed to cancel job');
+        this.status.error.set(ui('Failed to cancel job'));
       },
     });
   }

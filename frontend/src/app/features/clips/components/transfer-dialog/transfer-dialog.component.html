@@ -1,29 +1,29 @@
 <div class="modal-backdrop" (click)="close()">
   <div class="xfer-dialog" role="dialog" aria-modal="true"
-       [attr.aria-label]="mode() === 'import' ? 'Bring in from another video' : 'New video from this one'"
+       [attr.aria-label]="mode() === 'import' ? ('studio.clips.transferDialog.bringInFromAnotherVideo' | st) : ('studio.clips.transferDialog.newVideoFromThisOne' | st)"
        (click)="$event.stopPropagation()">
     <div class="xfer-header">
       <h3>
-        @if (mode() === 'import') { ⇣ Bring in from another video } @else { ✂ New video from this one }
+        @if (mode() === 'import') { {{ 'studio.clips.transferDialog.bringInFromAnotherVideo2' | st }} } @else { {{ 'studio.clips.transferDialog.newVideoFromThisOne2' | st }} }
       </h3>
-      <button class="xfer-close" type="button" (click)="close()" aria-label="Close">&times;</button>
+      <button class="xfer-close" type="button" (click)="close()" [attr.aria-label]="'studio.clips.transferDialog.close' | st">&times;</button>
     </div>
 
     <div class="xfer-body">
       @if (mode() === 'import') {
         <section class="xfer-section">
-          <div class="xfer-section-title">1 · Take from</div>
+          <div class="xfer-section-title">{{ 'studio.clips.transferDialog.n1TakeFrom' | st }}</div>
           <div class="xfer-grid">
             <label class="xfer-field">
-              <span>Project</span>
+              <span>{{ 'studio.clips.transferDialog.project' | st }}</span>
               <select [ngModel]="sourceProjectId()" (ngModelChange)="pickProject($event)">
                 @for (p of projects(); track p.id) {
-                  <option [value]="p.id">{{ p.name }}{{ p.id === state.openProjectId ? ' (this project)' : '' }}</option>
+                  <option [value]="p.id">{{ p.name }}{{ p.id === state.openProjectId ? ('studio.clips.transferDialog.thisProject' | st) : '' }}</option>
                 }
               </select>
             </label>
             <label class="xfer-field">
-              <span>Video or Short</span>
+              <span>{{ 'studio.clips.transferDialog.videoOrShort' | st }}</span>
               <select [ngModel]="sourceEditId()" (ngModelChange)="pickEdit($event)" [disabled]="sourceEdits().length === 0">
                 @for (e of sourceEdits(); track e.id) {
                   <option [value]="e.id">{{ editLabel(e) }}</option>
@@ -32,25 +32,25 @@
             </label>
           </div>
           @if (loadingSource()) {
-            <app-loading-state mode="inline" [compact]="true" title="Opening that video…" />
+            <app-loading-state mode="inline" [compact]="true" [title]="'studio.clips.transferDialog.openingThatVideo' | st" />
           } @else if (isCrossProject()) {
-            <p class="xfer-note">The files it uses are copied into this project, so they can be previewed and exported here.</p>
+            <p class="xfer-note">{{ 'studio.clips.transferDialog.theFilesItUsesAreCopied' | st }}</p>
           }
         </section>
       } @else {
         <section class="xfer-section">
-          <div class="xfer-section-title">1 · The new video</div>
+          <div class="xfer-section-title">{{ 'studio.clips.transferDialog.n1TheNewVideo' | st }}</div>
           <div class="xfer-grid">
             <label class="xfer-field">
-              <span>Name</span>
+              <span>{{ 'studio.clips.transferDialog.name' | st }}</span>
               <input type="text" maxlength="120" [ngModel]="newName()" (ngModelChange)="newName.set($event)" />
-              @if (nameTaken()) { <small class="name-taken" style="color:#f87171">Another video already has this name.</small> }
+              @if (nameTaken()) { <small class="name-taken" style="color:#f87171">{{ 'studio.clips.transferDialog.anotherVideoAlreadyHasThisName' | st }}</small> }
             </label>
             <label class="xfer-field">
-              <span>Format</span>
+              <span>{{ 'studio.clips.transferDialog.format' | st }}</span>
               <select [ngModel]="newFormat()" (ngModelChange)="newFormat.set($event)">
                 @for (f of formats; track f.value) {
-                  <option [value]="f.value">{{ f.label }} ({{ f.ratio }})</option>
+                  <option [value]="f.value">{{ f.label | stEn }} ({{ f.ratio }})</option>
                 }
               </select>
             </label>
@@ -59,34 +59,34 @@
       }
 
       <section class="xfer-section">
-        <div class="xfer-section-title">2 · Which part
-          <span class="xfer-dim">of {{ state.formatTimecode(sourceSeconds()) }}</span>
+        <div class="xfer-section-title">{{ 'studio.clips.transferDialog.n2WhichPart' | st }}
+          <span class="xfer-dim">{{ 'studio.clips.transferDialog.of' | st : (state.formatTimecode(sourceSeconds())) }}</span>
         </div>
         <div class="xfer-seg">
-          <button type="button" [class.active]="rangeChoice() === 'all'" (click)="setRangeChoice('all')">Whole video</button>
+          <button type="button" [class.active]="rangeChoice() === 'all'" (click)="setRangeChoice('all')">{{ 'studio.clips.transferDialog.wholeVideo' | st }}</button>
           @if (mode() === 'create') {
             <button type="button" [class.active]="rangeChoice() === 'selection'" [disabled]="!hasSelection()"
                     (click)="setRangeChoice('selection')"
-                    [title]="hasSelection() ? 'From the first selected clip to the last' : 'Select clips on the timeline first'">
-              Selected clips
+                    [title]="hasSelection() ? ('studio.clips.transferDialog.fromTheFirstSelectedClipTo' | st) : ('studio.clips.transferDialog.selectClipsOnTheTimelineFirst' | st)">
+              {{ 'studio.clips.transferDialog.selectedClips' | st }}
             </button>
           }
-          <button type="button" [class.active]="rangeChoice() === 'custom'" (click)="setRangeChoice('custom')">Custom range</button>
+          <button type="button" [class.active]="rangeChoice() === 'custom'" (click)="setRangeChoice('custom')">{{ 'studio.clips.transferDialog.customRange' | st }}</button>
         </div>
         @if (rangeChoice() === 'custom') {
           <div class="xfer-range">
             <label class="xfer-field">
-              <span>From (seconds)</span>
+              <span>{{ 'studio.clips.transferDialog.fromSeconds' | st }}</span>
               <input type="number" min="0" step="0.1" [ngModel]="rangeStart()" (ngModelChange)="setRangeStart($event)" />
             </label>
             <label class="xfer-field">
-              <span>To (seconds)</span>
+              <span>{{ 'studio.clips.transferDialog.toSeconds' | st }}</span>
               <input type="number" min="0" step="0.1" [ngModel]="rangeEnd()" (ngModelChange)="setRangeEnd($event)" />
             </label>
             <span class="xfer-range-label">{{ state.formatTimecode(rangeStart()) }} → {{ state.formatTimecode(rangeEnd()) }}</span>
           </div>
           @if (mode() === 'create' && state.selectedClipsRange()) {
-            <button type="button" class="xfer-link" (click)="useSelectionAsCustom()">Start from the selected clips</button>
+            <button type="button" class="xfer-link" (click)="useSelectionAsCustom()">{{ 'studio.clips.transferDialog.startFromTheSelectedClips' | st }}</button>
           }
         }
         @if (rangeInvalid(); as why) {
@@ -95,12 +95,12 @@
       </section>
 
       <section class="xfer-section">
-        <div class="xfer-section-title">3 · What to include
+        <div class="xfer-section-title">{{ 'studio.clips.transferDialog.n3WhatToInclude' | st }}
           <span class="xfer-quick">
-            <button type="button" (click)="setAllLayers(true)">All</button>
-            <button type="button" (click)="onlyLayers(['video', 'effects'])">Clips only</button>
-            <button type="button" (click)="onlyLayers(['voice', 'music'])">Audio only</button>
-            <button type="button" (click)="setAllLayers(false)">None</button>
+            <button type="button" (click)="setAllLayers(true)">{{ 'studio.clips.transferDialog.all' | st }}</button>
+            <button type="button" (click)="onlyLayers(['video', 'effects'])">{{ 'studio.clips.transferDialog.clipsOnly' | st }}</button>
+            <button type="button" (click)="onlyLayers(['voice', 'music'])">{{ 'studio.clips.transferDialog.audioOnly' | st }}</button>
+            <button type="button" (click)="setAllLayers(false)">{{ 'studio.clips.transferDialog.none' | st }}</button>
           </span>
         </div>
         <div class="xfer-layers">
@@ -108,35 +108,35 @@
             <label class="xfer-layer" [class.off]="!selectedLayers().has(l.id)" [class.empty]="layerCounts()[l.id] === 0">
               <input type="checkbox" [checked]="selectedLayers().has(l.id)" (change)="toggleLayer(l.id)" />
               <span class="xfer-layer-text">
-                <span class="xfer-layer-name">{{ l.label }}
+                <span class="xfer-layer-name">{{ l.label | stEn }}
                   <span class="xfer-count">{{ layerCounts()[l.id] }}</span>
                 </span>
-                <span class="xfer-layer-hint">{{ l.hint }}</span>
+                <span class="xfer-layer-hint">{{ l.hint | stEn }}</span>
               </span>
             </label>
           }
         </div>
         @if (!selectedLayers().has('effects') && selectedLayers().has('video')) {
-          <p class="xfer-note">Clips come in plain - no colour grade, transform, clip-audio settings or custom transitions.</p>
+          <p class="xfer-note">{{ 'studio.clips.transferDialog.clipsComeInPlainNoColour' | st }}</p>
         }
       </section>
 
       @if (mode() === 'import') {
         <section class="xfer-section">
-          <div class="xfer-section-title">4 · Put it</div>
+          <div class="xfer-section-title">{{ 'studio.clips.transferDialog.n4PutIt' | st }}</div>
           <div class="xfer-seg">
-            <button type="button" [class.active]="placement() === 'start'" (click)="placement.set('start')">At the start</button>
-            <button type="button" [class.active]="placement() === 'playhead'" (click)="placement.set('playhead')">At the playhead</button>
-            <button type="button" [class.active]="placement() === 'end'" (click)="placement.set('end')">At the end</button>
+            <button type="button" [class.active]="placement() === 'start'" (click)="placement.set('start')">{{ 'studio.clips.transferDialog.atTheStart' | st }}</button>
+            <button type="button" [class.active]="placement() === 'playhead'" (click)="placement.set('playhead')">{{ 'studio.clips.transferDialog.atThePlayhead' | st }}</button>
+            <button type="button" [class.active]="placement() === 'end'" (click)="placement.set('end')">{{ 'studio.clips.transferDialog.atTheEnd' | st }}</button>
           </div>
           @if (placement() !== 'end') {
-            <p class="xfer-note">Clips go in between clips; everything after that point moves along to make room.</p>
+            <p class="xfer-note">{{ 'studio.clips.transferDialog.clipsGoInBetweenClipsEverything' | st }}</p>
           }
         </section>
       } @else {
         <label class="xfer-check">
           <input type="checkbox" [checked]="openAfterCreate()" (change)="openAfterCreate.set(!openAfterCreate())" />
-          Open the new video when it is made
+          {{ 'studio.clips.transferDialog.openTheNewVideoWhenIt' | st }}
         </label>
       }
 
@@ -147,11 +147,11 @@
     </div>
 
     <div class="xfer-footer">
-      <button type="button" class="xfer-btn" (click)="close()" [disabled]="working()">Cancel</button>
+      <button type="button" class="xfer-btn" (click)="close()" [disabled]="working()">{{ 'studio.clips.transferDialog.cancel' | st }}</button>
       <button type="button" class="xfer-btn primary" (click)="confirm()" [disabled]="!canConfirm()">
-        @if (working()) { Working… }
-        @else if (mode() === 'import') { Bring it in }
-        @else { Create video }
+        @if (working()) { {{ 'studio.clips.transferDialog.working' | st }} }
+        @else if (mode() === 'import') { {{ 'studio.clips.transferDialog.bringItIn' | st }} }
+        @else { {{ 'studio.clips.transferDialog.createVideo' | st }} }
       </button>
     </div>
   </div>

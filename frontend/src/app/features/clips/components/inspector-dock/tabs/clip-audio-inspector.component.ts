@@ -6,6 +6,7 @@ import {
   AUDIO_OVERLAP_CHOICES,
   AudioOverlapRuleOrInherit,
 } from '../../../models/clip-studio.models';
+import { StudioEnglishTextPipe, StudioTextPipe, ui } from '../../../i18n/studio-text.pipe';
 
 /**
  * The Selection view: one card describing whatever is selected on the timeline - a music
@@ -15,7 +16,7 @@ import {
 @Component({
   selector: 'app-clip-audio-inspector',
   standalone: true,
-  imports: [FormsModule, DecimalPipe],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, FormsModule, DecimalPipe],
   templateUrl: './clip-audio-inspector.component.html',
 })
 export class ClipAudioInspectorComponent {
@@ -50,14 +51,14 @@ export class ClipAudioInspectorComponent {
   resolvedLine(): string {
     const r = this.resolved();
     if (!r) return '';
-    if (!r.hasMusicUnder) return 'No music under this clip — the rule has nothing to do here.';
+    if (!r.hasMusicUnder) return ui('No music under this clip — the rule has nothing to do here.');
 
     const rule = this.state.overlapRuleLabel(r.rule);
-    if (r.source === 'clip') return `${rule} — set on this clip.`;
+    if (r.source === 'clip') return ui('{0} — set on this clip.', rule);
     if (r.source === 'track') {
-      return `${rule} — inherited from music track "${r.sourceLabel}".`;
+      return ui('{0} — inherited from music track "{1}".', rule, r.sourceLabel);
     }
-    return `${rule} — inherited from the project default.`;
+    return ui('{0} — inherited from the project default.', rule);
   }
 
   /** True while the resolved rule actually attenuates something, so depth is worth showing. */
@@ -68,7 +69,7 @@ export class ClipAudioInspectorComponent {
 
   /** Which side the duck depth applies to, named so the number is not ambiguous. */
   duckDepthTarget(): string {
-    return this.resolved()?.rule === 'DuckVideo' ? 'video sound' : 'music';
+    return this.resolved()?.rule === 'DuckVideo' ? ui('video sound') : ui('music');
   }
 
   effectiveDuckLevel(clipId: string): number {
@@ -84,8 +85,8 @@ export class ClipAudioInspectorComponent {
   }
 
   useLabel(volume: number, hideVideo: boolean): string {
-    if (hideVideo) return volume > 0 ? 'Sound only' : 'Nothing (muted + hidden)';
-    return volume > 0 ? 'Video + sound' : 'Video only';
+    if (hideVideo) return volume > 0 ? ui('Sound only') : ui('Nothing (muted + hidden)');
+    return volume > 0 ? ui('Video + sound') : ui('Video only');
   }
 
   useBoth(clipId: string, volume: number): void {
@@ -105,11 +106,11 @@ export class ClipAudioInspectorComponent {
 
   scopeLabel(): string {
     const scope = this.state.targetScope();
-    if (scope === 'current') return 'the clip under the playhead';
-    if (scope === 'under_selected_music') return `clips under this music track (${this.state.clipsUnderSelectedMusic().length})`;
-    if (scope === 'under_music') return `clips under any music (${this.state.clipsUnderMusic().length})`;
-    if (scope === 'all') return `every clip (${this.state.included().length})`;
+    if (scope === 'current') return ui('the clip under the playhead');
+    if (scope === 'under_selected_music') return ui('clips under this music track ({0})', this.state.clipsUnderSelectedMusic().length);
+    if (scope === 'under_music') return ui('clips under any music ({0})', this.state.clipsUnderMusic().length);
+    if (scope === 'all') return ui('every clip ({0})', this.state.included().length);
     const n = this.state.selectedClipsCount();
-    return n > 1 ? `the ${n} selected clips` : 'the selected clip';
+    return n > 1 ? ui('the {0} selected clips', n) : ui('the selected clip');
   }
 }

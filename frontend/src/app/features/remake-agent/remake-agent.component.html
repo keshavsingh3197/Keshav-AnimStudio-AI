@@ -1,42 +1,40 @@
 <div class="rk-page">
   <header class="rk-hero">
     <div class="rk-hero-copy">
-      <div class="rk-kicker">Autonomous Local Production &amp; YouTube Delivery</div>
-      <h1>YouTube Remake &amp; Delivery Agent</h1>
+      <div class="rk-kicker">{{ t('studio.remakeAgent.autonomous_local_production_youtube_delivery') }}</div>
+      <h1>{{ t('studio.remakeAgent.youtube_remake_delivery_agent') }}</h1>
       <p class="rk-sub">
-        Paste any YouTube video link or write your own topic/script, choose the target connected channel,
-        and let AnimStudio's local agent build a <strong>100% original 16:9 1080p video</strong>,
-        <strong>high-CTR 1280×720 thumbnail</strong>, <strong>companion 9:16 Short</strong>,
-        and <strong>1:1 Community Poll pack</strong> — then schedule or publish directly via official YouTube API.
+        {{ t('studio.remakeAgent.paste_any_youtube_video_link_or') }} <strong>{{ t('studio.remakeAgent.original_1080p_video') }}</strong>,
+        <strong>{{ t('studio.remakeAgent.high_ctr_thumbnail') }}</strong>, <strong>{{ t('studio.remakeAgent.companion_short') }}</strong>{{ t('studio.remakeAgent.and') }} <strong>{{ t('studio.remakeAgent.community_poll_pack') }}</strong> {{ t('studio.remakeAgent.then_schedule_or_publish_directly_via') }}
       </p>
     </div>
 
     <div class="rk-hero-actions">
-      <a routerLink="/automation" class="rk-btn ghost">← Auto Post Hub</a>
-      <a routerLink="/youtube" class="rk-btn secondary">📺 Manage Channels</a>
+      <a routerLink="/automation" class="rk-btn ghost">{{ t('studio.remakeAgent.auto_post_hub') }}</a>
+      <a routerLink="/youtube" class="rk-btn secondary">{{ t('studio.remakeAgent.manage_channels') }}</a>
       <button type="button" class="rk-btn secondary" (click)="showCliHelper.set(!showCliHelper())">
-        💻 Local CLI Command
+        {{ t('studio.remakeAgent.local_cli_command') }}
       </button>
       <button type="button" class="rk-btn ghost" [disabled]="loading()" (click)="loadInitial()">
-        🔄 Refresh
+        {{ t('studio.remakeAgent.refresh') }}
       </button>
     </div>
   </header>
 
   @if (config(); as cfg) {
-    <section class="rk-status-strip" aria-label="Local agent runtime readiness">
+    <section class="rk-status-strip" [attr.aria-label]="t('studio.remakeAgent.local_agent_runtime_readiness')">
       <span class="rk-pill" [class.ok]="cfg.nodeAvailable" [class.err]="!cfg.nodeAvailable">
-        {{ cfg.nodeAvailable ? '✅ Node.js Renderer Ready' : '⚠️ Node.js Missing' }}
+        {{ cfg.nodeAvailable ? t('studio.remakeAgent.node_js_renderer_ready') : t('studio.remakeAgent.node_js_missing') }}
       </span>
       <span class="rk-pill" [class.ok]="cfg.browserAvailable" [class.err]="!cfg.browserAvailable">
-        {{ cfg.browserAvailable ? '✅ Chromium Headless Ready' : '⚠️ Chrome/Edge Missing' }}
+        {{ cfg.browserAvailable ? t('studio.remakeAgent.chromium_headless_ready') : t('studio.remakeAgent.chrome_edge_missing') }}
       </span>
       <span class="rk-pill" [class.ok]="cfg.channels.length > 0" [class.warn]="cfg.channels.length === 0">
-        📡 {{ cfg.channels.length }} Connected Channel{{ cfg.channels.length === 1 ? '' : 's' }}
+        {{ t('studio.remakeAgent.connected_channel', [cfg.channels.length, cfg.channels.length === 1 ? '' : 's']) }}
       </span>
       @if (activeJobsCount() > 0) {
         <span class="rk-pill active">
-          ⚙️ {{ activeJobsCount() }} Job{{ activeJobsCount() === 1 ? '' : 's' }} Running Locally…
+          {{ t('studio.remakeAgent.job_running_locally', [activeJobsCount(), activeJobsCount() === 1 ? '' : 's']) }}
         </span>
       }
     </section>
@@ -45,14 +43,14 @@
   @if (showCliHelper()) {
     <section class="rk-cli-box">
       <div class="rk-cli-head">
-        <strong>Run this same local agent from Windows PowerShell / Scheduler</strong>
+        <strong>{{ t('studio.remakeAgent.run_this_same_local_agent_from') }}</strong>
         <button type="button" class="rk-btn tiny primary" (click)="copyText(cliCommandPreview(), 'CLI command')">
-          📋 Copy Command
+          {{ t('studio.remakeAgent.copy_command') }}
         </button>
       </div>
       <code>{{ cliCommandPreview() }}</code>
       <p class="rk-hint">
-        Add <code>-FlowImage "D:\path\hero.png"</code> to bake a custom Google Flow artwork directly into the thumbnail, hero hook, and community card.
+        {{ t('studio.remakeAgent.add') }} <code>-FlowImage "D:\path\hero.png"</code> {{ t('studio.remakeAgent.to_bake_a_custom_google_flow') }}
       </p>
     </section>
   }
@@ -60,14 +58,14 @@
   @if (errorMessage()) {
     <div class="rk-banner err" role="alert">
       <span>{{ errorMessage() }}</span>
-      <button type="button" class="rk-link-btn" (click)="errorMessage.set(null)">Dismiss</button>
+      <button type="button" class="rk-link-btn" (click)="errorMessage.set(null)">{{ t('studio.remakeAgent.dismiss') }}</button>
     </div>
   }
 
   @if (toastMessage()) {
     <div class="rk-banner ok" role="status">
       <span>{{ toastMessage() }}</span>
-      <button type="button" class="rk-link-btn" (click)="toastMessage.set(null)">OK</button>
+      <button type="button" class="rk-link-btn" (click)="toastMessage.set(null)">{{ t('studio.remakeAgent.ok') }}</button>
     </div>
   }
 
@@ -75,18 +73,18 @@
   <section class="rk-card rk-launchpad">
     <div class="rk-card-head">
       <div>
-        <h2>🚀 Launch New Remake &amp; Delivery Job</h2>
-        <p class="rk-muted">Strict channel safety: every job publishes ONLY to the exact connected YouTube channel selected below.</p>
+        <h2>{{ t('studio.remakeAgent.launch_new_remake_delivery_job') }}</h2>
+        <p class="rk-muted">{{ t('studio.remakeAgent.strict_channel_safety_every_job_publishes') }}</p>
       </div>
-      <div class="rk-seg" role="tablist" aria-label="Source input mode">
+      <div class="rk-seg" role="tablist" [attr.aria-label]="t('studio.remakeAgent.source_input_mode')">
         <button type="button" [class.active]="sourceMode === 'YouTubeUrl'" (click)="onSourceModeChange('YouTubeUrl')">
-          🔗 YouTube URL
+          {{ t('studio.remakeAgent.youtube_url') }}
         </button>
         <button type="button" [class.active]="sourceMode === 'CustomContent'" (click)="onSourceModeChange('CustomContent')">
-          ✍️ Custom Content
+          {{ t('studio.remakeAgent.custom_content') }}
         </button>
         <button type="button" [class.active]="sourceMode === 'UrlAndNotes'" (click)="onSourceModeChange('UrlAndNotes')">
-          ✨ URL + My Angle
+          {{ t('studio.remakeAgent.url_my_angle') }}
         </button>
       </div>
     </div>
@@ -96,11 +94,11 @@
       <div class="rk-col">
         @if (sourceMode !== 'CustomContent') {
           <label class="rk-field">
-            <span>Reference YouTube Video URL <em class="rk-muted">(watch, youtu.be, or shorts)</em></span>
+            <span>{{ t('studio.remakeAgent.reference_youtube_video_url') }} <em class="rk-muted">{{ t('studio.remakeAgent.watch_youtu_be_or_shorts') }}</em></span>
             <input
               type="url"
               [(ngModel)]="sourceYouTubeUrl"
-              placeholder="https://youtu.be/wsgyi1KV7Y8"
+              [placeholder]="t('studio.remakeAgent.https_youtu_be_wsgyi1kv7y8')"
             />
           </label>
         }
@@ -108,49 +106,49 @@
         @if (sourceMode !== 'YouTubeUrl') {
           <label class="rk-field">
             <span>
-              {{ sourceMode === 'UrlAndNotes' ? 'Your Unique Angle / Extra Points to Add' : 'Your Topic, Script, or Bullet Points' }}
+              {{ sourceMode === 'UrlAndNotes' ? t('studio.remakeAgent.your_unique_angle_extra_points_to') : t('studio.remakeAgent.your_topic_script_or_bullet_points') }}
             </span>
             <textarea
               rows="5"
               [(ngModel)]="customContentPrompt"
-              placeholder="Paste your outline, script, key points, or topic idea — the agent will turn it into an original multi-chapter 16:9 video + companion Short + thumbnail + poll…"
+              [placeholder]="t('studio.remakeAgent.paste_your_outline_script_key_points')"
             ></textarea>
           </label>
         }
 
         <div class="rk-row-2">
           <label class="rk-field">
-            <span>Style / Tone / Creative Notes <em class="rk-muted">(optional)</em></span>
+            <span>{{ t('studio.remakeAgent.style_tone_creative_notes') }} <em class="rk-muted">{{ t('studio.remakeAgent.optional') }}</em></span>
             <input
               type="text"
               [(ngModel)]="styleNotes"
-              placeholder="Fast Hinglish creator pacing, bust 5 myths, high-contrast studio visuals"
+              [placeholder]="t('studio.remakeAgent.fast_hinglish_creator_pacing_bust_myths')"
             />
           </label>
 
           <label class="rk-field">
-            <span>Brand Watermark Label <em class="rk-muted">(optional)</em></span>
+            <span>{{ t('studio.remakeAgent.brand_watermark_label') }} <em class="rk-muted">{{ t('studio.remakeAgent.optional') }}</em></span>
             <input
               type="text"
               [(ngModel)]="brandLabel"
-              placeholder="Defaults to selected channel name"
+              [placeholder]="t('studio.remakeAgent.defaults_to_selected_channel_name')"
             />
           </label>
         </div>
 
         <div class="rk-backdrop-box">
           <div class="rk-backdrop-copy">
-            <strong>🎨 Optional Google Flow / Custom Hero Art</strong>
-            <span class="rk-muted">Attach a PNG/JPG/WebP from Google Flow (or leave empty to auto-generate AI / 3D studio art).</span>
+            <strong>{{ t('studio.remakeAgent.optional_google_flow_custom_hero_art') }}</strong>
+            <span class="rk-muted">{{ t('studio.remakeAgent.attach_a_png_jpg_webp_from') }}</span>
           </div>
           <div class="rk-backdrop-controls">
             <label class="rk-btn secondary tiny rk-file-btn">
-              Choose Image
+              {{ t('studio.remakeAgent.choose_image') }}
               <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onPendingBackdropSelected($event)" />
             </label>
             @if (pendingBackdropPreviewUrl(); as prev) {
-              <img [src]="prev" alt="Selected Flow hero art preview" class="rk-mini-thumb" />
-              <button type="button" class="rk-link-btn" (click)="clearPendingBackdrop()">Remove</button>
+              <img [src]="prev" [alt]="t('studio.remakeAgent.selected_flow_hero_art_preview')" class="rk-mini-thumb" />
+              <button type="button" class="rk-link-btn" (click)="clearPendingBackdrop()">{{ t('studio.remakeAgent.remove') }}</button>
             }
           </div>
         </div>
@@ -160,20 +158,20 @@
       <div class="rk-col">
         <div class="rk-channel-box">
           <label class="rk-field">
-            <span>🎯 Target YouTube Channel <strong class="rk-req">*</strong></span>
+            <span>{{ t('studio.remakeAgent.target_youtube_channel') }} <strong class="rk-req">*</strong></span>
             @if ((config()?.channels?.length ?? 0) > 0) {
               <select [(ngModel)]="targetChannelId">
                 @for (ch of config()!.channels; track ch.channelId) {
                   <option [value]="ch.channelId">
                     {{ ch.channelTitle }} {{ ch.channelHandle ? '(' + ch.channelHandle + ')' : '' }}
-                    {{ ch.needsReconnect ? ' [Needs Reconnect]' : '' }}
+                    {{ ch.needsReconnect ? t('studio.remakeAgent.needs_reconnect') : '' }}
                   </option>
                 }
               </select>
             } @else {
               <div class="rk-empty-channel">
-                <span>No YouTube channel connected yet.</span>
-                <a routerLink="/youtube" class="rk-btn primary tiny">Connect YouTube Channel</a>
+                <span>{{ t('studio.remakeAgent.no_youtube_channel_connected_yet') }}</span>
+                <a routerLink="/youtube" class="rk-btn primary tiny">{{ t('studio.remakeAgent.connect_youtube_channel') }}</a>
               </div>
             }
           </label>
@@ -188,9 +186,9 @@
                 <span class="rk-muted">{{ sc.channelHandle || sc.channelId }}</span>
               </div>
               @if (sc.needsReconnect) {
-                <a routerLink="/youtube" class="rk-pill err">Reconnect Needed ↗</a>
+                <a routerLink="/youtube" class="rk-pill err">{{ t('studio.remakeAgent.reconnect_needed') }}</a>
               } @else {
-                <span class="rk-pill ok">Verified Target</span>
+                <span class="rk-pill ok">{{ t('studio.remakeAgent.verified_target') }}</span>
               }
             </div>
           }
@@ -198,15 +196,15 @@
 
         <div class="rk-row-4">
           <label class="rk-field">
-            <span>Language</span>
+            <span>{{ t('studio.remakeAgent.language') }}</span>
             <select [(ngModel)]="language">
-              <option value="hi">Hinglish / Hindi (hi)</option>
-              <option value="en">English (en)</option>
+              <option value="hi">{{ t('studio.remakeAgent.hinglish_hindi_hi') }}</option>
+              <option value="en">{{ t('studio.remakeAgent.english_en') }}</option>
             </select>
           </label>
 
           <label class="rk-field">
-            <span>Voice</span>
+            <span>{{ t('studio.remakeAgent.voice') }}</span>
             <select [(ngModel)]="voiceId">
               @for (v of config()?.voices ?? ['Orus', 'Charon', 'Kore', 'Puck']; track v) {
                 <option [value]="v">{{ v }}</option>
@@ -215,16 +213,16 @@
           </label>
 
           <label class="rk-field">
-            <span>Category</span>
+            <span>{{ t('studio.remakeAgent.category') }}</span>
             <select [(ngModel)]="categoryId">
-              @for (cat of categories; track cat.id) {
+              @for (cat of categories(); track cat.id) {
                 <option [value]="cat.id">{{ cat.label }}</option>
               }
             </select>
           </label>
 
           <label class="rk-field">
-            <span>Lyria BGM</span>
+            <span>{{ t('studio.remakeAgent.lyria_bgm') }}</span>
             <select [(ngModel)]="bgmPresetId">
               @for (b of config()?.bgmPresets ?? ['neon-cyber']; track b) {
                 <option [value]="b">{{ b }}</option>
@@ -234,29 +232,29 @@
         </div>
 
         <div class="rk-checks">
-          <label><input type="checkbox" [(ngModel)]="generateFullVideo" /> 🎬 Full 16:9 1080p MP4</label>
-          <label><input type="checkbox" [(ngModel)]="generateShort" /> 📱 Companion 9:16 Short</label>
-          <label><input type="checkbox" [(ngModel)]="generateThumbnail" /> 🖼️ 1280×720 Thumbnail</label>
-          <label><input type="checkbox" [(ngModel)]="generateCommunityPack" /> 🗳️ 1:1 Card &amp; Poll</label>
+          <label><input type="checkbox" [(ngModel)]="generateFullVideo" /> {{ t('studio.remakeAgent.full_1080p_mp4') }}</label>
+          <label><input type="checkbox" [(ngModel)]="generateShort" /> {{ t('studio.remakeAgent.companion_short_2') }}</label>
+          <label><input type="checkbox" [(ngModel)]="generateThumbnail" /> {{ t('studio.remakeAgent.thumbnail') }}</label>
+          <label><input type="checkbox" [(ngModel)]="generateCommunityPack" /> {{ t('studio.remakeAgent.card_poll') }}</label>
         </div>
 
         <div class="rk-row-3">
           <label class="rk-field">
-            <span>Delivery Mode</span>
+            <span>{{ t('studio.remakeAgent.delivery_mode') }}</span>
             <select [(ngModel)]="publishMode">
-              <option value="ReviewFirst">Review First (Preview before upload)</option>
-              <option value="SchedulePeakSeo">Auto-Schedule Peak SEO (6:00 / 7:30 PM IST)</option>
-              <option value="PublishNow">Auto-Publish Public Now</option>
+              <option value="ReviewFirst">{{ t('studio.remakeAgent.review_first_preview_before_upload') }}</option>
+              <option value="SchedulePeakSeo">{{ t('studio.remakeAgent.auto_schedule_peak_seo_pm_ist') }}</option>
+              <option value="PublishNow">{{ t('studio.remakeAgent.auto_publish_public_now') }}</option>
             </select>
           </label>
 
           <label class="rk-field">
-            <span>Full Video Schedule</span>
+            <span>{{ t('studio.remakeAgent.full_video_schedule') }}</span>
             <input type="datetime-local" [(ngModel)]="fullScheduleLocal" [disabled]="publishMode === 'PublishNow'" />
           </label>
 
           <label class="rk-field">
-            <span>Short Schedule (+90m)</span>
+            <span>{{ t('studio.remakeAgent.short_schedule_90m') }}</span>
             <input type="datetime-local" [(ngModel)]="shortScheduleLocal" [disabled]="publishMode === 'PublishNow'" />
           </label>
         </div>
@@ -269,13 +267,13 @@
             (click)="launchJob()"
           >
             @if (busyAction() === 'launch') {
-              <span class="rk-spin" aria-hidden="true"></span> Queuing Local Delivery Agent…
+              <span class="rk-spin" aria-hidden="true"></span> {{ t('studio.remakeAgent.queuing_local_delivery_agent') }}
             } @else {
-              🚀 Launch Delivery Agent
+              {{ t('studio.remakeAgent.launch_delivery_agent') }}
             }
           </button>
           <span class="rk-muted rk-launch-note">
-            Runs in the background on this machine — safe to navigate away and come back anytime.
+            {{ t('studio.remakeAgent.runs_in_the_background_on_this') }}
           </span>
         </div>
       </div>
@@ -287,16 +285,16 @@
     <!-- Left Queue -->
     <aside class="rk-card rk-queue">
       <div class="rk-queue-head">
-        <h3>Delivery Queue ({{ jobs().length }})</h3>
+        <h3>{{ t('studio.remakeAgent.delivery_queue', [jobs().length]) }}</h3>
         <button type="button" class="rk-btn ghost tiny" (click)="refreshJobs(false)">↻</button>
       </div>
 
       @if (loading() && jobs().length === 0) {
-        <div class="rk-empty">Loading delivery jobs…</div>
+        <div class="rk-empty">{{ t('studio.remakeAgent.loading_delivery_jobs') }}</div>
       } @else if (jobs().length === 0) {
         <div class="rk-empty">
-          <strong>No delivery jobs yet.</strong>
-          <p>Paste any YouTube URL or custom topic above, pick your channel, and hit Launch.</p>
+          <strong>{{ t('studio.remakeAgent.no_delivery_jobs_yet') }}</strong>
+          <p>{{ t('studio.remakeAgent.paste_any_youtube_url_or_custom') }}</p>
         </div>
       } @else {
         <div class="rk-job-list">
@@ -311,7 +309,7 @@
                 <span class="rk-pill sm" [class]="statusTone(job.status)">
                   {{ statusLabel(job.status) }}
                 </span>
-                <span class="rk-muted rk-time">{{ job.createdAtUtc | date: 'MMM d, h:mm a' }}</span>
+                <span class="rk-muted rk-time">{{ job.createdAtUtc | date: t('studio.remakeAgent.mmm_d_h_mm_a') }}</span>
               </div>
               <div class="rk-job-item-title">
                 {{ job.title || job.sourceTitle || (job.customContentPrompt | slice: 0:64) || job.id }}
@@ -340,11 +338,11 @@
               <span class="rk-pill subtle">{{ job.language.toUpperCase() }} • {{ job.voiceId }}</span>
               @if (job.sourceYouTubeUrl) {
                 <a [href]="job.sourceYouTubeUrl" target="_blank" rel="noopener" class="rk-pill subtle link">
-                  Source Video ↗
+                  {{ t('studio.remakeAgent.source_video') }}
                 </a>
               }
             </div>
-            <h2>{{ job.title || job.sourceTitle || 'Preparing original recreation…' }}</h2>
+            <h2>{{ job.title || job.sourceTitle || t('studio.remakeAgent.preparing_original_recreation') }}</h2>
             <p class="rk-muted">{{ job.currentStepLabel }}</p>
           </div>
 
@@ -356,7 +354,7 @@
                 [disabled]="busyAction() !== null"
                 (click)="cancelSelectedJob()"
               >
-                ⏹ Cancel
+                {{ t('studio.remakeAgent.cancel') }}
               </button>
             } @else {
               <button
@@ -364,9 +362,9 @@
                 class="rk-btn secondary tiny"
                 [disabled]="busyAction() !== null"
                 (click)="retrySelectedJob()"
-                title="Re-run local script/art/video generation"
+                [title]="t('studio.remakeAgent.re_run_local_script_art_video')"
               >
-                🔄 Re-Render
+                {{ t('studio.remakeAgent.re_render') }}
               </button>
             }
             <button
@@ -375,7 +373,7 @@
               [disabled]="busyAction() !== null"
               (click)="deleteSelectedJob()"
             >
-              🗑 Delete
+              {{ t('studio.remakeAgent.delete') }}
             </button>
           </div>
         </div>
@@ -386,37 +384,37 @@
 
         @if (job.errorMessage) {
           <div class="rk-banner err">
-            <strong>Error:</strong> {{ job.errorMessage }}
+            <strong>{{ t('studio.remakeAgent.error') }}</strong> {{ job.errorMessage }}
           </div>
         }
 
         <!-- Live YouTube Delivery Links -->
         @if (job.fullYouTubeUrl || job.shortYouTubeUrl) {
           <section class="rk-published-panel">
-            <h3>✅ Delivered to {{ job.targetChannelTitle }}</h3>
+            <h3>{{ t('studio.remakeAgent.delivered_to', [job.targetChannelTitle]) }}</h3>
             <div class="rk-published-links">
               @if (job.fullYouTubeUrl) {
                 <a [href]="job.fullYouTubeUrl" target="_blank" rel="noopener" class="rk-btn primary tiny">
-                  ▶️ Watch Full Video ↗
+                  {{ t('studio.remakeAgent.watch_full_video') }}
                 </a>
               }
               @if (job.fullYouTubeStudioUrl) {
                 <a [href]="job.fullYouTubeStudioUrl" target="_blank" rel="noopener" class="rk-btn secondary tiny">
-                  🛠️ Full Video in Studio ↗
+                  {{ t('studio.remakeAgent.full_video_in_studio') }}
                 </a>
               }
               @if (job.shortYouTubeUrl) {
                 <a [href]="job.shortYouTubeUrl" target="_blank" rel="noopener" class="rk-btn primary tiny">
-                  📱 Watch Short ↗
+                  {{ t('studio.remakeAgent.watch_short') }}
                 </a>
               }
               @if (job.shortYouTubeStudioUrl) {
                 <a [href]="job.shortYouTubeStudioUrl" target="_blank" rel="noopener" class="rk-btn secondary tiny">
-                  🛠️ Short in Studio ↗
+                  {{ t('studio.remakeAgent.short_in_studio') }}
                 </a>
               }
               <a [href]="studioPostsUrl(job)" target="_blank" rel="noopener" class="rk-btn secondary tiny">
-                🗳️ Open Channel Posts Tab ↗
+                {{ t('studio.remakeAgent.open_channel_posts_tab') }}
               </a>
             </div>
           </section>
@@ -426,9 +424,9 @@
         @if (job.thumbnailPath || job.communityCardPath || job.fullVideoPath || job.shortVideoPath) {
           <section class="rk-media-section">
             <div class="rk-section-head">
-              <h3>🎬 Rendered Local Deliverables</h3>
+              <h3>{{ t('studio.remakeAgent.rendered_local_deliverables') }}</h3>
               <label class="rk-btn secondary tiny rk-file-btn">
-                @if (busyAction() === 'upload-backdrop') { Uploading Art… } @else { 🎨 Upload Custom Flow Art }
+                @if (busyAction() === 'upload-backdrop') { {{ t('studio.remakeAgent.uploading_art') }} } @else { {{ t('studio.remakeAgent.upload_custom_flow_art') }} }
                 <input type="file" accept="image/png,image/jpeg,image/webp" (change)="uploadJobBackdrop($event)" />
               </label>
             </div>
@@ -437,28 +435,28 @@
               @if (job.thumbnailPath) {
                 <figure class="rk-media-card">
                   <div class="rk-media-card-head">
-                    <strong>1280×720 High-CTR Thumbnail</strong>
-                    <a [href]="mediaUrl(job, 'thumbnail')" [download]="job.id + '_thumbnail.jpg'" class="rk-link-btn">Download</a>
+                    <strong>{{ t('studio.remakeAgent.high_ctr_thumbnail_2') }}</strong>
+                    <a [href]="mediaUrl(job, 'thumbnail')" [download]="job.id + '_thumbnail.jpg'" class="rk-link-btn">{{ t('studio.remakeAgent.download') }}</a>
                   </div>
-                  <img [src]="mediaUrl(job, 'thumbnail')" alt="Generated 16:9 YouTube thumbnail" class="rk-preview-img wide" />
+                  <img [src]="mediaUrl(job, 'thumbnail')" [alt]="t('studio.remakeAgent.generated_youtube_thumbnail')" class="rk-preview-img wide" />
                 </figure>
               }
 
               @if (job.communityCardPath) {
                 <figure class="rk-media-card">
                   <div class="rk-media-card-head">
-                    <strong>1080×1080 Community Promo Card</strong>
-                    <a [href]="mediaUrl(job, 'community')" [download]="job.id + '_community.png'" class="rk-link-btn">Download</a>
+                    <strong>{{ t('studio.remakeAgent.community_promo_card') }}</strong>
+                    <a [href]="mediaUrl(job, 'community')" [download]="job.id + '_community.png'" class="rk-link-btn">{{ t('studio.remakeAgent.download') }}</a>
                   </div>
-                  <img [src]="mediaUrl(job, 'community')" alt="Generated 1:1 community post card" class="rk-preview-img square" />
+                  <img [src]="mediaUrl(job, 'community')" [alt]="t('studio.remakeAgent.generated_community_post_card')" class="rk-preview-img square" />
                 </figure>
               }
 
               @if (job.fullVideoPath) {
                 <figure class="rk-media-card">
                   <div class="rk-media-card-head">
-                    <strong>Full 16:9 1080p MP4 ({{ formatDuration(job.fullDurationSeconds) }} • {{ formatBytes(job.fullSizeBytes) }})</strong>
-                    <a [href]="mediaUrl(job, 'full')" [download]="job.id + '_full_1080p.mp4'" class="rk-link-btn">Download MP4</a>
+                    <strong>{{ t('studio.remakeAgent.full_1080p_mp4_2', [formatDuration(job.fullDurationSeconds), formatBytes(job.fullSizeBytes)]) }}</strong>
+                    <a [href]="mediaUrl(job, 'full')" [download]="job.id + '_full_1080p.mp4'" class="rk-link-btn">{{ t('studio.remakeAgent.download_mp4') }}</a>
                   </div>
                   <video controls preload="metadata" [src]="mediaUrl(job, 'full')" class="rk-preview-video wide"></video>
                 </figure>
@@ -467,8 +465,8 @@
               @if (job.shortVideoPath) {
                 <figure class="rk-media-card">
                   <div class="rk-media-card-head">
-                    <strong>Companion 9:16 Short ({{ formatDuration(job.shortDurationSeconds) }} • {{ formatBytes(job.shortSizeBytes) }})</strong>
-                    <a [href]="mediaUrl(job, 'short')" [download]="job.id + '_short_9x16.mp4'" class="rk-link-btn">Download Short</a>
+                    <strong>{{ t('studio.remakeAgent.companion_short_3', [formatDuration(job.shortDurationSeconds), formatBytes(job.shortSizeBytes)]) }}</strong>
+                    <a [href]="mediaUrl(job, 'short')" [download]="job.id + '_short_9x16.mp4'" class="rk-link-btn">{{ t('studio.remakeAgent.download_short') }}</a>
                   </div>
                   <video controls preload="metadata" [src]="mediaUrl(job, 'short')" class="rk-preview-video tall"></video>
                 </figure>
@@ -481,10 +479,10 @@
         @if (job.title || job.description || job.fullVideoPath || job.shortVideoPath) {
           <section class="rk-seo-section">
             <div class="rk-section-head">
-              <h3>📝 SEO Pack, Chapters &amp; Community Poll</h3>
+              <h3>{{ t('studio.remakeAgent.seo_pack_chapters_community_poll') }}</h3>
               <div class="rk-row-inline">
                 @if (draftDirty) {
-                  <span class="rk-pill warn sm">Unsaved edits</span>
+                  <span class="rk-pill warn sm">{{ t('studio.remakeAgent.unsaved_edits') }}</span>
                 }
                 <button
                   type="button"
@@ -492,68 +490,68 @@
                   [disabled]="busyAction() === 'save-draft'"
                   (click)="saveDraft()"
                 >
-                  @if (busyAction() === 'save-draft') { Saving… } @else { 💾 Save Draft }
+                  @if (busyAction() === 'save-draft') { {{ t('studio.remakeAgent.saving') }} } @else { {{ t('studio.remakeAgent.save_draft') }} }
                 </button>
               </div>
             </div>
 
             <div class="rk-seo-grid">
               <label class="rk-field">
-                <span>Full Video Title ({{ draftTitle.length }}/100)</span>
+                <span>{{ t('studio.remakeAgent.full_video_title', [draftTitle.length]) }}</span>
                 <input type="text" maxlength="100" [(ngModel)]="draftTitle" (ngModelChange)="draftDirty = true" />
               </label>
 
               <label class="rk-field">
-                <span>Full Description + Clickable Chapters + Ecosystem Links</span>
+                <span>{{ t('studio.remakeAgent.full_description_clickable_chapters_ecosystem_li') }}</span>
                 <textarea rows="6" [(ngModel)]="draftDescription" (ngModelChange)="draftDirty = true"></textarea>
               </label>
 
               <div class="rk-row-2">
                 <label class="rk-field">
                   <span>
-                    SEO Tags (comma-separated •
-                    <strong [class.rk-over]="draftTagsLength() > 500">{{ draftTagsLength() }}/500 chars</strong>)
+                    {{ t('studio.remakeAgent.seo_tags_comma_separated') }}
+                    <strong [class.rk-over]="draftTagsLength() > 500">{{ t('studio.remakeAgent.chars', [draftTagsLength()]) }}</strong>)
                   </span>
                   <input type="text" [(ngModel)]="draftTagsCsv" (ngModelChange)="draftDirty = true" />
                 </label>
 
                 <label class="rk-field">
-                  <span>Auto Pinned First Comment</span>
+                  <span>{{ t('studio.remakeAgent.auto_pinned_first_comment') }}</span>
                   <input type="text" [(ngModel)]="draftPinnedComment" (ngModelChange)="draftDirty = true" />
                 </label>
               </div>
 
               <div class="rk-row-2">
                 <label class="rk-field">
-                  <span>Companion Short Title ({{ draftShortTitle.length }}/100)</span>
+                  <span>{{ t('studio.remakeAgent.companion_short_title', [draftShortTitle.length]) }}</span>
                   <input type="text" maxlength="100" [(ngModel)]="draftShortTitle" (ngModelChange)="draftDirty = true" />
                 </label>
 
                 <label class="rk-field">
-                  <span>Companion Short Description (auto-injects live Full Video URL on publish)</span>
+                  <span>{{ t('studio.remakeAgent.companion_short_description_auto_injects_live') }}</span>
                   <textarea rows="3" [(ngModel)]="draftShortDescription" (ngModelChange)="draftDirty = true"></textarea>
                 </label>
               </div>
 
               <div class="rk-poll-box">
                 <div class="rk-section-head">
-                  <strong>🗳️ Community Post &amp; Poll Copy (for {{ job.targetChannelTitle }} Posts tab)</strong>
+                  <strong>{{ t('studio.remakeAgent.community_post_poll_copy_for_posts', [job.targetChannelTitle]) }}</strong>
                   <div class="rk-row-inline">
                     <button type="button" class="rk-btn secondary tiny" (click)="copyCommunityPollPack()">
-                      📋 Copy Poll Pack
+                      {{ t('studio.remakeAgent.copy_poll_pack') }}
                     </button>
                     <a [href]="studioPostsUrl(job)" target="_blank" rel="noopener" class="rk-btn ghost tiny">
-                      Open YouTube Posts ↗
+                      {{ t('studio.remakeAgent.open_youtube_posts') }}
                     </a>
                   </div>
                 </div>
                 <div class="rk-row-2">
                   <label class="rk-field">
-                    <span>Community Post Text</span>
+                    <span>{{ t('studio.remakeAgent.community_post_text') }}</span>
                     <textarea rows="3" [(ngModel)]="draftCommunityPostText" (ngModelChange)="draftDirty = true"></textarea>
                   </label>
                   <label class="rk-field">
-                    <span>Poll Options (1 per line, max 5)</span>
+                    <span>{{ t('studio.remakeAgent.poll_options_per_line_max') }}</span>
                     <textarea rows="3" [(ngModel)]="draftCommunityPollLines" (ngModelChange)="draftDirty = true"></textarea>
                   </label>
                 </div>
@@ -565,20 +563,20 @@
               <div class="rk-publish-bar">
                 <div class="rk-publish-controls">
                   <label class="rk-field">
-                    <span>Publish Mode</span>
+                    <span>{{ t('studio.remakeAgent.publish_mode') }}</span>
                     <select [(ngModel)]="draftPublishMode" (ngModelChange)="draftDirty = true">
-                      <option value="SchedulePeakSeo">Schedule at Peak SEO Slot (Private until time)</option>
-                      <option value="PublishNow">Publish Public Immediately</option>
+                      <option value="SchedulePeakSeo">{{ t('studio.remakeAgent.schedule_at_peak_seo_slot_private') }}</option>
+                      <option value="PublishNow">{{ t('studio.remakeAgent.publish_public_immediately') }}</option>
                     </select>
                   </label>
 
                   @if (draftPublishMode !== 'PublishNow') {
                     <label class="rk-field">
-                      <span>Full Video Slot</span>
+                      <span>{{ t('studio.remakeAgent.full_video_slot') }}</span>
                       <input type="datetime-local" [(ngModel)]="draftFullScheduleLocal" (ngModelChange)="draftDirty = true" />
                     </label>
                     <label class="rk-field">
-                      <span>Short Slot</span>
+                      <span>{{ t('studio.remakeAgent.short_slot') }}</span>
                       <input type="datetime-local" [(ngModel)]="draftShortScheduleLocal" (ngModelChange)="draftDirty = true" />
                     </label>
                   }
@@ -587,10 +585,10 @@
                 <div class="rk-publish-actions">
                   <div class="rk-checks compact">
                     @if (job.fullVideoPath) {
-                      <label><input type="checkbox" [(ngModel)]="publishIncludeFull" /> Full 16:9 + Thumbnail</label>
+                      <label><input type="checkbox" [(ngModel)]="publishIncludeFull" /> {{ t('studio.remakeAgent.full_thumbnail') }}</label>
                     }
                     @if (job.shortVideoPath) {
-                      <label><input type="checkbox" [(ngModel)]="publishIncludeShort" /> Companion Short</label>
+                      <label><input type="checkbox" [(ngModel)]="publishIncludeShort" /> {{ t('studio.remakeAgent.companion_short_4') }}</label>
                     }
                   </div>
                   <button
@@ -600,11 +598,11 @@
                     (click)="publishSelectedJob()"
                   >
                     @if (busyAction() === 'publish') {
-                      <span class="rk-spin" aria-hidden="true"></span> Uploading to {{ job.targetChannelTitle }}…
+                      <span class="rk-spin" aria-hidden="true"></span> {{ t('studio.remakeAgent.uploading_to', [job.targetChannelTitle]) }}
                     } @else if (draftPublishMode === 'PublishNow') {
-                      🚀 Publish Live to {{ job.targetChannelTitle }}
+                      {{ t('studio.remakeAgent.publish_live_to', [job.targetChannelTitle]) }}
                     } @else {
-                      📤 Upload &amp; Schedule on {{ job.targetChannelTitle }}
+                      {{ t('studio.remakeAgent.upload_schedule_on', [job.targetChannelTitle]) }}
                     }
                   </button>
                 </div>
@@ -617,7 +615,7 @@
         <section class="rk-details-row">
           <div class="rk-collapsible">
             <button type="button" class="rk-collapse-btn" (click)="showBlueprint.set(!showBlueprint())">
-              <span>🧩 Original Scene Blueprint ({{ job.fullScenes.length }} Full Scenes • {{ job.shortBeats.length }} Short Beats)</span>
+              <span>{{ t('studio.remakeAgent.original_scene_blueprint_full_scenes_short', [job.fullScenes.length, job.shortBeats.length]) }}</span>
               <span>{{ showBlueprint() ? '▲' : '▼' }}</span>
             </button>
             @if (showBlueprint()) {
@@ -637,7 +635,7 @@
 
           <div class="rk-collapsible">
             <button type="button" class="rk-collapse-btn" (click)="showLogs.set(!showLogs())">
-              <span>📋 Live Agent Logs ({{ job.logs.length }})</span>
+              <span>{{ t('studio.remakeAgent.live_agent_logs', [job.logs.length]) }}</span>
               <span>{{ showLogs() ? '▲' : '▼' }}</span>
             </button>
             @if (showLogs()) {
@@ -647,10 +645,9 @@
         </section>
       } @else {
         <div class="rk-empty large">
-          <h3>Select or launch a Delivery Job</h3>
+          <h3>{{ t('studio.remakeAgent.select_or_launch_a_delivery_job') }}</h3>
           <p>
-            Once launched, you can watch live local rendering progress, preview the generated 1080p Full Video,
-            Thumbnail, Short, and Community Card, edit SEO copy, and schedule/publish directly to your YouTube channel.
+            {{ t('studio.remakeAgent.once_launched_you_can_watch_live') }}
           </p>
         </div>
       }

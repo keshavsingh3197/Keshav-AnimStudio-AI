@@ -2,22 +2,22 @@
   <div class="program-monitor-card">
     <div class="monitor-header">
       <div class="monitor-header-left">
-        <span class="monitor-title">Preview</span>
+        <span class="monitor-title">{{ 'studio.clips.videoViewport.preview' | st }}</span>
         <select [ngModel]="state.previewAspectOverride()"
                 (ngModelChange)="state.setPreviewAspect($event)"
                 (change)="state.setPreviewAspect($any($event.target).value)"
                 class="hdr-btn">
-          <option value="auto">Auto</option>
-          <option value="16:9">16:9 Landscape</option>
-          <option value="9:16">9:16 Shorts</option>
-          <option value="1:1">1:1 Square</option>
-          <option value="4:5">4:5 Vertical</option>
+          <option value="auto">{{ 'studio.clips.videoViewport.auto' | st }}</option>
+          <option value="16:9">{{ 'studio.clips.videoViewport.n169Landscape' | st }}</option>
+          <option value="9:16">{{ 'studio.clips.videoViewport.n916Shorts' | st }}</option>
+          <option value="1:1">{{ 'studio.clips.videoViewport.n11Square' | st }}</option>
+          <option value="4:5">{{ 'studio.clips.videoViewport.n45Vertical' | st }}</option>
         </select>
       </div>
       <div class="monitor-header-right">
-        <button class="transport-btn btn-sm" type="button" [class.active]="state.showShortsSafeZone()" (click)="state.toggleShortsSafeZone()" title="Toggle Shorts Safe Zone">📱</button>
-        <button class="transport-btn btn-sm" type="button" [class.active]="state.showBroadcastSafeZone()" (click)="state.toggleBroadcastSafeZone()" title="Toggle Broadcast Safe Area">📺</button>
-        <button class="icon" type="button" (click)="captureSnapshot()" title="Capture Snapshot Frame">📷</button>
+        <button class="transport-btn btn-sm" type="button" [class.active]="state.showShortsSafeZone()" (click)="state.toggleShortsSafeZone()" [title]="'studio.clips.videoViewport.toggleShortsSafeZone' | st">📱</button>
+        <button class="transport-btn btn-sm" type="button" [class.active]="state.showBroadcastSafeZone()" (click)="state.toggleBroadcastSafeZone()" [title]="'studio.clips.videoViewport.toggleBroadcastSafeArea' | st">📺</button>
+        <button class="icon" type="button" (click)="captureSnapshot()" [title]="'studio.clips.videoViewport.captureSnapshotFrame' | st">📷</button>
       </div>
     </div>
 
@@ -32,9 +32,9 @@
       @if (!state.hasCutContent()) {
         <div class="monitor-empty-state">
           <span style="font-size: 2.2rem">🎬</span>
-          <strong>No clips in the cut yet</strong>
+          <strong>{{ 'studio.clips.videoViewport.noClipsInTheCutYet' | st }}</strong>
           <p class="muted" style="margin: 0; font-size: .85rem">
-            Drop MP4 clips into the dropzone or tick clips in the library below.
+            {{ 'studio.clips.videoViewport.dropMp4ClipsIntoTheDropzone' | st }}
           </p>
         </div>
       } @else {
@@ -47,10 +47,10 @@
         @if (state.showShortsSafeZone()) {
           <div class="shorts-safe-zone">
             <div class="shorts-safe-inner">
-              <span class="shorts-safe-label">TikTok / Shorts Clean Safe Zone</span>
+              <span class="shorts-safe-label">{{ 'studio.clips.videoViewport.tiktokShortsCleanSafeZone' | st }}</span>
             </div>
             <div class="shorts-right-actions-zone">
-              <span>UI Zone</span>
+              <span>{{ 'studio.clips.videoViewport.uiZone' | st }}</span>
             </div>
           </div>
         }
@@ -106,11 +106,11 @@
           } @else {
             <div class="pv-monitor-layer layer-front end-card-placeholder">
               <span class="end-card-placeholder-icon">🏁</span>
-              <strong>{{ state.endCard()?.label ?? 'End card' }}</strong>
+              <strong>{{ state.endCard()?.label ?? ('studio.clips.videoViewport.endCard' | st) }}</strong>
               <span>
-                @if (state.endCardRendering()) { Rendering the end card… }
+                @if (state.endCardRendering()) { {{ 'studio.clips.videoViewport.renderingTheEndCard' | st }} }
                 @else if (state.endCardRenderError(); as err) { {{ err }} }
-                @else { End card plays here in the export }
+                @else { {{ 'studio.clips.videoViewport.endCardPlaysHereInThe' | st }} }
               </span>
             </div>
           }
@@ -180,11 +180,11 @@
                      [class.selected]="state.selectedEraseIndex() === m.index"
                      [style.left.%]="m.region.x" [style.top.%]="m.region.y"
                      [style.width.%]="m.region.width" [style.height.%]="m.region.height"
-                     [title]="'Erase box ' + (m.index + 1) + ' - drag to move'"
+                     [title]="('studio.clips.videoViewport.eraseBoxDragToMove' | st : ((m.index + 1)))"
                      (pointerdown)="startEraseDrag($event, m.index, 'move')">
                   @if (!state.isPlaying()) {
                     <span class="erase-badge">{{ m.index + 1 }}</span>
-                    <span class="erase-handle" title="Drag to resize"
+                    <span class="erase-handle" [title]="'studio.clips.videoViewport.dragToResize' | st"
                           (pointerdown)="startEraseDrag($event, m.index, 'resize')"></span>
                   }
                 </div>
@@ -248,7 +248,7 @@
                    [style.left.%]="im.x" [style.top.%]="im.y" [style.width.%]="im.width"
                    [style.opacity]="im.opacity * im.motion.opacity"
                    [style.transform]="frameMediaTransform(im)"
-                   [title]="state.isPlaying() ? '' : im.name + ' - drag to move, double-click to crop'"
+                   [title]="state.isPlaying() ? '' : im.name + ('studio.clips.videoViewport.dragToMoveDoubleClickTo' | st)"
                    (pointerdown)="startFrameImageDrag($event, im, 'move')"
                    (dblclick)="state.openFrameCrop(im.id)">
                 <!-- The crop window: the source sized and shifted so only the kept part shows. -->
@@ -270,7 +270,7 @@
                   }
                 </div>
                 @if (!state.isPlaying()) {
-                  <span class="frame-image-handle" title="Drag to resize"
+                  <span class="frame-image-handle" [title]="'studio.clips.videoViewport.dragToResize' | st"
                         (pointerdown)="startFrameImageDrag($event, im, 'resize')"></span>
                 }
               </div>
@@ -285,7 +285,7 @@
         }
 
         @if (dropHover()) {
-          <div class="monitor-drop-hint">Drop to place it here, on this clip</div>
+          <div class="monitor-drop-hint">{{ 'studio.clips.videoViewport.dropToPlaceItHereOn' | st }}</div>
         }
 
         <!-- Text: the frame's text layers and subtitles, then the TXT1 overlay. Laid out in
@@ -305,7 +305,7 @@
                    [style.transform]="textBlockTransform(b)"
                    [style.translate]="b.offsetX !== 0 ? (b.offsetX * 100) + 'cqw 0' : null"
                    [style.background]="textBandBackground(b)"
-                   [title]="state.isPlaying() ? '' : 'Drag to move'"
+                   [title]="state.isPlaying() ? '' : ('studio.clips.videoViewport.dragToMove' | st)"
                    (pointerdown)="startTextDrag($event, b)">
                 @for (line of b.lines; track $index) {
                   <!-- A typed entrance shows the share of the line typed so far, as the export does. -->
@@ -341,7 +341,7 @@
         <!-- Lower-Third Caption Banner Overlay -->
         @if (state.activeMonitorLowerThird(); as lt) {
           <div class="lower-third-overlay">
-            <div class="lower-third-title">{{ lt.title }}</div>
+            <div class="lower-third-title">{{ lt.title | stEn }}</div>
             @if (lt.subtitle) {
               <div class="lower-third-sub">{{ lt.subtitle }}</div>
             }
@@ -352,7 +352,7 @@
       @if (buffering()) {
         <div class="monitor-buffering" role="status" aria-live="polite">
           <span class="monitor-buffering-ring"></span>
-          <span>Loading media…</span>
+          <span>{{ 'studio.clips.videoViewport.loadingMedia' | st }}</span>
         </div>
       }
 
@@ -371,59 +371,59 @@
 
     <!-- Transport Controls Bar -->
     <div class="monitor-transport">
-      <div class="transport-timecode mono" title="Current Playhead / Total Duration">
+      <div class="transport-timecode mono" [title]="'studio.clips.videoViewport.currentPlayheadTotalDuration' | st">
         <span class="active-time">{{ state.formattedPlayheadTime() }}</span> <span class="muted">/ {{ state.formattedTotalTime() }}</span>
       </div>
       
       <div class="transport-controls">
-        <button class="transport-btn btn-sm" type="button" (click)="state.prevClip()" title="Previous Clip (Home)">
+        <button class="transport-btn btn-sm" type="button" (click)="state.prevClip()" [title]="'studio.clips.videoViewport.previousClipHome' | st">
           ⏮
         </button>
-        <button class="transport-btn btn-sm" type="button" (click)="state.stepFrame(-1)" title="Step back 1 frame (Left Arrow)">
+        <button class="transport-btn btn-sm" type="button" (click)="state.stepFrame(-1)" [title]="'studio.clips.videoViewport.stepBack1FrameLeftArrow' | st">
           ❮
         </button>
         <button class="transport-btn primary play-btn" type="button" (click)="togglePlayback()"
                 [disabled]="!state.isPlaying() && !state.canPlay()"
-                [title]="state.isPlaying() ? 'Pause (Space)' : (state.canPlay() ? 'Play (Space)' : 'Nothing to play yet - add a clip, picture, title or sound')">
+                [title]="state.isPlaying() ? ('studio.clips.videoViewport.pauseSpace' | st) : (state.canPlay() ? ('studio.clips.videoViewport.playSpace' | st) : ('studio.clips.videoViewport.nothingToPlayYetAddA' | st))">
           @if (state.isPlaying()) { ⏸ } @else { ▶ }
         </button>
-        <button class="transport-btn btn-sm" type="button" (click)="state.stepFrame(1)" title="Step forward 1 frame (Right Arrow)">
+        <button class="transport-btn btn-sm" type="button" (click)="state.stepFrame(1)" [title]="'studio.clips.videoViewport.stepForward1FrameRightArrow' | st">
           ❯
         </button>
-        <button class="transport-btn btn-sm" type="button" (click)="state.nextClip()" title="Next Clip (End)">
+        <button class="transport-btn btn-sm" type="button" (click)="state.nextClip()" [title]="'studio.clips.videoViewport.nextClipEnd' | st">
           ⏭
         </button>
         
         <button class="transport-btn" type="button" [class.active]="state.isLooping()"
-                (click)="state.toggleLoop()" title="Toggle loop playback">
+                (click)="state.toggleLoop()" [title]="'studio.clips.videoViewport.toggleLoopPlayback' | st">
           ↻
         </button>
-        <button class="transport-btn" type="button" (click)="toggleFullscreen()" title="Toggle Fullscreen (F)">
+        <button class="transport-btn" type="button" (click)="toggleFullscreen()" [title]="'studio.clips.videoViewport.toggleFullscreenF' | st">
           ⛶
         </button>
       </div>
 
       <div class="transport-right">
         <!-- Vertical Hover-expanding Volume Popup -->
-        <div class="transport-volume-group" title="Volume & Mute (M)">
+        <div class="transport-volume-group" [title]="'studio.clips.videoViewport.volumeMuteM' | st">
           <div class="volume-vertical-popover shadow-lg">
             <span class="volume-percent-badge">{{ (state.isMonitorMuted() ? 0 : state.monitorVolume()) * 100 | number:'1.0-0' }}%</span>
             <div class="volume-slider-wrapper">
               <input type="range" class="volume-vertical-slider" orient="vertical" min="0" max="1" step="0.02"
                      [ngModel]="state.isMonitorMuted() ? 0 : state.monitorVolume()"
                      (ngModelChange)="state.setMonitorVolume($event)"
-                     title="Adjust Volume" />
+                     [title]="'studio.clips.videoViewport.adjustVolume' | st" />
             </div>
             <button type="button" class="volume-popover-mute-btn"
                     (click)="state.toggleMonitorMute()"
-                    [title]="state.isMonitorMuted() ? 'Unmute' : 'Mute'">
+                    [title]="state.isMonitorMuted() ? ('studio.clips.videoViewport.unmute' | st) : ('studio.clips.videoViewport.mute' | st)">
               {{ state.isMonitorMuted() || state.monitorVolume() === 0 ? '🔇' : '🔊' }}
             </button>
           </div>
 
           <!-- Main Speaker Button -->
           <button class="transport-btn btn-sm volume-toggle-btn" type="button" [class.active]="state.isMonitorMuted()"
-                  (click)="state.toggleMonitorMute()" [title]="state.isMonitorMuted() ? 'Unmute monitor (M)' : 'Mute monitor (M)'">
+                  (click)="state.toggleMonitorMute()" [title]="state.isMonitorMuted() ? ('studio.clips.videoViewport.unmuteMonitorM' | st) : ('studio.clips.videoViewport.muteMonitorM' | st)">
             @if (state.isMonitorMuted() || state.monitorVolume() === 0) {
               🔇
             } @else if (state.monitorVolume() < 0.5) {
@@ -435,14 +435,14 @@
         </div>
         
         <div class="speed-dropdown">
-          <select class="speed-select-btn" [ngModel]="state.playbackSpeed()" (ngModelChange)="state.setPlaybackSpeed($event)" title="Playback Speed">
-            <option [ngValue]="0.25">0.25x</option>
-            <option [ngValue]="0.5">0.5x</option>
-            <option [ngValue]="0.75">0.75x</option>
-            <option [ngValue]="1">1.0x</option>
-            <option [ngValue]="1.25">1.25x</option>
-            <option [ngValue]="1.5">1.5x</option>
-            <option [ngValue]="2">2.0x</option>
+          <select class="speed-select-btn" [ngModel]="state.playbackSpeed()" (ngModelChange)="state.setPlaybackSpeed($event)" [title]="'studio.clips.videoViewport.playbackSpeed' | st">
+            <option [ngValue]="0.25">{{ 'studio.clips.videoViewport.n025x' | st }}</option>
+            <option [ngValue]="0.5">{{ 'studio.clips.videoViewport.n05x' | st }}</option>
+            <option [ngValue]="0.75">{{ 'studio.clips.videoViewport.n075x' | st }}</option>
+            <option [ngValue]="1">{{ 'studio.clips.videoViewport.n10x' | st }}</option>
+            <option [ngValue]="1.25">{{ 'studio.clips.videoViewport.n125x' | st }}</option>
+            <option [ngValue]="1.5">{{ 'studio.clips.videoViewport.n15x' | st }}</option>
+            <option [ngValue]="2">{{ 'studio.clips.videoViewport.n20x' | st }}</option>
           </select>
         </div>
       </div>

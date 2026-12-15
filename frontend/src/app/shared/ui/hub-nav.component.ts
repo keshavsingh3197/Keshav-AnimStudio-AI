@@ -1,10 +1,14 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { Params, RouterLink, RouterLinkActive } from '@angular/router';
+
+import { LocaleService } from '../../core/services/locale.service';
 
 export type UiHubBadgeTone = 'ai' | 'live' | 'auto' | 'new' | 'brand' | 'ok';
 
 export interface UiHubNavItem {
   readonly label: string;
+  /** Translation key for `label` (the English label stays as the fallback). */
+  readonly labelKey?: string;
   readonly route: string | readonly string[];
   readonly queryParams?: Params | null;
   readonly exact?: boolean;
@@ -13,6 +17,8 @@ export interface UiHubNavItem {
   readonly badgeTone?: UiHubBadgeTone;
   readonly count?: number | null;
   readonly title?: string;
+  /** Translation key for `title`. */
+  readonly titleKey?: string;
 }
 
 const BADGE_CLASS: Record<UiHubBadgeTone, string> = {
@@ -34,7 +40,7 @@ const BADGE_CLASS: Record<UiHubBadgeTone, string> = {
   selector: 'app-hub-nav',
   imports: [RouterLink, RouterLinkActive],
   template: `
-    <nav class="ui-hub-nav" [attr.aria-label]="ariaLabel()">
+    <nav class="ui-hub-nav" [attr.aria-label]="ariaLabel() || locale.t('studio.hub.sectionNav')">
       <div class="ui-hub-track">
         @for (item of items(); track trackItem(item)) {
           <a
@@ -43,13 +49,13 @@ const BADGE_CLASS: Record<UiHubBadgeTone, string> = {
             [queryParams]="item.queryParams ?? null"
             routerLinkActive="active"
             [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-            [title]="item.title || item.label">
+            [title]="itemTitle(item)">
             @if (item.icon) {
               <span class="ui-hub-ico" aria-hidden="true">{{ item.icon }}</span>
             }
-            <span class="ui-hub-label">{{ item.label }}</span>
+            <span class="ui-hub-label">{{ itemLabel(item) }}</span>
             @if (item.badge) {
-              <span [class]="badgeClass(item.badgeTone)">{{ item.badge }}</span>
+              <span [class]="badgeClass(item.badgeTone)">{{ locale.t('studio.badge.' + item.badge.toLowerCase(), item.badge) }}</span>
             }
             @if (item.count != null) {
               <span class="ui-hub-count">{{ item.count }}</span>
@@ -167,7 +173,17 @@ const BADGE_CLASS: Record<UiHubBadgeTone, string> = {
 })
 export class UiHubNavComponent {
   readonly items = input.required<readonly UiHubNavItem[]>();
-  readonly ariaLabel = input<string>('Section navigation');
+  readonly ariaLabel = input<string>('');
+  protected readonly locale = inject(LocaleService);
+
+  protected itemLabel(item: UiHubNavItem): string {
+    return item.labelKey ? this.locale.t(item.labelKey, item.label) : item.label;
+  }
+
+  protected itemTitle(item: UiHubNavItem): string {
+    if (item.titleKey) return this.locale.t(item.titleKey, item.title ?? '');
+    return item.title || this.itemLabel(item);
+  }
 
   protected trackItem(item: UiHubNavItem): string {
     const routeKey = Array.isArray(item.route) ? item.route.join('/') : item.route;

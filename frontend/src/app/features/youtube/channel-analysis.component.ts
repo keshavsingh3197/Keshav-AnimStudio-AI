@@ -1,4 +1,3 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -14,6 +13,9 @@ import { YouTubePublishService } from '../../core/services/youtube-publish.servi
 import { csvCell } from '../../core/utils/csv';
 import { YtNavComponent } from './yt-nav.component';
 import { YouTubePolicyAuditComponent } from './youtube-policy-audit.component';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, LiveNumberPipe, liveT } from '../../core/i18n/live.i18n';
 
 type Busy = 'refresh' | 'plan' | 'fresh';
 type VideoFilter = 'all' | 'short' | 'long';
@@ -56,11 +58,13 @@ function localDay(at: Date): string {
  */
 @Component({
   selector: 'app-channel-analysis',
-  imports: [RouterLink, DatePipe, DecimalPipe, YtNavComponent, YouTubePolicyAuditComponent],
+  imports: [LiveDatePipe, LiveNumberPipe, RouterLink, YtNavComponent, YouTubePolicyAuditComponent],
   templateUrl: './channel-analysis.component.html',
   styleUrls: ['./channel-analysis.component.css'],
 })
 export class ChannelAnalysisComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly analysis = inject(YouTubeAnalysisService);
   private readonly stories = inject(StoryAgentService);
   private readonly youtube = inject(YouTubePublishService);
@@ -330,14 +334,14 @@ export class ChannelAnalysisComponent {
     const ss = subs(true);
     const ls = subs(false);
     const subsNote = ss !== null && ls !== null && Math.max(ss, ls) > 0
-      ? ` ${ls > ss ? 'Longer videos' : 'Shorts'} win more subscribers per thousand views (${Math.max(ss, ls).toFixed(1)} against ${Math.min(ss, ls).toFixed(1)}).`
+      ? liveT('studio.live.p0WinMoreSubscribersPer', { p0: ls > ss ? 'Longer videos' : 'Shorts', p1: Math.max(ss, ls).toFixed(1), p2: Math.min(ss, ls).toFixed(1) })
       : '';
     if (s === null || l === null || s <= 0 || l <= 0) {
-      return { kind: 'either', why: 'Not enough of both kinds yet to compare them; keep making what you planned.' + subsNote };
+      return { kind: 'either', why: liveT('studio.live.notEnoughBothKindsYet') + subsNote };
     }
-    if (s >= l * 1.2) return { kind: 'short', why: `Shorts get ${(s / l).toFixed(1)}× the views a day of longer videos here.${subsNote}` };
-    if (l >= s * 1.2) return { kind: 'long', why: `Longer videos get ${(l / s).toFixed(1)}× the views a day of Shorts here.${subsNote}` };
-    return { kind: 'either', why: `Shorts and longer videos do about as well here.${subsNote}` };
+    if (s >= l * 1.2) return { kind: 'short', why: liveT('studio.live.shortsGetP0ViewsDay', { p0: (s / l).toFixed(1), p1: subsNote }) };
+    if (l >= s * 1.2) return { kind: 'long', why: liveT('studio.live.longerVideosGetP0Views', { p0: (l / s).toFixed(1), p1: subsNote }) };
+    return { kind: 'either', why: liveT('studio.live.shortsLongerVideosDoAbout', { p0: subsNote }) };
   }
 
   /** The channel day by day as bars, with the days uploads went out marked. */
@@ -462,20 +466,20 @@ export class ChannelAnalysisComponent {
 
     const dailyPlaybook = archetype === 'devotional'
       ? [
-          '🌙 Evening-Before Publishing (N-1 at 19:30–20:30 IST): Upload tomorrow’s Panchang Short, Festival Short & Full 16:9 Vrat/Pauranik Katha the evening before so YouTube indexes Hindi/Hinglish search queries ("kab hai", "puja vidhi", "katha") overnight.',
-          '🎬 Daily Full 16:9 Katha (3.5 to 8 min) + Weekly 15–20 min Ekadashi/Purnima/Shiv-Vishnu Marathon Compilation — only 16:9 VOD & Live streams count toward the 4,000h YPP threshold.',
-          '🔗 Shorts → 16:9 Funnel: Point every 55s Panchang/Festival Short’s Related Video & pinned comment directly to the Full 16:9 Katha to convert 56%+ search views into long-form watch hours.'
+          liveT('studio.live.eveningBeforePublishingN1'),
+          liveT('studio.live.dailyFull169Katha'),
+          liveT('studio.live.shorts169FunnelPoint')
         ]
       : archetype === 'comedy'
         ? [
-            '😂 Daily Desi 3D Comedy Short (55–65s) with expressive Foley SFX (vehicle brake screech, rimshot, crowd laugh) & zero dead air in the first 2 seconds.',
-            '📦 Every 3 Days: Publish an 8–12 min 16:9 "Best of Pappu & Bablu Desi Comedy Compilation" stitching 6–8 Shorts episodes into one continuous 16:9 story so comedy views generate YPP-eligible long-form watch hours.',
-            '📌 Pin the latest 16:9 Comedy Compilation link on every new viral Short.'
+            liveT('studio.live.dailyDesi3dComedyShort'),
+            liveT('studio.live.every3DaysPublish8'),
+            liveT('studio.live.pinLatest169Comedy')
           ]
         : [
-            '🌍 Evening-Before (N-1 at 18:30 IST) Aaj Ka Itihaas + 3D Explainer: Your existing 16:9 long-form videos average ~29.3 watch hours per upload — the highest long-form watch-time yield across all 3 channels.',
-            '🎥 Publish 3×/week 6–10 min 16:9 3D Animated History, Mythology & Creator Tech Deep-Dives paired with keshavsingh.in blog articles.',
-            '🔄 Cross-funnel high-performing Shorts into 16:9 documentary compilations.'
+            liveT('studio.live.eveningBeforeN118'),
+            liveT('studio.live.publish3Week610'),
+            liveT('studio.live.crossFunnelHighPerformingShorts')
           ];
 
     return {
@@ -534,7 +538,7 @@ export class ChannelAnalysisComponent {
         });
       }
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'Your channels could not be loaded.'));
+      this.error.set(this.message(failure, liveT('studio.live.channelsCouldNotLoaded')));
       if (this.channels() === null) this.channels.set([]);
     }
   }
@@ -575,7 +579,7 @@ export class ChannelAnalysisComponent {
   /** Looks up the pasted link: any video's public numbers, and Analytics for this channel's own. */
   async lookUp(fresh = false): Promise<void> {
     const link = this.lookupLink().trim();
-    if (!link) { this.lookupError.set('Paste a YouTube video link first.'); return; }
+    if (!link) { this.lookupError.set(liveT('studio.live.pasteYoutubeVideoLinkFirst')); return; }
     await this.runLookup(link, fresh);
   }
 
@@ -597,7 +601,7 @@ export class ChannelAnalysisComponent {
       this.lookup.set(await firstValueFrom(this.analysis.getLookup(channel.channelId, kept.videoId)));
       this.pickedLookupDay.set(null);
     } catch (failure: unknown) {
-      this.lookupError.set(this.message(failure, 'That video could not be opened.'));
+      this.lookupError.set(this.message(failure, liveT('studio.live.videoCouldNotOpened')));
     } finally {
       this.lookupBusy.set(false);
     }
@@ -611,7 +615,7 @@ export class ChannelAnalysisComponent {
       this.channels.update((all) => (all ?? []).map((c) => (c.channelId === channel.channelId ? { ...c, lookups: c.lookups.filter((l) => l.videoId !== kept.videoId) } : c)));
       if (this.lookup()?.videoId === kept.videoId) this.lookup.set(null);
     } catch (failure: unknown) {
-      this.lookupError.set(this.message(failure, 'That video could not be removed.'));
+      this.lookupError.set(this.message(failure, liveT('studio.live.videoCouldNotRemoved')));
     }
   }
 
@@ -633,7 +637,7 @@ export class ChannelAnalysisComponent {
           : { ...v, views: found.views ?? v.views, likes: found.likes ?? v.likes, comments: found.comments ?? v.comments, analytics: found.analytics ?? v.analytics }),
       }));
     } catch (failure: unknown) {
-      this.lookupError.set(this.message(failure, 'That video could not be looked up.'));
+      this.lookupError.set(this.message(failure, liveT('studio.live.videoCouldNotLookedUp')));
     } finally {
       this.lookupBusy.set(false);
     }
@@ -741,15 +745,15 @@ export class ChannelAnalysisComponent {
   async copyPlan(): Promise<void> {
     const rep = this.current()?.report;
     if (!rep) return;
-    const lines = [rep.summary, '', 'What works:', ...rep.whatWorks.map((w) => '- ' + w), '', 'What to fix:', ...rep.whatToFix.map((w) => '- ' + w), '',
-      'Do next:', ...rep.suggestions.map((s, i) => `${i + 1}. [${s.priority}] ${s.title}${s.detail ? ' - ' + s.detail : ''}`), '',
-      'Next two weeks:', ...rep.plan.map((p) => `- ${p.when ? p.when + ': ' : ''}${p.action}`), '',
-      'Ideas:', ...rep.ideas.map((i) => `- (${i.format}) ${i.title}`)];
+    const lines = [rep.summary, '', liveT('studio.live.whatWorks2'), ...rep.whatWorks.map((w) => '- ' + w), '', liveT('studio.live.whatFix2'), ...rep.whatToFix.map((w) => '- ' + w), '',
+      liveT('studio.live.doNext2'), ...rep.suggestions.map((s, i) => `${i + 1}. [${s.priority}] ${s.title}${s.detail ? ' - ' + s.detail : ''}`), '',
+      liveT('studio.live.nextTwoWeeks2'), ...rep.plan.map((p) => `- ${p.when ? p.when + ': ' : ''}${p.action}`), '',
+      liveT('studio.live.ideas'), ...rep.ideas.map((i) => `- (${i.format}) ${i.title}`)];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 2000);
-    } catch { this.error.set('Could not copy to the clipboard.'); }
+    } catch { this.error.set(liveT('studio.live.couldNotCopyClipboard')); }
   }
 
   length(seconds: number | null): string {
@@ -805,7 +809,7 @@ export class ChannelAnalysisComponent {
       this.channels.update((all) => (all ?? []).map((c) => (c.channelId === updated.channelId ? updated : c)));
       this.selectedId.set(updated.channelId);
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'That did not work. Please try again.'));
+      this.error.set(this.message(failure, liveT('studio.live.didNotWorkPleaseTry')));
     } finally {
       this.busy.set(null);
     }

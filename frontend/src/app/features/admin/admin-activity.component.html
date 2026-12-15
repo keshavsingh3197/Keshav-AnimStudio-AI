@@ -7,25 +7,25 @@
     </div>
     <div>
       <div class="row">
-        <h2>Administrative Audit Log</h2>
-        <span class="pill brand">Append-only</span>
+        <h2>{{ tr('studio.admin.activity.administrative-audit-log') }}</h2>
+        <span class="pill brand">{{ tr('studio.admin.activity.append-only') }}</span>
       </div>
-      <p class="muted">Every configuration and administrative change: what it was, who made it and from where.</p>
+      <p class="muted">{{ tr('studio.admin.activity.every-configuration-and-administrative-change-wh') }}</p>
     </div>
   </div>
   <div class="row act-actions">
-    <label class="switch" title="Reload every 30 seconds while this tab is open">
+    <label class="switch" [title]="tr('studio.admin.activity.reload-every-30-seconds-while-this')">
       <input type="checkbox" [checked]="auto()" (change)="setAuto($any($event.target).checked)" />
       <span class="track"></span>
-      <span class="muted">Live</span>
+      <span class="muted">{{ tr('studio.admin.activity.live') }}</span>
     </label>
     <button type="button" class="secondary" (click)="exportCsv()" [disabled]="filtered().length === 0"
-            title="Download what the filters show as a spreadsheet">
-      ⬇ Export CSV
+            [title]="tr('studio.admin.activity.download-what-the-filters-show-as')">
+      {{ tr('studio.admin.activity.export-csv') }}
     </button>
     <button type="button" class="secondary" (click)="reload()" [disabled]="loading()">
       @if (loading()) { <span class="spinner" aria-hidden="true"></span> }
-      ↻ Refresh
+      {{ tr('studio.admin.activity.refresh') }}
     </button>
   </div>
 </div>
@@ -33,7 +33,7 @@
 @if (failure(); as message) {
   <div class="notice error ad-flash" role="alert">
     <span>{{ message }}</span>
-    <button type="button" class="ad-link" (click)="reload()">Try again</button>
+    <button type="button" class="ad-link" (click)="reload()">{{ tr('studio.admin.activity.try-again') }}</button>
   </div>
 }
 
@@ -58,43 +58,42 @@
       </div>
     }
   </div>
-  <span class="ad-sr" role="status">Loading the audit log…</span>
+  <span class="ad-sr" role="status">{{ tr('studio.admin.activity.loading-the-audit-log') }}</span>
 } @else if (rows().length === 0) {
   @if (!failure()) {
     <div class="card ad-empty">
       <span class="ad-empty-ico" aria-hidden="true">📜</span>
-      <strong>Nothing has been changed here yet</strong>
+      <strong>{{ tr('studio.admin.activity.nothing-has-been-changed-here-yet') }}</strong>
       <p>
-        The first provider key, channel, sign-up decision or setting you change will appear here,
-        newest first, with who made it and from where.
+        {{ tr('studio.admin.activity.the-first-provider-key-channel-sign') }}
       </p>
     </div>
   }
 } @else {
   <div class="ad-kpis">
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Entries loaded</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.activity.entries-loaded') }}</span>
       <strong class="ad-kpi-val">{{ stats().total }}</strong>
-      <span class="ad-kpi-sub">newest first</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.activity.newest-first') }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Last 24 hours</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.activity.last-24-hours') }}</span>
       <strong class="ad-kpi-val">{{ stats().last24 }}</strong>
-      <span class="ad-kpi-sub">{{ stats().last24 === 1 ? 'change' : 'changes' }}</span>
+      <span class="ad-kpi-sub">{{ stats().last24 === 1 ? tr('studio.admin.activity.change') : tr('studio.admin.activity.changes') }}</span>
     </div>
     <div class="ad-kpi" [class.is-warn]="stats().sensitive > 0">
-      <span class="ad-kpi-label">Security-relevant</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.activity.security-relevant') }}</span>
       <strong class="ad-kpi-val">{{ stats().sensitive }}</strong>
-      <span class="ad-kpi-sub">access, keys, members</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.activity.access-keys-members') }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">People involved</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.activity.people-involved') }}</span>
       <strong class="ad-kpi-val">{{ stats().people }}</strong>
-      <span class="ad-kpi-sub">distinct accounts</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.activity.distinct-accounts') }}</span>
     </div>
     @if (stats().newest; as newest) {
       <div class="ad-kpi">
-        <span class="ad-kpi-label">Latest change</span>
+        <span class="ad-kpi-label">{{ tr('studio.admin.activity.latest-change') }}</span>
         <strong class="ad-kpi-val act-latest">{{ relative(newest.time) }}</strong>
         <span class="ad-kpi-sub act-clip" [title]="newest.kind.label">{{ newest.kind.label }}</span>
       </div>
@@ -106,34 +105,34 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
       </svg>
-      <input #search type="search" placeholder="Search action, target, person or address…" aria-label="Search the audit log"
+      <input #search type="search" [placeholder]="tr('studio.admin.activity.search-action-target-person-or-address')" [attr.aria-label]="tr('studio.admin.activity.search-the-audit-log')"
              [value]="query()" (input)="query.set(search.value)" (keydown.escape)="query.set('')" />
     </div>
-    <select class="ad-select" aria-label="Time range" (change)="range.set($any($event.target).value)">
+    <select class="ad-select" [attr.aria-label]="tr('studio.admin.activity.time-range')" (change)="range.set($any($event.target).value)">
       @for (r of ranges; track r.id) {
         <option [value]="r.id" [selected]="r.id === range()">{{ r.label }}</option>
       }
     </select>
-    <select class="ad-select" aria-label="Person" (change)="actor.set($any($event.target).value)">
-      <option value="all" [selected]="actor() === 'all'">Everyone</option>
+    <select class="ad-select" [attr.aria-label]="tr('studio.admin.activity.person')" (change)="actor.set($any($event.target).value)">
+      <option value="all" [selected]="actor() === 'all'">{{ tr('studio.admin.activity.everyone') }}</option>
       @for (a of actors(); track a.id) {
         <option [value]="a.id" [selected]="a.id === actor()">{{ a.label }} ({{ a.count }})</option>
       }
     </select>
     <button type="button" class="ad-chip" [class.is-active]="sensitiveOnly()" [attr.aria-pressed]="sensitiveOnly()"
-            (click)="sensitiveOnly.set(!sensitiveOnly())" title="Only changes to access, keys, members and connections">
-      🔒 Security-relevant only
+            (click)="sensitiveOnly.set(!sensitiveOnly())" [title]="tr('studio.admin.activity.only-changes-to-access-keys-members')">
+      {{ tr('studio.admin.activity.security-relevant-only') }}
     </button>
     <span class="ad-grow"></span>
     @if (hasFilters()) {
-      <button type="button" class="ad-link" (click)="clearFilters()">Clear filters</button>
+      <button type="button" class="ad-link" (click)="clearFilters()">{{ tr('studio.admin.activity.clear-filters') }}</button>
     }
   </div>
 
-  <div class="ad-chips" role="group" aria-label="Filter by category">
+  <div class="ad-chips" role="group" [attr.aria-label]="tr('studio.admin.activity.filter-by-category')">
     <button type="button" class="ad-chip" [class.is-active]="category() === 'all'" [attr.aria-pressed]="category() === 'all'"
             (click)="category.set('all')">
-      All <span>{{ categoryCounts().all }}</span>
+      {{ tr('studio.admin.activity.all') }} <span>{{ categoryCounts().all }}</span>
     </button>
     @for (c of categories; track c.id) {
       @let n = categoryCounts().byId.get(c.id) ?? 0;
@@ -147,15 +146,15 @@
   <div class="card act-card">
     <div class="studio-card-head">
       <div class="studio-card-title-group">
-        <h3>Audit trail</h3>
+        <h3>{{ tr('studio.admin.activity.audit-trail') }}</h3>
         <span class="pill brand">
-          {{ filtered().length }}@if (hasFilters()) { of {{ rows().length }} }
+          {{ filtered().length }}@if (hasFilters()) { {{ tr('studio.admin.activity.of', [rows().length]) }} }
         </span>
       </div>
       @if (filtered().length > 0) {
         <div class="row">
-          <button type="button" class="ad-link" (click)="expandAll()">Expand all</button>
-          <button type="button" class="ad-link" (click)="collapseAll()" [disabled]="open().size === 0">Collapse all</button>
+          <button type="button" class="ad-link" (click)="expandAll()">{{ tr('studio.admin.activity.expand-all') }}</button>
+          <button type="button" class="ad-link" (click)="collapseAll()" [disabled]="open().size === 0">{{ tr('studio.admin.activity.collapse-all') }}</button>
         </div>
       }
     </div>
@@ -163,9 +162,9 @@
     @if (filtered().length === 0) {
       <div class="ad-empty">
         <span class="ad-empty-ico" aria-hidden="true">🔎</span>
-        <strong>No entries match these filters</strong>
-        <p>Try a wider time range, another category, or fewer search words.</p>
-        <button type="button" class="ad-btn" (click)="clearFilters()">Clear filters</button>
+        <strong>{{ tr('studio.admin.activity.no-entries-match-these-filters') }}</strong>
+        <p>{{ tr('studio.admin.activity.try-a-wider-time-range-another') }}</p>
+        <button type="button" class="ad-btn" (click)="clearFilters()">{{ tr('studio.admin.activity.clear-filters') }}</button>
       </div>
     } @else {
       @for (g of groups(); track g.key) {
@@ -183,7 +182,7 @@
                   <span class="act-what">
                     <span class="act-title">
                       <strong>{{ r.kind.label }}</strong>
-                      @if (r.kind.sensitive) { <span class="pill warn act-pill">Security</span> }
+                      @if (r.kind.sensitive) { <span class="pill warn act-pill">{{ tr('studio.admin.activity.security') }}</span> }
                     </span>
                     <span class="act-sub">
                       <span class="act-cat">{{ r.category.label }}</span>
@@ -193,7 +192,7 @@
                       }
                     </span>
                   </span>
-                  <span class="act-who" [title]="r.entry.actorUserId ?? 'unknown'">{{ actorName(r) }}</span>
+                  <span class="act-who" [title]="r.entry.actorUserId ?? tr('studio.admin.activity.unknown')">{{ actorName(r) }}</span>
                   <time class="act-when" [attr.datetime]="r.entry.atUtc" [title]="whenLong(r)">{{ relative(r.time) }}</time>
                   <span class="act-caret" aria-hidden="true">▸</span>
                 </button>
@@ -202,54 +201,54 @@
                   <div class="act-detail" [id]="'audit-' + r.id">
                     <div class="act-diff">
                       <div class="act-diff-col">
-                        <span class="act-label">Before</span>
+                        <span class="act-label">{{ tr('studio.admin.activity.before') }}</span>
                         @if (r.entry.before) {
                           <pre class="act-pre">{{ r.entry.before }}</pre>
                         } @else {
-                          <span class="muted">Nothing recorded</span>
+                          <span class="muted">{{ tr('studio.admin.activity.nothing-recorded') }}</span>
                         }
                       </div>
                       <span class="act-arrow" aria-hidden="true">→</span>
                       <div class="act-diff-col is-after">
-                        <span class="act-label">After</span>
+                        <span class="act-label">{{ tr('studio.admin.activity.after') }}</span>
                         @if (r.entry.after) {
                           <pre class="act-pre">{{ r.entry.after }}</pre>
                         } @else {
-                          <span class="muted">Nothing recorded</span>
+                          <span class="muted">{{ tr('studio.admin.activity.nothing-recorded') }}</span>
                         }
                       </div>
                     </div>
                     <dl class="act-meta">
                       <div>
-                        <dt>When</dt>
+                        <dt>{{ tr('studio.admin.activity.when') }}</dt>
                         <dd>{{ whenLong(r) }}</dd>
                       </div>
                       <div>
-                        <dt>Who</dt>
+                        <dt>{{ tr('studio.admin.activity.who') }}</dt>
                         <dd class="mono">
-                          {{ r.entry.actorUserId ?? 'unknown' }}
+                          {{ r.entry.actorUserId ?? tr('studio.admin.activity.unknown') }}
                           @if (r.entry.actorUserId) {
                             <button type="button" class="ad-link" (click)="copy(r.entry.actorUserId, 'a' + r.id)">
-                              {{ copied() === 'a' + r.id ? 'Copied' : 'Copy' }}
+                              {{ copied() === 'a' + r.id ? tr('studio.admin.activity.copied') : tr('studio.admin.activity.copy') }}
                             </button>
                           }
                         </dd>
                       </div>
                       <div>
-                        <dt>From</dt>
+                        <dt>{{ tr('studio.admin.activity.from') }}</dt>
                         <dd class="mono">{{ r.entry.remoteAddress ?? '—' }}</dd>
                       </div>
                       <div>
-                        <dt>Action code</dt>
+                        <dt>{{ tr('studio.admin.activity.action-code') }}</dt>
                         <dd class="mono">{{ r.entry.action }}</dd>
                       </div>
                       @if (r.entry.target) {
                         <div>
-                          <dt>Target</dt>
+                          <dt>{{ tr('studio.admin.activity.target') }}</dt>
                           <dd class="mono">
                             {{ r.entry.target }}
                             <button type="button" class="ad-link" (click)="copy(r.entry.target, 't' + r.id)">
-                              {{ copied() === 't' + r.id ? 'Copied' : 'Copy' }}
+                              {{ copied() === 't' + r.id ? tr('studio.admin.activity.copied') : tr('studio.admin.activity.copy') }}
                             </button>
                           </dd>
                         </div>
@@ -266,22 +265,22 @@
 
     <div class="act-foot">
       <span class="muted">
-        Showing the newest {{ rows().length }}{{ rows().length >= limit() ? ' (the limit)' : '' }}.
+        {{ tr('studio.admin.activity.showing-the-newest', [rows().length, rows().length >= limit() ? (' ' + tr('studio.admin.activity.the-limit')) : '']) }}
         @if (atCeiling()) {
-          This is the most a single view loads; older entries stay in the database.
+          {{ tr('studio.admin.activity.this-is-the-most-a-single') }}
         }
       </span>
       <span class="row">
         <label class="act-size muted">
-          Load
-          <select class="ad-select" aria-label="How many entries to load" (change)="setLimit(+$any($event.target).value)">
+          {{ tr('studio.admin.activity.load') }}
+          <select class="ad-select" [attr.aria-label]="tr('studio.admin.activity.how-many-entries-to-load')" (change)="setLimit(+$any($event.target).value)">
             @for (size of pageSizes; track size) {
               <option [value]="size" [selected]="size === limit()">{{ size }}</option>
             }
           </select>
         </label>
         @if (canLoadMore()) {
-          <button type="button" class="ad-btn" (click)="loadMore()" [disabled]="loading()">Load more</button>
+          <button type="button" class="ad-btn" (click)="loadMore()" [disabled]="loading()">{{ tr('studio.admin.activity.load-more') }}</button>
         }
       </span>
     </div>

@@ -3,11 +3,12 @@ import { FormsModule } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
 import { StudioStateService } from '../../../services/studio-state.service';
 import { JunctionView } from '../../../models/clip-studio.models';
+import { StudioTextPipe, ui } from '../../../i18n/studio-text.pipe';
 
 @Component({
   selector: 'app-transitions-inspector',
   standalone: true,
-  imports: [FormsModule, DecimalPipe],
+  imports: [StudioTextPipe, FormsModule, DecimalPipe],
   templateUrl: './transitions-inspector.component.html',
   styleUrl: './transitions-inspector.component.css',
 })
@@ -59,7 +60,7 @@ export class TransitionsInspectorComponent {
     this.cutPool.set(['ZoomIn', 'Blur', 'DiagonalWipe', 'CircleCrop', 'SlideUp', 'SlideDown']);
     this.cutSeconds.set(0.45);
     this.autoMode.set('cycle');
-    this.autoMessage.set('Music video pool selected. Choose Apply to place it on your target cuts. No beat detection or automatic flashes.');
+    this.autoMessage.set(ui('Music video pool selected. Choose Apply to place it on your target cuts. No beat detection or automatic flashes.'));
   }
 
   readonly cutTargetCount = computed(() => this.state.autoTargetJunctions().length);
@@ -83,8 +84,8 @@ export class TransitionsInspectorComponent {
       changed += this.state.applyAutoItemMotions('text', { mode, pool: this.textPool(), inSeconds: this.textSeconds(), outSeconds: this.textSeconds(), outMatchesIn: false });
     }
     this.autoMessage.set(changed > 0
-      ? `Auto-picked transitions for ${changed} item${changed === 1 ? '' : 's'}.`
-      : 'Nothing of that kind matches the Apply to choice above - select some on the timeline or change it.');
+      ? ui('Auto-picked transitions for {0} item{1}.', changed, changed === 1 ? '' : 's')
+      : ui('Nothing of that kind matches the Apply to choice above - select some on the timeline or change it.'));
   }
 
   label(value: string): string {

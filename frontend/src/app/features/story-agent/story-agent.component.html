@@ -11,30 +11,28 @@
         </svg>
       </div>
       <div class="sb-studio-title-col">
-        <h2>Story Agent</h2>
+        <h2>{{ t('studio.storyAgent.story_agent') }}</h2>
         <p class="muted sa-lede">
-          Pick a kind of story and give it a title. It writes the script, makes the pictures, narration and music, renders the
-          video and prepares the YouTube details. You read and approve the script before anything is made, and you choose when
-          it goes to YouTube.
+          {{ t('studio.storyAgent.pick_a_kind_of_story_and') }}
         </p>
       </div>
     </div>
     @if (caps(); as c) {
-      <div class="sb-studio-actions sa-caps" aria-label="What this server can do">
+      <div class="sb-studio-actions sa-caps" [attr.aria-label]="t('studio.storyAgent.what_this_server_can_do')">
         <span class="pill" [class.ok]="c.textModel" [class.warn]="!c.textModel"
-              [title]="c.textModel ? 'A text model writes the script.' : 'No text model is on: paste the script from any chat.'">
-          {{ c.textModel ? '✓ Script writer' : 'Script from a chat' }}
+              [title]="c.textModel ? t('studio.storyAgent.a_text_model_writes_the_script') : t('studio.storyAgent.no_text_model_is_on_paste')">
+          {{ c.textModel ? t('studio.storyAgent.script_writer') : t('studio.storyAgent.script_from_a_chat') }}
         </span>
         <span class="pill" [class.ok]="c.speechEngine" [class.warn]="!c.speechEngine"
-              [title]="c.speechEngine ? 'A speech engine can narrate.' : 'No speech engine is on, so there is no narration.'">
-          {{ c.speechEngine ? '✓ Narration' : 'No narration' }}
+              [title]="c.speechEngine ? t('studio.storyAgent.a_speech_engine_can_narrate') : t('studio.storyAgent.no_speech_engine_is_on_so')">
+          {{ c.speechEngine ? t('studio.storyAgent.narration') : t('studio.storyAgent.no_narration') }}
         </span>
         <span class="pill" [class.ok]="c.imageEngine"
-              [title]="c.imageEngine ? 'An image engine can draw pictures.' : 'No image engine is on: attach your own pictures.'">
-          {{ c.imageEngine ? '✓ AI pictures' : 'Your pictures' }}
+              [title]="c.imageEngine ? t('studio.storyAgent.an_image_engine_can_draw_pictures') : t('studio.storyAgent.no_image_engine_is_on_attach')">
+          {{ c.imageEngine ? t('studio.storyAgent.ai_pictures') : t('studio.storyAgent.your_pictures') }}
         </span>
-        <span class="pill" [class.ok]="c.music || c.musicComposer" [class.warn]="!c.music && !c.musicComposer">{{ c.musicComposer ? '✓ Google music' : c.music ? '✓ Music' : 'No music' }}</span>
-        <span class="pill" [class.ok]="c.renderer" [class.warn]="!c.renderer">{{ c.renderer ? '✓ Render' : 'No renderer' }}</span>
+        <span class="pill" [class.ok]="c.music || c.musicComposer" [class.warn]="!c.music && !c.musicComposer">{{ c.musicComposer ? t('studio.storyAgent.google_music') : c.music ? t('studio.storyAgent.music') : t('studio.storyAgent.no_music') }}</span>
+        <span class="pill" [class.ok]="c.renderer" [class.warn]="!c.renderer">{{ c.renderer ? t('studio.storyAgent.render') : t('studio.storyAgent.no_renderer') }}</span>
       </div>
     }
   </div>
@@ -44,29 +42,29 @@
   }
   @if (caps(); as c) {
     @if (!c.enabled) {
-      <div class="notice" role="status">The Story Agent is switched off on this server. An administrator can turn it on with <code>StoryAgent:Enabled</code>.</div>
+      <div class="notice" role="status">{{ t('studio.storyAgent.the_story_agent_is_switched_off') }} <code>StoryAgent:Enabled</code>.</div>
     }
   }
 
   <!-- ================================================================== the two halves -->
   <div class="sa-bar">
-    <div class="sa-tabs" role="tablist" aria-label="Story Agent">
+    <div class="sa-tabs" role="tablist" [attr.aria-label]="t('studio.storyAgent.story_agent')">
       <button type="button" role="tab" id="sa-tab-stories" class="sa-tab" [class.active]="view() === 'stories'"
               [attr.aria-selected]="view() === 'stories'" aria-controls="sa-panel" [attr.tabindex]="view() === 'new' ? -1 : 0"
               (click)="setView('stories')" (keydown)="onViewKey($event)">
-        <span aria-hidden="true">📚</span> Your stories
+        <span aria-hidden="true">📚</span> {{ t('studio.storyAgent.your_stories') }}
         @if (runs(); as list) { <span class="sa-count">{{ list.length }}</span> }
-        @if (working() > 0) { <span class="sa-count sa-count-live" [title]="working() + ' being made'">{{ working() }} live</span> }
+        @if (working() > 0) { <span class="sa-count sa-count-live" [title]="t('studio.storyAgent.being_made', [working()])">{{ t('studio.storyAgent.live', [working()]) }}</span> }
       </button>
       <button type="button" role="tab" id="sa-tab-new" class="sa-tab" [class.active]="view() === 'new'"
               [attr.aria-selected]="view() === 'new'" aria-controls="sa-panel" [attr.tabindex]="view() === 'new' ? 0 : -1"
               (click)="setView('new')" (keydown)="onViewKey($event)">
-        <span aria-hidden="true">✨</span> New story
+        <span aria-hidden="true">✨</span> {{ t('studio.storyAgent.new_story') }}
       </button>
     </div>
     <div class="sa-bar-actions">
       <button type="button" class="secondary small" [disabled]="!caps()?.enabled" (click)="importing.set(true)"
-              title="Start a new story from a story file you exported">⬆ Import story file</button>
+              [title]="t('studio.storyAgent.start_a_new_story_from_a')">{{ t('studio.storyAgent.import_story_file') }}</button>
     </div>
   </div>
 
@@ -74,7 +72,7 @@
     @switch (view()) {
       @case ('stories') {
         <!-- ================================================================== the stories so far -->
-        <section class="card sa-list" aria-label="Your stories">
+        <section class="card sa-list" [attr.aria-label]="t('studio.storyAgent.your_stories')">
           <!-- The same failure (usually "the server can't be reached") is already shown above; say it once. -->
           @if (listError(); as problem) {
             @if (problem !== capsError()) {
@@ -85,20 +83,20 @@
             @if (list.length === 0) {
               <app-empty-state
                 icon="📖"
-                title="No stories yet"
-                description="Start a new story, or try the built-in Diwali story to see the full AI production pipeline in action."
-                actionLabel="✨ Start a story"
+                [title]="t('studio.storyAgent.no_stories_yet')"
+                [description]="t('studio.storyAgent.start_a_new_story_or_try')"
+                [actionLabel]="t('studio.storyAgent.start_a_story')"
                 (action)="setView('new')">
-                <button type="button" class="ui-btn" (click)="importing.set(true)">⬆ Import a story file</button>
+                <button type="button" class="ui-btn" (click)="importing.set(true)">{{ t('studio.storyAgent.import_a_story_file') }}</button>
               </app-empty-state>
             } @else {
               <app-filter-bar
                 [query]="query()"
-                placeholder="Search stories by title, series, language, or status…"
-                searchLabel="Search your stories"
+                [placeholder]="t('studio.storyAgent.search_stories_by_title_series_language')"
+                [searchLabel]="t('studio.storyAgent.search_your_stories')"
                 [chips]="filterChips()"
                 [activeChip]="filter()"
-                [sortOptions]="sortOptions"
+                [sortOptions]="sortOptions()"
                 [sort]="sortBy()"
                 [showMarkedToggle]="true"
                 [markedOnly]="markedOnly()"
@@ -106,22 +104,22 @@
                 [shownCount]="shown().length"
                 [totalCount]="list.length"
                 [activeFilterTags]="activeExtraTags()"
-                itemLabel="stories"
+                [itemLabel]="t('studio.storyAgent.stories')"
                 (queryChange)="onQueryChange($event)"
                 (chipChange)="onFilterChipChange($event)"
                 (sortChange)="onSortChange($event)"
                 (markedOnlyChange)="onMarkedOnlyChange($event)"
                 (clearFilters)="clearListFilters()">
                 <div filterExtra class="sa-filter-extra">
-                  <select class="sa-mini-select" aria-label="Filter by language" [value]="langFilter()" (change)="onLangFilterChange(text($event))">
-                    <option value="all" [selected]="langFilter() === 'all'">All languages</option>
-                    <option value="hi" [selected]="langFilter() === 'hi'">Hindi</option>
-                    <option value="en" [selected]="langFilter() === 'en'">English</option>
+                  <select class="sa-mini-select" [attr.aria-label]="t('studio.storyAgent.filter_by_language')" [value]="langFilter()" (change)="onLangFilterChange(text($event))">
+                    <option value="all" [selected]="langFilter() === 'all'">{{ t('studio.storyAgent.all_languages') }}</option>
+                    <option value="hi" [selected]="langFilter() === 'hi'">{{ t('studio.storyAgent.hindi') }}</option>
+                    <option value="en" [selected]="langFilter() === 'en'">{{ t('studio.storyAgent.english') }}</option>
                   </select>
-                  <select class="sa-mini-select" aria-label="Filter by format" [value]="formatFilter()" (change)="onFormatFilterChange(text($event))">
-                    <option value="all" [selected]="formatFilter() === 'all'">All formats</option>
-                    <option value="Wide" [selected]="formatFilter() === 'Wide'">16:9 Wide</option>
-                    <option value="Vertical" [selected]="formatFilter() === 'Vertical'">9:16 Shorts</option>
+                  <select class="sa-mini-select" [attr.aria-label]="t('studio.storyAgent.filter_by_format')" [value]="formatFilter()" (change)="onFormatFilterChange(text($event))">
+                    <option value="all" [selected]="formatFilter() === 'all'">{{ t('studio.storyAgent.all_formats') }}</option>
+                    <option value="Wide" [selected]="formatFilter() === 'Wide'">{{ t('studio.storyAgent.wide') }}</option>
+                    <option value="Vertical" [selected]="formatFilter() === 'Vertical'">{{ t('studio.storyAgent.shorts') }}</option>
                   </select>
                 </div>
               </app-filter-bar>
@@ -129,8 +127,8 @@
               @if (shown().length === 0) {
                 <app-empty-state
                   icon="🔎"
-                  title="No stories match your filters"
-                  description="Adjust your search query, status chip, or language/format filters to see your stories."
+                  [title]="t('studio.storyAgent.no_stories_match_your_filters')"
+                  [description]="t('studio.storyAgent.adjust_your_search_query_status_chip')"
                   [filtered]="true"
                   (resetFilters)="clearListFilters()" />
               } @else {
@@ -141,19 +139,19 @@
                         <a class="sa-run-title" lang="hi" [routerLink]="['/story-agent', run.id]">{{ run.title }}</a>
                         <div class="sa-run-meta">
                           <span class="pill" [class]="tone(run.status)">{{ label[run.status] }}</span>
-                          <span class="muted">{{ run.language === 'en' ? 'English' : 'Hindi' }} · {{ run.format === 'Vertical' ? '9:16' : '16:9' }}</span>
+                          <span class="muted">{{ run.language === 'en' ? t('studio.storyAgent.english') : t('studio.storyAgent.hindi') }} · {{ run.format === 'Vertical' ? '9:16' : '16:9' }}</span>
                           @if (run.sceneCount > 0) {
-                            <span class="muted">· {{ run.sceneCount }} scenes</span>
+                            <span class="muted">{{ t('studio.storyAgent.scenes', [run.sceneCount]) }}</span>
                           }
                           <span class="muted">· {{ ago(run.updatedAtUtc) }}</span>
                           @if (run.publication) {
-                            <span class="muted">· ▶ on YouTube</span>
+                            <span class="muted">{{ t('studio.storyAgent.on_youtube') }}</span>
                           } @else if (run.hasKit) {
-                            <span class="muted">· ready to publish</span>
+                            <span class="muted">{{ t('studio.storyAgent.ready_to_publish') }}</span>
                           }
                         </div>
                         @if (run.working) {
-                          <div class="bar" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="run.progress" aria-valuemin="0" aria-valuemax="100">
+                          <div class="bar" role="progressbar" [attr.aria-label]="t('studio.storyAgent.progress')" [attr.aria-valuenow]="run.progress" aria-valuemin="0" aria-valuemax="100">
                             <i [style.width.%]="run.progress"></i>
                           </div>
                         }
@@ -161,13 +159,13 @@
                       </div>
                       <div class="sa-run-actions">
                         <app-mark-button scope="stories" [itemId]="run.id" [showStatus]="true" />
-                        <a class="sa-run-open" [routerLink]="['/story-agent', run.id]" [attr.aria-label]="'Open ' + run.title">Open</a>
+                        <a class="sa-run-open" [routerLink]="['/story-agent', run.id]" [attr.aria-label]="t('studio.storyAgent.open', [run.title])">{{ t('studio.storyAgent.open_2') }}</a>
                         <button type="button" class="icon" [disabled]="exporting() === run.id" (click)="exportRun(run)"
-                                [attr.aria-label]="'Export ' + run.title" title="Export this story as a file">
+                                [attr.aria-label]="t('studio.storyAgent.export', [run.title])" [title]="t('studio.storyAgent.export_this_story_as_a_file')">
                           @if (exporting() === run.id) { <span class="spinner" aria-hidden="true"></span> } @else { ⬇ }
                         </button>
                         <button type="button" class="icon" [disabled]="deleting() === run.id" (click)="remove(run)"
-                                [attr.aria-label]="'Delete ' + run.title" title="Delete this story">✕</button>
+                                [attr.aria-label]="t('studio.storyAgent.delete', [run.title])" [title]="t('studio.storyAgent.delete_this_story')">✕</button>
                       </div>
                     </li>
                   }
@@ -178,17 +176,17 @@
                   [pageSize]="pageSize()"
                   [total]="shown().length"
                   [pageSizeOptions]="pageSizeOptions"
-                  itemLabel="stories"
+                  [itemLabel]="t('studio.storyAgent.stories')"
                   (pageChange)="page.set($event)"
                   (pageSizeChange)="onPageSizeChange($event)" />
               }
             }
           } @else if (!listError()) {
-            <app-loading-state title="Loading stories…" mode="list" [count]="5" />
+            <app-loading-state [title]="t('studio.storyAgent.loading_stories')" mode="list" [count]="5" />
           }
           @if (caps(); as c) {
             @if (working() >= c.maxActiveRuns) {
-              <p class="muted sa-limit">{{ working() }} stories are being made. Wait for one to finish before you start another.</p>
+              <p class="muted sa-limit">{{ t('studio.storyAgent.stories_are_being_made_wait_for', [working()]) }}</p>
             }
           }
         </section>
@@ -196,9 +194,9 @@
 
       @case ('new') {
         <!-- ================================================================== a new story -->
-        <section class="card sa-new" aria-label="A new story">
+        <section class="card sa-new" [attr.aria-label]="t('studio.storyAgent.a_new_story')">
           @if (caps(); as c) {
-            <ol class="sa-steps" aria-label="Steps">
+            <ol class="sa-steps" [attr.aria-label]="t('studio.storyAgent.steps')">
               @for (s of steps; track s.id; let i = $index) {
                 <li>
                   <button type="button" class="sa-stepper" [class.active]="step() === s.id" [class.done]="i < stepIndex() && !stepMissing()[s.id]"
@@ -216,11 +214,11 @@
                 <!-- ---------------------------------------------------------- 1. the story -->
                 @if (choosesChannel()) {
                   <div class="sa-field">
-                    <div class="sa-label" id="sa-channel-label">Which channel is it for?</div>
+                    <div class="sa-label" id="sa-channel-label">{{ t('studio.storyAgent.which_channel_is_it_for') }}</div>
                     <div class="sa-genres sa-channels" role="radiogroup" aria-labelledby="sa-channel-label">
                       @for (ch of channels(); track ch.id) {
                         <label class="sa-genre" [class.selected]="channelId() === ch.id"
-                               [title]="ch.youTubeChannelTitle ? 'Publishes to ' + ch.youTubeChannelTitle + ' on YouTube' : 'Not linked to a YouTube channel yet'">
+                               [title]="ch.youTubeChannelTitle ? t('studio.storyAgent.publishes_to_on_youtube', [ch.youTubeChannelTitle]) : t('studio.storyAgent.not_linked_to_a_youtube_channel')">
                           <input type="radio" name="sa-channel" [checked]="channelId() === ch.id" (change)="pickChannel(ch.id)" />
                           @if (ch.youTubeThumbnailUrl) {
                             <img class="sa-channel-pic" [src]="ch.youTubeThumbnailUrl" alt="" width="22" height="22" referrerpolicy="no-referrer" />
@@ -233,9 +231,9 @@
                     </div>
                     <p class="sa-help">
                       @if (channel(); as ch) {
-                        The project is made for {{ ch.name }}: its watermark and end card{{ ch.youTubeChannelTitle ? ', and it publishes to ' + ch.youTubeChannelTitle : '' }}.
+                        {{ t('studio.storyAgent.the_project_is_made_for_its', [ch.name, ch.youTubeChannelTitle ? t('studio.storyAgent.and_it_publishes_to', [ch.youTubeChannelTitle]) : '']) }}
                       } @else {
-                        Pick one first - the project, its watermark, end card and YouTube channel all follow it.
+                        {{ t('studio.storyAgent.pick_one_first_the_project_its') }}
                       }
                     </p>
                   </div>
@@ -243,7 +241,7 @@
 
                 @if (genres().length > 0) {
                   <div class="sa-field">
-                    <div class="sa-label" id="sa-genre-label">What kind of story?</div>
+                    <div class="sa-label" id="sa-genre-label">{{ t('studio.storyAgent.what_kind_of_story') }}</div>
                     <div class="sa-genres" role="radiogroup" aria-labelledby="sa-genre-label">
                       @for (g of genres(); track g.id) {
                         <label class="sa-genre" [class.selected]="genre()?.id === g.id" [title]="g.description">
@@ -256,28 +254,28 @@
                     @if (genre(); as g) {
                       <p class="sa-help">
                         {{ g.description }}
-                        @if (g.mode === 'Scripture') { Researched in the Granths; every source is checked. }
-                        @if (g.madeForKids) { Made for children. }
+                        @if (g.mode === 'Scripture') { {{ t('studio.storyAgent.researched_in_the_granths_every_source') }} }
+                        @if (g.madeForKids) { {{ t('studio.storyAgent.made_for_children') }} }
                       </p>
                     }
                   </div>
                 }
 
                 <div class="sa-field">
-                  <div class="sa-label" id="sa-writer-label">Who writes the script?</div>
+                  <div class="sa-label" id="sa-writer-label">{{ t('studio.storyAgent.who_writes_the_script') }}</div>
                   <div class="seg" role="radiogroup" aria-labelledby="sa-writer-label">
                     <label [class.selected]="writer() === 'Auto'">
                       <input type="radio" name="sa-writer" [checked]="writer() === 'Auto'" (change)="setWriter('Auto')" />
-                      The AI
+                      {{ t('studio.storyAgent.the_ai') }}
                     </label>
                     <label [class.selected]="writer() === 'Manual'">
                       <input type="radio" name="sa-writer" [checked]="writer() === 'Manual'" (change)="setWriter('Manual')" />
-                      I'll paste it from a chat
+                      {{ t('studio.storyAgent.i_ll_paste_it_from_a') }}
                     </label>
                     @if (packs().length > 0) {
                       <label [class.selected]="writer() === 'BuiltIn'">
                         <input type="radio" name="sa-writer" [checked]="writer() === 'BuiltIn'" (change)="setWriter('BuiltIn')" />
-                        A built-in story
+                        {{ t('studio.storyAgent.a_built_in_story') }}
                       </label>
                     }
                   </div>
@@ -285,18 +283,16 @@
                     @switch (writer()) {
                       @case ('Auto') {
                         @if (c.textModel) {
-                          {{ engineName() ?? 'The text model set up on this server' }} writes it{{ scripture() ? ', from what the search finds in the Granths' : ', in the style of the genre you picked' }}.
+                          {{ t('studio.storyAgent.writes_it', [engineName() ?? t('studio.storyAgent.the_text_model_set_up_on'), scripture() ? t('studio.storyAgent.from_what_the_search_finds_in') : t('studio.storyAgent.in_the_style_of_the_genre')]) }}
                         } @else {
-                          No text model is turned on yet, so you will be given a prompt to paste into any chat, and paste its answer back.
-                          That works the same way and needs no key.
+                          {{ t('studio.storyAgent.no_text_model_is_turned_on') }}
                         }
                       }
                       @case ('Manual') {
-                        You get a prompt - with {{ scripture() ? 'what was found in the Granths' : "the genre's style guide" }} already in it - to paste
-                        into any chat (ChatGPT, Gemini, Claude…), and you paste the answer back. No key needed.
+                        {{ t('studio.storyAgent.you_get_a_prompt_with_already', [scripture() ? t('studio.storyAgent.what_was_found_in_the_granths') : "the genre's style guide"]) }}
                       }
                       @default {
-                        A story that ships with the app, written and checked by hand. It needs no text model, so it works the first time.
+                        {{ t('studio.storyAgent.a_story_that_ships_with_the') }}
                       }
                     }
                   </p>
@@ -304,18 +300,18 @@
 
                 @if (writer() === 'Auto' && engines().length > 0) {
                   <div class="sa-field">
-                    <label for="sa-engine">AI engine</label>
+                    <label for="sa-engine">{{ t('studio.storyAgent.ai_engine') }}</label>
                     <select id="sa-engine" [value]="textEngine()" (change)="textEngine.set(text($event))">
-                      <option value="" [selected]="!textEngine()">Auto · the server's own order</option>
+                      <option value="" [selected]="!textEngine()">{{ t('studio.storyAgent.auto_the_server_s_own_order') }}</option>
                       @for (e of engines(); track e.id) {
-                        <option [value]="e.id" [selected]="e.id === textEngine()">{{ e.name }}{{ e.runsLocally ? ' · on this machine' : '' }}</option>
+                        <option [value]="e.id" [selected]="e.id === textEngine()">{{ e.name }}{{ e.runsLocally ? t('studio.storyAgent.on_this_machine') : '' }}</option>
                       }
                     </select>
                     <p class="sa-help">
                       @if (textEngine()) {
-                        Only {{ engineName() }} is asked. If it is off or out of quota, the story waits for you to paste the script or rewrite it with another engine.
+                        {{ t('studio.storyAgent.only_is_asked_if_it_is', [engineName()]) }}
                       } @else {
-                        The first engine that is on and has quota writes it, falling back to the next.
+                        {{ t('studio.storyAgent.the_first_engine_that_is_on') }}
                       }
                     </p>
                   </div>
@@ -323,64 +319,64 @@
 
                 @if (genre()?.id === 'funny' && writer() !== 'BuiltIn') {
                   <div class="sa-field">
-                    <label for="sa-comedy-tone">Spoken comedy style</label>
+                    <label for="sa-comedy-tone">{{ t('studio.storyAgent.spoken_comedy_style') }}</label>
                     <select id="sa-comedy-tone" [value]="comedyTone()" (change)="setComedyTone(text($event))">
                       @for (tone of comedyToneOptions; track tone.id) {
                         <option [value]="tone.id" [selected]="tone.id === comedyTone()">{{ tone.label }}</option>
                       }
                     </select>
-                    <p class="sa-help">Keeps funnier channels spicy with Khadi Bhasha / Tu-Tadak banter (separate from devotional stories).</p>
+                    <p class="sa-help">{{ t('studio.storyAgent.keeps_funnier_channels_spicy_with_khadi') }}</p>
 
-                    <label for="sa-comedy-template">Comedy format</label>
+                    <label for="sa-comedy-template">{{ t('studio.storyAgent.comedy_format') }}</label>
                     <select id="sa-comedy-template" [value]="comedyTemplate()" (change)="setComedyTemplate(text($event))">
                       @for (template of comedyTemplates; track template.id) {
                         <option [value]="template.id" [selected]="template.id === comedyTemplate()">{{ template.label }}</option>
                       }
                     </select>
                     @if (comedyTemplate() === 'levels') {
-                      <label for="sa-comedy-count">Target number of funny situations</label>
+                      <label for="sa-comedy-count">{{ t('studio.storyAgent.target_number_of_funny_situations') }}</label>
                       <select id="sa-comedy-count" [value]="comedyCount()" (change)="comedyCount.set(+text($event))">
                         @for (count of [2, 3, 4, 5, 6]; track count) {
                           <option [value]="count" [selected]="count === comedyCount()">{{ count }}</option>
                         }
                       </select>
-                      <p class="sa-help">The writer is asked for this many situations; check and edit its script. Situations are not necessarily separate scenes.</p>
+                      <p class="sa-help">{{ t('studio.storyAgent.the_writer_is_asked_for_this') }}</p>
                     }
                     <label class="sa-check" style="margin-top: 8px; display: flex; gap: 8px; align-items: center;">
                       <input type="checkbox" [checked]="autoInsertMemes()" (change)="autoInsertMemes.set($any($event.target).checked)" />
-                      <span>Auto-insert my in-app Reaction Memes in mid-video &amp; climax beats</span>
+                      <span>{{ t('studio.storyAgent.auto_insert_my_in_app_reaction') }}</span>
                     </label>
-                    <p class="sa-help">Picks matching memes from <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">your Memes &amp; Reactions library</a> automatically (or holds a comic zoom freeze-frame).
+                    <p class="sa-help">{{ t('studio.storyAgent.picks_matching_memes_from') }} <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">{{ t('studio.storyAgent.your_memes_reactions_library') }}</a> {{ t('studio.storyAgent.automatically_or_holds_a_comic_zoom') }}
                     </p>
                   </div>
                 }
 
                 @if (writer() === 'BuiltIn') {
-                  <div class="sa-field" role="radiogroup" aria-label="Built-in stories">
+                  <div class="sa-field" role="radiogroup" [attr.aria-label]="t('studio.storyAgent.built_in_stories')">
                     @for (p of packs(); track p.id) {
                       <label class="sa-pack" [class.selected]="packId() === p.id">
                         <input type="radio" name="sa-pack" [checked]="packId() === p.id" (change)="packId.set(p.id)" />
                         <span class="sa-pack-body">
                           <strong lang="hi">{{ p.title }}</strong>
                           <span>{{ p.titleEnglish }}</span>
-                          <span class="muted">{{ p.description }} About {{ p.targetSeconds / 60 | number: '1.0-1' }} minutes.</span>
+                          <span class="muted">{{ t('studio.storyAgent.about_minutes', [p.description, (p.targetSeconds / 60 | number: '1.0-1')]) }}</span>
                         </span>
                       </label>
                     }
                   </div>
                 } @else {
                   <div class="sa-field">
-                    <label for="sa-title">Title</label>
+                    <label for="sa-title">{{ t('studio.storyAgent.title') }}</label>
                     <input id="sa-title" type="text" maxlength="160" autocomplete="off" [attr.lang]="language()" [value]="title()"
                            (input)="title.set(text($event))" (keydown.enter)="moveStep(1)"
                            [attr.aria-invalid]="titleTooShort() && title().length > 0 ? 'true' : null"
-                           [placeholder]="scripture() ? 'e.g. दीपावली क्यों मनाते हैं? · Why do we celebrate Diwali?' : 'e.g. The day the parrot answered the phone'" />
-                    <p class="sa-help">A title is enough. Add points to cover below if you want to steer it.</p>
+                           [placeholder]="scripture() ? t('studio.storyAgent.e_g_why_do_we_celebrate') : t('studio.storyAgent.e_g_the_day_the_parrot')" />
+                    <p class="sa-help">{{ t('studio.storyAgent.a_title_is_enough_add_points') }}</p>
                   </div>
 
                   @if (topics().length > 0) {
                     <div class="sa-field">
-                      <div class="sa-label">Ideas from the {{ genre()?.name ?? 'catalogue' }} genre</div>
+                      <div class="sa-label">{{ t('studio.storyAgent.ideas_from_the_genre', [genre()?.name ?? 'catalogue']) }}</div>
                       <div class="sa-topics">
                         @for (topic of topics(); track topic.id) {
                           <button type="button" class="sa-topic" [title]="topic.summary" (click)="useTopic(topic)">
@@ -389,7 +385,7 @@
                         }
                         @if (hiddenTopics() > 0) {
                           <button type="button" class="link small" (click)="showAllTopics.set(!showAllTopics())">
-                            {{ showAllTopics() ? 'Show fewer' : '+ ' + hiddenTopics() + ' more' }}
+                            {{ showAllTopics() ? t('studio.storyAgent.show_fewer') : t('studio.storyAgent.more', [hiddenTopics()]) }}
                           </button>
                         }
                       </div>
@@ -397,9 +393,9 @@
                   }
 
                   <div class="sa-field">
-                    <label for="sa-notes">Points to cover <span class="muted">(optional)</span></label>
+                    <label for="sa-notes">{{ t('studio.storyAgent.points_to_cover') }} <span class="muted">{{ t('studio.storyAgent.optional') }}</span></label>
                     <textarea id="sa-notes" rows="3" maxlength="2000" [value]="notes()" (input)="notes.set(text($event))"
-                              [placeholder]="scripture() ? 'e.g. Start with the churning of the ocean. Keep it simple for children. End with a blessing.' : 'e.g. A grandmother and her grandson. Keep the twist for the last scene.'"></textarea>
+                              [placeholder]="scripture() ? t('studio.storyAgent.e_g_start_with_the_churning') : t('studio.storyAgent.e_g_a_grandmother_and_her')"></textarea>
                   </div>
                 }
               }
@@ -407,24 +403,24 @@
               @case ('telling') {
                 <!-- ---------------------------------------------------------- 2. how it is told -->
                 @if (writer() === 'BuiltIn') {
-                  <p class="sa-help">A built-in story comes with its own language and length, and is told by a narrator. Pick the shape of the video.</p>
+                  <p class="sa-help">{{ t('studio.storyAgent.a_built_in_story_comes_with') }}</p>
                 } @else {
                   <div class="sa-row">
                     <div class="sa-field">
-                      <div class="sa-label" id="sa-lang-label">Language</div>
+                      <div class="sa-label" id="sa-lang-label">{{ t('studio.storyAgent.language') }}</div>
                       <div class="seg" role="radiogroup" aria-labelledby="sa-lang-label">
                         <label [class.selected]="language() === 'hi'">
                           <input type="radio" name="sa-lang" [checked]="language() === 'hi'" (change)="language.set('hi')" />
-                          Hindi
+                          {{ t('studio.storyAgent.hindi') }}
                         </label>
                         <label [class.selected]="language() === 'en'">
                           <input type="radio" name="sa-lang" [checked]="language() === 'en'" (change)="language.set('en')" />
-                          English
+                          {{ t('studio.storyAgent.english') }}
                         </label>
                       </div>
                     </div>
                     <div class="sa-field">
-                      <label for="sa-length">Length</label>
+                      <label for="sa-length">{{ t('studio.storyAgent.length') }}</label>
                       <select id="sa-length" [value]="minutes()" (change)="minutes.set(+text($event))">
                         @for (length of lengths; track length.minutes) {
                           <option [value]="length.minutes" [selected]="length.minutes === minutes()">{{ length.label }}</option>
@@ -434,33 +430,33 @@
                   </div>
 
                   <div class="sa-field">
-                    <div class="sa-label" id="sa-voicing-label">Who tells it</div>
+                    <div class="sa-label" id="sa-voicing-label">{{ t('studio.storyAgent.who_tells_it') }}</div>
                     <div class="seg" role="radiogroup" aria-labelledby="sa-voicing-label">
                       <label [class.selected]="voicing() === 'Narrated'">
                         <input type="radio" name="sa-voicing" [checked]="voicing() === 'Narrated'" (change)="voicing.set('Narrated')" />
-                        A narrator · characters speak now and then
+                        {{ t('studio.storyAgent.a_narrator_characters_speak_now_and') }}
                       </label>
                       <label [class.selected]="voicing() === 'CharactersOnly'">
                         <input type="radio" name="sa-voicing" [checked]="voicing() === 'CharactersOnly'" (change)="voicing.set('CharactersOnly')" />
-                        Characters only · no narrator
+                        {{ t('studio.storyAgent.characters_only_no_narrator') }}
                       </label>
                     </div>
                     @if (voicing() === 'CharactersOnly') {
-                      <p class="sa-help">Every line is spoken by a character, from the first scene. Keep "a voice for each character" on so they don't all sound alike.</p>
+                      <p class="sa-help">{{ t('studio.storyAgent.every_line_is_spoken_by_a') }}</p>
                     }
                   </div>
                 }
 
                 <div class="sa-field">
-                  <div class="sa-label" id="sa-format-label">Shape</div>
+                  <div class="sa-label" id="sa-format-label">{{ t('studio.storyAgent.shape') }}</div>
                   <div class="seg" role="radiogroup" aria-labelledby="sa-format-label">
                     <label [class.selected]="format() === 'Wide'">
                       <input type="radio" name="sa-format" [checked]="format() === 'Wide'" (change)="format.set('Wide')" />
-                      Wide 16:9 · YouTube
+                      {{ t('studio.storyAgent.wide_youtube') }}
                     </label>
                     <label [class.selected]="format() === 'Vertical'">
                       <input type="radio" name="sa-format" [checked]="format() === 'Vertical'" (change)="format.set('Vertical')" />
-                      Vertical 9:16 · Shorts
+                      {{ t('studio.storyAgent.vertical_shorts') }}
                     </label>
                   </div>
                 </div>
@@ -480,7 +476,7 @@
                     <div class="sa-summary-row">
                       <dt>{{ item.label }}</dt>
                       <dd [attr.lang]="item.label === 'Title' ? language() : null">{{ item.value }}</dd>
-                      <button type="button" class="link small" (click)="goStep(item.step)" [attr.aria-label]="'Change ' + item.label">Change</button>
+                      <button type="button" class="link small" (click)="goStep(item.step)" [attr.aria-label]="t('studio.storyAgent.change', [item.label])">{{ t('studio.storyAgent.change_2') }}</button>
                     </div>
                   }
                 </dl>
@@ -491,32 +487,32 @@
               <div class="notice error" role="alert">{{ problem }}</div>
             }
             <div class="sa-nav">
-              <button type="button" class="secondary" [disabled]="stepIndex() === 0" (click)="moveStep(-1)">← Back</button>
+              <button type="button" class="secondary" [disabled]="stepIndex() === 0" (click)="moveStep(-1)">{{ t('studio.storyAgent.back') }}</button>
               <span class="muted sa-nav-note">
-                @if (missing(); as reason) { {{ reason }} } @else { You will read the script before any video is made. }
+                @if (missing(); as reason) { {{ reason }} } @else { {{ t('studio.storyAgent.you_will_read_the_script_before') }} }
               </span>
               @if (step() === 'start') {
                 <button type="button" class="sa-start-btn" [disabled]="starting() || missing() !== null" (click)="start()">
                   @if (starting()) { <span class="spinner" aria-hidden="true"></span> }
-                  Start the story
+                  {{ t('studio.storyAgent.start_the_story') }}
                 </button>
               } @else {
                 <span class="sa-nav-right">
                   @if (missing() === null) {
-                    <button type="button" class="secondary" [disabled]="starting()" (click)="start()" title="Start with the choices as they are">Start now</button>
+                    <button type="button" class="secondary" [disabled]="starting()" (click)="start()" [title]="t('studio.storyAgent.start_with_the_choices_as_they')">{{ t('studio.storyAgent.start_now') }}</button>
                   }
-                  <button type="button" (click)="moveStep(1)">Next →</button>
+                  <button type="button" (click)="moveStep(1)">{{ t('studio.storyAgent.next') }}</button>
                 </span>
               }
             </div>
           } @else if (!capsError()) {
-            <div class="empty"><span class="spinner" role="status" aria-label="Loading"></span> Getting ready…</div>
+            <div class="empty"><span class="spinner" role="status" [attr.aria-label]="t('studio.storyAgent.loading')"></span> {{ t('studio.storyAgent.getting_ready') }}</div>
           }
         </section>
       }
 
       @default {
-        <app-loading-state title="Loading stories…" mode="list" [count]="4" />
+        <app-loading-state [title]="t('studio.storyAgent.loading_stories')" mode="list" [count]="4" />
       }
     }
   </div>
@@ -527,9 +523,9 @@
 
   @if (deleteTarget(); as run) {
     <app-confirm-dialog
-      title="Delete story?"
-      [message]="'Delete “' + run.title + '”, with its script, pictures and narration?' + (run.hasProject ? ' The project and video it made are kept.' : '')"
-      confirmLabel="Delete story"
+      [title]="t('studio.storyAgent.delete_story')"
+      [message]="t('studio.storyAgent.delete_with_its_script_pictures_and', [run.title, (run.hasProject ? t('studio.storyAgent.the_project_and_video_it_made') : '')])"
+      [confirmLabel]="t('studio.storyAgent.delete_story_2')"
       tone="danger"
       [busy]="deleting() === run.id"
       (confirmed)="confirmDelete()"

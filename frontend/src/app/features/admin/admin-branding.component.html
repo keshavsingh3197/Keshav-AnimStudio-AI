@@ -20,7 +20,7 @@
       <div>
         <div class="br-inline br-head-row">
           <h2>{{ heading().title }}</h2>
-          @if (hasUnsaved()) { <span class="pill warn">&#9679; Unsaved changes</span> }
+          @if (hasUnsaved()) { <span class="pill warn">{{ tr('studio.admin.branding.unsaved-changes') }}</span> }
         </div>
         <p class="muted">{{ heading().subtitle }}</p>
       </div>
@@ -28,41 +28,41 @@
     <div class="br-inline">
       <button type="button" class="secondary" (click)="requestReload()" [disabled]="status.busy() || loading()">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-        Reload
+        {{ tr('studio.admin.branding.reload') }}
       </button>
     </div>
   </header>
 
   <!-- Which channel these settings belong to -->
   @if (shows('watermark') || shows('outro')) {
-    <section class="card br-channel" aria-label="Channel">
+    <section class="card br-channel" [attr.aria-label]="tr('studio.admin.branding.channel')">
       <div class="br-channel-pick">
-        <span class="br-eyebrow">Editing channel</span>
+        <span class="br-eyebrow">{{ tr('studio.admin.branding.editing-channel') }}</span>
         <app-channel-picker [channels]="channels()" [selectedId]="selectedChannelId()"
                             (selectedIdChange)="selectChannel($event)" />
       </div>
       <p class="br-channel-note">
-        These settings belong to <strong>{{ selectedChannel()?.name || 'Default' }}</strong>. Projects on this channel follow them unless a project sets its own.
-        <a routerLink="/admin/channels">Manage channels &rarr;</a>
+        {{ tr('studio.admin.branding.these-settings-belong-to') }} <strong>{{ selectedChannel()?.name || tr('studio.admin.branding.default') }}</strong>{{ tr('studio.admin.branding.projects-on-this-channel-follow-them') }}
+        <a routerLink="/admin/channels">{{ tr('studio.admin.branding.manage-channels') }}</a>
       </p>
       <div class="br-channel-actions">
         <button type="button" class="secondary small" (click)="openCopy()" [disabled]="!canCopy()"
-                [attr.title]="otherChannels().length ? null : 'There is only one channel'">
+                [attr.title]="otherChannels().length ? null : tr('studio.admin.branding.there-is-only-one-channel')">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          Copy from another channel&hellip;
+          {{ tr('studio.admin.branding.copy-from-another-channel') }}
         </button>
         @if (shows('watermark')) {
           <button type="button" class="secondary small" (click)="openApply()" [disabled]="!canCopy() || wm.draft().kind === 'None'"
-                  [attr.title]="otherChannels().length ? null : 'There is only one channel'">
+                  [attr.title]="otherChannels().length ? null : tr('studio.admin.branding.there-is-only-one-channel')">
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-            Apply to all channels&hellip;
+            {{ tr('studio.admin.branding.apply-to-all-channels') }}
           </button>
         }
       </div>
       @if (channelsError(); as err) {
         <div class="br-note br-channel-warn" data-tone="warn" role="alert">
-          <span>Couldn't load the channel list ({{ err }}). Only the default channel is shown.</span>
-          <button type="button" class="secondary small" (click)="retryChannels()">Retry</button>
+          <span>{{ tr('studio.admin.branding.couldn-t-load-the-channel-list', [err]) }}</span>
+          <button type="button" class="secondary small" (click)="retryChannels()">{{ tr('studio.admin.branding.retry') }}</button>
         </div>
       }
     </section>
@@ -70,7 +70,7 @@
 
   @if (loading()) {
     <!-- Loading: the shape of the page, so nothing jumps when it arrives -->
-    <div class="br-skeleton" role="status" aria-live="polite" aria-label="Loading settings">
+    <div class="br-skeleton" role="status" aria-live="polite" [attr.aria-label]="tr('studio.admin.branding.loading-settings')">
       <div class="br-skel-col">
         <div class="br-skel br-skel-card"></div>
         <div class="br-skel br-skel-card tall"></div>
@@ -83,9 +83,9 @@
   } @else if (loadError(); as err) {
     <div class="empty br-error" role="alert">
       <svg class="ico ico-xl" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-      <h3>Couldn't load these settings</h3>
+      <h3>{{ tr('studio.admin.branding.couldn-t-load-these-settings') }}</h3>
       <p>{{ err }}</p>
-      <button type="button" (click)="reload()">Try again</button>
+      <button type="button" (click)="reload()">{{ tr('studio.admin.branding.try-again') }}</button>
     </div>
   } @else {
 
@@ -96,8 +96,8 @@
         <div class="br-controls">
 
           <section class="card br-group" aria-labelledby="wm-style-h">
-            <div class="br-gh"><span class="br-step" aria-hidden="true">1</span><h3 id="wm-style-h">Mark style</h3></div>
-            <p class="hint">What is stamped on every video of {{ selectedChannel()?.name || 'this channel' }}.</p>
+            <div class="br-gh"><span class="br-step" aria-hidden="true">1</span><h3 id="wm-style-h">{{ tr('studio.admin.branding.mark-style') }}</h3></div>
+            <p class="hint">{{ tr('studio.admin.branding.what-is-stamped-on-every-video', [selectedChannel()?.name || tr('studio.admin.branding.this-channel')]) }}</p>
             <div class="br-options" role="radiogroup" aria-labelledby="wm-style-h">
               @for (k of watermarkKinds; track k.kind) {
                 <label class="br-option" [class.is-on]="w.kind === k.kind">
@@ -118,50 +118,50 @@
           @if (w.kind === 'None') {
             <div class="empty br-empty">
               <svg class="ico ico-xl" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>
-              <h3>Videos on this channel export without a watermark</h3>
-              <p>Add a brand name or a logo to credit your channel on every video.</p>
+              <h3>{{ tr('studio.admin.branding.videos-on-this-channel-export-without') }}</h3>
+              <p>{{ tr('studio.admin.branding.add-a-brand-name-or-a') }}</p>
               <div class="br-inline br-empty-actions">
-                <button type="button" (click)="setWatermarkKind('Text')">Add a text mark</button>
-                <button type="button" class="secondary" (click)="setWatermarkKind('Logo')">Use a logo</button>
+                <button type="button" (click)="setWatermarkKind('Text')">{{ tr('studio.admin.branding.add-a-text-mark') }}</button>
+                <button type="button" class="secondary" (click)="setWatermarkKind('Logo')">{{ tr('studio.admin.branding.use-a-logo') }}</button>
               </div>
             </div>
           }
 
           @if (w.kind === 'Text') {
             <section class="card br-group" aria-labelledby="wm-text-h">
-              <div class="br-gh"><span class="br-step" aria-hidden="true">2</span><h3 id="wm-text-h">Text</h3></div>
-              <label class="br-label" for="wm-text">Brand text</label>
+              <div class="br-gh"><span class="br-step" aria-hidden="true">2</span><h3 id="wm-text-h">{{ tr('studio.admin.branding.text') }}</h3></div>
+              <label class="br-label" for="wm-text">{{ tr('studio.admin.branding.brand-text') }}</label>
               <input id="wm-text" type="text" maxlength="200" autocomplete="off" [value]="w.text"
-                     placeholder="e.g. AnimStudio AI or © 2026 Keshav Studios" aria-describedby="wm-text-count"
+                     [placeholder]="tr('studio.admin.branding.e-g-animstudio-ai-or-2026')" aria-describedby="wm-text-count"
                      (input)="wm.patch({ text: textOf($event) }, 'text')" />
               <div class="br-count" id="wm-text-count">{{ w.text.length }} / {{ wmLimits.textMax }}</div>
               @if (wmTextNote(); as n) { <p class="br-note" [attr.data-tone]="n.tone">{{ n.text }}</p> }
 
               <div class="br-fields">
                 <div class="br-field">
-                  <label class="br-label" for="wm-color-hex">Text colour</label>
+                  <label class="br-label" for="wm-color-hex">{{ tr('studio.admin.branding.text-colour') }}</label>
                   <div class="br-color">
-                    <input type="color" [value]="w.color" aria-label="Pick the text colour" (input)="onWmColor($event)" />
+                    <input type="color" [value]="w.color" [attr.aria-label]="tr('studio.admin.branding.pick-the-text-colour')" (input)="onWmColor($event)" />
                     <input id="wm-color-hex" type="text" class="mono" maxlength="7" spellcheck="false" autocomplete="off"
                            [value]="w.color.toUpperCase()" (input)="onWmColorHex($event)" (blur)="syncHex($event, w.color)" />
                   </div>
                 </div>
-                <app-brand-range label="Shading" unit="%" [min]="wmLimits.backplate.min" [max]="wmLimits.backplate.max" [step]="5"
+                <app-brand-range [label]="tr('studio.admin.branding.shading')" unit="%" [min]="wmLimits.backplate.min" [max]="wmLimits.backplate.max" [step]="5"
                                  [value]="pct(w.backplate)" (valueChange)="setBackplate($event)"
-                                 hint="A dark plate behind the text so it stays readable on bright scenes." />
+                                 [hint]="tr('studio.admin.branding.a-dark-plate-behind-the-text')" />
               </div>
 
-              <div class="br-contrast" [attr.data-verdict]="contrast().verdict" role="group" aria-label="Readability check">
+              <div class="br-contrast" [attr.data-verdict]="contrast().verdict" role="group" [attr.aria-label]="tr('studio.admin.branding.readability-check')">
                 <div class="br-contrast-head">
-                  <strong>Readability</strong>
+                  <strong>{{ tr('studio.admin.branding.readability') }}</strong>
                   <span class="pill" [class.ok]="contrast().verdict === 'good'" [class.warn]="contrast().verdict === 'fair'" [class.err]="contrast().verdict === 'poor'">
-                    {{ contrast().verdict === 'good' ? 'Good' : contrast().verdict === 'fair' ? 'Fair' : 'Poor' }}
+                    {{ contrast().verdict === 'good' ? tr('studio.admin.branding.good') : contrast().verdict === 'fair' ? tr('studio.admin.branding.fair') : tr('studio.admin.branding.poor') }}
                   </span>
                 </div>
                 <ul class="br-tones">
                   @for (t of tones(); track t.id) {
                     <li>
-                      <span class="br-tone" [style.background]="t.bg" aria-hidden="true"><span [style.color]="t.ink" [style.background]="t.plate" [style.box-shadow]="t.ring">Aa</span></span>
+                      <span class="br-tone" [style.background]="t.bg" aria-hidden="true"><span [style.color]="t.ink" [style.background]="t.plate" [style.box-shadow]="t.ring">{{ tr('studio.admin.branding.aa') }}</span></span>
                       <span class="br-tone-name">{{ t.label }}</span>
                       <span class="br-tone-ratio" [class.is-low]="t.ratio < 3">{{ t.ratio }}:1</span>
                     </li>
@@ -169,7 +169,7 @@
                 </ul>
                 <p class="hint">{{ contrastMessage() }}</p>
                 @if (contrastFix(); as fix) {
-                  <button type="button" class="secondary small" (click)="applyShading(fix)">Raise shading to {{ pct(fix) }}%</button>
+                  <button type="button" class="secondary small" (click)="applyShading(fix)">{{ tr('studio.admin.branding.raise-shading-to', [pct(fix)]) }}</button>
                 }
               </div>
             </section>
@@ -177,55 +177,55 @@
 
           @if (w.kind === 'Logo') {
             <section class="card br-group" aria-labelledby="wm-logo-h">
-              <div class="br-gh"><span class="br-step" aria-hidden="true">2</span><h3 id="wm-logo-h">Logo image</h3></div>
+              <div class="br-gh"><span class="br-step" aria-hidden="true">2</span><h3 id="wm-logo-h">{{ tr('studio.admin.branding.logo-image') }}</h3></div>
               <div class="br-drop" appFileDrop="image/png,image/jpeg,image/webp" (filesDropped)="uploadLogo($event[0])">
                 @if (w.logoAssetId) {
                   <div class="br-asset">
                     <div class="br-asset-thumb checker">
-                      @if (logoUrl(); as url) { <img [src]="url" alt="Current logo" /> }
+                      @if (logoUrl(); as url) { <img [src]="url" [alt]="tr('studio.admin.branding.current-logo')" /> }
                     </div>
                     <div class="br-asset-info">
-                      <strong>Logo attached</strong>
+                      <strong>{{ tr('studio.admin.branding.logo-attached') }}</strong>
                       <small class="mono">{{ w.logoAssetId }}</small>
                     </div>
                     <div class="br-asset-actions">
                       <label class="br-pick">
                         <input type="file" class="sr-only" accept="image/png,image/jpeg,image/webp" (change)="onUploadLogo($event)" />
                         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                        Replace
+                        {{ tr('studio.admin.branding.replace') }}
                       </label>
-                      <button type="button" class="secondary small br-danger" (click)="clearLogo()">Remove</button>
+                      <button type="button" class="secondary small br-danger" (click)="clearLogo()">{{ tr('studio.admin.branding.remove') }}</button>
                     </div>
                   </div>
                 } @else {
                   <div class="br-dropzone">
                     <svg class="ico ico-xl" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                    <strong>No logo yet</strong>
-                    <span class="br-dim">Drop an image here, paste it with Ctrl+V, or browse.</span>
+                    <strong>{{ tr('studio.admin.branding.no-logo-yet') }}</strong>
+                    <span class="br-dim">{{ tr('studio.admin.branding.drop-an-image-here-paste-it') }}</span>
                     <label class="br-pick br-pick-primary">
                       <input type="file" class="sr-only" accept="image/png,image/jpeg,image/webp" (change)="onUploadLogo($event)" />
                       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                      Upload a logo
+                      {{ tr('studio.admin.branding.upload-a-logo') }}
                     </label>
                   </div>
                 }
               </div>
               @if (logoNote(); as n) { <p class="br-note" [attr.data-tone]="n.tone" [attr.role]="n.tone === 'error' ? 'alert' : 'status'">{{ n.text }}</p> }
-              <p class="hint">PNG, JPG or WEBP up to 25 MB. A high-resolution PNG with a transparent background and little padding looks best. Logos are stored on the server, never in the browser.</p>
+              <p class="hint">{{ tr('studio.admin.branding.png-jpg-or-webp-up-to') }}</p>
             </section>
           }
 
           @if (w.kind !== 'None') {
             <section class="card br-group" aria-labelledby="wm-pos-h">
               <div class="br-gh">
-                <span class="br-step" aria-hidden="true">3</span><h3 id="wm-pos-h">Position</h3>
+                <span class="br-step" aria-hidden="true">3</span><h3 id="wm-pos-h">{{ tr('studio.admin.branding.position') }}</h3>
                 <span class="br-tag br-gh-end">{{ positionLabel(w.position) }}</span>
               </div>
-              <p class="hint">Pick a spot here, or drag the mark in the preview. Arrow keys work on both.</p>
+              <p class="hint">{{ tr('studio.admin.branding.pick-a-spot-here-or-drag') }}</p>
               <div class="br-posgrid" role="radiogroup" aria-labelledby="wm-pos-h" (keydown)="onGridKey($event)">
                 @for (row of positionRows; track $index) {
                   @if (row.clear) {
-                    <div class="br-pos-clear" aria-hidden="true"><span>Centre of the frame stays clear</span></div>
+                    <div class="br-pos-clear" aria-hidden="true"><span>{{ tr('studio.admin.branding.centre-of-the-frame-stays-clear') }}</span></div>
                   } @else {
                     @for (p of row.cells; track p) {
                       <label class="br-pos" [class.is-on]="w.position === p">
@@ -238,15 +238,15 @@
                   }
                 }
               </div>
-              <p class="hint">A mark in the middle would cover what viewers came to see, so only the corners and the top and bottom edges are offered.</p>
+              <p class="hint">{{ tr('studio.admin.branding.a-mark-in-the-middle-would') }}</p>
               @if (placementNote(); as hint) {
                 <p class="br-note" data-tone="info">{{ hint }}</p>
               }
             </section>
 
             <section class="card br-group" aria-labelledby="wm-size-h">
-              <div class="br-gh"><span class="br-step" aria-hidden="true">4</span><h3 id="wm-size-h">Size &amp; visibility</h3></div>
-              <div class="br-chips" role="group" aria-label="Quick looks">
+              <div class="br-gh"><span class="br-step" aria-hidden="true">4</span><h3 id="wm-size-h">{{ tr('studio.admin.branding.size-visibility') }}</h3></div>
+              <div class="br-chips" role="group" [attr.aria-label]="tr('studio.admin.branding.quick-looks')">
                 @for (look of looks; track look.id) {
                   <button type="button" class="br-chip" [class.is-on]="activeLook() === look.id" [attr.aria-pressed]="activeLook() === look.id" (click)="applyLook(look)">
                     {{ look.label }} <small>{{ look.hint }}</small>
@@ -254,15 +254,15 @@
                 }
               </div>
               <div class="br-ranges">
-                <app-brand-range label="Opacity" unit="%" [min]="wmLimits.opacity.min" [max]="wmLimits.opacity.max" [step]="5"
+                <app-brand-range [label]="tr('studio.admin.branding.opacity')" unit="%" [min]="wmLimits.opacity.min" [max]="wmLimits.opacity.max" [step]="5"
                                  [value]="pct(w.opacity)" (valueChange)="setOpacity($event)"
-                                 hint="How see-through the mark is. Below 50% it can fade away when YouTube re-compresses the video." />
-                <app-brand-range label="Size" unit="%" [min]="wmLimits.height.min" [max]="wmLimits.height.max" [step]="0.5"
+                                 [hint]="tr('studio.admin.branding.how-see-through-the-mark-is')" />
+                <app-brand-range [label]="tr('studio.admin.branding.size')" unit="%" [min]="wmLimits.height.min" [max]="wmLimits.height.max" [step]="0.5"
                                  [value]="w.height" (valueChange)="setHeight($event)"
-                                 hint="The mark's height as a share of the video's height, so it scales to every resolution." />
-                <app-brand-range label="Margin from the edge" unit="%" [min]="wmLimits.margin.min" [max]="wmLimits.margin.max" [step]="0.5"
+                                 [hint]="tr('studio.admin.branding.the-mark-s-height-as-a')" />
+                <app-brand-range [label]="tr('studio.admin.branding.margin-from-the-edge')" unit="%" [min]="wmLimits.margin.min" [max]="wmLimits.margin.max" [step]="0.5"
                                  [value]="w.margin" (valueChange)="setMargin($event)"
-                                 hint="The gap between the mark and the nearest edges, as a share of the video's height." />
+                                 [hint]="tr('studio.admin.branding.the-gap-between-the-mark-and')" />
               </div>
               @for (n of wmStyleNotes(); track n.text) {
                 <p class="br-note" [attr.data-tone]="n.tone">{{ n.text }}</p>
@@ -270,9 +270,9 @@
               <div class="br-group-foot">
                 <button type="button" class="secondary small" (click)="resetStyle()">
                   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-                  Reset style to defaults
+                  {{ tr('studio.admin.branding.reset-style-to-defaults') }}
                 </button>
-                <span class="br-dim">Position, opacity, size, margin, colour and shading. The text or logo is kept.</span>
+                <span class="br-dim">{{ tr('studio.admin.branding.position-opacity-size-margin-colour-and') }}</span>
               </div>
             </section>
           }
@@ -280,12 +280,12 @@
 
         <aside class="card br-preview" aria-labelledby="wm-prev-h">
           <div class="br-prev-head br-extra">
-            <h3 id="wm-prev-h" class="br-live"><span class="br-live-dot" aria-hidden="true"></span>Live preview</h3>
+            <h3 id="wm-prev-h" class="br-live"><span class="br-live-dot" aria-hidden="true"></span>{{ tr('studio.admin.branding.live-preview') }}</h3>
             <span class="br-dim mono">{{ aspect().width }} &times; {{ aspect().height }}</span>
           </div>
 
           <div class="br-toolbar">
-            <div class="br-seg" role="radiogroup" aria-label="Preview format">
+            <div class="br-seg" role="radiogroup" [attr.aria-label]="tr('studio.admin.branding.preview-format')">
               @for (a of aspects; track a.label) {
                 <label class="br-seg-item" [class.is-on]="aspect().label === a.label">
                   <input type="radio" name="wm-aspect" [value]="a.label" [checked]="aspect().label === a.label" (change)="aspect.set(a)" />
@@ -296,15 +296,15 @@
             <label class="switch br-switch">
               <input type="checkbox" [checked]="guides()" (change)="guides.set(checkedOf($event))" />
               <span class="track" aria-hidden="true"></span>
-              <span>Guides</span>
+              <span>{{ tr('studio.admin.branding.guides') }}</span>
             </label>
           </div>
 
           <app-brand-watermark-stage [draft]="w" [aspect]="aspect()" [logoUrl]="logoUrl()" [guides]="guides()"
                                      [backdrop]="backdrop()" (positionChange)="setPosition($event)" />
 
-          <div class="br-backdrops" role="radiogroup" aria-label="Preview backdrop">
-            <span class="br-eyebrow br-extra">Test on</span>
+          <div class="br-backdrops" role="radiogroup" [attr.aria-label]="tr('studio.admin.branding.preview-backdrop')">
+            <span class="br-eyebrow br-extra">{{ tr('studio.admin.branding.test-on') }}</span>
             @for (b of backdropOptions; track b.id) {
               <label class="br-bd" [class.is-on]="backdrop() === b.id">
                 <input type="radio" name="wm-backdrop" [value]="b.id" [checked]="backdrop() === b.id" (change)="backdrop.set(b.id)" />
@@ -317,18 +317,18 @@
           @if (w.kind !== 'None') {
             <p class="br-placement br-extra">
               <span class="br-tag">{{ positionLabel(w.position) }}</span>
-              <span>{{ trimNumber(w.height) }}% tall &middot; {{ insetPct() }}% from the edge &middot; {{ pct(w.opacity) }}% opaque</span>
+              <span>{{ tr('studio.admin.branding.tall-from-the-edge-opaque', [trimNumber(w.height), insetPct(), pct(w.opacity)]) }}</span>
             </p>
           }
 
           @if (guides()) {
-            <ul class="br-legend br-extra" aria-label="What the guides show">
-              <li><i class="lg safe" aria-hidden="true"></i>Safe area</li>
-              <li><i class="lg inset" aria-hidden="true"></i>Where the mark's edge sits</li>
-              <li><i class="lg zone" aria-hidden="true"></i>App &amp; player UI (approx.)</li>
+            <ul class="br-legend br-extra" [attr.aria-label]="tr('studio.admin.branding.what-the-guides-show')">
+              <li><i class="lg safe" aria-hidden="true"></i>{{ tr('studio.admin.branding.safe-area') }}</li>
+              <li><i class="lg inset" aria-hidden="true"></i>{{ tr('studio.admin.branding.where-the-mark-s-edge-sits') }}</li>
+              <li><i class="lg zone" aria-hidden="true"></i>{{ tr('studio.admin.branding.app-player-ui-approx') }}</li>
             </ul>
           }
-          <p class="br-fineprint br-extra">Drawn with the renderer's own geometry, so this is the export scaled down.</p>
+          <p class="br-fineprint br-extra">{{ tr('studio.admin.branding.drawn-with-the-renderer-s-own') }}</p>
         </aside>
       </div>
     }
@@ -340,8 +340,8 @@
         <div class="br-controls">
 
           <section class="card br-group" aria-labelledby="oc-kind-h">
-            <div class="br-gh"><span class="br-step" aria-hidden="true">1</span><h3 id="oc-kind-h">What the video ends with</h3></div>
-            <p class="hint">Shown after the last scene of every video on {{ selectedChannel()?.name || 'this channel' }}.</p>
+            <div class="br-gh"><span class="br-step" aria-hidden="true">1</span><h3 id="oc-kind-h">{{ tr('studio.admin.branding.what-the-video-ends-with') }}</h3></div>
+            <p class="hint">{{ tr('studio.admin.branding.shown-after-the-last-scene-of', [selectedChannel()?.name || tr('studio.admin.branding.this-channel')]) }}</p>
             <div class="br-options four" role="radiogroup" aria-labelledby="oc-kind-h">
               @for (k of outroKinds; track k.kind) {
                 <label class="br-option" [class.is-on]="o.kind === k.kind">
@@ -363,62 +363,62 @@
           @if (o.kind === 'None') {
             <div class="empty br-empty">
               <svg class="ico ico-xl" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-              <h3>Videos on this channel just end</h3>
-              <p>A support card with a QR code is the quickest way to turn viewers into supporters.</p>
+              <h3>{{ tr('studio.admin.branding.videos-on-this-channel-just-end') }}</h3>
+              <p>{{ tr('studio.admin.branding.a-support-card-with-a-qr') }}</p>
               <div class="br-inline br-empty-actions">
-                <button type="button" (click)="setOutroKind('Card')">Make a support card</button>
+                <button type="button" (click)="setOutroKind('Card')">{{ tr('studio.admin.branding.make-a-support-card') }}</button>
               </div>
             </div>
           }
 
           @if (o.kind === 'Card') {
             <section class="card br-group" aria-labelledby="oc-qr-h">
-              <div class="br-gh"><span class="br-step" aria-hidden="true">2</span><h3 id="oc-qr-h">QR code</h3></div>
-              <p class="hint">Your UPI, Ko-fi, Patreon or membership code. It sits on a white square with a quiet zone, so it scans on any background colour.</p>
+              <div class="br-gh"><span class="br-step" aria-hidden="true">2</span><h3 id="oc-qr-h">{{ tr('studio.admin.branding.qr-code') }}</h3></div>
+              <p class="hint">{{ tr('studio.admin.branding.your-upi-ko-fi-patreon-or') }}</p>
               <div class="br-drop" appFileDrop="image/png,image/jpeg,image/webp" (filesDropped)="uploadOutroQr($event[0])">
                 @if (o.qrAssetId) {
                   <div class="br-asset">
                     <div class="br-asset-thumb qr">
-                      @if (qrImageUrl(); as qr) { <img [src]="qr" alt="Current QR code" (load)="onQrLoaded($event)" (error)="onQrBroken()" /> }
+                      @if (qrImageUrl(); as qr) { <img [src]="qr" [alt]="tr('studio.admin.branding.current-qr-code')" (load)="onQrLoaded($event)" (error)="onQrBroken()" /> }
                     </div>
                     <div class="br-asset-info">
-                      <strong>QR code attached</strong>
+                      <strong>{{ tr('studio.admin.branding.qr-code-attached') }}</strong>
                       @if (qrInfo(); as q) { <small [class.is-warn]="q.tone === 'warn'">{{ q.text }}</small> }
                     </div>
                     <div class="br-asset-actions">
                       <label class="br-pick">
                         <input type="file" class="sr-only" accept="image/png,image/jpeg,image/webp" (change)="onUploadOutroQr($event)" />
                         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                        Replace
+                        {{ tr('studio.admin.branding.replace') }}
                       </label>
                       <button type="button" class="secondary small" (click)="cropCurrentQr()">
                         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
-                        Crop / rotate
+                        {{ tr('studio.admin.branding.crop-rotate') }}
                       </button>
-                      <button type="button" class="secondary small br-danger" (click)="clearOutroQr()">Remove</button>
+                      <button type="button" class="secondary small br-danger" (click)="clearOutroQr()">{{ tr('studio.admin.branding.remove') }}</button>
                     </div>
                   </div>
                 } @else {
                   <div class="br-dropzone">
                     <svg class="ico ico-xl" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M20 20v.01M17 17v3"/></svg>
-                    <strong>No QR code yet</strong>
-                    <span class="br-dim">Drop an image here, paste it with Ctrl+V, or browse. You can crop it to just the code next.</span>
+                    <strong>{{ tr('studio.admin.branding.no-qr-code-yet') }}</strong>
+                    <span class="br-dim">{{ tr('studio.admin.branding.drop-an-image-here-paste-it-2') }}</span>
                     <label class="br-pick br-pick-primary">
                       <input type="file" class="sr-only" accept="image/png,image/jpeg,image/webp" (change)="onUploadOutroQr($event)" />
                       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                      Upload a QR code
+                      {{ tr('studio.admin.branding.upload-a-qr-code') }}
                     </label>
                   </div>
                 }
               </div>
               @if (qrNote(); as n) { <p class="br-note" [attr.data-tone]="n.tone" [attr.role]="n.tone === 'error' ? 'alert' : 'status'">{{ n.text }}</p> }
-              <p class="hint">PNG, JPG or WEBP up to 25 MB. Use an image of at least 160 px so phones can scan it from a screen.</p>
+              <p class="hint">{{ tr('studio.admin.branding.png-jpg-or-webp-up-to-2') }}</p>
             </section>
 
             <section class="card br-group" aria-labelledby="oc-text-h">
-              <div class="br-gh"><span class="br-step" aria-hidden="true">3</span><h3 id="oc-text-h">Wording</h3></div>
-              <p class="hint">Start from a ready-made language, then edit freely. Hindi and other Indian scripts are drawn with a font that has their letters.</p>
-              <div class="br-langs" role="group" aria-label="Wording by language">
+              <div class="br-gh"><span class="br-step" aria-hidden="true">3</span><h3 id="oc-text-h">{{ tr('studio.admin.branding.wording') }}</h3></div>
+              <p class="hint">{{ tr('studio.admin.branding.start-from-a-ready-made-language') }}</p>
+              <div class="br-langs" role="group" [attr.aria-label]="tr('studio.admin.branding.wording-by-language')">
                 @for (p of languagePresets; track p.id) {
                   <button type="button" class="br-lang" [class.is-on]="activeLanguage() === p.id" [attr.aria-pressed]="activeLanguage() === p.id" (click)="applyLanguagePreset(p)">
                     <span class="br-lang-name">{{ p.label }}</span>
@@ -430,40 +430,40 @@
                 }
               </div>
 
-              <label class="br-label" for="oc-h1">Headline <span class="br-dim">(above the code)</span></label>
+              <label class="br-label" for="oc-h1">{{ tr('studio.admin.branding.headline') }} <span class="br-dim">{{ tr('studio.admin.branding.above-the-code') }}</span></label>
               <input id="oc-h1" type="text" maxlength="80" autocomplete="off" [value]="o.headline" [attr.lang]="scriptLang(o.headline)"
-                     placeholder="Support us for more videos like this" (input)="patchOutro({ headline: textOf($event) }, 'headline')" />
+                     [placeholder]="tr('studio.admin.branding.support-us-for-more-videos-like')" (input)="patchOutro({ headline: textOf($event) }, 'headline')" />
               <input type="text" class="br-second" maxlength="80" autocomplete="off" [value]="o.headlineSecondary" [attr.lang]="scriptLang(o.headlineSecondary)"
-                     aria-label="Headline, second language (optional)" placeholder="Second language (optional), e.g. इस तरह के और वीडियो के लिए हमारा समर्थन करें"
+                     [attr.aria-label]="tr('studio.admin.branding.headline-second-language-optional')" [placeholder]="tr('studio.admin.branding.second-language-optional-e-g')"
                      (input)="patchOutro({ headlineSecondary: textOf($event) }, 'headlineSecondary')" />
-              <div class="br-count">{{ o.headline.length }} / {{ outroLimits.headlineMax }} &middot; second line {{ o.headlineSecondary.length }} / {{ outroLimits.headlineMax }}</div>
+              <div class="br-count">{{ tr('studio.admin.branding.second-line', [o.headline.length, outroLimits.headlineMax, o.headlineSecondary.length, outroLimits.headlineMax]) }}</div>
 
-              <label class="br-label" for="oc-s1">Small text <span class="br-dim">(below the code)</span></label>
+              <label class="br-label" for="oc-s1">{{ tr('studio.admin.branding.small-text') }} <span class="br-dim">{{ tr('studio.admin.branding.below-the-code') }}</span></label>
               <input id="oc-s1" type="text" maxlength="120" autocomplete="off" [value]="o.subtext" [attr.lang]="scriptLang(o.subtext)"
-                     placeholder="Scan the QR code · upi://… / ko-fi.com/…" (input)="patchOutro({ subtext: textOf($event) }, 'subtext')" />
+                     [placeholder]="tr('studio.admin.branding.scan-the-qr-code-upi-ko')" (input)="patchOutro({ subtext: textOf($event) }, 'subtext')" />
               <input type="text" class="br-second" maxlength="120" autocomplete="off" [value]="o.subtextSecondary" [attr.lang]="scriptLang(o.subtextSecondary)"
-                     aria-label="Small text, second language (optional)" placeholder="Second language (optional), e.g. QR कोड स्कैन करें"
+                     [attr.aria-label]="tr('studio.admin.branding.small-text-second-language-optional')" [placeholder]="tr('studio.admin.branding.second-language-optional-e-g-qr')"
                      (input)="patchOutro({ subtextSecondary: textOf($event) }, 'subtextSecondary')" />
-              <div class="br-count">{{ o.subtext.length }} / {{ outroLimits.subtextMax }} &middot; second line {{ o.subtextSecondary.length }} / {{ outroLimits.subtextMax }}</div>
-              <p class="hint">A second-language line sits just under its partner, a little smaller and softer.</p>
+              <div class="br-count">{{ tr('studio.admin.branding.second-line', [o.subtext.length, outroLimits.subtextMax, o.subtextSecondary.length, outroLimits.subtextMax]) }}</div>
+              <p class="hint">{{ tr('studio.admin.branding.a-second-language-line-sits-just') }}</p>
               @if (cardNote(); as n) { <p class="br-note" [attr.data-tone]="n.tone" role="status">{{ n.text }}</p> }
             </section>
 
             <section class="card br-group" aria-labelledby="oc-look-h">
-              <div class="br-gh"><span class="br-step" aria-hidden="true">4</span><h3 id="oc-look-h">Look</h3></div>
+              <div class="br-gh"><span class="br-step" aria-hidden="true">4</span><h3 id="oc-look-h">{{ tr('studio.admin.branding.look') }}</h3></div>
               <div class="br-fields">
                 <div class="br-field">
-                  <label class="br-label" for="oc-bg-hex">Background</label>
+                  <label class="br-label" for="oc-bg-hex">{{ tr('studio.admin.branding.background') }}</label>
                   <div class="br-color">
-                    <input type="color" [value]="o.backgroundHex" aria-label="Pick the background colour" (input)="onOutroColor('backgroundHex', $event)" />
+                    <input type="color" [value]="o.backgroundHex" [attr.aria-label]="tr('studio.admin.branding.pick-the-background-colour')" (input)="onOutroColor('backgroundHex', $event)" />
                     <input id="oc-bg-hex" type="text" class="mono" maxlength="7" spellcheck="false" autocomplete="off"
                            [value]="o.backgroundHex.toUpperCase()" (input)="onOutroColorHex('backgroundHex', $event)" (blur)="syncHex($event, o.backgroundHex)" />
                   </div>
                 </div>
                 <div class="br-field">
-                  <label class="br-label" for="oc-fg-hex">Text colour</label>
+                  <label class="br-label" for="oc-fg-hex">{{ tr('studio.admin.branding.text-colour') }}</label>
                   <div class="br-color">
-                    <input type="color" [value]="o.textHex" aria-label="Pick the text colour" (input)="onOutroColor('textHex', $event)" />
+                    <input type="color" [value]="o.textHex" [attr.aria-label]="tr('studio.admin.branding.pick-the-text-colour')" (input)="onOutroColor('textHex', $event)" />
                     <input id="oc-fg-hex" type="text" class="mono" maxlength="7" spellcheck="false" autocomplete="off"
                            [value]="o.textHex.toUpperCase()" (input)="onOutroColorHex('textHex', $event)" (blur)="syncHex($event, o.textHex)" />
                   </div>
@@ -472,99 +472,99 @@
               @if (colorContrast(); as ratio) {
                 <p class="br-contrast-line" [class.is-low]="ratio < 4.5">
                   <span class="pill" [class.ok]="ratio >= 4.5" [class.warn]="ratio < 4.5">{{ ratio }}:1</span>
-                  {{ ratio >= 4.5 ? 'Text and background contrast well.' : 'Text and background are close in brightness.' }}
+                  {{ ratio >= 4.5 ? tr('studio.admin.branding.text-and-background-contrast-well') : tr('studio.admin.branding.text-and-background-are-close-in') }}
                 </p>
               }
-              <div class="br-label" id="oc-anim-l">Animation</div>
+              <div class="br-label" id="oc-anim-l">{{ tr('studio.admin.branding.animation') }}</div>
               <div class="br-seg wide" role="radiogroup" aria-labelledby="oc-anim-l">
                 <label class="br-seg-item" [class.is-on]="o.animation === 'Rise'">
                   <input type="radio" name="oc-anim" value="Rise" [checked]="o.animation === 'Rise'" (change)="patchOutro({ animation: 'Rise' })" />
-                  <span>Pieces rise in, one by one</span>
+                  <span>{{ tr('studio.admin.branding.pieces-rise-in-one-by-one') }}</span>
                 </label>
                 <label class="br-seg-item" [class.is-on]="o.animation === 'None'">
                   <input type="radio" name="oc-anim" value="None" [checked]="o.animation === 'None'" (change)="patchOutro({ animation: 'None' })" />
-                  <span>All at once</span>
+                  <span>{{ tr('studio.admin.branding.all-at-once') }}</span>
                 </label>
               </div>
             </section>
 
             <section class="card br-group" aria-labelledby="oc-time-h">
-              <div class="br-gh"><span class="br-step" aria-hidden="true">5</span><h3 id="oc-time-h">Timing</h3></div>
-              <app-brand-range label="Card length" unit="s" [min]="outroLimits.duration.min" [max]="outroLimits.duration.max" [step]="0.5"
+              <div class="br-gh"><span class="br-step" aria-hidden="true">5</span><h3 id="oc-time-h">{{ tr('studio.admin.branding.timing') }}</h3></div>
+              <app-brand-range [label]="tr('studio.admin.branding.card-length')" unit="s" [min]="outroLimits.duration.min" [max]="outroLimits.duration.max" [step]="0.5"
                                [value]="o.durationSeconds" (valueChange)="patchOutro({ durationSeconds: $event }, 'duration')"
-                               hint="5 to 10 seconds gives viewers time to get their phone out and scan." />
-              <div class="br-label" id="oc-fade-l">Entrance</div>
+                               [hint]="tr('studio.admin.branding.5-to-10-seconds-gives-viewers')" />
+              <div class="br-label" id="oc-fade-l">{{ tr('studio.admin.branding.entrance') }}</div>
               <div class="br-seg wide" role="radiogroup" aria-labelledby="oc-fade-l">
                 <label class="br-seg-item" [class.is-on]="o.transition !== 'None'">
                   <input type="radio" name="oc-fade" value="fade" [checked]="o.transition !== 'None'" (change)="setCardFade(true)" />
-                  <span>Fade up from black</span>
+                  <span>{{ tr('studio.admin.branding.fade-up-from-black') }}</span>
                 </label>
                 <label class="br-seg-item" [class.is-on]="o.transition === 'None'">
                   <input type="radio" name="oc-fade" value="cut" [checked]="o.transition === 'None'" (change)="setCardFade(false)" />
-                  <span>Hard cut</span>
+                  <span>{{ tr('studio.admin.branding.hard-cut') }}</span>
                 </label>
               </div>
               @if (o.transition !== 'None') {
-                <app-brand-range label="Fade length" unit="s" [min]="outroLimits.fadeSeconds.min" [max]="outroLimits.fadeSeconds.max" [step]="0.1"
+                <app-brand-range [label]="tr('studio.admin.branding.fade-length')" unit="s" [min]="outroLimits.fadeSeconds.min" [max]="outroLimits.fadeSeconds.max" [step]="0.1"
                                  [value]="fadeSeconds()" (valueChange)="setFadeSeconds($event)" [hint]="fadeHint()" />
               }
-              <p class="hint">The card fades in on its own, so adding it never forces the whole video to re-encode.</p>
+              <p class="hint">{{ tr('studio.admin.branding.the-card-fades-in-on-its') }}</p>
             </section>
           }
 
           @if (o.kind === 'Video' || o.kind === 'Image') {
             <section class="card br-group" aria-labelledby="oc-media-h">
-              <div class="br-gh"><span class="br-step" aria-hidden="true">2</span><h3 id="oc-media-h">{{ o.kind === 'Video' ? 'Bumper video' : 'End graphic' }}</h3></div>
+              <div class="br-gh"><span class="br-step" aria-hidden="true">2</span><h3 id="oc-media-h">{{ o.kind === 'Video' ? tr('studio.admin.branding.bumper-video') : tr('studio.admin.branding.end-graphic') }}</h3></div>
               <div class="br-drop" [appFileDrop]="mediaAccept()" (filesDropped)="uploadOutro($event[0])">
                 @if (o.assetId) {
                   <div class="br-asset">
                     <div class="br-asset-thumb checker">
-                      @if (o.kind === 'Image' && outroMediaUrl(); as url) { <img [src]="url" alt="Current end graphic" /> }
+                      @if (o.kind === 'Image' && outroMediaUrl(); as url) { <img [src]="url" [alt]="tr('studio.admin.branding.current-end-graphic')" /> }
                       @else { <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg> }
                     </div>
                     <div class="br-asset-info">
-                      <strong>{{ o.kind === 'Video' ? 'Video attached' : 'Graphic attached' }}</strong>
+                      <strong>{{ o.kind === 'Video' ? tr('studio.admin.branding.video-attached') : tr('studio.admin.branding.graphic-attached') }}</strong>
                       <small class="mono">{{ o.assetId }}</small>
                     </div>
                     <div class="br-asset-actions">
                       <label class="br-pick">
                         <input type="file" class="sr-only" [accept]="mediaAccept()" (change)="onUploadOutro($event)" />
                         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                        Replace
+                        {{ tr('studio.admin.branding.replace') }}
                       </label>
-                      <button type="button" class="secondary small br-danger" (click)="clearOutro()">Remove</button>
+                      <button type="button" class="secondary small br-danger" (click)="clearOutro()">{{ tr('studio.admin.branding.remove') }}</button>
                     </div>
                   </div>
                 } @else {
                   <div class="br-dropzone">
                     <svg class="ico ico-xl" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                    <strong>{{ o.kind === 'Video' ? 'No bumper video yet' : 'No graphic yet' }}</strong>
-                    <span class="br-dim">Drop a file here, paste it with Ctrl+V, or browse.</span>
+                    <strong>{{ o.kind === 'Video' ? tr('studio.admin.branding.no-bumper-video-yet') : tr('studio.admin.branding.no-graphic-yet') }}</strong>
+                    <span class="br-dim">{{ tr('studio.admin.branding.drop-a-file-here-paste-it') }}</span>
                     <label class="br-pick br-pick-primary">
                       <input type="file" class="sr-only" [accept]="mediaAccept()" (change)="onUploadOutro($event)" />
                       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                      {{ o.kind === 'Video' ? 'Upload a video' : 'Upload a graphic' }}
+                      {{ o.kind === 'Video' ? tr('studio.admin.branding.upload-a-video') : tr('studio.admin.branding.upload-a-graphic') }}
                     </label>
                   </div>
                 }
               </div>
               @if (mediaNote(); as n) { <p class="br-note" [attr.data-tone]="n.tone" [attr.role]="n.tone === 'error' ? 'alert' : 'status'">{{ n.text }}</p> }
               <p class="hint">
-                @if (o.kind === 'Video') { MP4, WebM or MOV up to 25 MB. A short stinger of 3 to 10 seconds with your branding or a call to action works best. }
-                @else { PNG, JPG or WEBP up to 25 MB. A 1920&times;1080 graphic suits YouTube end screens and social handles. }
+                @if (o.kind === 'Video') { {{ tr('studio.admin.branding.mp4-webm-or-mov-up-to') }} }
+                @else { {{ tr('studio.admin.branding.png-jpg-or-webp-up-to-3') }} }
               </p>
             </section>
 
             <section class="card br-group" aria-labelledby="oc-trans-h">
-              <div class="br-gh"><span class="br-step" aria-hidden="true">3</span><h3 id="oc-trans-h">Timing &amp; transition</h3></div>
+              <div class="br-gh"><span class="br-step" aria-hidden="true">3</span><h3 id="oc-trans-h">{{ tr('studio.admin.branding.timing-transition') }}</h3></div>
               @if (o.kind === 'Image') {
-                <app-brand-range label="Show the graphic for" unit="s" [min]="outroLimits.duration.min" [max]="outroLimits.duration.max" [step]="0.5"
+                <app-brand-range [label]="tr('studio.admin.branding.show-the-graphic-for')" unit="s" [min]="outroLimits.duration.min" [max]="outroLimits.duration.max" [step]="0.5"
                                  [value]="o.durationSeconds" (valueChange)="patchOutro({ durationSeconds: $event }, 'duration')"
-                                 hint="How long the graphic stays on screen at the end of the video." />
+                                 [hint]="tr('studio.admin.branding.how-long-the-graphic-stays-on')" />
               } @else {
-                <p class="hint">The bumper plays for its own length.</p>
+                <p class="hint">{{ tr('studio.admin.branding.the-bumper-plays-for-its-own') }}</p>
               }
-              <div class="br-label" id="oc-trans-l">Transition into the end card</div>
+              <div class="br-label" id="oc-trans-l">{{ tr('studio.admin.branding.transition-into-the-end-card') }}</div>
               <div class="br-seg multi" role="radiogroup" aria-labelledby="oc-trans-l">
                 @for (t of outroTransitions; track t) {
                   <label class="br-seg-item" [class.is-on]="o.transition === t">
@@ -574,22 +574,22 @@
                 }
               </div>
               @if (o.transition !== 'None') {
-                <app-brand-range label="Transition length" unit="s" [min]="outroLimits.fadeSeconds.min" [max]="outroLimits.fadeSeconds.max" [step]="0.1"
+                <app-brand-range [label]="tr('studio.admin.branding.transition-length')" unit="s" [min]="outroLimits.fadeSeconds.min" [max]="outroLimits.fadeSeconds.max" [step]="0.1"
                                  [value]="fadeSeconds()" (valueChange)="setFadeSeconds($event)" [hint]="fadeHint()" />
               }
-              <p class="br-note" data-tone="info">Any transition makes exports re-encode the whole video, which is slower. &ldquo;Hard cut&rdquo; lets them join the end card without re-encoding.</p>
+              <p class="br-note" data-tone="info">{{ tr('studio.admin.branding.any-transition-makes-exports-re-encode') }}</p>
             </section>
           }
         </div>
 
         <aside class="card br-preview" aria-labelledby="oc-prev-h">
           <div class="br-prev-head br-extra">
-            <h3 id="oc-prev-h" class="br-live"><span class="br-live-dot" aria-hidden="true"></span>Preview</h3>
+            <h3 id="oc-prev-h" class="br-live"><span class="br-live-dot" aria-hidden="true"></span>{{ tr('studio.admin.branding.preview') }}</h3>
             <span class="br-dim mono">{{ endFormatInfo().width }} &times; {{ endFormatInfo().height }}</span>
           </div>
 
           <div class="br-toolbar">
-            <div class="br-seg" role="radiogroup" aria-label="Video format">
+            <div class="br-seg" role="radiogroup" [attr.aria-label]="tr('studio.admin.branding.video-format')">
               @for (f of endFormats; track f.id) {
                 <label class="br-seg-item" [class.is-on]="endFormat() === f.id" [attr.title]="f.name">
                   <input type="radio" name="oc-format" [value]="f.id" [checked]="endFormat() === f.id" (change)="endFormat.set(f.id)" />
@@ -598,14 +598,14 @@
               }
             </div>
             @if (o.kind !== 'None') {
-              <div class="br-seg" role="radiogroup" aria-label="Preview type">
+              <div class="br-seg" role="radiogroup" [attr.aria-label]="tr('studio.admin.branding.preview-type')">
                 <label class="br-seg-item" [class.is-on]="previewMode() === 'layout'">
                   <input type="radio" name="oc-mode" value="layout" [checked]="previewMode() === 'layout'" (change)="previewMode.set('layout')" />
-                  <span>Layout</span>
+                  <span>{{ tr('studio.admin.branding.layout') }}</span>
                 </label>
                 <label class="br-seg-item" [class.is-on]="previewMode() === 'render'">
                   <input type="radio" name="oc-mode" value="render" [checked]="previewMode() === 'render'" (change)="previewMode.set('render')" />
-                  <span>Exact render</span>
+                  <span>{{ tr('studio.admin.branding.exact-render') }}</span>
                 </label>
               </div>
             }
@@ -614,7 +614,7 @@
           @if (o.kind === 'None') {
             <div class="br-frame-wrap" data-theme="dark">
               <div class="br-frame" [style.--ar]="endFormatInfo().width / endFormatInfo().height">
-                <div class="br-frame-msg"><strong>No end card</strong><span>The video ends on its last scene.</span></div>
+                <div class="br-frame-msg"><strong>{{ tr('studio.admin.branding.no-end-card') }}</strong><span>{{ tr('studio.admin.branding.the-video-ends-on-its-last') }}</span></div>
               </div>
             </div>
           } @else if (previewMode() === 'layout') {
@@ -629,25 +629,25 @@
                     @if (o.kind === 'Video') {
                       <video [src]="url" controls playsinline preload="metadata"></video>
                     } @else {
-                      <img [src]="url" alt="End graphic as it will be shown" />
-                      <span class="br-frame-tag">&#9201; {{ trimNumber(o.durationSeconds) }} s</span>
+                      <img [src]="url" [alt]="tr('studio.admin.branding.end-graphic-as-it-will-be')" />
+                      <span class="br-frame-tag">{{ tr('studio.admin.branding.s', [trimNumber(o.durationSeconds)]) }}</span>
                     }
                   } @else {
-                    <div class="br-frame-msg"><strong>No file yet</strong><span>Upload one on the left to preview it here.</span></div>
+                    <div class="br-frame-msg"><strong>{{ tr('studio.admin.branding.no-file-yet') }}</strong><span>{{ tr('studio.admin.branding.upload-one-on-the-left-to') }}</span></div>
                   }
                 </div>
               </div>
             }
-            <p class="br-fineprint br-extra">The layout is instant but approximate: fonts and line fitting are the renderer's. Switch to &ldquo;Exact render&rdquo; to see the real thing.</p>
+            <p class="br-fineprint br-extra">{{ tr('studio.admin.branding.the-layout-is-instant-but-approximate') }}</p>
           } @else {
             <div class="br-frame-wrap" data-theme="dark">
               <div class="br-frame" [style.--ar]="endFormatInfo().width / endFormatInfo().height">
                 @if (outroPreviewBusy()) {
-                  <div class="br-frame-msg"><span class="spinner" aria-hidden="true"></span><strong>Rendering the exact video&hellip;</strong><span>This takes a few seconds.</span></div>
+                  <div class="br-frame-msg"><span class="spinner" aria-hidden="true"></span><strong>{{ tr('studio.admin.branding.rendering-the-exact-video') }}</strong><span>{{ tr('studio.admin.branding.this-takes-a-few-seconds') }}</span></div>
                 } @else if (outroPreviewUrl(); as url) {
                   <video [src]="url" controls autoplay playsinline></video>
                 } @else {
-                  <div class="br-frame-msg"><strong>Not rendered yet</strong><span>Render it to see exactly what exports will end with.</span></div>
+                  <div class="br-frame-msg"><strong>{{ tr('studio.admin.branding.not-rendered-yet') }}</strong><span>{{ tr('studio.admin.branding.render-it-to-see-exactly-what') }}</span></div>
                 }
               </div>
             </div>
@@ -655,24 +655,24 @@
               <p class="br-note" data-tone="error" role="alert">{{ err }}</p>
             }
             @if (renderStale()) {
-              <p class="br-note" data-tone="warn">Out of date: the card or the format has changed since this was rendered.</p>
+              <p class="br-note" data-tone="warn">{{ tr('studio.admin.branding.out-of-date-the-card-or') }}</p>
             }
             <div class="br-inline br-render-actions">
               <button type="button" (click)="renderPreview()" [disabled]="outroPreviewBusy()">
                 <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                {{ outroPreviewUrl() ? 'Render again' : 'Render' }} {{ endFormatInfo().label }}
+                {{ outroPreviewUrl() ? tr('studio.admin.branding.render-again') : tr('studio.admin.branding.render') }} {{ endFormatInfo().label }}
               </button>
               @if (outroPreviewBusy()) {
-                <button type="button" class="secondary" (click)="cancelRender()">Cancel</button>
+                <button type="button" class="secondary" (click)="cancelRender()">{{ tr('studio.admin.branding.cancel') }}</button>
               }
               @if (outroPreviewUrl() && !outroPreviewBusy()) {
                 <button type="button" class="secondary" (click)="downloadOutroPreview()">
                   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  Download MP4
+                  {{ tr('studio.admin.branding.download-mp4') }}
                 </button>
               }
             </div>
-            <p class="br-fineprint br-extra">Renders exactly what exports will end with, from the form as it is now (save to make exports use it). Download it to add to videos already on YouTube.</p>
+            <p class="br-fineprint br-extra">{{ tr('studio.admin.branding.renders-exactly-what-exports-will-end') }}</p>
           }
         </aside>
       </div>
@@ -685,34 +685,34 @@
         <div class="br-controls">
 
           <section class="card br-group" aria-labelledby="ck-h">
-            <div class="br-gh"><span class="br-step" aria-hidden="true">1</span><h3 id="ck-h">Clip length</h3></div>
-            <p class="hint">When Media Tools or automated ingest splits a long video, podcast or recording, it cuts consecutive clips of this length.</p>
-            <div class="br-chips" role="group" aria-label="Quick clip lengths">
+            <div class="br-gh"><span class="br-step" aria-hidden="true">1</span><h3 id="ck-h">{{ tr('studio.admin.branding.clip-length') }}</h3></div>
+            <p class="hint">{{ tr('studio.admin.branding.when-media-tools-or-automated-ingest') }}</p>
+            <div class="br-chips" role="group" [attr.aria-label]="tr('studio.admin.branding.quick-clip-lengths')">
               @for (p of chunkPresets; track p.seconds) {
                 <button type="button" class="br-chip" [class.is-on]="c.chunkSeconds === p.seconds" [attr.aria-pressed]="c.chunkSeconds === p.seconds" (click)="setChunkSeconds(p.seconds)">
-                  {{ p.seconds }} s
-                  @if (p.recommended) { <small>Recommended</small> }
-                  @else if (p.shorts) { <small>Shorts</small> }
+                  {{ tr('studio.admin.branding.s-2', [p.seconds]) }}
+                  @if (p.recommended) { <small>{{ tr('studio.admin.branding.recommended') }}</small> }
+                  @else if (p.shorts) { <small>{{ tr('studio.admin.branding.shorts') }}</small> }
                   @else if (p.note) { <small>{{ p.note }}</small> }
                 </button>
               }
             </div>
-            <app-brand-range label="Clip length" unit="s" [min]="3" [max]="180" [step]="1" [inputMin]="1" [inputMax]="600"
+            <app-brand-range [label]="tr('studio.admin.branding.clip-length')" unit="s" [min]="3" [max]="180" [step]="1" [inputMin]="1" [inputMax]="600"
                              [value]="c.chunkSeconds" (valueChange)="setChunkSeconds($event)"
-                             [hint]="'That is ' + formatDuration(c.chunkSeconds) + '. 10 to 15 seconds suits AI prompt generation and quick scene edits; up to 60 seconds suits Shorts and reels.'" />
+                             [hint]="(tr('studio.admin.branding.that-is') + ' ') + formatDuration(c.chunkSeconds) + tr('studio.admin.branding.10-to-15-seconds-suits-ai')" />
             @if (chunkError(); as err) { <p class="br-note" data-tone="error" role="alert">{{ err }}</p> }
             @if (shortsNote(); as s) { <p class="br-note" [attr.data-tone]="c.chunkSeconds <= 60 ? 'ok' : 'info'">{{ s }}</p> }
           </section>
 
           <section class="card br-group" aria-labelledby="im-h">
-            <div class="br-gh"><span class="br-step" aria-hidden="true">2</span><h3 id="im-h">Default image duration</h3></div>
-            <p class="hint">How long an image plays when it is added to the editor timeline. A project can override this in its own settings.</p>
-            <div class="br-chips" role="group" aria-label="Quick image durations">
+            <div class="br-gh"><span class="br-step" aria-hidden="true">2</span><h3 id="im-h">{{ tr('studio.admin.branding.default-image-duration') }}</h3></div>
+            <p class="hint">{{ tr('studio.admin.branding.how-long-an-image-plays-when') }}</p>
+            <div class="br-chips" role="group" [attr.aria-label]="tr('studio.admin.branding.quick-image-durations')">
               @for (sec of imagePresets; track sec) {
-                <button type="button" class="br-chip" [class.is-on]="c.imageSeconds === sec" [attr.aria-pressed]="c.imageSeconds === sec" (click)="setImageSeconds(sec)">{{ sec }} s</button>
+                <button type="button" class="br-chip" [class.is-on]="c.imageSeconds === sec" [attr.aria-pressed]="c.imageSeconds === sec" (click)="setImageSeconds(sec)">{{ tr('studio.admin.branding.s-2', [sec]) }}</button>
               }
             </div>
-            <app-brand-range label="Image duration" unit="s" [min]="1" [max]="30" [step]="0.5" [inputMin]="0.5" [inputMax]="120"
+            <app-brand-range [label]="tr('studio.admin.branding.image-duration')" unit="s" [min]="1" [max]="30" [step]="0.5" [inputMin]="0.5" [inputMax]="120"
                              [value]="c.imageSeconds" (valueChange)="setImageSeconds($event)"
                              [hint]="imageExample() ?? ''" />
             @if (imageError(); as err) { <p class="br-note" data-tone="error" role="alert">{{ err }}</p> }
@@ -721,45 +721,45 @@
 
         <aside class="card br-preview" aria-labelledby="ck-prev-h">
           <div class="br-prev-head br-extra">
-            <h3 id="ck-prev-h" class="br-live"><span class="br-live-dot" aria-hidden="true"></span>What you get</h3>
+            <h3 id="ck-prev-h" class="br-live"><span class="br-live-dot" aria-hidden="true"></span>{{ tr('studio.admin.branding.what-you-get') }}</h3>
           </div>
           <div class="br-plan-top">
             <div class="br-example">
-              <label class="br-label" for="ck-example">Example video</label>
+              <label class="br-label" for="ck-example">{{ tr('studio.admin.branding.example-video') }}</label>
               <select id="ck-example" (change)="exampleSeconds.set(numberOf($event))">
                 @for (e of chunkExamples; track e.seconds) {
-                  <option [value]="e.seconds" [selected]="exampleSeconds() === e.seconds">{{ e.label }} long</option>
+                  <option [value]="e.seconds" [selected]="exampleSeconds() === e.seconds">{{ tr('studio.admin.branding.long', [e.label]) }}</option>
                 }
               </select>
             </div>
             @if (chunkPlan(); as plan) {
               <div class="br-big" aria-live="polite">
                 <strong>{{ plan.count }}</strong>
-                <span>{{ plan.count === 1 ? 'clip' : 'clips' }}</span>
+                <span>{{ plan.count === 1 ? tr('studio.admin.branding.clip') : tr('studio.admin.branding.clips') }}</span>
               </div>
             }
           </div>
 
           @if (chunkPlan(); as plan) {
             <p class="br-explain br-extra">
-              A {{ exampleLabel() }} video becomes <strong>{{ plan.count }} {{ plan.count === 1 ? 'clip' : 'clips' }}</strong>: {{ planSentence() }}.
+              {{ tr('studio.admin.branding.a-video-becomes', [exampleLabel()]) }} <strong>{{ plan.count }} {{ plan.count === 1 ? tr('studio.admin.branding.clip') : tr('studio.admin.branding.clips') }}</strong>: {{ planSentence() }}.
             </p>
             @if (timeline(); as bars) {
-              <div class="br-timeline" role="img" [attr.aria-label]="plan.count + ' clips laid end to end'">
+              <div class="br-timeline" role="img" [attr.aria-label]="plan.count + (' ' + tr('studio.admin.branding.clips-laid-end-to-end'))">
                 @for (b of bars; track $index) { <i [style.flex-grow]="b.flex" [class.is-tail]="b.last"></i> }
               </div>
             } @else {
-              <div class="br-timeline ruled" role="img" [attr.aria-label]="plan.count + ' clips laid end to end'"></div>
+              <div class="br-timeline ruled" role="img" [attr.aria-label]="plan.count + (' ' + tr('studio.admin.branding.clips-laid-end-to-end'))"></div>
             }
             @if (plan.tailIsShort) {
-              <p class="br-note br-extra" data-tone="warn">The last clip would be only {{ formatDuration(plan.lastSeconds) }}. The server keeps a short tail as a clip of its own.</p>
+              <p class="br-note br-extra" data-tone="warn">{{ tr('studio.admin.branding.the-last-clip-would-be-only', [formatDuration(plan.lastSeconds)]) }}</p>
             }
           }
 
           <div class="br-table-wrap br-extra">
             <table class="br-table">
-              <caption class="sr-only">Clips per video length at {{ formatDuration(c.chunkSeconds) }} each</caption>
-              <thead><tr><th scope="col">Video</th><th scope="col">Clips</th></tr></thead>
+              <caption class="sr-only">{{ tr('studio.admin.branding.clips-per-video-length-at-each', [formatDuration(c.chunkSeconds)]) }}</caption>
+              <thead><tr><th scope="col">{{ tr('studio.admin.branding.video') }}</th><th scope="col">{{ tr('studio.admin.branding.clips-2') }}</th></tr></thead>
               <tbody>
                 @for (e of examplePlans(); track e.seconds) {
                   <tr [class.is-on]="e.seconds === exampleSeconds()"><td>{{ e.label }}</td><td>{{ e.count }}</td></tr>
@@ -772,40 +772,40 @@
     }
 
     <!-- ═════════ Save bar ═════════ -->
-    <div class="br-bar" [class.is-dirty]="hasUnsaved()" [class.has-error]="!!saveError()" role="region" aria-label="Save changes">
+    <div class="br-bar" [class.is-dirty]="hasUnsaved()" [class.has-error]="!!saveError()" role="region" [attr.aria-label]="tr('studio.admin.branding.save-changes')">
       <div class="br-bar-status" role="status" aria-live="polite">
         @if (saving()) {
-          <span class="spinner" aria-hidden="true"></span><strong>Saving&hellip;</strong>
+          <span class="spinner" aria-hidden="true"></span><strong>{{ tr('studio.admin.branding.saving') }}</strong>
         } @else if (saveError(); as err) {
           <span class="br-dot err" aria-hidden="true"></span>
-          <span class="br-bar-text"><strong>Not saved.</strong> <span class="br-dim">{{ err }}</span></span>
+          <span class="br-bar-text"><strong>{{ tr('studio.admin.branding.not-saved') }}</strong> <span class="br-dim">{{ err }}</span></span>
         } @else if (hasUnsaved()) {
           <span class="br-dot warn" aria-hidden="true"></span>
-          <span class="br-bar-text"><strong>Unsaved changes</strong> <span class="br-dim br-summary">{{ changeSummary() }}</span></span>
+          <span class="br-bar-text"><strong>{{ tr('studio.admin.branding.unsaved-changes-2') }}</strong> <span class="br-dim br-summary">{{ changeSummary() }}</span></span>
         } @else if (recentlySaved()) {
           <span class="br-dot ok" aria-hidden="true"></span>
-          <span class="br-bar-text"><strong>Saved</strong> <span class="br-dim">at {{ savedAtLabel() }}</span></span>
+          <span class="br-bar-text"><strong>{{ tr('studio.admin.branding.saved') }}</strong> <span class="br-dim">{{ tr('studio.admin.branding.at', [savedAtLabel()]) }}</span></span>
         } @else {
           <span class="br-dot idle" aria-hidden="true"></span>
-          <span class="br-bar-text"><strong>All changes saved</strong></span>
+          <span class="br-bar-text"><strong>{{ tr('studio.admin.branding.all-changes-saved') }}</strong></span>
         }
         @if (flash(); as f) {
           <span class="br-flash">{{ f.text }}
-            @if (f.undo && activeStore().canUndo()) { <button type="button" class="br-link" (click)="undo()">Undo</button> }
+            @if (f.undo && activeStore().canUndo()) { <button type="button" class="br-link" (click)="undo()">{{ tr('studio.admin.branding.undo') }}</button> }
           </span>
         }
         @if (blockers().length) { <span class="br-bar-blocker">{{ blockers()[0] }}</span> }
       </div>
       <div class="br-bar-actions">
-        <button type="button" class="secondary small br-icon" (click)="undo()" [disabled]="!activeStore().canUndo()" title="Undo (Ctrl+Z)" aria-label="Undo">
+        <button type="button" class="secondary small br-icon" (click)="undo()" [disabled]="!activeStore().canUndo()" [title]="tr('studio.admin.branding.undo-ctrl-z')" [attr.aria-label]="tr('studio.admin.branding.undo')">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
         </button>
-        <button type="button" class="secondary small br-icon" (click)="redo()" [disabled]="!activeStore().canRedo()" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+        <button type="button" class="secondary small br-icon" (click)="redo()" [disabled]="!activeStore().canRedo()" [title]="tr('studio.admin.branding.redo-ctrl-shift-z')" [attr.aria-label]="tr('studio.admin.branding.redo')">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
         </button>
-        <button type="button" class="secondary" (click)="requestDiscard()" [disabled]="!hasUnsaved() || saving()" title="Discard unsaved changes (Esc)">Discard</button>
-        <button type="button" class="br-save" (click)="saveAll()" [disabled]="!canSave()" [attr.title]="'Save changes (' + saveKey + ')'">
-          @if (saving()) { <span class="spinner" aria-hidden="true"></span> Saving&hellip; } @else { Save changes <kbd>{{ saveKey }}</kbd> }
+        <button type="button" class="secondary" (click)="requestDiscard()" [disabled]="!hasUnsaved() || saving()" [title]="tr('studio.admin.branding.discard-unsaved-changes-esc')">{{ tr('studio.admin.branding.discard') }}</button>
+        <button type="button" class="br-save" (click)="saveAll()" [disabled]="!canSave()" [attr.title]="tr('studio.admin.branding.save-changes-2') + saveKey + ')'">
+          @if (saving()) { <span class="spinner" aria-hidden="true"></span> {{ tr('studio.admin.branding.saving') }} } @else { {{ tr('studio.admin.branding.save-changes') }} <kbd>{{ saveKey }}</kbd> }
         </button>
       </div>
     </div>
@@ -814,74 +814,73 @@
 
   <!-- ═════════ Dialogs ═════════ -->
   @if (dialog() === 'discard') {
-    <app-brand-dialog title="Discard unsaved changes?" tone="warn" (dismissed)="closeDialog()">
-      <p>These edits will be thrown away and the page goes back to what is saved. You can still undo it straight afterwards.</p>
+    <app-brand-dialog [title]="tr('studio.admin.branding.discard-unsaved-changes')" tone="warn" (dismissed)="closeDialog()">
+      <p>{{ tr('studio.admin.branding.these-edits-will-be-thrown-away') }}</p>
       <ng-container [ngTemplateOutlet]="changeList" [ngTemplateOutletContext]="{ $implicit: allChanges() }" />
       <div bdActions>
-        <button type="button" class="secondary" data-autofocus (click)="closeDialog()">Keep editing</button>
-        <button type="button" class="br-danger-solid" (click)="confirmDiscard()">Discard changes</button>
+        <button type="button" class="secondary" data-autofocus (click)="closeDialog()">{{ tr('studio.admin.branding.keep-editing') }}</button>
+        <button type="button" class="br-danger-solid" (click)="confirmDiscard()">{{ tr('studio.admin.branding.discard-changes') }}</button>
       </div>
     </app-brand-dialog>
   }
 
   @if (prompt(); as p) {
-    <app-brand-dialog [title]="'Save before you ' + p.verb + '?'" tone="warn" [busy]="saving()" (dismissed)="promptStay()">
-      <p>You have unsaved changes. Save them, discard them, or stay and keep editing.</p>
+    <app-brand-dialog [title]="tr('studio.admin.branding.save-before-you-verb', [p.verb])" tone="warn" [busy]="saving()" (dismissed)="promptStay()">
+      <p>{{ tr('studio.admin.branding.you-have-unsaved-changes-save-them') }}</p>
       <ng-container [ngTemplateOutlet]="changeList" [ngTemplateOutletContext]="{ $implicit: allChanges() }" />
       @if (blockers().length) { <p class="br-note" data-tone="error" role="alert">{{ blockers()[0] }}</p> }
       <div bdActions>
-        <button type="button" class="secondary" data-autofocus [disabled]="saving()" (click)="promptStay()">Keep editing</button>
-        <button type="button" class="secondary br-danger" [disabled]="saving()" (click)="promptDiscard()">Discard &amp; continue</button>
+        <button type="button" class="secondary" data-autofocus [disabled]="saving()" (click)="promptStay()">{{ tr('studio.admin.branding.keep-editing') }}</button>
+        <button type="button" class="secondary br-danger" [disabled]="saving()" (click)="promptDiscard()">{{ tr('studio.admin.branding.discard-continue') }}</button>
         <button type="button" [disabled]="!canSave()" (click)="promptSave()">
-          @if (saving()) { <span class="spinner" aria-hidden="true"></span> Saving&hellip; } @else { Save &amp; continue }
+          @if (saving()) { <span class="spinner" aria-hidden="true"></span> {{ tr('studio.admin.branding.saving') }} } @else { {{ tr('studio.admin.branding.save-continue') }} }
         </button>
       </div>
     </app-brand-dialog>
   }
 
   @if (dialog() === 'copy') {
-    <app-brand-dialog [title]="copyTarget() === 'outro' ? 'Copy the end card from another channel' : 'Copy the watermark from another channel'"
+    <app-brand-dialog [title]="copyTarget() === 'outro' ? tr('studio.admin.branding.copy-the-end-card-from-another') : tr('studio.admin.branding.copy-the-watermark-from-another-channel')"
                       (dismissed)="closeDialog()">
-      <p>Pick a channel. Its {{ copyTarget() === 'outro' ? 'end card' : 'watermark' }} is copied into the form here; nothing is saved until you press Save, and Undo brings your own version back.</p>
+      <p>{{ tr('studio.admin.branding.pick-a-channel-its-is-copied', [copyTarget() === 'outro' ? tr('studio.admin.branding.end-card') : tr('studio.admin.branding.watermark')]) }}</p>
       @if (otherChannels().length > 6) {
-        <input type="search" class="br-copy-search" aria-label="Search channels" placeholder="Search {{ otherChannels().length }} channels…"
+        <input type="search" class="br-copy-search" [attr.aria-label]="tr('studio.admin.branding.search-channels')" [placeholder]="tr('studio.admin.branding.search-n-channels', [otherChannels().length])"
                [value]="copyQuery()" (input)="copyQuery.set(textOf($event))" />
       }
-      <ul class="br-copy-list" role="radiogroup" aria-label="Channel to copy from">
+      <ul class="br-copy-list" role="radiogroup" [attr.aria-label]="tr('studio.admin.branding.channel-to-copy-from')">
         @for (ch of copyListed(); track ch.id) {
           <li>
             <label class="br-copy-item" [class.is-on]="copySourceId() === ch.id">
               <input type="radio" name="copy-source" [value]="ch.id" [checked]="copySourceId() === ch.id" (change)="copySourceId.set(ch.id)" />
-              <span class="br-copy-name">{{ ch.name }} @if (ch.isDefault) { <span class="br-tag">default</span> }</span>
+              <span class="br-copy-name">{{ ch.name }} @if (ch.isDefault) { <span class="br-tag">{{ tr('studio.admin.branding.default-2') }}</span> }</span>
               <span class="br-dim">{{ channelSummary(ch) }}</span>
             </label>
           </li>
         } @empty {
-          <li class="br-dim br-copy-none">No channel matches &ldquo;{{ copyQuery() }}&rdquo;.</li>
+          <li class="br-dim br-copy-none">{{ tr('studio.admin.branding.no-channel-matches', [copyQuery()]) }}</li>
         }
       </ul>
-      @if (copyHidden() > 0) { <p class="br-dim">{{ copyHidden() }} more. Type to narrow the list.</p> }
+      @if (copyHidden() > 0) { <p class="br-dim">{{ tr('studio.admin.branding.more-type-to-narrow-the-list', [copyHidden()]) }}</p> }
 
       @if (copySource(); as src) {
         @if (copyChanges().length) {
-          <h3 class="br-dlg-h">What will change here</h3>
+          <h3 class="br-dlg-h">{{ tr('studio.admin.branding.what-will-change-here') }}</h3>
           <ng-container [ngTemplateOutlet]="changeList" [ngTemplateOutletContext]="{ $implicit: copyChanges() }" />
         } @else {
-          <p class="br-note" data-tone="info">This form already matches {{ src.name }}, so there is nothing to copy.</p>
+          <p class="br-note" data-tone="info">{{ tr('studio.admin.branding.this-form-already-matches-so-there', [src.name]) }}</p>
         }
       }
       <div bdActions>
-        <button type="button" class="secondary" (click)="closeDialog()">Cancel</button>
-        <button type="button" data-autofocus [disabled]="!copySource() || copyChanges().length === 0" (click)="confirmCopy()">Copy settings</button>
+        <button type="button" class="secondary" (click)="closeDialog()">{{ tr('studio.admin.branding.cancel') }}</button>
+        <button type="button" data-autofocus [disabled]="!copySource() || copyChanges().length === 0" (click)="confirmCopy()">{{ tr('studio.admin.branding.copy-settings') }}</button>
       </div>
     </app-brand-dialog>
   }
 
   @if (dialog() === 'apply') {
-    <app-brand-dialog title="Apply this watermark to all channels" tone="danger" [busy]="applyBusy()" (dismissed)="closeDialog()">
+    <app-brand-dialog [title]="tr('studio.admin.branding.apply-this-watermark-to-all-channels')" tone="danger" [busy]="applyBusy()" (dismissed)="closeDialog()">
       <p>
-        The watermark in this form replaces the watermark of {{ applyChanging().length === 1 ? 'the channel' : 'each channel' }} listed below.
-        End cards are not touched. {{ wm.dirty() ? 'Your unsaved edits are saved to ' + (selectedChannel()?.name || 'this channel') + ' too.' : '' }}
+        {{ tr('studio.admin.branding.the-watermark-in-this-form-replaces', [applyChanging().length === 1 ? tr('studio.admin.branding.the-channel') : tr('studio.admin.branding.each-channel'), wm.dirty() ? (tr('studio.admin.branding.your-unsaved-edits-are-saved-to') + ' ') + (selectedChannel()?.name || tr('studio.admin.branding.this-channel')) + (' ' + tr('studio.admin.branding.too')) : '']) }}
       </p>
       @if (applyChanging().length) {
         <ul class="br-apply-list">
@@ -893,19 +892,19 @@
           }
         </ul>
       } @else {
-        <p class="br-note" data-tone="info">Every other channel already has this watermark.</p>
+        <p class="br-note" data-tone="info">{{ tr('studio.admin.branding.every-other-channel-already-has-this') }}</p>
       }
       @if (applyMatching().length && applyChanging().length) {
-        <p class="br-dim">Already the same, left alone: {{ applyMatching().length }} {{ applyMatching().length === 1 ? 'channel' : 'channels' }}.</p>
+        <p class="br-dim">{{ tr('studio.admin.branding.already-the-same-left-alone', [applyMatching().length, applyMatching().length === 1 ? tr('studio.admin.branding.channel-2') : tr('studio.admin.branding.channels')]) }}</p>
       }
       @if (applyBusy()) {
-        <p class="br-progress" role="status"><span class="spinner" aria-hidden="true"></span>Updating channels&hellip; {{ applyDone() }} of {{ applyTotal() }} done. Please keep this page open.</p>
+        <p class="br-progress" role="status"><span class="spinner" aria-hidden="true"></span>{{ tr('studio.admin.branding.updating-channels-of-done-please-keep', [applyDone(), applyTotal()]) }}</p>
       }
       @if (applyError(); as err) { <p class="br-note" data-tone="error" role="alert">{{ err }}</p> }
       <div bdActions>
-        <button type="button" class="secondary" data-autofocus [disabled]="applyBusy()" (click)="closeDialog()">Cancel</button>
+        <button type="button" class="secondary" data-autofocus [disabled]="applyBusy()" (click)="closeDialog()">{{ tr('studio.admin.branding.cancel') }}</button>
         <button type="button" class="br-danger-solid" [disabled]="applyBusy() || applyTotal() === 0" (click)="confirmApply()">
-          Apply to {{ applyTotal() }} {{ applyTotal() === 1 ? 'channel' : 'channels' }}
+          {{ tr('studio.admin.branding.apply-to', [applyTotal(), applyTotal() === 1 ? tr('studio.admin.branding.channel-2') : tr('studio.admin.branding.channels')]) }}
         </button>
       </div>
     </app-brand-dialog>
@@ -918,7 +917,7 @@
           <span class="br-change-label">{{ item.label }}</span>
           <span class="br-change-from">{{ item.from }}</span>
           <span class="br-change-arrow" aria-hidden="true">&rarr;</span>
-          <span class="sr-only">changes to</span>
+          <span class="sr-only">{{ tr('studio.admin.branding.changes-to') }}</span>
           <span class="br-change-to">{{ item.to }}</span>
         </li>
       }
@@ -927,7 +926,7 @@
 
   <!-- The crop dialog lives out here: inside a card it would be pinned to the card, not the screen -->
   @if (qrCropSource(); as src) {
-    <app-image-crop-dialog [source]="src" [square]="true" title="Crop the QR code" fileName="qr-code.png"
+    <app-image-crop-dialog [source]="src" [square]="true" [title]="tr('studio.admin.branding.crop-the-qr-code')" fileName="qr-code.png"
                            (cropped)="onQrCropped($event)" (cancelled)="qrCropSource.set(null)" />
   }
 </div>

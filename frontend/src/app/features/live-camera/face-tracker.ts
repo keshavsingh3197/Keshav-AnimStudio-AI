@@ -1,3 +1,5 @@
+import { liveT } from '../../core/i18n/live.i18n';
+
 /**
  * Turns per-frame face detections into stable people: each keeps its number while it moves
  * ("Guest 2" stays Guest 2), its box and expression are smoothed so masks don't jitter, and
@@ -159,16 +161,16 @@ export const PERSON_WITHOUT_FACE = 0.04;
 export function privacyVerdict(input: PrivacyInput): PrivacyVerdict {
   if (!input.protecting) return { curtain: false, reason: null };
 
-  if (!input.modelReady) return { curtain: true, reason: 'Starting face tracking…' };
+  if (!input.modelReady) return { curtain: true, reason: liveT('studio.live.startingFaceTracking') };
   if (input.lastDetectionAt === null || input.now - input.lastDetectionAt > DETECTION_STALE_MS)
-    return { curtain: true, reason: 'Face tracking paused' };
+    return { curtain: true, reason: liveT('studio.live.faceTrackingPaused') };
 
   if (!input.strict) return { curtain: false, reason: null };
 
   if (input.heldFaces > 0 && input.visibleFaces === 0)
-    return { curtain: true, reason: 'Looking for faces…' };
+    return { curtain: true, reason: liveT('studio.live.lookingFaces') };
   if (input.personCoverage !== null && input.personCoverage > PERSON_WITHOUT_FACE && input.visibleFaces === 0)
-    return { curtain: true, reason: 'Face not found - turn toward the camera' };
+    return { curtain: true, reason: liveT('studio.live.faceNotFoundTurnToward') };
 
   return { curtain: false, reason: null };
 }

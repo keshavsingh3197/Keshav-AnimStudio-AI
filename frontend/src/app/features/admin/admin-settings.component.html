@@ -7,24 +7,24 @@
     </div>
     <div>
       <div class="row">
-        <h2>Application settings</h2>
-        <span class="pill brand">Runtime Config</span>
+        <h2>{{ tr('studio.admin.settings.application-settings') }}</h2>
+        <span class="pill brand">{{ tr('studio.admin.settings.runtime-config') }}</span>
       </div>
       <p class="muted">
-        Stored in the database and layered over appsettings.json. Changes apply immediately unless marked
-        <span class="ws-badge restart">after restart</span>.
+        {{ tr('studio.admin.settings.stored-in-the-database-and-layered') }}
+        <span class="ws-badge restart">{{ tr('studio.admin.settings.after-restart') }}</span>.
       </p>
     </div>
   </div>
   <div class="row ws-actions">
     <button type="button" class="secondary" (click)="copyOverrides()" [disabled]="overrides().length === 0"
-            title="Copy the values set here as JSON - what a fresh database would need re-entering">
-      {{ copied() ? '✓ Copied' : '⧉ Copy overrides' }}
+            [title]="tr('studio.admin.settings.copy-the-values-set-here-as')">
+      {{ copied() ? tr('studio.admin.settings.copied') : tr('studio.admin.settings.copy-overrides') }}
     </button>
-    <button type="button" class="secondary" (click)="downloadOverrides()" [disabled]="overrides().length === 0">⬇ Save .json</button>
-    <button type="button" class="secondary" (click)="refresh()" [disabled]="refreshing() || loading()" title="Reload settings from the database">
+    <button type="button" class="secondary" (click)="downloadOverrides()" [disabled]="overrides().length === 0">{{ tr('studio.admin.settings.save-json') }}</button>
+    <button type="button" class="secondary" (click)="refresh()" [disabled]="refreshing() || loading()" [title]="tr('studio.admin.settings.reload-settings-from-the-database')">
       @if (refreshing()) { <span class="spinner" aria-hidden="true"></span> }
-      ↻ Refresh config
+      {{ tr('studio.admin.settings.refresh-config') }}
     </button>
   </div>
 </div>
@@ -32,57 +32,56 @@
 @if (failure(); as message) {
   <div class="notice error ad-flash" role="alert">
     <span>{{ message }}</span>
-    <button type="button" class="ad-link" (click)="load()">Try again</button>
+    <button type="button" class="ad-link" (click)="load()">{{ tr('studio.admin.settings.try-again') }}</button>
   </div>
 }
 
 @if (overview(); as o) {
   @if (o.pendingRestartCount > 0) {
     <div class="notice" role="status">
-      <strong>{{ o.pendingRestartCount }} {{ o.pendingRestartCount === 1 ? 'change waits' : 'changes wait' }} for a server restart</strong>
-      to take effect.
-      <button type="button" class="ad-link" (click)="filter.set('restart')">Show {{ o.pendingRestartCount === 1 ? 'it' : 'them' }}</button>
+      <strong>{{ tr('studio.admin.settings.for-a-server-restart', [o.pendingRestartCount, o.pendingRestartCount === 1 ? tr('studio.admin.settings.change-waits') : tr('studio.admin.settings.changes-wait')]) }}</strong>
+      {{ tr('studio.admin.settings.to-take-effect') }}
+      <button type="button" class="ad-link" (click)="filter.set('restart')">{{ tr('studio.admin.settings.show', [o.pendingRestartCount === 1 ? tr('studio.admin.settings.it') : tr('studio.admin.settings.them')]) }}</button>
     </div>
   }
 
   <div class="ad-kpis">
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Settings</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.settings.settings') }}</span>
       <strong class="ad-kpi-val">{{ o.settings.length }}</strong>
-      <span class="ad-kpi-sub">in {{ groupTotal() }} {{ groupTotal() === 1 ? 'group' : 'groups' }}</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.settings.in', [groupTotal(), groupTotal() === 1 ? tr('studio.admin.settings.group') : tr('studio.admin.settings.groups')]) }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Set here</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.settings.set-here') }}</span>
       <strong class="ad-kpi-val">{{ overrides().length }}</strong>
-      <span class="ad-kpi-sub">override appsettings.json</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.settings.override-appsettings-json') }}</span>
     </div>
     <div class="ad-kpi" [class.is-warn]="dirtyKeys().length > 0">
-      <span class="ad-kpi-label">Unsaved</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.settings.unsaved') }}</span>
       <strong class="ad-kpi-val">{{ dirtyKeys().length }}</strong>
-      <span class="ad-kpi-sub">{{ dirtyKeys().length === 0 ? 'nothing pending' : 'edits not saved yet' }}</span>
+      <span class="ad-kpi-sub">{{ dirtyKeys().length === 0 ? tr('studio.admin.settings.nothing-pending') : tr('studio.admin.settings.edits-not-saved-yet') }}</span>
     </div>
     <div class="ad-kpi" [class.is-warn]="o.pendingRestartCount > 0">
-      <span class="ad-kpi-label">Waiting for restart</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.settings.waiting-for-restart') }}</span>
       <strong class="ad-kpi-val">{{ o.pendingRestartCount }}</strong>
-      <span class="ad-kpi-sub">{{ o.loadedAt ? 'loaded ' + loadedAgo() : 'saved, not yet live' }}</span>
+      <span class="ad-kpi-sub">{{ o.loadedAt ? (tr('studio.admin.settings.loaded') + ' ') + loadedAgo() : tr('studio.admin.settings.saved-not-yet-live') }}</span>
     </div>
   </div>
 
   <section class="card loc-policy-card">
     <div class="loc-header">
       <div>
-        <h3>🌐 Studio UI Language &amp; Localization Policy</h3>
+        <h3>{{ tr('studio.admin.settings.studio-ui-language-localization-policy') }}</h3>
         <p class="muted small">
-          Controlled by Central Admin (AdminDb) by default, or override locally for AnimStudio.
+          {{ tr('studio.admin.settings.controlled-by-central-admin-admindb-by') }}
         </p>
         <p class="small loc-note">
-          Controls Studio UI labels only — per-job Video &amp; Song audio generation language is unchanged.
+          {{ tr('studio.admin.settings.controls-studio-ui-labels-only-per') }}
         </p>
       </div>
       @if (locAdminState(); as st) {
         <span class="pill" [class.brand]="st.effectivePolicy.overrideCentralLocalization">
-          Active: {{ st.effectivePolicy.controlledBy === 'site-override' ? 'Local Studio Override' : 'Central Admin' }}
-          · {{ st.effectivePolicy.defaultLocale.toUpperCase() }}
+          {{ tr('studio.admin.settings.active', [st.effectivePolicy.controlledBy === 'site-override' ? tr('studio.admin.settings.local-studio-override') : tr('studio.admin.settings.central-admin'), st.effectivePolicy.defaultLocale.toUpperCase()]) }}
         </span>
       }
     </div>
@@ -92,38 +91,38 @@
         <input type="checkbox"
                [checked]="locForm().overrideCentralLocalization"
                (change)="setLocBool('overrideCentralLocalization', $any($event.target).checked)" />
-        <span>Override Central Admin localization policy locally for AnimStudio</span>
+        <span>{{ tr('studio.admin.settings.override-central-admin-localization-policy-local') }}</span>
       </label>
     </div>
 
     <div class="loc-grid">
       <div class="loc-field">
-        <label class="muted small" for="studio-default-locale">Default UI Language</label>
+        <label class="muted small" for="studio-default-locale">{{ tr('studio.admin.settings.default-ui-language') }}</label>
         <select id="studio-default-locale"
                 [disabled]="!locForm().overrideCentralLocalization"
                 [value]="locForm().defaultLocale"
                 (change)="setLocDefaultLocale($any($event.target).value)">
-          <option value="en">English (en)</option>
-          <option value="hi">हिन्दी (hi)</option>
+          <option value="en">{{ tr('studio.admin.settings.english-en') }}</option>
+          <option value="hi">{{ tr('studio.admin.settings.hi') }}</option>
         </select>
       </div>
 
       <div class="loc-field">
-        <span class="muted small">Enabled Studio UI Locales</span>
+        <span class="muted small">{{ tr('studio.admin.settings.enabled-studio-ui-locales') }}</span>
         <div class="loc-checks" style="margin-top:0.2rem">
           <label class="loc-check">
             <input type="checkbox"
                    [disabled]="!locForm().overrideCentralLocalization"
                    [checked]="hasLocLocale('en')"
                    (change)="toggleLocLocale('en')" />
-            <span>English (EN)</span>
+            <span>{{ tr('studio.admin.settings.english-en-2') }}</span>
           </label>
           <label class="loc-check">
             <input type="checkbox"
                    [disabled]="!locForm().overrideCentralLocalization"
                    [checked]="hasLocLocale('hi')"
                    (change)="toggleLocLocale('hi')" />
-            <span>हिन्दी (HI)</span>
+            <span>{{ tr('studio.admin.settings.hi-2') }}</span>
           </label>
         </div>
       </div>
@@ -135,27 +134,27 @@
                [disabled]="!locForm().overrideCentralLocalization"
                [checked]="locForm().allowVisitorLanguageSwitch"
                (change)="setLocBool('allowVisitorLanguageSwitch', $any($event.target).checked)" />
-        <span>Allow users to switch Studio UI language</span>
+        <span>{{ tr('studio.admin.settings.allow-users-to-switch-studio-ui') }}</span>
       </label>
       <label class="loc-check">
         <input type="checkbox"
                [disabled]="!locForm().overrideCentralLocalization"
                [checked]="locForm().showLanguagePicker"
                (change)="setLocBool('showLanguagePicker', $any($event.target).checked)" />
-        <span>Show EN / हिं switcher in header</span>
+        <span>{{ tr('studio.admin.settings.show-en-switcher-in-header') }}</span>
       </label>
       <label class="loc-check">
         <input type="checkbox"
                [disabled]="!locForm().overrideCentralLocalization"
                [checked]="locForm().forceLocale"
                (change)="setLocBool('forceLocale', $any($event.target).checked)" />
-        <span>Force default UI locale (hide switcher)</span>
+        <span>{{ tr('studio.admin.settings.force-default-ui-locale-hide-switcher') }}</span>
       </label>
     </div>
 
     <div class="loc-actions">
       <button type="button" class="ad-btn primary" [disabled]="locSaving()" (click)="saveLocalization()">
-        {{ locSaving() ? 'Saving...' : 'Save UI Language Policy' }}
+        {{ locSaving() ? tr('studio.admin.settings.saving') : tr('studio.admin.settings.save-ui-language-policy') }}
       </button>
       @if (locSavedMsg()) {
         <span class="small muted">{{ locSavedMsg() }}</span>
@@ -164,24 +163,24 @@
   </section>
 
   @if (dirtyKeys().length > 0) {
-    <div class="ws-savebar" role="region" aria-label="Unsaved changes">
+    <div class="ws-savebar" role="region" [attr.aria-label]="tr('studio.admin.settings.unsaved-changes')">
       <span class="ws-savebar-text">
-        <strong>{{ dirtyKeys().length }} unsaved {{ dirtyKeys().length === 1 ? 'change' : 'changes' }}</strong>
+        <strong>{{ tr('studio.admin.settings.unsaved-2', [dirtyKeys().length, dirtyKeys().length === 1 ? tr('studio.admin.settings.change') : tr('studio.admin.settings.changes')]) }}</strong>
         @if (invalidKeys().length > 0) {
-          <span class="ws-savebar-warn">{{ invalidKeys().length }} can't be saved until fixed</span>
+          <span class="ws-savebar-warn">{{ tr('studio.admin.settings.can-t-be-saved-until-fixed', [invalidKeys().length]) }}</span>
         }
       </span>
       <span class="ws-savebar-actions">
         @if (confirmDiscard()) {
-          <span class="muted">Throw away every unsaved edit?</span>
-          <button type="button" class="ad-btn" (click)="discardAll()">Yes, discard</button>
-          <button type="button" class="ad-link" (click)="confirmDiscard.set(false)">Keep editing</button>
+          <span class="muted">{{ tr('studio.admin.settings.throw-away-every-unsaved-edit') }}</span>
+          <button type="button" class="ad-btn" (click)="discardAll()">{{ tr('studio.admin.settings.yes-discard') }}</button>
+          <button type="button" class="ad-link" (click)="confirmDiscard.set(false)">{{ tr('studio.admin.settings.keep-editing') }}</button>
         } @else {
-          <button type="button" (click)="saveAll()" [disabled]="saving() || validCount() === 0" title="Ctrl+S">
+          <button type="button" (click)="saveAll()" [disabled]="saving() || validCount() === 0" [title]="tr('studio.admin.settings.ctrl-s')">
             @if (saving()) { <span class="spinner" aria-hidden="true"></span> }
-            Save {{ invalidKeys().length === 0 ? 'all' : validCount() + ' valid' }}
+            {{ tr('studio.admin.settings.save', [invalidKeys().length === 0 ? tr('studio.admin.settings.all') : validCount() + (' ' + tr('studio.admin.settings.valid'))]) }}
           </button>
-          <button type="button" class="secondary" (click)="confirmDiscard.set(true)" [disabled]="saving()">Discard</button>
+          <button type="button" class="secondary" (click)="confirmDiscard.set(true)" [disabled]="saving()">{{ tr('studio.admin.settings.discard') }}</button>
         }
       </span>
     </div>
@@ -192,16 +191,16 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
       </svg>
-      <input #search type="search" placeholder="Filter settings by name, key or description…" aria-label="Filter settings"
+      <input #search type="search" [placeholder]="tr('studio.admin.settings.filter-settings-by-name-key-or')" [attr.aria-label]="tr('studio.admin.settings.filter-settings')"
              [value]="query()" (input)="query.set(search.value)" (keydown.escape)="query.set('')" />
     </div>
     <span class="ad-grow"></span>
     @if (hasFilters()) {
-      <button type="button" class="ad-link" (click)="clearFilters()">Clear filters</button>
+      <button type="button" class="ad-link" (click)="clearFilters()">{{ tr('studio.admin.settings.clear-filters') }}</button>
     }
   </div>
 
-  <div class="ad-chips" role="group" aria-label="Show">
+  <div class="ad-chips" role="group" [attr.aria-label]="tr('studio.admin.settings.show-2')">
     @for (f of filters; track f.id) {
       <button type="button" class="ad-chip" [class.is-active]="filter() === f.id" [attr.aria-pressed]="filter() === f.id"
               [disabled]="counts()[f.id] === 0 && filter() !== f.id" (click)="filter.set(f.id)">
@@ -211,11 +210,11 @@
   </div>
 
   @if (groups().length > 1) {
-    <nav class="ws-groups" aria-label="Jump to a group">
-      <span class="muted">Jump to</span>
+    <nav class="ws-groups" [attr.aria-label]="tr('studio.admin.settings.jump-to-a-group')">
+      <span class="muted">{{ tr('studio.admin.settings.jump-to') }}</span>
       @for (g of groups(); track g.name) {
         <button type="button" class="ad-link" (click)="jumpTo(g.name)">
-          {{ g.name }}@if (g.unsaved > 0) { <span class="ws-dot" title="Has unsaved edits"></span> }
+          {{ g.name }}@if (g.unsaved > 0) { <span class="ws-dot" [title]="tr('studio.admin.settings.has-unsaved-edits')"></span> }
         </button>
       }
     </nav>
@@ -224,9 +223,9 @@
   @if (groups().length === 0) {
     <div class="card ad-empty">
       <span class="ad-empty-ico" aria-hidden="true">🔎</span>
-      <strong>No setting matches</strong>
-      <p>Try fewer words, or another view.</p>
-      <button type="button" class="ad-btn" (click)="clearFilters()">Clear filters</button>
+      <strong>{{ tr('studio.admin.settings.no-setting-matches') }}</strong>
+      <p>{{ tr('studio.admin.settings.try-fewer-words-or-another-view') }}</p>
+      <button type="button" class="ad-btn" (click)="clearFilters()">{{ tr('studio.admin.settings.clear-filters') }}</button>
     </div>
   }
 
@@ -234,12 +233,12 @@
     <section class="card ws-card" [id]="'ws-group-' + group.name">
       <div class="studio-card-head">
         <button type="button" class="ws-collapse" (click)="toggleGroup(group.name)" [attr.aria-expanded]="!isCollapsed(group.name)"
-                [attr.aria-label]="(isCollapsed(group.name) ? 'Expand ' : 'Collapse ') + group.name">
+                [attr.aria-label]="(isCollapsed(group.name) ? (tr('studio.admin.settings.expand') + ' ') : (tr('studio.admin.settings.collapse') + ' ')) + group.name">
           <span class="ws-chevron" [class.is-open]="!isCollapsed(group.name)" aria-hidden="true">▸</span>
           <h3>{{ group.name }}</h3>
-          <span class="pill">{{ group.settings.length }}{{ group.settings.length !== group.total ? ' of ' + group.total : '' }}</span>
-          @if (group.overridden > 0) { <span class="pill brand" title="Values set here">{{ group.overridden }} set here</span> }
-          @if (group.unsaved > 0) { <span class="pill warn">{{ group.unsaved }} unsaved</span> }
+          <span class="pill">{{ group.settings.length }}{{ group.settings.length !== group.total ? (' ' + tr('studio.admin.settings.of') + ' ') + group.total : '' }}</span>
+          @if (group.overridden > 0) { <span class="pill brand" [title]="tr('studio.admin.settings.values-set-here')">{{ tr('studio.admin.settings.set-here-2', [group.overridden]) }}</span> }
+          @if (group.unsaved > 0) { <span class="pill warn">{{ tr('studio.admin.settings.unsaved-3', [group.unsaved]) }}</span> }
         </button>
       </div>
 
@@ -252,21 +251,21 @@
             <div class="ws-info">
               <div class="row ws-title">
                 <label [attr.for]="'ws-' + s.key">{{ s.label }}</label>
-                <span class="ws-badge" [class.restart]="!s.appliesLive">{{ s.appliesLive ? 'live' : 'after restart' }}</span>
-                @if (s.pendingRestart) { <span class="ws-badge warn">restart needed</span> }
-                @if (dirty) { <span class="ws-badge edit">edited</span> }
+                <span class="ws-badge" [class.restart]="!s.appliesLive">{{ s.appliesLive ? tr('studio.admin.settings.live') : tr('studio.admin.settings.after-restart') }}</span>
+                @if (s.pendingRestart) { <span class="ws-badge warn">{{ tr('studio.admin.settings.restart-needed') }}</span> }
+                @if (dirty) { <span class="ws-badge edit">{{ tr('studio.admin.settings.edited') }}</span> }
               </div>
               <p class="muted small">{{ s.description }}</p>
               <div class="ws-meta">
                 <code class="muted small">{{ s.key }}</code>
                 <span class="muted small">
-                  · {{ s.storedValue != null ? 'set here' : 'from appsettings' }}
-                  @if (s.updatedAt) { · {{ updated(s) }}@if (who(s)) { by {{ who(s) }} } }
+                  · {{ s.storedValue != null ? tr('studio.admin.settings.set-here-3') : tr('studio.admin.settings.from-appsettings') }}
+                  @if (s.updatedAt) { · {{ updated(s) }}@if (who(s)) { {{ tr('studio.admin.settings.by', [who(s)]) }} } }
                 </span>
               </div>
               @if (s.storedValue != null) {
                 <div class="ws-default muted small">
-                  appsettings.json value: <code>{{ s.fileValue ?? 'built-in default' }}</code>
+                  {{ tr('studio.admin.settings.appsettings-json-value') }} <code>{{ s.fileValue ?? tr('studio.admin.settings.built-in-default') }}</code>
                 </div>
               }
             </div>
@@ -278,7 +277,7 @@
                     <input type="checkbox" [id]="'ws-' + s.key" [checked]="isOn(s)" [disabled]="isWorking(s)"
                            (change)="setDraft(s, $any($event.target).checked ? 'true' : 'false')" />
                     <span class="track"></span>
-                    <span>{{ isOn(s) ? 'On' : 'Off' }}</span>
+                    <span>{{ isOn(s) ? tr('studio.admin.settings.on') : tr('studio.admin.settings.off') }}</span>
                   </label>
                 }
                 @case ('Choice') {
@@ -302,14 +301,14 @@
               @if (s.min != null && s.max != null) { <span class="muted small">{{ s.min }}–{{ s.max }}</span> }
 
               <div class="ws-btns">
-                @if (isWorking(s)) { <span class="spinner" aria-label="Working"></span> }
-                <button type="button" class="small" (click)="save(s)" [disabled]="isWorking(s) || !dirty || !!issue">Save</button>
+                @if (isWorking(s)) { <span class="spinner" [attr.aria-label]="tr('studio.admin.settings.working')"></span> }
+                <button type="button" class="small" (click)="save(s)" [disabled]="isWorking(s) || !dirty || !!issue">{{ tr('studio.admin.settings.save-2') }}</button>
                 @if (dirty) {
-                  <button type="button" class="secondary small" (click)="revert(s)" [disabled]="isWorking(s)" title="Esc">Revert</button>
+                  <button type="button" class="secondary small" (click)="revert(s)" [disabled]="isWorking(s)" [title]="tr('studio.admin.settings.esc')">{{ tr('studio.admin.settings.revert') }}</button>
                 }
                 @if (s.storedValue != null && !dirty) {
                   <button type="button" class="secondary small" (click)="askReset(s)" [disabled]="isWorking(s)"
-                          title="Go back to the appsettings.json value">Reset</button>
+                          [title]="tr('studio.admin.settings.go-back-to-the-appsettings-json')">{{ tr('studio.admin.settings.reset') }}</button>
                 }
               </div>
             </div>
@@ -322,14 +321,14 @@
             }
 
             @if (confirmReset() === s.key) {
-              <div class="notice ws-confirm" role="alertdialog" aria-label="Confirm reset">
+              <div class="notice ws-confirm" role="alertdialog" [attr.aria-label]="tr('studio.admin.settings.confirm-reset')">
                 <span>
-                  <strong>Reset “{{ s.label }}”?</strong>
-                  It goes back to <code>{{ s.fileValue ?? 'the built-in default' }}</code> from appsettings.json.
+                  <strong>{{ tr('studio.admin.settings.reset-2', [s.label]) }}</strong>
+                  {{ tr('studio.admin.settings.it-goes-back-to') }} <code>{{ s.fileValue ?? tr('studio.admin.settings.the-built-in-default') }}</code> {{ tr('studio.admin.settings.from-appsettings-json') }}
                 </span>
                 <span class="ws-confirm-actions">
-                  <button type="button" class="ad-btn" (click)="reset(s)">Yes, reset</button>
-                  <button type="button" class="ad-link" (click)="confirmReset.set(null)">Cancel</button>
+                  <button type="button" class="ad-btn" (click)="reset(s)">{{ tr('studio.admin.settings.yes-reset') }}</button>
+                  <button type="button" class="ad-link" (click)="confirmReset.set(null)">{{ tr('studio.admin.settings.cancel') }}</button>
                 </span>
               </div>
             }
@@ -340,8 +339,7 @@
   }
 
   <p class="hint ws-foot">
-    Secrets, file paths and connection strings are never listed here &mdash; they stay in configuration.
-    Ctrl+S saves every valid edit at once.
+    {{ tr('studio.admin.settings.secrets-file-paths-and-connection-strings') }}
   </p>
 } @else if (!failure()) {
   <div class="ad-kpis" aria-hidden="true">
@@ -363,5 +361,5 @@
       </div>
     }
   </div>
-  <span class="ad-sr" role="status">Loading settings…</span>
+  <span class="ad-sr" role="status">{{ tr('studio.admin.settings.loading-settings') }}</span>
 }

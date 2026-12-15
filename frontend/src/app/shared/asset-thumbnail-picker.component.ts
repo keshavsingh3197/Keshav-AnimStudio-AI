@@ -12,6 +12,7 @@ import { ApiService } from '../core/services/api.service';
  */
 import { LoadingStateComponent } from './loading-state.component';
 
+import { LocaleService } from '../core/services/locale.service';
 @Component({
   selector: 'app-asset-thumbnail-picker',
   standalone: true,
@@ -19,16 +20,16 @@ import { LoadingStateComponent } from './loading-state.component';
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="atp-backdrop" (click)="closed.emit()">
-      <div class="atp-dialog" role="dialog" aria-modal="true" aria-label="Choose thumbnail from assets" (click)="$event.stopPropagation()">
+      <div class="atp-dialog" role="dialog" aria-modal="true" [attr.aria-label]="locale.t('studio.thumbPicker.title')" (click)="$event.stopPropagation()">
         <div class="atp-head">
-          <strong>Choose thumbnail from assets</strong>
-          <button type="button" class="atp-x" (click)="closed.emit()" aria-label="Close">&times;</button>
+          <strong>{{ locale.t('studio.thumbPicker.title') }}</strong>
+          <button type="button" class="atp-x" (click)="closed.emit()" [attr.aria-label]="locale.t('studio.common.close')">&times;</button>
         </div>
         <div class="atp-body">
           @if (loading()) {
-            <app-loading-state mode="cards" [count]="4" [compact]="true" title="Loading project images…" />
+            <app-loading-state mode="cards" [count]="4" [compact]="true" [title]="locale.t('studio.thumbPicker.loading')" />
           } @else if (images().length === 0) {
-            <p class="atp-msg">This project has no image assets yet. Upload images in the Asset Library first.</p>
+            <p class="atp-msg">{{ locale.t('studio.thumbPicker.empty') }}</p>
           } @else {
             <div class="atp-grid">
               @for (a of images(); track a.id) {
@@ -58,6 +59,7 @@ import { LoadingStateComponent } from './loading-state.component';
   `],
 })
 export class AssetThumbnailPickerComponent implements OnInit {
+  protected readonly locale = inject(LocaleService);
   readonly api = inject(ApiService);
 
   readonly projectId = input.required<string>();

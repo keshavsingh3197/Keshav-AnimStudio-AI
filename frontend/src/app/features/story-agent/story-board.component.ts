@@ -10,6 +10,8 @@ import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
 import { StoryTab } from './story-run.component';
 import { STATUS_LABEL, Tone, clock, publicationState, statusTone, timeAgo, whenLabel } from './story-agent.utils';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 const POLL_MS = 5000;
 
@@ -66,6 +68,12 @@ function columnOf(run: StoryRunSummary, now: number): ColumnId {
   styleUrls: ['./story-board.component.css'],
 })
 export class StoryBoardComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly stories = inject(StoryAgentService);
 
   /** Null until the first answer, so the board can tell "loading" from "none yet". */
@@ -138,7 +146,7 @@ export class StoryBoardComponent {
       },
       error: (failure: unknown) => {
         if (this.destroyed) return;
-        this.error.set(failure instanceof ApiFailure ? failure.message : 'Your stories could not be loaded.');
+        this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyBoard.your_stories_could_not_be_loaded'));
         if (this.runs() === null) this.runs.set([]);
       },
     });

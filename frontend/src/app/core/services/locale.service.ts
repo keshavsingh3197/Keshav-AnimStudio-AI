@@ -4,6 +4,10 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { catchError, map, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/api.models';
+import { I18N_SHELL } from '../i18n/shell.i18n';
+// Feature-area dictionaries (admin, clips, live, story, video) are loaded in a dedicated
+// lazy chunk via ../i18n/area-dictionaries during app initialization to keep the initial
+// bundle within budget while still having all keys ready before first render.
 
 export interface EffectiveLocalizationPolicyDto {
   siteKey: string;
@@ -49,7 +53,21 @@ export interface UpdateSiteLocalizationRequest {
   forceLocale: boolean;
 }
 
-const STORAGE_KEY = 'studio_locale';
+/** The only UI languages the studio supports. Content language (scripts, voices) is separate. */
+export type UiLocale = 'en' | 'hi';
+export const UI_LOCALES: readonly UiLocale[] = ['en', 'hi'];
+
+/** Shared family cookie holding the visitor's chosen UI language. */
+export const LANG_COOKIE = 'ks_lang';
+/** Legacy per-app key; still written, and migrated into the cookie when found alone. */
+export const LEGACY_STORAGE_KEY = 'studio_locale';
+const COOKIE_MAX_AGE = 31536000;
+
+/** A per-area translation dictionary: every key carries both an English and a Hindi value. */
+export interface AreaDictionary {
+  readonly en: Readonly<Record<string, string>>;
+  readonly hi: Readonly<Record<string, string>>;
+}
 
 const BUILTIN_EN: Record<string, string> = {
   'studio.nav.projects': 'Projects',
@@ -135,13 +153,131 @@ const BUILTIN_HI: Record<string, string> = {
   'ecosystem.language.label': 'भाषा',
 };
 
+// --- area dictionaries ---
+// Shell dictionary is bundled eagerly; the 5 feature-area dictionaries load via loadAreaDictionaries().
+export const AREA_DICTIONARIES: readonly AreaDictionary[] = [
+  I18N_SHELL,
+];
+// --- end area dictionaries ---
+
+let EN_MAP: Readonly<Record<string, string>> = Object.freeze(
+  Object.assign({}, BUILTIN_EN, ...AREA_DICTIONARIES.map((d) => d.en)),
+);
+let HI_MAP: Readonly<Record<string, string>> = Object.freeze(
+  Object.assign({}, EN_MAP, BUILTIN_HI, ...AREA_DICTIONARIES.map((d) => d.hi)),
+);
+let areaDictionariesPromise: Promise<void> | null = null;
+
+function ensureAreaDictionaries(): Promise<void> {
+  if (!areaDictionariesPromise) {
+    areaDictionariesPromise = import('../i18n/area-dictionaries').then(({ EXTRA_AREA_DICTIONARIES }) => {
+      EN_MAP = Object.freeze(
+        Object.assign({}, EN_MAP, ...EXTRA_AREA_DICTIONARIES.map((d) => d.en)),
+      );
+      HI_MAP = Object.freeze(
+        Object.assign({}, EN_MAP, HI_MAP, ...EXTRA_AREA_DICTIONARIES.map((d) => d.hi)),
+      );
+    });
+  }
+  return areaDictionariesPromise;
+}
+
+/** Strict validation: only exactly `hi` or `en` (case/space-insensitive) is a UI locale. */
+export function asUiLocale(value: unknown): UiLocale | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toLowerCase();
+  return v === 'hi' || v === 'en' ? v : null;
+}
+
+/** Base-language match for a BCP-47 tag (`hi-IN` → `hi`, `en-GB` → `en`, `fr` → null). */
+export function baseUiLocale(tag: unknown): UiLocale | null {
+  if (typeof tag !== 'string') return null;
+  return asUiLocale(tag.trim().split(/[-_]/)[0]);
+}
+
+export interface UiLocaleInputs {
+  policy?: Pick<EffectiveLocalizationPolicyDto, 'forceLocale' | 'defaultLocale'> &
+    Partial<Pick<EffectiveLocalizationPolicyDto, 'enabledLocales'>> | null;
+  /** Value of the shared `ks_lang` cookie. */
+  cookie?: string | null;
+  /** Value of the legacy `studio_locale` localStorage key. */
+  legacy?: string | null;
+  /** navigator.languages (or `[navigator.language]`). */
+  languages?: readonly string[] | null;
+}
+
+/**
+ * The UI language contract shared by the family apps:
+ * forced policy locale → visitor cookie → legacy key → browser languages → policy default → `en`.
+ * A site default never overrides the browser when the visitor has not chosen.
+ */
+export function resolveUiLocale(input: UiLocaleInputs): UiLocale {
+  const policy = input.policy ?? null;
+  const enabled = (policy?.enabledLocales ?? [])
+    .map(asUiLocale)
+    .filter((l): l is UiLocale => l !== null);
+  const allowed = (l: UiLocale | null): l is UiLocale => l !== null && (enabled.length === 0 || enabled.includes(l));
+
+  const policyDefault = asUiLocale(policy?.defaultLocale);
+  if (policy?.forceLocale && policyDefault) return policyDefault;
+
+  const cookie = asUiLocale(input.cookie);
+  if (allowed(cookie)) return cookie;
+  const legacy = asUiLocale(input.legacy);
+  if (allowed(legacy)) return legacy;
+  for (const tag of input.languages ?? []) {
+    const base = baseUiLocale(tag);
+    if (allowed(base)) return base;
+  }
+  if (allowed(policyDefault)) return policyDefault;
+  return enabled[0] ?? 'en';
+}
+
+/** The `ks_lang` cookie string for a host: family-wide on keshavsingh.in, host-only elsewhere. */
+export function buildLangCookie(locale: UiLocale, hostname: string, https: boolean): string {
+  const host = (hostname || '').toLowerCase();
+  const family = host === 'keshavsingh.in' || host.endsWith('.keshavsingh.in');
+  return [
+    `${LANG_COOKIE}=${locale}`,
+    'path=/',
+    `max-age=${COOKIE_MAX_AGE}`,
+    'SameSite=Lax',
+    ...(https ? ['Secure'] : []),
+    ...(family ? ['Domain=.keshavsingh.in'] : []),
+  ].join('; ');
+}
+
+/** Reads one cookie value from a `document.cookie` string. */
+export function readCookie(cookieString: string, name: string): string | null {
+  for (const part of (cookieString || '').split(';')) {
+    const eq = part.indexOf('=');
+    if (eq < 0) continue;
+    if (part.slice(0, eq).trim() !== name) continue;
+    try {
+      return decodeURIComponent(part.slice(eq + 1).trim());
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** Replaces `{name}` placeholders with values; unknown placeholders are left as-is. */
+export function interpolate(text: string, params?: Record<string, string | number | null | undefined>): string {
+  if (!params) return text;
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) => {
+    const v = params[name];
+    return v === undefined || v === null ? whole : String(v);
+  });
+}
+
 @Injectable({ providedIn: 'root' })
 export class LocaleService {
   private readonly http = inject(HttpClient);
   private readonly doc = inject(DOCUMENT);
   private readonly apiBase = `${environment.apiUrl}/api`;
+  private initialized = false;
 
-  readonly locale = signal<string>(this.readStoredLocale());
   readonly policy = signal<EffectiveLocalizationPolicyDto>({
     siteKey: 'studio',
     defaultLocale: 'en',
@@ -153,70 +289,112 @@ export class LocaleService {
     overrideCentralLocalization: false,
     uiOnlyNote: true,
   });
-  readonly entries = signal<Record<string, string>>(this.fallbackMap(this.locale()));
+  readonly locale = signal<UiLocale>(this.resolve(null));
+  readonly entries = signal<Readonly<Record<string, string>>>(this.fallbackMap(this.locale()));
+
+  /** True while the UI is in Hindi. */
+  readonly isHindi = computed(() => this.locale() === 'hi');
+  /** Intl tag for dates and numbers: `hi-IN` or `en-IN`. */
+  readonly intlLocale = computed(() => (this.locale() === 'hi' ? 'hi-IN' : 'en-IN'));
 
   readonly canSwitch = computed(() => {
     const p = this.policy();
-    return p.allowVisitorLanguageSwitch && !p.forceLocale && (p.enabledLocales?.length ?? 0) > 1;
+    return p.allowVisitorLanguageSwitch && !p.forceLocale && this.availableLanguages().length > 1;
   });
 
   readonly showPicker = computed(() => this.policy().showLanguagePicker && this.canSwitch());
-  readonly availableLanguages = computed(() => this.policy().enabledLocales ?? ['en', 'hi']);
+  readonly availableLanguages = computed<UiLocale[]>(() => {
+    const list = (this.policy().enabledLocales ?? []).map(asUiLocale).filter((l): l is UiLocale => l !== null);
+    return list.length ? UI_LOCALES.filter((l) => list.includes(l)) : [...UI_LOCALES];
+  });
 
   constructor() {
+    this.migrateLegacyChoice();
+    this.applyDocumentLang(this.locale());
+    void this.loadAreaDictionaries();
+  }
+
+  /** Loads the 5 feature-area dictionaries once (awaited by app initializer before first render). */
+  loadAreaDictionaries(): Promise<void> {
+    return ensureAreaDictionaries().then(() => {
+      this.entries.update((current) => ({ ...this.fallbackMap(this.locale()), ...current }));
+    });
+  }
+
+  /** Fetches the server text bundle and policy once (called by the app shell). */
+  init(): void {
+    if (this.initialized) return;
+    this.initialized = true;
     this.loadBundle(this.locale());
   }
 
-  t(key: string, fallback = ''): string {
-    const map = this.entries();
-    const hit = map[key];
-    if (hit) return hit;
-    const base = this.fallbackMap(this.locale());
-    return base[key] ?? fallback ?? key;
+  /**
+   * Translated text for `key` in the active UI language. Missing Hindi falls back to English,
+   * then to `fallback`, then to the key itself. `{name}` placeholders are filled from `params`.
+   */
+  t(key: string, fallback?: string, params?: Record<string, string | number | null | undefined>): string {
+    const hit = this.entries()[key] ?? this.fallbackMap(this.locale())[key];
+    const raw = hit || (fallback !== undefined ? fallback : key);
+    return interpolate(raw, params);
   }
 
   tabLabel(tabId: string, fallback: string): string {
     return this.t(`studio.nav.${tabId}`, fallback);
   }
 
+  /** Date/time in the active UI language (`hi-IN` / `en-IN`). Empty for missing/invalid input. */
+  formatDate(value: string | number | Date | null | undefined, options?: Intl.DateTimeFormatOptions): string {
+    if (value === null || value === undefined || value === '') return '';
+    const d = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat(this.intlLocale(), options ?? { dateStyle: 'medium', timeStyle: 'short' }).format(d);
+  }
+
+  /** Number in the active UI language (`hi-IN` / `en-IN`). */
+  formatNumber(value: number | null | undefined, options?: Intl.NumberFormatOptions): string {
+    if (value === null || value === undefined || !Number.isFinite(value)) return '';
+    return new Intl.NumberFormat(this.intlLocale(), options).format(value);
+  }
+
+  /** Visitor picks a language: persisted (cookie + legacy key) and applied without reload. */
   setLocale(code: string): void {
-    const norm = this.normalize(code);
+    const next = asUiLocale(code);
+    if (!next) return;
     if (!this.canSwitch()) return;
-    if (!this.availableLanguages().includes(norm)) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, norm);
-    } catch {
-      // ignore storage errors
-    }
-    this.locale.set(norm);
-    this.entries.set(this.fallbackMap(norm));
-    this.applyDocumentLang(norm);
-    this.loadBundle(norm);
+    if (!this.availableLanguages().includes(next)) return;
+    this.persistChoice(next);
+    this.switchTo(next);
   }
 
   loadBundle(code?: string): void {
-    const requested = this.normalize(code ?? this.locale());
+    const requested = asUiLocale(code) ?? this.locale();
     this.applyDocumentLang(requested);
     this.http
       .get<ApiResponse<LocalizationBundleResponse> | LocalizationBundleResponse>(
         `${this.apiBase}/i18n/bundle/${encodeURIComponent(requested)}`,
       )
       .pipe(
-        map((res) => ('data' in res && res.data ? res.data : (res as LocalizationBundleResponse))),
+        map((res) => (res && 'data' in res && res.data ? res.data : (res as LocalizationBundleResponse))),
         catchError(() => of(null)),
       )
       .subscribe((bundle) => {
         if (!bundle) return;
-        const effective = this.normalize(bundle.locale || bundle.policy?.defaultLocale || 'en');
-        if (bundle.policy) {
-          this.policy.set(bundle.policy);
+        if (bundle.policy) this.policy.set(bundle.policy);
+        // The bundle's own locale may be the site default; the visitor/browser choice still wins.
+        const effective = this.resolve(this.policy());
+        if (effective !== requested) {
+          // Either a forced/disabled policy moved us, or this response is stale (a newer switch
+          // already requested the current locale's bundle).
+          if (effective !== this.locale()) this.switchTo(effective);
+          return;
         }
-        this.locale.set(effective);
+        // A newer switch happened while this was in flight: ignore the stale bundle.
+        if (this.locale() !== requested) return;
+        const serverLocale = asUiLocale(bundle.locale);
         this.entries.set({
-          ...this.fallbackMap(effective),
-          ...(bundle.entries ?? {}),
+          ...this.fallbackMap(requested),
+          ...(serverLocale === null || serverLocale === requested ? bundle.entries ?? {} : {}),
         });
-        this.applyDocumentLang(effective);
       });
   }
 
@@ -240,13 +418,83 @@ export class LocaleService {
 
   applyPolicyUpdate(effectivePolicy: EffectiveLocalizationPolicyDto): void {
     this.policy.set(effectivePolicy);
-    if (effectivePolicy.forceLocale) {
-      this.locale.set(effectivePolicy.defaultLocale);
+    const effective = this.resolve(effectivePolicy);
+    if (effective !== this.locale()) {
+      this.switchTo(effective);
+    } else {
+      this.loadBundle(effective);
     }
-    this.loadBundle(this.locale());
   }
 
-  private applyDocumentLang(code: string): void {
+  private switchTo(next: UiLocale): void {
+    this.locale.set(next);
+    this.entries.set(this.fallbackMap(next));
+    this.applyDocumentLang(next);
+    this.loadBundle(next);
+  }
+
+  private resolve(policy: EffectiveLocalizationPolicyDto | null): UiLocale {
+    return resolveUiLocale({
+      policy,
+      cookie: this.readCookieValue(),
+      legacy: this.readLegacy(),
+      languages: this.browserLanguages(),
+    });
+  }
+
+  /** A choice saved only under the old per-app key is copied into the shared cookie once. */
+  private migrateLegacyChoice(): void {
+    if (asUiLocale(this.readCookieValue())) return;
+    const legacy = asUiLocale(this.readLegacy());
+    if (legacy) this.writeCookie(legacy);
+  }
+
+  private persistChoice(locale: UiLocale): void {
+    this.writeCookie(locale);
+    try {
+      localStorage.setItem(LEGACY_STORAGE_KEY, locale);
+    } catch {
+      // Private mode / storage disabled: the cookie still carries the choice.
+    }
+  }
+
+  private writeCookie(locale: UiLocale): void {
+    try {
+      const loc = this.doc.location;
+      this.doc.cookie = buildLangCookie(locale, loc?.hostname ?? '', loc?.protocol === 'https:');
+    } catch {
+      // Cookies unavailable (sandboxed frame): keep the in-memory choice.
+    }
+  }
+
+  private readCookieValue(): string | null {
+    try {
+      return readCookie(this.doc.cookie ?? '', LANG_COOKIE);
+    } catch {
+      return null;
+    }
+  }
+
+  private readLegacy(): string | null {
+    try {
+      return localStorage.getItem(LEGACY_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  private browserLanguages(): readonly string[] {
+    try {
+      const nav = this.doc.defaultView?.navigator;
+      if (!nav) return [];
+      if (nav.languages?.length) return nav.languages;
+      return nav.language ? [nav.language] : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private applyDocumentLang(code: UiLocale): void {
     try {
       this.doc.documentElement.lang = code;
     } catch {
@@ -254,23 +502,7 @@ export class LocaleService {
     }
   }
 
-  private readStoredLocale(): string {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return this.normalize(saved);
-    } catch {
-      // ignore
-    }
-    return 'en';
-  }
-
-  private normalize(code: string): string {
-    const raw = (code || '').trim().toLowerCase();
-    if (raw.startsWith('hi')) return 'hi';
-    return 'en';
-  }
-
-  private fallbackMap(code: string): Record<string, string> {
-    return code === 'hi' ? { ...BUILTIN_EN, ...BUILTIN_HI } : { ...BUILTIN_EN };
+  private fallbackMap(code: UiLocale): Readonly<Record<string, string>> {
+    return code === 'hi' ? HI_MAP : EN_MAP;
   }
 }

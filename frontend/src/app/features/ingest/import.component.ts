@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -10,6 +10,8 @@ import { ApiService } from '../../core/services/api.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+import { LocaleService } from '../../core/services/locale.service';
+import { StudioDatePipe, StudioEnglishTextPipe, StudioTextPipe, registerStudioLocale, ui } from '../clips/i18n/studio-text.pipe';
 
 type SourceKind = 'PastedText' | 'SubtitleFile' | 'YouTubeCaptions';
 
@@ -21,10 +23,12 @@ type SourceKind = 'PastedText' | 'SubtitleFile' | 'YouTubeCaptions';
  */
 @Component({
   selector: 'app-import',
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, FileDropDirective],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, StudioDatePipe, DecimalPipe, FormsModule, RouterLink, FileDropDirective],
   templateUrl: './import.component.html',
 })
 export class ImportComponent {
+  /** Lets `ui()` status lines follow the UI language picker. */
+  private readonly uiLocale = registerStudioLocale(inject(LocaleService));
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -193,8 +197,8 @@ export class ImportComponent {
   copyAiPrompt(): void {
     const text = this.aiPrompt();
     navigator.clipboard?.writeText(text).then(
-      () => this.status.notify(['Prompt copied. Paste it into any AI chat tool.']),
-      () => this.status.notify(['Could not copy automatically - select the text and copy it.']));
+      () => this.status.notify([ui('Prompt copied. Paste it into any AI chat tool.')]),
+      () => this.status.notify([ui('Could not copy automatically - select the text and copy it.')]));
   }
 
   /**
@@ -218,7 +222,7 @@ export class ImportComponent {
       this.source.set('SubtitleFile');
       this.subtitleAssetId = asset.id;
       this.aiPastedResult = '';
-      this.status.notify(['Saved. Review it below, then build scenes when you are ready.']);
+      this.status.notify([ui('Saved. Review it below, then build scenes when you are ready.')]);
     });
   }
 
@@ -248,7 +252,7 @@ export class ImportComponent {
       this.reloadHistory();
 
       if (!result.scriptId) {
-        this.status.notify(['That transcript produced no script.']);
+        this.status.notify([ui('That transcript produced no script.')]);
         return;
       }
 
@@ -266,8 +270,8 @@ export class ImportComponent {
 
       if (generated.unresolvedSpeakers.length > 0) {
         this.status.notify([
-          `No character matched: ${generated.unresolvedSpeakers.join(', ')}. `
-          + 'Add them on the Characters tab, then import again.',
+          ui('No character matched: {0}. ', generated.unresolvedSpeakers.join(', '))
+          + ui('Add them on the Characters tab, then import again.'),
         ]);
       }
 

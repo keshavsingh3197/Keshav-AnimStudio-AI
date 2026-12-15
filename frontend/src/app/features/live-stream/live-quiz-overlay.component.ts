@@ -1,8 +1,10 @@
-import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { LiveQuizPublicView, LiveQuizService } from '../../core/services/live-quiz.service';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe } from '../../core/i18n/live.i18n';
 
 /**
  * Clean broadcast-ready OBS / screen-share overlay displaying the active Live Quiz round,
@@ -12,19 +14,19 @@ import { LiveQuizPublicView, LiveQuizService } from '../../core/services/live-qu
 @Component({
   selector: 'app-live-quiz-overlay',
   standalone: true,
-  imports: [DatePipe],
+  imports: [LiveDatePipe, ],
   template: `
     <div class="ov-stage" [class.ov-transparent]="transparent()">
       @if (quiz(); as q) {
         <div class="ov-card" [class.ov-drawn]="q.status === 'Drawn'">
           <header class="ov-head">
-            <span class="ov-live-pill">🔴 LIVE QUIZ · {{ q.streamChannelHandle || '@keshavsinghworld' }}</span>
-            <span class="ov-status">{{ q.status === 'Drawn' ? '🏆 WINNER SELECTED' : (q.status === 'Closed' ? '⏳ DRAWING SOON' : '🟢 ACCEPTING ANSWERS') }}</span>
+            <span class="ov-live-pill">{{ tx('studio.live.liveQuizP0', { p0: (q.streamChannelHandle || tx('studio.live.keshavsinghworld')) }) }}</span>
+            <span class="ov-status">{{ q.status === 'Drawn' ? tx('studio.live.winnerSelected') : (q.status === 'Closed' ? tx('studio.live.drawingSoon') : tx('studio.live.acceptingAnswers')) }}</span>
           </header>
 
           @if (q.winner; as w) {
             <section class="ov-winner-reveal" aria-live="polite">
-              <div class="ov-confetti-label">🎉 CONGRATULATIONS · बधाई हो 🎉</div>
+              <div class="ov-confetti-label">{{ tx('studio.live.congratulations') }}</div>
               <div class="ov-winner-row">
                 @if (w.winnerThumbnailUrl) {
                   <img [src]="w.winnerThumbnailUrl" [alt]="w.winnerChannelTitle" class="ov-avatar" />
@@ -39,10 +41,10 @@ import { LiveQuizPublicView, LiveQuizService } from '../../core/services/live-qu
               </div>
               <div class="ov-reveal-foot">
                 @if (q.revealedCorrectOptionKey) {
-                  <span>✅ Answer: <strong>Option {{ q.revealedCorrectOptionKey }}</strong></span>
+                  <span>{{ tx('studio.live.answer') }} <strong>{{ tx('studio.live.optionP0', { p0: (q.revealedCorrectOptionKey) }) }}</strong></span>
                 }
-                <span>🎲 {{ w.drawAlgorithm }} · {{ w.eligibleEntrants }} correct / {{ w.totalEntrants }} verified</span>
-                <span>📅 {{ w.selectedAtUtc | date: 'mediumTime' }}</span>
+                <span>{{ tx('studio.live.p0P1CorrectP2Verified', { p0: (w.drawAlgorithm), p1: (w.eligibleEntrants), p2: (w.totalEntrants) }) }}</span>
+                <span>📅 {{ w.selectedAtUtc | liveDate: 'mediumTime' : tx.intl() }}</span>
               </div>
             </section>
           } @else {
@@ -72,21 +74,21 @@ import { LiveQuizPublicView, LiveQuizService } from '../../core/services/live-qu
 
           <footer class="ov-footer">
             <div class="ov-how">
-              <span>💬 Live Chat: <code>!ans A / B / C / D</code></span>
-              <span>🛡️ Verify Channel (Zero-Log): <strong>pratiyogita.keshavsingh.in/winners</strong></span>
+              <span>{{ tx('studio.live.liveChat') }} <code>{{ tx('studio.live.ansBCD') }}</code></span>
+              <span>{{ tx('studio.live.verifyChannelZeroLog') }} <strong>{{ tx('studio.live.pratiyogitaKeshavsinghWinners') }}</strong></span>
             </div>
             <div class="ov-counts">
-              <span>Chat: <strong>{{ q.chatEntrantCount }}</strong></span>
-              <span>Web: <strong>{{ q.webEntrantCount }}</strong></span>
-              <span>Total: <strong>{{ q.totalEntrants }}</strong></span>
+              <span>{{ tx('studio.live.chat') }} <strong>{{ q.chatEntrantCount }}</strong></span>
+              <span>{{ tx('studio.live.web') }} <strong>{{ q.webEntrantCount }}</strong></span>
+              <span>{{ tx('studio.live.total') }} <strong>{{ q.totalEntrants }}</strong></span>
             </div>
           </footer>
         </div>
       } @else {
         <div class="ov-card ov-idle">
-          <span class="ov-live-pill">🏆 KESHAV NETWORK LIVE QUIZ</span>
-          <h2>Waiting for host to launch the next quiz round…</h2>
-          <p>Past &amp; live winners archive: <strong>https://pratiyogita.keshavsingh.in/winners</strong></p>
+          <span class="ov-live-pill">{{ tx('studio.live.keshavNetworkLiveQuiz') }}</span>
+          <h2>{{ tx('studio.live.waitingHostLaunchNextQuiz') }}</h2>
+          <p>{{ tx('studio.live.pastLiveWinnersArchive') }} <strong>https://pratiyogita.keshavsingh.in/winners</strong></p>
         </div>
       }
     </div>
@@ -150,6 +152,8 @@ import { LiveQuizPublicView, LiveQuizService } from '../../core/services/live-qu
   `],
 })
 export class LiveQuizOverlayComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly quizService = inject(LiveQuizService);
   private readonly route = inject(ActivatedRoute);
 

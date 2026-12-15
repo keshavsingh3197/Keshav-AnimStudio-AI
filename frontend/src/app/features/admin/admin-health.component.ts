@@ -4,6 +4,7 @@ import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { AdminHealth, AdminHealthProbe } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { copyText, downloadText, fileStamp, longDate, parseUtc, relativeTime } from './admin-format';
+import { injectAdminT, tr } from './admin-i18n';
 
 type Filter = 'all' | 'attention' | 'required' | 'optional' | 'working';
 type Tone = 'ok' | 'warn' | 'err' | '';
@@ -25,15 +26,17 @@ type Tone = 'ok' | 'warn' | 'err' | '';
   styleUrls: ['./admin-ui.css', './admin-health.component.css'],
 })
 export class AdminHealthComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly api = inject(ApiService);
   private requestSeq = 0;
 
   readonly filters: readonly { id: Filter; label: string }[] = [
-    { id: 'all', label: 'All checks' },
-    { id: 'attention', label: 'Needs attention' },
-    { id: 'required', label: 'Needed' },
-    { id: 'optional', label: 'Optional' },
-    { id: 'working', label: 'Working' },
+    { id: 'all', get label() { return tr('studio.admin.health.all-checks'); } },
+    { id: 'attention', get label() { return tr('studio.admin.health.needs-attention'); } },
+    { id: 'required', get label() { return tr('studio.admin.health.needed-2'); } },
+    { id: 'optional', get label() { return tr('studio.admin.health.optional-2'); } },
+    { id: 'working', get label() { return tr('studio.admin.health.working-2'); } },
   ];
 
   readonly health = signal<AdminHealth | null>(null);
@@ -102,7 +105,7 @@ export class AdminHealthComponent {
       error: (failure: unknown) => {
         if (mine !== this.requestSeq) return;
         this.loading.set(false);
-        this.failure.set(failure instanceof ApiFailure ? failure.message : 'The system check could not be run.');
+        this.failure.set(failure instanceof ApiFailure ? failure.message : tr('studio.admin.health.the-system-check-could-not-be'));
       },
     });
   }
@@ -123,10 +126,10 @@ export class AdminHealthComponent {
 
   word(probe: AdminHealthProbe): string {
     switch (probe.state) {
-      case 'Ok': return 'working';
-      case 'Degraded': return 'partly';
-      case 'Failed': return 'broken';
-      default: return probe.required ? 'missing' : 'not installed';
+      case 'Ok': return tr('studio.admin.health.working');
+      case 'Degraded': return tr('studio.admin.health.partly');
+      case 'Failed': return tr('studio.admin.health.broken');
+      default: return probe.required ? 'missing' : tr('studio.admin.health.not-installed');
     }
   }
 

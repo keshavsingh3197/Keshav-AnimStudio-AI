@@ -4,78 +4,77 @@
   <div>
     <div style="display: flex; align-items: center; gap: 0.75rem">
       <div class="studio-icon-badge red" aria-hidden="true">🔴</div>
-      <h2 style="margin: 0">Go Live</h2>
-      <span class="pill err" style="font-size: 0.7rem">Broadcast Deck</span>
+      <h2 style="margin: 0">{{ tx('studio.live.goLive2') }}</h2>
+      <span class="pill err" style="font-size: 0.7rem">{{ tx('studio.live.broadcastDeck') }}</span>
       @if (liveCount() > 0) {
-        <button type="button" class="ls-onair" (click)="setTab('control')" title="Open the control room">
-          <span class="ls-onair-dot" aria-hidden="true"></span> ON AIR · {{ liveCount() }}
+        <button type="button" class="ls-onair" (click)="setTab('control')" [title]="tx('studio.live.openControlRoom')">
+          <span class="ls-onair-dot" aria-hidden="true"></span> {{ tx('studio.live.airP0', { p0: (liveCount()) }) }}
         </button>
       }
     </div>
     <p class="muted ls-lede" style="margin-top: 0.35rem">
-      Build a playlist, decide how it plays, design a thumbnail, then stream it to YouTube Live. This server is the
-      encoder - no OBS needed, and the stream keeps running after you close this tab.
+      {{ tx('studio.live.buildPlaylistDecideHowPlays') }}
     </p>
   </div>
 </div>
 
-<div class="ls-kpis" role="list" aria-label="Overview">
+<div class="ls-kpis" role="list" [attr.aria-label]="tx('studio.live.overview')">
   <button type="button" class="ls-kpi" role="listitem" (click)="setTab('playlist')">
-    <span class="ls-kpi-label">Playlist</span>
-    <strong>{{ playlist().length }} item{{ playlist().length === 1 ? '' : 's' }}</strong>
-    <span class="muted">{{ totalSeconds() > 0 ? (unknownDurations() ? '≥ ' : '') + formatClock(totalSeconds()) : 'nothing added yet' }}</span>
+    <span class="ls-kpi-label">{{ tx('studio.live.playlist') }}</span>
+    <strong>{{ tx('studio.live.p0ItemP1', { p0: (playlist().length), p1: (playlist().length === 1 ? '' : 's') }) }}</strong>
+    <span class="muted">{{ totalSeconds() > 0 ? (unknownDurations() ? '≥ ' : '') + formatClock(totalSeconds()) : tx('studio.live.nothingAddedYet') }}</span>
   </button>
   <button type="button" class="ls-kpi" role="listitem" (click)="setTab('playback')">
-    <span class="ls-kpi-label">Playback</span>
-    <strong>{{ form.order === 'inOrder' ? 'In order' : form.order === 'shuffleOnce' ? 'Shuffled' : 'New shuffle / pass' }}</strong>
+    <span class="ls-kpi-label">{{ tx('studio.live.playback') }}</span>
+    <strong>{{ form.order === 'inOrder' ? tx('studio.live.order') : form.order === 'shuffleOnce' ? tx('studio.live.shuffled') : tx('studio.live.newShufflePass') }}</strong>
     <span class="muted">
-      {{ form.loopForever ? 'until stopped' : form.loops + ' pass(es)' }}{{ form.limitPerPass ? ' · ' + perPassCount() + ' per pass' : '' }}{{ form.stopAfter ? ' · stop after ' + formatMinutes(stopAfterMinutes()) : '' }}
+      {{ form.loopForever ? tx('studio.live.untilStopped') : tx('studio.live.p0PassEs', { p0: form.loops }) }}{{ form.limitPerPass ? ' · ' + tx('studio.live.p0PerPass2', { p0: perPassCount() }) : '' }}{{ form.stopAfter ? ' · ' + tx('studio.live.stopAfterP0', { p0: formatMinutes(stopAfterMinutes()) }) : '' }}
     </span>
   </button>
   <button type="button" class="ls-kpi" role="listitem" (click)="setTab('broadcast')">
-    <span class="ls-kpi-label">Broadcast</span>
-    <strong>{{ form.keyMode === 'youtube' ? 'New YouTube broadcast' : form.keyMode === 'channel' ? 'Saved channel key' : 'Pasted key' }}</strong>
-    <span class="muted">{{ keyChoiceMissing() ? 'needs ' + keyChoiceMissing() : 'ready' }}</span>
+    <span class="ls-kpi-label">{{ tx('studio.live.broadcast') }}</span>
+    <strong>{{ form.keyMode === 'youtube' ? tx('studio.live.newYoutubeBroadcast') : form.keyMode === 'channel' ? tx('studio.live.savedChannelKey') : tx('studio.live.pastedKey') }}</strong>
+    <span class="muted">{{ keyChoiceMissing() ? tx('studio.live.needsP0', { p0: keyChoiceMissing() }) : tx('studio.live.ready3') }}</span>
   </button>
   <button type="button" class="ls-kpi" role="listitem" (click)="setTab('control')">
-    <span class="ls-kpi-label">Streams</span>
-    <strong>{{ liveCount() }} live · {{ readyCount() }} ready</strong>
-    <span class="muted">{{ streams().length }}{{ setup() ? ' / ' + setup()!.maxStreamsPerUser : '' }} on the server</span>
+    <span class="ls-kpi-label">{{ tx('studio.live.streams') }}</span>
+    <strong>{{ tx('studio.live.p0LiveP1Ready', { p0: (liveCount()), p1: (readyCount()) }) }}</strong>
+    <span class="muted">{{ tx('studio.live.p0P1Server', { p0: (streams().length), p1: (setup() ? ' / ' + setup()!.maxStreamsPerUser : '') }) }}</span>
   </button>
 </div>
 
-<nav class="ls-maintabs" role="tablist" aria-label="Go Live sections">
+<nav class="ls-maintabs" role="tablist" [attr.aria-label]="tx('studio.live.goLiveSections')">
   <button type="button" role="tab" [class.active]="tab() === 'playlist'" [attr.aria-selected]="tab() === 'playlist'" (click)="setTab('playlist')">
-    📋 Playlist @if (playlist().length > 0) { <span class="ls-badge">{{ playlist().length }}</span> }
+    {{ tx('studio.live.playlist2') }} @if (playlist().length > 0) { <span class="ls-badge">{{ playlist().length }}</span> }
   </button>
   <button type="button" role="tab" [class.active]="tab() === 'playback'" [attr.aria-selected]="tab() === 'playback'" (click)="setTab('playback')">
-    🔀 Playback
+    {{ tx('studio.live.playback2') }}
   </button>
   <button type="button" role="tab" [class.active]="tab() === 'broadcast'" [attr.aria-selected]="tab() === 'broadcast'" (click)="setTab('broadcast')">
-    🔑 Broadcast @if (missing(true).length > 0 && playlist().length > 0) { <span class="ls-badge warn" title="Something still needed">!</span> }
+    {{ tx('studio.live.broadcast2') }} @if (missing(true).length > 0 && playlist().length > 0) { <span class="ls-badge warn" [title]="tx('studio.live.somethingStillNeeded')">!</span> }
   </button>
   <button type="button" role="tab" [class.active]="tab() === 'thumbnail'" [attr.aria-selected]="tab() === 'thumbnail'" (click)="setTab('thumbnail')">
-    🖼️ Thumbnail
+    {{ tx('studio.live.thumbnail2') }}
   </button>
   <button type="button" role="tab" [class.active]="tab() === 'control'" [attr.aria-selected]="tab() === 'control'" (click)="setTab('control')">
-    📡 Control room
-    @if (liveCount() > 0) { <span class="ls-badge live">{{ liveCount() }} live</span> }
+    {{ tx('studio.live.controlRoom') }}
+    @if (liveCount() > 0) { <span class="ls-badge live">{{ tx('studio.live.p0Live', { p0: (liveCount()) }) }}</span> }
     @else if (streams().length > 0) { <span class="ls-badge">{{ streams().length }}</span> }
   </button>
   <button type="button" role="tab" [class.active]="tab() === 'quiz'" [attr.aria-selected]="tab() === 'quiz'" (click)="setTab('quiz')">
-    🎯 Live Quiz
+    {{ tx('studio.live.liveQuiz') }}
   </button>
   <button type="button" role="tab" [class.active]="tab() === 'library'" [attr.aria-selected]="tab() === 'library'" (click)="setTab('library')">
-    ⭐ Presets &amp; history @if (presets().length > 0) { <span class="ls-badge">{{ presets().length }}</span> }
+    {{ tx('studio.live.presetsHistory') }} @if (presets().length > 0) { <span class="ls-badge">{{ presets().length }}</span> }
   </button>
 </nav>
 
 @if (error(); as e) {
   <section class="card ls-error" role="alert">
     <strong>{{ e.message }}</strong>
-    @if (e.hint) { <p>{{ e.hint }}</p> }
+    @if (e.hint) { <p>{{ tx.text(e.hint) }}</p> }
     @if (e.keyProblem && setup()?.canManageKeys) {
-      <a class="btn secondary" routerLink="/admin/channels" [queryParams]="{ keys: form.channelId || null }">🔑 Set the channel's stream key</a>
+      <a class="btn secondary" routerLink="/admin/channels" [queryParams]="{ keys: form.channelId || null }">{{ tx('studio.live.setChannelSStreamKey') }}</a>
     }
   </section>
 }
@@ -83,25 +82,25 @@
 <div class="ls-panel" role="tabpanel" [hidden]="tab() !== 'playlist'">
     <section class="card">
       <div class="ls-step-row">
-        <h3 class="ls-step"><span>📋</span> Playlist</h3>
+        <h3 class="ls-step"><span>📋</span> {{ tx('studio.live.playlist') }}</h3>
         @if (playlist().length > 0) {
           <span class="muted ls-total">
-            {{ playlist().length }} item{{ playlist().length === 1 ? '' : 's' }}
-            @if (totalSeconds() > 0) { · {{ unknownDurations() ? 'at least ' : '' }}{{ formatClock(totalSeconds()) }} }
+            {{ tx('studio.live.p0ItemP1', { p0: (playlist().length), p1: (playlist().length === 1 ? '' : 's') }) }}
+            @if (totalSeconds() > 0) { · {{ unknownDurations() ? (tx('studio.live.least') + ' ') : '' }}{{ formatClock(totalSeconds()) }} }
           </span>
         }
       </div>
 
-      <div class="ls-tabs" role="tablist" aria-label="Add from">
+      <div class="ls-tabs" role="tablist" [attr.aria-label]="tx('studio.live.add')">
         <button type="button" role="tab" [class.active]="addMode() === 'upload'" [attr.aria-selected]="addMode() === 'upload'"
-                (click)="setAddMode('upload')">📁 Files</button>
+                (click)="setAddMode('upload')">{{ tx('studio.live.files') }}</button>
         <button type="button" role="tab" [class.active]="addMode() === 'renders'" [attr.aria-selected]="addMode() === 'renders'"
-                (click)="setAddMode('renders')">🎞️ Renders &amp; exports</button>
+                (click)="setAddMode('renders')">{{ tx('studio.live.rendersExports') }}</button>
         <button type="button" role="tab" [class.active]="addMode() === 'assets'" [attr.aria-selected]="addMode() === 'assets'"
-                (click)="setAddMode('assets')">🗂️ Project media</button>
+                (click)="setAddMode('assets')">{{ tx('studio.live.projectMedia') }}</button>
         @if (setup()?.allowLinks !== false) {
           <button type="button" role="tab" [class.active]="addMode() === 'links'" [attr.aria-selected]="addMode() === 'links'"
-                  (click)="setAddMode('links')">🔗 Links</button>
+                  (click)="setAddMode('links')">{{ tx('studio.live.links') }}</button>
         }
       </div>
 
@@ -110,22 +109,22 @@
           <div class="ls-drop" [appFileDrop]="mediaAccept" (filesDropped)="addFiles($event)" (click)="mediaInput.click()">
             <input #mediaInput type="file" multiple [accept]="mediaAccept" hidden (change)="onMediaPicked($event)" />
             <div class="ls-drop-icon">📥</div>
-            <strong>Drop videos and songs here, or click to browse</strong>
-            <div class="muted">MP4 videos, or WAV / FLAC / AIFF / MP3 / M4A songs - several at once. Add a cover to each song below.</div>
+            <strong>{{ tx('studio.live.dropVideosSongsHereClick') }}</strong>
+            <div class="muted">{{ tx('studio.live.mp4VideosWavFlacAiff') }}</div>
           </div>
         }
         @case ('renders') {
           <div class="ls-picker">
-            <select [ngModel]="pickerProject()" (ngModelChange)="pickProject($event)" aria-label="Project">
+            <select [ngModel]="pickerProject()" (ngModelChange)="pickProject($event)" [attr.aria-label]="tx('studio.live.project')">
               @for (p of projects(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
             </select>
             @if (pickerLoading()) {
-              <app-loading-state mode="list" [count]="3" [compact]="true" title="Loading renders &amp; exports…" />
+              <app-loading-state mode="list" [count]="3" [compact]="true" [title]="tx('studio.live.loadingRendersExports')" />
             } @else {
               @if (renders().length > 0) {
                 <app-filter-bar
                   [query]="renderQuery()"
-                  placeholder="Filter renders by kind or size…"
+                  [placeholder]="tx('studio.live.filterRendersKindSize')"
                   searchLabel="Filter renders"
                   [enableSlashShortcut]="false"
                   [shownCount]="filteredRenders().length"
@@ -139,18 +138,18 @@
                 @for (job of pagedRenders(); track job.jobId) {
                   <li>
                     <span>
-                      <strong>{{ job.kind === 'ClipMerge' ? '✂️ Clip Studio export' : '🎞️ Project render' }}</strong>
-                      <span class="muted"> · {{ pictureLabel(job.width, job.height) ?? 'size unknown' }}
+                      <strong>{{ job.kind === 'ClipMerge' ? tx('studio.live.clipStudioExport') : tx('studio.live.projectRender') }}</strong>
+                      <span class="muted"> · {{ pictureLabel(job.width, job.height) ?? tx('studio.live.sizeUnknown') }}
                         @if (job.outputDurationSeconds) { · {{ formatClock(job.outputDurationSeconds) }} }
-                        · {{ (job.completedAt ?? job.createdAt) | date: 'short' }}</span>
+                        · {{ (job.completedAt ?? job.createdAt) | liveDate: 'short' : tx.intl() }}</span>
                     </span>
                     <span class="ls-pick-actions">
-                      <button type="button" class="secondary ls-small" (click)="previewRender(job)">▶ Preview</button>
-                      <button type="button" class="secondary ls-small" (click)="addRender(job)">＋ Add</button>
+                      <button type="button" class="secondary ls-small" (click)="previewRender(job)">{{ tx('studio.live.preview2') }}</button>
+                      <button type="button" class="secondary ls-small" (click)="addRender(job)">{{ tx('studio.live.add2') }}</button>
                     </span>
                   </li>
                 } @empty {
-                  <li class="muted">{{ renderQuery().trim() ? 'No renders match that search.' : 'No finished renders or exports in this project yet.' }}</li>
+                  <li class="muted">{{ renderQuery().trim() ? tx('studio.live.noRendersMatchSearch') : tx('studio.live.noFinishedRendersExportsProject') }}</li>
                 }
               </ul>
               <app-pagination
@@ -166,16 +165,16 @@
         }
         @case ('assets') {
           <div class="ls-picker">
-            <select [ngModel]="pickerProject()" (ngModelChange)="pickProject($event)" aria-label="Project">
+            <select [ngModel]="pickerProject()" (ngModelChange)="pickProject($event)" [attr.aria-label]="tx('studio.live.project')">
               @for (p of projects(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
             </select>
             @if (pickerLoading()) {
-              <app-loading-state mode="list" [count]="3" [compact]="true" title="Loading project media…" />
+              <app-loading-state mode="list" [count]="3" [compact]="true" [title]="tx('studio.live.loadingProjectMedia')" />
             } @else {
               @if (streamableAssets().length > 0) {
                 <app-filter-bar
                   [query]="assetQuery()"
-                  placeholder="Search project videos &amp; songs…"
+                  [placeholder]="tx('studio.live.searchProjectVideosSongs')"
                   searchLabel="Search project media"
                   [enableSlashShortcut]="false"
                   [chips]="assetKindChips()"
@@ -193,17 +192,17 @@
                   <li>
                     <span>
                       <strong>{{ a.kind === 'Audio' ? '🎵' : '🎬' }} {{ a.name }}</strong>
-                      <span class="muted"> · {{ a.kind === 'Audio' ? 'Song' : (pictureLabel(a.width, a.height) ?? 'Video') }}
+                      <span class="muted"> · {{ a.kind === 'Audio' ? tx('studio.live.song') : (pictureLabel(a.width, a.height) ?? tx('studio.live.video')) }}
                         @if (a.durationSeconds) { · {{ formatClock(a.durationSeconds) }} }
                         · {{ formatSize(a.fileSizeBytes) }}</span>
                     </span>
                     <span class="ls-pick-actions">
-                      <button type="button" class="secondary ls-small" (click)="previewAsset(a)">▶ Preview</button>
-                      <button type="button" class="secondary ls-small" (click)="addAsset(a)">＋ Add</button>
+                      <button type="button" class="secondary ls-small" (click)="previewAsset(a)">{{ tx('studio.live.preview2') }}</button>
+                      <button type="button" class="secondary ls-small" (click)="addAsset(a)">{{ tx('studio.live.add2') }}</button>
                     </span>
                   </li>
                 } @empty {
-                  <li class="muted">{{ assetQuery().trim() || assetKindFilter() !== 'all' ? 'No media items match that filter.' : 'No video or audio in this project. Downloads from Media Studio land here when imported.' }}</li>
+                  <li class="muted">{{ assetQuery().trim() || assetKindFilter() !== 'all' ? tx('studio.live.noMediaItemsMatchFilter') : tx('studio.live.noVideoAudioProjectDownloads') }}</li>
                 }
               </ul>
               <app-pagination
@@ -220,11 +219,11 @@
         @case ('links') {
           <div class="ls-links">
             <textarea rows="4" [ngModel]="linkText()" (ngModelChange)="linkText.set($event)"
-                      placeholder="Paste one or more links, one per line - YouTube, Vimeo, Instagram, TikTok, X, Facebook, Twitch clips, Dailymotion, Reddit…"
-                      aria-label="Links to stream"></textarea>
+                      [placeholder]="tx('studio.live.pasteOneMoreLinksOne')"
+                      [attr.aria-label]="tx('studio.live.linksStream')"></textarea>
             <div class="ls-links-bar">
-              <label><input type="checkbox" [ngModel]="linkAudioOnly()" (ngModelChange)="linkAudioOnly.set($event)" /> Audio only (shown radio-style)</label>
-              <button type="button" class="secondary" (click)="addLinks()" [disabled]="!linkText().trim()">🔍 Check &amp; add</button>
+              <label><input type="checkbox" [ngModel]="linkAudioOnly()" (ngModelChange)="linkAudioOnly.set($event)" /> {{ tx('studio.live.audioOnlyShownRadioStyle') }}</label>
+              <button type="button" class="secondary" (click)="addLinks()" [disabled]="!linkText().trim()">{{ tx('studio.live.checkAdd') }}</button>
             </div>
             @if (linkChecks().length > 0) {
               <ul class="ls-link-checks">
@@ -238,9 +237,7 @@
               </ul>
             }
             <p class="muted ls-small-print">
-              Links are checked now and downloaded on the server while the stream is prepared, so you'll see each one
-              before it goes out. YouTube links preview in YouTube's own player, and "Create on YouTube" can link the
-              broadcast's description to every original. Only stream what you have the rights to.
+              {{ tx('studio.live.linksCheckedNowDownloadedServer') }}
             </p>
           </div>
         }
@@ -251,7 +248,7 @@
           @for (e of playlist(); track e.key; let i = $index, first = $first, last = $last) {
             <li class="ls-entry">
               <span class="ls-entry-num">{{ i + 1 }}</span>
-              <button type="button" class="ls-entry-preview" (click)="previewEntry(e)" [attr.aria-label]="'Preview ' + e.title" title="Preview">
+              <button type="button" class="ls-entry-preview" (click)="previewEntry(e)" [attr.aria-label]="tx('studio.live.previewP02', { p0: (e.title) })" [title]="tx('studio.live.preview')">
                 @if (e.cover) {
                   <img class="ls-entry-thumb" [src]="coverUrl(e.cover)" alt="" />
                 } @else if (e.thumbnailUrl) {
@@ -263,7 +260,7 @@
               </button>
               <div class="ls-entry-main">
                 <input class="ls-entry-title" type="text" maxlength="200" [ngModel]="e.title" (ngModelChange)="rename(e, $event)"
-                       [attr.aria-label]="'Title of item ' + (i + 1)" />
+                       [attr.aria-label]="tx('studio.live.titleItemP0', { p0: ((i + 1)) })" />
                 <span class="ls-entry-facts">
                   <span class="ls-chip">{{ e.typeLabel }}</span>
                   <span class="ls-chip ls-chip-num">{{ e.durationSeconds ? formatClock(e.durationSeconds) : '–:––' }}</span>
@@ -271,39 +268,38 @@
                   <span class="muted ls-entry-detail">{{ e.detail }}</span>
                 </span>
                 @if (letterboxed(e)) {
-                  <span class="ls-hint">Shown with black bars in a {{ form.orientation === 'Portrait' ? 'vertical' : 'landscape' }} stream.</span>
+                  <span class="ls-hint">{{ tx('studio.live.shownBlackBarsP0Stream', { p0: (form.orientation === 'Portrait' ? tx('studio.live.vertical2') : tx('studio.live.landscape')) }) }}</span>
                 }
                 @if (isSong(e)) {
                   <span class="ls-entry-cover">
-                    <button type="button" class="secondary ls-small" (click)="coverInput.click()">🖼 {{ e.cover ? 'Change cover' : 'Add cover' }}</button>
+                    <button type="button" class="secondary ls-small" (click)="coverInput.click()">🖼 {{ e.cover ? tx('studio.live.changeCover') : tx('studio.live.addCover') }}</button>
                     <input #coverInput type="file" hidden [accept]="coverAccept" (change)="onCoverPicked($event, e)" />
                     @if (e.cover) {
-                      <button type="button" class="secondary ls-small" (click)="setCover(e, undefined)">No cover</button>
+                      <button type="button" class="secondary ls-small" (click)="setCover(e, undefined)">{{ tx('studio.live.noCover') }}</button>
                       @if (songsWithoutCover() > 0) {
-                        <button type="button" class="secondary ls-small" (click)="coverAllSongs(e)">Use for {{ songsWithoutCover() }} other song{{ songsWithoutCover() === 1 ? '' : 's' }}</button>
+                        <button type="button" class="secondary ls-small" (click)="coverAllSongs(e)">{{ tx('studio.live.useP0OtherSongP1', { p0: (songsWithoutCover()), p1: (songsWithoutCover() === 1 ? '' : 's') }) }}</button>
                       }
                     } @else {
-                      <span class="muted">Without one, a plain backdrop with the waveform is shown.</span>
+                      <span class="muted">{{ tx('studio.live.withoutOnePlainBackdropWaveform') }}</span>
                     }
                   </span>
                 }
               </div>
               <div class="ls-entry-actions">
-                <button type="button" class="secondary ls-icon" (click)="previewEntry(e)" aria-label="Preview">▶</button>
-                <button type="button" class="secondary ls-icon" (click)="move(e, -1)" [disabled]="first" aria-label="Move up">▲</button>
-                <button type="button" class="secondary ls-icon" (click)="move(e, 1)" [disabled]="last" aria-label="Move down">▼</button>
-                <button type="button" class="secondary ls-icon" (click)="remove(e)" aria-label="Remove">✕</button>
+                <button type="button" class="secondary ls-icon" (click)="previewEntry(e)" [attr.aria-label]="tx('studio.live.preview')">▶</button>
+                <button type="button" class="secondary ls-icon" (click)="move(e, -1)" [disabled]="first" [attr.aria-label]="tx('studio.live.moveUp')">▲</button>
+                <button type="button" class="secondary ls-icon" (click)="move(e, 1)" [disabled]="last" [attr.aria-label]="tx('studio.live.moveDown')">▼</button>
+                <button type="button" class="secondary ls-icon" (click)="remove(e)" [attr.aria-label]="tx('studio.live.remove')">✕</button>
               </div>
             </li>
           }
         </ol>
         <div class="ls-playlist-foot">
-          <button type="button" class="secondary ls-small" (click)="clearPlaylist()">Clear playlist</button>
+          <button type="button" class="secondary ls-small" (click)="clearPlaylist()">{{ tx('studio.live.clearPlaylist') }}</button>
         </div>
       } @else {
         <p class="muted ls-empty-playlist">
-          Nothing added yet. To add pasted links, click <strong>Check &amp; add</strong> above; successful links will appear here.
-          You can also add a render or project media item. Add at least one item before saving a preset.
+          {{ tx('studio.live.nothingAddedYetAddPasted') }} <strong>{{ tx('studio.live.checkAdd2') }}</strong> {{ tx('studio.live.aboveSuccessfulLinksWillAppear') }}
         </p>
       }
     </section>
@@ -311,59 +307,59 @@
 
 <div class="ls-panel ls-panel-grid" role="tabpanel" [hidden]="tab() !== 'playback'">
     <section class="card">
-      <h3 class="ls-step"><span>🔀</span> Play order</h3>
-      <div class="ls-option-cards" role="radiogroup" aria-label="Play order">
+      <h3 class="ls-step"><span>🔀</span> {{ tx('studio.live.playOrder') }}</h3>
+      <div class="ls-option-cards" role="radiogroup" [attr.aria-label]="tx('studio.live.playOrder')">
         <label class="ls-option" [class.on]="form.order === 'inOrder'">
           <input type="radio" name="order" value="inOrder" [(ngModel)]="form.order" />
           <span class="ls-option-icon">➡️</span>
-          <strong>In order</strong>
-          <span class="muted">Exactly as listed, every pass.</span>
+          <strong>{{ tx('studio.live.order') }}</strong>
+          <span class="muted">{{ tx('studio.live.exactlyListedEveryPass') }}</span>
         </label>
         <label class="ls-option" [class.on]="form.order === 'shuffleOnce'">
           <input type="radio" name="order" value="shuffleOnce" [(ngModel)]="form.order" />
           <span class="ls-option-icon">🔀</span>
-          <strong>Shuffle once</strong>
-          <span class="muted">One random order, kept for every pass.</span>
+          <strong>{{ tx('studio.live.shuffleOnce') }}</strong>
+          <span class="muted">{{ tx('studio.live.oneRandomOrderKeptEvery') }}</span>
         </label>
         <label class="ls-option" [class.on]="form.order === 'shuffleEachPass'">
           <input type="radio" name="order" value="shuffleEachPass" [(ngModel)]="form.order" />
           <span class="ls-option-icon">🎲</span>
-          <strong>New shuffle every pass</strong>
-          <span class="muted">Different order each time - never the same item twice in a row.</span>
+          <strong>{{ tx('studio.live.newShuffleEveryPass') }}</strong>
+          <span class="muted">{{ tx('studio.live.differentOrderEachTimeNever') }}</span>
         </label>
       </div>
     </section>
 
     <section class="card">
-      <h3 class="ls-step"><span>⏱️</span> How much plays, and when it stops</h3>
+      <h3 class="ls-step"><span>⏱️</span> {{ tx('studio.live.howMuchPlaysWhenStops') }}</h3>
       <div class="ls-rules">
         <div class="ls-rule">
-          <div class="ls-rule-head"><strong>Repeat</strong><span class="muted">How many passes through the playlist</span></div>
+          <div class="ls-rule-head"><strong>{{ tx('studio.live.repeat') }}</strong><span class="muted">{{ tx('studio.live.howManyPassesThroughPlaylist') }}</span></div>
           <div class="ls-rule-body">
-            <label class="ls-inline"><input type="radio" name="repeat" [value]="true" [(ngModel)]="form.loopForever" /> Until I stop it</label>
+            <label class="ls-inline"><input type="radio" name="repeat" [value]="true" [(ngModel)]="form.loopForever" /> {{ tx('studio.live.untilIStop') }}</label>
             <label class="ls-inline">
-              <input type="radio" name="repeat" [value]="false" [(ngModel)]="form.loopForever" /> Play
-              <input type="number" min="1" max="1000" class="ls-num" [(ngModel)]="form.loops" [disabled]="form.loopForever" aria-label="Number of passes" />
-              pass(es), then end
+              <input type="radio" name="repeat" [value]="false" [(ngModel)]="form.loopForever" /> {{ tx('studio.live.play2') }}
+              <input type="number" min="1" max="1000" class="ls-num" [(ngModel)]="form.loops" [disabled]="form.loopForever" [attr.aria-label]="tx('studio.live.numberPasses')" />
+              {{ tx('studio.live.passEsThenEnd') }}
             </label>
           </div>
         </div>
 
         <div class="ls-rule">
-          <div class="ls-rule-head"><strong>Items per pass</strong><span class="muted">Play only some of the playlist each time</span></div>
+          <div class="ls-rule-head"><strong>{{ tx('studio.live.itemsPerPass') }}</strong><span class="muted">{{ tx('studio.live.playOnlySomePlaylistEach') }}</span></div>
           <div class="ls-rule-body">
-            <label class="ls-inline"><input type="checkbox" [(ngModel)]="form.limitPerPass" /> Limit to</label>
-            <input type="number" min="1" [max]="playlist().length || 50" class="ls-num" [(ngModel)]="form.itemsPerLoop" [disabled]="!form.limitPerPass" aria-label="Items per pass" />
-            <span class="muted">of {{ playlist().length }} item{{ playlist().length === 1 ? '' : 's' }}</span>
+            <label class="ls-inline"><input type="checkbox" [(ngModel)]="form.limitPerPass" /> {{ tx('studio.live.limit') }}</label>
+            <input type="number" min="1" [max]="playlist().length || 50" class="ls-num" [(ngModel)]="form.itemsPerLoop" [disabled]="!form.limitPerPass" [attr.aria-label]="tx('studio.live.itemsPerPass')" />
+            <span class="muted">{{ tx('studio.live.p0ItemP12', { p0: (playlist().length), p1: (playlist().length === 1 ? '' : 's') }) }}</span>
           </div>
         </div>
 
         <div class="ls-rule">
-          <div class="ls-rule-head"><strong>Stop after</strong><span class="muted">End on its own after this long on air</span></div>
+          <div class="ls-rule-head"><strong>{{ tx('studio.live.stopAfter') }}</strong><span class="muted">{{ tx('studio.live.endItsOwnAfterLong') }}</span></div>
           <div class="ls-rule-body">
-            <label class="ls-inline"><input type="checkbox" [(ngModel)]="form.stopAfter" /> Stop after</label>
-            <input type="number" min="0" max="168" class="ls-num" [(ngModel)]="form.stopAfterHours" [disabled]="!form.stopAfter" aria-label="Hours" /> h
-            <input type="number" min="0" max="59" class="ls-num" [(ngModel)]="form.stopAfterMins" [disabled]="!form.stopAfter" aria-label="Minutes" /> min
+            <label class="ls-inline"><input type="checkbox" [(ngModel)]="form.stopAfter" /> {{ tx('studio.live.stopAfter') }}</label>
+            <input type="number" min="0" max="168" class="ls-num" [(ngModel)]="form.stopAfterHours" [disabled]="!form.stopAfter" [attr.aria-label]="tx('studio.live.hours')" /> h
+            <input type="number" min="0" max="59" class="ls-num" [(ngModel)]="form.stopAfterMins" [disabled]="!form.stopAfter" [attr.aria-label]="tx('studio.live.minutes')" /> {{ tx('studio.live.min') }}
             <span class="ls-chips">
               @for (m of [30, 60, 120, 240, 480]; track m) {
                 <button type="button" class="ls-chip-btn" [class.on]="form.stopAfter && stopAfterMinutes() === m" (click)="setStopAfterPreset(m)">{{ formatMinutes(m) }}</button>
@@ -375,102 +371,100 @@
 
       <div class="ls-plan" aria-live="polite">
         <div class="ls-plan-head">
-          <strong>📅 Plan</strong>
+          <strong>{{ tx('studio.live.plan2') }}</strong>
           @if (planSummary().endsAfterSeconds != null && planSummary().endsBy !== 'server') {
-            <span class="ls-plan-badge">≈ {{ formatClock(planSummary().endsAfterSeconds!) }} on air</span>
+            <span class="ls-plan-badge">{{ tx('studio.live.p0Air', { p0: (formatClock(planSummary().endsAfterSeconds!)) }) }}</span>
           }
         </div>
         <ul>
           @for (line of planSummary().lines; track $index) { <li>{{ line }}</li> }
         </ul>
         @if (unknownDurations() && playlist().length > 0) {
-          <p class="muted ls-small-print">Some items have no known length yet (links are measured when prepared), so times are estimates.</p>
+          <p class="muted ls-small-print">{{ tx('studio.live.someItemsHaveNoKnown') }}</p>
         }
       </div>
     </section>
 
     <section class="card">
-      <h3 class="ls-step"><span>🎛️</span> Picture &amp; reliability</h3>
+      <h3 class="ls-step"><span>🎛️</span> {{ tx('studio.live.pictureReliability') }}</h3>
       <div class="ls-fields">
         <div class="ls-field">
-          <label for="ls-quality">Quality</label>
+          <label for="ls-quality">{{ tx('studio.live.quality') }}</label>
           <select id="ls-quality" [(ngModel)]="form.quality">
-            <option value="Hd720">720p30 · 3 Mbps (recommended)</option>
-            <option value="Hd1080">1080p30 · 6 Mbps</option>
+            <option value="Hd720">{{ tx('studio.live.n720p303MbpsRecommended') }}</option>
+            <option value="Hd1080">{{ tx('studio.live.n1080p306Mbps') }}</option>
           </select>
         </div>
         <div class="ls-field">
-          <label for="ls-orient">Frame</label>
+          <label for="ls-orient">{{ tx('studio.live.frame') }}</label>
           <select id="ls-orient" [(ngModel)]="form.orientation">
-            <option value="Landscape">Landscape 16:9</option>
-            <option value="Portrait">Vertical 9:16 (Shorts feed)</option>
-            <option value="Both">Both - landscape + vertical (YouTube dual format)</option>
+            <option value="Landscape">{{ tx('studio.live.landscape169') }}</option>
+            <option value="Portrait">{{ tx('studio.live.vertical916ShortsFeed') }}</option>
+            <option value="Both">{{ tx('studio.live.bothLandscapeVerticalYoutubeDual') }}</option>
           </select>
           @if (form.orientation === 'Both') {
             <span class="muted ls-small-print">
-              Sent as 16:9. YouTube shows it in the normal player and crops a vertical version for the Shorts feed,
-              so viewers see whichever fits. Song covers are kept in the centre so the crop shows them.
+              {{ tx('studio.live.sent169YoutubeShows') }}
             </span>
           }
         </div>
         <div class="ls-field ls-span-2 ls-checks">
-          <label><input type="checkbox" [(ngModel)]="form.autoReconnect" /> Reconnect automatically if the connection drops</label>
+          <label><input type="checkbox" [(ngModel)]="form.autoReconnect" /> {{ tx('studio.live.reconnectAutomaticallyIfConnectionDrops') }}</label>
         </div>
       </div>
       <p class="muted ls-small-print">
-        Upload speed matters: 1080p needs a steady 8 Mbps up, 720p about 4. Even a looped stream ends after this
-        server's time limit, so a forgotten stream doesn't run forever.
+        {{ tx('studio.live.uploadSpeedMatters1080pNeeds') }}
       </p>
     </section>
 </div>
 
 <div class="ls-panel" role="tabpanel" [hidden]="tab() !== 'broadcast'">
     <section class="card">
-      <h3 class="ls-step"><span>📡</span> Destination</h3>
+      <h3 class="ls-step"><span>📡</span> {{ tx('studio.live.destination') }}</h3>
       <div class="ls-fields">
         <div class="ls-field">
-          <label for="ls-dest">Destination</label>
+          <label for="ls-dest">{{ tx('studio.live.destination') }}</label>
           <select id="ls-dest" [(ngModel)]="form.destination" [disabled]="(setup()?.destinations?.length ?? 0) === 0">
             @for (d of setup()?.destinations ?? []; track d.id) {
               <option [value]="d.id">{{ d.name }}</option>
             } @empty {
-              <option value="">No destinations configured</option>
+              <option value="">{{ tx('studio.live.noDestinationsConfigured') }}</option>
             }
           </select>
         </div>
         <div class="ls-field">
-          <label for="ls-label">Name (only shown here)</label>
-          <input id="ls-label" type="text" maxlength="120" [(ngModel)]="form.label" placeholder="Sunday lo-fi radio" />
+          <label for="ls-label">{{ tx('studio.live.nameOnlyShownHere') }}</label>
+          <input id="ls-label" type="text" maxlength="120" [(ngModel)]="form.label" [placeholder]="tx('studio.live.sundayLoFiRadio')" />
         </div>
       </div>
     </section>
 
     <section class="card">
-      <h3 class="ls-step"><span>🔑</span> Stream key</h3>
+      <h3 class="ls-step"><span>🔑</span> {{ tx('studio.live.streamKey') }}</h3>
 
-      <div class="ls-key-modes" role="radiogroup" aria-label="Stream key source">
+      <div class="ls-key-modes" role="radiogroup" [attr.aria-label]="tx('studio.live.streamKeySource')">
         <label [class.disabled]="!setup()?.canUseSavedKeys">
           <input type="radio" name="keyMode" value="channel" [(ngModel)]="form.keyMode" [disabled]="!setup()?.canUseSavedKeys" />
-          A channel's saved key
+          {{ tx('studio.live.channelSSavedKey2') }}
         </label>
         <label>
           <input type="radio" name="keyMode" value="paste" [(ngModel)]="form.keyMode" />
-          Paste a key for this stream
+          {{ tx('studio.live.pasteKeyStream') }}
         </label>
         <label>
           <input type="radio" name="keyMode" value="youtube" [(ngModel)]="form.keyMode" />
-          ✨ Create on YouTube (AI title, description &amp; tags)
+          {{ tx('studio.live.createYoutubeAiTitleDescription') }}
         </label>
       </div>
 
       @if (form.keyMode === 'youtube') {
         <app-youtube-live-setup kind="playlist" [initial]="youTubeBroadcast()" [disabled]="!!submitting()" [sourceVideos]="sourceVideos()"
                                 [draft]="youTubeDraft()" (broadcastChange)="youTubeBroadcast.set($event)" />
-        <p class="muted ls-small-print">Each stream that goes live uses up its broadcast; the next one gets a new broadcast with these details.</p>
+        <p class="muted ls-small-print">{{ tx('studio.live.eachStreamGoesLiveUses') }}</p>
       } @else if (form.keyMode === 'channel') {
         <div class="ls-field">
-          <p class="muted ls-small-print">This saved key does not identify a watch page here. Check the broadcast's visibility in YouTube Studio and share its watch link with viewers. YouTube controls subscriber notifications.</p>
-          <label for="ls-channel">Channel</label>
+          <p class="muted ls-small-print">{{ tx('studio.live.savedKeyDoesNotIdentify') }}</p>
+          <label for="ls-channel">{{ tx('studio.live.channel') }}</label>
           <select id="ls-channel" [(ngModel)]="form.channelId">
             @for (c of setup()?.channels ?? []; track c.id) {
               <option [value]="c.id">{{ c.name }} - {{ keyLabel(keyStatus(c)) }}</option>
@@ -482,66 +476,62 @@
           <div class="ls-reconfigure" role="alert">
             <strong>
               @switch (keyStatus(selectedChannel())?.state) {
-                @case ('Rejected') { YouTube refused this channel's saved key last time. }
-                @case ('Unreadable') { This channel's saved key can't be read on this server. }
-                @default { This channel has no saved key for {{ destinationName(form.destination) }} yet. }
+                @case ('Rejected') { {{ tx('studio.live.youtubeRefusedChannelSSaved') }} }
+                @case ('Unreadable') { {{ tx('studio.live.channelSSavedKeyCan') }} }
+                @default { {{ tx('studio.live.channelHasNoSavedKey', { p0: (destinationName(form.destination)) }) }} }
               }
             </strong>
             <p>
-              Keys keep working until someone resets them in YouTube Studio, so a refused key almost always means it was
-              reset. Copy the current key from YouTube Studio and save it once for the channel - every stream after that uses it.
+              {{ tx('studio.live.keysKeepWorkingUntilSomeone') }}
             </p>
             @if (setup()?.canManageKeys) {
-              <a class="btn" routerLink="/admin/channels" [queryParams]="{ keys: form.channelId || null }">🔑 Set the channel's stream key</a>
+              <a class="btn" routerLink="/admin/channels" [queryParams]="{ keys: form.channelId || null }">{{ tx('studio.live.setChannelSStreamKey') }}</a>
             } @else {
-              <p class="muted">Ask an admin to set it, or paste a key for this stream instead.</p>
+              <p class="muted">{{ tx('studio.live.askAdminSetPasteKey') }}</p>
             }
-            <button type="button" class="secondary" (click)="form.keyMode = 'paste'">Paste a key instead</button>
+            <button type="button" class="secondary" (click)="form.keyMode = 'paste'">{{ tx('studio.live.pasteKeyInstead') }}</button>
           </div>
         } @else if (keyStatus(selectedChannel()); as k) {
           <p class="muted ls-small-print">
-            Using {{ k.masked }}
-            @if (k.lastUsedAt) { · last went live {{ k.lastUsedAt | date: 'medium' }} }
-            · the key itself never leaves the server.
+            {{ tx('studio.live.usingP0', { p0: (k.masked) }) }}
+            @if (k.lastUsedAt) { {{ tx('studio.live.lastWentLiveP0', { p0: (k.lastUsedAt | liveDate: 'medium' : tx.intl()) }) }} }
+            {{ tx('studio.live.keyItselfNeverLeavesServer') }}
           </p>
         }
       } @else {
-        <p class="muted ls-small-print">This key does not identify a watch page here. Check the broadcast's visibility in YouTube Studio and share its watch link with viewers. YouTube controls subscriber notifications.</p>
+        <p class="muted ls-small-print">{{ tx('studio.live.keyDoesNotIdentifyWatch') }}</p>
         <div class="ls-field">
-          <label for="ls-key">Stream key</label>
+          <label for="ls-key">{{ tx('studio.live.streamKey') }}</label>
           <div class="ls-key">
             <input id="ls-key" [type]="showKey() ? 'text' : 'password'" [(ngModel)]="streamKey"
                    autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="128"
-                   placeholder="Paste from YouTube Studio → Stream settings → Stream key" />
+                   [placeholder]="tx('studio.live.pasteYoutubeStudioStreamSettings')" />
             <button type="button" class="secondary" (click)="showKey.set(!showKey())"
-                    [attr.aria-label]="showKey() ? 'Hide stream key' : 'Show stream key'">
+                    [attr.aria-label]="showKey() ? tx('studio.live.hideStreamKey') : tx('studio.live.showStreamKey')">
               {{ showKey() ? '🙈' : '👁' }}
             </button>
           </div>
           <span class="muted ls-small-print">
-            Sent over an encrypted connection, used for this stream only, and never saved.
-            @if (keyHelpUrl(); as help) { <a [href]="help" target="_blank" rel="noopener noreferrer">Find it in YouTube Studio ↗</a> }
+            {{ tx('studio.live.sentOverEncryptedConnectionUsed') }}
+            @if (keyHelpUrl(); as help) { <a [href]="help" target="_blank" rel="noopener noreferrer">{{ tx('studio.live.findYoutubeStudio') }}</a> }
           </span>
         </div>
       }
 
       <details class="ls-faq">
-        <summary>Does the stream key change?</summary>
+        <summary>{{ tx('studio.live.doesStreamKeyChange') }}</summary>
         <p>
-          No - not on its own. YouTube's default stream key is reusable and stays the same until you press
-          <em>Reset</em> in YouTube Studio, or create another key. That's why it can be saved once per channel. If it's
-          ever reset, the next stream is refused, the channel is flagged here, and you're asked to save the new key.
-          Turn on <em>auto-start</em> and <em>auto-stop</em> in the stream settings so the broadcast starts and ends with the stream.
+          {{ tx('studio.live.noNotItsOwnYoutube') }}
+          <em>{{ tx('studio.live.reset') }}</em> {{ tx('studio.live.youtubeStudioCreateAnotherKey') }} <em>{{ tx('studio.live.autoStart') }}</em> {{ tx('studio.live.and') }} <em>{{ tx('studio.live.autoStop') }}</em> {{ tx('studio.live.streamSettingsSoBroadcastStarts') }}
         </p>
       </details>
     </section>
 
     <section class="card ls-confirm">
-      <h3 class="ls-step"><span>✅</span> Rights</h3>
+      <h3 class="ls-step"><span>✅</span> {{ tx('studio.live.rights') }}</h3>
       <label class="ls-rights">
         <input type="checkbox" [(ngModel)]="form.rightsConfirmed" />
-        <span>I own, or am licensed to broadcast, everything in this stream: video, music, artwork and linked content.
-          YouTube ends live streams that get a copyright claim, and can strike the channel.</span>
+        <span>{{ tx('studio.live.iOwnAmLicensedBroadcast') }}</span>
       </label>
     </section>
 </div>
@@ -554,20 +544,20 @@
 <div class="ls-panel ls-control" role="tabpanel" [hidden]="tab() !== 'control'">
     <section class="card">
       <div class="ls-step-row">
-        <h3>Your streams</h3>
+        <h3>{{ tx('studio.live.streams2') }}</h3>
         @if (setup(); as s) { <span class="muted ls-total">{{ streams().length }} / {{ s.maxStreamsPerUser }}</span> }
       </div>
 
       @if (!streamsLoaded()) {
-        <app-loading-state mode="list" [count]="2" [compact]="true" title="Checking prepared &amp; live streams…" />
+        <app-loading-state mode="list" [count]="2" [compact]="true" [title]="tx('studio.live.checkingPreparedLiveStreams')" />
       } @else {
       @for (s of streams(); track s.id) {
         <article class="ls-stream" [class.ls-stream-live]="s.state === 'Live'">
           <header class="ls-stream-head">
             <button type="button" class="ls-stream-toggle" (click)="toggle(s)" [attr.aria-expanded]="isExpanded(s)">
-              <strong>{{ s.label }}</strong>
+              <strong>{{ tx.text(s.label) }}</strong>
               <span class="muted ls-stream-meta">
-                {{ s.destinationName }} · {{ qualityLabel(s) }} · {{ s.items.length }} item{{ s.items.length === 1 ? '' : 's' }}
+                {{ tx('studio.live.p0P1P2ItemP3', { p0: (s.destinationName), p1: (qualityLabel(s)), p2: (s.items.length), p3: (s.items.length === 1 ? '' : 's') }) }}
                 @if (s.playlistDurationSeconds > 0) { · {{ formatClock(s.playlistDurationSeconds) }} } · {{ loopsLabel(s) }}
               </span>
             </button>
@@ -576,40 +566,40 @@
 
           @if (isSending(s)) {
             <div class="ls-meters">
-              <div class="ls-meter"><span class="muted">Sent</span><strong class="mono">{{ formatClock(s.streamedSeconds) }}</strong></div>
-              <div class="ls-meter"><span class="muted">Speed</span><strong class="mono">{{ s.speed != null ? (s.speed | number: '1.2-2') + '×' : '—' }}</strong></div>
+              <div class="ls-meter"><span class="muted">{{ tx('studio.live.sent') }}</span><strong class="mono">{{ formatClock(s.streamedSeconds) }}</strong></div>
+              <div class="ls-meter"><span class="muted">{{ tx('studio.live.speed') }}</span><strong class="mono">{{ s.speed != null ? (s.speed | liveNumber: '1.2-2' : tx.intl()) + '×' : '—' }}</strong></div>
               <div class="ls-meter ls-meter-wide">
-                <span class="muted">Now playing</span>
+                <span class="muted">{{ tx('studio.live.nowPlaying') }}</span>
                 <strong class="ls-ellipsis">{{ s.currentItem != null ? s.items[s.currentItem]?.title : '—' }}</strong>
               </div>
               @if (s.reconnects > 0) {
-                <div class="ls-meter"><span class="muted">Reconnects</span><strong class="mono">{{ s.reconnects }}</strong></div>
+                <div class="ls-meter"><span class="muted">{{ tx('studio.live.reconnects') }}</span><strong class="mono">{{ s.reconnects }}</strong></div>
               }
               @if (timeLeft(s); as left) {
-                <div class="ls-meter"><span class="muted">Ends in</span><strong class="mono">{{ left }}</strong></div>
+                <div class="ls-meter"><span class="muted">{{ tx('studio.live.ends') }}</span><strong class="mono">{{ left }}</strong></div>
               }
             </div>
             @if (upNextTitles(s).length > 0) {
               <div class="ls-upnext">
-                <span class="muted">Up next</span>
+                <span class="muted">{{ tx('studio.live.upNext') }}</span>
                 @for (t of upNextTitles(s); track $index) { <span class="ls-upnext-item ls-ellipsis">{{ $index + 1 }}. {{ t }}</span> }
               </div>
             }
           }
 
           @if (isSlow(s)) {
-            <p class="ls-warn">⚠️ Sending slower than real time, so viewers will see buffering. Check this machine's upload speed.</p>
+            <p class="ls-warn">{{ tx('studio.live.sendingSlowerThanRealTime') }}</p>
           }
           @if (s.message) {
             <p class="ls-message" [class.ls-message-err]="s.state === 'Failed'">{{ s.message }}</p>
           }
           @if (s.keyNeedsAttention) {
             <div class="ls-reconfigure">
-              <strong>The stream key needs attention.</strong>
+              <strong>{{ tx('studio.live.streamKeyNeedsAttention') }}</strong>
               @if (setup()?.canManageKeys) {
-                <a class="btn secondary" routerLink="/admin/channels" [queryParams]="{ keys: s.channelId || form.channelId || null }">🔑 Set the channel's stream key</a>
+                <a class="btn secondary" routerLink="/admin/channels" [queryParams]="{ keys: s.channelId || form.channelId || null }">{{ tx('studio.live.setChannelSStreamKey') }}</a>
               } @else {
-                <span class="muted">Ask an admin to set it again, or paste a key and press Go live.</span>
+                <span class="muted">{{ tx('studio.live.askAdminSetAgainPaste') }}</span>
               }
             </div>
           }
@@ -620,9 +610,9 @@
                 <video [src]="previewUrl(s, previewing()!.index)" controls autoplay playsinline (ended)="onPreviewEnded(s)"></video>
                 <div class="ls-monitor-bar">
                   <span class="ls-ellipsis">
-                    {{ previewing()!.playAll ? 'Program preview' : 'Preview' }} · {{ previewing()!.index + 1 }}. {{ s.items[previewing()!.index]?.title }}
+                    {{ previewing()!.playAll ? tx('studio.live.programPreview') : tx('studio.live.preview') }} · {{ previewing()!.index + 1 }}. {{ s.items[previewing()!.index]?.title }}
                   </span>
-                  <button type="button" class="secondary ls-small" (click)="previewing.set(null)">Close</button>
+                  <button type="button" class="secondary ls-small" (click)="previewing.set(null)">{{ tx('studio.live.close') }}</button>
                 </div>
               </div>
             }
@@ -645,7 +635,7 @@
                   <span class="muted ls-item-state">{{ itemStateLabel(item) }}</span>
                   @if (item.state === 'Ready') {
                     <button type="button" class="secondary ls-small" (click)="preview(s, item)"
-                            [attr.aria-label]="'Preview item ' + (item.index + 1)">▶</button>
+                            [attr.aria-label]="tx('studio.live.previewItemP0', { p0: ((item.index + 1)) })">▶</button>
                   }
                 </li>
               }
@@ -654,51 +644,51 @@
 
           <footer class="ls-stream-foot">
             <span class="muted">
-              Created {{ s.createdAt | date: 'shortTime' }}
-              @if (s.liveSince) { · live {{ s.liveSince | date: 'shortTime' }} }
-              @if (s.endedAt) { · ended {{ s.endedAt | date: 'shortTime' }} }
+              {{ tx('studio.live.createdP0', { p0: (s.createdAt | liveDate: 'shortTime' : tx.intl()) }) }}
+              @if (s.liveSince) { {{ tx('studio.live.liveP0', { p0: (s.liveSince | liveDate: 'shortTime' : tx.intl()) }) }} }
+              @if (s.endedAt) { {{ tx('studio.live.endedP0', { p0: (s.endedAt | liveDate: 'shortTime' : tx.intl()) }) }} }
             </span>
             <span class="ls-stream-actions">
               @if (preparedCount(s) > 0 && !isPreviewing(s)) {
-                <button type="button" class="secondary ls-small" (click)="playAll(s)">▶ Play all</button>
+                <button type="button" class="secondary ls-small" (click)="playAll(s)">{{ tx('studio.live.playAll') }}</button>
               }
               @if (s.canGoLive) {
                 <button type="button" class="ls-go" (click)="goLive(s)" [disabled]="busyStream() === s.id"
-                        [title]="'Go live with ' + keyChoiceLabel()">
-                  @if (busyStream() === s.id) { <span class="btn-spin" aria-hidden="true"></span> Starting… } @else { {{ s.state === 'Ready' ? '🔴 Go live' : '🔁 Go live again' }} }
+                        [title]="tx('studio.live.goLiveP0', { p0: (keyChoiceLabel()) })">
+                  @if (busyStream() === s.id) { <span class="btn-spin" aria-hidden="true"></span> {{ tx('studio.live.starting') }} } @else { {{ s.state === 'Ready' ? tx('studio.live.goLive') : tx('studio.live.goLiveAgain') }} }
                 </button>
               }
               @if (isBusy(s)) {
                 <button type="button" class="ls-stop" (click)="stop(s)" [disabled]="busyStream() === s.id">
-                  @if (busyStream() === s.id) { <span class="btn-spin" aria-hidden="true"></span> Stopping… } @else { ■ Stop }
+                  @if (busyStream() === s.id) { <span class="btn-spin" aria-hidden="true"></span> {{ tx('studio.live.stopping') }} } @else { {{ tx('studio.live.stop2') }} }
                 </button>
               } @else {
-                <button type="button" class="secondary ls-small" (click)="discard(s)" [disabled]="busyStream() === s.id" aria-label="Delete stream">🗑</button>
+                <button type="button" class="secondary ls-small" (click)="discard(s)" [disabled]="busyStream() === s.id" [attr.aria-label]="tx('studio.live.deleteStream')">🗑</button>
               }
             </span>
           </footer>
           @if (s.canGoLive) {
-            <p class="muted ls-small-print ls-go-with">Goes live with {{ keyChoiceLabel() }} (change it under "Stream key").</p>
+            <p class="muted ls-small-print ls-go-with">{{ tx('studio.live.goesLiveP0ChangeUnder', { p0: (keyChoiceLabel()) }) }}</p>
           }
         </article>
       } @empty {
         <div class="ls-empty">
           <div class="ls-empty-icon">📡</div>
-          <p class="muted">No streams yet. Prepared streams run on the server: close this tab and come back to preview, start or stop them.</p>
+          <p class="muted">{{ tx('studio.live.noStreamsYetPreparedStreams') }}</p>
         </div>
       }
       }
     </section>
 
     <section class="card">
-      <h3>Good to know</h3>
+      <h3>{{ tx('studio.live.goodKnow') }}</h3>
       <ul class="ls-tips">
-        <li>Sending a prepared stream copies files instead of encoding live, so a 24/7 loop barely touches the CPU.</li>
-        <li>A prepared stream can be sent again - after it ends, or after a drop - without preparing it again.</li>
-        <li>The playlist and settings stay after you go live, so the same program can be sent again as a new stream.</li>
-        <li>YouTube takes 10–30 seconds to show a new stream as live.</li>
-        <li>With <em>Dual stream</em> on, YouTube also crops a vertical feed for Shorts from a landscape stream.</li>
-        <li>Prepared streams are kept for a few hours, and are cleared when the server restarts.</li>
+        <li>{{ tx('studio.live.sendingPreparedStreamCopiesFiles') }}</li>
+        <li>{{ tx('studio.live.preparedStreamCanSentAgain') }}</li>
+        <li>{{ tx('studio.live.playlistSettingsStayAfterYou') }}</li>
+        <li>{{ tx('studio.live.youtubeTakes1030Seconds') }}</li>
+        <li>{{ tx('studio.live.with') }} <em>{{ tx('studio.live.dualStream') }}</em> {{ tx('studio.live.youtubeAlsoCropsVerticalFeed') }}</li>
+        <li>{{ tx('studio.live.preparedStreamsKeptFewHours') }}</li>
       </ul>
     </section>
 </div>
@@ -706,17 +696,17 @@
 <div class="ls-panel ls-library" role="tabpanel" [hidden]="tab() !== 'library'">
     <section class="card ls-presets">
       <div class="ls-step-row">
-        <h3 class="ls-step"><span>⭐</span> Saved presets</h3>
+        <h3 class="ls-step"><span>⭐</span> {{ tx('studio.live.savedPresets') }}</h3>
         @if (presets().length > 0) { <span class="muted ls-total">{{ presets().length }}</span> }
       </div>
 
       @if (!presetsLoaded()) {
-        <app-loading-state mode="list" [count]="2" [compact]="true" title="Loading saved presets…" />
+        <app-loading-state mode="list" [count]="2" [compact]="true" [title]="tx('studio.live.loadingSavedPresets')" />
       } @else {
         @if (presets().length > 0) {
           <app-filter-bar
             [query]="presetQuery()"
-            placeholder="Search saved presets…"
+            [placeholder]="tx('studio.live.searchSavedPresets')"
             searchLabel="Search saved presets"
             [enableSlashShortcut]="false"
             [showMarkedToggle]="true"
@@ -733,7 +723,7 @@
         @if (filteredPresets().length === 0) {
           <app-empty-state
             icon="⭐"
-            [title]="presets().length ? 'No presets match your filters' : 'No saved presets yet'"
+            [title]="presets().length ? tx('studio.live.noPresetsMatchFilters') : tx('studio.live.noSavedPresetsYet')"
             [description]="presets().length ? 'Try another search term or clear filters.' : 'Set up a stream in the Playlist tab, then save it here for 1-click launching.'"
             [filtered]="presets().length > 0"
             [compact]="true"
@@ -746,20 +736,20 @@
                   <strong class="ls-ellipsis">{{ p.name }}</strong>
                   <span class="muted ls-ellipsis">{{ presetSummary(p) }}</span>
                   <span class="muted ls-small-print">
-                    @if (p.lastUsedAt) { Last played {{ p.lastUsedAt | date: 'medium' }} · {{ p.uses }}× } @else { Not played yet }
+                    @if (p.lastUsedAt) { {{ tx('studio.live.lastPlayedP0P1', { p0: (p.lastUsedAt | liveDate: 'medium' : tx.intl()), p1: (p.uses) }) }} } @else { {{ tx('studio.live.notPlayedYet') }} }
                   </span>
                 </div>
                 <span class="ls-pick-actions">
                   <app-mark-button scope="live-presets" [itemId]="p.id" [showStatus]="true" size="sm" />
                   <button type="button" class="ls-go" (click)="playPreset(p)" [disabled]="!!presetBusy() || !!submitting()"
-                          [title]="canPlayDirectly(p) ? 'Prepare a new stream from this preset and go live' : 'Fills the page; paste the key, then go live'">
-                    {{ presetBusy() === p.id ? 'Starting…' : (canPlayDirectly(p) ? '▶ Play' : '▶ Fill') }}
+                          [title]="canPlayDirectly(p) ? tx('studio.live.prepareNewStreamPresetGo') : tx('studio.live.fillsPagePasteKeyThen')">
+                    {{ presetBusy() === p.id ? tx('studio.live.starting') : (canPlayDirectly(p) ? tx('studio.live.play') : tx('studio.live.fill')) }}
                   </button>
-                  <button type="button" class="secondary ls-small" (click)="loadPreset(p)" [disabled]="!!presetBusy()">✎ Load</button>
+                  <button type="button" class="secondary ls-small" (click)="loadPreset(p)" [disabled]="!!presetBusy()">{{ tx('studio.live.load') }}</button>
                   <button type="button" class="secondary ls-icon" (click)="renamePreset(p)" [disabled]="!!presetBusy()"
-                          [attr.aria-label]="'Rename preset ' + p.name" title="Rename">Aa</button>
+                          [attr.aria-label]="tx('studio.live.renamePresetP0', { p0: (p.name) })" [title]="tx('studio.live.rename')">Aa</button>
                   <button type="button" class="secondary ls-icon" (click)="deletePreset(p)" [disabled]="!!presetBusy()"
-                          [attr.aria-label]="'Delete preset ' + p.name">🗑</button>
+                          [attr.aria-label]="tx('studio.live.deletePresetP0', { p0: (p.name) })">🗑</button>
                 </span>
               </li>
             }
@@ -776,47 +766,43 @@
       }
 
       <div class="ls-preset-save">
-        <input type="text" maxlength="80" [(ngModel)]="presetName" placeholder="Name, e.g. Morning bhajans" aria-label="Preset name" />
+        <input type="text" maxlength="80" [(ngModel)]="presetName" [placeholder]="tx('studio.live.nameEGMorningBhajans')" [attr.aria-label]="tx('studio.live.presetName')" />
         <button type="button" class="secondary" (click)="savePreset(true)"
-                [disabled]="!!presetBusy() || !presetName.trim() || playlist().length === 0">💾 Save as new preset</button>
+                [disabled]="!!presetBusy() || !presetName.trim() || playlist().length === 0">{{ tx('studio.live.saveNewPreset') }}</button>
         @if (activePreset(); as ap) {
           <button type="button" class="secondary" (click)="savePreset(false)" [disabled]="!!presetBusy() || playlist().length === 0">
-            ↻ Update "{{ ap.name }}"
+            {{ tx('studio.live.updateP0', { p0: (ap.name) }) }}
           </button>
         }
       </div>
       @if (playlist().length === 0) {
         <p class="muted ls-small-print" role="status">
-          Add at least one playlist item before saving or updating a preset. Pasted links are not added yet:
-          choose Links above and click <strong>Check &amp; add</strong>. To edit a saved preset, click <strong>Load</strong>,
-          make your changes, then click <strong>Update</strong>.
+          {{ tx('studio.live.addLeastOnePlaylistItem') }} <strong>{{ tx('studio.live.checkAdd2') }}</strong>{{ tx('studio.live.editSavedPresetClick') }} <strong>{{ tx('studio.live.load2') }}</strong>{{ tx('studio.live.makeChangesThenClick') }} <strong>{{ tx('studio.live.update') }}</strong>.
         </p>
       }
       <p class="muted ls-small-print">
-        A preset keeps the playlist, the settings and the YouTube title, description and tags - never a stream key.
-        Put <code>{{ '{date}' }}</code> or <code>{{ '{time}' }}</code> in the title to make each day's broadcast its own.
-        Files uploaded from this computer aren't kept; add them to a project's media to use them in a preset.
+        {{ tx('studio.live.presetKeepsPlaylistSettingsYoutube') }} <code>{{ tx('studio.live.date') }}</code> {{ tx('studio.live.or') }} <code>{{ tx('studio.live.time2') }}</code> {{ tx('studio.live.titleMakeEachDayS') }}
       </p>
     </section>
 
     <section class="card ls-presets">
       <div class="ls-step-row">
-        <h3 class="ls-step"><span>🕘</span> Stream history</h3>
+        <h3 class="ls-step"><span>🕘</span> {{ tx('studio.live.streamHistory') }}</h3>
         <span class="ls-pick-actions">
           @if (history().length > 0) { <span class="muted ls-total">{{ history().length }}</span> }
-          <button type="button" class="secondary ls-small" (click)="loadHistory()" [disabled]="!!historyBusy()">↻ Refresh</button>
+          <button type="button" class="secondary ls-small" (click)="loadHistory()" [disabled]="!!historyBusy()">{{ tx('studio.live.refresh2') }}</button>
           @if (history().length > 0) {
-            <button type="button" class="secondary ls-small" (click)="clearHistory()" [disabled]="!!historyBusy()">Clear all</button>
+            <button type="button" class="secondary ls-small" (click)="clearHistory()" [disabled]="!!historyBusy()">{{ tx('studio.live.clearAll') }}</button>
           }
         </span>
       </div>
       @if (!historyLoaded()) {
-        <app-loading-state mode="list" [count]="2" [compact]="true" title="Loading stream history…" />
+        <app-loading-state mode="list" [count]="2" [compact]="true" [title]="tx('studio.live.loadingStreamHistory')" />
       } @else {
         @if (history().length > 0) {
           <app-filter-bar
             [query]="historyQuery()"
-            placeholder="Search stream history…"
+            [placeholder]="tx('studio.live.searchStreamHistory')"
             searchLabel="Search stream history"
             [enableSlashShortcut]="false"
             [chips]="historyChips()"
@@ -832,7 +818,7 @@
         @if (filteredHistory().length === 0) {
           <app-empty-state
             icon="🕘"
-            [title]="history().length ? 'No matching stream history' : 'No stream history yet'"
+            [title]="history().length ? tx('studio.live.noMatchingStreamHistory') : tx('studio.live.noStreamHistoryYet')"
             [description]="history().length ? 'Try another search term or clear filters.' : 'Streams you prepare are saved here, so you can find them after a restart.'"
             [filtered]="history().length > 0"
             [compact]="true"
@@ -845,16 +831,16 @@
                   <strong class="ls-ellipsis">{{ h.name }}</strong>
                   <span class="muted ls-ellipsis">
                     <span class="ls-hist-badge" [class]="'ls-hist-badge ' + h.state.toLowerCase()">{{ h.state }}</span>
-                    {{ h.destinationName }} · {{ h.itemTitles.length }} item{{ h.itemTitles.length === 1 ? '' : 's' }}
-                    @if (h.streamedSeconds > 0) { · {{ formatClock(h.streamedSeconds) }} sent }
+                    {{ tx('studio.live.p0P1ItemP2', { p0: (h.destinationName), p1: (h.itemTitles.length), p2: (h.itemTitles.length === 1 ? '' : 's') }) }}
+                    @if (h.streamedSeconds > 0) { {{ tx('studio.live.p0Sent', { p0: (formatClock(h.streamedSeconds)) }) }} }
                   </span>
-                  <span class="muted ls-small-print">{{ h.createdAtUtc | date: 'medium' }}</span>
+                  <span class="muted ls-small-print">{{ h.createdAtUtc | liveDate: 'medium' : tx.intl() }}</span>
                 </div>
                 <span class="ls-pick-actions">
                   <button type="button" class="secondary ls-icon" (click)="renameHistory(h)" [disabled]="!!historyBusy()"
-                          [attr.aria-label]="'Rename ' + h.name" title="Rename">Aa</button>
+                          [attr.aria-label]="tx('studio.live.renameP0', { p0: (h.name) })" [title]="tx('studio.live.rename')">Aa</button>
                   <button type="button" class="secondary ls-icon" (click)="deleteHistory(h)" [disabled]="!!historyBusy()"
-                          [attr.aria-label]="'Remove ' + h.name + ' from history'">🗑</button>
+                          [attr.aria-label]="tx('studio.live.removeP0History', { p0: (h.name) })">🗑</button>
                 </span>
               </li>
             }
@@ -882,25 +868,25 @@
 }
 
 @if (tab() !== 'control' && tab() !== 'library' && tab() !== 'quiz') {
-  <div class="ls-launchbar" role="region" aria-label="Launch">
+  <div class="ls-launchbar" role="region" [attr.aria-label]="tx('studio.live.launch')">
     <div class="ls-launch-status">
       @if (submitting()) {
-        <span><span class="btn-spin" aria-hidden="true"></span> Uploading the playlist…</span>
+        <span><span class="btn-spin" aria-hidden="true"></span> {{ tx('studio.live.uploadingPlaylist') }}</span>
       } @else if (missing(true).length > 0) {
-        <span class="ls-launch-missing">Still needed: {{ missing(true).join(', ') }}</span>
-        @if (tab() !== 'broadcast') { <button type="button" class="ls-linkish" (click)="setTab('broadcast')">Review →</button> }
+        <span class="ls-launch-missing">{{ tx('studio.live.stillNeededP0', { p0: (missing(true).join(', ')) }) }}</span>
+        @if (tab() !== 'broadcast') { <button type="button" class="ls-linkish" (click)="setTab('broadcast')">{{ tx('studio.live.review') }}</button> }
       } @else {
-        <span class="ls-launch-ok">✓ Ready - {{ playlist().length }} item{{ playlist().length === 1 ? '' : 's' }}, {{ keyChoiceLabel() }}</span>
+        <span class="ls-launch-ok">{{ tx('studio.live.readyP0ItemP1P2', { p0: (playlist().length), p1: (playlist().length === 1 ? '' : 's'), p2: (keyChoiceLabel()) }) }}</span>
       }
     </div>
     <div class="ls-launch-actions">
       <button type="button" class="secondary" (click)="submit(false)" [disabled]="!!submitting() || missing(false).length > 0"
-              title="Converts every item so you can watch it before anything is sent">
-        @if (submitting() === 'prepare') { Uploading… } @else { 🧪 Prepare &amp; preview }
+              [title]="tx('studio.live.convertsEveryItemSoYou')">
+        @if (submitting() === 'prepare') { {{ tx('studio.live.uploading2') }} } @else { {{ tx('studio.live.preparePreview') }} }
       </button>
       <button type="button" class="ls-start" (click)="submit(true)" [disabled]="!!submitting() || missing(true).length > 0"
-              title="Goes live as soon as every item is ready">
-        @if (submitting() === 'live') { Uploading… } @else { 🔴 Prepare &amp; go live }
+              [title]="tx('studio.live.goesLiveSoonEveryItem')">
+        @if (submitting() === 'live') { {{ tx('studio.live.uploading2') }} } @else { {{ tx('studio.live.prepareGoLive') }} }
       </button>
     </div>
   </div>
@@ -924,13 +910,13 @@
 @if (renameModal(); as rm) {
   <app-dialog [title]="rm.title" size="sm" (dismissed)="cancelRename()">
     <form (ngSubmit)="submitRename()" style="display: grid; gap: .6rem">
-      <label for="ls-rename-input">{{ rm.label }}</label>
+      <label for="ls-rename-input">{{ tx.text(rm.label) }}</label>
       <input id="ls-rename-input" name="renameDraft" type="text" [attr.maxlength]="rm.maxLength"
              [(ngModel)]="renameDraft" data-autofocus autocomplete="off" />
     </form>
     <div dialogActions style="display: flex; gap: .55rem; justify-content: flex-end; width: 100%">
-      <button type="button" class="secondary" (click)="cancelRename()">Cancel</button>
-      <button type="button" [disabled]="!renameDraft.trim()" (click)="submitRename()">Save name</button>
+      <button type="button" class="secondary" (click)="cancelRename()">{{ tx('studio.live.cancel2') }}</button>
+      <button type="button" [disabled]="!renameDraft.trim()" (click)="submitRename()">{{ tx('studio.live.saveName') }}</button>
     </div>
   </app-dialog>
 }

@@ -208,6 +208,22 @@ const WORKSPACE_GROUP_DEFS: ReadonlyArray<{
 
 const RETIRED_IDS = new Set(['comedy', 'clips', 'effects', 'animals', 'release', 'logs']);
 
+/**
+ * True when the item still shows the built-in English description (or none), so the UI may
+ * swap in the translated `studio.navdesc.<id>` text. Admin-customised text is shown as typed.
+ */
+export function hasDefaultNavDescription(item: Pick<StudioNavItem, 'id' | 'description'>): boolean {
+  const meta = NAV_ITEM_METADATA[item.id];
+  return !!meta && (!item.description || item.description === meta.description);
+}
+
+/** Built-in badge text (`AI`, `Live`…) → its `studio.badge.*` key; custom badges have none. */
+export function navBadgeKey(badge: string | undefined): string | null {
+  if (!badge) return null;
+  const known = Object.values(NAV_ITEM_METADATA).some((m) => m.badge === badge);
+  return known ? `studio.badge.${badge.toLowerCase()}` : null;
+}
+
 function enrichNavItem(item: UiNavigationItemConfig): StudioNavItem {
   const existing = item as StudioNavItem;
   const meta = NAV_ITEM_METADATA[item.id];

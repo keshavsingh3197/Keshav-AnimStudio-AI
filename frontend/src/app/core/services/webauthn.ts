@@ -77,12 +77,23 @@ export async function getPasskeyAssertion(options: ServerCredentialOptions): Pro
 }
 
 /** Turns a WebAuthn ceremony failure into a short, user-safe message. */
-export function createPasskeyErrorMessage(err: unknown, fallback: string): string {
+export function createPasskeyErrorMessage(
+  err: unknown,
+  fallback: string,
+  t: (key: string, fallback: string) => string = (_key, text) => text,
+): string {
   if (err instanceof DOMException) {
-    if (err.name === 'NotAllowedError' || err.name === 'AbortError') return 'Passkey prompt was dismissed.';
-    if (err.name === 'InvalidStateError') return 'This device already has a passkey for your account.';
+    if (err.name === 'NotAllowedError' || err.name === 'AbortError') {
+      return t('studio.passkey.dismissed', 'Passkey prompt was dismissed.');
+    }
+    if (err.name === 'InvalidStateError') {
+      return t('studio.passkey.exists', 'This device already has a passkey for your account.');
+    }
     if (err.name === 'SecurityError') {
-      return 'Passkeys for @keshavsingh.in cannot be accessed directly on localhost (WebAuthn browser security). Please sign in using your email and password, or use Central SSO.';
+      return t(
+        'studio.passkey.localhost',
+        'Passkeys for @keshavsingh.in cannot be accessed directly on localhost (WebAuthn browser security). Please sign in using your email and password, or use Central SSO.',
+      );
     }
   }
   if (err instanceof Error && err.message) return err.message;

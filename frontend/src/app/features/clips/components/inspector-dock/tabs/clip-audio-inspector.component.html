@@ -17,31 +17,31 @@
             </div>
           </div>
           <div class="muted mono d-flex gap-2 align-items-center mt-1" style="font-size: 0.7rem;">
-            <span>Start {{ musicTrack.startSeconds | number:'1.2-2' }}s</span>
+            <span>{{ 'studio.clips.clipAudioInspector.startS' | st : (musicTrack.startSeconds | number:'1.2-2') }}</span>
             <span>·</span>
-            <span>{{ state.musicTrackDurationSeconds(musicTrack) | number:'1.1-1' }}s</span>
+            <span>{{ 'studio.clips.clipAudioInspector.s' | st : (state.musicTrackDurationSeconds(musicTrack) | number:'1.1-1') }}</span>
             @if (musicTrack.muted) {
-              <span class="badge bg-danger text-light" style="font-size: 0.6rem; padding: 1px 4px;">MUTED</span>
+              <span class="badge bg-danger text-light" style="font-size: 0.6rem; padding: 1px 4px;">{{ 'studio.clips.clipAudioInspector.muted' | st }}</span>
             }
           </div>
         </div>
         <div class="d-flex gap-1 align-items-center flex-wrap justify-content-end">
-          <span class="track-badge-pill" style="background: #8b5cf6; color: #fff;">A1</span>
-          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.seekToMusicTrack(musicTrack.key)" title="Move the playhead to this track">▶ Seek</button>
-          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.inspectMusicTrack(musicTrack.key)" title="Inspect - play it and read, search and copy what is said, with timeline times">📝 Script</button>
-          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.duplicateMusicTrack(musicTrack.key)" title="Duplicate this music track">⧉ Copy</button>
-          <button type="button" class="audio-action-btn text-danger" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.removeMusicTrack(musicTrack.key)" title="Delete this music track">🗑</button>
-          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 8px;" (click)="state.clearAllSelections()" title="Deselect (Esc)">✕</button>
+          <span class="track-badge-pill" style="background: #8b5cf6; color: #fff;">{{ 'studio.clips.clipAudioInspector.a1' | st }}</span>
+          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.seekToMusicTrack(musicTrack.key)" [title]="'studio.clips.clipAudioInspector.moveThePlayheadToThisTrack' | st">{{ 'studio.clips.clipAudioInspector.seek' | st }}</button>
+          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.inspectMusicTrack(musicTrack.key)" [title]="'studio.clips.clipAudioInspector.inspectPlayItAndReadSearch' | st">{{ 'studio.clips.clipAudioInspector.script' | st }}</button>
+          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.duplicateMusicTrack(musicTrack.key)" [title]="'studio.clips.clipAudioInspector.duplicateThisMusicTrack' | st">{{ 'studio.clips.clipAudioInspector.copy' | st }}</button>
+          <button type="button" class="audio-action-btn text-danger" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.removeMusicTrack(musicTrack.key)" [title]="'studio.clips.clipAudioInspector.deleteThisMusicTrack' | st">🗑</button>
+          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 8px;" (click)="state.clearAllSelections()" [title]="'studio.clips.clipAudioInspector.deselectEsc' | st">✕</button>
         </div>
       </div>
 
       @if (state.musicCandidates().length > 1) {
         <div class="mt-2 d-flex align-items-center gap-2">
-          <span style="font-size: 0.68rem; color: var(--text-dim); white-space: nowrap;">Audio file:</span>
+          <span style="font-size: 0.68rem; color: var(--text-dim); white-space: nowrap;">{{ 'studio.clips.clipAudioInspector.audioFile' | st }}</span>
           <select class="form-select form-select-sm" style="font-size: 0.72rem; background: var(--bg-surface); color: var(--text); border-color: rgba(255,255,255,0.15);"
                   [ngModel]="musicTrack.assetId" (ngModelChange)="state.setMusicTrackAsset(musicTrack.key, $event)">
             @for (cand of state.musicCandidates(); track cand.id) {
-              <option [value]="cand.id">{{ cand.name }} ({{ cand.durationSeconds | number:'1.1-1' }}s)</option>
+              <option [value]="cand.id">{{ 'studio.clips.clipAudioInspector.s2' | st : (cand.name) : (cand.durationSeconds | number:'1.1-1') }}</option>
             }
           </select>
         </div>
@@ -52,10 +52,10 @@
     <div class="inner-audio-card mb-2">
       <div class="d-flex justify-content-between align-items-center mb-1">
         <div class="d-flex align-items-center gap-2">
-          <button type="button" class="btn-mute-toggle" [class.muted]="musicTrack.muted" (click)="state.toggleMusicTrackMute(musicTrack.key)" [title]="musicTrack.muted ? 'Unmute this track' : 'Mute this track'">
+          <button type="button" class="btn-mute-toggle" [class.muted]="musicTrack.muted" (click)="state.toggleMusicTrackMute(musicTrack.key)" [title]="musicTrack.muted ? ('studio.clips.clipAudioInspector.unmuteThisTrack' | st) : ('studio.clips.clipAudioInspector.muteThisTrack' | st)">
             {{ musicTrack.muted ? '🔇' : '🔊' }}
           </button>
-          <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">Track level</span>
+          <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.clipAudioInspector.trackLevel' | st }}</span>
         </div>
         <span class="mono fw-bold" style="font-size: 0.72rem; color: var(--brand);">
           {{ Math.round(musicTrack.volume * 100) }}% ({{ state.volumeToDb(musicTrack.volume) }})
@@ -64,7 +64,7 @@
       <input type="range" class="form-range w-100" min="0" max="1.5" step="0.01"
              [ngModel]="musicTrack.volume" (ngModelChange)="state.setMusicTrackVolume(musicTrack.key, $event)" />
       <p class="muted mb-0 mt-1" style="font-size: 0.66rem;">
-        This track alone. The A1 fader in the Mix view scales every music track together.
+        {{ 'studio.clips.clipAudioInspector.thisTrackAloneTheA1Fader' | st }}
       </p>
     </div>
 
@@ -72,44 +72,44 @@
     <div class="inner-audio-card mb-2" style="border-left: 3px solid #8b5cf6;">
       <div class="d-flex justify-content-between align-items-center mb-1">
         <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">
-          When video sound and this track overlap:
+          {{ 'studio.clips.clipAudioInspector.whenVideoSoundAndThisTrack' | st }}
         </span>
-        <span class="badge bg-secondary font-monospace" style="font-size: 0.65rem;">Track rule</span>
+        <span class="badge bg-secondary font-monospace" style="font-size: 0.65rem;">{{ 'studio.clips.clipAudioInspector.trackRule' | st }}</span>
       </div>
 
       <div class="duck-seg-grid mb-1">
         <button type="button" class="duck-seg-btn"
                 [class.active]="(musicTrack.overlapRule ?? 'Inherit') === 'Inherit'"
                 (click)="state.setMusicTrackOverlapRule(musicTrack.key, 'Inherit')"
-                title="Follow the project default set in the Mix view">
-          Inherit
+                [title]="'studio.clips.clipAudioInspector.followTheProjectDefaultSetIn' | st">
+          {{ 'studio.clips.clipAudioInspector.inherit' | st }}
         </button>
         @for (choice of overlapChoices; track choice.id) {
           <button type="button" class="duck-seg-btn"
                   [class.active]="musicTrack.overlapRule === choice.id"
                   (click)="state.setMusicTrackOverlapRule(musicTrack.key, choice.id)"
-                  [title]="choice.hint">
-            {{ choice.label }}
+                  [title]="choice.hint | stEn">
+            {{ choice.label | stEn }}
           </button>
         }
       </div>
 
       <p class="muted mb-2" style="font-size: 0.68rem;">
         @if ((musicTrack.overlapRule ?? 'Inherit') === 'Inherit') {
-          Following the project default: <strong>{{ state.overlapRuleLabel(state.projectOverlapRule()) }}</strong>.
+          {{ 'studio.clips.clipAudioInspector.followingTheProjectDefault' | st }} <strong>{{ state.overlapRuleLabel(state.projectOverlapRule()) }}</strong>.
         } @else {
-          Applies to every clip under this track, unless that clip sets its own rule.
+          {{ 'studio.clips.clipAudioInspector.appliesToEveryClipUnderThis' | st }}
         }
       </p>
 
       <div class="d-flex justify-content-between align-items-center">
         <span class="muted" style="font-size: 0.68rem;">
-          {{ state.clipsUnderSelectedMusic().length }} clip(s) under this track
+          {{ 'studio.clips.clipAudioInspector.clipSUnderThisTrack' | st : (state.clipsUnderSelectedMusic().length) }}
         </span>
         <button type="button" class="audio-action-btn primary" style="font-size: 0.65rem; padding: 2px 8px;"
                 (click)="state.selectClipsUnderSelectedMusic()"
-                title="Select those clips so you can edit them together">
-          Select them
+                [title]="'studio.clips.clipAudioInspector.selectThoseClipsSoYouCan' | st">
+          {{ 'studio.clips.clipAudioInspector.selectThem' | st }}
         </button>
       </div>
     </div>
@@ -117,14 +117,14 @@
     <!-- 3. FADES -->
     <div class="inner-audio-card mb-2">
       <div class="d-flex justify-content-between align-items-center mb-1">
-        <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">Fades</span>
-        <small class="muted mono" style="font-size: 0.65rem;">In / Out</small>
+        <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.clipAudioInspector.fades' | st }}</span>
+        <small class="muted mono" style="font-size: 0.65rem;">{{ 'studio.clips.clipAudioInspector.inOut' | st }}</small>
       </div>
       <div class="row g-2 mb-2">
         <div class="col-6">
           <label class="fade-stepper-label">
-            <span>📈 Fade in</span>
-            <span class="mono">{{ (musicTrack.fadeInSeconds ?? 0) | number:'1.1-1' }}s</span>
+            <span>{{ 'studio.clips.clipAudioInspector.fadeIn' | st }}</span>
+            <span class="mono">{{ 'studio.clips.clipAudioInspector.s' | st : ((musicTrack.fadeInSeconds ?? 0) | number:'1.1-1') }}</span>
           </label>
           <div class="fade-stepper-group">
             <button type="button" class="stepper-btn" (click)="state.setMusicTrackFadeIn(musicTrack.key, (musicTrack.fadeInSeconds ?? 0) - 0.5)" [disabled]="(musicTrack.fadeInSeconds ?? 0) <= 0">−</button>
@@ -135,8 +135,8 @@
         </div>
         <div class="col-6">
           <label class="fade-stepper-label">
-            <span>📉 Fade out</span>
-            <span class="mono">{{ (musicTrack.fadeOutSeconds ?? 0) | number:'1.1-1' }}s</span>
+            <span>{{ 'studio.clips.clipAudioInspector.fadeOut' | st }}</span>
+            <span class="mono">{{ 'studio.clips.clipAudioInspector.s' | st : ((musicTrack.fadeOutSeconds ?? 0) | number:'1.1-1') }}</span>
           </label>
           <div class="fade-stepper-group">
             <button type="button" class="stepper-btn" (click)="state.setMusicTrackFadeOut(musicTrack.key, (musicTrack.fadeOutSeconds ?? 0) - 0.5)" [disabled]="(musicTrack.fadeOutSeconds ?? 0) <= 0">−</button>
@@ -149,26 +149,26 @@
       <div class="d-flex gap-1">
         <button type="button" class="audio-preset-chip"
                 [class.active]="!musicTrack.fadeInSeconds && !musicTrack.fadeOutSeconds"
-                (click)="state.setMusicTrackFadeIn(musicTrack.key, 0); state.setMusicTrackFadeOut(musicTrack.key, 0)">Off</button>
-        <button type="button" class="audio-preset-chip" (click)="state.setMusicTrackFadeIn(musicTrack.key, 1.0); state.setMusicTrackFadeOut(musicTrack.key, 1.0)">1.0s</button>
-        <button type="button" class="audio-preset-chip" (click)="state.setMusicTrackFadeIn(musicTrack.key, 2.0); state.setMusicTrackFadeOut(musicTrack.key, 2.0)">2.0s</button>
-        <button type="button" class="audio-preset-chip" (click)="state.setMusicTrackFadeIn(musicTrack.key, 3.0); state.setMusicTrackFadeOut(musicTrack.key, 3.0)">3.0s</button>
+                (click)="state.setMusicTrackFadeIn(musicTrack.key, 0); state.setMusicTrackFadeOut(musicTrack.key, 0)">{{ 'studio.clips.clipAudioInspector.off' | st }}</button>
+        <button type="button" class="audio-preset-chip" (click)="state.setMusicTrackFadeIn(musicTrack.key, 1.0); state.setMusicTrackFadeOut(musicTrack.key, 1.0)">{{ 'studio.clips.clipAudioInspector.n10s' | st }}</button>
+        <button type="button" class="audio-preset-chip" (click)="state.setMusicTrackFadeIn(musicTrack.key, 2.0); state.setMusicTrackFadeOut(musicTrack.key, 2.0)">{{ 'studio.clips.clipAudioInspector.n20s' | st }}</button>
+        <button type="button" class="audio-preset-chip" (click)="state.setMusicTrackFadeIn(musicTrack.key, 3.0); state.setMusicTrackFadeOut(musicTrack.key, 3.0)">{{ 'studio.clips.clipAudioInspector.n30s' | st }}</button>
       </div>
     </div>
 
     <!-- 4. TRIM -->
     <div class="inner-audio-card">
       <div class="d-flex justify-content-between align-items-center mb-1">
-        <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">Trim</span>
+        <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.clipAudioInspector.trim' | st }}</span>
         <small class="muted mono" style="font-size: 0.65rem;">
-          File is {{ (state.musicTrackAsset(musicTrack)?.durationSeconds ?? 0) | number:'1.1-1' }}s
+          {{ 'studio.clips.clipAudioInspector.fileIsS' | st : ((state.musicTrackAsset(musicTrack)?.durationSeconds ?? 0) | number:'1.1-1') }}
         </small>
       </div>
       <div class="row g-2">
         <div class="col-6">
           <label class="fade-stepper-label">
-            <span>✂ Start</span>
-            <span class="mono">{{ (musicTrack.trimStartSeconds ?? 0) | number:'1.1-1' }}s</span>
+            <span>{{ 'studio.clips.clipAudioInspector.start' | st }}</span>
+            <span class="mono">{{ 'studio.clips.clipAudioInspector.s' | st : ((musicTrack.trimStartSeconds ?? 0) | number:'1.1-1') }}</span>
           </label>
           <div class="fade-stepper-group">
             <button type="button" class="stepper-btn" (click)="state.setMusicTrackTrimStart(musicTrack.key, (musicTrack.trimStartSeconds ?? 0) - 0.5)" [disabled]="(musicTrack.trimStartSeconds ?? 0) <= 0">−</button>
@@ -179,8 +179,8 @@
         </div>
         <div class="col-6">
           <label class="fade-stepper-label">
-            <span>✂ End</span>
-            <span class="mono">{{ (musicTrack.trimEndSeconds ?? (state.musicTrackAsset(musicTrack)?.durationSeconds ?? 0)) | number:'1.1-1' }}s</span>
+            <span>{{ 'studio.clips.clipAudioInspector.end' | st }}</span>
+            <span class="mono">{{ 'studio.clips.clipAudioInspector.s' | st : ((musicTrack.trimEndSeconds ?? (state.musicTrackAsset(musicTrack)?.durationSeconds ?? 0)) | number:'1.1-1') }}</span>
           </label>
           <div class="fade-stepper-group">
             <button type="button" class="stepper-btn" (click)="state.setMusicTrackTrimEnd(musicTrack.key, (musicTrack.trimEndSeconds ?? (state.musicTrackAsset(musicTrack)?.durationSeconds ?? 10)) - 0.5)">−</button>
@@ -199,23 +199,23 @@
   <div class="audio-card batch-inspector-card">
     <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom border-secondary border-opacity-25">
       <span class="badge bg-primary font-monospace" style="font-size: 0.72rem;">
-        {{ state.multiSelectionCount() }} clips selected
+        {{ 'studio.clips.clipAudioInspector.clipsSelected' | st : (state.multiSelectionCount()) }}
       </span>
-      <button type="button" class="audio-action-btn" (click)="state.clearAllSelections()" title="Deselect all (Esc)">✕ Deselect</button>
+      <button type="button" class="audio-action-btn" (click)="state.clearAllSelections()" [title]="'studio.clips.clipAudioInspector.deselectAllEsc' | st">{{ 'studio.clips.clipAudioInspector.deselect' | st }}</button>
     </div>
 
     <p class="muted mb-2" style="font-size: 0.68rem;">
-      Every control below writes to {{ scopeLabel() }} — change that with
-      <strong>Apply to</strong> at the top of the panel.
+      {{ 'studio.clips.clipAudioInspector.everyControlBelowWritesToChange' | st : (scopeLabel()) }}
+      <strong>{{ 'studio.clips.clipAudioInspector.applyTo' | st }}</strong> {{ 'studio.clips.clipAudioInspector.atTheTopOfThePanel' | st }}
     </p>
 
     <!-- 1. LEVEL -->
     <div class="inner-audio-card mb-2">
       <div class="d-flex justify-content-between align-items-center mb-1">
-        <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">Video sound level</span>
+        <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.clipAudioInspector.videoSoundLevel' | st }}</span>
         <div class="d-flex gap-1">
-          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.setBatchMute(true)">🔇 Mute</button>
-          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.setBatchMute(false)">🔊 Unmute</button>
+          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.setBatchMute(true)">{{ 'studio.clips.clipAudioInspector.mute' | st }}</button>
+          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.setBatchMute(false)">{{ 'studio.clips.clipAudioInspector.unmute' | st }}</button>
         </div>
       </div>
       <div class="d-flex gap-1">
@@ -230,10 +230,10 @@
     <!-- PICTURE -->
     <div class="inner-audio-card mb-2" style="border-left: 3px solid #22c55e;">
       <div class="d-flex justify-content-between align-items-center">
-        <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">Picture</span>
+        <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.clipAudioInspector.picture' | st }}</span>
         <div class="d-flex gap-1">
-          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.setBatchHideVideo(false)" title="Show these clips' picture">🎬 Show</button>
-          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.setBatchHideVideo(true)" title="Use only these clips' sound">🔊 Sound only</button>
+          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.setBatchHideVideo(false)" [title]="'studio.clips.clipAudioInspector.showTheseClipsPicture' | st">{{ 'studio.clips.clipAudioInspector.show' | st }}</button>
+          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="state.setBatchHideVideo(true)" [title]="'studio.clips.clipAudioInspector.useOnlyTheseClipsSound' | st">{{ 'studio.clips.clipAudioInspector.soundOnly' | st }}</button>
         </div>
       </div>
     </div>
@@ -242,10 +242,10 @@
     <div class="inner-audio-card" style="border-left: 3px solid #8b5cf6;">
       <div class="d-flex justify-content-between align-items-center mb-1">
         <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">
-          When video sound and music overlap:
+          {{ 'studio.clips.clipAudioInspector.whenVideoSoundAndMusicOverlap' | st }}
         </span>
         <span class="badge bg-secondary font-monospace" style="font-size: 0.65rem;">
-          {{ batchRule() === null ? 'Mixed' : state.overlapRuleLabel($any(batchRule())) }}
+          {{ batchRule() === null ? ('studio.clips.clipAudioInspector.mixed' | st) : state.overlapRuleLabel($any(batchRule())) }}
         </span>
       </div>
 
@@ -253,22 +253,21 @@
         <button type="button" class="duck-seg-btn"
                 [class.active]="batchRule() === 'Inherit'"
                 (click)="state.setBatchOverlapRule('Inherit')"
-                title="Follow the music track, or the project default">
-          Inherit
+                [title]="'studio.clips.clipAudioInspector.followTheMusicTrackOrThe' | st">
+          {{ 'studio.clips.clipAudioInspector.inherit' | st }}
         </button>
         @for (choice of overlapChoices; track choice.id) {
           <button type="button" class="duck-seg-btn"
                   [class.active]="batchRule() === choice.id"
                   (click)="state.setBatchOverlapRule(choice.id)"
-                  [title]="choice.hint">
-            {{ choice.label }}
+                  [title]="choice.hint | stEn">
+            {{ choice.label | stEn }}
           </button>
         }
       </div>
 
       <p class="muted mb-0" style="font-size: 0.68rem;">
-        A rule set here beats the music track and the project default. Choose Inherit to hand
-        the decision back.
+        {{ 'studio.clips.clipAudioInspector.aRuleSetHereBeatsThe' | st }}
       </p>
     </div>
   </div>
@@ -284,7 +283,7 @@
             {{ target.name }}
           </div>
           <div class="muted mono mt-1" style="font-size: 0.7rem;">
-            {{ target.duration | number:'1.1-1' }}s
+            {{ 'studio.clips.clipAudioInspector.s' | st : (target.duration | number:'1.1-1') }}
           </div>
         </div>
         <div class="d-flex gap-1 align-items-center">
@@ -292,8 +291,8 @@
                 [style.background]="target.trackId === 'V1' ? '#3b82f6' : (target.trackId === 'V2' ? '#06b6d4' : '#8b5cf6')">
             {{ target.trackId }}
           </span>
-          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="inspect(target.clipId, target.isTimelineItem)" title="Inspect - play it and read, search and copy what is said, with timeline times">📝 Script</button>
-          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 8px;" (click)="state.clearAllSelections()" title="Deselect (Esc)">✕ Deselect</button>
+          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 7px;" (click)="inspect(target.clipId, target.isTimelineItem)" [title]="'studio.clips.clipAudioInspector.inspectPlayItAndReadSearch' | st">{{ 'studio.clips.clipAudioInspector.script' | st }}</button>
+          <button type="button" class="audio-action-btn" style="font-size: 0.65rem; padding: 2px 8px;" (click)="state.clearAllSelections()" [title]="'studio.clips.clipAudioInspector.deselectEsc' | st">{{ 'studio.clips.clipAudioInspector.deselect' | st }}</button>
         </div>
       </div>
     </div>
@@ -302,26 +301,26 @@
     @if (!target.isTimelineItem) {
       <div class="inner-audio-card mb-2" style="border-left: 3px solid #22c55e;">
         <div class="d-flex justify-content-between align-items-center mb-1">
-          <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">Use from this clip</span>
+          <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.clipAudioInspector.useFromThisClip' | st }}</span>
           <span class="badge bg-secondary font-monospace" style="font-size: 0.65rem;">{{ useLabel(target.volume, target.hideVideo) }}</span>
         </div>
         <div class="duck-seg-grid mb-1">
           <button type="button" class="duck-seg-btn"
                   [class.active]="!target.hideVideo && target.volume > 0"
                   (click)="useBoth(target.clipId, target.volume)"
-                  title="Show the picture and play its sound">🎬 Video + sound</button>
+                  [title]="'studio.clips.clipAudioInspector.showThePictureAndPlayIts' | st">{{ 'studio.clips.clipAudioInspector.videoSound' | st }}</button>
           <button type="button" class="duck-seg-btn"
                   [class.active]="!target.hideVideo && target.volume === 0"
                   (click)="useVideoOnly(target.clipId)"
-                  title="Show the picture, silence its own sound">🖼 Video only</button>
+                  [title]="'studio.clips.clipAudioInspector.showThePictureSilenceItsOwn' | st">{{ 'studio.clips.clipAudioInspector.videoOnly' | st }}</button>
           <button type="button" class="duck-seg-btn"
                   [class.active]="target.hideVideo"
                   (click)="useSoundOnly(target.clipId, target.volume)"
-                  title="Play its sound only; the picture is blanked (images and text on other tracks still show)">🔊 Sound only</button>
+                  [title]="'studio.clips.clipAudioInspector.playItsSoundOnlyThePicture' | st">{{ 'studio.clips.clipAudioInspector.soundOnly' | st }}</button>
         </div>
         @if (target.hideVideo) {
           <p class="muted mb-0" style="font-size: 0.66rem;">
-            The picture is replaced by the backdrop colour. Put an image on the IMG track over it to show something else.
+            {{ 'studio.clips.clipAudioInspector.thePictureIsReplacedByThe' | st }}
           </p>
         }
       </div>
@@ -331,10 +330,10 @@
     <div class="inner-audio-card mb-2" style="border-left: 3px solid #3b82f6;">
       <div class="d-flex justify-content-between align-items-center mb-1">
         <div class="d-flex align-items-center gap-2">
-          <button type="button" class="btn-mute-toggle" [class.muted]="target.volume === 0" (click)="state.toggleClipMute(target.clipId)" [title]="target.volume === 0 ? 'Unmute' : 'Mute'">
+          <button type="button" class="btn-mute-toggle" [class.muted]="target.volume === 0" (click)="state.toggleClipMute(target.clipId)" [title]="target.volume === 0 ? ('studio.clips.clipAudioInspector.unmute2' | st) : ('studio.clips.clipAudioInspector.mute2' | st)">
             {{ target.volume === 0 ? '🔇' : '🔊' }}
           </button>
-          <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">Video sound</span>
+          <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.clipAudioInspector.videoSound2' | st }}</span>
         </div>
         <span class="mono fw-bold" style="font-size: 0.72rem; color: var(--brand);">
           {{ Math.round(target.volume * 100) }}% ({{ state.volumeToDb(target.volume) }})
@@ -355,24 +354,24 @@
     <div class="inner-audio-card mb-2" style="border-left: 3px solid #8b5cf6;">
       <div class="d-flex justify-content-between align-items-center mb-1">
         <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">
-          When video sound and music overlap:
+          {{ 'studio.clips.clipAudioInspector.whenVideoSoundAndMusicOverlap' | st }}
         </span>
-        <span class="badge bg-secondary font-monospace" style="font-size: 0.65rem;">Clip rule</span>
+        <span class="badge bg-secondary font-monospace" style="font-size: 0.65rem;">{{ 'studio.clips.clipAudioInspector.clipRule' | st }}</span>
       </div>
 
       <div class="duck-seg-grid mb-1">
         <button type="button" class="duck-seg-btn"
                 [class.active]="target.overlapRule === 'Inherit'"
                 (click)="state.setClipOverlapRule(target.clipId, 'Inherit')"
-                title="Follow the music track above this clip, or the project default">
-          Inherit
+                [title]="'studio.clips.clipAudioInspector.followTheMusicTrackAboveThis' | st">
+          {{ 'studio.clips.clipAudioInspector.inherit' | st }}
         </button>
         @for (choice of overlapChoices; track choice.id) {
           <button type="button" class="duck-seg-btn"
                   [class.active]="target.overlapRule === choice.id"
                   (click)="state.setClipOverlapRule(target.clipId, choice.id)"
-                  [title]="choice.hint">
-            {{ choice.label }}
+                  [title]="choice.hint | stEn">
+            {{ choice.label | stEn }}
           </button>
         }
       </div>
@@ -387,17 +386,17 @@
         <div class="mt-2">
           <div class="d-flex justify-content-between align-items-center mb-1">
             <span style="font-size: 0.68rem; color: var(--text-dim);">
-              Drop the {{ duckDepthTarget() }} to
+              {{ 'studio.clips.clipAudioInspector.dropTheTo' | st : (duckDepthTarget()) }}
             </span>
             <span class="mono fw-bold" style="font-size: 0.7rem; color: var(--brand);">
               {{ effectiveDuckLevel(target.clipId) * 100 | number:'1.0-0' }}%
-              @if (target.duckLevelOverride === null) { <span class="muted">(project)</span> }
+              @if (target.duckLevelOverride === null) { <span class="muted">{{ 'studio.clips.clipAudioInspector.project' | st }}</span> }
             </span>
           </div>
           <div class="d-flex gap-1">
             <button type="button" class="audio-preset-chip"
                     [class.active]="target.duckLevelOverride === null"
-                    (click)="state.setClipDuckLevelOverride(target.clipId, null)">Project</button>
+                    (click)="state.setClipDuckLevelOverride(target.clipId, null)">{{ 'studio.clips.clipAudioInspector.project2' | st }}</button>
             @for (preset of duckPresets; track preset) {
               <button type="button" class="audio-preset-chip"
                       [class.active]="target.duckLevelOverride === preset"
@@ -413,14 +412,14 @@
     <!-- 3. FADES -->
     <div class="inner-audio-card">
       <div class="d-flex justify-content-between align-items-center mb-1">
-        <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">Fades</span>
-        <small class="muted mono" style="font-size: 0.65rem;">Max {{ target.duration | number:'1.1-1' }}s</small>
+        <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.clipAudioInspector.fades' | st }}</span>
+        <small class="muted mono" style="font-size: 0.65rem;">{{ 'studio.clips.clipAudioInspector.maxS' | st : (target.duration | number:'1.1-1') }}</small>
       </div>
       <div class="row g-2 mb-2">
         <div class="col-6">
           <label class="fade-stepper-label">
-            <span>📈 Fade in</span>
-            <span class="mono">{{ target.fadeInSeconds | number:'1.1-1' }}s</span>
+            <span>{{ 'studio.clips.clipAudioInspector.fadeIn' | st }}</span>
+            <span class="mono">{{ 'studio.clips.clipAudioInspector.s' | st : (target.fadeInSeconds | number:'1.1-1') }}</span>
           </label>
           <div class="fade-stepper-group">
             <button type="button" class="stepper-btn" (click)="state.adjustClipFadeIn(target.clipId, -0.5)" [disabled]="target.fadeInSeconds <= 0">−</button>
@@ -431,8 +430,8 @@
         </div>
         <div class="col-6">
           <label class="fade-stepper-label">
-            <span>📉 Fade out</span>
-            <span class="mono">{{ target.fadeOutSeconds | number:'1.1-1' }}s</span>
+            <span>{{ 'studio.clips.clipAudioInspector.fadeOut' | st }}</span>
+            <span class="mono">{{ 'studio.clips.clipAudioInspector.s' | st : (target.fadeOutSeconds | number:'1.1-1') }}</span>
           </label>
           <div class="fade-stepper-group">
             <button type="button" class="stepper-btn" (click)="state.adjustClipFadeOut(target.clipId, -0.5)" [disabled]="target.fadeOutSeconds <= 0">−</button>
@@ -445,10 +444,10 @@
       <div class="d-flex gap-1">
         <button type="button" class="audio-preset-chip"
                 [class.active]="!target.fadeInSeconds && !target.fadeOutSeconds"
-                (click)="state.setClipFadeIn(target.clipId, 0); state.setClipFadeOut(target.clipId, 0)">Off</button>
-        <button type="button" class="audio-preset-chip" (click)="state.setClipFadeIn(target.clipId, 0.5); state.setClipFadeOut(target.clipId, 0.5)">0.5s</button>
-        <button type="button" class="audio-preset-chip" (click)="state.setClipFadeIn(target.clipId, 1.0); state.setClipFadeOut(target.clipId, 1.0)">1.0s</button>
-        <button type="button" class="audio-preset-chip" (click)="state.setClipFadeIn(target.clipId, 2.0); state.setClipFadeOut(target.clipId, 2.0)">2.0s</button>
+                (click)="state.setClipFadeIn(target.clipId, 0); state.setClipFadeOut(target.clipId, 0)">{{ 'studio.clips.clipAudioInspector.off' | st }}</button>
+        <button type="button" class="audio-preset-chip" (click)="state.setClipFadeIn(target.clipId, 0.5); state.setClipFadeOut(target.clipId, 0.5)">{{ 'studio.clips.clipAudioInspector.n05s' | st }}</button>
+        <button type="button" class="audio-preset-chip" (click)="state.setClipFadeIn(target.clipId, 1.0); state.setClipFadeOut(target.clipId, 1.0)">{{ 'studio.clips.clipAudioInspector.n10s' | st }}</button>
+        <button type="button" class="audio-preset-chip" (click)="state.setClipFadeIn(target.clipId, 2.0); state.setClipFadeOut(target.clipId, 2.0)">{{ 'studio.clips.clipAudioInspector.n20s' | st }}</button>
       </div>
     </div>
   </div>
@@ -458,28 +457,27 @@
 @else {
   <div class="audio-card">
     <div class="mb-2 pb-1 border-bottom border-secondary border-opacity-25">
-      <span style="font-size: 0.8rem; font-weight: 700; color: var(--text);">Nothing selected</span>
+      <span style="font-size: 0.8rem; font-weight: 700; color: var(--text);">{{ 'studio.clips.clipAudioInspector.nothingSelected' | st }}</span>
     </div>
 
     <p class="muted mb-3" style="font-size: 0.72rem;">
-      Click a clip or a music track on the timeline to edit its sound. Project-wide levels and
-      the default overlap rule are in the <strong>Mix</strong> view.
+      {{ 'studio.clips.clipAudioInspector.clickAClipOrAMusic' | st }} <strong>{{ 'studio.clips.clipAudioInspector.mix' | st }}</strong> {{ 'studio.clips.clipAudioInspector.view' | st }}
     </p>
 
     <div class="d-flex flex-column gap-1">
       @if (state.currentScheduledClip()) {
         <button type="button" class="audio-action-btn primary" (click)="state.selectScopeOption('current')">
-          ▶ Select the clip under the playhead
+          {{ 'studio.clips.clipAudioInspector.selectTheClipUnderThePlayhead' | st }}
         </button>
       }
       <!-- hasMusicOnTimeline() is also true for a legacy single bed, which has no track row. -->
       @if (state.musicTracks().length > 0) {
         <button type="button" class="audio-action-btn" (click)="state.selectMusicTrack(state.musicTracks()[0].key)">
-          🎵 Select the first music track
+          {{ 'studio.clips.clipAudioInspector.selectTheFirstMusicTrack' | st }}
         </button>
       }
       <button type="button" class="audio-action-btn" (click)="state.selectAllTimelineClips()">
-        ☰ Select all clips ({{ state.included().length }})
+        {{ 'studio.clips.clipAudioInspector.selectAllClips' | st : (state.included().length) }}
       </button>
     </div>
   </div>

@@ -3,6 +3,7 @@ import { Component, OnInit, computed, effect, inject, input, model, signal, untr
 import { EngineCapabilityInfo, ProceduralRenderEngine } from '../core/services/animate.service';
 import { RenderEnginesService, isRenderEngine } from '../core/services/render-engines.service';
 
+import { LocaleService } from '../core/services/locale.service';
 /**
  * The one "which engine draws this video?" choice, used by every screen that makes a video. Each engine is a card
  * with a sample frame (the same scene drawn by that engine), whether it is ready on this computer, and what to
@@ -16,7 +17,7 @@ import { RenderEnginesService, isRenderEngine } from '../core/services/render-en
 @Component({
   selector: 'app-engine-picker',
   template: `
-    <div class="ep" [class.compact]="compact()" role="radiogroup" [attr.aria-label]="label()">
+    <div class="ep" [class.compact]="compact()" role="radiogroup" [attr.aria-label]="label() || locale.t('studio.engine.label')">
       @for (eng of engines(); track eng.engine) {
         <button type="button" class="ep-card" role="radio"
                 [attr.aria-checked]="current() === eng.engine"
@@ -27,9 +28,9 @@ import { RenderEnginesService, isRenderEngine } from '../core/services/render-en
             @if (hasPicture(eng)) {
               <img [src]="pictureFor(eng)" alt="" loading="lazy" (error)="markMissing(eng.engine)">
             } @else {
-              <span class="ep-pic-none">{{ eng.engine === 'Auto' ? 'Picks for you' : 'Preview N/A' }}</span>
+              <span class="ep-pic-none">{{ eng.engine === 'Auto' ? locale.t('studio.engine.picksForYou') : locale.t('studio.engine.noPreview') }}</span>
             }
-            @if (eng.isRecommended) { <span class="ep-rec">Recommended</span> }
+            @if (eng.isRecommended) { <span class="ep-rec">{{ locale.t('studio.engine.recommended') }}</span> }
           </span>
           <span class="ep-head">
             <strong [title]="eng.name">{{ eng.name }}</strong>
@@ -45,12 +46,12 @@ import { RenderEnginesService, isRenderEngine } from '../core/services/render-en
       @if (compact()) { <p class="ep-desc ep-desc-below">{{ sel.description }}</p> }
       @if (!sel.isAvailable && loaded()) {
         <div class="ep-setup" role="note">
-          <span>{{ sel.unavailableReason || 'This engine is not set up on this computer.' }}
-            @if (sel.engine !== 'CpuFast') { If you go ahead, the video will fail to start. }
+          <span>{{ sel.unavailableReason || locale.t('studio.engine.notSetUp') }}
+            @if (sel.engine !== 'CpuFast') { {{ locale.t('studio.engine.willFail') }} }
           </span>
           @if (sel.setupHint) {
             <code>{{ sel.setupHint }}</code>
-            <button type="button" class="ep-copy" (click)="copy(sel.setupHint)">{{ copied() ? 'Copied' : 'Copy command' }}</button>
+            <button type="button" class="ep-copy" (click)="copy(sel.setupHint)">{{ copied() ? locale.t('studio.engine.copied') : locale.t('studio.engine.copyCommand') }}</button>
           }
         </div>
       }
@@ -98,6 +99,7 @@ import { RenderEnginesService, isRenderEngine } from '../core/services/render-en
   `],
 })
 export class EnginePickerComponent implements OnInit {
+  protected readonly locale = inject(LocaleService);
   private readonly svc = inject(RenderEnginesService);
 
   /** The chosen engine. Null or an unknown value is shown as Auto. */
@@ -106,7 +108,8 @@ export class EnginePickerComponent implements OnInit {
   readonly compact = input(false);
   /** Open on the default engine. Off for editors of saved settings, and for the settings page itself. */
   readonly openOnDefault = input(true);
-  readonly label = input('Video engine');
+  /** Accessible name of the picker; empty means the translated "Video engine". */
+  readonly label = input('');
 
   readonly engines = this.svc.engines;
   readonly loaded = this.svc.loaded;
@@ -160,8 +163,8 @@ export class EnginePickerComponent implements OnInit {
   }
 
   statusOf(eng: EngineCapabilityInfo): string {
-    if (eng.isAvailable) return 'Ready';
-    return this.loaded() ? 'Needs setup' : 'Checking…';
+    if (eng.isAvailable) return this.locale.t('studio.engine.ready');
+    return this.loaded() ? this.locale.t('studio.engine.needsSetup') : this.locale.t('studio.engine.checking');
   }
 
   copy(text: string): void {

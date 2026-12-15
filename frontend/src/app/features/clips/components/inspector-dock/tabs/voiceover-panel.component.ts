@@ -15,6 +15,7 @@ import {
   activeScript, addScript, deleteScript, lastApplied, markApplied, readLibrary, renameScript, setActive,
   updateActiveText,
 } from './voice-script-library';
+import { StudioEnglishTextPipe, StudioTextPipe, ui, uiIntlLocale, uiMark } from '../../../i18n/studio-text.pipe';
 /** Before voices were remembered per language; still read so nobody loses their choice. */
 const LEGACY_VOICE_KEY = 'animstudio_vo_voice';
 const VOICE_KEY_PREFIX = 'animstudio_vo_voice_';
@@ -50,17 +51,17 @@ const MY_PREFIX = 'my:';
  * so each must stay exactly as Google publishes it (aistudio.google.com/docs/voice-replication).
  */
 const GOOGLE_CONSENT_STATEMENTS: { locale: string; label: string; text: string }[] = [
-  { locale: 'hi-IN', label: 'Hindi', text: 'मैं इस आवाज का मालिक हूं और मैं सिंथेटिक आवाज मॉडल बनाने के लिए Google को इस आवाज का उपयोग करने की सहमति देता हूं' },
-  { locale: 'en-IN', label: 'English (India)', text: 'I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.' },
-  { locale: 'en-US', label: 'English (US)', text: 'I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.' },
-  { locale: 'en-GB', label: 'English (UK)', text: 'I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.' },
-  { locale: 'bn-IN', label: 'Bengali', text: 'আমি এই ভয়েসের মালিক এবং আমি একটি সিন্থেটিক ভয়েস মডেল তৈরি করতে এই ভয়েস ব্যবহার করে Google-এর সাথে সম্মতি দিচ্ছি।' },
-  { locale: 'gu-IN', label: 'Gujarati', text: 'હું આ વોઈસનો માલિક છું અને સિન્થેટિક વોઈસ મોડલ બનાવવા માટે આ વોઈસનો ઉપયોગ કરીને google ને હું સંમતિ આપું છું' },
-  { locale: 'kn-IN', label: 'Kannada', text: 'ನಾನು ಈ ಧ್ವನಿಯ ಮಾಲಿಕ ಮತ್ತು ಸಂಶ್ಲೇಷಿತ ಧ್ವನಿ ಮಾದರಿಯನ್ನು ರಚಿಸಲು ಈ ಧ್ವನಿಯನ್ನು ಬಳಸಿಕೊಂಡುಗೂಗಲ್ ಗೆ ನಾನು ಸಮ್ಮತಿಸುತ್ತೇನೆ.' },
-  { locale: 'ml-IN', label: 'Malayalam', text: 'ഈ ശബ്ദത്തിന്റെ ഉടമ ഞാനാണ്, ഒരു സിന്തറ്റിക് വോയ്സ് മോഡൽ സൃഷ്ടിക്കാൻ ഈ ശബ്ദം ഉപയോഗിക്കുന്നതിന് ഞാൻ Google-ന് സമ്മതം നൽകുന്നു.' },
-  { locale: 'mr-IN', label: 'Marathi', text: 'मी या आवाजाचा मालक आहे आणि सिंथेटिक व्हॉइस मॉडेल तयार करण्यासाठी हा आवाज वापरण्यासाठी मी Google ला संमती देतो' },
-  { locale: 'ta-IN', label: 'Tamil', text: 'நான் இந்த குரலின் உரிமையாளர் மற்றும் செயற்கை குரல் மாதிரியை உருவாக்க இந்த குரலை பயன்படுத்த குகல்க்கு நான் ஒப்புக்கொள்கிறேன்.' },
-  { locale: 'te-IN', label: 'Telugu', text: 'నేను ఈ వాయిస్ యజమానిని మరియు సింతటిక్ వాయిస్ మోడల్ ని రూపొందించడానికి ఈ వాయిస్ ని ఉపయోగించడానికి googleకి నేను సమ్మతిస్తున్నాను.' },
+  { locale: 'hi-IN', label: uiMark('Hindi'), text: 'मैं इस आवाज का मालिक हूं और मैं सिंथेटिक आवाज मॉडल बनाने के लिए Google को इस आवाज का उपयोग करने की सहमति देता हूं' },
+  { locale: 'en-IN', label: uiMark('English (India)'), text: 'I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.' },
+  { locale: 'en-US', label: uiMark('English (US)'), text: 'I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.' },
+  { locale: 'en-GB', label: uiMark('English (UK)'), text: 'I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.' },
+  { locale: 'bn-IN', label: uiMark('Bengali'), text: 'আমি এই ভয়েসের মালিক এবং আমি একটি সিন্থেটিক ভয়েস মডেল তৈরি করতে এই ভয়েস ব্যবহার করে Google-এর সাথে সম্মতি দিচ্ছি।' },
+  { locale: 'gu-IN', label: uiMark('Gujarati'), text: 'હું આ વોઈસનો માલિક છું અને સિન્થેટિક વોઈસ મોડલ બનાવવા માટે આ વોઈસનો ઉપયોગ કરીને google ને હું સંમતિ આપું છું' },
+  { locale: 'kn-IN', label: uiMark('Kannada'), text: 'ನಾನು ಈ ಧ್ವನಿಯ ಮಾಲಿಕ ಮತ್ತು ಸಂಶ್ಲೇಷಿತ ಧ್ವನಿ ಮಾದರಿಯನ್ನು ರಚಿಸಲು ಈ ಧ್ವನಿಯನ್ನು ಬಳಸಿಕೊಂಡುಗೂಗಲ್ ಗೆ ನಾನು ಸಮ್ಮತಿಸುತ್ತೇನೆ.' },
+  { locale: 'ml-IN', label: uiMark('Malayalam'), text: 'ഈ ശബ്ദത്തിന്റെ ഉടമ ഞാനാണ്, ഒരു സിന്തറ്റിക് വോയ്സ് മോഡൽ സൃഷ്ടിക്കാൻ ഈ ശബ്ദം ഉപയോഗിക്കുന്നതിന് ഞാൻ Google-ന് സമ്മതം നൽകുന്നു.' },
+  { locale: 'mr-IN', label: uiMark('Marathi'), text: 'मी या आवाजाचा मालक आहे आणि सिंथेटिक व्हॉइस मॉडेल तयार करण्यासाठी हा आवाज वापरण्यासाठी मी Google ला संमती देतो' },
+  { locale: 'ta-IN', label: uiMark('Tamil'), text: 'நான் இந்த குரலின் உரிமையாளர் மற்றும் செயற்கை குரல் மாதிரியை உருவாக்க இந்த குரலை பயன்படுத்த குகல்க்கு நான் ஒப்புக்கொள்கிறேன்.' },
+  { locale: 'te-IN', label: uiMark('Telugu'), text: 'నేను ఈ వాయిస్ యజమానిని మరియు సింతటిక్ వాయిస్ మోడల్ ని రూపొందించడానికి ఈ వాయిస్ ని ఉపయోగించడానికి googleకి నేను సమ్మతిస్తున్నాను.' },
 ];
 
 /** Must match MyVoicesController / MyVoiceReplication: the consent recording's longest, and the shortest sample Google takes. */
@@ -89,8 +90,8 @@ const FIT_PASSES = 2;
 
 /** Kokoro voice ids start with a language letter and a gender letter: "hf_alpha", "am_michael". */
 const KOKORO_LANGUAGES: Record<string, string> = {
-  a: 'English (US)', b: 'English (UK)', h: 'Hindi', e: 'Spanish', f: 'French',
-  i: 'Italian', j: 'Japanese', p: 'Portuguese', z: 'Chinese',
+  a: uiMark('English (US)'), b: uiMark('English (UK)'), h: uiMark('Hindi'), e: uiMark('Spanish'), f: uiMark('French'),
+  i: uiMark('Italian'), j: uiMark('Japanese'), p: uiMark('Portuguese'), z: uiMark('Chinese'),
 };
 
 
@@ -186,7 +187,7 @@ interface PendingSample {
 @Component({
   selector: 'app-voiceover-panel',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, LoadingStateComponent],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, FormsModule, DecimalPipe, LoadingStateComponent],
   templateUrl: './voiceover-panel.component.html',
   styleUrls: ['./voiceover-panel.component.css'],
 })
@@ -356,7 +357,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
         if (found) selection = found;
         else {
           selection = '';
-          if (errors.length < 10) errors.push(`Line ${line.index + 1}: there is no voice "${named}". ${this.missingVoiceHint(named)}`);
+          if (errors.length < 10) errors.push(ui('Line {0}: there is no voice "{1}". {2}', line.index + 1, named, this.missingVoiceHint(named)));
         }
       }
       const myVoice = selection.startsWith(MY_PREFIX)
@@ -458,7 +459,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
     const groups: VoiceGroup[] = [];
     if (this.myVoices().length > 0) {
       groups.push({
-        label: 'My voices',
+        label: uiMark('My voices'),
         voices: this.myVoices().map((v) => ({ value: MY_PREFIX + v.id, label: v.name })),
       });
     }
@@ -619,7 +620,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       error: (err: unknown) => {
         this.loadingVoices.set(false);
         this.available.set(false);
-        this.unavailableReason.set(err instanceof Error ? err.message : 'Could not reach the server.');
+        this.unavailableReason.set(err instanceof Error ? err.message : ui('Could not reach the server.'));
       },
     });
   }
@@ -711,7 +712,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
   deleteCurrentScript(): void {
     const current = this.activeSaved();
     if (!current || this.generating()) return;
-    if (current.text.trim() && !confirm(`Delete the script "${current.name}"? Lines already on A1 stay.`)) return;
+    if (current.text.trim() && !confirm(ui('Delete the script "{0}"? Lines already on A1 stay.', current.name))) return;
     this.saveLibrary(deleteScript(this.library(), current.id, Date.now()));
     this.showScript(activeScript(this.library()).text);
   }
@@ -719,17 +720,17 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
   /** "Today 7:57 pm" or "9 Oct, 7:57 pm", for when a script was last applied. */
   whenLabel(epochMs: number): string {
     const date = new Date(epochMs);
-    const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    const time = date.toLocaleTimeString(uiIntlLocale(), { hour: 'numeric', minute: '2-digit' });
     return date.toDateString() === new Date().toDateString()
-      ? `today ${time}`
-      : `${date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${time}`;
+      ? ui('today {0}', time)
+      : `${date.toLocaleDateString(uiIntlLocale(), { day: 'numeric', month: 'short' })}, ${time}`;
   }
 
   private addAndShow(text: string, name: string | null): void {
     if (this.generating()) return;
     const next = addScript(this.library(), text, name, Date.now());
     if (!next) {
-      this.error.set(`You can keep up to ${MAX_SCRIPTS} scripts per project. Delete one you no longer need first.`);
+      this.error.set(ui('You can keep up to {0} scripts per project. Delete one you no longer need first.', MAX_SCRIPTS));
       return;
     }
     this.renameDraft.set(null);
@@ -755,7 +756,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch {
-      this.error.set('The microphone could not be opened. Allow microphone access for this site and try again.');
+      this.error.set(ui('The microphone could not be opened. Allow microphone access for this site and try again.'));
       return;
     }
 
@@ -806,9 +807,9 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       if (this.library().activeId !== scriptId || this.store.projectId() !== projectId) return;
       const current = this.script().trimEnd();
       this.onScriptChange((current ? `${current}\n` : '') + heard.lines.join('\n'));
-      this.assistNote.set(`Added ${heard.lines.length} line(s) from your recording. Read them over, or ✨ Polish them.`);
+      this.assistNote.set(ui('Added {0} line(s) from your recording. Read them over, or ✨ Polish them.', heard.lines.length));
     } catch (err: unknown) {
-      this.error.set(err instanceof Error ? err.message : 'The recording could not be turned into text.');
+      this.error.set(err instanceof Error ? err.message : ui('The recording could not be turned into text.'));
     } finally {
       this.assist.set('idle');
     }
@@ -834,9 +835,9 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       this.polishedTexts.add(text);
       const base = source.name.replace(/ · polished( \(\d+\))?$/, '');
       this.addAndShow(result.script, `${base} · polished`);
-      this.assistNote.set(`Polished version saved as a new script. "${source.name}" is still in the list.`);
+      this.assistNote.set(ui('Polished version saved as a new script. "{0}" is still in the list.', source.name));
     } catch (err: unknown) {
-      this.error.set(err instanceof Error ? err.message : 'The script could not be polished.');
+      this.error.set(err instanceof Error ? err.message : ui('The script could not be polished.'));
     } finally {
       this.assist.set('idle');
     }
@@ -858,7 +859,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
         audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       });
     } catch {
-      this.error.set('The microphone could not be opened. Allow microphone access for this site and try again.');
+      this.error.set(ui('The microphone could not be opened. Allow microphone access for this site and try again.'));
       return;
     }
 
@@ -920,9 +921,9 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       this.discardNarration();
       this.narrationName.set('');
       this.narrationNote.set(
-        `Cleaned and placed on A1 at ${start.toFixed(1)}s (${(asset.durationSeconds ?? 0).toFixed(1)}s). Ctrl+Z takes it back.`);
+        ui('Cleaned and placed on A1 at {0}s ({1}s). Ctrl+Z takes it back.', start.toFixed(1), (asset.durationSeconds ?? 0).toFixed(1)));
     } catch (err: unknown) {
-      this.error.set(err instanceof Error ? err.message : 'The take could not be cleaned.');
+      this.error.set(err instanceof Error ? err.message : ui('The take could not be cleaned.'));
     } finally {
       this.narrationBusy.set(false);
     }
@@ -934,7 +935,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       const url = URL.createObjectURL(wav);
       this.narrationTake.set({ blob: wav, fileName: 'narration.wav', url, seconds: await this.readDuration(url) });
     } catch {
-      this.error.set('That recording could not be read. Try again.');
+      this.error.set(ui('That recording could not be read. Try again.'));
     }
   }
 
@@ -1129,7 +1130,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
   async deleteUnusedFiles(): Promise<void> {
     const files = this.unusedVoiceoverFiles();
     if (files.length === 0 || this.cleaning()) return;
-    if (!confirm(`Delete ${files.length} voiceover file(s) that aren't on the timeline? This can't be undone.`)) return;
+    if (!confirm(ui('Delete {0} voiceover file(s) that aren\'t on the timeline? This can\'t be undone.', files.length))) return;
 
     this.cleaning.set(true);
     const deleted: string[] = [];
@@ -1141,7 +1142,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
         deleted.push(file.id);
       }
     } catch (err: unknown) {
-      this.error.set(err instanceof Error ? err.message : 'Some files could not be deleted.');
+      this.error.set(err instanceof Error ? err.message : ui('Some files could not be deleted.'));
     } finally {
       this.state.forgetAudioAssets(deleted);
       if (deleted.length > 0) this.store.refreshAssets();
@@ -1240,7 +1241,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       this.promptCopied.set(true);
       setTimeout(() => this.promptCopied.set(false), 2500);
     } catch {
-      this.error.set('The browser did not allow copying. Allow clipboard access for this site and try again.');
+      this.error.set(ui('The browser did not allow copying. Allow clipboard access for this site and try again.'));
     }
   }
 
@@ -1253,11 +1254,11 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
     switch (this.unavailableReason()) {
       case 'Disabled':
       case 'NotConfigured':
-        return 'No speech engine is turned on.';
+        return ui('No speech engine is turned on.');
       case 'CircuitOpen':
-        return 'The speech engine stopped answering. Check that it is running, then reopen this panel.';
+        return ui('The speech engine stopped answering. Check that it is running, then reopen this panel.');
       case 'Unreachable':
-        return 'The speech engine is turned on but not running - nothing answered on its address.';
+        return ui('The speech engine is turned on but not running - nothing answered on its address.');
       default:
         return this.unavailableReason();
     }
@@ -1293,7 +1294,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
         audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true },
       });
     } catch {
-      this.voiceError.set('The microphone could not be opened. Allow microphone access for this site, or upload a recording instead.');
+      this.voiceError.set(ui('The microphone could not be opened. Allow microphone access for this site, or upload a recording instead.'));
       return;
     }
 
@@ -1337,7 +1338,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
     if (!file) return;
     this.voiceError.set('');
     if (file.size > MAX_SAMPLE_BYTES) {
-      this.voiceError.set('That file is over 25MB. Half a minute of clear speech is plenty.');
+      this.voiceError.set(ui('That file is over 25MB. Half a minute of clear speech is plenty.'));
       return;
     }
     void this.setSample(file, file.name);
@@ -1356,7 +1357,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       this.onVoiceChange(MY_PREFIX + voice.id);
       this.closeAddVoice();
     } catch (err: unknown) {
-      this.voiceError.set(err instanceof Error ? err.message : 'The voice could not be added.');
+      this.voiceError.set(err instanceof Error ? err.message : ui('The voice could not be added.'));
     } finally {
       this.savingVoice.set(false);
     }
@@ -1365,11 +1366,11 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
   async deleteMyVoice(): Promise<void> {
     const voice = this.myVoice();
     if (!voice) return;
-    if (!confirm(`Delete "${voice.name}"? Its sample is deleted too. Lines already placed on the timeline stay.`)) return;
+    if (!confirm(ui('Delete "{0}"? Its sample is deleted too. Lines already placed on the timeline stay.', voice.name))) return;
     try {
       await firstValueFrom(this.api.deleteMyVoice(voice.id));
     } catch (err: unknown) {
-      this.error.set(err instanceof Error ? err.message : 'The voice could not be deleted.');
+      this.error.set(err instanceof Error ? err.message : ui('The voice could not be deleted.'));
       return;
     }
     const value = MY_PREFIX + voice.id;
@@ -1416,7 +1417,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
         audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true },
       });
     } catch {
-      this.googleError.set('The microphone could not be opened. Allow microphone access for this site, or upload a recording instead.');
+      this.googleError.set(ui('The microphone could not be opened. Allow microphone access for this site, or upload a recording instead.'));
       return;
     }
     if (!this.googleOpen()) {
@@ -1429,7 +1430,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       recorder = new WavRecorder(stream);
     } catch {
       stream.getTracks().forEach((t) => t.stop());
-      this.googleError.set('This browser cannot record here. Upload a recording of the statement instead.');
+      this.googleError.set(ui('This browser cannot record here. Upload a recording of the statement instead.'));
       return;
     }
     this.googleRecorder = recorder;
@@ -1456,7 +1457,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
     const wav = recorder.stop(discard);
     if (discard) return;
     if (wav) void this.setGoogleClip(wav, 'consent.wav');
-    else this.googleError.set('Nothing was recorded. Check the microphone, then try again.');
+    else this.googleError.set(ui('Nothing was recorded. Check the microphone, then try again.'));
   }
 
   onConsentFile(event: Event): void {
@@ -1466,7 +1467,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
     if (!file) return;
     this.googleError.set('');
     if (file.size > 10 * 1024 * 1024) {
-      this.googleError.set('That file is over 10MB. The statement takes only a few seconds.');
+      this.googleError.set(ui('That file is over 10MB. The statement takes only a few seconds.'));
       return;
     }
     void this.setGoogleClip(file, file.name);
@@ -1484,7 +1485,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       this.myVoices.update((v) => v.map((x) => x.id === updated.id ? updated : x));
       this.closeSendToGoogle();
     } catch (err: unknown) {
-      this.googleError.set(err instanceof Error ? err.message : 'Google could not make the voice.');
+      this.googleError.set(err instanceof Error ? err.message : ui('Google could not make the voice.'));
     } finally {
       this.sendingGoogle.set(false);
     }
@@ -1493,12 +1494,12 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
   async removeFromGoogle(): Promise<void> {
     const voice = this.myVoice();
     if (!voice?.googleEngine) return;
-    if (!confirm(`Remove "${voice.name}" from Google? Google deletes its copy; the voice stays here and is made on this machine again.`)) return;
+    if (!confirm(ui('Remove "{0}" from Google? Google deletes its copy; the voice stays here and is made on this machine again.', voice.name))) return;
     try {
       const updated = await firstValueFrom(this.api.removeMyVoiceFromGoogle(voice.id));
       this.myVoices.update((v) => v.map((x) => x.id === updated.id ? updated : x));
     } catch (err: unknown) {
-      this.error.set(err instanceof Error ? err.message : 'The voice could not be removed from Google.');
+      this.error.set(err instanceof Error ? err.message : ui('The voice could not be removed from Google.'));
     }
   }
 
@@ -1513,7 +1514,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
     const seconds = await this.readDuration(url);
     this.googleClip.set({ blob, fileName, url, seconds });
     if (seconds !== undefined && (seconds < 2 || seconds > MAX_CONSENT_SECONDS)) {
-      this.googleError.set(`That's ${seconds.toFixed(1)}s. Read the statement once, in 2 to ${MAX_CONSENT_SECONDS} seconds.`);
+      this.googleError.set(ui('That\'s {0}s. Read the statement once, in 2 to {1} seconds.', seconds.toFixed(1), MAX_CONSENT_SECONDS));
     }
   }
 
@@ -1525,7 +1526,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
 
   labelFor(value: string): string {
     if (value.startsWith(MY_PREFIX)) {
-      return this.myVoices().find((v) => MY_PREFIX + v.id === value)?.name ?? 'My voice';
+      return this.myVoices().find((v) => MY_PREFIX + v.id === value)?.name ?? ui('My voice');
     }
     const voice = this.voices().find((v) => v.id === value);
     return voice ? this.describeVoice(voice).label : value;
@@ -1538,7 +1539,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       const wav = await toWav(blob);
       await this.setSample(wav, 'recording.wav');
     } catch {
-      this.voiceError.set('That recording could not be read. Try again, or upload a file.');
+      this.voiceError.set(ui('That recording could not be read. Try again, or upload a file.'));
     }
   }
 
@@ -1548,7 +1549,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
     const seconds = await this.readDuration(url);
     this.newSample.set({ blob, fileName, url, seconds });
     if (seconds !== undefined && seconds < MIN_SAMPLE_SECONDS) {
-      this.voiceError.set(`That's only ${seconds.toFixed(1)}s. Record at least ${MIN_SAMPLE_SECONDS}s - 15 to 30s sounds most like you.`);
+      this.voiceError.set(ui('That\'s only {0}s. Record at least {1}s - 15 to 30s sounds most like you.', seconds.toFixed(1), MIN_SAMPLE_SECONDS));
     }
   }
 
@@ -1591,7 +1592,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
 
   /** Records a failed line; true when the engine is down and the rest would fail the same way. */
   private recordFailure(results: LineResult[], line: ScriptLine, err: unknown): boolean {
-    const message = err instanceof Error ? err.message : 'Could not speak this line.';
+    const message = err instanceof Error ? err.message : ui('Could not speak this line.');
     results.push({ index: line.index, text: line.text, character: line.character, error: message });
     const status = (err as { status?: number })?.status;
     if (status === 503 || status === 0 || /unavailable|not running|reach the api/i.test(message)) {
@@ -1640,9 +1641,9 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
   }
 
   private missingVoiceHint(named: string): string {
-    if (!named.toLowerCase().startsWith(MY_VOICE_PREFIX)) return 'Use an id from the Voice list, like hm_omega.';
+    if (!named.toLowerCase().startsWith(MY_VOICE_PREFIX)) return ui('Use an id from the Voice list, like hm_omega.');
     const names = this.myVoices().map((v) => v.name);
-    return names.length > 0 ? `Your voices are: ${names.join(', ')}.` : 'Add your own voice first.';
+    return names.length > 0 ? ui('Your voices are: {0}.', names.join(', ')) : ui('Add your own voice first.');
   }
 
   private durationOf(r: LineResult): number {
@@ -1704,7 +1705,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
     const tuned = /^([a-z])[a-z]?_(.+)_tuned$/.exec(v.id);
     if (tuned && KOKORO_LANGUAGES[tuned[1]]) {
       const name = tuned[2].replace(/_/g, ' ');
-      return { language: KOKORO_LANGUAGES[tuned[1]], label: `${name.charAt(0).toUpperCase()}${name.slice(1)} (tuned)` };
+      return { language: KOKORO_LANGUAGES[tuned[1]], label: ui('{0}{1} (tuned)', name.charAt(0).toUpperCase(), name.slice(1)) };
     }
     const match = /^([a-z])([fm])_(.+)$/.exec(v.id);
     if (match && KOKORO_LANGUAGES[match[1]]) {
@@ -1712,7 +1713,7 @@ export class VoiceoverPanelComponent implements OnInit, OnDestroy {
       return { language: KOKORO_LANGUAGES[match[1]], label: `${name} (${match[2] === 'f' ? 'female' : 'male'})` };
     }
     const gender = v.gender ? ` (${v.gender.toLowerCase()})` : '';
-    const language = v.group || this.languageName(v.languageCode) || 'Voices';
+    const language = v.group || this.languageName(v.languageCode) || uiMark('Voices');
     return { language, label: `${v.name || v.id}${gender}` };
   }
 

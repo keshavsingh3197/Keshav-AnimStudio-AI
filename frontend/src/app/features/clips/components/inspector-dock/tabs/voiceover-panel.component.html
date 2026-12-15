@@ -3,75 +3,75 @@
 <!-- ══════════════════════════════════════════════════════════════ -->
 <div class="audio-card vo-panel">
   <div class="vo-head">
-    <span class="vo-title">🎙 Voiceover from script</span>
+    <span class="vo-title">{{ 'studio.clips.voiceoverPanel.voiceoverFromScript' | st }}</span>
     @if (lines().length > 0) {
-      <span class="vo-badge">{{ lines().length }} line{{ lines().length === 1 ? '' : 's' }} · {{ clipCount() }} clips</span>
+      <span class="vo-badge">{{ 'studio.clips.voiceoverPanel.lineClips' | st : (lines().length) : (lines().length === 1 ? '' : 's') : (clipCount()) }}</span>
     }
   </div>
 
   @if (loadingVoices()) {
-    <app-loading-state mode="inline" [compact]="true" title="Checking the speech engine…" />
+    <app-loading-state mode="inline" [compact]="true" [title]="'studio.clips.voiceoverPanel.checkingTheSpeechEngine' | st" />
   } @else if (!available()) {
     <div class="vo-warn">
       <strong>{{ voiceHint() }}</strong>
-      <div>Start the local voice engine once with <code>scripts\setup-voiceover.ps1</code>, then restart the API.</div>
+      <div>{{ 'studio.clips.voiceoverPanel.startTheLocalVoiceEngineOnce' | st }} <code>{{ 'studio.clips.voiceoverPanel.scriptsSetupVoiceoverPs1' | st }}</code>{{ 'studio.clips.voiceoverPanel.thenRestartTheApi' | st }}</div>
     </div>
   }
 
   <!-- 1. Script: kept per project, so a new one never replaces the last. -->
-  <div class="vo-step-label"><span class="vo-num">1</span> Script</div>
+  <div class="vo-step-label"><span class="vo-num">1</span> {{ 'studio.clips.voiceoverPanel.script' | st }}</div>
   <div class="vo-library">
     @if (renameDraft() === null) {
-      <select class="form-select form-select-sm" aria-label="Scripts in this project"
+      <select class="form-select form-select-sm" [attr.aria-label]="'studio.clips.voiceoverPanel.scriptsInThisProject' | st"
               [ngModel]="library().activeId" (ngModelChange)="switchScript($event)"
               [disabled]="generating() || dictating() || assist() !== 'idle'">
         @for (s of library().scripts; track s.id) {
-          <option [value]="s.id">{{ s.name }}{{ s.id === lastAppliedId() ? '  · on A1' : '' }}</option>
+          <option [value]="s.id">{{ s.name }}{{ s.id === lastAppliedId() ? ('studio.clips.voiceoverPanel.onA1' | st) : '' }}</option>
         }
       </select>
     } @else {
-      <input class="form-control form-control-sm" aria-label="Script name" [maxlength]="maxScriptName"
+      <input class="form-control form-control-sm" [attr.aria-label]="'studio.clips.voiceoverPanel.scriptName' | st" [maxlength]="maxScriptName"
              [ngModel]="renameDraft()" (ngModelChange)="renameDraft.set($event)"
              (keydown.enter)="commitRename()" (keydown.escape)="cancelRename()" (blur)="commitRename()" />
     }
-    <button type="button" class="vo-tool" (click)="newScript()" title="New empty script (this one is kept in the list)"
+    <button type="button" class="vo-tool" (click)="newScript()" [title]="'studio.clips.voiceoverPanel.newEmptyScriptThisOneIs' | st"
             [disabled]="generating() || dictating() || library().scripts.length >= maxScripts">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      <span class="vo-sr">New script</span>
+      <span class="vo-sr">{{ 'studio.clips.voiceoverPanel.newScript' | st }}</span>
     </button>
-    <button type="button" class="vo-tool" (click)="duplicateScript()" title="Duplicate, to try a variation and keep this one"
+    <button type="button" class="vo-tool" (click)="duplicateScript()" [title]="'studio.clips.voiceoverPanel.duplicateToTryAVariationAnd' | st"
             [disabled]="generating() || dictating() || library().scripts.length >= maxScripts">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
-      <span class="vo-sr">Duplicate script</span>
+      <span class="vo-sr">{{ 'studio.clips.voiceoverPanel.duplicateScript' | st }}</span>
     </button>
-    <button type="button" class="vo-tool" (click)="startRename()" title="Rename" [disabled]="renameDraft() !== null">
+    <button type="button" class="vo-tool" (click)="startRename()" [title]="'studio.clips.voiceoverPanel.rename' | st" [disabled]="renameDraft() !== null">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4Z" /></svg>
-      <span class="vo-sr">Rename script</span>
+      <span class="vo-sr">{{ 'studio.clips.voiceoverPanel.renameScript' | st }}</span>
     </button>
-    <button type="button" class="vo-tool vo-tool-danger" (click)="deleteCurrentScript()" title="Delete this script (lines on A1 stay)"
+    <button type="button" class="vo-tool vo-tool-danger" (click)="deleteCurrentScript()" [title]="'studio.clips.voiceoverPanel.deleteThisScriptLinesOnA1' | st"
             [disabled]="generating() || dictating()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
-      <span class="vo-sr">Delete script</span>
+      <span class="vo-sr">{{ 'studio.clips.voiceoverPanel.deleteScript' | st }}</span>
     </button>
   </div>
   <div class="vo-dim vo-script-hint">
     @if (activeSaved()?.appliedAt; as appliedAt) {
-      Applied on A1 {{ whenLabel(appliedAt) }}.
+      {{ 'studio.clips.voiceoverPanel.appliedOnA1' | st : (whenLabel(appliedAt)) }}
     }
-    {{ library().scripts.length }} script{{ library().scripts.length === 1 ? '' : 's' }} in this project{{ library().scripts.length > 1 ? ' - pick one above to switch' : '' }}.
+    {{ 'studio.clips.voiceoverPanel.scriptInThisProject' | st : (library().scripts.length) : (library().scripts.length === 1 ? '' : 's') : (library().scripts.length > 1 ? ('studio.clips.voiceoverPanel.pickOneAboveToSwitch' | st) : '') }}
   </div>
 
   <label class="vo-label" for="vo-script">
     <span class="vo-dim">
       @if (scriptSetsVoice()) {
-        voice script{{ characterNames().length > 0 ? ' · ' + characterNames().join(', ') : '' }}{{ hasTimings() ? ' · timed' : '' }}
+        {{ 'studio.clips.voiceoverPanel.voiceScript' | st : (characterNames().length > 0 ? ' · ' + characterNames().join(', ') : '') : (hasTimings() ? ('studio.clips.voiceoverPanel.timed' | st) : '') }}
       } @else {
-        Type, speak or paste it: one line per clip, or a voice script
+        {{ 'studio.clips.voiceoverPanel.typeSpeakOrPasteItOne' | st }}
       }
     </span>
   </label>
   <textarea id="vo-script" class="vo-script" rows="8" spellcheck="true"
-            placeholder="1. In the golden peaks of Mount Sumeru, the sages gathered.&#10;2. King Sukant rode through the forest at dawn.&#10;&#10;Or with cues:&#10;@Narrator: voice=hm_omega, speed=0.95&#10;[0:00.3] Narrator (calm): In the golden peaks...&#10;[0:10.5] Narrator (excited, 1.05x): King Sukant rode..."
+            [placeholder]="'studio.clips.voiceoverPanel.n1InTheGoldenPeaksOf' | st"
             [ngModel]="script()" (ngModelChange)="onScriptChange($event)"
             [disabled]="generating() || dictating() || assist() !== 'idle'"></textarea>
 
@@ -79,41 +79,41 @@
   <div class="vo-assist">
     @if (!dictating()) {
       <button type="button" class="vo-step" (click)="startDictation()" [disabled]="assist() !== 'idle' || generating()"
-              title="Say the script out loud; what you say is added to the end of the script as lines">
+              [title]="'studio.clips.voiceoverPanel.sayTheScriptOutLoudWhat' | st">
         <svg class="vo-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
-        Speak it
+        {{ 'studio.clips.voiceoverPanel.speakIt' | st }}
       </button>
     } @else {
-      <button type="button" class="vo-step active vo-rec" (click)="stopDictation()" title="Stop and turn it into text">
-        <span class="vo-rec-dot"></span> Done <span class="mono">{{ dictateSeconds() }}s / {{ maxDictateSeconds }}s</span>
+      <button type="button" class="vo-step active vo-rec" (click)="stopDictation()" [title]="'studio.clips.voiceoverPanel.stopAndTurnItIntoText' | st">
+        <span class="vo-rec-dot"></span> {{ 'studio.clips.voiceoverPanel.done' | st }} <span class="mono">{{ 'studio.clips.voiceoverPanel.sS' | st : (dictateSeconds()) : (maxDictateSeconds) }}</span>
       </button>
     }
     <button type="button" class="vo-step" (click)="polishScript()"
             [disabled]="!script().trim() || assist() !== 'idle' || dictating() || generating()"
-            title="AI rewrites the words so they read aloud naturally (fixes grammar and filler words, keeps the language and timings). Saved as a new script; this one is kept.">
+            [title]="'studio.clips.voiceoverPanel.aiRewritesTheWordsSoThey' | st">
       <svg class="vo-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" /></svg>
-      Polish with AI
+      {{ 'studio.clips.voiceoverPanel.polishWithAi' | st }}
     </button>
     <button type="button" class="vo-step" (click)="copyAiPrompt()" [disabled]="loadingVoices()"
-            title="Copies instructions for ChatGPT, Gemini or any AI tool, with your voices and this video's clip times filled in. Paste its answer here.">
+            [title]="'studio.clips.voiceoverPanel.copiesInstructionsForChatgptGeminiOr' | st">
       @if (promptCopied()) {
-        ✓ Copied
+        {{ 'studio.clips.voiceoverPanel.copied' | st }}
       } @else {
         <svg class="vo-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
-        AI prompt
+        {{ 'studio.clips.voiceoverPanel.aiPrompt' | st }}
       }
     </button>
   </div>
   @if (assist() === 'transcribing') {
-    <div class="vo-note">Turning your recording into text…</div>
+    <div class="vo-note">{{ 'studio.clips.voiceoverPanel.turningYourRecordingIntoText' | st }}</div>
   } @else if (assist() === 'polishing') {
-    <div class="vo-note">Polishing the script…</div>
+    <div class="vo-note">{{ 'studio.clips.voiceoverPanel.polishingTheScript' | st }}</div>
   } @else if (assistNote()) {
     <div class="vo-done">{{ assistNote() }}</div>
   }
   @if (scriptErrors().length > 0) {
     <div class="vo-error">
-      <strong>Fix the script first:</strong>
+      <strong>{{ 'studio.clips.voiceoverPanel.fixTheScriptFirst' | st }}</strong>
       <ul class="vo-error-list">
         @for (e of scriptErrors(); track $index) {
           <li>{{ e }}</li>
@@ -121,19 +121,19 @@
       </ul>
     </div>
   } @else if (hasTooLong()) {
-    <div class="vo-error">A line is longer than {{ maxLineChars }} characters. Split it into shorter lines.</div>
+    <div class="vo-error">{{ 'studio.clips.voiceoverPanel.aLineIsLongerThanCharacters' | st : (maxLineChars) }}</div>
   } @else if (placement() === 'clips' && lines().length > clipCount() && clipCount() > 0) {
-    <div class="vo-note">{{ lines().length - clipCount() }} extra line(s) will follow on after the last clip.</div>
+    <div class="vo-note">{{ 'studio.clips.voiceoverPanel.extraLineSWillFollowOn' | st : (lines().length - clipCount()) }}</div>
   }
 
-  <div class="vo-step-label"><span class="vo-num">2</span> Voice</div>
+  <div class="vo-step-label"><span class="vo-num">2</span> {{ 'studio.clips.voiceoverPanel.voice' | st }}</div>
   @if (engines().length > 1 || (currentEngine()?.models?.length ?? 0) > 0) {
     <div class="vo-row">
       <div class="vo-field">
-        <label class="vo-label" for="vo-engine">Engine</label>
+        <label class="vo-label" for="vo-engine">{{ 'studio.clips.voiceoverPanel.engine' | st }}</label>
         <select id="vo-engine" class="form-select form-select-sm" [ngModel]="engine()" (ngModelChange)="onEngineChange($event)"
                 [disabled]="loadingVoices() || generating()"
-                title="Which speech engine speaks the lines. Your own voices are always made on this machine.">
+                [title]="'studio.clips.voiceoverPanel.whichSpeechEngineSpeaksTheLines' | st">
           @for (e of engines(); track e.id) {
             <option [value]="e.id">{{ e.name }}</option>
           }
@@ -141,11 +141,11 @@
       </div>
       @if (currentEngine()?.models?.length) {
         <div class="vo-field">
-          <label class="vo-label" for="vo-model">Model</label>
+          <label class="vo-label" for="vo-model">{{ 'studio.clips.voiceoverPanel.model' | st }}</label>
           <select id="vo-model" class="form-select form-select-sm" [ngModel]="model()" (ngModelChange)="onModelChange($event)"
                   [disabled]="loadingVoices() || generating()">
             @for (m of currentEngine()!.models; track m.id) {
-              <option [value]="m.id" [title]="m.detail ?? ''">{{ m.recommended ? '★ ' : '' }}{{ m.label }}</option>
+              <option [value]="m.id" [title]="m.detail ?? ''">{{ m.recommended ? '★ ' : '' }}{{ m.label | stEn }}</option>
             }
           </select>
         </div>
@@ -154,34 +154,33 @@
     @if (currentEngine(); as e) {
       @if (!e.runsLocally) {
         <div class="vo-dim vo-script-hint">
-          {{ e.name }} is a hosted service, paid per line spoken. Lines in your own voice are still made on this machine,
-          unless that voice has been sent to {{ e.name }}.
+          {{ 'studio.clips.voiceoverPanel.isAHostedServicePaidPer' | st : (e.name) : (e.name) }}
         </div>
       }
     }
   }
   <div class="vo-row">
     <div class="vo-field">
-      <label class="vo-label" for="vo-voice">Voice</label>
+      <label class="vo-label" for="vo-voice">{{ 'studio.clips.voiceoverPanel.voice' | st }}</label>
       <div class="vo-voice-row">
         <select id="vo-voice" class="form-select form-select-sm" [ngModel]="selection()" (ngModelChange)="onVoiceChange($event)"
                 [disabled]="!available() || generating()">
           @for (group of voiceGroups(); track group.label) {
-            <optgroup [label]="group.label">
+            <optgroup [label]="group.label | stEn">
               @for (v of group.voices; track v.value) {
-                <option [value]="v.value">{{ v.label }}</option>
+                <option [value]="v.value">{{ v.label | stEn }}</option>
               }
             </optgroup>
           }
         </select>
         <button type="button" class="vo-star" [class.on]="isFavorite()" (click)="toggleFavorite()"
-                [disabled]="!selection()" [title]="isFavorite() ? 'Remove from favourites' : 'Add to favourites'">
+                [disabled]="!selection()" [title]="isFavorite() ? ('studio.clips.voiceoverPanel.removeFromFavourites' | st) : ('studio.clips.voiceoverPanel.addToFavourites' | st)">
           {{ isFavorite() ? '★' : '☆' }}
         </button>
       </div>
     </div>
     <div class="vo-field vo-field-rate">
-      <label class="vo-label" for="vo-rate">Speed <span class="mono">{{ rate() | number: '1.2-2' }}×</span></label>
+      <label class="vo-label" for="vo-rate">{{ 'studio.clips.voiceoverPanel.speed' | st }} <span class="mono">{{ rate() | number: '1.2-2' }}×</span></label>
       <input id="vo-rate" type="range" class="form-range" min="0.7" max="1.3" step="0.05"
              [ngModel]="rate()" (ngModelChange)="onRateChange(+$event)" [disabled]="generating()" />
     </div>
@@ -190,11 +189,11 @@
   @if (currentEngine()?.supportsStyle) {
     <div class="vo-row">
       <div class="vo-field">
-        <label class="vo-label" for="vo-style">Delivery style <span class="vo-dim">(optional)</span></label>
+        <label class="vo-label" for="vo-style">{{ 'studio.clips.voiceoverPanel.deliveryStyle' | st }} <span class="vo-dim">{{ 'studio.clips.voiceoverPanel.optional' | st }}</span></label>
         <input id="vo-style" type="text" class="form-control form-control-sm" list="vo-style-suggestions"
-               [maxlength]="maxStyleChars" placeholder="e.g. Warm, unhurried storyteller"
+               [maxlength]="maxStyleChars" [placeholder]="'studio.clips.voiceoverPanel.eGWarmUnhurriedStoryteller' | st"
                [ngModel]="deliveryStyle()" (ngModelChange)="onStyleChange($event)" [disabled]="generating()"
-               title="How every line is spoken: mood, energy, accent or pace. Speed above is added as a pace hint." />
+               [title]="'studio.clips.voiceoverPanel.howEveryLineIsSpokenMood' | st" />
         <datalist id="vo-style-suggestions">
           @for (s of styleSuggestions; track s) {
             <option [value]="s"></option>
@@ -203,19 +202,19 @@
       </div>
     </div>
     <div class="vo-dim vo-script-hint">
-      Lines can also carry vocal tags such as &lt;laugh&gt;, &lt;sigh&gt;, &lt;whispers&gt; or &lt;short pause&gt;.
+      {{ 'studio.clips.voiceoverPanel.linesCanAlsoCarryVocalTags' | st }}
     </div>
   }
 
   @if (scriptSetsVoice()) {
-    <div class="vo-dim vo-script-hint">Lines whose cue or character names a voice or speed use it; the rest use these.</div>
+    <div class="vo-dim vo-script-hint">{{ 'studio.clips.voiceoverPanel.linesWhoseCueOrCharacterNames' | st }}</div>
   }
 
   @if (favoriteOptions().length > 0) {
-    <div class="vo-chips" aria-label="Favourite voices">
+    <div class="vo-chips" [attr.aria-label]="'studio.clips.voiceoverPanel.favouriteVoices' | st">
       @for (f of favoriteOptions(); track f.value) {
         <button type="button" class="vo-chip" [class.active]="selection() === f.value"
-                (click)="onVoiceChange(f.value)" [disabled]="generating()">★ {{ f.label }}</button>
+                (click)="onVoiceChange(f.value)" [disabled]="generating()">★ {{ f.label | stEn }}</button>
       }
     </div>
   }
@@ -223,89 +222,79 @@
   @if (myVoice(); as mine) {
     <div class="vo-note">
       @if (mine.googleEngine && mine.googleEngine === engine()) {
-        Spoken in <strong>{{ mine.name }}</strong> by {{ replicationEngineName() }}, from the copy Google made of your voice.
-        The model and delivery style above apply.
+        {{ 'studio.clips.voiceoverPanel.spokenIn' | st }} <strong>{{ mine.name }}</strong> {{ 'studio.clips.voiceoverPanel.byFromTheCopyGoogleMade' | st : (replicationEngineName()) }}
       } @else if (mine.tuned) {
-        Spoken in <strong>{{ mine.name }}</strong> by a Kokoro voice tuned from your sample, which is quick. It reads each line in
-        the language of {{ labelFor(voiceId()) }}, so Hindi and English lines both use it.
+        {{ 'studio.clips.voiceoverPanel.spokenIn' | st }} <strong>{{ mine.name }}</strong> {{ 'studio.clips.voiceoverPanel.byAKokoroVoiceTunedFrom' | st : (labelFor(voiceId())) }}
       } @else {
-        Spoken in <strong>{{ mine.name }}</strong> - the words are read by {{ labelFor(voiceId()) }}, then re-voiced from your sample.
-        This runs on the CPU, so each line takes a while the first time; previewing and then applying converts it only once.
-        Once Kokoro has tuned a voice from your sample (on the first line spoken), lines in any language switch to it, which is much quicker.
+        {{ 'studio.clips.voiceoverPanel.spokenIn' | st }} <strong>{{ mine.name }}</strong> {{ 'studio.clips.voiceoverPanel.theWordsAreReadByThen' | st : (labelFor(voiceId())) }}
       }
-      <button type="button" class="vo-link" (click)="deleteMyVoice()" [disabled]="generating()">Delete this voice</button>
+      <button type="button" class="vo-link" (click)="deleteMyVoice()" [disabled]="generating()">{{ 'studio.clips.voiceoverPanel.deleteThisVoice' | st }}</button>
     </div>
     @if (!myVoicesAvailable() && !(mine.googleEngine && mine.googleEngine === engine())) {
       <div class="vo-warn">
-        Nothing can speak in your voice yet. Run <code>scripts\setup-voiceover.ps1</code> to update Kokoro (quick, tunes a voice
-        from your sample), or <code>scripts\setup-voice-ai.ps1</code> once for the slower converter. Then restart the API.
+        {{ 'studio.clips.voiceoverPanel.nothingCanSpeakInYourVoice' | st }} <code>{{ 'studio.clips.voiceoverPanel.scriptsSetupVoiceoverPs1' | st }}</code> {{ 'studio.clips.voiceoverPanel.toUpdateKokoroQuickTunesA' | st }} <code>{{ 'studio.clips.voiceoverPanel.scriptsSetupVoiceAiPs1' | st }}</code> {{ 'studio.clips.voiceoverPanel.onceForTheSlowerConverterThen' | st }}
       </div>
     }
 
     <!-- The same voice on Google Gemini TTS -->
     @if (mine.googleEngine) {
       <div class="vo-note">
-        <span class="vo-badge">On Google</span>
+        <span class="vo-badge">{{ 'studio.clips.voiceoverPanel.onGoogle' | st }}</span>
         @if (mine.googleEngine !== engine()) {
-          Google has a copy of this voice. Pick
+          {{ 'studio.clips.voiceoverPanel.googleHasACopyOfThis' | st }}
           <button type="button" class="vo-link" (click)="useGoogleEngine()" [disabled]="generating()">{{ replicationEngineName() }}</button>
-          as the engine to speak it there, with its models and delivery styles; other engines make it on this machine.
+          {{ 'studio.clips.voiceoverPanel.asTheEngineToSpeakIt' | st }}
         } @else {
-          Google keeps the copy for up to a year.
+          {{ 'studio.clips.voiceoverPanel.googleKeepsTheCopyForUp' | st }}
         }
-        <button type="button" class="vo-link" (click)="removeFromGoogle()" [disabled]="generating()">Remove from Google</button>
+        <button type="button" class="vo-link" (click)="removeFromGoogle()" [disabled]="generating()">{{ 'studio.clips.voiceoverPanel.removeFromGoogle' | st }}</button>
       </div>
     } @else if (!replicationEngine()) {
       <div class="vo-dim vo-script-hint">
-        To speak this voice with Google Gemini TTS (its styles, and more languages), Gemini TTS must be set up first:
-        an administrator adds a Google AI key under <a href="/admin/providers">Admin → AI providers</a>, then restarts the API.
+        {{ 'studio.clips.voiceoverPanel.toSpeakThisVoiceWithGoogle' | st }} <a href="/admin/providers">{{ 'studio.clips.voiceoverPanel.adminAiProviders' | st }}</a>{{ 'studio.clips.voiceoverPanel.thenRestartsTheApi' | st }}
       </div>
     } @else if (!googleOpen()) {
       <button type="button" class="vo-link vo-add-voice" (click)="openSendToGoogle()" [disabled]="generating()">
-        ⇪ Use this voice with {{ replicationEngineName() }}…
+        {{ 'studio.clips.voiceoverPanel.useThisVoiceWith' | st : (replicationEngineName()) }}
       </button>
     } @else {
       <div class="vo-myvoice">
         <div class="vo-myvoice-head">
-          <strong>Use "{{ mine.name }}" with {{ replicationEngineName() }}</strong>
-          <button type="button" class="vo-link" (click)="closeSendToGoogle()">Cancel</button>
+          <strong>{{ 'studio.clips.voiceoverPanel.useWith' | st : (mine.name) : (replicationEngineName()) }}</strong>
+          <button type="button" class="vo-link" (click)="closeSendToGoogle()">{{ 'studio.clips.voiceoverPanel.cancel' | st }}</button>
         </div>
         <div class="vo-warn">
-          This sends your voice sample and a recording of you agreeing to Google, which makes a copy of the voice and keeps it
-          for up to a year in this studio's Google project. Lines then spoken with it go to Google too. Everything else about
-          your voice stays on this machine. You can remove it from Google at any time. Google offers voice replication only in
-          some regions; where it doesn't, Google refuses the voice.
+          {{ 'studio.clips.voiceoverPanel.thisSendsYourVoiceSampleAnd' | st }}
         </div>
         @if (mine.durationSeconds != null && mine.durationSeconds < minGoogleSampleSeconds) {
           <div class="vo-error">
-            Google needs a sample of at least {{ minGoogleSampleSeconds }}s; this one is {{ mine.durationSeconds | number: '1.1-1' }}s.
-            Add the voice again with a longer sample.
+            {{ 'studio.clips.voiceoverPanel.googleNeedsASampleOfAt' | st : (minGoogleSampleSeconds) : (mine.durationSeconds | number: '1.1-1') }}
           </div>
         }
 
-        <label class="vo-label" for="vo-google-locale">Consent statement language</label>
+        <label class="vo-label" for="vo-google-locale">{{ 'studio.clips.voiceoverPanel.consentStatementLanguage' | st }}</label>
         <select id="vo-google-locale" class="form-select form-select-sm"
                 [ngModel]="googleLocale()" (ngModelChange)="googleLocale.set($event)">
           @for (s of googleStatements; track s.locale) {
-            <option [value]="s.locale">{{ s.label }}</option>
+            <option [value]="s.locale">{{ s.label | stEn }}</option>
           }
         </select>
         <div class="vo-prompt">
-          <span class="vo-dim">The owner of the voice reads this aloud, exactly:</span>
+          <span class="vo-dim">{{ 'studio.clips.voiceoverPanel.theOwnerOfTheVoiceReads' | st }}</span>
           <div>{{ googleStatement() }}</div>
         </div>
         <div class="vo-actions">
           @if (!googleRecording()) {
             <button type="button" class="vo-step" (click)="startGoogleRecording()" [disabled]="sendingGoogle() || googleStarting()">
-              {{ googleStarting() ? 'Starting microphone…' : '● Record' }}
+              {{ googleStarting() ? ('studio.clips.voiceoverPanel.startingMicrophone' | st) : ('studio.clips.voiceoverPanel.record' | st) }}
             </button>
           } @else {
             <button type="button" class="vo-step active" (click)="stopGoogleRecording()">
-              ■ Stop <span class="mono">{{ googleRecordSeconds() }}s / {{ maxConsentSeconds }}s</span>
+              {{ 'studio.clips.voiceoverPanel.stop' | st }} <span class="mono">{{ 'studio.clips.voiceoverPanel.sS' | st : (googleRecordSeconds()) : (maxConsentSeconds) }}</span>
             </button>
           }
           <label class="vo-step vo-upload" [class.disabled]="googleRecording() || sendingGoogle()">
-            ⤒ Upload file
+            {{ 'studio.clips.voiceoverPanel.uploadFile' | st }}
             <input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm" hidden
                    [disabled]="googleRecording() || sendingGoogle()" (change)="onConsentFile($event)" />
           </label>
@@ -313,13 +302,13 @@
         @if (googleClip(); as clip) {
           <audio class="vo-sample" controls [src]="clip.url"></audio>
           @if (clip.seconds !== undefined) {
-            <div class="vo-dim mono">{{ clip.seconds | number: '1.1-1' }}s</div>
+            <div class="vo-dim mono">{{ 'studio.clips.voiceoverPanel.s' | st : (clip.seconds | number: '1.1-1') }}</div>
           }
         }
 
         <label class="vo-consent">
           <input type="checkbox" [ngModel]="googleAgree()" (ngModelChange)="googleAgree.set($event)" />
-          This is my own voice, and I agree to it being sent to Google to make a copy of it.
+          {{ 'studio.clips.voiceoverPanel.thisIsMyOwnVoiceAnd' | st }}
         </label>
 
         @if (googleError()) {
@@ -327,7 +316,7 @@
         }
         <button type="button" class="btn btn-sm btn-primary" (click)="sendToGoogle()"
                 [disabled]="!googleClip() || !googleAgree() || sendingGoogle() || googleRecording()">
-          {{ sendingGoogle() ? 'Sending to Google…' : 'Send to Google' }}
+          {{ sendingGoogle() ? ('studio.clips.voiceoverPanel.sendingToGoogle' | st) : ('studio.clips.voiceoverPanel.sendToGoogle' | st) }}
         </button>
       </div>
     }
@@ -336,40 +325,40 @@
   <!-- Add one of your own voices -->
   @if (!addingVoice()) {
     <button type="button" class="vo-link vo-add-voice" (click)="openAddVoice()" [disabled]="generating() || !available()">
-      ＋ Add my own voice
+      {{ 'studio.clips.voiceoverPanel.addMyOwnVoice' | st }}
     </button>
   } @else {
     <div class="vo-myvoice">
       <div class="vo-myvoice-head">
-        <strong>Add my own voice</strong>
-        <button type="button" class="vo-link" (click)="closeAddVoice()">Cancel</button>
+        <strong>{{ 'studio.clips.voiceoverPanel.addMyOwnVoice2' | st }}</strong>
+        <button type="button" class="vo-link" (click)="closeAddVoice()">{{ 'studio.clips.voiceoverPanel.cancel' | st }}</button>
       </div>
       @if (!myVoicesAvailable()) {
         <div class="vo-warn">
-          Nothing can speak in your voice yet, so a voice can be saved but not used. Run <code>scripts\setup-voiceover.ps1</code>
-          to update Kokoro, or <code>scripts\setup-voice-ai.ps1</code> once for the slower converter. Then restart the API.
+          {{ 'studio.clips.voiceoverPanel.nothingCanSpeakInYourVoice2' | st }} <code>{{ 'studio.clips.voiceoverPanel.scriptsSetupVoiceoverPs1' | st }}</code>
+          {{ 'studio.clips.voiceoverPanel.toUpdateKokoroOr' | st }} <code>{{ 'studio.clips.voiceoverPanel.scriptsSetupVoiceAiPs1' | st }}</code> {{ 'studio.clips.voiceoverPanel.onceForTheSlowerConverterThen' | st }}
         </div>
       }
 
-      <label class="vo-label" for="vo-myvoice-name">Name</label>
+      <label class="vo-label" for="vo-myvoice-name">{{ 'studio.clips.voiceoverPanel.name' | st }}</label>
       <input id="vo-myvoice-name" class="form-control form-control-sm" maxlength="60"
              [ngModel]="newVoiceName()" (ngModelChange)="newVoiceName.set($event)" />
 
-      <div class="vo-label">Sample <span class="vo-dim">15–30s of clear speech, quiet room</span></div>
+      <div class="vo-label">{{ 'studio.clips.voiceoverPanel.sample' | st }} <span class="vo-dim">{{ 'studio.clips.voiceoverPanel.n1530sOfClearSpeechQuiet' | st }}</span></div>
       <div class="vo-prompt">
-        <span class="vo-dim">Read this aloud, naturally:</span>
+        <span class="vo-dim">{{ 'studio.clips.voiceoverPanel.readThisAloudNaturally' | st }}</span>
         <div>{{ samplePrompt() }}</div>
       </div>
       <div class="vo-actions">
         @if (!recording()) {
-          <button type="button" class="vo-step" (click)="startRecording()" [disabled]="savingVoice()">● Record</button>
+          <button type="button" class="vo-step" (click)="startRecording()" [disabled]="savingVoice()">{{ 'studio.clips.voiceoverPanel.record' | st }}</button>
         } @else {
           <button type="button" class="vo-step active" (click)="stopRecording()">
-            ■ Stop <span class="mono">{{ recordSeconds() }}s / {{ maxRecordSeconds }}s</span>
+            {{ 'studio.clips.voiceoverPanel.stop' | st }} <span class="mono">{{ 'studio.clips.voiceoverPanel.sS' | st : (recordSeconds()) : (maxRecordSeconds) }}</span>
           </button>
         }
         <label class="vo-step vo-upload" [class.disabled]="recording() || savingVoice()">
-          ⤒ Upload file
+          {{ 'studio.clips.voiceoverPanel.uploadFile' | st }}
           <input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm" hidden
                  [disabled]="recording() || savingVoice()" (change)="onSampleFile($event)" />
         </label>
@@ -377,17 +366,17 @@
       @if (newSample(); as sample) {
         <audio class="vo-sample" controls [src]="sample.url"></audio>
         @if (sample.seconds !== undefined) {
-          <div class="vo-dim mono">{{ sample.seconds | number: '1.1-1' }}s</div>
+          <div class="vo-dim mono">{{ 'studio.clips.voiceoverPanel.s' | st : (sample.seconds | number: '1.1-1') }}</div>
         }
       }
 
-      <label class="vo-label" for="vo-myvoice-base">Reads the words <span class="vo-dim">choose one of the same language and gender as you</span></label>
+      <label class="vo-label" for="vo-myvoice-base">{{ 'studio.clips.voiceoverPanel.readsTheWords' | st }} <span class="vo-dim">{{ 'studio.clips.voiceoverPanel.chooseOneOfTheSameLanguage' | st }}</span></label>
       <select id="vo-myvoice-base" class="form-select form-select-sm"
               [ngModel]="newVoiceBase()" (ngModelChange)="newVoiceBase.set($event)">
         @for (group of builtInGroups(); track group.label) {
-          <optgroup [label]="group.label">
+          <optgroup [label]="group.label | stEn">
             @for (v of group.voices; track v.value) {
-              <option [value]="v.value">{{ v.label }}</option>
+              <option [value]="v.value">{{ v.label | stEn }}</option>
             }
           </optgroup>
         }
@@ -395,7 +384,7 @@
 
       <label class="vo-consent">
         <input type="checkbox" [ngModel]="newVoiceConsent()" (ngModelChange)="newVoiceConsent.set($event)" />
-        This is my own voice, or its owner has agreed to it being used here.
+        {{ 'studio.clips.voiceoverPanel.thisIsMyOwnVoiceOr' | st }}
       </label>
 
       @if (voiceError()) {
@@ -404,67 +393,67 @@
       <button type="button" class="vo-go"
               [disabled]="!newSample() || !newVoiceName().trim() || !newVoiceConsent() || !newVoiceBase() || savingVoice() || recording()"
               (click)="saveMyVoice()">
-        {{ savingVoice() ? 'Saving…' : '✓ Save voice' }}
+        {{ savingVoice() ? ('studio.clips.voiceoverPanel.saving' | st) : ('studio.clips.voiceoverPanel.saveVoice' | st) }}
       </button>
     </div>
   }
 
-  <div class="vo-step-label"><span class="vo-num">3</span> Place on A1</div>
+  <div class="vo-step-label"><span class="vo-num">3</span> {{ 'studio.clips.voiceoverPanel.placeOnA1' | st }}</div>
   <div class="vo-seg">
     <button type="button" [class.active]="placement() === 'clips'" (click)="setPlacement('clips')" [disabled]="generating()"
-            title="Line 1 starts on clip 1, line 2 on clip 2, ...">Line per clip</button>
+            [title]="'studio.clips.voiceoverPanel.line1StartsOnClip1' | st">{{ 'studio.clips.voiceoverPanel.linePerClip' | st }}</button>
     <button type="button" [class.active]="placement() === 'playhead'" (click)="setPlacement('playhead')" [disabled]="generating()"
-            title="All lines back to back, starting at the playhead">From playhead ({{ state.currentTime() | number: '1.1-1' }}s)</button>
+            [title]="'studio.clips.voiceoverPanel.allLinesBackToBackStarting' | st">{{ 'studio.clips.voiceoverPanel.fromPlayheadS' | st : (state.currentTime() | number: '1.1-1') }}</button>
     @if (hasTimings()) {
       <button type="button" [class.active]="placement() === 'script'" (click)="setPlacement('script')" [disabled]="generating()"
-              title="Each line starts at the time the script gives it, or after the line before has finished; a line without one follows the line before">Script timings</button>
+              [title]="'studio.clips.voiceoverPanel.eachLineStartsAtTheTime' | st">{{ 'studio.clips.voiceoverPanel.scriptTimings' | st }}</button>
     }
   </div>
 
   @if (placement() === 'clips') {
-    <div class="vo-seg vo-seg-sub" aria-label="Which clips get a line">
+    <div class="vo-seg vo-seg-sub" [attr.aria-label]="'studio.clips.voiceoverPanel.whichClipsGetALine' | st">
       <button type="button" [class.active]="!onlySelectedClips()" (click)="onlySelectedClips.set(false)" [disabled]="generating()">
-        All clips ({{ state.clipSchedule().length }})
+        {{ 'studio.clips.voiceoverPanel.allClips' | st : (state.clipSchedule().length) }}
       </button>
       <button type="button" [class.active]="onlySelectedClips()" (click)="onlySelectedClips.set(true)"
               [disabled]="generating() || selectedClips().length === 0"
-              [title]="selectedClips().length === 0 ? 'Select clips on the timeline or in the media library first' : 'Line 1 on the first selected clip, line 2 on the next, ...'">
-        Selected clips ({{ selectedClips().length }})
+              [title]="selectedClips().length === 0 ? ('studio.clips.voiceoverPanel.selectClipsOnTheTimelineOr' | st) : ('studio.clips.voiceoverPanel.line1OnTheFirstSelected' | st)">
+        {{ 'studio.clips.voiceoverPanel.selectedClips' | st : (selectedClips().length) }}
       </button>
     </div>
     @if (onlySelectedClips() && selectedClips().length === 0) {
-      <div class="vo-note">No clips are selected any more, so the lines go on all clips. Select some to narrate just those.</div>
+      <div class="vo-note">{{ 'studio.clips.voiceoverPanel.noClipsAreSelectedAnyMore' | st }}</div>
     }
   }
 
   @if (existingLineCount() > 0 && !generating()) {
     <label class="vo-consent">
       <input type="checkbox" [ngModel]="replaceExisting()" (ngModelChange)="replaceExisting.set($event)" />
-      Replace the {{ existingLineCount() }} voiceover line(s) already on A1
+      {{ 'studio.clips.voiceoverPanel.replaceTheVoiceoverLineSAlready' | st : (existingLineCount()) }}
     </label>
   }
 
-  <div class="vo-step-label"><span class="vo-num">4</span> Preview, then apply</div>
+  <div class="vo-step-label"><span class="vo-num">4</span> {{ 'studio.clips.voiceoverPanel.previewThenApply' | st }}</div>
   @if (!generating()) {
     <div class="vo-actions">
       <button type="button" class="vo-step"
               [disabled]="!ready()"
-              (click)="previewLines()" title="Speak every line without saving anything">
-        🎧 {{ audibleCount() > 0 && !stale() ? 'Re-preview' : 'Preview' }} {{ lines().length || '' }} line{{ lines().length === 1 ? '' : 's' }}
+              (click)="previewLines()" [title]="'studio.clips.voiceoverPanel.speakEveryLineWithoutSavingAnything' | st">
+        {{ 'studio.clips.voiceoverPanel.line' | st : (audibleCount() > 0 && !stale() ? ('studio.clips.voiceoverPanel.rePreview' | st) : ('studio.clips.voiceoverPanel.preview' | st)) : (lines().length || '') : (lines().length === 1 ? '' : 's') }}
       </button>
       <button type="button" class="vo-step" [class.active]="withClips()"
               [disabled]="audibleCount() === 0 || stale()"
-              (click)="toggleWithClips()" title="Play the timeline with the voice over it - nothing is placed">
-        {{ withClips() ? '■ Stop' : '▶ Play with clips' }}
+              (click)="toggleWithClips()" [title]="'studio.clips.voiceoverPanel.playTheTimelineWithTheVoice' | st">
+        {{ withClips() ? ('studio.clips.voiceoverPanel.stop' | st) : ('studio.clips.voiceoverPanel.playWithClips' | st) }}
       </button>
     </div>
     <button type="button" class="vo-go"
             [disabled]="!ready()"
             (click)="apply()">
-      ✓ {{ existingLineCount() > 0 && replaceExisting() ? 'Replace with' : 'Apply' }} {{ lines().length || '' }} line{{ lines().length === 1 ? '' : 's' }} on A1
+      {{ 'studio.clips.voiceoverPanel.lineOnA1' | st : (existingLineCount() > 0 && replaceExisting() ? ('studio.clips.voiceoverPanel.replaceWith' | st) : ('studio.clips.voiceoverPanel.apply' | st)) : (lines().length || '') : (lines().length === 1 ? '' : 's') }}
     </button>
     @if (audibleCount() === 0 && available() && lines().length > 0) {
-      <div class="vo-note">Preview first to hear the voice and timing; nothing is saved until you apply.</div>
+      <div class="vo-note">{{ 'studio.clips.voiceoverPanel.previewFirstToHearTheVoice' | st }}</div>
     }
   } @else {
     <div class="vo-progress">
@@ -472,11 +461,11 @@
     </div>
     <div class="vo-progress-row">
       @if (fittingIndex() !== null) {
-        <span>Speeding up line {{ fittingIndex()! + 1 }} to fit its time…</span>
+        <span>{{ 'studio.clips.voiceoverPanel.speedingUpLineToFitIts' | st : (fittingIndex()! + 1) }}</span>
       } @else {
-        <span>{{ busy() === 'applying' ? 'Saving' : 'Speaking' }} line {{ doneCount() + 1 }} of {{ lines().length }}…</span>
+        <span>{{ 'studio.clips.voiceoverPanel.lineOf' | st : (busy() === 'applying' ? ('studio.clips.voiceoverPanel.saving2' | st) : ('studio.clips.voiceoverPanel.speaking' | st)) : (doneCount() + 1) : (lines().length) }}</span>
       }
-      <button type="button" class="vo-link" (click)="cancel()">Stop</button>
+      <button type="button" class="vo-link" (click)="cancel()">{{ 'studio.clips.voiceoverPanel.stop2' | st }}</button>
     </div>
   }
 
@@ -485,37 +474,36 @@
   }
 
   @if (!generating() && stale()) {
-    <div class="vo-note">The script, a voice or a speed changed since this preview. Preview again to hear the new version.</div>
+    <div class="vo-note">{{ 'studio.clips.voiceoverPanel.theScriptAVoiceOrA' | st }}</div>
   }
 
   @if (!generating() && placedCount() > 0) {
     <div class="vo-done">
-      ✓ {{ placedCount() }} line(s) placed on A1{{ replacedCount() > 0 ? ', replacing ' + replacedCount() + ' earlier line(s)' : '' }}.
-      Press ▶ to hear them with the picture, or <kbd>Ctrl</kbd>+<kbd>Z</kbd> to take them all back.
+      {{ 'studio.clips.voiceoverPanel.lineSPlacedOnA1Press' | st : (placedCount()) : (replacedCount() > 0 ? ('studio.clips.voiceoverPanel.replacing' | st) + replacedCount() + ('studio.clips.voiceoverPanel.earlierLineS' | st) : '') }} <kbd>{{ 'studio.clips.voiceoverPanel.ctrl' | st }}</kbd>+<kbd>{{ 'studio.clips.voiceoverPanel.z' | st }}</kbd> {{ 'studio.clips.voiceoverPanel.toTakeThemAllBack' | st }}
     </div>
   }
   @if (!generating() && audibleCount() > 0 && !stale() && pastEndSeconds() > 0.05) {
     <div class="vo-warn">
-      The last line ends {{ pastEndSeconds() | number: '1.1-1' }}s after the video ({{ videoEnd() | number: '1.1-1' }}s), where there is no picture.
+      {{ 'studio.clips.voiceoverPanel.theLastLineEndsSAfter' | st : (pastEndSeconds() | number: '1.1-1') : (videoEnd() | number: '1.1-1') }}
       @if (fitRate(); as fit) {
-        <button type="button" class="vo-step vo-fit" (click)="speedUpToFit()">⇢ Speed up to {{ fit | number: '1.2-2' }}× and preview again</button>
+        <button type="button" class="vo-step vo-fit" (click)="speedUpToFit()">{{ 'studio.clips.voiceoverPanel.speedUpToAndPreviewAgain' | st : (fit | number: '1.2-2') }}</button>
       } @else if (slots().size > 0) {
-        Lines are already spoken as fast as sounds natural (up to {{ maxFitRate }}×). Shorten a line or two so the script fits.
+        {{ 'studio.clips.voiceoverPanel.linesAreAlreadySpokenAsFast' | st : (maxFitRate) }}
       } @else {
-        Shorten a line or two so the script fits.
+        {{ 'studio.clips.voiceoverPanel.shortenALineOrTwoSo' | st }}
       }
     </div>
   } @else if (!generating() && audibleCount() > 0 && !stale() && overruns().length > 0) {
     <div class="vo-note">
-      {{ overruns().length }} line(s) run past their clip. Raise the speed a little, shorten the line, or drag it on the timeline after applying.
+      {{ 'studio.clips.voiceoverPanel.lineSRunPastTheirClip' | st : (overruns().length) }}
     </div>
   }
 
   @if (!generating() && unusedVoiceoverFiles().length > 0) {
     <div class="vo-note vo-cleanup">
-      {{ unusedVoiceoverFiles().length }} voiceover file(s) in the library aren't on the timeline (earlier takes).
+      {{ 'studio.clips.voiceoverPanel.voiceoverFileSInTheLibrary' | st : (unusedVoiceoverFiles().length) }}
       <button type="button" class="vo-link" (click)="deleteUnusedFiles()" [disabled]="cleaning()">
-        {{ cleaning() ? 'Deleting…' : 'Delete them' }}
+        {{ cleaning() ? ('studio.clips.voiceoverPanel.deleting' | st) : ('studio.clips.voiceoverPanel.deleteThem' | st) }}
       </button>
     </div>
   }
@@ -533,28 +521,28 @@
           <div class="vo-result-meta">
             @if (r.previewUrl || r.asset) {
               <button type="button" class="vo-icon" (click)="togglePreview(r)"
-                      [title]="previewingIndex() === r.index ? 'Stop' : 'Listen to this line'">
+                      [title]="previewingIndex() === r.index ? ('studio.clips.voiceoverPanel.stop2' | st) : ('studio.clips.voiceoverPanel.listenToThisLine' | st)">
                 {{ previewingIndex() === r.index ? '■' : '▶' }}
               </button>
               @if (plans().get(r.index); as plan) {
-                <button type="button" class="vo-link mono" (click)="seekTo(r.index)" title="Jump the playhead here">
-                  &#64;{{ plan.startSeconds | number: '1.1-1' }}s
+                <button type="button" class="vo-link mono" (click)="seekTo(r.index)" [title]="'studio.clips.voiceoverPanel.jumpThePlayheadHere' | st">
+                  {{ 'studio.clips.voiceoverPanel.s2' | st : (plan.startSeconds | number: '1.1-1') }}
                 </button>
                 @if (fittedRates().get(r.index); as fit) {
-                  <span class="vo-dim" title="Spoken faster than the script's speed so it finishes inside its time">{{ fit | number: '1.2-2' }}×</span>
+                  <span class="vo-dim" [title]="'studio.clips.voiceoverPanel.spokenFasterThanTheScriptS' | st">{{ fit | number: '1.2-2' }}×</span>
                 }
                 @if (plan.movedFromSeconds !== undefined) {
-                  <span class="vo-dim" title="Moved off the script's time so it doesn't talk over the line before, or so the script ends with the video">was &#64;{{ plan.movedFromSeconds | number: '1.1-1' }}s</span>
+                  <span class="vo-dim" [title]="'studio.clips.voiceoverPanel.movedOffTheScriptSTime' | st">{{ 'studio.clips.voiceoverPanel.wasS' | st : (plan.movedFromSeconds | number: '1.1-1') }}</span>
                 }
                 @if (plan.pulledEarly) {
-                  <span class="vo-dim" title="Starts a little before its clip so the script ends with the video">early</span>
+                  <span class="vo-dim" [title]="'studio.clips.voiceoverPanel.startsALittleBeforeItsClip' | st">{{ 'studio.clips.voiceoverPanel.early' | st }}</span>
                 }
                 @if ((plan.overrunSeconds ?? 0) > 0.05) {
-                  <span class="vo-over" title="Runs past the end of its clip">+{{ plan.overrunSeconds | number: '1.1-1' }}s</span>
+                  <span class="vo-over" [title]="'studio.clips.voiceoverPanel.runsPastTheEndOfIts' | st">{{ 'studio.clips.voiceoverPanel.s3' | st : (plan.overrunSeconds | number: '1.1-1') }}</span>
                 }
               }
-              <span class="mono vo-dim">{{ (r.durationSeconds ?? r.asset?.durationSeconds ?? 0) | number: '1.1-1' }}s</span>
-              <span class="vo-dim">{{ r.asset && applied() ? 'on A1' : 'preview' }}</span>
+              <span class="mono vo-dim">{{ 'studio.clips.voiceoverPanel.s' | st : ((r.durationSeconds ?? r.asset?.durationSeconds ?? 0) | number: '1.1-1') }}</span>
+              <span class="vo-dim">{{ r.asset && applied() ? ('studio.clips.voiceoverPanel.onA12' | st) : 'preview' }}</span>
             } @else {
               <span class="vo-error-inline" [title]="r.error ?? ''">{{ r.error }}</span>
             }
@@ -567,33 +555,32 @@
   <!-- Or narrate it yourself: recorded here, cleaned on the server, placed on A1. -->
   <div class="vo-myvoice">
     <div class="vo-myvoice-head">
-      <strong>🎙 Or narrate it yourself</strong>
-      <span class="vo-dim">cleaned automatically</span>
+      <strong>{{ 'studio.clips.voiceoverPanel.orNarrateItYourself' | st }}</strong>
+      <span class="vo-dim">{{ 'studio.clips.voiceoverPanel.cleanedAutomatically' | st }}</span>
     </div>
     <div class="vo-dim vo-script-hint">
-      Read the script aloud. The take is cleaned up (rumble, room noise, silence at both ends, uneven level)
-      and placed on A1 at the playhead ({{ state.currentTime() | number: '1.1-1' }}s). Record one take per line or the whole script at once.
+      {{ 'studio.clips.voiceoverPanel.readTheScriptAloudTheTake' | st : (state.currentTime() | number: '1.1-1') }}
     </div>
     <div class="vo-actions">
       @if (!narrating()) {
         <button type="button" class="vo-step" (click)="startNarration()" [disabled]="narrationBusy() || generating() || dictating()">
           <svg class="vo-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
-          {{ narrationTake() ? 'Record again' : 'Record' }}
+          {{ narrationTake() ? ('studio.clips.voiceoverPanel.recordAgain' | st) : ('studio.clips.voiceoverPanel.record2' | st) }}
         </button>
       } @else {
         <button type="button" class="vo-step active vo-rec" (click)="stopNarration()">
-          <span class="vo-rec-dot"></span> Stop <span class="mono">{{ narrateSeconds() }}s / {{ maxNarrateSeconds }}s</span>
+          <span class="vo-rec-dot"></span> {{ 'studio.clips.voiceoverPanel.stop2' | st }} <span class="mono">{{ 'studio.clips.voiceoverPanel.sS' | st : (narrateSeconds()) : (maxNarrateSeconds) }}</span>
         </button>
       }
     </div>
     @if (narrationTake(); as take) {
       <audio class="vo-sample" controls [src]="take.url"></audio>
-      <input class="form-control form-control-sm" maxlength="60" placeholder="Name in the library (optional)"
-             aria-label="Name for this take" [ngModel]="narrationName()" (ngModelChange)="narrationName.set($event)" />
+      <input class="form-control form-control-sm" maxlength="60" [placeholder]="'studio.clips.voiceoverPanel.nameInTheLibraryOptional' | st"
+             [attr.aria-label]="'studio.clips.voiceoverPanel.nameForThisTake' | st" [ngModel]="narrationName()" (ngModelChange)="narrationName.set($event)" />
       <div class="vo-actions">
-        <button type="button" class="vo-step" (click)="discardNarration()" [disabled]="narrationBusy()">Discard</button>
+        <button type="button" class="vo-step" (click)="discardNarration()" [disabled]="narrationBusy()">{{ 'studio.clips.voiceoverPanel.discard' | st }}</button>
         <button type="button" class="vo-go" (click)="placeNarration()" [disabled]="narrationBusy()">
-          {{ narrationBusy() ? 'Cleaning…' : '✓ Clean up & place on A1' }}
+          {{ narrationBusy() ? ('studio.clips.voiceoverPanel.cleaning' | st) : ('studio.clips.voiceoverPanel.cleanUpPlaceOnA1' | st) }}
         </button>
       </div>
     }
@@ -603,15 +590,15 @@
   </div>
 
   <details class="vo-tips">
-    <summary>Tips for a natural, human-sounding voice</summary>
+    <summary>{{ 'studio.clips.voiceoverPanel.tipsForANaturalHumanSounding' | st }}</summary>
     <ul>
-      <li>Write the way it should be said: commas and full stops become breaths and pauses.</li>
-      <li>Speed 0.9–0.95× reads as calm narration; 1.0× and above starts to sound rushed.</li>
-      <li>Hindi script (देवनागरी) needs a Hindi voice; the panel switches to the one you last used for Hindi.</li>
-      <li>Star the voices you like: they show as one-click chips and are picked first.</li>
-      <li>For your own voice, record 15–30s in a quiet room, close to the microphone, in the language you'll narrate.</li>
-      <li>Keep lines to one or two sentences so each fits its clip, and nudge any line by dragging it on A1.</li>
-      <li>If your clips have their own sound, set the Mix overlap rule to <em>Duck video</em> so the voice leads.</li>
+      <li>{{ 'studio.clips.voiceoverPanel.writeTheWayItShouldBe' | st }}</li>
+      <li>{{ 'studio.clips.voiceoverPanel.speed09095Reads' | st }}</li>
+      <li>{{ 'studio.clips.voiceoverPanel.hindiScriptNeedsAHindiVoice' | st }}</li>
+      <li>{{ 'studio.clips.voiceoverPanel.starTheVoicesYouLikeThey' | st }}</li>
+      <li>{{ 'studio.clips.voiceoverPanel.forYourOwnVoiceRecord15' | st }}</li>
+      <li>{{ 'studio.clips.voiceoverPanel.keepLinesToOneOrTwo' | st }}</li>
+      <li>{{ 'studio.clips.voiceoverPanel.ifYourClipsHaveTheirOwn' | st }} <em>{{ 'studio.clips.voiceoverPanel.duckVideo' | st }}</em> {{ 'studio.clips.voiceoverPanel.soTheVoiceLeads' | st }}</li>
     </ul>
   </details>
 </div>

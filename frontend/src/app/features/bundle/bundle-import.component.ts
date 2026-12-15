@@ -7,6 +7,8 @@ import { ApiService } from '../../core/services/api.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+import { LocaleService } from '../../core/services/locale.service';
+import { StudioTextPipe, registerStudioLocale, ui } from '../clips/i18n/studio-text.pipe';
 
 /**
  * Build a whole video from one file, with no AI configured at all.
@@ -17,10 +19,12 @@ import { FileDropDirective } from '../../shared/file-drop.directive';
  */
 @Component({
   selector: 'app-bundle-import',
-  imports: [FormsModule, FileDropDirective],
+  imports: [StudioTextPipe, FormsModule, FileDropDirective],
   templateUrl: './bundle-import.component.html',
 })
 export class BundleImportComponent {
+  /** Lets `ui()` status lines follow the UI language picker. */
+  private readonly uiLocale = registerStudioLocale(inject(LocaleService));
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
 
@@ -45,8 +49,8 @@ export class BundleImportComponent {
     window.open(this.api.bundleExportUrl(projectId, includeMedia), '_blank');
     this.status.notify([
       includeMedia
-        ? 'Preparing full project archive (.zip with media files)...'
-        : 'Downloading lightweight project sheets bundle (.zip)...',
+        ? ui('Preparing full project archive (.zip with media files)...')
+        : ui('Downloading lightweight project sheets bundle (.zip)...'),
     ]);
   }
 

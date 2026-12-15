@@ -1,6 +1,7 @@
 import { Component, ElementRef, NgZone, OnDestroy, afterNextRender, inject, input, output, signal, viewChildren } from '@angular/core';
 
 import { CELEBRATIONS, CelebrationKind, CelebrationPainter } from '../../services/celebration';
+import { StudioEnglishTextPipe, StudioTextPipe } from '../../i18n/studio-text.pipe';
 
 /** Length of each tile's looping preview. */
 const LOOP_SECONDS = 4;
@@ -12,22 +13,23 @@ const LOOP_SECONDS = 4;
  */
 @Component({
   selector: 'app-celebration-tiles',
+  imports: [StudioTextPipe, StudioEnglishTextPipe],
   standalone: true,
   template: `
-    <div class="cel-grid" role="radiogroup" [attr.aria-label]="label()">
+    <div class="cel-grid" role="radiogroup" [attr.aria-label]="label() | stEn">
       @if (allowNone()) {
         <button type="button" role="radio" class="cel-tile none" [class.on]="!selected()" [attr.aria-checked]="!selected()"
-                (click)="picked.emit(null)" title="No celebration">
+                (click)="picked.emit(null)" [title]="'studio.clips.celebrationTiles.noCelebration' | st">
           <span class="cel-stage"><span class="cel-none-mark">∅</span></span>
-          <span class="cel-name">None</span>
+          <span class="cel-name">{{ 'studio.clips.celebrationTiles.none' | st }}</span>
         </button>
       }
       @for (c of options; track c.id; let i = $index) {
         <button type="button" role="radio" class="cel-tile" [class.on]="selected() === c.id" [attr.aria-checked]="selected() === c.id"
-                [title]="c.hint" (click)="picked.emit(c.id)"
+                [title]="c.hint | stEn" (click)="picked.emit(c.id)"
                 (mouseenter)="hover.set(c.id)" (mouseleave)="hover.set(null)" (focus)="hover.set(c.id)" (blur)="hover.set(null)">
           <span class="cel-stage"><canvas #tile [attr.data-kind]="c.id" width="160" height="90"></canvas></span>
-          <span class="cel-name"><span aria-hidden="true">{{ c.icon }}</span> {{ c.label }}</span>
+          <span class="cel-name"><span aria-hidden="true">{{ c.icon }}</span> {{ c.label | stEn }}</span>
         </button>
       }
     </div>

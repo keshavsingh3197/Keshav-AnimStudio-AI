@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { KitService } from '../../core/services/kit.service';
 import type { ModelPreview } from './kit-model-preview';
+import { StudioTextPipe, ui } from '../clips/i18n/studio-text.pipe';
 
 /**
  * A turntable preview of a 3D Kit item's imported .glb: drag to turn, scroll to zoom, and buttons for its animation
@@ -10,28 +11,29 @@ import type { ModelPreview } from './kit-model-preview';
  */
 @Component({
   selector: 'app-kit-model-preview',
+  imports: [StudioTextPipe],
   template: `
     <div class="kmp">
-      <canvas #canvas class="kmp-canvas" aria-label="3D preview of the imported model"></canvas>
+      <canvas #canvas class="kmp-canvas" [attr.aria-label]="'studio.kit.kitModelPreview.n3dPreviewOfTheImportedModel' | st"></canvas>
       @if (state() === 'loading') {
-        <p class="kmp-note">Loading the model…</p>
+        <p class="kmp-note">{{ 'studio.kit.kitModelPreview.loadingTheModel' | st }}</p>
       } @else if (state() === 'error') {
-        <p class="kmp-note kmp-error">This model could not be shown here. It may still render in Godot.</p>
+        <p class="kmp-note kmp-error">{{ 'studio.kit.kitModelPreview.thisModelCouldNotBeShown' | st }}</p>
       }
     </div>
     @if (state() === 'ready') {
       <p class="kmp-meta">
-        <small class="muted">{{ heightLabel() }} · drag to turn, scroll to zoom</small>
+        <small class="muted">{{ 'studio.kit.kitModelPreview.dragToTurnScrollToZoom' | st : (heightLabel()) }}</small>
       </p>
       @if (clips().length > 0) {
-        <div class="kmp-clips" role="group" aria-label="Animation clips">
-          <button type="button" class="secondary small" [class.on]="playing() === null" (click)="play(null)">Still</button>
+        <div class="kmp-clips" role="group" [attr.aria-label]="'studio.kit.kitModelPreview.animationClips' | st">
+          <button type="button" class="secondary small" [class.on]="playing() === null" (click)="play(null)">{{ 'studio.kit.kitModelPreview.still' | st }}</button>
           @for (c of clips(); track c) {
             <button type="button" class="secondary small" [class.on]="playing() === c" (click)="play(c)">{{ c }}</button>
           }
         </div>
       } @else {
-        <p class="kmp-meta"><small class="muted">No animation clips; Godot moves it as one piece.</small></p>
+        <p class="kmp-meta"><small class="muted">{{ 'studio.kit.kitModelPreview.noAnimationClipsGodotMovesIt' | st }}</small></p>
       }
     }
   `,
@@ -103,7 +105,7 @@ export class KitModelPreviewComponent implements OnDestroy {
       this.clips.set(preview.clipNames);
       const idle = preview.clipNames.find((c) => /idle|stand|breath/i.test(c)) ?? null;
       this.playing.set(idle);
-      this.heightLabel.set(`${preview.heightMeters.toFixed(2)} m tall as imported`);
+      this.heightLabel.set(ui('{0} m tall as imported', preview.heightMeters.toFixed(2)));
       this.state.set('ready');
     } catch (err) {
       console.warn('The 3D Kit model preview could not load the model.', err);

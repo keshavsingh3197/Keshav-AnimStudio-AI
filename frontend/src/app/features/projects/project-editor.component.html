@@ -6,7 +6,7 @@
           <div class="pw-breadcrumb">
             <a routerLink="/projects" class="pw-back-link">
               <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.2" fill="none"><polyline points="15 18 9 12 15 6"/></svg>
-              Projects
+              {{ locale.t('studio.nav.projects') }}
             </a>
             @if (store.parentProject(); as parent) {
               <span class="pw-crumb-sep">/</span>
@@ -16,14 +16,14 @@
             }
             <span class="pw-crumb-sep">/</span>
             <span class="pw-crumb-Format" [class.is-short]="format(project.width, project.height) === 'Short'">
-              {{ format(project.width, project.height) }} ({{ aspect(project.width, project.height) }})
+              {{ formatLabel(project.width, project.height) }} ({{ aspect(project.width, project.height) }})
             </span>
-            <span [class]="statusClass(project.status)">{{ project.status }}</span>
+            <span [class]="statusClass(project.status)">{{ statusLabel(project.status) }}</span>
           </div>
 
           <div class="pw-title-row">
             <h1 class="pw-title">{{ project.name }}</h1>
-            <button type="button" class="pw-rename-btn" title="Rename Project" (click)="renameProject()">
+            <button type="button" class="pw-rename-btn" [title]="locale.t('studio.project.rename')" [attr.aria-label]="locale.t('studio.project.rename')" (click)="renameProject()">
               <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             </button>
           </div>
@@ -33,10 +33,10 @@
               {{ project.width }}&times;{{ project.height }} &middot; {{ project.fps }}fps
             </span>
             <span class="pw-meta-chip">
-              {{ store.scenes().length }} scenes ({{ totalDurationFormatted() }})
+              {{ locale.t('studio.project.nScenes', '', { n: store.scenes().length, duration: totalDurationFormatted() }) }}
             </span>
             <span class="pw-meta-chip">
-              {{ store.characters().length }} cast &middot; {{ store.assets().length }} assets
+              {{ locale.t('studio.project.nCast', '', { n: store.characters().length }) }} &middot; {{ locale.t('studio.project.nAssets', '', { n: store.assets().length }) }}
             </span>
           </div>
         </div>
@@ -44,12 +44,12 @@
         <div class="pw-actions-col">
           @if (store.renderer(); as renderer) {
             @if (renderer.available) {
-              <span class="pw-engine-pill ready" title="FFmpeg Render Pipeline Ready">
-                <span class="pw-dot"></span> Engine Ready
+              <span class="pw-engine-pill ready" [title]="locale.t('studio.project.engineReadyTitle')">
+                <span class="pw-dot"></span> {{ locale.t('studio.project.engineReady') }}
               </span>
             } @else {
               <span class="pw-engine-pill offline" [title]="renderer.unavailableReason ?? ''">
-                <span class="pw-dot"></span> Engine Offline
+                <span class="pw-dot"></span> {{ locale.t('studio.project.engineOffline') }}
               </span>
             }
           }
@@ -57,27 +57,27 @@
           @if (isRenderPage()) {
             <a [routerLink]="['/projects', project.id, 'clips']" class="pw-btn-link pw-render-cta">
               <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-              Open Video Editor
+              {{ locale.t('studio.project.openEditor') }}
             </a>
           } @else {
             <a [routerLink]="['/projects', project.id, 'render']" class="pw-btn-link pw-render-cta">
               <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.2" fill="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-              Render &amp; Publish
+              {{ locale.t('studio.project.renderPublish') }}
             </a>
           }
         </div>
       </div>
 
       <!-- 5 Focused Workspace Tabs -->
-      <nav class="pw-nav-tabs" aria-label="Project workspace navigation">
+      <nav class="pw-nav-tabs" [attr.aria-label]="locale.t('studio.project.workspaceNav')">
         <a [routerLink]="['/projects', project.id, 'clips']" [class.active]="activeGroup() === 'clips'" class="pw-tab">
           <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-          <span>Editor</span>
+          <span>{{ locale.t('studio.project.tab.editor') }}</span>
         </a>
 
         <a [routerLink]="['/projects', project.id, 'scenes']" [class.active]="activeGroup() === 'storyboard'" class="pw-tab">
           <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-          <span>Storyboard</span>
+          <span>{{ locale.t('studio.project.tab.storyboard') }}</span>
           @if (store.scenes().length > 0) {
             <span class="pw-tab-count">{{ store.scenes().length }}</span>
           }
@@ -85,7 +85,7 @@
 
         <a [routerLink]="['/projects', project.id, 'assets']" [class.active]="activeGroup() === 'library'" class="pw-tab">
           <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-          <span>Cast &amp; Assets</span>
+          <span>{{ locale.t('studio.project.tab.castAssets') }}</span>
           @if (store.assets().length + store.characters().length > 0) {
             <span class="pw-tab-count">{{ store.assets().length + store.characters().length }}</span>
           }
@@ -93,7 +93,7 @@
 
         <a [routerLink]="['/projects', project.id, 'videos']" [class.active]="activeGroup() === 'outputs'" class="pw-tab">
           <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
-          <span>Videos &amp; Renders</span>
+          <span>{{ locale.t('studio.project.tab.videosRenders') }}</span>
           @if ((renderCount() ?? 0) > 0) {
             <span class="pw-tab-count">{{ renderCount() }}</span>
           }
@@ -101,63 +101,63 @@
 
         <a [routerLink]="['/projects', project.id, 'settings']" [class.active]="activeGroup() === 'settings'" class="pw-tab">
           <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span>Settings</span>
+          <span>{{ locale.t('studio.project.tab.settings') }}</span>
         </a>
       </nav>
 
       <!-- Contextual Sub-Pills (shown only for grouped workspaces) -->
       @if (activeGroup() === 'storyboard') {
-        <nav class="pw-subtabs" aria-label="Storyboard views">
+        <nav class="pw-subtabs" [attr.aria-label]="locale.t('studio.project.storyboardViews')">
           <a [routerLink]="['/projects', project.id, 'scenes']" routerLinkActive="active" class="pw-subtab">
-            <span>Scenes</span>
+            <span>{{ locale.t('studio.project.sub.scenes') }}</span>
             @if (store.scenes().length > 0) {
               <span class="pw-subtab-count">{{ store.scenes().length }}</span>
             }
           </a>
           <a [routerLink]="['/projects', project.id, 'import']" routerLinkActive="active" class="pw-subtab">
-            <span>Import Script &amp; AI</span>
+            <span>{{ locale.t('studio.project.sub.import') }}</span>
           </a>
           <a [routerLink]="['/projects', project.id, 'bundle']" routerLinkActive="active" class="pw-subtab">
-            <span>Bundle (.zip / CSV)</span>
+            <span>{{ locale.t('studio.project.sub.bundle') }}</span>
           </a>
         </nav>
       } @else if (activeGroup() === 'library') {
-        <nav class="pw-subtabs" aria-label="Cast and assets views">
+        <nav class="pw-subtabs" [attr.aria-label]="locale.t('studio.project.libraryViews')">
           <a [routerLink]="['/projects', project.id, 'assets']" routerLinkActive="active" class="pw-subtab">
-            <span>Media Assets</span>
+            <span>{{ locale.t('studio.project.sub.assets') }}</span>
             @if (store.assets().length > 0) {
               <span class="pw-subtab-count">{{ store.assets().length }}</span>
             }
           </a>
           <a [routerLink]="['/projects', project.id, 'characters']" routerLinkActive="active" class="pw-subtab">
-            <span>Characters</span>
+            <span>{{ locale.t('studio.project.sub.characters') }}</span>
             @if (store.characters().length > 0) {
               <span class="pw-subtab-count">{{ store.characters().length }}</span>
             }
           </a>
           <a [routerLink]="['/projects', project.id, 'music']" routerLinkActive="active" class="pw-subtab">
-            <span>Music Library</span>
+            <span>{{ locale.t('studio.project.sub.music') }}</span>
             @if (store.audioOnly().length > 0) {
               <span class="pw-subtab-count">{{ store.audioOnly().length }}</span>
             }
           </a>
           <a [routerLink]="['/projects', project.id, 'kit']" routerLinkActive="active" class="pw-subtab">
-            <span>3D Kit</span>
+            <span>{{ locale.t('studio.project.sub.kit') }}</span>
           </a>
           <a [routerLink]="['/projects', project.id, 'recast']" routerLinkActive="active" class="pw-subtab">
-            <span>Video → Cast</span>
+            <span>{{ locale.t('studio.project.sub.recast') }}</span>
           </a>
         </nav>
       } @else if (activeGroup() === 'outputs') {
-        <nav class="pw-subtabs" aria-label="Videos and renders views">
+        <nav class="pw-subtabs" [attr.aria-label]="locale.t('studio.project.outputViews')">
           <a [routerLink]="['/projects', project.id, 'videos']" routerLinkActive="active" class="pw-subtab">
-            <span>Videos &amp; Shorts</span>
+            <span>{{ locale.t('studio.project.sub.videos') }}</span>
             @if (store.videos().length > 0) {
               <span class="pw-subtab-count">{{ store.videos().length }}</span>
             }
           </a>
           <a [routerLink]="['/projects', project.id, 'render']" routerLinkActive="active" class="pw-subtab">
-            <span>Render &amp; Publish</span>
+            <span>{{ locale.t('studio.project.renderPublish') }}</span>
             @if ((renderCount() ?? 0) > 0) {
               <span class="pw-subtab-count">{{ renderCount() }}</span>
             }
@@ -171,35 +171,35 @@
 
   @if (renaming()) {
     <app-dialog
-      title="Rename Project"
-      [subtitle]="'Current name: ' + project.name"
+      [title]="locale.t('studio.project.rename')"
+      [subtitle]="locale.t('studio.project.currentName', '', { name: project.name })"
       size="sm"
       [busy]="renameBusy()"
       (dismissed)="cancelRename()">
       <div class="pe-rename-field">
-        <label for="projectEditorRenameInput">Project Name</label>
+        <label for="projectEditorRenameInput">{{ locale.t('studio.project.name') }}</label>
         <input
           id="projectEditorRenameInput"
           type="text"
           data-autofocus
           [(ngModel)]="renameDraft"
-          placeholder="Enter project name..."
+          [placeholder]="locale.t('studio.project.namePlaceholder')"
           (keyup.enter)="submitRename()" />
       </div>
       <div dialogActions class="pe-dlg-actions">
-        <button type="button" class="ui-btn ui-btn-sm" [disabled]="renameBusy()" (click)="cancelRename()">Cancel</button>
+        <button type="button" class="ui-btn ui-btn-sm" [disabled]="renameBusy()" (click)="cancelRename()">{{ locale.t('studio.common.cancel') }}</button>
         <button
           type="button"
           class="ui-btn ui-btn-primary ui-btn-sm"
           [disabled]="renameBusy() || !renameDraft.trim()"
           (click)="submitRename()">
-          {{ renameBusy() ? 'Saving…' : 'Save Name' }}
+          {{ renameBusy() ? locale.t('studio.common.saving') : locale.t('studio.project.saveName') }}
         </button>
       </div>
     </app-dialog>
   }
 } @else {
   <div class="card muted" style="display:flex;align-items:center;gap:12px;padding:32px;justify-content:center;">
-    <span class="spinner"></span> Loading studio workspace&hellip;
+    <span class="spinner"></span> {{ locale.t('studio.project.loadingWorkspace') }}
   </div>
 }

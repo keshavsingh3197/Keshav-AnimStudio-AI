@@ -14,6 +14,8 @@ import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../core/i18n/video.i18n';
 
 export type SceneFilterChipId = 'all' | 'audio' | 'nobg' | 'dialogue' | 'motion' | 'marked';
 export type SceneSortKey = 'sceneNumber' | 'duration' | 'title';
@@ -46,6 +48,14 @@ interface SceneSearchMeta {
   styleUrl: './scene-list.component.css',
 })
 export class SceneListComponent {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   private readonly api = inject(ApiService);
 
   readonly store = inject(ProjectStore);
@@ -79,10 +89,11 @@ export class SceneListComponent {
   readonly effects = BACKGROUND_EFFECTS;
   readonly transitions = TRANSITIONS;
 
-  readonly sortOptions: readonly UiSortOption[] = [
-    { value: 'sceneNumber', label: 'Scene #' },
-    { value: 'duration', label: 'Duration' },
-    { value: 'title', label: 'Title' },
+  readonly sortOptions = computed<readonly UiSortOption[]>(() => this.sortOptionKeys.map((o) => ({ ...o, label: this.tr(o.label) })));
+  private readonly sortOptionKeys: readonly UiSortOption[] = [
+    { value: 'sceneNumber', label: 'studio.video.sceneList.sort.number' },
+    { value: 'duration', label: 'studio.video.sceneList.sort.duration' },
+    { value: 'title', label: 'studio.video.sceneList.sort.title' },
   ];
 
   newTitle = '';
@@ -160,12 +171,12 @@ export class SceneListComponent {
   readonly filterChips = computed<readonly UiFilterChip[]>(() => {
     const all = this.store.scenes();
     return [
-      { id: 'all', label: 'All', count: all.length },
-      { id: 'audio', label: 'Has Audio', count: this.scenesWithAudioCount(), tone: 'ok' },
-      { id: 'nobg', label: 'Missing Art', count: this.store.scenesMissingBackground().length, tone: 'warn' },
-      { id: 'dialogue', label: 'Has Dialogue', count: this.scenesWithDialogueCount(), tone: 'brand' },
-      { id: 'motion', label: 'Motion', count: this.scenesWithMotion(), tone: 'ok' },
-      { id: 'marked', label: 'Marked', count: this.markedScenesCount(), tone: 'warn', icon: '★' },
+      { id: 'all', label: this.tr('studio.video.sceneList.chip.all'), count: all.length },
+      { id: 'audio', label: this.tr('studio.video.sceneList.chip.audio'), count: this.scenesWithAudioCount(), tone: 'ok' },
+      { id: 'nobg', label: this.tr('studio.video.sceneList.chip.noArt'), count: this.store.scenesMissingBackground().length, tone: 'warn' },
+      { id: 'dialogue', label: this.tr('studio.video.sceneList.chip.dialogue'), count: this.scenesWithDialogueCount(), tone: 'brand' },
+      { id: 'motion', label: this.tr('studio.video.sceneList.chip.motion'), count: this.scenesWithMotion(), tone: 'ok' },
+      { id: 'marked', label: this.tr('studio.video.sceneList.chip.marked'), count: this.markedScenesCount(), tone: 'warn', icon: '★' },
     ];
   });
 
@@ -287,7 +298,7 @@ export class SceneListComponent {
 
     const target = this.store.scenes().find((s) => s.sceneNumber === raw);
     if (!target) {
-      this.status.showNotice(`Scene #${raw} was not found in this storyboard.`);
+      this.status.showNotice(this.tr('studio.video.sceneList.notFound', { n: raw }));
       return;
     }
 
@@ -454,8 +465,8 @@ export class SceneListComponent {
 
       if (count === 0) {
         this.status.notify([
-          'No scene had a timed window to cut from, so nothing was linked. Scenes built from '
-          + 'pasted text have estimated timings and no audio; set audio per scene instead.',
+          this.tr('studio.video.sceneList.noTimedWindow'),
+          
         ]);
       }
     });
@@ -473,7 +484,7 @@ export class SceneListComponent {
       }),
       (count) => {
         this.store.refreshScenes();
-        this.status.notify([`Updated camera motion & transitions across ${count} scene(s).`]);
+        this.status.notify([this.tr('studio.video.sceneList.bulkUpdated', { count })]);
       }
     );
   }
@@ -492,7 +503,7 @@ export class SceneListComponent {
       }),
       (count) => {
         this.store.refreshScenes();
-        this.status.notify([`Polished ${count} scene(s) with alternating Ken Burns camera motion and 0.5s crossfades.`]);
+        this.status.notify([this.tr('studio.video.sceneList.polished', { count })]);
       }
     );
   }

@@ -8,11 +8,12 @@ import { StudioStateService } from '../../services/studio-state.service';
 import { celebrationOption } from '../../services/celebration';
 import { TimelineItem } from '../../../../core/models/api.models';
 import { MusicTrackRow, ScheduledClip } from '../../models/clip-studio.models';
+import { StudioEnglishTextPipe, StudioTextPipe, ui, uiMark } from '../../i18n/studio-text.pipe';
 
 @Component({
   selector: 'app-timeline-dock',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, CommonModule, FormsModule],
   templateUrl: './timeline-dock.component.html',
   styleUrls: ['./timeline-dock.component.css'],
 })
@@ -45,14 +46,14 @@ export class TimelineDockComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Voice and music get their own rows so a music bed never sits on top of the narration. */
   readonly audioLanes = [
     {
-      id: 'A1', label: 'Voice', clipColor: 'var(--ok, #10b981)',
-      placeholder: 'Drop voice-over audio here · Voiceover panel lines land here',
-      desc: 'Voiceover narration and dialogue lines',
+      id: 'A1', label: uiMark('Voice'), clipColor: 'var(--ok, #10b981)',
+      placeholder: uiMark('Drop voice-over audio here · Voiceover panel lines land here'),
+      desc: uiMark('Voiceover narration and dialogue lines'),
     },
     {
-      id: 'A2', label: 'Music', clipColor: '#0ea5e9',
-      placeholder: 'Drop music or sound effects here · Click to open Audio tab',
-      desc: 'Background score and sound effects, mixed under the voice',
+      id: 'A2', label: uiMark('Music'), clipColor: '#0ea5e9',
+      placeholder: uiMark('Drop music or sound effects here · Click to open Audio tab'),
+      desc: uiMark('Background score and sound effects, mixed under the voice'),
     },
   ] as const;
 
@@ -160,7 +161,7 @@ export class TimelineDockComponent implements OnInit, AfterViewInit, OnDestroy {
   addVideoClipsToTimeline(): void {
     this.state.activeCategory.set('video');
     this.closeAddTrackDialog();
-    this.state.status.notify(['Select or drag video clips from the Media Library into V1 or V2.']);
+    this.state.status.notify([ui('Select or drag video clips from the Media Library into V1 or V2.')]);
   }
 
   onTextTrackClick(event: MouseEvent): void {

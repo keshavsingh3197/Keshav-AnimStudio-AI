@@ -318,11 +318,16 @@ export function planScenePictureUploads<TFile extends { name: string }>(
   files: readonly TFile[],
   scenes: readonly BatchSceneDescriptor[],
   currentSlots: readonly (string | null)[],
+  t: SceneBatchTranslate = englishText,
 ): ScenePictureUploadPlan<TFile> {
   if (files.length === 0 || scenes.length === 0) {
     return {
       assignments: [],
-      skipped: files.map((file, fileIndex) => ({ file, fileIndex, reason: 'No scenes available to match.' })),
+      skipped: files.map((file, fileIndex) => ({
+        file,
+        fileIndex,
+        reason: t('studio.sceneBatch.noScenes', 'No scenes available to match.'),
+      })),
     };
   }
 
@@ -359,7 +364,7 @@ export function planScenePictureUploads<TFile extends { name: string }>(
           skipped.push({
             file: item.file,
             fileIndex: item.fileIndex,
-            reason: `Scene ${item.parsed.number} is outside 1–${scenes.length}.`,
+            reason: t('studio.sceneBatch.outside', 'Scene {n} is outside 1–{max}.', { n: item.parsed.number, max: scenes.length }),
           });
         }
         continue;
@@ -369,7 +374,10 @@ export function planScenePictureUploads<TFile extends { name: string }>(
         skipped.push({
           file: item.file,
           fileIndex: item.fileIndex,
-          reason: `Scene ${item.parsed.number} already matched by "${ownerByScene.get(targetIndex)}".`,
+          reason: t('studio.sceneBatch.taken', 'Scene {n} already matched by "{owner}".', {
+            n: item.parsed.number,
+            owner: ownerByScene.get(targetIndex) ?? '',
+          }),
         });
         continue;
       }
@@ -462,7 +470,7 @@ export function planScenePictureUploads<TFile extends { name: string }>(
       skipped.push({
         file: remainingFiles[k].file,
         fileIndex: remainingFiles[k].fileIndex,
-        reason: 'No empty scene slot left for this extra file.',
+        reason: t('studio.sceneBatch.noSlot', 'No empty scene slot left for this extra file.'),
       });
     }
   }
@@ -475,12 +483,17 @@ export function planScenePictureUploads<TFile extends { name: string }>(
 export function summarizeSceneUploadPlan<TFile extends { name: string }>(
   uploaded: readonly ScenePictureAssignment<TFile>[],
   skippedCount: number,
+  t: SceneBatchTranslate = englishText,
 ): string {
   const count = uploaded.length;
   if (count === 0) {
     return skippedCount > 0
-      ? `No pictures matched a valid scene slot (${skippedCount} skipped). Name files 01.png, 02.png… or match scene count.`
-      : 'No pictures uploaded.';
+      ? t(
+          'studio.sceneBatch.noneMatched',
+          'No pictures matched a valid scene slot ({n} skipped). Name files 01.png, 02.png… or match scene count.',
+          { n: skippedCount },
+        )
+      : t('studio.sceneBatch.noneUploaded', 'No pictures uploaded.');
   }
 
   const reasons = new Set(uploaded.map((u) => u.reason));
@@ -488,15 +501,28 @@ export function summarizeSceneUploadPlan<TFile extends { name: string }>(
   if (reasons.size === 1) {
     const only = uploaded[0].reason;
     how = only === 'number'
-      ? 'by scene number in filename'
+      ? t('studio.sceneBatch.byNumber', 'by scene number in filename')
       : only === 'setting'
-        ? 'by setting name in filename'
-        : 'in file-name order';
+        ? t('studio.sceneBatch.bySetting', 'by setting name in filename')
+        : t('studio.sceneBatch.byOrder', 'in file-name order');
   } else {
-    how = 'by filename & order';
+    how = t('studio.sceneBatch.byMixed', 'by filename & order');
   }
 
-  const head = `Uploaded ${count} picture${count === 1 ? '' : 's'} (${how}).`;
-  const extra = skippedCount > 0 ? ` ${skippedCount} skipped.` : '';
-  return `${head}${extra} Check each scene below.`;
+  const head = count === 1
+    ? t('studio.sceneBatch.uploaded1', 'Uploaded 1 picture ({how}).', { how })
+    : t('studio.sceneBatch.uploadedN', 'Uploaded {n} pictures ({how}).', { n: count, how });
+  const extra = skippedCount > 0 ? ` ${t('studio.sceneBatch.skipped', '{n} skipped.', { n: skippedCount })}` : '';
+  return `${head}${extra} ${t('studio.sceneBatch.checkEach', 'Check each scene below.')}`;
+}
+
+/**
+ * Optional UI-language hook for the user-facing messages above: pass
+ * `(key, fallback, params) => locale.t(key, fallback, params)`. The default keeps English.
+ * (The AI prompt text from `formatSceneBatchPrompt` is content and is never translated.)
+ */
+export type SceneBatchTranslate = (key: string, fallback: string, params?: Record<string, string | number>) => string;
+
+function englishText(_key: string, fallback: string, params?: Record<string, string | number>): string {
+  return params ? fallback.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole)) : fallback;
 }

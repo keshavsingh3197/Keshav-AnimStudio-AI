@@ -1,4 +1,6 @@
-import { Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+
+import { LocaleService } from '../../core/services/locale.service';
 
 export type UiFilterChipTone = 'neutral' | 'ok' | 'warn' | 'err' | 'brand';
 
@@ -37,7 +39,7 @@ let nextFilterId = 0;
       class="ui-fb"
       [class.studio-sticky-bar]="sticky()"
       role="search"
-      [attr.aria-label]="searchLabel()">
+      [attr.aria-label]="searchLabelText()">
       <div class="ui-fb-top">
         @if (showSearch()) {
           <div class="ui-fb-search-wrap" [class.has-value]="query().length > 0">
@@ -60,8 +62,8 @@ let nextFilterId = 0;
               type="search"
               class="ui-fb-search"
               [value]="query()"
-              [placeholder]="placeholder()"
-              [attr.aria-label]="searchLabel()"
+              [placeholder]="placeholder() || locale.t('studio.filter.searchPh')"
+              [attr.aria-label]="searchLabelText()"
               (focus)="searchFocused.set(true)"
               (blur)="searchFocused.set(false)"
               (input)="onQueryInput($event)"
@@ -70,8 +72,8 @@ let nextFilterId = 0;
               <button
                 type="button"
                 class="ui-fb-clear-input"
-                aria-label="Clear search"
-                title="Clear search"
+                [attr.aria-label]="locale.t('studio.logs.clearSearch')"
+                [title]="locale.t('studio.logs.clearSearch')"
                 (click)="clearQuery()">&#10005;</button>
             } @else if (enableSlashShortcut() && !searchFocused()) {
               <kbd class="ui-fb-kbd" aria-hidden="true">/</kbd>
@@ -86,10 +88,10 @@ let nextFilterId = 0;
               class="ui-fb-mark-toggle"
               [class.active]="markedOnly()"
               [attr.aria-pressed]="markedOnly()"
-              [title]="markedOnly() ? 'Showing marked & bookmarked items only' : 'Show marked & bookmarked items only'"
+              [title]="markedOnly() ? locale.t('studio.filter.showingMarked') : locale.t('studio.filter.showMarked')"
               (click)="markedOnlyChange.emit(!markedOnly())">
               <span class="ui-fb-star" aria-hidden="true">{{ markedOnly() ? '★' : '☆' }}</span>
-              <span>{{ markedLabel() }}</span>
+              <span>{{ markedLabelText() }}</span>
               @if (markedCount() > 0) {
                 <span class="ui-fb-count">{{ markedCount() }}</span>
               }
@@ -98,12 +100,12 @@ let nextFilterId = 0;
 
           @if (sortOptions().length > 0) {
             <div class="ui-fb-sort">
-              <label class="sr-only" [attr.for]="sortSelectId">Sort order</label>
+              <label class="sr-only" [attr.for]="sortSelectId">{{ locale.t('studio.filter.sortOrder') }}</label>
               <select
                 [id]="sortSelectId"
                 class="ui-fb-select"
                 [value]="sort()"
-                aria-label="Sort by"
+                [attr.aria-label]="locale.t('studio.filter.sortBy')"
                 (change)="onSortSelect($event)">
                 @for (opt of sortOptions(); track opt.value) {
                   <option [value]="opt.value" [selected]="opt.value === sort()">{{ opt.label }}</option>
@@ -113,8 +115,8 @@ let nextFilterId = 0;
                 <button
                   type="button"
                   class="ui-fb-dir-btn"
-                  [attr.aria-label]="sortDir() === 'asc' ? 'Ascending order — switch to descending' : 'Descending order — switch to ascending'"
-                  [title]="sortDir() === 'asc' ? 'Ascending (click to reverse)' : 'Descending (click to reverse)'"
+                  [attr.aria-label]="sortDir() === 'asc' ? locale.t('studio.filter.ascAria') : locale.t('studio.filter.descAria')"
+                  [title]="sortDir() === 'asc' ? locale.t('studio.filter.ascTitle') : locale.t('studio.filter.descTitle')"
                   (click)="sortDirChange.emit(sortDir() === 'asc' ? 'desc' : 'asc')">
                   {{ sortDir() === 'asc' ? '↑' : '↓' }}
                 </button>
@@ -129,7 +131,7 @@ let nextFilterId = 0;
       </div>
 
       @if (chips().length > 0) {
-        <div class="ui-fb-chips" role="tablist" aria-label="Filter categories">
+        <div class="ui-fb-chips" role="tablist" [attr.aria-label]="locale.t('studio.filter.categories')">
           @for (chip of chips(); track chip.id) {
             <button
               type="button"
@@ -159,11 +161,11 @@ let nextFilterId = 0;
           }
 
           @if (isFiltered()) {
-            <div class="ui-fb-active-tags" aria-label="Active filters">
+            <div class="ui-fb-active-tags" [attr.aria-label]="locale.t('studio.projects.activeFilters')">
               @if (trimmedQuery()) {
                 <span class="ui-fb-tag">
-                  <span>Search: &ldquo;{{ trimmedQuery() }}&rdquo;</span>
-                  <button type="button" class="ui-fb-tag-x" aria-label="Clear search query" (click)="clearQuery()">&#10005;</button>
+                  <span>{{ locale.t('studio.projects.chipSearch', '', { q: trimmedQuery() }) }}</span>
+                  <button type="button" class="ui-fb-tag-x" [attr.aria-label]="locale.t('studio.filter.clearQuery')" (click)="clearQuery()">&#10005;</button>
                 </span>
               }
               @if (activeNonDefaultChip(); as chip) {
@@ -172,14 +174,14 @@ let nextFilterId = 0;
                   <button
                     type="button"
                     class="ui-fb-tag-x"
-                    [attr.aria-label]="'Clear ' + chip.label + ' filter'"
+                    [attr.aria-label]="locale.t('studio.filter.clearChip', '', { label: chip.label })"
                     (click)="chipChange.emit(defaultChipId())">&#10005;</button>
                 </span>
               }
               @if (markedOnly()) {
                 <span class="ui-fb-tag">
-                  <span>★ {{ markedLabel() }}</span>
-                  <button type="button" class="ui-fb-tag-x" aria-label="Show unmarked items too" (click)="markedOnlyChange.emit(false)">&#10005;</button>
+                  <span>★ {{ markedLabelText() }}</span>
+                  <button type="button" class="ui-fb-tag-x" [attr.aria-label]="locale.t('studio.filter.showUnmarked')" (click)="markedOnlyChange.emit(false)">&#10005;</button>
                 </span>
               }
               @for (tag of activeFilterTags(); track tag) {
@@ -188,7 +190,7 @@ let nextFilterId = 0;
             </div>
 
             <button type="button" class="ui-fb-reset" (click)="onClearAll()">
-              Clear filters
+              {{ locale.t('studio.empty.clearFilters') }}
             </button>
           }
         </div>
@@ -560,8 +562,9 @@ let nextFilterId = 0;
 })
 export class UiFilterBarComponent {
   readonly query = input<string>('');
-  readonly placeholder = input<string>('Search…');
-  readonly searchLabel = input<string>('Search and filter');
+  /** Empty inputs below fall back to translated defaults ("Search…", "Marked", "items"…). */
+  readonly placeholder = input<string>('');
+  readonly searchLabel = input<string>('');
   readonly showSearch = input<boolean>(true);
   readonly enableSlashShortcut = input<boolean>(true);
 
@@ -576,11 +579,11 @@ export class UiFilterBarComponent {
   readonly showMarkedToggle = input<boolean>(false);
   readonly markedOnly = input<boolean>(false);
   readonly markedCount = input<number>(0);
-  readonly markedLabel = input<string>('Marked');
+  readonly markedLabel = input<string>('');
 
   readonly shownCount = input<number | null>(null);
   readonly totalCount = input<number | null>(null);
-  readonly itemLabel = input<string>('items');
+  readonly itemLabel = input<string>('');
   readonly hasActiveFilters = input<boolean | null>(null);
   readonly activeFilterTags = input<readonly string[]>([]);
   readonly sticky = input<boolean>(false);
@@ -591,6 +594,10 @@ export class UiFilterBarComponent {
   readonly sortDirChange = output<'asc' | 'desc'>();
   readonly markedOnlyChange = output<boolean>();
   readonly clearFilters = output<void>();
+
+  protected readonly locale = inject(LocaleService);
+  protected readonly searchLabelText = computed(() => this.searchLabel() || this.locale.t('studio.filter.searchLabel'));
+  protected readonly markedLabelText = computed(() => this.markedLabel() || this.locale.t('studio.filter.marked'));
 
   protected readonly sortSelectId = `ui-fb-sort-${++nextFilterId}`;
   protected readonly searchFocused = signal(false);
@@ -626,12 +633,12 @@ export class UiFilterBarComponent {
   readonly countSummary = computed<string | null>(() => {
     const shown = this.shownCount();
     const total = this.totalCount();
-    const label = this.itemLabel();
+    const label = this.itemLabel() || this.locale.t('studio.pager.items');
     if (shown !== null && total !== null) {
       if (shown === total && !this.isFiltered()) {
         return `${total} ${label}`;
       }
-      return `Showing ${shown} of ${total} ${label}`;
+      return this.locale.t('studio.filter.showingOf', '', { shown, total, label });
     }
     if (shown !== null) return `${shown} ${label}`;
     if (total !== null) return `${total} ${label}`;

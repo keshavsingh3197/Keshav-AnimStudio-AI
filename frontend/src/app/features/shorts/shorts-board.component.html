@@ -4,66 +4,66 @@
     <div class="sb-drive-copy">
       <strong>
         @if (dsSummary.kind === 'reconnect') {
-          Reconnect Google Drive
+          {{ tr('studio.video.shortsBoard.reconnectGoogleDrive') }}
         } @else if (dsSummary.kind === 'missing') {
-          Connect Google Drive to sync &amp; save shorts
+          {{ tr('studio.video.shortsBoard.connectGoogleDriveToSyncSave') }}
         } @else {
-          Google Drive status
+          {{ tr('studio.video.shortsBoard.googleDriveStatus') }}
         }
       </strong>
       <span class="sb-muted">
         @if (driveConnectError(); as err) {
           {{ err }}
         } @else if (dsSummary.kind === 'reconnect') {
-          Google access for {{ dsSummary.label }} expired or was revoked. Reconnect once to save and check Shorts on Drive.
+          {{ tr('studio.video.shortsBoard.googleAccessFor') }} {{ dsSummary.label }} {{ tr('studio.video.shortsBoard.expiredOrWasRevokedReconnectOnce') }}
         } @else {
-          Link Google Drive once to save 9:16 exports into topic folders and sync across devices.
+          {{ tr('studio.video.shortsBoard.linkGoogleDriveOnceToSave') }}
         }
       </span>
     </div>
     <div class="sb-drive-actions">
       <button type="button" class="sb-btn sb-cta" (click)="connectDrive(dsSummary.drive?.channelId)" [disabled]="driveBusy()">
-        {{ driveBusy() ? 'Opening Google…' : (dsSummary.kind === 'reconnect' ? 'Reconnect Google Drive' : 'Connect Google Drive') }}
+        {{ driveBusy() ? tr('studio.video.shortsBoard.openingGoogle') : (dsSummary.kind === 'reconnect' ? tr('studio.video.shortsBoard.reconnectGoogleDrive') : tr('studio.video.shortsBoard.connectGoogleDrive')) }}
       </button>
-      <a routerLink="/shorts/library" class="sb-btn">Open Drive library</a>
+      <a routerLink="/shorts/library" class="sb-btn">{{ tr('studio.video.shortsBoard.openDriveLibrary') }}</a>
     </div>
   </div>
 }
 
 @if (loading() && !overview()) {
-  <app-loading-state mode="cards" [count]="4" title="Loading shorts &amp; batches…" subtitle="Fetching renders, Drive status &amp; YouTube sync…" />
+  <app-loading-state mode="cards" [count]="4" [title]="tr('studio.video.shortsBoard.loadingShortsBatches')" [subtitle]="tr('studio.video.shortsBoard.fetchingRendersDriveStatusYoutubeSync')" />
 } @else if (loadError() && !overview()) {
   <div class="sb-error-card" role="alert">
     <div>
-      <strong>Could not load Shorts Studio</strong>
+      <strong>{{ tr('studio.video.shortsBoard.couldNotLoadShortsStudio') }}</strong>
       <p class="sb-muted">{{ loadError() }}</p>
     </div>
     <div class="sb-drive-actions">
-      <button type="button" class="sb-btn sb-cta" (click)="load()" [disabled]="loading()">↻ Try again</button>
-      <a routerLink="/shorts/library" class="sb-btn">📁 Drive library</a>
+      <button type="button" class="sb-btn sb-cta" (click)="load()" [disabled]="loading()">↻ {{ tr('studio.video.shortsBoard.tryAgain') }}</button>
+      <a routerLink="/shorts/library" class="sb-btn">📁 {{ tr('studio.video.shortsBoard.driveLibrary') }}</a>
     </div>
   </div>
 } @else if (overview(); as o) {
   <!-- Where things stand -->
-  <div class="sb-tiles" role="group" aria-label="Summary">
+  <div class="sb-tiles" role="group" [attr.aria-label]="tr('studio.video.shortsBoard.summary')">
     <button type="button" class="sb-tile" [class.on]="statusFilter() === 'rendering'" (click)="statusFilter.set('rendering')">
-      <span class="sb-tile-n">{{ o.counts.rendering }}</span><span class="sb-tile-l">Rendering</span>
+      <span class="sb-tile-n">{{ o.counts.rendering }}</span><span class="sb-tile-l">{{ tr('studio.video.shortsBoard.rendering') }}</span>
     </button>
     <button type="button" class="sb-tile" [class.on]="statusFilter() === 'ready'" (click)="statusFilter.set('ready')">
-      <span class="sb-tile-n">{{ o.counts.ready }}</span><span class="sb-tile-l">Ready</span>
+      <span class="sb-tile-n">{{ o.counts.ready }}</span><span class="sb-tile-l">{{ tr('studio.video.shortsBoard.ready') }}</span>
     </button>
     <button type="button" class="sb-tile" [class.on]="statusFilter() === 'needs-youtube'" (click)="statusFilter.set('needs-youtube')">
-      <span class="sb-tile-n sb-warn-text">{{ o.counts.notOnYouTube }}</span><span class="sb-tile-l">Not on YouTube</span>
+      <span class="sb-tile-n sb-warn-text">{{ o.counts.notOnYouTube }}</span><span class="sb-tile-l">{{ tr('studio.video.shortsBoard.notOnYoutube') }}</span>
     </button>
     <button type="button" class="sb-tile" [class.on]="statusFilter() === 'needs-drive'" (click)="statusFilter.set('needs-drive')">
-      <span class="sb-tile-n">{{ o.counts.notOnDrive }}</span><span class="sb-tile-l">Not on Drive</span>
+      <span class="sb-tile-n">{{ o.counts.notOnDrive }}</span><span class="sb-tile-l">{{ tr('studio.video.shortsBoard.notOnDrive') }}</span>
     </button>
     <button type="button" class="sb-tile" [class.on]="statusFilter() === 'failed'" (click)="statusFilter.set('failed')">
-      <span class="sb-tile-n" [class.sb-err-text]="o.counts.failed > 0">{{ o.counts.failed }}</span><span class="sb-tile-l">Failed</span>
+      <span class="sb-tile-n" [class.sb-err-text]="o.counts.failed > 0">{{ o.counts.failed }}</span><span class="sb-tile-l">{{ tr('studio.video.shortsBoard.failed') }}</span>
     </button>
-    <div class="sb-tile sb-tile-static" [title]="o.counts.weeklyGoal ? 'Weekly goal - change it under Settings > Shorts' : 'Set a weekly goal under Settings > Shorts'">
+    <div class="sb-tile sb-tile-static" [title]="o.counts.weeklyGoal ? tr('studio.video.shortsBoard.weeklyGoalChangeItUnderSettings') : tr('studio.video.shortsBoard.setAWeeklyGoalUnderSettings')">
       <span class="sb-tile-n">{{ o.counts.madeThisWeek }}{{ o.counts.weeklyGoal ? ' / ' + o.counts.weeklyGoal : '' }}</span>
-      <span class="sb-tile-l">Made in 7 days</span>
+      <span class="sb-tile-l">{{ tr('studio.video.shortsBoard.madeIn7Days') }}</span>
       @if (o.counts.weeklyGoal) {
         <span class="sb-meter" aria-hidden="true"><span [style.width.%]="Math.min(100, (o.counts.madeThisWeek / o.counts.weeklyGoal) * 100)"></span></span>
       }
@@ -77,18 +77,18 @@
         <li class="sb-alert" [class.sb-error]="a.severity === 'error'" [class.sb-warning]="a.severity === 'warning'">
           <span>{{ a.message }}</span>
           @switch (a.code) {
-            @case ('render-failed') { <button type="button" class="sb-link" (click)="statusFilter.set('failed'); selectNeeding('failed')">Select them</button> }
-            @case ('drive-failed') { <button type="button" class="sb-link" (click)="statusFilter.set('failed')">Show them</button> }
-            @case ('not-on-youtube') { <button type="button" class="sb-link" (click)="statusFilter.set('needs-youtube'); selectNeeding('youtube')">Select them</button> }
-            @case ('pool-empty') { @if (a.projectId) { <a class="sb-link" [routerLink]="['/projects', a.projectId, 'clips']">Add clips</a> } }
-            @case ('pool-low') { @if (a.projectId) { <a class="sb-link" [routerLink]="['/projects', a.projectId, 'clips']">Add clips</a> } }
+            @case ('render-failed') { <button type="button" class="sb-link" (click)="statusFilter.set('failed'); selectNeeding('failed')">{{ tr('studio.video.shortsBoard.selectThem') }}</button> }
+            @case ('drive-failed') { <button type="button" class="sb-link" (click)="statusFilter.set('failed')">{{ tr('studio.video.shortsBoard.showThem') }}</button> }
+            @case ('not-on-youtube') { <button type="button" class="sb-link" (click)="statusFilter.set('needs-youtube'); selectNeeding('youtube')">{{ tr('studio.video.shortsBoard.selectThem') }}</button> }
+            @case ('pool-empty') { @if (a.projectId) { <a class="sb-link" [routerLink]="['/projects', a.projectId, 'clips']">{{ tr('studio.video.shortsBoard.addClips') }}</a> } }
+            @case ('pool-low') { @if (a.projectId) { <a class="sb-link" [routerLink]="['/projects', a.projectId, 'clips']">{{ tr('studio.video.shortsBoard.addClips') }}</a> } }
           }
         </li>
       }
       @if (alerts().length > 3) {
         <li class="sb-more">
           <button type="button" class="sb-link" (click)="alertsOpen.set(!alertsOpen())">
-            {{ alertsOpen() ? 'Show fewer alerts' : 'Show all ' + alerts().length + ' alerts' }}
+            {{ alertsOpen() ? tr('studio.video.shortsBoard.showFewerAlerts') : tr('studio.video.shortsBoard.showAllAlerts', { n: alerts().length }) }}
           </button>
         </li>
       }
@@ -101,15 +101,15 @@
       @for (p of shownPools(); track p.projectId) {
         <div class="sb-pool" [class.sb-pool-empty]="p.videos + p.images > 0 && p.unusedVideos + p.unusedImages === 0">
           <div class="sb-pool-head">
-            @if (!projectId()) { <a [routerLink]="['/projects', p.projectId, 'clips']">{{ p.projectName }}</a> } @else { <strong>Library stock</strong> }
-            <span class="sb-muted">{{ p.batches }} batch{{ p.batches === 1 ? '' : 'es' }} · {{ p.shorts }} shorts</span>
+            @if (!projectId()) { <a [routerLink]="['/projects', p.projectId, 'clips']">{{ p.projectName }}</a> } @else { <strong>{{ tr('studio.video.shortsBoard.libraryStock') }}</strong> }
+            <span class="sb-muted">{{ p.batches }} {{ tr('studio.video.shortsBoard.batch') }}{{ p.batches === 1 ? '' : 'es' }} · {{ p.shorts }} {{ tr('studio.video.shortsBoard.shorts') }}</span>
           </div>
           <div class="sb-pool-bar" aria-hidden="true">
             <span [style.width.%]="p.videos + p.images ? ((p.unusedVideos + p.unusedImages) / (p.videos + p.images)) * 100 : 0"></span>
           </div>
           <div class="sb-muted">
-            <strong>{{ p.unusedVideos + p.unusedImages }}</strong> of {{ p.videos + p.images }} never used ·
-            {{ p.unusedVideos }} videos, {{ p.unusedImages }} pictures new
+            <strong>{{ p.unusedVideos + p.unusedImages }}</strong> {{ tr('studio.video.shortsBoard.of') }} {{ p.videos + p.images }} {{ tr('studio.video.shortsBoard.neverUsed') }}
+            {{ p.unusedVideos }} {{ tr('studio.video.shortsBoard.videos') }} {{ p.unusedImages }} {{ tr('studio.video.shortsBoard.picturesNew') }}
           </div>
         </div>
       }
@@ -117,7 +117,7 @@
     @if (o.pools.length > 8) {
       <p class="sb-more">
         <button type="button" class="sb-link" (click)="poolsOpen.set(!poolsOpen())">
-          {{ poolsOpen() ? 'Show fewer projects' : 'Show all ' + o.pools.length + ' projects (' + (o.pools.length - 8) + ' more)' }}
+          {{ poolsOpen() ? tr('studio.video.shortsBoard.showFewerProjects') : tr('studio.video.shortsBoard.showAllProjects', { n: o.pools.length, more: o.pools.length - 8 }) }}
         </button>
       </p>
     }
@@ -125,25 +125,25 @@
 
   <!-- Filters -->
   <div class="sb-filters">
-    <input class="sb-search" type="search" placeholder="Search name, batch or project…" [ngModel]="searchText()" (ngModelChange)="onSearch($event)" aria-label="Search shorts" />
-    <div class="sb-chips" role="group" aria-label="Status">
+    <input class="sb-search" type="search" [placeholder]="tr('studio.video.shortsBoard.searchNameBatchOrProject')" [ngModel]="searchText()" (ngModelChange)="onSearch($event)" [attr.aria-label]="tr('studio.video.shortsBoard.searchShorts')" />
+    <div class="sb-chips" role="group" [attr.aria-label]="tr('studio.video.shortsBoard.status')">
       @for (f of statusFilters; track f.id) {
         <button type="button" class="sb-chip" [class.on]="statusFilter() === f.id" (click)="statusFilter.set(f.id)">
-          {{ f.label }} <span class="sb-chip-n">{{ filterCounts()[f.id] }}</span>
+          {{ tr(f.label) }} <span class="sb-chip-n">{{ filterCounts()[f.id] }}</span>
         </button>
       }
     </div>
     @if (!projectId() && projects().length > 1) {
-      <select class="sb-select" [ngModel]="projectFilter()" (ngModelChange)="projectFilter.set($event)" aria-label="Project">
-        <option value="">All projects</option>
+      <select class="sb-select" [ngModel]="projectFilter()" (ngModelChange)="projectFilter.set($event)" [attr.aria-label]="tr('studio.video.shortsBoard.project')">
+        <option value="">{{ tr('studio.video.shortsBoard.allProjects') }}</option>
         @for (p of projects(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
       </select>
     }
-    <select class="sb-select" [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)" aria-label="Sort shorts">
-      <option value="newest">Sort: Newest</option>
-      <option value="oldest">Sort: Oldest</option>
-      <option value="title">Sort: Title A–Z</option>
-      <option value="longest">Sort: Longest</option>
+    <select class="sb-select" [ngModel]="sortBy()" (ngModelChange)="sortBy.set($event)" [attr.aria-label]="tr('studio.video.shortsBoard.sortShorts')">
+      <option value="newest">{{ tr('studio.video.shortsBoard.sortNewest') }}</option>
+      <option value="oldest">{{ tr('studio.video.shortsBoard.sortOldest') }}</option>
+      <option value="title">{{ tr('studio.video.shortsBoard.sortTitleAZ') }}</option>
+      <option value="longest">{{ tr('studio.video.shortsBoard.sortLongest') }}</option>
     </select>
     <button
       type="button"
@@ -151,83 +151,83 @@
       [class.on]="markedOnly()"
       [attr.aria-pressed]="markedOnly()"
       (click)="markedOnly.set(!markedOnly())">
-      {{ markedOnly() ? '★' : '☆' }} Marked <span class="sb-chip-n">{{ markedCount() }}</span>
+      {{ markedOnly() ? '★' : '☆' }} {{ tr('studio.video.shortsBoard.marked') }} <span class="sb-chip-n">{{ markedCount() }}</span>
     </button>
     @if (hasActiveFilters()) {
-      <button type="button" class="sb-link" (click)="resetFilters()">✕ Reset filters</button>
+      <button type="button" class="sb-link" (click)="resetFilters()">✕ {{ tr('studio.video.shortsBoard.resetFilters') }}</button>
     }
-    <label class="sb-check" title="Also list landscape and square renders, not just shorts">
-      <input type="checkbox" [ngModel]="scope() === 'all'" (ngModelChange)="scope.set($event ? 'all' : 'shorts')" /> All renders
+    <label class="sb-check" [title]="tr('studio.video.shortsBoard.alsoListLandscapeAndSquareRenders')">
+      <input type="checkbox" [ngModel]="scope() === 'all'" (ngModelChange)="scope.set($event ? 'all' : 'shorts')" /> {{ tr('studio.video.shortsBoard.allRenders') }}
     </label>
-    <button type="button" class="sb-link" (click)="load()" [disabled]="loading()">{{ loading() ? 'Refreshing…' : '↻ Refresh' }}</button>
-    <button type="button" class="sb-link" (click)="setAllOpen(true)">Expand all</button>
-    <button type="button" class="sb-link" (click)="setAllOpen(false)">Collapse all</button>
+    <button type="button" class="sb-link" (click)="load()" [disabled]="loading()">{{ loading() ? tr('studio.video.shortsBoard.refreshing') : tr('studio.video.shortsBoard.refresh') }}</button>
+    <button type="button" class="sb-link" (click)="setAllOpen(true)">{{ tr('studio.video.shortsBoard.expandAll') }}</button>
+    <button type="button" class="sb-link" (click)="setAllOpen(false)">{{ tr('studio.video.shortsBoard.collapseAll') }}</button>
     <button type="button" class="sb-link" (click)="checkDrive()" [disabled]="checkingDrive()"
-            title="Ask Google Drive whether every copy is still there, and file older copies into Project / date + batch folders, and rename copies all called 'AnimStudio video'">
-      {{ checkingDrive() ? 'Checking Drive…' : '☁ Check and tidy Drive' }}
+            [title]="tr('studio.video.shortsBoard.askGoogleDriveWhetherEveryCopy')">
+      {{ checkingDrive() ? tr('studio.video.shortsBoard.checkingDrive') : tr('studio.video.shortsBoard.checkAndTidyDrive') }}
     </button>
     @if (dsSummary.kind === 'ok') {
-      <span class="sb-drive-pill" [title]="'Connected to ' + (dsSummary.drive ? dsSummary.drive.folderName : 'Google Drive')">☁ {{ dsSummary.label }}</span>
+      <span class="sb-drive-pill" [title]="tr('studio.video.shortsBoard.connectedTo', { name: dsSummary.drive ? dsSummary.drive.folderName : tr('studio.video.shortsBoard.googleDrive') })">☁ {{ dsSummary.label }}</span>
     }
   </div>
 
   <!-- Bulk actions -->
   @if (selected().size > 0) {
-    <div class="sb-bulk" role="toolbar" aria-label="Selected shorts">
-      <strong>{{ selected().size }} selected</strong>
-      <button type="button" class="sb-btn" (click)="openPanel('youtube')" [class.on]="panel() === 'youtube'" [disabled]="selectedReady().length === 0">▶ Publish {{ selectedReady().length }} to YouTube</button>
-      <button type="button" class="sb-btn" (click)="openPanel('drive')" [class.on]="panel() === 'drive'" [disabled]="selectedForDrive().length === 0">☁ Save {{ selectedForDrive().length }} to Drive</button>
-      <button type="button" class="sb-btn" (click)="download()" [disabled]="selectedReady().length === 0">⬇ Download {{ selectedReady().length }}</button>
+    <div class="sb-bulk" role="toolbar" [attr.aria-label]="tr('studio.video.shortsBoard.selectedShorts')">
+      <strong>{{ selected().size }} {{ tr('studio.video.shortsBoard.selected') }}</strong>
+      <button type="button" class="sb-btn" (click)="openPanel('youtube')" [class.on]="panel() === 'youtube'" [disabled]="selectedReady().length === 0">▶ {{ tr('studio.video.shortsBoard.publish') }} {{ selectedReady().length }} {{ tr('studio.video.shortsBoard.toYoutube') }}</button>
+      <button type="button" class="sb-btn" (click)="openPanel('drive')" [class.on]="panel() === 'drive'" [disabled]="selectedForDrive().length === 0">☁ {{ tr('studio.video.shortsBoard.save') }} {{ selectedForDrive().length }} {{ tr('studio.video.shortsBoard.toDrive') }}</button>
+      <button type="button" class="sb-btn" (click)="download()" [disabled]="selectedReady().length === 0">⬇ {{ tr('studio.video.shortsBoard.download') }} {{ selectedReady().length }}</button>
       @if (selectedFailed().length > 0) {
-        <button type="button" class="sb-btn" (click)="retry()" [disabled]="working()">↻ Retry {{ selectedFailed().length }}</button>
+        <button type="button" class="sb-btn" (click)="retry()" [disabled]="working()">↻ {{ tr('studio.video.shortsBoard.retry') }} {{ selectedFailed().length }}</button>
       }
-      <button type="button" class="sb-link" (click)="clearSelection()">Clear</button>
+      <button type="button" class="sb-link" (click)="clearSelection()">{{ tr('studio.video.shortsBoard.clear') }}</button>
     </div>
 
     @if (panel() === 'drive') {
       <div class="sb-panel">
         @if (drives() === null) {
-          <p class="sb-muted">Checking Google Drive…</p>
+          <p class="sb-muted">{{ tr('studio.video.shortsBoard.checkingGoogleDrive') }}</p>
         } @else if (!(drives() ?? []).some((d) => d.connected && !d.needsReconnect)) {
           @let expiredDrive = dsSummary.kind === 'reconnect' ? dsSummary.drive : null;
           <p class="sb-muted">
             @if (expiredDrive) {
-              Google Drive access for {{ expiredDrive.accountEmail || expiredDrive.accountName || 'your account' }} expired or was removed. Reconnect Google Drive to save shorts here.
+              {{ tr('studio.video.shortsBoard.googleDriveAccessFor') }} {{ expiredDrive.accountEmail || expiredDrive.accountName || tr('studio.video.shortsBoard.yourAccount') }} {{ tr('studio.video.shortsBoard.expiredOrWasRemovedReconnectGoogle') }}
             } @else {
-              Google Drive is not connected yet. Connect it once to save shorts directly into topic folders.
+              {{ tr('studio.video.shortsBoard.googleDriveIsNotConnectedYet') }}
             }
           </p>
           <div class="sb-panel-actions">
             <button type="button" class="sb-btn sb-cta" (click)="connectDrive(expiredDrive?.channelId)" [disabled]="driveBusy()">
-              {{ driveBusy() ? 'Opening Google…' : (expiredDrive ? 'Reconnect Google Drive' : 'Connect Google Drive') }}
+              {{ driveBusy() ? tr('studio.video.shortsBoard.openingGoogle') : (expiredDrive ? tr('studio.video.shortsBoard.reconnectGoogleDrive') : tr('studio.video.shortsBoard.connectGoogleDrive')) }}
             </button>
           </div>
         } @else {
           <div class="sb-row">
-            <label for="sb-drive-for">Drive</label>
+            <label for="sb-drive-for">{{ tr('studio.video.shortsBoard.drive') }}</label>
             <select id="sb-drive-for" class="sb-select" [ngModel]="driveChannelId()" (ngModelChange)="pickDrive($event)">
               @for (d of drives(); track d.channelId ?? '') {
                 <option [ngValue]="d.channelId ?? ''" [disabled]="!d.connected || d.needsReconnect">
-                  {{ d.channelId ? d.channelTitle : 'My Drive' }}{{ !d.connected ? ' - no Drive' : d.needsReconnect ? ' - reconnect' : '' }}
+                  {{ d.channelId ? d.channelTitle : tr('studio.video.shortsBoard.myDrive') }}{{ !d.connected ? tr('studio.video.shortsBoard.noDrive') : d.needsReconnect ? tr('studio.video.shortsBoard.reconnect') : '' }}
                 </option>
               }
             </select>
           </div>
           <div class="sb-row">
-            <label for="sb-drive-folder">Folder</label>
+            <label for="sb-drive-folder">{{ tr('studio.video.shortsBoard.folder') }}</label>
             <input id="sb-drive-folder" class="sb-input" type="text" maxlength="100" list="sb-drive-folders"
                    [placeholder]="driveTarget()?.folderName ?? ''" [ngModel]="driveFolder()" (ngModelChange)="driveFolder.set($event)" />
             <datalist id="sb-drive-folders">@for (f of driveFolders(); track f) { <option [value]="f"></option> }</datalist>
           </div>
           <div class="sb-row">
-            <app-topic-picker label="Topic (optional)" [(value)]="topicId" />
+            <app-topic-picker [label]="tr('studio.video.shortsBoard.topicOptional')" [(value)]="topicId" />
           </div>
           @if (driveFolderError(); as err) { <p class="sb-warn-text">{{ err }}</p> }
-          <label class="sb-check"><input type="checkbox" [ngModel]="driveAgain()" (ngModelChange)="driveAgain.set($event)" /> Copy again even if already on Drive</label>
-          <p class="sb-muted">Ready shorts start copying now; ones still rendering are copied the moment they finish - on the server, so you can close this page.</p>
+          <label class="sb-check"><input type="checkbox" [ngModel]="driveAgain()" (ngModelChange)="driveAgain.set($event)" /> {{ tr('studio.video.shortsBoard.copyAgainEvenIfAlreadyOn') }}</label>
+          <p class="sb-muted">{{ tr('studio.video.shortsBoard.readyShortsStartCopyingNowOnes') }}</p>
           <div class="sb-panel-actions">
             <button type="button" class="sb-btn sb-cta" (click)="saveToDrive()" [disabled]="working() || !!driveFolderError()">
-              @if (working()) { <span class="btn-spin" aria-hidden="true"></span> Sending… } @else { Save {{ selectedForDrive().length }} to {{ driveFolder().trim() || driveTarget()?.folderName || 'Drive' }} }
+              @if (working()) { <span class="btn-spin" aria-hidden="true"></span> {{ tr('studio.video.shortsBoard.sending') }} } @else { {{ tr('studio.video.shortsBoard.save') }} {{ selectedForDrive().length }} {{ tr('studio.video.shortsBoard.to') }} {{ driveFolder().trim() || driveTarget()?.folderName || tr('studio.video.shortsBoard.drive') }} }
             </button>
           </div>
         }
@@ -237,43 +237,41 @@
     @if (panel() === 'youtube') {
       <div class="sb-panel">
         @if (channels() === null) {
-          <app-loading-state mode="inline" [compact]="true" title="Loading connected YouTube channels…" />
+          <app-loading-state mode="inline" [compact]="true" [title]="tr('studio.video.shortsBoard.loadingConnectedYoutubeChannels')" />
         } @else if ((channels() ?? []).length === 0) {
-          <p class="sb-muted">No YouTube channel is connected. <a routerLink="/youtube">Connect one</a> first.</p>
+          <p class="sb-muted">{{ tr('studio.video.shortsBoard.noYoutubeChannelIsConnected') }} <a routerLink="/youtube">{{ tr('studio.video.shortsBoard.connectOne') }}</a> {{ tr('studio.video.shortsBoard.first') }}</p>
         } @else {
           <div class="sb-row">
-            <label for="sb-yt-channel">Channel</label>
+            <label for="sb-yt-channel">{{ tr('studio.video.shortsBoard.channel') }}</label>
             <select id="sb-yt-channel" class="sb-select" [ngModel]="ytChannelId()" (ngModelChange)="ytChannelId.set($event)">
               @for (c of channels(); track c.channelId) {
-                <option [value]="c.channelId" [disabled]="c.needsReconnect">{{ c.channelTitle }}{{ c.needsReconnect ? ' - reconnect' : '' }}</option>
+                <option [value]="c.channelId" [disabled]="c.needsReconnect">{{ c.channelTitle }}{{ c.needsReconnect ? tr('studio.video.shortsBoard.reconnect') : '' }}</option>
               }
             </select>
           </div>
           <div class="sb-row">
-            <span class="sb-label">Visibility</span>
+            <span class="sb-label">{{ tr('studio.video.shortsBoard.visibility') }}</span>
             <div class="sb-chips">
-              <button type="button" class="sb-chip" [class.on]="ytPrivacy() === 'private'" (click)="ytPrivacy.set('private')">Private</button>
-              <button type="button" class="sb-chip" [class.on]="ytPrivacy() === 'unlisted'" (click)="ytPrivacy.set('unlisted')">Unlisted</button>
-              <button type="button" class="sb-chip" [class.on]="ytPrivacy() === 'public'" (click)="ytPrivacy.set('public')">Public</button>
+              <button type="button" class="sb-chip" [class.on]="ytPrivacy() === 'private'" (click)="ytPrivacy.set('private')">{{ tr('studio.video.shortsBoard.private') }}</button>
+              <button type="button" class="sb-chip" [class.on]="ytPrivacy() === 'unlisted'" (click)="ytPrivacy.set('unlisted')">{{ tr('studio.video.shortsBoard.unlisted') }}</button>
+              <button type="button" class="sb-chip" [class.on]="ytPrivacy() === 'public'" (click)="ytPrivacy.set('public')">{{ tr('studio.video.shortsBoard.public') }}</button>
             </div>
           </div>
           <div class="sb-row">
-            <span class="sb-label">Audience</span>
+            <span class="sb-label">{{ tr('studio.video.shortsBoard.audience') }}</span>
             <div class="sb-chips">
-              <button type="button" class="sb-chip" [class.on]="!ytMadeForKids()" (click)="ytMadeForKids.set(false)">Not made for kids</button>
-              <button type="button" class="sb-chip" [class.on]="ytMadeForKids()" (click)="ytMadeForKids.set(true)">Made for kids</button>
+              <button type="button" class="sb-chip" [class.on]="!ytMadeForKids()" (click)="ytMadeForKids.set(false)">{{ tr('studio.video.shortsBoard.notMadeForKids') }}</button>
+              <button type="button" class="sb-chip" [class.on]="ytMadeForKids()" (click)="ytMadeForKids.set(true)">{{ tr('studio.video.shortsBoard.madeForKids') }}</button>
             </div>
           </div>
-          <label class="sb-check"><input type="checkbox" [ngModel]="ytShortsTag()" (ngModelChange)="ytShortsTag.set($event)" /> Add <code>#shorts</code> to each title</label>
-          <label class="sb-check"><input type="checkbox" [ngModel]="ytSkipPublished()" (ngModelChange)="ytSkipPublished.set($event)" /> Skip ones already on YouTube</label>
+          <label class="sb-check"><input type="checkbox" [ngModel]="ytShortsTag()" (ngModelChange)="ytShortsTag.set($event)" /> {{ tr('studio.video.shortsBoard.add') }} <code>#shorts</code> {{ tr('studio.video.shortsBoard.toEachTitle') }}</label>
+          <label class="sb-check"><input type="checkbox" [ngModel]="ytSkipPublished()" (ngModelChange)="ytSkipPublished.set($event)" /> {{ tr('studio.video.shortsBoard.skipOnesAlreadyOnYoutube') }}</label>
           <textarea class="sb-input" rows="3" maxlength="5000" [ngModel]="ytDescription()" (ngModelChange)="ytDescription.set($event)"
-                    placeholder="Description for all of them (optional). Leave empty to use each project's description, music credits and the channel's footer."></textarea>
-          <p class="sb-muted">Titles are each short's name. Tags and category come from the channel's defaults.
-            YouTube's standard API quota allows about 6 uploads a day - any beyond that fail with a quota error and can be retried tomorrow.
-            For one short at a time with full control, use Publish on the Render page.</p>
+                    [placeholder]="tr('studio.video.shortsBoard.descriptionForAllOfThemOptional')"></textarea>
+          <p class="sb-muted">{{ tr('studio.video.shortsBoard.titlesAreEachShortSName') }}</p>
           <div class="sb-panel-actions">
             <button type="button" class="sb-btn sb-cta" (click)="publishToYouTube()" [disabled]="working() || !ytChannelId()">
-              {{ working() ? 'Queueing…' : 'Publish ' + selectedReady().length + ' as ' + ytPrivacy() }}
+              {{ working() ? tr('studio.video.shortsBoard.queueing') : tr('studio.video.shortsBoard.publishAs', { n: selectedReady().length, privacy: ytPrivacy() }) }}
             </button>
           </div>
         }
@@ -281,10 +279,10 @@
     }
   } @else if (rows().length > 0) {
     <div class="sb-quick">
-      <span class="sb-muted">Quick select:</span>
-      <button type="button" class="sb-link" (click)="selectNeeding('youtube')">ready, not on YouTube ({{ filterCounts()['needs-youtube'] }})</button>
-      <button type="button" class="sb-link" (click)="selectNeeding('drive')">ready, not on Drive ({{ filterCounts()['needs-drive'] }})</button>
-      @if (o.counts.failed > 0) { <button type="button" class="sb-link" (click)="selectNeeding('failed')">failed</button> }
+      <span class="sb-muted">{{ tr('studio.video.shortsBoard.quickSelect') }}</span>
+      <button type="button" class="sb-link" (click)="selectNeeding('youtube')">{{ tr('studio.video.shortsBoard.readyNotOnYoutube') }}{{ filterCounts()['needs-youtube'] }})</button>
+      <button type="button" class="sb-link" (click)="selectNeeding('drive')">{{ tr('studio.video.shortsBoard.readyNotOnDrive') }}{{ filterCounts()['needs-drive'] }})</button>
+      @if (o.counts.failed > 0) { <button type="button" class="sb-link" (click)="selectNeeding('failed')">{{ tr('studio.video.shortsBoard.failed2') }}</button> }
     </div>
   }
 
@@ -293,25 +291,25 @@
     @if ((o.shorts.length) === 0) {
       <app-empty-state
         icon="⚡"
-        title="No shorts yet"
-        description="Open the Video editor in a project and use Auto Shorts to create a batch." />
+        [title]="tr('studio.video.shortsBoard.noShortsYet')"
+        [description]="tr('studio.video.shortsBoard.openTheVideoEditorInA')" />
     } @else {
       <app-empty-state
         icon="🔎"
-        title="No shorts match these filters"
-        description="Try clearing the search box, status chip, or Marked filter to view all batches."
+        [title]="tr('studio.video.shortsBoard.noShortsMatchTheseFilters')"
+        [description]="tr('studio.video.shortsBoard.tryClearingTheSearchBoxStatus')"
         [filtered]="true"
         (resetFilters)="resetFilters()" />
     }
   }
   @if (groups().length > 0) {
-    <p class="sb-muted sb-range">Showing {{ visibleGroups().length }} of {{ groups().length }} batches · {{ rows().length }} shorts</p>
+    <p class="sb-muted sb-range">{{ tr('studio.video.shortsBoard.showing') }} {{ visibleGroups().length }} {{ tr('studio.video.shortsBoard.of') }} {{ groups().length }} {{ tr('studio.video.shortsBoard.batches') }} {{ rows().length }} {{ tr('studio.video.shortsBoard.shorts') }}</p>
   }
   @for (g of visibleGroups(); track g.key; let i = $index) {
     <section class="sb-group" [id]="g.key">
       <header class="sb-group-head">
         <input type="checkbox" [checked]="groupSelection(g) === 'all'" [indeterminate]="groupSelection(g) === 'some'"
-               (change)="toggleGroupSelection(g)" [attr.aria-label]="'Select all in ' + g.title" />
+               (change)="toggleGroupSelection(g)" [attr.aria-label]="tr('studio.video.shortsBoard.selectAllIn', { name: g.title })" />
         <button type="button" class="sb-group-toggle" (click)="toggleGroup(g)" [attr.aria-expanded]="isOpen(g, i)">
           <span class="sb-caret" aria-hidden="true">{{ isOpen(g, i) ? '▾' : '▸' }}</span>
           <span class="sb-group-icon" aria-hidden="true">{{ g.isBatch ? '📁' : '🎞' }}</span>
@@ -321,9 +319,9 @@
         </button>
         @let st = groupStats(g);
         <span class="sb-group-stats">
-          <span>{{ g.rows.length }} short{{ g.rows.length === 1 ? '' : 's' }}</span>
-          @if (st.rendering) { <span class="sb-pill sb-busy">{{ st.rendering }} rendering</span> }
-          @if (st.failed) { <span class="sb-pill sb-err">{{ st.failed }} failed</span> }
+          <span>{{ g.rows.length }} {{ tr('studio.video.shortsBoard.short') }}{{ g.rows.length === 1 ? '' : 's' }}</span>
+          @if (st.rendering) { <span class="sb-pill sb-busy">{{ st.rendering }} {{ tr('studio.video.shortsBoard.rendering2') }}</span> }
+          @if (st.failed) { <span class="sb-pill sb-err">{{ st.failed }} {{ tr('studio.video.shortsBoard.failed2') }}</span> }
           <span class="sb-pill" [class.sb-ok]="st.ready > 0 && st.youtube === st.ready">▶ {{ st.youtube }}/{{ st.ready }}</span>
           <span class="sb-pill" [class.sb-ok]="st.ready > 0 && st.drive === st.ready">☁ {{ st.drive }}/{{ st.ready }}</span>
         </span>
@@ -333,13 +331,13 @@
         <table class="sb-table">
           <thead>
             <tr>
-              <th class="sb-col-check"><span class="sr-only">Select</span></th>
-              <th>Short</th>
-              <th>Length</th>
-              <th>Render</th>
-              <th>Drive</th>
-              <th>YouTube</th>
-              <th class="sb-col-actions"><span class="sr-only">Actions</span></th>
+              <th class="sb-col-check"><span class="sr-only">{{ tr('studio.video.shortsBoard.select') }}</span></th>
+              <th>{{ tr('studio.video.shortsBoard.short2') }}</th>
+              <th>{{ tr('studio.video.shortsBoard.length') }}</th>
+              <th>{{ tr('studio.video.shortsBoard.render') }}</th>
+              <th>{{ tr('studio.video.shortsBoard.drive') }}</th>
+              <th>{{ tr('studio.video.shortsBoard.youtube') }}</th>
+              <th class="sb-col-actions"><span class="sr-only">{{ tr('studio.video.shortsBoard.actions') }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -348,9 +346,9 @@
               @let ds = driveState(r);
               @let ys = youtubeState(r);
               <tr [class.on]="isSelected(r)">
-                <td class="sb-col-check"><input type="checkbox" [checked]="isSelected(r)" (change)="toggleRow(r)" [attr.aria-label]="'Select ' + (r.job.name || 'short')" /></td>
+                <td class="sb-col-check"><input type="checkbox" [checked]="isSelected(r)" (change)="toggleRow(r)" [attr.aria-label]="tr('studio.video.common.select', { name: r.job.name || 'short' })" /></td>
                 <td class="sb-name">
-                  <span class="sb-name-text" [title]="r.job.name || ''">{{ r.job.name || 'Short' }}</span>
+                  <span class="sb-name-text" [title]="r.job.name || ''">{{ r.job.name || tr('studio.video.shortsBoard.short2') }}</span>
                   <span class="sb-muted">{{ aspect(r) }} · {{ when(r.job.createdAt) }}</span>
                   @if (results()[r.job.jobId]; as res) {
                     <span class="sb-result" [class.sb-err-text]="!res.ok" [class.sb-muted]="res.skipped">{{ res.message }}</span>
@@ -371,8 +369,8 @@
                 </td>
                 <td class="sb-col-actions">
                   <app-mark-button scope="shorts-board" [itemId]="r.job.jobId" [showStatus]="true" />
-                  @if (r.job.hasOutput) { <a class="sb-icon" [href]="downloadUrl(r)" title="Download MP4" aria-label="Download MP4">⬇</a> }
-                  <a class="sb-icon" [routerLink]="['/projects', r.job.projectId, 'render']" title="Open on the Render page (preview, rename, publish with full details)" aria-label="Open on the Render page">↗</a>
+                  @if (r.job.hasOutput) { <a class="sb-icon" [href]="downloadUrl(r)" [title]="tr('studio.video.shortsBoard.downloadMp4')" [attr.aria-label]="tr('studio.video.shortsBoard.downloadMp4')">⬇</a> }
+                  <a class="sb-icon" [routerLink]="['/projects', r.job.projectId, 'render']" [title]="tr('studio.video.shortsBoard.openOnTheRenderPagePreview')" [attr.aria-label]="tr('studio.video.shortsBoard.openOnTheRenderPage')">↗</a>
                 </td>
               </tr>
             }
@@ -380,9 +378,9 @@
         </table>
         @if (hiddenRows(g) > 0) {
           <div class="sb-more">
-            <button type="button" class="sb-link" (click)="showMoreRows(g)">Show {{ Math.min(50, hiddenRows(g)) }} more</button>
-            <button type="button" class="sb-link" (click)="showMoreRows(g, true)">Show all {{ g.rows.length }}</button>
-            <span class="sb-muted">{{ hiddenRows(g) }} hidden in this batch</span>
+            <button type="button" class="sb-link" (click)="showMoreRows(g)">{{ tr('studio.video.shortsBoard.show') }} {{ Math.min(50, hiddenRows(g)) }} {{ tr('studio.video.shortsBoard.more') }}</button>
+            <button type="button" class="sb-link" (click)="showMoreRows(g, true)">{{ tr('studio.video.shortsBoard.showAll2') }} {{ g.rows.length }}</button>
+            <span class="sb-muted">{{ hiddenRows(g) }} {{ tr('studio.video.shortsBoard.hiddenInThisBatch') }}</span>
           </div>
         }
       }
@@ -390,9 +388,9 @@
   }
   @if (hiddenGroups() > 0) {
     <div class="sb-more sb-more-groups">
-      <button type="button" class="sb-btn" (click)="showMoreGroups()">Show 20 more batches</button>
-      <button type="button" class="sb-link" (click)="showAllGroups()">Show all {{ groups().length }}</button>
-      <span class="sb-muted">{{ hiddenGroups() }} older batches hidden - search or filter to find one fast</span>
+      <button type="button" class="sb-btn" (click)="showMoreGroups()">{{ tr('studio.video.shortsBoard.show20MoreBatches') }}</button>
+      <button type="button" class="sb-link" (click)="showAllGroups()">{{ tr('studio.video.shortsBoard.showAll2') }} {{ groups().length }}</button>
+      <span class="sb-muted">{{ hiddenGroups() }} {{ tr('studio.video.shortsBoard.olderBatchesHiddenSearchOrFilter') }}</span>
     </div>
   }
 }

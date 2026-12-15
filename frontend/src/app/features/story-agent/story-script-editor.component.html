@@ -4,7 +4,7 @@
     @if (view() === 'script') {
       @if (run().scriptWarnings.length > 0) {
         <div class="notice se-note" role="status">
-          <strong>Check these before you approve ({{ run().scriptWarnings.length }})</strong>
+          <strong>{{ t('studio.storyScriptEditor.check_these_before_you_approve', [run().scriptWarnings.length]) }}</strong>
           <ul>
             @for (warning of run().scriptWarnings; track $index) {
               <li>{{ warning }}</li>
@@ -14,7 +14,7 @@
       }
       @if (s.reviewNotes.length > 0) {
         <div class="notice notice-info se-note">
-          <strong>The writer asks you to check</strong>
+          <strong>{{ t('studio.storyScriptEditor.the_writer_asks_you_to_check') }}</strong>
           <ul>
             @for (note of s.reviewNotes; track $index) {
               <li>{{ note }}</li>
@@ -24,7 +24,7 @@
       }
       @if (s.cast?.length) {
         <div class="notice notice-info se-note se-cast">
-          <strong>Characters ({{ s.cast!.length }})</strong>
+          <strong>{{ t('studio.storyScriptEditor.characters', [s.cast!.length]) }}</strong>
           <ul>
             @for (member of s.cast!; track member.name) {
               <li>
@@ -33,42 +33,42 @@
                   <span class="muted"> · {{ member.gender }}{{ member.gender && member.age ? ', ' : '' }}{{ member.age }}</span>
                 }
                 @if (member.voiceId) {
-                  <span class="muted"> · voice {{ member.voiceId }}</span>
+                  <span class="muted"> {{ t('studio.storyScriptEditor.voice', [member.voiceId]) }}</span>
                 }
               </li>
             }
           </ul>
-          <span class="muted">With Google Gemini TTS and "A voice for each character" on, each one speaks their own lines in a voice chosen for them; otherwise the narrator reads everything.</span>
+          <span class="muted">{{ t('studio.storyScriptEditor.with_google_gemini_tts_and_a') }}</span>
         </div>
       }
     }
 
     <div class="se-bar">
       <div class="se-bar-info">
-        <strong>{{ draft().length }} scenes</strong>
-        <span class="muted">· about {{ totalLabel() }} · {{ withPicture() }} of {{ s.scenes.length }} with a picture@if (withClip() > 0) { · {{ withClip() }} with a moving clip }</span>
+        <strong>{{ t('studio.storyScriptEditor.scenes', [draft().length]) }}</strong>
+        <span class="muted">{{ t('studio.storyScriptEditor.about_of_with_a_picture', [totalLabel(), withPicture(), s.scenes.length]) }}@if (withClip() > 0) { {{ t('studio.storyScriptEditor.with_a_moving_clip', [withClip()]) }} }</span>
         @if (run().brief.targetSeconds; as target) {
-          <span class="muted">· you asked for about {{ target / 60 | number: '1.0-1' }} min</span>
+          <span class="muted">{{ t('studio.storyScriptEditor.you_asked_for_about_min', [(target / 60 | number: '1.0-1')]) }}</span>
         }
       </div>
       @if (view() === 'pictures') {
         <div class="row se-bar-actions">
           <button type="button" class="secondary small" (click)="copyPrompts()"
-                  title="Copies every scene's picture prompt with its file number and what happens in it, to paste into Google Flow or any image tool">
-            {{ copied() === 'all' ? '✓ Copied' : 'Copy all picture prompts' }}
+                  [title]="t('studio.storyScriptEditor.copies_every_scene_s_picture_prompt')">
+            {{ copied() === 'all' ? t('studio.storyScriptEditor.copied') : t('studio.storyScriptEditor.copy_all_picture_prompts') }}
           </button>
           <button type="button" class="small" [disabled]="locked() || busy()" (click)="bulk.click()"
-                  title="Choose all the pictures at once. Files named 01, 02 … go onto those scenes; others go in file-name order.">
-            Add all pictures…
+                  [title]="t('studio.storyScriptEditor.choose_all_the_pictures_at_once')">
+            {{ t('studio.storyScriptEditor.add_all_pictures') }}
           </button>
           <input #bulk type="file" multiple hidden [accept]="accept" (change)="onPickedMany($event)" />
           <button type="button" class="secondary small" (click)="copyClipPrompts()"
-                  title="Copies an 8-second video prompt for every scene, numbered, to paste into Google Flow">
-            {{ copied() === 'clips' ? '✓ Copied' : 'Copy all video prompts' }}
+                  [title]="t('studio.storyScriptEditor.copies_an_second_video_prompt_for')">
+            {{ copied() === 'clips' ? t('studio.storyScriptEditor.copied') : t('studio.storyScriptEditor.copy_all_video_prompts') }}
           </button>
           <button type="button" class="secondary small" [disabled]="locked() || busy()" (click)="bulkClips.click()"
-                  title="Choose all the MP4 clips at once. Files named 01, 02 … go onto those scenes. A clip plays instead of the picture.">
-            Add all clips…
+                  [title]="t('studio.storyScriptEditor.choose_all_the_mp4_clips_at')">
+            {{ t('studio.storyScriptEditor.add_all_clips') }}
           </button>
           <input #bulkClips type="file" multiple hidden [accept]="clipAccept" (change)="onPickedManyClips($event)" />
         </div>
@@ -77,61 +77,61 @@
 
     <app-filter-bar
       [query]="sceneQuery()"
-      placeholder="Search scenes by heading, narration, dialogue, or visual prompt…"
-      searchLabel="Filter scenes"
+      [placeholder]="t('studio.storyScriptEditor.search_scenes_by_heading_narration_dialogue')"
+      [searchLabel]="t('studio.storyScriptEditor.filter_scenes')"
       [chips]="sceneChips()"
       [activeChip]="sceneChip()"
       [shownCount]="filteredScenes().length"
       [totalCount]="draft().length"
-      itemLabel="scenes"
+      [itemLabel]="t('studio.storyScriptEditor.scenes_2')"
       (queryChange)="sceneQuery.set($event)"
       (chipChange)="onSceneChipChange($event)"
       (clearFilters)="clearSceneFilters()">
       @if (view() === 'script' && filteredScenes().length > 0) {
         <button filterExtra type="button" class="secondary small" (click)="toggleCollapseAllScenes()">
-          {{ allScenesCollapsed() ? '▾ Expand all' : '▴ Collapse all' }}
+          {{ allScenesCollapsed() ? t('studio.storyScriptEditor.expand_all') : t('studio.storyScriptEditor.collapse_all') }}
         </button>
       }
     </app-filter-bar>
 
     @if (view() === 'pictures') {
       <ol class="se-howto">
-        <li><strong>Copy all picture prompts.</strong> Each one is numbered and says what happens in its scene, after a line about the whole story.</li>
-        <li><strong>Make the pictures</strong> in Google Flow or any image tool, and save each one under its number: <span class="mono">01.png</span>, <span class="mono">02.png</span> …</li>
-        <li><strong>Add all pictures</strong> in one go. Each file goes onto the scene with its number. A scene you leave empty gets an AI picture, or a plain background.</li>
-        <li><strong>More than one picture in a scene:</strong> a scene's further pictures are numbered after a dash (<span class="mono">01-2.png</span>, <span class="mono">01-3.png</span> …). They are shown one after another while its words are spoken, with the cuts between them made for you. Save the thumbnail as <span class="mono">{{ thumbnailFile }}.png</span>.</li>
-        <li class="muted"><strong>Optional, moving clips:</strong> copy video prompts, make clips in your video tool, save them as <span class="mono">01.mp4</span> … and add them all. In build settings choose whether scenes match clip length and whether clip sound is included. Without clip-length timing, clips loop to fill their scenes.</li>
+        <li><strong>{{ t('studio.storyScriptEditor.copy_all_picture_prompts_2') }}</strong> {{ t('studio.storyScriptEditor.each_one_is_numbered_and_says') }}</li>
+        <li><strong>{{ t('studio.storyScriptEditor.make_the_pictures') }}</strong> {{ t('studio.storyScriptEditor.in_google_flow_or_any_image') }} <span class="mono">{{ t('studio.storyScriptEditor.png') }}</span>, <span class="mono">{{ t('studio.storyScriptEditor.png_2') }}</span> …</li>
+        <li><strong>{{ t('studio.storyScriptEditor.add_all_pictures_2') }}</strong> {{ t('studio.storyScriptEditor.in_one_go_each_file_goes') }}</li>
+        <li><strong>{{ t('studio.storyScriptEditor.more_than_one_picture_in_a') }}</strong> {{ t('studio.storyScriptEditor.a_scene_s_further_pictures_are') }}<span class="mono">{{ t('studio.storyScriptEditor.png_3') }}</span>, <span class="mono">{{ t('studio.storyScriptEditor.png_4') }}</span> {{ t('studio.storyScriptEditor.they_are_shown_one_after_another') }} <span class="mono">{{ t('studio.storyScriptEditor.png_5', [thumbnailFile]) }}</span>.</li>
+        <li class="muted"><strong>{{ t('studio.storyScriptEditor.optional_moving_clips') }}</strong> {{ t('studio.storyScriptEditor.copy_video_prompts_make_clips_in') }} <span class="mono">{{ t('studio.storyScriptEditor.mp4') }}</span> {{ t('studio.storyScriptEditor.and_add_them_all_in_build') }}</li>
       </ol>
       @if (dirty()) {
-        <p class="notice se-note">Save your script changes first, so the scene numbers match the prompts.</p>
+        <p class="notice se-note">{{ t('studio.storyScriptEditor.save_your_script_changes_first_so') }}</p>
       }
 
-      <article class="card se-thumb" aria-label="YouTube thumbnail">
+      <article class="card se-thumb" [attr.aria-label]="t('studio.storyScriptEditor.youtube_thumbnail')">
         <header class="se-pic-head">
           <span class="se-no" aria-hidden="true">▶</span>
-          <strong class="se-pic-title">YouTube thumbnail</strong>
-          <span class="mono se-file" title="Save the thumbnail under this name">{{ thumbnailFile }}.png</span>
+          <strong class="se-pic-title">{{ t('studio.storyScriptEditor.youtube_thumbnail') }}</strong>
+          <span class="mono se-file" [title]="t('studio.storyScriptEditor.save_the_thumbnail_under_this_name')">{{ t('studio.storyScriptEditor.png_5', [thumbnailFile]) }}</span>
         </header>
         <div class="se-thumb-body">
           <div class="se-frame se-thumb-frame" [appFileDrop]="accept" [fileDropDisabled]="locked()" (filesDropped)="attachThumbnail($event[0])">
             @if (thumbnailPicture(); as url) {
-              <img [src]="url" alt="The video's thumbnail" loading="lazy" />
+              <img [src]="url" [alt]="t('studio.storyScriptEditor.the_video_s_thumbnail')" loading="lazy" />
             } @else if (hasThumbnail()) {
-              <span class="spinner" role="status" aria-label="Loading the thumbnail"></span>
+              <span class="spinner" role="status" [attr.aria-label]="t('studio.storyScriptEditor.loading_the_thumbnail')"></span>
             } @else {
-              <div class="se-empty">Drop {{ thumbnailFile }}.png here</div>
+              <div class="se-empty">{{ t('studio.storyScriptEditor.drop_png_here', [thumbnailFile]) }}</div>
             }
             @if (sendingShot() === 'thumb') {
-              <div class="se-busy"><span class="spinner" role="status" aria-label="Sending the thumbnail"></span></div>
+              <div class="se-busy"><span class="spinner" role="status" [attr.aria-label]="t('studio.storyScriptEditor.sending_the_thumbnail')"></span></div>
             }
           </div>
           <div class="se-thumb-side">
             <div class="row se-art-actions">
               <button type="button" class="secondary small" [disabled]="locked() || busy()" (click)="pickThumb.click()">
-                {{ hasThumbnail() ? 'Replace' : 'Add thumbnail' }}
+                {{ hasThumbnail() ? t('studio.storyScriptEditor.replace') : t('studio.storyScriptEditor.add_thumbnail') }}
               </button>
               @if (hasThumbnail()) {
-                <button type="button" class="secondary small" [disabled]="locked() || busy()" (click)="detachThumbnail()">Remove</button>
+                <button type="button" class="secondary small" [disabled]="locked() || busy()" (click)="detachThumbnail()">{{ t('studio.storyScriptEditor.remove') }}</button>
               }
               <input #pickThumb type="file" hidden [accept]="accept" (change)="onPickedThumbnail($event)" />
             </div>
@@ -139,15 +139,15 @@
               <div class="muted se-art-note">{{ note }}</div>
             }
             <div class="se-field">
-              <label for="se-thumb-prompt">Thumbnail prompt</label>
+              <label for="se-thumb-prompt">{{ t('studio.storyScriptEditor.thumbnail_prompt') }}</label>
               <textarea id="se-thumb-prompt" rows="3" maxlength="800" [disabled]="locked()" [ngModel]="meta().thumbnailPrompt"
                         (ngModelChange)="setMeta('thumbnailPrompt', $event)"
-                        placeholder="The story's most striking moment, one or two faces large and close, bright colours"></textarea>
+                        [placeholder]="t('studio.storyScriptEditor.the_story_s_most_striking_moment')"></textarea>
               <button type="button" class="link small se-copy" [disabled]="!meta().thumbnailPrompt.trim()" (click)="copyThumbnailPrompt()">
-                {{ copied() === 'thumb' ? '✓ Copied' : 'Copy this prompt' }}
+                {{ copied() === 'thumb' ? t('studio.storyScriptEditor.copied') : t('studio.storyScriptEditor.copy_this_prompt') }}
               </button>
             </div>
-            <p class="muted se-art-note">Always 16:9 wide. It starts out chosen as the thumbnail when you publish to YouTube. With an AI image engine on, one is drawn from the prompt when you build.</p>
+            <p class="muted se-art-note">{{ t('studio.storyScriptEditor.always_wide_it_starts_out_chosen') }}</p>
           </div>
         </div>
       </article>
@@ -157,27 +157,27 @@
       @if (view() === 'script') {
         <div class="se-meta">
           <div class="se-field se-span">
-            <label for="se-title">Title of the video</label>
+            <label for="se-title">{{ t('studio.storyScriptEditor.title_of_the_video') }}</label>
             <input id="se-title" type="text" maxlength="200" [attr.lang]="s.language" [ngModel]="meta().title"
                    (ngModelChange)="setMeta('title', $event)" />
           </div>
           <div class="se-field se-span">
-            <label for="se-title-en">Title in English <span class="muted">(optional)</span></label>
+            <label for="se-title-en">{{ t('studio.storyScriptEditor.title_in_english') }} <span class="muted">{{ t('studio.storyScriptEditor.optional') }}</span></label>
             <input id="se-title-en" type="text" maxlength="200" [ngModel]="meta().titleEnglish"
                    (ngModelChange)="setMeta('titleEnglish', $event)" />
           </div>
           <div class="se-field se-span">
-            <label for="se-summary">Summary <span class="muted">(opens the YouTube description, and tells the image tool what the story is)</span></label>
+            <label for="se-summary">{{ t('studio.storyScriptEditor.summary') }} <span class="muted">{{ t('studio.storyScriptEditor.opens_the_youtube_description_and_tells') }}</span></label>
             <textarea id="se-summary" rows="2" maxlength="600" [attr.lang]="s.language" [ngModel]="meta().summary"
                       (ngModelChange)="setMeta('summary', $event)"></textarea>
           </div>
           <div class="se-field">
-            <label for="se-music">Music search <span class="muted">(optional)</span></label>
+            <label for="se-music">{{ t('studio.storyScriptEditor.music_search') }} <span class="muted">{{ t('studio.storyScriptEditor.optional') }}</span></label>
             <input id="se-music" type="text" maxlength="80" [ngModel]="meta().musicQuery"
-                   (ngModelChange)="setMeta('musicQuery', $event)" placeholder="e.g. sitar flute devotional" />
+                   (ngModelChange)="setMeta('musicQuery', $event)" [placeholder]="t('studio.storyScriptEditor.e_g_sitar_flute_devotional')" />
           </div>
           @if (s.writtenBy) {
-            <div class="se-field se-by"><span class="muted">Written by {{ s.writtenBy }}</span></div>
+            <div class="se-field se-by"><span class="muted">{{ t('studio.storyScriptEditor.written_by', [s.writtenBy]) }}</span></div>
           }
         </div>
 
@@ -186,28 +186,28 @@
           @let i = item.index;
           @let last = i === draft().length - 1;
           @let collapsed = isSceneCollapsed(scene.key);
-          <article class="card se-scene" [class.is-collapsed]="collapsed" [attr.aria-label]="'Scene ' + (i + 1)">
+          <article class="card se-scene" [class.is-collapsed]="collapsed" [attr.aria-label]="t('studio.storyScriptEditor.scene', [(i + 1)])">
             <header class="se-scene-head">
               <button
                 type="button"
                 class="icon se-collapse-btn"
                 [attr.aria-expanded]="!collapsed"
-                [attr.aria-label]="(collapsed ? 'Expand' : 'Collapse') + ' scene ' + (i + 1)"
-                [title]="collapsed ? 'Expand scene' : 'Collapse scene'"
+                [attr.aria-label]="t('studio.storyScriptEditor.scene_2', [(collapsed ? t('studio.storyScriptEditor.expand') : t('studio.storyScriptEditor.collapse')), (i + 1)])"
+                [title]="collapsed ? t('studio.storyScriptEditor.expand_scene') : t('studio.storyScriptEditor.collapse_scene')"
                 (click)="toggleSceneCollapsed(scene.key)">
                 {{ collapsed ? '▸' : '▾' }}
               </button>
               <span class="se-no">{{ i + 1 }}</span>
-              <input type="text" class="se-headline" maxlength="160" placeholder="Scene title" [attr.lang]="s.language"
-                     [attr.aria-label]="'Title of scene ' + (i + 1)" [ngModel]="scene.headline"
+              <input type="text" class="se-headline" maxlength="160" [placeholder]="t('studio.storyScriptEditor.scene_title')" [attr.lang]="s.language"
+                     [attr.aria-label]="t('studio.storyScriptEditor.title_of_scene', [(i + 1)])" [ngModel]="scene.headline"
                      (ngModelChange)="scene.headline = $event; touch()" />
-              <span class="se-time muted" title="About how long this scene runs">{{ seconds(scene) | number: '1.0-0' }}s</span>
+              <span class="se-time muted" [title]="t('studio.storyScriptEditor.about_how_long_this_scene_runs')">{{ seconds(scene) | number: '1.0-0' }}s</span>
               <app-mark-button scope="story-scenes" [itemId]="sceneMarkId(scene)" [showStatus]="true" />
-              <div class="se-tools" role="group" [attr.aria-label]="'Scene ' + (i + 1) + ' actions'">
-                <button type="button" class="icon" [disabled]="i === 0" (click)="move(i, -1)" title="Move up" aria-label="Move scene up">↑</button>
-                <button type="button" class="icon" [disabled]="last" (click)="move(i, 1)" title="Move down" aria-label="Move scene down">↓</button>
-                <button type="button" class="icon" [disabled]="!canAdd()" (click)="add(i)" title="Add a scene after this one" aria-label="Add a scene after this one">＋</button>
-                <button type="button" class="icon" [disabled]="!canRemove()" (click)="remove(i)" title="Remove this scene" aria-label="Remove this scene">✕</button>
+              <div class="se-tools" role="group" [attr.aria-label]="t('studio.storyScriptEditor.scene_actions', [(i + 1)])">
+                <button type="button" class="icon" [disabled]="i === 0" (click)="move(i, -1)" [title]="t('studio.storyScriptEditor.move_up')" [attr.aria-label]="t('studio.storyScriptEditor.move_scene_up')">↑</button>
+                <button type="button" class="icon" [disabled]="last" (click)="move(i, 1)" [title]="t('studio.storyScriptEditor.move_down')" [attr.aria-label]="t('studio.storyScriptEditor.move_scene_down')">↓</button>
+                <button type="button" class="icon" [disabled]="!canAdd()" (click)="add(i)" [title]="t('studio.storyScriptEditor.add_a_scene_after_this_one')" [attr.aria-label]="t('studio.storyScriptEditor.add_a_scene_after_this_one')">＋</button>
+                <button type="button" class="icon" [disabled]="!canRemove()" (click)="remove(i)" [title]="t('studio.storyScriptEditor.remove_this_scene')" [attr.aria-label]="t('studio.storyScriptEditor.remove_this_scene')">✕</button>
               </div>
             </header>
 
@@ -215,7 +215,7 @@
             <div class="se-body">
               <div class="se-words">
                 <div class="se-field">
-                  <label [for]="'se-nar-' + scene.key">What the voice says <span class="muted">· also the subtitles</span></label>
+                  <label [for]="'se-nar-' + scene.key">{{ t('studio.storyScriptEditor.what_the_voice_says') }} <span class="muted">{{ t('studio.storyScriptEditor.also_the_subtitles') }}</span></label>
                   <textarea [id]="'se-nar-' + scene.key" rows="3" maxlength="1600" spellcheck="false" [attr.lang]="s.language"
                             [ngModel]="scene.narration" (ngModelChange)="scene.narration = $event; touch()"></textarea>
                   <div class="se-count muted" [class.se-over]="characters(scene) > 1400">{{ characters(scene) }} / 1600</div>
@@ -226,21 +226,21 @@
                     @if (staged.background) { <span>🏞 {{ staged.background }}</span> }
                     @if (staged.onScreen?.length) { <span>👥 {{ staged.onScreen!.join(', ') }}</span> }
                     @if (staged.action) { <span>🎬 {{ staged.action }}</span> }
-                    @if (staged.meme; as meme) { <span>😂 Funny ending: {{ meme.name }}@if (meme.caption) { — “{{ meme.caption }}” }</span> }
+                    @if (staged.meme; as meme) { <span>{{ t('studio.storyScriptEditor.funny_ending', [meme.name]) }}@if (meme.caption) { — “{{ meme.caption }}” }</span> }
                   </p>
                 }
 
                 @if (scene.lines.length) {
                   <fieldset class="se-lines">
-                    <legend>Who says what <span class="muted">· the feeling shapes the voice (Gemini) and the faces in the animation prompt</span></legend>
+                    <legend>{{ t('studio.storyScriptEditor.who_says_what') }} <span class="muted">{{ t('studio.storyScriptEditor.the_feeling_shapes_the_voice_gemini') }}</span></legend>
                     @for (line of scene.lines; track $index) {
                       <div class="se-line">
                         <span class="se-line-face" aria-hidden="true">{{ emojiOf(line.emotion) }}</span>
                         <span class="se-line-who">{{ speakerLabel(line) }}</span>
                         <span class="se-line-text" [attr.lang]="s.language">{{ line.text }}</span>
-                        <select [attr.aria-label]="'How ' + speakerLabel(line) + ' says it'" [disabled]="locked()"
+                        <select [attr.aria-label]="t('studio.storyScriptEditor.how_says_it', [speakerLabel(line)])" [disabled]="locked()"
                                 [ngModel]="line.emotion ?? ''" (ngModelChange)="setEmotion(line, $event)">
-                          <option value="">Plain</option>
+                          <option value="">{{ t('studio.storyScriptEditor.plain') }}</option>
                           @for (e of emotions; track e.id) {
                             <option [value]="e.id">{{ e.emoji }} {{ e.label }}</option>
                           }
@@ -251,7 +251,7 @@
                 }
 
                 <div class="se-field">
-                  <label [for]="'se-en-' + scene.key">What it means in English <span class="muted">· the English subtitles, and the picture's context</span></label>
+                  <label [for]="'se-en-' + scene.key">{{ t('studio.storyScriptEditor.what_it_means_in_english') }} <span class="muted">{{ t('studio.storyScriptEditor.the_english_subtitles_and_the_picture') }}</span></label>
                   <textarea [id]="'se-en-' + scene.key" rows="2" maxlength="1600" [ngModel]="scene.english"
                             (ngModelChange)="scene.english = $event; touch()"></textarea>
                 </div>
@@ -259,9 +259,9 @@
 
               <div class="se-words">
                 <div class="se-basis">
-                  <label [for]="'se-basis-' + scene.key">Where it comes from</label>
+                  <label [for]="'se-basis-' + scene.key">{{ t('studio.storyScriptEditor.where_it_comes_from') }}</label>
                   <select [id]="'se-basis-' + scene.key" [ngModel]="scene.basis" (ngModelChange)="scene.basis = $event; touch()">
-                    @for (choice of basisChoices; track choice.id) {
+                    @for (choice of basisChoices(); track choice.id) {
                       <option [ngValue]="choice.id">{{ choice.label }}</option>
                     }
                   </select>
@@ -270,61 +270,61 @@
 
                 <div class="se-sources">
                   @if (scene.sources.length > 0 || scene.basis === 'Text') {
-                    <div class="se-sources-title">Sources</div>
+                    <div class="se-sources-title">{{ t('studio.storyScriptEditor.sources') }}</div>
                   }
                   @for (source of scene.sources; track $index; let at = $index) {
                     <div class="se-source">
-                      <input type="text" maxlength="100" placeholder="Text, e.g. Bhagavata Purana" [attr.aria-label]="'Source ' + (at + 1) + ' text'"
+                      <input type="text" maxlength="100" [placeholder]="t('studio.storyScriptEditor.text_e_g_bhagavata_purana')" [attr.aria-label]="t('studio.storyScriptEditor.source_text', [(at + 1)])"
                              [ngModel]="source.text" (ngModelChange)="source.text = $event; touch()" />
-                      <input type="text" maxlength="80" placeholder="Chapter, e.g. 10.59" [attr.aria-label]="'Source ' + (at + 1) + ' chapter'"
+                      <input type="text" maxlength="80" [placeholder]="t('studio.storyScriptEditor.chapter_e_g')" [attr.aria-label]="t('studio.storyScriptEditor.source_chapter', [(at + 1)])"
                              [ngModel]="source.ref" (ngModelChange)="source.ref = $event; touch()" />
-                      <input type="text" maxlength="240" class="se-source-note" placeholder="What it says here (optional)"
-                             [attr.aria-label]="'Source ' + (at + 1) + ' note'" [ngModel]="source.note"
+                      <input type="text" maxlength="240" class="se-source-note" [placeholder]="t('studio.storyScriptEditor.what_it_says_here_optional')"
+                             [attr.aria-label]="t('studio.storyScriptEditor.source_note', [(at + 1)])" [ngModel]="source.note"
                              (ngModelChange)="source.note = $event; touch()" />
-                      <button type="button" class="icon" (click)="removeSource(scene, at)" title="Remove this source" aria-label="Remove this source">✕</button>
+                      <button type="button" class="icon" (click)="removeSource(scene, at)" [title]="t('studio.storyScriptEditor.remove_this_source')" [attr.aria-label]="t('studio.storyScriptEditor.remove_this_source')">✕</button>
                       <div class="se-source-check">
                         @if (checked(source); as server) {
                           @let verdict = badge(server);
                           <span class="pill" [class]="verdict.tone" [title]="verdict.title">{{ verdict.text }}</span>
                           @if (server.url) {
-                            <a [href]="server.url" target="_blank" rel="noopener noreferrer" class="se-read">Read the chapter</a>
+                            <a [href]="server.url" target="_blank" rel="noopener noreferrer" class="se-read">{{ t('studio.storyScriptEditor.read_the_chapter') }}</a>
                           }
                         } @else {
-                          <span class="pill" title="The place named is checked against the text when the script is saved.">Checked when saved</span>
+                          <span class="pill" [title]="t('studio.storyScriptEditor.the_place_named_is_checked_against')">{{ t('studio.storyScriptEditor.checked_when_saved') }}</span>
                         }
                       </div>
                     </div>
                   }
                   @if (scene.basis === 'Text' && scene.sources.length === 0) {
-                    <p class="se-hint">A scene that says "the text says…" should name where. Add a source, or change this scene to Tradition or Reflection.</p>
+                    <p class="se-hint">{{ t('studio.storyScriptEditor.a_scene_that_says_the_text') }}</p>
                   }
-                  <button type="button" class="link small" [disabled]="scene.sources.length >= 8" (click)="addSource(scene)">＋ Add a source</button>
+                  <button type="button" class="link small" [disabled]="scene.sources.length >= 8" (click)="addSource(scene)">{{ t('studio.storyScriptEditor.add_a_source') }}</button>
                 </div>
               </div>
             </div>
             } @else {
-              <p class="se-collapsed-preview muted" [attr.lang]="s.language">{{ scene.narration || 'No narration yet.' }}</p>
+              <p class="se-collapsed-preview muted" [attr.lang]="s.language">{{ scene.narration || t('studio.storyScriptEditor.no_narration_yet') }}</p>
             }
           </article>
         } @empty {
           <app-empty-state
             icon="🔎"
-            title="No scenes match your filter"
-            description="Try a different search term or reset the scene filter chips."
+            [title]="t('studio.storyScriptEditor.no_scenes_match_your_filter')"
+            [description]="t('studio.storyScriptEditor.try_a_different_search_term_or')"
             [filtered]="true"
             [compact]="true"
             (resetFilters)="clearSceneFilters()" />
         }
 
         <div class="se-add">
-          <button type="button" class="secondary small" [disabled]="!canAdd() || locked()" (click)="add(draft().length - 1)">＋ Add a scene at the end</button>
+          <button type="button" class="secondary small" [disabled]="!canAdd() || locked()" (click)="add(draft().length - 1)">{{ t('studio.storyScriptEditor.add_a_scene_at_the_end') }}</button>
         </div>
       } @else {
         @if (filteredScenes().length === 0) {
           <app-empty-state
             icon="🔎"
-            title="No scenes match your filter"
-            description="Try a different search term or reset the scene filter chips."
+            [title]="t('studio.storyScriptEditor.no_scenes_match_your_filter')"
+            [description]="t('studio.storyScriptEditor.try_a_different_search_term_or')"
             [filtered]="true"
             [compact]="true"
             (resetFilters)="clearSceneFilters()" />
@@ -333,49 +333,49 @@
           @for (item of filteredScenes(); track item.scene.key) {
             @let scene = item.scene;
             @let i = item.index;
-            <article class="card se-pic" [attr.aria-label]="'Picture for scene ' + (i + 1)">
+            <article class="card se-pic" [attr.aria-label]="t('studio.storyScriptEditor.picture_for_scene', [(i + 1)])">
               <header class="se-pic-head">
                 <span class="se-no">{{ i + 1 }}</span>
-                <strong class="se-pic-title" [attr.lang]="s.language">{{ scene.headline || 'Scene ' + (i + 1) }}</strong>
+                <strong class="se-pic-title" [attr.lang]="s.language">{{ scene.headline || t('studio.storyScriptEditor.scene', [(i + 1)]) }}</strong>
                 <app-mark-button scope="story-scenes" [itemId]="sceneMarkId(scene)" [showStatus]="true" />
-                <span class="mono se-file" title="Save this scene's picture under this name">{{ fileName(i) }}.png</span>
+                <span class="mono se-file" [title]="t('studio.storyScriptEditor.save_this_scene_s_picture_under')">{{ t('studio.storyScriptEditor.png_5', [fileName(i)]) }}</span>
               </header>
 
               <div class="se-frame" [class.se-vertical]="vertical()" [appFileDrop]="accept"
                    [fileDropDisabled]="locked() || scene.number === 0" (filesDropped)="attach(scene, $event[0])">
                 @if (pictureOf(scene.number); as url) {
-                  <img [src]="url" [alt]="'Picture for scene ' + (i + 1)" loading="lazy"
+                  <img [src]="url" [alt]="t('studio.storyScriptEditor.picture_for_scene', [(i + 1)])" loading="lazy"
                        [class.se-placing]="placing()?.scene === scene.number"
                        (load)="onPictureLoad(scene.number, $event)" (click)="placeAt(scene, $event)" />
                   @for (face of facesOf(scene.number) ?? []; track face.name) {
                     <span class="se-face" [style.left.%]="markAt(scene.number, face).left" [style.top.%]="markAt(scene.number, face).top"
-                          [title]="face.name + (face.manual ? ' (placed by you)' : ' (found)') + ': mouth position; it talks here while they speak'">
+                          [title]="t('studio.storyScriptEditor.mouth_position_it_talks_here_while', [face.name, (face.manual ? t('studio.storyScriptEditor.placed_by_you') : t('studio.storyScriptEditor.found'))])">
                       {{ face.name.charAt(0) }}
                     </span>
                   }
                 } @else if (hasPicture(scene.number)) {
-                  <span class="spinner" role="status" aria-label="Loading the picture"></span>
+                  <span class="spinner" role="status" [attr.aria-label]="t('studio.storyScriptEditor.loading_the_picture')"></span>
                 } @else {
                   <div class="se-empty">
                     @if (scene.number === 0) {
-                      Save the script to add a picture to this scene.
+                      {{ t('studio.storyScriptEditor.save_the_script_to_add_a') }}
                     } @else {
-                      Drop {{ fileName(i) }}.png here
+                      {{ t('studio.storyScriptEditor.drop_png_here', [fileName(i)]) }}
                     }
                   </div>
                 }
                 @if (sending() === scene.number || sending() === 0) {
-                  <div class="se-busy"><span class="spinner" role="status" aria-label="Sending the picture"></span></div>
+                  <div class="se-busy"><span class="spinner" role="status" [attr.aria-label]="t('studio.storyScriptEditor.sending_the_picture')"></span></div>
                 }
               </div>
 
               @if (scene.number > 0) {
                 <div class="row se-art-actions">
                   <button type="button" class="secondary small" [disabled]="locked() || busy()" (click)="pick.click()">
-                    {{ hasOwnPicture(scene.number) ? 'Replace' : 'Add picture' }}
+                    {{ hasOwnPicture(scene.number) ? t('studio.storyScriptEditor.replace') : t('studio.storyScriptEditor.add_picture') }}
                   </button>
                   @if (hasOwnPicture(scene.number)) {
-                    <button type="button" class="secondary small" [disabled]="locked() || busy()" (click)="detach(scene)">Remove</button>
+                    <button type="button" class="secondary small" [disabled]="locked() || busy()" (click)="detach(scene)">{{ t('studio.storyScriptEditor.remove') }}</button>
                   }
                   <input #pick type="file" hidden [accept]="accept" (change)="onPicked(scene, $event)" />
                 </div>
@@ -383,100 +383,100 @@
                   <div class="muted se-art-note">{{ note }}</div>
                 }
                 @if (speakersOf(scene).length > 0 && hasPicture(scene.number) && !hasClip(scene.number)) {
-                  <div class="se-faces" role="group" [attr.aria-label]="'Speaker mouth positions in scene ' + (i + 1)">
-                    <span class="muted">Mouth positions:</span>
+                  <div class="se-faces" role="group" [attr.aria-label]="t('studio.storyScriptEditor.speaker_mouth_positions_in_scene', [(i + 1)])">
+                    <span class="muted">{{ t('studio.storyScriptEditor.mouth_positions') }}</span>
                     @for (name of speakersOf(scene); track name) {
                       <span class="se-face-chip" [class.se-face-missing]="facesOf(scene.number) !== null && !faceFor(scene.number, name)">
                         <button type="button" class="link small" [disabled]="locked() || busy() || dirty()"
                                 [attr.aria-pressed]="placing()?.scene === scene.number && placing()?.name === name"
                                 (click)="startPlacing(scene, name)"
-                                [title]="'Click, then mark the mouth position of ' + name + ' on the picture'">
-                          {{ name }}{{ faceFor(scene.number, name) ? ' ✓' : facesOf(scene.number) !== null ? ' (not found)' : '' }}
+                                [title]="t('studio.storyScriptEditor.click_then_mark_the_mouth_position', [name])">
+                          {{ name }}{{ faceFor(scene.number, name) ? ' ✓' : facesOf(scene.number) !== null ? t('studio.storyScriptEditor.not_found') : '' }}
                         </button>
                         @if (faceFor(scene.number, name)) {
                           <button type="button" class="icon" [disabled]="locked() || busy() || dirty()" (click)="removeFace(scene, name)"
-                                  [title]="'Remove ' + name + '\'s saved mouth position'" [attr.aria-label]="'Remove ' + name + '\'s saved mouth position'">✕</button>
+                                  [title]="t('studio.storyScriptEditor.remove_s_saved_mouth_position', [name])" [attr.aria-label]="t('studio.storyScriptEditor.remove_s_saved_mouth_position', [name])">✕</button>
                         }
                       </span>
                     }
                     @if (facesOf(scene.number) !== null) {
-                      <button type="button" class="link small" [disabled]="locked() || busy() || dirty()" (click)="findFacesAgain(scene)">Find again</button>
+                      <button type="button" class="link small" [disabled]="locked() || busy() || dirty()" (click)="findFacesAgain(scene)">{{ t('studio.storyScriptEditor.find_again') }}</button>
                     }
                   </div>
                   <div class="muted se-art-note">
                     @if (placing()?.scene === scene.number) {
-                      Click {{ placing()!.name }}'s mouth position on the picture. The open-mouth picture is redrawn on the next build.
+                      {{ t('studio.storyScriptEditor.click_s_mouth_position_on_the', [placing()!.name]) }}
                     } @else if (facesOf(scene.number) === null) {
-                      Gemini finds these mouths when you build and draws them open, so they talk in the video.
+                      {{ t('studio.storyScriptEditor.gemini_finds_these_mouths_when_you') }}
                     } @else {
-                      The mouth opens and closes here while that character speaks. Wrong place? Click a name, then the mouth.
+                      {{ t('studio.storyScriptEditor.the_mouth_opens_and_closes_here') }}
                     }
                   </div>
                 }
               }
 
               @if (scene.english.trim()) {
-                <p class="se-context" title="What happens in this scene; sent with the prompt as the picture's context">{{ scene.english }}</p>
+                <p class="se-context" [title]="t('studio.storyScriptEditor.what_happens_in_this_scene_sent')">{{ scene.english }}</p>
               }
 
               <div class="se-field">
-                <label [for]="'se-img-' + scene.key">Picture prompt</label>
+                <label [for]="'se-img-' + scene.key">{{ t('studio.storyScriptEditor.picture_prompt') }}</label>
                 <textarea [id]="'se-img-' + scene.key" rows="4" maxlength="800" [ngModel]="scene.imagePrompt"
                           (ngModelChange)="scene.imagePrompt = $event; touch()"></textarea>
                 <button type="button" class="link small se-copy" [disabled]="!scene.imagePrompt.trim()" (click)="copyPrompt(scene, i)">
-                  {{ copied() === 's' + scene.key ? '✓ Copied' : 'Copy this prompt' }}
+                  {{ copied() === 's' + scene.key ? t('studio.storyScriptEditor.copied') : t('studio.storyScriptEditor.copy_this_prompt') }}
                 </button>
               </div>
 
-              <section class="se-shots" [attr.aria-label]="'More pictures for scene ' + (i + 1)">
+              <section class="se-shots" [attr.aria-label]="t('studio.storyScriptEditor.more_pictures_for_scene', [(i + 1)])">
                 <div class="se-shots-head">
-                  <strong>More pictures in this scene</strong>
-                  <span class="muted">· shown one after another while its words are spoken; the cuts are made for you</span>
+                  <strong>{{ t('studio.storyScriptEditor.more_pictures_in_this_scene') }}</strong>
+                  <span class="muted">{{ t('studio.storyScriptEditor.shown_one_after_another_while_its') }}</span>
                 </div>
                 @if (hasClip(scene.number) && scene.shots.length > 0) {
-                  <p class="muted se-art-note">This scene plays its moving clip, so these pictures are not shown.</p>
+                  <p class="muted se-art-note">{{ t('studio.storyScriptEditor.this_scene_plays_its_moving_clip') }}</p>
                 }
                 @for (shot of scene.shots; track shot.key; let s = $index; let lastShot = $last) {
                   <div class="se-shot">
                     <div class="se-frame se-shot-frame" [class.se-vertical]="vertical()" [appFileDrop]="accept"
                          [fileDropDisabled]="locked() || dirty() || shot.picture === 0" (filesDropped)="attachShot(scene, shot.picture, $event[0])">
                       @if (shotPictureOf(scene.number, shot.picture); as url) {
-                        <img [src]="url" [alt]="'Picture ' + (s + 2) + ' for scene ' + (i + 1)" loading="lazy" />
+                        <img [src]="url" [alt]="t('studio.storyScriptEditor.picture_for_scene_2', [(s + 2), (i + 1)])" loading="lazy" />
                       } @else if (shotOn(scene.number, shot.picture)?.hasImage) {
-                        <span class="spinner" role="status" aria-label="Loading the picture"></span>
+                        <span class="spinner" role="status" [attr.aria-label]="t('studio.storyScriptEditor.loading_the_picture')"></span>
                       } @else {
-                        <div class="se-empty">{{ shot.picture === 0 ? 'Save to add its picture' : 'Drop ' + shotFile(i, s) + '.png' }}</div>
+                        <div class="se-empty">{{ shot.picture === 0 ? t('studio.storyScriptEditor.save_to_add_its_picture') : t('studio.storyScriptEditor.drop_png', [shotFile(i, s)]) }}</div>
                       }
                       @if (sendingShot() === scene.number + '.' + shot.picture) {
-                        <div class="se-busy"><span class="spinner" role="status" aria-label="Sending the picture"></span></div>
+                        <div class="se-busy"><span class="spinner" role="status" [attr.aria-label]="t('studio.storyScriptEditor.sending_the_picture')"></span></div>
                       }
                     </div>
                     <div class="se-shot-body">
                       <div class="se-shot-head">
-                        <span class="mono se-file" title="Save this picture under this name">{{ shotFile(i, s) }}.png</span>
-                        <div class="se-tools" role="group" [attr.aria-label]="'Picture ' + (s + 2) + ' actions'">
-                          <button type="button" class="icon" [disabled]="s === 0" (click)="moveShot(scene, s, -1)" title="Show earlier" aria-label="Show this picture earlier">↑</button>
-                          <button type="button" class="icon" [disabled]="lastShot" (click)="moveShot(scene, s, 1)" title="Show later" aria-label="Show this picture later">↓</button>
-                          <button type="button" class="icon" (click)="removeShot(scene, shot)" title="Take this picture out of the scene" aria-label="Take this picture out of the scene">✕</button>
+                        <span class="mono se-file" [title]="t('studio.storyScriptEditor.save_this_picture_under_this_name')">{{ t('studio.storyScriptEditor.png_5', [shotFile(i, s)]) }}</span>
+                        <div class="se-tools" role="group" [attr.aria-label]="t('studio.storyScriptEditor.picture_actions', [(s + 2)])">
+                          <button type="button" class="icon" [disabled]="s === 0" (click)="moveShot(scene, s, -1)" [title]="t('studio.storyScriptEditor.show_earlier')" [attr.aria-label]="t('studio.storyScriptEditor.show_this_picture_earlier')">↑</button>
+                          <button type="button" class="icon" [disabled]="lastShot" (click)="moveShot(scene, s, 1)" [title]="t('studio.storyScriptEditor.show_later')" [attr.aria-label]="t('studio.storyScriptEditor.show_this_picture_later')">↓</button>
+                          <button type="button" class="icon" (click)="removeShot(scene, shot)" [title]="t('studio.storyScriptEditor.take_this_picture_out_of_the')" [attr.aria-label]="t('studio.storyScriptEditor.take_this_picture_out_of_the')">✕</button>
                         </div>
                       </div>
-                      <textarea rows="2" maxlength="800" [attr.aria-label]="'Prompt for picture ' + (s + 2) + ' of scene ' + (i + 1)"
+                      <textarea rows="2" maxlength="800" [attr.aria-label]="t('studio.storyScriptEditor.prompt_for_picture_of_scene', [(s + 2), (i + 1)])"
                                 [ngModel]="shot.prompt" (ngModelChange)="shot.prompt = $event; touch()"
-                                placeholder="Another view of the same moment: a close-up, the place, someone reacting"></textarea>
+                                [placeholder]="t('studio.storyScriptEditor.another_view_of_the_same_moment')"></textarea>
                       <div class="row se-art-actions">
                         @if (shot.picture > 0) {
                           <button type="button" class="secondary small" [disabled]="locked() || busy() || dirty()" (click)="pickShot.click()"
-                                  [title]="dirty() ? 'Save your changes first' : ''">
-                            {{ shotOn(scene.number, shot.picture)?.hasImage ? 'Replace' : 'Add picture' }}
+                                  [title]="dirty() ? t('studio.storyScriptEditor.save_your_changes_first') : ''">
+                            {{ shotOn(scene.number, shot.picture)?.hasImage ? t('studio.storyScriptEditor.replace') : t('studio.storyScriptEditor.add_picture') }}
                           </button>
                           @if (shotOn(scene.number, shot.picture)?.hasImage) {
                             <button type="button" class="secondary small" [disabled]="locked() || busy() || dirty()" (click)="detachShot(scene, shot)"
-                                    [title]="dirty() ? 'Save your changes first' : ''">Remove picture</button>
+                                    [title]="dirty() ? t('studio.storyScriptEditor.save_your_changes_first') : ''">{{ t('studio.storyScriptEditor.remove_picture') }}</button>
                           }
                           <input #pickShot type="file" hidden [accept]="accept" (change)="onPickedShot(scene, shot.picture, $event)" />
                         }
                         <button type="button" class="link small" [disabled]="!shot.prompt.trim()" (click)="copyShotPrompt(scene, i, shot, s)">
-                          {{ copied() === 'p' + shot.key ? '✓ Copied' : 'Copy this prompt' }}
+                          {{ copied() === 'p' + shot.key ? t('studio.storyScriptEditor.copied') : t('studio.storyScriptEditor.copy_this_prompt') }}
                         </button>
                       </div>
                       @if (shotNote(scene.number, shot.picture); as note) {
@@ -487,10 +487,10 @@
                 }
                 @if (scene.shots.length < maxShots) {
                   <div class="row se-art-actions">
-                    <button type="button" class="link small" [disabled]="locked()" (click)="addShot(scene)">＋ Add a prompt</button>
+                    <button type="button" class="link small" [disabled]="locked()" (click)="addShot(scene)">{{ t('studio.storyScriptEditor.add_a_prompt') }}</button>
                     @if (scene.number > 0) {
                       <button type="button" class="link small" [disabled]="locked() || busy() || dirty()" (click)="pickNewShot.click()"
-                              [title]="dirty() ? 'Save your changes first' : 'Add a picture of your own after the last one'">＋ Add a picture…</button>
+                              [title]="dirty() ? t('studio.storyScriptEditor.save_your_changes_first') : t('studio.storyScriptEditor.add_a_picture_of_your_own')">{{ t('studio.storyScriptEditor.add_a_picture') }}</button>
                       <input #pickNewShot type="file" hidden [accept]="accept" (change)="onPickedShot(scene, 0, $event)" />
                     }
                   </div>
@@ -499,42 +499,42 @@
 
               <details class="se-clip" [open]="hasClip(scene.number)">
                 <summary>
-                  Moving clip
+                  {{ t('studio.storyScriptEditor.moving_clip') }}
                   @if (hasClip(scene.number)) {
-                    <span class="pill ok" [title]="clipName(scene.number)">▶ {{ clipName(scene.number) || 'Attached' }}</span>
+                    <span class="pill ok" [title]="clipName(scene.number)">▶ {{ clipName(scene.number) || t('studio.storyScriptEditor.attached') }}</span>
                   } @else {
-                    <span class="muted">(optional, 8 s from Google Flow)</span>
+                    <span class="muted">{{ t('studio.storyScriptEditor.optional_s_from_google_flow') }}</span>
                   }
                   @if (speaks(scene.number)) {
-                    <span class="pill" title="A character speaks here: ask the video tool to move their lips with the words">🗣 Speaks</span>
+                    <span class="pill" [title]="t('studio.storyScriptEditor.a_character_speaks_here_ask_the')">{{ t('studio.storyScriptEditor.speaks') }}</span>
                   }
                 </summary>
                 @if (scene.number > 0) {
                   <div class="row se-art-actions">
                     <button type="button" class="secondary small" [disabled]="locked() || busy()" (click)="pickClip.click()">
-                      {{ hasClip(scene.number) ? 'Replace clip' : 'Add clip (MP4)' }}
+                      {{ hasClip(scene.number) ? t('studio.storyScriptEditor.replace_clip') : t('studio.storyScriptEditor.add_clip_mp4') }}
                     </button>
                     @if (hasClip(scene.number)) {
-                      <button type="button" class="secondary small" [disabled]="locked() || busy()" (click)="detachClip(scene)">Remove clip</button>
+                      <button type="button" class="secondary small" [disabled]="locked() || busy()" (click)="detachClip(scene)">{{ t('studio.storyScriptEditor.remove_clip') }}</button>
                     }
                     <input #pickClip type="file" hidden [accept]="clipAccept" (change)="onPickedClip(scene, $event)" />
                   </div>
                 }
                 <div class="se-field">
-                  <label [for]="'se-vid-' + scene.key">Video prompt <span class="muted">(how the shot moves)</span></label>
+                  <label [for]="'se-vid-' + scene.key">{{ t('studio.storyScriptEditor.video_prompt') }} <span class="muted">{{ t('studio.storyScriptEditor.how_the_shot_moves') }}</span></label>
                   <textarea [id]="'se-vid-' + scene.key" rows="3" maxlength="800" [ngModel]="scene.videoPrompt"
                             (ngModelChange)="scene.videoPrompt = $event; touch()"
-                            placeholder="e.g. the flame flickers, a slow push in"></textarea>
+                            [placeholder]="t('studio.storyScriptEditor.e_g_the_flame_flickers_a')"></textarea>
                   <button type="button" class="link small se-copy" (click)="copyClipPrompt(scene, i)">
-                    {{ copied() === 'v' + scene.key ? '✓ Copied' : 'Copy video prompt' }}
+                    {{ copied() === 'v' + scene.key ? t('studio.storyScriptEditor.copied') : t('studio.storyScriptEditor.copy_video_prompt') }}
                   </button>
                 </div>
                 @if (animationPrompt(scene.number); as full) {
                   <details class="se-anim">
-                    <summary>Full animation prompt <span class="muted">(to paste into Google Flow, from the saved script)</span></summary>
+                    <summary>{{ t('studio.storyScriptEditor.full_animation_prompt') }} <span class="muted">{{ t('studio.storyScriptEditor.to_paste_into_google_flow_from') }}</span></summary>
                     <p class="se-anim-text">{{ full }}</p>
                     <button type="button" class="link small se-copy" (click)="copyAnimationPrompt(scene, full)">
-                      {{ copied() === 'a' + scene.key ? '✓ Copied' : 'Copy animation prompt' }}
+                      {{ copied() === 'a' + scene.key ? t('studio.storyScriptEditor.copied') : t('studio.storyScriptEditor.copy_animation_prompt') }}
                     </button>
                   </details>
                 }
@@ -548,9 +548,9 @@
 
     @if (pendingRemove(); as pending) {
       <app-confirm-dialog
-        [title]="pending.kind === 'scene' ? 'Remove scene?' : 'Remove picture?'"
+        [title]="pending.kind === 'scene' ? t('studio.storyScriptEditor.remove_scene') : t('studio.storyScriptEditor.remove_picture_2')"
         [message]="pending.message"
-        [confirmLabel]="pending.kind === 'scene' ? 'Remove scene' : 'Remove picture'"
+        [confirmLabel]="pending.kind === 'scene' ? t('studio.storyScriptEditor.remove_scene_2') : t('studio.storyScriptEditor.remove_picture')"
         tone="danger"
         (confirmed)="confirmPendingRemove()"
         (cancelled)="pendingRemove.set(null)" />
@@ -562,12 +562,12 @@
 
     @if (dirty()) {
       <div class="se-unsaved" role="status">
-        <span>You have changes that are not saved.</span>
+        <span>{{ t('studio.storyScriptEditor.you_have_changes_that_are_not') }}</span>
         <div class="row">
-          <button type="button" class="secondary small" [disabled]="saving()" (click)="reset()">Discard</button>
+          <button type="button" class="secondary small" [disabled]="saving()" (click)="reset()">{{ t('studio.storyScriptEditor.discard') }}</button>
           <button type="button" class="small" [disabled]="saving()" (click)="save()">
             @if (saving()) { <span class="spinner" aria-hidden="true"></span> }
-            Save changes
+            {{ t('studio.storyScriptEditor.save_changes') }}
           </button>
         </div>
       </div>

@@ -15,6 +15,7 @@ import { StoryGenresService } from '../../core/services/story-genres.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
 import { parseUtc, relativeTime } from './admin-format';
+import { injectAdminT, tr } from './admin-i18n';
 
 type PendingSwitch = { kind: 'open'; genre: StoryGenre } | { kind: 'new' };
 
@@ -56,6 +57,8 @@ function splitList(text: string): string[] {
   styleUrls: ['./admin-ui.css', './admin-story-genres.component.css'],
 })
 export class AdminStoryGenresComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly api = inject(StoryGenresService);
 
   readonly limits = STORY_GENRE_LIMITS;
@@ -113,16 +116,16 @@ export class AdminStoryGenresComponent {
     const g = this.draft();
     if (!g) return [];
     const out: string[] = [];
-    if (!STORY_GENRE_ID.test(g.id)) out.push('The id is 2 to 40 lower-case letters, digits and dashes.');
-    if (g.name.trim().length < 2) out.push('Give the genre a name.');
-    if (g.mode === 'Creative' && g.styleGuide.trim().length < 20) out.push('A creative genre needs a style guide of a sentence or two.');
-    if (g.links.some((l) => !l.label.trim() || !/^https?:\/\/\S+$/i.test(l.url.trim()))) out.push('Each link needs a label and a full http or https address.');
+    if (!STORY_GENRE_ID.test(g.id)) out.push(tr('studio.admin.story-genres.the-id-is-2-to-40'));
+    if (g.name.trim().length < 2) out.push(tr('studio.admin.story-genres.give-the-genre-a-name'));
+    if (g.mode === 'Creative' && g.styleGuide.trim().length < 20) out.push(tr('studio.admin.story-genres.a-creative-genre-needs-a-style'));
+    if (g.links.some((l) => !l.label.trim() || !/^https?:\/\/\S+$/i.test(l.url.trim()))) out.push(tr('studio.admin.story-genres.each-link-needs-a-label-and'));
     g.topics.forEach((t, i) => {
-      if (!STORY_GENRE_ID.test(t.id) || !t.name.trim()) out.push(`Topic ${i + 1} needs a name and an id of lower-case letters, digits and dashes.`);
-      else if (t.keywords.length === 0) out.push(`Topic "${t.name}" needs at least one keyword.`);
-      if (g.mode === 'Scripture' && t.sources.some((s) => !s.textId || !s.ref.trim())) out.push(`Topic "${t.name}": every source needs a text and a place.`);
+      if (!STORY_GENRE_ID.test(t.id) || !t.name.trim()) out.push(tr('studio.admin.story-genres.topic-needs-a-name-and-an', [i + 1]));
+      else if (t.keywords.length === 0) out.push(tr('studio.admin.story-genres.topic-needs-at-least-one-keyword', [t.name]));
+      if (g.mode === 'Scripture' && t.sources.some((s) => !s.textId || !s.ref.trim())) out.push(tr('studio.admin.story-genres.topic-every-source-needs-a-text', [t.name]));
     });
-    if (new Set(g.topics.map((t) => t.id)).size !== g.topics.length) out.push('Two topics have the same id.');
+    if (new Set(g.topics.map((t) => t.id)).size !== g.topics.length) out.push(tr('studio.admin.story-genres.two-topics-have-the-same-id'));
     return out;
   });
 
@@ -142,7 +145,7 @@ export class AdminStoryGenresComponent {
       const pick = page.genres.find((g) => g.id === (selectId ?? this.draft()?.id)) ?? page.genres[0];
       if (pick && !this.creating()) this.open(pick);
     } catch (failure: unknown) {
-      this.failure.set(failure instanceof ApiFailure ? failure.message : 'The genres could not be loaded.');
+      this.failure.set(failure instanceof ApiFailure ? failure.message : tr('studio.admin.story-genres.the-genres-could-not-be-loaded'));
     } finally {
       this.loading.set(false);
     }
@@ -348,9 +351,9 @@ export class AdminStoryGenresComponent {
         return [...rest, saved].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
       });
       this.setDraft(clone(saved));
-      this.note.set({ tone: 'ok', text: 'Saved. New stories in this genre use it from now on; stories already started keep their copy.' });
+      this.note.set({ tone: 'ok', get text() { return tr('studio.admin.story-genres.saved-new-stories-in-this-genre'); } });
     } catch (failure: unknown) {
-      this.note.set({ tone: 'err', text: failure instanceof ApiFailure ? failure.message : 'The genre could not be saved.' });
+      this.note.set({ tone: 'err', text: failure instanceof ApiFailure ? failure.message : tr('studio.admin.story-genres.the-genre-could-not-be-saved') });
     } finally {
       this.saving.set(false);
     }
@@ -370,15 +373,15 @@ export class AdminStoryGenresComponent {
       this.genres.update((list) => (left ? list.map((g) => (g.id === left.id ? left : g)) : list.filter((g) => g.id !== draft.id)));
       if (left) {
         this.setDraft(clone(left));
-        this.note.set({ tone: 'ok', text: 'Put back as it shipped with the app.' });
+        this.note.set({ tone: 'ok', get text() { return tr('studio.admin.story-genres.put-back-as-it-shipped-with'); } });
       } else {
         const first = this.genres()[0];
         if (first) this.setDraft(clone(first));
         else this.draft.set(null);
-        this.note.set({ tone: 'ok', text: `Deleted "${draft.name}".` });
+        this.note.set({ tone: 'ok', get text() { return tr('studio.admin.story-genres.deleted', [draft.name]); } });
       }
     } catch (failure: unknown) {
-      this.note.set({ tone: 'err', text: failure instanceof ApiFailure ? failure.message : 'The genre could not be deleted.' });
+      this.note.set({ tone: 'err', text: failure instanceof ApiFailure ? failure.message : tr('studio.admin.story-genres.the-genre-could-not-be-deleted') });
     } finally {
       this.saving.set(false);
       this.confirmDelete.set(false);

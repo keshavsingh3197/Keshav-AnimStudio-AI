@@ -7,6 +7,7 @@ import { AUDIT_CATEGORIES, AuditCategory, AuditRow, shortActor, toAuditRows } fr
 import {
   copyText, dayKey, dayLabel, downloadText, fileStamp, longDate, relativeTime,
 } from './admin-format';
+import { injectAdminT, tr } from './admin-i18n';
 
 type Range = 'all' | '24h' | '7d' | '30d';
 
@@ -57,6 +58,8 @@ function loadPrefs(): Prefs {
   styleUrls: ['./admin-ui.css', './admin-activity.component.css'],
 })
 export class AdminActivityComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly api = inject(ApiService);
   private readonly prefs = loadPrefs();
   private requestSeq = 0;
@@ -64,10 +67,10 @@ export class AdminActivityComponent {
   readonly categories = AUDIT_CATEGORIES;
   readonly pageSizes = PAGE_SIZES;
   readonly ranges: readonly { id: Range; label: string }[] = [
-    { id: 'all', label: 'Any time' },
-    { id: '24h', label: 'Last 24 hours' },
-    { id: '7d', label: 'Last 7 days' },
-    { id: '30d', label: 'Last 30 days' },
+    { id: 'all', get label() { return tr('studio.admin.activity.any-time'); } },
+    { id: '24h', get label() { return tr('studio.admin.activity.last-24-hours'); } },
+    { id: '7d', get label() { return tr('studio.admin.activity.last-7-days'); } },
+    { id: '30d', get label() { return tr('studio.admin.activity.last-30-days'); } },
   ];
 
   readonly rows = signal<AuditRow[]>([]);
@@ -186,7 +189,7 @@ export class AdminActivityComponent {
         if (mine !== this.requestSeq) return;
         this.loading.set(false);
         if (quiet && this.rows().length > 0) return;
-        this.failure.set(failure instanceof ApiFailure ? failure.message : 'The activity log could not be loaded.');
+        this.failure.set(failure instanceof ApiFailure ? failure.message : tr('studio.admin.activity.the-activity-log-could-not-be'));
       },
     });
   }

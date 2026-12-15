@@ -3,115 +3,114 @@
     <div class="pb-head-left">
       <p class="pb-eyebrow">
         <span class="pb-logo-badge" aria-hidden="true">▶</span>
-        <span>YouTube Studio Hub</span>
+        <span>{{ tx('studio.live.youtubeStudioHub') }}</span>
       </p>
-      <h1>Publishing board</h1>
-      <p class="pb-subhead">Every video waiting to go to YouTube, and when. The server sends each one on time — or uploads it ahead
-        and lets YouTube release it on the dot — so you can close this page. Times are yours ({{ timeZone }}).</p>
+      <h1>{{ tx('studio.live.publishingBoard') }}</h1>
+      <p class="pb-subhead">{{ tx('studio.live.everyVideoWaitingGoYoutube', { p0: (timeZone) }) }}</p>
     </div>
     <div class="pb-head-actions">
       <button type="button" class="secondary" (click)="load()" [disabled]="loading()">
-        @if (loading()) { <span class="btn-spin" aria-hidden="true"></span> Refreshing… } @else { <span aria-hidden="true">↻</span> Refresh }
+        @if (loading()) { <span class="btn-spin" aria-hidden="true"></span> {{ tx('studio.live.refreshing') }} } @else { <span aria-hidden="true">↻</span> {{ tx('studio.live.refresh') }} }
       </button>
-      <button type="button" class="secondary" (click)="exportCsv()" [disabled]="!board()" title="Download the filtered list as CSV">⬇ Export CSV</button>
-      <button type="button" (click)="openAdd()">＋ Add from exports</button>
+      <button type="button" class="secondary" (click)="exportCsv()" [disabled]="!board()" [title]="tx('studio.live.downloadFilteredListCsv')">{{ tx('studio.live.exportCsv') }}</button>
+      <button type="button" (click)="openAdd()">{{ tx('studio.live.addExports') }}</button>
     </div>
   </header>
 
   <app-yt-nav />
 
   @if (!configured()) {
-    <div class="pb-banner warn" role="status">YouTube publishing isn't set up on this server, so nothing on the board will go out. Ask an admin to add the Google sign-in keys.</div>
+    <div class="pb-banner warn" role="status">{{ tx('studio.live.youtubePublishingIsnTSet') }}</div>
   } @else if (board(); as b) {
     @if (!b.autoPublish) {
-      <div class="pb-banner warn" role="status">Automatic publishing is turned off on this server. Videos wait here until you press 🚀 Publish now.</div>
+      <div class="pb-banner warn" role="status">{{ tx('studio.live.automaticPublishingTurnedOffServer') }}</div>
     }
     @if (!loadingChannels() && channels().length === 0) {
-      <div class="pb-banner" role="status">No YouTube channel connected yet. <a routerLink="/youtube">Connect one</a> to start queueing videos.</div>
+      <div class="pb-banner" role="status">{{ tx('studio.live.noYoutubeChannelConnectedYet') }} <a routerLink="/youtube">{{ tx('studio.live.connectOne') }}</a> {{ tx('studio.live.startQueueingVideos') }}</div>
     }
   }
 
   @if (loading() && !board()) {
-    <app-loading-state mode="table" [count]="5" title="Loading publishing board…" subtitle="Fetching scheduled uploads &amp; queue state…" />
+    <app-loading-state mode="table" [count]="5" [title]="tx('studio.live.loadingPublishingBoard')" subtitle="Fetching scheduled uploads &amp; queue state…" />
   } @else if (loadError() && !board()) {
-    <div class="pb-banner err" role="alert">{{ loadError() }} <button type="button" class="link" (click)="load()">Try again</button></div>
+    <div class="pb-banner err" role="alert">{{ loadError() }} <button type="button" class="link" (click)="load()">{{ tx('studio.live.tryAgain') }}</button></div>
   } @else if (board()) {
     <!-- Where things stand: each tile is also a filter. -->
-    <div class="pb-tiles" role="group" aria-label="Summary">
+    <div class="pb-tiles" role="group" [attr.aria-label]="tx('studio.live.summary')">
       <div class="pb-tile pb-next">
-        <span class="pb-tile-l">Next up</span>
+        <span class="pb-tile-l">{{ tx('studio.live.nextUp') }}</span>
         @if (stats().next; as n) {
           <button type="button" class="pb-next-btn" (click)="open(n)">
             <strong>{{ n.title }}</strong>
             <small>{{ when(n.scheduledAt!) }} · {{ rel(n.scheduledAt!) }}</small>
           </button>
         } @else {
-          <span class="pb-muted">Nothing scheduled</span>
+          <span class="pb-muted">{{ tx('studio.live.nothingScheduled') }}</span>
         }
       </div>
       <button type="button" class="pb-tile" [class.on]="filter() === 'today'" (click)="setFilter('today')">
-        <span class="pb-tile-n">{{ stats().today }}</span><span class="pb-tile-l">Due today</span>
+        <span class="pb-tile-n">{{ stats().today }}</span><span class="pb-tile-l">{{ tx('studio.live.dueToday') }}</span>
       </button>
       <button type="button" class="pb-tile" [class.on]="filter() === 'upcoming'" (click)="setFilter('upcoming')">
-        <span class="pb-tile-n">{{ stats().week }}</span><span class="pb-tile-l">Next 7 days</span>
+        <span class="pb-tile-n">{{ stats().week }}</span><span class="pb-tile-l">{{ tx('studio.live.next7Days') }}</span>
       </button>
       <button type="button" class="pb-tile" [class.on]="filter() === 'uploading'" (click)="setFilter('uploading')">
-        <span class="pb-tile-n" [class.pb-brand-text]="stats().uploading > 0">{{ stats().uploading }}</span><span class="pb-tile-l">Uploading</span>
+        <span class="pb-tile-n" [class.pb-brand-text]="stats().uploading > 0">{{ stats().uploading }}</span><span class="pb-tile-l">{{ tx('studio.live.uploading') }}</span>
       </button>
       <button type="button" class="pb-tile" [class.on]="filter() === 'held'" (click)="setFilter('held')">
-        <span class="pb-tile-n">{{ stats().held }}</span><span class="pb-tile-l">Held</span>
+        <span class="pb-tile-n">{{ stats().held }}</span><span class="pb-tile-l">{{ tx('studio.live.held') }}</span>
       </button>
       <button type="button" class="pb-tile" [class.on]="filter() === 'attention'" (click)="setFilter('attention')">
-        <span class="pb-tile-n" [class.pb-err-text]="stats().attention > 0">{{ stats().attention }}</span><span class="pb-tile-l">Needs attention</span>
+        <span class="pb-tile-n" [class.pb-err-text]="stats().attention > 0">{{ stats().attention }}</span><span class="pb-tile-l">{{ tx('studio.live.needsAttention') }}</span>
       </button>
       <button type="button" class="pb-tile" [class.on]="filter() === 'published'" (click)="setFilter('published')">
-        <span class="pb-tile-n pb-ok-text">{{ stats().published }}</span><span class="pb-tile-l">Published</span>
+        <span class="pb-tile-n pb-ok-text">{{ stats().published }}</span><span class="pb-tile-l">{{ tx('studio.live.published') }}</span>
       </button>
     </div>
 
     <div class="pb-toolbar">
-      <div class="pb-seg" role="tablist" aria-label="View">
-        <button type="button" role="tab" [class.on]="view() === 'timeline'" [attr.aria-selected]="view() === 'timeline'" (click)="view.set('timeline')">☰ Timeline</button>
-        <button type="button" role="tab" [class.on]="view() === 'columns'" [attr.aria-selected]="view() === 'columns'" (click)="view.set('columns')">▥ Board</button>
-        <button type="button" role="tab" [class.on]="view() === 'week'" [attr.aria-selected]="view() === 'week'" (click)="view.set('week')">📅 Week</button>
+      <div class="pb-seg" role="tablist" [attr.aria-label]="tx('studio.live.view')">
+        <button type="button" role="tab" [class.on]="view() === 'timeline'" [attr.aria-selected]="view() === 'timeline'" (click)="view.set('timeline')">{{ tx('studio.live.timeline') }}</button>
+        <button type="button" role="tab" [class.on]="view() === 'columns'" [attr.aria-selected]="view() === 'columns'" (click)="view.set('columns')">{{ tx('studio.live.board') }}</button>
+        <button type="button" role="tab" [class.on]="view() === 'week'" [attr.aria-selected]="view() === 'week'" (click)="view.set('week')">{{ tx('studio.live.week') }}</button>
       </div>
       <div class="pb-toolbar-right">
         @if (view() === 'timeline') {
           <div class="pb-select-wrap">
-            <select class="pb-select" [ngModel]="filter()" (ngModelChange)="setFilter($event)" aria-label="Show">
-              <option value="upcoming">Coming up</option>
-              <option value="today">Due today</option>
-              <option value="attention">Needs attention</option>
-              <option value="uploading">Uploading</option>
-              <option value="held">Held</option>
-              <option value="published">Published</option>
-              <option value="all">Everything</option>
+            <select class="pb-select" [ngModel]="filter()" (ngModelChange)="setFilter($event)" [attr.aria-label]="tx('studio.live.show')">
+              <option value="upcoming">{{ tx('studio.live.comingUp') }}</option>
+              <option value="today">{{ tx('studio.live.dueToday') }}</option>
+              <option value="attention">{{ tx('studio.live.needsAttention') }}</option>
+              <option value="uploading">{{ tx('studio.live.uploading') }}</option>
+              <option value="held">{{ tx('studio.live.held') }}</option>
+              <option value="published">{{ tx('studio.live.published') }}</option>
+              <option value="all">{{ tx('studio.live.everything') }}</option>
             </select>
             <span class="pb-chevron" aria-hidden="true">▾</span>
           </div>
         }
         <div class="pb-select-wrap">
-          <select class="pb-select" [ngModel]="channelFilter()" (ngModelChange)="setChannelFilter($event)" aria-label="Channel">
-            <option value="">All channels</option>
+          <select class="pb-select" [ngModel]="channelFilter()" (ngModelChange)="setChannelFilter($event)" [attr.aria-label]="tx('studio.live.channel')">
+            <option value="">{{ tx('studio.live.allChannels') }}</option>
             @for (c of channels(); track c.channelId) { <option [value]="c.channelId">{{ c.channelTitle }}</option> }
           </select>
           <span class="pb-chevron" aria-hidden="true">▾</span>
         </div>
         <button type="button" class="secondary small pb-mark-toggle" [class.on]="markedOnly()" [attr.aria-pressed]="markedOnly()"
-                (click)="toggleMarkedOnly()" title="Show bookmarked or marked videos only">
-          {{ markedOnly() ? '★' : '☆' }} Marked ({{ markedCount() }})
+                (click)="toggleMarkedOnly()" [title]="tx('studio.live.showBookmarkedMarkedVideosOnly')">
+          {{ tx('studio.live.p0MarkedP1', { p0: (markedOnly() ? '★' : '☆'), p1: (markedCount()) }) }}
         </button>
         <div class="pb-search-wrap">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pb-search-icon" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
           </svg>
-          <input type="search" class="pb-search" placeholder="Search titles, projects, tags…" [ngModel]="search()" (ngModelChange)="setSearch($event)" (keydown.escape)="setSearch('')" aria-label="Search" />
+          <input type="search" class="pb-search" [placeholder]="tx('studio.live.searchTitlesProjectsTags')" [ngModel]="search()" (ngModelChange)="setSearch($event)" (keydown.escape)="setSearch('')" [attr.aria-label]="tx('studio.live.search')" />
           @if (search()) {
-            <button type="button" class="pb-search-clear" (click)="setSearch('')" aria-label="Clear search">✕</button>
+            <button type="button" class="pb-search-clear" (click)="setSearch('')" [attr.aria-label]="tx('studio.live.clearSearch')">✕</button>
           }
         </div>
         @if (hasActiveFilters()) {
-          <button type="button" class="secondary small" (click)="resetFilters()">Reset filters</button>
+          <button type="button" class="secondary small" (click)="resetFilters()">{{ tx('studio.live.resetFilters') }}</button>
         }
       </div>
     </div>
@@ -120,17 +119,17 @@
     <ng-template #card let-i>
       <article class="pb-card" [class.attention]="i.state === 'Failed' || (i.state === 'Waiting' && i.error)" [class.done]="i.state === 'Published'"
                [class.muted]="i.state === 'Cancelled'" [class.busy]="busyId() === i.id">
-        <button type="button" class="pb-thumb" [class.vertical]="i.isVertical" (click)="open(i)" [attr.aria-label]="'Open ' + i.title">
+        <button type="button" class="pb-thumb" [class.vertical]="i.isVertical" (click)="open(i)" [attr.aria-label]="tx('studio.live.openP0', { p0: (i.title) })">
           @if (thumbUrl(i); as src) { <img [src]="src" alt="" loading="lazy" /> }
           <span class="pb-play" aria-hidden="true">▶</span>
           @if (i.durationSeconds) { <span class="pb-dur">{{ clock(i.durationSeconds) }}</span> }
-          @if (i.isVertical && (i.durationSeconds ?? 0) <= 180) { <span class="pb-short">Short</span> }
+          @if (i.isVertical && (i.durationSeconds ?? 0) <= 180) { <span class="pb-short">{{ tx('studio.live.short2') }}</span> }
         </button>
         <div class="pb-body">
           <div class="pb-row1">
             <span class="pb-state" [attr.data-state]="i.state">{{ stateLabel(i) }}</span>
             @if (i.scheduledAt) { <span class="pb-when" [title]="when(i.scheduledAt)">🕒 {{ time(i.scheduledAt) }}</span> }
-            <span class="pb-chip" [title]="modeLabel(i.effectiveMode)">{{ i.effectiveMode === 'ReleaseOnYouTube' ? '⏫ YouTube releases' : '⬆ At time' }}</span>
+            <span class="pb-chip" [title]="modeLabel(i.effectiveMode)">{{ i.effectiveMode === 'ReleaseOnYouTube' ? tx('studio.live.youtubeReleases') : tx('studio.live.time') }}</span>
             <span style="margin-left: auto">
               <app-mark-button scope="publish-board" [itemId]="i.id" [showStatus]="true" />
             </span>
@@ -153,33 +152,33 @@
           <div class="pb-actions">
             @switch (i.state) {
               @case ('Waiting') {
-                <button type="button" class="small" (click)="publishNow(i)" [disabled]="busyId() === i.id" title="Upload now instead of waiting">🚀 Now</button>
-                <button type="button" class="small secondary" (click)="shift(i, 1)" [disabled]="busyId() === i.id" title="One hour later">+1h</button>
-                <button type="button" class="small secondary" (click)="shift(i, 24)" [disabled]="busyId() === i.id" title="One day later">+1d</button>
-                <button type="button" class="small secondary" (click)="hold(i)" [disabled]="busyId() === i.id">⏸ Hold</button>
+                <button type="button" class="small" (click)="publishNow(i)" [disabled]="busyId() === i.id" [title]="tx('studio.live.uploadNowInsteadWaiting')">{{ tx('studio.live.now') }}</button>
+                <button type="button" class="small secondary" (click)="shift(i, 1)" [disabled]="busyId() === i.id" [title]="tx('studio.live.oneHourLater')">+1h</button>
+                <button type="button" class="small secondary" (click)="shift(i, 24)" [disabled]="busyId() === i.id" [title]="tx('studio.live.oneDayLater')">+1d</button>
+                <button type="button" class="small secondary" (click)="hold(i)" [disabled]="busyId() === i.id">{{ tx('studio.live.hold') }}</button>
               }
               @case ('Held') {
-                <button type="button" class="small" (click)="resume(i)" [disabled]="busyId() === i.id">▶ Schedule</button>
-                <button type="button" class="small secondary" (click)="publishNow(i)" [disabled]="busyId() === i.id">🚀 Now</button>
+                <button type="button" class="small" (click)="resume(i)" [disabled]="busyId() === i.id">{{ tx('studio.live.schedule') }}</button>
+                <button type="button" class="small secondary" (click)="publishNow(i)" [disabled]="busyId() === i.id">{{ tx('studio.live.now') }}</button>
               }
               @case ('Uploading') {
-                <button type="button" class="small secondary" (click)="cancel(i)" [disabled]="busyId() === i.id">Stop upload</button>
+                <button type="button" class="small secondary" (click)="cancel(i)" [disabled]="busyId() === i.id">{{ tx('studio.live.stopUpload') }}</button>
               }
               @case ('Published') {
-                @if (i.videoUrl) { <a class="pb-link" [href]="i.videoUrl" target="_blank" rel="noopener noreferrer">Watch ↗</a> }
-                @if (i.studioUrl) { <a class="pb-link" [href]="i.studioUrl" target="_blank" rel="noopener noreferrer">Studio ↗</a> }
+                @if (i.videoUrl) { <a class="pb-link" [href]="i.videoUrl" target="_blank" rel="noopener noreferrer">{{ tx('studio.live.watch') }}</a> }
+                @if (i.studioUrl) { <a class="pb-link" [href]="i.studioUrl" target="_blank" rel="noopener noreferrer">{{ tx('studio.live.studio') }}</a> }
               }
               @case ('Failed') {
-                <button type="button" class="small" (click)="retry(i)" [disabled]="busyId() === i.id">↻ Retry now</button>
-                <button type="button" class="small secondary" (click)="open(i)">✎ Fix</button>
+                <button type="button" class="small" (click)="retry(i)" [disabled]="busyId() === i.id">{{ tx('studio.live.retryNow') }}</button>
+                <button type="button" class="small secondary" (click)="open(i)">{{ tx('studio.live.fix') }}</button>
               }
               @case ('Cancelled') {
-                <button type="button" class="small secondary" (click)="resume(i)" [disabled]="busyId() === i.id">▶ Reschedule</button>
+                <button type="button" class="small secondary" (click)="resume(i)" [disabled]="busyId() === i.id">{{ tx('studio.live.reschedule') }}</button>
               }
             }
-            @if (i.canEdit && i.state !== 'Failed') { <button type="button" class="small secondary" (click)="open(i)">✎ Edit</button> }
+            @if (i.canEdit && i.state !== 'Failed') { <button type="button" class="small secondary" (click)="open(i)">{{ tx('studio.live.edit') }}</button> }
             @if (i.state !== 'Uploading') {
-              <button type="button" class="icon pb-remove" (click)="remove(i)" [disabled]="busyId() === i.id" title="Remove from the board" aria-label="Remove from the board">🗑</button>
+              <button type="button" class="icon pb-remove" (click)="remove(i)" [disabled]="busyId() === i.id" [title]="tx('studio.live.removeBoard')" [attr.aria-label]="tx('studio.live.removeBoard')">🗑</button>
             }
           </div>
         </div>
@@ -190,14 +189,14 @@
       @case ('timeline') {
         @if (dayGroups().length === 0) {
           <div class="pb-empty">
-            <p><strong>Nothing here.</strong></p>
-            <p class="pb-muted">Queue videos from the publish dialog (📋 Add to queue), or add many at once from your exports.</p>
-            <button type="button" (click)="openAdd()">＋ Add from exports</button>
+            <p><strong>{{ tx('studio.live.nothingHere') }}</strong></p>
+            <p class="pb-muted">{{ tx('studio.live.queueVideosPublishDialogAdd') }}</p>
+            <button type="button" (click)="openAdd()">{{ tx('studio.live.addExports') }}</button>
           </div>
         }
         @for (g of dayGroups(); track g.key) {
           <section class="pb-day">
-            <h3>{{ g.label }} <span class="pb-count">{{ g.items.length }}</span></h3>
+            <h3>{{ tx.text(g.label) }} <span class="pb-count">{{ g.items.length }}</span></h3>
             <div class="pb-list">
               @for (i of g.items; track i.id) { <ng-container *ngTemplateOutlet="card; context: { $implicit: i }" /> }
             </div>
@@ -216,8 +215,8 @@
         <div class="pb-columns">
           @for (col of columns(); track col.state) {
             <section class="pb-col" [attr.data-col]="col.state">
-              <h3>{{ col.label }} <span class="pb-count">{{ col.items.length }}</span></h3>
-              <p class="pb-col-hint">{{ col.hint }}</p>
+              <h3>{{ tx.text(col.label) }} <span class="pb-count">{{ col.items.length }}</span></h3>
+              <p class="pb-col-hint">{{ tx.text(col.hint) }}</p>
               @for (i of col.items; track i.id) { <ng-container *ngTemplateOutlet="card; context: { $implicit: i }" /> }
               @empty { <p class="pb-col-empty">—</p> }
             </section>
@@ -226,9 +225,9 @@
       }
       @case ('week') {
         <div class="pb-week-nav">
-          <button type="button" class="secondary small" (click)="weekOffset.set(weekOffset() - 1)" aria-label="Previous week">‹</button>
-          <button type="button" class="secondary small" (click)="weekOffset.set(0)" [disabled]="weekOffset() === 0">This week</button>
-          <button type="button" class="secondary small" (click)="weekOffset.set(weekOffset() + 1)" aria-label="Next week">›</button>
+          <button type="button" class="secondary small" (click)="weekOffset.set(weekOffset() - 1)" [attr.aria-label]="tx('studio.live.previousWeek')">‹</button>
+          <button type="button" class="secondary small" (click)="weekOffset.set(0)" [disabled]="weekOffset() === 0">{{ tx('studio.live.week2') }}</button>
+          <button type="button" class="secondary small" (click)="weekOffset.set(weekOffset() + 1)" [attr.aria-label]="tx('studio.live.nextWeek')">›</button>
           <strong>{{ weekLabel() }}</strong>
         </div>
         <div class="pb-week">
@@ -255,14 +254,14 @@
       <header class="pb-drawer-head">
         <span class="pb-state" [attr.data-state]="i.state">{{ stateLabel(i) }}</span>
         <h3 [title]="i.title">{{ i.title }}</h3>
-        <button type="button" class="icon" (click)="closeDrawer()" aria-label="Close">✕</button>
+        <button type="button" class="icon" (click)="closeDrawer()" [attr.aria-label]="tx('studio.live.close')">✕</button>
       </header>
       <div class="pb-drawer-body">
         <div class="pb-player" [class.vertical]="i.isVertical">
           @if (playing()) {
             <video [src]="previewUrl(i)" controls autoplay playsinline preload="metadata"></video>
           } @else {
-            <button type="button" class="pb-player-poster" (click)="playing.set(true)" aria-label="Play the video">
+            <button type="button" class="pb-player-poster" (click)="playing.set(true)" [attr.aria-label]="tx('studio.live.playVideo')">
               @if (thumbUrl(i, 640); as src) { <img [src]="src" alt="" /> }
               <span class="pb-play big" aria-hidden="true">▶</span>
             </button>
@@ -270,15 +269,15 @@
         </div>
 
         <dl class="pb-facts">
-          <div><dt>Goes out</dt><dd>{{ i.scheduledAt ? when(i.scheduledAt) + ' (' + rel(i.scheduledAt) + ')' : 'No time yet' }}</dd></div>
-          <div><dt>How</dt><dd>{{ modeLabel(i.effectiveMode) }}@if (i.mode !== i.effectiveMode) { <small> (only public videos can be released by YouTube)</small> }</dd></div>
-          @if (i.dueAt && i.state === 'Waiting') { <div><dt>Upload starts</dt><dd>{{ when(i.dueAt) }}</dd></div> }
-          <div><dt>Project</dt><dd>{{ i.projectName || '—' }}{{ i.durationSeconds ? ' · ' + clock(i.durationSeconds) : '' }}{{ i.isVertical ? ' · vertical' : '' }}</dd></div>
-          <div><dt>Thumbnail</dt><dd>{{ i.hasCustomThumbnail ? (i.thumbnailFrameAt != null ? 'Frame at ' + clock(i.thumbnailFrameAt) : 'Uploaded picture') : 'YouTube picks one' }}</dd></div>
-          @if (i.attempts > 0) { <div><dt>Attempts</dt><dd>{{ i.attempts }}</dd></div> }
+          <div><dt>{{ tx('studio.live.goesOut') }}</dt><dd>{{ i.scheduledAt ? when(i.scheduledAt) + ' (' + rel(i.scheduledAt) + ')' : tx('studio.live.noTimeYet') }}</dd></div>
+          <div><dt>{{ tx('studio.live.how') }}</dt><dd>{{ modeLabel(i.effectiveMode) }}@if (i.mode !== i.effectiveMode) { <small> {{ tx('studio.live.onlyPublicVideosCanReleased') }}</small> }</dd></div>
+          @if (i.dueAt && i.state === 'Waiting') { <div><dt>{{ tx('studio.live.uploadStarts') }}</dt><dd>{{ when(i.dueAt) }}</dd></div> }
+          <div><dt>{{ tx('studio.live.project') }}</dt><dd>{{ i.projectName || '—' }}{{ i.durationSeconds ? ' · ' + clock(i.durationSeconds) : '' }}{{ i.isVertical ? (' ' + tx('studio.live.vertical')) : '' }}</dd></div>
+          <div><dt>{{ tx('studio.live.thumbnail') }}</dt><dd>{{ i.hasCustomThumbnail ? (i.thumbnailFrameAt != null ? tx('studio.live.frameP0', { p0: clock(i.thumbnailFrameAt) }) : tx('studio.live.uploadedPicture')) : tx('studio.live.youtubePicksOne') }}</dd></div>
+          @if (i.attempts > 0) { <div><dt>{{ tx('studio.live.attempts') }}</dt><dd>{{ i.attempts }}</dd></div> }
           @if (i.videoUrl) {
-            <div><dt>On YouTube</dt><dd><a [href]="i.videoUrl" target="_blank" rel="noopener noreferrer">Watch ↗</a> ·
-              <a [href]="i.studioUrl" target="_blank" rel="noopener noreferrer">Open in Studio ↗</a></dd></div>
+            <div><dt>{{ tx('studio.live.youtube2') }}</dt><dd><a [href]="i.videoUrl" target="_blank" rel="noopener noreferrer">{{ tx('studio.live.watch') }}</a> ·
+              <a [href]="i.studioUrl" target="_blank" rel="noopener noreferrer">{{ tx('studio.live.openStudio') }}</a></dd></div>
           }
         </dl>
         @if (i.error && i.state !== 'Cancelled') { <p class="pb-err">✕ {{ i.error }}</p> }
@@ -286,82 +285,82 @@
 
         @if (i.canEdit && form(); as f) {
           <form class="pb-form" (submit)="$event.preventDefault(); save()">
-            <label>Goes out at
+            <label>{{ tx('studio.live.goesOut2') }}
               <input type="datetime-local" [ngModel]="f.scheduledLocal" (ngModelChange)="patch('scheduledLocal', $event)" name="scheduledLocal" />
             </label>
             @if (slotIdeas().length) {
-              <div class="pb-chips" aria-label="Suggested times">
-                <span class="pb-chips-l">✨ Good times:</span>
+              <div class="pb-chips" [attr.aria-label]="tx('studio.live.suggestedTimes')">
+                <span class="pb-chips-l">{{ tx('studio.live.goodTimes') }}</span>
                 @for (s of slotIdeas(); track s.at) {
                   <button type="button" class="pb-chip-btn" (click)="pickSlot(s)" [title]="s.reason">{{ when(s.at) }}</button>
                 }
               </div>
             }
             <div class="pb-form-row">
-              <label>Channel
+              <label>{{ tx('studio.live.channel') }}
                 <select [ngModel]="f.channelId" (ngModelChange)="patch('channelId', $event); loadSlots()" name="channelId">
                   @for (c of channels(); track c.channelId) { <option [value]="c.channelId">{{ c.channelTitle }}</option> }
-                  @if (!channelOf(f.channelId)) { <option [value]="f.channelId">{{ i.channelTitle }} (not connected)</option> }
+                  @if (!channelOf(f.channelId)) { <option [value]="f.channelId">{{ tx('studio.live.p0NotConnected', { p0: (i.channelTitle) }) }}</option> }
                 </select>
               </label>
-              <label>Visibility
+              <label>{{ tx('studio.live.visibility') }}
                 <select [ngModel]="f.privacy" (ngModelChange)="patch('privacy', $event)" name="privacy">
-                  <option value="public">Public</option>
-                  <option value="unlisted">Unlisted</option>
-                  <option value="private">Private</option>
+                  <option value="public">{{ tx('studio.live.public2') }}</option>
+                  <option value="unlisted">{{ tx('studio.live.unlisted2') }}</option>
+                  <option value="private">{{ tx('studio.live.private2') }}</option>
                 </select>
               </label>
             </div>
-            <label>How the time is kept
+            <label>{{ tx('studio.live.howTimeKept') }}
               <select [ngModel]="formModeLocked() ? 'UploadAtTime' : f.mode" (ngModelChange)="patch('mode', $event)" name="mode" [disabled]="formModeLocked()">
-                <option value="ReleaseOnYouTube">{{ modeLabels.ReleaseOnYouTube }}</option>
-                <option value="UploadAtTime">{{ modeLabels.UploadAtTime }}</option>
+                <option value="ReleaseOnYouTube">{{ tx.text(modeLabels.ReleaseOnYouTube) }}</option>
+                <option value="UploadAtTime">{{ tx.text(modeLabels.UploadAtTime) }}</option>
               </select>
-              <small class="pb-muted">@if (formModeLocked()) { Only a public video can be released by YouTube; this one uploads at the time. }
-                @else if (f.mode === 'ReleaseOnYouTube') { Uploads {{ board()?.releaseLeadMinutes }} min early as private, so it is processed when YouTube makes it public. }
-                @else { The upload starts at the time; YouTube may need a few minutes to process HD. }</small>
+              <small class="pb-muted">@if (formModeLocked()) { {{ tx('studio.live.onlyPublicVideoCanReleased') }} }
+                @else if (f.mode === 'ReleaseOnYouTube') { {{ tx('studio.live.uploadsP0MinEarlyPrivate', { p0: (board()?.releaseLeadMinutes) }) }} }
+                @else { {{ tx('studio.live.uploadStartsTimeYoutubeMay') }} }</small>
             </label>
-            <label>Title <small class="pb-muted">{{ f.title.length }}/100</small>
+            <label>{{ tx('studio.live.title') }} <small class="pb-muted">{{ f.title.length }}/100</small>
               <input type="text" [ngModel]="f.title" (ngModelChange)="patch('title', $event)" name="title" maxlength="100" required />
             </label>
-            <label>Description
+            <label>{{ tx('studio.live.description') }}
               <textarea rows="6" [ngModel]="f.description" (ngModelChange)="patch('description', $event)" name="description"></textarea>
             </label>
-            <label>Tags <small class="pb-muted">comma-separated · {{ formTags().length }}</small>
+            <label>{{ tx('studio.live.tags') }} <small class="pb-muted">{{ tx('studio.live.commaSeparatedP0', { p0: (formTags().length) }) }}</small>
               <input type="text" [ngModel]="f.tagsText" (ngModelChange)="patch('tagsText', $event)" name="tags" />
             </label>
-            <label>Category
+            <label>{{ tx('studio.live.category') }}
               <select [ngModel]="f.categoryId" (ngModelChange)="patch('categoryId', $event)" name="categoryId">
                 @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
               </select>
             </label>
-            <div class="pb-chips" aria-label="Suggested categories">
-              <button type="button" class="pb-chip-btn ghost" (click)="suggestCategory()" title="Suggest from the title, tags and description">✨ Suggest</button>
+            <div class="pb-chips" [attr.aria-label]="tx('studio.live.suggestedCategories')">
+              <button type="button" class="pb-chip-btn ghost" (click)="suggestCategory()" [title]="tx('studio.live.suggestTitleTagsDescription')">{{ tx('studio.live.suggest') }}</button>
               @for (s of categoryIdeas(); track s.categoryId) {
                 <button type="button" class="pb-chip-btn" [class.on]="s.categoryId === f.categoryId" [attr.data-confidence]="s.confidence"
                         (click)="patch('categoryId', s.categoryId)" [title]="s.reason">{{ s.name }}</button>
               }
             </div>
-            @if (categoryIdeas()[0]; as best) { <small class="pb-muted">Best match: {{ best.name }} — {{ best.reason }}</small> }
+            @if (categoryIdeas()[0]; as best) { <small class="pb-muted">{{ tx('studio.live.bestMatchP0P1', { p0: (best.name), p1: (best.reason) }) }}</small> }
             <fieldset class="pb-inline">
-              <label><input type="radio" name="kids" [checked]="!f.madeForKids" (change)="patch('madeForKids', false)" /> Not made for kids</label>
-              <label><input type="radio" name="kids" [checked]="f.madeForKids" (change)="patch('madeForKids', true)" /> Made for kids</label>
-              <label><input type="checkbox" [ngModel]="f.notifySubscribers" (ngModelChange)="patch('notifySubscribers', $event)" name="notify" /> Notify subscribers</label>
+              <label><input type="radio" name="kids" [checked]="!f.madeForKids" (change)="patch('madeForKids', false)" /> {{ tx('studio.live.notMadeKids') }}</label>
+              <label><input type="radio" name="kids" [checked]="f.madeForKids" (change)="patch('madeForKids', true)" /> {{ tx('studio.live.madeKids') }}</label>
+              <label><input type="checkbox" [ngModel]="f.notifySubscribers" (ngModelChange)="patch('notifySubscribers', $event)" name="notify" /> {{ tx('studio.live.notifySubscribers') }}</label>
             </fieldset>
-            <label>First comment
-              <textarea rows="2" [ngModel]="f.firstComment" (ngModelChange)="patch('firstComment', $event)" name="firstComment" placeholder="Posted once the video is up (optional)"></textarea>
+            <label>{{ tx('studio.live.firstComment') }}
+              <textarea rows="2" [ngModel]="f.firstComment" (ngModelChange)="patch('firstComment', $event)" name="firstComment" [placeholder]="tx('studio.live.postedOnceVideoUpOptional')"></textarea>
             </label>
-            <label>Note for the board <small class="pb-muted">only you see this</small>
+            <label>{{ tx('studio.live.noteBoard') }} <small class="pb-muted">{{ tx('studio.live.onlyYouSee') }}</small>
               <input type="text" [ngModel]="f.notes" (ngModelChange)="patch('notes', $event)" name="notes" maxlength="500" />
             </label>
             @if (i.hasCustomThumbnail) {
-              <label class="pb-inline-one"><input type="checkbox" [ngModel]="f.removeThumbnail" (ngModelChange)="patch('removeThumbnail', $event)" name="removeThumb" /> Drop the custom thumbnail (YouTube picks one)</label>
+              <label class="pb-inline-one"><input type="checkbox" [ngModel]="f.removeThumbnail" (ngModelChange)="patch('removeThumbnail', $event)" name="removeThumb" /> {{ tx('studio.live.dropCustomThumbnailYoutubePicks') }}</label>
             }
             @if (formError()) { <p class="pb-err" role="alert">{{ formError() }}</p> }
           </form>
         } @else if (!i.canEdit) {
-          <p class="pb-muted">{{ i.state === 'Uploading' ? 'Uploading - details are locked until it finishes.' : 'On YouTube - change its details in YouTube Studio.' }}</p>
-          <details class="pb-readonly"><summary>Details sent</summary>
+          <p class="pb-muted">{{ i.state === 'Uploading' ? tx('studio.live.uploadingDetailsLockedUntilFinishes') : tx('studio.live.youtubeChangeItsDetailsYoutube') }}</p>
+          <details class="pb-readonly"><summary>{{ tx('studio.live.detailsSent') }}</summary>
             <p><strong>{{ i.title }}</strong></p>
             <pre>{{ i.description }}</pre>
             <p class="pb-muted">{{ i.tags.join(', ') }}</p>
@@ -370,16 +369,16 @@
       </div>
       <footer class="pb-drawer-foot">
         @if (i.canEdit && form()) {
-          <button type="button" class="secondary" (click)="closeDrawer()">Close</button>
-          @if (i.state === 'Waiting') { <button type="button" class="secondary" (click)="hold(i)" [disabled]="saving()">⏸ Hold</button> }
-          <button type="button" class="secondary" (click)="save()" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+          <button type="button" class="secondary" (click)="closeDrawer()">{{ tx('studio.live.close') }}</button>
+          @if (i.state === 'Waiting') { <button type="button" class="secondary" (click)="hold(i)" [disabled]="saving()">{{ tx('studio.live.hold') }}</button> }
+          <button type="button" class="secondary" (click)="save()" [disabled]="saving()">{{ saving() ? tx('studio.live.saving') : tx('studio.live.save') }}</button>
           @if (i.state !== 'Waiting') {
-            <button type="button" (click)="save(true)" [disabled]="saving()">Save &amp; schedule</button>
+            <button type="button" (click)="save(true)" [disabled]="saving()">{{ tx('studio.live.saveSchedule') }}</button>
           }
-          <button type="button" (click)="publishNow(i)" [disabled]="saving() || busyId() === i.id">🚀 Publish now</button>
+          <button type="button" (click)="publishNow(i)" [disabled]="saving() || busyId() === i.id">{{ tx('studio.live.publishNow') }}</button>
         } @else {
-          @if (i.state === 'Uploading') { <button type="button" class="secondary" (click)="cancel(i)">Stop upload</button> }
-          <button type="button" (click)="closeDrawer()">Close</button>
+          @if (i.state === 'Uploading') { <button type="button" class="secondary" (click)="cancel(i)">{{ tx('studio.live.stopUpload') }}</button> }
+          <button type="button" (click)="closeDrawer()">{{ tx('studio.live.close') }}</button>
         }
       </footer>
     </aside>
@@ -388,22 +387,22 @@
   <!-- Many renders onto the board at once. -->
   @if (addOpen()) {
     <div class="pb-modal-backdrop" (click)="addOpen.set(false)">
-      <div class="pb-modal" role="dialog" aria-modal="true" aria-label="Add videos to the board" (click)="$event.stopPropagation()">
+      <div class="pb-modal" role="dialog" aria-modal="true" [attr.aria-label]="tx('studio.live.addVideosBoard')" (click)="$event.stopPropagation()">
         <header class="pb-modal-head">
-          <h3>Add from exports</h3>
-          <button type="button" class="icon" (click)="addOpen.set(false)" aria-label="Close">✕</button>
+          <h3>{{ tx('studio.live.addExports2') }}</h3>
+          <button type="button" class="icon" (click)="addOpen.set(false)" [attr.aria-label]="tx('studio.live.close')">✕</button>
         </header>
         <div class="pb-modal-body">
           <section class="pb-pick">
             <div class="pb-pick-tools">
-              <input type="search" placeholder="Search renders or projects…" [ngModel]="candidateQuery()" (ngModelChange)="setCandidateQuery($event)" aria-label="Search renders" />
-              <label class="pb-inline-one"><input type="checkbox" [ngModel]="showUsed()" (ngModelChange)="setShowUsed($event)" /> Show ones already on YouTube or the board</label>
-              <button type="button" class="link" (click)="pickAllShown()">Select all shown</button>
+              <input type="search" [placeholder]="tx('studio.live.searchRendersProjects')" [ngModel]="candidateQuery()" (ngModelChange)="setCandidateQuery($event)" [attr.aria-label]="tx('studio.live.searchRenders')" />
+              <label class="pb-inline-one"><input type="checkbox" [ngModel]="showUsed()" (ngModelChange)="setShowUsed($event)" /> {{ tx('studio.live.showOnesAlreadyYoutubeBoard') }}</label>
+              <button type="button" class="link" (click)="pickAllShown()">{{ tx('studio.live.selectAllShown') }}</button>
             </div>
             @if (candidatesLoading()) {
-              <p class="pb-muted">Loading your renders…</p>
+              <p class="pb-muted">{{ tx('studio.live.loadingRenders') }}</p>
             } @else if (shownCandidates().length === 0) {
-              <p class="pb-muted">No finished renders waiting to be published. Render a video first, or tick "Show ones already…".</p>
+              <p class="pb-muted">{{ tx('studio.live.noFinishedRendersWaitingPublished') }}</p>
             } @else {
               <ul class="pb-cands">
                 @for (c of pagedCandidates(); track c.jobId) {
@@ -413,9 +412,9 @@
                       @if (candidateThumb(c); as src) { <img [src]="src" alt="" loading="lazy" [class.vertical]="c.isVertical" /> }
                       <span class="pb-cand-text">
                         <strong [title]="c.name">{{ c.name }}</strong>
-                        <small>{{ c.projectName }} · {{ clock(c.durationSeconds) }}{{ c.isVertical ? ' · vertical' : '' }} · {{ when(c.createdAt) }}</small>
-                        @if (c.onYouTube) { <small class="pb-ok-text">already on YouTube</small> }
-                        @if (c.inQueue) { <small class="pb-brand-text">on the board</small> }
+                        <small>{{ c.projectName }} · {{ clock(c.durationSeconds) }}{{ c.isVertical ? (' ' + tx('studio.live.vertical')) : '' }} · {{ when(c.createdAt) }}</small>
+                        @if (c.onYouTube) { <small class="pb-ok-text">{{ tx('studio.live.alreadyYoutube') }}</small> }
+                        @if (c.inQueue) { <small class="pb-brand-text">{{ tx('studio.live.board2') }}</small> }
                       </span>
                     </label>
                   </li>
@@ -434,70 +433,69 @@
           </section>
 
           <section class="pb-settings">
-            <label>Channel
+            <label>{{ tx('studio.live.channel') }}
               <select [ngModel]="bulkChannel()" (ngModelChange)="bulkChannel.set($event)">
                 @for (c of channels(); track c.channelId) { <option [value]="c.channelId">{{ c.channelTitle }}</option> }
               </select>
             </label>
-            <label>When
+            <label>{{ tx('studio.live.when') }}
               <select [ngModel]="bulkStrategy()" (ngModelChange)="bulkStrategy.set($event)">
-                <option value="Slots">✨ Suggested times (best hours, spaced out)</option>
-                <option value="Interval">Every few hours from a start time</option>
-                <option value="Hold">Hold - put on the board, schedule later</option>
-                <option value="Now">As soon as possible</option>
+                <option value="Slots">{{ tx('studio.live.suggestedTimesBestHoursSpaced') }}</option>
+                <option value="Interval">{{ tx('studio.live.everyFewHoursStartTime') }}</option>
+                <option value="Hold">{{ tx('studio.live.holdPutBoardScheduleLater') }}</option>
+                <option value="Now">{{ tx('studio.live.soonPossible') }}</option>
               </select>
             </label>
             @if (bulkStrategy() === 'Interval') {
               <div class="pb-form-row">
-                <label>First one at <input type="datetime-local" [ngModel]="bulkStartLocal()" (ngModelChange)="bulkStartLocal.set($event)" /></label>
-                <label>Every (hours) <input type="number" min="1" max="720" [ngModel]="bulkInterval()" (ngModelChange)="bulkInterval.set(+$event || 24)" /></label>
+                <label>{{ tx('studio.live.firstOne') }} <input type="datetime-local" [ngModel]="bulkStartLocal()" (ngModelChange)="bulkStartLocal.set($event)" /></label>
+                <label>{{ tx('studio.live.everyHours') }} <input type="number" min="1" max="720" [ngModel]="bulkInterval()" (ngModelChange)="bulkInterval.set(+$event || 24)" /></label>
               </div>
             }
             <div class="pb-form-row">
-              <label>Visibility
+              <label>{{ tx('studio.live.visibility') }}
                 <select [ngModel]="bulkPrivacy()" (ngModelChange)="bulkPrivacy.set($event)">
-                  <option value="public">Public</option>
-                  <option value="unlisted">Unlisted</option>
-                  <option value="private">Private</option>
+                  <option value="public">{{ tx('studio.live.public2') }}</option>
+                  <option value="unlisted">{{ tx('studio.live.unlisted2') }}</option>
+                  <option value="private">{{ tx('studio.live.private2') }}</option>
                 </select>
               </label>
-              <label>Category
+              <label>{{ tx('studio.live.category') }}
                 <select [ngModel]="bulkCategory()" (ngModelChange)="bulkCategory.set($event)">
-                  <option value="auto">✨ Auto - suggest per video</option>
+                  <option value="auto">{{ tx('studio.live.autoSuggestPerVideo') }}</option>
                   @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
                 </select>
               </label>
             </div>
-            <label>How the time is kept
+            <label>{{ tx('studio.live.howTimeKept') }}
               <select [ngModel]="bulkPrivacy() === 'public' ? bulkMode() : 'UploadAtTime'" (ngModelChange)="bulkMode.set($event)" [disabled]="bulkPrivacy() !== 'public'">
-                <option value="ReleaseOnYouTube">{{ modeLabels.ReleaseOnYouTube }}</option>
-                <option value="UploadAtTime">{{ modeLabels.UploadAtTime }}</option>
+                <option value="ReleaseOnYouTube">{{ tx.text(modeLabels.ReleaseOnYouTube) }}</option>
+                <option value="UploadAtTime">{{ tx.text(modeLabels.UploadAtTime) }}</option>
               </select>
             </label>
-            <label>Add to every title <small class="pb-muted">e.g. #shorts</small>
+            <label>{{ tx('studio.live.addEveryTitle') }} <small class="pb-muted">{{ tx('studio.live.eGShorts') }}</small>
               <input type="text" maxlength="40" [ngModel]="bulkSuffix()" (ngModelChange)="bulkSuffix.set($event)" />
             </label>
             <fieldset class="pb-inline">
-              <label><input type="radio" name="bkids" [checked]="!bulkKids()" (change)="bulkKids.set(false)" /> Not made for kids</label>
-              <label><input type="radio" name="bkids" [checked]="bulkKids()" (change)="bulkKids.set(true)" /> Made for kids</label>
-              <label><input type="checkbox" [ngModel]="bulkNotify()" (ngModelChange)="bulkNotify.set($event)" /> Notify subscribers</label>
+              <label><input type="radio" name="bkids" [checked]="!bulkKids()" (change)="bulkKids.set(false)" /> {{ tx('studio.live.notMadeKids') }}</label>
+              <label><input type="radio" name="bkids" [checked]="bulkKids()" (change)="bulkKids.set(true)" /> {{ tx('studio.live.madeKids') }}</label>
+              <label><input type="checkbox" [ngModel]="bulkNotify()" (ngModelChange)="bulkNotify.set($event)" /> {{ tx('studio.live.notifySubscribers') }}</label>
             </fieldset>
-            <p class="pb-muted">Each video gets its render's name as the title and its project's description and music credits, plus your channel's defaults.
-              Fine-tune any of them on the board afterwards.</p>
+            <p class="pb-muted">{{ tx('studio.live.eachVideoGetsItsRender') }}</p>
 
             @if (bulkPlan().length) {
-              <h4>Plan ({{ bulkPlan().length }})</h4>
+              <h4>{{ tx('studio.live.planP0', { p0: (bulkPlan().length) }) }}</h4>
               <ol class="pb-plan">
                 @for (p of bulkPlan(); track p.c.jobId) {
                   <li><span class="pb-plan-when">{{ p.at ? when(p.at) : '—' }}</span> <span class="pb-plan-name">{{ p.c.name }}</span>
-                    @if (p.note) { <small class="pb-muted"> · {{ p.note }}</small> }</li>
+                    @if (p.note) { <small class="pb-muted"> · {{ tx.text(p.note) }}</small> }</li>
                 }
               </ol>
             }
 
             @if (bulkResult(); as r) {
               <div class="pb-result">
-                <p>{{ r.started }} added · {{ r.skipped }} skipped · {{ r.failed }} failed</p>
+                <p>{{ tx('studio.live.p0AddedP1SkippedP2', { p0: (r.started), p1: (r.skipped), p2: (r.failed) }) }}</p>
                 <ul>
                   @for (x of r.results; track x.jobId) {
                     @if (!x.ok || x.skipped) { <li [class.pb-err]="!x.ok" [class.pb-muted]="x.skipped">{{ candidateName(x.jobId) }}: {{ x.message }}</li> }
@@ -509,10 +507,10 @@
           </section>
         </div>
         <footer class="pb-modal-foot">
-          <span class="pb-muted">{{ picked().size }} selected (up to 50)</span>
-          <button type="button" class="secondary" (click)="addOpen.set(false)">Cancel</button>
+          <span class="pb-muted">{{ tx('studio.live.p0SelectedUp50', { p0: (picked().size) }) }}</span>
+          <button type="button" class="secondary" (click)="addOpen.set(false)">{{ tx('studio.live.cancel2') }}</button>
           <button type="button" (click)="submitBulk()" [disabled]="bulkBusy() || picked().size === 0 || !bulkChannel()">
-            @if (bulkBusy()) { <span class="btn-spin" aria-hidden="true"></span> Adding… } @else { Add {{ picked().size }} to the board }</button>
+            @if (bulkBusy()) { <span class="btn-spin" aria-hidden="true"></span> {{ tx('studio.live.adding') }} } @else { {{ tx('studio.live.addP0Board', { p0: (picked().size) }) }} }</button>
         </footer>
       </div>
     </div>

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   Component, ElementRef, HostListener, Injector, OnDestroy, afterNextRender, computed, effect, inject, signal, viewChild,
 } from '@angular/core';
@@ -20,6 +19,7 @@ import {
   effectiveOrder, matchesFacets, matchesQuery, matchesView, moveInOrder, pageOf, sanitizeOrder, sanitizePrefs,
   searchTokens, sortRows, swapLiveKeys, swapUsage, swapWithDefault, uniqueCopyName, usageAfterDelete, withoutChannel,
 } from './admin-channels.logic';
+import { fmtDate, injectAdminT, tr } from './admin-i18n';
 
 type PanelKind = 'rename' | 'delete' | 'default' | 'logo' | 'keys';
 
@@ -50,11 +50,14 @@ const attempt = <T>(source: Observable<T>): Observable<Attempt<T>> =>
  */
 @Component({
   selector: 'app-admin-channels',
-  imports: [RouterLink, DatePipe, AdminIconComponent, AdminAutofocusDirective],
+  imports: [RouterLink, AdminIconComponent, AdminAutofocusDirective],
   templateUrl: './admin-channels.component.html',
   styleUrl: './admin-channels.component.css',
 })
 export class AdminChannelsComponent implements OnDestroy {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
+  readonly fmtDate = fmtDate;
   private readonly api = inject(ApiService);
   private readonly youtube = inject(YouTubePublishService);
   private readonly live = inject(LiveStreamService);
@@ -160,11 +163,11 @@ export class AdminChannelsComponent implements OnDestroy {
 
   readonly canSync = computed(() => this.yt()?.configured !== false && (this.yt()?.channels.length ?? 0) > 0);
   readonly syncHint = computed(() => {
-    if (this.ytState() === 'loading') return 'Checking your YouTube connections…';
-    if (this.ytState() === 'error') return 'The YouTube connection status couldn’t be read';
-    if (this.yt()?.configured === false) return 'YouTube sign-in isn’t set up on this server';
-    if (!this.yt()?.channels.length) return 'Connect a YouTube channel first';
-    return 'Re-read names and pictures from YouTube, and add a brand for any connected channel that has none';
+    if (this.ytState() === 'loading') return tr('studio.admin.channels.checking-your-youtube-connections');
+    if (this.ytState() === 'error') return tr('studio.admin.channels.the-youtube-connection-status-couldn-t');
+    if (this.yt()?.configured === false) return tr('studio.admin.channels.youtube-sign-in-isn-t-set');
+    if (!this.yt()?.channels.length) return tr('studio.admin.channels.connect-a-youtube-channel-first');
+    return tr('studio.admin.channels.re-read-names-and-pictures-from');
   });
 
   readonly kpis = computed(() => {
@@ -490,11 +493,11 @@ export class AdminChannelsComponent implements OnDestroy {
   }
 
   watermarkLabel(r: ChannelRow): string {
-    return r.watermark === 'logo' ? 'Logo' : r.watermark === 'text' ? 'Text mark' : 'No watermark';
+    return r.watermark === 'logo' ? 'Logo' : r.watermark === 'text' ? tr('studio.admin.channels.text-mark') : tr('studio.admin.channels.no-watermark');
   }
 
   endCardLabel(r: ChannelRow): string {
-    return r.endCard === 'none' ? 'No end card' : `End card: ${r.endCard}`;
+    return r.endCard === 'none' ? tr('studio.admin.channels.no-end-card') : tr('studio.admin.channels.end-card-2', [r.endCard]);
   }
 
   usageShare(r: ChannelRow): number {
@@ -518,7 +521,7 @@ export class AdminChannelsComponent implements OnDestroy {
     this.youtube.startConnect('/admin/channels').subscribe({
       next: (url) => {
         if (url.startsWith('https://accounts.google.com/')) window.location.assign(url);
-        else { this.connecting.set(false); this.actionError.set('The server returned an unexpected sign-in address.'); }
+        else { this.connecting.set(false); this.actionError.set(tr('studio.admin.channels.the-server-returned-an-unexpected-sign')); }
       },
       error: (e: unknown) => { this.connecting.set(false); this.actionError.set(messageOf(e)); },
     });
@@ -530,15 +533,15 @@ export class AdminChannelsComponent implements OnDestroy {
     this.actionError.set(null);
     this.run(this.api.syncBrandChannelsFromYouTube(), (r) => {
       this.syncing.set(false);
-      if (!r.ok) { this.actionError.set(`Couldn’t sync with YouTube: ${r.message}`); return; }
+      if (!r.ok) { this.actionError.set(tr('studio.admin.channels.couldn-t-sync-with-youtube', [r.message])); return; }
       this.channels.set(r.value.channels);
       this.syncReport.set(r.value);
       this.loadUsage();
       this.loadYouTube();
       const changed = r.value.created.length + r.value.renamed.length;
       this.announce(changed > 0
-        ? `Synced with YouTube: ${r.value.created.length} added, ${r.value.renamed.length} renamed.`
-        : r.value.failed.length === 0 ? 'Everything already matches YouTube.' : 'Sync finished with problems.');
+        ? tr('studio.admin.channels.synced-with-youtube-added-renamed', [r.value.created.length, r.value.renamed.length])
+        : r.value.failed.length === 0 ? tr('studio.admin.channels.everything-already-matches-youtube') : tr('studio.admin.channels.sync-finished-with-problems'));
     });
   }
 
@@ -566,15 +569,15 @@ export class AdminChannelsComponent implements OnDestroy {
     const from = this.copyFrom();
     this.addError.set(null);
     this.addChannel(name, from, () => this.newName.set(''), (m) => this.addError.set(m),
-      `Channel “${name}” added - set its logo and end card from its row.`);
+      tr('studio.admin.channels.channel-added-set-its-logo-and', [name]));
   }
 
   duplicate(c: BrandChannel): void {
     this.menuId.set(null);
     if (this.mutating() || this.channels().length >= MAX_CHANNELS) return;
     const name = uniqueCopyName(c.name, new Set(this.channels().map((x) => x.name.trim().toLowerCase())));
-    this.addChannel(name, c.id, () => undefined, (m) => this.actionError.set(`Couldn’t duplicate “${c.name}”: ${m}`),
-      `“${name}” created with ${c.name}’s watermark, end card and publishing defaults.`);
+    this.addChannel(name, c.id, () => undefined, (m) => this.actionError.set(tr('studio.admin.channels.couldn-t-duplicate', [c.name, m])),
+      tr('studio.admin.channels.created-with-s-watermark-end-card', [name, c.name]));
   }
 
   private addChannel(
@@ -641,7 +644,7 @@ export class AdminChannelsComponent implements OnDestroy {
         this.channels.update((l) => l.map((x) => (x.id === c.id ? { ...x, name } : x)));
       },
       request: this.api.renameBrandChannel(c.id, name),
-      done: () => { this.announce(`Renamed “${c.name}” to “${name}”.`); this.focusRowMenu(c.id); },
+      done: () => { this.announce(tr('studio.admin.channels.renamed-to', [c.name, name])); this.focusRowMenu(c.id); },
       // The old name is back; the editor opens again with what was typed and the reason.
       fail: (m) => this.panel.set({ kind: 'rename', id: c.id, error: m }),
     });
@@ -655,7 +658,7 @@ export class AdminChannelsComponent implements OnDestroy {
 
   confirmDefault(c: BrandChannel): void {
     if (this.mutating()) return;
-    const previous = this.channels().find((x) => x.isDefault)?.name ?? 'Default';
+    const previous = this.channels().find((x) => x.isDefault)?.name ?? tr('studio.admin.channels.default');
     this.mutate({
       pending: [c.id, DEFAULT_BRAND_CHANNEL],
       optimistic: () => {
@@ -668,7 +671,7 @@ export class AdminChannelsComponent implements OnDestroy {
       done: () => {
         // Stream keys moved with the channels, so their per-id status has to be read again.
         this.loadLive();
-        this.announce(`“${c.name}” is now the default channel; “${previous}” is a normal channel.`);
+        this.announce(tr('studio.admin.channels.is-now-the-default-channel-is', [c.name, previous]));
         this.revealRow(DEFAULT_BRAND_CHANNEL);
       },
       fail: (m) => this.panel.set({ kind: 'default', id: c.id, error: m }),
@@ -698,10 +701,10 @@ export class AdminChannelsComponent implements OnDestroy {
       done: () => {
         this.loadLive();
         this.announce(c.isDefault
-          ? `Deleted “${c.name}”; “${target.name}” is now the default.`
+          ? tr('studio.admin.channels.deleted-is-now-the-default', [c.name, target.name])
           : moved > 0
-            ? `Deleted “${c.name}”; ${plural(moved, 'project')} moved to ${target.name}.`
-            : `Deleted “${c.name}”.`);
+            ? tr('studio.admin.channels.deleted-moved-to', [c.name, plural(moved, 'project'), target.name])
+            : tr('studio.admin.channels.deleted', [c.name]));
       },
       fail: (m) => this.panel.set({ kind: 'delete', id: c.id, error: m }),
     });
@@ -722,7 +725,7 @@ export class AdminChannelsComponent implements OnDestroy {
       this.channels.update((l) => l.map((x) => (x.id === c.id ? { ...x, watermark: r.value } : x)));
       this.broken.update((s) => { const n = new Set(s); n.delete(`logo:${c.id}`); return n; });
       this.panel.set(null);
-      this.announce(`“${c.name}” now uses its YouTube picture as the watermark logo.`);
+      this.announce(tr('studio.admin.channels.now-uses-its-youtube-picture-as', [c.name]));
       this.focusRowMenu(c.id);
     });
   }
@@ -749,7 +752,7 @@ export class AdminChannelsComponent implements OnDestroy {
       if (!r.ok) { this.setPanelError(r.message); return; }
       input.value = '';
       this.loadLive();
-      this.announce(`Stream key ${r.value.masked} saved for “${c.name}”.`);
+      this.announce(tr('studio.admin.channels.stream-key-saved-for', [r.value.masked, c.name]));
     });
   }
 
@@ -762,7 +765,7 @@ export class AdminChannelsComponent implements OnDestroy {
       this.removingKey.set(null);
       if (!r.ok) { this.setPanelError(r.message); return; }
       this.loadLive();
-      this.announce(`Stream key removed from “${c.name}”.`);
+      this.announce(tr('studio.admin.channels.stream-key-removed-from', [c.name]));
     });
   }
 
@@ -772,7 +775,7 @@ export class AdminChannelsComponent implements OnDestroy {
     this.menuId.set(null);
     const text = youTube ? (c.youTubeChannelId ?? '') : c.id;
     const ok = !!text && await copyText(text);
-    this.flashToast(ok ? `${youTube ? 'YouTube channel ID' : 'Channel ID'} copied: ${text}` : 'Couldn’t copy - select the text and copy it by hand.');
+    this.flashToast(ok ? tr('studio.admin.channels.copied', [youTube ? tr('studio.admin.channels.youtube-channel-id-label') : tr('studio.admin.channels.channel-id-label'), text]) : tr('studio.admin.channels.couldn-t-copy-select-the-text'));
     this.focusRowMenu(c.id);
   }
 

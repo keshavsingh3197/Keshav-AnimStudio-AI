@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, signal, untracked } from '@
 import { RouterLink } from '@angular/router';
 
 import { ActivityItem, ActivityKind, ActivityService } from '../core/services/activity.service';
+import { LocaleService } from '../core/services/locale.service';
 
 type ActivityFilter = 'all' | 'active' | 'done' | 'failed';
 
@@ -16,11 +17,11 @@ const KIND_ICON: Record<ActivityKind, string> = {
   drive: '☁️',
 };
 
-const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'active', label: 'Active' },
-  { id: 'done', label: 'Done' },
-  { id: 'failed', label: 'Failed' },
+const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly labelKey: string }> = [
+  { id: 'all', labelKey: 'studio.activity.filter.all' },
+  { id: 'active', labelKey: 'studio.activity.filter.active' },
+  { id: 'done', labelKey: 'studio.activity.filter.done' },
+  { id: 'failed', labelKey: 'studio.activity.filter.failed' },
 ];
 
 /**
@@ -34,7 +35,7 @@ const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: 
   imports: [RouterLink],
   template: `
     @if (visible()) {
-      <section class="ap" role="region" aria-label="Background activity">
+      <section class="ap" role="region" [attr.aria-label]="locale.t('studio.shell.backgroundActivity')">
         <header class="ap-head">
           <button type="button" class="ap-title" (click)="expanded.set(!expanded())"
                   [attr.aria-expanded]="expanded()">
@@ -44,21 +45,21 @@ const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: 
             <span>{{ headline() }}</span>
           </button>
           <button type="button" class="ap-icon" (click)="expanded.set(!expanded())"
-                  [attr.aria-label]="expanded() ? 'Collapse' : 'Expand'"
-                  [title]="expanded() ? 'Collapse' : 'Expand'">
+                  [attr.aria-label]="expanded() ? locale.t('studio.activity.collapse') : locale.t('studio.activity.expand')"
+                  [title]="expanded() ? locale.t('studio.activity.collapse') : locale.t('studio.activity.expand')">
             <span class="ap-chevron" [class.up]="!expanded()">▾</span>
           </button>
           <button type="button" class="ap-icon" (click)="close()"
                   [disabled]="activity.running().length > 0"
-                  [title]="activity.running().length > 0 ? 'Still working - collapse instead' : 'Close'"
-                  aria-label="Close">✕</button>
+                  [title]="activity.running().length > 0 ? locale.t('studio.activity.stillWorking') : locale.t('studio.activity.close')"
+                  [attr.aria-label]="locale.t('studio.activity.close')">✕</button>
         </header>
 
         @if (expanded()) {
           @if (activity.items().length === 0) {
             <div class="ap-empty">
-              <span>No active or recent tasks yet.</span>
-              <small>Renders, uploads, exports, and downloads appear here.</small>
+              <span>{{ locale.t('studio.activity.emptyTitle') }}</span>
+              <small>{{ locale.t('studio.activity.emptyHint') }}</small>
             </div>
           } @else {
             <div class="ap-tools">
@@ -66,20 +67,20 @@ const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: 
                 <input
                   type="search"
                   class="ap-search"
-                  placeholder="Filter tasks by title, message, or type…"
-                  aria-label="Filter background tasks"
+                  [placeholder]="locale.t('studio.activity.searchPlaceholder')"
+                  [attr.aria-label]="locale.t('studio.activity.searchAria')"
                   [value]="query()"
                   (input)="onQueryInput($event)" />
                 @if (query()) {
                   <button
                     type="button"
                     class="ap-search-clear"
-                    aria-label="Clear task search"
+                    [attr.aria-label]="locale.t('studio.activity.clearSearch')"
                     (click)="setQuery('')">✕</button>
                 }
               </div>
 
-              <div class="ap-filters" role="tablist" aria-label="Filter tasks by status">
+              <div class="ap-filters" role="tablist" [attr.aria-label]="locale.t('studio.activity.filterByStatus')">
                 @for (tab of filterTabs; track tab.id) {
                   <button
                     type="button"
@@ -89,7 +90,7 @@ const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: 
                     [attr.data-filter]="tab.id"
                     [attr.aria-selected]="statusFilter() === tab.id"
                     (click)="setFilter(tab.id)">
-                    <span>{{ tab.label }}</span>
+                    <span>{{ locale.t(tab.labelKey) }}</span>
                     <span class="ap-filter-n">{{ filterCounts()[tab.id] }}</span>
                   </button>
                 }
@@ -98,14 +99,14 @@ const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: 
 
             @if (visibleItems().length === 0) {
               <div class="ap-empty">
-                <span>No tasks match your filter.</span>
-                <button type="button" class="link ap-reset-btn" (click)="resetFilters()">Show all tasks</button>
+                <span>{{ locale.t('studio.activity.noMatch') }}</span>
+                <button type="button" class="link ap-reset-btn" (click)="resetFilters()">{{ locale.t('studio.activity.showAll') }}</button>
               </div>
             } @else {
               <ul class="ap-list">
                 @for (item of visibleItems(); track item.id) {
                   <li [class]="'ap-row is-' + item.state">
-                    <span class="ap-kind" [title]="item.kind" aria-hidden="true">{{ icon(item) }}</span>
+                    <span class="ap-kind" [title]="locale.t('studio.activity.kind.' + item.kind, item.kind)" aria-hidden="true">{{ icon(item) }}</span>
                     <div class="ap-body">
                       <div class="ap-line">
                         @if (item.link) {
@@ -127,11 +128,11 @@ const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: 
                     <div class="ap-actions">
                       @if (item.externalUrl && item.state !== 'running') {
                         <a class="ap-icon" [href]="item.externalUrl" target="_blank" rel="noopener noreferrer"
-                           title="Open" aria-label="Open">↗</a>
+                           [title]="locale.t('studio.activity.open')" [attr.aria-label]="locale.t('studio.activity.open')">↗</a>
                       }
                       @if (item.state !== 'running') {
                         <button type="button" class="ap-icon" (click)="activity.dismiss(item.id)"
-                                title="Remove from list" aria-label="Remove from list">✕</button>
+                                [title]="locale.t('studio.activity.remove')" [attr.aria-label]="locale.t('studio.activity.remove')">✕</button>
                       }
                     </div>
                   </li>
@@ -141,7 +142,7 @@ const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: 
               @if (remainingCount() > 0) {
                 <div class="ap-more">
                   <button type="button" class="ap-more-btn" (click)="showMore()">
-                    Show more ({{ remainingCount() }} remaining)
+                    {{ locale.t('studio.activity.showMore', '', { n: remainingCount() }) }}
                   </button>
                 </div>
               }
@@ -150,24 +151,24 @@ const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: 
             @if (activity.finished().length > 0) {
               <footer class="ap-foot">
                 <span class="ap-foot-meta">
-                  Showing {{ visibleItems().length }} of {{ filteredItems().length }}
+                  {{ locale.t('studio.activity.showing', '', { shown: visibleItems().length, total: filteredItems().length }) }}
                 </span>
                 <div class="ap-foot-actions">
                   @if (doneCount() > 0) {
                     <button
                       type="button"
                       class="ap-foot-btn"
-                      title="Remove completed tasks while keeping failed or running tasks"
+                      [title]="locale.t('studio.activity.clearDoneTitle')"
                       (click)="clearDone()">
-                      Clear done ({{ doneCount() }})
+                      {{ locale.t('studio.activity.clearDone', '', { n: doneCount() }) }}
                     </button>
                   }
                   <button
                     type="button"
                     class="ap-foot-btn is-danger"
-                    [title]="activity.running().length > 0 ? 'Clear all finished and failed tasks (running tasks remain active)' : 'Clear all tasks'"
+                    [title]="activity.running().length > 0 ? locale.t('studio.activity.clearAllRunning') : locale.t('studio.activity.clearAllTitle')"
                     (click)="clearAll()">
-                    Clear all
+                    {{ locale.t('studio.activity.clearAll') }}
                   </button>
                 </div>
               </footer>
@@ -626,6 +627,7 @@ const FILTER_TABS: ReadonlyArray<{ readonly id: ActivityFilter; readonly label: 
 })
 export class ActivityPanelComponent {
   readonly activity = inject(ActivityService);
+  protected readonly locale = inject(LocaleService);
 
   protected readonly filterTabs = FILTER_TABS;
 
@@ -684,13 +686,18 @@ export class ActivityPanelComponent {
 
   readonly headline = computed(() => {
     const total = this.activity.items().length;
-    if (total === 0) return 'Activity';
+    const t = this.locale;
+    if (total === 0) return t.t('studio.activity.headline.idle');
     const running = this.activity.running().length;
     const finished = this.activity.finished();
-    if (running > 0) return `${running} ${running === 1 ? 'task' : 'tasks'} in progress`;
+    if (running > 0) {
+      return running === 1 ? t.t('studio.activity.headline.running1') : t.t('studio.activity.headline.runningN', '', { n: running });
+    }
     const failed = finished.filter((i) => i.state === 'failed').length;
-    if (failed > 0) return `${failed} failed, ${finished.length - failed} finished`;
-    return `${finished.length} ${finished.length === 1 ? 'task' : 'tasks'} finished`;
+    if (failed > 0) return t.t('studio.activity.headline.failed', '', { failed, done: finished.length - failed });
+    return finished.length === 1
+      ? t.t('studio.activity.headline.finished1')
+      : t.t('studio.activity.headline.finishedN', '', { n: finished.length });
   });
 
   constructor() {
@@ -787,11 +794,11 @@ export class ActivityPanelComponent {
 
   stateLabel(item: ActivityItem): string {
     switch (item.state) {
-      case 'running': return item.percent === null ? 'Working…' : `${item.percent}%`;
-      case 'done': return 'Done';
-      case 'warning': return 'Done with notes';
-      case 'failed': return 'Failed';
-      case 'cancelled': return 'Cancelled';
+      case 'running': return item.percent === null ? this.locale.t('studio.activity.state.working') : `${item.percent}%`;
+      case 'done': return this.locale.t('studio.activity.state.done');
+      case 'warning': return this.locale.t('studio.activity.state.warning');
+      case 'failed': return this.locale.t('studio.activity.state.failed');
+      case 'cancelled': return this.locale.t('studio.activity.state.cancelled');
     }
   }
 }

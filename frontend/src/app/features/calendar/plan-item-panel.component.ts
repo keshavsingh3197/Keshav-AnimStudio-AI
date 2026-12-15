@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,17 +13,22 @@ import { ContentCalendarService } from '../../core/services/content-calendar.ser
 import { copyText, errorText, fromLocalInput, safeHttps, toLocalInput } from './calendar-helpers';
 import { PostRecoveryComponent, needsRecovery } from './post-recovery.component';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, liveT, liveIntl } from '../../core/i18n/live.i18n';
+
 /**
  * One post: what it is, when it goes live, how far along it is, the YouTube video it became
  * (with the planned time checked - and set - on YouTube), and the source links saved for it.
  */
 @Component({
   selector: 'app-plan-item-panel',
-  imports: [DatePipe, FormsModule, RouterLink, PostRecoveryComponent],
+  imports: [LiveDatePipe, FormsModule, RouterLink, PostRecoveryComponent],
   templateUrl: './plan-item-panel.component.html',
   styleUrl: './plan-item-panel.component.css',
 })
 export class PlanItemPanelComponent implements OnInit {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(ContentCalendarService);
   private readonly projectsApi = inject(ApiService);
 
@@ -129,9 +133,9 @@ export class PlanItemPanelComponent implements OnInit {
 
   save(quiet = false): void {
     const publishAt = fromLocalInput(this.publishAtLocal);
-    if (!this.topicId) return this.error.set('Pick a topic.');
-    if (!this.title.trim()) return this.error.set('Give the post a title.');
-    if (!publishAt) return this.error.set('Pick the date and time it goes live.');
+    if (!this.topicId) return this.error.set(liveT('studio.live.pickTopic'));
+    if (!this.title.trim()) return this.error.set(liveT('studio.live.givePostTitle'));
+    if (!publishAt) return this.error.set(liveT('studio.live.pickDateTimeGoesLive'));
 
     const body: ContentPlanItemRequest = {
       topicId: this.topicId,
@@ -146,7 +150,7 @@ export class PlanItemPanelComponent implements OnInit {
     const c = this.current();
     this.run('save', c ? this.api.updateItem(c.id, body) : this.api.createItem(body), (saved) => {
       this.apply(saved);
-      if (!quiet) this.notice.set('Saved.');
+      if (!quiet) this.notice.set(liveT('studio.live.saved5'));
     });
   }
 
@@ -174,8 +178,8 @@ export class PlanItemPanelComponent implements OnInit {
     const mine = list.find((i) => i.id === c?.id);
     if (mine) {
       this.notice.set(mine.status === 'Skipped'
-        ? 'Skipped.'
-        : `Moved to ${new Date(mine.publishAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.`);
+        ? liveT('studio.live.skipped2')
+        : liveT('studio.live.movedP0', { p0: new Date(mine.publishAt).toLocaleString(liveIntl(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }));
     }
   }
 
@@ -195,7 +199,7 @@ export class PlanItemPanelComponent implements OnInit {
       this.videoInput = '';
       this.candidates.set(null);
       this.apply(saved);
-      this.notice.set(saved.status === 'Scheduled' ? 'Linked - YouTube will publish it at the planned time.' : 'Linked.');
+      this.notice.set(saved.status === 'Scheduled' ? liveT('studio.live.linkedYoutubeWillPublishPlanned') : liveT('studio.live.linked2'));
     });
   }
 
@@ -215,7 +219,7 @@ export class PlanItemPanelComponent implements OnInit {
     if (!c) return;
     this.run('schedule', this.api.scheduleVideo(c.id), (saved) => {
       this.apply(saved);
-      this.notice.set('YouTube will publish it at the planned time.');
+      this.notice.set(liveT('studio.live.youtubeWillPublishPlannedTime'));
     });
   }
 
@@ -267,7 +271,7 @@ export class PlanItemPanelComponent implements OnInit {
   }
 
   async copy(text: string, what: string): Promise<void> {
-    this.notice.set((await copyText(text)) ? `${what} copied.` : 'Copy failed - select and copy it by hand.');
+    this.notice.set((await copyText(text)) ? `${what} copied.` : liveT('studio.live.copyFailedSelectCopyHand'));
   }
 
   tagsText(): string {
@@ -300,7 +304,7 @@ export class PlanItemPanelComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.busy.set(null);
-        this.error.set(errorText(err, 'That didn’t work. Try again.'));
+        this.error.set(errorText(err, liveT('studio.live.didnTWorkTryAgain')));
       },
     });
   }
