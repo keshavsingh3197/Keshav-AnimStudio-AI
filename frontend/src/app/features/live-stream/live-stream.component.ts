@@ -1,4 +1,3 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -49,6 +48,9 @@ import { LiveHubNavComponent } from '../../shared/ui/live-hub-nav.component';
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { omitKeys } from '../../shared/omit-keys';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, LiveNumberPipe, liveT, liveIntl } from '../../core/i18n/live.i18n';
 
 interface PendingConfirm {
   title: string;
@@ -113,10 +115,8 @@ function youTubeVideoIdOf(url: string | undefined): string | undefined {
 
 @Component({
   selector: 'app-live-stream',
-  imports: [
+  imports: [LiveDatePipe, LiveNumberPipe, 
     FormsModule,
-    DatePipe,
-    DecimalPipe,
     RouterLink,
     FileDropDirective,
     MediaPreviewDialogComponent,
@@ -136,6 +136,8 @@ function youTubeVideoIdOf(url: string | undefined): string | undefined {
   styleUrls: ['./live-stream.component.css'],
 })
 export class LiveStreamComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly live = inject(LiveStreamService);
   private readonly api = inject(ApiService);
   private readonly media = inject(MediaToolsService);
@@ -268,9 +270,9 @@ export class LiveStreamComponent {
   readonly assetKindChips = computed<readonly UiFilterChip[]>(() => {
     const all = this.streamableAssets();
     return [
-      { id: 'all', label: 'All', count: all.length },
-      { id: 'Video', label: 'Videos', count: all.filter((a) => a.kind === 'Video').length },
-      { id: 'Audio', label: 'Songs', count: all.filter((a) => a.kind === 'Audio').length },
+      { id: 'all', label: liveT('studio.live.all'), count: all.length },
+      { id: 'Video', label: liveT('studio.live.videos3'), count: all.filter((a) => a.kind === 'Video').length },
+      { id: 'Audio', label: liveT('studio.live.songs'), count: all.filter((a) => a.kind === 'Audio').length },
     ];
   });
 
@@ -314,9 +316,9 @@ export class LiveStreamComponent {
   readonly historyChips = computed<readonly UiFilterChip[]>(() => {
     const all = this.history();
     return [
-      { id: 'all', label: 'All', count: all.length },
-      { id: 'Ended', label: 'Ended', count: all.filter((h) => h.state === 'Ended' || h.state === 'Stopped').length },
-      { id: 'Failed', label: 'Failed', count: all.filter((h) => h.state === 'Failed').length, tone: 'err' },
+      { id: 'all', label: liveT('studio.live.all'), count: all.length },
+      { id: 'Ended', label: liveT('studio.live.ended'), count: all.filter((h) => h.state === 'Ended' || h.state === 'Stopped').length },
+      { id: 'Failed', label: liveT('studio.live.failed'), count: all.filter((h) => h.state === 'Failed').length, tone: 'err' },
     ];
   });
 
@@ -382,7 +384,7 @@ export class LiveStreamComponent {
     const rejected: string[] = [];
     for (const file of files) {
       if (file.size > MAX_UPLOAD_BYTES) {
-        rejected.push(`${file.name} (over 2 GB)`);
+        rejected.push(liveT('studio.live.p0Over2Gb', { p0: file.name }));
         continue;
       }
       if (VIDEO_EXT.test(file.name) || AUDIO_EXT.test(file.name)) {
@@ -396,7 +398,7 @@ export class LiveStreamComponent {
         rejected.push(file.name);
       }
     }
-    this.error.set(rejected.length ? { message: `Not added: ${rejected.join(', ')}. Use MP4 videos or WAV, FLAC, AIFF, MP3 or M4A songs.` } : null);
+    this.error.set(rejected.length ? { message: liveT('studio.live.notAddedP0UseMp4', { p0: rejected.join(', ') }) } : null);
   }
 
   isSong(entry: PlaylistEntry): boolean {
@@ -452,7 +454,7 @@ export class LiveStreamComponent {
     this.playlist.update((list) => list.map((e) => (e.key === entry.key ? { ...e, title: title.slice(0, 200) } : e)));
   }
 
-  private askConfirm(title: string, message: string, confirmLabel = 'Confirm', tone: DialogTone = 'warn'): Promise<boolean> {
+  private askConfirm(title: string, message: string, confirmLabel = liveT('studio.live.confirm'), tone: DialogTone = 'warn'): Promise<boolean> {
     this.confirmModal()?.resolve(false);
     return new Promise((resolve) => {
       this.confirmModal.set({ title, message, confirmLabel, tone, resolve });
@@ -491,9 +493,9 @@ export class LiveStreamComponent {
   async clearPlaylist(): Promise<void> {
     if (this.playlist().length > 1) {
       const ok = await this.askConfirm(
-        'Clear playlist',
-        'Remove every item from the playlist?',
-        'Clear playlist',
+        liveT('studio.live.clearPlaylist'),
+        liveT('studio.live.removeEveryItemPlaylist'),
+        liveT('studio.live.clearPlaylist'),
         'danger',
       );
       if (!ok) return;
@@ -535,16 +537,16 @@ export class LiveStreamComponent {
   }
 
   renderType(job: RenderJob): string {
-    return job.kind === 'ClipMerge' ? 'Clip Studio export' : 'Project render';
+    return job.kind === 'ClipMerge' ? liveT('studio.live.clipStudioExport2') : liveT('studio.live.projectRender2');
   }
 
   private renderEntry(job: RenderJob, title?: string): Omit<PlaylistEntry, 'key'> {
     const project = this.projects().find((p) => p.id === job.projectId)?.name;
     return {
       source: 'Render',
-      title: title || `${project ?? 'Project'} · ${this.renderType(job)}`,
+      title: title || `${project ?? liveT('studio.live.project')} · ${this.renderType(job)}`,
       typeLabel: this.renderType(job),
-      detail: `${project ? project + ' · ' : ''}${new Date(job.completedAt ?? job.createdAt).toLocaleString()}`,
+      detail: `${project ? project + ' · ' : ''}${new Date(job.completedAt ?? job.createdAt).toLocaleString(liveIntl())}`,
       renderJobId: job.jobId,
       durationSeconds: job.outputDurationSeconds,
       width: job.width,
@@ -556,7 +558,7 @@ export class LiveStreamComponent {
     return {
       source: 'Asset',
       title: this.stem(asset.name),
-      typeLabel: asset.kind === 'Audio' ? 'Song (project media)' : 'Video (project media)',
+      typeLabel: asset.kind === 'Audio' ? liveT('studio.live.songProjectMedia') : liveT('studio.live.videoProjectMedia'),
       detail: `${asset.mimeType} · ${this.formatSize(asset.fileSizeBytes)}`,
       assetId: asset.id,
       durationSeconds: asset.durationSeconds,
@@ -589,7 +591,7 @@ export class LiveStreamComponent {
         this.push({
           source: 'Url',
           title: probe.title || url,
-          typeLabel: this.linkAudioOnly() ? 'Link · audio only' : `Link · ${probe.aspectLabel || 'video'}`,
+          typeLabel: this.linkAudioOnly() ? liveT('studio.live.linkAudioOnly') : liveT('studio.live.linkP0', { p0: probe.aspectLabel || 'video' }),
           detail: `${probe.channel ? probe.channel + ' · ' : ''}${probe.platformId}`,
           url: probe.canonicalUrl || url,
           audioOnly: this.linkAudioOnly(),
@@ -601,7 +603,7 @@ export class LiveStreamComponent {
         this.markLink(url, 'ok');
       } catch (err: unknown) {
         failed.push(url);
-        this.markLink(url, 'failed', err instanceof ApiFailure ? err.message : 'Could not check this link.');
+        this.markLink(url, 'failed', err instanceof ApiFailure ? err.message : liveT('studio.live.couldNotCheckLink'));
       }
     }
 
@@ -629,10 +631,10 @@ export class LiveStreamComponent {
 
   keyLabel(status: LiveStreamKeyStatus | undefined): string {
     switch (status?.state) {
-      case 'Saved': return `✅ Saved ${status.masked}`;
-      case 'Rejected': return '⚠️ Refused last time - needs to be set again';
-      case 'Unreadable': return '⚠️ Can\'t be read - needs to be set again';
-      default: return '— No key saved';
+      case 'Saved': return liveT('studio.live.savedP02', { p0: status.masked });
+      case 'Rejected': return liveT('studio.live.refusedLastTimeNeedsSet');
+      case 'Unreadable': return liveT('studio.live.canTReadNeedsSet');
+      default: return liveT('studio.live.noKeySaved');
     }
   }
 
@@ -642,10 +644,10 @@ export class LiveStreamComponent {
   }
 
   keyChoiceMissing(): string | null {
-    if (this.form.keyMode === 'youtube') return this.youTubeBroadcast() ? null : 'a YouTube broadcast';
-    if (this.form.keyMode === 'paste') return this.streamKey.trim() ? null : 'the stream key';
-    if (!this.form.channelId) return 'a channel';
-    return this.channelKeyNeedsSetup() ? 'a saved key for the channel' : null;
+    if (this.form.keyMode === 'youtube') return this.youTubeBroadcast() ? null : liveT('studio.live.youtubeBroadcast');
+    if (this.form.keyMode === 'paste') return this.streamKey.trim() ? null : liveT('studio.live.streamKey2');
+    if (!this.form.channelId) return liveT('studio.live.channel5');
+    return this.channelKeyNeedsSetup() ? liveT('studio.live.savedKeyChannel') : null;
   }
 
   goLiveTarget(): LiveStreamGoLive {
@@ -659,22 +661,22 @@ export class LiveStreamComponent {
   }
 
   keyChoiceLabel(): string {
-    if (this.form.keyMode === 'youtube') return `the YouTube broadcast "${this.youTubeBroadcast()?.broadcast.title ?? ''}"`;
-    if (this.form.keyMode === 'paste') return 'the pasted key';
-    return `${this.selectedChannel()?.name ?? 'the channel'}'s saved key`;
+    if (this.form.keyMode === 'youtube') return liveT('studio.live.youtubeBroadcastP0', { p0: this.youTubeBroadcast()?.broadcast.title ?? '' });
+    if (this.form.keyMode === 'paste') return liveT('studio.live.pastedKey3');
+    return liveT('studio.live.p0SSavedKey', { p0: this.selectedChannel()?.name ?? liveT('studio.live.channel6') });
   }
 
   // ------------------------------------------------------------------ submit
 
   missing(withKey: boolean): string[] {
     const missing: string[] = [];
-    if (this.playlist().length === 0) missing.push('something to stream');
-    if (!this.form.destination) missing.push('a destination');
+    if (this.playlist().length === 0) missing.push(liveT('studio.live.somethingStream'));
+    if (!this.form.destination) missing.push(liveT('studio.live.destination2'));
     if (withKey) {
       const key = this.keyChoiceMissing();
       if (key) missing.push(key);
     }
-    if (!this.form.rightsConfirmed) missing.push('the rights confirmation');
+    if (!this.form.rightsConfirmed) missing.push(liveT('studio.live.rightsConfirmation'));
     return missing;
   }
 
@@ -703,12 +705,12 @@ export class LiveStreamComponent {
       this.syncHistory(this.streams());
       this.expanded.update((e) => ({ ...e, [created.id]: true }));
       this.setTab('control');
-      this.status.notify([goLive ? `Preparing "${created.label}" - it goes live when ready` : `Preparing "${created.label}" for preview`]);
+      this.status.notify([goLive ? liveT('studio.live.preparingP0GoesLiveWhen', { p0: created.label }) : liveT('studio.live.preparingP0Preview', { p0: created.label })]);
       if (goLive) this.consumeBroadcast();
       this.ensurePolling();
       return true;
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The stream could not be prepared.'));
+      this.error.set(this.describe(err, liveT('studio.live.streamCouldNotPrepared')));
       return false;
     } finally {
       this.submitting.set(null);
@@ -718,14 +720,14 @@ export class LiveStreamComponent {
   async goLive(stream: LiveStreamStatus): Promise<void> {
     const key = this.keyChoiceMissing();
     if (key) {
-      this.error.set({ message: `Choose ${key} under "Stream key" first.`, keyProblem: this.form.keyMode === 'channel' });
+      this.error.set({ message: liveT('studio.live.chooseP0UnderStreamKey', { p0: key }), keyProblem: this.form.keyMode === 'channel' });
       return;
     }
     if (stream.state !== 'Ready') {
       const ok = await this.askConfirm(
-        'Go live again',
-        `Send "${stream.label}" again with ${this.keyChoiceLabel()}?`,
-        'Go live',
+        liveT('studio.live.goLiveAgain2'),
+        liveT('studio.live.sendP0AgainP1', { p0: stream.label, p1: this.keyChoiceLabel() }),
+        liveT('studio.live.goLive3'),
         'warn',
       );
       if (!ok) return;
@@ -736,11 +738,11 @@ export class LiveStreamComponent {
     try {
       const updated = await firstValueFrom(this.live.goLive(stream.id, this.goLiveTarget()));
       this.replace(updated);
-      this.status.notify([`Going live: ${updated.label}`]);
+      this.status.notify([liveT('studio.live.goingLiveP0', { p0: updated.label })]);
       this.consumeBroadcast();
       this.ensurePolling();
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The stream could not be started.'));
+      this.error.set(this.describe(err, liveT('studio.live.streamCouldNotStarted')));
     } finally {
       this.busyStream.set(null);
     }
@@ -749,9 +751,9 @@ export class LiveStreamComponent {
   async stop(stream: LiveStreamStatus): Promise<void> {
     const sending = SENDING_STATES.includes(stream.state);
     const ok = await this.askConfirm(
-      sending ? 'Stop live stream' : 'Stop preparing',
-      sending ? `Stop "${stream.label}"? Viewers will see the stream end.` : `Stop preparing "${stream.label}"?`,
-      sending ? 'Stop stream' : 'Stop',
+      sending ? liveT('studio.live.stopLiveStream') : liveT('studio.live.stopPreparing'),
+      sending ? liveT('studio.live.stopP0ViewersWillSee', { p0: stream.label }) : liveT('studio.live.stopPreparingP0', { p0: stream.label }),
+      sending ? liveT('studio.live.stopStream') : liveT('studio.live.stop'),
       'danger',
     );
     if (!ok) return;
@@ -761,7 +763,7 @@ export class LiveStreamComponent {
       this.replace(await firstValueFrom(this.live.stop(stream.id)));
       await this.refresh();
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The stream could not be stopped.'));
+      this.error.set(this.describe(err, liveT('studio.live.streamCouldNotStopped')));
     } finally {
       this.busyStream.set(null);
     }
@@ -769,9 +771,9 @@ export class LiveStreamComponent {
 
   async discard(stream: LiveStreamStatus): Promise<void> {
     const ok = await this.askConfirm(
-      'Delete stream',
-      `Delete "${stream.label}" and its prepared files?`,
-      'Delete',
+      liveT('studio.live.deleteStream'),
+      liveT('studio.live.deleteP0ItsPreparedFiles', { p0: stream.label }),
+      liveT('studio.live.delete2'),
       'danger',
     );
     if (!ok) return;
@@ -782,7 +784,7 @@ export class LiveStreamComponent {
       this.streams.update((list) => list.filter((s) => s.id !== stream.id));
       if (this.previewing()?.streamId === stream.id) this.previewing.set(null);
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The stream could not be deleted.'));
+      this.error.set(this.describe(err, liveT('studio.live.streamCouldNotDeleted')));
     } finally {
       this.busyStream.set(null);
     }
@@ -801,11 +803,11 @@ export class LiveStreamComponent {
 
   presetSummary(p: LiveStreamPreset): string {
     const seconds = p.items.reduce((sum, i) => sum + (i.durationSeconds ?? 0), 0);
-    const key = p.keyMode === 'youtube' ? `new YouTube broadcast "${p.youTube?.title ?? ''}"`
-      : p.keyMode === 'channel' ? `${this.setup()?.channels.find((c) => c.id === p.channelId)?.name ?? 'a channel'}'s saved key`
-      : 'a pasted key';
+    const key = p.keyMode === 'youtube' ? liveT('studio.live.newYoutubeBroadcastP0', { p0: p.youTube?.title ?? '' })
+      : p.keyMode === 'channel' ? liveT('studio.live.p0SSavedKey', { p0: this.setup()?.channels.find((c) => c.id === p.channelId)?.name ?? liveT('studio.live.channel5') })
+      : liveT('studio.live.pastedKey2');
     const length = seconds > 0 ? ` · ${this.formatClock(seconds)}` : '';
-    return `${p.items.length} item${p.items.length === 1 ? '' : 's'}${length} · ${p.settings.quality === 'Hd1080' ? '1080p' : '720p'} · ${key}`;
+    return liveT('studio.live.p0ItemP1P2P3', { p0: p.items.length, p1: p.items.length === 1 ? '' : 's', p2: length, p3: p.settings.quality === 'Hd1080' ? '1080p' : '720p', p4: key });
   }
 
   /** Whether the preset can go out without anything typed: a pasted key never is. */
@@ -823,10 +825,10 @@ export class LiveStreamComponent {
     const uploads = this.uploadsInPlaylist();
     if (uploads > 0) {
       const ok = await this.askConfirm(
-        'Save preset without local uploads?',
-        `${uploads} file${uploads === 1 ? '' : 's'} uploaded from this computer can't be kept in a preset and will be left out. `
-          + 'To keep them, add them to a project\'s media and pick them from "Project media". Save without them?',
-        'Save preset',
+        liveT('studio.live.savePresetWithoutLocalUploads'),
+        liveT('studio.live.p0FileP1UploadedComputer', { p0: uploads, p1: uploads === 1 ? '' : 's' })
+          + liveT('studio.live.keepThemAddThemProject'),
+        liveT('studio.live.savePreset'),
         'warn',
       );
       if (!ok) return;
@@ -840,9 +842,9 @@ export class LiveStreamComponent {
       this.presets.update((list) => [saved, ...list.filter((p) => p.id !== saved.id)]);
       this.activePresetId.set(saved.id);
       this.presetName = '';
-      this.status.notify([id ? `Updated preset "${saved.name}"` : `Saved preset "${saved.name}"`]);
+      this.status.notify([id ? liveT('studio.live.updatedPresetP0', { p0: saved.name }) : liveT('studio.live.savedPresetP0', { p0: saved.name })]);
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The preset could not be saved.'));
+      this.error.set(this.describe(err, liveT('studio.live.presetCouldNotSaved')));
     } finally {
       this.presetBusy.set(null);
     }
@@ -852,15 +854,15 @@ export class LiveStreamComponent {
   async loadPreset(preset: LiveStreamPreset): Promise<void> {
     if (this.playlist().length > 0 && this.activePresetId() !== preset.id) {
       const ok = await this.askConfirm(
-        'Replace playlist?',
-        `Replace the current playlist with "${preset.name}"?`,
-        'Replace',
+        liveT('studio.live.replacePlaylist'),
+        liveT('studio.live.replaceCurrentPlaylistP0', { p0: preset.name }),
+        liveT('studio.live.replace'),
         'warn',
       );
       if (!ok) return;
     }
     this.applyPreset(preset);
-    this.status.notify([`Loaded "${preset.name}" - check it, confirm the rights, then go live`]);
+    this.status.notify([liveT('studio.live.loadedP0CheckConfirmRights', { p0: preset.name })]);
   }
 
   /**
@@ -871,15 +873,15 @@ export class LiveStreamComponent {
     if (this.presetBusy() || this.submitting()) return;
     if (!this.canPlayDirectly(preset)) {
       this.applyPreset(preset);
-      this.error.set({ message: `"${preset.name}" uses a pasted stream key. Paste it under "Stream key", then press Prepare & go live.` });
+      this.error.set({ message: liveT('studio.live.p0UsesPastedStreamKey', { p0: preset.name }) });
       return;
     }
     const ok = await this.askConfirm(
-      `Go live with "${preset.name}"?`,
-      `A new stream is prepared and sent as soon as it's ready`
-        + (preset.keyMode === 'youtube' ? ', on a new YouTube broadcast' : '') + '. '
-        + 'By continuing you confirm you own, or are licensed to broadcast, everything in it.',
-      'Go live now',
+      liveT('studio.live.goLiveP02', { p0: preset.name }),
+      liveT('studio.live.newStreamPreparedSentSoon')
+        + (preset.keyMode === 'youtube' ? liveT('studio.live.newYoutubeBroadcast2') : '') + '. '
+        + liveT('studio.live.continuingYouConfirmYouOwn'),
+      liveT('studio.live.goLiveNow2'),
       'warn',
     );
     if (!ok) return;
@@ -892,12 +894,12 @@ export class LiveStreamComponent {
       if (preset.keyMode === 'youtube') {
         if (!(await this.createBroadcastFor(preset))) return;
       } else if (this.channelKeyNeedsSetup()) {
-        this.error.set({ message: `${this.selectedChannel()?.name ?? 'The channel'} has no usable saved key.`, keyProblem: true });
+        this.error.set({ message: liveT('studio.live.p0HasNoUsableSaved', { p0: this.selectedChannel()?.name ?? liveT('studio.live.channel7') }), keyProblem: true });
         return;
       }
       const missing = this.missing(true);
       if (missing.length > 0) {
-        this.error.set({ message: `"${preset.name}" can't go live yet. Still needed: ${missing.join(', ')}.` });
+        this.error.set({ message: liveT('studio.live.p0CanTGoLive', { p0: preset.name, p1: missing.join(', ') }) });
         return;
       }
       if (await this.submit(true)) await this.markPresetUsed(preset.id);
@@ -908,9 +910,9 @@ export class LiveStreamComponent {
 
   async deletePreset(preset: LiveStreamPreset): Promise<void> {
     const ok = await this.askConfirm(
-      'Delete preset',
-      `Delete the preset "${preset.name}"? Streams already made from it aren't affected.`,
-      'Delete',
+      liveT('studio.live.deletePreset'),
+      liveT('studio.live.deletePresetP0StreamsAlready', { p0: preset.name }),
+      liveT('studio.live.delete2'),
       'danger',
     );
     if (!ok) return;
@@ -920,14 +922,14 @@ export class LiveStreamComponent {
       this.presets.update((list) => list.filter((p) => p.id !== preset.id));
       if (this.activePresetId() === preset.id) this.activePresetId.set(null);
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The preset could not be deleted.'));
+      this.error.set(this.describe(err, liveT('studio.live.presetCouldNotDeleted')));
     } finally {
       this.presetBusy.set(null);
     }
   }
 
   async renamePreset(preset: LiveStreamPreset): Promise<void> {
-    const name = await this.askRename('Rename preset', 'Preset name', preset.name, 80);
+    const name = await this.askRename(liveT('studio.live.renamePreset'), liveT('studio.live.presetName'), preset.name, 80);
     if (!name || name === preset.name) return;
     this.presetBusy.set(preset.id);
     try {
@@ -935,7 +937,7 @@ export class LiveStreamComponent {
       const saved = await firstValueFrom(this.live.updatePreset(preset.id, { ...request, name }));
       this.presets.update((list) => list.map((p) => (p.id === preset.id ? saved : p)));
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The preset could not be renamed.'));
+      this.error.set(this.describe(err, liveT('studio.live.presetCouldNotRenamed')));
     } finally {
       this.presetBusy.set(null);
     }
@@ -945,21 +947,21 @@ export class LiveStreamComponent {
     try {
       this.history.set(await firstValueFrom(this.live.history(quiet ? { silent: true } : undefined)));
     } catch (err: unknown) {
-      if (!quiet) this.error.set(this.describe(err, 'Could not load your stream history.'));
+      if (!quiet) this.error.set(this.describe(err, liveT('studio.live.couldNotLoadStreamHistory')));
     } finally {
       this.historyLoaded.set(true);
     }
   }
 
   async renameHistory(entry: LiveStreamHistoryEntry): Promise<void> {
-    const name = await this.askRename('Rename stream', 'Stream name', entry.name, 120);
+    const name = await this.askRename(liveT('studio.live.renameStream'), liveT('studio.live.streamName'), entry.name, 120);
     if (!name || name === entry.name) return;
     this.historyBusy.set(entry.id);
     try {
       const saved = await firstValueFrom(this.live.renameHistory(entry.id, name));
       this.history.update((list) => list.map((e) => (e.id === entry.id ? { ...e, name: saved.name } : e)));
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The stream could not be renamed.'));
+      this.error.set(this.describe(err, liveT('studio.live.streamCouldNotRenamed')));
     } finally {
       this.historyBusy.set(null);
     }
@@ -967,9 +969,9 @@ export class LiveStreamComponent {
 
   async deleteHistory(entry: LiveStreamHistoryEntry): Promise<void> {
     const ok = await this.askConfirm(
-      'Remove history entry',
-      `Remove "${entry.name}" from your history? This doesn't touch anything on YouTube.`,
-      'Remove',
+      liveT('studio.live.removeHistoryEntry'),
+      liveT('studio.live.removeP0HistoryDoesnT', { p0: entry.name }),
+      liveT('studio.live.remove'),
       'danger',
     );
     if (!ok) return;
@@ -978,7 +980,7 @@ export class LiveStreamComponent {
       await firstValueFrom(this.live.deleteHistory(entry.id));
       this.history.update((list) => list.filter((e) => e.id !== entry.id));
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The history entry could not be removed.'));
+      this.error.set(this.describe(err, liveT('studio.live.historyEntryCouldNotRemoved')));
     } finally {
       this.historyBusy.set(null);
     }
@@ -986,9 +988,9 @@ export class LiveStreamComponent {
 
   async clearHistory(): Promise<void> {
     const ok = await this.askConfirm(
-      'Clear all stream history',
-      'Remove all of your stream history? This doesn\'t touch anything on YouTube.',
-      'Clear history',
+      liveT('studio.live.clearAllStreamHistory'),
+      liveT('studio.live.removeAllStreamHistoryDoesn'),
+      liveT('studio.live.clearHistory'),
       'danger',
     );
     if (!ok) return;
@@ -997,7 +999,7 @@ export class LiveStreamComponent {
       await firstValueFrom(this.live.clearHistory());
       this.history.set([]);
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The history could not be cleared.'));
+      this.error.set(this.describe(err, liveT('studio.live.historyCouldNotCleared')));
     } finally {
       this.historyBusy.set(null);
     }
@@ -1022,7 +1024,7 @@ export class LiveStreamComponent {
       thumbnailUrl: e.thumbnailUrl && /^https:\/\//i.test(e.thumbnailUrl) ? e.thumbnailUrl : undefined,
     }));
     if (items.length === 0) {
-      this.error.set({ message: 'A preset needs at least one render, project media item, release kit or link in the playlist.' });
+      this.error.set({ message: liveT('studio.live.presetNeedsLeastOneRender') });
       return null;
     }
 
@@ -1030,7 +1032,7 @@ export class LiveStreamComponent {
     if (this.form.keyMode === 'youtube') {
       youTube = this.youTubeSetup()?.currentDraft() ?? null;
       if (!youTube) {
-        this.error.set({ message: 'Add a title for the YouTube broadcast (under "Stream key" → New broadcast), or pick an upcoming one with "Use this", so the preset can create a new broadcast each time.' });
+        this.error.set({ message: liveT('studio.live.addTitleYoutubeBroadcastUnder') });
         return null;
       }
     }
@@ -1102,7 +1104,7 @@ export class LiveStreamComponent {
   private async createBroadcastFor(preset: LiveStreamPreset): Promise<boolean> {
     const y = preset.youTube;
     if (!y) {
-      this.error.set({ message: `"${preset.name}" has no YouTube broadcast details. Load it, fill them in and update the preset.` });
+      this.error.set({ message: liveT('studio.live.p0HasNoYoutubeBroadcast', { p0: preset.name }) });
       return false;
     }
     try {
@@ -1120,7 +1122,7 @@ export class LiveStreamComponent {
       this.youTubeBroadcast.set({ channelId: y.channelId, channelTitle: '', broadcast });
       return true;
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The YouTube broadcast couldn\'t be created.'));
+      this.error.set(this.describe(err, liveT('studio.live.youtubeBroadcastCouldnTCreated')));
       return false;
     }
   }
@@ -1143,7 +1145,7 @@ export class LiveStreamComponent {
     try {
       this.presets.set(await firstValueFrom(this.live.presets()));
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'Could not load your saved presets.'));
+      this.error.set(this.describe(err, liveT('studio.live.couldNotLoadSavedPresets')));
     } finally {
       this.presetsLoaded.set(true);
     }
@@ -1170,8 +1172,8 @@ export class LiveStreamComponent {
           src: this.objectUrl(entry.file!),
           audio: song,
           coverSrc: entry.cover ? this.coverUrl(entry.cover) : undefined,
-          note: song ? (entry.cover ? 'On air: this cover over a blurred copy of itself, with a live waveform.'
-                                    : 'On air: a plain backdrop with a live waveform. Add a cover to show artwork.') : undefined,
+          note: song ? (entry.cover ? liveT('studio.live.airCoverOverBlurredCopy2')
+                                    : liveT('studio.live.airPlainBackdropLiveWaveform2')) : undefined,
         }, { entryKey: entry.key });
         break;
       }
@@ -1181,7 +1183,7 @@ export class LiveStreamComponent {
       case 'Asset':
         this.openSourcePreview({
           ...base, type: entry.typeLabel, src: this.api.assetUrl(entry.assetId!), audio: entry.typeLabel.startsWith('Song'),
-          note: entry.typeLabel.startsWith('Song') ? 'On air: a plain backdrop with a live waveform.' : undefined,
+          note: entry.typeLabel.startsWith('Song') ? liveT('studio.live.airPlainBackdropLiveWaveform') : undefined,
         }, { entryKey: entry.key });
         break;
       case 'ReleaseKit': {
@@ -1190,7 +1192,7 @@ export class LiveStreamComponent {
           ? { ...base, type: entry.typeLabel, src: this.mediaTicket.sign(`${kit}/visualizer_1920x1080.mp4`) }
           : { ...base, type: entry.typeLabel, src: this.mediaTicket.sign(`${kit}/master.wav`), audio: true,
               coverSrc: this.mediaTicket.sign(`${kit}/cover_3000x3000.jpg`),
-              note: 'On air: the cover over a blurred copy of itself, with a live waveform.' },
+              note: liveT('studio.live.airCoverOverBlurredCopy') },
           { entryKey: entry.key });
         break;
       }
@@ -1217,7 +1219,7 @@ export class LiveStreamComponent {
     this.openSourcePreview({
       title: entry.title, type: entry.typeLabel, src: this.api.assetUrl(asset.id), audio: song,
       durationSeconds: asset.durationSeconds, facts: [entry.detail],
-      note: song ? 'On air: a plain backdrop with a live waveform.' : undefined,
+      note: song ? liveT('studio.live.airPlainBackdropLiveWaveform') : undefined,
     }, { add: () => this.addAsset(asset) });
   }
 
@@ -1312,37 +1314,37 @@ export class LiveStreamComponent {
 
   stateLabel(stream: LiveStreamStatus): string {
     switch (stream.state) {
-      case 'Preparing': return `Preparing ${this.preparedCount(stream)}/${stream.items.length}`;
-      case 'Ready': return 'Ready to go live';
-      case 'Connecting': return 'Connecting…';
-      case 'Live': return '● LIVE';
-      case 'Reconnecting': return 'Reconnecting…';
-      case 'Ended': return 'Ended';
-      case 'Stopped': return 'Stopped';
-      default: return 'Failed';
+      case 'Preparing': return liveT('studio.live.preparingP0P1', { p0: this.preparedCount(stream), p1: stream.items.length });
+      case 'Ready': return liveT('studio.live.readyGoLive');
+      case 'Connecting': return liveT('studio.live.connecting');
+      case 'Live': return liveT('studio.live.live2');
+      case 'Reconnecting': return liveT('studio.live.reconnecting');
+      case 'Ended': return liveT('studio.live.ended');
+      case 'Stopped': return liveT('studio.live.stopped2');
+      default: return liveT('studio.live.failed');
     }
   }
 
   itemStateLabel(item: LiveStreamItemStatus): string {
     switch (item.state) {
-      case 'Waiting': return 'Waiting';
-      case 'Fetching': return 'Downloading…';
-      case 'Preparing': return `Converting ${Math.round(item.progress * 100)}%`;
+      case 'Waiting': return liveT('studio.live.waiting2');
+      case 'Fetching': return liveT('studio.live.downloading');
+      case 'Preparing': return liveT('studio.live.convertingP0', { p0: Math.round(item.progress * 100) });
       case 'Ready': return this.formatClock(item.durationSeconds);
-      default: return 'Skipped';
+      default: return liveT('studio.live.skipped');
     }
   }
 
   qualityLabel(stream: LiveStreamStatus): string {
-    const shape = stream.orientation === 'Portrait' ? 'vertical' : stream.orientation === 'Both' ? 'landscape + vertical' : 'landscape';
+    const shape = stream.orientation === 'Portrait' ? 'vertical' : stream.orientation === 'Both' ? liveT('studio.live.landscapeVertical') : 'landscape';
     return `${stream.quality === 'Hd1080' ? '1080p' : '720p'} ${shape}`;
   }
 
   loopsLabel(stream: LiveStreamStatus): string {
-    const order = stream.reshuffleEachLoop ? ' · new shuffle each pass' : stream.shuffle ? ' · shuffled' : '';
-    const perPass = stream.itemsPerLoop ? ` · ${stream.itemsPerLoop} per pass` : '';
-    const stop = stream.stopAfterMinutes ? ` · stops after ${this.formatMinutes(stream.stopAfterMinutes)}` : '';
-    const loops = stream.loops === 0 ? 'loops until stopped' : stream.loops === 1 ? 'plays once' : `plays ${stream.loops}×`;
+    const order = stream.reshuffleEachLoop ? liveT('studio.live.newShuffleEachPass') : stream.shuffle ? liveT('studio.live.shuffled2') : '';
+    const perPass = stream.itemsPerLoop ? liveT('studio.live.p0PerPass', { p0: stream.itemsPerLoop }) : '';
+    const stop = stream.stopAfterMinutes ? liveT('studio.live.stopsAfterP0', { p0: this.formatMinutes(stream.stopAfterMinutes) }) : '';
+    const loops = stream.loops === 0 ? liveT('studio.live.loopsUntilStopped') : stream.loops === 1 ? liveT('studio.live.playsOnce') : liveT('studio.live.playsP0', { p0: stream.loops });
     return loops + perPass + order + stop;
   }
 
@@ -1390,7 +1392,7 @@ export class LiveStreamComponent {
    */
   planSummary(): { lines: string[]; endsAfterSeconds: number | null; endsBy: 'loops' | 'timer' | 'server' | null } {
     const n = this.playlist().length;
-    if (n === 0) return { lines: ['Add items to the playlist to see the plan.'], endsAfterSeconds: null, endsBy: null };
+    if (n === 0) return { lines: [liveT('studio.live.addItemsPlaylistSeePlan')], endsAfterSeconds: null, endsBy: null };
 
     const p = this.playback();
     const perPass = this.perPassCount();
@@ -1400,12 +1402,12 @@ export class LiveStreamComponent {
     const lines: string[] = [];
 
     const order = p.reshuffleEachLoop
-      ? 'a fresh random order every pass (never the same item twice in a row)'
-      : p.shuffle ? 'one random order, chosen when the stream is prepared, repeated each pass' : 'the playlist order';
+      ? liveT('studio.live.freshRandomOrderEveryPass')
+      : p.shuffle ? liveT('studio.live.oneRandomOrderChosenWhen') : liveT('studio.live.playlistOrder');
     lines.push(perPass < n
-      ? `Each pass plays ${perPass} of ${n} items in ${order}; passes ${p.reshuffleEachLoop ? 'draw from the whole playlist' : 'rotate through the playlist'} so every item gets its turn.`
-      : `Each pass plays all ${n} item${n === 1 ? '' : 's'} in ${order}.`);
-    if (passSeconds > 0) lines.push(`One pass lasts about ${this.formatClock(passSeconds)}.`);
+      ? liveT('studio.live.eachPassPlaysP0P1', { p0: perPass, p1: n, p2: order, p3: p.reshuffleEachLoop ? 'draw from the whole playlist' : 'rotate through the playlist' })
+      : liveT('studio.live.eachPassPlaysAllP0', { p0: n, p1: n === 1 ? '' : 's', p2: order }));
+    if (passSeconds > 0) lines.push(liveT('studio.live.onePassLastsAboutP0', { p0: this.formatClock(passSeconds) }));
 
     const serverSeconds = 12 * 3600;
     const timerSeconds = p.stopAfterMinutes > 0 ? p.stopAfterMinutes * 60 : null;
@@ -1416,11 +1418,11 @@ export class LiveStreamComponent {
     if (p.loops === 0 && timerSeconds == null) candidates.push({ by: 'server', s: serverSeconds });
     const end = candidates.sort((a, b) => a.s - b.s)[0] ?? null;
 
-    if (p.loops > 0) lines.push(`${p.loops} pass${p.loops === 1 ? '' : 'es'} - ${p.loops * perPass} plays in total.`);
-    else lines.push('Passes repeat until it is stopped.');
-    if (end?.by === 'timer') lines.push(`Ends automatically after ${this.formatMinutes(p.stopAfterMinutes)} on air.`);
-    else if (end?.by === 'loops') lines.push(`Ends after the last pass${timerSeconds ? ' (before the timer)' : ''}.`);
-    else if (end?.by === 'server') lines.push(`Ends when you press Stop, or at the server's time limit.`);
+    if (p.loops > 0) lines.push(liveT('studio.live.p0PassP1P2Plays', { p0: p.loops, p1: p.loops === 1 ? '' : 'es', p2: p.loops * perPass }));
+    else lines.push(liveT('studio.live.passesRepeatUntilStopped'));
+    if (end?.by === 'timer') lines.push(liveT('studio.live.endsAutomaticallyAfterP0Air', { p0: this.formatMinutes(p.stopAfterMinutes) }));
+    else if (end?.by === 'loops') lines.push(liveT('studio.live.endsAfterLastPassP0', { p0: timerSeconds ? ' (before the timer)' : '' }));
+    else if (end?.by === 'server') lines.push(liveT('studio.live.endsWhenYouPressStop'));
 
     return { lines, endsAfterSeconds: end?.s ?? null, endsBy: end?.by ?? null };
   }
@@ -1429,7 +1431,7 @@ export class LiveStreamComponent {
     const h = Math.floor(minutes / 60);
     const m = minutes % 60;
     if (h === 0) return `${m} min`;
-    return m === 0 ? `${h} h` : `${h} h ${m} min`;
+    return m === 0 ? `${h} h` : liveT('studio.live.p0HP1Min', { p0: h, p1: m });
   }
 
   /** "1:23:45 left" until the run ends on its own. */
@@ -1483,7 +1485,7 @@ export class LiveStreamComponent {
   private push(entry: Omit<PlaylistEntry, 'key'>): string | null {
     const max = this.setup()?.maxItems ?? 50;
     if (this.playlist().length >= max) {
-      this.error.set({ message: `A stream can have at most ${max} items.` });
+      this.error.set({ message: liveT('studio.live.streamCanHaveMostP0', { p0: max }) });
       return null;
     }
     const key = `e${this.nextKey++}`;
@@ -1551,19 +1553,19 @@ export class LiveStreamComponent {
       try {
         this.push(this.renderEntry(await firstValueFrom(this.api.job(renderJobId)), title));
       } catch {
-        this.push({ source: 'Render', title: title || 'Finished render', typeLabel: 'Render', detail: 'From the render page', renderJobId });
+        this.push({ source: 'Render', title: title || liveT('studio.live.finishedRender'), typeLabel: 'Render', detail: liveT('studio.live.renderPage'), renderJobId });
       }
     }
     if (assetId) {
-      this.push({ source: 'Asset', title: title || 'Project media', typeLabel: 'Project media', detail: 'From Media Studio', assetId });
+      this.push({ source: 'Asset', title: title || liveT('studio.live.projectMedia2'), typeLabel: liveT('studio.live.projectMedia2'), detail: liveT('studio.live.mediaStudio2'), assetId });
     }
     if (kitId) {
       const visualizer = query.get('visualizer') === '1';
       this.push({
         source: 'ReleaseKit',
-        title: title || (visualizer ? 'Release visualizer' : 'Release master'),
-        typeLabel: visualizer ? 'Release kit · visualizer' : 'Release kit · song + cover',
-        detail: visualizer ? '1920×1080 visualizer video' : 'Mastered WAV with the 3000×3000 cover',
+        title: title || (visualizer ? liveT('studio.live.releaseVisualizer') : liveT('studio.live.releaseMaster')),
+        typeLabel: visualizer ? liveT('studio.live.releaseKitVisualizer') : liveT('studio.live.releaseKitSongCover'),
+        detail: visualizer ? liveT('studio.live.n19201080VisualizerVideo') : liveT('studio.live.masteredWav30003000Cover'),
         releaseKitId: kitId,
         useVisualizer: visualizer,
       });
@@ -1587,7 +1589,7 @@ export class LiveStreamComponent {
       }
       if (!setup.canUseSavedKeys && this.form.keyMode === 'channel') this.form.keyMode = 'paste';
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'Could not load the stream settings.'));
+      this.error.set(this.describe(err, liveT('studio.live.couldNotLoadStreamSettings')));
     }
   }
 
@@ -1599,7 +1601,7 @@ export class LiveStreamComponent {
       if (!this.pickerProject() && projects.length > 0) this.pickerProject.set(projects[0].id);
       await this.loadPicker();
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'Could not load your projects.'));
+      this.error.set(this.describe(err, liveT('studio.live.couldNotLoadProjects')));
     } finally {
       this.pickerLoading.set(false);
     }
@@ -1617,7 +1619,7 @@ export class LiveStreamComponent {
         this.assets.set(await firstValueFrom(this.api.listAssets(projectId)));
       }
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'Could not load that project.'));
+      this.error.set(this.describe(err, liveT('studio.live.couldNotLoadProject')));
     } finally {
       this.pickerLoading.set(false);
     }

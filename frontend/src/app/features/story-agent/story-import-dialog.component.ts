@@ -8,6 +8,8 @@ import { StoryAgentService } from '../../core/services/story-agent.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
 import { STORY_FILE_ACCEPT } from './story-agent.utils';
 import { readStoryFile } from './story-pack';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 /**
  * Starts a new story from a story file exported earlier - here or on another server. The file is looked at before
@@ -96,6 +98,12 @@ import { readStoryFile } from './story-pack';
   `],
 })
 export class StoryImportDialogComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly stories = inject(StoryAgentService);
   private readonly router = inject(Router);
 
@@ -131,7 +139,7 @@ export class StoryImportDialogComponent {
       this.name.set(picked.name);
     } catch (error: unknown) {
       this.file.set(null);
-      this.problem.set(error instanceof Error ? error.message : 'That file could not be read.');
+      this.problem.set(error instanceof Error ? error.message : this.t('studio.storyImportDialog.that_file_could_not_be_read'));
     }
   }
 
@@ -145,7 +153,7 @@ export class StoryImportDialogComponent {
       this.closed.emit();
       await this.router.navigate(['/story-agent', run.id]);
     } catch (failure: unknown) {
-      this.problem.set(failure instanceof ApiFailure ? failure.message : 'The story could not be imported.');
+      this.problem.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyImportDialog.the_story_could_not_be_imported'));
     } finally {
       this.sending.set(false);
     }

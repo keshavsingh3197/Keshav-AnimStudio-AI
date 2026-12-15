@@ -4,6 +4,7 @@ import {
 
 import { BrandChannel, DEFAULT_BRAND_CHANNEL } from '../core/models/api.models';
 
+import { LocaleService } from '../core/services/locale.service';
 /** "Logo · Card" - what a channel has set up, in a few words. */
 export function channelSummary(c: BrandChannel | null | undefined): string {
   if (!c) return '';
@@ -34,7 +35,7 @@ export function channelSummary(c: BrandChannel | null | undefined): string {
         </span>
         <span class="cp-text">
           <span class="cp-name">{{ current()?.name ?? 'Default' }}
-            @if (current()?.isDefault) { <span class="cp-tag">default</span> }
+            @if (current()?.isDefault) { <span class="cp-tag">{{ locale.t('studio.channelPicker.default') }}</span> }
           </span>
           <span class="cp-meta">{{ summary(current()) }}</span>
         </span>
@@ -44,22 +45,22 @@ export function channelSummary(c: BrandChannel | null | undefined): string {
       @if (open()) {
         <div class="cp-pop" (keydown)="onKey($event)">
           <input #search class="cp-search" type="search" autocomplete="off"
-                 [placeholder]="'Search ' + channels().length + ' channels…'"
+                 [placeholder]="locale.t('studio.channelPicker.search', '', { n: channels().length })"
                  [value]="query()" (input)="query.set(search.value); active.set(0)" />
           <ul class="cp-list" role="listbox">
             @for (c of visible(); track c.id; let i = $index) {
               <li role="option" [attr.aria-selected]="c.id === selectedId()"
                   [class.active]="i === active()" [class.selected]="c.id === selectedId()"
                   (mouseenter)="active.set(i)" (click)="choose(c)">
-                <span class="cp-name">{{ c.name }} @if (c.isDefault) { <span class="cp-tag">default</span> }</span>
+                <span class="cp-name">{{ c.name }} @if (c.isDefault) { <span class="cp-tag">{{ locale.t('studio.channelPicker.default') }}</span> }</span>
                 <span class="cp-meta">{{ summary(c) }}</span>
               </li>
             } @empty {
-              <li class="cp-empty">No channel matches “{{ query() }}”.</li>
+              <li class="cp-empty">{{ locale.t('studio.channelPicker.noMatch', '', { q: query() }) }}</li>
             }
           </ul>
           @if (hidden() > 0) {
-            <div class="cp-more">{{ hidden() }} more - type to narrow the list</div>
+            <div class="cp-more">{{ locale.t('studio.channelPicker.more', '', { n: hidden() }) }}</div>
           }
         </div>
       }
@@ -125,6 +126,7 @@ export function channelSummary(c: BrandChannel | null | undefined): string {
   `],
 })
 export class ChannelPickerComponent {
+  protected readonly locale = inject(LocaleService);
   static readonly MAX_SHOWN = 50;
 
   readonly channels = input<BrandChannel[]>([]);

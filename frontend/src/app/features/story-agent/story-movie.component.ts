@@ -77,6 +77,8 @@ import {
   looksLikeGlb, matchArtwork,
 } from './artwork-pack';
 import { base64ToBytes, bytesToBase64, MediaKind, mediaSection, readTemplate, SCRIPT_MARKER, TemplateMedia } from './template-media';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 /** Loudness windows per second of narration (the mouth's resolution). */
 const HOP = 1 / 30;
@@ -151,6 +153,12 @@ export const MOVIE_STEPS: readonly { id: MovieStep; label: string; hint: string 
   styleUrl: './story-movie.component.css',
 })
 export class StoryMovieComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly route = inject(ActivatedRoute);
   private readonly stories = inject(StoryAgentService);
   private readonly vault = inject(StudioVaultService);
@@ -536,14 +544,14 @@ export class StoryMovieComponent {
       this.characters.set(overview.characters);
       this.backgrounds.set(overview.backgrounds);
       if (!run.script?.scenes.length) {
-        this.error.set('This story has no script yet. Write or approve the script first.');
+        this.error.set(this.t('studio.storyMovie.this_story_has_no_script_yet'));
         return;
       }
       this.restore();
       this.phase.set('preparing');
       await this.prepare();
     } catch {
-      this.error.set('Could not open this story.');
+      this.error.set(this.t('studio.storyMovie.could_not_open_this_story'));
     }
   }
 
@@ -563,7 +571,7 @@ export class StoryMovieComponent {
       this.characters.set([]);
     }
     if (!this.scenes().length) {
-      this.error.set('The script has no lines. Load the sample to start again.');
+      this.error.set(this.t('studio.storyMovie.the_script_has_no_lines_load'));
       return;
     }
     this.restore();
@@ -641,7 +649,7 @@ export class StoryMovieComponent {
     this.edits.set({});
     localStorage.removeItem(DEMO_APPLIED_KEY);
     await this.makeMovie();
-    this.notice.set('Every change is written into the script: places, times, actions, effects, lengths, backdrops, camera, music and settings. Your recordings and uploaded pictures go with "Download the template".');
+    this.notice.set(this.t('studio.storyMovie.every_change_is_written_into_the'));
   }
 
   /** Reads the demo script: its scenes, its cast as built-in cartoons, its cameras and its style. */
@@ -674,7 +682,7 @@ export class StoryMovieComponent {
     // A whole downloaded template pasted in: keep its script, store its recordings and pictures.
     const pasted = await this.takeTemplate(this.scriptText());
     if (pasted && !pasted.script) {
-      this.notice.set('That template has no script in it yet, only the rules. Write or paste a script, then make the movie.');
+      this.notice.set(this.t('studio.storyMovie.that_template_has_no_script_in'));
       return;
     }
     if (pasted) this.scriptText.set(pasted.script);
@@ -682,7 +690,7 @@ export class StoryMovieComponent {
     this.error.set(null);
     this.readScript();
     if (!this.scenes().length) {
-      this.notice.set('The script has no lines yet.');
+      this.notice.set(this.t('studio.storyMovie.the_script_has_no_lines_yet'));
       return;
     }
     this.applyScript();
@@ -704,7 +712,7 @@ export class StoryMovieComponent {
     this.at.set(0);
     this.phase.set('preparing');
     await this.prepare();
-    this.notice.set('The movie was made again from your script.');
+    this.notice.set(this.t('studio.storyMovie.the_movie_was_made_again_from'));
   }
 
   // ---- drafts and saved versions
@@ -719,7 +727,7 @@ export class StoryMovieComponent {
     const newest = this.localVersions().find((v) => v.movieId === movieId);
     this.lastKeptScript = newest?.script ?? '';
     if (newest?.script && newest.script !== this.scriptText()) {
-      this.versionStatus.set(`Your newest ${newest.kind === 'saved' ? 'saved version' : 'draft'} (${versionTime(newest.at)}) is different from the script shown: open it from the list below.`);
+      this.versionStatus.set(this.t('studio.storyMovie.your_newest_is_different_from_the', [newest.kind === 'saved' ? 'saved version' : 'draft', versionTime(newest.at)]));
     }
     this.versionsReady = true;
     void this.refreshAccountVersions();
@@ -754,19 +762,19 @@ export class StoryMovieComponent {
     this.draftTimer = null;
     const kept = this.keepLocal(kind, label);
     if (!kept) {
-      if (kind === 'saved') this.versionStatus.set('There is no script to save.');
+      if (kind === 'saved') this.versionStatus.set(this.t('studio.storyMovie.there_is_no_script_to_save'));
       return;
     }
     const what = kind === 'saved' ? `Saved "${kept.label}"` : 'Draft kept';
     if (!this.signedIn()) {
-      this.versionStatus.set(`${what} on this browser only, at ${versionTime(kept.at)}. Sign in to save it in the database, so it is not lost with the browser.`);
+      this.versionStatus.set(this.t('studio.storyMovie.on_this_browser_only_at_sign', [what, versionTime(kept.at)]));
       return;
     }
     if (await this.sendToAccount(kept)) {
-      this.versionStatus.set(`${what} in the database at ${versionTime(kept.at)}.`);
+      this.versionStatus.set(this.t('studio.storyMovie.in_the_database_at', [what, versionTime(kept.at)]));
       await this.refreshAccountVersions();
     } else {
-      this.versionStatus.set(`${what} on this browser at ${versionTime(kept.at)}. Your account could not be reached; it is sent there next time.`);
+      this.versionStatus.set(this.t('studio.storyMovie.on_this_browser_at_your_account', [what, versionTime(kept.at)]));
     }
   }
 
@@ -812,7 +820,7 @@ export class StoryMovieComponent {
       const unsentOnly = this.localVersions().filter((v) => !v.synced);
       if (unsentOnly.length !== this.localVersions().length) this.localVersions.set(writeLocalVersions(unsentOnly));
     } catch {
-      this.versionStatus.set('Your account\'s versions could not be loaded; the ones on this browser are shown.');
+      this.versionStatus.set(this.t('studio.storyMovie.your_account_s_versions_could_not'));
     }
   }
 
@@ -852,11 +860,11 @@ export class StoryMovieComponent {
       } else {
         this.localVersions.set(writeLocalVersions(withChange(this.localVersions(), v.id, 'saved', label)));
       }
-      this.versionStatus.set(v.kind === 'saved' ? `Renamed to "${name}".` : `The draft is kept as "${name}".`);
+      this.versionStatus.set(v.kind === 'saved' ? this.t('studio.storyMovie.renamed_to', [name]) : this.t('studio.storyMovie.the_draft_is_kept_as', [name]));
       this.renamingId.set(null);
     } catch (e) {
       console.error('Renaming a movie version failed', e);
-      this.versionStatus.set('That version could not be renamed. Try again.');
+      this.versionStatus.set(this.t('studio.storyMovie.that_version_could_not_be_renamed'));
     } finally {
       this.versionBusy.set(false);
     }
@@ -881,7 +889,7 @@ export class StoryMovieComponent {
       this.versionStatus.set(`Deleted ${v.kind === 'saved' ? `"${v.label}"` : `the draft from ${versionTime(v.at)}`}.`);
     } catch (e) {
       console.error('Deleting a movie version failed', e);
-      this.versionStatus.set('That version could not be deleted. Try again.');
+      this.versionStatus.set(this.t('studio.storyMovie.that_version_could_not_be_deleted'));
     } finally {
       this.confirmDeleteId.set(null);
       this.versionBusy.set(false);
@@ -907,10 +915,10 @@ export class StoryMovieComponent {
         await this.refreshAccountVersions();
       }
       this.renamingMovie.set(false);
-      this.versionStatus.set(`The movie is now called "${title}".`);
+      this.versionStatus.set(this.t('studio.storyMovie.the_movie_is_now_called', [title]));
     } catch (e) {
       console.error('Renaming a movie failed', e);
-      this.versionStatus.set('The movie could not be renamed. Try again.');
+      this.versionStatus.set(this.t('studio.storyMovie.the_movie_could_not_be_renamed'));
     } finally {
       this.versionBusy.set(false);
     }
@@ -940,7 +948,7 @@ export class StoryMovieComponent {
       deleted = true;
     } catch (e) {
       console.error('Deleting a movie failed', e);
-      this.versionStatus.set('The movie could not be deleted. Try again.');
+      this.versionStatus.set(this.t('studio.storyMovie.the_movie_could_not_be_deleted'));
     } finally {
       this.confirmDeleteMovie.set(false);
       this.versionBusy.set(false);
@@ -955,7 +963,7 @@ export class StoryMovieComponent {
       const newest = this.versions()[0];
       if (newest) await this.openVersion(newest);
     }
-    this.versionStatus.set(`Deleted "${title}" and all its versions.`);
+    this.versionStatus.set(this.t('studio.storyMovie.deleted_and_all_its_versions', [title]));
   }
 
   signIn(): void {
@@ -980,7 +988,7 @@ export class StoryMovieComponent {
       this.openingVersion = true;
       if (this.phase() === 'ready' || this.phase() === 'loading') await this.makeMovie();
     } catch {
-      this.versionStatus.set('That version could not be opened. Try again.');
+      this.versionStatus.set(this.t('studio.storyMovie.that_version_could_not_be_opened'));
     } finally {
       this.openingVersion = false;
       this.versionBusy.set(false);
@@ -1008,7 +1016,7 @@ export class StoryMovieComponent {
     this.accountVersions.set([]);
     this.scriptText.set(NEW_MOVIE_SCRIPT);
     this.keepAsOriginal();
-    this.versionStatus.set('A new movie is started. The one before is kept in the list of movies.');
+    this.versionStatus.set(this.t('studio.storyMovie.a_new_movie_is_started_the'));
   }
 
   loadSample(): void {
@@ -1022,14 +1030,14 @@ export class StoryMovieComponent {
     this.keepLocalBeforeReplace();
     this.scriptText.set(SAMPLE_PUSHPA_RULE);
     this.keepAsOriginal();
-    this.notice.set('Pushpa 2 Complete 3D Spoof (10 scenes: campfire, top-down convoy, news raid, bar, showroom, chase, helicopter dollars, pistol showdown, flashback & climax) is loaded. Press "Make the movie in 3D"!');
+    this.notice.set(this.t('studio.storyMovie.pushpa_complete_3d_spoof_scenes_campfire'));
   }
 
   loadTrailerSample(): void {
     this.keepLocalBeforeReplace();
     this.scriptText.set(SAMPLE_TRAILER);
     this.keepAsOriginal();
-    this.notice.set('The trailer spoof sample is loaded. Press "Make the movie" to see it.');
+    this.notice.set(this.t('studio.storyMovie.the_trailer_spoof_sample_is_loaded'));
   }
 
   /** The full action spoof: hero entry with glow, jeep and truck chase, helicopter, jump, explosion, red rage, wind. */
@@ -1037,7 +1045,7 @@ export class StoryMovieComponent {
     this.keepLocalBeforeReplace();
     this.scriptText.set(SAMPLE_SPOOF);
     this.keepAsOriginal();
-    this.notice.set('The action spoof sample is loaded. Press "Make the movie" to see it.');
+    this.notice.set(this.t('studio.storyMovie.the_action_spoof_sample_is_loaded'));
   }
 
   /** The long gangster spoof: campfire at night, party hall, car showroom, jungle clearing, fades, crowd, firelight. */
@@ -1045,7 +1053,7 @@ export class StoryMovieComponent {
     this.keepLocalBeforeReplace();
     this.scriptText.set(SAMPLE_GANG);
     this.keepAsOriginal();
-    this.notice.set('The gangster spoof sample is loaded. Press "Make the movie" to see it.');
+    this.notice.set(this.t('studio.storyMovie.the_gangster_spoof_sample_is_loaded'));
   }
 
   /** Opens (or closes) the "Make a script from my YouTube video" panel, set to the style chosen above. */
@@ -1066,11 +1074,11 @@ export class StoryMovieComponent {
     if (this.videoScriptBusy()) return;
     const link = this.videoScriptLink().trim();
     if (!youtubeVideoId(link)) {
-      this.videoScriptError.set('Paste a link to one of your YouTube videos, such as https://youtu.be/… or https://www.youtube.com/shorts/…');
+      this.videoScriptError.set(this.t('studio.storyMovie.paste_a_link_to_one_of_3'));
       return;
     }
     if (!this.signedIn()) {
-      this.videoScriptError.set('Sign in first: only videos on your own connected YouTube channels can be made into a script.');
+      this.videoScriptError.set(this.t('studio.storyMovie.sign_in_first_only_videos_on'));
       return;
     }
     const style = this.videoScriptStyle();
@@ -1091,12 +1099,12 @@ export class StoryMovieComponent {
       this.videoScriptOpen.set(false);
       this.videoScriptLink.set('');
       if (this.phase() === 'ready' || this.phase() === 'loading') await this.makeMovie();
-      this.notice.set(`A ${style.toUpperCase()} script was written from "${made.videoTitle}". What you had before is kept as a draft. Check the cast looks and times, then record the voices.`);
+      this.notice.set(this.t('studio.storyMovie.a_script_was_written_from_what', [style.toUpperCase(), made.videoTitle]));
     } catch (err) {
       this.videoScriptError.set(err instanceof Error && err.message === 'empty'
-        ? 'The video model gave back no script. Try again.'
+        ? this.t('studio.storyMovie.the_video_model_gave_back_no')
         : err instanceof Error && err.name === 'TimeoutError'
-          ? 'Watching the video took too long. Try again, or try a shorter video.'
+          ? this.t('studio.storyMovie.watching_the_video_took_too_long')
           : videoScriptError(err));
     } finally {
       clearInterval(tick);
@@ -1194,21 +1202,21 @@ export class StoryMovieComponent {
     input.value = '';
     if (!file) return;
     if (file.size > 300 * 1024 * 1024) {
-      this.notice.set('That file is too big to be a template (over 300 MB).');
+      this.notice.set(this.t('studio.storyMovie.that_file_is_too_big_to'));
       return;
     }
     const text = await file.text();
     const taken = await this.takeTemplate(text);
     const script = taken ? taken.script : text.trim();
     if (!script || (!taken && script.startsWith(scriptGuide().split('\n')[0]))) {
-      this.notice.set('That template has only the rules, no script yet. Write or paste a script, then download it again.');
+      this.notice.set(this.t('studio.storyMovie.that_template_has_only_the_rules'));
       return;
     }
     this.scriptText.set(script);
     localStorage.setItem(DEMO_SCRIPT_KEY, script);
     if (this.phase() === 'ready' || this.phase() === 'loading') await this.makeMovie();
     const carried = taken && (taken.takes || taken.pictures) ? ` and ${taken.takes} recording(s) and ${taken.pictures} picture(s)` : '';
-    this.notice.set(`Opened "${file.name}": its script${carried} are back. "Compare with my first version" shows what changed.`);
+    this.notice.set(this.t('studio.storyMovie.opened_its_script_are_back_compare', [file.name, carried]));
   }
 
   /** Puts a script the Movie code card repaired into the script box; what was there is kept as a draft first. */
@@ -1218,7 +1226,7 @@ export class StoryMovieComponent {
     this.scriptText.set(script);
     localStorage.setItem(DEMO_SCRIPT_KEY, script);
     if (this.phase() === 'ready' || this.phase() === 'loading') await this.makeMovie();
-    this.notice.set('Your script is changed. "Compare with my first version" shows what changed.');
+    this.notice.set(this.t('studio.storyMovie.your_script_is_changed_compare_with'));
   }
 
   /** Saves the movie as a JSON timeline (every scene, line, effect and look with its time) for any other tool. */
@@ -1244,7 +1252,7 @@ export class StoryMovieComponent {
     a.download = `${name} — timeline.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    this.notice.set('The timeline is downloaded: every scene, line, sound effect and trailer look with its exact time, for any other tool.');
+    this.notice.set(this.t('studio.storyMovie.the_timeline_is_downloaded_every_scene'));
   }
 
   /** Exports the current script's cast (names, roles, 3D/2D looks, voices) as JSON for AI review or reuse. */
@@ -1265,7 +1273,7 @@ export class StoryMovieComponent {
     a.download = `${name} — cast.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    this.notice.set(`Exported ${payload.cast.length} character(s) to "${a.download}".`);
+    this.notice.set(this.t('studio.storyMovie.exported_character_s_to', [payload.cast.length, a.download]));
   }
 
   /** Imports a cast JSON file (or array of characters) and updates the [CAST] lines in the current script. */
@@ -1278,7 +1286,7 @@ export class StoryMovieComponent {
       const items: { name?: string; role?: string; look?: string; voice?: string; gemini?: string }[] =
         Array.isArray(raw) ? raw : Array.isArray(raw?.cast) ? raw.cast : [];
       if (!items.length) {
-        this.notice.set('No characters found in that JSON file (expected { cast: [...] }).');
+        this.notice.set(this.t('studio.storyMovie.no_characters_found_in_that_json'));
         return;
       }
       const castLines = items
@@ -1296,10 +1304,10 @@ export class StoryMovieComponent {
       const updated = withoutCast.join('\n');
       this.scriptText.set(updated);
       localStorage.setItem(DEMO_SCRIPT_KEY, updated);
-      this.notice.set(`Imported ${castLines.length} character(s) into the script.`);
+      this.notice.set(this.t('studio.storyMovie.imported_character_s_into_the_script', [castLines.length]));
       if (this.phase() === 'ready') await this.makeMovie();
     } catch {
-      this.notice.set('Could not read that cast JSON file.');
+      this.notice.set(this.t('studio.storyMovie.could_not_read_that_cast_json'));
     }
   }
 
@@ -1327,7 +1335,7 @@ export class StoryMovieComponent {
     a.download = `${name} — scenes.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    this.notice.set(`Exported ${payload.scenes.length} scene(s) to "${a.download}".`);
+    this.notice.set(this.t('studio.storyMovie.exported_scene_s_to', [payload.scenes.length, a.download]));
   }
 
   /** Makes the script as it is now the version later changes are compared with. */
@@ -1352,15 +1360,15 @@ export class StoryMovieComponent {
   async putCastLine(e: { line: string; name: string }): Promise<void> {
     this.keepLocalBeforeReplace();
     this.scriptText.set(withCastLine(this.scriptText(), e.line, e.name));
-    this.notice.set(`${e.name} is in the script's cast. Use their name in the lines, then press Make the movie.`);
+    this.notice.set(this.t('studio.storyMovie.is_in_the_script_s_cast', [e.name]));
   }
 
   async copyTemplate(style: MovieStyle = this.depthLook() ? '3d' : '2d'): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.templateText([], style));
-      this.notice.set('The template and all its rules are copied. Paste them into any AI tool with your idea, then paste its script back here. Your recordings and pictures go only in "Download the template".');
+      this.notice.set(this.t('studio.storyMovie.the_template_and_all_its_rules'));
     } catch {
-      this.notice.set('Could not copy; use "Download the template" instead.');
+      this.notice.set(this.t('studio.storyMovie.could_not_copy_use_download_the'));
     }
   }
 
@@ -1378,7 +1386,7 @@ export class StoryMovieComponent {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     const takes = media.filter((m) => m.kind === 'take').length;
     const carried = media.length ? ` It also carries your ${takes} recording(s) and ${media.length - takes} picture(s); "Open a template file" brings them all back.` : '';
-    this.notice.set(`The template is downloaded. Give it to any AI tool with your idea and paste its script back here.${carried}`);
+    this.notice.set(this.t('studio.storyMovie.the_template_is_downloaded_give_it', [carried]));
   }
 
   /** The saved cast for this story, else each character matched to the Vault puppet named for them. */
@@ -1411,11 +1419,11 @@ export class StoryMovieComponent {
     const scenes = this.scenes();
     let done = 0;
     for (const s of scenes) {
-      this.status.set(`Getting scene ${s.number} of ${scenes.length} ready…`);
+      this.status.set(this.t('studio.storyMovie.getting_scene_of_ready', [s.number, scenes.length]));
       await Promise.all([this.loadSceneSound(s), this.loadPicture(s)]);
       this.progress.set(++done / scenes.length);
     }
-    this.status.set('Bringing in the cast…');
+    this.status.set(this.t('studio.storyMovie.bringing_in_the_cast'));
     await this.loadCast();
     await Promise.all([this.loadMusic(), this.devotional() ? this.loadSfx() : Promise.resolve(), this.loadTakes(), this.loadComedyFx(), this.loadUploads(), this.loadOwnArtwork()]);
     await this.loadVaultBackdrops();
@@ -1643,10 +1651,10 @@ export class StoryMovieComponent {
       for (const name of this.people()) if (!cast[name]) cast[name] = matchPuppet(name, this.drawable()) ?? '';
       this.cast.set(cast);
       await this.loadCast();
-      this.notice.set('Vault reloaded.');
+      this.notice.set(this.t('studio.storyMovie.vault_reloaded'));
       if (this.phase() === 'ready') this.draw(this.at());
     } catch {
-      this.notice.set('Could not reload the Vault.');
+      this.notice.set(this.t('studio.storyMovie.could_not_reload_the_vault'));
     }
   }
 
@@ -1676,12 +1684,12 @@ export class StoryMovieComponent {
     input.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/') || file.size > 15 * 1024 * 1024) {
-      this.notice.set('Pick a picture (JPG, PNG or WebP) under 15 MB.');
+      this.notice.set(this.t('studio.storyMovie.pick_a_picture_jpg_png_or'));
       return;
     }
     const bitmap = await blobToBitmap(file, false).catch(() => null);
     if (!bitmap) {
-      this.notice.set('That picture could not be read. Try another.');
+      this.notice.set(this.t('studio.storyMovie.that_picture_could_not_be_read'));
       return;
     }
     this.uploads.get(scene)?.close();
@@ -1712,7 +1720,7 @@ export class StoryMovieComponent {
     a.download = `${name} - artwork prompts.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    this.notice.set('The artwork sheet is downloaded: a prompt and a file name for every character and place. Make the pictures, then use "Import artwork pack".');
+    this.notice.set(this.t('studio.storyMovie.the_artwork_sheet_is_downloaded_a'));
   }
 
   /**
@@ -1799,7 +1807,7 @@ export class StoryMovieComponent {
     }
     await this.loadOwnArtwork(true);
     if (this.phase() === 'ready') this.draw(this.at());
-    this.notice.set('The imported character pictures and models are removed; the built-in cartoons play again.');
+    this.notice.set(this.t('studio.storyMovie.the_imported_character_pictures_and_models'));
   }
 
   /** Loads the artwork you imported for this movie's characters (once each, or afresh after an import). */
@@ -1988,9 +1996,9 @@ export class StoryMovieComponent {
         name: c.name, description: c.description, aliases: c.aliases, voicePreset: preset,
       }));
       this.characters.update((list) => list.map((x) => (x.id === saved.id ? { ...x, voicePreset: saved.voicePreset ?? preset } : x)));
-      this.notice.set(`${c.name} now always speaks in the ${this.voiceLabel(preset)} voice.`);
+      this.notice.set(this.t('studio.storyMovie.now_always_speaks_in_the_voice', [c.name, this.voiceLabel(preset)]));
     } catch {
-      this.notice.set(`Could not save ${c.name}'s voice.`);
+      this.notice.set(this.t('studio.storyMovie.could_not_save_s_voice', [c.name]));
     } finally {
       this.savingVoice.set(null);
     }
@@ -2004,7 +2012,7 @@ export class StoryMovieComponent {
     try {
       await this.tester.record();
     } catch {
-      this.notice.set('Allow the microphone to try a voice.');
+      this.notice.set(this.t('studio.storyMovie.allow_the_microphone_to_try_a'));
       this.testState.set('idle');
     }
   }
@@ -2133,7 +2141,7 @@ export class StoryMovieComponent {
       .filter((l) => /\p{L}/u.test(l.text))
       .filter((l) => (only ? l.id === only : !(takes[l.id] && (!ai[l.id] || ai[l.id] === this.aiPrint(l)))));
     if (!todo.length) {
-      this.notice.set('Every line already speaks in its Gemini voice.');
+      this.notice.set(this.t('studio.storyMovie.every_line_already_speaks_in_its'));
       return;
     }
     this.notice.set(null);
@@ -2159,8 +2167,8 @@ export class StoryMovieComponent {
         this.aiProgress.update((p) => (p ? { ...p, done: p.done + 1 } : p));
       }
       this.notice.set(failed
-        ? `${todo.length - failed} of ${todo.length} lines now speak in Gemini voices; ${failed} could not be made — try again.`
-        : `${todo.length} line${todo.length === 1 ? '' : 's'} now speak in Gemini voices. Press play to hear them.`);
+        ? this.t('studio.storyMovie.of_lines_now_speak_in_gemini', [todo.length - failed, todo.length, failed])
+        : this.t('studio.storyMovie.line_now_speak_in_gemini_voices', [todo.length, todo.length === 1 ? '' : 's']));
     } finally {
       this.aiProgress.set(null);
     }
@@ -2368,7 +2376,7 @@ export class StoryMovieComponent {
     try {
       this.takeMic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch {
-      this.notice.set('Allow the microphone to record your lines.');
+      this.notice.set(this.t('studio.storyMovie.allow_the_microphone_to_record_your'));
       return;
     }
     const chunks: Blob[] = [];
@@ -2398,7 +2406,7 @@ export class StoryMovieComponent {
   private async keepTake(lineId: string, blob: Blob): Promise<void> {
     const take = await this.decodeTake(lineId, blob);
     if (!take) {
-      this.notice.set('That recording could not be read. Try again.');
+      this.notice.set(this.t('studio.storyMovie.that_recording_could_not_be_read'));
       return;
     }
     await saveTake(this.runId, lineId, blob);
@@ -2454,7 +2462,7 @@ export class StoryMovieComponent {
     if (!hit) return;
     if (this.phase() === 'playing') {
       this.stop();
-      this.notice.set(`Paused at ${hit.name}. Press Play to go on.`);
+      this.notice.set(this.t('studio.storyMovie.paused_at_press_play_to_go', [hit.name]));
     }
     const sel = this.selected();
     // With "Move hands" on, a press on the picked cartoon moves the hand on that side of them.
@@ -2717,7 +2725,7 @@ export class StoryMovieComponent {
         .catch((err: unknown) => {
           console.error('3D stage failed to start', err);
           this.stage3dFailed.set(true);
-          this.notice.set('3D needs WebGL, which this browser could not start, so the movie is drawn in 2D with depth.');
+          this.notice.set(this.t('studio.storyMovie.3d_needs_webgl_which_this_browser'));
           this.draw(this.at());
         });
     }

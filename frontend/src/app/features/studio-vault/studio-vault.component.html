@@ -3,41 +3,41 @@
     <div class="sv-head-left">
       <div class="sv-badge">🎨</div>
       <div>
-        <h1>Creative Vault <span class="sv-pill">Shared Studio Library</span></h1>
+        <h1>{{ tx('studio.live.creativeVault') }} <span class="sv-pill">{{ tx('studio.live.sharedStudioLibrary') }}</span></h1>
         <p class="muted">
-          One shared home for your reusable <strong>Characters</strong>, <strong>Channel Casts</strong>, <strong>Backgrounds</strong>, and <strong>Effects &amp; SFX</strong> across all projects and stories.
+          {{ tx('studio.live.oneSharedHomeReusable') }} <strong>{{ tx('studio.live.characters') }}</strong>, <strong>{{ tx('studio.live.channelCasts') }}</strong>, <strong>{{ tx('studio.live.backgrounds') }}</strong>{{ tx('studio.live.and2') }} <strong>{{ tx('studio.live.effectsSfx') }}</strong> {{ tx('studio.live.acrossAllProjectsStories') }}
         </p>
       </div>
     </div>
   </header>
 
   <div class="sv-toolbar">
-    <div class="sv-tabs" role="tablist" aria-label="Creative Vault Categories">
+    <div class="sv-tabs" role="tablist" [attr.aria-label]="tx('studio.live.creativeVaultCategories')">
       <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'characters'" (click)="setTab('characters')">
-        🎭 Characters <span class="sv-cnt">{{ characters().length }}</span>
+        {{ tx('studio.live.characters2') }} <span class="sv-cnt">{{ characters().length }}</span>
       </button>
       <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'backgrounds'" (click)="setTab('backgrounds')">
-        🖼️ Backgrounds &amp; Sets <span class="sv-cnt">{{ backgrounds().length }}</span>
+        {{ tx('studio.live.backgroundsSets') }} <span class="sv-cnt">{{ backgrounds().length }}</span>
       </button>
       <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'effects'" (click)="setTab('effects')">
-        ✨ Effects, Overlays &amp; Memes
+        {{ tx('studio.live.effectsOverlaysMemes') }}
       </button>
       <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'casts'" (click)="setTab('casts')">
-        📺 Channel casts
+        {{ tx('studio.live.channelCasts2') }}
       </button>
       <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'wardrobe'" (click)="setTab('wardrobe')">
-        👗 Wardrobe
+        {{ tx('studio.live.wardrobe') }}
       </button>
       <button type="button" role="tab" class="sv-tab" [class.active]="tab() === 'design'" (click)="setTab('design')">
-        🪔 Design &amp; voice
+        {{ tx('studio.live.designVoice') }}
       </button>
     </div>
 
     <div class="sv-paste-hint">
-      <span>📋 <strong>Tip:</strong> Generate in Gemini / ChatGPT / Flow, copy image, press <kbd>Ctrl+V</kbd> anywhere here to upload directly!</span>
+      <span>📋 <strong>{{ tx('studio.live.tip') }}</strong> {{ tx('studio.live.generateGeminiChatgptFlowCopy') }} <kbd>Ctrl+V</kbd> {{ tx('studio.live.anywhereHereUploadDirectly') }}</span>
       @if (overview(); as ov) {
         <span class="sv-ai-chip" [class.ok]="ov.imageAiAvailable">
-          {{ ov.imageAiAvailable ? ('🤖 AI Engine Ready (' + (ov.imageProviderLabel || 'Image AI') + ')') : '📋 External Prompt + Upload Mode' }}
+          {{ ov.imageAiAvailable ? tx('studio.live.aiEngineReadyP0', { p0: (ov.imageProviderLabel || tx('studio.live.imageAi')) }) : tx('studio.live.externalPromptUploadMode') }}
         </span>
       }
     </div>
@@ -54,7 +54,7 @@
   }
 
   @if (loading()) {
-    <app-loading-state title="Loading Creative Vault..." subtitle="Fetching reusable characters, backgrounds, casts &amp; effects…" />
+    <app-loading-state [title]="tx('studio.live.loadingCreativeVault')" subtitle="Fetching reusable characters, backgrounds, casts &amp; effects…" />
   } @else {
     <!-- ===================================================================== -->
     <!-- TAB 1: CHARACTERS                                                     -->
@@ -66,15 +66,15 @@
           <section class="sv-card">
             <div class="sv-card-head">
               <div>
-                <h2>{{ charEditingId() ? '✏️ Edit Character Reference' : '🎭 Design Common Character' }}</h2>
-                <p class="muted">Pick a Granth/Comedy preset or customize, then either generate in AnimStudio OR copy prompt to ChatGPT/Gemini/Flow &amp; upload/paste back.</p>
+                <h2>{{ charEditingId() ? tx('studio.live.editCharacterReference') : tx('studio.live.designCommonCharacter') }}</h2>
+                <p class="muted">{{ tx('studio.live.pickGranthComedyPresetCustomize') }}</p>
               </div>
               <div class="sv-head-actions">
                 @if (charEditingId()) {
-                  <button type="button" class="sv-btn sm" (click)="startCustomCharacter()">＋ New Slot</button>
+                  <button type="button" class="sv-btn sm" (click)="startCustomCharacter()">{{ tx('studio.live.newSlot') }}</button>
                 }
-                <button type="button" class="sv-btn sm" (click)="showCharDesigner.set(false)" title="Collapse character designer">
-                  Collapse ▴
+                <button type="button" class="sv-btn sm" (click)="showCharDesigner.set(false)" [title]="tx('studio.live.collapseCharacterDesigner')">
+                  {{ tx('studio.live.collapse2') }}
                 </button>
               </div>
             </div>
@@ -82,62 +82,62 @@
           <div class="sv-preset-row">
             @for (p of charPresets(); track p.id) {
               <button type="button" class="sv-chip" [class.active]="charPresetId() === p.id" (click)="applyCharacterPreset(p)">
-                {{ p.label }}
+                {{ tx.text(p.label) }}
               </button>
             }
           </div>
 
           <div class="sv-grid-2">
-            <label>Character Name (Primary Match)
-              <input type="text" [ngModel]="charName()" (ngModelChange)="charName.set($event); refreshCharacterPrompt()" placeholder="e.g. Mahadev / Pappu Bhaiya" />
+            <label>{{ tx('studio.live.characterNamePrimaryMatch') }}
+              <input type="text" [ngModel]="charName()" (ngModelChange)="charName.set($event); refreshCharacterPrompt()" [placeholder]="tx('studio.live.eGMahadevPappuBhaiya')" />
             </label>
-            <label>Matching Aliases (comma separated)
-              <input type="text" [ngModel]="charAliases()" (ngModelChange)="charAliases.set($event)" placeholder="Shiv, Shankar, Bholenath" />
+            <label>{{ tx('studio.live.matchingAliasesCommaSeparated') }}
+              <input type="text" [ngModel]="charAliases()" (ngModelChange)="charAliases.set($event)" [placeholder]="tx('studio.live.shivShankarBholenath')" />
             </label>
-            <label>Art Style
+            <label>{{ tx('studio.live.artStyle') }}
               <select [ngModel]="charStyle()" (ngModelChange)="charStyle.set($event); $event === 'cartoon-2d' && charAspect.set('9:16'); refreshCharacterPrompt()">
-                <option value="photorealistic-sacred">🕉️ Photorealistic Granth Sacred Art</option>
-                <option value="cinematic-realistic">🎬 Ultra-Realistic Cinema Portrait</option>
-                <option value="comedy-3d-mjo">😂 Stylized 3D Comedy (Blender/MJO Look)</option>
-                <option value="cartoon-2d">🎨 2D Cartoon, full body (Video → Cartoon cast)</option>
-                <option value="devotional-cutout">🖌️ Classic Indian Sacred Painting</option>
+                <option value="photorealistic-sacred">{{ tx('studio.live.photorealisticGranthSacredArt') }}</option>
+                <option value="cinematic-realistic">{{ tx('studio.live.ultraRealisticCinemaPortrait') }}</option>
+                <option value="comedy-3d-mjo">{{ tx('studio.live.stylized3dComedyBlenderMjo') }}</option>
+                <option value="cartoon-2d">{{ tx('studio.live.n2dCartoonFullBodyVideo') }}</option>
+                <option value="devotional-cutout">{{ tx('studio.live.classicIndianSacredPainting') }}</option>
               </select>
             </label>
             @if (charStyle() === 'cartoon-2d') {
               <label class="sv-check">
                 <input type="checkbox" [ngModel]="charBare()" (ngModelChange)="charBare.set($event); refreshCharacterPrompt()" />
-                Bare, to dress in the 👗 Wardrobe (no glasses, hat, jewellery or clothes of their own)
+                {{ tx('studio.live.bareDressWardrobeNoGlasses') }}
               </label>
             }
-            <label>Aspect Ratio
+            <label>{{ tx('studio.live.aspectRatio') }}
               <select [ngModel]="charAspect()" (ngModelChange)="charAspect.set($event); refreshCharacterPrompt()">
-                <option value="1:1">1:1 Square Portrait (Recommended Cutout)</option>
-                <option value="3:4">3:4 Bust Portrait</option>
-                <option value="9:16">9:16 Full Vertical Frame</option>
+                <option value="1:1">{{ tx('studio.live.n11SquarePortraitRecommended') }}</option>
+                <option value="3:4">{{ tx('studio.live.n34BustPortrait') }}</option>
+                <option value="9:16">{{ tx('studio.live.n916FullVerticalFrame') }}</option>
               </select>
             </label>
-            <label>Gender
+            <label>{{ tx('studio.live.gender') }}
               <select [ngModel]="charGender()" (ngModelChange)="charGender.set($event); refreshCharacterPrompt()">
-                <option value="">Not set</option>
-                <option value="female">Female</option>
-                <option value="male">Male</option>
-                <option value="girl">Girl</option>
-                <option value="boy">Boy</option>
-                <option value="female deity">Female deity</option>
-                <option value="male deity">Male deity</option>
+                <option value="">{{ tx('studio.live.notSet') }}</option>
+                <option value="female">{{ tx('studio.live.female') }}</option>
+                <option value="male">{{ tx('studio.live.male') }}</option>
+                <option value="girl">{{ tx('studio.live.girl') }}</option>
+                <option value="boy">{{ tx('studio.live.boy') }}</option>
+                <option value="female deity">{{ tx('studio.live.femaleDeity') }}</option>
+                <option value="male deity">{{ tx('studio.live.maleDeity') }}</option>
               </select>
             </label>
-            <label>Age
+            <label>{{ tx('studio.live.age') }}
               <input type="number" min="1" max="120" [ngModel]="charAge()" (ngModelChange)="charAge.set($event ? +$event : null); refreshCharacterPrompt()" placeholder="e.g. 35" />
             </label>
-            <label>Voice Preset
+            <label>{{ tx('studio.live.voicePreset') }}
               <select [ngModel]="charVoice()" (ngModelChange)="charVoice.set($event)">
                 @for (vp of voicePresets; track vp.id) {
-                  <option [value]="vp.id">{{ vp.icon }} {{ vp.label }}</option>
+                  <option [value]="vp.id">{{ vp.icon }} {{ tx.text(vp.label) }}</option>
                 }
               </select>
             </label>
-            <label>Subtitle Glow Colour
+            <label>{{ tx('studio.live.subtitleGlowColour') }}
               <div class="sv-color-row">
                 <input type="color" [ngModel]="charColor()" (ngModelChange)="charColor.set($event)" />
                 <input type="text" [ngModel]="charColor()" (ngModelChange)="charColor.set($event)" maxlength="9" />
@@ -146,29 +146,29 @@
           </div>
 
           <div class="sv-grid-1">
-            <label>Face &amp; Identity Look
+            <label>{{ tx('studio.live.faceIdentityLook') }}
               <input type="text" [ngModel]="charDescription()" (ngModelChange)="charDescription.set($event); refreshCharacterPrompt()" />
             </label>
-            <label>Hair / Crown / Mukut
+            <label>{{ tx('studio.live.hairCrownMukut') }}
               <input type="text" [ngModel]="charHair()" (ngModelChange)="charHair.set($event); refreshCharacterPrompt()" />
             </label>
-            <label>Costume, Attire &amp; Props
+            <label>{{ tx('studio.live.costumeAttireProps') }}
               <input type="text" [ngModel]="charClothes()" (ngModelChange)="charClothes.set($event); refreshCharacterPrompt()" />
             </label>
-            <label>Extra Visual Continuity Notes (used across all scenes)
+            <label>{{ tx('studio.live.extraVisualContinuityNotesUsed') }}
               <input type="text" [ngModel]="charDetails()" (ngModelChange)="charDetails.set($event); refreshCharacterPrompt()" />
             </label>
           </div>
 
           <label class="sv-check">
             <input type="checkbox" [ngModel]="charGenOpenMouth()" (ngModelChange)="charGenOpenMouth.set($event)" />
-            <span>Also auto-generate matching <strong>Open Mouth</strong> talking frame via Gemini (for lip-sync!)</span>
+            <span>{{ tx('studio.live.alsoAutoGenerateMatching') }} <strong>{{ tx('studio.live.openMouth') }}</strong> {{ tx('studio.live.talkingFrameViaGeminiLip') }}</span>
           </label>
 
           @if (castChannels().length > 0) {
-            <label class="sv-channel-filter">Add new characters to channel
+            <label class="sv-channel-filter">{{ tx('studio.live.addNewCharactersChannel') }}
               <select [ngModel]="charTargetChannel()" (ngModelChange)="charTargetChannel.set($event)">
-                <option value="">No channel</option>
+                <option value="">{{ tx('studio.live.noChannel') }}</option>
                 @for (ch of castChannels(); track ch.id) {
                   <option [value]="ch.id">{{ ch.name }}</option>
                 }
@@ -178,34 +178,34 @@
 
           <div class="sv-actions">
             <button type="button" class="sv-btn primary" [disabled]="charBusy()" (click)="generateCharacter()">
-              {{ charBusy() ? 'Generating...' : '✨ Generate Realistic Character Here' }}
+              {{ charBusy() ? tx('studio.live.generating2') : tx('studio.live.generateRealisticCharacterHere') }}
             </button>
             <button type="button" class="sv-btn" [disabled]="charBusy()" (click)="saveCharacterProfile()">
-              💾 {{ charEditingId() ? 'Save Profile Changes' : 'Save Slot First (for External Paste)' }}
+              💾 {{ charEditingId() ? tx('studio.live.saveProfileChanges') : tx('studio.live.saveSlotFirstExternalPaste') }}
             </button>
           </div>
 
           <details class="sv-prompt-box" open>
-            <summary>📋 Ready Prompt Templates for External AI (Gemini / ChatGPT / Midjourney / Google Flow)</summary>
+            <summary>{{ tx('studio.live.readyPromptTemplatesExternalAi') }}</summary>
             <div class="sv-prompt-inner">
               <div class="sv-prompt-bar">
-                <span>1. Closed-Mouth Main Reference Prompt ({{ charPromptInfo()?.aspectRatio || charAspect() }})</span>
+                <span>{{ tx('studio.live.n1ClosedMouthMainReference', { p0: (charPromptInfo()?.aspectRatio || charAspect()) }) }}</span>
                 <div class="sv-prompt-btns">
-                  <button type="button" class="sv-btn sm" (click)="refreshCharacterPrompt()">↻ Rebuild</button>
-                  <button type="button" class="sv-btn sm primary" (click)="copyText(charCustomPrompt(), 'Character Prompt')">📋 Copy Prompt</button>
+                  <button type="button" class="sv-btn sm" (click)="refreshCharacterPrompt()">{{ tx('studio.live.rebuild') }}</button>
+                  <button type="button" class="sv-btn sm primary" (click)="copyText(charCustomPrompt(), 'Character Prompt')">{{ tx('studio.live.copyPrompt') }}</button>
                 </div>
               </div>
               <textarea rows="4" [ngModel]="charCustomPrompt()" (ngModelChange)="charCustomPrompt.set($event)"></textarea>
 
               <div class="sv-prompt-bar">
-                <span>2. Open-Mouth Follow-Up Prompt (after getting portrait #1 from external AI)</span>
-                <button type="button" class="sv-btn sm" (click)="copyText(charPromptInfo()?.openMouthPrompt, 'Open-Mouth Prompt')">📋 Copy Open-Mouth Prompt</button>
+                <span>{{ tx('studio.live.n2OpenMouthFollowUp') }}</span>
+                <button type="button" class="sv-btn sm" (click)="copyText(charPromptInfo()?.openMouthPrompt, 'Open-Mouth Prompt')">{{ tx('studio.live.copyOpenMouthPrompt') }}</button>
               </div>
               <textarea rows="2" readonly [ngModel]="charPromptInfo()?.openMouthPrompt"></textarea>
 
               <div class="sv-prompt-bar">
-                <span>Negative Prompt (optional for Flux / Midjourney)</span>
-                <button type="button" class="sv-btn sm" (click)="copyText(charNegativePrompt(), 'Negative Prompt')">📋 Copy Negative</button>
+                <span>{{ tx('studio.live.negativePromptOptionalFluxMidjourney') }}</span>
+                <button type="button" class="sv-btn sm" (click)="copyText(charNegativePrompt(), 'Negative Prompt')">{{ tx('studio.live.copyNegative') }}</button>
               </div>
               <input type="text" [ngModel]="charNegativePrompt()" (ngModelChange)="charNegativePrompt.set($event)" />
             </div>
@@ -217,25 +217,25 @@
         <section class="sv-card">
           <div class="sv-card-head">
             <div>
-              <h2>🎭 Common Character Cast ({{ shownCharacters().length }})</h2>
+              <h2>{{ tx('studio.live.commonCharacterCastP0', { p0: (shownCharacters().length) }) }}</h2>
               <p class="muted">
-                Active target for <kbd>Ctrl+V</kbd> paste:
-                <strong>{{ pasteTargetCharId() ? 'Selected Character' : 'Will create new character automatically' }}</strong>
+                {{ tx('studio.live.activeTarget') }} <kbd>Ctrl+V</kbd> {{ tx('studio.live.paste') }}
+                <strong>{{ pasteTargetCharId() ? tx('studio.live.selectedCharacter') : tx('studio.live.willCreateNewCharacterAutomatically') }}</strong>
                 <span class="sv-mouth-toggle">
-                  <button type="button" [class.active]="pasteTargetMouth() === 'closed'" (click)="pasteTargetMouth.set('closed')">Paste → Closed Mouth</button>
-                  <button type="button" [class.active]="pasteTargetMouth() === 'open'" (click)="pasteTargetMouth.set('open')">Paste → Open Mouth</button>
+                  <button type="button" [class.active]="pasteTargetMouth() === 'closed'" (click)="pasteTargetMouth.set('closed')">{{ tx('studio.live.pasteClosedMouth') }}</button>
+                  <button type="button" [class.active]="pasteTargetMouth() === 'open'" (click)="pasteTargetMouth.set('open')">{{ tx('studio.live.pasteOpenMouth') }}</button>
                 </span>
               </p>
             </div>
             <button type="button" class="sv-btn primary" (click)="showCharDesigner() ? toggleCharDesigner() : openNewCharacterForm()">
-              {{ showCharDesigner() ? 'Hide Designer ▴' : '＋ New Character' }}
+              {{ showCharDesigner() ? tx('studio.live.hideDesigner') : tx('studio.live.newCharacter') }}
             </button>
           </div>
 
           @if (characters().length > 0) {
             <app-filter-bar
               [query]="charSearchQuery()"
-              placeholder="Search characters by name, role, look, aliases, or tags…"
+              [placeholder]="tx('studio.live.searchCharactersNameRoleLook')"
               searchLabel="Search vault characters"
               [chips]="charFilterChips()"
               [activeChip]="charChip()"
@@ -254,8 +254,8 @@
               (sortDirChange)="onCharSortDirChange($event)"
               (clearFilters)="clearCharFilters()">
               @if (castChannels().length > 0) {
-                <select filterExtra class="sv-filter-select" [ngModel]="charChannelFilter()" (ngModelChange)="filterCharacters($event)" aria-label="Filter by channel">
-                  <option value="">📺 All channels ({{ characters().length }})</option>
+                <select filterExtra class="sv-filter-select" [ngModel]="charChannelFilter()" (ngModelChange)="filterCharacters($event)" [attr.aria-label]="tx('studio.live.filterChannel')">
+                  <option value="">{{ tx('studio.live.allChannelsP02', { p0: (characters().length) }) }}</option>
                   @for (ch of castChannels(); track ch.id) {
                     <option [value]="ch.id">{{ ch.name }} ({{ channelCastSize(ch) }})</option>
                   }
@@ -267,14 +267,14 @@
           @if (characters().length === 0) {
             <app-empty-state
               icon="🎭"
-              title="No reusable characters saved yet"
+              [title]="tx('studio.live.noReusableCharactersSavedYet')"
               description="Open the character designer to generate a portrait or press Ctrl+V to paste your own artwork."
               actionLabel="＋ New Character"
               (action)="openNewCharacterForm()" />
           } @else if (shownCharacters().length === 0) {
             <app-empty-state
               icon="🔍"
-              title="No vault characters match these filters"
+              [title]="tx('studio.live.noVaultCharactersMatchThese')"
               description="Try clearing your search, channel filter, or status chip to browse all saved characters."
               [filtered]="true"
               resetLabel="Clear filters"
@@ -289,18 +289,18 @@
                       <img [src]="imgUrl" [alt]="c.name" loading="lazy" />
                     } @else {
                       <div class="sv-no-img">
-                        <span>No portrait yet</span>
-                        <small>Drop image or Ctrl+V here</small>
+                        <span>{{ tx('studio.live.noPortraitYet') }}</span>
+                        <small>{{ tx('studio.live.dropImageCtrlVHere') }}</small>
                       </div>
                     }
                     <span class="sv-char-badge" [class.shared]="c.isSharedVault">
-                      {{ c.isSharedVault ? '♻ Shared Vault' : c.projectName }}
+                      {{ c.isSharedVault ? tx('studio.live.sharedVault') : c.projectName }}
                     </span>
                     <div class="sv-card-mark-top">
                       <app-mark-button scope="vault-characters" [itemId]="c.id" [showStatus]="true" size="sm" />
                     </div>
                     @if (c.closedMouthAssetId && c.openMouthAssetId) {
-                      <span class="sv-sync-badge">🗣️ Lip-Sync Ready</span>
+                      <span class="sv-sync-badge">{{ tx('studio.live.lipSyncReady') }}</span>
                     }
                   </div>
 
@@ -309,18 +309,18 @@
                       <strong [style.color]="c.subtitleColorHex || 'inherit'">{{ c.name }}</strong>
                       <div class="sv-preview-pills">
                         <button type="button" [class.active]="!showOpenPreviewIds()[c.id] && flapCharId() !== c.id"
-                                (click)="togglePreviewMouth(c.id, false)" [disabled]="!c.closedMouthAssetId">Closed</button>
+                                (click)="togglePreviewMouth(c.id, false)" [disabled]="!c.closedMouthAssetId">{{ tx('studio.live.closed') }}</button>
                         <button type="button" [class.active]="showOpenPreviewIds()[c.id] && flapCharId() !== c.id"
-                                (click)="togglePreviewMouth(c.id, true)" [disabled]="!c.openMouthAssetId">Open</button>
+                                (click)="togglePreviewMouth(c.id, true)" [disabled]="!c.openMouthAssetId">{{ tx('studio.live.open') }}</button>
                         <button type="button" [class.active]="flapCharId() === c.id"
                                 (click)="toggleFlap(c)" [disabled]="!c.closedMouthAssetId || !c.openMouthAssetId">
-                          {{ flapCharId() === c.id ? '⏹ Stop' : '▶ Flap' }}
+                          {{ flapCharId() === c.id ? tx('studio.live.stop3') : tx('studio.live.flap') }}
                         </button>
                       </div>
                     </div>
 
                     @if (c.aliases.length > 0) {
-                      <p class="sv-aliases">Matches: {{ c.aliases.join(', ') }}</p>
+                      <p class="sv-aliases">{{ tx('studio.live.matchesP0', { p0: (c.aliases.join(', ')) }) }}</p>
                     }
                     @if (c.description || c.clothes) {
                       <p class="sv-desc">{{ c.description || c.clothes }}</p>
@@ -328,28 +328,28 @@
 
                     <div class="sv-card-actions">
                       <label class="sv-upload-btn">
-                        ⬆ Closed
+                        {{ tx('studio.live.closed2') }}
                         <input type="file" accept="image/png,image/jpeg,image/webp" hidden
                                (change)="onFileInput($event, uploadSprite.bind(this, c.id, 'closed'))" />
                       </label>
                       <label class="sv-upload-btn">
-                        ⬆ Open
+                        {{ tx('studio.live.open2') }}
                         <input type="file" accept="image/png,image/jpeg,image/webp" hidden
                                (change)="onFileInput($event, uploadSprite.bind(this, c.id, 'open'))" />
                       </label>
                       @if (c.closedMouthAssetId) {
                         <button type="button" class="sv-btn sm" [disabled]="cardOpenMouthBusyId() === c.id"
-                                (click)="makeOpenMouthForCard(c)" title="Use Gemini AI to create an open-mouth frame matching this closed-mouth portrait">
-                          {{ cardOpenMouthBusyId() === c.id ? '...' : '🪄 Make Open Mouth' }}
+                                (click)="makeOpenMouthForCard(c)" [title]="tx('studio.live.useGeminiAiCreateOpen')">
+                          {{ cardOpenMouthBusyId() === c.id ? '...' : tx('studio.live.makeOpenMouth') }}
                         </button>
                       }
                       <button type="button" class="sv-btn sm" (click)="pasteTargetCharId.set(c.id); pasteTargetMouth.set('closed')">
-                        {{ pasteTargetCharId() === c.id ? '🎯 Paste Target' : '🎯 Target' }}
+                        {{ pasteTargetCharId() === c.id ? tx('studio.live.pasteTarget') : tx('studio.live.target2') }}
                       </button>
                       @if (c.closedMouthAssetId) {
                         <button type="button" class="sv-btn sm" (click)="partsCharacter.set(c)"
-                                title="Cut this character into layered puppet parts (head, torso, arms, legs) and ¾ views, so Video → Cartoon moves it without stretching">
-                          🧩 Parts{{ c.puppetViews?.length ? ' ✓' : '' }}
+                                [title]="tx('studio.live.cutCharacterIntoLayeredPuppet')">
+                          {{ tx('studio.live.partsP0', { p0: (c.puppetViews?.length ? ' ✓' : '') }) }}
                         </button>
                       }
                       <button type="button" class="sv-btn sm" (click)="loadCharacterForEdit(c)">✏️</button>
@@ -382,83 +382,83 @@
           <section class="sv-card">
             <div class="sv-card-head">
               <div>
-                <h2>🖼️ Design &amp; Generate Common Background</h2>
-                <p class="muted">Create empty scene sets once — automatically reused for Devotional Reels, Daily Katha, Comedy sets &amp; Story scenes.</p>
+                <h2>{{ tx('studio.live.designGenerateCommonBackground') }}</h2>
+                <p class="muted">{{ tx('studio.live.createEmptySceneSetsOnce') }}</p>
               </div>
-              <button type="button" class="sv-btn sm" (click)="showBgDesigner.set(false)" title="Collapse background designer">
-                Collapse ▴
+              <button type="button" class="sv-btn sm" (click)="showBgDesigner.set(false)" [title]="tx('studio.live.collapseBackgroundDesigner')">
+                {{ tx('studio.live.collapse2') }}
               </button>
             </div>
 
           <div class="sv-grid-2">
-            <label>Scene Preset
+            <label>{{ tx('studio.live.scenePreset') }}
               <select [ngModel]="bgSetting()" (ngModelChange)="selectBgPreset($event)">
                 @for (bp of bgPresets(); track bp.settingKey) {
-                  <option [value]="bp.settingKey">{{ bp.label }} ({{ bp.category }})</option>
+                  <option [value]="bp.settingKey">{{ tx.text(bp.label) }} ({{ bp.category }})</option>
                 }
               </select>
             </label>
-            <label>Video Format / Shape
+            <label>{{ tx('studio.live.videoFormatShape') }}
               <select [ngModel]="bgFormat()" (ngModelChange)="bgFormat.set($event); refreshBackgroundPrompt()">
-                <option value="Vertical">9:16 Vertical Shorts (1080×1920)</option>
-                <option value="Wide">16:9 Widescreen Story (1920×1080)</option>
-                <option value="CommunityPost">1:1 Square Frame (1080×1080)</option>
+                <option value="Vertical">{{ tx('studio.live.n916VerticalShorts1080') }}</option>
+                <option value="Wide">{{ tx('studio.live.n169WidescreenStory1920') }}</option>
+                <option value="CommunityPost">{{ tx('studio.live.n11SquareFrame1080') }}</option>
               </select>
             </label>
-            <label>Lighting Time
+            <label>{{ tx('studio.live.lightingTime') }}
               <select [ngModel]="bgTime()" (ngModelChange)="bgTime.set($event); refreshBackgroundPrompt()">
-                <option value="Dawn">🌅 Dawn Golden Sunrise</option>
-                <option value="Day">☀️ Natural Bright Daylight</option>
-                <option value="Sunset">🌇 Warm Saffron Sunset</option>
-                <option value="Night">🌙 Moonlit Diya Night</option>
+                <option value="Dawn">{{ tx('studio.live.dawnGoldenSunrise') }}</option>
+                <option value="Day">{{ tx('studio.live.naturalBrightDaylight') }}</option>
+                <option value="Sunset">{{ tx('studio.live.warmSaffronSunset') }}</option>
+                <option value="Night">{{ tx('studio.live.moonlitDiyaNight') }}</option>
               </select>
             </label>
-            <label>Atmosphere / Grade
+            <label>{{ tx('studio.live.atmosphereGrade') }}
               <select [ngModel]="bgMood()" (ngModelChange)="bgMood.set($event); refreshBackgroundPrompt()">
-                <option value="Sacred">🪷 Sacred Saffron &amp; Forest</option>
-                <option value="Devotional">🪔 Deep Golden Bhakti Glow</option>
-                <option value="Comedy">😂 Bright Warm Comedy Set</option>
-                <option value="History">📜 Antique Sepia Chronicle</option>
-                <option value="Modern">⚡ Cosmic / Modern Contrast</option>
+                <option value="Sacred">{{ tx('studio.live.sacredSaffronForest') }}</option>
+                <option value="Devotional">{{ tx('studio.live.deepGoldenBhaktiGlow') }}</option>
+                <option value="Comedy">{{ tx('studio.live.brightWarmComedySet') }}</option>
+                <option value="History">{{ tx('studio.live.antiqueSepiaChronicle') }}</option>
+                <option value="Modern">{{ tx('studio.live.cosmicModernContrast') }}</option>
               </select>
             </label>
           </div>
 
           <div class="sv-grid-2">
-            <label>Save Title / Matching Tag
-              <input type="text" [ngModel]="bgTitle()" (ngModelChange)="bgTitle.set($event)" placeholder="e.g. Kedarnath Stone Sanctum" />
+            <label>{{ tx('studio.live.saveTitleMatchingTag') }}
+              <input type="text" [ngModel]="bgTitle()" (ngModelChange)="bgTitle.set($event)" [placeholder]="tx('studio.live.eGKedarnathStoneSanctum')" />
             </label>
-            <label>Custom Location Details (optional)
-              <input type="text" [ngModel]="bgSubject()" (ngModelChange)="bgSubject.set($event); refreshBackgroundPrompt()" placeholder="e.g. misty courtyard with trishul and glowing brass lamps" />
+            <label>{{ tx('studio.live.customLocationDetailsOptional') }}
+              <input type="text" [ngModel]="bgSubject()" (ngModelChange)="bgSubject.set($event); refreshBackgroundPrompt()" [placeholder]="tx('studio.live.eGMistyCourtyardTrishul')" />
             </label>
           </div>
 
           <div class="sv-actions">
             <button type="button" class="sv-btn primary" [disabled]="bgBusy()" (click)="generateBackground()">
-              {{ bgBusy() ? 'Generating...' : '✨ Generate Background in AnimStudio' }}
+              {{ bgBusy() ? tx('studio.live.generating2') : tx('studio.live.generateBackgroundAnimstudio') }}
             </button>
             <button type="button" class="sv-btn" (click)="copyText(bgCustomPrompt(), 'Background Prompt')">
-              📋 Copy Prompt for Gemini / ChatGPT / Flow
+              {{ tx('studio.live.copyPromptGeminiChatgptFlow') }}
             </button>
           </div>
 
           <details class="sv-prompt-box" open>
-            <summary>📋 Full Scene Plate Prompt &amp; Negative Prompt</summary>
+            <summary>{{ tx('studio.live.fullScenePlatePromptNegative') }}</summary>
             <div class="sv-prompt-inner">
               <textarea rows="4" [ngModel]="bgCustomPrompt()" (ngModelChange)="bgCustomPrompt.set($event)"></textarea>
               <div class="sv-prompt-bar">
-                <span>Negative Prompt ({{ bgPromptInfo()?.aspectRatio || '9:16' }})</span>
-                <button type="button" class="sv-btn sm" (click)="copyText(bgNegativePrompt(), 'Background Negative Prompt')">📋 Copy Negative</button>
+                <span>{{ tx('studio.live.negativePromptP0', { p0: (bgPromptInfo()?.aspectRatio || '9:16') }) }}</span>
+                <button type="button" class="sv-btn sm" (click)="copyText(bgNegativePrompt(), 'Background Negative Prompt')">{{ tx('studio.live.copyNegative') }}</button>
               </div>
               <input type="text" [ngModel]="bgNegativePrompt()" (ngModelChange)="bgNegativePrompt.set($event)" />
             </div>
           </details>
 
           <div class="sv-dropzone" appFileDrop (filesDropped)="uploadBackgroundFiles($event)">
-            <strong>⬇ Drag &amp; Drop Background Images Here, Pick Files, or Press <kbd>Ctrl+V</kbd></strong>
-            <p class="muted">Tagged automatically with [{{ bgSetting() }}] so videos with matching locations find them automatically.</p>
+            <strong>{{ tx('studio.live.dragDropBackgroundImagesHere') }} <kbd>Ctrl+V</kbd></strong>
+            <p class="muted">{{ tx('studio.live.taggedAutomaticallyP0SoVideos', { p0: (bgSetting()) }) }}</p>
             <label class="sv-btn primary">
-              Choose Image File(s)
+              {{ tx('studio.live.chooseImageFileS') }}
               <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden
                      (change)="onFileInput($event, uploadBackgroundFiles.bind(this))" />
             </label>
@@ -469,18 +469,18 @@
         <section class="sv-card">
           <div class="sv-card-head">
             <div>
-              <h2>🖼️ Saved Background Library ({{ filteredBackgrounds().length }})</h2>
-              <p class="muted">Shared backgrounds are listed first and work across Auto Post stages, Story Agent, and Procedural sets.</p>
+              <h2>{{ tx('studio.live.savedBackgroundLibraryP0', { p0: (filteredBackgrounds().length) }) }}</h2>
+              <p class="muted">{{ tx('studio.live.sharedBackgroundsListedFirstWork') }}</p>
             </div>
             <button type="button" class="sv-btn primary" (click)="toggleBgDesigner()">
-              {{ showBgDesigner() ? 'Hide Designer ▴' : '＋ New Background' }}
+              {{ showBgDesigner() ? tx('studio.live.hideDesigner') : tx('studio.live.newBackground') }}
             </button>
           </div>
 
           @if (backgrounds().length > 0) {
             <app-filter-bar
               [query]="bgSearchQuery()"
-              placeholder="Search backgrounds by name, place, setting, or tags…"
+              [placeholder]="tx('studio.live.searchBackgroundsNamePlaceSetting')"
               searchLabel="Search vault backgrounds"
               [chips]="bgFilterChips()"
               [activeChip]="bgChip()"
@@ -502,14 +502,14 @@
           @if (backgrounds().length === 0) {
             <app-empty-state
               icon="🖼️"
-              title="No saved background plates yet"
+              [title]="tx('studio.live.noSavedBackgroundPlatesYet')"
               description="Generate a scene set in AnimStudio or paste/drop external AI backgrounds."
               actionLabel="＋ New Background"
               (action)="showBgDesigner.set(true)" />
           } @else if (filteredBackgrounds().length === 0) {
             <app-empty-state
               icon="🔍"
-              title="No backgrounds match these filters"
+              [title]="tx('studio.live.noBackgroundsMatchTheseFilters')"
               description="Try clearing your search or switching back to All backgrounds."
               [filtered]="true"
               resetLabel="Clear filters"
@@ -523,7 +523,7 @@
                       <img [src]="bUrl" [alt]="bg.name" loading="lazy" />
                     }
                     <span class="sv-char-badge" [class.shared]="bg.isSharedVault">
-                      {{ bg.isSharedVault ? '♻ Shared BG' : bg.projectName }}
+                      {{ bg.isSharedVault ? tx('studio.live.sharedBg') : bg.projectName }}
                     </span>
                     <div class="sv-card-mark-top">
                       <app-mark-button scope="vault-backgrounds" [itemId]="bg.assetId" [showStatus]="true" size="sm" />
@@ -536,7 +536,7 @@
                     @if (editingBgId() === bg.assetId) {
                       <div class="sv-rename-row">
                         <input type="text" [ngModel]="editingBgName()" (ngModelChange)="editingBgName.set($event)" />
-                        <button type="button" class="sv-btn sm primary" (click)="saveRenameBg(bg)">Save</button>
+                        <button type="button" class="sv-btn sm primary" (click)="saveRenameBg(bg)">{{ tx('studio.live.save') }}</button>
                         <button type="button" class="sv-btn sm" (click)="editingBgId.set(null)">×</button>
                       </div>
                     } @else {
@@ -548,7 +548,7 @@
                     </div>
                     <div class="sv-card-actions">
                       <button type="button" class="sv-btn sm" (click)="copyText(bg.assetId, 'Background Asset ID')">ID</button>
-                      <button type="button" class="sv-btn sm" (click)="startRenameBg(bg)">✏️ Rename</button>
+                      <button type="button" class="sv-btn sm" (click)="startRenameBg(bg)">{{ tx('studio.live.rename2') }}</button>
                       <button type="button" class="sv-btn sm danger" (click)="deleteBackgroundCard(bg)">🗑</button>
                     </div>
                   </div>
@@ -581,27 +581,25 @@
     <!-- TAB 4: CHANNEL CASTS                                                  -->
     <!-- ===================================================================== -->
     @if (tab() === 'casts') {
-      <section class="sv-cast" aria-label="Channel casts">
+      <section class="sv-cast" [attr.aria-label]="tx('studio.live.channelCasts3')">
         <p class="sv-cast-intro">
-          Each channel keeps the same characters in every video, like a cartoon channel's regulars. Pick the channel,
-          tick its characters, and star the <strong>main character</strong> — the face of the channel, cast as the lead
-          every time. Characters come from the 🎭 Characters tab; add or generate one there first.
+          {{ tx('studio.live.eachChannelKeepsSameCharacters') }} <strong>{{ tx('studio.live.mainCharacter') }}</strong> {{ tx('studio.live.faceChannelCastLeadEvery') }}
         </p>
 
         <label class="sv-cast-channel">
-          <span>Channel</span>
+          <span>{{ tx('studio.live.channel') }}</span>
           <select [ngModel]="castChannelId()" (ngModelChange)="pickCastChannel($event)" [disabled]="castBusy()">
             @for (ch of castChannels(); track ch.id) {
-              <option [ngValue]="ch.id">{{ ch.name }}{{ ch.isDefault ? ' (default)' : '' }}{{ ch.isComedyChannel ? ' 😂' : '' }}</option>
+              <option [ngValue]="ch.id">{{ ch.name }}{{ ch.isDefault ? (' ' + tx('studio.live.default2')) : '' }}{{ ch.isComedyChannel ? ' 😂' : '' }}</option>
             }
           </select>
         </label>
 
         @if (castChannel(); as ch) {
           <div class="sv-cast-current">
-            <h3>{{ ch.name }} — cast ({{ castDraft().length }}/{{ maxCast }})</h3>
+            <h3>{{ tx('studio.live.p0CastP1P2', { p0: (ch.name), p1: (castDraft().length), p2: (maxCast) }) }}</h3>
             @if (castMembers().length === 0) {
-              <p class="sv-cast-empty">No characters yet. Tick some below.</p>
+              <p class="sv-cast-empty">{{ tx('studio.live.noCharactersYetTickSome') }}</p>
             } @else {
               <ol class="sv-cast-list">
                 @for (row of castMembers(); track row.member.vaultCharacterId) {
@@ -609,17 +607,17 @@
                     @if (assetUrl(row.character?.closedMouthUrl ?? null); as url) {
                       <img [src]="url" [alt]="row.character?.name ?? ''" />
                     }
-                    <span>{{ row.character?.name ?? 'Missing character' }}</span>
-                    @if (row.member.isMain) { <span class="sv-cast-badge">★ Main</span> }
+                    <span>{{ row.character?.name ?? tx('studio.live.missingCharacter') }}</span>
+                    @if (row.member.isMain) { <span class="sv-cast-badge">{{ tx('studio.live.main') }}</span> }
                   </li>
                 }
               </ol>
             }
             <div class="sv-cast-actions">
               <button type="button" class="sv-btn primary" (click)="saveCast()" [disabled]="castBusy() || !castDirty()">
-                {{ castBusy() ? 'Saving…' : 'Save cast' }}
+                {{ castBusy() ? tx('studio.live.saving') : tx('studio.live.saveCast') }}
               </button>
-              <button type="button" class="sv-btn" (click)="resetCast()" [disabled]="castBusy() || !castDirty()">Undo changes</button>
+              <button type="button" class="sv-btn" (click)="resetCast()" [disabled]="castBusy() || !castDirty()">{{ tx('studio.live.undoChanges') }}</button>
             </div>
           </div>
 
@@ -631,27 +629,27 @@
                   class="sv-cast-search"
                   [ngModel]="castSearchQuery()"
                   (ngModelChange)="onCastSearchChange($event)"
-                  placeholder="Search vault characters to cast…"
-                  aria-label="Search vault characters to cast" />
+                  [placeholder]="tx('studio.live.searchVaultCharactersCast')"
+                  [attr.aria-label]="tx('studio.live.searchVaultCharactersCast2')" />
                 @if (castSearchQuery()) {
-                  <button type="button" class="sv-cast-search-clear" aria-label="Clear cast search" (click)="onCastSearchChange('')">✕</button>
+                  <button type="button" class="sv-cast-search-clear" [attr.aria-label]="tx('studio.live.clearCastSearch')" (click)="onCastSearchChange('')">✕</button>
                 }
               </div>
 
-              <div class="sv-cast-filter-pills" role="group" aria-label="Filter cast candidates">
+              <div class="sv-cast-filter-pills" role="group" [attr.aria-label]="tx('studio.live.filterCastCandidates')">
                 <button type="button" class="sv-chip" [class.active]="castFilterMode() === 'all'" (click)="onCastFilterModeChange('all')">
-                  All ({{ characters().length }})
+                  {{ tx('studio.live.allP0', { p0: (characters().length) }) }}
                 </button>
                 <button type="button" class="sv-chip" [class.active]="castFilterMode() === 'in'" (click)="onCastFilterModeChange('in')">
-                  In channel ({{ castDraft().length }})
+                  {{ tx('studio.live.channelP0', { p0: (castDraft().length) }) }}
                 </button>
                 <button type="button" class="sv-chip" [class.active]="castFilterMode() === 'available'" (click)="onCastFilterModeChange('available')">
-                  Available
+                  {{ tx('studio.live.available') }}
                 </button>
               </div>
 
               <span class="muted sv-cast-count">
-                Showing {{ filteredCastCandidates().length }} of {{ characters().length }}
+                {{ tx('studio.live.showingP0P1', { p0: (filteredCastCandidates().length), p1: (characters().length) }) }}
               </span>
             </div>
           }
@@ -659,7 +657,7 @@
           @if (characters().length === 0) {
             <app-empty-state
               icon="🎭"
-              title="Your vault has no characters yet"
+              [title]="tx('studio.live.vaultHasNoCharactersYet')"
               description="Create or upload characters in the Characters tab first, then assign them to channels here."
               actionLabel="Go to Characters"
               [compact]="true"
@@ -667,7 +665,7 @@
           } @else if (filteredCastCandidates().length === 0) {
             <app-empty-state
               icon="🔍"
-              title="No characters match this cast filter"
+              [title]="tx('studio.live.noCharactersMatchCastFilter')"
               description="Clear the search or switch back to All to browse all vault characters."
               [filtered]="true"
               [compact]="true"
@@ -680,17 +678,17 @@
                   @if (assetUrl(c.closedMouthUrl); as url) {
                     <img [src]="url" [alt]="c.name" loading="lazy" />
                   } @else {
-                    <div class="sv-cast-noimg">No picture yet</div>
+                    <div class="sv-cast-noimg">{{ tx('studio.live.noPictureYet') }}</div>
                   }
                   <strong>{{ c.name }}</strong>
                   <label class="sv-cast-check">
                     <input type="checkbox" [checked]="inCast(c.id)" (change)="toggleCast(c.id)"
                       [disabled]="castBusy() || (!inCast(c.id) && castDraft().length >= maxCast)" />
-                    In this channel
+                    {{ tx('studio.live.channel4') }}
                   </label>
                   <button type="button" class="sv-btn sm" (click)="makeCastMain(c.id)" [disabled]="castBusy() || isCastMain(c.id)"
                     [attr.aria-pressed]="isCastMain(c.id)">
-                    {{ isCastMain(c.id) ? '★ Main character' : '☆ Make main' }}
+                    {{ isCastMain(c.id) ? tx('studio.live.mainCharacter2') : tx('studio.live.makeMain') }}
                   </button>
                 </div>
               }
@@ -713,20 +711,20 @@
     @if (tab() === 'effects') {
       <details class="sv-card sv-fx-helper" style="margin-bottom:.85rem;">
         <summary style="cursor:pointer;font-weight:700;font-size:.9rem;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:.6rem;">
-          <span>✨ External AI Prompt Helper &amp; Quick Paste (Optional)</span>
-          <span class="muted" style="font-size:.78rem;font-weight:500;">Click to expand prompt templates &amp; Ctrl+V upload</span>
+          <span>{{ tx('studio.live.externalAiPromptHelperQuick') }}</span>
+          <span class="muted" style="font-size:.78rem;font-weight:500;">{{ tx('studio.live.clickExpandPromptTemplatesCtrl') }}</span>
         </summary>
         <div class="sv-fx-row" style="margin-top:.75rem;">
-          <label>Effect AI Prompt Preset
+          <label>{{ tx('studio.live.effectAiPromptPreset') }}
             <select [ngModel]="selectedEffectTplId()" (ngModelChange)="selectedEffectTplId.set($event)">
               @for (tpl of effectTemplates; track tpl.id) {
-                <option [value]="tpl.id">{{ tpl.label }}</option>
+                <option [value]="tpl.id">{{ tx.text(tpl.label) }}</option>
               }
             </select>
           </label>
-          <button type="button" class="sv-btn primary" (click)="copyText(activeEffectTpl().prompt, 'Effect Prompt')">📋 Copy Prompt</button>
+          <button type="button" class="sv-btn primary" (click)="copyText(activeEffectTpl().prompt, 'Effect Prompt')">{{ tx('studio.live.copyPrompt') }}</button>
           <label class="sv-btn" [class.disabled]="effectPasteBusy()">
-            {{ effectPasteBusy() ? 'Uploading...' : '⬆ Upload / Paste Effect Image' }}
+            {{ effectPasteBusy() ? tx('studio.live.uploading3') : tx('studio.live.uploadPasteEffectImage') }}
             <input type="file" accept="image/png,image/jpeg,image/webp" hidden
                    (change)="onEffectFileChange($event)" />
           </label>

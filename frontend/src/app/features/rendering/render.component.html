@@ -11,7 +11,7 @@
       </div>
       <div>
         <h2>
-          Render &amp; Publish Studio
+          {{ tr('studio.video.render.renderPublishStudio') }}
           @if (store.project(); as project) {
             <span [class]="formatClass(project.width, project.height)">
               {{ format(project.width, project.height) }} &middot; {{ aspect(project.width, project.height) }}
@@ -20,13 +20,12 @@
         </h2>
         @if (store.project()) {
           <div class="rp-kind">
-            <span class="pill">{{ isMusicProject() ? '♪ YouTube Music' : 'Video' }}</span>
-            <a routerLink="../settings" class="muted small" style="text-decoration:none;">Change in Settings &rarr;</a>
+            <span class="pill">{{ isMusicProject() ? tr('studio.video.render.youtubeMusic') : tr('studio.video.render.video') }}</span>
+            <a routerLink="../settings" class="muted small" style="text-decoration:none;">{{ tr('studio.video.render.changeInSettings') }}</a>
           </div>
         }
         <p class="muted">
-          Scenes are rendered one by one, then merged with transitions, music and subtitles into one MP4.
-          Each render gets a name you can change, and videos you publish keep their YouTube link here.
+          {{ tr('studio.video.render.scenesAreRenderedOneByOne') }}
         </p>
       </div>
     </div>
@@ -34,17 +33,17 @@
 
   <div class="rp-head-actions">
     @if (running()) {
-      <button class="secondary" type="button" (click)="cancel()">⏹ Cancel render</button>
+      <button class="secondary" type="button" (click)="cancel()">⏹ {{ tr('studio.video.render.cancelRender') }}</button>
     }
     @if ((store.project()?.width ?? 1920) > (store.project()?.height ?? 1080)) {
       <button class="secondary" type="button" (click)="renderAsShort()"
               [disabled]="status.busy() || running() || blockedReason() !== null"
-              title="Convert project canvas to vertical 9:16 and render a Short"
+              [title]="tr('studio.video.render.convertProjectCanvasToVertical9')"
               style="display: inline-flex; align-items: center; gap: 6px;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>
         </svg>
-        Convert to 9:16 &amp; Render Short
+        {{ tr('studio.video.render.convertTo916RenderShort') }}
       </button>
     }
     <button type="button" (click)="render()"
@@ -53,7 +52,7 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <polygon points="5 3 19 12 5 21 5 3"/>
       </svg>
-      Render video ({{ aspect(store.project()?.width ?? 1920, store.project()?.height ?? 1080) }})
+      {{ tr('studio.video.render.renderVideo') }}{{ aspect(store.project()?.width ?? 1920, store.project()?.height ?? 1080) }})
     </button>
   </div>
 </header>
@@ -62,24 +61,24 @@
   <div class="notice rp-blocked">
     <span>{{ reason }}</span>
     @if (store.scenesMissingBackground().length > 0) {
-      <a routerLink="../scenes" class="ui-btn ui-btn-sm">Fix scenes</a>
+      <a routerLink="../scenes" class="ui-btn ui-btn-sm">{{ tr('studio.video.render.fixScenes') }}</a>
     }
   </div>
 }
 
 @if (store.scenes().length === 0) {
   <div class="notice rp-hint">
-    <strong>{{ hasVideoClips() ? 'Assembling or editing video clips?' : 'Need to edit video clips or storyboard scenes?' }}</strong>
+    <strong>{{ hasVideoClips() ? tr('studio.video.render.assemblingOrEditingVideoClips') : tr('studio.video.render.needToEditVideoClipsOr') }}</strong>
     <p>
       @if (hasVideoClips()) {
-        This project has video clips. Sequencing, trimming, transitions, colour and final MP4 builds happen in the <strong>Video Studio</strong>.
+        {{ tr('studio.video.render.thisProjectHasVideoClipsSequencing') }} <strong>{{ tr('studio.video.render.videoStudio') }}</strong>.
       } @else {
-        Storyboard animations are built from scenes with backgrounds and audio. To merge MP4 clips instead, use the Video Studio.
+        {{ tr('studio.video.render.storyboardAnimationsAreBuiltFromScenes') }}
       }
     </p>
     <div class="row">
-      <a routerLink="../clips" class="ui-btn ui-btn-primary">Go to Video Studio &rarr;</a>
-      <a routerLink="../scenes" class="ui-btn">Create storyboard scenes</a>
+      <a routerLink="../clips" class="ui-btn ui-btn-primary">{{ tr('studio.video.render.goToVideoStudio') }}</a>
+      <a routerLink="../scenes" class="ui-btn">{{ tr('studio.video.render.createStoryboardScenes') }}</a>
     </div>
   </div>
 }
@@ -90,9 +89,9 @@
 @if (youtubeIssues().length > 0) {
   <section class="rp-issues" role="alert">
     <div class="rp-issues-head">
-      <strong>! {{ youtubeIssues().length }} {{ youtubeIssues().length === 1 ? 'video has' : 'videos have' }} an issue on YouTube. Please check {{ youtubeIssues().length === 1 ? 'it' : 'them' }}.</strong>
+      <strong>! {{ youtubeIssues().length }} {{ youtubeIssues().length === 1 ? tr('studio.video.render.videoHas') : tr('studio.video.render.videosHave') }} {{ tr('studio.video.render.anIssueOnYoutubePleaseCheck') }} {{ youtubeIssues().length === 1 ? 'it' : 'them' }}.</strong>
       <button class="secondary small" type="button" (click)="loadPublications(true)" [disabled]="checkingYouTube()">
-        {{ checkingYouTube() ? 'Checking…' : '↻ Check again' }}
+        {{ checkingYouTube() ? tr('studio.video.render.checking') : tr('studio.video.render.checkAgain') }}
       </button>
     </div>
     <ul>
@@ -100,14 +99,14 @@
         <li>
           <div class="rp-issue-text">
             <span class="rp-issue-title">{{ p.title }}</span>
-            <span class="muted">{{ p.issueMessage || 'Open it in YouTube Studio to see what is wrong.' }}</span>
+            <span class="muted">{{ p.issueMessage || tr('studio.video.render.openItInYoutubeStudioTo') }}</span>
           </div>
           <div class="rp-issue-actions">
             @if (p.health !== 'Removed') {
-              <a [href]="p.studioUrl" target="_blank" rel="noopener noreferrer" class="ui-btn ui-btn-sm">Open in Studio ↗</a>
+              <a [href]="p.studioUrl" target="_blank" rel="noopener noreferrer" class="ui-btn ui-btn-sm">{{ tr('studio.video.render.openInStudio') }}</a>
             }
-            <button class="secondary small" type="button" (click)="showJobById(p.jobId)">Show render</button>
-            <button class="secondary small" type="button" (click)="forgetPublication(p)" title="Remove the saved link; the video on YouTube is untouched">Dismiss</button>
+            <button class="secondary small" type="button" (click)="showJobById(p.jobId)">{{ tr('studio.video.render.showRender') }}</button>
+            <button class="secondary small" type="button" (click)="forgetPublication(p)" [title]="tr('studio.video.render.removeTheSavedLinkTheVideo')">{{ tr('studio.video.render.dismiss') }}</button>
           </div>
         </li>
       }
@@ -125,14 +124,14 @@
         @if (editingId() === current.jobId) {
           <form class="rp-rename" (submit)="$event.preventDefault(); saveRename(current)">
             <input type="text" [ngModel]="editName()" (ngModelChange)="editName.set($event)" name="renderName"
-                   maxlength="120" aria-label="Render name" (keydown.escape)="cancelRename()" autofocus />
-            <button type="submit" class="small" [disabled]="renaming()">Save</button>
-            <button type="button" class="secondary small" (click)="cancelRename()">Cancel</button>
+                   maxlength="120" [attr.aria-label]="tr('studio.video.render.renderName')" (keydown.escape)="cancelRename()" autofocus />
+            <button type="submit" class="small" [disabled]="renaming()">{{ tr('studio.video.render.save') }}</button>
+            <button type="button" class="secondary small" (click)="cancelRename()">{{ tr('studio.video.render.cancel') }}</button>
           </form>
         } @else {
           <h3 class="rp-name" [title]="displayName(current)">{{ displayName(current) }}</h3>
           @if (isTerminalStatus(current.status)) {
-            <button type="button" class="rp-icon-btn" (click)="startRename(current)" title="Rename this render" aria-label="Rename this render">✎</button>
+            <button type="button" class="rp-icon-btn" (click)="startRename(current)" [title]="tr('studio.video.render.renameThisRender')" [attr.aria-label]="tr('studio.video.render.renameThisRender')">✎</button>
           }
         }
       </div>
@@ -143,7 +142,7 @@
         @if (current.outputDurationSeconds) {
           <span class="muted mono">{{ current.outputDurationSeconds | number: '1.1-1' }}s</span>
         }
-        <span class="muted">{{ current.createdAt | date: 'medium' }}</span>
+        <span class="muted">{{ fmtDate(current.createdAt, 'medium') }}</span>
       </div>
     </div>
 
@@ -151,7 +150,7 @@
       <!-- Live progress -->
       <div class="rp-progress">
         <div class="rp-progress-top">
-          <span class="muted">{{ current.message || 'Working…' }}</span>
+          <span class="muted">{{ current.message || tr('studio.video.render.working') }}</span>
           <span class="rp-pct mono">{{ current.progress }}%</span>
         </div>
         <div class="rp-bar" role="progressbar" [attr.aria-valuenow]="current.progress" aria-valuemin="0" aria-valuemax="100">
@@ -160,10 +159,10 @@
         </div>
 
         <div class="rp-stats">
-          <div class="rp-stat"><span class="rp-stat-label">Scenes done</span><span class="rp-stat-value mono">{{ scenesDone() }} / {{ scenesTotal() }}</span><span class="rp-stat-sub">{{ scenesRemaining() }} remaining</span></div>
-          <div class="rp-stat"><span class="rp-stat-label">Elapsed</span><span class="rp-stat-value mono">{{ elapsedFormatted() }}</span><span class="rp-stat-sub">Live timer</span></div>
-          <div class="rp-stat"><span class="rp-stat-label">Remaining</span><span class="rp-stat-value mono">{{ etaFormatted() }}</span><span class="rp-stat-sub">Estimated</span></div>
-          <div class="rp-stat"><span class="rp-stat-label">Speed</span><span class="rp-stat-value mono">{{ renderSpeed() }}</span><span class="rp-stat-sub">Real-time factor</span></div>
+          <div class="rp-stat"><span class="rp-stat-label">{{ tr('studio.video.render.scenesDone') }}</span><span class="rp-stat-value mono">{{ scenesDone() }} / {{ scenesTotal() }}</span><span class="rp-stat-sub">{{ scenesRemaining() }} {{ tr('studio.video.render.remaining') }}</span></div>
+          <div class="rp-stat"><span class="rp-stat-label">{{ tr('studio.video.render.elapsed') }}</span><span class="rp-stat-value mono">{{ elapsedFormatted() }}</span><span class="rp-stat-sub">{{ tr('studio.video.render.liveTimer') }}</span></div>
+          <div class="rp-stat"><span class="rp-stat-label">{{ tr('studio.video.render.remaining2') }}</span><span class="rp-stat-value mono">{{ etaFormatted() }}</span><span class="rp-stat-sub">{{ tr('studio.video.render.estimated') }}</span></div>
+          <div class="rp-stat"><span class="rp-stat-label">{{ tr('studio.video.render.speed') }}</span><span class="rp-stat-value mono">{{ renderSpeed() }}</span><span class="rp-stat-sub">{{ tr('studio.video.render.realTimeFactor') }}</span></div>
         </div>
 
         <ol class="rp-stages">
@@ -176,7 +175,7 @@
               <span class="rp-stage-sum muted">{{ st.summary }}</span>
               <span class="rp-stage-time mono">
                 @if (st.durationSec > 0) { {{ formatStageDuration(st.durationSec) }} }
-                @else if (st.state === 'active') { In progress… }
+                @else if (st.state === 'active') { {{ tr('studio.video.render.inProgress') }} }
                 @else { — }
               </span>
             </li>
@@ -201,20 +200,20 @@
                    [style.transform]="previewZoom() > 100 ? 'scale(' + (previewZoom() / 100) + ')' : 'none'"></video>
           </div>
           <div class="rp-player-tools">
-            <div class="rp-seg" role="group" aria-label="Preview framing">
+            <div class="rp-seg" role="group" [attr.aria-label]="tr('studio.video.render.previewFraming')">
               <button type="button" [class.active]="previewFit() === 'contain'" (click)="setPreviewFit('contain')"
-                      title="Whole frame with letterbox bars">Fit</button>
+                      [title]="tr('studio.video.render.wholeFrameWithLetterboxBars')">{{ tr('studio.video.render.fit') }}</button>
               <button type="button" [class.active]="previewFit() === 'cover'" (click)="setPreviewFit('cover')"
-                      title="Fill the preview without bars">Fill</button>
+                      [title]="tr('studio.video.render.fillThePreviewWithoutBars')">{{ tr('studio.video.render.fill') }}</button>
             </div>
             <label class="rp-zoom">
-              <span class="muted">Zoom</span>
+              <span class="muted">{{ tr('studio.video.render.zoom') }}</span>
               <input type="range" min="100" max="250" step="5" [ngModel]="previewZoom()" (ngModelChange)="setPreviewZoom($event)" />
               <span class="muted mono">{{ previewZoom() }}%</span>
             </label>
           </div>
           @if (previewFit() === 'cover' || previewZoom() > 100) {
-            <p class="rp-note">Fill and zoom only change this preview. The MP4 keeps the full, uncropped frame.</p>
+            <p class="rp-note">{{ tr('studio.video.render.fillAndZoomOnlyChangeThis') }}</p>
           }
         </div>
 
@@ -225,20 +224,20 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
               </svg>
-              Download MP4
+              {{ tr('studio.video.render.downloadMp4') }}
             </a>
             <button type="button" class="rp-yt-btn" (click)="openPublish(current.jobId)"
-                    [title]="isMusicProject() ? 'Upload to your channel in the Music category, so it is on YouTube and YouTube Music' : 'Upload this video to your YouTube channel'">
-              {{ isMusicProject() ? '♪' : '▶' }} {{ jobPublications(current.jobId).length ? 'Publish again' : isMusicProject() ? 'Publish to YouTube Music' : 'Publish to YouTube' }}
+                    [title]="isMusicProject() ? tr('studio.video.render.uploadToYourChannelInThe') : tr('studio.video.render.uploadThisVideoToYourYoutube')">
+              {{ isMusicProject() ? '♪' : '▶' }} {{ jobPublications(current.jobId).length ? tr('studio.video.render.publishAgain') : isMusicProject() ? tr('studio.video.render.publishToYoutubeMusic') : tr('studio.video.render.publishToYoutube') }}
             </button>
           </div>
 
           <div class="rp-panel">
             <div class="rp-panel-head">
-              <strong>On YouTube</strong>
+              <strong>{{ tr('studio.video.render.onYoutube') }}</strong>
               @if (jobPublications(current.jobId).length) {
                 <button type="button" class="rp-link-btn" (click)="loadPublications(true)" [disabled]="checkingYouTube()">
-                  {{ checkingYouTube() ? 'Checking…' : '↻ Check status' }}
+                  {{ checkingYouTube() ? tr('studio.video.render.checking') : tr('studio.video.render.checkStatus') }}
                 </button>
               }
             </div>
@@ -247,53 +246,53 @@
                 @if (p.thumbnailUrl) { <img [src]="p.thumbnailUrl" alt="" referrerpolicy="no-referrer" loading="lazy" /> }
                 <div class="rp-yt-body">
                   <a class="rp-yt-title" [href]="p.videoUrl" target="_blank" rel="noopener noreferrer">{{ p.title }} ↗</a>
-                  <span class="muted small">{{ p.channelTitle }} · {{ p.publishedAt | date: 'mediumDate' }}</span>
+                  <span class="muted small">{{ p.channelTitle }} · {{ fmtDate(p.publishedAt, 'mediumDate') }}</span>
                   <div class="rp-yt-row">
                     <span [class]="healthClass(p)">{{ healthLabel(p) }}</span>
                     @if (p.musicUrl) {
-                      <a [href]="p.musicUrl" target="_blank" rel="noopener noreferrer" class="small" title="The same video in the YouTube Music app">♪ YouTube Music ↗</a>
+                      <a [href]="p.musicUrl" target="_blank" rel="noopener noreferrer" class="small" [title]="tr('studio.video.render.theSameVideoInTheYoutube')">♪ {{ tr('studio.video.render.youtubeMusic2') }}</a>
                     }
-                    <a [href]="p.studioUrl" target="_blank" rel="noopener noreferrer" class="small">Studio ↗</a>
-                    <button type="button" class="rp-link-btn small" (click)="copyLink(p.videoUrl)">Copy link</button>
+                    <a [href]="p.studioUrl" target="_blank" rel="noopener noreferrer" class="small">{{ tr('studio.video.render.studio') }}</a>
+                    <button type="button" class="rp-link-btn small" (click)="copyLink(p.videoUrl)">{{ tr('studio.video.render.copyLink') }}</button>
                   </div>
                   @if (p.issueMessage) { <span class="rp-yt-issue">{{ p.issueMessage }}</span> }
-                  @if (p.relatedVideoIds.length) { <span class="muted small">Links {{ p.relatedVideoIds.length }} related video{{ p.relatedVideoIds.length === 1 ? '' : 's' }}</span> }
+                  @if (p.relatedVideoIds.length) { <span class="muted small">{{ tr('studio.video.render.links') }} {{ p.relatedVideoIds.length }} {{ tr('studio.video.render.relatedVideo') }}{{ p.relatedVideoIds.length === 1 ? '' : 's' }}</span> }
                 </div>
               </div>
             } @empty {
-              <p class="muted small">Not published yet. When you publish, the YouTube link is saved here automatically.</p>
+              <p class="muted small">{{ tr('studio.video.render.notPublishedYetWhenYouPublish') }}</p>
             }
             @if (youtubeError()) { <p class="rp-yt-issue">{{ youtubeError() }}</p> }
           </div>
 
           <div class="rp-panel">
             <div class="rp-panel-head">
-              <strong>Export performance</strong>
-              <button type="button" class="rp-link-btn" (click)="openDiagnostics(current)">Details</button>
+              <strong>{{ tr('studio.video.render.exportPerformance') }}</strong>
+              <button type="button" class="rp-link-btn" (click)="openDiagnostics(current)">{{ tr('studio.video.render.details') }}</button>
             </div>
             <dl class="rp-facts">
-              <div><dt>Render time</dt><dd class="mono">{{ elapsedFormatted() }}</dd></div>
-              <div><dt>Speed</dt><dd class="mono">{{ renderSpeed() }}</dd></div>
-              <div><dt>Items</dt><dd class="mono">{{ scenesTotal() }}</dd></div>
+              <div><dt>{{ tr('studio.video.render.renderTime') }}</dt><dd class="mono">{{ elapsedFormatted() }}</dd></div>
+              <div><dt>{{ tr('studio.video.render.speed') }}</dt><dd class="mono">{{ renderSpeed() }}</dd></div>
+              <div><dt>{{ tr('studio.video.render.items') }}</dt><dd class="mono">{{ scenesTotal() }}</dd></div>
               @if (current.diagnostics?.hardwareEncoder; as hw) {
-                <div><dt>Engine</dt><dd class="mono">{{ encoderLabel(hw) }}</dd></div>
+                <div><dt>{{ tr('studio.video.render.engine') }}</dt><dd class="mono">{{ encoderLabel(hw) }}</dd></div>
               }
             </dl>
           </div>
 
           <div class="rp-more-actions">
-            <a routerLink="/live" [queryParams]="{ renderJobId: current.jobId }" class="ui-btn ui-btn-sm rp-btn-link" title="Stream this video to YouTube Live">
-              ● Go live
+            <a routerLink="/live" [queryParams]="{ renderJobId: current.jobId }" class="ui-btn ui-btn-sm rp-btn-link" [title]="tr('studio.video.render.streamThisVideoToYoutubeLive')">
+              ● {{ tr('studio.video.render.goLive') }}
             </a>
             @if (subtitlesUrl(); as srtUrl) {
               <a [href]="srtUrl" download="subtitles.srt" class="ui-btn ui-btn-sm rp-btn-link">
-                Subtitles (.srt)
+                {{ tr('studio.video.render.subtitlesSrt') }}
               </a>
             }
             @if (jobFormat(current) !== 'Short') {
               <button class="secondary small" type="button" (click)="renderAsShort()"
                       [disabled]="status.busy() || running() || blockedReason() !== null"
-                      title="Render a vertical 9:16 version of this project">Short version</button>
+                      [title]="tr('studio.video.render.renderAVertical916Version')">{{ tr('studio.video.render.shortVersion') }}</button>
             }
           </div>
         </div>
@@ -314,13 +313,13 @@
             <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
           </svg>
         </div>
-        <h3>All renders <span class="muted">({{ jobs().length }})</span></h3>
+        <h3>{{ tr('studio.video.render.allRenders') }} <span class="muted">({{ jobs().length }})</span></h3>
       </div>
-      <div class="rp-status-tabs" role="tablist" aria-label="Filter by status">
+      <div class="rp-status-tabs" role="tablist" [attr.aria-label]="tr('studio.video.render.filterByStatus')">
         @for (tab of statusTabs; track tab.key) {
           <button type="button" role="tab" [attr.aria-selected]="statusFilter() === tab.key"
                   [class.active]="statusFilter() === tab.key" (click)="setStatusFilter(tab.key)">
-            {{ tab.label }} <span class="rp-count">{{ statusCounts()[tab.key] }}</span>
+            {{ tr(tab.label) }} <span class="rp-count">{{ statusCounts()[tab.key] }}</span>
           </button>
         }
       </div>
@@ -332,102 +331,102 @@
           <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
         <input type="search" class="rp-search" [ngModel]="query()" (ngModelChange)="setQuery($event)"
-               placeholder="Search by name, format, status or YouTube title…" aria-label="Search renders" />
+               [placeholder]="tr('studio.video.render.searchByNameFormatStatusOr')" [attr.aria-label]="tr('studio.video.render.searchRenders')" />
       </div>
-      <select [ngModel]="formatFilter()" (ngModelChange)="setFormatFilter($event)" aria-label="Format">
-        <option value="all">All formats</option>
-        <option value="Video">Video (landscape)</option>
-        <option value="Short">Short (vertical)</option>
-        <option value="Square">Square</option>
+      <select [ngModel]="formatFilter()" (ngModelChange)="setFormatFilter($event)" [attr.aria-label]="tr('studio.video.render.format')">
+        <option value="all">{{ tr('studio.video.render.allFormats') }}</option>
+        <option value="Video">{{ tr('studio.video.render.videoLandscape') }}</option>
+        <option value="Short">{{ tr('studio.video.render.shortVertical') }}</option>
+        <option value="Square">{{ tr('studio.video.render.square') }}</option>
       </select>
-      <select [ngModel]="youtubeFilter()" (ngModelChange)="setYouTubeFilter($event)" aria-label="YouTube">
-        <option value="all">Any YouTube state</option>
-        <option value="published">Published</option>
-        <option value="unpublished">Not published</option>
-        <option value="issues">Has a YouTube issue</option>
+      <select [ngModel]="youtubeFilter()" (ngModelChange)="setYouTubeFilter($event)" [attr.aria-label]="tr('studio.video.render.youtube')">
+        <option value="all">{{ tr('studio.video.render.anyYoutubeState') }}</option>
+        <option value="published">{{ tr('studio.video.render.published') }}</option>
+        <option value="unpublished">{{ tr('studio.video.render.notPublished') }}</option>
+        <option value="issues">{{ tr('studio.video.render.hasAYoutubeIssue') }}</option>
       </select>
-      <select [ngModel]="sortKey()" (ngModelChange)="setSort($event)" aria-label="Sort">
-        <option value="newest">Newest first</option>
-        <option value="oldest">Oldest first</option>
-        <option value="name">Name A–Z</option>
-        <option value="length">Longest first</option>
+      <select [ngModel]="sortKey()" (ngModelChange)="setSort($event)" [attr.aria-label]="tr('studio.video.render.sort')">
+        <option value="newest">{{ tr('studio.video.render.newestFirst') }}</option>
+        <option value="oldest">{{ tr('studio.video.render.oldestFirst') }}</option>
+        <option value="name">{{ tr('studio.video.render.nameAZ') }}</option>
+        <option value="length">{{ tr('studio.video.render.longestFirst') }}</option>
       </select>
       @if (hasActiveFilters()) {
-        <button type="button" class="secondary small" (click)="clearFilters()">Clear</button>
+        <button type="button" class="secondary small" (click)="clearFilters()">{{ tr('studio.video.render.clear') }}</button>
       }
       @if (allActiveJobs().length > 0) {
         <button type="button" class="secondary small rp-cancel-all" (click)="cancelAllActive()"
-                [disabled]="status.busy()" title="Stop every queued or running render">
-          ⏹ Cancel all active ({{ allActiveJobs().length }})
+                [disabled]="status.busy()" [title]="tr('studio.video.render.stopEveryQueuedOrRunningRender')">
+          ⏹ {{ tr('studio.video.render.cancelAllActive') }}{{ allActiveJobs().length }})
         </button>
       }
     </div>
 
     @if (selectedCount() > 0) {
-      <div class="rp-bulkbar" role="toolbar" aria-label="Bulk actions">
-        <strong>{{ selectedCount() }} selected</strong>
+      <div class="rp-bulkbar" role="toolbar" [attr.aria-label]="tr('studio.video.render.bulkActions')">
+        <strong>{{ selectedCount() }} {{ tr('studio.video.render.selected') }}</strong>
         @if (!allFilteredSelected() && filteredJobs().length > selectedCount()) {
-          <button type="button" class="rp-link-btn" (click)="selectAllFiltered()">Select all {{ filteredJobs().length }} matching</button>
+          <button type="button" class="rp-link-btn" (click)="selectAllFiltered()">{{ tr('studio.video.render.selectAll') }} {{ filteredJobs().length }} {{ tr('studio.video.render.matching') }}</button>
         }
         <span class="rp-bulk-spacer"></span>
         @if (selectedActive().length > 0) {
           <button type="button" class="secondary small" (click)="cancelSelected()" [disabled]="status.busy()">
-            ⏹ Cancel {{ selectedActive().length }} running
+            ⏹ {{ tr('studio.video.render.cancel') }} {{ selectedActive().length }} {{ tr('studio.video.render.running') }}
           </button>
         }
         @if (selectedFinished().length > 0) {
           <button type="button" class="secondary small rp-danger" (click)="deleteSelected()" [disabled]="status.busy()">
-            🗑 Delete {{ selectedFinished().length }}
+            🗑 {{ tr('studio.video.render.delete') }} {{ selectedFinished().length }}
           </button>
         }
-        <button type="button" class="secondary small" (click)="clearSelection()">Clear selection</button>
+        <button type="button" class="secondary small" (click)="clearSelection()">{{ tr('studio.video.render.clearSelection') }}</button>
       </div>
     }
 
     @if (pagedJobs().length === 0) {
       <app-empty-state
         icon="🔍"
-        title="No renders match these filters"
-        description="Try clearing your search, status, format, or YouTube filter."
+        [title]="tr('studio.video.render.noRendersMatchTheseFilters')"
+        [description]="tr('studio.video.render.tryClearingYourSearchStatusFormat')"
         [filtered]="true"
         [compact]="true"
         resetLabel="Clear filters"
         (resetFilters)="clearFilters()" />
     } @else {
       <label class="rp-selectall">
-        <input type="checkbox" [checked]="pageAllSelected()" (change)="togglePage()" aria-label="Select all renders on this page" />
-        <span class="muted">Select page</span>
+        <input type="checkbox" [checked]="pageAllSelected()" (change)="togglePage()" [attr.aria-label]="tr('studio.video.render.selectAllRendersOnThisPage')" />
+        <span class="muted">{{ tr('studio.video.render.selectPage') }}</span>
       </label>
       <ul class="rp-list">
         @for (item of pagedJobs(); track item.jobId) {
           <li class="rp-row" [class.selected]="job()?.jobId === item.jobId" [class.checked]="selectedIds().has(item.jobId)" [class.has-issue]="jobHasIssue(item.jobId)">
             <input type="checkbox" class="rp-check" [checked]="selectedIds().has(item.jobId)"
-                   (change)="toggleSelect(item.jobId)" [attr.aria-label]="'Select ' + displayName(item)" />
+                   (change)="toggleSelect(item.jobId)" [attr.aria-label]="tr('studio.video.common.select', { name: displayName(item) })" />
             <span [class]="'rp-format-badge ' + jobFormat(item).toLowerCase()" aria-hidden="true">{{ jobAspect(item) }}</span>
 
             <div class="rp-row-main">
               @if (editingId() === item.jobId) {
                 <form class="rp-rename" (submit)="$event.preventDefault(); saveRename(item)">
                   <input type="text" [ngModel]="editName()" (ngModelChange)="editName.set($event)" name="rowName"
-                         maxlength="120" aria-label="Render name" (keydown.escape)="cancelRename()" autofocus />
+                         maxlength="120" [attr.aria-label]="tr('studio.video.render.renderName')" (keydown.escape)="cancelRename()" autofocus />
                   <button type="submit" class="small" [disabled]="renaming()">
-                    @if (renaming()) { <span class="btn-spin" aria-hidden="true"></span> Saving… } @else { Save }
+                    @if (renaming()) { <span class="btn-spin" aria-hidden="true"></span> {{ tr('studio.video.render.saving') }} } @else { {{ tr('studio.video.render.save') }} }
                   </button>
-                  <button type="button" class="secondary small" (click)="cancelRename()">Cancel</button>
+                  <button type="button" class="secondary small" (click)="cancelRename()">{{ tr('studio.video.render.cancel') }}</button>
                 </form>
               } @else {
-                <button type="button" class="rp-row-name" (click)="watch(item)" [title]="'Show ' + displayName(item)">
+                <button type="button" class="rp-row-name" (click)="watch(item)" [title]="tr('studio.video.render.showName', { name: displayName(item) })">
                   {{ displayName(item) }}
                 </button>
               }
               <div class="rp-row-sub">
-                <span>{{ item.createdAt | date: 'MMM d, y · HH:mm' }}</span>
+                <span>{{ fmtDate(item.createdAt, 'medium') }}</span>
                 <span class="mono">{{ jobResolution(item) }}</span>
                 @if (item.outputDurationSeconds) { <span class="mono">{{ item.outputDurationSeconds | number: '1.0-1' }}s</span> }
                 @for (p of jobPublications(item.jobId); track p.id) {
                   <a [href]="p.videoUrl" target="_blank" rel="noopener noreferrer" [class]="'rp-yt-chip ' + p.health.toLowerCase()"
-                     [title]="p.issueMessage || ('Open on YouTube: ' + p.title)">
-                    ▶ {{ p.health === 'Issue' ? 'Issue' : p.health === 'Removed' ? 'Removed' : 'YouTube' }}
+                     [title]="p.issueMessage || tr('studio.video.render.openOnYoutube', { name: p.title })">
+                    ▶ {{ p.health === 'Issue' ? tr('studio.video.render.issue') : p.health === 'Removed' ? tr('studio.video.render.removed') : tr('studio.video.render.youtube') }}
                   </a>
                 }
               </div>
@@ -444,28 +443,28 @@
 
             <div class="rp-row-actions">
               @if (item.hasOutput) {
-                <a [href]="downloadUrl(item.jobId)" download class="rp-icon-btn rp-btn-link" title="Download MP4" aria-label="Download MP4">⬇</a>
+                <a [href]="downloadUrl(item.jobId)" download class="rp-icon-btn rp-btn-link" [title]="tr('studio.video.render.downloadMp4')" [attr.aria-label]="tr('studio.video.render.downloadMp4')">⬇</a>
               }
               <div class="rp-menu-wrap">
                 <button type="button" class="rp-icon-btn" (click)="toggleMenu(item.jobId, $event)"
-                        [attr.aria-expanded]="menuFor() === item.jobId" aria-haspopup="menu" aria-label="More actions">⋯</button>
+                        [attr.aria-expanded]="menuFor() === item.jobId" aria-haspopup="menu" [attr.aria-label]="tr('studio.video.render.moreActions')">⋯</button>
                 @if (menuFor() === item.jobId) {
                   <div class="rp-menu" role="menu" (click)="$event.stopPropagation()">
-                    <button type="button" role="menuitem" (click)="menuFor.set(null); watch(item)">▶ Show</button>
+                    <button type="button" role="menuitem" (click)="menuFor.set(null); watch(item)">▶ {{ tr('studio.video.render.show') }}</button>
                     @if (isTerminalStatus(item.status)) {
-                      <button type="button" role="menuitem" (click)="startRename(item)">✎ Rename</button>
+                      <button type="button" role="menuitem" (click)="startRename(item)">✎ {{ tr('studio.video.render.rename') }}</button>
                     }
                     @if (item.hasOutput) {
-                      <button type="button" role="menuitem" (click)="openPublish(item.jobId)">{{ isMusicProject() ? '♪ Publish to YouTube Music' : '▶ Publish to YouTube' }}</button>
+                      <button type="button" role="menuitem" (click)="openPublish(item.jobId)">{{ isMusicProject() ? tr('studio.video.render.publishToYoutubeMusic2') : tr('studio.video.render.publishToYoutube2') }}</button>
                       @for (p of jobPublications(item.jobId); track p.id) {
-                        <button type="button" role="menuitem" (click)="copyLink(p.videoUrl)"># Copy YouTube link{{ jobPublications(item.jobId).length > 1 ? ' (' + p.channelTitle + ')' : '' }}</button>
+                        <button type="button" role="menuitem" (click)="copyLink(p.videoUrl)"># {{ tr('studio.video.render.copyYoutubeLink') }}{{ jobPublications(item.jobId).length > 1 ? ' (' + p.channelTitle + ')' : '' }}</button>
                         @if (p.musicUrl) {
-                          <button type="button" role="menuitem" (click)="copyLink(p.musicUrl)">♪ Copy YouTube Music link{{ jobPublications(item.jobId).length > 1 ? ' (' + p.channelTitle + ')' : '' }}</button>
+                          <button type="button" role="menuitem" (click)="copyLink(p.musicUrl)">♪ {{ tr('studio.video.render.copyYoutubeMusicLink') }}{{ jobPublications(item.jobId).length > 1 ? ' (' + p.channelTitle + ')' : '' }}</button>
                         }
                       }
-                      <a role="menuitem" routerLink="/live" [queryParams]="{ renderJobId: item.jobId }">● Go live</a>
+                      <a role="menuitem" routerLink="/live" [queryParams]="{ renderJobId: item.jobId }">● {{ tr('studio.video.render.goLive') }}</a>
                     }
-                    <button type="button" role="menuitem" (click)="menuFor.set(null); openDiagnostics(item)">⚙ Diagnostics</button>
+                    <button type="button" role="menuitem" (click)="menuFor.set(null); openDiagnostics(item)">⚙ {{ tr('studio.video.render.diagnostics') }}</button>
                   </div>
                 }
               </div>
@@ -491,7 +490,7 @@
     [title]="pc.title"
     [message]="pc.message"
     [confirmLabel]="pc.confirmLabel"
-    cancelLabel="Cancel"
+    [cancelLabel]="tr('studio.video.render.cancel')"
     [tone]="pc.tone"
     [busy]="status.busy()"
     (confirmed)="executePendingConfirm()"
@@ -510,42 +509,42 @@
 <!-- Diagnostics modal -->
 @if (diagnosticsModalOpen() && selectedDiagnosticsJob(); as diagJob) {
   <div class="diag-modal-backdrop" (click)="closeDiagnostics()">
-    <div class="diag-modal-card" role="dialog" aria-modal="true" aria-label="Render diagnostics" (click)="$event.stopPropagation()">
+    <div class="diag-modal-card" role="dialog" aria-modal="true" [attr.aria-label]="tr('studio.video.render.renderDiagnostics')" (click)="$event.stopPropagation()">
       <div class="diag-modal-header">
         <div>
-          <h3>Render diagnostics</h3>
+          <h3>{{ tr('studio.video.render.renderDiagnostics') }}</h3>
           <span class="mono muted small">{{ displayName(diagJob) }} &middot; {{ jobFormat(diagJob) }} ({{ jobResolution(diagJob) }})</span>
         </div>
-        <button class="diag-close-btn" type="button" (click)="closeDiagnostics()" aria-label="Close">&times;</button>
+        <button class="diag-close-btn" type="button" (click)="closeDiagnostics()" [attr.aria-label]="tr('studio.video.render.close')">&times;</button>
       </div>
 
       <div class="diag-metrics-grid">
         <div class="diag-metric-item">
-          <span class="diag-metric-label">Status</span>
+          <span class="diag-metric-label">{{ tr('studio.video.render.status') }}</span>
           <span [class]="statusClass(diagJob.status)">{{ statusLabel(diagJob.status) }}</span>
         </div>
         <div class="diag-metric-item">
-          <span class="diag-metric-label">Render time</span>
+          <span class="diag-metric-label">{{ tr('studio.video.render.renderTime') }}</span>
           <span class="mono diag-metric-val">{{ selectedDiagnosticsElapsedFormatted() }}</span>
         </div>
         <div class="diag-metric-item">
-          <span class="diag-metric-label">Output length</span>
+          <span class="diag-metric-label">{{ tr('studio.video.render.outputLength') }}</span>
           <span class="mono diag-metric-val">{{ diagJob.outputDurationSeconds ? (diagJob.outputDurationSeconds | number: '1.1-1') + 's' : '—' }}</span>
         </div>
         <div class="diag-metric-item">
-          <span class="diag-metric-label">Speed</span>
+          <span class="diag-metric-label">{{ tr('studio.video.render.speed') }}</span>
           <span class="mono diag-metric-val">{{ selectedDiagnosticsSpeed() }}</span>
         </div>
         @if (diagJob.diagnostics?.hardwareEncoder; as hw) {
           <div class="diag-metric-item">
-            <span class="diag-metric-label">Encoder</span>
+            <span class="diag-metric-label">{{ tr('studio.video.render.encoder') }}</span>
             <span class="mono diag-metric-val">{{ encoderLabel(hw) }}</span>
           </div>
         }
       </div>
 
       <div class="diag-stages-wrap">
-        <h4>Pipeline timings</h4>
+        <h4>{{ tr('studio.video.render.pipelineTimings') }}</h4>
         @for (st of selectedDiagnosticsStages(); track st.id) {
           <div class="diag-stage-row">
             <div>
@@ -564,8 +563,8 @@
       }
 
       <div class="diag-modal-footer">
-        <span class="muted mono small">Finished: {{ (diagJob.completedAt || diagJob.createdAt) | date: 'medium' }}</span>
-        <button class="secondary" type="button" (click)="closeDiagnostics()">Close</button>
+        <span class="muted mono small">{{ tr('studio.video.render.finished') }} {{ fmtDate(diagJob.completedAt || diagJob.createdAt, 'medium') }}</span>
+        <button class="secondary" type="button" (click)="closeDiagnostics()">{{ tr('studio.video.render.close') }}</button>
       </div>
     </div>
   </div>

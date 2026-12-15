@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
+import { LocaleService } from '../core/services/locale.service';
 const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
 /** What the dialog plays and describes. Exactly one of `src` (playable) or `externalUrl` (a link) is normally set. */
@@ -40,14 +41,14 @@ export interface MediaPreview {
   host: { '(document:keydown.escape)': 'closed.emit()' },
   template: `
     <div class="mp-backdrop" (click)="closed.emit()">
-      <div class="mp-dialog" role="dialog" aria-modal="true" [attr.aria-label]="'Preview: ' + preview().title"
+      <div class="mp-dialog" role="dialog" aria-modal="true" [attr.aria-label]="locale.t('studio.preview.aria', '', { title: preview().title })"
            (click)="$event.stopPropagation()">
         <div class="mp-head">
           <div class="mp-title">
             <span class="mp-type">{{ preview().type }}</span>
             <h4>{{ preview().title }}</h4>
           </div>
-          <button type="button" class="mp-x" aria-label="Close preview" (click)="closed.emit()">✕</button>
+          <button type="button" class="mp-x" [attr.aria-label]="locale.t('studio.preview.close')" (click)="closed.emit()">✕</button>
         </div>
 
         <div class="mp-stage">
@@ -55,7 +56,7 @@ export interface MediaPreview {
             @if (preview().audio) {
               <div class="mp-audio">
                 @if (preview().coverSrc; as cover) {
-                  <img [src]="cover" alt="Cover art" class="mp-cover" />
+                  <img [src]="cover" [alt]="locale.t('studio.preview.cover')" class="mp-cover" />
                 } @else {
                   <div class="mp-cover mp-cover-none">🎵</div>
                 }
@@ -66,7 +67,7 @@ export interface MediaPreview {
                      (loadedmetadata)="measure($event)" (error)="failed.set(true)"></video>
             }
             @if (failed()) {
-              <p class="mp-err">This file can't be played in the browser. It can still be streamed - converting it is part of preparing.</p>
+              <p class="mp-err">{{ locale.t('studio.preview.cantPlay') }}</p>
             }
           } @else if (youTubeEmbed(); as embed) {
             <iframe class="mp-embed" [src]="embed" [title]="preview().title"
@@ -78,30 +79,30 @@ export interface MediaPreview {
               } @else {
                 <div class="mp-cover mp-cover-none">🔗</div>
               }
-              <p class="mp-muted">Links are downloaded on the server when the stream is prepared - after that every item can be watched exactly as it will be sent.</p>
-              <a [href]="url" target="_blank" rel="noopener noreferrer">Open on its site ↗</a>
+              <p class="mp-muted">{{ locale.t('studio.preview.linksNote') }}</p>
+              <a [href]="url" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.preview.openSite') }} ↗</a>
             </div>
           }
         </div>
 
         <dl class="mp-facts">
-          <div><dt>Type</dt><dd>{{ preview().type }}</dd></div>
-          <div><dt>Length</dt><dd>{{ duration() != null ? clock(duration()!) : 'unknown until prepared' }}</dd></div>
-          @if (size(); as s) { <div><dt>Picture</dt><dd>{{ s }}</dd></div> }
+          <div><dt>{{ locale.t('studio.preview.type') }}</dt><dd>{{ preview().type }}</dd></div>
+          <div><dt>{{ locale.t('studio.preview.length') }}</dt><dd>{{ duration() != null ? clock(duration()!) : locale.t('studio.preview.unknownLength') }}</dd></div>
+          @if (size(); as s) { <div><dt>{{ locale.t('studio.preview.picture') }}</dt><dd>{{ s }}</dd></div> }
           @for (f of preview().facts ?? []; track f) { <div><dt></dt><dd>{{ f }}</dd></div> }
         </dl>
         @if (preview().note) { <p class="mp-muted mp-note">{{ preview().note }}</p> }
         @if (youTubeEmbed() && preview().externalUrl; as url) {
           <p class="mp-muted mp-note">
-            Playing in YouTube's own player. The stream itself uses a copy downloaded on the server when it's prepared.
-            <a [href]="url" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>
+            {{ locale.t('studio.preview.ytNote') }}
+            <a [href]="url" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.preview.openYt') }} ↗</a>
           </p>
         }
 
         <div class="mp-actions">
-          <button type="button" class="secondary" (click)="closed.emit()">Close</button>
+          <button type="button" class="secondary" (click)="closed.emit()">{{ locale.t('studio.common.close') }}</button>
           @if (canAdd()) {
-            <button type="button" (click)="add.emit()">＋ Add to playlist</button>
+            <button type="button" (click)="add.emit()">＋ {{ locale.t('studio.preview.addToPlaylist') }}</button>
           }
         </div>
       </div>
@@ -140,6 +141,7 @@ export interface MediaPreview {
   `],
 })
 export class MediaPreviewDialogComponent {
+  protected readonly locale = inject(LocaleService);
   private readonly sanitizer = inject(DomSanitizer);
 
   readonly preview = input.required<MediaPreview>();

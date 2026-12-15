@@ -2,13 +2,13 @@
 @let clip = state.activeTargetClip();
 
 @if (clip) {
-  <app-scope-bar what="Framing and crop" verb="frame" />
+  <app-scope-bar [what]="'studio.clips.transformInspector.framingAndCrop' | st" [verb]="'studio.clips.transformInspector.frame' | st" />
 
   <!-- ── TRANSFORM section ───────────────────────────────────────── -->
   <div class="inspector-section">
-    <button class="section-header" type="button" (click)="toggleTransform()" title="Transform controls">
-      <span class="section-title">Transform</span>
-      <button class="reset-btn" type="button" (click)="$event.stopPropagation(); state.resetScopeTransform()" title="Reset all transform to defaults">↺</button>
+    <button class="section-header" type="button" (click)="toggleTransform()" [title]="'studio.clips.transformInspector.transformControls' | st">
+      <span class="section-title">{{ 'studio.clips.transformInspector.transform' | st }}</span>
+      <button class="reset-btn" type="button" (click)="$event.stopPropagation(); state.resetScopeTransform()" [title]="'studio.clips.transformInspector.resetAllTransformToDefaults' | st">↺</button>
       <span class="chevron" [class.open]="transformOpen()">▶</span>
     </button>
 
@@ -17,68 +17,68 @@
 
         <!-- Scale -->
         <div class="scale-row">
-          <span class="ctrl-label" title="Scale / Zoom">Scale</span>
+          <span class="ctrl-label" [title]="'studio.clips.transformInspector.scaleZoom' | st">{{ 'studio.clips.transformInspector.scale' | st }}</span>
           <input type="range" class="scale-slider" min="5" max="300" step="1"
                  [value]="tx.scale !== null ? (tx.scale * 100 | number:'1.0-0') : 100"
                  (input)="onScaleSlider($event)"
-                 title="Drag to scale" />
+                 [title]="'studio.clips.transformInspector.dragToScale' | st" />
           <input type="number" class="num-input" style="max-width:52px" min="5" max="300" step="1"
                  [value]="tx.scale !== null ? (tx.scale * 100 | number:'1.0-0') : ''"
                  [placeholder]="fmt(tx.scale !== null ? tx.scale * 100 : null, 0)"
                  (input)="onScaleInput($event)"
                  (blur)="onScaleBlur($event)"
                  (change)="onScaleBlur($event)"
-                 title="Scale %" />
+                 [title]="'studio.clips.transformInspector.scale2' | st" />
           <span class="unit">%</span>
         </div>
 
         <!-- Position X & Y -->
         <div class="ctrl-row">
-          <span class="ctrl-label" title="Horizontal position offset (%)">X</span>
+          <span class="ctrl-label" [title]="'studio.clips.transformInspector.horizontalPositionOffset' | st">{{ 'studio.clips.transformInspector.x' | st }}</span>
           <input type="number" class="num-input" min="-50" max="50" step="0.5"
                  [value]="tx.x !== null ? tx.x : ''"
                  [placeholder]="fmt(tx.x)"
                  (input)="onXInput($event)"
                  (blur)="onXBlur($event)"
                  (change)="onXBlur($event)"
-                 title="Position X (% from center, -50 to 50)" />
+                 [title]="'studio.clips.transformInspector.positionXFromCenter50To' | st" />
           <span class="unit">%</span>
         </div>
 
         <div class="ctrl-row">
-          <span class="ctrl-label" title="Vertical position offset (%)">Y</span>
+          <span class="ctrl-label" [title]="'studio.clips.transformInspector.verticalPositionOffset' | st">{{ 'studio.clips.transformInspector.y' | st }}</span>
           <input type="number" class="num-input" min="-50" max="50" step="0.5"
                  [value]="tx.y !== null ? tx.y : ''"
                  [placeholder]="fmt(tx.y)"
                  (input)="onYInput($event)"
                  (blur)="onYBlur($event)"
                  (change)="onYBlur($event)"
-                 title="Position Y (% from center, -50 to 50)" />
+                 [title]="'studio.clips.transformInspector.positionYFromCenter50To' | st" />
           <span class="unit">%</span>
         </div>
 
         <!-- Rotation -->
         <div class="ctrl-row">
-          <span class="ctrl-label" title="Clockwise rotation in degrees">Rotate</span>
+          <span class="ctrl-label" [title]="'studio.clips.transformInspector.clockwiseRotationInDegrees' | st">{{ 'studio.clips.transformInspector.rotate' | st }}</span>
           <input type="number" class="num-input" min="-360" max="360" step="0.5"
                  [value]="tx.rotation !== null ? tx.rotation : ''"
                  [placeholder]="fmt(tx.rotation)"
                  (input)="onRotateInput($event)"
                  (blur)="onRotateBlur($event)"
                  (change)="onRotateBlur($event)"
-                 title="Rotation (-360° to 360°)" />
+                 [title]="'studio.clips.transformInspector.rotation360To360' | st" />
           <span class="unit">°</span>
-          <button class="icon-btn" type="button" (click)="state.resetScopeTransformRotation()" title="Reset rotation to 0°">↺</button>
+          <button class="icon-btn" type="button" (click)="state.resetScopeTransformRotation()" [title]="'studio.clips.transformInspector.resetRotationTo0' | st">↺</button>
         </div>
 
         <!-- Framing fit (Contain / Cover) -->
         @let framing = state.clipFramingSetting(clip.id);
         <div class="ctrl-row" style="margin-top:4px;">
-          <span class="ctrl-label" title="How the clip fills the canvas">Fit</span>
+          <span class="ctrl-label" [title]="'studio.clips.transformInspector.howTheClipFillsTheCanvas' | st">{{ 'studio.clips.transformInspector.fit' | st }}</span>
           <button class="aspect-pill" type="button" [class.active]="framing.fit === 'Contain'"
-                  (click)="state.setClipFramingFit(clip.id, 'Contain')" title="Letterbox (Contain)">Contain</button>
+                  (click)="state.setClipFramingFit(clip.id, 'Contain')" [title]="'studio.clips.transformInspector.letterboxContain' | st">{{ 'studio.clips.transformInspector.contain' | st }}</button>
           <button class="aspect-pill" type="button" [class.active]="framing.fit === 'Cover'"
-                  (click)="state.setClipFramingFit(clip.id, 'Cover')" title="Fill & crop (Cover)">Cover</button>
+                  (click)="state.setClipFramingFit(clip.id, 'Cover')" [title]="'studio.clips.transformInspector.fillCropCover' | st">{{ 'studio.clips.transformInspector.cover' | st }}</button>
         </div>
 
       </div>
@@ -87,9 +87,9 @@
 
   <!-- ── CROP section ───────────────────────────────────────────── -->
   <div class="inspector-section">
-    <button class="section-header" type="button" (click)="toggleCrop()" title="Crop controls">
-      <span class="section-title">Crop</span>
-      <button class="reset-btn" type="button" (click)="$event.stopPropagation(); state.resetScopeCrop()" title="Reset all crop to 0%">↺</button>
+    <button class="section-header" type="button" (click)="toggleCrop()" [title]="'studio.clips.transformInspector.cropControls' | st">
+      <span class="section-title">{{ 'studio.clips.transformInspector.crop' | st }}</span>
+      <button class="reset-btn" type="button" (click)="$event.stopPropagation(); state.resetScopeCrop()" [title]="'studio.clips.transformInspector.resetAllCropTo0' | st">↺</button>
       <span class="chevron" [class.open]="cropOpen()">▶</span>
     </button>
 
@@ -104,27 +104,27 @@
                    (input)="onCropInput('top', $event)"
                    (blur)="onCropBlur('top', $event)"
                    (change)="onCropBlur('top', $event)"
-                   title="Crop Top %" />
-            <span class="unit">T</span>
+                   [title]="'studio.clips.transformInspector.cropTop' | st" />
+            <span class="unit">{{ 'studio.clips.transformInspector.t' | st }}</span>
           </div>
 
           <!-- Left -->
           <div class="crop-left crop-input-wrap">
-            <span class="unit">L</span>
+            <span class="unit">{{ 'studio.clips.transformInspector.l' | st }}</span>
             <input type="number" class="num-input" min="0" max="98" step="0.5"
                    [value]="tx.cropLeft !== null ? tx.cropLeft : ''"
                    [placeholder]="fmt(tx.cropLeft)"
                    (input)="onCropInput('left', $event)"
                    (blur)="onCropBlur('left', $event)"
                    (change)="onCropBlur('left', $event)"
-                   title="Crop Left %" />
+                   [title]="'studio.clips.transformInspector.cropLeft' | st" />
           </div>
 
           <!-- Center — link button -->
           <div class="crop-center">
             <button class="icon-btn" [class.active]="tx.cropLinked" type="button"
                     (click)="state.toggleScopeCropLinked()"
-                    [title]="tx.cropLinked ? 'Unlink crop edges' : 'Link all crop edges'">
+                    [title]="tx.cropLinked ? ('studio.clips.transformInspector.unlinkCropEdges' | st) : ('studio.clips.transformInspector.linkAllCropEdges' | st)">
               {{ tx.cropLinked ? '🔗' : '⛓️‍💥' }}
             </button>
           </div>
@@ -137,8 +137,8 @@
                    (input)="onCropInput('right', $event)"
                    (blur)="onCropBlur('right', $event)"
                    (change)="onCropBlur('right', $event)"
-                   title="Crop Right %" />
-            <span class="unit">R</span>
+                   [title]="'studio.clips.transformInspector.cropRight' | st" />
+            <span class="unit">{{ 'studio.clips.transformInspector.r' | st }}</span>
           </div>
 
           <!-- Bottom -->
@@ -149,8 +149,8 @@
                    (input)="onCropInput('bottom', $event)"
                    (blur)="onCropBlur('bottom', $event)"
                    (change)="onCropBlur('bottom', $event)"
-                   title="Crop Bottom %" />
-            <span class="unit">B</span>
+                   [title]="'studio.clips.transformInspector.cropBottom' | st" />
+            <span class="unit">{{ 'studio.clips.transformInspector.b' | st }}</span>
           </div>
         </div>
       </div>
@@ -164,7 +164,7 @@
   <div class="inspector-section">
     <div class="section-body" style="padding:8px 10px">
       <div class="toggle-row">
-        <span class="toggle-label" title="Request stabilization in export render">⚡ Stabilization</span>
+        <span class="toggle-label" [title]="'studio.clips.transformInspector.requestStabilizationInExportRender' | st">{{ 'studio.clips.transformInspector.stabilization' | st }}</span>
         <label class="toggle-switch">
           <input type="checkbox" [checked]="tx.stabilization" (change)="state.toggleScopeStabilization()" />
           <span class="toggle-track"></span>
@@ -178,13 +178,13 @@
     <div class="inspector-section">
       <div class="section-body">
         <div class="img-dur-label">
-          <span title="How long this image displays on the timeline">⏱ Duration</span>
-          <span class="img-dur-val">{{ clip.durationSeconds ?? 5.0 | number:'1.1-1' }}s</span>
+          <span [title]="'studio.clips.transformInspector.howLongThisImageDisplaysOn' | st">{{ 'studio.clips.transformInspector.duration' | st }}</span>
+          <span class="img-dur-val">{{ 'studio.clips.transformInspector.s' | st : (clip.durationSeconds ?? 5.0 | number:'1.1-1') }}</span>
         </div>
         <input type="range" class="scale-slider w-100" min="1" max="30" step="0.5"
                [ngModel]="clip.durationSeconds ?? 5.0"
                (ngModelChange)="state.setImageClipDuration(clip.id, $event)"
-               title="Image display duration (seconds)" />
+               [title]="'studio.clips.transformInspector.imageDisplayDurationSeconds' | st" />
       </div>
     </div>
   }
@@ -195,35 +195,35 @@
     @let curTrans = selectedImgItem.transform;
     <div class="inspector-section">
       <div class="section-header" style="cursor:default">
-        <span class="section-title">⚡ In / Out Transitions</span>
+        <span class="section-title">{{ 'studio.clips.transformInspector.inOutTransitions' | st }}</span>
       </div>
       <div class="section-body" style="gap:10px">
         <!-- Transition In -->
         <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 6px; padding: 8px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px">
-            <span style="font-size:0.74rem; font-weight:700; color:#34d399">Entrance (In)</span>
-            <span class="mono" style="font-size:0.68rem; color:var(--text-muted)">{{ curTrans?.transitionInDuration ?? 0.5 | number:'1.1-1' }}s</span>
+            <span style="font-size:0.74rem; font-weight:700; color:#34d399">{{ 'studio.clips.transformInspector.entranceIn' | st }}</span>
+            <span class="mono" style="font-size:0.68rem; color:var(--text-muted)">{{ 'studio.clips.transformInspector.s' | st : (curTrans?.transitionInDuration ?? 0.5 | number:'1.1-1') }}</span>
           </div>
           <div class="ctrl-row">
-            <span class="ctrl-label">Type</span>
+            <span class="ctrl-label">{{ 'studio.clips.transformInspector.type' | st }}</span>
             <select class="aspect-pill" style="flex:1; background:var(--surface-3); color:var(--text); border:1px solid var(--border); padding:2px 6px; font-size:0.75rem; border-radius:4px"
                     [ngModel]="curTrans?.transitionIn ?? 'fade'"
                     (ngModelChange)="state.updateImageItemTransform(selectedImgItem.id, { transitionIn: $event })">
-              <option value="none">None (Cut)</option>
-              <option value="fade">Fade In</option>
-              <option value="slide-left">Slide from Left</option>
-              <option value="slide-right">Slide from Right</option>
-              <option value="slide-up">Slide Up</option>
-              <option value="zoom-in">Zoom In</option>
+              <option value="none">{{ 'studio.clips.transformInspector.noneCut' | st }}</option>
+              <option value="fade">{{ 'studio.clips.transformInspector.fadeIn' | st }}</option>
+              <option value="slide-left">{{ 'studio.clips.transformInspector.slideFromLeft' | st }}</option>
+              <option value="slide-right">{{ 'studio.clips.transformInspector.slideFromRight' | st }}</option>
+              <option value="slide-up">{{ 'studio.clips.transformInspector.slideUp' | st }}</option>
+              <option value="zoom-in">{{ 'studio.clips.transformInspector.zoomIn' | st }}</option>
             </select>
           </div>
           @if ((curTrans?.transitionIn ?? 'fade') !== 'none') {
             <div class="ctrl-row" style="margin-top:6px">
-              <span class="ctrl-label">Duration</span>
+              <span class="ctrl-label">{{ 'studio.clips.transformInspector.duration2' | st }}</span>
               <input type="range" class="scale-slider" min="0.1" max="3.0" step="0.1"
                      [ngModel]="curTrans?.transitionInDuration ?? 0.5"
                      (ngModelChange)="state.updateImageItemTransform(selectedImgItem.id, { transitionInDuration: $event })" />
-              <span class="unit">s</span>
+              <span class="unit">{{ 'studio.clips.transformInspector.s2' | st }}</span>
             </div>
           }
         </div>
@@ -231,29 +231,29 @@
         <!-- Transition Out -->
         <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 6px; padding: 8px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px">
-            <span style="font-size:0.74rem; font-weight:700; color:#f87171">Exit (Out)</span>
-            <span class="mono" style="font-size:0.68rem; color:var(--text-muted)">{{ curTrans?.transitionOutDuration ?? 0.5 | number:'1.1-1' }}s</span>
+            <span style="font-size:0.74rem; font-weight:700; color:#f87171">{{ 'studio.clips.transformInspector.exitOut' | st }}</span>
+            <span class="mono" style="font-size:0.68rem; color:var(--text-muted)">{{ 'studio.clips.transformInspector.s' | st : (curTrans?.transitionOutDuration ?? 0.5 | number:'1.1-1') }}</span>
           </div>
           <div class="ctrl-row">
-            <span class="ctrl-label">Type</span>
+            <span class="ctrl-label">{{ 'studio.clips.transformInspector.type' | st }}</span>
             <select class="aspect-pill" style="flex:1; background:var(--surface-3); color:var(--text); border:1px solid var(--border); padding:2px 6px; font-size:0.75rem; border-radius:4px"
                     [ngModel]="curTrans?.transitionOut ?? 'fade'"
                     (ngModelChange)="state.updateImageItemTransform(selectedImgItem.id, { transitionOut: $event })">
-              <option value="none">None (Cut)</option>
-              <option value="fade">Fade Out</option>
-              <option value="slide-left">Slide to Left</option>
-              <option value="slide-right">Slide to Right</option>
-              <option value="slide-down">Slide Down</option>
-              <option value="zoom-out">Zoom Out</option>
+              <option value="none">{{ 'studio.clips.transformInspector.noneCut' | st }}</option>
+              <option value="fade">{{ 'studio.clips.transformInspector.fadeOut' | st }}</option>
+              <option value="slide-left">{{ 'studio.clips.transformInspector.slideToLeft' | st }}</option>
+              <option value="slide-right">{{ 'studio.clips.transformInspector.slideToRight' | st }}</option>
+              <option value="slide-down">{{ 'studio.clips.transformInspector.slideDown' | st }}</option>
+              <option value="zoom-out">{{ 'studio.clips.transformInspector.zoomOut' | st }}</option>
             </select>
           </div>
           @if ((curTrans?.transitionOut ?? 'fade') !== 'none') {
             <div class="ctrl-row" style="margin-top:6px">
-              <span class="ctrl-label">Duration</span>
+              <span class="ctrl-label">{{ 'studio.clips.transformInspector.duration2' | st }}</span>
               <input type="range" class="scale-slider" min="0.1" max="3.0" step="0.1"
                      [ngModel]="curTrans?.transitionOutDuration ?? 0.5"
                      (ngModelChange)="state.updateImageItemTransform(selectedImgItem.id, { transitionOutDuration: $event })" />
-              <span class="unit">s</span>
+              <span class="unit">{{ 'studio.clips.transformInspector.s2' | st }}</span>
             </div>
           }
         </div>
@@ -264,7 +264,7 @@
 } @else {
   <div class="no-clip">
     <span class="icon">📐</span>
-    <span class="title">No Clip Selected</span>
-    <span class="hint">Select a clip on the timeline to adjust transform &amp; crop.</span>
+    <span class="title">{{ 'studio.clips.transformInspector.noClipSelected' | st }}</span>
+    <span class="hint">{{ 'studio.clips.transformInspector.selectAClipOnTheTimeline' | st }}</span>
   </div>
 }

@@ -4,6 +4,7 @@ import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { ProceduralRenderEngine } from '../../core/services/animate.service';
 import { RenderEnginesService, isRenderEngine } from '../../core/services/render-engines.service';
 import { EnginePickerComponent } from '../../shared/engine-picker.component';
+import { injectAdminT, tr } from './admin-i18n';
 
 /**
  * The one place to choose the default video engine. Every new "make a video" box (Animate, the Automation wizard,
@@ -17,25 +18,24 @@ import { EnginePickerComponent } from '../../shared/engine-picker.component';
     <div class="page-head" style="margin-top: 0">
       <div class="ad-title">
         <div>
-          <h2>Video engine</h2>
+          <h2>{{ tr('studio.admin.video-engine.video-engine') }}</h2>
           <p class="muted">
-            The engine every new video starts with, on every screen that makes one. A single video can still pick
-            another; saved posts and rules keep the engine they were saved with.
+            {{ tr('studio.admin.video-engine.the-engine-every-new-video-starts') }}
           </p>
         </div>
       </div>
     </div>
 
-    <app-engine-picker [openOnDefault]="false" label="Default video engine"
+    <app-engine-picker [openOnDefault]="false" [label]="tr('studio.admin.video-engine.default-video-engine')"
                        [value]="chosen()" (valueChange)="save($event)" />
 
     <p class="ve-status" role="status" aria-live="polite">
       @if (saving()) {
-        Saving…
+        {{ tr('studio.admin.video-engine.saving') }}
       } @else if (error(); as e) {
         <span class="ve-error">{{ e }}</span>
       } @else if (savedName(); as name) {
-        Saved. New videos now start with {{ name }}.
+        {{ tr('studio.admin.video-engine.saved-new-videos-now-start-with', [name]) }}
       }
     </p>
   `,
@@ -47,6 +47,8 @@ import { EnginePickerComponent } from '../../shared/engine-picker.component';
   `],
 })
 export class AdminVideoEngineComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly engines = inject(RenderEnginesService);
 
   /** The saved default, shown checked; follows the server list until the admin picks one. */
@@ -75,7 +77,7 @@ export class AdminVideoEngineComponent {
       this.savedName.set(this.engines.find(engine)?.name ?? engine);
     } catch (err) {
       this.chosen.set(previous);
-      this.error.set(err instanceof ApiFailure ? err.message : 'The default engine could not be saved. Try again.');
+      this.error.set(err instanceof ApiFailure ? err.message : tr('studio.admin.video-engine.the-default-engine-could-not-be'));
     } finally {
       this.saving.set(false);
     }

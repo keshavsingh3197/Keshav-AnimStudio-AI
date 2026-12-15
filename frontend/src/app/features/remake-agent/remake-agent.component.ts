@@ -16,6 +16,8 @@ import {
   isRemakeJobTerminal,
 } from '../../core/services/remake-agent.service';
 import { YouTubeChannel } from '../../core/models/youtube.models';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyDate, storyLabel, storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 interface CategoryOption {
   id: string;
@@ -30,6 +32,22 @@ interface CategoryOption {
   styleUrl: './remake-agent.component.css',
 })
 export class RemakeAgentComponent implements OnInit, OnDestroy {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
+  /** A fixed English label that comes from data, shown in the UI language. */
+  protected tl(english: string): string {
+    return storyLabel(english, this.i18n.locale());
+  }
+
+  /** A date in the UI language (Intl, hi-IN / en-IN). */
+  protected fmtDate(value: string | number | Date | null | undefined, options?: Intl.DateTimeFormatOptions): string {
+    return storyDate(value, this.i18n.locale(), options);
+  }
+
   private readonly agent = inject(RemakeAgentService);
 
   readonly loading = signal(true);
@@ -82,14 +100,14 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
   publishIncludeFull = true;
   publishIncludeShort = true;
 
-  readonly categories: CategoryOption[] = [
-    { id: '27', label: 'Education (27)' },
-    { id: '28', label: 'Science & Tech (28)' },
-    { id: '26', label: 'Howto & Style (26)' },
-    { id: '22', label: 'People & Blogs (22)' },
-    { id: '24', label: 'Entertainment (24)' },
-    { id: '25', label: 'News & Politics (25)' },
-  ];
+  readonly categories = computed<CategoryOption[]>(() => [
+    { id: '27', label: this.t('studio.remakeAgent.education') },
+    { id: '28', label: this.t('studio.remakeAgent.science_tech') },
+    { id: '26', label: this.t('studio.remakeAgent.howto_style') },
+    { id: '22', label: this.t('studio.remakeAgent.people_blogs') },
+    { id: '24', label: this.t('studio.remakeAgent.entertainment') },
+    { id: '25', label: this.t('studio.remakeAgent.news_politics') },
+  ]);
 
   readonly selectedJob = computed(() => {
     const id = this.selectedJobId();
@@ -221,7 +239,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
     this.errorMessage.set(null);
 
     if (!this.targetChannelId) {
-      this.errorMessage.set('Select a connected YouTube channel as the target before launching.');
+      this.errorMessage.set(this.t('studio.remakeAgent.select_a_connected_youtube_channel_as'));
       return;
     }
 
@@ -231,11 +249,11 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
     const contentVal = useCustom ? this.customContentPrompt.trim() : '';
 
     if (useUrl && !urlVal && !contentVal) {
-      this.errorMessage.set('Paste a YouTube video link (watch, shorts, or youtu.be).');
+      this.errorMessage.set(this.t('studio.remakeAgent.paste_a_youtube_video_link_watch'));
       return;
     }
     if (!urlVal && !contentVal) {
-      this.errorMessage.set('Provide either a YouTube URL or your own content notes/script.');
+      this.errorMessage.set(this.t('studio.remakeAgent.provide_either_a_youtube_url_or'));
       return;
     }
 
@@ -266,7 +284,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
         try {
           created = await firstValueFrom(this.agent.uploadBackdrop(created.id, this.pendingBackdropFile));
         } catch (uploadErr) {
-          this.showToast(`Job created, but custom backdrop upload failed: ${this.formatError(uploadErr)}`);
+          this.showToast(this.t('studio.remakeAgent.job_created_but_custom_backdrop_upload', [this.formatError(uploadErr)]));
         }
         this.clearPendingBackdrop();
       }
@@ -275,7 +293,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
       this.selectJob(created, true);
       this.sourceYouTubeUrl = '';
       this.customContentPrompt = '';
-      this.showToast(`Delivery Agent launched for ${created.targetChannelTitle}!`);
+      this.showToast(this.t('studio.remakeAgent.delivery_agent_launched_for', [created.targetChannelTitle]));
       this.syncPolling();
     } catch (err) {
       this.errorMessage.set(this.formatError(err));
@@ -311,7 +329,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
       );
       this.replaceJob(updated);
       this.hydrateDraft(updated);
-      this.showToast('SEO & delivery draft saved.');
+      this.showToast(this.t('studio.remakeAgent.seo_delivery_draft_saved'));
     } catch (err) {
       this.errorMessage.set(this.formatError(err));
     } finally {
@@ -331,7 +349,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
     try {
       const updated = await firstValueFrom(this.agent.uploadBackdrop(job.id, file));
       this.replaceJob(updated);
-      this.showToast('Custom Google Flow backdrop attached! Click "Re-Render" to bake it into visuals.');
+      this.showToast(this.t('studio.remakeAgent.custom_google_flow_backdrop_attached_click'));
     } catch (err) {
       this.errorMessage.set(this.formatError(err));
     } finally {
@@ -345,7 +363,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
 
     const effectiveMode = modeOverride ?? this.draftPublishMode;
     const modeLabel = effectiveMode === 'PublishNow' ? 'publish PUBLIC immediately' : 'upload & schedule';
-    if (!confirm(`Confirm: ${modeLabel} to "${job.targetChannelTitle}"?`)) return;
+    if (!confirm(this.t('studio.remakeAgent.confirm_to', [modeLabel, job.targetChannelTitle]))) return;
 
     if (this.draftDirty) {
       await this.saveDraft();
@@ -370,8 +388,8 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
       this.hydrateDraft(updated);
       this.showToast(
         updated.status === 'Scheduled'
-          ? `Uploaded & scheduled on ${updated.targetChannelTitle}!`
-          : `Published live on ${updated.targetChannelTitle}!`,
+          ? this.t('studio.remakeAgent.uploaded_scheduled_on', [updated.targetChannelTitle])
+          : this.t('studio.remakeAgent.published_live_on', [updated.targetChannelTitle]),
       );
       this.syncPolling();
     } catch (err) {
@@ -390,7 +408,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
       const updated = await firstValueFrom(this.agent.retry(job.id));
       this.replaceJob(updated);
       this.hydrateDraft(updated);
-      this.showToast('Job re-queued for local rendering.');
+      this.showToast(this.t('studio.remakeAgent.job_re_queued_for_local_rendering'));
       this.syncPolling();
     } catch (err) {
       this.errorMessage.set(this.formatError(err));
@@ -407,7 +425,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
     try {
       const updated = await firstValueFrom(this.agent.cancel(job.id));
       this.replaceJob(updated);
-      this.showToast('Job cancelled.');
+      this.showToast(this.t('studio.remakeAgent.job_cancelled'));
       this.syncPolling();
     } catch (err) {
       this.errorMessage.set(this.formatError(err));
@@ -419,7 +437,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
   async deleteSelectedJob(): Promise<void> {
     const job = this.selectedJob();
     if (!job) return;
-    if (!confirm(`Delete job "${job.title || job.sourceTitle || job.id}" and its local rendered files?`)) return;
+    if (!confirm(this.t('studio.remakeAgent.delete_job_and_its_local_rendered', [job.title || job.sourceTitle || job.id]))) return;
 
     this.busyAction.set('delete');
     this.errorMessage.set(null);
@@ -429,7 +447,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
       const next = this.jobs()[0] ?? null;
       this.selectedJobId.set(next?.id ?? null);
       if (next) this.hydrateDraft(next);
-      this.showToast('Delivery job deleted.');
+      this.showToast(this.t('studio.remakeAgent.delivery_job_deleted'));
     } catch (err) {
       this.errorMessage.set(this.formatError(err));
     } finally {
@@ -449,9 +467,9 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      this.showToast(`${label} copied to clipboard.`);
+      this.showToast(this.t('studio.remakeAgent.copied_to_clipboard', [label]));
     } catch {
-      this.errorMessage.set('Could not access clipboard. Select and copy manually.');
+      this.errorMessage.set(this.t('studio.remakeAgent.could_not_access_clipboard_select_and'));
     }
   }
 
@@ -466,7 +484,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
     ]
       .filter(Boolean)
       .join('\n');
-    await this.copyText(body, 'Community poll copy');
+    await this.copyText(body, this.t('studio.remakeAgent.community_poll_copy'));
   }
 
   statusTone(status: RemakeDeliveryStatus): 'ok' | 'warn' | 'err' | 'active' | 'muted' {

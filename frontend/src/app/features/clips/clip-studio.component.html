@@ -5,27 +5,27 @@
   <!-- Restored Draft Banner -->
   @if (state.restoredDraftTime(); as draftTime) {
     <div class="notice notice-info">
-      <span>Restored unsaved draft from <strong>{{ draftTime }}</strong>.</span>
+      <span>{{ 'studio.clips.clipStudio.restoredUnsavedDraftFrom' | st }} <strong>{{ draftTime }}</strong>.</span>
       <div class="notice-actions">
-        <button class="btn btn-sm btn-outline-secondary" type="button" (click)="state.discardDraft()">Discard</button>
-        <button class="btn btn-sm btn-primary" type="button" (click)="state.keepDraft()">Keep Draft</button>
-        <button class="btn btn-sm btn-outline-secondary" type="button" (click)="state.restoredDraftTime.set(null)" title="Dismiss notice">✕</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" (click)="state.discardDraft()">{{ 'studio.clips.clipStudio.discard' | st }}</button>
+        <button class="btn btn-sm btn-primary" type="button" (click)="state.keepDraft()">{{ 'studio.clips.clipStudio.keepDraft' | st }}</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" (click)="state.restoredDraftTime.set(null)" [title]="'studio.clips.clipStudio.dismissNotice' | st">✕</button>
       </div>
     </div>
   }
 
   <!-- Main 4-Section NLE Workspace -->
   @if (state.studio(); as studio) {
-    <div class="mobile-workspace-switcher" role="group" aria-label="Editor workspace panels">
+    <div class="mobile-workspace-switcher" role="group" [attr.aria-label]="'studio.clips.clipStudio.editorWorkspacePanels' | st">
       <button type="button" [class.active]="mobilePanel() === 'preview'"
               [attr.aria-pressed]="mobilePanel() === 'preview'" aria-controls="studio-workspace-panels"
-              (click)="mobilePanel.set('preview')">Preview &amp; timeline</button>
+              (click)="mobilePanel.set('preview')">{{ 'studio.clips.clipStudio.previewTimeline' | st }}</button>
       <button type="button" [class.active]="mobilePanel() === 'media'"
               [attr.aria-pressed]="mobilePanel() === 'media'" aria-controls="studio-workspace-panels"
-              (click)="mobilePanel.set('media')">Media library</button>
+              (click)="mobilePanel.set('media')">{{ 'studio.clips.clipStudio.mediaLibrary' | st }}</button>
       <button type="button" [class.active]="mobilePanel() === 'inspector'"
               [attr.aria-pressed]="mobilePanel() === 'inspector'" aria-controls="studio-workspace-panels"
-              (click)="mobilePanel.set('inspector')">Inspector</button>
+              (click)="mobilePanel.set('inspector')">{{ 'studio.clips.clipStudio.inspector' | st }}</button>
     </div>
     <div id="studio-workspace-panels" class="flowedit-layout" [attr.data-mobile-panel]="mobilePanel()">
       <!-- Col 1: Media Library Dock -->
@@ -43,7 +43,7 @@
   } @else {
     <div class="studio-loading-state">
       <div class="spinner"></div>
-      <p>Loading Video Studio assets...</p>
+      <p>{{ 'studio.clips.clipStudio.loadingVideoStudioAssets' | st }}</p>
     </div>
   }
 
@@ -78,56 +78,56 @@
 
   @if (state.endCardDialogOpen()) {
     <div class="modal-backdrop" (click)="state.endCardDialogOpen.set(false)">
-      <div class="insert-dialog end-card-dialog" role="dialog" aria-modal="true" aria-label="End card"
+      <div class="insert-dialog end-card-dialog" role="dialog" aria-modal="true" [attr.aria-label]="'studio.clips.clipStudio.endCard' | st"
            (click)="$event.stopPropagation()">
         <div class="insert-dialog-header">
-          <h3>🏁 End card</h3>
+          <h3>{{ 'studio.clips.clipStudio.endCard2' | st }}</h3>
           <button class="close-btn" type="button" (click)="state.endCardDialogOpen.set(false)">&times;</button>
         </div>
 
         @if (state.endCard(); as card) {
           <p class="insert-dialog-sub">
-            {{ card.label }} &middot; {{ card.seconds | number:'1.0-1' }}s, after the last thing on the timeline.
+            {{ 'studio.clips.clipStudio.sAfterTheLastThingOn' | st : (card.label | stEn) : (card.seconds | number:'1.0-1') }}
           </p>
 
           <label class="end-card-toggle">
             <input type="checkbox" [checked]="state.exportIncludeOutro()"
                    (change)="state.setExportIncludeOutro($any($event.target).checked)" />
             <span>
-              <strong>Add it to the export</strong>
-              <small>The exported video ends with this card.</small>
+              <strong>{{ 'studio.clips.clipStudio.addItToTheExport' | st }}</strong>
+              <small>{{ 'studio.clips.clipStudio.theExportedVideoEndsWithThis' | st }}</small>
             </span>
           </label>
           <label class="end-card-toggle" [class.disabled]="!state.exportIncludeOutro()">
             <input type="checkbox" [checked]="state.endCardInPreview()" [disabled]="!state.exportIncludeOutro()"
                    (change)="state.setEndCardInPreview($any($event.target).checked)" />
             <span>
-              <strong>Play it in the preview</strong>
-              <small>Playback runs on into the end card instead of stopping at the last clip.</small>
+              <strong>{{ 'studio.clips.clipStudio.playItInThePreview' | st }}</strong>
+              <small>{{ 'studio.clips.clipStudio.playbackRunsOnIntoTheEnd' | st }}</small>
             </span>
           </label>
 
           <div class="end-card-start" [class.disabled]="!state.exportIncludeOutro()">
-            <span class="end-card-start-label">Starts</span>
+            <span class="end-card-start-label">{{ 'studio.clips.clipStudio.starts' | st }}</span>
             <div class="insert-quick-row">
               <button type="button" class="insert-quick-btn" [class.active]="state.endCardAfter() === 'clips'"
                       [disabled]="!state.exportIncludeOutro()" (click)="state.setEndCardAfter('clips')"
-                      title="Joined straight after the last video clip; music or text running on plays under the card">
-                Right after the last clip
+                      [title]="'studio.clips.clipStudio.joinedStraightAfterTheLastVideo' | st">
+                {{ 'studio.clips.clipStudio.rightAfterTheLastClip' | st }}
               </button>
               <button type="button" class="insert-quick-btn" [class.active]="state.endCardAfter() === 'everything'"
                       [disabled]="!state.exportIncludeOutro()" (click)="state.setEndCardAfter('everything')"
-                      title="Holds the last frame until music, voice and text have finished, then the card">
-                After everything ends
+                      [title]="'studio.clips.clipStudio.holdsTheLastFrameUntilMusic' | st">
+                {{ 'studio.clips.clipStudio.afterEverythingEnds' | st }}
               </button>
             </div>
             <small>
               @if (state.contentOverhangSeconds() <= 0.05) {
-                Nothing runs on past the last clip, so both start at the same point.
+                {{ 'studio.clips.clipStudio.nothingRunsOnPastTheLast' | st }}
               } @else if (state.endCardAfter() === 'everything') {
-                The last frame is held {{ state.contentOverhangSeconds() | number:'1.0-1' }}s until the music/text ends, then the card plays.
+                {{ 'studio.clips.clipStudio.theLastFrameIsHeldS' | st : (state.contentOverhangSeconds() | number:'1.0-1') }}
               } @else {
-                Music/text running {{ state.contentOverhangSeconds() | number:'1.0-1' }}s past the last clip plays under the card.
+                {{ 'studio.clips.clipStudio.musicTextRunningSPastThe' | st : (state.contentOverhangSeconds() | number:'1.0-1') }}
               }
             </small>
           </div>
@@ -135,27 +135,26 @@
           @if (state.endCardMedia(); as media) {
             <video class="end-card-dialog-video" [src]="media.url" controls playsinline></video>
           } @else if (state.endCardRendering()) {
-            <p class="insert-dialog-sub">Rendering a preview of the end card…</p>
+            <p class="insert-dialog-sub">{{ 'studio.clips.clipStudio.renderingAPreviewOfTheEnd' | st }}</p>
           } @else if (state.endCardRenderError(); as err) {
             <p class="end-card-dialog-error">{{ err }}</p>
           }
 
           <div class="end-card-dialog-actions">
-            <a class="end-card-dialog-link" routerLink="/admin/branding/end-card">Change the end card in Settings &rarr;</a>
+            <a class="end-card-dialog-link" routerLink="/admin/branding/end-card">{{ 'studio.clips.clipStudio.changeTheEndCardInSettings' | st }}</a>
             <button type="button" class="insert-quick-btn" [disabled]="state.endCardRendering()"
-                    (click)="state.renderEndCardPreview(true)">↻ Re-render</button>
+                    (click)="state.renderEndCardPreview(true)">{{ 'studio.clips.clipStudio.reRender' | st }}</button>
             <button type="button" class="insert-quick-btn active"
                     [disabled]="!state.endCardPlaysInPreview()"
-                    [title]="state.endCardPlaysInPreview() ? 'Play the last second of the cut and the end card' : 'Turn on both options above first'"
-                    (click)="state.playEndCard()">▶ Play it on the timeline</button>
+                    [title]="state.endCardPlaysInPreview() ? ('studio.clips.clipStudio.playTheLastSecondOfThe' | st) : ('studio.clips.clipStudio.turnOnBothOptionsAboveFirst' | st)"
+                    (click)="state.playEndCard()">{{ 'studio.clips.clipStudio.playItOnTheTimeline' | st }}</button>
           </div>
         } @else {
           <p class="insert-dialog-sub">
-            No end card is set up for this project or its channel yet, so the export finishes on the last clip.
-            Set one up - an outro video, a graphic or a "support us" QR card - and it appears here.
+            {{ 'studio.clips.clipStudio.noEndCardIsSetUp' | st }}
           </p>
           <div class="end-card-dialog-actions">
-            <a class="end-card-dialog-link" routerLink="/admin/branding/end-card">Set up an end card in Settings &rarr;</a>
+            <a class="end-card-dialog-link" routerLink="/admin/branding/end-card">{{ 'studio.clips.clipStudio.setUpAnEndCardIn' | st }}</a>
           </div>
         }
       </div>
@@ -167,38 +166,37 @@
       <div class="insert-dialog" (click)="$event.stopPropagation()">
         <div class="insert-dialog-header">
           <h3>
-            {{ prompt.kind === 'paste' ? 'Paste' : 'Add' }}
-            {{ prompt.count }} clip{{ prompt.count > 1 ? 's' : '' }}
+            {{ 'studio.clips.clipStudio.clip' | st : (prompt.kind === 'paste' ? ('studio.clips.clipStudio.paste' | st) : ('studio.clips.clipStudio.add' | st)) : (prompt.count) : (prompt.count > 1 ? 's' : '') }}
           </h3>
           <button class="close-btn" type="button" (click)="state.cancelInsertPrompt()">&times;</button>
         </div>
 
-        <p class="insert-dialog-sub">Where should they go?</p>
+        <p class="insert-dialog-sub">{{ 'studio.clips.clipStudio.whereShouldTheyGo' | st }}</p>
 
         <div class="insert-quick-row">
           <button type="button" class="insert-quick-btn"
                   [class.active]="state.insertPromptIndex() === 0"
                   (click)="state.insertPromptIndex.set(0)">
-            At the start
+            {{ 'studio.clips.clipStudio.atTheStart' | st }}
           </button>
           <button type="button" class="insert-quick-btn"
                   [class.active]="state.insertPromptIndex() === state.playheadCutIndex()"
                   (click)="state.insertPromptIndex.set(state.playheadCutIndex())">
-            At the playhead
+            {{ 'studio.clips.clipStudio.atThePlayhead' | st }}
           </button>
           <button type="button" class="insert-quick-btn"
                   [class.active]="state.insertPromptIndex() === state.included().length"
                   (click)="state.insertPromptIndex.set(state.included().length)">
-            At the end
+            {{ 'studio.clips.clipStudio.atTheEnd' | st }}
           </button>
         </div>
 
-        <label class="insert-dialog-label" for="insertPositionSelect">Or pick the exact spot</label>
+        <label class="insert-dialog-label" for="insertPositionSelect">{{ 'studio.clips.clipStudio.orPickTheExactSpot' | st }}</label>
         <select id="insertPositionSelect" class="insert-dialog-select"
                 [ngModel]="state.insertPromptIndex()"
                 (ngModelChange)="state.insertPromptIndex.set(+$event)">
           @for (option of state.insertPromptOptions(); track option.index) {
-            <option [value]="option.index">{{ option.label }}</option>
+            <option [value]="option.index">{{ option.label | stEn }}</option>
           }
         </select>
 
@@ -206,7 +204,7 @@
           <span class="insert-preview-side">{{ state.insertPromptPreview().before }}</span>
           <span class="insert-preview-arrow">→</span>
           <span class="insert-preview-new">
-            {{ prompt.count }} new clip{{ prompt.count > 1 ? 's' : '' }}
+            {{ 'studio.clips.clipStudio.newClip' | st : (prompt.count) : (prompt.count > 1 ? 's' : '') }}
           </span>
           <span class="insert-preview-arrow">→</span>
           <span class="insert-preview-side">{{ state.insertPromptPreview().after }}</span>
@@ -216,13 +214,13 @@
           <input type="checkbox"
                  [ngModel]="state.skipInsertPrompt()"
                  (ngModelChange)="state.skipInsertPrompt.set($event)" />
-          <span>Don't ask again — use the green caret from now on</span>
+          <span>{{ 'studio.clips.clipStudio.donTAskAgainUseThe' | st }}</span>
         </label>
 
         <div class="insert-dialog-actions">
-          <button type="button" class="insert-btn-secondary" (click)="state.cancelInsertPrompt()">Cancel</button>
+          <button type="button" class="insert-btn-secondary" (click)="state.cancelInsertPrompt()">{{ 'studio.clips.clipStudio.cancel' | st }}</button>
           <button type="button" class="insert-btn-primary" (click)="state.confirmInsertPrompt()">
-            {{ prompt.kind === 'paste' ? 'Paste here' : 'Add here' }}
+            {{ prompt.kind === 'paste' ? ('studio.clips.clipStudio.pasteHere' | st) : ('studio.clips.clipStudio.addHere' | st) }}
           </button>
         </div>
       </div>
@@ -233,16 +231,16 @@
     <div class="modal-backdrop" (click)="cancelSplit()">
       <div class="split-dialog" (click)="$event.stopPropagation()">
         <div class="split-dialog-header">
-          <h3>Split "{{ prompt.clip.name }}"</h3>
+          <h3>{{ 'studio.clips.clipStudio.split' | st : (prompt.clip.name) }}</h3>
           <button class="close-btn" type="button" (click)="cancelSplit()">&times;</button>
         </div>
 
-        <p class="split-dialog-sub">Scrub or nudge to choose where to split this clip into two parts, or trim out unwanted footage.</p>
+        <p class="split-dialog-sub">{{ 'studio.clips.clipStudio.scrubOrNudgeToChooseWhere' | st }}</p>
 
         <!-- Time & Nudge Controls -->
         <div class="split-time-controls">
           <div class="split-time-field-wrap">
-            <label class="split-dialog-label" for="splitTimeInput">Split point</label>
+            <label class="split-dialog-label" for="splitTimeInput">{{ 'studio.clips.clipStudio.splitPoint' | st }}</label>
             <div class="split-time-input-group">
               <input
                 id="splitTimeInput"
@@ -259,22 +257,22 @@
           </div>
 
           <div class="split-nudge-group">
-            <label class="split-dialog-label">Nudge (Frames / Sec)</label>
+            <label class="split-dialog-label">{{ 'studio.clips.clipStudio.nudgeFramesSec' | st }}</label>
             <div class="split-nudge-btns">
-              <button type="button" class="split-nudge-btn" (click)="state.nudgeSplitPrompt(-1.0)" title="Step back 1 second">
+              <button type="button" class="split-nudge-btn" (click)="state.nudgeSplitPrompt(-1.0)" [title]="'studio.clips.clipStudio.stepBack1Second' | st">
                 <span class="nudge-icon">⏮</span>
-                <span>-1s</span>
+                <span>{{ 'studio.clips.clipStudio.n1s' | st }}</span>
               </button>
-              <button type="button" class="split-nudge-btn" (click)="state.nudgeSplitPrompt(-1/30)" title="Step back 1 frame (1/30s)">
+              <button type="button" class="split-nudge-btn" (click)="state.nudgeSplitPrompt(-1/30)" [title]="'studio.clips.clipStudio.stepBack1Frame130s' | st">
                 <span class="nudge-icon">◀</span>
-                <span>-1f</span>
+                <span>{{ 'studio.clips.clipStudio.n1f' | st }}</span>
               </button>
-              <button type="button" class="split-nudge-btn" (click)="state.nudgeSplitPrompt(1/30)" title="Step forward 1 frame (1/30s)">
-                <span>+1f</span>
+              <button type="button" class="split-nudge-btn" (click)="state.nudgeSplitPrompt(1/30)" [title]="'studio.clips.clipStudio.stepForward1Frame130s' | st">
+                <span>{{ 'studio.clips.clipStudio.n1f2' | st }}</span>
                 <span class="nudge-icon">▶</span>
               </button>
-              <button type="button" class="split-nudge-btn" (click)="state.nudgeSplitPrompt(1.0)" title="Step forward 1 second">
-                <span>+1s</span>
+              <button type="button" class="split-nudge-btn" (click)="state.nudgeSplitPrompt(1.0)" [title]="'studio.clips.clipStudio.stepForward1Second' | st">
+                <span>{{ 'studio.clips.clipStudio.n1s2' | st }}</span>
                 <span class="nudge-icon">⏭</span>
               </button>
             </div>
@@ -294,7 +292,7 @@
           />
           <div class="split-scrubber-labels">
             <span>{{ state.formatTimecode(prompt.clipStart) }}</span>
-            <span class="split-scrubber-mid">Split: {{ (state.splitPromptSeconds() - prompt.clipStart) | number:'1.2-2' }}s into clip</span>
+            <span class="split-scrubber-mid">{{ 'studio.clips.clipStudio.splitSIntoClip' | st : ((state.splitPromptSeconds() - prompt.clipStart) | number:'1.2-2') }}</span>
             <span>{{ state.formatTimecode(prompt.clipEnd) }}</span>
           </div>
         </div>
@@ -304,8 +302,8 @@
           <!-- Part 1 Pane -->
           <div class="split-half-card">
             <div class="split-half-header">
-              <span class="split-half-title">Part 1 (Head)</span>
-              <span class="split-half-dur">{{ state.splitPromptPart1Duration() | number:'1.2-2' }}s</span>
+              <span class="split-half-title">{{ 'studio.clips.clipStudio.part1Head' | st }}</span>
+              <span class="split-half-dur">{{ 'studio.clips.clipStudio.s' | st : (state.splitPromptPart1Duration() | number:'1.2-2') }}</span>
             </div>
             <div class="split-preview-media-box">
               <video
@@ -321,20 +319,20 @@
                 type="button"
                 class="split-preview-play-btn"
                 (click)="toggleSplitPreviewPart(1, prompt)"
-                [title]="splitPreviewingPart() === 1 ? 'Pause Part 1' : 'Play Part 1'"
+                [title]="splitPreviewingPart() === 1 ? ('studio.clips.clipStudio.pausePart1' | st) : ('studio.clips.clipStudio.playPart1' | st)"
               >
                 {{ splitPreviewingPart() === 1 ? '⏸' : '▶' }}
               </button>
               @if (splitPreviewingPart() === 1) {
-                <span class="split-preview-live-indicator">▶ Playing</span>
+                <span class="split-preview-live-indicator">{{ 'studio.clips.clipStudio.playing' | st }}</span>
               }
             </div>
             <div class="split-half-footer">
               <div class="split-half-meta">
-                {{ (prompt.clip.trimStartSeconds ?? 0) | number:'1.2-2' }}s → {{ ((prompt.clip.trimStartSeconds ?? 0) + state.splitPromptPart1Duration()) | number:'1.2-2' }}s
+                {{ 'studio.clips.clipStudio.sS' | st : ((prompt.clip.trimStartSeconds ?? 0) | number:'1.2-2') : (((prompt.clip.trimStartSeconds ?? 0) + state.splitPromptPart1Duration()) | number:'1.2-2') }}
               </div>
-              <button type="button" class="split-keep-only-btn" (click)="confirmSplitKeepPart(1)" title="Keep Part 1 only (discard Part 2)">
-                Keep Part 1
+              <button type="button" class="split-keep-only-btn" (click)="confirmSplitKeepPart(1)" [title]="'studio.clips.clipStudio.keepPart1OnlyDiscardPart' | st">
+                {{ 'studio.clips.clipStudio.keepPart1' | st }}
               </button>
             </div>
           </div>
@@ -346,8 +344,8 @@
           <!-- Part 2 Pane -->
           <div class="split-half-card">
             <div class="split-half-header">
-              <span class="split-half-title">Part 2 (Tail)</span>
-              <span class="split-half-dur">{{ state.splitPromptPart2Duration() | number:'1.2-2' }}s</span>
+              <span class="split-half-title">{{ 'studio.clips.clipStudio.part2Tail' | st }}</span>
+              <span class="split-half-dur">{{ 'studio.clips.clipStudio.s' | st : (state.splitPromptPart2Duration() | number:'1.2-2') }}</span>
             </div>
             <div class="split-preview-media-box">
               <video
@@ -363,20 +361,20 @@
                 type="button"
                 class="split-preview-play-btn"
                 (click)="toggleSplitPreviewPart(2, prompt)"
-                [title]="splitPreviewingPart() === 2 ? 'Pause Part 2' : 'Play Part 2'"
+                [title]="splitPreviewingPart() === 2 ? ('studio.clips.clipStudio.pausePart2' | st) : ('studio.clips.clipStudio.playPart2' | st)"
               >
                 {{ splitPreviewingPart() === 2 ? '⏸' : '▶' }}
               </button>
               @if (splitPreviewingPart() === 2) {
-                <span class="split-preview-live-indicator">▶ Playing</span>
+                <span class="split-preview-live-indicator">{{ 'studio.clips.clipStudio.playing' | st }}</span>
               }
             </div>
             <div class="split-half-footer">
               <div class="split-half-meta">
-                {{ ((prompt.clip.trimStartSeconds ?? 0) + state.splitPromptPart1Duration()) | number:'1.2-2' }}s → {{ ((prompt.clip.trimStartSeconds ?? 0) + (prompt.clip.durationSeconds ?? 5.0)) | number:'1.2-2' }}s
+                {{ 'studio.clips.clipStudio.sS' | st : (((prompt.clip.trimStartSeconds ?? 0) + state.splitPromptPart1Duration()) | number:'1.2-2') : (((prompt.clip.trimStartSeconds ?? 0) + (prompt.clip.durationSeconds ?? 5.0)) | number:'1.2-2') }}
               </div>
-              <button type="button" class="split-keep-only-btn" (click)="confirmSplitKeepPart(2)" title="Keep Part 2 only (discard Part 1)">
-                Keep Part 2
+              <button type="button" class="split-keep-only-btn" (click)="confirmSplitKeepPart(2)" [title]="'studio.clips.clipStudio.keepPart2OnlyDiscardPart' | st">
+                {{ 'studio.clips.clipStudio.keepPart2' | st }}
               </button>
             </div>
           </div>
@@ -387,33 +385,33 @@
         }
 
         <div class="split-dialog-actions">
-          <button type="button" class="split-btn-secondary" (click)="cancelSplit()">Cancel</button>
+          <button type="button" class="split-btn-secondary" (click)="cancelSplit()">{{ 'studio.clips.clipStudio.cancel' | st }}</button>
           <button
             type="button"
             class="split-btn-option"
             [disabled]="!!state.splitPromptInvalid()"
             (click)="confirmSplitKeepPart(1)"
-            title="Cut off Part 2 and keep Part 1"
+            [title]="'studio.clips.clipStudio.cutOffPart2AndKeep' | st"
           >
-            ✂ Cut Tail (Keep Part 1)
+            {{ 'studio.clips.clipStudio.cutTailKeepPart1' | st }}
           </button>
           <button
             type="button"
             class="split-btn-option"
             [disabled]="!!state.splitPromptInvalid()"
             (click)="confirmSplitKeepPart(2)"
-            title="Cut off Part 1 and keep Part 2"
+            [title]="'studio.clips.clipStudio.cutOffPart1AndKeep' | st"
           >
-            ✂ Cut Head (Keep Part 2)
+            {{ 'studio.clips.clipStudio.cutHeadKeepPart2' | st }}
           </button>
           <button
             type="button"
             class="split-btn-primary"
             [disabled]="!!state.splitPromptInvalid()"
             (click)="confirmSplit()"
-            title="Split clip into two separate clips on the timeline"
+            [title]="'studio.clips.clipStudio.splitClipIntoTwoSeparateClips' | st"
           >
-            ✂ Split into 2 Clips
+            {{ 'studio.clips.clipStudio.splitInto2Clips' | st }}
           </button>
         </div>
       </div>
@@ -429,11 +427,11 @@
           <div class="shortcuts-title-wrap">
             <span class="shortcuts-icon">⌨️</span>
             <div>
-              <h3>Keyboard Shortcuts & Timeline Hotkeys</h3>
-              <p class="shortcuts-subtitle">Professional NLE quick-navigation and timeline editing keys</p>
+              <h3>{{ 'studio.clips.clipStudio.keyboardShortcutsTimelineHotkeys' | st }}</h3>
+              <p class="shortcuts-subtitle">{{ 'studio.clips.clipStudio.professionalNleQuickNavigationAndTimelin' | st }}</p>
             </div>
           </div>
-          <button class="close-btn" type="button" (click)="state.showShortcutsModal.set(false)" title="Close">&times;</button>
+          <button class="close-btn" type="button" (click)="state.showShortcutsModal.set(false)" [title]="'studio.clips.clipStudio.close' | st">&times;</button>
         </div>
 
         <!-- Body with 3 organized columns/categories -->
@@ -442,32 +440,32 @@
           <div class="shortcuts-category">
             <div class="sc-cat-title">
               <span class="sc-cat-icon">↔️</span>
-              <span>Moving & Selecting Items (Auto-Move)</span>
+              <span>{{ 'studio.clips.clipStudio.movingSelectingItemsAutoMove' | st }}</span>
             </div>
             <div class="sc-cat-list">
               <div class="shortcut-row">
                 <div class="shortcut-keys"><kbd>←</kbd> / <kbd>→</kbd></div>
-                <div class="shortcut-desc"><strong>Move selected item</strong> earlier / later (0.2s)</div>
+                <div class="shortcut-desc"><strong>{{ 'studio.clips.clipStudio.moveSelectedItem' | st }}</strong> {{ 'studio.clips.clipStudio.earlierLater02s' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Shift</kbd> + <kbd>←</kbd> / <kbd>→</kbd></div>
-                <div class="shortcut-desc"><strong>Fast nudge</strong> (1.0s) / extend selection</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.shift' | st }}</kbd> + <kbd>←</kbd> / <kbd>→</kbd></div>
+                <div class="shortcut-desc"><strong>{{ 'studio.clips.clipStudio.fastNudge' | st }}</strong> {{ 'studio.clips.clipStudio.n10sExtendSelection' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></div>
-                <div class="shortcut-desc">Shift selected clip in cut sequence</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.alt' | st }}</kbd> + <kbd>←</kbd> / <kbd>→</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.shiftSelectedClipInCutSequence' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Click</kbd></div>
-                <div class="shortcut-desc">Select item on timeline to move or edit</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.click' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.selectItemOnTimelineToMove' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>Click</kbd></div>
-                <div class="shortcut-desc">Multi-select items / add to selection</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.ctrl' | st }}</kbd> + <kbd>{{ 'studio.clips.clipStudio.click' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.multiSelectItemsAddToSelection' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Esc</kbd></div>
-                <div class="shortcut-desc">Deselect all items / cancel dialog</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.esc' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.deselectAllItemsCancelDialog' | st }}</div>
               </div>
             </div>
           </div>
@@ -476,32 +474,32 @@
           <div class="shortcuts-category">
             <div class="sc-cat-title">
               <span class="sc-cat-icon">✂️</span>
-              <span>Editing & Cut Tools</span>
+              <span>{{ 'studio.clips.clipStudio.editingCutTools' | st }}</span>
             </div>
             <div class="sc-cat-list">
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>S</kbd></div>
-                <div class="shortcut-desc">Split clip at playhead needle</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.s2' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.splitClipAtPlayheadNeedle' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Del</kbd> / <kbd>⌫</kbd></div>
-                <div class="shortcut-desc">Delete selected clip, audio, or overlay</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.del' | st }}</kbd> / <kbd>⌫</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.deleteSelectedClipAudioOrOverlay' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>D</kbd></div>
-                <div class="shortcut-desc">Duplicate selected timeline item / clip</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.ctrl' | st }}</kbd> + <kbd>{{ 'studio.clips.clipStudio.d' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.duplicateSelectedTimelineItemClip' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>C</kbd> / <kbd>V</kbd></div>
-                <div class="shortcut-desc">Copy / Paste clips at insert caret</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.ctrl' | st }}</kbd> + <kbd>{{ 'studio.clips.clipStudio.c' | st }}</kbd> / <kbd>{{ 'studio.clips.clipStudio.v' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.copyPasteClipsAtInsertCaret' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>A</kbd></div>
-                <div class="shortcut-desc">Select all clips on timeline cut</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.ctrl' | st }}</kbd> + <kbd>{{ 'studio.clips.clipStudio.a' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.selectAllClipsOnTimelineCut' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>M</kbd></div>
-                <div class="shortcut-desc">Mute / unmute selected audio or clip</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.m' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.muteUnmuteSelectedAudioOrClip' | st }}</div>
               </div>
             </div>
           </div>
@@ -510,32 +508,32 @@
           <div class="shortcuts-category">
             <div class="sc-cat-title">
               <span class="sc-cat-icon">🎬</span>
-              <span>Playback & Navigation</span>
+              <span>{{ 'studio.clips.clipStudio.playbackNavigation' | st }}</span>
             </div>
             <div class="sc-cat-list">
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Space</kbd></div>
-                <div class="shortcut-desc">Play / Pause playback</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.space' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.playPausePlayback' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>J</kbd> / <kbd>K</kbd> / <kbd>L</kbd></div>
-                <div class="shortcut-desc">Rewind / Pause / Fast Forward</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.j' | st }}</kbd> / <kbd>{{ 'studio.clips.clipStudio.k' | st }}</kbd> / <kbd>{{ 'studio.clips.clipStudio.l' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.rewindPauseFastForward' | st }}</div>
               </div>
               <div class="shortcut-row">
                 <div class="shortcut-keys"><kbd>←</kbd> / <kbd>→</kbd></div>
-                <div class="shortcut-desc">Step 1 frame (when nothing selected)</div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.step1FrameWhenNothingSelected' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Ctrl</kbd> + <kbd>←</kbd> / <kbd>→</kbd></div>
-                <div class="shortcut-desc">Jog 1.0 second earlier / later</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.ctrl' | st }}</kbd> + <kbd>←</kbd> / <kbd>→</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.jog10SecondEarlierLater' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>Home</kbd> / <kbd>End</kbd></div>
-                <div class="shortcut-desc">Jump to timeline start / end</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.home' | st }}</kbd> / <kbd>{{ 'studio.clips.clipStudio.end' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.jumpToTimelineStartEnd' | st }}</div>
               </div>
               <div class="shortcut-row">
-                <div class="shortcut-keys"><kbd>F</kbd></div>
-                <div class="shortcut-desc">Toggle workspace fullscreen</div>
+                <div class="shortcut-keys"><kbd>{{ 'studio.clips.clipStudio.f' | st }}</kbd></div>
+                <div class="shortcut-desc">{{ 'studio.clips.clipStudio.toggleWorkspaceFullscreen' | st }}</div>
               </div>
             </div>
           </div>
@@ -544,10 +542,10 @@
         <!-- Footer -->
         <div class="shortcuts-footer">
           <div class="shortcuts-pro-tip">
-            <span class="pro-tip-badge">💡 Pro-Tip</span>
-            <span>Click any track item or audio block, then use <strong>← / →</strong> arrow keys on your keyboard to auto-move and adjust timing with microsecond precision.</span>
+            <span class="pro-tip-badge">{{ 'studio.clips.clipStudio.proTip' | st }}</span>
+            <span>{{ 'studio.clips.clipStudio.clickAnyTrackItemOrAudio' | st }} <strong>← / →</strong> {{ 'studio.clips.clipStudio.arrowKeysOnYourKeyboardTo' | st }}</span>
           </div>
-          <button class="btn btn-primary btn-sm" type="button" (click)="state.showShortcutsModal.set(false)">Got It</button>
+          <button class="btn btn-primary btn-sm" type="button" (click)="state.showShortcutsModal.set(false)">{{ 'studio.clips.clipStudio.gotIt' | st }}</button>
         </div>
       </div>
     </div>
@@ -562,13 +560,13 @@
           <div class="transition-dialog-title">
             <span class="trans-dialog-icon">{{ junction.transition === 'None' ? '✂' : '⚡' }}</span>
             <div>
-              <h3>Transition Settings</h3>
+              <h3>{{ 'studio.clips.clipStudio.transitionSettings' | st }}</h3>
               <p class="trans-dialog-subtitle">
-                Cut Point: #{{ state.getIncludedClipIndex(junction.left.id) + 1 }} {{ junction.left.name }} ➔ #{{ state.getIncludedClipIndex(junction.right.id) + 1 }} {{ junction.right.name }}
+                {{ 'studio.clips.clipStudio.cutPoint' | st : (state.getIncludedClipIndex(junction.left.id) + 1) : (junction.left.name) : (state.getIncludedClipIndex(junction.right.id) + 1) : (junction.right.name) }}
               </p>
             </div>
           </div>
-          <button class="close-btn" type="button" (click)="state.closeTransitionDialog()" title="Close">&times;</button>
+          <button class="close-btn" type="button" (click)="state.closeTransitionDialog()" [title]="'studio.clips.clipStudio.close' | st">&times;</button>
         </div>
 
         <!-- Body -->
@@ -579,14 +577,14 @@
               <span class="badge-num">#{{ state.getIncludedClipIndex(junction.left.id) + 1 }}</span>
               <div class="clip-meta">
                 <span class="name" [title]="junction.left.name">{{ junction.left.name }}</span>
-                <span class="dur mono">{{ junction.left.durationSeconds ?? 0 | number:'1.1-1' }}s</span>
+                <span class="dur mono">{{ 'studio.clips.clipStudio.s' | st : (junction.left.durationSeconds ?? 0 | number:'1.1-1') }}</span>
               </div>
             </div>
 
             <div class="trans-seam-indicator" [class.has-trans]="junction.transition !== 'None'">
-              <span class="seam-badge">{{ junction.transition === 'None' ? '✂ Hard Cut' : '⚡ ' + junction.transition }}</span>
+              <span class="seam-badge">{{ junction.transition === 'None' ? ('studio.clips.clipStudio.hardCut' | st) : '⚡ ' + junction.transition }}</span>
               @if (junction.transition !== 'None') {
-                <span class="seam-dur mono">{{ junction.seconds | number:'1.1-1' }}s</span>
+                <span class="seam-dur mono">{{ 'studio.clips.clipStudio.s' | st : (junction.seconds | number:'1.1-1') }}</span>
               }
             </div>
 
@@ -594,73 +592,73 @@
               <span class="badge-num">#{{ state.getIncludedClipIndex(junction.right.id) + 1 }}</span>
               <div class="clip-meta">
                 <span class="name" [title]="junction.right.name">{{ junction.right.name }}</span>
-                <span class="dur mono">{{ junction.right.durationSeconds ?? 0 | number:'1.1-1' }}s</span>
+                <span class="dur mono">{{ 'studio.clips.clipStudio.s' | st : (junction.right.durationSeconds ?? 0 | number:'1.1-1') }}</span>
               </div>
             </div>
           </div>
 
           <!-- Style Selection Section -->
           <div class="trans-section">
-            <label class="trans-sec-label">Transition Style</label>
+            <label class="trans-sec-label">{{ 'studio.clips.clipStudio.transitionStyle' | st }}</label>
             <div class="trans-dialog-pills">
               <button type="button" class="trans-pill-large"
                       [class.active]="junction.transition === 'None'"
                       (click)="state.setJunctionTransition(junction, 'None')">
                 <span class="icon">✂</span>
-                <span class="title">Hard Cut</span>
-                <span class="sub">Instant cut</span>
+                <span class="title">{{ 'studio.clips.clipStudio.hardCut2' | st }}</span>
+                <span class="sub">{{ 'studio.clips.clipStudio.instantCut' | st }}</span>
               </button>
               <button type="button" class="trans-pill-large"
                       [class.active]="junction.transition === 'Dissolve'"
                       (click)="state.setJunctionTransition(junction, 'Dissolve')">
                 <span class="icon">⧉</span>
-                <span class="title">Dissolve</span>
-                <span class="sub">Cross dissolve</span>
+                <span class="title">{{ 'studio.clips.clipStudio.dissolve' | st }}</span>
+                <span class="sub">{{ 'studio.clips.clipStudio.crossDissolve' | st }}</span>
               </button>
               <button type="button" class="trans-pill-large"
                       [class.active]="junction.transition === 'Fade'"
                       (click)="state.setJunctionTransition(junction, 'Fade')">
                 <span class="icon">◐</span>
-                <span class="title">Fade</span>
-                <span class="sub">Fade to black</span>
+                <span class="title">{{ 'studio.clips.clipStudio.fade' | st }}</span>
+                <span class="sub">{{ 'studio.clips.clipStudio.fadeToBlack' | st }}</span>
               </button>
               <button type="button" class="trans-pill-large"
                       [class.active]="junction.transition === 'WipeLeft'"
                       (click)="state.setJunctionTransition(junction, 'WipeLeft')">
                 <span class="icon">◀</span>
-                <span class="title">Wipe Left</span>
-                <span class="sub">Slide curtain</span>
+                <span class="title">{{ 'studio.clips.clipStudio.wipeLeft' | st }}</span>
+                <span class="sub">{{ 'studio.clips.clipStudio.slideCurtain' | st }}</span>
               </button>
               <button type="button" class="trans-pill-large"
                       [class.active]="junction.transition === 'WipeRight'"
                       (click)="state.setJunctionTransition(junction, 'WipeRight')">
                 <span class="icon">▶</span>
-                <span class="title">Wipe Right</span>
-                <span class="sub">Slide curtain</span>
+                <span class="title">{{ 'studio.clips.clipStudio.wipeRight' | st }}</span>
+                <span class="sub">{{ 'studio.clips.clipStudio.slideCurtain' | st }}</span>
               </button>
               <button type="button" class="trans-pill-large"
                       [class.active]="junction.transition === 'SlideLeft'"
                       (click)="state.setJunctionTransition(junction, 'SlideLeft')">
                 <span class="icon">◁</span>
-                <span class="title">Slide Left</span>
-                <span class="sub">Push left</span>
+                <span class="title">{{ 'studio.clips.clipStudio.slideLeft' | st }}</span>
+                <span class="sub">{{ 'studio.clips.clipStudio.pushLeft' | st }}</span>
               </button>
               <button type="button" class="trans-pill-large"
                       [class.active]="junction.transition === 'SlideRight'"
                       (click)="state.setJunctionTransition(junction, 'SlideRight')">
                 <span class="icon">▷</span>
-                <span class="title">Slide Right</span>
-                <span class="sub">Push right</span>
+                <span class="title">{{ 'studio.clips.clipStudio.slideRight' | st }}</span>
+                <span class="sub">{{ 'studio.clips.clipStudio.pushRight' | st }}</span>
               </button>
             </div>
 
             <div class="trans-dialog-select-row">
-              <label for="modalAllTrans">All Transitions Library:</label>
+              <label for="modalAllTrans">{{ 'studio.clips.clipStudio.allTransitionsLibrary' | st }}</label>
               <select id="modalAllTrans" class="form-select form-select-sm"
                       [ngModel]="junction.transition"
                       (ngModelChange)="state.setJunctionTransition(junction, $event)">
                 @for (opt of state.transitions; track opt) {
-                  <option [value]="opt">{{ opt === 'None' ? 'Hard Cut (None)' : opt }}</option>
+                  <option [value]="opt">{{ opt === 'None' ? ('studio.clips.clipStudio.hardCutNone' | st) : opt }}</option>
                 }
               </select>
             </div>
@@ -670,8 +668,8 @@
           @if (junction.transition !== 'None') {
             <div class="trans-section">
               <div class="d-flex justify-content-between align-items-center mb-1">
-                <label class="trans-sec-label mb-0">Crossfade Duration</label>
-                <span class="mono fw-bold" style="color: var(--brand, #6c8cff);">{{ junction.seconds | number:'1.1-1' }}s</span>
+                <label class="trans-sec-label mb-0">{{ 'studio.clips.clipStudio.crossfadeDuration' | st }}</label>
+                <span class="mono fw-bold" style="color: var(--brand, #6c8cff);">{{ 'studio.clips.clipStudio.s' | st : (junction.seconds | number:'1.1-1') }}</span>
               </div>
               <input type="range" class="form-range w-100" min="0.1" max="3" step="0.1"
                      [ngModel]="junction.seconds"
@@ -681,7 +679,7 @@
                   <button type="button" class="trans-dialog-preset-btn"
                           [class.active]="junction.seconds === sec"
                           (click)="state.setJunctionSeconds(junction, sec)">
-                    {{ sec }}s
+                    {{ 'studio.clips.clipStudio.s' | st : (sec) }}
                   </button>
                 }
               </div>
@@ -694,25 +692,25 @@
           <div class="d-flex align-items-center gap-2">
             <button type="button" class="btn btn-outline-secondary btn-sm"
                     (click)="state.openPreview(junction)">
-              ▶ Preview Transition
+              {{ 'studio.clips.clipStudio.previewTransition' | st }}
             </button>
             @if (state.isJunctionCustom(junction.key)) {
               <button type="button" class="btn btn-outline-danger btn-sm"
                       (click)="state.resetJunction(junction.key)"
-                      title="Reset to global timeline default">
-                ↺ Reset Default
+                      [title]="'studio.clips.clipStudio.resetToGlobalTimelineDefault' | st">
+                {{ 'studio.clips.clipStudio.resetDefault' | st }}
               </button>
             }
           </div>
           <div class="d-flex align-items-center gap-2">
             <button type="button" class="btn btn-outline-primary btn-sm"
                     (click)="state.applyJunctionToAll(junction)"
-                    title="Apply this transition to all cuts">
-              🌐 Apply to All Cuts
+                    [title]="'studio.clips.clipStudio.applyThisTransitionToAllCuts' | st">
+              {{ 'studio.clips.clipStudio.applyToAllCuts' | st }}
             </button>
             <button type="button" class="btn btn-primary btn-sm"
                     (click)="state.closeTransitionDialog()">
-              Done
+              {{ 'studio.clips.clipStudio.done' | st }}
             </button>
           </div>
         </div>
@@ -728,13 +726,13 @@
           <div class="transition-dialog-title">
             <span class="trans-dialog-icon">⚡</span>
             <div>
-              <h3>Transition Preview: {{ pj.transition === 'None' ? 'Hard Cut' : pj.transition }} ({{ pj.seconds | number:'1.1-1' }}s)</h3>
+              <h3>{{ 'studio.clips.clipStudio.transitionPreviewS' | st : (pj.transition === 'None' ? ('studio.clips.clipStudio.hardCut2' | st) : pj.transition) : (pj.seconds | number:'1.1-1') }}</h3>
               <p class="trans-dialog-subtitle">
-                5s Clip A ({{ pj.leftClip.name }}) ➔ {{ pj.transition }} ({{ pj.seconds | number:'1.1-1' }}s) ➔ 5s Clip B ({{ pj.rightClip.name }})
+                {{ 'studio.clips.clipStudio.n5sClipAS5sClip' | st : (pj.leftClip.name) : (pj.transition) : (pj.seconds | number:'1.1-1') : (pj.rightClip.name) }}
               </p>
             </div>
           </div>
-          <button class="close-btn" type="button" (click)="state.closePreview()" title="Close">&times;</button>
+          <button class="close-btn" type="button" (click)="state.closePreview()" [title]="'studio.clips.clipStudio.close' | st">&times;</button>
         </div>
 
         <div class="transition-preview-body">
@@ -746,9 +744,9 @@
                  [style.clip-path]="state.previewClipAClipPath()"
                  [style.filter]="state.previewFrame(false).filter"
                  [style.z-index]="state.previewClipAZIndex()">
-              <div class="clip-label-overlay">A: {{ pj.leftClip.name }}</div>
+              <div class="clip-label-overlay">{{ 'studio.clips.clipStudio.a2' | st : (pj.leftClip.name) }}</div>
               @if (state.getClipType(pj.leftClip) === 'image') {
-                <img [src]="state.assetUrl(pj.leftClip.id)" alt="Clip A" />
+                <img [src]="state.assetUrl(pj.leftClip.id)" [alt]="'studio.clips.clipStudio.clipA' | st" />
               } @else {
                 <video #vidA [src]="state.assetUrl(pj.leftClip.id)"
                        (loadedmetadata)="state.onPreviewVideoLoaded(vidA, 'A')"
@@ -763,9 +761,9 @@
                  [style.clip-path]="state.previewClipBClipPath()"
                  [style.filter]="state.previewFrame(true).filter"
                  [style.z-index]="state.previewClipBZIndex()">
-              <div class="clip-label-overlay">B: {{ pj.rightClip.name }}</div>
+              <div class="clip-label-overlay">{{ 'studio.clips.clipStudio.b' | st : (pj.rightClip.name) }}</div>
               @if (state.getClipType(pj.rightClip) === 'image') {
-                <img [src]="state.assetUrl(pj.rightClip.id)" alt="Clip B" />
+                <img [src]="state.assetUrl(pj.rightClip.id)" [alt]="'studio.clips.clipStudio.clipB' | st" />
               } @else {
                 <video #vidB [src]="state.assetUrl(pj.rightClip.id)"
                        (loadedmetadata)="state.onPreviewVideoLoaded(vidB, 'B')"
@@ -778,10 +776,10 @@
               <div class="preview-finished-overlay" (click)="state.replayPreview()">
                 <div class="finished-modal-card">
                   <span class="replay-big-icon">↺</span>
-                  <h4>Preview Complete</h4>
-                  <p>Finished playing 5s before, {{ pj.seconds | number:'1.1-1' }}s transition, and 5s after.</p>
+                  <h4>{{ 'studio.clips.clipStudio.previewComplete' | st }}</h4>
+                  <p>{{ 'studio.clips.clipStudio.finishedPlaying5sBeforeSTransition' | st : (pj.seconds | number:'1.1-1') }}</p>
                   <button type="button" class="btn btn-primary btn-sm mt-2" (click)="state.replayPreview(); $event.stopPropagation()">
-                    ▶ Play Again
+                    {{ 'studio.clips.clipStudio.playAgain' | st }}
                   </button>
                 </div>
               </div>
@@ -791,19 +789,19 @@
           <!-- Timeline Scrubber & Phase Indicator -->
           <div class="preview-timeline-container">
             <div class="preview-phase-strip">
-              <div class="phase-segment pre" [style.flex]="state.previewPreSeconds" title="5s Pre-roll Clip A">
-                <span>Clip A ({{ state.previewPreSeconds | number:'1.1-1' }}s)</span>
+              <div class="phase-segment pre" [style.flex]="state.previewPreSeconds" [title]="'studio.clips.clipStudio.n5sPreRollClipA' | st">
+                <span>{{ 'studio.clips.clipStudio.clipAS' | st : (state.previewPreSeconds | number:'1.1-1') }}</span>
               </div>
-              <div class="phase-segment mid" [style.flex]="pj.seconds" [title]="'Transition: ' + pj.transition">
-                <span>⚡ {{ pj.transition }} ({{ pj.seconds | number:'1.1-1' }}s)</span>
+              <div class="phase-segment mid" [style.flex]="pj.seconds" [title]="('studio.clips.clipStudio.transition' | st : (pj.transition))">
+                <span>{{ 'studio.clips.clipStudio.s3' | st : (pj.transition) : (pj.seconds | number:'1.1-1') }}</span>
               </div>
-              <div class="phase-segment post" [style.flex]="state.previewPostSeconds" title="5s Post-roll Clip B">
-                <span>Clip B ({{ state.previewPostSeconds | number:'1.1-1' }}s)</span>
+              <div class="phase-segment post" [style.flex]="state.previewPostSeconds" [title]="'studio.clips.clipStudio.n5sPostRollClipB' | st">
+                <span>{{ 'studio.clips.clipStudio.clipBS' | st : (state.previewPostSeconds | number:'1.1-1') }}</span>
               </div>
             </div>
 
             <!-- Scrubber Track -->
-            <div class="preview-scrubber-track" (click)="state.onPreviewScrubberClick($event)" title="Click to jump / scrub">
+            <div class="preview-scrubber-track" (click)="state.onPreviewScrubberClick($event)" [title]="'studio.clips.clipStudio.clickToJumpScrub' | st">
               <div class="preview-scrubber-fill" [style.width.%]="state.previewProgress() * 100"></div>
               <div class="preview-scrubber-thumb" [style.left.%]="state.previewProgress() * 100"></div>
             </div>
@@ -813,19 +811,19 @@
               <div class="d-flex align-items-center gap-2">
                 <span class="preview-status-pill" [attr.data-phase]="state.previewPhase()">
                   @switch (state.previewPhase()) {
-                    @case ('preroll') { 🔵 Clip A • 5s Pre-roll ({{ (state.previewPreSeconds - state.previewElapsed()) | number:'1.1-1' }}s left) }
-                    @case ('transition') { ⚡ In Transition: {{ pj.transition }} ({{ (state.previewTransitionProgress() * 100) | number:'1.0-0' }}%) }
-                    @case ('postroll') { 🟢 Clip B • 5s Post-roll }
-                    @case ('finished') { ✓ Preview Finished }
+                    @case ('preroll') { {{ 'studio.clips.clipStudio.clipA5sPreRollS' | st : ((state.previewPreSeconds - state.previewElapsed()) | number:'1.1-1') }} }
+                    @case ('transition') { {{ 'studio.clips.clipStudio.inTransition' | st : (pj.transition) : ((state.previewTransitionProgress() * 100) | number:'1.0-0') }} }
+                    @case ('postroll') { {{ 'studio.clips.clipStudio.clipB5sPostRoll' | st }} }
+                    @case ('finished') { {{ 'studio.clips.clipStudio.previewFinished' | st }} }
                   }
                 </span>
                 <span class="mono text-muted small">
-                  {{ state.previewElapsed() | number:'1.1-1' }}s / {{ state.previewDuration() | number:'1.1-1' }}s
+                  {{ 'studio.clips.clipStudio.sS2' | st : (state.previewElapsed() | number:'1.1-1') : (state.previewDuration() | number:'1.1-1') }}
                 </span>
               </div>
 
               <div class="d-flex align-items-center gap-2">
-                <button type="button" class="preview-btn-icon" (click)="state.togglePreviewMute()" [title]="state.previewMuted() ? 'Unmute Sound' : 'Mute Sound'">
+                <button type="button" class="preview-btn-icon" (click)="state.togglePreviewMute()" [title]="state.previewMuted() ? ('studio.clips.clipStudio.unmuteSound' | st) : ('studio.clips.clipStudio.muteSound' | st)">
                   {{ state.previewMuted() ? '🔇' : '🔊' }}
                 </button>
               </div>
@@ -836,17 +834,17 @@
         <div class="transition-dialog-footer">
           <div class="d-flex align-items-center gap-2">
             <button type="button" class="btn btn-outline-primary btn-sm" (click)="state.replayPreview()">
-              ↺ Replay Preview
+              {{ 'studio.clips.clipStudio.replayPreview' | st }}
             </button>
             <button type="button" class="btn btn-outline-secondary btn-sm" (click)="state.togglePreviewPlay()">
-              {{ state.previewPlaying() ? '⏸ Pause' : '▶ Play' }}
+              {{ state.previewPlaying() ? ('studio.clips.clipStudio.pause' | st) : ('studio.clips.clipStudio.play' | st) }}
             </button>
             <button type="button" class="btn btn-outline-secondary btn-sm" (click)="state.jumpToTransition()">
-              ⚡ Jump to Cut
+              {{ 'studio.clips.clipStudio.jumpToCut' | st }}
             </button>
           </div>
           <button type="button" class="btn btn-primary btn-sm" (click)="state.closePreview()">
-            Done
+            {{ 'studio.clips.clipStudio.done' | st }}
           </button>
         </div>
       </div>
@@ -862,13 +860,13 @@
           <div class="conflict-header-title">
             <span class="conflict-warning-icon">⚠️</span>
             <div>
-              <h3>Duplicate Files Detected</h3>
+              <h3>{{ 'studio.clips.clipStudio.duplicateFilesDetected' | st }}</h3>
               <p class="conflict-subtitle">
-                {{ state.uploadConflicts().length }} file{{ state.uploadConflicts().length === 1 ? '' : 's' }} already exist{{ state.uploadConflicts().length === 1 ? 's' : '' }} in this project's Media Library.
+                {{ 'studio.clips.clipStudio.fileAlreadyExistInThisProject' | st : (state.uploadConflicts().length) : (state.uploadConflicts().length === 1 ? '' : 's') : (state.uploadConflicts().length === 1 ? 's' : '') }}
               </p>
             </div>
           </div>
-          <button class="close-btn" type="button" (click)="state.cancelUploadConflicts()" title="Cancel and close">&times;</button>
+          <button class="close-btn" type="button" (click)="state.cancelUploadConflicts()" [title]="'studio.clips.clipStudio.cancelAndClose' | st">&times;</button>
         </div>
 
         <!-- Conflicting Files List -->
@@ -886,12 +884,12 @@
                     <span class="conflict-item-name" [title]="conflict.file.name">{{ conflict.file.name }}</span>
                   </div>
                   <div class="conflict-item-meta">
-                    <span class="meta-badge new-badge">Incoming: {{ state.formatFileSize(conflict.file.size) }}</span>
+                    <span class="meta-badge new-badge">{{ 'studio.clips.clipStudio.incoming' | st : (state.formatFileSize(conflict.file.size)) }}</span>
                     @if (conflict.existingClipId) {
                       <span class="meta-badge existing-badge">
-                        In Library: {{ state.formatFileSize(conflict.existingSizeBytes) }}
+                        {{ 'studio.clips.clipStudio.inLibrary' | st : (state.formatFileSize(conflict.existingSizeBytes)) }}
                         @if (conflict.existingDuration) {
-                          · {{ conflict.existingDuration | number:'1.1-1' }}s
+                          {{ 'studio.clips.clipStudio.s4' | st : (conflict.existingDuration | number:'1.1-1') }}
                         }
                       </span>
                     }
@@ -900,9 +898,9 @@
 
                 <div class="conflict-item-action-select">
                   <select [ngModel]="conflict.resolution" (ngModelChange)="state.setConflictResolution(i, $event)" class="conflict-select">
-                    <option value="skip">Skip file</option>
-                    <option value="rename">Keep both (rename)</option>
-                    <option value="overwrite">Overwrite existing</option>
+                    <option value="skip">{{ 'studio.clips.clipStudio.skipFile' | st }}</option>
+                    <option value="rename">{{ 'studio.clips.clipStudio.keepBothRename' | st }}</option>
+                    <option value="overwrite">{{ 'studio.clips.clipStudio.overwriteExisting' | st }}</option>
                   </select>
                 </div>
               </div>
@@ -911,7 +909,7 @@
 
           @if (state.pendingNonConflictFiles().length > 0) {
             <div class="non-conflict-notice">
-              <span>✓ Plus <strong>{{ state.pendingNonConflictFiles().length }}</strong> unique new file(s) ready to upload.</span>
+              <span>{{ 'studio.clips.clipStudio.plus' | st }} <strong>{{ state.pendingNonConflictFiles().length }}</strong> {{ 'studio.clips.clipStudio.uniqueNewFileSReadyTo' | st }}</span>
             </div>
           }
         </div>
@@ -919,21 +917,21 @@
         <!-- Footer / Action Buttons -->
         <div class="conflict-footer">
           <div class="conflict-footer-left">
-            <button class="btn btn-secondary" type="button" (click)="state.cancelUploadConflicts()">Cancel</button>
+            <button class="btn btn-secondary" type="button" (click)="state.cancelUploadConflicts()">{{ 'studio.clips.clipStudio.cancel' | st }}</button>
           </div>
           <div class="conflict-footer-right">
-            <button class="btn btn-outline-warning" type="button" (click)="state.resolveUploadConflicts('skip')" title="Skip duplicate files and only upload unique ones">
-              Skip Duplicates
+            <button class="btn btn-outline-warning" type="button" (click)="state.resolveUploadConflicts('skip')" [title]="'studio.clips.clipStudio.skipDuplicateFilesAndOnlyUpload' | st">
+              {{ 'studio.clips.clipStudio.skipDuplicates' | st }}
             </button>
-            <button class="btn btn-outline-info" type="button" (click)="state.resolveUploadConflicts('rename')" title="Auto-rename duplicate files with (1) suffix and upload all">
-              Keep Both (Auto-Rename)
+            <button class="btn btn-outline-info" type="button" (click)="state.resolveUploadConflicts('rename')" [title]="'studio.clips.clipStudio.autoRenameDuplicateFilesWith1' | st">
+              {{ 'studio.clips.clipStudio.keepBothAutoRename' | st }}
             </button>
-            <button class="btn btn-danger" type="button" (click)="state.resolveUploadConflicts('overwrite')" title="Delete existing files from library and upload new ones in their place">
-              Overwrite & Replace
+            <button class="btn btn-danger" type="button" (click)="state.resolveUploadConflicts('overwrite')" [title]="'studio.clips.clipStudio.deleteExistingFilesFromLibraryAnd' | st">
+              {{ 'studio.clips.clipStudio.overwriteReplace' | st }}
             </button>
             @if (state.uploadConflicts().length > 1) {
-              <button class="btn btn-primary" type="button" (click)="state.applyCustomConflictResolutions()" title="Apply individual dropdown choices">
-                Apply Choices
+              <button class="btn btn-primary" type="button" (click)="state.applyCustomConflictResolutions()" [title]="'studio.clips.clipStudio.applyIndividualDropdownChoices' | st">
+                {{ 'studio.clips.clipStudio.applyChoices' | st }}
               </button>
             }
           </div>
@@ -951,62 +949,62 @@
           <div class="export-dialog-title">
             <span class="export-dialog-icon">🚀</span>
             <div>
-              <h3>Export Video & Render Settings</h3>
-              <p class="export-dialog-subtitle">Configure resolution, framing, transitions, and audio before rendering.</p>
+              <h3>{{ 'studio.clips.clipStudio.exportVideoRenderSettings' | st }}</h3>
+              <p class="export-dialog-subtitle">{{ 'studio.clips.clipStudio.configureResolutionFramingTransitionsAnd' | st }}</p>
             </div>
           </div>
-          <button class="close-btn" type="button" (click)="state.closeExportModal()" title="Close">&times;</button>
+          <button class="close-btn" type="button" (click)="state.closeExportModal()" [title]="'studio.clips.clipStudio.close' | st">&times;</button>
         </div>
 
         <!-- Body -->
         <div class="export-dialog-body">
           @if (state.hiddenLaneLabels().length > 0) {
             <p class="export-hidden-lanes">
-              👁 Hidden on the timeline, so left out of this export: {{ state.hiddenLaneLabels().join(', ') }}.
+              {{ 'studio.clips.clipStudio.hiddenOnTheTimelineSoLeft' | st : (state.hiddenLaneLabels().join(', ')) }}
             </p>
           }
           <!-- Timeline Summary Card -->
           <div class="export-summary-card">
             <div class="export-stat">
               <span class="export-stat-value">{{ state.included().length }}</span>
-              <span class="export-stat-label">Timeline Clips</span>
+              <span class="export-stat-label">{{ 'studio.clips.clipStudio.timelineClips' | st }}</span>
             </div>
             <div class="export-stat-divider"></div>
             <div class="export-stat">
               <span class="export-stat-value">{{ state.formatTimecode(state.contentDurationSeconds()) }}</span>
-              <span class="export-stat-label">Total Duration</span>
+              <span class="export-stat-label">{{ 'studio.clips.clipStudio.totalDuration' | st }}</span>
             </div>
             <div class="export-stat-divider"></div>
             <div class="export-stat">
               <span class="export-stat-value">{{ state.musicTracks().length }}</span>
-              <span class="export-stat-label">Audio Tracks</span>
+              <span class="export-stat-label">{{ 'studio.clips.clipStudio.audioTracks' | st }}</span>
             </div>
             <div class="export-stat-divider"></div>
             <div class="export-stat">
-              <span class="export-stat-badge">Capacity: 1,000 Clips</span>
-              <span class="export-stat-label">Engine Ready ✓</span>
+              <span class="export-stat-badge">{{ 'studio.clips.clipStudio.capacity1000Clips' | st }}</span>
+              <span class="export-stat-label">{{ 'studio.clips.clipStudio.engineReady' | st }}</span>
             </div>
           </div>
 
           <!-- Section: Export File Name -->
           <div class="export-sec">
-            <label class="export-sec-label" for="exportNameInput">Export Video Name</label>
+            <label class="export-sec-label" for="exportNameInput">{{ 'studio.clips.clipStudio.exportVideoName' | st }}</label>
             <div class="export-input-wrap">
               <input
                 id="exportNameInput"
                 type="text"
                 class="export-text-input"
-                placeholder="Enter export video name..."
+                [placeholder]="'studio.clips.clipStudio.enterExportVideoName' | st"
                 [ngModel]="state.exportName()"
                 (ngModelChange)="state.exportName.set($event)"
               />
-              <span class="export-input-ext">.mp4</span>
+              <span class="export-input-ext">{{ 'studio.clips.clipStudio.mp4' | st }}</span>
             </div>
           </div>
 
           <!-- Section: Resolution & Aspect Ratio Preset -->
           <div class="export-sec">
-            <label class="export-sec-label">Output Format & Resolution</label>
+            <label class="export-sec-label">{{ 'studio.clips.clipStudio.outputFormatResolution' | st }}</label>
             <div class="export-res-grid">
               <div class="export-res-card"
                    [class.active]="state.exportResolution() === '1080p'"
@@ -1015,10 +1013,10 @@
                   <span class="res-radio-dot" [class.selected]="state.exportResolution() === '1080p'"></span>
                 </div>
                 <div class="res-card-info">
-                  <div class="res-card-title">1080p Full HD (16:9)</div>
-                  <div class="res-card-dim">1920 × 1080 · Standard Landscape</div>
+                  <div class="res-card-title">{{ 'studio.clips.clipStudio.n1080pFullHd169' | st }}</div>
+                  <div class="res-card-dim">{{ 'studio.clips.clipStudio.n19201080StandardLandscape' | st }}</div>
                 </div>
-                <span class="res-card-tag popular">Recommended</span>
+                <span class="res-card-tag popular">{{ 'studio.clips.clipStudio.recommended' | st }}</span>
               </div>
 
               <div class="export-res-card"
@@ -1028,10 +1026,10 @@
                   <span class="res-radio-dot" [class.selected]="state.exportResolution() === 'short_9_16'"></span>
                 </div>
                 <div class="res-card-info">
-                  <div class="res-card-title">Short / Reel (9:16)</div>
-                  <div class="res-card-dim">1080 × 1920 · Vertical Video</div>
+                  <div class="res-card-title">{{ 'studio.clips.clipStudio.shortReel916' | st }}</div>
+                  <div class="res-card-dim">{{ 'studio.clips.clipStudio.n10801920VerticalVideo' | st }}</div>
                 </div>
-                <span class="res-card-tag viral">Shorts/TikTok</span>
+                <span class="res-card-tag viral">{{ 'studio.clips.clipStudio.shortsTiktok' | st }}</span>
               </div>
 
               <div class="export-res-card"
@@ -1041,10 +1039,10 @@
                   <span class="res-radio-dot" [class.selected]="state.exportResolution() === '4k'"></span>
                 </div>
                 <div class="res-card-info">
-                  <div class="res-card-title">4K Ultra HD (16:9)</div>
-                  <div class="res-card-dim">3840 × 2160 · Cinematic Master</div>
+                  <div class="res-card-title">{{ 'studio.clips.clipStudio.n4kUltraHd169' | st }}</div>
+                  <div class="res-card-dim">{{ 'studio.clips.clipStudio.n38402160CinematicMaster' | st }}</div>
                 </div>
-                <span class="res-card-tag">UHD</span>
+                <span class="res-card-tag">{{ 'studio.clips.clipStudio.uhd' | st }}</span>
               </div>
 
               <div class="export-res-card"
@@ -1054,10 +1052,10 @@
                   <span class="res-radio-dot" [class.selected]="state.exportResolution() === '720p'"></span>
                 </div>
                 <div class="res-card-info">
-                  <div class="res-card-title">720p HD (16:9)</div>
-                  <div class="res-card-dim">1280 × 720 · Fast Web Draft</div>
+                  <div class="res-card-title">{{ 'studio.clips.clipStudio.n720pHd169' | st }}</div>
+                  <div class="res-card-dim">{{ 'studio.clips.clipStudio.n1280720FastWebDraft' | st }}</div>
                 </div>
-                <span class="res-card-tag">Light</span>
+                <span class="res-card-tag">{{ 'studio.clips.clipStudio.light' | st }}</span>
               </div>
 
               <div class="export-res-card"
@@ -1067,57 +1065,57 @@
                   <span class="res-radio-dot" [class.selected]="state.exportResolution() === 'square_1_1'"></span>
                 </div>
                 <div class="res-card-info">
-                  <div class="res-card-title">Square (1:1)</div>
-                  <div class="res-card-dim">1080 × 1080 · Social Feed Post</div>
+                  <div class="res-card-title">{{ 'studio.clips.clipStudio.square11' | st }}</div>
+                  <div class="res-card-dim">{{ 'studio.clips.clipStudio.n10801080SocialFeedPost' | st }}</div>
                 </div>
-                <span class="res-card-tag">Square</span>
+                <span class="res-card-tag">{{ 'studio.clips.clipStudio.square' | st }}</span>
               </div>
             </div>
           </div>
 
           <!-- Section: Delivered picture quality -->
           <div class="export-sec">
-            <label class="export-sec-label">Video Quality</label>
+            <label class="export-sec-label">{{ 'studio.clips.clipStudio.videoQuality' | st }}</label>
             <div class="export-pills">
               <button type="button" class="export-pill"
                       [class.active]="state.exportQuality() === 'Fast'"
                       (click)="state.exportQuality.set('Fast')">
-                <span>⚡ Fast</span>
-                <span class="export-pill-sub">Draft · smallest file</span>
+                <span>{{ 'studio.clips.clipStudio.fast' | st }}</span>
+                <span class="export-pill-sub">{{ 'studio.clips.clipStudio.draftSmallestFile' | st }}</span>
               </button>
               <button type="button" class="export-pill"
                       [class.active]="state.exportQuality() === 'High'"
                       (click)="state.exportQuality.set('High')">
-                <span>⭐ High</span>
-                <span class="export-pill-sub">Recommended · sharp &amp; quick</span>
+                <span>{{ 'studio.clips.clipStudio.high' | st }}</span>
+                <span class="export-pill-sub">{{ 'studio.clips.clipStudio.recommendedSharpQuick' | st }}</span>
               </button>
               <button type="button" class="export-pill"
                       [class.active]="state.exportQuality() === 'Best'"
                       (click)="state.exportQuality.set('Best')">
-                <span>💎 Best</span>
-                <span class="export-pill-sub">Master · ~3× slower</span>
+                <span>{{ 'studio.clips.clipStudio.best' | st }}</span>
+                <span class="export-pill-sub">{{ 'studio.clips.clipStudio.master3Slower' | st }}</span>
               </button>
             </div>
           </div>
 
           <!-- Section: Aspect Ratio Fit Mode -->
           <div class="export-sec">
-            <label class="export-sec-label">Framing & Aspect Fit</label>
+            <label class="export-sec-label">{{ 'studio.clips.clipStudio.framingAspectFit' | st }}</label>
             <div class="export-pills">
               <button type="button" class="export-pill"
                       [class.active]="state.fit() === 'Contain'"
                       (click)="state.fit.set('Contain')">
-                <span>⬛ Contain (Letterbox/Pillarbox)</span>
+                <span>{{ 'studio.clips.clipStudio.containLetterboxPillarbox' | st }}</span>
               </button>
               <button type="button" class="export-pill"
                       [class.active]="state.fit() === 'Cover'"
                       (click)="state.fit.set('Cover')">
-                <span>🔍 Cover (Zoom & Fill)</span>
+                <span>{{ 'studio.clips.clipStudio.coverZoomFill' | st }}</span>
               </button>
               <button type="button" class="export-pill"
                       [class.active]="state.fit() === 'BlurredBackdrop'"
                       (click)="state.fit.set('BlurredBackdrop')">
-                <span>✨ Blurred Backdrop (Smart)</span>
+                <span>{{ 'studio.clips.clipStudio.blurredBackdropSmart' | st }}</span>
               </button>
             </div>
           </div>
@@ -1126,17 +1124,17 @@
           <div class="export-row-two-col">
             <!-- Col 1: Timeline Cuts & Transitions -->
             <div class="export-sec">
-              <label class="export-sec-label">Timeline Cuts & Transitions</label>
+              <label class="export-sec-label">{{ 'studio.clips.clipStudio.timelineCutsTransitions' | st }}</label>
               <div class="export-timeline-sync-card">
                 <div class="sync-status-icon">✓</div>
                 <div class="sync-status-info">
-                  <div class="sync-status-title">Preserving Video Editor Edits</div>
+                  <div class="sync-status-title">{{ 'studio.clips.clipStudio.preservingVideoEditorEdits' | st }}</div>
                   <div class="sync-status-desc">
-                    All clip cuts, trims, and junction transitions are preserved as configured in the editor.
+                    {{ 'studio.clips.clipStudio.allClipCutsTrimsAndJunction' | st }}
                     @if (state.customJunctionCount() > 0) {
-                      <div class="sync-tag-accent">✓ {{ state.customJunctionCount() }} custom transition{{ state.customJunctionCount() > 1 ? 's' : '' }} configured</div>
+                      <div class="sync-tag-accent">{{ 'studio.clips.clipStudio.customTransitionConfigured' | st : (state.customJunctionCount()) : (state.customJunctionCount() > 1 ? 's' : '') }}</div>
                     } @else {
-                      <div class="sync-tag-sub">Direct cuts between clips (Instant Concat)</div>
+                      <div class="sync-tag-sub">{{ 'studio.clips.clipStudio.directCutsBetweenClipsInstantConcat' | st }}</div>
                     }
                   </div>
                 </div>
@@ -1146,24 +1144,24 @@
               <div class="export-override-toggle">
                 <button type="button" class="export-override-btn" (click)="state.toggleExportOverrideTransitions()">
                   <span class="export-override-arrow">{{ state.exportOverrideTransitions() ? '▼' : '▶' }}</span>
-                  <span>{{ state.exportOverrideTransitions() ? 'Hide Transition Override' : 'Override all transitions with a single effect...' }}</span>
+                  <span>{{ state.exportOverrideTransitions() ? ('studio.clips.clipStudio.hideTransitionOverride' | st) : ('studio.clips.clipStudio.overrideAllTransitionsWithASingle' | st) }}</span>
                 </button>
               </div>
 
               @if (state.exportOverrideTransitions()) {
                 <div class="export-trans-controls override-panel">
                   <select class="export-select" [ngModel]="state.transition()" (ngModelChange)="state.transition.set($event)">
-                    <option value="None">None (Hard Cut)</option>
-                    <option value="Dissolve">Dissolve / Crossfade</option>
-                    <option value="Fade">Fade to Black</option>
-                    <option value="WipeLeft">Wipe Left</option>
-                    <option value="WipeRight">Wipe Right</option>
-                    <option value="SlideLeft">Slide Left</option>
-                    <option value="SlideRight">Slide Right</option>
+                    <option value="None">{{ 'studio.clips.clipStudio.noneHardCut' | st }}</option>
+                    <option value="Dissolve">{{ 'studio.clips.clipStudio.dissolveCrossfade' | st }}</option>
+                    <option value="Fade">{{ 'studio.clips.clipStudio.fadeToBlack2' | st }}</option>
+                    <option value="WipeLeft">{{ 'studio.clips.clipStudio.wipeLeft' | st }}</option>
+                    <option value="WipeRight">{{ 'studio.clips.clipStudio.wipeRight' | st }}</option>
+                    <option value="SlideLeft">{{ 'studio.clips.clipStudio.slideLeft' | st }}</option>
+                    <option value="SlideRight">{{ 'studio.clips.clipStudio.slideRight' | st }}</option>
                   </select>
                   @if (state.transition() !== 'None') {
                     <div class="export-trans-duration">
-                      <label>Duration: {{ state.transitionSeconds() | number:'1.1-1' }}s</label>
+                      <label>{{ 'studio.clips.clipStudio.durationS' | st : (state.transitionSeconds() | number:'1.1-1') }}</label>
                       <input type="range" min="0.2" max="2.0" step="0.1"
                              [ngModel]="state.transitionSeconds()"
                              (ngModelChange)="state.transitionSeconds.set(+$event)"
@@ -1176,19 +1174,19 @@
 
             <!-- Col 2: Audio & Ducking -->
             <div class="export-sec">
-              <label class="export-sec-label">Audio & Ducking</label>
+              <label class="export-sec-label">{{ 'studio.clips.clipStudio.audioDucking' | st }}</label>
               <div class="export-audio-toggles">
                 <label class="export-check-item">
                   <input type="checkbox" [ngModel]="state.trackV1Muted()" (ngModelChange)="state.trackV1Muted.set($event)" />
-                  <span>Mute original clip audio</span>
+                  <span>{{ 'studio.clips.clipStudio.muteOriginalClipAudio' | st }}</span>
                 </label>
                 <label class="export-check-item">
                   <input type="checkbox" [ngModel]="state.exportIncludeWatermark()" (ngModelChange)="state.exportIncludeWatermark.set($event)" />
-                  <span>Include Watermark / Logo</span>
+                  <span>{{ 'studio.clips.clipStudio.includeWatermarkLogo' | st }}</span>
                 </label>
-                <label class="export-check-item" title="Set up in Admin → Branding → Global Channel Outro">
+                <label class="export-check-item" [title]="'studio.clips.clipStudio.setUpInAdminBrandingGlobal' | st">
                   <input type="checkbox" [ngModel]="state.exportIncludeOutro()" (ngModelChange)="state.setExportIncludeOutro($event)" />
-                  <span>Include End Card / Outro (support QR)</span>
+                  <span>{{ 'studio.clips.clipStudio.includeEndCardOutroSupportQr' | st }}</span>
                 </label>
               </div>
             </div>
@@ -1199,21 +1197,21 @@
             <div class="end-card-effective export-end-card" [class.is-none]="!state.endCard()">
               <div class="end-card-effective-head">
                 <div>
-                  <span class="export-sec-label" style="margin: 0;">End card</span>
+                  <span class="export-sec-label" style="margin: 0;">{{ 'studio.clips.clipStudio.endCard' | st }}</span>
                   <div class="end-card-effective-label">
                     @if (state.endCard(); as card) {
-                      {{ card.label }} &middot; {{ card.seconds | number:'1.0-1' }}s
+                      {{ 'studio.clips.clipStudio.s5' | st : (card.label | stEn) : (card.seconds | number:'1.0-1') }}
                     } @else {
-                      No end card set up - the export finishes on the last clip.
+                      {{ 'studio.clips.clipStudio.noEndCardSetUpThe' | st }}
                     }
                   </div>
                 </div>
                 @if (state.endCard()) {
                   <button type="button" class="btn btn-outline-info" [disabled]="endCardPreviewBusy()" (click)="previewEndCard()">
-                    {{ endCardPreviewBusy() ? 'Rendering…' : (endCardPreviewUrl() ? '↻ Re-render' : '▶ Preview end card') }}
+                    {{ endCardPreviewBusy() ? ('studio.clips.clipStudio.rendering' | st) : (endCardPreviewUrl() ? ('studio.clips.clipStudio.reRender' | st) : ('studio.clips.clipStudio.previewEndCard' | st)) }}
                   </button>
                 } @else {
-                  <a class="end-card-effective-link" routerLink="/admin/branding/end-card">Set one up in Settings › End card &rarr;</a>
+                  <a class="end-card-effective-link" routerLink="/admin/branding/end-card">{{ 'studio.clips.clipStudio.setOneUpInSettingsEnd' | st }}</a>
                 }
               </div>
               @if (endCardPreviewError(); as err) {
@@ -1228,28 +1226,28 @@
           <!-- Topic & Google Drive Library Filing -->
           <div class="export-form-group" style="margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px; flex-wrap: wrap;">
-              <label style="font-weight: 600; font-size: 13px; color: #e2e8f0; margin: 0;">📂 Topic &amp; Google Drive Library</label>
-              <a routerLink="/shorts/library" (click)="state.closeExportModal()" style="font-size: 12px; color: #60a5fa; text-decoration: none;">Open Drive Library &rarr;</a>
+              <label style="font-weight: 600; font-size: 13px; color: #e2e8f0; margin: 0;">{{ 'studio.clips.clipStudio.topicGoogleDriveLibrary' | st }}</label>
+              <a routerLink="/shorts/library" (click)="state.closeExportModal()" style="font-size: 12px; color: #60a5fa; text-decoration: none;">{{ 'studio.clips.clipStudio.openDriveLibrary' | st }}</a>
             </div>
             <app-topic-picker
-              label="Topic (files this export under Topics/<Name> in the Drive library & links to Calendar)"
+              [label]="'studio.clips.clipStudio.topicFilesThisExportUnderTopics' | st"
               [value]="topicId()"
               (valueChange)="pickExportTopic($event)" />
             @if (anyDriveConnected()) {
               <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
                 <label class="toggle-control-row" style="margin: 0; cursor: pointer;">
                   <input type="checkbox" [ngModel]="state.exportSaveToDrive()" (ngModelChange)="state.exportSaveToDrive.set($event)" />
-                  <span>☁ Save to Google Drive automatically as soon as the export finishes</span>
+                  <span>{{ 'studio.clips.clipStudio.saveToGoogleDriveAutomaticallyAs' | st }}</span>
                 </label>
                 @if (state.exportSaveToDrive()) {
                   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px;">
                     <div class="export-drive-field">
-                      <label for="ex-modal-drive-acct" style="font-size: 11px; color: #94a3b8;">Drive account</label>
+                      <label for="ex-modal-drive-acct" style="font-size: 11px; color: #94a3b8;">{{ 'studio.clips.clipStudio.driveAccount' | st }}</label>
                       <select id="ex-modal-drive-acct" class="export-input" [ngModel]="driveChannelId()" (ngModelChange)="pickDriveChannel($event)">
                         @for (d of drives() ?? []; track d.channelId ?? '') {
                           @if (d.connected && !d.needsReconnect) {
                             <option [ngValue]="d.channelId ?? ''">
-                              {{ d.channelId ? d.channelTitle + (d.ownDrive ? ' (Channel Drive)' : ' (Personal Drive)') : 'Personal Google Drive' }}
+                              {{ d.channelId ? d.channelTitle + (d.ownDrive ? ('studio.clips.clipStudio.channelDrive' | st) : ('studio.clips.clipStudio.personalDrive' | st)) : ('studio.clips.clipStudio.personalGoogleDrive' | st) }}
                               {{ d.accountEmail ? ' · ' + d.accountEmail : '' }}
                             </option>
                           }
@@ -1257,11 +1255,11 @@
                       </select>
                     </div>
                     <div class="export-drive-field">
-                      <label for="ex-modal-drive-folder" style="font-size: 11px; color: #94a3b8;">Root folder</label>
+                      <label for="ex-modal-drive-folder" style="font-size: 11px; color: #94a3b8;">{{ 'studio.clips.clipStudio.rootFolder' | st }}</label>
                       <input id="ex-modal-drive-folder" type="text" class="export-input" maxlength="100"
                              list="ex-modal-drive-folders"
                              [ngModel]="driveFolder()" (ngModelChange)="setExportDriveFolder($event)"
-                             placeholder="AnimStudio Shorts" />
+                             [placeholder]="'studio.clips.clipStudio.animstudioShorts' | st" />
                       <datalist id="ex-modal-drive-folders">
                         @for (f of driveFolders(); track f) { <option [value]="f"></option> }
                       </datalist>
@@ -1271,7 +1269,7 @@
               </div>
             } @else if (drives() !== null) {
               <p style="margin: 6px 0 0; font-size: 12px; color: #94a3b8;">
-                Picked topics are still saved with this export and appear in your <a routerLink="/shorts/library" (click)="state.closeExportModal()" style="color: #60a5fa;">Drive Library</a>.
+                {{ 'studio.clips.clipStudio.pickedTopicsAreStillSavedWith' | st }} <a routerLink="/shorts/library" (click)="state.closeExportModal()" style="color: #60a5fa;">{{ 'studio.clips.clipStudio.driveLibrary' | st }}</a>.
               </p>
             }
           </div>
@@ -1279,22 +1277,22 @@
           <!-- System & Engine Capacity Info Footer -->
           <div class="export-limits-info">
             <span class="limits-icon">⚙</span>
-            <span>Max clips supported: <strong>1,000</strong> (timeline: <strong>{{ state.included().length }}</strong>) · Max music tracks: <strong>100</strong> · Duck windows: <strong>2,000</strong></span>
+            <span>{{ 'studio.clips.clipStudio.maxClipsSupported' | st }} <strong>1,000</strong> {{ 'studio.clips.clipStudio.timeline' | st }} <strong>{{ state.included().length }}</strong>{{ 'studio.clips.clipStudio.maxMusicTracks' | st }} <strong>100</strong> {{ 'studio.clips.clipStudio.duckWindows' | st }} <strong>2,000</strong></span>
           </div>
         </div>
 
         <!-- Footer -->
         <div class="export-dialog-footer">
-          <button class="btn btn-outline-secondary" type="button" (click)="state.closeExportModal()">Cancel</button>
+          <button class="btn btn-outline-secondary" type="button" (click)="state.closeExportModal()">{{ 'studio.clips.clipStudio.cancel' | st }}</button>
           <div class="export-footer-right">
-            <button class="btn btn-outline-info" type="button" (click)="state.confirmExport('short_9_16')" title="Export vertical Short (9:16)">
-              📱 Export as Short (9:16)
+            <button class="btn btn-outline-info" type="button" (click)="state.confirmExport('short_9_16')" [title]="'studio.clips.clipStudio.exportVerticalShort916' | st">
+              {{ 'studio.clips.clipStudio.exportAsShort916' | st }}
             </button>
             <button class="btn btn-primary export-cta-btn" type="button" (click)="state.confirmExport()" [disabled]="state.running()">
               @if (state.running()) {
-                <span class="spinner-sm"></span> Starting...
+                <span class="spinner-sm"></span> {{ 'studio.clips.clipStudio.starting' | st }}
               } @else {
-                🚀 Start Export Video
+                {{ 'studio.clips.clipStudio.startExportVideo' | st }}
               }
             </button>
           </div>
@@ -1314,22 +1312,22 @@
           <div class="monitor-title-group">
             <span class="monitor-icon">🎬</span>
             <div>
-              <h3>Export &amp; Render Diagnostics</h3>
+              <h3>{{ 'studio.clips.clipStudio.exportRenderDiagnostics' | st }}</h3>
               <p class="monitor-subtitle">
-                Project: <strong>{{ state.exportName() || 'AnimStudio Video' }}</strong> &middot; Target: <strong>{{ state.exportResolution() }}</strong> &middot; Quality: <strong>{{ state.exportQuality() }}</strong> &middot; Timeline: <strong>{{ state.timelineDurationFormatted() }}</strong>
+                {{ 'studio.clips.clipStudio.project' | st }} <strong>{{ state.exportName() || ('studio.clips.clipStudio.animstudioVideo' | st) }}</strong> {{ 'studio.clips.clipStudio.target' | st }} <strong>{{ state.exportResolution() }}</strong> {{ 'studio.clips.clipStudio.quality' | st }} <strong>{{ state.exportQuality() }}</strong> {{ 'studio.clips.clipStudio.timeline2' | st }} <strong>{{ state.timelineDurationFormatted() }}</strong>
               </p>
             </div>
           </div>
           <div class="monitor-header-actions">
             <span [class]="state.exportIsCompleted() ? 'badge bg-success' : (state.exportIsFailed() ? 'badge bg-danger' : 'badge bg-warning')">
-              @if (state.exportIsCompleted()) { ✓ Completed }
-              @else if (state.exportIsFailed()) { ✕ Failed }
-              @else { ⚡ In Progress }
+              @if (state.exportIsCompleted()) { {{ 'studio.clips.clipStudio.completed' | st }} }
+              @else if (state.exportIsFailed()) { {{ 'studio.clips.clipStudio.failed' | st }} }
+              @else { {{ 'studio.clips.clipStudio.inProgress' | st }} }
             </span>
-            <button class="monitor-action-btn" type="button" (click)="state.minimizeExportProgress()" title="Minimize to background HUD">
-              🗕 Minimize
+            <button class="monitor-action-btn" type="button" (click)="state.minimizeExportProgress()" [title]="'studio.clips.clipStudio.minimizeToBackgroundHud' | st">
+              {{ 'studio.clips.clipStudio.minimize' | st }}
             </button>
-            <button class="close-btn" type="button" (click)="state.closeExportProgress()" title="Close monitor">&times;</button>
+            <button class="close-btn" type="button" (click)="state.closeExportProgress()" [title]="'studio.clips.clipStudio.closeMonitor' | st">&times;</button>
           </div>
         </div>
 
@@ -1345,11 +1343,11 @@
                 <span class="pulsing-dot" [class.done]="state.exportIsCompleted()" [class.failed]="state.exportIsFailed()"></span>
                 <span class="hero-msg-text">
                   @if (state.exportIsCompleted()) {
-                    All {{ state.scenesTotal() }} items rendered &amp; exported successfully!
+                    {{ 'studio.clips.clipStudio.allItemsRenderedExportedSuccessfully' | st : (state.scenesTotal()) }}
                   } @else if (state.exportIsFailed()) {
-                    Rendering interrupted: {{ state.job()?.errorMessage || 'An error occurred during export.' }}
+                    {{ 'studio.clips.clipStudio.renderingInterrupted' | st : (state.job()?.errorMessage || ('studio.clips.clipStudio.anErrorOccurredDuringExport' | st)) }}
                   } @else {
-                    {{ state.job()?.message || 'Processing video streams...' }}
+                    {{ state.job()?.message || ('studio.clips.clipStudio.processingVideoStreams' | st) }}
                   }
                 </span>
               </div>
@@ -1371,21 +1369,21 @@
             <div class="active-card-header">
               <div class="active-badge" [class.badge-completed]="state.exportIsCompleted()">
                 <span class="active-indicator-pulse" [class.pulse-done]="state.exportIsCompleted()"></span>
-                <span>{{ state.exportIsCompleted() ? 'EXPORT FINISHED' : (state.running() ? 'ACTIVE COMPONENT' : 'STANDBY') }}</span>
+                <span>{{ state.exportIsCompleted() ? ('studio.clips.clipStudio.exportFinished' | st) : (state.running() ? ('studio.clips.clipStudio.activeComponent' | st) : ('studio.clips.clipStudio.standby' | st)) }}</span>
               </div>
               <span class="active-pipeline-mode mono">{{ state.exportPipelineMode() }}</span>
             </div>
             <div class="active-card-content">
               <div class="active-clip-details">
-                <span class="active-clip-label">Currently Processing:</span>
+                <span class="active-clip-label">{{ 'studio.clips.clipStudio.currentlyProcessing' | st }}</span>
                 <span class="active-clip-title" [title]="state.currentProcessingClipName()">
-                  #{{ state.currentProcessingClipIndex() }} &middot; {{ state.currentProcessingClipName() || 'Timeline Intermediate Streams' }}
+                  #{{ state.currentProcessingClipIndex() }} &middot; {{ state.currentProcessingClipName() || ('studio.clips.clipStudio.timelineIntermediateStreams' | st) }}
                 </span>
               </div>
               <div class="active-meta-badges">
-                <span class="meta-pill">⏱ Timeline: {{ state.timelineDurationFormatted() }}</span>
-                <span class="meta-pill">🎞 {{ state.scenesDone() }} / {{ state.scenesTotal() }} Clips</span>
-                <span class="meta-pill">⚡ Concurrency: 8 workers</span>
+                <span class="meta-pill">{{ 'studio.clips.clipStudio.timeline3' | st : (state.timelineDurationFormatted()) }}</span>
+                <span class="meta-pill">{{ 'studio.clips.clipStudio.clips' | st : (state.scenesDone()) : (state.scenesTotal()) }}</span>
+                <span class="meta-pill">{{ 'studio.clips.clipStudio.concurrency8Workers' | st }}</span>
               </div>
             </div>
           </div>
@@ -1393,11 +1391,11 @@
           <!-- Visual Timeline Clips Progress Strip / Matrix -->
           <div class="monitor-section">
             <div class="section-title-row">
-              <h4>Timeline Items Status ({{ state.scenesTotal() }} Clips)</h4>
+              <h4>{{ 'studio.clips.clipStudio.timelineItemsStatusClips' | st : (state.scenesTotal()) }}</h4>
               <div class="matrix-legend">
-                <span class="legend-item"><span class="legend-dot dot-done"></span> Completed ({{ state.scenesDone() }})</span>
-                <span class="legend-item"><span class="legend-dot dot-active"></span> Active ({{ state.running() && !state.exportIsCompleted() ? 1 : 0 }})</span>
-                <span class="legend-item"><span class="legend-dot dot-queued"></span> Queued ({{ state.scenesRemaining() }})</span>
+                <span class="legend-item"><span class="legend-dot dot-done"></span> {{ 'studio.clips.clipStudio.completed2' | st : (state.scenesDone()) }}</span>
+                <span class="legend-item"><span class="legend-dot dot-active"></span> {{ 'studio.clips.clipStudio.active' | st : (state.running() && !state.exportIsCompleted() ? 1 : 0) }}</span>
+                <span class="legend-item"><span class="legend-dot dot-queued"></span> {{ 'studio.clips.clipStudio.queued' | st : (state.scenesRemaining()) }}</span>
               </div>
             </div>
 
@@ -1408,7 +1406,7 @@
                        [class.matrix-done]="item.status === 'completed'"
                        [class.matrix-active]="item.status === 'active'"
                        [class.matrix-queued]="item.status === 'queued'"
-                       [title]="'#' + item.index + ' ' + item.name + ' (' + (item.duration | number:'1.1-1') + 's) - ' + item.status">
+                       [title]="('studio.clips.clipStudio.s6' | st : (item.index) : (item.name) : ((item.duration | number:'1.1-1')) : (item.status))">
                     <span class="matrix-pill-idx">{{ item.index }}</span>
                     @if (item.status === 'completed') {
                       <span class="matrix-pill-icon">✓</span>
@@ -1428,34 +1426,34 @@
           <!-- 4 Core Metrics Grid -->
           <div class="monitor-metrics-grid">
             <div class="metric-card">
-              <span class="metric-label">Items Processed</span>
+              <span class="metric-label">{{ 'studio.clips.clipStudio.itemsProcessed' | st }}</span>
               <div class="metric-val-row">
                 <span class="metric-val mono">{{ state.scenesDone() }} / {{ state.scenesTotal() }}</span>
-                <span class="metric-sub">{{ state.scenesRemaining() }} remaining</span>
+                <span class="metric-sub">{{ 'studio.clips.clipStudio.remaining' | st : (state.scenesRemaining()) }}</span>
               </div>
             </div>
 
             <div class="metric-card">
-              <span class="metric-label">Time Elapsed</span>
+              <span class="metric-label">{{ 'studio.clips.clipStudio.timeElapsed' | st }}</span>
               <div class="metric-val-row">
                 <span class="metric-val mono">{{ state.exportElapsedFormatted() }}</span>
-                <span class="metric-sub">Live timer</span>
+                <span class="metric-sub">{{ 'studio.clips.clipStudio.liveTimer' | st }}</span>
               </div>
             </div>
 
             <div class="metric-card">
-              <span class="metric-label">Estimated Remaining</span>
+              <span class="metric-label">{{ 'studio.clips.clipStudio.estimatedRemaining' | st }}</span>
               <div class="metric-val-row">
                 <span class="metric-val mono">{{ state.exportEtaFormatted() }}</span>
-                <span class="metric-sub">Dynamic ETA</span>
+                <span class="metric-sub">{{ 'studio.clips.clipStudio.dynamicEta' | st }}</span>
               </div>
             </div>
 
             <div class="metric-card">
-              <span class="metric-label">Processing Speed</span>
+              <span class="metric-label">{{ 'studio.clips.clipStudio.processingSpeed' | st }}</span>
               <div class="metric-val-row">
                 <span class="metric-val mono">{{ state.exportSpeedDisplay() }}</span>
-                <span class="metric-sub">Real-time factor</span>
+                <span class="metric-sub">{{ 'studio.clips.clipStudio.realTimeFactor' | st }}</span>
               </div>
             </div>
           </div>
@@ -1463,8 +1461,8 @@
           <!-- Pipeline Stage Breakdown Checklist & Component Durations -->
           <div class="monitor-section">
             <div class="section-title-row">
-              <h4>Pipeline Components &amp; Stage Breakdown</h4>
-              <span class="section-meta">Stage-by-stage timing &amp; status</span>
+              <h4>{{ 'studio.clips.clipStudio.pipelineComponentsStageBreakdown' | st }}</h4>
+              <span class="section-meta">{{ 'studio.clips.clipStudio.stageByStageTimingStatus' | st }}</span>
             </div>
 
             <div class="pipeline-stages-list">
@@ -1485,19 +1483,19 @@
                     <div class="stage-name-row">
                       <span class="stage-name">{{ st.icon }} {{ st.name }}</span>
                       <span class="stage-status-tag" [class]="'tag-' + st.state">
-                        @if (st.state === 'completed') { Completed }
-                        @else if (st.state === 'active') { In Progress }
-                        @else { Queued }
+                        @if (st.state === 'completed') { {{ 'studio.clips.clipStudio.completed3' | st }} }
+                        @else if (st.state === 'active') { {{ 'studio.clips.clipStudio.inProgress2' | st }} }
+                        @else { {{ 'studio.clips.clipStudio.queued2' | st }} }
                       </span>
                     </div>
-                    <p class="stage-summary">{{ st.summary }}</p>
+                    <p class="stage-summary">{{ st.summary | stEn }}</p>
                   </div>
                   <div class="stage-timing-col">
                     <span class="stage-duration mono">
                       @if (st.durationSec > 0) {
                         {{ state.formatStageDuration(st.durationSec) }}
                       } @else if (st.state === 'active') {
-                        In Progress...
+                        {{ 'studio.clips.clipStudio.inProgress3' | st }}
                       } @else {
                         —
                       }
@@ -1516,69 +1514,68 @@
             <div class="export-success-banner">
               <div class="success-icon-badge">🎉</div>
               <div class="success-content">
-                <h4>Video Ready for Download!</h4>
+                <h4>{{ 'studio.clips.clipStudio.videoReadyForDownload' | st }}</h4>
                 <p>
-                  Rendered in <strong>{{ state.exportElapsedFormatted() }}</strong> &middot;
-                  Resolution: <strong>{{ state.exportResolution() }}</strong>
+                  {{ 'studio.clips.clipStudio.renderedIn' | st }} <strong>{{ state.exportElapsedFormatted() }}</strong> {{ 'studio.clips.clipStudio.resolution' | st }} <strong>{{ state.exportResolution() }}</strong>
                   @if (completedJob.outputDurationSeconds) {
-                    &middot; Length: <strong>{{ completedJob.outputDurationSeconds | number:'1.1-1' }}s</strong>
+                    {{ 'studio.clips.clipStudio.length' | st }} <strong>{{ 'studio.clips.clipStudio.s' | st : (completedJob.outputDurationSeconds | number:'1.1-1') }}</strong>
                   }
                 </p>
                 <div class="success-actions">
                   <a [href]="state.downloadUrl(completedJob.jobId)"
                      [download]="(state.exportName() || state.defaultExportName()) + '.mp4'"
                      class="btn btn-success btn-lg export-download-btn">
-                    ⬇ Download MP4 Video
+                    {{ 'studio.clips.clipStudio.downloadMp4Video' | st }}
                   </a>
                   <button type="button" class="btn btn-outline-info" (click)="state.openExportPreview()">
-                    ▶ Preview Video
+                    {{ 'studio.clips.clipStudio.previewVideo' | st }}
                   </button>
                   <button type="button" class="btn btn-outline-danger" (click)="publishJobId.set(completedJob.jobId)"
-                          title="Upload straight to your YouTube channel as a private draft, then finish it in YouTube Studio">
-                    <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" /></svg> Upload to YouTube
+                          [title]="'studio.clips.clipStudio.uploadStraightToYourYoutubeChannel' | st">
+                    <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" /></svg> {{ 'studio.clips.clipStudio.uploadToYoutube' | st }}
                   </button>
                   <button type="button" class="btn btn-outline-info" [class.active]="drivePanelOpen()"
                           (click)="toggleDrivePanel(completedJob.jobId)"
-                          title="Save this rendered MP4 video directly to your Google Drive folder">
-                    ☁ {{ driveCopy()?.state === 'Saved' || driveCopy()?.state === 'WaitingForPhone' ? '✓ Saved to Drive' : (driveSaving() ? 'Uploading to Drive…' : 'Upload to Google Drive') }}
+                          [title]="'studio.clips.clipStudio.saveThisRenderedMp4VideoDirectly' | st">
+                    ☁ {{ driveCopy()?.state === 'Saved' || driveCopy()?.state === 'WaitingForPhone' ? ('studio.clips.clipStudio.savedToDrive' | st) : (driveSaving() ? ('studio.clips.clipStudio.uploadingToDrive' | st) : ('studio.clips.clipStudio.uploadToGoogleDrive' | st)) }}
                   </button>
                   <a routerLink="/live"
                      [queryParams]="{ renderJobId: completedJob.jobId, title: state.exportName() || null }"
-                     class="btn btn-outline-danger" title="Stream this export to YouTube Live">
-                    <span class="ex-live-dot" aria-hidden="true"></span> Go live
+                     class="btn btn-outline-danger" [title]="'studio.clips.clipStudio.streamThisExportToYoutubeLive' | st">
+                    <span class="ex-live-dot" aria-hidden="true"></span> {{ 'studio.clips.clipStudio.goLive' | st }}
                   </a>
                 </div>
                 @if (drivePanelOpen()) {
                   <div class="export-drive-panel">
                     <div class="export-drive-head">
-                      <span class="export-drive-title">☁ Save Rendered Video to Google Drive</span>
-                      <button type="button" class="btn btn-sm btn-outline-light" (click)="drivePanelOpen.set(false)">Close</button>
+                      <span class="export-drive-title">{{ 'studio.clips.clipStudio.saveRenderedVideoToGoogleDrive' | st }}</span>
+                      <button type="button" class="btn btn-sm btn-outline-light" (click)="drivePanelOpen.set(false)">{{ 'studio.clips.clipStudio.close' | st }}</button>
                     </div>
                     @if (drives() === null) {
-                      <p class="export-drive-hint">Checking connected Google Drive accounts…</p>
+                      <p class="export-drive-hint">{{ 'studio.clips.clipStudio.checkingConnectedGoogleDriveAccounts' | st }}</p>
                     } @else if (!anyDriveConnected()) {
                       <div class="export-drive-connect-row">
-                        <span class="export-drive-hint">No Google Drive connected yet. Connect once to upload finished renders straight to Drive.</span>
+                        <span class="export-drive-hint">{{ 'studio.clips.clipStudio.noGoogleDriveConnectedYetConnect' | st }}</span>
                         <button type="button" class="btn btn-sm btn-info" (click)="connectGoogleDrive(completedJob.jobId)" [disabled]="driveConnectBusy()">
-                          {{ driveConnectBusy() ? 'Opening Google…' : '🔗 Connect Google Drive' }}
+                          {{ driveConnectBusy() ? ('studio.clips.clipStudio.openingGoogle' | st) : ('studio.clips.clipStudio.connectGoogleDrive' | st) }}
                         </button>
                       </div>
                     } @else {
                       <div class="export-drive-controls">
                         <label class="export-drive-field">
-                          <span>Drive Account</span>
+                          <span>{{ 'studio.clips.clipStudio.driveAccount2' | st }}</span>
                           <select class="export-select" [ngModel]="driveChannelId()" (ngModelChange)="pickDriveChannel($event)" [disabled]="driveSaving()">
                             @for (d of drives(); track d.channelId ?? '') {
                               <option [ngValue]="d.channelId ?? ''" [disabled]="!d.connected || d.needsReconnect">
-                                {{ d.channelId ? d.channelTitle : 'My Personal Drive' }}{{ d.accountEmail ? ' (' + d.accountEmail + ')' : '' }}{{ !d.connected ? ' — not connected' : d.needsReconnect ? ' — reconnect needed' : '' }}
+                                {{ d.channelId ? d.channelTitle : ('studio.clips.clipStudio.myPersonalDrive' | st) }}{{ d.accountEmail ? ' (' + d.accountEmail + ')' : '' }}{{ !d.connected ? ('studio.clips.clipStudio.notConnected' | st) : d.needsReconnect ? ('studio.clips.clipStudio.reconnectNeeded' | st) : '' }}
                               </option>
                             }
                           </select>
                         </label>
                         <label class="export-drive-field">
-                          <span>Drive Folder</span>
+                          <span>{{ 'studio.clips.clipStudio.driveFolder' | st }}</span>
                           <input type="text" class="export-text-input" maxlength="100" list="export-drive-folders-list"
-                                 [placeholder]="driveTarget()?.folderName || 'AnimStudio Shorts'"
+                                 [placeholder]="driveTarget()?.folderName || ('studio.clips.clipStudio.animstudioShorts' | st)"
                                  [ngModel]="driveFolder()" (ngModelChange)="driveFolder.set($event)"
                                  [disabled]="driveSaving()" />
                           <datalist id="export-drive-folders-list">
@@ -1587,11 +1584,11 @@
                             }
                           </datalist>
                         </label>
-                        <app-topic-picker class="export-drive-field" label="Topic" [(value)]="topicId" [disabled]="driveSaving()" />
+                        <app-topic-picker class="export-drive-field" [label]="'studio.clips.clipStudio.topic' | st" [(value)]="topicId" [disabled]="driveSaving()" />
                         <button type="button" class="btn btn-success export-drive-send-btn"
                                 (click)="saveExportToDrive(completedJob.jobId)"
                                 [disabled]="driveSaving() || !!driveFolderError()">
-                          {{ driveSaving() ? '☁ Uploading (' + (driveCopy()?.percent || 0) + '%)…' : '☁ Save to Drive Now' }}
+                          {{ driveSaving() ? ('studio.clips.clipStudio.uploading' | st) + (driveCopy()?.percent || 0) + '%)…' : ('studio.clips.clipStudio.saveToDriveNow' | st) }}
                         </button>
                       </div>
                       @if (driveFolderError(); as ferr) {
@@ -1605,18 +1602,18 @@
                             <div class="monitor-bar-fill" [style.width.%]="dc.percent || 5"></div>
                           </div>
                           <span class="export-drive-hint">
-                            Copying to Google Drive ({{ dc.bytesSent / 1048576 | number:'1.0-1' }} / {{ dc.totalBytes / 1048576 | number:'1.0-1' }} MB · {{ dc.percent }}%) — continues in background.
+                            {{ 'studio.clips.clipStudio.copyingToGoogleDriveMbContinues' | st : (dc.bytesSent / 1048576 | number:'1.0-1') : (dc.totalBytes / 1048576 | number:'1.0-1') : (dc.percent) }}
                           </span>
                         </div>
                       } @else if (dc.state === 'Saved' || dc.state === 'WaitingForPhone') {
                         <div class="export-drive-done">
-                          <span>✓ Saved to Google Drive: <strong>{{ dc.folderName }}</strong> / {{ dc.fileName }}</span>
+                          <span>{{ 'studio.clips.clipStudio.savedToGoogleDrive' | st }} <strong>{{ dc.folderName }}</strong> / {{ dc.fileName }}</span>
                           <a routerLink="/shorts/library" (click)="state.closeExportProgress()" class="btn btn-sm btn-outline-light">
-                            📂 Open Drive Library
+                            {{ 'studio.clips.clipStudio.openDriveLibrary2' | st }}
                           </a>
                           @if (dc.driveUrl) {
                             <a [href]="dc.driveUrl" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-info">
-                              Open in Google Drive ↗
+                              {{ 'studio.clips.clipStudio.openInGoogleDrive' | st }}
                             </a>
                           }
                         </div>
@@ -1632,41 +1629,41 @@
                 @if (completedJob.hasTimeline) {
                   <div class="timeline-downloads">
                     <span class="timeline-downloads-label"
-                          title="Where every clip, sound, music track and overlay starts and ends in this video">
-                      Timeline details:
+                          [title]="'studio.clips.clipStudio.whereEveryClipSoundMusicTrack' | st">
+                      {{ 'studio.clips.clipStudio.timelineDetails' | st }}
                     </span>
                     <a [href]="state.timelineUrl(completedJob.jobId, 'youtube')" download
                        class="btn btn-sm btn-outline-light"
-                       title="Description draft with chapters (0:00 …), music credits and the footage list">
-                      <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5ZM14 3v5h5M9 13h6M9 17h4" /></svg> YouTube description
+                       [title]="'studio.clips.clipStudio.descriptionDraftWithChapters000' | st">
+                      <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5ZM14 3v5h5M9 13h6M9 17h4" /></svg> {{ 'studio.clips.clipStudio.youtubeDescription' | st }}
                     </a>
                     <button type="button" class="btn btn-sm btn-outline-light"
                             (click)="copyYouTubeDescription(completedJob.jobId)" [disabled]="descriptionCopy() === 'busy'"
-                            title="Copy the description draft (chapters, credits, footage list) to the clipboard">
+                            [title]="'studio.clips.clipStudio.copyTheDescriptionDraftChaptersCredits' | st">
                       @switch (descriptionCopy()) {
-                        @case ('copied') { ✓ Copied }
-                        @case ('failed') { ✕ Copy failed }
-                        @default { <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg> Copy description }
+                        @case ('copied') { {{ 'studio.clips.clipStudio.copied' | st }} }
+                        @case ('failed') { {{ 'studio.clips.clipStudio.copyFailed' | st }} }
+                        @default { <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg> {{ 'studio.clips.clipStudio.copyDescription' | st }} }
                       }
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-light" (click)="copyVoiceScript()"
-                            title="Copy the words of the voiceover on A1 (the script applied last), one line each - for the description, a pinned comment or captions">
+                            [title]="'studio.clips.clipStudio.copyTheWordsOfTheVoiceover' | st">
                       @switch (scriptCopy()) {
-                        @case ('copied') { ✓ Copied }
-                        @case ('failed') { ✕ Copy failed }
-                        @case ('none') { No voiceover script applied }
-                        @default { <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg> Copy voiceover script }
+                        @case ('copied') { {{ 'studio.clips.clipStudio.copied' | st }} }
+                        @case ('failed') { {{ 'studio.clips.clipStudio.copyFailed' | st }} }
+                        @case ('none') { {{ 'studio.clips.clipStudio.noVoiceoverScriptApplied' | st }} }
+                        @default { <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg> {{ 'studio.clips.clipStudio.copyVoiceoverScript' | st }} }
                       }
                     </button>
                     <a [href]="state.timelineUrl(completedJob.jobId, 'csv')" download
                        class="btn btn-sm btn-outline-light"
-                       title="One row per item with start/end timecodes, source trims and credits">
-                      <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 10h16M4 15h16M10 4v16" /></svg> CSV
+                       [title]="'studio.clips.clipStudio.oneRowPerItemWithStart' | st">
+                      <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 10h16M4 15h16M10 4v16" /></svg> {{ 'studio.clips.clipStudio.csv' | st }}
                     </a>
                     <a [href]="state.timelineUrl(completedJob.jobId, 'json')" download
                        class="btn btn-sm btn-outline-light"
-                       title="Full timeline for scripts and other tools">
-                      <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H7a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-1" /></svg> JSON
+                       [title]="'studio.clips.clipStudio.fullTimelineForScriptsAndOther' | st">
+                      <svg class="ex-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H7a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-1" /></svg> {{ 'studio.clips.clipStudio.json' | st }}
                     </a>
                   </div>
                 }
@@ -1679,10 +1676,10 @@
             <div class="export-failure-banner">
               <div class="fail-icon-badge">✕</div>
               <div class="fail-content">
-                <h4>Render Encountered an Issue</h4>
-                <p class="error-msg">{{ failedJob.errorMessage || 'Export was stopped due to an error.' }}</p>
+                <h4>{{ 'studio.clips.clipStudio.renderEncounteredAnIssue' | st }}</h4>
+                <p class="error-msg">{{ failedJob.errorMessage || ('studio.clips.clipStudio.exportWasStoppedDueToAn' | st) }}</p>
                 @if (failedJob.errorCode) {
-                  <span class="error-code-badge mono">Code: {{ failedJob.errorCode }}</span>
+                  <span class="error-code-badge mono">{{ 'studio.clips.clipStudio.code' | st : (failedJob.errorCode) }}</span>
                 }
               </div>
             </div>
@@ -1691,7 +1688,7 @@
           <!-- Warnings & Diagnostics Drawer (if any) -->
           @if (state.job()?.warnings?.length) {
             <div class="monitor-warnings-card">
-              <span class="warn-head">⚠️ Notice / Diagnostics Warnings ({{ state.job()?.warnings?.length }}):</span>
+              <span class="warn-head">{{ 'studio.clips.clipStudio.noticeDiagnosticsWarnings' | st : (state.job()?.warnings?.length) }}</span>
               <ul>
                 @for (w of state.job()!.warnings; track w) {
                   <li>{{ w }}</li>
@@ -1706,21 +1703,21 @@
           <div class="monitor-footer-left">
             @if (state.job()?.diagnostics?.hardwareEncoder; as hw) {
               @if (hw === 'h264_nvenc') {
-                <span class="engine-badge engine-badge--gpu">⚡ NVIDIA NVENC GPU</span>
-                <span class="engine-details">Parallel GPU Encoding &middot; Preset: p3 VBR</span>
+                <span class="engine-badge engine-badge--gpu">{{ 'studio.clips.clipStudio.nvidiaNvencGpu' | st }}</span>
+                <span class="engine-details">{{ 'studio.clips.clipStudio.parallelGpuEncodingPresetP3Vbr' | st }}</span>
               } @else if (hw === 'h264_qsv') {
-                <span class="engine-badge engine-badge--gpu">⚡ Intel QSV GPU</span>
-                <span class="engine-details">Parallel GPU Encoding &middot; Look-Ahead On</span>
+                <span class="engine-badge engine-badge--gpu">{{ 'studio.clips.clipStudio.intelQsvGpu' | st }}</span>
+                <span class="engine-details">{{ 'studio.clips.clipStudio.parallelGpuEncodingLookAheadOn' | st }}</span>
               } @else if (hw === 'h264_videotoolbox') {
-                <span class="engine-badge engine-badge--gpu">⚡ Apple VideoToolbox GPU</span>
-                <span class="engine-details">Parallel GPU Encoding</span>
+                <span class="engine-badge engine-badge--gpu">{{ 'studio.clips.clipStudio.appleVideotoolboxGpu' | st }}</span>
+                <span class="engine-details">{{ 'studio.clips.clipStudio.parallelGpuEncoding' | st }}</span>
               } @else {
-                <span class="engine-badge">🖥 CPU Encoder</span>
-                <span class="engine-details">Multi-core Concurrency &middot; Preset: ultrafast</span>
+                <span class="engine-badge">{{ 'studio.clips.clipStudio.cpuEncoder' | st }}</span>
+                <span class="engine-details">{{ 'studio.clips.clipStudio.multiCoreConcurrencyPresetUltrafast' | st }}</span>
               }
             } @else {
-              <span class="engine-badge">⚡ Hardware Engine Active</span>
-              <span class="engine-details">Multi-core Concurrency &middot; Quality: {{ state.exportQuality() }}</span>
+              <span class="engine-badge">{{ 'studio.clips.clipStudio.hardwareEngineActive' | st }}</span>
+              <span class="engine-details">{{ 'studio.clips.clipStudio.multiCoreConcurrencyQuality' | st : (state.exportQuality()) }}</span>
             }
           </div>
 
@@ -1728,14 +1725,14 @@
           <div class="monitor-footer-right">
             @if (state.running()) {
               <button class="btn btn-outline-danger" type="button" (click)="state.cancel()">
-                ⏹ Cancel Export
+                {{ 'studio.clips.clipStudio.cancelExport' | st }}
               </button>
               <button class="btn btn-outline-secondary" type="button" (click)="state.minimizeExportProgress()">
-                🗕 Run in Background
+                {{ 'studio.clips.clipStudio.runInBackground' | st }}
               </button>
             } @else {
               <button class="btn btn-primary" type="button" (click)="state.closeExportProgress()">
-                Done
+                {{ 'studio.clips.clipStudio.done' | st }}
               </button>
             }
           </div>
@@ -1748,24 +1745,24 @@
   <!-- FLOATING MINI-HUD WIDGET (when minimized)               -->
   <!-- ======================================================= -->
   @if (state.exportProgressMinimized() && state.job(); as minJob) {
-    <div class="floating-render-hud" (click)="state.restoreExportProgress()" title="Click to open detailed Export Diagnostics Monitor">
+    <div class="floating-render-hud" (click)="state.restoreExportProgress()" [title]="'studio.clips.clipStudio.clickToOpenDetailedExportDiagnostics' | st">
       <div class="hud-top-row">
         <div class="hud-status">
           <span class="hud-dot" [class.hud-dot-completed]="state.exportIsCompleted()" [class.hud-dot-failed]="state.exportIsFailed()"></span>
           <strong>
-            @if (state.exportIsCompleted()) { Export Complete! }
-            @else if (state.exportIsFailed()) { Export Failed }
-            @else { Exporting: {{ minJob.progress }}% }
+            @if (state.exportIsCompleted()) { {{ 'studio.clips.clipStudio.exportComplete' | st }} }
+            @else if (state.exportIsFailed()) { {{ 'studio.clips.clipStudio.exportFailed' | st }} }
+            @else { {{ 'studio.clips.clipStudio.exporting' | st : (minJob.progress) }} }
           </strong>
         </div>
-        <button class="hud-expand-btn" type="button" (click)="state.restoreExportProgress(); $event.stopPropagation()" title="Expand monitor">
+        <button class="hud-expand-btn" type="button" (click)="state.restoreExportProgress(); $event.stopPropagation()" [title]="'studio.clips.clipStudio.expandMonitor' | st">
           ⤢
         </button>
       </div>
 
       <div class="hud-details-row">
-        <span>Clip {{ state.scenesDone() }}/{{ state.scenesTotal() }}</span>
-        <span class="mono">ETA: {{ state.exportEtaFormatted() }}</span>
+        <span>{{ 'studio.clips.clipStudio.clip2' | st : (state.scenesDone()) : (state.scenesTotal()) }}</span>
+        <span class="mono">{{ 'studio.clips.clipStudio.eta' | st : (state.exportEtaFormatted()) }}</span>
       </div>
 
       <div class="hud-bar-track">
@@ -1777,7 +1774,7 @@
            [download]="(state.exportName() || state.defaultExportName()) + '.mp4'"
            (click)="$event.stopPropagation()"
            class="hud-download-btn">
-          ⬇ Download MP4
+          {{ 'studio.clips.clipStudio.downloadMp4' | st }}
         </a>
       }
     </div>
@@ -1790,7 +1787,7 @@
     <div class="modal-backdrop" (click)="state.closeExportPreview()">
       <div class="export-preview-dialog" (click)="$event.stopPropagation()">
         <div class="preview-dialog-header">
-          <h3>▶ Preview Rendered Video</h3>
+          <h3>{{ 'studio.clips.clipStudio.previewRenderedVideo' | st }}</h3>
           <button class="close-btn" type="button" (click)="state.closeExportPreview()">&times;</button>
         </div>
         <div class="preview-dialog-body">
@@ -1800,9 +1797,9 @@
           <a [href]="state.downloadUrl(prevJob.jobId)"
              [download]="(state.exportName() || state.defaultExportName()) + '.mp4'"
              class="btn btn-success">
-            ⬇ Download MP4
+            {{ 'studio.clips.clipStudio.downloadMp4' | st }}
           </a>
-          <button class="btn btn-secondary" type="button" (click)="state.closeExportPreview()">Close</button>
+          <button class="btn btn-secondary" type="button" (click)="state.closeExportPreview()">{{ 'studio.clips.clipStudio.close' | st }}</button>
         </div>
       </div>
     </div>

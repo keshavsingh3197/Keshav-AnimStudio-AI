@@ -38,6 +38,32 @@ import {
 } from './pose-to-3d';
 import { BoneXform, SpriteRenderer, V2, View, readJoints, skin } from './sprite-rig';
 import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../core/i18n/video.i18n';
+
+/** Messages the motion-copy helpers return in English, mapped to UI keys so they show in the UI language. */
+const HELPER_MESSAGE_KEYS: Readonly<Record<string, string>> = {
+  "The subtitle file is empty.": 'studio.video.motion.msg.subtitleEmpty',
+  "That subtitle file is too large.": 'studio.video.motion.msg.subtitleTooLarge',
+  "No timed lines were found. Use an .srt or .vtt subtitle file.": 'studio.video.motion.msg.subtitleNoLines',
+  "Pick a character for at least one person.": 'studio.video.motion.msg.castPickOne',
+  "No person was found in the character picture. Use one full-body, front-facing character, head to toe.": 'studio.video.motion.msg.figNoPerson',
+  "Not the whole body is visible in the character picture (head, arms and legs are all needed). Use a full-body picture.": 'studio.video.motion.msg.figNotWhole',
+  "Used your picture as is (it has a transparent background).": 'studio.video.motion.msg.figAsIs',
+  "Removed the plain background.": 'studio.video.motion.msg.figRemovedBg',
+  "Cut the character out with AI. A plain white background gives cleaner edges.": 'studio.video.motion.msg.figCutAi',
+  "The cut-out model is not loaded. Run \"npm run vision:models\" in the frontend folder, then reload.": 'studio.video.motion.msg.figNoModel',
+  "The video could not be played for analysis.": 'studio.video.motion.msg.danceNoPlay',
+  "WebGL is not available in this browser. Turn on hardware acceleration, or use Chrome or Edge.": 'studio.video.motion.msg.noWebgl',
+  "Could not start the renderer.": 'studio.video.motion.msg.noRenderer',
+  "Paste a video link first.": 'studio.video.motion.msg.linkEmpty',
+  "That link is too long.": 'studio.video.motion.msg.linkTooLong',
+  "That is not a link. It should start with https://": 'studio.video.motion.msg.linkNotLink',
+  "Only http and https links can be fetched.": 'studio.video.motion.msg.linkScheme',
+  "That link has no website in it.": 'studio.video.motion.msg.linkNoHost',
+  "That video is larger than 500 MB. Pick a shorter clip.": 'studio.video.motion.msg.linkTooBig',
+  "That link only had audio. Motion Copy needs a video with people in it.": 'studio.video.motion.msg.linkAudioOnly',
+};
 
 const FIGURE_PROMPT =
   'Full-body image of [describe your character], standing straight and facing the camera, arms held slightly away ' +
@@ -46,16 +72,16 @@ const FIGURE_PROMPT =
   'realistic, high detail, portrait 9:16.';
 
 const LOOKS: readonly { id: string; label: string }[] = [
-  { id: 'hero', label: 'Hero' },
-  { id: 'star', label: 'Pop star' },
-  { id: 'robot', label: 'Robot' },
-  { id: 'cyborg', label: 'Cyborg' },
-  { id: 'cat', label: 'Cat' },
-  { id: 'fox', label: 'Fox' },
-  { id: 'panda', label: 'Panda' },
-  { id: 'alien', label: 'Alien' },
-  { id: 'astronaut', label: 'Astronaut' },
-  { id: 'kid', label: 'Kid' },
+  { id: 'hero', label: 'studio.video.motion.look.hero' },
+  { id: 'star', label: 'studio.video.motion.look.star' },
+  { id: 'robot', label: 'studio.video.motion.look.robot' },
+  { id: 'cyborg', label: 'studio.video.motion.look.cyborg' },
+  { id: 'cat', label: 'studio.video.motion.look.cat' },
+  { id: 'fox', label: 'studio.video.motion.look.fox' },
+  { id: 'panda', label: 'studio.video.motion.look.panda' },
+  { id: 'alien', label: 'studio.video.motion.look.alien' },
+  { id: 'astronaut', label: 'studio.video.motion.look.astronaut' },
+  { id: 'kid', label: 'studio.video.motion.look.kid' },
 ];
 
 const NO_DESIGN = { outfit: '#2f6fd6', pants: '#26324a', skin: '#eebd96', gloves: '#eebd96' } as unknown as CharacterDesign;
@@ -79,10 +105,9 @@ interface MotionCopyExportResponse {
       <app-ai-lab-nav />
 
       <header class="mc-head">
-        <h1>Motion Copy &amp; 3D Character Remix</h1>
+        <h1>{{ tr('studio.video.motion.motionCopy3dCharacterRemix') }}</h1>
         <p>
-          Upload any dance, comedy or challenge video and replace every person with our unique 3D characters,
-          3D stages, dynamic camera angles &amp; comedy VFX — ready to publish straight to YouTube or Auto-Post.
+          {{ tr('studio.video.motion.uploadAnyDanceComedyOrChallenge') }}
         </p>
       </header>
 
@@ -90,173 +115,172 @@ interface MotionCopyExportResponse {
         <div class="mc-panel">
           <div class="mc-card">
             <div class="mc-card-head">
-              <strong>💃 Quick 3D Dance Presets</strong>
+              <strong>💃 {{ tr('studio.video.motion.quick3dDancePresets') }}</strong>
             </div>
             <div class="mc-actions">
               <button type="button" class="mc-btn mc-btn-quiet" style="padding:6px 10px; font-size:0.8rem;"
-                      (click)="applyGuzarishPreset()" [disabled]="busy()">🏰 Guzarish Royal Sufi Dance (6 Dancers)</button>
+                      (click)="applyGuzarishPreset()" [disabled]="busy()">🏰 {{ tr('studio.video.motion.guzarishRoyalSufiDance6Dancers') }}</button>
               <button type="button" class="mc-btn mc-btn-quiet" style="padding:6px 10px; font-size:0.8rem;"
-                      (click)="applySlapstickPreset()" [disabled]="busy()">😂 MJO Slapstick Bounce</button>
+                      (click)="applySlapstickPreset()" [disabled]="busy()">😂 {{ tr('studio.video.motion.mjoSlapstickBounce') }}</button>
             </div>
           </div>
 
           <label class="mc-field">
-            <span>1. Driving video or song audio (MP4, WebM, MP3, WAV)</span>
+            <span>{{ tr('studio.video.motion.1DrivingVideoOrSongAudio') }}</span>
             <input type="file" accept="video/*,audio/*" (change)="pickVideo($event)" [disabled]="busy()" />
           </label>
           <div class="mc-field">
-            <span>…or paste a video link (YouTube, Instagram and the other sites Media Studio supports)</span>
-            <input type="url" placeholder="https://…" [attr.maxlength]="maxLinkLength"
+            <span>…{{ tr('studio.video.motion.orPasteAVideoLinkYoutube') }}</span>
+            <input type="url" [placeholder]="tr('studio.video.motion.https')" [attr.maxlength]="maxLinkLength"
                    [ngModel]="sourceLink()" (ngModelChange)="sourceLink.set($event)" [disabled]="busy() || linkBusy()" />
             <label style="display:flex; gap:6px; align-items:flex-start; font-size:0.82rem;">
               <input type="checkbox" [ngModel]="rightsConfirmed()" (ngModelChange)="rightsConfirmed.set($event)"
                      [disabled]="busy() || linkBusy()" />
-              <span>This is my own video, or I have the rights to remix it. Someone else's video, and above all
-                its music, can get a copyright claim even with the people replaced.</span>
+              <span>{{ tr('studio.video.motion.thisIsMyOwnVideoOr') }}</span>
             </label>
             <button type="button" class="mc-btn mc-btn-quiet" style="font-size:0.82rem; padding:7px 12px;"
                     (click)="importLink()" [disabled]="busy() || linkBusy() || !rightsConfirmed() || !sourceLink().trim()">
-              {{ linkBusy() ? '⏳ Fetching video…' : '⬇ Fetch video from link' }}
+              {{ linkBusy() ? tr('studio.video.motion.fetchingVideo') : tr('studio.video.motion.fetchVideoFromLink') }}
             </button>
           </div>
           <button type="button" class="mc-btn mc-btn-quiet" style="font-size:0.82rem; padding:7px 12px;"
                   (click)="loadBuiltInSufiTrack()" [disabled]="busy()">
-            🎵 Use Built-in 92 BPM Royal Sufi Music Track (16s — Ready Now)
+            🎵 {{ tr('studio.video.motion.useBuiltIn92BpmRoyal') }}
           </button>
 
           <label class="mc-field">
-            <span>Animation Engine Mode</span>
+            <span>{{ tr('studio.video.motion.animationEngineMode') }}</span>
             <select [ngModel]="mode()" (ngModelChange)="mode.set($event)" [disabled]="busy()">
-              <option value="3d-remix">✨ 3D Character + Background Replacer (Unique Remix)</option>
-              <option value="real">Realistic: animate your own character picture</option>
-              <option value="cartoon">2D Cartoon puppet</option>
+              <option value="3d-remix">✨ {{ tr('studio.video.motion.3dCharacterBackgroundReplacerUniqueRemix') }}</option>
+              <option value="real">{{ tr('studio.video.motion.realisticAnimateYourOwnCharacterPicture') }}</option>
+              <option value="cartoon">{{ tr('studio.video.motion.2dCartoonPuppet') }}</option>
             </select>
           </label>
 
           @if (mode() === '3d-remix') {
             <div class="mc-card">
               <div class="mc-card-head">
-                <strong>3D Cast &amp; Uniqueness Remix</strong>
+                <strong>{{ tr('studio.video.motion.3dCastUniquenessRemix') }}</strong>
                 <button type="button" class="mc-btn mc-btn-quiet" style="padding:5px 10px; font-size:0.8rem;"
-                        (click)="randomizeRemix()" [disabled]="busy()">🎲 Randomize Unique Look</button>
+                        (click)="randomizeRemix()" [disabled]="busy()">🎲 {{ tr('studio.video.motion.randomizeUniqueLook') }}</button>
               </div>
 
               <label class="mc-field">
-                <span>Primary 3D Character (Replaces Person 1)</span>
+                <span>{{ tr('studio.video.motion.primary3dCharacterReplacesPerson1') }}</span>
                 <select [ngModel]="roleA()" (ngModelChange)="roleA.set($event)" [disabled]="busy()">
                   @for (r of roles3D; track r.id) {
-                    <option [value]="r.id">{{ r.label }}</option>
+                    <option [value]="r.id">{{ trOr('studio.video.motion.role.' + r.id, r.label) }}</option>
                   }
                 </select>
               </label>
 
               <div class="mc-row-2">
                 <label class="mc-field">
-                  <span>Primary Colour</span>
+                  <span>{{ tr('studio.video.motion.primaryColour') }}</span>
                   <input type="color" [ngModel]="colorA()" (ngModelChange)="colorA.set($event)" [disabled]="busy()" />
                 </label>
                 <label class="mc-field">
-                  <span>Partner Colour</span>
+                  <span>{{ tr('studio.video.motion.partnerColour') }}</span>
                   <input type="color" [ngModel]="colorB()" (ngModelChange)="colorB.set($event)" [disabled]="busy()" />
                 </label>
               </div>
 
               <label class="mc-field">
-                <span>Partner 3D Character (Replaces Person 2 or Duo Sync)</span>
+                <span>{{ tr('studio.video.motion.partner3dCharacterReplacesPerson2') }}</span>
                 <select [ngModel]="roleB()" (ngModelChange)="roleB.set($event)" [disabled]="busy()">
-                  <option value="None">Solo Center Stage (1 Character)</option>
+                  <option value="None">{{ tr('studio.video.motion.soloCenterStage1Character') }}</option>
                   @for (r of roles3D; track r.id) {
-                    <option [value]="r.id">Duo Partner: {{ r.label }}</option>
+                    <option [value]="r.id">{{ tr('studio.video.motion.duoPartner') }} {{ trOr('studio.video.motion.role.' + r.id, r.label) }}</option>
                   }
                 </select>
               </label>
 
               <div class="mc-row-2">
                 <label class="mc-field">
-                  <span>Backup Troupe Dancers</span>
+                  <span>{{ tr('studio.video.motion.backupTroupeDancers') }}</span>
                   <select [ngModel]="troupeCount()" (ngModelChange)="troupeCount.set(+$event)" [disabled]="busy()">
-                    <option [value]="0">None (Solo / Duo)</option>
-                    <option [value]="2">2 Flanking Dancers</option>
-                    <option [value]="4">4 Palace Troupe</option>
-                    <option [value]="6">6 Royal Court Troupe</option>
+                    <option [value]="0">{{ tr('studio.video.motion.noneSoloDuo') }}</option>
+                    <option [value]="2">{{ tr('studio.video.motion.2FlankingDancers') }}</option>
+                    <option [value]="4">{{ tr('studio.video.motion.4PalaceTroupe') }}</option>
+                    <option [value]="6">{{ tr('studio.video.motion.6RoyalCourtTroupe') }}</option>
                   </select>
                 </label>
                 <label class="mc-field">
-                  <span>Choreography Style</span>
+                  <span>{{ tr('studio.video.motion.choreographyStyle') }}</span>
                   <select [ngModel]="choreoStyle()" (ngModelChange)="choreoStyle.set($event)" [disabled]="busy()">
-                    <option value="auto">Auto-Match Stage &amp; Roles</option>
-                    <option value="sufiKathak">Sufi &amp; Kathak (Adaab + Spin)</option>
-                    <option value="bhangra">Bhangra / Folk Energy</option>
-                    <option value="viralBounce">Viral Comedy Bounce</option>
+                    <option value="auto">{{ tr('studio.video.motion.autoMatchStageRoles') }}</option>
+                    <option value="sufiKathak">{{ tr('studio.video.motion.sufiKathakAdaabSpin') }}</option>
+                    <option value="bhangra">{{ tr('studio.video.motion.bhangraFolkEnergy') }}</option>
+                    <option value="viralBounce">{{ tr('studio.video.motion.viralComedyBounce') }}</option>
                   </select>
                 </label>
               </div>
 
               <label class="mc-field">
-                <span>Output Aspect &amp; Framing</span>
+                <span>{{ tr('studio.video.motion.outputAspectFraming') }}</span>
                 <select [ngModel]="aspectPreset()" (ngModelChange)="aspectPreset.set($event)" [disabled]="busy()">
-                  <option value="auto">Auto (Match Video, or 16:9 for Music)</option>
-                  <option value="16:9">16:9 Widescreen Cinema (Palace Wide)</option>
-                  <option value="9:16">9:16 Vertical Shorts / Reels</option>
+                  <option value="auto">{{ tr('studio.video.motion.autoMatchVideoOr169') }}</option>
+                  <option value="16:9">{{ tr('studio.video.motion.169WidescreenCinemaPalaceWide') }}</option>
+                  <option value="9:16">{{ tr('studio.video.motion.916VerticalShortsReels') }}</option>
                 </select>
               </label>
 
               <label class="mc-field">
-                <span>Full 3D Stage Replacement</span>
+                <span>{{ tr('studio.video.motion.full3dStageReplacement') }}</span>
                 <select [ngModel]="stage3D()" (ngModelChange)="stage3D.set($event)" [disabled]="busy()">
                   @for (s of stages3D; track s.id) {
-                    <option [value]="s.id">{{ s.label }}</option>
+                    <option [value]="s.id">{{ trOr('studio.video.motion.stage.' + s.id, s.label) }}</option>
                   }
                 </select>
               </label>
 
               <label class="mc-field">
-                <span>Custom Photo Backdrop (Optional — overrides 3D stage set)</span>
+                <span>{{ tr('studio.video.motion.customPhotoBackdropOptionalOverrides3d') }}</span>
                 <input type="file" accept="image/*" (change)="pickCustomBackdrop($event)" [disabled]="busy()" />
               </label>
 
               <label class="mc-field">
-                <span>Camera Framing &amp; Repositioning</span>
+                <span>{{ tr('studio.video.motion.cameraFramingRepositioning') }}</span>
                 <select [ngModel]="cameraAngle()" (ngModelChange)="cameraAngle.set($event)" [disabled]="busy()">
                   @for (a of cameraAngles; track a.id) {
-                    <option [value]="a.id">{{ a.label }}</option>
+                    <option [value]="a.id">{{ trOr('studio.video.motion.cam.' + a.id, a.label) }}</option>
                   }
                 </select>
               </label>
 
               <label class="mc-field">
-                <span>3D Particles &amp; VFX</span>
+                <span>{{ tr('studio.video.motion.3dParticlesVfx') }}</span>
                 <select [ngModel]="vfx3D()" (ngModelChange)="vfx3D.set($event)" [disabled]="busy()">
                   @for (v of vfxStyles; track v.id) {
-                    <option [value]="v.id">{{ v.label }}</option>
+                    <option [value]="v.id">{{ trOr('studio.video.motion.vfx.' + v.id, v.label) }}</option>
                   }
                 </select>
               </label>
 
               <label class="mc-field">
-                <span>Motion Travel / Centering ({{ travel().toFixed(1) }})</span>
+                <span>{{ tr('studio.video.motion.motionTravelCentering') }}{{ travel().toFixed(1) }})</span>
                 <input type="range" min="0" max="1" step="0.1" [value]="travel()"
                        (input)="travel.set(+$any($event.target).value)" [disabled]="busy()" />
               </label>
 
               <label class="mc-check">
                 <input type="checkbox" [ngModel]="mirrorPose()" (ngModelChange)="mirrorPose.set($event)" [disabled]="busy()" />
-                Mirror choreography left/right (unique transformation)
+                {{ tr('studio.video.motion.mirrorChoreographyLeftRightUniqueTransfo') }}
               </label>
               <label class="mc-check">
                 <input type="checkbox" [ngModel]="dynamicZoom()" (ngModelChange)="dynamicZoom.set($event)" [disabled]="busy()" />
-                Dynamic smash-zoom camera on jumps &amp; beat energy
+                {{ tr('studio.video.motion.dynamicSmashZoomCameraOnJumps') }}
               </label>
               <label class="mc-check">
                 <input type="checkbox" [ngModel]="remixSfx()" (ngModelChange)="remixSfx.set($event)" [disabled]="busy()" />
-                Add cartoon SFX stingers (boing/pop) on sudden movement
+                {{ tr('studio.video.motion.addCartoonSfxStingersBoingPop') }}
               </label>
               <label class="mc-check">
                 <input type="checkbox" [ngModel]="muteSourceAudio()" (ngModelChange)="muteSourceAudio.set($event)" [disabled]="busy()" />
-                Mute driving video audio (keep SFX only / avoid song copyright)
+                {{ tr('studio.video.motion.muteDrivingVideoAudioKeepSfx') }}
               </label>
               <label class="mc-field" style="margin-top:8px;">
-                <span>🗣 Subtitles (.srt or .vtt, optional): characters speak their lines on time</span>
+                <span>🗣 {{ tr('studio.video.motion.subtitlesSrtOrVttOptionalCharacters') }}</span>
                 <input type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" (change)="pickSubtitles($event)" [disabled]="busy()" />
               </label>
               @if (voiceError()) {
@@ -264,97 +288,96 @@ interface MotionCopyExportResponse {
               }
               @if (voiceSpeakers().length) {
                 <div class="mc-field" style="border:1px solid rgba(108,140,255,0.45); border-radius:10px; padding:10px;">
-                  <span>{{ voiceLines().length }} lines from {{ voiceSpeakers().length }} speakers. Who says each speaker's lines?</span>
+                  <span>{{ voiceLines().length }} {{ tr('studio.video.motion.linesFrom') }} {{ voiceSpeakers().length }} {{ tr('studio.video.motion.speakersWhoSaysEachSpeakerS') }}</span>
                   @for (s of voiceSpeakers(); track s) {
                     <label class="mc-field" style="margin:6px 0 0;">
-                      <span>{{ s || 'Unnamed lines' }}</span>
+                      <span>{{ s || tr('studio.video.motion.unnamedLines') }}</span>
                       <select [ngModel]="voiceCast()[s] ?? noSlot" (ngModelChange)="setVoicePick(s, +$event)" [disabled]="busy()">
-                        <option [ngValue]="0">Character A (left)</option>
-                        <option [ngValue]="1">Character B (right)</option>
-                        <option [ngValue]="noSlot">Nobody on stage</option>
+                        <option [ngValue]="0">{{ tr('studio.video.motion.characterALeft') }}</option>
+                        <option [ngValue]="1">{{ tr('studio.video.motion.characterBRight') }}</option>
+                        <option [ngValue]="noSlot">{{ tr('studio.video.motion.nobodyOnStage') }}</option>
                       </select>
                     </label>
                   }
-                  <button type="button" class="mc-btn" style="margin-top:8px;" (click)="clearSubtitles()" [disabled]="busy()">Remove subtitles</button>
+                  <button type="button" class="mc-btn" style="margin-top:8px;" (click)="clearSubtitles()" [disabled]="busy()">{{ tr('studio.video.motion.removeSubtitles') }}</button>
                 </div>
               }
               @if (nowSpeaking()) {
-                <span style="opacity:0.8; font-size:0.85rem;">Now speaking: {{ nowSpeaking() }}</span>
+                <span style="opacity:0.8; font-size:0.85rem;">{{ tr('studio.video.motion.nowSpeaking') }} {{ nowSpeaking() }}</span>
               }
             </div>
           } @else if (mode() === 'real') {
             <label class="mc-field">
-              <span>2. Character picture (full body, from any AI image tool)</span>
+              <span>{{ tr('studio.video.motion.2CharacterPictureFullBodyFrom') }}</span>
               <input type="file" accept="image/*" (change)="pickFigure($event)" [disabled]="busy()" />
             </label>
 
             <details class="mc-help">
-              <summary>How to make a good character picture</summary>
-              <p>Ask your AI image tool for this (put your character in the brackets):</p>
+              <summary>{{ tr('studio.video.motion.howToMakeAGoodCharacter') }}</summary>
+              <p>{{ tr('studio.video.motion.askYourAiImageToolFor') }}</p>
               <textarea readonly rows="6" [value]="prompt"></textarea>
-              <button type="button" class="mc-btn mc-btn-quiet" (click)="copyPrompt()">{{ copied() ? 'Copied' : 'Copy prompt' }}</button>
+              <button type="button" class="mc-btn mc-btn-quiet" (click)="copyPrompt()">{{ copied() ? tr('studio.video.motion.copied') : tr('studio.video.motion.copyPrompt') }}</button>
               <p>
-                The whole body must be visible, arms slightly away from the body, and the background plain. A
-                transparent PNG also works.
+                {{ tr('studio.video.motion.theWholeBodyMustBeVisible') }}
               </p>
             </details>
 
             <label class="mc-field">
-              <span>Background of your picture</span>
+              <span>{{ tr('studio.video.motion.backgroundOfYourPicture') }}</span>
               <select (change)="backgroundMode.set($any($event.target).value)" [disabled]="busy()">
-                <option value="auto" [selected]="backgroundMode() === 'auto'">Detect automatically</option>
-                <option value="plain" [selected]="backgroundMode() === 'plain'">Plain colour: remove it</option>
-                <option value="ai" [selected]="backgroundMode() === 'ai'">Busy background: cut out with AI</option>
+                <option value="auto" [selected]="backgroundMode() === 'auto'">{{ tr('studio.video.motion.detectAutomatically') }}</option>
+                <option value="plain" [selected]="backgroundMode() === 'plain'">{{ tr('studio.video.motion.plainColourRemoveIt') }}</option>
+                <option value="ai" [selected]="backgroundMode() === 'ai'">{{ tr('studio.video.motion.busyBackgroundCutOutWithAi') }}</option>
               </select>
             </label>
 
             <label class="mc-field">
-              <span>Follow the dancer's movement ({{ travel().toFixed(1) }})</span>
+              <span>{{ tr('studio.video.motion.followTheDancerSMovement') }}{{ travel().toFixed(1) }})</span>
               <input type="range" min="0" max="1" step="0.1" [value]="travel()"
                      (input)="travel.set(+$any($event.target).value)" [disabled]="busy()" />
             </label>
           } @else {
             <label class="mc-field">
-              <span>2. Character face (optional photo or drawing)</span>
+              <span>{{ tr('studio.video.motion.2CharacterFaceOptionalPhotoOr') }}</span>
               <input type="file" accept="image/*" (change)="pickFace($event)" [disabled]="busy()" />
             </label>
 
             <label class="mc-field">
-              <span>3. Character body</span>
+              <span>{{ tr('studio.video.motion.3CharacterBody') }}</span>
               <select (change)="look.set($any($event.target).value)" [disabled]="busy()">
                 @for (l of looks; track l.id) {
-                  <option [value]="l.id" [selected]="l.id === look()">{{ l.label }}</option>
+                  <option [value]="l.id" [selected]="l.id === look()">{{ tr(l.label) }}</option>
                 }
               </select>
             </label>
 
             <label class="mc-field">
-              <span>Limb thickness ({{ thickness().toFixed(1) }})</span>
+              <span>{{ tr('studio.video.motion.limbThickness') }}{{ thickness().toFixed(1) }})</span>
               <input type="range" min="0.6" max="1.6" step="0.1" [value]="thickness()"
                      (input)="thickness.set(+$any($event.target).value)" [disabled]="busy()" />
             </label>
 
             <label class="mc-check">
               <input type="checkbox" [checked]="legs()" (change)="legs.set($any($event.target).checked)" [disabled]="busy()" />
-              Draw legs (needs the whole body in the video)
+              {{ tr('studio.video.motion.drawLegsNeedsTheWholeBody') }}
             </label>
           }
 
           <label class="mc-field">
-            <span>Studio Solid Colour (when stage = Solid Colour or 2D)</span>
+            <span>{{ tr('studio.video.motion.studioSolidColourWhenStageSolid') }}</span>
             <input type="color" [value]="background()" (input)="background.set($any($event.target).value)" [disabled]="busy()" />
           </label>
 
           @if (castPeople().length) {
             <div class="mc-field" style="border:1px solid rgba(108,140,255,0.45); border-radius:10px; padding:10px;">
-              <span>🎭 Cast: {{ castPeople().length }} people found. Pick a character for each (up to 2 animated).</span>
+              <span>🎭 {{ tr('studio.video.motion.cast') }} {{ castPeople().length }} {{ tr('studio.video.motion.peopleFoundPickACharacterFor') }}</span>
               @for (p of castPeople(); track p.id) {
                 <label class="mc-field" style="margin:6px 0 0;">
-                  <span>{{ p.label }}</span>
+                  <span>{{ personLabel(p, $index) }}</span>
                   <select [ngModel]="castPicks()[p.id] ?? noRole" (ngModelChange)="setCastPick(p.id, $event)">
-                    <option [value]="noRole">Not animated</option>
+                    <option [value]="noRole">{{ tr('studio.video.motion.notAnimated') }}</option>
                     @for (r of roles3D; track r.id) {
-                      <option [value]="r.id">{{ r.label }}</option>
+                      <option [value]="r.id">{{ trOr('studio.video.motion.role.' + r.id, r.label) }}</option>
                     }
                   </select>
                 </label>
@@ -362,16 +385,16 @@ interface MotionCopyExportResponse {
               @if (castError()) {
                 <span style="color:#f87171;">{{ castError() }}</span>
               }
-              <button type="button" class="mc-btn" style="margin-top:8px;" (click)="confirmCast()">🎬 Render with this cast</button>
+              <button type="button" class="mc-btn" style="margin-top:8px;" (click)="confirmCast()">🎬 {{ tr('studio.video.motion.renderWithThisCast') }}</button>
             </div>
           }
 
           <div class="mc-actions">
             <button type="button" class="mc-btn" (click)="start()" [disabled]="busy() || !videoUrl()">
-              {{ busy() ? 'Rendering 3D Remix...' : (mode() === '3d-remix' ? '✨ Generate 3D Remix Video' : 'Copy the motion') }}
+              {{ busy() ? tr('studio.video.motion.rendering3dRemix') : (mode() === '3d-remix' ? tr('studio.video.motion.generate3dRemixVideo') : tr('studio.video.motion.copyTheMotion')) }}
             </button>
             @if (busy()) {
-              <button type="button" class="mc-btn mc-btn-quiet" (click)="cancel()">Stop</button>
+              <button type="button" class="mc-btn mc-btn-quiet" (click)="cancel()">{{ tr('studio.video.motion.stop') }}</button>
             }
           </div>
 
@@ -380,7 +403,7 @@ interface MotionCopyExportResponse {
             <p class="mc-error" role="alert">{{ error() }}</p>
           }
           <p class="mc-note">
-            Renders in real time on your own GPU via WebGL2 Three.js + on-device MediaPipe body tracking.
+            {{ tr('studio.video.motion.rendersInRealTimeOnYour') }}
           </p>
         </div>
 
@@ -394,21 +417,21 @@ interface MotionCopyExportResponse {
             <div class="mc-result">
               <video [src]="resultUrl()" controls playsinline></video>
               <div class="mc-actions">
-                <a class="mc-btn" [href]="resultUrl()" [download]="'animstudio-3d-remix.' + resultExt()">Download Video</a>
+                <a class="mc-btn" [href]="resultUrl()" [download]="'animstudio-3d-remix.' + resultExt()">{{ tr('studio.video.motion.downloadVideo') }}</a>
               </div>
 
               <div class="mc-card mc-export">
-                <strong>🚀 Save as YouTube MP4 &amp; Send to Auto-Post</strong>
+                <strong>🚀 {{ tr('studio.video.motion.saveAsYoutubeMp4SendTo') }}</strong>
                 <label class="mc-field">
-                  <span>Video Title</span>
+                  <span>{{ tr('studio.video.motion.videoTitle') }}</span>
                   <input type="text" maxlength="100" [ngModel]="exportTitle()" (ngModelChange)="exportTitle.set($event)"
-                         placeholder="e.g. Funny 3D Dance Remix #Shorts" [disabled]="exporting()" />
+                         [placeholder]="tr('studio.video.motion.eGFunny3dDanceRemix')" [disabled]="exporting()" />
                 </label>
                 @if (channels().length > 0) {
                   <label class="mc-field">
-                    <span>Target YouTube Channel</span>
+                    <span>{{ tr('studio.video.motion.targetYoutubeChannel') }}</span>
                     <select [ngModel]="targetChannelId()" (ngModelChange)="targetChannelId.set($event)" [disabled]="exporting()">
-                      <option value="">Choose later in Auto-Post / Publish</option>
+                      <option value="">{{ tr('studio.video.motion.chooseLaterInAutoPostPublish') }}</option>
                       @for (ch of channels(); track ch.channelId) {
                         <option [value]="ch.channelId">{{ ch.channelTitle }} ({{ ch.channelHandle || ch.channelId }})</option>
                       }
@@ -417,15 +440,15 @@ interface MotionCopyExportResponse {
                 }
                 <label class="mc-check">
                   <input type="checkbox" [ngModel]="sendToAutoPost()" (ngModelChange)="sendToAutoPost.set($event)" [disabled]="exporting()" />
-                  Queue directly in Daily Auto-Post Hub (Video Ready)
+                  {{ tr('studio.video.motion.queueDirectlyInDailyAutoPost') }}
                 </label>
                 <button type="button" class="mc-btn" (click)="exportToStudio()" [disabled]="exporting() || !recordedBlob">
-                  {{ exporting() ? 'Converting to MP4 & Saving...' : 'Convert to MP4 & Save to Studio' }}
+                  {{ exporting() ? tr('studio.video.motion.convertingToMp4Saving') : tr('studio.video.motion.convertToMp4SaveToStudio') }}
                 </button>
                 @if (exportedInfo()) {
                   <p class="mc-ok">
                     {{ exportedInfo() }}
-                    — <a routerLink="/automation">Open Auto-Post Queue ↗</a> | <a routerLink="/youtube">YouTube Publish ↗</a>
+                    — <a routerLink="/automation">{{ tr('studio.video.motion.openAutoPostQueue') }}</a> | <a routerLink="/youtube">{{ tr('studio.video.motion.youtubePublish') }}</a>
                   </p>
                 }
               </div>
@@ -434,7 +457,7 @@ interface MotionCopyExportResponse {
         </div>
       </div>
 
-      <p class="mc-back"><a routerLink="/live/camera">Camera Studio</a> · <a routerLink="/automation">Daily Auto-Post Hub</a></p>
+      <p class="mc-back"><a routerLink="/live/camera">{{ tr('studio.video.motion.cameraStudio') }}</a> · <a routerLink="/automation">{{ tr('studio.video.motion.dailyAutoPostHub') }}</a></p>
     </section>
   `,
   styles: `
@@ -472,6 +495,25 @@ interface MotionCopyExportResponse {
   `,
 })
 export class MotionCopyComponent {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+  /** A helper's English message in the UI language (unknown text, e.g. from the server, is shown as is). */
+  protected trMessage(text: string | null | undefined): string {
+    const key = text ? HELPER_MESSAGE_KEYS[text] : undefined;
+    return key ? this.tr(key) : (text ?? '');
+  }
+  protected trOr(key: string, fallback: string): string {
+    return this.uiLocale.t(key, '') || fallback;
+  }
+  protected personLabel(p: { side: string; share: number }, index: number): string {
+    return this.tr('studio.video.motion.person', { n: index + 1, side: this.tr('studio.video.motion.side.' + p.side), pct: Math.round(p.share * 100) });
+  }
+
   private readonly http = inject(HttpClient);
   private readonly youtube = inject(YouTubePublishService);
   private readonly media = inject(MediaToolsService);
@@ -536,7 +578,7 @@ export class MotionCopyComponent {
   readonly resultUrl = signal<string | null>(null);
   readonly resultExt = signal('webm');
   readonly busy = signal(false);
-  readonly status = signal('Choose a video to begin.');
+  readonly status = signal(this.tr('studio.video.motion.st.begin'));
   readonly error = signal<string | null>(null);
 
   readonly channels = signal<YouTubeChannel[]>([]);
@@ -592,7 +634,7 @@ export class MotionCopyComponent {
     this.cameraAngle.set('autoCut');
     this.remixSfx.set(false);
     this.exportTitle.set('Guzarish Royal Sufi Palace 3D Dance');
-    this.status.set('Preset loaded: Guzarish Royal Sufi Dance (2 Leads + 6 Palace Dancers). Pick a video/song or load demo track!');
+    this.status.set(this.tr('studio.video.motion.st.presetSufi'));
   }
 
   applySlapstickPreset(): void {
@@ -608,7 +650,7 @@ export class MotionCopyComponent {
     this.vfx3D.set('ComedyBurst');
     this.remixSfx.set(true);
     this.exportTitle.set('3D Comedy Dance Remix #Shorts');
-    this.status.set('Preset loaded: MJO Slapstick Bounce.');
+    this.status.set(this.tr('studio.video.motion.st.presetMjo'));
   }
 
   loadBuiltInSufiTrack(): void {
@@ -620,7 +662,7 @@ export class MotionCopyComponent {
     this.applyGuzarishPreset();
     this.clearResult();
     this.error.set(null);
-    this.status.set('Ready: Built-in 92 BPM Royal Sufi Music Track (16s) + 6 Palace Dancers loaded. Click Generate!');
+    this.status.set(this.tr('studio.video.motion.st.demoReady'));
   }
 
   randomizeRemix(): void {
@@ -637,7 +679,7 @@ export class MotionCopyComponent {
     this.colorA.set(pick(paletteA));
     this.colorB.set(pick(paletteB));
     this.mirrorPose.set(Math.random() > 0.3);
-    this.status.set(`Randomized unique 3D combo: ${this.roleA()} + ${this.roleB()} in ${this.stage3D()}.`);
+    this.status.set(this.tr('studio.video.motion.st.randomized', { a: this.trOr('studio.video.motion.role.' + this.roleA(), this.roleA()), b: this.trOr('studio.video.motion.role.' + this.roleB(), this.roleB()), stage: this.trOr('studio.video.motion.stage.' + this.stage3D(), this.stage3D()) }));
   }
 
   pickVideo(event: Event): void {
@@ -652,26 +694,26 @@ export class MotionCopyComponent {
   async importLink(): Promise<void> {
     const check = checkVideoLink(this.sourceLink());
     if (!check.ok) {
-      this.error.set(check.message);
+      this.error.set(this.trMessage(check.message));
       return;
     }
     if (!this.rightsConfirmed()) {
-      this.error.set('Confirm you have the rights to remix this video first.');
+      this.error.set(this.tr('studio.video.motion.err.rights'));
       return;
     }
     this.linkBusy.set(true);
     this.error.set(null);
-    this.status.set('Fetching the video from the link…');
+    this.status.set(this.tr('studio.video.motion.st.fetching'));
     try {
       const fetched = await firstValueFrom(this.media.downloadMedia({ url: check.url, format: 'mp4', resolution: '720p' }));
       const refusal = checkFetchedVideo(fetched);
-      if (refusal) throw new Error(refusal);
+      if (refusal) throw new Error(this.trMessage(refusal));
       const response = await fetch(fetched.streamUrl);
-      if (!response.ok) throw new Error('The fetched video could not be loaded. Try again.');
+      if (!response.ok) throw new Error(this.tr('studio.video.motion.err.fetchedLoad'));
       const blob = await response.blob();
       this.useVideoFile(new File([blob], fetched.fileName || 'linked-video.mp4', { type: fetched.mimeType || blob.type || 'video/mp4' }));
     } catch (err: unknown) {
-      const message = err instanceof Error && err.message ? err.message : 'The video could not be fetched from that link.';
+      const message = err instanceof Error && err.message ? err.message : this.tr('studio.video.motion.err.fetch');
       this.error.set(message);
       this.status.set('');
     } finally {
@@ -712,7 +754,7 @@ export class MotionCopyComponent {
     this.figureUrl = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => (this.figureImage = img);
-    img.onerror = () => this.error.set('That picture could not be read. Try a PNG or JPG.');
+    img.onerror = () => this.error.set(this.tr('studio.video.motion.err.picture'));
     img.src = this.figureUrl;
   }
 
@@ -728,7 +770,7 @@ export class MotionCopyComponent {
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 2000);
     } catch {
-      this.error.set('Copying was blocked. Select the text and copy it by hand.');
+      this.error.set(this.tr('studio.video.motion.err.copy'));
     }
   }
 
@@ -743,12 +785,12 @@ export class MotionCopyComponent {
     input.value = '';
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) {
-      this.voiceError.set('That subtitle file is too large.');
+      this.voiceError.set(this.tr('studio.video.motion.err.subtitleSize'));
       return;
     }
     const parsed = parseSubtitles(await file.text());
     if (!parsed.ok) {
-      this.voiceError.set(parsed.message);
+      this.voiceError.set(this.trMessage(parsed.message));
       return;
     }
     this.voiceError.set(null);
@@ -777,7 +819,7 @@ export class MotionCopyComponent {
   confirmCast(): void {
     const result = resolveCast(this.castPeople(), this.castPicks());
     if (!result.ok) {
-      this.castError.set(result.message);
+      this.castError.set(this.trMessage(result.message));
       return;
     }
     this.finishCasting({ personIds: result.personIds, roles: result.roles });
@@ -802,7 +844,7 @@ export class MotionCopyComponent {
     if (people.length < 2) return { personIds: people.map((p) => p.id), roles: [] };
     this.castPicks.set(picks);
     this.castPeople.set(people);
-    this.status.set(`Found ${people.length} people. Pick who becomes which character, then render.`);
+    this.status.set(this.tr('studio.video.motion.st.found', { n: people.length }));
     return new Promise((resolve) => (this.castDecision = resolve));
   }
 
@@ -810,7 +852,7 @@ export class MotionCopyComponent {
     const url = this.videoUrl();
     if (!url || this.busy()) return;
     if (this.mode() === 'real' && !this.figureImage) {
-      this.error.set('Add your character picture first (step 2).');
+      this.error.set(this.tr('studio.video.motion.err.needPicture'));
       return;
     }
 
@@ -821,10 +863,10 @@ export class MotionCopyComponent {
 
     try {
       if (this.mode() === 'real' && this.isAudioTrack()) {
-        throw new Error('Realistic photo animation needs a dance video; switch to 3D Remix mode for music/audio songs.');
+        throw new Error(this.tr('studio.video.motion.err.needDanceVideo'));
       }
       if (!this.isAudioTrack()) {
-        this.status.set('Loading body tracking...');
+        this.status.set(this.tr('studio.video.motion.st.loadingTracking'));
         await this.engine.loadMotion();
         const maxPeople = this.mode() === '3d-remix' ? 3 : 1;
         await this.engine.configureMotion(maxPeople);
@@ -832,14 +874,14 @@ export class MotionCopyComponent {
 
       let figure: Figure | null = null;
       if (this.mode() === 'real') {
-        this.status.set('Preparing your character...');
+        this.status.set(this.tr('studio.video.motion.st.preparing'));
         figure = prepareFigure(this.figureImage!, this.engine, this.backgroundMode());
-        this.status.set(figure.note);
+        this.status.set(this.trMessage(figure.note));
         await this.engine.configureMotion(1);
       }
       await this.run(url, figure);
     } catch (err) {
-      this.error.set(this.engine.motionError ?? (err instanceof Error ? err.message : 'Something went wrong.'));
+      this.error.set(this.trMessage(this.engine.motionError ?? (err instanceof Error ? err.message : this.tr('studio.video.motion.err.generic'))));
       this.status.set('Stopped.');
     } finally {
       this.stopRun = null;
@@ -868,14 +910,14 @@ export class MotionCopyComponent {
         this.http.post<ApiResponse<MotionCopyExportResponse>>(`${environment.apiUrl}/api/motion-copy/export`, form),
       );
       const data = res.data;
-      if (!data) throw new Error('Server returned empty export response.');
+      if (!data) throw new Error(this.tr('studio.video.motion.err.emptyExport'));
       this.exportedInfo.set(
-        `Saved ${data.width}x${data.height} MP4 (${Math.round(data.durationSeconds)}s)`
-        + (data.automationPostId ? ' and queued in Daily Auto-Post Hub!' : '!'),
+        this.tr('studio.video.motion.saved', { w: data.width, h: data.height, s: Math.round(data.durationSeconds) })
+        + (data.automationPostId ? this.tr('studio.video.motion.savedQueued') : '!'),
       );
     } catch (err: unknown) {
       const msg = (err as { error?: { message?: string }; message?: string })?.error?.message
-        ?? (err instanceof Error ? err.message : 'Could not save to Studio. Ensure you are signed in.');
+        ?? (err instanceof Error ? err.message : this.tr('studio.video.motion.err.save'));
       this.error.set(msg);
     } finally {
       this.exporting.set(false);
@@ -891,12 +933,12 @@ export class MotionCopyComponent {
     video.src = url;
     await new Promise<void>((resolve, reject) => {
       video.onloadedmetadata = () => resolve();
-      video.onerror = () => reject(new Error('This media could not be read. Try an MP4, WebM, MP3, or WAV file.'));
+      video.onerror = () => reject(new Error(this.tr('studio.video.motion.err.media')));
     });
 
     const hasVideoFrames = video.videoWidth > 0 && video.videoHeight > 0;
     if (!hasVideoFrames && !is3d) {
-      throw new Error('2D modes need a driving video with frames. Use 3D Character Remix for audio songs.');
+      throw new Error(this.tr('studio.video.motion.err.need2dVideo'));
     }
 
     const presetAspect = this.aspectPreset();
@@ -952,13 +994,13 @@ export class MotionCopyComponent {
     if (is3d) {
       let analysisCancelled = false;
       this.stopRun = () => { analysisCancelled = true; };
-      this.status.set(hasVideoFrames ? 'Pass 1 of 2: reading the dance and the beat...' : 'Detecting music beat grid...');
+      this.status.set(hasVideoFrames ? this.tr('studio.video.motion.st.pass1') : this.tr('studio.video.motion.st.beatGrid'));
       const beatsPromise = detectBeats(url, audio);
       let analysis: DanceAnalysis | null = null;
       if (hasVideoFrames) {
         analysis = await readDancers(video, (v) => this.engine.detectBodies(v), {
           maxPeople: 3,
-          onProgress: (f) => this.status.set(`Pass 1 of 2: reading the dance... ${Math.round(f * 100)}%`),
+          onProgress: (f) => this.status.set(this.tr('studio.video.motion.st.pass1Pct', { pct: Math.round(f * 100) })),
           isCancelled: () => analysisCancelled,
         });
         if (!analysisCancelled) await rewind(video);
@@ -983,7 +1025,7 @@ export class MotionCopyComponent {
         track = castTrack(analysis, cast.personIds);
       }
 
-      this.status.set('Starting Real 3D WebGL stage...');
+      this.status.set(this.tr('studio.video.motion.st.starting3d'));
       const { createMotion3DStage } = await import('./motion-3d-stage');
       stage3dHandle = createMotion3DStage(canvas, {
         width: canvas.width,
@@ -1006,10 +1048,10 @@ export class MotionCopyComponent {
       });
 
       const share = track ? trackedShare(track) : 0;
-      const modeLabel = !hasVideoFrames || share < 0.05 ? 'choreographed beat-sync' : 'motion-copied';
+      const modeLabel = !hasVideoFrames || share < 0.05 ? this.tr('studio.video.motion.mode.beat') : this.tr('studio.video.motion.mode.copied');
       this.status.set(beats
-        ? `Rendering ${modeLabel} 3D stage at ${Math.round(beats.bpm)} BPM...`
-        : `Rendering ${modeLabel} 3D stage...`);
+        ? this.tr('studio.video.motion.st.renderingBpm', { mode: modeLabel, bpm: Math.round(beats.bpm) })
+        : this.tr('studio.video.motion.st.rendering', { mode: modeLabel }));
     }
 
     const sink = audio.createMediaStreamDestination();
@@ -1181,8 +1223,8 @@ export class MotionCopyComponent {
     this.resultUrl.set(URL.createObjectURL(blob));
     const missed = frames ? Math.round((lost / frames) * 100) : 0;
     this.status.set(!stage3dHandle && missed > 25
-      ? `Done, but body tracking missed ${missed}% of frames. A full-body video gives cleaner motion.`
-      : 'Done! Beat-synced 3D dance ready to preview, download, or send to YouTube / Auto-Post.');
+      ? this.tr('studio.video.motion.st.doneMissed', { pct: missed })
+      : this.tr('studio.video.motion.st.done'));
   }
 
   private drawHead(ctx: CanvasRenderingContext2D, head: { x: number; y: number; r: number }, look: PuppetLook): void {

@@ -1,10 +1,12 @@
-import { DatePipe } from '@angular/common';
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, output, signal, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ContentPlanItem, ContentTopic, STATUS_LABELS, worstAttention } from '../../core/models/calendar.models';
 import { safeHttps } from './calendar-helpers';
 import { PostRecoveryComponent, needsRecovery } from './post-recovery.component';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, liveT } from '../../core/i18n/live.i18n';
 
 /** The four things a post goes through before it is out; each is done or not. */
 interface Step {
@@ -20,11 +22,13 @@ interface Step {
  */
 @Component({
   selector: 'app-day-panel',
-  imports: [DatePipe, RouterLink, PostRecoveryComponent],
+  imports: [LiveDatePipe, RouterLink, PostRecoveryComponent],
   templateUrl: './day-panel.component.html',
   styleUrls: ['./plan-item-panel.component.css', './day-panel.component.css'],
 })
 export class DayPanelComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   readonly date = input.required<Date>();
   readonly items = input.required<ContentPlanItem[]>();
   readonly topics = input.required<ContentTopic[]>();
@@ -68,16 +72,16 @@ export class DayPanelComponent {
   steps(item: ContentPlanItem): Step[] {
     const yt = item.youTube;
     const prepared = item.status !== 'Idea' && item.status !== 'InProgress' && item.status !== 'Skipped';
-    const checklist = item.checklist.length ? ` (${item.checklist.filter((c) => c.done).length}/${item.checklist.length} steps)` : '';
+    const checklist = item.checklist.length ? liveT('studio.live.p0P1Steps', { p0: item.checklist.filter((c) => c.done).length, p1: item.checklist.length }) : '';
     return [
-      { label: 'Prepared', done: prepared, hint: prepared ? 'Marked ready' : `Not ready yet${checklist}` },
-      { label: 'Uploaded', done: !!item.videoId, hint: item.videoId ? 'Video linked' : 'No YouTube video linked' },
+      { label: liveT('studio.live.prepared'), done: prepared, hint: prepared ? liveT('studio.live.markedReady') : liveT('studio.live.notReadyYetP0', { p0: checklist }) },
+      { label: liveT('studio.live.uploaded2'), done: !!item.videoId, hint: item.videoId ? liveT('studio.live.videoLinked') : liveT('studio.live.noYoutubeVideoLinked') },
       {
-        label: 'Scheduled',
+        label: liveT('studio.live.scheduled2'),
         done: item.status === 'Scheduled' || item.status === 'Published',
-        hint: yt?.scheduledAt ? 'YouTube publishes it at the planned time' : 'YouTube has no publish time for it',
+        hint: yt?.scheduledAt ? liveT('studio.live.youtubePublishesPlannedTime') : liveT('studio.live.youtubeHasNoPublishTime'),
       },
-      { label: 'Live', done: item.status === 'Published', hint: item.status === 'Published' ? 'Public on YouTube' : 'Not public yet' },
+      { label: liveT('studio.live.live'), done: item.status === 'Published', hint: item.status === 'Published' ? liveT('studio.live.publicYoutube') : liveT('studio.live.notPublicYet2') },
     ];
   }
 

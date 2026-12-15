@@ -7,10 +7,10 @@
           <div class="active-cut-badge-row">
             <span class="active-cut-badge">
               <span>{{ activeJunction.transition === 'None' ? '✂' : '⚡' }}</span>
-              Active Cut Seam
+              {{ 'studio.clips.transitionsInspector.activeCutSeam' | st }}
             </span>
             @if (state.isJunctionCustom(activeJunction.key)) {
-              <span class="active-cut-custom-tag">Custom</span>
+              <span class="active-cut-custom-tag">{{ 'studio.clips.transitionsInspector.custom' | st }}</span>
             }
           </div>
           <div class="active-cut-seam-desc">
@@ -29,19 +29,19 @@
         <div class="active-cut-actions-top">
           <button type="button" class="action-btn-mini"
                   (click)="state.openTransitionDialog(activeJunction.key)"
-                  title="Open in floating dialog modal">
+                  [title]="'studio.clips.transitionsInspector.openInFloatingDialogModal' | st">
             ⛶
           </button>
           @if (state.isJunctionCustom(activeJunction.key)) {
             <button type="button" class="action-btn-mini"
                     (click)="state.resetJunction(activeJunction.key)"
-                    title="Reset to global timeline default">
+                    [title]="'studio.clips.transitionsInspector.resetToGlobalTimelineDefault' | st">
               ↺
             </button>
           }
           <button type="button" class="action-btn-mini"
                   (click)="state.selectJunction(null)"
-                  title="Close active cut editor">
+                  [title]="'studio.clips.transitionsInspector.closeActiveCutEditor' | st">
             ✕
           </button>
         </div>
@@ -52,48 +52,48 @@
         <button type="button" class="trans-pill-btn"
                 [class.active]="activeJunction.transition === 'None'"
                 (click)="state.setJunctionTransition(activeJunction, 'None')">
-          <span>✂</span> Hard Cut
+          <span>✂</span> {{ 'studio.clips.transitionsInspector.hardCut' | st }}
         </button>
         <button type="button" class="trans-pill-btn"
                 [class.active]="activeJunction.transition === 'Dissolve'"
                 (click)="state.setJunctionTransition(activeJunction, 'Dissolve')">
-          <span>⧉</span> Dissolve
+          <span>⧉</span> {{ 'studio.clips.transitionsInspector.dissolve' | st }}
         </button>
         <button type="button" class="trans-pill-btn"
                 [class.active]="activeJunction.transition === 'Fade'"
                 (click)="state.setJunctionTransition(activeJunction, 'Fade')">
-          <span>◐</span> Fade
+          <span>◐</span> {{ 'studio.clips.transitionsInspector.fade' | st }}
         </button>
         <button type="button" class="trans-pill-btn"
                 [class.active]="activeJunction.transition === 'WipeLeft'"
                 (click)="state.setJunctionTransition(activeJunction, 'WipeLeft')">
-          <span>◀</span> Wipe Left
+          <span>◀</span> {{ 'studio.clips.transitionsInspector.wipeLeft' | st }}
         </button>
         <button type="button" class="trans-pill-btn"
                 [class.active]="activeJunction.transition === 'WipeRight'"
                 (click)="state.setJunctionTransition(activeJunction, 'WipeRight')">
-          <span>▶</span> Wipe Right
+          <span>▶</span> {{ 'studio.clips.transitionsInspector.wipeRight' | st }}
         </button>
         <button type="button" class="trans-pill-btn"
                 [class.active]="activeJunction.transition === 'SlideLeft'"
                 (click)="state.setJunctionTransition(activeJunction, 'SlideLeft')">
-          <span>◁</span> Slide Left
+          <span>◁</span> {{ 'studio.clips.transitionsInspector.slideLeft' | st }}
         </button>
         <button type="button" class="trans-pill-btn"
                 [class.active]="activeJunction.transition === 'SlideRight'"
                 (click)="state.setJunctionTransition(activeJunction, 'SlideRight')">
-          <span>▷</span> Slide Right
+          <span>▷</span> {{ 'studio.clips.transitionsInspector.slideRight' | st }}
         </button>
       </div>
 
       <!-- Transition Style Selector -->
       <div class="trans-field-group">
-        <label for="activeTransSelect" class="trans-field-label">Transition Style</label>
+        <label for="activeTransSelect" class="trans-field-label">{{ 'studio.clips.transitionsInspector.transitionStyle' | st }}</label>
         <select id="activeTransSelect" class="trans-select"
                 [ngModel]="activeJunction.transition"
                 (ngModelChange)="state.setJunctionTransition(activeJunction, $event)">
           @for (option of state.transitions; track option) {
-            <option [value]="option">{{ option === 'None' ? 'Hard Cut (No blend)' : option }}</option>
+            <option [value]="option">{{ option === 'None' ? ('studio.clips.transitionsInspector.hardCutNoBlend' | st) : option }}</option>
           }
         </select>
       </div>
@@ -102,8 +102,8 @@
       @if (activeJunction.transition !== 'None') {
         <div class="trans-field-group">
           <div class="trans-field-label">
-            <span>Blend Duration</span>
-            <span class="trans-field-value">{{ activeJunction.seconds | number: '1.1-1' }}s</span>
+            <span>{{ 'studio.clips.transitionsInspector.blendDuration' | st }}</span>
+            <span class="trans-field-value">{{ 'studio.clips.transitionsInspector.s' | st : (activeJunction.seconds | number: '1.1-1') }}</span>
           </div>
           <input type="range" class="trans-range" min="0.1" max="3" step="0.1"
                  [ngModel]="activeJunction.seconds"
@@ -113,7 +113,7 @@
               <button type="button" class="trans-dur-preset-btn"
                       [class.active]="activeJunction.seconds === sec"
                       (click)="state.setJunctionSeconds(activeJunction, sec)">
-                {{ sec }}s
+                {{ 'studio.clips.transitionsInspector.s' | st : (sec) }}
               </button>
             }
           </div>
@@ -124,17 +124,17 @@
       <div class="trans-card-footer">
         <button type="button" class="btn-trans-primary"
                 (click)="state.openPreview(activeJunction)">
-          <span>▶</span> Preview
+          <span>▶</span> {{ 'studio.clips.transitionsInspector.preview' | st }}
         </button>
         <button type="button" class="btn-trans-secondary"
                 (click)="state.applyJunctionToAll(activeJunction)"
-                title="Apply this transition style and duration to all cuts">
-          <span>🌐</span> Apply to All
+                [title]="'studio.clips.transitionsInspector.applyThisTransitionStyleAndDuration' | st">
+          <span>🌐</span> {{ 'studio.clips.transitionsInspector.applyToAll' | st }}
         </button>
         <button type="button" class="btn-trans-secondary"
                 (click)="state.openTransitionDialog(activeJunction.key)"
-                title="Pop out into floating dialog">
-          <span>⛶</span> Dialog
+                [title]="'studio.clips.transitionsInspector.popOutIntoFloatingDialog' | st">
+          <span>⛶</span> {{ 'studio.clips.transitionsInspector.dialog' | st }}
         </button>
       </div>
     </div>
@@ -142,16 +142,16 @@
     <!-- Less than 2 clips empty state -->
     <div class="trans-empty-card">
       <div class="trans-empty-icon">✂</div>
-      <div class="trans-empty-title">Transitions Require 2+ Clips</div>
+      <div class="trans-empty-title">{{ 'studio.clips.transitionsInspector.transitionsRequire2Clips' | st }}</div>
       <p class="trans-empty-desc">
-        Transitions blend between sequential clips in the cut. Add at least two clips (Video or Image) to track V1 to configure transitions between them.
+        {{ 'studio.clips.transitionsInspector.transitionsBlendBetweenSequentialClipsIn' | st }}
       </p>
     </div>
   } @else {
     <!-- Empty Cut Selection Prompt -->
     <div class="trans-empty-card">
       <div class="trans-empty-icon">⚡</div>
-      <div class="trans-empty-title">Pick a cut to edit</div>
+      <div class="trans-empty-title">{{ 'studio.clips.transitionsInspector.pickACutToEdit' | st }}</div>
 
       <!--
         This tab works on the seams BETWEEN clips, so it cannot follow the clip selection.
@@ -160,24 +160,24 @@
       -->
       @if (adjacentJunctions().length > 0) {
         <p class="trans-empty-desc">
-          Cuts touching <strong>{{ selectedClipName() }}</strong>:
+          {{ 'studio.clips.transitionsInspector.cutsTouching' | st }} <strong>{{ selectedClipName() }}</strong>:
         </p>
         @for (entry of adjacentJunctions(); track entry.junction.key) {
           <button type="button" class="btn-trans-primary" style="margin: 0 auto 6px;"
                   (click)="state.selectJunction(entry.junction.key)">
             <span>⚡</span>
-            {{ entry.side === 'before' ? 'Cut before' : 'Cut after' }} this clip
-            <span class="muted">({{ entry.junction.transition === 'None' ? 'Hard cut' : entry.junction.transition }})</span>
+            {{ 'studio.clips.transitionsInspector.thisClip' | st : (entry.side === 'before' ? ('studio.clips.transitionsInspector.cutBefore' | st) : ('studio.clips.transitionsInspector.cutAfter' | st)) }}
+            <span class="muted">({{ entry.junction.transition === 'None' ? ('studio.clips.transitionsInspector.hardCut2' | st) : entry.junction.transition }})</span>
           </button>
         }
       } @else {
         <p class="trans-empty-desc">
-          Click a cut point (✂/⚡) on the timeline, or pick one from the list below.
+          {{ 'studio.clips.transitionsInspector.clickACutPointOnThe' | st }}
         </p>
         @if (state.junctionsList().length > 0) {
           <button type="button" class="btn-trans-primary" style="margin: 0 auto;"
                   (click)="state.selectJunction(state.junctionsList()[0].key)">
-            <span>⚡</span> Edit the first cut (#1 ➔ #2)
+            <span>⚡</span> {{ 'studio.clips.transitionsInspector.editTheFirstCut12' | st }}
           </button>
         }
       }
@@ -186,43 +186,43 @@
 
   <!-- Auto transitions: pick styles for cuts, images and text automatically -->
   <div class="trans-defaults-card auto-card">
-    <div style="font-size: 0.8rem; font-weight: 700; color: var(--text, #f0f4fc);">✨ Auto Transitions</div>
+    <div style="font-size: 0.8rem; font-weight: 700; color: var(--text, #f0f4fc);">{{ 'studio.clips.transitionsInspector.autoTransitions' | st }}</div>
     <p style="font-size: 0.73rem; color: var(--text-muted, #8892a4); margin: 2px 0 8px;">
-      Pick styles for video cuts, images and text automatically, or choose exactly which ones to use.
+      {{ 'studio.clips.transitionsInspector.pickStylesForVideoCutsImages' | st }}
     </p>
 
-    <p class="auto-msg" style="margin: 0 0 6px;">Applies to: <strong>{{ state.targetScopeLabel() }}</strong> (change it with <em>Apply to</em> at the top)</p>
+    <p class="auto-msg" style="margin: 0 0 6px;">{{ 'studio.clips.transitionsInspector.appliesTo' | st }} <strong>{{ state.targetScopeLabel() }}</strong> {{ 'studio.clips.transitionsInspector.changeItWith' | st }} <em>{{ 'studio.clips.transitionsInspector.applyTo' | st }}</em> {{ 'studio.clips.transitionsInspector.atTheTop' | st }}</p>
     <div class="auto-row">
-      <span class="auto-k">Pick</span>
-      <button type="button" class="trans-dur-preset-btn" [class.active]="autoMode() === 'fixed'" (click)="autoMode.set('fixed')" title="Always the first style chosen">Fixed</button>
-      <button type="button" class="trans-dur-preset-btn" [class.active]="autoMode() === 'cycle'" (click)="autoMode.set('cycle')" title="Go through the chosen styles in order">Cycle</button>
-      <button type="button" class="trans-dur-preset-btn" [class.active]="autoMode() === 'random'" (click)="autoMode.set('random')" title="Mix the chosen styles up (repeatable)">Random</button>
+      <span class="auto-k">{{ 'studio.clips.transitionsInspector.pick' | st }}</span>
+      <button type="button" class="trans-dur-preset-btn" [class.active]="autoMode() === 'fixed'" (click)="autoMode.set('fixed')" [title]="'studio.clips.transitionsInspector.alwaysTheFirstStyleChosen' | st">{{ 'studio.clips.transitionsInspector.fixed' | st }}</button>
+      <button type="button" class="trans-dur-preset-btn" [class.active]="autoMode() === 'cycle'" (click)="autoMode.set('cycle')" [title]="'studio.clips.transitionsInspector.goThroughTheChosenStylesIn' | st">{{ 'studio.clips.transitionsInspector.cycle' | st }}</button>
+      <button type="button" class="trans-dur-preset-btn" [class.active]="autoMode() === 'random'" (click)="autoMode.set('random')" [title]="'studio.clips.transitionsInspector.mixTheChosenStylesUpRepeatable' | st">{{ 'studio.clips.transitionsInspector.random' | st }}</button>
     </div>
 
     <div class="auto-group">
       <div class="auto-group-head">
-        <strong>🎞 Video cuts</strong>
-        <span class="auto-count">{{ cutTargetCount() }} cut{{ cutTargetCount() === 1 ? '' : 's' }}</span>
+        <strong>{{ 'studio.clips.transitionsInspector.videoCuts' | st }}</strong>
+        <span class="auto-count">{{ 'studio.clips.transitionsInspector.cut' | st : (cutTargetCount()) : (cutTargetCount() === 1 ? '' : 's') }}</span>
       </div>
-      <button type="button" class="trans-dur-preset-btn" (click)="useMusicVideoPool()">Music video preset</button>
-      <p class="auto-msg">Dip to white is manual only in the Music video preset. Avoid rapid repeated flashes.</p>
+      <button type="button" class="trans-dur-preset-btn" (click)="useMusicVideoPool()">{{ 'studio.clips.transitionsInspector.musicVideoPreset' | st }}</button>
+      <p class="auto-msg">{{ 'studio.clips.transitionsInspector.dipToWhiteIsManualOnly' | st }}</p>
       <div class="auto-chips">
         @for (c of cutChoices; track c) {
           <button type="button" class="trans-dur-preset-btn" [class.active]="cutPool().includes(c)" (click)="togglePool(cutPool, c)">{{ label(c) }}</button>
         }
       </div>
       <div class="auto-row">
-        <span class="auto-k">Length</span>
+        <span class="auto-k">{{ 'studio.clips.transitionsInspector.length' | st }}</span>
         <input type="range" class="trans-range" min="0.1" max="3" step="0.1" [ngModel]="cutSeconds()" (ngModelChange)="cutSeconds.set(+$event)" />
-        <span class="auto-v">{{ cutSeconds() | number: '1.1-1' }}s</span>
-        <button type="button" class="btn-trans-secondary" (click)="applyAuto('cuts')">Apply</button>
+        <span class="auto-v">{{ 'studio.clips.transitionsInspector.s' | st : (cutSeconds() | number: '1.1-1') }}</span>
+        <button type="button" class="btn-trans-secondary" (click)="applyAuto('cuts')">{{ 'studio.clips.transitionsInspector.apply' | st }}</button>
       </div>
     </div>
 
     <div class="auto-group">
       <div class="auto-group-head">
-        <strong>🖼 Images &amp; overlay videos</strong>
-        <span class="auto-count">{{ imageTargetCount() }} item{{ imageTargetCount() === 1 ? '' : 's' }}</span>
+        <strong>{{ 'studio.clips.transitionsInspector.imagesOverlayVideos' | st }}</strong>
+        <span class="auto-count">{{ 'studio.clips.transitionsInspector.item' | st : (imageTargetCount()) : (imageTargetCount() === 1 ? '' : 's') }}</span>
       </div>
       <div class="auto-chips">
         @for (c of imageChoices; track c) {
@@ -230,17 +230,17 @@
         }
       </div>
       <div class="auto-row">
-        <span class="auto-k">Length</span>
+        <span class="auto-k">{{ 'studio.clips.transitionsInspector.length' | st }}</span>
         <input type="range" class="trans-range" min="0.1" max="3" step="0.1" [ngModel]="imageSeconds()" (ngModelChange)="imageSeconds.set(+$event)" />
-        <span class="auto-v">{{ imageSeconds() | number: '1.1-1' }}s</span>
-        <button type="button" class="btn-trans-secondary" (click)="applyAuto('images')">Apply</button>
+        <span class="auto-v">{{ 'studio.clips.transitionsInspector.s' | st : (imageSeconds() | number: '1.1-1') }}</span>
+        <button type="button" class="btn-trans-secondary" (click)="applyAuto('images')">{{ 'studio.clips.transitionsInspector.apply' | st }}</button>
       </div>
     </div>
 
     <div class="auto-group">
       <div class="auto-group-head">
-        <strong>🔤 Text</strong>
-        <span class="auto-count">{{ textTargetCount() }} item{{ textTargetCount() === 1 ? '' : 's' }}</span>
+        <strong>{{ 'studio.clips.transitionsInspector.text' | st }}</strong>
+        <span class="auto-count">{{ 'studio.clips.transitionsInspector.item' | st : (textTargetCount()) : (textTargetCount() === 1 ? '' : 's') }}</span>
       </div>
       <div class="auto-chips">
         @for (c of textChoices; track c) {
@@ -248,15 +248,15 @@
         }
       </div>
       <div class="auto-row">
-        <span class="auto-k">Length</span>
+        <span class="auto-k">{{ 'studio.clips.transitionsInspector.length' | st }}</span>
         <input type="range" class="trans-range" min="0.1" max="3" step="0.1" [ngModel]="textSeconds()" (ngModelChange)="textSeconds.set(+$event)" />
-        <span class="auto-v">{{ textSeconds() | number: '1.1-1' }}s</span>
-        <button type="button" class="btn-trans-secondary" (click)="applyAuto('text')">Apply</button>
+        <span class="auto-v">{{ 'studio.clips.transitionsInspector.s' | st : (textSeconds() | number: '1.1-1') }}</span>
+        <button type="button" class="btn-trans-secondary" (click)="applyAuto('text')">{{ 'studio.clips.transitionsInspector.apply' | st }}</button>
       </div>
     </div>
 
     <button type="button" class="btn-trans-primary" style="width: 100%; justify-content: center; margin-top: 8px;" (click)="applyAuto('all')">
-      ✨ Auto-pick everything
+      {{ 'studio.clips.transitionsInspector.autoPickEverything' | st }}
     </button>
     @if (autoMessage(); as msg) {
       <p class="auto-msg">{{ msg }}</p>
@@ -266,18 +266,18 @@
   <div class="trans-defaults-card">
     <div class="d-flex justify-content-between align-items-center mb-1">
       <div style="font-size: 0.8rem; font-weight: 700; color: var(--text, #f0f4fc);">
-        🌐 Timeline Default Transition
+        {{ 'studio.clips.transitionsInspector.timelineDefaultTransition' | st }}
       </div>
       @if (state.junctionOverrides().size > 0) {
         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.7rem;"
-                (click)="state.resetScopeTransitions()" title="Reset all custom cuts to default">
-          ↺ Reset All ({{ state.junctionOverrides().size }})
+                (click)="state.resetScopeTransitions()" [title]="'studio.clips.transitionsInspector.resetAllCustomCutsToDefault' | st">
+          {{ 'studio.clips.transitionsInspector.resetAll' | st : (state.junctionOverrides().size) }}
         </button>
       }
     </div>
 
     <p style="font-size: 0.73rem; color: var(--text-muted, #8892a4); margin: 0 0 8px;">
-      Fallback transition applied to all cuts without custom overrides.
+      {{ 'studio.clips.transitionsInspector.fallbackTransitionAppliedToAllCuts' | st }}
     </p>
 
     <!-- Quick Pickers for Global Default -->
@@ -285,22 +285,22 @@
       <button type="button" class="trans-dur-preset-btn"
               [class.active]="state.transition() === 'None'"
               (click)="state.setScopeTransition('None')">
-        ✂ Hard Cut
+        {{ 'studio.clips.transitionsInspector.hardCut3' | st }}
       </button>
       <button type="button" class="trans-dur-preset-btn"
               [class.active]="state.transition() === 'Dissolve'"
               (click)="state.setScopeTransition('Dissolve')">
-        ⧉ Dissolve
+        {{ 'studio.clips.transitionsInspector.dissolve2' | st }}
       </button>
       <button type="button" class="trans-dur-preset-btn"
               [class.active]="state.transition() === 'Fade'"
               (click)="state.setScopeTransition('Fade')">
-        ◐ Fade
+        {{ 'studio.clips.transitionsInspector.fade2' | st }}
       </button>
       <button type="button" class="trans-dur-preset-btn"
               [class.active]="state.transition() === 'WipeLeft'"
               (click)="state.setScopeTransition('WipeLeft')">
-        ◀ Wipe
+        {{ 'studio.clips.transitionsInspector.wipe' | st }}
       </button>
     </div>
 
@@ -309,7 +309,7 @@
               [ngModel]="state.transition()"
               (ngModelChange)="state.setScopeTransition($event)">
         @for (option of state.transitions; track option) {
-          <option [value]="option">{{ option === 'None' ? 'Hard Cut (None)' : option }}</option>
+          <option [value]="option">{{ option === 'None' ? ('studio.clips.transitionsInspector.hardCutNone' | st) : option }}</option>
         }
       </select>
     </div>
@@ -317,8 +317,8 @@
     @if (state.transition() !== 'None') {
       <div class="trans-field-group mb-0">
         <div class="trans-field-label">
-          <span>Default Duration</span>
-          <span class="trans-field-value">{{ state.transitionSeconds() | number: '1.1-1' }}s</span>
+          <span>{{ 'studio.clips.transitionsInspector.defaultDuration' | st }}</span>
+          <span class="trans-field-value">{{ 'studio.clips.transitionsInspector.s' | st : (state.transitionSeconds() | number: '1.1-1') }}</span>
         </div>
         <input type="range" class="trans-range" min="0.1" max="3" step="0.1"
                [ngModel]="state.transitionSeconds()"
@@ -333,9 +333,9 @@
       <div class="cuts-list-header">
         <div class="cuts-list-title">
           <span>🎬</span>
-          <span>Timeline Cuts</span>
+          <span>{{ 'studio.clips.transitionsInspector.timelineCuts' | st }}</span>
         </div>
-        <span class="cuts-list-count">{{ state.junctionsList().length }} cuts</span>
+        <span class="cuts-list-count">{{ 'studio.clips.transitionsInspector.cuts' | st : (state.junctionsList().length) }}</span>
       </div>
 
       <div class="cuts-scroll-container">
@@ -343,7 +343,7 @@
           <div class="cut-row-item"
                [class.is-selected]="state.selectedJunctionKey() === junction.key"
                (click)="state.selectJunction(junction.key)"
-               [title]="'Click to edit cut #' + (i + 1) + ' transition'">
+               [title]="('studio.clips.transitionsInspector.clickToEditCutTransition' | st : ((i + 1)))">
             <div class="cut-row-names">
               <span style="font-family: ui-monospace, monospace; color: var(--brand, #6c8cff); font-size: 0.7rem; font-weight: 700;">#{{ i + 1 }}</span>
               <span class="cut-row-name-text" [title]="junction.left.name">{{ junction.left.name }}</span>
@@ -355,22 +355,22 @@
               <span class="cut-row-tag"
                     [class.is-cut]="junction.transition === 'None'"
                     [class.is-transition]="junction.transition !== 'None'">
-                {{ junction.transition === 'None' ? '✂ Cut' : junction.transition + ' ' + (junction.seconds | number:'1.1-1') + 's' }}
+                {{ junction.transition === 'None' ? ('studio.clips.transitionsInspector.cut2' | st) : junction.transition + ' ' + (junction.seconds | number:'1.1-1') + 's' }}
               </span>
 
               @if (state.isJunctionCustom(junction.key)) {
-                <span class="active-cut-custom-tag" style="font-size: 0.6rem; padding: 0 4px;">Custom</span>
+                <span class="active-cut-custom-tag" style="font-size: 0.6rem; padding: 0 4px;">{{ 'studio.clips.transitionsInspector.custom' | st }}</span>
               }
 
               <button type="button" class="action-btn-mini" style="width: 22px; height: 22px; font-size: 0.68rem;"
                       (click)="$event.stopPropagation(); state.openPreview(junction)"
-                      title="Preview this cut transition">
+                      [title]="'studio.clips.transitionsInspector.previewThisCutTransition' | st">
                 ▶
               </button>
 
               <button type="button" class="action-btn-mini" style="width: 22px; height: 22px; font-size: 0.68rem;"
                       (click)="$event.stopPropagation(); state.openTransitionDialog(junction.key)"
-                      title="Open in floating dialog modal">
+                      [title]="'studio.clips.transitionsInspector.openInFloatingDialogModal' | st">
                 ⛶
               </button>
             </div>

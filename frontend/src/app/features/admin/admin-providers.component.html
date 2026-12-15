@@ -7,16 +7,16 @@
     </div>
     <div>
       <div class="row">
-        <h2>AI Providers &amp; Fallback Chains</h2>
+        <h2>{{ tr('studio.admin.providers.ai-providers-fallback-chains') }}</h2>
         @if (data()) {
-          <span class="pill" [class.ok]="anyReady()" [class.warn]="!anyReady()">{{ anyReady() ? 'Ready' : 'Offline Mode' }}</span>
+          <span class="pill" [class.ok]="anyReady()" [class.warn]="!anyReady()">{{ anyReady() ? tr('studio.admin.providers.ready') : tr('studio.admin.providers.offline-mode') }}</span>
         }
       </div>
       <p class="muted">
         @if (data() && !anyReady()) {
-          Nothing is switched on. That is a supported way to run AnimStudio.
+          {{ tr('studio.admin.providers.nothing-is-switched-on-that-is') }}
         } @else {
-          Local and cloud AI engines, rate ceilings, API keys, and the automatic fallback order.
+          {{ tr('studio.admin.providers.local-and-cloud-ai-engines-rate') }}
         }
       </p>
     </div>
@@ -24,19 +24,19 @@
   <div class="row pv-actions">
     @if (dynamicCount() > 0 || !data()) {
       <button type="button" class="secondary" (click)="refreshAllModels()" [disabled]="syncingModels() || loading() || !data()"
-              title="Query Google AI Studio right now to update live model catalogs and auto-resolution">
+              [title]="tr('studio.admin.providers.query-google-ai-studio-right-now')">
         @if (syncingModels()) { <span class="spinner" aria-hidden="true"></span> }
-        ↻ Sync live Google models
+        {{ tr('studio.admin.providers.sync-live-google-models') }}
       </button>
     }
     <button type="button" class="secondary" (click)="testAll()" [disabled]="testingAll() || enabledCount() === 0"
-            title="Ask every switched-on provider to answer once">
+            [title]="tr('studio.admin.providers.ask-every-switched-on-provider-to')">
       @if (testingAll()) { <span class="spinner" aria-hidden="true"></span> }
-      ⚡ Test all switched on ({{ enabledCount() }})
+      {{ tr('studio.admin.providers.test-all-switched-on', [enabledCount()]) }}
     </button>
     <button type="button" class="secondary" (click)="reload()" [disabled]="loading()">
       @if (loading()) { <span class="spinner" aria-hidden="true"></span> }
-      ↻ Refresh
+      {{ tr('studio.admin.providers.refresh') }}
     </button>
   </div>
 </div>
@@ -44,51 +44,50 @@
 @if (syncNotice(); as notice) {
   <div class="notice ad-flash" [class.error]="notice.tone === 'err'" [class.notice-info]="notice.tone === 'ok'" role="status">
     <span>{{ notice.text }}</span>
-    <button type="button" class="ad-link" (click)="syncNotice.set(null)">Dismiss</button>
+    <button type="button" class="ad-link" (click)="syncNotice.set(null)">{{ tr('studio.admin.providers.dismiss') }}</button>
   </div>
 }
 
 @if (failure(); as message) {
   <div class="notice error ad-flash" role="alert">
     <span>{{ message }}</span>
-    <button type="button" class="ad-link" (click)="reload()">Try again</button>
+    <button type="button" class="ad-link" (click)="reload()">{{ tr('studio.admin.providers.try-again') }}</button>
   </div>
 }
 
 @if (data(); as data) {
   @if (!data.encryptionConfigured) {
     <div class="notice">
-      This server has no encryption key, so API keys cannot be saved here yet. Set
-      <code>Encryption:DataKey</code> through user-secrets or the
-      <code>Encryption__DataKey</code> environment variable. Local providers &mdash; Ollama,
-      ComfyUI, Piper, whisper.cpp &mdash; need no key at all and work without this.
+      {{ tr('studio.admin.providers.this-server-has-no-encryption-key') }}
+      <code>Encryption:DataKey</code> {{ tr('studio.admin.providers.through-user-secrets-or-the') }}
+      <code>Encryption__DataKey</code> {{ tr('studio.admin.providers.environment-variable-local-providers-ollama-comf') }}
     </div>
   }
 
   <div class="ad-kpis">
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Registered engines</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.providers.registered-engines') }}</span>
       <strong class="ad-kpi-val">{{ data.providers.length }}</strong>
-      <span class="ad-kpi-sub">across {{ capabilities.length }} capabilities</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.providers.across-capabilities', [capabilities.length]) }}</span>
     </div>
     <div class="ad-kpi" [class.is-ok]="readyCount() > 0 && readyCount() === enabledCount()" [class.is-warn]="readyCount() < enabledCount()">
-      <span class="ad-kpi-label">Ready now</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.providers.ready-now') }}</span>
       <strong class="ad-kpi-val">{{ readyCount() }} / {{ enabledCount() }}</strong>
-      <span class="ad-kpi-sub">switched on and answering</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.providers.switched-on-and-answering') }}</span>
     </div>
     <div class="ad-kpi" [class.is-warn]="attention().length > 0">
-      <span class="ad-kpi-label">Needs attention</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.providers.needs-attention') }}</span>
       <strong class="ad-kpi-val">{{ attention().length }}</strong>
-      <span class="ad-kpi-sub">{{ attention().length === 0 ? 'nothing to fix' : 'switched on but not ready' }}</span>
+      <span class="ad-kpi-sub">{{ attention().length === 0 ? tr('studio.admin.providers.nothing-to-fix') : tr('studio.admin.providers.switched-on-but-not-ready') }}</span>
     </div>
     <div class="ad-kpi" [class.is-ok]="data.encryptionConfigured" [class.is-warn]="!data.encryptionConfigured">
-      <span class="ad-kpi-label">Key encryption</span>
-      <strong class="ad-kpi-val pv-small">{{ data.encryptionConfigured ? 'Configured' : 'Local only' }}</strong>
-      <span class="ad-kpi-sub">{{ data.hostAllowlist.length }} allowed {{ data.hostAllowlist.length === 1 ? 'host' : 'hosts' }}</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.providers.key-encryption') }}</span>
+      <strong class="ad-kpi-val pv-small">{{ data.encryptionConfigured ? tr('studio.admin.providers.configured') : tr('studio.admin.providers.local-only') }}</strong>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.providers.allowed', [data.hostAllowlist.length, data.hostAllowlist.length === 1 ? tr('studio.admin.providers.host') : tr('studio.admin.providers.hosts')]) }}</span>
     </div>
   </div>
 
-  <div class="pv-tiles" role="list" aria-label="What the studio can do right now">
+  <div class="pv-tiles" role="list" [attr.aria-label]="tr('studio.admin.providers.what-the-studio-can-do-right')">
     @for (s of summaries(); track s.capability) {
       <button type="button" class="pv-tile" role="listitem" [attr.data-tone]="s.tone" (click)="jumpTo(s.capability)">
         <span class="pv-tile-top">
@@ -104,7 +103,7 @@
 
   @if (attention().length > 0) {
     <div class="notice pv-attention" role="status">
-      <strong>{{ attention().length === 1 ? 'One provider needs' : attention().length + ' providers need' }} attention:</strong>
+      <strong>{{ tr('studio.admin.providers.attention', [attention().length === 1 ? tr('studio.admin.providers.one-provider-needs') : attention().length + (' ' + tr('studio.admin.providers.providers-need'))]) }}</strong>
       @for (p of attention(); track p.id; let last = $last) {
         <button type="button" class="ad-link" (click)="query.set(p.id)">{{ p.displayName }}</button>
         <span class="muted">({{ shortReason(p) }})</span>@if (!last) {<span>, </span>}
@@ -117,16 +116,16 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
       </svg>
-      <input #search type="search" placeholder="Search a provider, model or kind…" aria-label="Search providers"
+      <input #search type="search" [placeholder]="tr('studio.admin.providers.search-a-provider-model-or-kind')" [attr.aria-label]="tr('studio.admin.providers.search-providers')"
              [value]="query()" (input)="query.set(search.value)" (keydown.escape)="query.set('')" />
     </div>
     <span class="ad-grow"></span>
     @if (hasFilters()) {
-      <button type="button" class="ad-link" (click)="clearFilters()">Clear filters</button>
+      <button type="button" class="ad-link" (click)="clearFilters()">{{ tr('studio.admin.providers.clear-filters') }}</button>
     }
   </div>
 
-  <div class="ad-chips" role="group" aria-label="Filter providers">
+  <div class="ad-chips" role="group" [attr.aria-label]="tr('studio.admin.providers.filter-providers')">
     @for (f of filters; track f.id) {
       <button type="button" class="ad-chip" [class.is-active]="filter() === f.id" [attr.aria-pressed]="filter() === f.id"
               [disabled]="counts()[f.id] === 0 && filter() !== f.id" (click)="filter.set(f.id)">
@@ -141,7 +140,7 @@
     <section class="pv-section" [id]="'cap-' + capability">
       <div class="pv-section-head">
         <button type="button" class="pv-collapse" (click)="toggleSection(capability)"
-                [attr.aria-expanded]="!isCollapsed(capability)" [attr.aria-label]="(isCollapsed(capability) ? 'Expand ' : 'Collapse ') + label(capability)">
+                [attr.aria-expanded]="!isCollapsed(capability)" [attr.aria-label]="(isCollapsed(capability) ? (tr('studio.admin.providers.expand') + ' ') : (tr('studio.admin.providers.collapse') + ' ')) + label(capability)">
           <span class="pv-chevron" [class.is-open]="!isCollapsed(capability)" aria-hidden="true">▸</span>
           <span class="studio-icon-badge pv-badge" aria-hidden="true">{{ icon(capability) }}</span>
           <span class="pv-section-title">
@@ -151,7 +150,7 @@
         </button>
         <span class="pill" [class.ok]="summary.tone === 'ok'" [class.warn]="summary.tone === 'warn'" [class.err]="summary.tone === 'err'"
               [title]="summary.detail">{{ summary.headline }}</span>
-        <span class="pill brand">{{ shown.length }}{{ hasFilters() ? ' of ' + totalFor(capability) : '' }} providers</span>
+        <span class="pill brand">{{ tr('studio.admin.providers.providers', [shown.length, hasFilters() ? (' ' + tr('studio.admin.providers.of') + ' ') + totalFor(capability) : '']) }}</span>
       </div>
 
       @if (!isCollapsed(capability)) {
@@ -160,19 +159,19 @@
           <div class="card pv-chain">
             <div class="studio-card-head">
               <div class="studio-card-title-group">
-                <strong>Tried in this order</strong>
-                <span class="pill brand">Fallback Chain</span>
-                @if (isBusy('chain:' + capability)) { <span class="spinner" aria-label="Saving"></span> }
+                <strong>{{ tr('studio.admin.providers.tried-in-this-order') }}</strong>
+                <span class="pill brand">{{ tr('studio.admin.providers.fallback-chain') }}</span>
+                @if (isBusy('chain:' + capability)) { <span class="spinner" [attr.aria-label]="tr('studio.admin.providers.saving')"></span> }
               </div>
               @if (chain.managedHere) {
                 <button class="ad-link" type="button" (click)="resetChain(capability)" [disabled]="isBusy('chain:' + capability)">
-                  back to the configuration file
+                  {{ tr('studio.admin.providers.back-to-the-configuration-file') }}
                 </button>
               }
             </div>
 
             @if (chain.providerIds.length === 0) {
-              <p class="muted" style="margin: 0">Nothing is listed, so this capability is off entirely.</p>
+              <p class="muted" style="margin: 0">{{ tr('studio.admin.providers.nothing-is-listed-so-this-capability') }}</p>
             } @else {
               <div class="chips">
                 @for (id of chain.providerIds; track id; let i = $index) {
@@ -181,12 +180,12 @@
                     <span class="muted">{{ i + 1 }}</span>
                     @if (member) { <span class="dot" [class]="'dot ' + state(member)" [title]="explain(member)"></span> }
                     {{ member?.displayName ?? id }}
-                    <button type="button" title="Earlier" aria-label="Move earlier" [disabled]="i === 0 || isBusy('chain:' + capability)"
+                    <button type="button" [title]="tr('studio.admin.providers.earlier')" [attr.aria-label]="tr('studio.admin.providers.move-earlier')" [disabled]="i === 0 || isBusy('chain:' + capability)"
                             (click)="moveUp(capability, i)">&uarr;</button>
-                    <button type="button" title="Later" aria-label="Move later"
+                    <button type="button" [title]="tr('studio.admin.providers.later')" [attr.aria-label]="tr('studio.admin.providers.move-later')"
                             [disabled]="i === chain.providerIds.length - 1 || isBusy('chain:' + capability)"
                             (click)="moveDown(capability, i)">&darr;</button>
-                    <button type="button" title="Remove from the order" aria-label="Remove from the order"
+                    <button type="button" [title]="tr('studio.admin.providers.remove-from-the-order')" [attr.aria-label]="tr('studio.admin.providers.remove-from-the-order')"
                             [disabled]="isBusy('chain:' + capability)" (click)="removeFromChain(capability, id)">&times;</button>
                   </span>
                 }
@@ -195,9 +194,9 @@
 
             @if (spare(capability).length > 0) {
               <div class="row" style="margin-top: 0.7rem">
-                <select style="max-width: 18rem" #add aria-label="Add a provider to the order"
+                <select style="max-width: 18rem" #add [attr.aria-label]="tr('studio.admin.providers.add-a-provider-to-the-order')"
                         (change)="addToChain(capability, add.value); add.value = ''">
-                  <option value="">Add a provider&hellip;</option>
+                  <option value="">{{ tr('studio.admin.providers.add-a-provider') }}</option>
                   @for (id of spare(capability); track id) {
                     <option [value]="id">{{ providerById(id)?.displayName ?? id }}</option>
                   }
@@ -213,8 +212,7 @@
             }
 
             <p class="hint">
-              The first one that is switched on, configured and healthy wins. A free tier that
-              has just rate-limited costs one skipped provider rather than a failed render.
+              {{ tr('studio.admin.providers.the-first-one-that-is-switched') }}
             </p>
           </div>
         }
@@ -226,25 +224,25 @@
               <h3>{{ provider.displayName }}</h3>
               <span class="mono muted">{{ provider.id }}</span>
 
-              @if (provider.runsLocally) { <span class="pill ok">on this machine</span> }
-              @if (provider.chainPosition !== null) { <span class="pill brand">#{{ provider.chainPosition + 1 }} in order</span> }
-              @if (provider.managedHere) { <span class="pill" title="Saved here, so these values beat appsettings.json">saved here</span> }
+              @if (provider.runsLocally) { <span class="pill ok">{{ tr('studio.admin.providers.on-this-machine') }}</span> }
+              @if (provider.chainPosition !== null) { <span class="pill brand">{{ tr('studio.admin.providers.in-order', [provider.chainPosition + 1]) }}</span> }
+              @if (provider.managedHere) { <span class="pill" [title]="tr('studio.admin.providers.saved-here-so-these-values-beat')">{{ tr('studio.admin.providers.saved-here') }}</span> }
               @if (provider.supportsDynamicModels) {
                 @if (provider.modelCatalogSource === 'live') {
-                  <span class="pill ok pv-live-pill" [title]="catalogTooltip(provider)">● Live AI Studio</span>
+                  <span class="pill ok pv-live-pill" [title]="catalogTooltip(provider)">{{ tr('studio.admin.providers.live-ai-studio') }}</span>
                 } @else {
-                  <span class="pill warn" [title]="catalogTooltip(provider)">Catalog fallback</span>
+                  <span class="pill warn" [title]="catalogTooltip(provider)">{{ tr('studio.admin.providers.catalog-fallback') }}</span>
                 }
               }
 
               <span style="flex: 1 1 auto"></span>
 
-              @if (isBusy(provider.id)) { <span class="spinner" aria-label="Working"></span> }
-              <label class="switch" [title]="provider.enabled ? 'Switch off' : 'Switch on'">
+              @if (isBusy(provider.id)) { <span class="spinner" [attr.aria-label]="tr('studio.admin.providers.working')"></span> }
+              <label class="switch" [title]="provider.enabled ? tr('studio.admin.providers.switch-off') : tr('studio.admin.providers.switch-on')">
                 <input type="checkbox" [checked]="provider.enabled" [disabled]="isBusy(provider.id)" (change)="toggleEnabled(provider)"
-                       [attr.aria-label]="(provider.enabled ? 'Switch off ' : 'Switch on ') + provider.displayName" />
+                       [attr.aria-label]="(provider.enabled ? (tr('studio.admin.providers.switch-off') + ' ') : (tr('studio.admin.providers.switch-on') + ' ')) + provider.displayName" />
                 <span class="track"></span>
-                <span class="muted">{{ provider.enabled ? 'on' : 'off' }}</span>
+                <span class="muted">{{ provider.enabled ? tr('studio.admin.providers.on') : tr('studio.admin.providers.off') }}</span>
               </label>
             </div>
 
@@ -253,14 +251,12 @@
             @if (hasModelWarning(provider)) {
               <div class="notice pv-model-warn" role="alert">
                 <div class="pv-model-warn-copy">
-                  <strong>Model needs update:</strong>
-                  Saved model <code>{{ provider.model }}</code> is
-                  {{ provider.configuredModelDeprecated ? 'deprecated' : 'unavailable' }} on Google AI Studio.
-                  Auto-healing will route to <code>{{ provider.resolvedAutoModel ?? provider.defaultModel ?? 'the latest live model' }}</code>.
+                  <strong>{{ tr('studio.admin.providers.model-needs-update') }}</strong>
+                  {{ tr('studio.admin.providers.saved-model') }} <code>{{ provider.model }}</code> {{ tr('studio.admin.providers.is-on-google-ai-studio-auto', [provider.configuredModelDeprecated ? tr('studio.admin.providers.deprecated') : tr('studio.admin.providers.unavailable')]) }} <code>{{ provider.resolvedAutoModel ?? provider.defaultModel ?? tr('studio.admin.providers.the-latest-live-model') }}</code>.
                 </div>
                 <button type="button" class="small pv-auto-btn" (click)="switchToAutoModel(provider)" [disabled]="isBusy(provider.id)">
                   @if (isBusy(provider.id)) { <span class="spinner" aria-hidden="true"></span> }
-                  ✨ Switch to Auto (latest live)
+                  {{ tr('studio.admin.providers.switch-to-auto-latest-live') }}
                 </button>
               </div>
             }
@@ -268,30 +264,30 @@
             @if (quota(provider); as q) {
               <div class="pv-quota" [attr.data-high]="q.pct >= 85">
                 <div class="bar" role="progressbar" [attr.aria-valuenow]="q.used" aria-valuemin="0" [attr.aria-valuemax]="q.limit"><i [style.width.%]="q.pct"></i></div>
-                <span class="muted">{{ q.used }} of {{ q.limit }} calls used today</span>
+                <span class="muted">{{ tr('studio.admin.providers.of-calls-used-today', [q.used, q.limit]) }}</span>
               </div>
             }
 
             <div class="row pv-row">
               <button type="button" class="secondary small" [class.active]="open() === provider.id" (click)="toggleOpen(provider)"
                       [attr.aria-expanded]="open() === provider.id">
-                {{ open() === provider.id ? '✕ Close' : '⚙ Settings' }}
+                {{ open() === provider.id ? tr('studio.admin.providers.close') : tr('studio.admin.providers.settings') }}
               </button>
-              <button type="button" class="secondary small" (click)="test(provider)" [disabled]="isBusy(provider.id)">⚡ Test connection</button>
+              <button type="button" class="secondary small" (click)="test(provider)" [disabled]="isBusy(provider.id)">{{ tr('studio.admin.providers.test-connection') }}</button>
               @if (provider.key.configured) {
-                <span class="pill ok mono">key {{ provider.key.masked }}</span>
+                <span class="pill ok mono">{{ tr('studio.admin.providers.key', [provider.key.masked]) }}</span>
                 @if ((provider.poolKeyCount ?? 0) > 1) {
                   <a class="pill brand" routerLink="/admin/api-keys" [queryParams]="{ provider: provider.id }"
-                     title="Automatic multi-key failover pool configured">
-                    {{ provider.poolReadyCount ?? 0 }}/{{ provider.poolKeyCount }} keys ready
+                     [title]="tr('studio.admin.providers.automatic-multi-key-failover-pool-configured')">
+                    {{ tr('studio.admin.providers.keys-ready', [provider.poolReadyCount ?? 0, provider.poolKeyCount]) }}
                   </a>
                 }
               } @else if (provider.requiresApiKey) {
-                <span class="muted" style="font-size: 0.82rem">no key installed</span>
+                <span class="muted" style="font-size: 0.82rem">{{ tr('studio.admin.providers.no-key-installed') }}</span>
               }
               @if (testResult(provider); as result) {
                 <span class="pill" [class.ok]="result.ok" [class.err]="!result.ok" [title]="result.text">
-                  {{ result.ok ? '✓' : '✕' }} {{ result.ok ? 'answered' : result.text }} &middot; {{ result.ms }} ms &middot; {{ ago(result.at) }}
+                  {{ tr('studio.admin.providers.ms', [result.ok ? '✓' : '✕', result.ok ? tr('studio.admin.providers.answered') : result.text, result.ms, ago(result.at)]) }}
                 </span>
               }
             </div>
@@ -312,12 +308,10 @@
                 @if (hasModelWarning(provider)) {
                   <div class="notice pv-model-warn pv-model-warn-in" role="alert">
                     <div class="pv-model-warn-copy">
-                      Saved model <code>{{ provider.model }}</code> is
-                      {{ provider.configuredModelDeprecated ? 'deprecated' : 'unavailable' }} on Google AI Studio.
-                      Auto-healing currently routes calls to <code>{{ provider.resolvedAutoModel ?? provider.defaultModel ?? 'the latest live model' }}</code>.
+                      {{ tr('studio.admin.providers.saved-model') }} <code>{{ provider.model }}</code> {{ tr('studio.admin.providers.is-on-google-ai-studio-auto-2', [provider.configuredModelDeprecated ? tr('studio.admin.providers.deprecated') : tr('studio.admin.providers.unavailable')]) }} <code>{{ provider.resolvedAutoModel ?? provider.defaultModel ?? tr('studio.admin.providers.the-latest-live-model') }}</code>.
                     </div>
                     <button type="button" class="small pv-auto-btn" (click)="switchToAutoModel(provider)" [disabled]="isBusy(provider.id)">
-                      ✨ Switch to Auto (latest live)
+                      {{ tr('studio.admin.providers.switch-to-auto-latest-live') }}
                     </button>
                   </div>
                 }
@@ -325,12 +319,12 @@
                 <div class="grid">
                   <div>
                     <div class="pv-label-row">
-                      <label [for]="provider.id + '-model'">Model</label>
+                      <label [for]="provider.id + '-model'">{{ tr('studio.admin.providers.model') }}</label>
                       @if (provider.supportsDynamicModels) {
                         <button type="button" class="ad-link pv-refresh-models" (click)="refreshProviderModels(provider)"
                                 [disabled]="isBusy('models:' + provider.id) || syncingModels()">
                           @if (isBusy('models:' + provider.id)) { <span class="spinner" aria-hidden="true"></span> }
-                          ↻ Refresh models
+                          {{ tr('studio.admin.providers.refresh-models') }}
                         </button>
                       }
                     </div>
@@ -338,29 +332,29 @@
                       @let choice = modelChoice(provider, draft);
                       <select [id]="provider.id + '-model'" [ngModel]="choice" (ngModelChange)="pickModel(draft, $event)">
                         @if (provider.supportsDynamicModels) {
-                          <option value="auto">★ Auto — always latest live ({{ provider.resolvedAutoModel ?? provider.defaultModel ?? 'auto' }})</option>
+                          <option value="auto">{{ tr('studio.admin.providers.auto-always-latest-live', [provider.resolvedAutoModel ?? provider.defaultModel ?? tr('studio.admin.providers.auto')]) }}</option>
                         }
-                        <option value="">Default ({{ provider.defaultModel ?? 'server choice' }})</option>
+                        <option value="">{{ tr('studio.admin.providers.default', [provider.defaultModel ?? tr('studio.admin.providers.server-choice')]) }}</option>
                         @for (m of selectableModels(provider); track m.id) {
                           <option [value]="m.id">{{ modelOptionLabel(m) }}</option>
                         }
-                        <option [value]="customModel">Other - type a model name…</option>
+                        <option [value]="customModel">{{ tr('studio.admin.providers.other-type-a-model-name') }}</option>
                       </select>
                       @if (choice === customModel) {
                         <input [id]="provider.id + '-model-custom'" type="text" [(ngModel)]="draft.model" [class.pv-invalid]="issues.model"
-                               placeholder="model name" autocomplete="off" aria-label="Custom model name" />
+                               [placeholder]="tr('studio.admin.providers.model-name')" autocomplete="off" [attr.aria-label]="tr('studio.admin.providers.custom-model-name')" />
                       }
                       @if (issues.model) { <p class="pv-problem">{{ issues.model }}</p> } @else {
                         @if (provider.supportsDynamicModels) {
                           <p class="hint pv-live-meta">
                             @if (provider.modelCatalogSource === 'live') {
-                              <strong class="pv-live-ok">● Live from Google AI Studio</strong>
-                              @if (catalogUpdatedAgo(provider); as updatedAgo) { &middot; Updated {{ updatedAgo }} }
-                              @if (provider.resolvedAutoModel) { &middot; Auto currently picks <code>{{ provider.resolvedAutoModel }}</code> }
+                              <strong class="pv-live-ok">{{ tr('studio.admin.providers.live-from-google-ai-studio') }}</strong>
+                              @if (catalogUpdatedAgo(provider); as updatedAgo) { {{ tr('studio.admin.providers.updated', [updatedAgo]) }} }
+                              @if (provider.resolvedAutoModel) { {{ tr('studio.admin.providers.auto-currently-picks') }} <code>{{ provider.resolvedAutoModel }}</code> }
                             } @else {
-                              <strong>Catalog fallback</strong>
-                              @if (provider.resolvedAutoModel) { &middot; Auto currently picks <code>{{ provider.resolvedAutoModel }}</code> }
-                              &middot; Sync live models once a Google API key is active.
+                              <strong>{{ tr('studio.admin.providers.catalog-fallback') }}</strong>
+                              @if (provider.resolvedAutoModel) { {{ tr('studio.admin.providers.auto-currently-picks') }} <code>{{ provider.resolvedAutoModel }}</code> }
+                              {{ tr('studio.admin.providers.sync-live-models-once-a-google') }}
                             }
                           </p>
                         }
@@ -368,35 +362,35 @@
                           <p class="hint">
                             @if (tierLabel(info.tier)) { <strong>{{ tierLabel(info.tier) }}.</strong> }
                             {{ info.detail ?? info.label }}
-                            @if (info.deprecated) { <span class="pill warn" style="margin-left: 0.3rem">Deprecated</span> }
+                            @if (info.deprecated) { <span class="pill warn" style="margin-left: 0.3rem">{{ tr('studio.admin.providers.deprecated-2') }}</span> }
                           </p>
                           @if (!info.recommended && recommendedModel(provider); as best) {
-                            <p class="hint">Recommended: <code>{{ best.id }}</code> - {{ best.label }}</p>
+                            <p class="hint">{{ tr('studio.admin.providers.recommended') }} <code>{{ best.id }}</code> - {{ best.label }}</p>
                           }
                         } @else if (choice === customModel) {
-                          <p class="hint">Any name the service accepts. Letters, digits and <code>. - _ / : &#64; +</code>.</p>
+                          <p class="hint">{{ tr('studio.admin.providers.any-name-the-service-accepts-letters') }} <code>. - _ / : &#64; +</code>.</p>
                         }
                       }
                     } @else {
                       <input [id]="provider.id + '-model'" type="text" [(ngModel)]="draft.model" [class.pv-invalid]="issues.model"
-                             [placeholder]="provider.defaultModel ?? 'whatever the server has loaded'" autocomplete="off" />
+                             [placeholder]="provider.defaultModel ?? tr('studio.admin.providers.whatever-the-server-has-loaded')" autocomplete="off" />
                       @if (issues.model) { <p class="pv-problem">{{ issues.model }}</p> } @else {
-                        <p class="hint">Letters, digits and <code>. - _ / : &#64; +</code>.</p>
+                        <p class="hint">{{ tr('studio.admin.providers.letters-digits-and') }} <code>. - _ / : &#64; +</code>.</p>
                       }
                     }
                   </div>
 
                   @if (!provider.needsExecutable) {
                     <div>
-                      <label [for]="provider.id + '-url'">Address</label>
+                      <label [for]="provider.id + '-url'">{{ tr('studio.admin.providers.address') }}</label>
                       <input [id]="provider.id + '-url'" type="url" [(ngModel)]="draft.baseUrl" [class.pv-invalid]="issues.baseUrl"
                              [placeholder]="provider.defaultBaseUrl ?? 'https://...'" autocomplete="off" />
                       @if (issues.baseUrl) { <p class="pv-problem">{{ issues.baseUrl }}</p> } @else {
                         <p class="hint">
                           @if (provider.runsLocally) {
-                            Somewhere on this machine, such as <code>http://localhost:11434/v1</code>.
+                            {{ tr('studio.admin.providers.somewhere-on-this-machine-such-as') }} <code>http://localhost:11434/v1</code>.
                           } @else {
-                            Must be https, and on the server's outbound allowlist.
+                            {{ tr('studio.admin.providers.must-be-https-and-on-the') }}
                           }
                         </p>
                       }
@@ -404,49 +398,49 @@
                   }
 
                   <div>
-                    <label [for]="provider.id + '-daily'">Calls per day</label>
+                    <label [for]="provider.id + '-daily'">{{ tr('studio.admin.providers.calls-per-day') }}</label>
                     <input [id]="provider.id + '-daily'" type="number" min="1" [(ngModel)]="draft.dailyRequestLimit"
-                           [class.pv-invalid]="issues.daily" placeholder="no limit" />
+                           [class.pv-invalid]="issues.daily" [placeholder]="tr('studio.admin.providers.no-limit')" />
                     @if (issues.daily) { <p class="pv-problem">{{ issues.daily }}</p> } @else {
-                      <p class="hint">Empty means no ceiling. Refused before anything is spent.</p>
+                      <p class="hint">{{ tr('studio.admin.providers.empty-means-no-ceiling-refused-before') }}</p>
                     }
                   </div>
 
                   <div>
-                    <label [for]="provider.id + '-monthly'">Calls per month</label>
+                    <label [for]="provider.id + '-monthly'">{{ tr('studio.admin.providers.calls-per-month') }}</label>
                     <input [id]="provider.id + '-monthly'" type="number" min="1" [(ngModel)]="draft.monthlyRequestLimit"
-                           [class.pv-invalid]="issues.monthly" placeholder="no limit" />
+                           [class.pv-invalid]="issues.monthly" [placeholder]="tr('studio.admin.providers.no-limit')" />
                     @if (issues.monthly) { <p class="pv-problem">{{ issues.monthly }}</p> }
                   </div>
 
                   <div>
-                    <label [for]="provider.id + '-timeout'">Give up after</label>
+                    <label [for]="provider.id + '-timeout'">{{ tr('studio.admin.providers.give-up-after') }}</label>
                     <input [id]="provider.id + '-timeout'" type="number" min="5" max="1800" [(ngModel)]="draft.timeoutSeconds"
-                           [class.pv-invalid]="issues.timeout" placeholder="seconds" />
+                           [class.pv-invalid]="issues.timeout" [placeholder]="tr('studio.admin.providers.seconds')" />
                     @if (issues.timeout) { <p class="pv-problem">{{ issues.timeout }}</p> }
                   </div>
                 </div>
 
                 <div class="row pv-form-actions">
-                  <button type="button" (click)="saveDraft(provider)" [disabled]="isBusy(provider.id) || !changed || hasProblems(provider, draft)">Save</button>
+                  <button type="button" (click)="saveDraft(provider)" [disabled]="isBusy(provider.id) || !changed || hasProblems(provider, draft)">{{ tr('studio.admin.providers.save') }}</button>
                   @if (changed) {
-                    <button type="button" class="secondary" (click)="discardDraft(provider)">Discard changes</button>
-                    <span class="muted pv-unsaved">Unsaved changes</span>
+                    <button type="button" class="secondary" (click)="discardDraft(provider)">{{ tr('studio.admin.providers.discard-changes') }}</button>
+                    <span class="muted pv-unsaved">{{ tr('studio.admin.providers.unsaved-changes') }}</span>
                   }
                   @if (provider.managedHere) {
                     <button type="button" class="secondary" (click)="askReset(provider)" [disabled]="isBusy(provider.id)">
-                      Back to the configuration file
+                      {{ tr('studio.admin.providers.back-to-the-configuration-file-2') }}
                     </button>
                   }
                 </div>
 
                 @if (confirm(); as ask) {
                   @if (ask.id === provider.id && ask.kind === 'reset') {
-                    <div class="notice pv-confirm" role="alertdialog" aria-label="Confirm reset">
-                      <span><strong>Go back to the configuration file?</strong> The model, address and limits saved here are dropped; the key is not touched.</span>
+                    <div class="notice pv-confirm" role="alertdialog" [attr.aria-label]="tr('studio.admin.providers.confirm-reset')">
+                      <span><strong>{{ tr('studio.admin.providers.go-back-to-the-configuration-file') }}</strong> {{ tr('studio.admin.providers.the-model-address-and-limits-saved') }}</span>
                       <span class="pv-confirm-actions">
-                        <button type="button" class="ad-btn" (click)="reset(provider)">Yes, reset</button>
-                        <button type="button" class="ad-link" (click)="confirm.set(null)">Cancel</button>
+                        <button type="button" class="ad-btn" (click)="reset(provider)">{{ tr('studio.admin.providers.yes-reset') }}</button>
+                        <button type="button" class="ad-link" (click)="confirm.set(null)">{{ tr('studio.admin.providers.cancel') }}</button>
                       </span>
                     </div>
                   }
@@ -454,19 +448,16 @@
 
                 @if (provider.needsExecutable) {
                   <div class="subform">
-                    <h4>This one is a program on the server</h4>
+                    <h4>{{ tr('studio.admin.providers.this-one-is-a-program-on') }}</h4>
                     <dl class="kv">
-                      <dt>Program</dt>
-                      <dd>@if (provider.executableConfigured) { <span class="pill ok">configured</span> } @else { <span class="pill warn">not set</span> }</dd>
-                      <dt>Model folder</dt>
-                      <dd>@if (provider.modelFolderConfigured) { <span class="pill ok">configured</span> } @else { <span class="pill warn">not set</span> }</dd>
+                      <dt>{{ tr('studio.admin.providers.program') }}</dt>
+                      <dd>@if (provider.executableConfigured) { <span class="pill ok">{{ tr('studio.admin.providers.configured-2') }}</span> } @else { <span class="pill warn">{{ tr('studio.admin.providers.not-set') }}</span> }</dd>
+                      <dt>{{ tr('studio.admin.providers.model-folder') }}</dt>
+                      <dd>@if (provider.modelFolderConfigured) { <span class="pill ok">{{ tr('studio.admin.providers.configured-2') }}</span> } @else { <span class="pill warn">{{ tr('studio.admin.providers.not-set') }}</span> }</dd>
                     </dl>
                     <p class="hint">
-                      These are set in the server's <code>appsettings.json</code> under
-                      <code>Ai:Providers:{{ provider.id }}</code>, and deliberately cannot be
-                      changed from a web page: a field that chooses which program the server runs
-                      is a field that can run any program. <strong>This machine</strong> shows
-                      whether they are working.
+                      {{ tr('studio.admin.providers.these-are-set-in-the-server') }} <code>appsettings.json</code> {{ tr('studio.admin.providers.under') }}
+                      <code>Ai:Providers:{{ provider.id }}</code>{{ tr('studio.admin.providers.and-deliberately-cannot-be-changed-from') }} <strong>{{ tr('studio.admin.providers.this-machine') }}</strong> {{ tr('studio.admin.providers.shows-whether-they-are-working') }}
                     </p>
                   </div>
                 }
@@ -474,29 +465,29 @@
                 @if (provider.requiresApiKey) {
                   <div class="subform">
                     <div class="row" style="justify-content: space-between; gap: 0.5rem; flex-wrap: wrap;">
-                      <h4 style="margin: 0">API key</h4>
+                      <h4 style="margin: 0">{{ tr('studio.admin.providers.api-key') }}</h4>
                       <a class="ad-link" routerLink="/admin/api-keys" [queryParams]="{ provider: provider.id }">
-                        Manage Google / multi-key failover pool &rarr;
+                        {{ tr('studio.admin.providers.manage-google-multi-key-failover-pool') }}
                       </a>
                     </div>
 
                     @if (provider.key.configured) {
                       <dl class="kv">
-                        <dt>Installed</dt>
+                        <dt>{{ tr('studio.admin.providers.installed') }}</dt>
                         <dd class="mono">{{ provider.key.masked }}</dd>
-                        <dt>Fingerprint</dt>
+                        <dt>{{ tr('studio.admin.providers.fingerprint') }}</dt>
                         <dd class="mono">{{ provider.key.fingerprint }}</dd>
-                        <dt>Comes from</dt>
+                        <dt>{{ tr('studio.admin.providers.comes-from') }}</dt>
                         <dd>
                           {{ provider.key.source === 'Configuration'
-                              ? 'Central Admin / server environment'
-                              : 'this screen, encrypted in the database' }}
+                              ? tr('studio.admin.providers.central-admin-server-environment')
+                              : tr('studio.admin.providers.this-screen-encrypted-in-the-database') }}
                         </dd>
                         @if (keyAge(provider); as age) {
-                          <dt>Age</dt>
+                          <dt>{{ tr('studio.admin.providers.age') }}</dt>
                           <dd>
                             {{ age.text }}
-                            @if (age.old) { <span class="pill warn" title="Rotating keys now and then limits the damage if one leaks">consider rotating</span> }
+                            @if (age.old) { <span class="pill warn" [title]="tr('studio.admin.providers.rotating-keys-now-and-then-limits')">{{ tr('studio.admin.providers.consider-rotating') }}</span> }
                           </dd>
                         }
                       </dl>
@@ -504,42 +495,39 @@
 
                     @if (provider.key.source === 'Configuration') {
                       <p class="hint">
-                        Supplied by Central Admin or the server's environment, so it cannot be removed here.
-                        Anything saved below overrides it locally.
-                        <a href="https://admin.keshavsingh.in/settings?tab=integrations" target="_blank" rel="noopener noreferrer">Manage in Central Admin &rarr;</a>
+                        {{ tr('studio.admin.providers.supplied-by-central-admin-or-the') }}
+                        <a href="https://admin.keshavsingh.in/settings?tab=integrations" target="_blank" rel="noopener noreferrer">{{ tr('studio.admin.providers.manage-in-central-admin') }}</a>
                       </p>
                     }
 
                     <div class="row pv-form-actions">
                       <input type="password" autocomplete="off" spellcheck="false" style="max-width: 24rem" [(ngModel)]="draft.key"
-                             [attr.aria-label]="'API key for ' + provider.displayName" (keydown.enter)="saveKey(provider)"
-                             [placeholder]="provider.key.configured ? 'paste a new key to rotate' : 'paste the key'" />
+                             [attr.aria-label]="(tr('studio.admin.providers.api-key-for') + ' ') + provider.displayName" (keydown.enter)="saveKey(provider)"
+                             [placeholder]="provider.key.configured ? tr('studio.admin.providers.paste-a-new-key-to-rotate') : tr('studio.admin.providers.paste-the-key')" />
                       <button type="button" (click)="saveKey(provider)" [disabled]="isBusy(provider.id) || !draft.key.trim()">
-                        {{ provider.key.configured ? 'Rotate' : 'Save key' }}
+                        {{ provider.key.configured ? tr('studio.admin.providers.rotate') : tr('studio.admin.providers.save-key') }}
                       </button>
                       @if (provider.key.configured && provider.key.source === 'Database') {
-                        <button type="button" class="danger" (click)="askRemoveKey(provider)" [disabled]="isBusy(provider.id)">Remove</button>
+                        <button type="button" class="danger" (click)="askRemoveKey(provider)" [disabled]="isBusy(provider.id)">{{ tr('studio.admin.providers.remove') }}</button>
                       }
                     </div>
 
                     @if (confirm(); as ask) {
                       @if (ask.id === provider.id && ask.kind === 'removeKey') {
-                        <div class="notice error pv-confirm" role="alertdialog" aria-label="Confirm key removal">
-                          <span><strong>Remove the key for {{ provider.displayName }}?</strong> It stops answering until a new key is installed. The key cannot be shown again.</span>
+                        <div class="notice error pv-confirm" role="alertdialog" [attr.aria-label]="tr('studio.admin.providers.confirm-key-removal')">
+                          <span><strong>{{ tr('studio.admin.providers.remove-the-key-for', [provider.displayName]) }}</strong> {{ tr('studio.admin.providers.it-stops-answering-until-a-new') }}</span>
                           <span class="pv-confirm-actions">
-                            <button type="button" class="ad-btn pv-danger" (click)="removeKey(provider)">Yes, remove it</button>
-                            <button type="button" class="ad-link" (click)="confirm.set(null)">Keep it</button>
+                            <button type="button" class="ad-btn pv-danger" (click)="removeKey(provider)">{{ tr('studio.admin.providers.yes-remove-it') }}</button>
+                            <button type="button" class="ad-link" (click)="confirm.set(null)">{{ tr('studio.admin.providers.keep-it') }}</button>
                           </span>
                         </div>
                       }
                     }
 
                     <p class="hint">
-                      Stored encrypted, and never shown again &mdash; not here, not in a log, not
-                      in an error message. Only the last four characters and a fingerprint come
-                      back.
+                      {{ tr('studio.admin.providers.stored-encrypted-and-never-shown-again') }}
                       @if (provider.keyUrl) {
-                        <a [href]="provider.keyUrl" target="_blank" rel="noopener noreferrer">Get a key</a>
+                        <a [href]="provider.keyUrl" target="_blank" rel="noopener noreferrer">{{ tr('studio.admin.providers.get-a-key') }}</a>
                       }
                     </p>
                   </div>
@@ -549,9 +537,9 @@
           </article>
         } @empty {
           <div class="card ad-empty">
-            <strong>No {{ label(capability).toLowerCase() }} provider matches</strong>
-            <p>{{ totalFor(capability) }} {{ totalFor(capability) === 1 ? 'is' : 'are' }} registered; the search or filter hides {{ totalFor(capability) === 1 ? 'it' : 'them' }}.</p>
-            <button type="button" class="ad-btn" (click)="clearFilters()">Clear filters</button>
+            <strong>{{ tr('studio.admin.providers.no-provider-matches', [label(capability).toLowerCase()]) }}</strong>
+            <p>{{ tr('studio.admin.providers.registered-the-search-or-filter-hides', [totalFor(capability), totalFor(capability) === 1 ? tr('studio.admin.providers.is') : tr('studio.admin.providers.are'), totalFor(capability) === 1 ? tr('studio.admin.providers.it') : tr('studio.admin.providers.them')]) }}</p>
+            <button type="button" class="ad-btn" (click)="clearFilters()">{{ tr('studio.admin.providers.clear-filters') }}</button>
           </div>
         }
       }
@@ -562,18 +550,15 @@
     <div class="studio-card-head">
       <div class="studio-card-title-group">
         <span class="studio-icon-badge emerald" style="width: 2rem; height: 2rem; border-radius: 8px">🛡️</span>
-        <h3>Where a request may go</h3>
+        <h3>{{ tr('studio.admin.providers.where-a-request-may-go') }}</h3>
       </div>
-      <span class="pill ok">SSRF Guard Active</span>
+      <span class="pill ok">{{ tr('studio.admin.providers.ssrf-guard-active') }}</span>
     </div>
     <p class="muted">
-      Outbound AI calls are limited to these hosts. The list is part of the server's
-      configuration and is deliberately not editable here &mdash; a control that could be
-      widened by the thing it constrains is not a control. Without it, an address typed into
-      the field above could make this server fetch anything on someone's behalf.
+      {{ tr('studio.admin.providers.outbound-ai-calls-are-limited-to') }}
     </p>
     <button type="button" class="ad-link" (click)="hostsOpen.set(!hostsOpen())" [attr.aria-expanded]="hostsOpen()">
-      {{ hostsOpen() ? 'Hide' : 'Show' }} the {{ data.hostAllowlist.length }} allowed {{ data.hostAllowlist.length === 1 ? 'host' : 'hosts' }}
+      {{ tr('studio.admin.providers.the-allowed', [hostsOpen() ? tr('studio.admin.providers.hide') : tr('studio.admin.providers.show'), data.hostAllowlist.length, data.hostAllowlist.length === 1 ? tr('studio.admin.providers.host') : tr('studio.admin.providers.hosts')]) }}
     </button>
     @if (hostsOpen()) {
       <div class="chips" style="margin-top: 0.6rem">
@@ -581,8 +566,8 @@
       </div>
     }
     <p class="hint">
-      Want to see what these providers have been doing?
-      <a routerLink="/admin/usage">Open AI usage</a>
+      {{ tr('studio.admin.providers.want-to-see-what-these-providers') }}
+      <a routerLink="/admin/usage">{{ tr('studio.admin.providers.open-ai-usage') }}</a>
     </p>
   </div>
 } @else if (!failure()) {
@@ -603,5 +588,5 @@
       </div>
     }
   </div>
-  <span class="ad-sr" role="status">Loading providers…</span>
+  <span class="ad-sr" role="status">{{ tr('studio.admin.providers.loading-providers') }}</span>
 }

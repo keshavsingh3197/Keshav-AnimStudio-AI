@@ -5,6 +5,7 @@ import {
   UiItemMark,
   UiMarksService,
 } from '../../core/services/ui-marks.service';
+import { LocaleService } from '../../core/services/locale.service';
 
 /**
  * Compact, tactile bookmark/star + optional workflow status marker button.
@@ -40,10 +41,10 @@ import {
           (click)="onStatusClick($event)">
           @if (currentMarkMeta(); as meta) {
             <span class="ui-mb-status-ico" aria-hidden="true">{{ meta.icon }}</span>
-            <span>{{ meta.label }}</span>
+            <span>{{ locale.t('studio.mark.' + meta.id, meta.label) }}</span>
           } @else {
             <span class="ui-mb-status-ico" aria-hidden="true">⚑</span>
-            <span class="ui-mb-status-add">Mark</span>
+            <span class="ui-mb-status-add">{{ locale.t('studio.mark.add') }}</span>
           }
         </button>
       }
@@ -179,6 +180,7 @@ import {
 })
 export class UiMarkButtonComponent {
   private readonly marks = inject(UiMarksService);
+  protected readonly locale = inject(LocaleService);
 
   readonly scope = input<string>('');
   readonly itemId = input<string>('');
@@ -211,16 +213,20 @@ export class UiMarkButtonComponent {
   });
 
   readonly starTooltip = computed(() =>
-    this.isStarred() ? 'Remove bookmark' : 'Bookmark / star item',
+    this.isStarred() ? this.locale.t('studio.mark.removeBookmark') : this.locale.t('studio.mark.bookmark'),
   );
 
   readonly starAriaLabel = computed(() => this.ariaLabel() || this.starTooltip());
 
   readonly statusTooltip = computed(() => {
     const meta = this.currentMarkMeta();
+    const t = this.locale;
     return meta
-      ? `Status: ${meta.label} (${meta.description}) — click to cycle`
-      : 'Set workflow status (Ready → Review → Priority → Done)';
+      ? t.t('studio.mark.statusTip', '', {
+          label: t.t(`studio.mark.${meta.id}`, meta.label),
+          desc: t.t(`studio.mark.${meta.id}.desc`, meta.description),
+        })
+      : t.t('studio.mark.setStatus');
   });
 
   protected onStarClick(event: MouseEvent): void {

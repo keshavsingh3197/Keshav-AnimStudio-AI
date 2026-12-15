@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe, NgStyle } from '@angular/common';
+import { DecimalPipe, NgStyle } from '@angular/common';
 import { Component, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -16,6 +16,8 @@ import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.compone
 import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { YouTubePublishDialogComponent } from '../../shared/youtube-publish-dialog.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../core/i18n/video.i18n';
 
 type StatusFilter = 'all' | 'active' | 'completed' | 'failed' | 'cancelled';
 type FormatFilter = 'all' | 'Short' | 'Video' | 'Square';
@@ -43,7 +45,6 @@ interface HistoryPrefs {
 @Component({
   selector: 'app-render',
   imports: [
-    DatePipe,
     DecimalPipe,
     FormsModule,
     NgStyle,
@@ -61,6 +62,14 @@ interface HistoryPrefs {
   },
 })
 export class RenderComponent implements OnDestroy {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   private readonly api = inject(ApiService);
   private readonly activity = inject(ActivityService);
   private readonly youtube = inject(YouTubePublishService);
@@ -207,9 +216,9 @@ export class RenderComponent implements OnDestroy {
     this.pendingConfirm.set({
       kind: 'cancelAll',
       ids,
-      title: 'Cancel active renders?',
-      message: `Cancel ${ids.length} active ${ids.length === 1 ? 'render' : 'renders'}?`,
-      confirmLabel: 'Cancel Renders',
+      title: this.tr('studio.video.render.confirm.cancelTitle'),
+      message: this.tr('studio.video.render.confirm.cancelMsg', { n: ids.length }),
+      confirmLabel: this.tr('studio.video.render.confirm.cancelBtn'),
       tone: 'warn',
     });
   }
@@ -218,7 +227,7 @@ export class RenderComponent implements OnDestroy {
     if (ids.length === 0) return;
     this.status.run(this.api.bulkCancelJobs(ids), () => {
       this.refreshJobs();
-      this.status.notify([`Cancelled ${ids.length} ${ids.length === 1 ? 'render' : 'renders'}.`]);
+      this.status.notify([this.tr('studio.video.render.cancelled', { n: ids.length })]);
     });
   }
 
@@ -226,13 +235,13 @@ export class RenderComponent implements OnDestroy {
     const ids = this.selectedFinished().map((j) => j.jobId);
     if (ids.length === 0) return;
     const skipped = this.selectedActive().length;
-    const note = skipped > 0 ? ` ${skipped} still-running ${skipped === 1 ? 'render is' : 'renders are'} kept (cancel first).` : '';
+    const note = skipped > 0 ? ' ' + this.tr('studio.video.render.confirm.keptRunning', { n: skipped }) : '';
     this.pendingConfirm.set({
       kind: 'deleteSelected',
       ids,
-      title: 'Delete selected renders?',
-      message: `Permanently delete ${ids.length} ${ids.length === 1 ? 'render' : 'renders'} and their files? YouTube videos are not touched.${note}`,
-      confirmLabel: 'Delete Renders',
+      title: this.tr('studio.video.render.confirm.deleteTitle'),
+      message: this.tr('studio.video.render.confirm.deleteMsg', { n: ids.length }) + note,
+      confirmLabel: this.tr('studio.video.render.confirm.deleteBtn'),
       tone: 'danger',
     });
   }
@@ -285,11 +294,11 @@ export class RenderComponent implements OnDestroy {
     this.query().trim() !== '' || this.statusFilter() !== 'all' || this.formatFilter() !== 'all' || this.youtubeFilter() !== 'all');
 
   readonly statusTabs: { key: StatusFilter; label: string }[] = [
-    { key: 'all', label: 'All' },
-    { key: 'active', label: 'Running' },
-    { key: 'completed', label: 'Completed' },
-    { key: 'failed', label: 'Failed' },
-    { key: 'cancelled', label: 'Cancelled' },
+    { key: 'all', label: 'studio.video.render.tab.all' },
+    { key: 'active', label: 'studio.video.render.tab.running' },
+    { key: 'completed', label: 'studio.video.render.tab.completed' },
+    { key: 'failed', label: 'studio.video.render.tab.failed' },
+    { key: 'cancelled', label: 'studio.video.render.tab.cancelled' },
   ];
 
   isTerminalStatus(status: string): boolean {
@@ -379,29 +388,29 @@ export class RenderComponent implements OnDestroy {
     const stages = [
       {
         id: 'Preparing',
-        name: 'Asset Preparation & Staging',
-        summary: 'Resolving scene backgrounds, audio tracks and character assets',
+        name: this.tr('studio.video.render.stage.prepare'),
+        summary: this.tr('studio.video.render.stage.prepareSum'),
         icon: '📁',
         durationSec: durations['Preparing'] ?? 0,
       },
       {
         id: 'RenderingScene',
-        name: 'Scene Filtergraph Rendering',
-        summary: `${this.scenesDone()} of ${this.scenesTotal()} scenes completed (${this.scenesRemaining()} remaining)`,
+        name: this.tr('studio.video.render.stage.scenes'),
+        summary: this.tr('studio.video.render.stage.scenesSum', { done: this.scenesDone(), total: this.scenesTotal(), left: this.scenesRemaining() }),
         icon: '🎬',
         durationSec: durations['RenderingScene'] ?? 0,
       },
       {
         id: 'Merging',
-        name: 'Stream Concat & Audio Mixing',
-        summary: 'Transitions, Ken Burns zooms, background music & subtitle burn-in',
+        name: this.tr('studio.video.render.stage.merge'),
+        summary: this.tr('studio.video.render.stage.mergeSum'),
         icon: '🔀',
         durationSec: durations['Merging'] ?? 0,
       },
       {
         id: 'Publishing',
-        name: 'Packaging & Frame Validation',
-        summary: 'Final MP4 container validation, faststart and storage publish',
+        name: this.tr('studio.video.render.stage.publish'),
+        summary: this.tr('studio.video.render.stage.publishSum'),
         icon: '📦',
         durationSec: durations['Publishing'] ?? 0,
       },
@@ -458,32 +467,32 @@ export class RenderComponent implements OnDestroy {
     return [
       {
         id: 'Preparing',
-        name: 'Step 1: Asset Preparation & Staging',
-        summary: isClipMerge ? 'Resolving media assets and watermark graphics' : 'Resolving scene backgrounds, audio tracks and character assets',
+        name: this.tr('studio.video.render.diag.step1'),
+        summary: isClipMerge ? this.tr('studio.video.render.diag.step1Clip') : this.tr('studio.video.render.stage.prepareSum'),
         icon: '📁',
         durationSec: durations['Preparing'] ?? 0,
         state: 'completed' as const,
       },
       {
         id: 'RenderingScene',
-        name: isClipMerge ? 'Step 2: Clip Conformance & Filter Graph Encoding' : 'Step 2: Scene Filtergraph Rendering',
-        summary: isClipMerge ? `Conformed and encoded ${itemsCount} clip streams` : `Rendered ${itemsCount} scene sequences`,
+        name: isClipMerge ? this.tr('studio.video.render.diag.step2Clip') : this.tr('studio.video.render.diag.step2'),
+        summary: isClipMerge ? this.tr('studio.video.render.diag.step2ClipSum', { n: itemsCount }) : this.tr('studio.video.render.diag.step2Sum', { n: itemsCount }),
         icon: '🎬',
         durationSec: durations['RenderingScene'] ?? 0,
         state: 'completed' as const,
       },
       {
         id: 'Merging',
-        name: isClipMerge ? 'Step 3: Stream Concat & Seamless Transitions' : 'Step 3: Stream Concat & Audio Mixing',
-        summary: isClipMerge ? 'Joined conformed clips with xfade dissolves, text overlays & music' : 'Transitions, Ken Burns zooms, background music & subtitle burn-in',
+        name: isClipMerge ? this.tr('studio.video.render.diag.step3Clip') : this.tr('studio.video.render.diag.step3'),
+        summary: isClipMerge ? this.tr('studio.video.render.diag.step3ClipSum') : this.tr('studio.video.render.stage.mergeSum'),
         icon: '🔀',
         durationSec: durations['Merging'] ?? 0,
         state: 'completed' as const,
       },
       {
         id: 'Publishing',
-        name: 'Step 4: Packaging & MP4 FastStart',
-        summary: 'Final MP4 container validation, faststart multiplexing and storage publish',
+        name: this.tr('studio.video.render.diag.step4'),
+        summary: this.tr('studio.video.render.diag.step4Sum'),
         icon: '📦',
         durationSec: durations['Publishing'] ?? 0,
         state: 'completed' as const,
@@ -648,13 +657,13 @@ export class RenderComponent implements OnDestroy {
   readonly blockedReason = computed(() => {
     if (!this.rendererAvailable()) {
       return this.store.renderer()?.unavailableReason
-        ?? 'Video rendering is not configured on this server.';
+        ?? this.tr('studio.video.render.blocked.noRenderer');
     }
 
-    if (this.store.scenes().length === 0) return 'This project has no scenes yet.';
+    if (this.store.scenes().length === 0) return this.tr('studio.video.render.blocked.noScenes');
 
     const missing = this.store.scenesMissingBackground().length;
-    if (missing > 0) return `${missing} scene(s) still need a background image.`;
+    if (missing > 0) return this.tr('studio.video.render.blocked.missingBg', { n: missing });
 
     return null;
   });
@@ -745,11 +754,11 @@ export class RenderComponent implements OnDestroy {
 
   healthLabel(p: YouTubePublication): string {
     switch (p.health) {
-      case 'Ok': return p.privacyStatus ? `Live · ${p.privacyStatus}` : 'Live';
-      case 'Processing': return 'Processing';
-      case 'Issue': return 'Issue';
-      case 'Removed': return 'Removed';
-      default: return 'Not checked';
+      case 'Ok': return p.privacyStatus ? this.tr('studio.video.render.health.livePrivacy', { privacy: p.privacyStatus }) : this.tr('studio.video.render.health.live');
+      case 'Processing': return this.tr('studio.video.render.health.processing');
+      case 'Issue': return this.tr('studio.video.render.health.issue');
+      case 'Removed': return this.tr('studio.video.render.health.removed');
+      default: return this.tr('studio.video.render.health.notChecked');
     }
   }
 
@@ -766,12 +775,12 @@ export class RenderComponent implements OnDestroy {
   copyLink(url: string): void {
     this.menuFor.set(null);
     if (!navigator.clipboard) {
-      this.status.notify(['Copying is blocked in this browser. Open the video and copy its address.']);
+      this.status.notify([this.tr('studio.video.render.copyBlocked')]);
       return;
     }
     navigator.clipboard.writeText(url).then(
-      () => this.status.notify(['YouTube link copied.']),
-      () => this.status.notify(['Copying is blocked in this browser. Open the video and copy its address.']),
+      () => this.status.notify([this.tr('studio.video.render.linkCopied')]),
+      () => this.status.notify([this.tr('studio.video.render.copyBlocked')]),
     );
   }
 
@@ -780,9 +789,9 @@ export class RenderComponent implements OnDestroy {
     this.pendingConfirm.set({
       kind: 'forgetPublication',
       pub: p,
-      title: 'Dismiss saved YouTube link?',
-      message: `Remove the saved link to "${p.title}"? The video stays on YouTube.`,
-      confirmLabel: 'Remove Link',
+      title: this.tr('studio.video.render.forget.title'),
+      message: this.tr('studio.video.render.forget.msg', { title: p.title }),
+      confirmLabel: this.tr('studio.video.render.forget.btn'),
       tone: 'warn',
     });
   }
@@ -816,7 +825,7 @@ export class RenderComponent implements OnDestroy {
   }
 
   statusLabel(status: string): string {
-    return status === 'CompletedWithWarnings' ? 'Completed (warnings)' : status;
+    return status === 'CompletedWithWarnings' ? this.tr('studio.video.render.completedWarnings') : this.uiLocale.t(`studio.video.render.status.${status}`, '') || status;
   }
 
   setQuery(value: string): void {
@@ -877,7 +886,7 @@ export class RenderComponent implements OnDestroy {
   startRename(job: RenderJob): void {
     this.menuFor.set(null);
     if (!isTerminal(job.status)) {
-      this.status.notify(['Rename it once the render has finished.']);
+      this.status.notify([this.tr('studio.video.render.renameWait')]);
       return;
     }
     this.editingId.set(job.jobId);
@@ -896,7 +905,7 @@ export class RenderComponent implements OnDestroy {
       return;
     }
     if (name.length > 120) {
-      this.status.notify(['Keep the name under 120 characters.']);
+      this.status.notify([this.tr('studio.video.render.nameTooLong')]);
       return;
     }
 

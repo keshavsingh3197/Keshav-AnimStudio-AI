@@ -33,6 +33,8 @@ import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
 import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/ui/filter-bar.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate, videoIntlLocale } from '../../core/i18n/video.i18n';
 
 const DEFAULT_PROCEDURAL_THEMES: readonly ProceduralThemePreset[] = [
   { id: 'auto', theme: 'Auto', name: 'Smart Auto-Match', bestFor: 'Panchang, Katha, History & Tech', accentHex: '#F59E0B', description: 'Automatically selects 3D geometry, lighting and soundtrack from your title & prompt.' },
@@ -46,28 +48,28 @@ const DEFAULT_PROCEDURAL_THEMES: readonly ProceduralThemePreset[] = [
 
 const PROCEDURAL_IDEAS: readonly { label: string; title: string; prompt: string; script: string; theme: ProceduralSceneTheme }[] = [
   {
-    label: 'ॐ Aaj Ka Panchang Short',
+    label: 'studio.video.animate.idea.panchang',
     title: 'आज का शुभ पंचांग एवं राहुकाल',
     prompt: 'Sacred 3D Vedic sunrise over golden temple spires, rotating Sri Yantra geometry, warm diya particles',
     script: 'हर हर महादेव! आइए जानते हैं आज का शुभ मुहूर्त, तिथि, नक्षत्र और राहुकाल। अभिजीत मुहूर्त में आज के सभी शुभ कार्य संपन्न करें।',
     theme: 'CosmosSacred3D',
   },
   {
-    label: '🎭 Comedy Skit (@KESHAV-ANIM-FF)',
+    label: 'studio.video.animate.idea.comedy',
     title: 'पप्पू भैया की चाय टपरी पर गजब कॉमेडी',
     prompt: 'Chai tapri comedy stage with glowing spots, two standing characters joking, comic star bursts',
     script: '[पप्पू भैया]: (confused) बबलू यार, बिना चीनी की चाय कितने की दोगे?\n[बबलू यार]: (laughing) पैसे पूरे लगेंगे भैया, शुगर फ्री का टैलेंट फ्री नहीं आता!',
     theme: 'ComedyStage3D',
   },
   {
-    label: '🌍 Aaj Ka Itihaas Reel',
+    label: 'studio.video.animate.idea.itihaas',
     title: 'Aaj Ka Itihaas — Historical Turning Point',
     prompt: '3D rotating golden meridian globe in space with historical timeline radar waves and glowing stardust',
     script: 'On this day in history, an unforgettable milestone shaped modern science and global civilization.',
     theme: 'HistoryChronicle3D',
   },
   {
-    label: '🏆 Pratiyogita Quiz Motion',
+    label: 'studio.video.animate.idea.quiz',
     title: 'Daily GK & Coding Challenge',
     prompt: 'Futuristic 3D cyan and magenta perspective grid with floating rotating octahedron and equalizer bars',
     script: 'Test your knowledge! Pause the screen, solve today’s top competitive question, and drop your answer in the comments.',
@@ -76,28 +78,28 @@ const PROCEDURAL_IDEAS: readonly { label: string; title: string; prompt: string;
 ];
 
 const MOTIONS: readonly { id: string; label: string }[] = [
-  { id: 'zoom-in', label: 'Push in' },
-  { id: 'zoom-out', label: 'Pull back' },
-  { id: 'pan-left', label: 'Pan left' },
-  { id: 'pan-right', label: 'Pan right' },
-  { id: 'pan-up', label: 'Tilt up' },
-  { id: 'pan-down', label: 'Tilt down' },
-  { id: 'drift', label: 'Drift' },
-  { id: 'orbit-round', label: 'Orbit / Rounding' },
-  { id: 'gentle-rotate', label: 'Gentle Rotate' },
-  { id: 'breathe', label: 'Breathe' },
-  { id: 'handheld', label: 'Handheld' },
+  { id: 'zoom-in', label: 'studio.video.animate.motion.zoomIn' },
+  { id: 'zoom-out', label: 'studio.video.animate.motion.zoomOut' },
+  { id: 'pan-left', label: 'studio.video.animate.motion.panLeft' },
+  { id: 'pan-right', label: 'studio.video.animate.motion.panRight' },
+  { id: 'pan-up', label: 'studio.video.animate.motion.tiltUp' },
+  { id: 'pan-down', label: 'studio.video.animate.motion.tiltDown' },
+  { id: 'drift', label: 'studio.video.animate.motion.drift' },
+  { id: 'orbit-round', label: 'studio.video.animate.motion.orbit' },
+  { id: 'gentle-rotate', label: 'studio.video.animate.motion.rotate' },
+  { id: 'breathe', label: 'studio.video.animate.motion.breathe' },
+  { id: 'handheld', label: 'studio.video.animate.motion.handheld' },
 ];
 
 const LOOKS: readonly { id: string; label: string }[] = [
-  { id: 'none', label: 'Original' },
-  { id: 'cinematic', label: 'Cinematic' },
-  { id: 'warm', label: 'Warm' },
-  { id: 'cool', label: 'Cool' },
-  { id: 'vintage', label: 'Vintage' },
-  { id: 'noir', label: 'Noir' },
-  { id: 'vivid', label: 'Vivid' },
-  { id: 'matte', label: 'Matte' },
+  { id: 'none', label: 'studio.video.animate.look.none' },
+  { id: 'cinematic', label: 'studio.video.animate.look.cinematic' },
+  { id: 'warm', label: 'studio.video.animate.look.warm' },
+  { id: 'cool', label: 'studio.video.animate.look.cool' },
+  { id: 'vintage', label: 'studio.video.animate.look.vintage' },
+  { id: 'noir', label: 'studio.video.animate.look.noir' },
+  { id: 'vivid', label: 'studio.video.animate.look.vivid' },
+  { id: 'matte', label: 'studio.video.animate.look.matte' },
 ];
 
 /** One click fills the description: a quick way to see what the page can do. */
@@ -166,6 +168,17 @@ export interface LabRunCard {
   styleUrl: './animate-image.component.css',
 })
 export class AnimateImageComponent implements OnInit {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+  protected trOr(key: string, fallback: string): string {
+    return this.uiLocale.t(key, '') || fallback;
+  }
+
   private readonly api = inject(AnimateService);
   private readonly studioApi = inject(ApiService);
   private readonly vaultApi = inject(StudioVaultService);
@@ -278,10 +291,11 @@ export class AnimateImageComponent implements OnInit {
   readonly imageRunsPageSize = signal(6);
 
   readonly runsPageSizeOptions: readonly number[] = [6, 12, 24];
+  readonly runsSortOptionsView = computed<readonly UiSortOption[]>(() => this.runsSortOptions.map((o) => ({ ...o, label: this.tr(o.label) })));
   readonly runsSortOptions: readonly UiSortOption[] = [
-    { value: 'newest', label: 'Newest' },
-    { value: 'fastest', label: 'Fastest' },
-    { value: 'smallest', label: 'Smallest' },
+    { value: 'newest', label: 'studio.video.animate.sort.newest' },
+    { value: 'fastest', label: 'studio.video.animate.sort.fastest' },
+    { value: 'smallest', label: 'studio.video.animate.sort.smallest' },
   ];
 
   readonly filteredVideoModels = computed(() => this.filterModelList(this.videoModels(), this.videoModelFilter()));
@@ -414,10 +428,10 @@ export class AnimateImageComponent implements OnInit {
     const failed = runs.filter((r) => !!r.error).length;
     const succeeded = runs.length - failed;
     return [
-      { id: 'all', label: 'All', count: runs.length },
-      { id: 'best', label: '★ Best', count: best, tone: 'warn' },
-      { id: 'succeeded', label: 'Succeeded', count: succeeded, tone: 'ok' },
-      { id: 'failed', label: 'Failed', count: failed, tone: 'err' },
+      { id: 'all', label: this.tr('studio.video.animate.chip.all'), count: runs.length },
+      { id: 'best', label: this.tr('studio.video.animate.chip.best'), count: best, tone: 'warn' },
+      { id: 'succeeded', label: this.tr('studio.video.animate.chip.succeeded'), count: succeeded, tone: 'ok' },
+      { id: 'failed', label: this.tr('studio.video.animate.chip.failed'), count: failed, tone: 'err' },
     ];
   }
 
@@ -628,7 +642,7 @@ export class AnimateImageComponent implements OnInit {
       },
       error: (err) => {
         this.planning.set(false);
-        this.error.set(this.errorText(err, 'Could not read that description. Try again, or set the motion by hand.'));
+        this.error.set(this.errorText(err, this.tr('studio.video.animate.err.describe')));
       },
     });
   }
@@ -669,7 +683,7 @@ export class AnimateImageComponent implements OnInit {
       },
       error: (err) => {
         this.rendering.set(false);
-        this.error.set(this.errorText(err, 'The video could not be made. Try again.'));
+        this.error.set(this.errorText(err, this.tr('studio.video.animate.err.video')));
       },
     });
   }
@@ -692,7 +706,7 @@ export class AnimateImageComponent implements OnInit {
     const text = this.procPrompt().trim();
     if (!text) return;
     void navigator.clipboard?.writeText(text);
-    this.procCopiedNotice.set('AI prompt copied to clipboard!');
+    this.procCopiedNotice.set(this.tr('studio.video.animate.promptCopied'));
     setTimeout(() => this.procCopiedNotice.set(null), 2500);
   }
 
@@ -707,7 +721,7 @@ export class AnimateImageComponent implements OnInit {
     const prompt = this.procPrompt().trim();
     const script = this.procScript().trim();
     if (!title && !prompt && !script) {
-      this.procError.set('Enter a title, motion prompt, or script to render.');
+      this.procError.set(this.tr('studio.video.animate.err.procEmpty'));
       return;
     }
 
@@ -762,7 +776,7 @@ export class AnimateImageComponent implements OnInit {
         },
         error: (err) => {
           this.procRendering.set(false);
-          this.procError.set(this.errorText(err, 'Could not render 3D procedural video. Check FFmpeg availability.'));
+          this.procError.set(this.errorText(err, this.tr('studio.video.animate.err.proc')));
         },
       });
       return;
@@ -775,11 +789,11 @@ export class AnimateImageComponent implements OnInit {
         const blobUrl = URL.createObjectURL(blob);
         this.procResultUrl.set(blobUrl);
         this.procDownloadUrl.set(blobUrl);
-        this.procSummary.set(`Rendered ${payload.durationSeconds}s ${payload.format} (${payload.resolution}) 3D animated MP4 ready to download.`);
+        this.procSummary.set(this.tr('studio.video.animate.procDone', { s: payload.durationSeconds, format: payload.format, res: payload.resolution }));
       },
       error: (err) => {
         this.procRendering.set(false);
-        this.procError.set(this.errorText(err, 'Could not render 3D procedural video. Check FFmpeg availability.'));
+        this.procError.set(this.errorText(err, this.tr('studio.video.animate.err.proc')));
       },
     });
   }
@@ -840,11 +854,11 @@ export class AnimateImageComponent implements OnInit {
     const ext = file.name.toLowerCase();
     const okType = file.type.startsWith('video/') || /\.(mp4|mov|webm|mkv)$/.test(ext);
     if (!okType) {
-      this.videoError.set('Choose an MP4, MOV, WebM, or MKV video.');
+      this.videoError.set(this.tr('studio.video.animate.err.videoType'));
       return;
     }
     if (file.size > 150 * 1024 * 1024) {
-      this.videoError.set('Videos can be up to 150 MB.');
+      this.videoError.set(this.tr('studio.video.animate.err.videoSize'));
       return;
     }
     this.videoError.set(null);
@@ -912,7 +926,7 @@ export class AnimateImageComponent implements OnInit {
   async createSampleVideo(): Promise<void> {
     if (this.creatingSampleVideo()) return;
     if (typeof MediaRecorder === 'undefined') {
-      this.videoError.set('Browser MediaRecorder is unavailable; please upload a local .mp4/.webm clip.');
+      this.videoError.set(this.tr('studio.video.animate.err.noRecorder'));
       return;
     }
 
@@ -970,7 +984,7 @@ export class AnimateImageComponent implements OnInit {
       const file = new File([blob], 'sample-test-motion.webm', { type: 'video/webm' });
       this.chooseVideo(file);
     } catch {
-      this.videoError.set('Could not record synthetic test video. Upload any .mp4/.mov/.webm file instead.');
+      this.videoError.set(this.tr('studio.video.animate.err.testClip'));
     } finally {
       this.creatingSampleVideo.set(false);
     }
@@ -1193,11 +1207,11 @@ export class AnimateImageComponent implements OnInit {
     const url = this.sceneYoutubeUrl().trim();
     const file = this.sceneUploadFile();
     if (isYt && !url) {
-      this.scene3DError.set('Paste a YouTube URL first.');
+      this.scene3DError.set(this.tr('studio.video.animate.err.pasteUrl'));
       return;
     }
     if (!isYt && !file) {
-      this.scene3DError.set('Choose an image or video first.');
+      this.scene3DError.set(this.tr('studio.video.animate.err.chooseMedia'));
       return;
     }
 
@@ -1220,7 +1234,7 @@ export class AnimateImageComponent implements OnInit {
       this.sceneSelectedFrameIndices.set(res.frames.length > 0 ? [res.frames[0].index] : [0]);
       await this.analyzeScene3D(res.ticketId, res.frames[0]?.index ?? 0);
     } catch (err) {
-      this.scene3DError.set(this.errorText(err, 'Could not extract frames from that source.'));
+      this.scene3DError.set(this.errorText(err, this.tr('studio.video.animate.err.frames')));
     } finally {
       this.extractingScenes.set(false);
     }
@@ -1345,9 +1359,9 @@ export class AnimateImageComponent implements OnInit {
         const id = modelIds[i];
         const info = catalog.find((m) => m.id === id);
         const label = info?.name ?? id;
-        progressSig.set(`Running ${label} (${i + 1} of ${modelIds.length})...`);
+        progressSig.set(this.tr('studio.video.animate.runningModel', { label, i: i + 1, n: modelIds.length }));
         const runId = `${id}-${Date.now()}-${i}`;
-        const timeStr = new Date().toLocaleTimeString();
+        const timeStr = new Date().toLocaleTimeString(videoIntlLocale(this.uiLocale.locale()));
 
         try {
           const { out, promptUsed, settingsSummary, intensity, motion } = await runner(id);
@@ -1377,7 +1391,7 @@ export class AnimateImageComponent implements OnInit {
           };
           runsSig.update((existing) => [card, ...existing]);
         } catch (err) {
-          const msg = this.errorText(err, `${label} failed on this input.`);
+          const msg = this.errorText(err, this.tr('studio.video.animate.err.modelFailed', { label }));
           const card: LabRunCard = {
             id: runId,
             kind,
@@ -1474,12 +1488,12 @@ export class AnimateImageComponent implements OnInit {
 
   private choose(file: File): void {
     if (!ACCEPT.split(',').includes(file.type)) {
-      this.error.set('Choose a PNG, JPEG or WebP picture.');
+      this.error.set(this.tr('studio.video.animate.err.imageType'));
       return;
     }
     const max = this.caps()?.maxImageBytes ?? 20 * 1024 * 1024;
     if (file.size > max) {
-      this.error.set(`Pictures can be up to ${Math.round(max / 1024 / 1024)} MB.`);
+      this.error.set(this.tr('studio.video.animate.err.imageSize', { n: Math.round(max / 1024 / 1024) }));
       return;
     }
 

@@ -1,9 +1,10 @@
 import { Component, OnInit, computed, inject, input, output } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Clip, EditFormat } from '../../../../core/models/api.models';
 import { StudioStateService } from '../../services/studio-state.service';
 import { LoadingStateComponent } from '../../../../shared/loading-state.component';
+import { StudioDatePipe, StudioEnglishTextPipe, StudioTextPipe } from '../../i18n/studio-text.pipe';
 
 /**
  * One library file's details and every video of the project that uses it - the open cut
@@ -12,7 +13,7 @@ import { LoadingStateComponent } from '../../../../shared/loading-state.componen
 @Component({
   selector: 'app-media-usage-dialog',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, RouterLink, LoadingStateComponent],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, StudioDatePipe, DecimalPipe, RouterLink, LoadingStateComponent],
   templateUrl: './media-usage-dialog.component.html',
   styleUrls: ['./media-usage-dialog.component.css'],
 })

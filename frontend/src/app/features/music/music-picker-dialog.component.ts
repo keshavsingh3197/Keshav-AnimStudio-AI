@@ -1,7 +1,9 @@
-import { Component, output } from '@angular/core';
+import { Component, output, inject } from '@angular/core';
 
 import { Asset } from '../../core/models/api.models';
 import { MusicLibraryComponent } from './music-library.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 /**
  * The music library over the video studio: search, preview, and put a track on the timeline
@@ -52,6 +54,12 @@ import { MusicLibraryComponent } from './music-library.component';
   `],
 })
 export class MusicPickerDialogComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   /** A track was added to the library for the timeline; the dialog stays open for more. */
   readonly picked = output<Asset>();
   readonly closed = output<void>();

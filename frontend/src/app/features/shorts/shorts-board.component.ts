@@ -19,18 +19,20 @@ import { TopicPickerComponent } from '../../shared/topic-picker.component';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate, videoIntlLocale } from '../../core/i18n/video.i18n';
 
 type StatusFilter = 'all' | 'rendering' | 'ready' | 'needs-youtube' | 'needs-drive' | 'on-youtube' | 'failed';
 type Panel = 'drive' | 'youtube' | null;
 
 const STATUS_FILTERS: readonly { id: StatusFilter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'rendering', label: 'Rendering' },
-  { id: 'ready', label: 'Ready' },
-  { id: 'needs-youtube', label: 'Not on YouTube' },
-  { id: 'needs-drive', label: 'Not on Drive' },
-  { id: 'on-youtube', label: 'On YouTube' },
-  { id: 'failed', label: 'Failed' },
+  { id: 'all', label: 'studio.video.shortsBoard.filter.all' },
+  { id: 'rendering', label: 'studio.video.shortsBoard.filter.rendering' },
+  { id: 'ready', label: 'studio.video.shortsBoard.filter.ready' },
+  { id: 'needs-youtube', label: 'studio.video.shortsBoard.filter.needsYoutube' },
+  { id: 'needs-drive', label: 'studio.video.shortsBoard.filter.needsDrive' },
+  { id: 'on-youtube', label: 'studio.video.shortsBoard.filter.onYoutube' },
+  { id: 'failed', label: 'studio.video.shortsBoard.filter.failed' },
 ];
 
 /** Fast while something is moving, so progress reads live; slow otherwise, to pick up work started elsewhere. */
@@ -58,6 +60,14 @@ const SEARCH_DEBOUNCE_MS = 250;
   styleUrl: './shorts-board.component.css',
 })
 export class ShortsBoardComponent {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   private readonly shorts = inject(ShortsService);
   private readonly api = inject(ApiService);
   private readonly youtube = inject(YouTubePublishService);
@@ -211,12 +221,12 @@ export class ShortsBoardComponent {
   readonly driveConnectError = signal<string | null>(null);
   readonly driveStatusSummary = computed(() => {
     const list = this.drives();
-    if (list === null) return { kind: 'loading' as const, label: 'Checking Google Drive…', drive: null as GoogleDriveStatus | null };
+    if (list === null) return { kind: 'loading' as const, label: this.tr('studio.video.shortsBoard.drive.checking'), drive: null as GoogleDriveStatus | null };
     const healthy = list.find((d) => d.connected && !d.needsReconnect);
-    if (healthy) return { kind: 'ok' as const, label: healthy.accountEmail || healthy.accountName || 'Google Drive connected', drive: healthy };
+    if (healthy) return { kind: 'ok' as const, label: healthy.accountEmail || healthy.accountName || this.tr('studio.video.shortsBoard.drive.connected'), drive: healthy };
     const expired = list.find((d) => d.connected && d.needsReconnect);
     if (expired) return { kind: 'reconnect' as const, label: expired.accountEmail || expired.accountName || 'Google Drive', drive: expired };
-    return { kind: 'missing' as const, label: 'Not connected', drive: null as GoogleDriveStatus | null };
+    return { kind: 'missing' as const, label: this.tr('studio.video.shortsBoard.drive.notConnected'), drive: null as GoogleDriveStatus | null };
   });
   readonly driveChannelId = signal('');
   readonly driveTarget = computed(() => (this.drives() ?? []).find((d) => (d.channelId ?? '') === this.driveChannelId()) ?? null);
@@ -226,7 +236,7 @@ export class ShortsBoardComponent {
   readonly driveAgain = signal(false);
   readonly driveFolderError = computed(() => {
     const name = this.driveFolder().trim();
-    return name && !isValidDriveFolderName(name) ? 'Use up to 100 letters, digits, spaces and - _ . ( ) &.' : null;
+    return name && !isValidDriveFolderName(name) ? this.tr('studio.video.shortsBoard.drive.folderRule') : null;
   });
 
   readonly channels = signal<YouTubeChannel[] | null>(null);
@@ -307,8 +317,8 @@ export class ShortsBoardComponent {
       timeout(30000),
       catchError((err: unknown) => {
         this.loadError.set(err instanceof ApiFailure ? err.message
-          : err instanceof TimeoutError ? 'Loading your shorts took too long. Click Try again.'
-          : 'Could not load your shorts.');
+          : err instanceof TimeoutError ? this.tr('studio.video.shortsBoard.err.timeout')
+          : this.tr('studio.video.shortsBoard.err.load'));
         return of(null);
       }),
       finalize(() => {
@@ -348,14 +358,14 @@ export class ShortsBoardComponent {
       next: (url) => {
         if (!url.startsWith('https://accounts.google.com/')) {
           this.driveBusy.set(false);
-          this.driveConnectError.set('Unexpected Google sign-in URL.');
+          this.driveConnectError.set(this.tr('studio.video.shortsBoard.err.signInUrl'));
           return;
         }
         window.location.assign(url);
       },
       error: (err: unknown) => {
         this.driveBusy.set(false);
-        this.driveConnectError.set(err instanceof Error ? err.message : 'Could not start Google Drive sign-in.');
+        this.driveConnectError.set(err instanceof Error ? err.message : this.tr('studio.video.shortsBoard.err.signIn'));
       },
     });
   }
@@ -460,7 +470,7 @@ export class ShortsBoardComponent {
       this.shorts.saveToDrive({ jobIds: ids, channelId: this.driveChannelId() || null, folderName: this.driveFolder(), topicId: this.topicId(), again: this.driveAgain() })
         .pipe(finalize(() => this.working.set(false))),
       (res) => {
-        this.afterBulk(res, 'saved to Drive');
+        this.afterBulk(res, this.tr('studio.video.shortsBoard.bulk.savedToDrive'));
         this.activity.resumeServerWork();
       },
     );
@@ -481,7 +491,7 @@ export class ShortsBoardComponent {
         skipPublished: this.ytSkipPublished(),
       }).pipe(finalize(() => this.working.set(false))),
       (res) => {
-        this.afterBulk(res, 'queued for YouTube');
+        this.afterBulk(res, this.tr('studio.video.shortsBoard.bulk.queuedYoutube'));
         this.activity.resumeYouTubeUploads();
       },
     );
@@ -494,7 +504,7 @@ export class ShortsBoardComponent {
     this.status.run(
       this.shorts.retry(ids).pipe(finalize(() => this.working.set(false))),
       (res) => {
-        this.afterBulk(res, 'back in the queue');
+        this.afterBulk(res, this.tr('studio.video.shortsBoard.bulk.backInQueue'));
         this.activity.resumeServerWork();
       },
     );
@@ -512,10 +522,10 @@ export class ShortsBoardComponent {
     this.status.run(
       this.shorts.checkDrive(true).pipe(finalize(() => this.checkingDrive.set(false))),
       (res) => {
-        const parts = [`Checked ${res.checked} Drive copies: ${res.present} there`];
-        if (res.moved) parts.push(`${res.moved} filed into project folders`);
-        if (res.missing) parts.push(`${res.missing} gone from Drive - shown under Not on Drive to save again`);
-        if (res.failed) parts.push(`${res.failed} couldn't be checked${res.error ? ` (${res.error})` : ''}`);
+        const parts = [this.tr('studio.video.shortsBoard.check.checked', { checked: res.checked, present: res.present })];
+        if (res.moved) parts.push(this.tr('studio.video.shortsBoard.check.moved', { n: res.moved }));
+        if (res.missing) parts.push(this.tr('studio.video.shortsBoard.check.missing', { n: res.missing }));
+        if (res.failed) parts.push(this.tr('studio.video.shortsBoard.check.failed', { n: res.failed }) + (res.error ? ` (${res.error})` : ''));
         this.status.notify([parts.join(' · ')]);
         this.loadDriveConnections();
         this.load();
@@ -551,40 +561,40 @@ export class ShortsBoardComponent {
 
   renderState(row: ShortRow): { label: string; tone: 'ok' | 'warn' | 'err' | 'busy' | 'muted'; percent: number | null } {
     const s = row.job.status;
-    if (s === 'Completed') return { label: 'Ready', tone: 'ok', percent: null };
-    if (s === 'CompletedWithWarnings') return { label: 'Ready (warnings)', tone: 'warn', percent: null };
-    if (s === 'Failed') return { label: 'Failed', tone: 'err', percent: null };
-    if (s === 'Cancelled') return { label: 'Cancelled', tone: 'muted', percent: null };
-    if (s === 'Pending') return { label: 'Queued', tone: 'busy', percent: null };
-    return { label: `Rendering ${Math.round(row.job.progress ?? 0)}%`, tone: 'busy', percent: Math.round(row.job.progress ?? 0) };
+    if (s === 'Completed') return { label: this.tr('studio.video.shortsBoard.state.ready'), tone: 'ok', percent: null };
+    if (s === 'CompletedWithWarnings') return { label: this.tr('studio.video.shortsBoard.state.readyWarn'), tone: 'warn', percent: null };
+    if (s === 'Failed') return { label: this.tr('studio.video.shortsBoard.state.failed'), tone: 'err', percent: null };
+    if (s === 'Cancelled') return { label: this.tr('studio.video.shortsBoard.state.cancelled'), tone: 'muted', percent: null };
+    if (s === 'Pending') return { label: this.tr('studio.video.shortsBoard.state.queued'), tone: 'busy', percent: null };
+    return { label: this.tr('studio.video.shortsBoard.state.rendering', { pct: Math.round(row.job.progress ?? 0) }), tone: 'busy', percent: Math.round(row.job.progress ?? 0) };
   }
 
   driveState(row: ShortRow): { label: string; tone: 'ok' | 'warn' | 'err' | 'busy' | 'muted'; url: string | null; title: string } {
     const d = row.drive;
-    if (!d) return { label: '—', tone: 'muted', url: null, title: 'Not on Google Drive' };
+    if (!d) return { label: '—', tone: 'muted', url: null, title: this.tr('studio.video.shortsBoard.drive.notOnDrive') };
     switch (d.state) {
-      case 'Sending': return { label: 'Copying…', tone: 'busy', url: null, title: `Copying to ${d.folderName}` };
-      case 'WaitingForRender': return { label: 'After render', tone: 'busy', url: null, title: `Copies to ${d.folderName} when the render finishes` };
-      case 'Failed': return { label: 'Failed', tone: 'err', url: null, title: d.error || 'Copy failed' };
-      case 'Missing': return { label: 'Gone from Drive', tone: 'err', url: null, title: d.error || 'Deleted on Drive since' };
-      default: return { label: 'On Drive', tone: 'ok', url: d.driveUrl, title: `In ${d.folderName}` };
+      case 'Sending': return { label: this.tr('studio.video.shortsBoard.drive.copying'), tone: 'busy', url: null, title: this.tr('studio.video.shortsBoard.drive.copyingTo', { folder: d.folderName }) };
+      case 'WaitingForRender': return { label: this.tr('studio.video.shortsBoard.drive.afterRender'), tone: 'busy', url: null, title: this.tr('studio.video.shortsBoard.drive.copiesAfter', { folder: d.folderName }) };
+      case 'Failed': return { label: this.tr('studio.video.shortsBoard.state.failed'), tone: 'err', url: null, title: d.error || this.tr('studio.video.shortsBoard.drive.copyFailed') };
+      case 'Missing': return { label: this.tr('studio.video.shortsBoard.drive.gone'), tone: 'err', url: null, title: d.error || this.tr('studio.video.shortsBoard.drive.deletedSince') };
+      default: return { label: this.tr('studio.video.shortsBoard.drive.onDrive'), tone: 'ok', url: d.driveUrl, title: this.tr('studio.video.shortsBoard.drive.inFolder', { folder: d.folderName }) };
     }
   }
 
   youtubeState(row: ShortRow): { label: string; tone: 'ok' | 'warn' | 'err' | 'busy' | 'muted'; url: string | null; title: string } {
     const y = row.youtube;
-    if (!y) return { label: '—', tone: 'muted', url: null, title: 'Not on YouTube' };
+    if (!y) return { label: '—', tone: 'muted', url: null, title: this.tr('studio.video.shortsBoard.yt.notOn') };
     switch (y.state) {
-      case 'Published': return { label: y.privacy && y.privacy !== 'public' ? `On YouTube · ${y.privacy}` : 'On YouTube', tone: 'ok', url: y.videoUrl, title: y.channelTitle ?? '' };
-      case 'Queued': return { label: 'Waiting', tone: 'busy', url: null, title: `Waiting to upload to ${y.channelTitle}` };
-      case 'Uploading': return { label: `Uploading ${y.percent}%`, tone: 'busy', url: null, title: `Uploading to ${y.channelTitle}` };
-      default: return { label: 'Failed', tone: 'err', url: null, title: y.error || 'Upload failed' };
+      case 'Published': return { label: y.privacy && y.privacy !== 'public' ? this.tr('studio.video.shortsBoard.yt.onPrivacy', { privacy: y.privacy }) : this.tr('studio.video.shortsBoard.yt.on'), tone: 'ok', url: y.videoUrl, title: y.channelTitle ?? '' };
+      case 'Queued': return { label: this.tr('studio.video.shortsBoard.yt.waiting'), tone: 'busy', url: null, title: this.tr('studio.video.shortsBoard.yt.waitingTo', { channel: y.channelTitle }) };
+      case 'Uploading': return { label: this.tr('studio.video.shortsBoard.yt.uploading', { pct: y.percent }), tone: 'busy', url: null, title: this.tr('studio.video.shortsBoard.yt.uploadingTo', { channel: y.channelTitle }) };
+      default: return { label: this.tr('studio.video.shortsBoard.state.failed'), tone: 'err', url: null, title: y.error || this.tr('studio.video.shortsBoard.yt.uploadFailed') };
     }
   }
 
   when(iso: string): string {
     const d = new Date(iso);
-    return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString(videoIntlLocale(this.uiLocale.locale()), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
 
   runTime(seconds: number | null): string {
@@ -618,9 +628,9 @@ export class ShortsBoardComponent {
     const map: Record<string, { ok: boolean; skipped: boolean; message: string }> = {};
     for (const r of res.results) map[r.jobId] = { ok: r.ok, skipped: r.skipped, message: r.message };
     this.results.set(map);
-    const parts = [`${res.started} ${verb}`];
-    if (res.skipped) parts.push(`${res.skipped} skipped (already done)`);
-    if (res.failed) parts.push(`${res.failed} refused - see the rows`);
+    const parts = [this.tr('studio.video.shortsBoard.bulk.started', { n: res.started, verb })];
+    if (res.skipped) parts.push(this.tr('studio.video.shortsBoard.bulk.skipped', { n: res.skipped }));
+    if (res.failed) parts.push(this.tr('studio.video.shortsBoard.bulk.refused', { n: res.failed }));
     this.status.notify([parts.join(' · ')]);
     this.panel.set(null);
     this.load();

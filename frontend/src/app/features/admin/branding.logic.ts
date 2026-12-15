@@ -1,6 +1,7 @@
 import type {
   EndCardAnimation, OutroBody, OutroKind, WatermarkBody, WatermarkKind, WatermarkPosition,
 } from '../../core/models/api.models';
+import { tr } from './admin-i18n';
 
 /*
  * Pure helpers for the Branding pages: drafts, their conversion to and from the API bodies,
@@ -196,18 +197,18 @@ export function percent(fraction: number): string {
 export function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds)) return '-';
   const s = Math.max(0, seconds);
-  if (s < 60) return `${trimNumber(s)} s`;
+  if (s < 60) return tr('studio.admin.branding-logic.n-s', [trimNumber(s)]);
   // Round the whole value first, so 119.6 s reads "2 min", not "1 min 60 s".
   const whole = Math.round(s);
   if (whole < 3600) {
     const m = Math.floor(whole / 60);
     const rest = whole % 60;
-    return rest ? `${m} min ${rest} s` : `${m} min`;
+    return rest ? tr('studio.admin.branding-logic.min-s', [m, rest]) : tr('studio.admin.branding-logic.min', [m]);
   }
   const minutes = Math.round(s / 60);
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  return m ? `${h} h ${m} min` : `${h} h`;
+  return m ? tr('studio.admin.branding-logic.h-min', [h, m]) : tr('studio.admin.branding-logic.n-h', [h]);
 }
 
 /** Accepts "#abc", "#aabbcc" or "aabbcc"; returns "#aabbcc" or null. */
@@ -256,7 +257,8 @@ function field<D>(
   key: string, label: string, value: (d: D) => string | number | boolean,
   format: (d: D) => string = (d) => String(value(d)), relevant: (d: D) => boolean = () => true,
 ): FieldSpec<D> {
-  return { key, label, value, format, relevant };
+  // `label` is a studio.admin.* key; a getter so it follows the UI language.
+  return { key, get label() { return tr(label); }, value, format, relevant };
 }
 
 export function diffDrafts<D>(specs: readonly FieldSpec<D>[], from: D, to: D): FieldChange[] {
@@ -280,18 +282,18 @@ export function diffDrafts<D>(specs: readonly FieldSpec<D>[], from: D, to: D): F
 export function summarizeChanges(changes: readonly { label: string }[], max = 3): string {
   const labels = changes.map((c) => c.label);
   if (labels.length <= max) return labels.join(', ');
-  return `${labels.slice(0, max).join(', ')} +${labels.length - max} more`;
+  return tr('studio.admin.branding-logic.more', [labels.slice(0, max).join(', '), labels.length - max]);
 }
 
 // --- Watermark ----------------------------------------------------------------------------------
 
 export const WATERMARK_KIND_LABEL: Record<WatermarkKind, string> = {
-  None: 'No watermark', Text: 'Text mark', Logo: 'Logo',
+  get None() { return tr('studio.admin.branding-logic.no-watermark'); }, get Text() { return tr('studio.admin.branding-logic.text-mark'); }, get Logo() { return tr('studio.admin.branding-logic.logo'); },
 };
 
 export const POSITION_LABEL: Record<WatermarkPosition, string> = {
-  TopLeft: 'Top left', TopCenter: 'Top centre', TopRight: 'Top right',
-  BottomLeft: 'Bottom left', BottomCenter: 'Bottom centre', BottomRight: 'Bottom right',
+  get TopLeft() { return tr('studio.admin.branding-logic.top-left'); }, get TopCenter() { return tr('studio.admin.branding-logic.top-centre'); }, get TopRight() { return tr('studio.admin.branding-logic.top-right'); },
+  get BottomLeft() { return tr('studio.admin.branding-logic.bottom-left'); }, get BottomCenter() { return tr('studio.admin.branding-logic.bottom-centre'); }, get BottomRight() { return tr('studio.admin.branding-logic.bottom-right'); },
 };
 
 export const POSITION_ARROW: Record<WatermarkPosition, string> = {
@@ -379,8 +381,8 @@ export function uiZones(aspect: Aspect): UiZones {
 export function placementHint(position: WatermarkPosition, aspect: Aspect): string | null {
   if (position.startsWith('Bottom')) {
     return aspect.height > aspect.width
-      ? 'Bottom marks can be hidden behind the title, captions and buttons of a vertical feed.'
-      : 'Bottom marks can sit under the player controls and captions.';
+      ? tr('studio.admin.branding-logic.bottom-marks-can-be-hidden-behind')
+      : tr('studio.admin.branding-logic.bottom-marks-can-sit-under-the');
   }
   return null;
 }
@@ -466,23 +468,23 @@ export function suggestBackplate(color: string, opacity: number): number | null 
 const wmOn = (d: WatermarkDraft) => d.kind !== 'None';
 
 export const WATERMARK_FIELDS: readonly FieldSpec<WatermarkDraft>[] = [
-  field('kind', 'Style', (d) => d.kind, (d) => WATERMARK_KIND_LABEL[d.kind]),
-  field('text', 'Text', (d) => d.text.trim(), (d) => d.text.trim() || '(empty)', (d) => d.kind === 'Text'),
-  field('logoAssetId', 'Logo', (d) => d.logoAssetId, (d) => (d.logoAssetId ? 'Logo image' : 'No logo'), (d) => d.kind === 'Logo'),
-  field('position', 'Position', (d) => d.position, (d) => POSITION_LABEL[d.position], wmOn),
-  field('opacity', 'Opacity', (d) => round(d.opacity, 2), (d) => percent(d.opacity), wmOn),
-  field('height', 'Size', (d) => round(d.height, 1), (d) => `${trimNumber(d.height)}% of height`, wmOn),
-  field('margin', 'Margin', (d) => round(d.margin, 1), (d) => `${trimNumber(d.margin)}% of height`, wmOn),
-  field('color', 'Colour', (d) => d.color.toLowerCase(), (d) => d.color.toUpperCase(), (d) => d.kind === 'Text'),
-  field('backplate', 'Shading', (d) => round(d.backplate, 2), (d) => percent(d.backplate), (d) => d.kind === 'Text'),
+  field('kind', 'studio.admin.branding-logic.field-style', (d) => d.kind, (d) => WATERMARK_KIND_LABEL[d.kind]),
+  field('text', 'studio.admin.branding-logic.text', (d) => d.text.trim(), (d) => d.text.trim() || tr('studio.admin.branding-logic.empty'), (d) => d.kind === tr('studio.admin.branding-logic.text')),
+  field('logoAssetId', 'studio.admin.branding-logic.logo', (d) => d.logoAssetId, (d) => (d.logoAssetId ? tr('studio.admin.branding-logic.logo-image') : tr('studio.admin.branding-logic.no-logo')), (d) => d.kind === 'Logo'),
+  field('position', 'studio.admin.branding-logic.field-position', (d) => d.position, (d) => POSITION_LABEL[d.position], wmOn),
+  field('opacity', 'studio.admin.branding-logic.field-opacity', (d) => round(d.opacity, 2), (d) => percent(d.opacity), wmOn),
+  field('height', 'studio.admin.branding-logic.field-size', (d) => round(d.height, 1), (d) => tr('studio.admin.branding-logic.of-height', [trimNumber(d.height)]), wmOn),
+  field('margin', 'studio.admin.branding-logic.field-margin', (d) => round(d.margin, 1), (d) => tr('studio.admin.branding-logic.of-height', [trimNumber(d.margin)]), wmOn),
+  field('color', 'studio.admin.branding-logic.field-colour', (d) => d.color.toLowerCase(), (d) => d.color.toUpperCase(), (d) => d.kind === 'Text'),
+  field('backplate', 'studio.admin.branding-logic.field-shading', (d) => round(d.backplate, 2), (d) => percent(d.backplate), (d) => d.kind === 'Text'),
 ];
 
 export const OUTRO_KIND_LABEL: Record<OutroKind, string> = {
-  None: 'No end card', Video: 'Bumper video', Image: 'End graphic', Card: 'Support card',
+  get None() { return tr('studio.admin.branding-logic.no-end-card'); }, get Video() { return tr('studio.admin.branding-logic.bumper-video'); }, get Image() { return tr('studio.admin.branding-logic.end-graphic'); }, get Card() { return tr('studio.admin.branding-logic.support-card'); },
 };
 
 export const TRANSITION_LABEL: Record<string, string> = {
-  Fade: 'Fade', Dissolve: 'Dissolve', None: 'Hard cut', WipeLeft: 'Wipe left', WipeRight: 'Wipe right',
+  get Fade() { return tr('studio.admin.branding-logic.fade'); }, get Dissolve() { return tr('studio.admin.branding-logic.dissolve'); }, get None() { return tr('studio.admin.branding-logic.hard-cut'); }, get WipeLeft() { return tr('studio.admin.branding-logic.wipe-left'); }, get WipeRight() { return tr('studio.admin.branding-logic.wipe-right'); },
 };
 
 export function transitionLabel(value: string): string {
@@ -501,30 +503,30 @@ const hasMedia = (d: OutroDraft) => d.kind === 'Video' || d.kind === 'Image';
 const isCard = (d: OutroDraft) => d.kind === 'Card';
 
 export const OUTRO_FIELDS: readonly FieldSpec<OutroDraft>[] = [
-  field('kind', 'Type', (d) => d.kind, (d) => OUTRO_KIND_LABEL[d.kind]),
-  field('assetId', 'Media file', (d) => d.assetId, (d) => (d.assetId ? 'Uploaded file' : 'None'), hasMedia),
-  field('qrAssetId', 'QR code', (d) => d.qrAssetId, (d) => (d.qrAssetId ? 'QR image' : 'None'), isCard),
-  field('headline', 'Headline', (d) => d.headline.trim(), (d) => d.headline.trim() || '(empty)', isCard),
-  field('headlineSecondary', 'Second headline', (d) => d.headlineSecondary.trim(), (d) => d.headlineSecondary.trim() || '(empty)', isCard),
-  field('subtext', 'Small text', (d) => d.subtext.trim(), (d) => d.subtext.trim() || '(empty)', isCard),
-  field('subtextSecondary', 'Second small text', (d) => d.subtextSecondary.trim(), (d) => d.subtextSecondary.trim() || '(empty)', isCard),
-  field('backgroundHex', 'Background', (d) => d.backgroundHex.toLowerCase(), (d) => d.backgroundHex.toUpperCase(), isCard),
-  field('textHex', 'Text colour', (d) => d.textHex.toLowerCase(), (d) => d.textHex.toUpperCase(), isCard),
-  field('animation', 'Animation', (d) => d.animation, (d) => (d.animation === 'Rise' ? 'Rise in' : 'All at once'), isCard),
-  field('durationSeconds', 'Duration', (d) => round(d.durationSeconds, 1), (d) => `${trimNumber(d.durationSeconds)} s`, (d) => d.kind === 'Image' || d.kind === 'Card'),
+  field('kind', 'studio.admin.branding-logic.field-type', (d) => d.kind, (d) => OUTRO_KIND_LABEL[d.kind]),
+  field('assetId', 'studio.admin.branding-logic.media-file', (d) => d.assetId, (d) => (d.assetId ? tr('studio.admin.branding-logic.uploaded-file') : tr('studio.admin.branding-logic.none')), hasMedia),
+  field('qrAssetId', 'studio.admin.branding-logic.qr-code', (d) => d.qrAssetId, (d) => (d.qrAssetId ? tr('studio.admin.branding-logic.qr-image') : tr('studio.admin.branding-logic.none')), isCard),
+  field('headline', 'studio.admin.branding-logic.field-headline', (d) => d.headline.trim(), (d) => d.headline.trim() || tr('studio.admin.branding-logic.empty'), isCard),
+  field('headlineSecondary', 'studio.admin.branding-logic.second-headline', (d) => d.headlineSecondary.trim(), (d) => d.headlineSecondary.trim() || tr('studio.admin.branding-logic.empty'), isCard),
+  field('subtext', 'studio.admin.branding-logic.small-text', (d) => d.subtext.trim(), (d) => d.subtext.trim() || tr('studio.admin.branding-logic.empty'), isCard),
+  field('subtextSecondary', 'studio.admin.branding-logic.second-small-text', (d) => d.subtextSecondary.trim(), (d) => d.subtextSecondary.trim() || tr('studio.admin.branding-logic.empty'), isCard),
+  field('backgroundHex', 'studio.admin.branding-logic.field-background', (d) => d.backgroundHex.toLowerCase(), (d) => d.backgroundHex.toUpperCase(), isCard),
+  field('textHex', 'studio.admin.branding-logic.text-colour', (d) => d.textHex.toLowerCase(), (d) => d.textHex.toUpperCase(), isCard),
+  field('animation', 'studio.admin.branding-logic.field-animation', (d) => d.animation, (d) => (d.animation === 'Rise' ? tr('studio.admin.branding-logic.rise-in') : tr('studio.admin.branding-logic.all-at-once')), isCard),
+  field('durationSeconds', 'studio.admin.branding-logic.field-duration', (d) => round(d.durationSeconds, 1), (d) => `${trimNumber(d.durationSeconds)} s`, (d) => d.kind === 'Image' || d.kind === 'Card'),
   // A card only distinguishes "fades in" from "hard cut"; a bumper has a named transition.
-  field('transition', 'Transition',
+  field('transition', 'studio.admin.branding-logic.field-transition',
     (d) => (isCard(d) ? (d.transition === 'None' ? 'None' : 'Fade') : d.transition),
-    (d) => (isCard(d) ? (d.transition === 'None' ? 'Hard cut' : 'Fade in') : transitionLabel(d.transition)),
+    (d) => (isCard(d) ? (d.transition === 'None' ? tr('studio.admin.branding-logic.hard-cut') : tr('studio.admin.branding-logic.fade-in')) : transitionLabel(d.transition)),
     (d) => d.kind !== 'None'),
-  field('transitionDurationFrames', 'Transition length', (d) => d.transitionDurationFrames,
+  field('transitionDurationFrames', 'studio.admin.branding-logic.transition-length', (d) => d.transitionDurationFrames,
     (d) => `${trimNumber(framesToSeconds(d.transitionDurationFrames), 2)} s`,
     (d) => d.kind !== 'None' && d.transition !== 'None'),
 ];
 
 export const CHUNK_FIELDS: readonly FieldSpec<ChunkDraft>[] = [
-  field('chunkSeconds', 'Clip length', (d) => round(d.chunkSeconds, 2), (d) => formatDuration(d.chunkSeconds)),
-  field('imageSeconds', 'Image duration', (d) => round(d.imageSeconds, 2), (d) => formatDuration(d.imageSeconds)),
+  field('chunkSeconds', 'studio.admin.branding-logic.clip-length', (d) => round(d.chunkSeconds, 2), (d) => formatDuration(d.chunkSeconds)),
+  field('imageSeconds', 'studio.admin.branding-logic.image-duration', (d) => round(d.imageSeconds, 2), (d) => formatDuration(d.imageSeconds)),
 ];
 
 // --- Chunking --------------------------------------------------------------------------------------
@@ -537,23 +539,23 @@ export interface DurationPreset {
 }
 
 export const CHUNK_PRESETS: readonly DurationPreset[] = [
-  { seconds: 5, note: 'Rapid cuts' },
-  { seconds: 10, note: 'Recommended', recommended: true },
+  { seconds: 5, get note() { return tr('studio.admin.branding-logic.rapid-cuts'); } },
+  { seconds: 10, get note() { return tr('studio.admin.branding-logic.recommended'); }, recommended: true },
   { seconds: 15, shorts: true },
   { seconds: 30, shorts: true },
   { seconds: 45, shorts: true },
-  { seconds: 60, shorts: true, note: 'Longest classic Short' },
-  { seconds: 120, note: 'Long clips' },
+  { seconds: 60, shorts: true, get note() { return tr('studio.admin.branding-logic.longest-classic-short'); } },
+  { seconds: 120, get note() { return tr('studio.admin.branding-logic.long-clips'); } },
 ];
 
 export const IMAGE_PRESETS: readonly number[] = [3, 5, 8, 10, 15];
 
 export const CHUNK_EXAMPLES: readonly { seconds: number; label: string }[] = [
-  { seconds: 60, label: '1 min' },
-  { seconds: 300, label: '5 min' },
-  { seconds: 600, label: '10 min' },
-  { seconds: 1800, label: '30 min' },
-  { seconds: 3600, label: '1 hour' },
+  { seconds: 60, get label() { return tr('studio.admin.branding-logic.1-min'); } },
+  { seconds: 300, get label() { return tr('studio.admin.branding-logic.5-min'); } },
+  { seconds: 600, get label() { return tr('studio.admin.branding-logic.10-min'); } },
+  { seconds: 1800, get label() { return tr('studio.admin.branding-logic.30-min'); } },
+  { seconds: 3600, get label() { return tr('studio.admin.branding-logic.1-hour'); } },
 ];
 
 export interface ChunkPlan {
@@ -584,15 +586,15 @@ export function chunkPlan(totalSeconds: number, chunkSeconds: number): ChunkPlan
 
 export function validateChunkSeconds(value: number): string | null {
   const { min, max } = CHUNK_LIMITS.chunk;
-  if (!Number.isFinite(value)) return 'Enter the clip length in seconds.';
-  if (value < min || value > max) return `Clip length must be between ${min} and ${max} seconds.`;
+  if (!Number.isFinite(value)) return tr('studio.admin.branding-logic.enter-the-clip-length-in-seconds');
+  if (value < min || value > max) return tr('studio.admin.branding-logic.clip-length-must-be-between-and', [min, max]);
   return null;
 }
 
 export function validateImageSeconds(value: number): string | null {
   const { min, max } = CHUNK_LIMITS.image;
-  if (!Number.isFinite(value)) return 'Enter the image duration in seconds.';
-  if (value < min || value > max) return `Image duration must be between ${min} and ${max} seconds.`;
+  if (!Number.isFinite(value)) return tr('studio.admin.branding-logic.enter-the-image-duration-in-seconds');
+  if (value < min || value > max) return tr('studio.admin.branding-logic.image-duration-must-be-between-and', [min, max]);
   return null;
 }
 
@@ -610,17 +612,17 @@ const VIDEO_MIME = ['video/mp4', 'video/webm', 'video/quicktime'];
  * spares a round trip (and a bare error) for the obvious mistakes.
  */
 export function checkUpload(file: { name: string; type: string; size: number }, kind: UploadKind): string | null {
-  if (file.size <= 0) return `"${file.name}" is empty.`;
+  if (file.size <= 0) return tr('studio.admin.branding-logic.is-empty', [file.name]);
   if (file.size > MAX_UPLOAD_BYTES) {
-    return `"${file.name}" is ${round(file.size / (1024 * 1024), 1)} MB; the limit is ${MAX_UPLOAD_BYTES / (1024 * 1024)} MB.`;
+    return tr('studio.admin.branding-logic.is-mb-the-limit-is-mb', [file.name, round(file.size / (1024 * 1024), 1), MAX_UPLOAD_BYTES / (1024 * 1024)]);
   }
   const dot = file.name.lastIndexOf('.');
   const ext = dot < 0 ? '' : file.name.slice(dot).toLowerCase();
   const extensions = kind === 'image' ? IMAGE_EXT : [...IMAGE_EXT, ...VIDEO_EXT];
   const mimes = kind === 'image' ? IMAGE_MIME : [...IMAGE_MIME, ...VIDEO_MIME];
   const wrong = kind === 'image'
-    ? `"${file.name}" is not a PNG, JPG or WEBP image.`
-    : `"${file.name}" is not an MP4, WebM, MOV, PNG, JPG or WEBP file.`;
+    ? tr('studio.admin.branding-logic.is-not-a-png-jpg-or', [file.name])
+    : tr('studio.admin.branding-logic.is-not-an-mp4-webm-mov', [file.name]);
   if (!extensions.includes(ext)) return wrong;
   if (file.type && !mimes.includes(file.type.toLowerCase())) return wrong;
   return null;
@@ -637,12 +639,12 @@ export interface QrCheck {
 export function checkQrSize(width: number, height: number): QrCheck {
   const side = Math.min(width, height);
   if (side < QR_MIN_SIDE) {
-    return { tone: 'warn', text: `Only ${width}\u00d7${height} px: a phone may struggle to scan it from a screen. Use an image of ${QR_MIN_SIDE}px or more.` };
+    return { tone: 'warn', get text() { return tr('studio.admin.branding-logic.only-u00d7-px-a-phone-may', [width, height, QR_MIN_SIDE]); } };
   }
   if (Math.abs(width - height) / Math.max(width, height) > 0.1) {
-    return { tone: 'warn', text: `${width}\u00d7${height} px and not square. Crop it to just the code for the best result.` };
+    return { tone: 'warn', get text() { return tr('studio.admin.branding-logic.u00d7-px-and-not-square-crop', [width, height]); } };
   }
-  return { tone: 'ok', text: `${width}\u00d7${height} px, square.` };
+  return { tone: 'ok', get text() { return tr('studio.admin.branding-logic.u00d7-px-square', [width, height]); } };
 }
 
 // --- End card layout (mirrors EndCardFactory.Layout, in units of the short side / 100) ----
@@ -710,9 +712,9 @@ export type EndCardFormat = 'landscape' | 'vertical' | 'square';
 export const BACKDROPS: readonly PreviewBackdrop[] = ['scene', 'dark', 'mid', 'bright'];
 
 export const END_FORMATS: readonly { id: EndCardFormat; label: string; name: string; width: number; height: number }[] = [
-  { id: 'landscape', label: '16:9', name: 'Landscape', width: 1920, height: 1080 },
-  { id: 'vertical', label: '9:16', name: 'Shorts', width: 1080, height: 1920 },
-  { id: 'square', label: '1:1', name: 'Square', width: 1080, height: 1080 },
+  { id: 'landscape', label: '16:9', get name() { return tr('studio.admin.branding-logic.landscape'); }, width: 1920, height: 1080 },
+  { id: 'vertical', label: '9:16', get name() { return tr('studio.admin.branding-logic.shorts'); }, width: 1080, height: 1920 },
+  { id: 'square', label: '1:1', get name() { return tr('studio.admin.branding-logic.square'); }, width: 1080, height: 1080 },
 ];
 
 export interface BrandingPrefs {

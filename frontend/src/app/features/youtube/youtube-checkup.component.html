@@ -5,18 +5,18 @@
       <p class="ck-eyebrow">
         <a routerLink="/youtube" class="ck-back-link">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-          YouTube Studio Hub
+          {{ tx('studio.live.youtubeStudioHub') }}
         </a>
         <span class="ck-crumb-sep">/</span>
-        <span>Details Checkup</span>
+        <span>{{ tx('studio.live.detailsCheckup') }}</span>
       </p>
-      <h1>Video Details Checkup &amp; Optimizer</h1>
+      <h1>{{ tx('studio.live.videoDetailsCheckupOptimizer') }}</h1>
       <p class="ck-subhead">
-        Audit and optimize every upload on your channel. Find missing descriptions, tags, hashtags, playlists, and audience declarations, then draft and apply high-converting metadata with AI.
+        {{ tx('studio.live.auditOptimizeEveryUploadChannel') }}
       </p>
       <p class="ck-subhead">
-        Have a list of video IDs or links (yours or anyone's)?
-        <a routerLink="/youtube/details" class="ck-inline-link">Get full details from IDs</a> - captions, music, chapters and fresh SEO for each.
+        {{ tx('studio.live.haveListVideoIdsLinks') }}
+        <a routerLink="/youtube/details" class="ck-inline-link">{{ tx('studio.live.getFullDetailsIds') }}</a> {{ tx('studio.live.captionsMusicChaptersFreshSeo') }}
       </p>
     </div>
 
@@ -24,9 +24,9 @@
     <div class="ck-head-controls">
       @if (channels().length > 1) {
         <div class="ck-custom-select-wrap">
-          <span class="ck-control-label">Channel</span>
+          <span class="ck-control-label">{{ tx('studio.live.channel') }}</span>
           <div class="ck-select-box">
-            <select class="ck-select" [ngModel]="channelId()" (ngModelChange)="pickChannel($event)" aria-label="Channel">
+            <select class="ck-select" [ngModel]="channelId()" (ngModelChange)="pickChannel($event)" [attr.aria-label]="tx('studio.live.channel')">
               @for (c of channels(); track c.channelId) {
                 <option [value]="c.channelId">{{ c.channelTitle }}</option>
               }
@@ -37,12 +37,12 @@
       }
 
       <div class="ck-custom-select-wrap">
-        <span class="ck-control-label">Scan Depth</span>
+        <span class="ck-control-label">{{ tx('studio.live.scanDepth') }}</span>
         <div class="ck-select-box">
-          <select class="ck-select" [ngModel]="max()" (ngModelChange)="setCheckSize(+$event)" aria-label="How many videos"
-                  title="How many of the newest videos to audit. Fewer is faster and conserves API quota.">
+          <select class="ck-select" [ngModel]="max()" (ngModelChange)="setCheckSize(+$event)" [attr.aria-label]="tx('studio.live.howManyVideos')"
+                  [title]="tx('studio.live.howManyNewestVideosAudit')">
             @for (n of checkSizes; track n) {
-              <option [ngValue]="n">Newest {{ n }} Videos</option>
+              <option [ngValue]="n">{{ tx('studio.live.newestP0Videos', { p0: (n) }) }}</option>
             }
           </select>
           <span class="ck-select-chevron">▾</span>
@@ -51,7 +51,7 @@
 
       <button type="button" class="ck-btn-refresh" (click)="load()" [disabled]="loading() || !channel()">
         <span class="ck-refresh-icon" [class.spinning]="loading()">↻</span>
-        {{ loading() ? 'Auditing…' : 'Check Again' }}
+        {{ loading() ? tx('studio.live.auditing') : tx('studio.live.checkAgain') }}
       </button>
     </div>
   </header>
@@ -73,22 +73,22 @@
   @if (!configured()) {
     <div class="ck-empty-card">
       <div class="ck-empty-icon">⚙️</div>
-      <h3>Publishing isn't configured on this server</h3>
-      <p>An administrator needs to configure the YouTube OAuth client ID and credentials first.</p>
+      <h3>{{ tx('studio.live.publishingIsnTConfiguredServer') }}</h3>
+      <p>{{ tx('studio.live.administratorNeedsConfigureYoutubeOauth') }}</p>
     </div>
   } @else if (loadingChannels() && channels().length === 0) {
-    <app-loading-state mode="cards" [count]="3" title="Loading connected YouTube channels…" subtitle="Checking channel permissions &amp; metadata…" />
+    <app-loading-state mode="cards" [count]="3" [title]="tx('studio.live.loadingConnectedYoutubeChannels')" subtitle="Checking channel permissions &amp; metadata…" />
   } @else if (channels().length === 0) {
     <div class="ck-empty-card">
       <div class="ck-empty-icon">▶</div>
-      <h3>No YouTube channel connected</h3>
-      <p>Connect your YouTube channel on the <a routerLink="/youtube">YouTube Hub</a> page to start managing videos.</p>
+      <h3>{{ tx('studio.live.noYoutubeChannelConnected2') }}</h3>
+      <p>{{ tx('studio.live.connectYoutubeChannel') }} <a routerLink="/youtube">{{ tx('studio.live.youtubeHub') }}</a> {{ tx('studio.live.pageStartManagingVideos') }}</p>
     </div>
   } @else if (channel(); as ch) {
     @if (ch.needsReconnect || !ch.canComment) {
       <div class="ck-alert ck-alert-warn">
-        <span>⚠️ {{ ch.needsReconnect ? 'YouTube access for ' + ch.channelTitle + ' has expired.' : ch.channelTitle + ' was connected before video editing permissions were granted.' }}</span>
-        <button type="button" class="ck-btn-reconnect" (click)="reconnect()">Reconnect Channel</button>
+        <span>⚠️ {{ ch.needsReconnect ? tx('studio.live.youtubeAccessP0HasExpired', { p0: ch.channelTitle }) : tx('studio.live.p0WasConnectedBeforeVideo', { p0: ch.channelTitle }) }}</span>
+        <button type="button" class="ck-btn-reconnect" (click)="reconnect()">{{ tx('studio.live.reconnectChannel2') }}</button>
       </div>
     }
 
@@ -96,56 +96,55 @@
       <div class="ck-loading-card" role="status">
         <div class="ck-loading-spinner"></div>
         <div class="ck-loading-text">
-          <strong>Auditing {{ ch.channelTitle }} · {{ loadingSeconds() }}s</strong>
+          <strong>{{ tx('studio.live.auditingP0P1S', { p0: (ch.channelTitle), p1: (loadingSeconds()) }) }}</strong>
           <p>
-            Fetching the newest {{ max() }} videos and playlist memberships from YouTube API.
-            No changes are made to your channel during checkup.
+            {{ tx('studio.live.fetchingNewestP0VideosPlaylist', { p0: (max()) }) }}
           </p>
         </div>
       </div>
     } @else if (checkup(); as c) {
       <!-- KPI & Channel Health Cards -->
-      <div class="ck-kpi-grid" role="group" aria-label="Channel Checkup Summary">
+      <div class="ck-kpi-grid" role="group" [attr.aria-label]="tx('studio.live.channelCheckupSummary')">
         <!-- Tile 1: Videos Checked -->
         <button type="button" class="ck-kpi-card" [class.is-active]="filter() === 'all'" (click)="setFilter('all')">
           <div class="ck-kpi-top">
-            <span class="ck-kpi-label">Videos Audited</span>
-            <span class="ck-kpi-badge">All</span>
+            <span class="ck-kpi-label">{{ tx('studio.live.videosAudited') }}</span>
+            <span class="ck-kpi-badge">{{ tx('studio.live.all') }}</span>
           </div>
           <div class="ck-kpi-value">{{ counts().all }}</div>
-          <div class="ck-kpi-sub">Total videos scanned from channel</div>
+          <div class="ck-kpi-sub">{{ tx('studio.live.totalVideosScannedChannel') }}</div>
         </button>
 
         <!-- Tile 2: Needs Optimization -->
         <button type="button" class="ck-kpi-card ck-kpi-warn" [class.is-active]="filter() === 'needs'" (click)="setFilter('needs')">
           <div class="ck-kpi-top">
-            <span class="ck-kpi-label">Needs Optimization</span>
-            <span class="ck-kpi-badge ck-badge-warn">{{ counts().needs }} Pending</span>
+            <span class="ck-kpi-label">{{ tx('studio.live.needsOptimization') }}</span>
+            <span class="ck-kpi-badge ck-badge-warn">{{ tx('studio.live.p0Pending', { p0: (counts().needs) }) }}</span>
           </div>
           <div class="ck-kpi-value ck-val-warn">{{ counts().needs }}</div>
-          <div class="ck-kpi-sub">Missing description, tags, playlist or audience</div>
+          <div class="ck-kpi-sub">{{ tx('studio.live.missingDescriptionTagsPlaylistAudience') }}</div>
         </button>
 
         <!-- Tile 3: Complete (NOW FULLY CLICKABLE WITH FILTER HANDLER) -->
         <button type="button" class="ck-kpi-card ck-kpi-ok" [class.is-active]="filter() === 'complete'" (click)="setFilter('complete')">
           <div class="ck-kpi-top">
-            <span class="ck-kpi-label">Fully Optimized</span>
-            <span class="ck-kpi-badge ck-badge-ok">Ready ✓</span>
+            <span class="ck-kpi-label">{{ tx('studio.live.fullyOptimized') }}</span>
+            <span class="ck-kpi-badge ck-badge-ok">{{ tx('studio.live.ready2') }}</span>
           </div>
           <div class="ck-kpi-value ck-val-ok">{{ counts().complete }}</div>
-          <div class="ck-kpi-sub">Click to view all {{ counts().complete }} ready videos</div>
+          <div class="ck-kpi-sub">{{ tx('studio.live.clickViewAllP0Ready', { p0: (counts().complete) }) }}</div>
         </button>
 
         <!-- Tile 4: Health Score Progress -->
         <div class="ck-kpi-card ck-kpi-score">
           <div class="ck-kpi-top">
-            <span class="ck-kpi-label">Optimization Score</span>
+            <span class="ck-kpi-label">{{ tx('studio.live.optimizationScore') }}</span>
             <span class="ck-kpi-badge ck-badge-score">{{ healthPercent() }}%</span>
           </div>
           <div class="ck-kpi-progress-wrap">
             <div class="ck-kpi-progress-bar" [style.width.%]="healthPercent()"></div>
           </div>
-          <div class="ck-kpi-sub">{{ counts().complete }} of {{ counts().all }} videos ready for search discovery</div>
+          <div class="ck-kpi-sub">{{ tx('studio.live.p0P1VideosReadySearch', { p0: (counts().complete), p1: (counts().all) }) }}</div>
         </div>
       </div>
 
@@ -156,58 +155,58 @@
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ck-search-icon" aria-hidden="true">
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
           </svg>
-          <input #searchBox type="search" class="ck-search-input" placeholder="Search title, description, tags or video ID…" maxlength="100"
-                 [ngModel]="query()" (ngModelChange)="setQuery($event)" aria-label="Search videos" />
+          <input #searchBox type="search" class="ck-search-input" [placeholder]="tx('studio.live.searchTitleDescriptionTagsVideo')" maxlength="100"
+                 [ngModel]="query()" (ngModelChange)="setQuery($event)" [attr.aria-label]="tx('studio.live.searchVideos')" />
           @if (query()) {
-            <button type="button" class="ck-search-clear-btn" (click)="setQuery('')" aria-label="Clear search">✕</button>
+            <button type="button" class="ck-search-clear-btn" (click)="setQuery('')" [attr.aria-label]="tx('studio.live.clearSearch')">✕</button>
           } @else {
             <span class="ck-search-shortcut">/</span>
           }
         </div>
 
         <div class="ck-select-box">
-          <select class="ck-select" [ngModel]="format()" (ngModelChange)="setFormat($event)" aria-label="Filter by format">
-            <option value="all">All formats</option>
-            <option value="long">🎬 Videos</option>
-            <option value="short">⚡ Shorts</option>
+          <select class="ck-select" [ngModel]="format()" (ngModelChange)="setFormat($event)" [attr.aria-label]="tx('studio.live.filterFormat')">
+            <option value="all">{{ tx('studio.live.allFormats') }}</option>
+            <option value="long">{{ tx('studio.live.videos2') }}</option>
+            <option value="short">{{ tx('studio.live.shorts3') }}</option>
           </select>
           <span class="ck-select-chevron">▾</span>
         </div>
 
         <div class="ck-select-box">
-          <select class="ck-select" [ngModel]="privacy()" (ngModelChange)="setPrivacy($event)" aria-label="Filter by visibility">
-            <option value="all">Any visibility</option>
-            <option value="public">Public</option>
-            <option value="unlisted">Unlisted</option>
-            <option value="private">Private / scheduled</option>
+          <select class="ck-select" [ngModel]="privacy()" (ngModelChange)="setPrivacy($event)" [attr.aria-label]="tx('studio.live.filterVisibility')">
+            <option value="all">{{ tx('studio.live.anyVisibility') }}</option>
+            <option value="public">{{ tx('studio.live.public2') }}</option>
+            <option value="unlisted">{{ tx('studio.live.unlisted2') }}</option>
+            <option value="private">{{ tx('studio.live.privateScheduled') }}</option>
           </select>
           <span class="ck-select-chevron">▾</span>
         </div>
 
         <!-- Sort Dropdown -->
         <div class="ck-select-box ck-sort-box">
-          <select class="ck-select" [ngModel]="sort()" (ngModelChange)="setSort($event)" aria-label="Sort videos">
-            <option value="newest">🕒 Newest First</option>
-            <option value="oldest">⏳ Oldest First</option>
-            <option value="most-missing">⚠️ Most Missing First</option>
-            <option value="title">🔤 Title A–Z</option>
+          <select class="ck-select" [ngModel]="sort()" (ngModelChange)="setSort($event)" [attr.aria-label]="tx('studio.live.sortVideos')">
+            <option value="newest">{{ tx('studio.live.newestFirst') }}</option>
+            <option value="oldest">{{ tx('studio.live.oldestFirst') }}</option>
+            <option value="most-missing">{{ tx('studio.live.mostMissingFirst') }}</option>
+            <option value="title">{{ tx('studio.live.titleZ') }}</option>
           </select>
           <span class="ck-select-chevron">▾</span>
         </div>
 
         <!-- View Mode Switcher (List, Cards / Grid, Compact Table) -->
-        <div class="ck-view-switcher" role="group" aria-label="View format">
-          <button type="button" class="ck-view-btn" [class.is-active]="viewMode() === 'list'" (click)="setViewMode('list')" title="Detailed List view">
+        <div class="ck-view-switcher" role="group" [attr.aria-label]="tx('studio.live.viewFormat')">
+          <button type="button" class="ck-view-btn" [class.is-active]="viewMode() === 'list'" (click)="setViewMode('list')" [title]="tx('studio.live.detailedListView')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
-            <span class="ck-view-label">List</span>
+            <span class="ck-view-label">{{ tx('studio.live.list') }}</span>
           </button>
-          <button type="button" class="ck-view-btn" [class.is-active]="viewMode() === 'grid'" (click)="setViewMode('grid')" title="Cards / Tiles Grid view">
+          <button type="button" class="ck-view-btn" [class.is-active]="viewMode() === 'grid'" (click)="setViewMode('grid')" [title]="tx('studio.live.cardsTilesGridView')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
-            <span class="ck-view-label">Cards</span>
+            <span class="ck-view-label">{{ tx('studio.live.cards') }}</span>
           </button>
-          <button type="button" class="ck-view-btn" [class.is-active]="viewMode() === 'compact'" (click)="setViewMode('compact')" title="Compact Table view">
+          <button type="button" class="ck-view-btn" [class.is-active]="viewMode() === 'compact'" (click)="setViewMode('compact')" [title]="tx('studio.live.compactTableView')">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" x2="21" y1="6" y2="6"/><line x1="3" x2="21" y1="12" y2="12"/><line x1="3" x2="21" y1="18" y2="18"/></svg>
-            <span class="ck-view-label">Compact</span>
+            <span class="ck-view-label">{{ tx('studio.live.compact') }}</span>
           </button>
         </div>
       </div>
@@ -216,18 +215,18 @@
       <div class="ck-chips-scroll-wrap">
         <div class="ck-chips-row">
           <button type="button" class="ck-chip" [class.is-active]="filter() === 'all'" (click)="setFilter('all')">
-            All Videos <span class="ck-chip-count">{{ counts().all }}</span>
+            {{ tx('studio.live.allVideos') }} <span class="ck-chip-count">{{ counts().all }}</span>
           </button>
           <button type="button" class="ck-chip" [class.is-active]="filter() === 'needs'" (click)="setFilter('needs')">
-            Needs Details <span class="ck-chip-count ck-count-warn">{{ counts().needs }}</span>
+            {{ tx('studio.live.needsDetails') }} <span class="ck-chip-count ck-count-warn">{{ counts().needs }}</span>
           </button>
           <button type="button" class="ck-chip" [class.is-active]="filter() === 'complete'" (click)="setFilter('complete')">
-            Fully Optimized <span class="ck-chip-count ck-count-ok">{{ counts().complete }}</span>
+            {{ tx('studio.live.fullyOptimized') }} <span class="ck-chip-count ck-count-ok">{{ counts().complete }}</span>
           </button>
           @for (i of issueLabels; track i.code) {
             @if (counts().byIssue[i.code]) {
               <button type="button" class="ck-chip" [class.is-active]="filter() === i.code" (click)="setFilter(i.code)">
-                {{ i.label }} <span class="ck-chip-count">{{ counts().byIssue[i.code] }}</span>
+                {{ tx.text(i.label) }} <span class="ck-chip-count">{{ counts().byIssue[i.code] }}</span>
               </button>
             }
           }
@@ -236,22 +235,22 @@
 
       <!-- What the list holds, plus unsaved-draft guard -->
       <div class="ck-list-summary" aria-live="polite">
-        <span><strong>{{ rows().length }}</strong> video{{ rows().length === 1 ? '' : 's' }}</span>
-        <span>🎬 {{ listStats().videos }} · ⚡ {{ listStats().shorts }} Shorts</span>
-        <span>⚠️ {{ listStats().missing }} missing detail{{ listStats().missing === 1 ? '' : 's' }}</span>
+        <span><strong>{{ rows().length }}</strong> {{ tx('studio.live.videoP0', { p0: (rows().length === 1 ? '' : 's') }) }}</span>
+        <span>{{ tx('studio.live.p0P1Shorts', { p0: (listStats().videos), p1: (listStats().shorts) }) }}</span>
+        <span>{{ tx('studio.live.p0MissingDetailP1', { p0: (listStats().missing), p1: (listStats().missing === 1 ? '' : 's') }) }}</span>
         @if (unsavedCount() > 0) {
           <button type="button" class="ck-chip ck-chip-unsaved" [class.is-active]="onlyUnsaved()" (click)="setOnlyUnsaved(!onlyUnsaved())"
-                  title="Drafts with changes not yet saved to YouTube. Closing the page loses them.">
-            ✎ {{ unsavedCount() }} unsaved draft{{ unsavedCount() === 1 ? '' : 's' }}
+                  [title]="tx('studio.live.draftsChangesNotYetSaved')">
+            {{ tx('studio.live.p0UnsavedDraftP1', { p0: (unsavedCount()), p1: (unsavedCount() === 1 ? '' : 's') }) }}
           </button>
         }
         @if (filter() !== 'all' || hasExtraFilters()) {
-          <button type="button" class="ck-link-btn" (click)="resetFilters()">Clear filters</button>
+          <button type="button" class="ck-link-btn" (click)="resetFilters()">{{ tx('studio.live.clearFilters') }}</button>
         }
       </div>
 
       @if (c.playlistError) {
-        <p class="ck-playlist-notice">⚠️ Note: {{ c.playlistError }}</p>
+        <p class="ck-playlist-notice">{{ tx('studio.live.noteP0', { p0: (c.playlistError) }) }}</p>
       }
 
       <app-youtube-policy-audit [audit]="c.policyAudit" [showFilterAction]="true" (filterIssue)="setFilter($event)" />
@@ -261,15 +260,15 @@
         <summary class="ck-ai-summary">
           <div class="ck-ai-summary-left">
             <span class="ck-ai-icon">✨</span>
-            <span class="ck-ai-summary-title">AI Writing Engine &amp; Persona Settings</span>
-            <span class="ck-ai-summary-pill">Tone: {{ toneLabel(tone()) }} · {{ languageLabel(language()) }}{{ brief() ? ' · custom notes' : '' }}</span>
+            <span class="ck-ai-summary-title">{{ tx('studio.live.aiWritingEnginePersonaSettings') }}</span>
+            <span class="ck-ai-summary-pill">{{ tx('studio.live.toneP0P1P2', { p0: (toneLabel(tone())), p1: (languageLabel(language())), p2: (brief() ? (' ' + tx('studio.live.customNotes')) : '') }) }}</span>
           </div>
           <span class="ck-ai-chevron">▾</span>
         </summary>
         <div class="ck-ai-body">
           <div class="ck-ai-grid">
             <label class="ck-form-field">
-              <span class="ck-form-label">Writing Tone</span>
+              <span class="ck-form-label">{{ tx('studio.live.writingTone') }}</span>
               <div class="ck-select-box">
                 <select class="ck-select" [ngModel]="tone()" (ngModelChange)="tone.set($event)">
                   @for (t of tones(); track t) {
@@ -281,11 +280,11 @@
             </label>
 
             <label class="ck-form-field">
-              <span class="ck-form-label">Language</span>
+              <span class="ck-form-label">{{ tx('studio.live.language') }}</span>
               <div class="ck-select-box">
                 <select class="ck-select" [ngModel]="language()" (ngModelChange)="language.set($event)">
                   @for (l of languages; track l.id) {
-                    <option [value]="l.id">{{ l.label }}</option>
+                    <option [value]="l.id">{{ tx.text(l.label) }}</option>
                   }
                 </select>
                 <span class="ck-select-chevron">▾</span>
@@ -293,12 +292,12 @@
             </label>
 
             <label class="ck-form-field">
-              <span class="ck-form-label">AI Engine Model</span>
+              <span class="ck-form-label">{{ tx('studio.live.aiEngineModel') }}</span>
               <div class="ck-select-box">
                 <select class="ck-select" [ngModel]="engine()" (ngModelChange)="engine.set($event)">
-                  <option value="">Auto Engine</option>
+                  <option value="">{{ tx('studio.live.autoEngine') }}</option>
                   @for (e of engines(); track e.id) {
-                    <option [value]="e.id">{{ e.name }}{{ e.runsLocally ? ' (local)' : '' }}</option>
+                    <option [value]="e.id">{{ e.name }}{{ e.runsLocally ? (' ' + tx('studio.live.local')) : '' }}</option>
                   }
                 </select>
                 <span class="ck-select-chevron">▾</span>
@@ -306,9 +305,9 @@
             </label>
 
             <label class="ck-form-field ck-field-full">
-              <span class="ck-form-label">Custom Channel Notes / Context (applied to every draft)</span>
+              <span class="ck-form-label">{{ tx('studio.live.customChannelNotesContextApplied') }}</span>
               <textarea rows="2" maxlength="1000" class="ck-textarea"
-                        placeholder="e.g. 3D animated devotional songs of Khatu Shyam ji and Lord Shiva; always mention our official channel"
+                        [placeholder]="tx('studio.live.eG3dAnimatedDevotional')"
                         [ngModel]="brief()" (ngModelChange)="brief.set($event)"></textarea>
             </label>
           </div>
@@ -316,48 +315,48 @@
       </details>
 
       <!-- Bulk Actions Toolbar -->
-      <div class="ck-bulk-toolbar" [class.is-selecting]="selected().size > 0" role="toolbar" aria-label="Selected videos bulk actions">
+      <div class="ck-bulk-toolbar" [class.is-selecting]="selected().size > 0" role="toolbar" [attr.aria-label]="tx('studio.live.selectedVideosBulkActions')">
         @if (selected().size === 0) {
           <div class="ck-bulk-idle">
             <button type="button" class="ck-btn-select-all" (click)="selectShown()" [disabled]="rows().length === 0">
-              Select all {{ rows().length }} matching videos
+              {{ tx('studio.live.selectAllP0MatchingVideos', { p0: (rows().length) }) }}
             </button>
             <button type="button" class="ck-btn-select-all" (click)="togglePage()" [disabled]="pageRows().length === 0">
-              Select this page ({{ pageRows().length }})
+              {{ tx('studio.live.selectPageP0', { p0: (pageRows().length) }) }}
             </button>
             <button type="button" class="ck-btn-secondary" (click)="reviewFirst()" [disabled]="rows().length === 0"
-                    title="Open the first video, then use Save &amp; next to work down the list">
-              ▶ Review one by one
+                    [title]="tx('studio.live.openFirstVideoThenUse')">
+              {{ tx('studio.live.reviewOneOne') }}
             </button>
           </div>
         } @else {
           <div class="ck-bulk-active">
             <div class="ck-bulk-count-badge">
-              <strong>{{ selected().size }}</strong> selected
+              <strong>{{ selected().size }}</strong> {{ tx('studio.live.selected') }}
             </div>
 
             <button type="button" class="ck-btn-bulk-ai" (click)="draftAllSelected()" [disabled]="!!bulkRunning()">
-              ✨ Generate {{ selected().size }} AI Drafts
+              {{ tx('studio.live.generateP0AiDrafts', { p0: (selected().size) }) }}
             </button>
 
             <button type="button" class="ck-btn-secondary" [class.is-active]="bulkOpen()" (click)="bulkOpen.set(!bulkOpen())" [attr.aria-expanded]="bulkOpen()"
-                    title="Add the same tags or text to every selected draft">
-              ✎ Bulk edit
+                    [title]="tx('studio.live.addSameTagsTextEvery')">
+              {{ tx('studio.live.bulkEdit') }}
             </button>
 
             <button type="button" class="ck-btn-secondary" (click)="copyPrompt()" [disabled]="!!bulkRunning()"
-                    title="Copies formatted prompt for external ChatGPT/Gemini sessions.">
-              {{ promptCopied() === 'selected' ? '✓ Copied' : '📋 Prompt for my AI (' + (selected().size > maxPromptVideos ? maxPromptVideos : selected().size) + ')' }}
+                    [title]="tx('studio.live.copiesFormattedPromptExternalChatgpt')">
+              {{ promptCopied() === 'selected' ? tx('studio.live.copied') : tx('studio.live.promptMyAiP0', { p0: (selected().size > maxPromptVideos ? maxPromptVideos : selected().size) }) }}
             </button>
 
             <button type="button" class="ck-btn-secondary" (click)="setAudienceForSelected(false)" [disabled]="!!bulkRunning()">
-              Audience: Not made for kids
+              {{ tx('studio.live.audienceNotMadeKids') }}
             </button>
 
             @if (playlists().length > 0) {
               <div class="ck-select-box ck-bulk-pl-box">
-                <select class="ck-select ck-bulk-pl-select" #pl (change)="addPlaylistForSelected(pl.value); pl.value = ''" [disabled]="!!bulkRunning()" aria-label="Add to playlist">
-                  <option value="">+ Add to playlist…</option>
+                <select class="ck-select ck-bulk-pl-select" #pl (change)="addPlaylistForSelected(pl.value); pl.value = ''" [disabled]="!!bulkRunning()" [attr.aria-label]="tx('studio.live.addPlaylist')">
+                  <option value="">{{ tx('studio.live.addPlaylist2') }}</option>
                   @for (p of playlists(); track p.id) {
                     <option [value]="p.id">{{ p.title }}</option>
                   }
@@ -368,16 +367,16 @@
 
             @if (selectedWithOldLink().length > 0) {
               <button type="button" class="ck-btn-secondary" (click)="fixOldLinksInSelected()" [disabled]="!!bulkRunning()"
-                      title="Replace the old channel address, which no longer opens, with the channel's current one">
-                🔗 Fix old channel link ({{ selectedWithOldLink().length }})
+                      [title]="tx('studio.live.replaceOldChannelAddressWhich')">
+                {{ tx('studio.live.fixOldChannelLinkP0', { p0: (selectedWithOldLink().length) }) }}
               </button>
             }
 
             <button type="button" class="ck-btn-bulk-save" (click)="saveAllSelected()" [disabled]="!!bulkRunning() || draftsToSave().length === 0">
-              💾 Save {{ draftsToSave().length }} to YouTube
+              {{ tx('studio.live.saveP0Youtube', { p0: (draftsToSave().length) }) }}
             </button>
 
-            <button type="button" class="ck-btn-clear" (click)="clearSelection()">Clear Selection</button>
+            <button type="button" class="ck-btn-clear" (click)="clearSelection()">{{ tx('studio.live.clearSelection') }}</button>
           </div>
         }
 
@@ -386,16 +385,16 @@
         }
 
         <div class="ck-toolbar-right-btns">
-          <button type="button" class="ck-paste-toggle-btn" (click)="exportAudit()" [disabled]="rows().length === 0" title="Download every video shown, with what each is missing, as a CSV spreadsheet">
-            ⬇ Export CSV
+          <button type="button" class="ck-paste-toggle-btn" (click)="exportAudit()" [disabled]="rows().length === 0" [title]="tx('studio.live.downloadEveryVideoShownWhat')">
+            {{ tx('studio.live.exportCsv') }}
           </button>
           <a routerLink="/youtube/details" class="ck-url-seo-toggle-btn" style="text-decoration:none;"
-             title="Inspect up to 25 YouTube URLs or IDs, read captions &amp; music credits, and generate full SEO packages">
-            🔗 Batch URL → SEO &amp; Details ↗
+             [title]="tx('studio.live.inspectUp25YoutubeUrls')">
+            {{ tx('studio.live.batchUrlSeoDetails') }}
           </a>
           <button type="button" class="ck-paste-toggle-btn" (click)="pasteOpen.set(!pasteOpen())" [attr.aria-expanded]="pasteOpen()"
-                  title="Export videos to a file your AI tool or a spreadsheet fills in, then import it back to review and save">
-            {{ pasteOpen() ? 'Hide Export / Import' : '⇅ Export / Import for AI' }}
+                  [title]="tx('studio.live.exportVideosFileAiTool')">
+            {{ pasteOpen() ? tx('studio.live.hideExportImport') : tx('studio.live.exportImportAi') }}
           </button>
         </div>
       </div>
@@ -404,22 +403,22 @@
       @if (bulkOpen() && selected().size > 0) {
         <div class="ck-bulk-edit">
           <label class="ck-form-field">
-            <span class="ck-form-label">Add tags to {{ selected().size }} selected <em class="ck-form-sub">(comma separated; kept within YouTube's tag limit)</em></span>
+            <span class="ck-form-label">{{ tx('studio.live.addTagsP0Selected', { p0: (selected().size) }) }} <em class="ck-form-sub">{{ tx('studio.live.commaSeparatedKeptWithinYoutube') }}</em></span>
             <div class="ck-bulk-row">
-              <input type="text" class="ck-search-input ck-bulk-input" maxlength="300" placeholder="e.g. bhakti, shiv bhajan, devotional"
+              <input type="text" class="ck-search-input ck-bulk-input" maxlength="300" [placeholder]="tx('studio.live.eGBhaktiShivBhajan')"
                      [ngModel]="bulkTags()" (ngModelChange)="bulkTags.set($event)" (keydown.enter)="addTagsToSelected()" />
-              <button type="button" class="ck-btn-secondary" (click)="addTagsToSelected()" [disabled]="!bulkTags().trim()">Add tags</button>
+              <button type="button" class="ck-btn-secondary" (click)="addTagsToSelected()" [disabled]="!bulkTags().trim()">{{ tx('studio.live.addTags') }}</button>
             </div>
           </label>
           <label class="ck-form-field">
-            <span class="ck-form-label">Add text to the end of every description <em class="ck-form-sub">(links, credits, hashtags; skipped where already present)</em></span>
+            <span class="ck-form-label">{{ tx('studio.live.addTextEndEveryDescription') }} <em class="ck-form-sub">{{ tx('studio.live.linksCreditsHashtagsSkippedWhere') }}</em></span>
             <div class="ck-bulk-row">
-              <textarea class="ck-textarea ck-bulk-input" rows="3" maxlength="1500" placeholder="Subscribe: https://youtube.com/@yourchannel&#10;#bhakti #shorts"
+              <textarea class="ck-textarea ck-bulk-input" rows="3" maxlength="1500" [placeholder]="tx('studio.live.subscribeHttpsYoutubeComYourchannel')"
                         [ngModel]="bulkDescription()" (ngModelChange)="bulkDescription.set($event)"></textarea>
-              <button type="button" class="ck-btn-secondary" (click)="addDescriptionToSelected()" [disabled]="!bulkDescription().trim()">Add text</button>
+              <button type="button" class="ck-btn-secondary" (click)="addDescriptionToSelected()" [disabled]="!bulkDescription().trim()">{{ tx('studio.live.addText') }}</button>
             </div>
           </label>
-          <p class="ck-help-text">Only drafts change. Nothing reaches YouTube until you press “Save to YouTube”.</p>
+          <p class="ck-help-text">{{ tx('studio.live.onlyDraftsChangeNothingReaches') }}</p>
         </div>
       }
 
@@ -428,43 +427,40 @@
         <div class="ck-paste-panel">
           <div class="ck-io-steps">
             <section class="ck-io-step">
-              <h4><span class="ck-io-num">1</span> Export</h4>
+              <h4><span class="ck-io-num">1</span> {{ tx('studio.live.export') }}</h4>
               <p class="ck-help-text">
-                {{ selected().size > 0 ? 'The ' + exportScope().length + ' selected' : 'All ' + exportScope().length + ' shown' }}
-                video{{ exportScope().length === 1 ? '' : 's' }}{{ exportScope().length > maxSheetVideos ? ' (first ' + maxSheetVideos + ')' : '' }},
-                with their current details and the instructions (new channel name, unique titles, WhatsApp / reels search phrases).
-                Uses the tone, language and notes set above.
+                {{ tx('studio.live.p0VideoP1P2Their', { p0: (selected().size > 0 ? tx('studio.live.p0Selected2', { p0: exportScope().length }) : tx('studio.live.allP0Shown', { p0: exportScope().length })), p1: (exportScope().length === 1 ? '' : 's'), p2: (exportScope().length > maxSheetVideos ? ' ' + tx('studio.live.firstP0', { p0: maxSheetVideos }) : '') }) }}
               </p>
               <div class="ck-io-buttons">
                 <button type="button" class="ck-btn-primary" (click)="exportFor('package')" [disabled]="exportScope().length === 0"
-                        title="One JSON file with the instructions inside: upload it to ChatGPT, Gemini or Claude and ask it to fill every update">
-                  ⬇ AI package (.json)
+                        [title]="tx('studio.live.oneJsonFileInstructionsInside')">
+                  {{ tx('studio.live.aiPackageJson') }}
                 </button>
                 <button type="button" class="ck-btn-secondary" (click)="exportFor('prompt')" [disabled]="exportScope().length === 0"
-                        title="The same job as one long prompt, for a chat that takes text better than files">
-                  ⬇ Prompt (.txt)
+                        [title]="tx('studio.live.sameJobOneLongPrompt')">
+                  {{ tx('studio.live.promptTxt') }}
                 </button>
                 <button type="button" class="ck-btn-secondary" (click)="exportFor('csv')" [disabled]="exportScope().length === 0"
-                        title="A spreadsheet with current details and empty new_title, new_description, new_tags, new_playlists columns">
-                  ⬇ Spreadsheet (.csv)
+                        [title]="tx('studio.live.spreadsheetCurrentDetailsEmptyNew')">
+                  {{ tx('studio.live.spreadsheetCsv') }}
                 </button>
               </div>
             </section>
             <section class="ck-io-step">
-              <h4><span class="ck-io-num">2</span> Import the filled file</h4>
-              <p class="ck-help-text">The JSON your AI returns, or the CSV with its new_ columns filled. Title, description and tags are required; playlists are optional.</p>
+              <h4><span class="ck-io-num">2</span> {{ tx('studio.live.importFilledFile') }}</h4>
+              <p class="ck-help-text">{{ tx('studio.live.jsonAiReturnsCsvIts') }}</p>
               <label class="ck-btn-primary ck-io-file">
-                ⬆ Choose file…
+                {{ tx('studio.live.chooseFile') }}
                 <input type="file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" (change)="importFile($event)" />
               </label>
               <label class="ck-form-field">
-                <span class="ck-form-label">…or paste the answer <em class="ck-form-sub">(nothing reaches YouTube until you review and save)</em></span>
+                <span class="ck-form-label">{{ tx('studio.live.pasteAnswer') }} <em class="ck-form-sub">{{ tx('studio.live.nothingReachesYoutubeUntilYou') }}</em></span>
                 <textarea rows="4" class="ck-textarea ck-mono-textarea" [attr.maxlength]="maxAnswerChars"
-                          placeholder='[{"videoId": "…", "title": "…", "description": "…", "tags": ["…"], "playlists": ["…"]}]'
+                          [placeholder]='tx("studio.live.videoidTitleDescriptionTagsPlaylists")'
                           [ngModel]="pasteText()" (ngModelChange)="pasteText.set($event)"></textarea>
               </label>
               <div class="ck-paste-actions">
-                <button type="button" class="ck-btn-secondary" (click)="applyPasted()" [disabled]="!pasteText().trim()">Review pasted answer</button>
+                <button type="button" class="ck-btn-secondary" (click)="applyPasted()" [disabled]="!pasteText().trim()">{{ tx('studio.live.reviewPastedAnswer') }}</button>
               </div>
             </section>
           </div>
@@ -480,19 +476,19 @@
 
       <!-- Review an import: before / after for every video, accept per video, then save one by one or all at once -->
       @if (review(); as r) {
-        <section class="ck-review" aria-label="Review imported details">
+        <section class="ck-review" [attr.aria-label]="tx('studio.live.reviewImportedDetails')">
           <header class="ck-review-head">
             <div>
-              <h3>Review changes <span class="ck-review-source">from {{ r.source }}</span></h3>
+              <h3>{{ tx('studio.live.reviewChanges') }} <span class="ck-review-source">{{ tx('studio.live.p0', { p0: (r.source) }) }}</span></h3>
               <p class="ck-help-text">
-                {{ reviewCounts().total }} video{{ reviewCounts().total === 1 ? '' : 's' }} ·
-                <strong class="ck-ok-text">{{ reviewCounts().ready }} ready</strong>
-                @if (reviewCounts().problems > 0) { · <strong class="ck-err-text">{{ reviewCounts().problems }} need fixing</strong> }
-                @if (reviewCounts().unchanged > 0) { · {{ reviewCounts().unchanged }} unchanged }
-                · {{ reviewCounts().accepted }} accepted. Nothing reaches YouTube until you save.
+                {{ tx('studio.live.p0VideoP1', { p0: (reviewCounts().total), p1: (reviewCounts().total === 1 ? '' : 's') }) }}
+                <strong class="ck-ok-text">{{ tx('studio.live.p0Ready', { p0: (reviewCounts().ready) }) }}</strong>
+                @if (reviewCounts().problems > 0) { · <strong class="ck-err-text">{{ tx('studio.live.p0NeedFixing', { p0: (reviewCounts().problems) }) }}</strong> }
+                @if (reviewCounts().unchanged > 0) { {{ tx('studio.live.p0Unchanged', { p0: (reviewCounts().unchanged) }) }} }
+                {{ tx('studio.live.p0AcceptedNothingReachesYoutube', { p0: (reviewCounts().accepted) }) }}
               </p>
             </div>
-            <button type="button" class="ck-btn-clear" (click)="closeReview()">✕ Close</button>
+            <button type="button" class="ck-btn-clear" (click)="closeReview()">{{ tx('studio.live.close2') }}</button>
           </header>
 
           @if (r.skipped.length > 0) {
@@ -502,24 +498,24 @@
           }
 
           <div class="ck-review-tools">
-            <button type="button" class="ck-btn-select-all" (click)="acceptAll(true)">Accept all ready</button>
-            <button type="button" class="ck-btn-select-all" (click)="acceptAll(false)">Accept none</button>
+            <button type="button" class="ck-btn-select-all" (click)="acceptAll(true)">{{ tx('studio.live.acceptAllReady') }}</button>
+            <button type="button" class="ck-btn-select-all" (click)="acceptAll(false)">{{ tx('studio.live.acceptNone') }}</button>
             @if (reviewCounts().noAudience > 0) {
               <label class="ck-review-audience">
-                Audience for {{ reviewCounts().noAudience }} video{{ reviewCounts().noAudience === 1 ? '' : 's' }} that never set one:
+                {{ tx('studio.live.audienceP0VideoP1Never', { p0: (reviewCounts().noAudience), p1: (reviewCounts().noAudience === 1 ? '' : 's') }) }}
                 <select class="ck-select" (change)="setReviewAudience($any($event.target).value)"
                         [value]="r.audience === null ? '' : r.audience ? 'yes' : 'no'">
-                  <option value="no">Not made for kids</option>
-                  <option value="yes">Made for kids</option>
-                  <option value="">Leave unset (YouTube won't save them)</option>
+                  <option value="no">{{ tx('studio.live.notMadeKids') }}</option>
+                  <option value="yes">{{ tx('studio.live.madeKids') }}</option>
+                  <option value="">{{ tx('studio.live.leaveUnsetYoutubeWonT') }}</option>
                 </select>
               </label>
             }
             @if (reviewCounts().defaultCategory > 0 && brand()?.categoryId) {
               <label class="ck-review-audience">
-                Category for {{ reviewCounts().defaultCategory }} video{{ reviewCounts().defaultCategory === 1 ? '' : 's' }} still on YouTube's default:
+                {{ tx('studio.live.categoryP0VideoP1Still', { p0: (reviewCounts().defaultCategory), p1: (reviewCounts().defaultCategory === 1 ? '' : 's') }) }}
                 <select class="ck-select" (change)="setReviewCategory($any($event.target).value)" [value]="r.category ?? ''">
-                  <option value="">Keep as they are</option>
+                  <option value="">{{ tx('studio.live.keepThey') }}</option>
                   @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
                 </select>
               </label>
@@ -527,8 +523,7 @@
           </div>
           @if (brand(); as b) {
             <p class="ck-help-text">
-              Added to every video for you: {{ b.creditsEnglish ? 'the credits block, ' : '' }}{{ b.footer ? 'the channel footer, ' : '' }}{{ b.hashtags.length ? 'the channel hashtags, ' : '' }}{{ b.tags.length ? 'the channel tags, ' : '' }}#shorts on Shorts{{ b.channelUrl ? ', and the channel link in the pinned comment' : '' }}.
-              Change these in Admin → Publishing.
+              {{ tx('studio.live.addedEveryVideoYouP0', { p0: (b.creditsEnglish ? (tx('studio.live.creditsBlock') + ' ') : ''), p1: (b.footer ? (tx('studio.live.channelFooter2') + ' ') : ''), p2: (b.hashtags.length ? (tx('studio.live.channelHashtags') + ' ') : ''), p3: (b.tags.length ? (tx('studio.live.channelTags2') + ' ') : ''), p4: (b.channelUrl ? tx('studio.live.channelLinkPinnedComment') : '') }) }}
             </p>
           }
 
@@ -538,38 +533,36 @@
               <li class="ck-review-row" [class.is-blocked]="x.item.problems.length > 0" [class.is-off]="!isAccepted(x.item.videoId)">
                 <div class="ck-review-row-head">
                   <input type="checkbox" [checked]="isAccepted(x.item.videoId)" [disabled]="x.item.problems.length > 0"
-                         (change)="toggleAccepted(x.item)" [attr.aria-label]="'Accept changes for ' + x.video.title" />
+                         (change)="toggleAccepted(x.item)" [attr.aria-label]="tx('studio.live.acceptChangesP0', { p0: (x.video.title) })" />
                   @if (x.video.thumbnailUrl) {
                     <img class="ck-review-thumb" [src]="x.video.thumbnailUrl" alt="" loading="lazy" />
                   }
                   <div class="ck-review-titles">
-                    <div class="ck-review-old" [class.is-same]="x.item.title === x.video.title">{{ x.video.title || '(no title)' }}</div>
+                    <div class="ck-review-old" [class.is-same]="x.item.title === x.video.title">{{ x.video.title || tx('studio.live.noTitle') }}</div>
                     @if (x.item.title !== x.video.title) {
-                      <div class="ck-review-new">→ {{ x.item.title || '(no title)' }}</div>
+                      <div class="ck-review-new">→ {{ x.item.title || tx('studio.live.noTitle') }}</div>
                     }
                     <div class="ck-review-meta">
-                      {{ x.video.isShort ? 'Short' : 'Video' }} ·
-                      description {{ x.item.description === x.video.description ? 'unchanged' : x.video.description.length + ' → ' + x.item.description.length + ' chars' }} ·
-                      tags +{{ x.tags.added.length }} / −{{ x.tags.removed.length }}
-                      @if (x.item.playlistIds.length > 0) { · +{{ x.item.playlistIds.length }} playlist{{ x.item.playlistIds.length === 1 ? '' : 's' }} }
-                      @if (st.saved) { · <strong class="ck-ok-text">✓ Saved</strong> }
-                      @if (st.busy === 'save') { · Saving… }
+                      {{ tx('studio.live.p0DescriptionP1TagsP2', { p0: (x.video.isShort ? tx('studio.live.short2') : tx('studio.live.video')), p1: (x.item.description === x.video.description ? tx('studio.live.unchanged') : tx('studio.live.p0P1Chars', { p0: x.video.description.length, p1: x.item.description.length })), p2: (x.tags.added.length), p3: (x.tags.removed.length) }) }}
+                      @if (x.item.playlistIds.length > 0) { {{ tx('studio.live.p0PlaylistP1', { p0: (x.item.playlistIds.length), p1: (x.item.playlistIds.length === 1 ? '' : 's') }) }} }
+                      @if (st.saved) { · <strong class="ck-ok-text">{{ tx('studio.live.saved') }}</strong> }
+                      @if (st.busy === 'save') { {{ tx('studio.live.saving2') }} }
                     </div>
                   </div>
                   <div class="ck-review-row-actions">
                     <button type="button" class="ck-btn-select-all" (click)="toggleExpanded(x.item.videoId)" [attr.aria-expanded]="r.expanded === x.item.videoId">
-                      {{ r.expanded === x.item.videoId ? 'Hide' : 'Compare' }}
+                      {{ r.expanded === x.item.videoId ? tx('studio.live.hide') : tx('studio.live.compare') }}
                     </button>
                     <button type="button" class="ck-btn-secondary" (click)="saveReviewed(x.item)"
                             [disabled]="x.item.problems.length > 0 || x.item.unchanged || st.busy === 'save' || !!bulkRunning()">
-                      Save this one
+                      {{ tx('studio.live.saveOne') }}
                     </button>
                   </div>
                 </div>
 
                 @if (x.item.problems.length > 0 || x.item.warnings.length > 0 || x.item.added.length > 0 || st.error) {
                   <ul class="ck-review-notes">
-                    @if (x.item.added.length > 0) { <li class="ck-ok-text">+ Added: {{ x.item.added.join(', ') }}</li> }
+                    @if (x.item.added.length > 0) { <li class="ck-ok-text">{{ tx('studio.live.addedP0', { p0: (x.item.added.join(', ')) }) }}</li> }
                     @for (p of x.item.problems; track $index) { <li class="ck-err-text">✕ {{ p }}</li> }
                     @for (w of x.item.warnings; track $index) { <li class="ck-warn-text">! {{ w }}</li> }
                     @if (st.error) { <li class="ck-err-text">✕ {{ st.error }}</li> }
@@ -579,23 +572,23 @@
                 @if (r.expanded === x.item.videoId) {
                   <div class="ck-review-diff">
                     <div class="ck-review-col">
-                      <h5>Now on YouTube</h5>
-                      <p class="ck-review-label">Title</p>
+                      <h5>{{ tx('studio.live.nowYoutube') }}</h5>
+                      <p class="ck-review-label">{{ tx('studio.live.title') }}</p>
                       <p>{{ x.video.title }}</p>
-                      <p class="ck-review-label">Description</p>
-                      <pre>{{ x.video.description || '(none)' }}</pre>
-                      <p class="ck-review-label">Tags</p>
-                      <p>{{ tagLine(x.video.tags) || '(none)' }}</p>
-                      <p class="ck-review-label">Playlists</p>
-                      <p>{{ x.video.playlistIds.length ? '' : '(none)' }}@for (id of x.video.playlistIds; track id) { <span class="ck-chip">{{ playlistTitle(id) }}</span> }</p>
+                      <p class="ck-review-label">{{ tx('studio.live.description') }}</p>
+                      <pre>{{ x.video.description || tx('studio.live.none') }}</pre>
+                      <p class="ck-review-label">{{ tx('studio.live.tags') }}</p>
+                      <p>{{ tagLine(x.video.tags) || tx('studio.live.none') }}</p>
+                      <p class="ck-review-label">{{ tx('studio.live.playlists') }}</p>
+                      <p>{{ x.video.playlistIds.length ? '' : tx('studio.live.none') }}@for (id of x.video.playlistIds; track id) { <span class="ck-chip">{{ playlistTitle(id) }}</span> }</p>
                     </div>
                     <div class="ck-review-col is-new">
-                      <h5>After saving</h5>
-                      <p class="ck-review-label">Title</p>
+                      <h5>{{ tx('studio.live.afterSaving') }}</h5>
+                      <p class="ck-review-label">{{ tx('studio.live.title') }}</p>
                       <p>{{ x.item.title }}</p>
-                      <p class="ck-review-label">Description</p>
+                      <p class="ck-review-label">{{ tx('studio.live.description') }}</p>
                       <pre>{{ x.item.description }}</pre>
-                      <p class="ck-review-label">Tags</p>
+                      <p class="ck-review-label">{{ tx('studio.live.tags') }}</p>
                       <p>
                         @for (t of x.item.tags; track t) {
                           <span class="ck-chip" [class.is-added]="x.tags.added.includes(t)">{{ t }}</span>
@@ -604,10 +597,10 @@
                           <span class="ck-chip is-removed">{{ t }}</span>
                         }
                       </p>
-                      <p class="ck-review-label">Playlists added</p>
-                      <p>{{ x.item.playlistIds.length ? '' : '(none)' }}@for (id of x.item.playlistIds; track id) { <span class="ck-chip is-added">{{ playlistTitle(id) }}</span> }</p>
+                      <p class="ck-review-label">{{ tx('studio.live.playlistsAdded') }}</p>
+                      <p>{{ x.item.playlistIds.length ? '' : tx('studio.live.none') }}@for (id of x.item.playlistIds; track id) { <span class="ck-chip is-added">{{ playlistTitle(id) }}</span> }</p>
                       @if (x.item.pinnedComment) {
-                        <p class="ck-review-label">Pinned comment <span class="ck-help-text">(not posted by saving - post it from the editor, then pin it in Studio)</span></p>
+                        <p class="ck-review-label">{{ tx('studio.live.pinnedComment2') }} <span class="ck-help-text">{{ tx('studio.live.notPostedSavingPostEditor') }}</span></p>
                         <pre>{{ x.item.pinnedComment }}</pre>
                       }
                     </div>
@@ -619,13 +612,13 @@
 
           <footer class="ck-review-foot">
             <button type="button" class="ck-btn-bulk-save" (click)="applyReview('save')" [disabled]="reviewCounts().accepted === 0 || !!bulkRunning()">
-              💾 Save {{ reviewCounts().accepted }} to YouTube now
+              {{ tx('studio.live.saveP0YoutubeNow', { p0: (reviewCounts().accepted) }) }}
             </button>
             <button type="button" class="ck-btn-secondary" (click)="applyReview('walk')" [disabled]="reviewCounts().accepted === 0">
-              ▶ Check one by one
+              {{ tx('studio.live.checkOneOne') }}
             </button>
             <button type="button" class="ck-btn-secondary" (click)="applyReview('drafts')" [disabled]="reviewCounts().accepted === 0">
-              Put into drafts only
+              {{ tx('studio.live.putIntoDraftsOnly') }}
             </button>
           </footer>
         </section>
@@ -636,18 +629,18 @@
         <div class="ck-empty-results">
           @if (filter() === 'needs' && counts().all > 0) {
             <div class="ck-celebrate-icon">🎉</div>
-            <h3>Great job! Every audited video has complete metadata.</h3>
-            <p>No missing descriptions, tags, playlists, or audience settings.</p>
-            <button type="button" class="ck-btn-outline" (click)="setFilter('all')">View All Videos</button>
+            <h3>{{ tx('studio.live.greatJobEveryAuditedVideo') }}</h3>
+            <p>{{ tx('studio.live.noMissingDescriptionsTagsPlaylists') }}</p>
+            <button type="button" class="ck-btn-outline" (click)="setFilter('all')">{{ tx('studio.live.viewAllVideos') }}</button>
           } @else if (filter() === 'complete' && counts().complete === 0) {
             <div class="ck-empty-icon">📝</div>
-            <h3>No fully optimized videos yet</h3>
-            <p>Use the Details Editor to complete descriptions, tags, and audience settings.</p>
-            <button type="button" class="ck-btn-outline" (click)="setFilter('needs')">View Videos Needing Fixes</button>
+            <h3>{{ tx('studio.live.noFullyOptimizedVideosYet') }}</h3>
+            <p>{{ tx('studio.live.useDetailsEditorCompleteDescriptions') }}</p>
+            <button type="button" class="ck-btn-outline" (click)="setFilter('needs')">{{ tx('studio.live.viewVideosNeedingFixes') }}</button>
           } @else {
             <div class="ck-empty-icon">🔍</div>
-            <h3>No videos match your search or filter</h3>
-            <button type="button" class="ck-btn-outline" (click)="resetFilters()">Reset Filters</button>
+            <h3>{{ tx('studio.live.noVideosMatchSearchFilter') }}</h3>
+            <button type="button" class="ck-btn-outline" (click)="resetFilters()">{{ tx('studio.live.resetFilters2') }}</button>
           }
         </div>
       }
@@ -660,8 +653,8 @@
             <li class="ck-video-card" [class.is-open]="open() === v.videoId" [class.is-selected]="isSelected(v)">
               <!-- Column 1: Checkbox & Thumbnail with Instant Play Preview -->
               <div class="ck-col-thumb">
-                <input type="checkbox" class="ck-checkbox" [checked]="isSelected(v)" (change)="toggleSelected(v)" [attr.aria-label]="'Select ' + v.title" />
-                <div class="ck-thumb" [class.is-short]="v.isShort" (click)="openPreview(v)" role="button" tabindex="0" title="Click to preview &amp; play video">
+                <input type="checkbox" class="ck-checkbox" [checked]="isSelected(v)" (change)="toggleSelected(v)" [attr.aria-label]="tx('studio.live.selectP0', { p0: (v.title) })" />
+                <div class="ck-thumb" [class.is-short]="v.isShort" (click)="openPreview(v)" role="button" tabindex="0" [title]="tx('studio.live.clickPreviewPlayVideo')">
                   @if (thumbSrc(v); as src) {
                     <img [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" />
                   }
@@ -669,52 +662,52 @@
                     <span class="ck-play-bubble">
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                     </span>
-                    <span class="ck-play-text">Preview</span>
+                    <span class="ck-play-text">{{ tx('studio.live.preview') }}</span>
                   </div>
                   @if (v.durationSeconds) {
                     <span class="ck-dur-badge">{{ runTime(v.durationSeconds) }}</span>
                   }
                   @if (v.isShort) {
-                    <span class="ck-short-badge">⚡ Short</span>
+                    <span class="ck-short-badge">{{ tx('studio.live.short5') }}</span>
                   }
                 </div>
               </div>
 
               <!-- Column 2: Video Metadata & Title -->
               <div class="ck-col-info">
-                <button type="button" class="ck-video-title-btn" (click)="openEditor(v)" title="Click to edit details">
-                  {{ v.title || '(Untitled Video)' }}
+                <button type="button" class="ck-video-title-btn" (click)="openEditor(v)" [title]="tx('studio.live.clickEditDetails')">
+                  {{ v.title || tx('studio.live.untitledVideo') }}
                 </button>
                 <div class="ck-meta-row">
                   @if (v.publishedAt) {
-                    <span class="ck-meta-date">{{ v.publishedAt | date: 'mediumDate' }}</span>
+                    <span class="ck-meta-date">{{ v.publishedAt | liveDate: 'mediumDate' : tx.intl() }}</span>
                   }
                   <span class="ck-pill ck-privacy" [class.public]="v.privacy === 'public'">
-                    <span class="ck-dot"></span> {{ v.privacy || 'unknown' }}
+                    <span class="ck-dot"></span> {{ v.privacy || tx('studio.live.unknown') }}
                   </span>
                   @if (v.privacy === 'private' && v.scheduledAt) {
-                    <span class="ck-pill ck-scheduled" [title]="'Goes public by itself on ' + (v.scheduledAt | date: 'full')">
-                      ⏰ Scheduled · goes public {{ v.scheduledAt | date: 'MMM d, h:mm a' }}
+                    <span class="ck-pill ck-scheduled" [title]="tx('studio.live.goesPublicItselfP0', { p0: ((v.scheduledAt | liveDate: 'full' : tx.intl())) })">
+                      {{ tx('studio.live.scheduledGoesPublicP0', { p0: (v.scheduledAt | liveDate: 'MMM d, h:mm a' : tx.intl()) }) }}
                     </span>
                   }
                   @if (v.isShort) {
-                    <span class="ck-pill ck-format-short">Short</span>
+                    <span class="ck-pill ck-format-short">{{ tx('studio.live.short2') }}</span>
                   }
                   @if (v.projectId) {
                     <a [routerLink]="['/projects', v.projectId, 'render']" class="ck-project-badge">
-                      📁 AnimStudio Project
+                      {{ tx('studio.live.animstudioProject2') }}
                     </a>
                   } @else if (v.uploadedByApp === false) {
-                    <span class="ck-pill" title="Uploaded outside AnimStudio (e.g. phone or YouTube Studio); verify audio/visual originality in Studio">📱 External / Mobile upload</span>
+                    <span class="ck-pill" [title]="tx('studio.live.uploadedOutsideAnimstudioEG')">{{ tx('studio.live.externalMobileUpload') }}</span>
                   }
                   @if (v.containsSyntheticMedia) {
-                    <span class="ck-pill" title="Altered or synthetic media disclosure enabled on YouTube">🤖 Altered media</span>
+                    <span class="ck-pill" [title]="tx('studio.live.alteredSyntheticMediaDisclosureEnabled')">{{ tx('studio.live.alteredMedia') }}</span>
                   }
                   @for (p of v.playlistIds; track p) {
                     <span class="ck-pill ck-playlist-badge">▤ {{ playlistTitle(p) }}</span>
                   }
                 </div>
-                <div class="ck-row-meter" [title]="rowScore(v) + '% of the checks pass'" [class.is-full]="v.issues.length === 0">
+                <div class="ck-row-meter" [title]="tx('studio.live.p0ChecksPass', { p0: (rowScore(v)) })" [class.is-full]="v.issues.length === 0">
                   <span [style.width.%]="rowScore(v)"></span>
                 </div>
                 @if (st.error) {
@@ -730,7 +723,7 @@
                 @if (v.issues.length === 0) {
                   <span class="ck-issue-badge ck-issue-complete">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                    Details Complete
+                    {{ tx('studio.live.detailsComplete') }}
                   </span>
                 } @else {
                   <div class="ck-issues-chips">
@@ -747,25 +740,25 @@
               <div class="ck-col-actions">
                 <div class="ck-status-slot">
                   @if (st.busy === 'suggest') {
-                    <span class="ck-status-pill ck-status-ai"><span class="ck-spin-dot"></span> Writing…</span>
+                    <span class="ck-status-pill ck-status-ai"><span class="ck-spin-dot"></span> {{ tx('studio.live.writing') }}</span>
                   } @else if (st.busy === 'save') {
-                    <span class="ck-status-pill ck-status-save"><span class="ck-spin-dot"></span> Saving…</span>
+                    <span class="ck-status-pill ck-status-save"><span class="ck-spin-dot"></span> {{ tx('studio.live.saving') }}</span>
                   } @else if (st.saved) {
-                    <span class="ck-status-pill ck-status-saved">✓ Saved</span>
+                    <span class="ck-status-pill ck-status-saved">{{ tx('studio.live.saved') }}</span>
                   } @else if (hasChanges(v)) {
-                    <span class="ck-status-pill ck-status-draft">● Draft Ready</span>
+                    <span class="ck-status-pill ck-status-draft">{{ tx('studio.live.draftReady') }}</span>
                   }
                 </div>
 
                 <div class="ck-action-buttons">
-                  <button type="button" class="ck-btn-play-quick" (click)="openPreview(v)" title="Play preview video">
-                    ▶ Play
+                  <button type="button" class="ck-btn-play-quick" (click)="openPreview(v)" [title]="tx('studio.live.playPreviewVideo')">
+                    {{ tx('studio.live.play') }}
                   </button>
                   <button type="button" class="ck-btn-edit" (click)="openEditor(v)">
-                    ✎ Edit Details
+                    {{ tx('studio.live.editDetails') }}
                   </button>
-                  <a [href]="v.studioUrl" target="_blank" rel="noopener noreferrer" class="ck-btn-studio" title="Open YouTube Studio">
-                    Studio ↗
+                  <a [href]="v.studioUrl" target="_blank" rel="noopener noreferrer" class="ck-btn-studio" [title]="tx('studio.live.openYoutubeStudio')">
+                    {{ tx('studio.live.studio') }}
                   </a>
                 </div>
               </div>
@@ -785,54 +778,54 @@
                   <img [src]="src" alt="" loading="lazy" referrerpolicy="no-referrer" />
                 }
                 <!-- Play button trigger -->
-                <button type="button" class="ck-grid-play-overlay" (click)="openPreview(v)" [attr.aria-label]="'Play ' + v.title">
+                <button type="button" class="ck-grid-play-overlay" (click)="openPreview(v)" [attr.aria-label]="tx('studio.live.playP0', { p0: (v.title) })">
                   <span class="ck-grid-play-icon">▶</span>
-                  <span class="ck-grid-play-hint">Watch Preview</span>
+                  <span class="ck-grid-play-hint">{{ tx('studio.live.watchPreview') }}</span>
                 </button>
                 @if (v.durationSeconds) {
                   <span class="ck-dur-badge">{{ runTime(v.durationSeconds) }}</span>
                 }
                 @if (v.isShort) {
-                  <span class="ck-short-badge">⚡ Short</span>
+                  <span class="ck-short-badge">{{ tx('studio.live.short5') }}</span>
                 }
               </div>
 
               <!-- Card Content -->
               <div class="ck-grid-card-body">
                 <div class="ck-grid-header-row">
-                  <input type="checkbox" class="ck-checkbox" [checked]="isSelected(v)" (change)="toggleSelected(v)" [attr.aria-label]="'Select ' + v.title" />
+                  <input type="checkbox" class="ck-checkbox" [checked]="isSelected(v)" (change)="toggleSelected(v)" [attr.aria-label]="tx('studio.live.selectP0', { p0: (v.title) })" />
                   <button type="button" class="ck-grid-title" (click)="openEditor(v)" [title]="v.title">
-                    {{ v.title || '(Untitled Video)' }}
+                    {{ v.title || tx('studio.live.untitledVideo') }}
                   </button>
                 </div>
 
                 <div class="ck-grid-meta">
-                  <span>{{ v.publishedAt | date: 'mediumDate' }}</span>
-                  <span class="ck-pill ck-privacy" [class.public]="v.privacy === 'public'">{{ v.privacy || 'unknown' }}</span>
+                  <span>{{ v.publishedAt | liveDate: 'mediumDate' : tx.intl() }}</span>
+                  <span class="ck-pill ck-privacy" [class.public]="v.privacy === 'public'">{{ v.privacy || tx('studio.live.unknown') }}</span>
                   @if (v.privacy === 'private' && v.scheduledAt) {
-                    <span class="ck-pill ck-scheduled" [title]="'Goes public by itself on ' + (v.scheduledAt | date: 'full')">⏰ {{ v.scheduledAt | date: 'MMM d, h:mm a' }}</span>
+                    <span class="ck-pill ck-scheduled" [title]="tx('studio.live.goesPublicItselfP0', { p0: ((v.scheduledAt | liveDate: 'full' : tx.intl())) })">⏰ {{ v.scheduledAt | liveDate: 'MMM d, h:mm a' : tx.intl() }}</span>
                   }
-                  @if (v.isShort) { <span class="ck-pill ck-format-short">Short</span> }
+                  @if (v.isShort) { <span class="ck-pill ck-format-short">{{ tx('studio.live.short2') }}</span> }
                   @if (state(v.videoId).saved) {
-                    <span class="ck-status-pill ck-status-saved">✓ Saved</span>
+                    <span class="ck-status-pill ck-status-saved">{{ tx('studio.live.saved') }}</span>
                   } @else if (hasChanges(v)) {
-                    <span class="ck-status-pill ck-status-draft">● Draft</span>
+                    <span class="ck-status-pill ck-status-draft">{{ tx('studio.live.draft') }}</span>
                   }
                 </div>
-                <div class="ck-row-meter" [title]="rowScore(v) + '% of the checks pass'" [class.is-full]="v.issues.length === 0">
+                <div class="ck-row-meter" [title]="tx('studio.live.p0ChecksPass', { p0: (rowScore(v)) })" [class.is-full]="v.issues.length === 0">
                   <span [style.width.%]="rowScore(v)"></span>
                 </div>
 
                 <!-- Issues -->
                 <div class="ck-grid-issues">
                   @if (v.issues.length === 0) {
-                    <span class="ck-issue-badge ck-issue-complete">✓ Complete</span>
+                    <span class="ck-issue-badge ck-issue-complete">{{ tx('studio.live.complete') }}</span>
                   } @else {
                     @for (i of v.issues.slice(0, 2); track i.code) {
                       <span class="ck-issue-badge" [class.is-high]="i.severity === 'high'">{{ i.message }}</span>
                     }
                     @if (v.issues.length > 2) {
-                      <span class="ck-issue-badge ck-more-issues">+{{ v.issues.length - 2 }} more</span>
+                      <span class="ck-issue-badge ck-more-issues">{{ tx('studio.live.p0More', { p0: (v.issues.length - 2) }) }}</span>
                     }
                   }
                 </div>
@@ -840,13 +833,13 @@
                 <!-- Card Footer Actions -->
                 <div class="ck-grid-card-foot">
                   <button type="button" class="ck-btn-edit ck-btn-flex" (click)="openEditor(v)">
-                    ✎ Edit Details
+                    {{ tx('studio.live.editDetails') }}
                   </button>
-                  <button type="button" class="ck-btn-play-quick" (click)="openPreview(v)" title="Preview video">
-                    ▶ Play
+                  <button type="button" class="ck-btn-play-quick" (click)="openPreview(v)" [title]="tx('studio.live.previewVideo')">
+                    {{ tx('studio.live.play') }}
                   </button>
-                  <a [href]="v.studioUrl" target="_blank" rel="noopener noreferrer" class="ck-btn-studio" title="YouTube Studio">
-                    Studio ↗
+                  <a [href]="v.studioUrl" target="_blank" rel="noopener noreferrer" class="ck-btn-studio" [title]="tx('studio.live.youtubeStudio')">
+                    {{ tx('studio.live.studio') }}
                   </a>
                 </div>
               </div>
@@ -864,12 +857,12 @@
                 <th class="ck-th-select">
                   <input type="checkbox" class="ck-checkbox" (change)="selected().size === rows().length ? clearSelection() : selectShown()" [checked]="selected().size > 0 && selected().size === rows().length" />
                 </th>
-                <th class="ck-th-thumb">Preview</th>
-                <th class="ck-th-title">Video Title</th>
-                <th class="ck-th-issues">Missing Details</th>
-                <th class="ck-th-date">Published</th>
-                <th class="ck-th-privacy">Visibility</th>
-                <th class="ck-th-actions">Actions</th>
+                <th class="ck-th-thumb">{{ tx('studio.live.preview') }}</th>
+                <th class="ck-th-title">{{ tx('studio.live.videoTitle') }}</th>
+                <th class="ck-th-issues">{{ tx('studio.live.missingDetails') }}</th>
+                <th class="ck-th-date">{{ tx('studio.live.published') }}</th>
+                <th class="ck-th-privacy">{{ tx('studio.live.visibility') }}</th>
+                <th class="ck-th-actions">{{ tx('studio.live.actions') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -879,37 +872,37 @@
                     <input type="checkbox" class="ck-checkbox" [checked]="isSelected(v)" (change)="toggleSelected(v)" />
                   </td>
                   <td class="ck-td-thumb">
-                    <div class="ck-compact-thumb" (click)="openPreview(v)" title="Click to play">
+                    <div class="ck-compact-thumb" (click)="openPreview(v)" [title]="tx('studio.live.clickPlay')">
                       @if (thumbSrc(v); as src) { <img [src]="src" alt="" /> }
                       <span class="ck-compact-play-icon">▶</span>
                     </div>
                   </td>
                   <td class="ck-td-title">
                     <button type="button" class="ck-compact-title-btn" (click)="openEditor(v)">
-                      @if (v.isShort) { <span class="ck-short-badge-sm">Short</span> }
-                      {{ v.title || '(Untitled)' }}
+                      @if (v.isShort) { <span class="ck-short-badge-sm">{{ tx('studio.live.short2') }}</span> }
+                      {{ v.title || tx('studio.live.untitled') }}
                     </button>
                   </td>
                   <td class="ck-td-issues">
                     @if (v.issues.length === 0) {
-                      <span class="ck-compact-ok">✓ Complete</span>
+                      <span class="ck-compact-ok">{{ tx('studio.live.complete') }}</span>
                     } @else {
                       <span class="ck-compact-issues-count" [title]="v.issues.map(i => i.message).join(', ')">
-                        {{ v.issues.length }} missing
+                        {{ tx('studio.live.p0Missing2', { p0: (v.issues.length) }) }}
                       </span>
                     }
                   </td>
-                  <td class="ck-td-date">{{ v.publishedAt | date: 'shortDate' }}</td>
+                  <td class="ck-td-date">{{ v.publishedAt | liveDate: 'shortDate' : tx.intl() }}</td>
                   <td class="ck-td-privacy">
                     <span class="ck-pill ck-privacy" [class.public]="v.privacy === 'public'">{{ v.privacy }}</span>
                     @if (v.privacy === 'private' && v.scheduledAt) {
-                      <span class="ck-pill ck-scheduled" [title]="'Goes public by itself on ' + (v.scheduledAt | date: 'full')">⏰ {{ v.scheduledAt | date: 'MMM d, h:mm a' }}</span>
+                      <span class="ck-pill ck-scheduled" [title]="tx('studio.live.goesPublicItselfP0', { p0: ((v.scheduledAt | liveDate: 'full' : tx.intl())) })">⏰ {{ v.scheduledAt | liveDate: 'MMM d, h:mm a' : tx.intl() }}</span>
                     }
                   </td>
                   <td class="ck-td-actions">
                     <div class="ck-compact-btns">
                       <button type="button" class="ck-btn-play-quick ck-btn-xs" (click)="openPreview(v)">▶</button>
-                      <button type="button" class="ck-btn-edit ck-btn-xs" (click)="openEditor(v)">✎ Edit</button>
+                      <button type="button" class="ck-btn-edit ck-btn-xs" (click)="openEditor(v)">{{ tx('studio.live.edit') }}</button>
                     </div>
                   </td>
                 </tr>
@@ -960,50 +953,50 @@
             <header class="ck-preview-head">
               <div class="ck-preview-title-wrap">
                 @if (pv.isShort) {
-                  <span class="ck-short-badge">⚡ Short</span>
+                  <span class="ck-short-badge">{{ tx('studio.live.short5') }}</span>
                 }
-                <h3>{{ pv.title || '(Untitled Video)' }}</h3>
+                <h3>{{ pv.title || tx('studio.live.untitledVideo') }}</h3>
               </div>
-              <button type="button" class="ck-preview-close-btn" (click)="closePreview()" aria-label="Close player">✕</button>
+              <button type="button" class="ck-preview-close-btn" (click)="closePreview()" [attr.aria-label]="tx('studio.live.closePlayer')">✕</button>
             </header>
 
             <div class="ck-preview-stage" [class.is-vertical]="pv.isShort">
               @if (previewEmbedUrl(); as embedSrc) {
-                <iframe [src]="embedSrc" title="YouTube video player preview"
+                <iframe [src]="embedSrc" [title]="tx('studio.live.youtubeVideoPlayerPreview')"
                         allow="encrypted-media; picture-in-picture" allowfullscreen
                         referrerpolicy="strict-origin-when-cross-origin"></iframe>
               } @else {
                 <div class="ck-preview-error">
-                  <p>Unable to load video player for ID {{ pv.videoId }}</p>
+                  <p>{{ tx('studio.live.unableLoadVideoPlayerId', { p0: (pv.videoId) }) }}</p>
                 </div>
               }
             </div>
 
             <footer class="ck-preview-foot">
               <div class="notice warn" role="note" style="margin-bottom:8px;font-size:12px;">
-                🛡️ <strong>Invalid-Traffic Shield:</strong> Avoid rewatching your own public videos or clicking ads on the same creator account, device, or Wi-Fi. Use <strong>Studio (Safe) ↗</strong> to inspect uploads.
+                🛡️ <strong>{{ tx('studio.live.invalidTrafficShield') }}</strong> {{ tx('studio.live.avoidRewatchingOwnPublicVideos') }} <strong>{{ tx('studio.live.studioSafe') }}</strong> {{ tx('studio.live.inspectUploads') }}
               </div>
               <div class="ck-preview-meta">
                 @if (pv.publishedAt) {
-                  <span>Published {{ pv.publishedAt | date: 'mediumDate' }}</span>
+                  <span>{{ tx('studio.live.publishedP02', { p0: (pv.publishedAt | liveDate: 'mediumDate' : tx.intl()) }) }}</span>
                 }
                 <span class="ck-pill">{{ pv.privacy }}</span>
                 @if (pv.durationSeconds) {
-                  <span>Duration: {{ runTime(pv.durationSeconds) }}</span>
+                  <span>{{ tx('studio.live.durationP0', { p0: (runTime(pv.durationSeconds)) }) }}</span>
                 }
               </div>
 
               <div class="ck-preview-actions">
                 <button type="button" class="ck-btn-edit ck-btn-highlight" (click)="closePreview(); openEditor(pv)">
-                  ✎ Edit Details in Checkup
+                  {{ tx('studio.live.editDetailsCheckup') }}
                 </button>
-                <a [href]="pv.studioUrl" target="_blank" rel="noopener noreferrer" class="ck-btn-studio" title="Open safely in YouTube Studio without generating public self-views">
-                  Studio (Safe) ↗
+                <a [href]="pv.studioUrl" target="_blank" rel="noopener noreferrer" class="ck-btn-studio" [title]="tx('studio.live.openSafelyYoutubeStudioWithout')">
+                  {{ tx('studio.live.studioSafe') }}
                 </a>
-                <a [href]="pv.videoUrl" target="_blank" rel="noopener noreferrer" class="ck-btn-outline" title="Public share URL — avoid rewatching from your creator account/device">
-                  Public Link ↗
+                <a [href]="pv.videoUrl" target="_blank" rel="noopener noreferrer" class="ck-btn-outline" [title]="tx('studio.live.publicShareUrlAvoidRewatching2')">
+                  {{ tx('studio.live.publicLink') }}
                 </a>
-                <button type="button" class="ck-btn-outline" (click)="copyUrlField('preview-' + pv.videoId, pv.videoUrl)" title="Copy video URL">{{ urlCopiedKey() === 'preview-' + pv.videoId ? '✓ Copied' : '🔗 Copy URL' }}</button>
+                <button type="button" class="ck-btn-outline" (click)="copyUrlField('preview-' + pv.videoId, pv.videoUrl)" [title]="tx('studio.live.copyVideoUrl')">{{ urlCopiedKey() === 'preview-' + pv.videoId ? tx('studio.live.copied') : tx('studio.live.copyUrl') }}</button>
               </div>
             </footer>
           </div>
@@ -1012,10 +1005,10 @@
 
       <!-- Pagination -->
       @if (rows().length > 0) {
-        <nav class="ck-pager" aria-label="Checkup Pagination">
-          <span class="ck-page-info">Showing {{ pageFrom() }}–{{ pageTo() }} of {{ rows().length }} videos</span>
+        <nav class="ck-pager" [attr.aria-label]="tx('studio.live.checkupPagination')">
+          <span class="ck-page-info">{{ tx('studio.live.showingP0P1P2Videos', { p0: (pageFrom()), p1: (pageTo()), p2: (rows().length) }) }}</span>
           <div class="ck-pager-pages">
-            <button type="button" class="ck-btn-page" (click)="goToPage(pageIndex() - 1)" [disabled]="pageIndex() === 0" aria-label="Previous page">‹</button>
+            <button type="button" class="ck-btn-page" (click)="goToPage(pageIndex() - 1)" [disabled]="pageIndex() === 0" [attr.aria-label]="tx('studio.live.previousPage')">‹</button>
             @for (p of pageButtons(); track $index) {
               @if (p === null) {
                 <span class="ck-page-gap">…</span>
@@ -1024,12 +1017,12 @@
                         [attr.aria-current]="p === pageIndex() ? 'page' : null">{{ p + 1 }}</button>
               }
             }
-            <button type="button" class="ck-btn-page" (click)="goToPage(pageIndex() + 1)" [disabled]="pageIndex() >= pageCount() - 1" aria-label="Next page">›</button>
+            <button type="button" class="ck-btn-page" (click)="goToPage(pageIndex() + 1)" [disabled]="pageIndex() >= pageCount() - 1" [attr.aria-label]="tx('studio.live.nextPage')">›</button>
           </div>
           <label class="ck-pager-size">
-            <span>Per page</span>
+            <span>{{ tx('studio.live.perPage') }}</span>
             <span class="ck-select-box">
-              <select class="ck-select" [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)" aria-label="Videos per page">
+              <select class="ck-select" [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)" [attr.aria-label]="tx('studio.live.videosPerPage')">
                 @for (n of pageSizes; track n) { <option [ngValue]="n">{{ n }}</option> }
               </select>
               <span class="ck-select-chevron">▾</span>

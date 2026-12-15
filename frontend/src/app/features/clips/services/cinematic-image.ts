@@ -1,4 +1,5 @@
 import { ImageCameraMotion, ImageLook, TimelineItemTransform } from '../../../core/models/api.models';
+import { uiMark } from '../i18n/studio-text.pipe';
 
 /**
  * Camera moves and grades for stills - the numbers the export draws with
@@ -14,27 +15,27 @@ export interface ImageMotionOption { id: ImageCameraMotion; label: string; icon:
 export interface ImageLookOption { id: ImageLook; label: string; swatch: string }
 
 export const IMAGE_MOTIONS: readonly ImageMotionOption[] = [
-  { id: 'none', label: 'Still', icon: '■', hint: 'No movement' },
-  { id: 'zoom-in', label: 'Push in', icon: '⊕', hint: 'Slowly moves closer to the focus point' },
-  { id: 'zoom-out', label: 'Pull out', icon: '⊖', hint: 'Starts close and reveals the whole picture' },
-  { id: 'pan-left', label: 'Pan left', icon: '←', hint: 'Camera glides to the left' },
-  { id: 'pan-right', label: 'Pan right', icon: '→', hint: 'Camera glides to the right' },
-  { id: 'pan-up', label: 'Tilt up', icon: '↑', hint: 'Camera rises' },
-  { id: 'pan-down', label: 'Tilt down', icon: '↓', hint: 'Camera lowers' },
-  { id: 'drift', label: 'Drift', icon: '↗', hint: 'Diagonal push towards the focus point - very cinematic' },
-  { id: 'handheld', label: 'Handheld', icon: '≈', hint: 'Gentle sway like a real camera operator' },
-  { id: 'breathe', label: 'Breathe', icon: '◎', hint: 'Zooms in and back out once' },
+  { id: 'none', label: uiMark('Still'), icon: '■', hint: uiMark('No movement') },
+  { id: 'zoom-in', label: uiMark('Push in'), icon: '⊕', hint: uiMark('Slowly moves closer to the focus point') },
+  { id: 'zoom-out', label: uiMark('Pull out'), icon: '⊖', hint: uiMark('Starts close and reveals the whole picture') },
+  { id: 'pan-left', label: uiMark('Pan left'), icon: '←', hint: uiMark('Camera glides to the left') },
+  { id: 'pan-right', label: uiMark('Pan right'), icon: '→', hint: uiMark('Camera glides to the right') },
+  { id: 'pan-up', label: uiMark('Tilt up'), icon: '↑', hint: uiMark('Camera rises') },
+  { id: 'pan-down', label: uiMark('Tilt down'), icon: '↓', hint: uiMark('Camera lowers') },
+  { id: 'drift', label: uiMark('Drift'), icon: '↗', hint: uiMark('Diagonal push towards the focus point - very cinematic') },
+  { id: 'handheld', label: uiMark('Handheld'), icon: '≈', hint: uiMark('Gentle sway like a real camera operator') },
+  { id: 'breathe', label: uiMark('Breathe'), icon: '◎', hint: uiMark('Zooms in and back out once') },
 ];
 
 export const IMAGE_LOOKS: readonly ImageLookOption[] = [
-  { id: 'none', label: 'Original', swatch: 'linear-gradient(135deg,#888,#ccc)' },
-  { id: 'cinematic', label: 'Cinematic', swatch: 'linear-gradient(135deg,#0f4c5c,#e36414)' },
-  { id: 'warm', label: 'Golden', swatch: 'linear-gradient(135deg,#f4a259,#f9dc5c)' },
-  { id: 'cool', label: 'Cool', swatch: 'linear-gradient(135deg,#3a86ff,#8ecae6)' },
-  { id: 'vintage', label: 'Vintage', swatch: 'linear-gradient(135deg,#a68a64,#ede0d4)' },
-  { id: 'noir', label: 'Noir', swatch: 'linear-gradient(135deg,#000,#bbb)' },
-  { id: 'vivid', label: 'Vivid', swatch: 'linear-gradient(135deg,#ff006e,#8338ec)' },
-  { id: 'matte', label: 'Matte', swatch: 'linear-gradient(135deg,#6c757d,#dee2e6)' },
+  { id: 'none', label: uiMark('Original'), swatch: 'linear-gradient(135deg,#888,#ccc)' },
+  { id: 'cinematic', label: uiMark('Cinematic'), swatch: 'linear-gradient(135deg,#0f4c5c,#e36414)' },
+  { id: 'warm', label: uiMark('Golden'), swatch: 'linear-gradient(135deg,#f4a259,#f9dc5c)' },
+  { id: 'cool', label: uiMark('Cool'), swatch: 'linear-gradient(135deg,#3a86ff,#8ecae6)' },
+  { id: 'vintage', label: uiMark('Vintage'), swatch: 'linear-gradient(135deg,#a68a64,#ede0d4)' },
+  { id: 'noir', label: uiMark('Noir'), swatch: 'linear-gradient(135deg,#000,#bbb)' },
+  { id: 'vivid', label: uiMark('Vivid'), swatch: 'linear-gradient(135deg,#ff006e,#8338ec)' },
+  { id: 'matte', label: uiMark('Matte'), swatch: 'linear-gradient(135deg,#6c757d,#dee2e6)' },
 ];
 
 /** Everything one still needs to become a shot. */

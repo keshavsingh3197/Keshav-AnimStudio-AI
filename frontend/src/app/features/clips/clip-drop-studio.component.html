@@ -1,41 +1,40 @@
 <section class="cds-page">
   <header class="cds-hero">
     <div>
-      <div class="cds-kicker">Direct Clip-to-Video &amp; Project Builder</div>
-      <h1>Drop Clips Studio</h1>
+      <div class="cds-kicker">{{ 'studio.clips.clipDropStudio.directClipToVideoProjectBuilder' | st }}</div>
+      <h1>{{ 'studio.clips.clipDropStudio.dropClipsStudio' | st }}</h1>
       <p class="cds-sub">
-        Drop clips from <strong>Google Flow</strong>, <strong>Veo</strong>, <strong>Gemini</strong>, your phone, or screenshots right here —
-        reorder them, optionally attach background music, and either <strong>Make Final Video</strong> in one click or
-        <strong>Create an Editable Project</strong> to fine-tune transitions, subtitles, and effects in the Video Editor.
+        {{ 'studio.clips.clipDropStudio.dropClipsFrom' | st }} <strong>{{ 'studio.clips.clipDropStudio.googleFlow' | st }}</strong>, <strong>{{ 'studio.clips.clipDropStudio.veo' | st }}</strong>, <strong>{{ 'studio.clips.clipDropStudio.gemini' | st }}</strong>{{ 'studio.clips.clipDropStudio.yourPhoneOrScreenshotsRightHere' | st }} <strong>{{ 'studio.clips.clipDropStudio.makeFinalVideo' | st }}</strong> {{ 'studio.clips.clipDropStudio.inOneClickOr' | st }}
+        <strong>{{ 'studio.clips.clipDropStudio.createAnEditableProject' | st }}</strong> {{ 'studio.clips.clipDropStudio.toFineTuneTransitionsSubtitlesAnd' | st }}
       </p>
     </div>
 
     <div class="cds-hero-links">
-      <a routerLink="/animate" class="btn secondary">🎬 Animate Lab</a>
-      <a routerLink="/projects" class="btn ghost">📁 All Projects</a>
-      <a routerLink="/automation" class="btn secondary">⚡ Auto Post Hub</a>
-      <a routerLink="/studio-vault" class="btn secondary">🎨 Creative Vault</a>
+      <a routerLink="/animate" class="btn secondary">{{ 'studio.clips.clipDropStudio.animateLab' | st }}</a>
+      <a routerLink="/projects" class="btn ghost">{{ 'studio.clips.clipDropStudio.allProjects' | st }}</a>
+      <a routerLink="/automation" class="btn secondary">{{ 'studio.clips.clipDropStudio.autoPostHub' | st }}</a>
+      <a routerLink="/studio-vault" class="btn secondary">{{ 'studio.clips.clipDropStudio.creativeVault' | st }}</a>
     </div>
   </header>
 
-  <section class="cds-formats-banner" aria-label="Supported formats and sizes">
+  <section class="cds-formats-banner" [attr.aria-label]="'studio.clips.clipDropStudio.supportedFormatsAndSizes' | st">
     <div class="cds-fmt-card">
-      <strong>🎬 Video Clips Supported</strong>
-      <span><code>.mp4</code>, <code>.mov</code>, <code>.webm</code> — up to <strong>512 MB</strong> each here (or <strong>100 MB</strong> per scene inside Auto Post / Story Drafts).</span>
+      <strong>{{ 'studio.clips.clipDropStudio.videoClipsSupported' | st }}</strong>
+      <span><code>{{ 'studio.clips.clipDropStudio.mp4' | st }}</code>, <code>{{ 'studio.clips.clipDropStudio.mov' | st }}</code>, <code>{{ 'studio.clips.clipDropStudio.webm' | st }}</code> {{ 'studio.clips.clipDropStudio.upTo' | st }} <strong>{{ 'studio.clips.clipDropStudio.n512Mb' | st }}</strong> {{ 'studio.clips.clipDropStudio.eachHereOr' | st }} <strong>{{ 'studio.clips.clipDropStudio.n100Mb' | st }}</strong> {{ 'studio.clips.clipDropStudio.perSceneInsideAutoPostStory' | st }}</span>
     </div>
     <div class="cds-fmt-card">
-      <strong>🖼️ Pictures &amp; Frames Supported</strong>
-      <span><code>.png</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.webp</code> — up to <strong>25 MB</strong> each. Mix photos with video clips on the same sequence!</span>
+      <strong>{{ 'studio.clips.clipDropStudio.picturesFramesSupported' | st }}</strong>
+      <span><code>{{ 'studio.clips.clipDropStudio.png' | st }}</code>, <code>{{ 'studio.clips.clipDropStudio.jpg' | st }}</code>, <code>{{ 'studio.clips.clipDropStudio.jpeg' | st }}</code>, <code>{{ 'studio.clips.clipDropStudio.webp' | st }}</code> {{ 'studio.clips.clipDropStudio.upTo' | st }} <strong>{{ 'studio.clips.clipDropStudio.n25Mb' | st }}</strong> {{ 'studio.clips.clipDropStudio.eachMixPhotosWithVideoClips' | st }}</span>
     </div>
     <div class="cds-fmt-card">
-      <strong>🎵 Audio &amp; Music Supported</strong>
-      <span><code>.mp3</code>, <code>.wav</code>, <code>.m4a</code> — up to <strong>25 MB</strong> for background score or narration.</span>
+      <strong>{{ 'studio.clips.clipDropStudio.audioMusicSupported' | st }}</strong>
+      <span><code>{{ 'studio.clips.clipDropStudio.mp3' | st }}</code>, <code>{{ 'studio.clips.clipDropStudio.wav' | st }}</code>, <code>{{ 'studio.clips.clipDropStudio.m4a' | st }}</code> {{ 'studio.clips.clipDropStudio.upTo' | st }} <strong>{{ 'studio.clips.clipDropStudio.n25Mb' | st }}</strong> {{ 'studio.clips.clipDropStudio.forBackgroundScoreOrNarration' | st }}</span>
     </div>
   </section>
 
   @if (errorMessage(); as err) {
     <div class="cds-status-box err" role="alert">
-      <strong>Action failed:</strong>
+      <strong>{{ 'studio.clips.clipDropStudio.actionFailed' | st }}</strong>
       <span>{{ err }}</span>
     </div>
   }
@@ -49,13 +48,13 @@
            [fileDropDisabled]="busy()"
            (filesDropped)="onFilesAdded($event)">
         <div class="cds-drop-icon" aria-hidden="true">🎞️</div>
-        <div class="cds-drop-title">Drop your video clips, images &amp; audio here</div>
+        <div class="cds-drop-title">{{ 'studio.clips.clipDropStudio.dropYourVideoClipsImagesAudio' | st }}</div>
         <div class="cds-drop-hint">
-          Drag &amp; drop multiple files together (e.g. <code>01.mp4</code>, <code>02.mp4</code>, <code>03.png</code>) — filenames sort naturally in order.
+          {{ 'studio.clips.clipDropStudio.dragDropMultipleFilesTogetherE' | st }} <code>{{ 'studio.clips.clipDropStudio.n01Mp4' | st }}</code>, <code>{{ 'studio.clips.clipDropStudio.n02Mp4' | st }}</code>, <code>{{ 'studio.clips.clipDropStudio.n03Png' | st }}</code>{{ 'studio.clips.clipDropStudio.filenamesSortNaturallyInOrder' | st }}
         </div>
         <div class="cds-drop-actions">
           <label class="btn primary">
-            ➕ Choose Clips / Images
+            {{ 'studio.clips.clipDropStudio.chooseClipsImages' | st }}
             <input type="file"
                    multiple
                    accept=".mp4,.mov,.webm,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a"
@@ -63,26 +62,26 @@
                    (change)="onFileInput($event)"
                    hidden />
           </label>
-          <a routerLink="/projects" class="btn ghost">Or open existing project</a>
+          <a routerLink="/projects" class="btn ghost">{{ 'studio.clips.clipDropStudio.orOpenExistingProject' | st }}</a>
         </div>
       </div>
 
       <div class="cds-queue-head">
-        <strong>Sequence ({{ visualItems().length }} {{ visualItems().length === 1 ? 'item' : 'items' }})</strong>
+        <strong>{{ 'studio.clips.clipDropStudio.sequence' | st : (visualItems().length) : (visualItems().length === 1 ? ('studio.clips.common.item' | st) : ('studio.clips.common.items' | st)) }}</strong>
         @if (visualItems().length > 0) {
           <div class="cds-queue-actions">
             <button type="button" class="btn tiny ghost" [disabled]="busy() || visualItems().length < 2" (click)="sortByName()">
-              ⇅ Sort 01→99
+              {{ 'studio.clips.clipDropStudio.sort0199' | st }}
             </button>
             <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="clearAll()">
-              Clear All
+              {{ 'studio.clips.clipDropStudio.clearAll' | st }}
             </button>
           </div>
         }
       </div>
 
       @if (visualItems().length === 0) {
-        <p class="cds-sub">No clips or images added yet. Drop at least one clip or image above to get started.</p>
+        <p class="cds-sub">{{ 'studio.clips.clipDropStudio.noClipsOrImagesAddedYet' | st }}</p>
       } @else {
         <ol class="cds-list">
           @for (item of visualItems(); track item.id; let i = $index) {
@@ -98,13 +97,13 @@
               <div class="cds-meta">
                 <div class="cds-name" [title]="item.file.name">{{ item.file.name }}</div>
                 <div class="cds-submeta">
-                  {{ item.kind === 'video' ? 'Video Clip' : 'Image' }} · {{ formatBytes(item.file.size) }}
+                  {{ item.kind === 'video' ? ('studio.clips.clipDropStudio.videoClip' | st) : ('studio.clips.clipDropStudio.image' | st) }} · {{ formatBytes(item.file.size) }}
                 </div>
               </div>
               <div class="cds-item-btns">
-                <button type="button" class="btn tiny ghost" [disabled]="busy() || i === 0" (click)="moveItem(i, -1)" aria-label="Move up">↑</button>
-                <button type="button" class="btn tiny ghost" [disabled]="busy() || i === visualItems().length - 1" (click)="moveItem(i, 1)" aria-label="Move down">↓</button>
-                <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="removeItem(item.id)" aria-label="Remove">×</button>
+                <button type="button" class="btn tiny ghost" [disabled]="busy() || i === 0" (click)="moveItem(i, -1)" [attr.aria-label]="'studio.clips.clipDropStudio.moveUp' | st">↑</button>
+                <button type="button" class="btn tiny ghost" [disabled]="busy() || i === visualItems().length - 1" (click)="moveItem(i, 1)" [attr.aria-label]="'studio.clips.clipDropStudio.moveDown' | st">↓</button>
+                <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="removeItem(item.id)" [attr.aria-label]="'studio.clips.clipDropStudio.remove' | st">×</button>
               </div>
             </li>
           }
@@ -115,48 +114,48 @@
     <!-- RIGHT: Settings + Direct Build/Project CTAs -->
     <div class="cds-panel">
       <label class="cds-field">
-        <span>Project / Video Title</span>
+        <span>{{ 'studio.clips.clipDropStudio.projectVideoTitle' | st }}</span>
         <input type="text"
                [ngModel]="projectTitle()"
                (ngModelChange)="projectTitle.set($event)"
                [disabled]="busy()"
-               placeholder="e.g. Kurukshetra Flow Story" />
+               [placeholder]="'studio.clips.clipDropStudio.eGKurukshetraFlowStory' | st" />
       </label>
 
       <div class="cds-row-2">
         <label class="cds-field">
-          <span>Aspect Format</span>
+          <span>{{ 'studio.clips.clipDropStudio.aspectFormat' | st }}</span>
           <select [ngModel]="aspectPreset()" (ngModelChange)="aspectPreset.set($event)" [disabled]="busy()">
-            <option value="vertical">9:16 Shorts / Reels (1080×1920)</option>
-            <option value="wide">16:9 YouTube Video (1920×1080)</option>
-            <option value="square">1:1 Square Post (1080×1080)</option>
+            <option value="vertical">{{ 'studio.clips.clipDropStudio.n916ShortsReels10801920' | st }}</option>
+            <option value="wide">{{ 'studio.clips.clipDropStudio.n169YoutubeVideo19201080' | st }}</option>
+            <option value="square">{{ 'studio.clips.clipDropStudio.n11SquarePost10801080' | st }}</option>
           </select>
         </label>
 
         <label class="cds-field">
-          <span>Frame Fit</span>
+          <span>{{ 'studio.clips.clipDropStudio.frameFit' | st }}</span>
           <select [ngModel]="fitMode()" (ngModelChange)="fitMode.set($event)" [disabled]="busy()">
-            <option value="BlurredBackdrop">Fill Blur Backdrop</option>
-            <option value="Cover">Crop to Fill (Cover)</option>
-            <option value="Contain">Fit Whole Frame (Contain)</option>
+            <option value="BlurredBackdrop">{{ 'studio.clips.clipDropStudio.fillBlurBackdrop' | st }}</option>
+            <option value="Cover">{{ 'studio.clips.clipDropStudio.cropToFillCover' | st }}</option>
+            <option value="Contain">{{ 'studio.clips.clipDropStudio.fitWholeFrameContain' | st }}</option>
           </select>
         </label>
       </div>
 
       <div class="cds-row-2">
         <label class="cds-field">
-          <span>Transition Between Clips</span>
+          <span>{{ 'studio.clips.clipDropStudio.transitionBetweenClips' | st }}</span>
           <select [ngModel]="transition()" (ngModelChange)="transition.set($event)" [disabled]="busy()">
-            <option value="Fade">Smooth Fade</option>
-            <option value="Dissolve">Cross Dissolve</option>
-            <option value="WipeLeft">Wipe Left</option>
-            <option value="SlideLeft">Slide Left</option>
-            <option value="None">Hard Cut (None)</option>
+            <option value="Fade">{{ 'studio.clips.clipDropStudio.smoothFade' | st }}</option>
+            <option value="Dissolve">{{ 'studio.clips.clipDropStudio.crossDissolve' | st }}</option>
+            <option value="WipeLeft">{{ 'studio.clips.clipDropStudio.wipeLeft' | st }}</option>
+            <option value="SlideLeft">{{ 'studio.clips.clipDropStudio.slideLeft' | st }}</option>
+            <option value="None">{{ 'studio.clips.clipDropStudio.hardCutNone' | st }}</option>
           </select>
         </label>
 
         <label class="cds-field">
-          <span>Seconds per Image</span>
+          <span>{{ 'studio.clips.clipDropStudio.secondsPerImage' | st }}</span>
           <input type="number" min="1" max="30"
                  [ngModel]="imageSeconds()"
                  (ngModelChange)="imageSeconds.set($event)"
@@ -166,33 +165,33 @@
 
       <div class="cds-music-box">
         <div class="cds-queue-head">
-          <strong>🎵 Background Music / Voice (optional)</strong>
+          <strong>{{ 'studio.clips.clipDropStudio.backgroundMusicVoiceOptional' | st }}</strong>
           <label class="btn tiny ghost">
-            {{ musicFile() ? 'Replace Audio' : 'Attach Audio' }}
+            {{ musicFile() ? ('studio.clips.clipDropStudio.replaceAudio' | st) : ('studio.clips.clipDropStudio.attachAudio' | st) }}
             <input type="file" accept=".mp3,.wav,.m4a" [disabled]="busy()" (change)="onMusicInput($event)" hidden />
           </label>
         </div>
         @if (musicFile(); as mf) {
           <div class="cds-queue-head">
             <span class="cds-submeta">{{ mf.name }} · {{ formatBytes(mf.size) }}</span>
-            <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="musicFile.set(null)">Remove</button>
+            <button type="button" class="btn tiny ghost" [disabled]="busy()" (click)="musicFile.set(null)">{{ 'studio.clips.clipDropStudio.remove' | st }}</button>
           </div>
           <label class="cds-field">
-            <span>Music Volume ({{ (musicVolume() * 100) | number:'1.0-0' }}%)</span>
+            <span>{{ 'studio.clips.clipDropStudio.musicVolume' | st : ((musicVolume() * 100) | number:'1.0-0') }}</span>
             <input type="range" min="0.05" max="1" step="0.05"
                    [ngModel]="musicVolume()"
                    (ngModelChange)="musicVolume.set($event)"
                    [disabled]="busy()" />
           </label>
         } @else {
-          <span class="cds-submeta">No external audio selected — your clips' original audio will be kept.</span>
+          <span class="cds-submeta">{{ 'studio.clips.clipDropStudio.noExternalAudioSelectedYourClips' | st }}</span>
         }
       </div>
 
       @if (musicFile()) {
         <label class="cds-check">
           <input type="checkbox" [ngModel]="muteClipAudio()" (ngModelChange)="muteClipAudio.set($event)" [disabled]="busy()" />
-          <span>Mute original sound on video clips (play only attached music/voice)</span>
+          <span>{{ 'studio.clips.clipDropStudio.muteOriginalSoundOnVideoClips' | st }}</span>
         </label>
       }
 
@@ -201,14 +200,14 @@
                 class="btn primary cds-cta-btn"
                 [disabled]="busy() || visualItems().length === 0"
                 (click)="runDirectWorkflow(true)">
-          🎬 {{ busy() && activeMode() === 'video' ? 'Working…' : 'Make Final Video Now' }}
+          🎬 {{ busy() && activeMode() === 'video' ? ('studio.clips.clipDropStudio.working' | st) : ('studio.clips.clipDropStudio.makeFinalVideoNow' | st) }}
         </button>
 
         <button type="button"
                 class="btn secondary cds-cta-btn"
                 [disabled]="busy() || visualItems().length === 0"
                 (click)="runDirectWorkflow(false)">
-          🗂 {{ busy() && activeMode() === 'project' ? 'Creating Project…' : 'Create Editable Project' }}
+          🗂 {{ busy() && activeMode() === 'project' ? ('studio.clips.clipDropStudio.creatingProject' | st) : ('studio.clips.clipDropStudio.createEditableProject' | st) }}
         </button>
       </div>
 
@@ -226,16 +225,16 @@
 
       @if (finishedJob(); as done) {
         <div class="cds-status-box">
-          <strong>✅ Video Ready!</strong>
+          <strong>{{ 'studio.clips.clipDropStudio.videoReady' | st }}</strong>
           @if (previewSrc()) {
             <video class="cds-result-video" controls [src]="previewSrc()"></video>
           }
           <div class="cds-result-actions">
             @if (downloadSrc()) {
-              <a class="btn primary" [href]="downloadSrc()" download>⬇ Download MP4</a>
+              <a class="btn primary" [href]="downloadSrc()" download>{{ 'studio.clips.clipDropStudio.downloadMp4' | st }}</a>
             }
             @if (createdProjectId(); as pid) {
-              <a class="btn secondary" [routerLink]="['/projects', pid, 'clips']">🗂 Open Project in Editor ↗</a>
+              <a class="btn secondary" [routerLink]="['/projects', pid, 'clips']">{{ 'studio.clips.clipDropStudio.openProjectInEditor' | st }}</a>
             }
           </div>
         </div>

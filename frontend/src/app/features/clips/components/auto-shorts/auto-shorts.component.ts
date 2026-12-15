@@ -19,29 +19,30 @@ import { YouTubePublishService } from '../../../../core/services/youtube-publish
 import { TopicPickerComponent } from '../../../../shared/topic-picker.component';
 import { StudioStateService } from '../../services/studio-state.service';
 import { formatRunTime } from '../photo-story/photo-story-logic';
+import { StudioEnglishTextPipe, StudioTextPipe, ui, uiMark } from '../../i18n/studio-text.pipe';
 
 interface ShortFormat { id: string; label: string; width: number; height: number }
 
 const FORMATS: readonly ShortFormat[] = [
-  { id: '9:16', label: '9:16 Shorts / Reels', width: 1080, height: 1920 },
-  { id: '1:1', label: '1:1 Square', width: 1080, height: 1080 },
-  { id: '16:9', label: '16:9 YouTube', width: 1920, height: 1080 },
+  { id: '9:16', label: uiMark('9:16 Shorts / Reels'), width: 1080, height: 1920 },
+  { id: '1:1', label: uiMark('1:1 Square'), width: 1080, height: 1080 },
+  { id: '16:9', label: uiMark('16:9 YouTube'), width: 1920, height: 1080 },
 ];
 
 const STYLE_HINTS: Record<AutoShortStyle, { icon: string; hint: string }> = {
-  Auto: { icon: '✨', hint: 'Balanced mix (Divine & Cinematic)' },
-  Divine: { icon: '🪔', hint: 'Golden devotional sweeps, pure sacred FX & flowing cuts' },
-  Mixed: { icon: '🎲', hint: 'A different style per short' },
-  Viral: { icon: '🚀', hint: 'Whip cuts, punch-ins, yellow captions' },
-  DirectResponse: { icon: '🌌', hint: 'Cosmic glass pills, 1-word pop, Order Now CTA' },
-  Explainer: { icon: '📊', hint: 'Clean slide reveals, comparison & info cards' },
-  Energetic: { icon: '⚡', hint: 'Slides and wipes, strong moves' },
-  Hype: { icon: '🔥', hint: '1-2s cuts, shaky and punchy' },
-  Cinematic: { icon: '🎬', hint: 'Dissolves, film grade' },
-  Dramatic: { icon: '🎭', hint: 'Iris wipes, dark contrast' },
-  Calm: { icon: '🌿', hint: 'Soft fades, gentle zooms' },
-  Dreamy: { icon: '☁️', hint: 'Long dissolves, warm glow' },
-  Retro: { icon: '📼', hint: 'Faded film, slow pans' },
+  Auto: { icon: '✨', hint: uiMark('Balanced mix (Divine & Cinematic)') },
+  Divine: { icon: '🪔', hint: uiMark('Golden devotional sweeps, pure sacred FX & flowing cuts') },
+  Mixed: { icon: '🎲', hint: uiMark('A different style per short') },
+  Viral: { icon: '🚀', hint: uiMark('Whip cuts, punch-ins, yellow captions') },
+  DirectResponse: { icon: '🌌', hint: uiMark('Cosmic glass pills, 1-word pop, Order Now CTA') },
+  Explainer: { icon: '📊', hint: uiMark('Clean slide reveals, comparison & info cards') },
+  Energetic: { icon: '⚡', hint: uiMark('Slides and wipes, strong moves') },
+  Hype: { icon: '🔥', hint: uiMark('1-2s cuts, shaky and punchy') },
+  Cinematic: { icon: '🎬', hint: uiMark('Dissolves, film grade') },
+  Dramatic: { icon: '🎭', hint: uiMark('Iris wipes, dark contrast') },
+  Calm: { icon: '🌿', hint: uiMark('Soft fades, gentle zooms') },
+  Dreamy: { icon: '☁️', hint: uiMark('Long dissolves, warm glow') },
+  Retro: { icon: '📼', hint: uiMark('Faded film, slow pans') },
 };
 
 /** What each style does, for the preview: the same numbers the server cuts with. */
@@ -61,29 +62,29 @@ interface StylePreview {
 }
 
 const STYLE_PREVIEWS: Record<AutoShortStyle, StylePreview> = {
-  Auto: { cut: 1.3, kind: 'fade', grade: 'saturate(1.08)', shots: 'Chosen for your length & picks (biases Divine & Cinematic)', transitions: 'Varied smooth cuts & dissolves', moves: 'Alternating camera motion on every picture', look: 'Auto colour + sacred FX when Divine is drawn', text: 'Optional hook & captions' },
-  Divine: { cut: 1.4, kind: 'fade', grade: 'sepia(0.18) saturate(1.18) brightness(1.04)', shots: '2.6-4.6s, captivating Bhakti / devotional music flow', transitions: 'Dissolves, Radial sweep, Smooth glides, Circle open, Horz open, Diagonal', moves: 'Alternating push-in, pan, pull-out, drift & breathe (every still feels alive)', look: 'Warm golden aura + soft focus vignette · Pure Flowers/Petals/Sparkles/Cosmic (Zero Hearts)', text: 'Clean ivory-gold captions (only if lines are added)' },
-  Mixed: { cut: 1.2, kind: 'fade', grade: 'none', shots: 'Each short gets a different style', transitions: 'Varies per short', moves: 'Varies per short', look: 'Varies per short', text: 'Optional hook & captions' },
-  Viral: { cut: 0.7, kind: 'up', grade: 'saturate(1.4) contrast(1.05)', bold: true, shots: '1.4-2.8s, fast like creator Shorts', transitions: 'Whip up / down, zoom-through, slide', moves: 'Punch-in and punch-out zooms, handheld', look: 'Vivid colour', text: 'White-box hook, big YELLOW words per shot' },
-  DirectResponse: { cut: 0.85, kind: 'slide', grade: 'contrast(1.12) saturate(1.25)', bold: true, shots: '1.8-3.5s, high-retention ad pacing', transitions: 'Slide & push entrances, zoom-through', moves: 'Subtle slow push-in (Ken Burns) & punch zooms', look: 'Cosmic starry FX, neon glass cards', text: 'Glassmorphic hook, [accent] highlights & Order Now CTA' },
-  Explainer: { cut: 1.1, kind: 'slide', grade: 'contrast(1.08) saturate(1.15)', shots: '2.0-4.0s, clear showcase cuts', transitions: 'Clean horizontal & vertical slides', moves: 'Steady slow push-in and pan', look: 'Crisp high-clarity grade', text: 'Structured pill cards & kinetic word pop' },
-  Energetic: { cut: 0.9, kind: 'slide', grade: 'saturate(1.3)', shots: '1.6-3.2s', transitions: 'Slides and wipes', moves: 'Zooms, pans, handheld', look: 'Vivid colour', text: 'Black-box hook, typed captions' },
-  Hype: { cut: 0.55, kind: 'slide', grade: 'saturate(1.5) contrast(1.1)', shots: '1-2s, the quickest', transitions: 'Hard slides and wipes', moves: 'Shaky, punchy zooms and tilts', look: 'Vivid colour', text: 'Black-box hook, typed captions' },
-  Cinematic: { cut: 1.6, kind: 'fade', grade: 'contrast(1.1) saturate(0.85) sepia(0.12)', shots: '3-5s', transitions: 'Dissolves, fades, iris', moves: 'Slow drifts, zooms and pans', look: 'Film grade, warm or cool, vignette', text: 'Black-box hook, typed captions' },
-  Dramatic: { cut: 1.4, kind: 'iris', grade: 'contrast(1.3) brightness(0.8) saturate(0.7)', shots: '2.5-4.5s', transitions: 'Iris open / close, dissolves', moves: 'Push-ins and tilts', look: 'Dark, contrasty, vignette', text: 'Black-box hook, typed captions' },
-  Calm: { cut: 2, kind: 'fade', grade: 'saturate(0.9) sepia(0.15)', shots: '4-6.5s', transitions: 'Soft fades and dissolves', moves: 'Gentle breathing zooms', look: 'Warm or matte', text: 'Black-box hook, typed captions' },
-  Dreamy: { cut: 2.4, kind: 'fade', grade: 'brightness(1.08) sepia(0.2) saturate(1.1)', shots: '4.5-7s, the slowest', transitions: 'Long dissolves', moves: 'Slow breathing and drift', look: 'Warm glow, vignette', text: 'Black-box hook, typed captions' },
-  Retro: { cut: 1.6, kind: 'slide', grade: 'sepia(0.5) contrast(0.9) saturate(0.8)', shots: '3-5s', transitions: 'Fades and wipes', moves: 'Gentle pans', look: 'Faded film', text: 'Black-box hook, typed captions' },
+  Auto: { cut: 1.3, kind: 'fade', grade: 'saturate(1.08)', shots: uiMark('Chosen for your length & picks (biases Divine & Cinematic)'), transitions: uiMark('Varied smooth cuts & dissolves'), moves: uiMark('Alternating camera motion on every picture'), look: uiMark('Auto colour + sacred FX when Divine is drawn'), text: uiMark('Optional hook & captions') },
+  Divine: { cut: 1.4, kind: 'fade', grade: 'sepia(0.18) saturate(1.18) brightness(1.04)', shots: uiMark('2.6-4.6s, captivating Bhakti / devotional music flow'), transitions: uiMark('Dissolves, Radial sweep, Smooth glides, Circle open, Horz open, Diagonal'), moves: uiMark('Alternating push-in, pan, pull-out, drift & breathe (every still feels alive)'), look: uiMark('Warm golden aura + soft focus vignette · Pure Flowers/Petals/Sparkles/Cosmic (Zero Hearts)'), text: uiMark('Clean ivory-gold captions (only if lines are added)') },
+  Mixed: { cut: 1.2, kind: 'fade', grade: 'none', shots: uiMark('Each short gets a different style'), transitions: uiMark('Varies per short'), moves: uiMark('Varies per short'), look: uiMark('Varies per short'), text: uiMark('Optional hook & captions') },
+  Viral: { cut: 0.7, kind: 'up', grade: 'saturate(1.4) contrast(1.05)', bold: true, shots: uiMark('1.4-2.8s, fast like creator Shorts'), transitions: uiMark('Whip up / down, zoom-through, slide'), moves: uiMark('Punch-in and punch-out zooms, handheld'), look: uiMark('Vivid colour'), text: uiMark('White-box hook, big YELLOW words per shot') },
+  DirectResponse: { cut: 0.85, kind: 'slide', grade: 'contrast(1.12) saturate(1.25)', bold: true, shots: uiMark('1.8-3.5s, high-retention ad pacing'), transitions: uiMark('Slide & push entrances, zoom-through'), moves: uiMark('Subtle slow push-in (Ken Burns) & punch zooms'), look: uiMark('Cosmic starry FX, neon glass cards'), text: uiMark('Glassmorphic hook, [accent] highlights & Order Now CTA') },
+  Explainer: { cut: 1.1, kind: 'slide', grade: 'contrast(1.08) saturate(1.15)', shots: uiMark('2.0-4.0s, clear showcase cuts'), transitions: uiMark('Clean horizontal & vertical slides'), moves: uiMark('Steady slow push-in and pan'), look: uiMark('Crisp high-clarity grade'), text: uiMark('Structured pill cards & kinetic word pop') },
+  Energetic: { cut: 0.9, kind: 'slide', grade: 'saturate(1.3)', shots: '1.6-3.2s', transitions: uiMark('Slides and wipes'), moves: uiMark('Zooms, pans, handheld'), look: uiMark('Vivid colour'), text: uiMark('Black-box hook, typed captions') },
+  Hype: { cut: 0.55, kind: 'slide', grade: 'saturate(1.5) contrast(1.1)', shots: uiMark('1-2s, the quickest'), transitions: uiMark('Hard slides and wipes'), moves: uiMark('Shaky, punchy zooms and tilts'), look: uiMark('Vivid colour'), text: uiMark('Black-box hook, typed captions') },
+  Cinematic: { cut: 1.6, kind: 'fade', grade: 'contrast(1.1) saturate(0.85) sepia(0.12)', shots: '3-5s', transitions: uiMark('Dissolves, fades, iris'), moves: uiMark('Slow drifts, zooms and pans'), look: uiMark('Film grade, warm or cool, vignette'), text: uiMark('Black-box hook, typed captions') },
+  Dramatic: { cut: 1.4, kind: 'iris', grade: 'contrast(1.3) brightness(0.8) saturate(0.7)', shots: '2.5-4.5s', transitions: uiMark('Iris open / close, dissolves'), moves: uiMark('Push-ins and tilts'), look: uiMark('Dark, contrasty, vignette'), text: uiMark('Black-box hook, typed captions') },
+  Calm: { cut: 2, kind: 'fade', grade: 'saturate(0.9) sepia(0.15)', shots: '4-6.5s', transitions: uiMark('Soft fades and dissolves'), moves: uiMark('Gentle breathing zooms'), look: uiMark('Warm or matte'), text: uiMark('Black-box hook, typed captions') },
+  Dreamy: { cut: 2.4, kind: 'fade', grade: 'brightness(1.08) sepia(0.2) saturate(1.1)', shots: uiMark('4.5-7s, the slowest'), transitions: uiMark('Long dissolves'), moves: uiMark('Slow breathing and drift'), look: uiMark('Warm glow, vignette'), text: uiMark('Black-box hook, typed captions') },
+  Retro: { cut: 1.6, kind: 'slide', grade: 'sepia(0.5) contrast(0.9) saturate(0.8)', shots: '3-5s', transitions: uiMark('Fades and wipes'), moves: uiMark('Gentle pans'), look: uiMark('Faded film'), text: uiMark('Black-box hook, typed captions') },
 };
 
 /** A finished short to show as an example of a style. */
 interface StyleExample { jobId: string; name: string; projectName: string }
 
 const ORDERS: readonly { id: AutoShortOrder; label: string; hint: string }[] = [
-  { id: 'InOrder', label: 'In order (1 → N)', hint: 'Keeps the exact sequence from your timeline or selection without shuffling.' },
-  { id: 'VideosFirst', label: 'Videos first', hint: 'Each short plays its videos, then its pictures.' },
-  { id: 'VideoFirst', label: 'Open on a video', hint: 'Each short starts on a video; the rest is mixed.' },
-  { id: 'Shuffle', label: 'Shuffle', hint: 'Videos and pictures in any order.' },
+  { id: 'InOrder', label: uiMark('In order (1 → N)'), hint: uiMark('Keeps the exact sequence from your timeline or selection without shuffling.') },
+  { id: 'VideosFirst', label: uiMark('Videos first'), hint: uiMark('Each short plays its videos, then its pictures.') },
+  { id: 'VideoFirst', label: uiMark('Open on a video'), hint: uiMark('Each short starts on a video; the rest is mixed.') },
+  { id: 'Shuffle', label: uiMark('Shuffle'), hint: uiMark('Videos and pictures in any order.') },
 ];
 
 interface Preset {
@@ -101,29 +102,29 @@ interface Preset {
 
 /** One click to a sensible batch; every setting stays editable afterwards. */
 const PRESETS: readonly Preset[] = [
-  { id: 'divine-30', icon: '🪔', label: 'Divine 30s', hint: 'Devotional 30s shorts with sweeping picture motion, radial/dissolve cuts & pure sacred FX', layout: 'Spread', seconds: 30, count: 0, style: 'Divine', order: 'VideosFirst' },
-  { id: 'divine-60', icon: '🛕', label: 'Divine 60s', hint: 'Devotional 60s YouTube Shorts with smooth image choreography & sacred overlays', layout: 'Spread', seconds: 60, count: 0, style: 'Divine', order: 'VideosFirst' },
-  { id: 'viral', icon: '🚀', label: 'Viral 30s', hint: 'Videos first, whip cuts, yellow captions', layout: 'Spread', seconds: 30, count: 0, style: 'Viral', order: 'VideosFirst' },
-  { id: 'direct-ad', icon: '🌌', label: 'Direct Ad 30s', hint: 'Cosmic glass hook, 1-word pop & CTA in exact order', layout: 'Spread', seconds: 30, count: 0, style: 'DirectResponse', order: 'InOrder' },
-  { id: 'teaser', icon: '🔥', label: 'Teasers 15s', hint: 'Five quick-cut 15s hooks', layout: 'FitLength', seconds: 15, count: 5, style: 'Hype', order: 'VideoFirst' },
-  { id: 'reels', icon: '⚡', label: 'Reels 30s', hint: 'Exact 30s shorts, picks shared out', layout: 'Spread', seconds: 30, count: 0, style: 'Energetic', order: 'VideosFirst' },
-  { id: 'shorts', icon: '▶️', label: 'Shorts 60s', hint: 'Exact 60s shorts, picks shared out', layout: 'Spread', seconds: 60, count: 0, style: 'Auto', order: 'VideosFirst' },
-  { id: 'story', icon: '🎬', label: 'Story 90s', hint: 'Exact 90s, longer picture holds', layout: 'Spread', seconds: 90, count: 0, style: 'Cinematic', order: 'VideosFirst', imageSeconds: 7 },
+  { id: 'divine-30', icon: '🪔', label: uiMark('Divine 30s'), hint: uiMark('Devotional 30s shorts with sweeping picture motion, radial/dissolve cuts & pure sacred FX'), layout: 'Spread', seconds: 30, count: 0, style: 'Divine', order: 'VideosFirst' },
+  { id: 'divine-60', icon: '🛕', label: uiMark('Divine 60s'), hint: uiMark('Devotional 60s YouTube Shorts with smooth image choreography & sacred overlays'), layout: 'Spread', seconds: 60, count: 0, style: 'Divine', order: 'VideosFirst' },
+  { id: 'viral', icon: '🚀', label: uiMark('Viral 30s'), hint: uiMark('Videos first, whip cuts, yellow captions'), layout: 'Spread', seconds: 30, count: 0, style: 'Viral', order: 'VideosFirst' },
+  { id: 'direct-ad', icon: '🌌', label: uiMark('Direct Ad 30s'), hint: uiMark('Cosmic glass hook, 1-word pop & CTA in exact order'), layout: 'Spread', seconds: 30, count: 0, style: 'DirectResponse', order: 'InOrder' },
+  { id: 'teaser', icon: '🔥', label: uiMark('Teasers 15s'), hint: uiMark('Five quick-cut 15s hooks'), layout: 'FitLength', seconds: 15, count: 5, style: 'Hype', order: 'VideoFirst' },
+  { id: 'reels', icon: '⚡', label: uiMark('Reels 30s'), hint: uiMark('Exact 30s shorts, picks shared out'), layout: 'Spread', seconds: 30, count: 0, style: 'Energetic', order: 'VideosFirst' },
+  { id: 'shorts', icon: '▶️', label: uiMark('Shorts 60s'), hint: uiMark('Exact 60s shorts, picks shared out'), layout: 'Spread', seconds: 60, count: 0, style: 'Auto', order: 'VideosFirst' },
+  { id: 'story', icon: '🎬', label: uiMark('Story 90s'), hint: uiMark('Exact 90s, longer picture holds'), layout: 'Spread', seconds: 90, count: 0, style: 'Cinematic', order: 'VideosFirst', imageSeconds: 7 },
 ];
 
 const TEXT_MODES: readonly { id: AutoShortTextMode; label: string }[] = [
-  { id: 'Hook', label: 'Hook on top' },
-  { id: 'PerShot', label: 'Caption per shot' },
-  { id: 'HookAndPerShot', label: 'Hook + captions' },
-  { id: 'WordPop', label: '⚡ 1-Word Pop' },
-  { id: 'HookAndWordPop', label: '⚡ Hook + 1-Word Pop' },
-  { id: 'None', label: 'No text' },
+  { id: 'Hook', label: uiMark('Hook on top') },
+  { id: 'PerShot', label: uiMark('Caption per shot') },
+  { id: 'HookAndPerShot', label: uiMark('Hook + captions') },
+  { id: 'WordPop', label: uiMark('⚡ 1-Word Pop') },
+  { id: 'HookAndWordPop', label: uiMark('⚡ Hook + 1-Word Pop') },
+  { id: 'None', label: uiMark('No text') },
 ];
 
 const LAYOUTS: readonly { id: AutoShortLayout; icon: string; label: string; hint: string }[] = [
-  { id: 'Spread', icon: '🧩', label: 'Share out', hint: 'Each pick goes into one short only, so no two shorts repeat. Pictures hold for the time you set; videos play in full (or up to your limit).' },
-  { id: 'AllInEach', icon: '🔁', label: 'All in each', hint: 'Every short uses all your picks, each in its own order with its own moves.' },
-  { id: 'FitLength', icon: '✂️', label: 'Quick cuts', hint: 'Fast shots from all your picks until each short hits the length exactly.' },
+  { id: 'Spread', icon: '🧩', label: uiMark('Share out'), hint: uiMark('Each pick goes into one short only, so no two shorts repeat. Pictures hold for the time you set; videos play in full (or up to your limit).') },
+  { id: 'AllInEach', icon: '🔁', label: uiMark('All in each'), hint: uiMark('Every short uses all your picks, each in its own order with its own moves.') },
+  { id: 'FitLength', icon: '✂️', label: uiMark('Quick cuts'), hint: uiMark('Fast shots from all your picks until each short hits the length exactly.') },
 ];
 
 type SourceFilter = 'all' | 'video' | 'image' | 'unused' | 'leftover';
@@ -131,85 +132,85 @@ type SourceView = 'grid' | 'large' | 'list';
 type SourceSort = 'videos' | 'name' | 'newest' | 'longest' | 'least-used';
 
 const SOURCE_SORTS: readonly { id: SourceSort; label: string }[] = [
-  { id: 'videos', label: 'Videos first' },
-  { id: 'name', label: 'Name' },
-  { id: 'newest', label: 'Newest' },
-  { id: 'longest', label: 'Longest' },
-  { id: 'least-used', label: 'Least used' },
+  { id: 'videos', label: uiMark('Videos first') },
+  { id: 'name', label: uiMark('Name') },
+  { id: 'newest', label: uiMark('Newest') },
+  { id: 'longest', label: uiMark('Longest') },
+  { id: 'least-used', label: uiMark('Least used') },
 ];
 
 /** Kept in step with AutoShortPackager.Designs on the server by id; the colours draw the swatches. */
 const DESIGNS: readonly { id: string; label: string; bar: string; top: string; bottom: string }[] = [
-  { id: 'sacred-gold', label: 'Sacred Gold', bar: '#14091f', top: '#78350f', bottom: '#9a3412' },
-  { id: 'desi-sitcom', label: 'Desi Sitcom', bar: '#0f172a', top: '#fde047', bottom: '#ea580c' },
-  { id: 'emerald-pro', label: 'Emerald Pro', bar: '#042f2e', top: '#065f46', bottom: '#a3e635' },
-  { id: 'comic', label: 'Comic', bar: '#fde047', top: '#ffffff', bottom: '#111111' },
-  { id: 'quiz-show', label: 'Quiz show', bar: '#1d4ed8', top: '#0b1b4d', bottom: '#facc15' },
-  { id: 'bubblegum', label: 'Bubblegum', bar: '#db2777', top: '#831843', bottom: '#fce7f3' },
-  { id: 'meme', label: 'Meme', bar: '#ffffff', top: '#ffffff', bottom: '#ffffff' },
-  { id: 'headline', label: 'Headline', bar: '#000000', top: '#e11d48', bottom: '#000000' },
-  { id: 'cosmic-glass', label: 'Cosmic', bar: '#070b19', top: '#0f172a', bottom: '#facc15' },
-  { id: 'gold-report', label: 'Gold', bar: '#0c0a09', top: '#1c1917', bottom: '#292524' },
-  { id: 'midnight', label: 'Midnight', bar: '#0f172a', top: '#0f172a', bottom: '#0f172a' },
-  { id: 'podcast', label: 'Podcast', bar: '#1e1b4b', top: '#7c3aed', bottom: '#1e1b4b' },
-  { id: 'sunset', label: 'Sunset', bar: '#ea580c', top: '#ea580c', bottom: '#ea580c' },
-  { id: 'neon', label: 'Neon', bar: '#05060f', top: '#05060f', bottom: '#05060f' },
-  { id: 'blur', label: 'Soft blur', bar: '#64748b', top: '#334155', bottom: '#334155' },
+  { id: 'sacred-gold', label: uiMark('Sacred Gold'), bar: '#14091f', top: '#78350f', bottom: '#9a3412' },
+  { id: 'desi-sitcom', label: uiMark('Desi Sitcom'), bar: '#0f172a', top: '#fde047', bottom: '#ea580c' },
+  { id: 'emerald-pro', label: uiMark('Emerald Pro'), bar: '#042f2e', top: '#065f46', bottom: '#a3e635' },
+  { id: 'comic', label: uiMark('Comic'), bar: '#fde047', top: '#ffffff', bottom: '#111111' },
+  { id: 'quiz-show', label: uiMark('Quiz show'), bar: '#1d4ed8', top: '#0b1b4d', bottom: '#facc15' },
+  { id: 'bubblegum', label: uiMark('Bubblegum'), bar: '#db2777', top: '#831843', bottom: '#fce7f3' },
+  { id: 'meme', label: uiMark('Meme'), bar: '#ffffff', top: '#ffffff', bottom: '#ffffff' },
+  { id: 'headline', label: uiMark('Headline'), bar: '#000000', top: '#e11d48', bottom: '#000000' },
+  { id: 'cosmic-glass', label: uiMark('Cosmic'), bar: '#070b19', top: '#0f172a', bottom: '#facc15' },
+  { id: 'gold-report', label: uiMark('Gold'), bar: '#0c0a09', top: '#1c1917', bottom: '#292524' },
+  { id: 'midnight', label: uiMark('Midnight'), bar: '#0f172a', top: '#0f172a', bottom: '#0f172a' },
+  { id: 'podcast', label: uiMark('Podcast'), bar: '#1e1b4b', top: '#7c3aed', bottom: '#1e1b4b' },
+  { id: 'sunset', label: uiMark('Sunset'), bar: '#ea580c', top: '#ea580c', bottom: '#ea580c' },
+  { id: 'neon', label: uiMark('Neon'), bar: '#05060f', top: '#05060f', bottom: '#05060f' },
+  { id: 'blur', label: uiMark('Soft blur'), bar: '#64748b', top: '#334155', bottom: '#334155' },
 ];
 
 const TOP_MODES: readonly { id: AutoShortTopMode; label: string; hint: string }[] = [
-  { id: 'Auto', label: '✨ Auto', hint: 'Each short gets a different one: a poll, a quick quiz or one of your lines.' },
-  { id: 'Poll', label: '🗳 Which is funniest?', hint: 'Asks viewers to comment the number of the funniest part.' },
-  { id: 'Quiz', label: '🧠 Quick quiz', hint: 'A quick sum or your own question on top; the answer shows in the last seconds.' },
-  { id: 'Hook', label: '💬 Hook line', hint: 'One of your script lines, held on top for the whole short.' },
-  { id: 'None', label: 'Nothing', hint: 'Leaves the top as it is.' },
+  { id: 'Auto', label: uiMark('✨ Auto'), hint: uiMark('Each short gets a different one: a poll, a quick quiz or one of your lines.') },
+  { id: 'Poll', label: uiMark('🗳 Which is funniest?'), hint: uiMark('Asks viewers to comment the number of the funniest part.') },
+  { id: 'Quiz', label: uiMark('🧠 Quick quiz'), hint: uiMark('A quick sum or your own question on top; the answer shows in the last seconds.') },
+  { id: 'Hook', label: uiMark('💬 Hook line'), hint: uiMark('One of your script lines, held on top for the whole short.') },
+  { id: 'None', label: uiMark('Nothing'), hint: uiMark('Leaves the top as it is.') },
 ];
 
 const LANGUAGES: readonly { id: AutoShortLanguage; label: string; hint: string }[] = [
-  { id: 'English', label: 'English', hint: 'Questions, labels and calls to action in English.' },
-  { id: 'Hindi', label: 'हिन्दी', hint: 'Questions, labels and calls to action in Hindi.' },
-  { id: 'Both', label: 'Both (2 versions)', hint: 'Every short is made twice from the same cut: one English, one Hindi - upload each where it fits.' },
+  { id: 'English', label: uiMark('English'), hint: uiMark('Questions, labels and calls to action in English.') },
+  { id: 'Hindi', label: 'हिन्दी', hint: uiMark('Questions, labels and calls to action in Hindi.') },
+  { id: 'Both', label: uiMark('Both (2 versions)'), hint: uiMark('Every short is made twice from the same cut: one English, one Hindi - upload each where it fits.') },
 ];
 
 const FRAMING_MODES: readonly { id: ClipFit; icon: string; label: string; hint: string }[] = [
-  { id: 'BlurredBackdrop', icon: '✨', label: 'Blurred Backdrop', hint: 'Soft blur behind full uncropped photo/video' },
-  { id: 'Cover', icon: '🔍', label: 'Fill & Crop', hint: 'Zooms gently to fill edge-to-edge' },
-  { id: 'Contain', icon: '⬛', label: 'Full Frame', hint: 'Uncropped inside frame with dark bars' },
+  { id: 'BlurredBackdrop', icon: '✨', label: uiMark('Blurred Backdrop'), hint: uiMark('Soft blur behind full uncropped photo/video') },
+  { id: 'Cover', icon: '🔍', label: uiMark('Fill & Crop'), hint: uiMark('Zooms gently to fill edge-to-edge') },
+  { id: 'Contain', icon: '⬛', label: uiMark('Full Frame'), hint: uiMark('Uncropped inside frame with dark bars') },
 ];
 
 const ATMOSPHERE_OPTIONS: readonly { id: AutoShortAtmosphere; label: string; hint: string }[] = [
-  { id: 'Auto', label: '✨ Auto (Sacred FX for Divine)', hint: 'Automatically applies pure Flowers, Petals, Sparkles or Cosmic in Divine mode — never Hearts or inappropriate visuals' },
-  { id: 'SacredMix', label: '🪔 Pure Sacred Mix (Rotate FX)', hint: 'Cycles Flower Shower, Rose Petals, Golden Sparkles & Cosmic Starlight across shorts' },
-  { id: 'Flowers', label: '🌼 Pushpa / Flower Shower', hint: 'Golden marigold & sacred floral shower over every short' },
-  { id: 'Petals', label: '🌸 Soft Rose Petals', hint: 'Gentle drifting petals for serene darshan & bhakti clips' },
-  { id: 'Sparkles', label: '✨ Golden Sparkles', hint: 'Soft divine golden sparkles shimmering gently' },
-  { id: 'Cosmic', label: '🌌 Cosmic Starlight', hint: 'Starry celestial aura for spiritual & ad stories' },
-  { id: 'None', label: '🚫 Clean (No Particles)', hint: 'Pure visuals without falling particles' },
+  { id: 'Auto', label: uiMark('✨ Auto (Sacred FX for Divine)'), hint: uiMark('Automatically applies pure Flowers, Petals, Sparkles or Cosmic in Divine mode — never Hearts or inappropriate visuals') },
+  { id: 'SacredMix', label: uiMark('🪔 Pure Sacred Mix (Rotate FX)'), hint: uiMark('Cycles Flower Shower, Rose Petals, Golden Sparkles & Cosmic Starlight across shorts') },
+  { id: 'Flowers', label: uiMark('🌼 Pushpa / Flower Shower'), hint: uiMark('Golden marigold & sacred floral shower over every short') },
+  { id: 'Petals', label: uiMark('🌸 Soft Rose Petals'), hint: uiMark('Gentle drifting petals for serene darshan & bhakti clips') },
+  { id: 'Sparkles', label: uiMark('✨ Golden Sparkles'), hint: uiMark('Soft divine golden sparkles shimmering gently') },
+  { id: 'Cosmic', label: uiMark('🌌 Cosmic Starlight'), hint: uiMark('Starry celestial aura for spiritual & ad stories') },
+  { id: 'None', label: uiMark('🚫 Clean (No Particles)'), hint: uiMark('Pure visuals without falling particles') },
 ];
 
 const TRANSITION_OVERRIDES: readonly { id: string | null; label: string }[] = [
-  { id: null, label: '✨ Auto Variety (Match style — never repeats)' },
-  { id: 'Dissolve', label: 'Dissolve / Crossfade' },
-  { id: 'Radial', label: 'Radial Light Sweep' },
-  { id: 'SmoothLeft', label: 'Smooth Glide Left' },
-  { id: 'SmoothRight', label: 'Smooth Glide Right' },
-  { id: 'SmoothUp', label: 'Smooth Glide Up' },
-  { id: 'SmoothDown', label: 'Smooth Glide Down' },
-  { id: 'CircleOpen', label: 'Iris Circle Open' },
-  { id: 'HorzOpen', label: 'Curtain Split Open' },
-  { id: 'VertOpen', label: 'Vertical Gate Open' },
-  { id: 'DiagonalWipe', label: 'Diagonal Light Wipe' },
-  { id: 'Blur', label: 'Dreamy Motion Blur' },
-  { id: 'ZoomIn', label: 'Zoom Through' },
-  { id: 'Fade', label: 'Soft Crossfade' },
-  { id: 'FadeBlack', label: 'Dip to Black' },
-  { id: 'FadeWhite', label: 'Soft Light Flash' },
-  { id: 'SlideLeft', label: 'Slide Left' },
-  { id: 'SlideRight', label: 'Slide Right' },
-  { id: 'SlideUp', label: 'Whip Up' },
-  { id: 'SlideDown', label: 'Whip Down' },
-  { id: 'WipeLeft', label: 'Wipe Left' },
-  { id: 'WipeRight', label: 'Wipe Right' },
+  { id: null, label: uiMark('✨ Auto Variety (Match style — never repeats)') },
+  { id: 'Dissolve', label: uiMark('Dissolve / Crossfade') },
+  { id: 'Radial', label: uiMark('Radial Light Sweep') },
+  { id: 'SmoothLeft', label: uiMark('Smooth Glide Left') },
+  { id: 'SmoothRight', label: uiMark('Smooth Glide Right') },
+  { id: 'SmoothUp', label: uiMark('Smooth Glide Up') },
+  { id: 'SmoothDown', label: uiMark('Smooth Glide Down') },
+  { id: 'CircleOpen', label: uiMark('Iris Circle Open') },
+  { id: 'HorzOpen', label: uiMark('Curtain Split Open') },
+  { id: 'VertOpen', label: uiMark('Vertical Gate Open') },
+  { id: 'DiagonalWipe', label: uiMark('Diagonal Light Wipe') },
+  { id: 'Blur', label: uiMark('Dreamy Motion Blur') },
+  { id: 'ZoomIn', label: uiMark('Zoom Through') },
+  { id: 'Fade', label: uiMark('Soft Crossfade') },
+  { id: 'FadeBlack', label: uiMark('Dip to Black') },
+  { id: 'FadeWhite', label: uiMark('Soft Light Flash') },
+  { id: 'SlideLeft', label: uiMark('Slide Left') },
+  { id: 'SlideRight', label: uiMark('Slide Right') },
+  { id: 'SlideUp', label: uiMark('Whip Up') },
+  { id: 'SlideDown', label: uiMark('Whip Down') },
+  { id: 'WipeLeft', label: uiMark('Wipe Left') },
+  { id: 'WipeRight', label: uiMark('Wipe Right') },
 ];
 
 const PART_LABELS: readonly { id: AutoShortPartLabel; label: string }[] = [
@@ -242,7 +243,7 @@ const newSeed = (): number => Math.floor(Math.random() * 2_000_000_000);
 @Component({
   selector: 'app-auto-shorts',
   standalone: true,
-  imports: [FormsModule, RouterLink, TopicPickerComponent],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, FormsModule, RouterLink, TopicPickerComponent],
   templateUrl: './auto-shorts.component.html',
   styleUrl: './auto-shorts.component.css',
 })
@@ -377,7 +378,7 @@ export class AutoShortsComponent {
   readonly handle = signal('');
   readonly handleError = computed(() =>
     this.handle().trim() && !HANDLE_PATTERN.test(this.handle().trim())
-      ? 'Use your channel handle - letters, digits and . _ - only, like @mychannel.' : null);
+      ? ui('Use your channel handle - letters, digits and . _ - only, like @mychannel.') : null);
   readonly quizText = signal('');
   readonly quizLines = computed(() => this.quizText().split(/\r?\n/).map((l) => l.trim())
     .filter((l) => l.includes('|')).slice(0, MAX_QUIZ_LINES));
@@ -449,7 +450,7 @@ export class AutoShortsComponent {
   readonly driveFolderError = computed<string | null>(() => {
     const name = this.driveFolder().trim();
     return name && !isValidDriveFolderName(name)
-      ? 'Use a folder name of up to 100 letters, digits, spaces and - _ . ( ) &.'
+      ? ui('Use a folder name of up to 100 letters, digits, spaces and - _ . ( ) &.')
       : null;
   });
 
@@ -531,12 +532,12 @@ export class AutoShortsComponent {
 
   readonly blocked = computed<string | null>(() => {
     if (this.state.blockedReason()) return this.state.blockedReason();
-    if (this.pickedClips().length === 0) return 'Pick at least one clip or picture.';
+    if (this.pickedClips().length === 0) return ui('Pick at least one clip or picture.');
     if (this.handleError()) return this.handleError();
     if (this.driveOn()) {
       const d = this.driveTarget();
-      if (!d?.connected) return 'Choose a Drive that is connected, or turn off saving to Drive.';
-      if (d.needsReconnect) return 'That Google Drive needs connecting again.';
+      if (!d?.connected) return ui('Choose a Drive that is connected, or turn off saving to Drive.');
+      if (d.needsReconnect) return ui('That Google Drive needs connecting again.');
       if (this.driveFolderError()) return this.driveFolderError();
     }
     return null;
@@ -575,7 +576,7 @@ export class AutoShortsComponent {
         const call = this.state.previewAutoShorts(body);
         if (!call) return of(null);
         return call.pipe(catchError((err: unknown) => {
-          this.previewError.set((err as { message?: string } | null)?.message || 'Could not work out the plan.');
+          this.previewError.set((err as { message?: string } | null)?.message || ui('Could not work out the plan.'));
           return of(null);
         }));
       }),
@@ -860,7 +861,7 @@ export class AutoShortsComponent {
         this.loadBgmPresets();
       },
       error: () => {
-        this.bgmError.set(`Could not prepare "${preset.name}". Try again.`);
+        this.bgmError.set(ui('Could not prepare "{0}". Try again.', preset.name));
         this.importingBgmId.set(null);
       },
     });
@@ -879,7 +880,7 @@ export class AutoShortsComponent {
     this.resolveMemes().subscribe({
       next: (memeAssetIds) => this.queue(memeAssetIds),
       error: () => {
-        this.memeError.set('The memes could not be added to this project. Try again, or turn memes off.');
+        this.memeError.set(ui('The memes could not be added to this project. Try again, or turn memes off.'));
         this.submitting.set(false);
       },
     });
@@ -1008,7 +1009,7 @@ export class AutoShortsComponent {
       next: (list) => this.memeOptions.set(list.filter((m) => m.kind === 'Image' || m.kind === 'Video')),
       error: () => {
         this.memeOptions.set([]);
-        this.memeError.set('Could not load reactions from the Effects library. Close and reopen Auto Shorts to try again.');
+        this.memeError.set(ui('Could not load reactions from the Effects library. Close and reopen Auto Shorts to try again.'));
       },
     });
   }

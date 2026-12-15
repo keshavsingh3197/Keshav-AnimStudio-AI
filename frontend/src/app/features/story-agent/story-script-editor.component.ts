@@ -44,6 +44,8 @@ import {
   shotFileName,
   shotOf,
 } from './story-agent.utils';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 /** The words of the script, or its pictures: the same draft, shown on two tabs of the story page. */
 export type StoryEditorView = 'script' | 'pictures';
@@ -125,6 +127,12 @@ const MIN_SCENES = 2;
   host: { '(window:beforeunload)': 'onLeave($event)' },
 })
 export class StoryScriptEditorComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly stories = inject(StoryAgentService);
   private readonly status = inject(StatusService);
   private readonly marks = inject(UiMarksService);
@@ -136,11 +144,11 @@ export class StoryScriptEditorComponent {
 
   readonly accept = PICTURE_ACCEPT;
   readonly clipAccept = CLIP_ACCEPT;
-  readonly basisChoices: { id: StoryBasis; label: string }[] = [
-    { id: 'Text', label: 'From the text' },
-    { id: 'Tradition', label: 'Tradition' },
-    { id: 'Reflection', label: 'Reflection' },
-  ];
+  readonly basisChoices = computed<{ id: StoryBasis; label: string }[]>(() => [
+    { id: 'Text', label: this.t('studio.storyScriptEditor.from_the_text') },
+    { id: 'Tradition', label: this.t('studio.storyScriptEditor.tradition') },
+    { id: 'Reflection', label: this.t('studio.storyScriptEditor.reflection') },
+  ]);
 
   readonly meta = signal<DraftMeta>({ title: '', titleEnglish: '', summary: '', musicQuery: '', thumbnailPrompt: '' });
   readonly draft = signal<DraftScene[]>([]);
@@ -198,11 +206,11 @@ export class StoryScriptEditorComponent {
       if (this.marks.hasAnyMark('story-scenes', this.sceneMarkId(scene))) marked++;
     });
     return [
-      { id: 'all', label: 'All', count: list.length },
-      { id: 'missing-pic', label: 'Missing Picture', count: missingPic, tone: 'warn' },
-      { id: 'unverified', label: 'Unverified', count: unverified, tone: 'warn' },
-      { id: 'warnings', label: 'Warnings', count: warnings, tone: 'err' },
-      { id: 'marked', label: 'Marked', count: marked, icon: '★', tone: 'brand' },
+      { id: 'all', label: this.t('studio.storyScriptEditor.all'), count: list.length },
+      { id: 'missing-pic', label: this.t('studio.storyScriptEditor.missing_picture'), count: missingPic, tone: 'warn' },
+      { id: 'unverified', label: this.t('studio.storyScriptEditor.unverified'), count: unverified, tone: 'warn' },
+      { id: 'warnings', label: this.t('studio.storyScriptEditor.warnings'), count: warnings, tone: 'err' },
+      { id: 'marked', label: this.t('studio.storyScriptEditor.marked'), count: marked, icon: '★', tone: 'brand' },
     ];
   });
 
@@ -448,7 +456,7 @@ export class StoryScriptEditorComponent {
       this.pendingRemove.set({
         kind: 'scene',
         index,
-        message: `Remove scene ${index + 1}? Its picture and narration are deleted when you save.`,
+        message: this.t('studio.storyScriptEditor.remove_scene_its_picture_and_narration', [index + 1]),
       });
       return;
     }
@@ -519,7 +527,7 @@ export class StoryScriptEditorComponent {
       this.runChange.emit(updated);
       return true;
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'The script could not be saved.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.the_script_could_not_be_saved'));
       return false;
     } finally {
       this.saving.set(false);
@@ -659,7 +667,7 @@ export class StoryScriptEditorComponent {
       const updated = await this.enqueue(() => firstValueFrom(this.stories.resetFaces(this.run().id, scene.number, 1)));
       this.runChange.emit(updated);
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'The faces could not be reset.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.the_faces_could_not_be_reset'));
     } finally {
       this.sending.set(null);
     }
@@ -673,7 +681,7 @@ export class StoryScriptEditorComponent {
       const updated = await this.enqueue(() => firstValueFrom(this.stories.placeFaces(this.run().id, scene.number, 1, body)));
       this.runChange.emit(updated);
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'The faces could not be saved.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.the_faces_could_not_be_saved'));
     } finally {
       this.sending.set(null);
     }
@@ -713,7 +721,7 @@ export class StoryScriptEditorComponent {
     try {
       await this.upload(scene.number, file);
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'That picture could not be added.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.that_picture_could_not_be_added'));
     } finally {
       this.sending.set(null);
     }
@@ -726,7 +734,7 @@ export class StoryScriptEditorComponent {
       const updated = await this.enqueue(() => firstValueFrom(this.stories.removeImage(this.run().id, scene.number)));
       this.runChange.emit(updated);
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'That picture could not be removed.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.that_picture_could_not_be_removed'));
     } finally {
       this.sending.set(null);
     }
@@ -846,7 +854,7 @@ export class StoryScriptEditorComponent {
         kind: 'shot',
         scene,
         shot,
-        message: 'Remove this picture from the scene? It is deleted when you save.',
+        message: this.t('studio.storyScriptEditor.remove_this_picture_from_the_scene'),
       });
       return;
     }
@@ -880,7 +888,7 @@ export class StoryScriptEditorComponent {
     try {
       await this.uploadShot(scene.number, at, file);
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'That picture could not be added.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.that_picture_could_not_be_added'));
     } finally {
       this.sendingShot.set(null);
     }
@@ -893,7 +901,7 @@ export class StoryScriptEditorComponent {
       const updated = await this.enqueue(() => firstValueFrom(this.stories.removeShot(this.run().id, scene.number, shot.picture)));
       this.runChange.emit(updated);
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'That picture could not be removed.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.that_picture_could_not_be_removed'));
     } finally {
       this.sendingShot.set(null);
     }
@@ -921,7 +929,7 @@ export class StoryScriptEditorComponent {
       style ? `Style: ${style}` : '',
       `${this.vertical() ? '9:16 vertical' : '16:9 wide'}. Save as ${this.shotFile(index, at)}.png`,
     ];
-    await this.flash(`p${shot.key}`, parts.filter(Boolean).join('\n\n'), `Picture ${at + 2} of scene ${index + 1} is copied.`);
+    await this.flash(`p${shot.key}`, parts.filter(Boolean).join('\n\n'), this.t('studio.storyScriptEditor.picture_of_scene_is_copied', [at + 2, index + 1]));
   }
 
   // ------------------------------------------------------------------------------------------------ the thumbnail
@@ -952,7 +960,7 @@ export class StoryScriptEditorComponent {
     try {
       await this.uploadThumbnail(file);
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'That thumbnail could not be added.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.that_thumbnail_could_not_be_added'));
     } finally {
       this.sendingShot.set(null);
     }
@@ -964,7 +972,7 @@ export class StoryScriptEditorComponent {
       const updated = await this.enqueue(() => firstValueFrom(this.stories.removeThumbnail(this.run().id)));
       this.runChange.emit(updated);
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'The thumbnail could not be removed.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.the_thumbnail_could_not_be_removed'));
     } finally {
       this.sendingShot.set(null);
     }
@@ -989,7 +997,7 @@ export class StoryScriptEditorComponent {
       style ? `Style: ${style}` : '',
       `16:9 wide (landscape), a YouTube thumbnail. No words or letters. Save as ${THUMBNAIL_FILE}.png`,
     ];
-    await this.flash('thumb', parts.filter(Boolean).join('\n\n'), 'The thumbnail prompt is copied.');
+    await this.flash('thumb', parts.filter(Boolean).join('\n\n'), this.t('studio.storyScriptEditor.the_thumbnail_prompt_is_copied'));
   }
 
   // ------------------------------------------------------------------------------------------------ moving clips
@@ -1014,7 +1022,7 @@ export class StoryScriptEditorComponent {
 
   async copyAnimationPrompt(scene: DraftScene, prompt: string): Promise<void> {
     const shape = this.vertical() ? '9:16 vertical' : '16:9 wide';
-    await this.flash(`a${scene.key}`, `${prompt}\n\n8 seconds, ${shape}. Start from the attached picture.`, 'The animation prompt is copied.');
+    await this.flash(`a${scene.key}`, `${prompt}\n\n8 seconds, ${shape}. Start from the attached picture.`, this.t('studio.storyScriptEditor.the_animation_prompt_is_copied'));
   }
 
   async attachClip(scene: DraftScene, file: File | undefined): Promise<void> {
@@ -1029,7 +1037,7 @@ export class StoryScriptEditorComponent {
     try {
       await this.uploadClip(scene.number, file);
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'That clip could not be added.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.that_clip_could_not_be_added'));
     } finally {
       this.sending.set(null);
     }
@@ -1042,7 +1050,7 @@ export class StoryScriptEditorComponent {
       const updated = await this.enqueue(() => firstValueFrom(this.stories.removeVideo(this.run().id, scene.number)));
       this.runChange.emit(updated);
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'That clip could not be removed.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyScriptEditor.that_clip_could_not_be_removed'));
     } finally {
       this.sending.set(null);
     }
@@ -1166,7 +1174,7 @@ export class StoryScriptEditorComponent {
       this.vertical(),
       meta.thumbnailPrompt,
     );
-    await this.flash('all', text, 'The picture prompts are copied, numbered. Save each picture under its number, then add them all at once.');
+    await this.flash('all', text, this.t('studio.storyScriptEditor.the_picture_prompts_are_copied_numbered'));
   }
 
   async copyClipPrompts(): Promise<void> {
@@ -1184,7 +1192,7 @@ export class StoryScriptEditorComponent {
       this.vertical(),
       run.brief.voicing === 'CharactersOnly',
     );
-    await this.flash('clips', text, 'The video clip prompts are copied, numbered. Save each clip under its number (01.mp4 …), then add them all at once.');
+    await this.flash('clips', text, this.t('studio.storyScriptEditor.the_video_clip_prompts_are_copied'));
   }
 
   async copyClipPrompt(scene: DraftScene, index: number): Promise<void> {
@@ -1195,7 +1203,7 @@ export class StoryScriptEditorComponent {
       style ? `Look: ${style}` : '',
       `8 seconds, ${this.vertical() ? '9:16 vertical' : '16:9 wide'}, no speech, no words or letters. Save as ${this.fileName(index)}.mp4`,
     ];
-    await this.flash(`v${scene.key}`, parts.filter(Boolean).join('\n\n'), `Scene ${index + 1}'s clip prompt is copied.`);
+    await this.flash(`v${scene.key}`, parts.filter(Boolean).join('\n\n'), this.t('studio.storyScriptEditor.scene_s_clip_prompt_is_copied', [index + 1]));
   }
 
   async copyPrompt(scene: DraftScene, index: number): Promise<void> {
@@ -1207,7 +1215,7 @@ export class StoryScriptEditorComponent {
       style ? `Style: ${style}` : '',
       `${this.vertical() ? '9:16 vertical' : '16:9 wide'}. Save as ${this.fileName(index)}.png`,
     ];
-    await this.flash(`s${scene.key}`, parts.filter(Boolean).join('\n\n'), `Scene ${index + 1}'s prompt is copied.`);
+    await this.flash(`s${scene.key}`, parts.filter(Boolean).join('\n\n'), this.t('studio.storyScriptEditor.scene_s_prompt_is_copied', [index + 1]));
   }
 
   /** What happens in a scene, in words an image tool reads: the English meaning, or the narration of an English story. */
@@ -1228,7 +1236,7 @@ export class StoryScriptEditorComponent {
       this.copied.set(id);
       setTimeout(() => this.copied.update((current) => (current === id ? null : current)), 1800);
     } else {
-      this.error.set('The browser did not allow copying. Allow clipboard access for this site and try again.');
+      this.error.set(this.t('studio.storyScriptEditor.the_browser_did_not_allow_copying'));
     }
   }
 }

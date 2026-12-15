@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+
 import { Component, OnInit, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -13,6 +13,7 @@ import {
 import { YouTubePublishService } from '../core/services/youtube-publish.service';
 import { toneLabel } from '../features/youtube/checkup-draft';
 
+import { LocaleService } from '../core/services/locale.service';
 /** The broadcast Go Live will stream to. */
 export interface SelectedYouTubeBroadcast {
   channelId: string;
@@ -51,21 +52,21 @@ export function expandBroadcastTokens(text: string, at = new Date()): string {
 @Component({
   selector: 'app-youtube-live-setup',
   standalone: true,
-  imports: [FormsModule, DatePipe],
+  imports: [FormsModule],
   template: `
     @if (loading()) {
-      <p class="yl-muted">Loading your YouTube channels…</p>
+      <p class="yl-muted">{{ locale.t('studio.liveSetup.loading') }}</p>
     } @else if (!configured()) {
-      <p class="yl-err">Connecting YouTube isn't set up on this server. An admin needs to set
-        <code>YouTube:Publish:ClientId</code>, <code>ClientSecret</code> and <code>RedirectUri</code>.</p>
+      <p class="yl-err">{{ locale.t('studio.liveSetup.notConfigured') }}
+        <code>YouTube:Publish:ClientId</code>, <code>ClientSecret</code>, <code>RedirectUri</code>.</p>
     } @else if (channels().length === 0) {
       <div class="yl-box">
-        <p>Connect a YouTube channel once, and broadcasts - title, description, tags and stream key - are created here for you.</p>
-        <button type="button" (click)="connect()" [disabled]="busy()">▶ Connect a YouTube channel</button>
+        <p>{{ locale.t('studio.liveSetup.connectIntro') }}</p>
+        <button type="button" (click)="connect()" [disabled]="busy()">▶ {{ locale.t('studio.liveSetup.connect') }}</button>
       </div>
     } @else {
       <div class="yl-row">
-        <label class="yl-grow">Channel
+        <label class="yl-grow">{{ locale.t('studio.common.channel') }}
           <select [ngModel]="channelId()" (ngModelChange)="pickChannel($event)" [disabled]="!!selected() || disabled()">
             @for (c of channels(); track c.channelId) {
               <option [value]="c.channelId">{{ c.channelTitle }}{{ c.channelHandle ? ' (' + c.channelHandle + ')' : '' }}</option>
@@ -79,51 +80,47 @@ export function expandBroadcastTokens(text: string, at = new Date()): string {
       @if (selectedChannel()?.needsReconnect || setup()?.canManageLive === false) {
         <div class="yl-box yl-warnbox">
           <p>{{ selectedChannel()?.needsReconnect
-                ? 'YouTube access for this channel has expired.'
-                : 'This channel was connected before live-stream permission was asked for.' }}
-            Reconnect it once to create broadcasts from here.</p>
-          <button type="button" (click)="connect()" [disabled]="busy()">↻ Reconnect {{ selectedChannel()?.channelTitle }}</button>
+                ? locale.t('studio.liveSetup.expired')
+                : locale.t('studio.liveSetup.noLivePermission') }}
+            {{ locale.t('studio.liveSetup.reconnectOnce') }}</p>
+          <button type="button" (click)="connect()" [disabled]="busy()">↻ {{ locale.t('studio.liveSetup.reconnect', '', { name: selectedChannel()?.channelTitle }) }}</button>
         </div>
       } @else if (selected(); as s) {
         <div class="yl-box yl-ready">
           <div>
-            <strong>✅ Ready to stream: {{ s.broadcast.title }}</strong>
+            <strong>✅ {{ locale.t('studio.liveSetup.ready', '', { title: s.broadcast.title }) }}</strong>
             <p class="yl-muted">
-              {{ privacyLabel(s.broadcast.privacy) }} on {{ s.channelTitle || selectedChannel()?.channelTitle }} ·
-              starts automatically when you go live and ends when you stop.
-              The stream key is created on YouTube and stays on the server.
+              {{ locale.t('studio.liveSetup.readyDetail', '', { privacy: privacyLabel(s.broadcast.privacy), channel: s.channelTitle || selectedChannel()?.channelTitle }) }}
             </p>
             <p class="yl-links">
-              <a [href]="s.broadcast.watchUrl" target="_blank" rel="noopener noreferrer">Watch page ↗</a>
+              <a [href]="s.broadcast.watchUrl" target="_blank" rel="noopener noreferrer">{{ locale.t('studio.liveSetup.watchPage') }} ↗</a>
               <a [href]="s.broadcast.studioUrl" target="_blank" rel="noopener noreferrer">YouTube Studio ↗</a>
             </p>
             <div class="yl-notify">
-              <strong>Let viewers know</strong>
+              <strong>{{ locale.t('studio.liveSetup.letKnow') }}</strong>
               @if (s.broadcast.privacy === 'public') {
-                <p>Share the watch page and ask viewers to set a reminder for an upcoming stream.</p>
+                <p>{{ locale.t('studio.liveSetup.sharePublic') }}</p>
               } @else if (s.broadcast.privacy === 'unlisted') {
-                <p>This stream is unlisted. Share the watch page directly with people you want to invite.</p>
+                <p>{{ locale.t('studio.liveSetup.shareUnlisted') }}</p>
               } @else {
-                <p>This stream is private. A watch link alone will not make it public; check access in YouTube Studio.</p>
+                <p>{{ locale.t('studio.liveSetup.sharePrivate') }}</p>
               }
-              <label>Watch link
+              <label>{{ locale.t('studio.liveSetup.watchLink') }}
                 <input #watchLink type="text" readonly [value]="s.broadcast.watchUrl" (focus)="watchLink.select()" />
               </label>
-              <button type="button" class="secondary" (click)="copyWatchLink(s.broadcast.watchUrl)">Copy watch link</button>
+              <button type="button" class="secondary" (click)="copyWatchLink(s.broadcast.watchUrl)">{{ locale.t('studio.liveSetup.copyWatchLink') }}</button>
               @if (copyMessage(); as message) { <p class="yl-muted" role="status">{{ message }}</p> }
-              <p class="yl-muted">YouTube decides who receives notifications based on viewer and channel settings.
-                AnimStudio cannot turn live subscriber notifications on or confirm delivery. Viewers can choose the channel bell;
-                reminder notifications are unavailable for streams marked made for kids.</p>
-              @if (kind() === 'camera') { <p class="yl-muted">Copy the link before starting the camera stream, or open the watch page while live.</p> }
+              <p class="yl-muted">{{ locale.t('studio.liveSetup.notifyNote') }}</p>
+              @if (kind() === 'camera') { <p class="yl-muted">{{ locale.t('studio.liveSetup.cameraNote') }}</p> }
             </div>
           </div>
-          <button type="button" class="secondary" (click)="clear()" [disabled]="disabled()">Change</button>
+          <button type="button" class="secondary" (click)="clear()" [disabled]="disabled()">{{ locale.t('studio.liveSetup.change') }}</button>
         </div>
       } @else if (setup()) {
         <div class="yl-tabs" role="tablist">
-          <button type="button" role="tab" [class.active]="tab() === 'new'" (click)="tab.set('new')">✨ New broadcast</button>
+          <button type="button" role="tab" [class.active]="tab() === 'new'" (click)="tab.set('new')">✨ {{ locale.t('studio.liveSetup.newBroadcast') }}</button>
           <button type="button" role="tab" [class.active]="tab() === 'existing'" (click)="tab.set('existing')">
-            📅 Upcoming ({{ setup()!.upcoming.length }})
+            📅 {{ locale.t('studio.liveSetup.upcoming', '', { n: setup()!.upcoming.length }) }}
           </button>
         </div>
 
@@ -132,142 +129,139 @@ export function expandBroadcastTokens(text: string, at = new Date()): string {
           @for (b of setup()!.upcoming; track b.broadcastId) {
             <div class="yl-item">
               <div>
-                <strong>{{ b.title || '(untitled)' }}</strong>
+                <strong>{{ b.title || locale.t('studio.liveSetup.untitled') }}</strong>
                 <span class="yl-muted">
                   {{ privacyLabel(b.privacy) }}
-                  @if (b.scheduledStartTime) { · {{ b.scheduledStartTime | date: 'medium' }} }
+                  @if (b.scheduledStartTime) { · {{ locale.formatDate(b.scheduledStartTime) }} }
                 </span>
               </div>
-              <button type="button" class="secondary" (click)="choose(b)">Use this</button>
+              <button type="button" class="secondary" (click)="choose(b)">{{ locale.t('studio.liveSetup.useThis') }}</button>
             </div>
           } @empty {
-            <p class="yl-muted">No upcoming broadcasts on this channel. Create one under "New broadcast".</p>
+            <p class="yl-muted">{{ locale.t('studio.liveSetup.noUpcoming') }}</p>
           }
         } @else {
           <fieldset class="yl-ai">
-            <legend>Describe the stream - AI writes the rest</legend>
-            <label>What is it about?
-              <input type="text" [(ngModel)]="topic" maxlength="300" placeholder="Sunday bhajan session, taking requests in chat" />
+            <legend>{{ locale.t('studio.liveSetup.describe') }}</legend>
+            <label>{{ locale.t('studio.liveSetup.about') }}
+              <input type="text" [(ngModel)]="topic" maxlength="300" [placeholder]="locale.t('studio.liveSetup.aboutPh')" />
             </label>
-            <label>Anything else? <span class="yl-muted">(optional)</span>
+            <label>{{ locale.t('studio.liveSetup.anythingElse') }} <span class="yl-muted">{{ locale.t('studio.login.optional') }}</span>
               <textarea rows="2" [(ngModel)]="brief" maxlength="1000"
-                        placeholder="Who it's for, what you'll cover, links to mention…"></textarea>
+                        [placeholder]="locale.t('studio.liveSetup.briefPh')"></textarea>
             </label>
             <div class="yl-row">
-              <label>Tone
+              <label>{{ locale.t('studio.liveSetup.tone') }}
                 <select [(ngModel)]="tone">
-                  @for (t of tones(); track t) { <option [value]="t">{{ toneLabel(t) }}</option> }
+                  @for (t of tones(); track t) { <option [value]="t">{{ locale.t('studio.liveSetup.tone.' + t, toneLabel(t)) }}</option> }
                 </select>
               </label>
-              <label>Language
+              <label>{{ locale.t('studio.liveSetup.contentLanguage') }}
                 <select [(ngModel)]="language">
-                  <option value="hi">Hindi (हिन्दी)</option>
-                  <option value="en">English</option>
+                  <option value="hi">{{ locale.t('studio.liveSetup.langHi') }}</option>
+                  <option value="en">{{ locale.t('studio.liveSetup.langEn') }}</option>
                 </select>
               </label>
               @if (engines().length > 1) {
-                <label>Engine
+                <label>{{ locale.t('studio.liveSetup.engine') }}
                   <select [(ngModel)]="engine">
-                    <option value="">Auto</option>
-                    @for (e of engines(); track e.id) { <option [value]="e.id">{{ e.name }}{{ e.runsLocally ? ' (local)' : '' }}</option> }
+                    <option value="">{{ locale.t('studio.badge.auto') }}</option>
+                    @for (e of engines(); track e.id) { <option [value]="e.id">{{ e.name }}{{ e.runsLocally ? ' ' + locale.t('studio.liveSetup.local') : '' }}</option> }
                   </select>
                 </label>
               }
             </div>
             <button type="button" (click)="suggest()" [disabled]="suggesting() || !topic.trim() || disabled()">
-              {{ suggesting() ? 'Writing…' : (title.trim() ? '✨ Write again' : '✨ Write title, description & tags') }}
+              {{ suggesting() ? locale.t('studio.liveSetup.writing') : (title.trim() ? '✨ ' + locale.t('studio.liveSetup.writeAgain') : '✨ ' + locale.t('studio.liveSetup.write')) }}
             </button>
           </fieldset>
 
-          <label>Title <span class="yl-muted">{{ title.trim().length }}/{{ maxTitle }} · {{ '{date}' }} and {{ '{time}' }} are filled in when it's created</span>
+          <label>{{ locale.t('studio.liveSetup.title') }} <span class="yl-muted">{{ title.trim().length }}/{{ maxTitle }} · {{ locale.t('studio.liveSetup.titleTokens') }}</span>
             <input type="text" [(ngModel)]="title" [maxlength]="maxTitle" placeholder="🔴 LIVE: …" />
           </label>
           @if (titleOptions().length) {
-            <div class="yl-chips" aria-label="Other titles">
+            <div class="yl-chips" [attr.aria-label]="locale.t('studio.liveSetup.otherTitles')">
               @for (t of titleOptions(); track t) { <button type="button" class="yl-chip" (click)="title = t">{{ t }}</button> }
             </div>
           }
 
-          <label>Description
+          <label>{{ locale.t('studio.liveSetup.description') }}
             <textarea rows="5" [(ngModel)]="description"></textarea>
           </label>
           @if (sourceVideos().length) {
             <div class="yl-chips">
               <button type="button" class="yl-chip" (click)="addSourceLinks()" [disabled]="hasSourceLinks()">
-                {{ hasSourceLinks() ? '✓ Links to the original videos added' : '+ Link the ' + sourceVideos().length + ' original YouTube video' + (sourceVideos().length === 1 ? '' : 's') }}
+                {{ hasSourceLinks() ? '✓ ' + locale.t('studio.liveSetup.linksAdded') : '+ ' + (sourceVideos().length === 1 ? locale.t('studio.liveSetup.link1') : locale.t('studio.liveSetup.linkN', '', { n: sourceVideos().length })) }}
               </button>
-              <span class="yl-muted">Viewers who open them watch the originals on their own pages.</span>
+              <span class="yl-muted">{{ locale.t('studio.liveSetup.originalsNote') }}</span>
             </div>
           }
           @if (descriptionOptions().length) {
-            <div class="yl-chips" aria-label="Other descriptions">
+            <div class="yl-chips" [attr.aria-label]="locale.t('studio.liveSetup.otherDescriptions')">
               @for (d of descriptionOptions(); track $index) {
-                <button type="button" class="yl-chip" (click)="description = d">{{ $index === 0 ? 'Short version' : 'Detailed version' }}</button>
+                <button type="button" class="yl-chip" (click)="description = d">{{ $index === 0 ? locale.t('studio.liveSetup.shortVersion') : locale.t('studio.liveSetup.detailedVersion') }}</button>
               }
             </div>
           }
 
-          <label>Tags <span class="yl-muted">{{ tagsLength() }}/500 · separate with commas</span>
-            <input type="text" [(ngModel)]="tagsText" placeholder="live, bhajan, devotional music" />
+          <label>{{ locale.t('studio.liveSetup.tags') }} <span class="yl-muted">{{ tagsLength() }}/500 · {{ locale.t('studio.liveSetup.commas') }}</span>
+            <input type="text" [(ngModel)]="tagsText" [placeholder]="locale.t('studio.liveSetup.tagsPh')" />
           </label>
           @if (unusedTagIdeas().length) {
-            <div class="yl-chips" aria-label="More tag ideas">
+            <div class="yl-chips" [attr.aria-label]="locale.t('studio.liveSetup.moreTags')">
               @for (t of unusedTagIdeas(); track t) { <button type="button" class="yl-chip" (click)="addTag(t)">+ {{ t }}</button> }
             </div>
           }
 
           <div class="yl-row">
-            <label>Visibility
+            <label>{{ locale.t('studio.liveSetup.visibility') }}
               <select [(ngModel)]="privacy">
-                <option value="public">Public</option>
-                <option value="unlisted">Unlisted</option>
-                <option value="private">Private</option>
+                <option value="public">{{ locale.t('studio.liveSetup.public') }}</option>
+                <option value="unlisted">{{ locale.t('studio.liveSetup.unlisted') }}</option>
+                <option value="private">{{ locale.t('studio.liveSetup.private') }}</option>
               </select>
             </label>
-            <label>Category
+            <label>{{ locale.t('studio.logs.colCategory') }}
               <select [(ngModel)]="categoryId">
                 @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
               </select>
             </label>
-            <label>Audience
+            <label>{{ locale.t('studio.liveSetup.audience') }}
               <select [(ngModel)]="madeForKids">
-                <option [ngValue]="false">Not made for kids</option>
-                <option [ngValue]="true">Made for kids</option>
+                <option [ngValue]="false">{{ locale.t('studio.liveSetup.notForKids') }}</option>
+                <option [ngValue]="true">{{ locale.t('studio.liveSetup.forKids') }}</option>
               </select>
             </label>
           </div>
 
           <div class="yl-row">
-            <label>Starts
+            <label>{{ locale.t('studio.liveSetup.starts') }}
               <select [(ngModel)]="startMode">
-                <option value="now">When I go live</option>
-                <option value="later">At a set time (shows as upcoming)</option>
+                <option value="now">{{ locale.t('studio.liveSetup.startsNow') }}</option>
+                <option value="later">{{ locale.t('studio.liveSetup.startsLater') }}</option>
               </select>
             </label>
             @if (startMode === 'later') {
-              <label>Date &amp; time
+              <label>{{ locale.t('studio.liveSetup.dateTime') }}
                 <input type="datetime-local" [(ngModel)]="startAt" />
               </label>
             }
-            <label class="yl-check"><input type="checkbox" [(ngModel)]="enableDvr" /> Viewers can rewind</label>
+            <label class="yl-check"><input type="checkbox" [(ngModel)]="enableDvr" /> {{ locale.t('studio.liveSetup.dvr') }}</label>
           </div>
           <div class="yl-notify">
-            <strong>Subscriber notifications</strong>
-            <p class="yl-muted">YouTube controls live notifications; its live API does not provide an on/off switch.
-              A public upcoming broadcast gives viewers a page to find and set a reminder on. Scheduling creates the page;
-              you still need to start streaming. Notifications are not guaranteed.</p>
+            <strong>{{ locale.t('studio.liveSetup.subNotify') }}</strong>
+            <p class="yl-muted">{{ locale.t('studio.liveSetup.subNotifyNote') }}</p>
             @if (privacy !== 'public') {
-              <p class="yl-warn">This broadcast is {{ privacy }}; check its visibility before sharing it with subscribers.</p>
+              <p class="yl-warn">{{ locale.t('studio.liveSetup.visibilityWarn', '', { privacy: privacyLabel(privacy) }) }}</p>
             }
             @if (madeForKids) {
-              <p class="yl-warn">YouTube disables reminder notifications for upcoming streams marked made for kids.
-                Choose the audience accurately, not just to enable notifications.</p>
+              <p class="yl-warn">{{ locale.t('studio.liveSetup.kidsWarn') }}</p>
             }
           </div>
 
-          @if (createProblem(); as p) { <p class="yl-muted">To create it: {{ p }}.</p> }
+          @if (createProblem(); as p) { <p class="yl-muted">{{ locale.t('studio.liveSetup.toCreate', '', { p: p }) }}</p> }
           <button type="button" (click)="create()" [disabled]="!!createProblem() || creating() || disabled()">
-            {{ creating() ? 'Creating on YouTube…' : '▶ Create broadcast on YouTube' }}
+            {{ creating() ? locale.t('studio.liveSetup.creating') : '▶ ' + locale.t('studio.liveSetup.create') }}
           </button>
         }
       }
@@ -333,6 +327,7 @@ export function expandBroadcastTokens(text: string, at = new Date()): string {
   `],
 })
 export class YouTubeLiveSetupComponent implements OnInit {
+  protected readonly locale = inject(LocaleService);
   private readonly youtube = inject(YouTubePublishService);
   private readonly router = inject(Router);
 
@@ -432,7 +427,7 @@ export class YouTubeLiveSetupComponent implements OnInit {
       const first = status.channels.find((c) => c.channelId === prefs.channelId) ?? status.channels[0];
       if (first) await this.pickChannel(first.channelId);
     } catch (err: unknown) {
-      this.error.set(this.message(err, 'Could not load your YouTube channels.'));
+      this.error.set(this.message(err, this.locale.t('studio.liveSetup.err.channels')));
     } finally {
       this.loading.set(false);
     }
@@ -465,7 +460,7 @@ export class YouTubeLiveSetupComponent implements OnInit {
       if (!this.tagsText.trim() && setup.tags.length) this.tagsText = setup.tags.join(', ');
       if (!this.description.trim() && setup.descriptionFooter) this.description = setup.descriptionFooter;
     } catch (err: unknown) {
-      this.error.set(this.message(err, 'Could not load this channel\'s live settings.'));
+      this.error.set(this.message(err, this.locale.t('studio.liveSetup.err.settings')));
     }
   }
 
@@ -475,7 +470,7 @@ export class YouTubeLiveSetupComponent implements OnInit {
       const url = await firstValueFrom(this.youtube.startConnect(this.router.url));
       window.location.assign(url);
     } catch (err: unknown) {
-      this.error.set(this.message(err, 'Could not start connecting the channel.'));
+      this.error.set(this.message(err, this.locale.t('studio.liveSetup.err.connect')));
       this.busy.set(false);
     }
   }
@@ -483,9 +478,9 @@ export class YouTubeLiveSetupComponent implements OnInit {
   async copyWatchLink(url: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(url);
-      this.copyMessage.set('Watch link copied. Share it with your viewers.');
+      this.copyMessage.set(this.locale.t('studio.liveSetup.copied'));
     } catch {
-      this.copyMessage.set('Could not copy the link. Select and copy the watch link above instead.');
+      this.copyMessage.set(this.locale.t('studio.liveSetup.copyFailed'));
     }
   }
 
@@ -514,7 +509,7 @@ export class YouTubeLiveSetupComponent implements OnInit {
       this.descriptionOptions.set(s.descriptionOptions ?? []);
       this.tagIdeas.set(s.tagIdeas ?? []);
     } catch (err: unknown) {
-      this.error.set(this.message(err, 'The AI couldn\'t write suggestions just now.'));
+      this.error.set(this.message(err, this.locale.t('studio.liveSetup.err.ai')));
     } finally {
       this.suggesting.set(false);
     }
@@ -588,12 +583,12 @@ export class YouTubeLiveSetupComponent implements OnInit {
   }
 
   createProblem(): string | null {
-    if (!this.title.trim()) return 'add a title';
-    if (/[<>]/.test(this.title) || /[<>]/.test(this.description)) return 'remove < and > (YouTube doesn\'t allow them)';
-    if (this.tagsLength() > 500) return 'shorten the tags to 500 characters';
+    if (!this.title.trim()) return this.locale.t('studio.liveSetup.prob.title');
+    if (/[<>]/.test(this.title) || /[<>]/.test(this.description)) return this.locale.t('studio.liveSetup.prob.angle');
+    if (this.tagsLength() > 500) return this.locale.t('studio.liveSetup.prob.tags');
     if (this.startMode === 'later') {
       const at = this.startAt ? new Date(this.startAt) : null;
-      if (!at || Number.isNaN(at.getTime()) || at.getTime() < Date.now()) return 'choose a start time in the future';
+      if (!at || Number.isNaN(at.getTime()) || at.getTime() < Date.now()) return this.locale.t('studio.liveSetup.prob.future');
     }
     return null;
   }
@@ -617,7 +612,7 @@ export class YouTubeLiveSetupComponent implements OnInit {
       }, this.startMode === 'later' ? new Date(this.startAt).toISOString() : null, this.enableDvr));
       this.select({ channelId: channel.channelId, channelTitle: channel.channelTitle, broadcast });
     } catch (err: unknown) {
-      this.error.set(this.message(err, 'The broadcast couldn\'t be created on YouTube.'));
+      this.error.set(this.message(err, this.locale.t('studio.liveSetup.err.create')));
     } finally {
       this.creating.set(false);
     }
@@ -637,7 +632,9 @@ export class YouTubeLiveSetupComponent implements OnInit {
   }
 
   privacyLabel(privacy: string): string {
-    return privacy === 'public' ? 'Public' : privacy === 'unlisted' ? 'Unlisted' : 'Private';
+    return privacy === 'public'
+      ? this.locale.t('studio.liveSetup.public')
+      : privacy === 'unlisted' ? this.locale.t('studio.liveSetup.unlisted') : this.locale.t('studio.liveSetup.private');
   }
 
   private select(selection: SelectedYouTubeBroadcast): void {

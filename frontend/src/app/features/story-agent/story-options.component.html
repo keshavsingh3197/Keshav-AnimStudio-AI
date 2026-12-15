@@ -4,73 +4,67 @@
 <fieldset class="so" [disabled]="disabled()">
   <!-- ------------------------------------------------------------------ narration -->
   <div class="so-group">
-    <div class="so-title" [id]="uid + '-narration'">Narration</div>
+    <div class="so-title" [id]="uid + '-narration'">{{ t('studio.storyOptions.narration') }}</div>
     <div class="seg" role="radiogroup" [attr.aria-labelledby]="uid + '-narration'">
       <label [class.selected]="v.narration === 'Stock'" [class.so-off]="!c.speechEngine">
         <input type="radio" [name]="uid + '-narration'" [checked]="v.narration === 'Stock'" [disabled]="!c.speechEngine"
                (change)="setNarration('Stock')" />
-        A voice
+        {{ t('studio.storyOptions.a_voice') }}
       </label>
       <label [class.selected]="v.narration === 'MyVoice'" [class.so-off]="!c.speechEngine || c.myVoices.length === 0">
         <input type="radio" [name]="uid + '-narration'" [checked]="v.narration === 'MyVoice'"
                [disabled]="!c.speechEngine || c.myVoices.length === 0" (change)="setNarration('MyVoice')" />
-        My voice
+        {{ t('studio.storyOptions.my_voice') }}
       </label>
       <label [class.selected]="v.narration === 'None'">
         <input type="radio" [name]="uid + '-narration'" [checked]="v.narration === 'None'" (change)="setNarration('None')" />
-        No generated voice
+        {{ t('studio.storyOptions.no_generated_voice') }}
       </label>
     </div>
     <label class="switch so-switch">
       <input type="checkbox" [checked]="v.keepClipAudio === true" (change)="patch({ keepClipAudio: checked($event) })" />
       <span class="track"></span>
-      <span>Include attached clips' original sound</span>
+      <span>{{ t('studio.storyOptions.include_attached_clips_original_sound') }}</span>
     </label>
     <label class="switch so-switch">
       <input type="checkbox" [checked]="v.matchClipDuration === true" (change)="patch({ matchClipDuration: checked($event) })" />
       <span class="track"></span>
-      <span>Match each attached clip's length</span>
+      <span>{{ t('studio.storyOptions.match_each_attached_clip_s_length') }}</span>
     </label>
     <label class="switch so-switch">
       <input type="checkbox" [checked]="v.talkingFaces !== false" (change)="patch({ talkingFaces: checked($event) })" />
       <span class="track"></span>
-      <span>Talking faces <span class="muted">(mouths open and close while characters speak)</span></span>
+      <span>{{ t('studio.storyOptions.talking_faces') }} <span class="muted">{{ t('studio.storyOptions.mouths_open_and_close_while_characters') }}</span></span>
     </label>
-    <p class="so-note">Gemini finds each speaker's mouth (free) and redraws the picture once with those mouths open (one Gemini image
-      edit, a few cents a picture). While a character speaks, the render eases between the two around their mouth; the rest of the
-      picture is untouched. For full lip-synced motion, use the scene's Google Flow prompt and attach the clip.</p>
-    <p class="so-note">Clip sound and generated voice can be used separately or together. With clip-length timing, a longer
-      generated voice is cut off; shorten the dialogue or turn off clip-length timing. Transitions and playback speed affect total duration.</p>
+    <p class="so-note">{{ t('studio.storyOptions.gemini_finds_each_speaker_s_mouth') }}</p>
+    <p class="so-note">{{ t('studio.storyOptions.clip_sound_and_generated_voice_can') }}</p>
 
     @if (v.narration !== 'None') {
       <label class="switch so-switch">
         <input type="checkbox" [checked]="v.dub === true" (change)="patch({ dub: checked($event) })" />
         <span class="track"></span>
-        <span>Also dub it in {{ language() === 'en' ? 'Hindi' : 'English' }}</span>
+        <span>{{ t('studio.storyOptions.also_dub_it_in', [language() === 'en' ? t('studio.storyOptions.hindi') : t('studio.storyOptions.english')]) }}</span>
       </label>
-      <p class="so-note">One video for everyone: Hindi for viewers in India, English for the rest of the world. The dub is
-        spoken over the same pictures and timings, and added on YouTube as a second audio track, so each viewer hears the
-        language their YouTube is set to. It costs a second voice for every scene and a second render.</p>
+      <p class="so-note">{{ t('studio.storyOptions.one_video_for_everyone_hindi_for') }}</p>
     }
 
     @if (!c.speechEngine) {
       <p class="so-note so-warn">
-        No speech engine is turned on, so there is no voice yet. Start one with <code>scripts\setup-voiceover.ps1</code>,
-        or make a video without generated voice.
+        {{ t('studio.storyOptions.no_speech_engine_is_turned_on') }} <code>scripts\setup-voiceover.ps1</code>{{ t('studio.storyOptions.or_make_a_video_without_generated') }}
       </p>
     } @else if (c.myVoices.length === 0) {
-      <p class="so-note">To narrate in your own voice, add a voice from the Voiceover tab of any project, with its owner's consent.</p>
+      <p class="so-note">{{ t('studio.storyOptions.to_narrate_in_your_own_voice') }}</p>
     }
 
     @if (v.narration === 'Stock') {
       @if (engines().length > 1) {
         <div class="so-field">
-          <label [for]="uid + '-engine'">Speech engine</label>
+          <label [for]="uid + '-engine'">{{ t('studio.storyOptions.speech_engine') }}</label>
           <select [id]="uid + '-engine'" (change)="setEngine(text($event) || null)">
-            <option value="" [selected]="!v.speechEngine">Automatic (first one that answers)</option>
+            <option value="" [selected]="!v.speechEngine">{{ t('studio.storyOptions.automatic_first_one_that_answers') }}</option>
             @for (engine of engines(); track engine.id) {
               <option [value]="engine.id" [selected]="engine.id === v.speechEngine">
-                {{ engine.name }}{{ engine.runsLocally ? ' · on this machine' : '' }}
+                {{ engine.name }}{{ engine.runsLocally ? t('studio.storyOptions.on_this_machine') : '' }}
               </option>
             }
           </select>
@@ -78,14 +72,14 @@
       }
       @if (currentEngine(); as engine) {
         @if (!engine.runsLocally) {
-          <p class="so-note">Only the script's words are sent to this hosted engine. Its free daily allowance is small, so it suits short stories.</p>
+          <p class="so-note">{{ t('studio.storyOptions.only_the_script_s_words_are') }}</p>
         }
       }
       @if (voiceGroups().length > 0) {
         <div class="so-field">
-          <label [for]="uid + '-voice'">{{ castAvailable() ? 'Narrator voice' : 'Voice' }}</label>
+          <label [for]="uid + '-voice'">{{ castAvailable() ? t('studio.storyOptions.narrator_voice') : t('studio.storyOptions.voice') }}</label>
           <select [id]="uid + '-voice'" [value]="v.voiceId ?? ''" (change)="patch({ voiceId: text($event) || null })">
-            <option value="">Recommended for this language</option>
+            <option value="">{{ t('studio.storyOptions.recommended_for_this_language') }}</option>
             @for (group of voiceGroups(); track group.label) {
               <optgroup [label]="group.label">
                 @for (voice of group.voices; track voice.id) {
@@ -97,20 +91,20 @@
         </div>
       }
       @if (castAvailable()) {
-        <label class="switch so-switch" title="The script marks who says what; each character then gets a fitting voice in the story's language">
+        <label class="switch so-switch" [title]="t('studio.storyOptions.the_script_marks_who_says_what')">
           <input type="checkbox" [checked]="v.castVoices !== false" (change)="patch({ castVoices: checked($event) })" />
           <span class="track"></span>
-          <span>A voice for each character <span class="muted">(chosen automatically)</span></span>
+          <span>{{ t('studio.storyOptions.a_voice_for_each_character') }} <span class="muted">{{ t('studio.storyOptions.chosen_automatically') }}</span></span>
         </label>
       }
       <details class="so-more">
-        <summary>More voice settings</summary>
+        <summary>{{ t('studio.storyOptions.more_voice_settings') }}</summary>
         @if (currentEngine(); as engine) {
           @if (engine.models.length > 0) {
             <div class="so-field">
-              <label [for]="uid + '-model'">Model</label>
+              <label [for]="uid + '-model'">{{ t('studio.storyOptions.model') }}</label>
               <select [id]="uid + '-model'" (change)="patch({ speechModel: text($event) || null })">
-                <option value="" [selected]="!v.speechModel">Default{{ engine.model ? ' (' + engine.model + ')' : '' }}</option>
+                <option value="" [selected]="!v.speechModel">{{ t('studio.storyOptions.default', [engine.model ? ' (' + engine.model + ')' : '']) }}</option>
                 @for (m of engine.models; track m.id) {
                   <option [value]="m.id" [selected]="m.id === v.speechModel" [title]="m.detail ?? ''">{{ m.recommended ? '★ ' : '' }}{{ m.label }}</option>
                 }
@@ -119,23 +113,23 @@
           }
         }
         <div class="so-field">
-          <label [for]="uid + '-rate'">Speed <span class="muted">{{ v.speechRate | number: '1.2-2' }}×</span></label>
+          <label [for]="uid + '-rate'">{{ t('studio.storyOptions.speed') }} <span class="muted">{{ v.speechRate | number: '1.2-2' }}×</span></label>
           <input [id]="uid + '-rate'" type="range" min="0.8" max="1.3" step="0.05" [value]="v.speechRate"
                  (input)="patch({ speechRate: numeric($event) })" />
-          <p class="so-note">A story told a little slower than conversation (0.9–1.0×) is easier to follow.</p>
+          <p class="so-note">{{ t('studio.storyOptions.a_story_told_a_little_slower') }}</p>
         </div>
         @if (currentEngine()?.supportsStyle) {
           <div class="so-field">
-            <label [for]="uid + '-delivery'">Delivery style <span class="muted">(optional)</span></label>
+            <label [for]="uid + '-delivery'">{{ t('studio.storyOptions.delivery_style') }} <span class="muted">{{ t('studio.storyOptions.optional') }}</span></label>
             <input [id]="uid + '-delivery'" type="text" [attr.maxlength]="maxStyleChars" [value]="v.speechStyle ?? ''"
                    [attr.list]="uid + '-delivery-list'" (input)="setStyle(text($event))"
-                   placeholder="e.g. Warm, unhurried storyteller" />
+                   [placeholder]="t('studio.storyOptions.e_g_warm_unhurried_storyteller')" />
             <datalist [id]="uid + '-delivery-list'">
               @for (s of styleSuggestions; track s) {
                 <option [value]="s"></option>
               }
             </datalist>
-            <p class="so-note">How every line is spoken: mood, energy or accent. The speed above is added as a pace hint.</p>
+            <p class="so-note">{{ t('studio.storyOptions.how_every_line_is_spoken_mood') }}</p>
           </div>
         }
       </details>
@@ -143,22 +137,22 @@
 
     @if (v.narration === 'MyVoice') {
       <div class="so-field">
-        <label [for]="uid + '-profile'">Which of your voices</label>
+        <label [for]="uid + '-profile'">{{ t('studio.storyOptions.which_of_your_voices') }}</label>
         <select [id]="uid + '-profile'" [value]="v.voiceProfileId ?? ''" (change)="patch({ voiceProfileId: text($event) || null })">
           @for (voice of c.myVoices; track voice.id) {
             <option [value]="voice.id" [selected]="voice.id === v.voiceProfileId">
-              {{ voice.name }}{{ voice.tuned ? ' · tuned' : '' }}
+              {{ voice.name }}{{ voice.tuned ? t('studio.storyOptions.tuned') : '' }}
             </option>
           }
         </select>
         @if (myVoice(); as mine) {
           <p class="so-note">
             @if (mine.googleEngine && mine.googleEngine === v.speechEngine) {
-              Google speaks the story in your voice, from the copy it made with your consent. Only the script's words are sent.
+              {{ t('studio.storyOptions.google_speaks_the_story_in_your') }}
             } @else {
               {{ mine.tuned
-                ? 'The speech engine has a voice tuned from your sample, so each line takes seconds.'
-                : 'Each line is first spoken in a stock voice and then converted into yours by the AI voice converter. That works, and takes minutes.' }}
+                ? t('studio.storyOptions.the_speech_engine_has_a_voice')
+                : t('studio.storyOptions.each_line_is_first_spoken_in') }}
             }
           </p>
         }
@@ -166,30 +160,30 @@
       @if (myVoice(); as mine) {
         @if (mine.googleEngine) {
           <div class="so-field">
-            <label [for]="uid + '-my-engine'">Spoken by</label>
+            <label [for]="uid + '-my-engine'">{{ t('studio.storyOptions.spoken_by') }}</label>
             <select [id]="uid + '-my-engine'" (change)="setEngine(text($event) || null)">
-              <option value="" [selected]="v.speechEngine !== mine.googleEngine">This machine</option>
+              <option value="" [selected]="v.speechEngine !== mine.googleEngine">{{ t('studio.storyOptions.this_machine') }}</option>
               <option [value]="mine.googleEngine" [selected]="v.speechEngine === mine.googleEngine">
-                {{ googleEngineName(mine.googleEngine) }} (your voice on Google)
+                {{ t('studio.storyOptions.your_voice_on_google', [googleEngineName(mine.googleEngine)]) }}
               </option>
             </select>
           </div>
           @if (v.speechEngine === mine.googleEngine) {
             @if (castAvailable()) {
-              <label class="switch so-switch" title="The script marks who says what; each character then gets a fitting voice in the story's language">
+              <label class="switch so-switch" [title]="t('studio.storyOptions.the_script_marks_who_says_what')">
           <input type="checkbox" [checked]="v.castVoices !== false" (change)="patch({ castVoices: checked($event) })" />
           <span class="track"></span>
-          <span>A voice for each character <span class="muted">(chosen automatically)</span></span>
+          <span>{{ t('studio.storyOptions.a_voice_for_each_character') }} <span class="muted">{{ t('studio.storyOptions.chosen_automatically') }}</span></span>
         </label>
             }
             @if (currentEngine(); as engine) {
               <details class="so-more">
-                <summary>More voice settings</summary>
+                <summary>{{ t('studio.storyOptions.more_voice_settings') }}</summary>
                 @if (engine.models.length > 0) {
                   <div class="so-field">
-                    <label [for]="uid + '-my-model'">Model</label>
+                    <label [for]="uid + '-my-model'">{{ t('studio.storyOptions.model') }}</label>
                     <select [id]="uid + '-my-model'" (change)="patch({ speechModel: text($event) || null })">
-                      <option value="" [selected]="!v.speechModel">Default{{ engine.model ? ' (' + engine.model + ')' : '' }}</option>
+                      <option value="" [selected]="!v.speechModel">{{ t('studio.storyOptions.default', [engine.model ? ' (' + engine.model + ')' : '']) }}</option>
                       @for (m of engine.models; track m.id) {
                         <option [value]="m.id" [selected]="m.id === v.speechModel" [title]="m.detail ?? ''">{{ m.recommended ? '★ ' : '' }}{{ m.label }}</option>
                       }
@@ -198,10 +192,10 @@
                 }
                 @if (engine.supportsStyle) {
                   <div class="so-field">
-                    <label [for]="uid + '-my-delivery'">Delivery style <span class="muted">(optional)</span></label>
+                    <label [for]="uid + '-my-delivery'">{{ t('studio.storyOptions.delivery_style') }} <span class="muted">{{ t('studio.storyOptions.optional') }}</span></label>
                     <input [id]="uid + '-my-delivery'" type="text" [attr.maxlength]="maxStyleChars" [value]="v.speechStyle ?? ''"
                            [attr.list]="uid + '-my-delivery-list'" (input)="setStyle(text($event))"
-                           placeholder="e.g. Warm, unhurried storyteller" />
+                           [placeholder]="t('studio.storyOptions.e_g_warm_unhurried_storyteller')" />
                     <datalist [id]="uid + '-my-delivery-list'">
                       @for (s of styleSuggestions; track s) {
                         <option [value]="s"></option>
@@ -214,16 +208,15 @@
           }
         } @else {
           <p class="so-note">
-            To have Google Gemini TTS speak in this voice (with its delivery styles), open the Voiceover tab of any project,
-            pick the voice and choose "Use this voice with Google Gemini TTS".
+            {{ t('studio.storyOptions.to_have_google_gemini_tts_speak') }}
           </p>
         }
       }
       @if (!(myVoice()?.googleEngine && myVoice()?.googleEngine === v.speechEngine)) {
-        <label class="switch so-switch" title="Convert every line with the AI voice converter instead of using the tuned voice">
+        <label class="switch so-switch" [title]="t('studio.storyOptions.convert_every_line_with_the_ai')">
           <input type="checkbox" [checked]="v.closestToMyVoice" (change)="patch({ closestToMyVoice: checked($event) })" />
           <span class="track"></span>
-          <span>Closest to my voice <span class="muted">(slower)</span></span>
+          <span>{{ t('studio.storyOptions.closest_to_my_voice') }} <span class="muted">{{ t('studio.storyOptions.slower') }}</span></span>
         </label>
       }
     }
@@ -231,35 +224,34 @@
 
   <!-- ------------------------------------------------------------------ pictures -->
   <div class="so-group">
-    <div class="so-title" [id]="uid + '-pictures'">Pictures</div>
+    <div class="so-title" [id]="uid + '-pictures'">{{ t('studio.storyOptions.pictures') }}</div>
     <div class="seg" role="radiogroup" [attr.aria-labelledby]="uid + '-pictures'">
       <label [class.selected]="v.visuals === 'Auto'">
         <input type="radio" [name]="uid + '-pictures'" [checked]="v.visuals === 'Auto'" (change)="patch({ visuals: 'Auto' })" />
-        Mine, then AI
+        {{ t('studio.storyOptions.mine_then_ai') }}
       </label>
       <label [class.selected]="v.visuals === 'UploadsOnly'">
         <input type="radio" [name]="uid + '-pictures'" [checked]="v.visuals === 'UploadsOnly'" (change)="patch({ visuals: 'UploadsOnly' })" />
-        Only mine
+        {{ t('studio.storyOptions.only_mine') }}
       </label>
     </div>
     <p class="so-note">
-      Pictures you attach to a scene are always used first.
+      {{ t('studio.storyOptions.pictures_you_attach_to_a_scene') }}
       @if (v.visuals === 'UploadsOnly') {
-        A scene without one gets a plain coloured background.
+        {{ t('studio.storyOptions.a_scene_without_one_gets_a') }}
       } @else if (c.imageEngine) {
-        A scene without one is drawn by the AI image engine.
+        {{ t('studio.storyOptions.a_scene_without_one_is_drawn') }}
       } @else {
-        No AI image engine is on, so a scene without a picture gets a plain coloured background. You can attach pictures made
-        in Google Flow or anywhere else on the next page.
+        {{ t('studio.storyOptions.no_ai_image_engine_is_on') }}
       }
     </p>
     <label class="switch so-switch">
       <input type="checkbox" [checked]="v.uploadsAreAiMade" (change)="patch({ uploadsAreAiMade: checked($event) })" />
       <span class="track"></span>
-      <span>The pictures I attach are AI-made <span class="muted">(Google Flow, Midjourney…)</span></span>
+      <span>{{ t('studio.storyOptions.the_pictures_i_attach_are_ai') }} <span class="muted">{{ t('studio.storyOptions.google_flow_midjourney') }}</span></span>
     </label>
-    <p class="so-note">This puts the right credit in the description and reminds you to tick YouTube's "altered or synthetic content" box.</p>
-    <div class="so-title so-subtitle" [id]="uid + '-art'">Look</div>
+    <p class="so-note">{{ t('studio.storyOptions.this_puts_the_right_credit_in') }}</p>
+    <div class="so-title so-subtitle" [id]="uid + '-art'">{{ t('studio.storyOptions.look') }}</div>
     <div class="seg" role="radiogroup" [attr.aria-labelledby]="uid + '-art'">
       @for (s of artStyles; track s.id) {
         <label [class.selected]="(v.artStyle ?? 'Auto') === s.id">
@@ -269,7 +261,7 @@
       }
     </div>
     <p class="so-note">{{ artHint() }}</p>
-    <div class="so-title so-subtitle" [id]="uid + '-motion'">Motion &amp; transitions</div>
+    <div class="so-title so-subtitle" [id]="uid + '-motion'">{{ t('studio.storyOptions.motion_transitions') }}</div>
     <div class="seg" role="radiogroup" [attr.aria-labelledby]="uid + '-motion'">
       @for (s of lookStyles; track s.id) {
         <label [class.selected]="(v.lookStyle ?? 'Auto') === s.id">
@@ -280,51 +272,51 @@
     </div>
     <p class="so-note">{{ lookHint() }}</p>
     <div class="so-field">
-      <label [for]="uid + '-style'">Picture style <span class="muted">(optional)</span></label>
+      <label [for]="uid + '-style'">{{ t('studio.storyOptions.picture_style') }} <span class="muted">{{ t('studio.storyOptions.optional') }}</span></label>
       <input [id]="uid + '-style'" type="text" maxlength="300" [value]="v.imageStyle ?? ''"
              (input)="patch({ imageStyle: text($event) || null })"
-             placeholder="e.g. warm devotional illustration, golden light, no text in the picture" />
+             [placeholder]="t('studio.storyOptions.e_g_warm_devotional_illustration_golden')" />
     </div>
   </div>
 
   <!-- ------------------------------------------------------------------ music -->
   <div class="so-group">
-    <div class="so-title">Music</div>
+    <div class="so-title">{{ t('studio.storyOptions.music') }}</div>
     <label class="switch so-switch" [class.so-off]="!c.music && !c.musicComposer">
       <input type="checkbox" [checked]="v.music && (c.music || c.musicComposer)" [disabled]="!c.music && !c.musicComposer"
              (change)="patch({ music: checked($event) })" />
       <span class="track"></span>
-      <span>A soft background track</span>
+      <span>{{ t('studio.storyOptions.a_soft_background_track') }}</span>
     </label>
     @if (!c.music && !c.musicComposer) {
-      <p class="so-note so-warn">Neither Google music (Gemini speech) nor the music catalogue is set up on this server, so the video will have no background music.</p>
+      <p class="so-note so-warn">{{ t('studio.storyOptions.neither_google_music_gemini_speech_nor') }}</p>
     } @else if (v.music) {
       @if (c.musicComposer) {
-        <div class="seg" role="radiogroup" aria-label="Where the music comes from">
+        <div class="seg" role="radiogroup" [attr.aria-label]="t('studio.storyOptions.where_the_music_comes_from')">
           <label [class.selected]="v.musicSource !== 'Search'">
             <input type="radio" [name]="uid + '-music-source'" [checked]="v.musicSource !== 'Search'" (change)="patch({ musicSource: 'Auto' })" />
-            Compose with Google
+            {{ t('studio.storyOptions.compose_with_google') }}
           </label>
           @if (c.music) {
             <label [class.selected]="v.musicSource === 'Search'">
               <input type="radio" [name]="uid + '-music-source'" [checked]="v.musicSource === 'Search'" (change)="patch({ musicSource: 'Search' })" />
-              Royalty-free search
+              {{ t('studio.storyOptions.royalty_free_search') }}
             </label>
           }
         </div>
       }
       @if (c.musicComposer && v.musicSource !== 'Search') {
-        <p class="so-note">Google's Lyria composes an instrumental score for this story, as long as the video and in its moods. If it can't, a royalty-free track is searched for instead.</p>
+        <p class="so-note">{{ t('studio.storyOptions.google_s_lyria_composes_an_instrumental') }}</p>
       } @else {
-        <p class="so-note">Creative Commons music that allows commercial use is searched for, and the credit it asks for goes in the description.</p>
+        <p class="so-note">{{ t('studio.storyOptions.creative_commons_music_that_allows_commercial') }}</p>
       }
       <div class="so-field">
-        <label [for]="uid + '-music'">{{ c.musicComposer && v.musicSource !== 'Search' ? 'Style' : 'Search for' }} <span class="muted">(optional, otherwise the script suggests one)</span></label>
+        <label [for]="uid + '-music'">{{ c.musicComposer && v.musicSource !== 'Search' ? t('studio.storyOptions.style') : t('studio.storyOptions.search_for') }} <span class="muted">{{ t('studio.storyOptions.optional_otherwise_the_script_suggests_one') }}</span></label>
         <input [id]="uid + '-music'" type="text" maxlength="80" [value]="v.musicQuery ?? ''"
-               (input)="patch({ musicQuery: text($event) || null })" placeholder="e.g. sitar flute devotional" />
+               (input)="patch({ musicQuery: text($event) || null })" [placeholder]="t('studio.storyOptions.e_g_sitar_flute_devotional')" />
       </div>
       <div class="so-field">
-        <label [for]="uid + '-volume'">Music volume <span class="muted">{{ v.musicVolume * 100 | number: '1.0-0' }}%</span></label>
+        <label [for]="uid + '-volume'">{{ t('studio.storyOptions.music_volume') }} <span class="muted">{{ v.musicVolume * 100 | number: '1.0-0' }}%</span></label>
         <input [id]="uid + '-volume'" type="range" min="0.05" max="0.5" step="0.05" [value]="v.musicVolume"
                (input)="patch({ musicVolume: numeric($event) })" />
       </div>
@@ -333,46 +325,45 @@
 
   <!-- ------------------------------------------------------------------ finishing -->
   <div class="so-group">
-    <div class="so-title">When it is built</div>
+    <div class="so-title">{{ t('studio.storyOptions.when_it_is_built') }}</div>
     <label class="switch so-switch" [class.so-off]="!c.renderer">
       <input type="checkbox" [checked]="v.renderWhenReady && c.renderer" [disabled]="!c.renderer"
              (change)="patch({ renderWhenReady: checked($event) })" />
       <span class="track"></span>
-      <span>Render the video straight away</span>
+      <span>{{ t('studio.storyOptions.render_the_video_straight_away') }}</span>
     </label>
     @if (!c.renderer) {
-      <p class="so-note so-warn">Video rendering is not set up on this server (it needs ffmpeg). The project is still built, and you can render it later.</p>
+      <p class="so-note so-warn">{{ t('studio.storyOptions.video_rendering_is_not_set_up') }}</p>
     }
     @if (v.renderWhenReady && c.renderer) {
       <label class="switch so-switch">
         <input type="checkbox" [checked]="v.autoPace !== false"
                (change)="patch(checked($event) ? { autoPace: true, videoSpeed: 1 } : { autoPace: false })" />
         <span class="track"></span>
-        <span>Set the pace from the voice: if the narration comes out too slow or too fast, speed the video up or down to the pace below</span>
+        <span>{{ t('studio.storyOptions.set_the_pace_from_the_voice') }}</span>
       </label>
       @if (v.autoPace !== false) {
         <div class="so-field">
-          <label [for]="uid + '-pace'">Voice pace</label>
+          <label [for]="uid + '-pace'">{{ t('studio.storyOptions.voice_pace') }}</label>
           <select [id]="uid + '-pace'" (change)="setPace($event)">
             @for (p of paces; track p.id) {
               <option [value]="p.id" [selected]="p.id === (v.pace ?? 'Auto')">{{ p.label }}</option>
             }
           </select>
-          <p class="so-note">Shorts and Reels hold viewers with a quicker voice; a long story can take its time. English aims about 10 words a minute faster.</p>
+          <p class="so-note">{{ t('studio.storyOptions.shorts_and_reels_hold_viewers_with') }}</p>
         </div>
       }
     }
     @if (v.renderWhenReady && c.renderer && v.autoPace === false) {
       <div class="so-field">
-        <label [for]="uid + '-video-speed'">Video speed</label>
+        <label [for]="uid + '-video-speed'">{{ t('studio.storyOptions.video_speed') }}</label>
         <select [id]="uid + '-video-speed'" (change)="patch({ videoSpeed: numeric($event) })">
           @for (s of videoSpeeds; track s) {
-            <option [value]="s" [selected]="s === (v.videoSpeed ?? 1)">{{ s }}×{{ s === 1 ? ' (as built)' : '' }}</option>
+            <option [value]="s" [selected]="s === (v.videoSpeed ?? 1)">{{ s }}×{{ s === 1 ? t('studio.storyOptions.as_built') : '' }}</option>
           }
         </select>
         <p class="so-note">
-          The whole video - pictures, voice and music - plays at this speed, with the voice's pitch kept. The download, YouTube
-          and the subtitles all use it. You can change it after watching, too.
+          {{ t('studio.storyOptions.the_whole_video_pictures_voice_and') }}
         </p>
       </div>
     }
@@ -380,12 +371,11 @@
       <label class="switch so-switch">
         <input type="checkbox" [checked]="v.autoApprove" (change)="patch({ autoApprove: checked($event) })" />
         <span class="track"></span>
-        <span>Skip every review: build as soon as the script is written, without stopping to check the voice, music or video</span>
+        <span>{{ t('studio.storyOptions.skip_every_review_build_as_soon') }}</span>
       </label>
       @if (v.autoApprove) {
         <p class="so-note so-warn">
-          Not recommended. A script written by a model should be read once before it is published: it can misattribute a
-          story or get a chapter wrong, and the review is where you catch that.
+          {{ t('studio.storyOptions.not_recommended_a_script_written_by') }}
         </p>
       }
     }

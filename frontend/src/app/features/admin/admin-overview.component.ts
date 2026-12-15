@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, WritableSignal, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -13,6 +12,7 @@ import { SignupService } from '../../core/services/signup.service';
 import { AuditRow, toAuditRows } from './admin-audit-catalog';
 import { parseUtc, relativeTime } from './admin-format';
 import { CAPABILITIES, CapabilitySummary, Tone, capabilityLabel, summariseCapability } from './admin-provider-summary';
+import { fmtNum, injectAdminT, tr } from './admin-i18n';
 
 /** One card's data: each loads, fails and retries on its own so a slow probe never blanks the page. */
 interface Tile<T> {
@@ -41,11 +41,14 @@ const WARN_AT = 85;
  */
 @Component({
   selector: 'app-admin-overview',
-  imports: [DecimalPipe, RouterLink],
+  imports: [RouterLink],
   templateUrl: './admin-overview.component.html',
   styleUrls: ['./admin-ui.css', './admin-overview.component.css'],
 })
 export class AdminOverviewComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
+  readonly fmtNum = fmtNum;
   private readonly api = inject(ApiService);
   private readonly signupApi = inject(SignupService);
 
@@ -141,23 +144,23 @@ export class AdminOverviewComponent {
 
     const pending = this.signups().data?.pending ?? 0;
     if (pending > 0) {
-      found.push({ tone: 'warn', text: `${pending} access ${pending === 1 ? 'request is' : 'requests are'} waiting for a decision`, link: '/admin/signups' });
+      found.push({ tone: 'warn', get text() { return tr('studio.admin.overview.access-waiting-for-a-decision', [pending, pending === 1 ? 'request is' : 'requests are']); }, link: '/admin/signups' });
     }
 
     const health = this.health().data;
     if (health && !health.healthy) {
-      found.push({ tone: 'err', text: 'Something a render depends on is missing', link: '/admin/health' });
+      found.push({ tone: 'err', get text() { return tr('studio.admin.overview.something-a-render-depends-on-is'); }, link: '/admin/health' });
     } else if (this.healthProblems().length > 0) {
       const n = this.healthProblems().length;
-      found.push({ tone: 'warn', text: `${n} optional ${n === 1 ? 'tool is' : 'tools are'} installed but not working`, link: '/admin/health' });
+      found.push({ tone: 'warn', get text() { return tr('studio.admin.overview.optional-installed-but-not-working', [n, n === 1 ? 'tool is' : 'tools are']); }, link: '/admin/health' });
     }
 
     const jobs = this.jobCounts();
     if (jobs.stuck > 0) {
-      found.push({ tone: 'err', text: `${jobs.stuck} ${jobs.stuck === 1 ? 'render has' : 'renders have'} been active for over two hours`, link: '/admin/jobs' });
+      found.push({ tone: 'err', get text() { return tr('studio.admin.overview.been-active-for-over-two-hours', [jobs.stuck, jobs.stuck === 1 ? 'render has' : 'renders have']); }, link: '/admin/jobs' });
     }
     if (jobs.failed > 0) {
-      found.push({ tone: 'warn', text: `${jobs.failed} recent ${jobs.failed === 1 ? 'render' : 'renders'} failed`, link: '/admin/jobs' });
+      found.push({ tone: 'warn', get text() { return tr('studio.admin.overview.recent-failed', [jobs.failed, jobs.failed === 1 ? 'render' : 'renders']); }, link: '/admin/jobs' });
     }
 
     for (const c of this.capabilities()) {
@@ -168,15 +171,15 @@ export class AdminOverviewComponent {
 
     const pct = this.storagePct();
     if (pct !== null && pct >= WARN_AT) {
-      found.push({ tone: pct >= 100 ? 'err' : 'warn', text: `Storage is ${Math.round(pct)}% full`, link: '/admin/storage' });
+      found.push({ tone: pct >= 100 ? 'err' : 'warn', get text() { return tr('studio.admin.overview.storage-is-full', [Math.round(pct)]); }, link: '/admin/storage' });
     }
     if (this.diskLow()) {
-      found.push({ tone: 'err', text: 'The drive is nearly full', link: '/admin/storage' });
+      found.push({ tone: 'err', get text() { return tr('studio.admin.overview.the-drive-is-nearly-full'); }, link: '/admin/storage' });
     }
 
     const usage = this.todayUsage();
     if (usage.fresh >= 5 && usage.failRate >= 25) {
-      found.push({ tone: 'warn', text: `${usage.failRate}% of today's AI calls are failing`, link: '/admin/usage' });
+      found.push({ tone: 'warn', get text() { return tr('studio.admin.overview.of-today-s-ai-calls-are', [usage.failRate]); }, link: '/admin/usage' });
     }
 
     return found.sort((a, b) => Number(b.tone === 'err') - Number(a.tone === 'err'));
@@ -234,9 +237,12 @@ export class AdminOverviewComponent {
 
   jobWord(job: AdminJob): string {
     switch (job.status) {
-      case 'Pending': return 'Queued';
-      case 'Processing': return 'Rendering';
-      case 'CompletedWithWarnings': return 'Done, with warnings';
+      case 'Pending': return tr('studio.admin.overview.queued');
+      case 'Processing': return tr('studio.admin.overview.rendering');
+      case 'CompletedWithWarnings': return tr('studio.admin.overview.done-with-warnings');
+      case 'Completed': return tr('studio.admin.overview.status-completed');
+      case 'Failed': return tr('studio.admin.overview.status-failed');
+      case 'Cancelled': return tr('studio.admin.overview.status-cancelled');
       default: return job.status;
     }
   }
@@ -258,7 +264,7 @@ export class AdminOverviewComponent {
       error: (failure: unknown) => {
         target.update((t) => ({
           state: 'error', data: t.data,
-          error: failure instanceof ApiFailure ? failure.message : 'This could not be loaded.',
+          error: failure instanceof ApiFailure ? failure.message : tr('studio.admin.overview.this-could-not-be-loaded'),
         }));
       },
     });

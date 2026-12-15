@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, input, output, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { copyText, downloadText } from '../../core/utils/clipboard';
 import type { MovieStyle } from './comedy-script';
@@ -7,6 +7,8 @@ import {
   cleanReply, clock, joinParts, repairScript,
 } from './movie-code';
 import { readTemplate } from './template-media';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 type Tab = 'brief' | 'paste' | 'check' | 'seconds';
 
@@ -30,6 +32,12 @@ const QUICK_LENGTHS: readonly { label: string; seconds: number }[] = [
   styleUrl: './movie-code-panel.component.css',
 })
 export class MovieCodePanelComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   /** The script as it is in the script box now. */
   readonly script = input.required<string>();
   /** The page's style and format, to start from. */
@@ -146,13 +154,13 @@ export class MovieCodePanelComponent {
   async copyBrief(): Promise<void> {
     const ok = await copyText(this.briefText());
     this.status.set(ok
-      ? 'The brief is copied. Paste it into ChatGPT, Gemini or Claude (add your idea if you left it out), then bring its answer to "Paste the AI\'s answer".'
-      : 'Could not copy here. Use "Download the brief" instead.');
+      ? this.t('studio.movieCodePanel.the_brief_is_copied_paste_it')
+      : this.t('studio.movieCodePanel.could_not_copy_here_use_download'));
   }
 
   downloadBrief(): void {
     downloadText('AnimStudio movie code brief.txt', this.briefText(), 'text/plain;charset=utf-8');
-    this.status.set('The brief is downloaded. Give the file to any AI tool.');
+    this.status.set(this.t('studio.movieCodePanel.the_brief_is_downloaded_give_the'));
   }
 
   /** The brief that asks an AI tool to repair this script, with what the checker found. */
@@ -160,8 +168,8 @@ export class MovieCodePanelComponent {
     const text = buildBrief({ ...this.config(), mode: 'improve' }, this.report().issues);
     const ok = await copyText(text);
     this.status.set(ok
-      ? 'A repair brief is copied: your script and every problem found. Paste it into an AI tool, then bring its answer to "Paste the AI\'s answer".'
-      : 'Could not copy here.');
+      ? this.t('studio.movieCodePanel.a_repair_brief_is_copied_your')
+      : this.t('studio.movieCodePanel.could_not_copy_here'));
   }
 
   /** Fills the answer box from the clipboard (the browser may ask first; Ctrl+V in the box always works). */
@@ -169,9 +177,9 @@ export class MovieCodePanelComponent {
     try {
       const text = await navigator.clipboard.readText();
       if (text.trim()) this.answer.set(text);
-      else this.status.set('The clipboard is empty. Copy the AI tool\'s answer first.');
+      else this.status.set(this.t('studio.movieCodePanel.the_clipboard_is_empty_copy_the'));
     } catch {
-      this.status.set('This browser did not let the page read the clipboard. Click in the box and press Ctrl+V instead.');
+      this.status.set(this.t('studio.movieCodePanel.this_browser_did_not_let_the'));
     }
   }
 
@@ -193,7 +201,7 @@ export class MovieCodePanelComponent {
     this.apply.emit(script);
     this.answer.set('');
     this.tab.set('check');
-    this.status.set(`${said} It is checked below; "Put my script back" undoes it.`);
+    this.status.set(this.t('studio.movieCodePanel.it_is_checked_below_put_my', [said]));
   }
 
   /** Makes the fixes that are switched on, and hands the new script to the page. */
@@ -202,12 +210,12 @@ export class MovieCodePanelComponent {
     const result = repairScript(this.script(), { fixes: this.fixes(), targetSeconds: this.target(), maxHold: this.level().hold });
     this.changes.set(result.changes);
     if (!result.changes.length) {
-      this.status.set('Nothing here can be fixed by itself. What is left needs new beats: copy a repair brief for an AI tool.');
+      this.status.set(this.t('studio.movieCodePanel.nothing_here_can_be_fixed_by'));
       return;
     }
     this.before.set(this.script());
     this.apply.emit(result.script);
-    this.status.set(`Fixed: ${result.changes.length} ${result.changes.length === 1 ? 'change' : 'changes'} written into your script.`);
+    this.status.set(this.t('studio.movieCodePanel.fixed_written_into_your_script', [result.changes.length, result.changes.length === 1 ? 'change' : 'changes']));
   }
 
   get canUndo(): boolean {
@@ -220,18 +228,18 @@ export class MovieCodePanelComponent {
     this.before.set(null);
     this.changes.set([]);
     this.apply.emit(was);
-    this.status.set('Your script is back as it was.');
+    this.status.set(this.t('studio.movieCodePanel.your_script_is_back_as_it'));
   }
 
   async copyBeats(kind: 'text' | 'csv'): Promise<void> {
     const beats = this.beats();
     const ok = await copyText(kind === 'csv' ? beatsCsv(beats) : beatsText(beats));
-    this.status.set(ok ? `The ${beats.length} seconds are copied as ${kind === 'csv' ? 'CSV' : 'text'}.` : 'Could not copy here.');
+    this.status.set(ok ? this.t('studio.movieCodePanel.the_seconds_are_copied_as', [beats.length, kind === 'csv' ? 'CSV' : 'text']) : this.t('studio.movieCodePanel.could_not_copy_here'));
   }
 
   downloadBeats(): void {
     downloadText('AnimStudio second by second.csv', beatsCsv(this.beats()));
-    this.status.set('The second-by-second sheet is downloaded (CSV, opens in Excel or Sheets).');
+    this.status.set(this.t('studio.movieCodePanel.the_second_by_second_sheet_is'));
   }
 
   /** Where a stretch sits on a scene's bar, as a share of its length (0–100). */

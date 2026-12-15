@@ -2,88 +2,87 @@
 <div class="as-dialog" role="dialog" aria-modal="true" aria-labelledby="as-title">
   <header class="as-head">
     <div class="as-title">
-      <h3 id="as-title">🎲 Auto Shorts</h3>
-      <p class="as-sub">Pick clips, pictures and lines once - get several different shorts, each cut to length with motion, transitions and text.</p>
+      <h3 id="as-title">{{ 'studio.clips.autoShorts.autoShorts' | st }}</h3>
+      <p class="as-sub">{{ 'studio.clips.autoShorts.pickClipsPicturesAndLinesOnce' | st }}</p>
     </div>
-    <button class="as-close" type="button" (click)="close()" [disabled]="submitting()" aria-label="Close">&times;</button>
+    <button class="as-close" type="button" (click)="close()" [disabled]="submitting()" [attr.aria-label]="'studio.clips.autoShorts.close' | st">&times;</button>
   </header>
 
   @if (queued(); as batch) {
     <div class="as-done">
       <div class="as-done-icon" aria-hidden="true">✅</div>
-      <h4>{{ batch.jobs.length }} short{{ batch.jobs.length === 1 ? '' : 's' }} queued · {{ queuedDone() }} finished</h4>
-      <p>They render side by side in the background. You can close this, refresh, or keep editing - the batch
-        <strong>{{ batch.batchName }}</strong> stays on the Shorts page, where you can download them, save them to Drive
-        or publish them to YouTube in one go.</p>
+      <h4>{{ 'studio.clips.autoShorts.shortQueuedFinished' | st : (batch.jobs.length) : (batch.jobs.length === 1 ? '' : 's') : (queuedDone()) }}</h4>
+      <p>{{ 'studio.clips.autoShorts.theyRenderSideBySideIn' | st }}
+        <strong>{{ batch.batchName }}</strong> {{ 'studio.clips.autoShorts.staysOnTheShortsPageWhere' | st }}</p>
       @if (driveOn() && driveTarget(); as d) {
-        <p>☁ Each one is copied to Google Drive - <strong>{{ driveFolderOrDefault() }}</strong>{{ d.accountEmail ? ' on ' + d.accountEmail : '' }} - as soon as it finishes, even if you close the studio.</p>
+        <p>{{ 'studio.clips.autoShorts.eachOneIsCopiedToGoogle' | st }} <strong>{{ driveFolderOrDefault() }}</strong>{{ 'studio.clips.autoShorts.asSoonAsItFinishesEven' | st : (d.accountEmail ? ('studio.clips.autoShorts.on' | st) + d.accountEmail : '') }}</p>
       }
       @if (batch.unusedAssetIds.length > 0) {
-        <p class="as-hint">{{ batch.unusedAssetIds.length }} pick{{ batch.unusedAssetIds.length === 1 ? '' : 's' }} didn't fit in any short - they stay marked <em>new</em> for your next batch.</p>
+        <p class="as-hint">{{ 'studio.clips.autoShorts.pickDidnTFitInAny' | st : (batch.unusedAssetIds.length) : (batch.unusedAssetIds.length === 1 ? '' : 's') }} <em>{{ 'studio.clips.autoShorts.new' | st }}</em> {{ 'studio.clips.autoShorts.forYourNextBatch' | st }}</p>
       }
       <ul class="as-job-list">
         @for (row of queuedRows(); track row.job.jobId) {
           <li>
-            <span class="as-job-name">{{ row.job.name || 'Short' }}</span>
+            <span class="as-job-name">{{ row.job.name || ('studio.clips.autoShorts.short' | st) }}</span>
             <span class="as-job-status" [class]="'as-job-' + row.state">{{ row.detail }}</span>
             <span class="as-job-bar" aria-hidden="true"><span [style.width.%]="row.percent"></span></span>
           </li>
         }
       </ul>
       <div class="as-done-actions">
-        <a class="as-btn" [routerLink]="['/shorts']" [queryParams]="{ batch: batch.batchId }" (click)="close()">Open on Shorts page</a>
-        <a class="as-btn" [routerLink]="['/shorts/library']" [queryParams]="topicId() ? { topic: topicId() } : {}" (click)="close()">📂 Open Drive Library</a>
-        <button class="as-btn as-btn-cta" type="button" (click)="queued.set(null)">Make another batch</button>
+        <a class="as-btn" [routerLink]="['/shorts']" [queryParams]="{ batch: batch.batchId }" (click)="close()">{{ 'studio.clips.autoShorts.openOnShortsPage' | st }}</a>
+        <a class="as-btn" [routerLink]="['/shorts/library']" [queryParams]="topicId() ? { topic: topicId() } : {}" (click)="close()">{{ 'studio.clips.autoShorts.openDriveLibrary' | st }}</a>
+        <button class="as-btn as-btn-cta" type="button" (click)="queued.set(null)">{{ 'studio.clips.autoShorts.makeAnotherBatch' | st }}</button>
       </div>
     </div>
   } @else {
     <div class="as-body">
       <!-- What the shorts are cut from -->
-      <section class="as-sources" aria-label="Clips and pictures">
+      <section class="as-sources" [attr.aria-label]="'studio.clips.autoShorts.clipsAndPictures' | st">
         <div class="as-section-head">
           <div class="as-head-row">
-            <h4>1 · Clips &amp; pictures <span class="as-count">{{ pickedClips().length }} picked</span></h4>
-            <div class="as-seg as-view" role="group" aria-label="View">
-              <button type="button" [class.on]="view() === 'grid'" (click)="setView('grid')" title="Cards" aria-label="Cards" [attr.aria-pressed]="view() === 'grid'">▦</button>
-              <button type="button" [class.on]="view() === 'large'" (click)="setView('large')" title="Large cards" aria-label="Large cards" [attr.aria-pressed]="view() === 'large'">⬚</button>
-              <button type="button" [class.on]="view() === 'list'" (click)="setView('list')" title="List" aria-label="List" [attr.aria-pressed]="view() === 'list'">☰</button>
+            <h4>{{ 'studio.clips.autoShorts.n1ClipsPictures' | st }} <span class="as-count">{{ 'studio.clips.autoShorts.picked' | st : (pickedClips().length) }}</span></h4>
+            <div class="as-seg as-view" role="group" [attr.aria-label]="'studio.clips.autoShorts.view' | st">
+              <button type="button" [class.on]="view() === 'grid'" (click)="setView('grid')" [title]="'studio.clips.autoShorts.cards' | st" [attr.aria-label]="'studio.clips.autoShorts.cards' | st" [attr.aria-pressed]="view() === 'grid'">▦</button>
+              <button type="button" [class.on]="view() === 'large'" (click)="setView('large')" [title]="'studio.clips.autoShorts.largeCards' | st" [attr.aria-label]="'studio.clips.autoShorts.largeCards' | st" [attr.aria-pressed]="view() === 'large'">⬚</button>
+              <button type="button" [class.on]="view() === 'list'" (click)="setView('list')" [title]="'studio.clips.autoShorts.list' | st" [attr.aria-label]="'studio.clips.autoShorts.list' | st" [attr.aria-pressed]="view() === 'list'">☰</button>
             </div>
           </div>
           <div class="as-tools">
-            <input class="as-search" type="search" placeholder="Search…" [ngModel]="query()" (ngModelChange)="query.set($event)" aria-label="Search clips" />
-            <select class="as-select" [ngModel]="sort()" (ngModelChange)="setSort($event)" aria-label="Sort">
-              @for (s of sorts; track s.id) { <option [ngValue]="s.id">{{ s.label }}</option> }
+            <input class="as-search" type="search" [placeholder]="'studio.clips.autoShorts.search' | st" [ngModel]="query()" (ngModelChange)="query.set($event)" [attr.aria-label]="'studio.clips.autoShorts.searchClips' | st" />
+            <select class="as-select" [ngModel]="sort()" (ngModelChange)="setSort($event)" [attr.aria-label]="'studio.clips.autoShorts.sort' | st">
+              @for (s of sorts; track s.id) { <option [ngValue]="s.id">{{ s.label | stEn }}</option> }
             </select>
           </div>
           <div class="as-tools">
-            <div class="as-seg" role="group" aria-label="Show">
-              <button type="button" [class.on]="filter() === 'all'" (click)="filter.set('all')">All {{ sources().length }}</button>
-              <button type="button" [class.on]="filter() === 'video'" (click)="filter.set('video')">🎬 Videos</button>
-              <button type="button" [class.on]="filter() === 'image'" (click)="filter.set('image')">🖼 Pictures</button>
+            <div class="as-seg" role="group" [attr.aria-label]="'studio.clips.autoShorts.show' | st">
+              <button type="button" [class.on]="filter() === 'all'" (click)="filter.set('all')">{{ 'studio.clips.autoShorts.all' | st : (sources().length) }}</button>
+              <button type="button" [class.on]="filter() === 'video'" (click)="filter.set('video')">{{ 'studio.clips.autoShorts.videos' | st }}</button>
+              <button type="button" [class.on]="filter() === 'image'" (click)="filter.set('image')">{{ 'studio.clips.autoShorts.pictures' | st }}</button>
               @if (usage() !== null) {
-                <button type="button" [class.on]="filter() === 'unused'" (click)="filter.set('unused')">New {{ unusedCount() }}</button>
+                <button type="button" [class.on]="filter() === 'unused'" (click)="filter.set('unused')">{{ 'studio.clips.autoShorts.new2' | st : (unusedCount()) }}</button>
               }
               @if (leftOverCount() > 0 || filter() === 'leftover') {
-                <button type="button" [class.on]="filter() === 'leftover'" (click)="filter.set('leftover')" title="Picked, but no short uses them">Left over {{ leftOverCount() }}</button>
+                <button type="button" [class.on]="filter() === 'leftover'" (click)="filter.set('leftover')" [title]="'studio.clips.autoShorts.pickedButNoShortUsesThem' | st">{{ 'studio.clips.autoShorts.leftOver' | st : (leftOverCount()) }}</button>
               }
             </div>
             <span class="as-tools-gap"></span>
             @if (state.timelineOrderedAssetIds().length > 0) {
               <button class="as-link" type="button" (click)="pickTimelineInOrder()"
-                      title="Pick the clips on your timeline in exact sequence order (1 → N)">🎬 Timeline order ({{ state.timelineOrderedAssetIds().length }})</button>
+                      [title]="'studio.clips.autoShorts.pickTheClipsOnYourTimeline' | st">{{ 'studio.clips.autoShorts.timelineOrder' | st : (state.timelineOrderedAssetIds().length) }}</button>
             }
-            <button class="as-link" type="button" (click)="pickVisible(true)">Pick shown</button>
-            <button class="as-link" type="button" (click)="pickVisible(false)">Clear shown</button>
+            <button class="as-link" type="button" (click)="pickVisible(true)">{{ 'studio.clips.autoShorts.pickShown' | st }}</button>
+            <button class="as-link" type="button" (click)="pickVisible(false)">{{ 'studio.clips.autoShorts.clearShown' | st }}</button>
             @if (usage() !== null && unusedCount() > 0) {
-              <button class="as-link" type="button" (click)="pickUnused()">Only new</button>
+              <button class="as-link" type="button" (click)="pickUnused()">{{ 'studio.clips.autoShorts.onlyNew' | st }}</button>
             }
           </div>
         </div>
 
         @if (sources().length === 0) {
-          <p class="as-empty">Upload some clips or pictures to the library first.</p>
+          <p class="as-empty">{{ 'studio.clips.autoShorts.uploadSomeClipsOrPicturesTo' | st }}</p>
         } @else if (visible().length === 0) {
-          <p class="as-empty">Nothing matches - try another filter or search.</p>
+          <p class="as-empty">{{ 'studio.clips.autoShorts.nothingMatchesTryAnotherFilterOr' | st }}</p>
         } @else if (view() === 'list') {
           <div class="as-list" role="list">
             @for (c of visible(); track idOf(c)) {
@@ -92,16 +91,16 @@
                 <span class="as-check" aria-hidden="true">{{ isPicked(c) ? '✓' : '' }}</span>
                 <img [src]="thumb(c)" alt="" loading="lazy" />
                 <span class="as-row-name">{{ c.name }}</span>
-                <span class="as-row-meta">{{ kindOf(c) === 'video' ? '🎬 ' + (formatDuration(c) || 'video') : '🖼 picture' }}</span>
+                <span class="as-row-meta">{{ kindOf(c) === 'video' ? '🎬 ' + (formatDuration(c) || 'video') : ('studio.clips.autoShorts.picture' | st) }}</span>
                 <span class="as-row-meta as-row-uses">
                   @if (usage() !== null) {
-                    @if (uses(c) === 0) { <span class="as-pill as-pill-new">New</span> }
-                    @else { <span class="as-pill">Used ×{{ uses(c) }}</span> }
+                    @if (uses(c) === 0) { <span class="as-pill as-pill-new">{{ 'studio.clips.autoShorts.new3' | st }}</span> }
+                    @else { <span class="as-pill">{{ 'studio.clips.autoShorts.used' | st : (uses(c)) }}</span> }
                   }
                 </span>
                 <span class="as-row-meta as-row-short">
                   @if (isPicked(c)) {
-                    @if (isLeftOver(c)) { <span class="as-pill as-pill-warn">Left over</span> }
+                    @if (isLeftOver(c)) { <span class="as-pill as-pill-warn">{{ 'studio.clips.autoShorts.leftOver2' | st }}</span> }
                     @else if (shortsLabel(c); as l) { <span class="as-pill as-pill-brand">{{ l }}</span> }
                   }
                 </span>
@@ -117,15 +116,15 @@
                 <span class="as-tile-top">
                   <span class="as-badge">{{ kindOf(c) === 'video' ? '🎬' : '🖼' }}@if (formatDuration(c); as d) { {{ d }} }</span>
                   @if (isPicked(c)) {
-                    @if (isLeftOver(c)) { <span class="as-badge as-badge-warn" title="No short uses it">Left over</span> }
-                    @else if (shortsLabel(c); as l) { <span class="as-badge as-badge-brand" [title]="'In short ' + l">{{ l }}</span> }
+                    @if (isLeftOver(c)) { <span class="as-badge as-badge-warn" [title]="'studio.clips.autoShorts.noShortUsesIt' | st">{{ 'studio.clips.autoShorts.leftOver2' | st }}</span> }
+                    @else if (shortsLabel(c); as l) { <span class="as-badge as-badge-brand" [title]="('studio.clips.autoShorts.inShort' | st : (l))">{{ l }}</span> }
                   }
                 </span>
                 <span class="as-tile-check" aria-hidden="true">✓</span>
                 <span class="as-tile-foot">
                   @if (usage() !== null) {
-                    @if (uses(c) === 0) { <span class="as-badge as-badge-new">New</span> }
-                    @else { <span class="as-badge" [title]="'In ' + uses(c) + ' render(s) already'">Used ×{{ uses(c) }}</span> }
+                    @if (uses(c) === 0) { <span class="as-badge as-badge-new">{{ 'studio.clips.autoShorts.new3' | st }}</span> }
+                    @else { <span class="as-badge" [title]="('studio.clips.autoShorts.inRenderSAlready' | st : (uses(c)))">{{ 'studio.clips.autoShorts.used' | st : (uses(c)) }}</span> }
                   }
                   <span class="as-tile-name">{{ c.name }}</span>
                 </span>
@@ -133,35 +132,35 @@
             }
           </div>
         }
-        <p class="as-hint">{{ pickedVideos() }} videos · {{ pickedImages() }} pictures picked.
-          @if (usage() !== null) { {{ unusedCount() }} of {{ sources().length }} in the library have never been in a short. }
+        <p class="as-hint">{{ 'studio.clips.autoShorts.videosPicturesPicked' | st : (pickedVideos()) : (pickedImages()) }}
+          @if (usage() !== null) { {{ 'studio.clips.autoShorts.ofInTheLibraryHaveNever' | st : (unusedCount()) : (sources().length) }} }
         </p>
       </section>
 
       <!-- How the shorts are cut -->
-      <section class="as-options" aria-label="Options">
+      <section class="as-options" [attr.aria-label]="'studio.clips.autoShorts.options' | st">
         <div class="as-quick">
           <button type="button" class="as-auto as-auto-divine" (click)="divineSetup()" [disabled]="pickedClips().length === 0"
-                  title="Default devotional flow: sweeping picture motion, radial & dissolve junctions, golden light & pure Flowers/Petals/Sparkles FX (never Hearts)">🪔 Divine Auto</button>
+                  [title]="'studio.clips.autoShorts.defaultDevotionalFlowSweepingPictureMoti' | st">{{ 'studio.clips.autoShorts.divineAuto' | st }}</button>
           <button type="button" class="as-auto" (click)="autoSetup()" [disabled]="pickedClips().length === 0"
-                  title="Settings that suit your picks: shared out, exact length, videos first, Divine default style">✨ Auto setup</button>
+                  [title]="'studio.clips.autoShorts.settingsThatSuitYourPicksShared' | st">{{ 'studio.clips.autoShorts.autoSetup' | st }}</button>
           <button type="button" class="as-auto as-auto-fun" (click)="comedySetup()" [disabled]="pickedClips().length === 0"
-                  title="Whole clips in order, numbered and counted down, a 'which is funniest?' poll on top and a call to action below">😂 Comedy compilation</button>
+                  [title]="'studio.clips.autoShorts.wholeClipsInOrderNumberedAnd' | st">{{ 'studio.clips.autoShorts.comedyCompilation' | st }}</button>
           @if (state.timelineOrderedAssetIds().length > 0) {
             <button type="button" class="as-chip" [class.on]="order() === 'InOrder'" (click)="pickTimelineInOrder()"
-                    title="Cut sequential shorts from your timeline clips in exact order (1 → N)">🎬 Timeline in Order</button>
+                    [title]="'studio.clips.autoShorts.cutSequentialShortsFromYourTimeline' | st">{{ 'studio.clips.autoShorts.timelineInOrder' | st }}</button>
           }
           @for (p of presets; track p.id) {
-            <button type="button" class="as-chip" [class.on]="style() === p.style && seconds() === p.seconds" (click)="applyPreset(p)" [title]="p.hint">{{ p.icon }} {{ p.label }}</button>
+            <button type="button" class="as-chip" [class.on]="style() === p.style && seconds() === p.seconds" (click)="applyPreset(p)" [title]="p.hint | stEn">{{ p.icon }} {{ p.label | stEn }}</button>
           }
         </div>
 
-        <h4>2 · How the shorts are made</h4>
-        <div class="as-cards as-layouts" role="radiogroup" aria-label="Layout">
+        <h4>{{ 'studio.clips.autoShorts.n2HowTheShortsAreMade' | st }}</h4>
+        <div class="as-cards as-layouts" role="radiogroup" [attr.aria-label]="'studio.clips.autoShorts.layout' | st">
           @for (l of layouts; track l.id) {
-            <button type="button" class="as-card" role="radio" [attr.aria-checked]="layout() === l.id" [class.on]="layout() === l.id" (click)="setLayout(l.id)" [title]="l.hint">
+            <button type="button" class="as-card" role="radio" [attr.aria-checked]="layout() === l.id" [class.on]="layout() === l.id" (click)="setLayout(l.id)" [title]="l.hint | stEn">
               <span class="as-card-icon" aria-hidden="true">{{ l.icon }}</span>
-              <span class="as-card-name">{{ l.label }}</span>
+              <span class="as-card-name">{{ l.label | stEn }}</span>
             </button>
           }
         </div>
@@ -170,108 +169,108 @@
         <label class="as-whole" [class.on]="keepWhole()">
           <input type="checkbox" [ngModel]="keepWhole()" (ngModelChange)="keepWhole.set($event)" />
           <span>
-            <strong>🔒 Keep my clips whole</strong>
+            <strong>{{ 'studio.clips.autoShorts.keepMyClipsWhole' | st }}</strong>
             <span class="as-hint">{{ keepWhole()
-              ? 'Every video plays start to finish, exactly as you made it - never cut, split into two or reused for another stretch. Pictures stretch to fill; without pictures, the length is a limit, not a target.'
-              : 'Videos may be trimmed or split into several shots to land on the length.' }}</span>
+              ? ('studio.clips.autoShorts.everyVideoPlaysStartToFinish' | st)
+              : ('studio.clips.autoShorts.videosMayBeTrimmedOrSplit' | st) }}</span>
           </span>
         </label>
 
         <div class="as-field">
-          <label class="as-label" for="as-secs">Length</label>
+          <label class="as-label" for="as-secs">{{ 'studio.clips.autoShorts.length' | st }}</label>
           <div class="as-chips">
             @for (d of durations; track d) {
-              <button type="button" class="as-chip" [class.on]="seconds() === d" (click)="setSeconds(d)">{{ d }}s</button>
+              <button type="button" class="as-chip" [class.on]="seconds() === d" (click)="setSeconds(d)">{{ 'studio.clips.autoShorts.s' | st : (d) }}</button>
             }
-            <input id="as-secs" class="as-num" type="number" [min]="minSeconds" [max]="maxSeconds" [ngModel]="seconds()" (ngModelChange)="setSeconds($event)" aria-label="Seconds per short" />
+            <input id="as-secs" class="as-num" type="number" [min]="minSeconds" [max]="maxSeconds" [ngModel]="seconds()" (ngModelChange)="setSeconds($event)" [attr.aria-label]="'studio.clips.autoShorts.secondsPerShort' | st" />
           </div>
         </div>
         <div class="as-field">
           <span class="as-label"></span>
           @if (layout() === 'FitLength') {
-            <p class="as-hint">Quick cuts always land on exactly {{ runTime(seconds()) }}.</p>
+            <p class="as-hint">{{ 'studio.clips.autoShorts.quickCutsAlwaysLandOnExactly' | st : (runTime(seconds())) }}</p>
           } @else {
-            <div class="as-seg" role="radiogroup" aria-label="Length rule">
-              <button type="button" role="radio" [class.on]="exact()" [attr.aria-checked]="exact()" (click)="exact.set(true)">Exactly {{ seconds() }}s</button>
-              <button type="button" role="radio" [class.on]="!exact()" [attr.aria-checked]="!exact()" (click)="exact.set(false)">Up to {{ seconds() }}s</button>
+            <div class="as-seg" role="radiogroup" [attr.aria-label]="'studio.clips.autoShorts.lengthRule' | st">
+              <button type="button" role="radio" [class.on]="exact()" [attr.aria-checked]="exact()" (click)="exact.set(true)">{{ 'studio.clips.autoShorts.exactlyS' | st : (seconds()) }}</button>
+              <button type="button" role="radio" [class.on]="!exact()" [attr.aria-checked]="!exact()" (click)="exact.set(false)">{{ 'studio.clips.autoShorts.upToS' | st : (seconds()) }}</button>
             </div>
-            <p class="as-hint as-hint-inline">{{ exact() ? 'Short shorts are topped up - spare picks first, then longer picture holds, then reused pictures.' : 'Each short ends when its picks run out.' }}</p>
+            <p class="as-hint as-hint-inline">{{ exact() ? ('studio.clips.autoShorts.shortShortsAreToppedUpSpare' | st) : ('studio.clips.autoShorts.eachShortEndsWhenItsPicks' | st) }}</p>
           }
         </div>
 
         <div class="as-field">
-          <label class="as-label" for="as-count">Shorts</label>
+          <label class="as-label" for="as-count">{{ 'studio.clips.autoShorts.shorts' | st }}</label>
           <div class="as-chips">
             @if (layout() === 'Spread') {
               <button type="button" class="as-chip" [class.on]="count() === 0" (click)="setCount(0)"
-                      [title]="exact() ? 'As many full shorts as your picks can fill' : 'As many as it takes to use every pick once'">Auto</button>
+                      [title]="exact() ? ('studio.clips.autoShorts.asManyFullShortsAsYour' | st) : ('studio.clips.autoShorts.asManyAsItTakesTo' | st)">{{ 'studio.clips.autoShorts.auto' | st }}</button>
             }
             @for (n of counts; track n) {
               <button type="button" class="as-chip" [class.on]="count() === n" [disabled]="n > maxCount()" (click)="setCount(n)">{{ n }}</button>
             }
-            <input id="as-count" class="as-num" type="number" [min]="layout() === 'Spread' ? 0 : 1" [max]="maxCount()" [ngModel]="count()" (ngModelChange)="setCount($event)" aria-label="Number of shorts" />
+            <input id="as-count" class="as-num" type="number" [min]="layout() === 'Spread' ? 0 : 1" [max]="maxCount()" [ngModel]="count()" (ngModelChange)="setCount($event)" [attr.aria-label]="'studio.clips.autoShorts.numberOfShorts' | st" />
           </div>
         </div>
 
         <div class="as-field as-field-top">
-          <label class="as-label" for="as-img-secs">Each picture</label>
+          <label class="as-label" for="as-img-secs">{{ 'studio.clips.autoShorts.eachPicture' | st }}</label>
           <div class="as-stack">
             <div class="as-chips">
               <button type="button" class="as-chip" [class.on]="autoImageDuration()" (click)="setAutoImageDuration(true)"
-                      title="Automatically choose hold duration from target length, clip mix and style pace">✨ Auto</button>
+                      [title]="'studio.clips.autoShorts.automaticallyChooseHoldDurationFromTarge' | st">{{ 'studio.clips.autoShorts.auto2' | st }}</button>
               @for (n of imageChoices; track n) {
-                <button type="button" class="as-chip" [class.on]="!autoImageDuration() && imageSeconds() === n" (click)="setImageSeconds(n)">{{ n }}s</button>
+                <button type="button" class="as-chip" [class.on]="!autoImageDuration() && imageSeconds() === n" (click)="setImageSeconds(n)">{{ 'studio.clips.autoShorts.s' | st : (n) }}</button>
               }
-              <input id="as-img-secs" class="as-num" type="number" [min]="minImageSeconds" [max]="maxImageSeconds" [ngModel]="imageSeconds()" (ngModelChange)="setImageSeconds($event)" aria-label="Seconds per picture" />
+              <input id="as-img-secs" class="as-num" type="number" [min]="minImageSeconds" [max]="maxImageSeconds" [ngModel]="imageSeconds()" (ngModelChange)="setImageSeconds($event)" [attr.aria-label]="'studio.clips.autoShorts.secondsPerPicture' | st" />
             </div>
-            <p class="as-hint">{{ autoImageDuration() ? 'Auto picks picture timing from your length, footage mix & chosen style.' : 'Every picture holds for ' + imageSeconds() + 's.' }}</p>
+            <p class="as-hint">{{ autoImageDuration() ? ('studio.clips.autoShorts.autoPicksPictureTimingFromYour' | st) : ('studio.clips.autoShorts.everyPictureHoldsFor' | st) + imageSeconds() + 's.' }}</p>
           </div>
         </div>
 
         @if (layout() !== 'FitLength') {
           <div class="as-field">
-            <label class="as-label" for="as-clip-secs">Each video</label>
+            <label class="as-label" for="as-clip-secs">{{ 'studio.clips.autoShorts.eachVideo' | st }}</label>
             <div class="as-chips">
-              <button type="button" class="as-chip" [class.on]="keepWhole() || maxClipSeconds() === null" (click)="setMaxClipSeconds(null)">Full</button>
+              <button type="button" class="as-chip" [class.on]="keepWhole() || maxClipSeconds() === null" (click)="setMaxClipSeconds(null)">{{ 'studio.clips.autoShorts.full' | st }}</button>
               @for (n of clipChoices; track n) {
-                <button type="button" class="as-chip" [class.on]="!keepWhole() && maxClipSeconds() === n" [disabled]="keepWhole()" (click)="setMaxClipSeconds(n)">≤ {{ n }}s</button>
+                <button type="button" class="as-chip" [class.on]="!keepWhole() && maxClipSeconds() === n" [disabled]="keepWhole()" (click)="setMaxClipSeconds(n)">{{ 'studio.clips.autoShorts.s2' | st : (n) }}</button>
               }
-              <input id="as-clip-secs" class="as-num" type="number" min="1" [max]="maxSeconds" placeholder="full" [disabled]="keepWhole()" [ngModel]="maxClipSeconds()" (ngModelChange)="setMaxClipSeconds($event)" aria-label="Longest stretch of one video, in seconds" />
+              <input id="as-clip-secs" class="as-num" type="number" min="1" [max]="maxSeconds" [placeholder]="'studio.clips.autoShorts.full2' | st" [disabled]="keepWhole()" [ngModel]="maxClipSeconds()" (ngModelChange)="setMaxClipSeconds($event)" [attr.aria-label]="'studio.clips.autoShorts.longestStretchOfOneVideoIn' | st" />
             </div>
           </div>
         }
 
         <div class="as-field">
-          <span class="as-label">Order</span>
+          <span class="as-label">{{ 'studio.clips.autoShorts.order' | st }}</span>
           <div class="as-chips">
             @for (o of orders; track o.id) {
-              <button type="button" class="as-chip" [class.on]="order() === o.id" (click)="order.set(o.id)" [title]="o.hint">{{ o.label }}</button>
+              <button type="button" class="as-chip" [class.on]="order() === o.id" (click)="order.set(o.id)" [title]="o.hint | stEn">{{ o.label | stEn }}</button>
             }
           </div>
         </div>
         <div class="as-field">
           <span class="as-label"></span>
-          <p class="as-hint as-hint-inline">{{ pickedVideos() === 0 ? 'No videos picked yet - this order applies as soon as you add some.' : orderHint() }}</p>
+          <p class="as-hint as-hint-inline">{{ pickedVideos() === 0 ? ('studio.clips.autoShorts.noVideosPickedYetThisOrder' | st) : orderHint() }}</p>
         </div>
 
         <div class="as-field">
-          <span class="as-label">Format</span>
+          <span class="as-label">{{ 'studio.clips.autoShorts.format' | st }}</span>
           <div class="as-chips">
             @for (f of formats; track f.id) {
-              <button type="button" class="as-chip" [class.on]="formatId() === f.id" (click)="formatId.set(f.id)">{{ f.label }}</button>
+              <button type="button" class="as-chip" [class.on]="formatId() === f.id" (click)="formatId.set(f.id)">{{ f.label | stEn }}</button>
             }
           </div>
         </div>
 
         <div class="as-field as-field-top">
-          <span class="as-label">Background</span>
+          <span class="as-label">{{ 'studio.clips.autoShorts.background' | st }}</span>
           <div class="as-stack">
-            <div class="as-cards as-layouts" role="radiogroup" aria-label="Framing and background">
+            <div class="as-cards as-layouts" role="radiogroup" [attr.aria-label]="'studio.clips.autoShorts.framingAndBackground' | st">
               @for (fm of framingModes; track fm.id) {
-                <button type="button" class="as-card" role="radio" [attr.aria-checked]="fit() === fm.id" [class.on]="fit() === fm.id" (click)="fit.set(fm.id)" [title]="fm.hint">
+                <button type="button" class="as-card" role="radio" [attr.aria-checked]="fit() === fm.id" [class.on]="fit() === fm.id" (click)="fit.set(fm.id)" [title]="fm.hint | stEn">
                   <span class="as-card-icon" aria-hidden="true">{{ fm.icon }}</span>
-                  <span class="as-card-name">{{ fm.label }}</span>
-                  <span class="as-card-hint">{{ fm.hint }}</span>
+                  <span class="as-card-name">{{ fm.label | stEn }}</span>
+                  <span class="as-card-hint">{{ fm.hint | stEn }}</span>
                 </button>
               }
             </div>
@@ -279,39 +278,37 @@
         </div>
 
         <div class="as-field">
-          <span class="as-label">Quality</span>
+          <span class="as-label">{{ 'studio.clips.autoShorts.quality' | st }}</span>
           <div class="as-chips">
-            <button type="button" class="as-chip" [class.on]="quality() === 'Fast'" (click)="quality.set('Fast')">⚡ Fast</button>
-            <button type="button" class="as-chip" [class.on]="quality() === 'High'" (click)="quality.set('High')">✨ High</button>
-            <button type="button" class="as-chip" [class.on]="quality() === 'Best'" (click)="quality.set('Best')">💎 Best</button>
+            <button type="button" class="as-chip" [class.on]="quality() === 'Fast'" (click)="quality.set('Fast')">{{ 'studio.clips.autoShorts.fast' | st }}</button>
+            <button type="button" class="as-chip" [class.on]="quality() === 'High'" (click)="quality.set('High')">{{ 'studio.clips.autoShorts.high' | st }}</button>
+            <button type="button" class="as-chip" [class.on]="quality() === 'Best'" (click)="quality.set('Best')">{{ 'studio.clips.autoShorts.best' | st }}</button>
           </div>
         </div>
 
         <div class="as-plan" aria-live="polite">
           @if (pickedClips().length === 0) {
-            <span class="as-hint">Pick some clips or pictures to see the plan.</span>
+            <span class="as-hint">{{ 'studio.clips.autoShorts.pickSomeClipsOrPicturesTo' | st }}</span>
           } @else if (previewError(); as err) {
             <span class="as-warn">{{ err }}</span>
           } @else if (preview(); as p) {
             <div class="as-plan-head">
-              <strong>Plan: {{ p.shorts.length }} short{{ p.shorts.length === 1 ? '' : 's' }}</strong>
-              @if (languageVersions() > 1) { <span class="as-pill as-pill-brand">× 2 · English + Hindi</span> }
+              <strong>{{ 'studio.clips.autoShorts.planShort' | st : (p.shorts.length) : (p.shorts.length === 1 ? '' : 's') }}</strong>
+              @if (languageVersions() > 1) { <span class="as-pill as-pill-brand">{{ 'studio.clips.autoShorts.n2EnglishHindi' | st }}</span> }
               @if (plannedRange(); as r) {
-                <span>· {{ r.min === r.max ? runTime(r.min) : runTime(r.min) + '-' + runTime(r.max) }} each · {{ runTime(r.total) }} in all</span>
+                <span>{{ 'studio.clips.autoShorts.eachInAll' | st : (r.min === r.max ? runTime(r.min) : runTime(r.min) + '-' + runTime(r.max)) : (runTime(r.total)) }}</span>
               }
               <span class="as-plan-actions">
-                <button class="as-link" type="button" (click)="reshuffle()" title="Plan again with a new shuffle">🔀 Reshuffle</button>
-                <button class="as-link" type="button" (click)="showPlan.set(!showPlan())" [attr.aria-expanded]="showPlan()">{{ showPlan() ? 'Hide' : 'Details' }}</button>
+                <button class="as-link" type="button" (click)="reshuffle()" [title]="'studio.clips.autoShorts.planAgainWithANewShuffle' | st">{{ 'studio.clips.autoShorts.reshuffle' | st }}</button>
+                <button class="as-link" type="button" (click)="showPlan.set(!showPlan())" [attr.aria-expanded]="showPlan()">{{ showPlan() ? ('studio.clips.autoShorts.hide' | st) : ('studio.clips.autoShorts.details' | st) }}</button>
               </span>
             </div>
             @if (p.unusedAssetIds.length > 0) {
-              <span class="as-warn">{{ p.unusedAssetIds.length }} pick{{ p.unusedAssetIds.length === 1 ? '' : 's' }} won't fit -
-                {{ layout() === 'Spread' && exact() ? 'add more shorts' : 'add more shorts or raise the length' }}
-                (<button class="as-link as-link-inline" type="button" (click)="filter.set('leftover')">show</button>)</span>
+              <span class="as-warn">{{ 'studio.clips.autoShorts.pickWonTFit' | st : (p.unusedAssetIds.length) : (p.unusedAssetIds.length === 1 ? '' : 's') : (layout() === 'Spread' && exact() ? ('studio.clips.autoShorts.addMoreShorts' | st) : ('studio.clips.autoShorts.addMoreShortsOrRaiseThe' | st)) }}<button class="as-link as-link-inline" type="button" (click)="filter.set('leftover')">{{ 'studio.clips.autoShorts.show2' | st }}</button>)</span>
             }
             <div class="as-plan-bars">
               @for (s of p.shorts; track $index) {
-                <span class="as-plan-bar" [style.flex-grow]="s.seconds" [title]="s.name + ': ' + runTime(s.seconds) + ' · ' + s.videos + ' videos, ' + s.images + ' pictures' + (s.style ? ' · ' + s.style : '')">{{ runTime(s.seconds) }}</span>
+                <span class="as-plan-bar" [style.flex-grow]="s.seconds" [title]="('studio.clips.autoShorts.videosPictures' | st : (s.name) : (runTime(s.seconds)) : (s.videos) : (s.images) : ((s.style ? ' · ' + s.style : '')))">{{ runTime(s.seconds) }}</span>
               }
             </div>
             @if (showPlan()) {
@@ -322,8 +319,8 @@
                       <strong>#{{ $index + 1 }}</strong>
                       <span>{{ runTime(s.seconds) }}</span>
                       <span class="as-muted">🎬 {{ s.videos }} · 🖼 {{ s.images }}</span>
-                      @if (s.style) { <span class="as-pill">{{ styleHints[s.style].icon }} {{ s.style }}</span> }
-                      @if (s.repeats && layout() !== 'AllInEach') { <span class="as-pill as-pill-warn" title="Shots that reuse a file to reach the length">↻ {{ s.repeats }}</span> }
+                      @if (s.style) { <span class="as-pill">{{ styleHints[s.style].icon }} {{ s.style | stEn }}</span> }
+                      @if (s.repeats && layout() !== 'AllInEach') { <span class="as-pill as-pill-warn" [title]="'studio.clips.autoShorts.shotsThatReuseAFileTo' | st">↻ {{ s.repeats }}</span> }
                     </div>
                     <div class="as-strip">
                       @for (id of s.assetIds; track id) {
@@ -335,12 +332,12 @@
               </ol>
             }
           } @else {
-            <span class="as-hint">Working out the plan…</span>
+            <span class="as-hint">{{ 'studio.clips.autoShorts.workingOutThePlan' | st }}</span>
           }
         </div>
 
-        <h4>3 · Style, Motion &amp; Pure FX <span class="as-count">{{ styleHints[style()].icon }} {{ style() }}</span></h4>
-        <div class="as-cards as-styles" role="radiogroup" aria-label="Style">
+        <h4>{{ 'studio.clips.autoShorts.n3StyleMotionPureFx' | st }} <span class="as-count">{{ styleHints[style()].icon }} {{ style() | stEn }}</span></h4>
+        <div class="as-cards as-styles" role="radiogroup" [attr.aria-label]="'studio.clips.autoShorts.style' | st">
           @for (s of styles; track s) {
             @let pv = stylePreviews[s];
             <button type="button" class="as-card as-style-card" [class.as-style-divine]="s === 'Divine'" role="radio" [attr.aria-checked]="style() === s" [class.on]="style() === s" (click)="pickStyle(s)">
@@ -349,8 +346,8 @@
                 <span class="as-pv-text" [class.bold]="pv.bold">{{ pv.bold ? 'WOW' : s === 'Divine' ? '🪔' : 'line' }}</span>
               </span>
               <span class="as-card-body">
-                <span class="as-card-name">{{ styleHints[s].icon }} {{ s }}</span>
-                <span class="as-card-hint">{{ styleHints[s].hint }}</span>
+                <span class="as-card-name">{{ styleHints[s].icon }} {{ s | stEn }}</span>
+                <span class="as-card-hint">{{ styleHints[s].hint | stEn }}</span>
               </span>
             </button>
           }
@@ -358,74 +355,74 @@
         @let sp = stylePreview();
         <div class="as-style-detail" aria-live="polite">
           <dl>
-            <dt>Shots</dt><dd>{{ sp.shots }}</dd>
-            <dt>Transitions</dt><dd>{{ sp.transitions }}</dd>
-            <dt>Moves</dt><dd>{{ sp.moves }}</dd>
-            <dt>Look</dt><dd>{{ sp.look }}</dd>
-            <dt>Text</dt><dd>{{ sp.text }}</dd>
+            <dt>{{ 'studio.clips.autoShorts.shots' | st }}</dt><dd>{{ sp.shots | stEn }}</dd>
+            <dt>{{ 'studio.clips.autoShorts.transitions' | st }}</dt><dd>{{ sp.transitions | stEn }}</dd>
+            <dt>{{ 'studio.clips.autoShorts.moves' | st }}</dt><dd>{{ sp.moves | stEn }}</dd>
+            <dt>{{ 'studio.clips.autoShorts.look' | st }}</dt><dd>{{ sp.look | stEn }}</dd>
+            <dt>{{ 'studio.clips.autoShorts.text' | st }}</dt><dd>{{ sp.text }}</dd>
           </dl>
           @if (styleExample(); as ex) {
             @if (playingExample() === ex.jobId) {
               <video class="as-example" [src]="state.api.previewUrl(ex.jobId)" controls autoplay muted playsinline preload="metadata"></video>
-              <button type="button" class="as-link" (click)="playingExample.set(null)">Close example</button>
+              <button type="button" class="as-link" (click)="playingExample.set(null)">{{ 'studio.clips.autoShorts.closeExample' | st }}</button>
             } @else {
               <button type="button" class="as-chip" (click)="playingExample.set(ex.jobId)"
-                      [title]="ex.name + ' (' + ex.projectName + ')'">▶ Watch an example: {{ ex.name }}</button>
+                      [title]="ex.name + ' (' + ex.projectName + ')'">{{ 'studio.clips.autoShorts.watchAnExample' | st : (ex.name) }}</button>
             }
           } @else if (style() !== 'Auto' && style() !== 'Mixed') {
-            <p class="as-hint">No {{ style() }} short rendered yet. The animation above shows its pace, and your first {{ style() }} short will play here.</p>
+            <p class="as-hint">{{ 'studio.clips.autoShorts.noShortRenderedYetTheAnimation' | st : (style()) : (style()) }}</p>
           }
         </div>
         <div class="as-fx-card">
           <div class="as-toggles">
             <label><input type="checkbox" [ngModel]="motion()" (ngModelChange)="motion.set($event)" />
-              <span><strong>Camera motion &amp; glow on every picture</strong> — alternates push-in, pan &amp; drift so stills feel like video</span>
+              <span><strong>{{ 'studio.clips.autoShorts.cameraMotionGlowOnEveryPicture' | st }}</strong> {{ 'studio.clips.autoShorts.alternatesPushInPanDriftSo' | st }}</span>
             </label>
             <label><input type="checkbox" [ngModel]="transitions()" (ngModelChange)="transitions.set($event)" />
-              <span><strong>Junction transitions between images &amp; clips</strong></span>
+              <span><strong>{{ 'studio.clips.autoShorts.junctionTransitionsBetweenImagesClips' | st }}</strong></span>
             </label>
           </div>
           @if (transitions()) {
             <div class="as-field as-field-top">
-              <label class="as-label" for="as-trans-kind">Junction</label>
+              <label class="as-label" for="as-trans-kind">{{ 'studio.clips.autoShorts.junction' | st }}</label>
               <div class="as-stack">
                 <select id="as-trans-kind" class="as-sel" [ngModel]="transitionOverride()" (ngModelChange)="transitionOverride.set($event)">
                   @for (t of transitionOverrides; track t.label) {
-                    <option [ngValue]="t.id">{{ t.label }}</option>
+                    <option [ngValue]="t.id">{{ t.label | stEn }}</option>
                   }
                 </select>
                 <div class="as-chips">
-                  <button type="button" class="as-chip" [class.on]="transitionSeconds() === null" (click)="transitionSeconds.set(null)">Auto timing</button>
+                  <button type="button" class="as-chip" [class.on]="transitionSeconds() === null" (click)="transitionSeconds.set(null)">{{ 'studio.clips.autoShorts.autoTiming' | st }}</button>
                   @for (ts of [0.3, 0.5, 0.8, 1.2]; track ts) {
-                    <button type="button" class="as-chip" [class.on]="transitionSeconds() === ts" (click)="transitionSeconds.set(ts)">{{ ts }}s</button>
+                    <button type="button" class="as-chip" [class.on]="transitionSeconds() === ts" (click)="transitionSeconds.set(ts)">{{ 'studio.clips.autoShorts.s' | st : (ts) }}</button>
                   }
                 </div>
               </div>
             </div>
           }
           <div class="as-field as-field-top">
-            <label class="as-label" for="as-atmo">Particles FX</label>
+            <label class="as-label" for="as-atmo">{{ 'studio.clips.autoShorts.particlesFx' | st }}</label>
             <div class="as-stack">
               <select id="as-atmo" class="as-sel" [ngModel]="atmosphere()" (ngModelChange)="atmosphere.set($event)">
                 @for (a of atmosphereOptions; track a.id) {
-                  <option [ngValue]="a.id">{{ a.label }}</option>
+                  <option [ngValue]="a.id">{{ a.label | stEn }}</option>
                 }
               </select>
               <p class="as-hint">{{ atmosphereHint() }}</p>
             </div>
           </div>
           <div class="as-toggles as-toggles-row">
-            <label><input type="checkbox" [ngModel]="watermark()" (ngModelChange)="watermark.set($event)" /> Watermark</label>
-            <label><input type="checkbox" [ngModel]="outro()" (ngModelChange)="outro.set($event)" /> End card <span class="as-muted">(after {{ seconds() }}s)</span></label>
+            <label><input type="checkbox" [ngModel]="watermark()" (ngModelChange)="watermark.set($event)" /> {{ 'studio.clips.autoShorts.watermark' | st }}</label>
+            <label><input type="checkbox" [ngModel]="outro()" (ngModelChange)="outro.set($event)" /> {{ 'studio.clips.autoShorts.endCard' | st }} <span class="as-muted">{{ 'studio.clips.autoShorts.afterS' | st : (seconds()) }}</span></label>
           </div>
         </div>
 
         <details class="as-collapsible" [open]="showPackaging()" (toggle)="showPackaging.set($any($event.target).open)">
           <summary>
-            <span>4 · Bands, Poll, Captions &amp; Memes <span class="as-count">{{ hasPackagingActive() ? 'active' : 'clean fullscreen' }}</span></span>
+            <span>{{ 'studio.clips.autoShorts.n4BandsPollCaptionsMemes' | st }} <span class="as-count">{{ hasPackagingActive() ? ('studio.clips.common.active' | st) : ('studio.clips.autoShorts.cleanFullscreen' | st) }}</span></span>
           </summary>
           <div class="as-collapsible-body">
-            <p class="as-hint">Keep collapsed for clean full-screen devotional / music shorts, or expand to add top poll/quiz bars, banners, script lines &amp; reaction memes.</p>
+            <p class="as-hint">{{ 'studio.clips.autoShorts.keepCollapsedForCleanFullScreen' | st }}</p>
         <div class="as-pack">
           @let m = mock();
           <div class="as-mock" aria-hidden="true" [style.background]="m.design?.bar ?? '#111827'">
@@ -446,105 +443,105 @@
 
           <div class="as-pack-controls">
             <div class="as-field as-field-top">
-              <span class="as-label">Design</span>
-              <div class="as-designs" role="radiogroup" aria-label="Design">
-                <button type="button" class="as-design" role="radio" [attr.aria-checked]="design() === 'auto'" [class.on]="design() === 'auto'" (click)="design.set('auto')" title="A different design for every short">
-                  <span class="as-swatch as-swatch-auto"></span>🎲 Every short different
+              <span class="as-label">{{ 'studio.clips.autoShorts.design' | st }}</span>
+              <div class="as-designs" role="radiogroup" [attr.aria-label]="'studio.clips.autoShorts.design' | st">
+                <button type="button" class="as-design" role="radio" [attr.aria-checked]="design() === 'auto'" [class.on]="design() === 'auto'" (click)="design.set('auto')" [title]="'studio.clips.autoShorts.aDifferentDesignForEveryShort' | st">
+                  <span class="as-swatch as-swatch-auto"></span>{{ 'studio.clips.autoShorts.everyShortDifferent' | st }}
                 </button>
                 @for (d of designs; track d.id) {
                   <button type="button" class="as-design" role="radio" [attr.aria-checked]="design() === d.id" [class.on]="design() === d.id" (click)="design.set(d.id)">
-                    <span class="as-swatch" [style.background]="'linear-gradient(' + d.top + ' 0 28%, ' + d.bar + ' 28% 72%, ' + d.bottom + ' 72%)'"></span>{{ d.label }}
+                    <span class="as-swatch" [style.background]="'linear-gradient(' + d.top + ' 0 28%, ' + d.bar + ' 28% 72%, ' + d.bottom + ' 72%)'"></span>{{ d.label | stEn }}
                   </button>
                 }
-                <button type="button" class="as-design" role="radio" [attr.aria-checked]="design() === 'none'" [class.on]="design() === 'none'" (click)="design.set('none')" title="Keep the framing and text styles as they are">
-                  <span class="as-swatch as-swatch-none"></span>Plain
+                <button type="button" class="as-design" role="radio" [attr.aria-checked]="design() === 'none'" [class.on]="design() === 'none'" (click)="design.set('none')" [title]="'studio.clips.autoShorts.keepTheFramingAndTextStyles' | st">
+                  <span class="as-swatch as-swatch-none"></span>{{ 'studio.clips.autoShorts.plain' | st }}
                 </button>
               </div>
             </div>
 
             <div class="as-field as-field-top">
-              <span class="as-label">Top</span>
+              <span class="as-label">{{ 'studio.clips.autoShorts.top' | st }}</span>
               <div class="as-chips">
                 @for (t of topModes; track t.id) {
-                  <button type="button" class="as-chip" [class.on]="top() === t.id" (click)="top.set(t.id)" [title]="t.hint"
-                          [disabled]="t.id === 'Hook' && lines().length === 0">{{ t.label }}</button>
+                  <button type="button" class="as-chip" [class.on]="top() === t.id" (click)="top.set(t.id)" [title]="t.hint | stEn"
+                          [disabled]="t.id === 'Hook' && lines().length === 0">{{ t.label | stEn }}</button>
                 }
               </div>
             </div>
-            <p class="as-hint as-hint-indent">{{ topHint() }}@if (top() === 'Hook' && lines().length === 0) { Add script lines below first. }</p>
+            <p class="as-hint as-hint-indent">{{ topHint() }}@if (top() === 'Hook' && lines().length === 0) { {{ 'studio.clips.autoShorts.addScriptLinesBelowFirst' | st }} }</p>
             @if (top() === 'Quiz' || top() === 'Auto') {
               <div class="as-field as-field-top">
-                <label class="as-label" for="as-quiz">Your questions</label>
+                <label class="as-label" for="as-quiz">{{ 'studio.clips.autoShorts.yourQuestions' | st }}</label>
                 <textarea id="as-quiz" class="as-lines as-lines-sm" rows="2" [ngModel]="quizText()" (ngModelChange)="quizText.set($event)"
-                          placeholder="Optional - one per row as question | answer&#10;What has keys but no locks? | A keyboard&#10;Leave empty for quick sums made up for each short"></textarea>
+                          [placeholder]="'studio.clips.autoShorts.optionalOnePerRowAsQuestion' | st"></textarea>
               </div>
             }
 
             <div class="as-field">
-              <label class="as-label" for="as-title">Title</label>
+              <label class="as-label" for="as-title">{{ 'studio.clips.autoShorts.title' | st }}</label>
               <input id="as-title" class="as-text" type="text" maxlength="80" [ngModel]="title()" (ngModelChange)="title.set($event)"
-                     placeholder="Optional - shown big for the first 2 seconds" />
+                     [placeholder]="'studio.clips.autoShorts.optionalShownBigForTheFirst' | st" />
             </div>
 
             <div class="as-field as-field-top">
-              <span class="as-label">Parts</span>
+              <span class="as-label">{{ 'studio.clips.autoShorts.parts' | st }}</span>
               <div class="as-chips">
-                <label class="as-check-chip"><input type="checkbox" [ngModel]="numberParts()" (ngModelChange)="numberParts.set($event)" /> Number each clip</label>
+                <label class="as-check-chip"><input type="checkbox" [ngModel]="numberParts()" (ngModelChange)="numberParts.set($event)" /> {{ 'studio.clips.autoShorts.numberEachClip' | st }}</label>
                 @if (numberParts()) {
                   @for (p of partLabels; track p.id) {
-                    <button type="button" class="as-chip" [class.on]="partLabel() === p.id" (click)="partLabel.set(p.id)">{{ p.label }}</button>
+                    <button type="button" class="as-chip" [class.on]="partLabel() === p.id" (click)="partLabel.set(p.id)">{{ p.label | stEn }}</button>
                   }
-                  <label class="as-check-chip" title="3, 2, 1 - so the funniest lands last"><input type="checkbox" [ngModel]="countDown()" (ngModelChange)="countDown.set($event)" /> Count down</label>
+                  <label class="as-check-chip" [title]="'studio.clips.autoShorts.n321SoTheFunniest' | st"><input type="checkbox" [ngModel]="countDown()" (ngModelChange)="countDown.set($event)" /> {{ 'studio.clips.autoShorts.countDown' | st }}</label>
                 }
               </div>
             </div>
 
             <div class="as-field as-field-top">
-              <span class="as-label">Bottom</span>
+              <span class="as-label">{{ 'studio.clips.autoShorts.bottom' | st }}</span>
               <div class="as-stack">
-                <label class="as-check-chip"><input type="checkbox" [ngModel]="cta()" (ngModelChange)="cta.set($event)" /> Ask viewers to comment, like or share</label>
+                <label class="as-check-chip"><input type="checkbox" [ngModel]="cta()" (ngModelChange)="cta.set($event)" /> {{ 'studio.clips.autoShorts.askViewersToCommentLikeOr' | st }}</label>
                 @if (cta()) {
                   <input class="as-text" type="text" maxlength="80" [ngModel]="ctaText()" (ngModelChange)="ctaText.set($event)"
-                         placeholder="Optional - leave empty to write one that suits each short" aria-label="Call to action" />
+                         [placeholder]="'studio.clips.autoShorts.optionalLeaveEmptyToWriteOne' | st" [attr.aria-label]="'studio.clips.autoShorts.callToAction' | st" />
                 }
                 <input class="as-text" type="text" maxlength="41" [ngModel]="handle()" (ngModelChange)="handle.set($event)"
-                       placeholder="@yourchannel - shown as 'Follow @yourchannel'" aria-label="Channel handle" />
+                       [placeholder]="'studio.clips.autoShorts.yourchannelShownAsFollowYourchannel' | st" [attr.aria-label]="'studio.clips.autoShorts.channelHandle' | st" />
                 @if (handleError(); as err) { <span class="as-warn">{{ err }}</span> }
               </div>
             </div>
 
             <div class="as-field as-field-top">
-              <span class="as-label">Language</span>
+              <span class="as-label">{{ 'studio.clips.autoShorts.language' | st }}</span>
               <div class="as-chips">
                 @for (l of languages; track l.id) {
-                  <button type="button" class="as-chip" [class.on]="language() === l.id" (click)="language.set(l.id)" [title]="l.hint">{{ l.label }}</button>
+                  <button type="button" class="as-chip" [class.on]="language() === l.id" (click)="language.set(l.id)" [title]="l.hint | stEn">{{ l.label | stEn }}</button>
                 }
               </div>
             </div>
-            <p class="as-hint as-hint-indent">{{ languageHint() }} Your own lines and title are used as you typed them.</p>
+            <p class="as-hint as-hint-indent">{{ 'studio.clips.autoShorts.yourOwnLinesAndTitleAre' | st : (languageHint()) }}</p>
           </div>
         </div>
 
-        <h4 class="as-h-sub">😂 Memes <span class="as-count">{{ memeIds().size }} picked</span></h4>
+        <h4 class="as-h-sub">{{ 'studio.clips.autoShorts.memes' | st }} <span class="as-count">{{ 'studio.clips.autoShorts.picked' | st : (memeIds().size) }}</span></h4>
         @if (memeOptions() === null) {
-          <p class="as-hint">Loading your memes…</p>
+          <p class="as-hint">{{ 'studio.clips.autoShorts.loadingYourMemes' | st }}</p>
         } @else if (memeOptions()!.length === 0) {
-          <p class="as-hint">No memes yet. Add reaction pictures or clips you own (or have a licence for) to the
-            <a [routerLink]="['/effects']" (click)="close()">Effects library</a> under <em>Memes &amp; reactions</em>, and they'll pop up here automatically.</p>
+          <p class="as-hint">{{ 'studio.clips.autoShorts.noMemesYetAddReactionPictures' | st }}
+            <a [routerLink]="['/effects']" (click)="close()">{{ 'studio.clips.autoShorts.effectsLibrary' | st }}</a> {{ 'studio.clips.autoShorts.under' | st }} <em>{{ 'studio.clips.autoShorts.memesReactions' | st }}</em>{{ 'studio.clips.autoShorts.andTheyLlPopUpHere' | st }}</p>
         } @else {
           <div class="as-field">
-            <span class="as-label">Per short</span>
+            <span class="as-label">{{ 'studio.clips.autoShorts.perShort' | st }}</span>
             <div class="as-chips">
               @for (n of [1, 2, 3]; track n) {
                 <button type="button" class="as-chip" [class.on]="memesPerShort() === n" (click)="memesPerShort.set(n)">{{ n }}</button>
               }
               <span class="as-tools-gap"></span>
-              <button class="as-link" type="button" (click)="pickAllMemes(true)">{{ memeSearch().trim() ? 'Pick matches' : 'Pick all' }}</button>
-              <button class="as-link" type="button" (click)="pickAllMemes(false)">None</button>
+              <button class="as-link" type="button" (click)="pickAllMemes(true)">{{ memeSearch().trim() ? ('studio.clips.autoShorts.pickMatches' | st) : ('studio.clips.autoShorts.pickAll' | st) }}</button>
+              <button class="as-link" type="button" (click)="pickAllMemes(false)">{{ 'studio.clips.autoShorts.none' | st }}</button>
             </div>
           </div>
           <input type="search" maxlength="100" [ngModel]="memeSearch()" (ngModelChange)="memeSearch.set($event)"
-                 placeholder="Search reaction names and tags" aria-label="Search reactions" />
+                 [placeholder]="'studio.clips.autoShorts.searchReactionNamesAndTags' | st" [attr.aria-label]="'studio.clips.autoShorts.searchReactions' | st" />
           <div class="as-memes">
             @for (meme of visibleMemes(); track meme.id) {
               <button type="button" class="as-meme" [class.on]="memeIds().has(meme.id)" (click)="toggleMeme(meme.id)" [attr.aria-pressed]="memeIds().has(meme.id)" [title]="meme.name">
@@ -553,29 +550,29 @@
               </button>
             }
           </div>
-          @if (visibleMemes().length === 0) { <p class="as-hint">No reactions match that search.</p> }
-          <p class="as-hint">Picked memes pop up between the title and the last second, a different one each time - long shorts get up to {{ memesPerShort() }}.</p>
+          @if (visibleMemes().length === 0) { <p class="as-hint">{{ 'studio.clips.autoShorts.noReactionsMatchThatSearch' | st }}</p> }
+          <p class="as-hint">{{ 'studio.clips.autoShorts.pickedMemesPopUpBetweenThe' | st : (memesPerShort()) }}</p>
         }
         @if (memeError(); as err) { <p class="as-warn" role="alert">{{ err }}</p> }
 
 
-        <h5>Script lines <span class="as-count">{{ lines().length }}</span></h5>
+        <h5>{{ 'studio.clips.autoShorts.scriptLines' | st }} <span class="as-count">{{ lines().length }}</span></h5>
         <textarea class="as-lines" rows="4" [ngModel]="linesText()" (ngModelChange)="linesText.set($event)"
-                  placeholder="One line per row - devotional quotes, hooks, captions. Each short gets different lines."></textarea>
+                  [placeholder]="'studio.clips.autoShorts.oneLinePerRowDevotionalQuotes' | st"></textarea>
         <div class="as-chips">
           @for (m of textModes; track m.id) {
             <button type="button" class="as-chip" [class.on]="textMode() === m.id" (click)="textMode.set(m.id)"
-                    [disabled]="lines().length === 0 && m.id !== 'None'">{{ m.label }}</button>
+                    [disabled]="lines().length === 0 && m.id !== 'None'">{{ m.label | stEn }}</button>
           }
         </div>
           </div>
         </details>
 
-        <h4>5 · Sound &amp; Music</h4>
+        <h4>{{ 'studio.clips.autoShorts.n5SoundMusic' | st }}</h4>
         @if (musicOptions().length === 0) {
-          <p class="as-hint">No music in this project yet - add a clean reusable Studio BGM below, or keep clips' own sound.</p>
+          <p class="as-hint">{{ 'studio.clips.autoShorts.noMusicInThisProjectYet' | st }}</p>
         } @else {
-          <p class="as-hint">Pick one or more beds; the shorts rotate through them.</p>
+          <p class="as-hint">{{ 'studio.clips.autoShorts.pickOneOrMoreBedsThe' | st }}</p>
           <div class="as-music">
             @for (m of musicOptions(); track m.id) {
               <label class="as-music-item" [class.on]="musicIds().has(m.id)">
@@ -587,13 +584,13 @@
         }
         @if (bgmPresets().length > 0) {
           <div class="as-bgm-presets">
-            <span class="as-hint">One-time clean Studio BGM (reusable across all shorts &amp; clips):</span>
+            <span class="as-hint">{{ 'studio.clips.autoShorts.oneTimeCleanStudioBgmReusable' | st }}</span>
             <div class="as-chips">
               @for (preset of bgmPresets(); track preset.id) {
                 <button type="button" class="as-chip" [disabled]="importingBgmId() !== null"
-                        [title]="preset.bestFor + (preset.isCached ? ' · Cached ready' : ' · Generates once and saves')"
+                        [title]="preset.bestFor + (preset.isCached ? ('studio.clips.autoShorts.cachedReady' | st) : ('studio.clips.autoShorts.generatesOnceAndSaves' | st))"
                         (click)="addStudioBgmPreset(preset)">
-                  @if (importingBgmId() === preset.id) { Adding… } @else { + {{ preset.name }} }
+                  @if (importingBgmId() === preset.id) { {{ 'studio.clips.autoShorts.adding' | st }} } @else { + {{ preset.name }} }
                 </button>
               }
             </div>
@@ -601,34 +598,34 @@
           </div>
         }
         <div class="as-toggles">
-          <label><input type="checkbox" [ngModel]="keepClipAudio()" (ngModelChange)="keepClipAudio.set($event)" /> Keep clips' own sound under the music</label>
+          <label><input type="checkbox" [ngModel]="keepClipAudio()" (ngModelChange)="keepClipAudio.set($event)" /> {{ 'studio.clips.autoShorts.keepClipsOwnSoundUnderThe' | st }}</label>
         </div>
 
-        <h4>6 · Google Drive</h4>
+        <h4>{{ 'studio.clips.autoShorts.n6GoogleDrive' | st }}</h4>
         <div class="as-field">
-          <app-topic-picker label="Topic (files the shorts in the Drive library and links them to the calendar)" [value]="topicId()" (valueChange)="pickTopic($event)" />
+          <app-topic-picker [label]="'studio.clips.autoShorts.topicFilesTheShortsInThe' | st" [value]="topicId()" (valueChange)="pickTopic($event)" />
         </div>
         @if (drives() === null) {
-          <p class="as-hint">Checking Google Drive…</p>
+          <p class="as-hint">{{ 'studio.clips.autoShorts.checkingGoogleDrive' | st }}</p>
         } @else if (!anyDrive()) {
-          <p class="as-hint">Connect Google Drive from the Publish dialog (or Settings) to have every short copied there automatically.</p>
+          <p class="as-hint">{{ 'studio.clips.autoShorts.connectGoogleDriveFromThePublish' | st }}</p>
         } @else {
           <div class="as-toggles">
-            <label><input type="checkbox" [ngModel]="driveOn()" (ngModelChange)="driveOn.set($event)" /> Save each short to Google Drive as it finishes</label>
+            <label><input type="checkbox" [ngModel]="driveOn()" (ngModelChange)="driveOn.set($event)" /> {{ 'studio.clips.autoShorts.saveEachShortToGoogleDrive' | st }}</label>
           </div>
           @if (driveOn()) {
             <div class="as-field">
-              <label class="as-label" for="as-drive-for">For</label>
+              <label class="as-label" for="as-drive-for">{{ 'studio.clips.autoShorts.for' | st }}</label>
               <select id="as-drive-for" class="as-text" [ngModel]="driveChannelId()" (ngModelChange)="pickDriveChannel($event)">
                 @for (d of drives(); track d.channelId ?? '') {
                   <option [ngValue]="d.channelId ?? ''" [disabled]="!d.connected || d.needsReconnect">
-                    {{ d.channelId ? d.channelTitle : 'My Drive' }}{{ !d.connected ? ' - no Drive' : d.needsReconnect ? ' - reconnect Drive' : d.ownDrive ? ' - its own Drive' : '' }}
+                    {{ d.channelId ? d.channelTitle : ('studio.clips.autoShorts.myDrive' | st) }}{{ !d.connected ? ('studio.clips.autoShorts.noDrive' | st) : d.needsReconnect ? ('studio.clips.autoShorts.reconnectDrive' | st) : d.ownDrive ? ('studio.clips.autoShorts.itsOwnDrive' | st) : '' }}
                   </option>
                 }
               </select>
             </div>
             <div class="as-field">
-              <label class="as-label" for="as-drive-folder">Folder</label>
+              <label class="as-label" for="as-drive-folder">{{ 'studio.clips.autoShorts.folder' | st }}</label>
               <input id="as-drive-folder" class="as-text" type="text" maxlength="100" list="as-drive-folders"
                      [placeholder]="driveTarget()?.folderName ?? ''"
                      [ngModel]="driveFolder()" (ngModelChange)="driveFolder.set($event)" />
@@ -638,15 +635,15 @@
             </div>
             @if (driveFolderError(); as err) { <p class="as-warn">{{ err }}</p> }
             @else {
-              <p class="as-hint">Into <strong>{{ driveFolderOrDefault() }}</strong>{{ driveTarget()?.accountEmail ? ' on ' + driveTarget()!.accountEmail : '' }} - made for you if it isn't there yet.</p>
+              <p class="as-hint">{{ 'studio.clips.autoShorts.into' | st }} <strong>{{ driveFolderOrDefault() }}</strong>{{ 'studio.clips.autoShorts.madeForYouIfItIsn' | st : (driveTarget()?.accountEmail ? ('studio.clips.autoShorts.on' | st) + driveTarget()!.accountEmail : '') }}</p>
             }
           }
         }
 
         <details class="as-more">
-          <summary>More options (batch name)</summary>
+          <summary>{{ 'studio.clips.autoShorts.moreOptionsBatchName' | st }}</summary>
           <div class="as-field">
-            <label class="as-label" for="as-name">Name</label>
+            <label class="as-label" for="as-name">{{ 'studio.clips.autoShorts.name' | st }}</label>
             <input id="as-name" class="as-text" type="text" maxlength="160" [ngModel]="name()" (ngModelChange)="name.set($event)" />
           </div>
         </details>
@@ -656,19 +653,19 @@
     <footer class="as-foot">
       <div class="as-summary">
         @if (plannedRange(); as r) {
-          <strong>{{ planned() }} short{{ planned() === 1 ? '' : 's' }}</strong>
-          <span>{{ format().label }} · {{ r.min === r.max ? runTime(r.min) + ' each' : runTime(r.min) + '-' + runTime(r.max) }} · {{ runTime(r.total) }} in all · {{ style() }}{{ languageVersions() > 1 ? ' · English + Hindi' : '' }}</span>
+          <strong>{{ 'studio.clips.autoShorts.short2' | st : (planned()) : (planned() === 1 ? '' : 's') }}</strong>
+          <span>{{ 'studio.clips.autoShorts.inAll' | st : (format().label | stEn) : (r.min === r.max ? runTime(r.min) + ('studio.clips.autoShorts.each' | st) : runTime(r.min) + '-' + runTime(r.max)) : (runTime(r.total)) : (style()) : (languageVersions() > 1 ? ('studio.clips.autoShorts.englishHindi' | st) : '') }}</span>
         } @else {
-          <strong>{{ planned() ? planned() + ' shorts' : 'Auto' }}</strong>
-          <span>{{ format().label }}</span>
+          <strong>{{ planned() ? planned() + ('studio.clips.autoShorts.shorts2' | st) : ('studio.clips.autoShorts.auto' | st) }}</strong>
+          <span>{{ format().label | stEn }}</span>
         }
         @if (state.status.error(); as err) { <span class="as-error" role="alert">{{ err }}</span> }
         @else if (blocked(); as why) { <span class="as-warn">{{ why }}</span> }
       </div>
       <div class="as-foot-actions">
-        <button class="as-btn" type="button" (click)="close()" [disabled]="submitting()">Cancel</button>
+        <button class="as-btn" type="button" (click)="close()" [disabled]="submitting()">{{ 'studio.clips.autoShorts.cancel' | st }}</button>
         <button class="as-btn as-btn-cta" type="button" (click)="create()" [disabled]="blocked() !== null || submitting()">
-          {{ submitting() ? 'Planning…' : planned() ? 'Create ' + planned() + ' short' + (planned() === 1 ? '' : 's') : 'Create shorts' }}
+          {{ submitting() ? ('studio.clips.autoShorts.planning' | st) : planned() ? ('studio.clips.autoShorts.create' | st) + planned() + ('studio.clips.autoShorts.short3' | st) + (planned() === 1 ? '' : 's') : ('studio.clips.autoShorts.createShorts' | st) }}
         </button>
       </div>
     </footer>

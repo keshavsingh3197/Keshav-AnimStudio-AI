@@ -6,6 +6,7 @@ import { AdminUsage, AdminUsageRow } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
 import { csvCell } from '../../core/utils/csv';
 import { downloadText, fileStamp } from './admin-format';
+import { injectAdminT, intlLocale, tr } from './admin-i18n';
 
 type SortKey = 'name' | 'requests' | 'fresh' | 'cache' | 'failed' | 'rate';
 
@@ -80,6 +81,8 @@ function addDays(day: string, n: number): string {
   styleUrls: ['./admin-ui.css', './admin-usage.component.css'],
 })
 export class AdminUsageComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly api = inject(ApiService);
   private readonly prefs = loadPrefs();
   private requestSeq = 0;
@@ -183,7 +186,7 @@ export class AdminUsageComponent {
       const d = byDay.get(day) ?? { requests: 0, cacheHits: 0, failures: 0 };
       bars.push({
         day,
-        label: new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+        label: new Date(`${day}T00:00:00Z`).toLocaleDateString(intlLocale(), {
           weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
         }),
         requests: d.requests,
@@ -205,7 +208,7 @@ export class AdminUsageComponent {
     if (bars.length === 0) return [];
     const middle = bars[Math.floor((bars.length - 1) / 2)];
     return [bars[0], middle, bars[bars.length - 1]].map((b) =>
-      new Date(`${b.day}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }));
+      new Date(`${b.day}T00:00:00Z`).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' }));
   });
 
   /** Providers that are failing often enough to deserve a look. */
@@ -248,7 +251,7 @@ export class AdminUsageComponent {
       error: (failure: unknown) => {
         if (mine !== this.requestSeq) return;
         this.loading.set(false);
-        this.failure.set(failure instanceof ApiFailure ? failure.message : 'Usage could not be loaded.');
+        this.failure.set(failure instanceof ApiFailure ? failure.message : tr('studio.admin.usage.usage-could-not-be-loaded'));
       },
     });
   }
@@ -308,7 +311,7 @@ export class AdminUsageComponent {
 
   barTitle(bar: DayBar): string {
     const fresh = Math.max(0, bar.requests - bar.cacheHits);
-    return `${bar.label}: ${bar.requests} requests · ${bar.cacheHits} from cache · ${fresh} fresh · ${bar.failures} failed`;
+    return tr('studio.admin.usage.requests-from-cache-fresh-failed', [bar.label, bar.requests, bar.cacheHits, fresh, bar.failures]);
   }
 
   share(total: ProviderTotal): string {

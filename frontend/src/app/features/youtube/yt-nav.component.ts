@@ -1,49 +1,51 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx } from '../../core/i18n/live.i18n';
 
 /** The tab bar shared by the YouTube pages, so moving between them looks and works the same everywhere. */
 @Component({
   selector: 'app-yt-nav',
   imports: [RouterLink, RouterLinkActive],
   template: `
-    <nav class="ytn" aria-label="YouTube sections">
-      <a routerLink="/youtube" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="Channels and published videos">
+    <nav class="ytn" [attr.aria-label]="tx('studio.live.youtubeSections')">
+      <a routerLink="/youtube" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" [title]="tx('studio.live.channelsPublishedVideos')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>
         </svg>
-        <span>Overview</span>
+        <span>{{ tx('studio.live.overview') }}</span>
       </a>
-      <a routerLink="/youtube/queue" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="Videos queued for YouTube and when each goes out">
+      <a routerLink="/youtube/queue" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" [title]="tx('studio.live.videosQueuedYoutubeWhenEach')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>
         </svg>
-        <span>Publishing board</span>
+        <span>{{ tx('studio.live.publishingBoard') }}</span>
       </a>
-      <a routerLink="/calendar" routerLinkActive="active" title="Topics, content schedule and saved links">
+      <a routerLink="/calendar" routerLinkActive="active" [title]="tx('studio.live.topicsContentScheduleSavedLinks')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
         </svg>
-        <span>Content calendar</span>
+        <span>{{ tx('studio.live.contentCalendar') }}</span>
       </a>
-      <a routerLink="/youtube/analysis" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="What your numbers say, and what to make next">
+      <a routerLink="/youtube/analysis" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" [title]="tx('studio.live.whatNumbersSayWhatMake')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>
         </svg>
-        <span>Analysis &amp; plan</span>
+        <span>{{ tx('studio.live.analysisPlan') }}</span>
         <span class="studio-badge studio-badge--ai">AI</span>
       </a>
-      <a routerLink="/youtube/checkup" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="Audit and fix video details with AI">
+      <a routerLink="/youtube/checkup" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" [title]="tx('studio.live.auditFixVideoDetailsAi')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/>
         </svg>
-        <span>Checkup</span>
+        <span>{{ tx('studio.live.checkup2') }}</span>
         <span class="studio-badge studio-badge--ai">AI</span>
       </a>
-      <a routerLink="/youtube/details" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="Captions, music, chapters and SEO from video IDs or links">
+      <a routerLink="/youtube/details" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" [title]="tx('studio.live.captionsMusicChaptersSeoVideo')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/>
         </svg>
-        <span>Details from IDs</span>
+        <span>{{ tx('studio.live.detailsIds') }}</span>
       </a>
     </nav>
   `,
@@ -78,4 +80,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     }
   `,
 })
-export class YtNavComponent {}
+export class YtNavComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
+}

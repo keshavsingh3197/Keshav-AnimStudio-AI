@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 
 import { endCardLayout, round, scriptLang, type EndCardLine } from './branding.logic';
+import { injectAdminT, tr } from './admin-i18n';
 
 /**
  * The support card laid out the way the renderer lays it out: lines above the code and below
@@ -38,7 +39,7 @@ import { endCardLayout, round, scriptLang, type EndCardLine } from './branding.l
             </div>
           }
         </div>
-        @if (empty()) { <span class="em-empty">Add a QR code or a headline</span> }
+        @if (empty()) { <span class="em-empty">{{ tr('studio.admin.brand-endcard-mock.add-a-qr-code-or-a') }}</span> }
       </div>
     </div>
   `,
@@ -60,6 +61,8 @@ import { endCardLayout, round, scriptLang, type EndCardLine } from './branding.l
   `],
 })
 export class BrandEndCardMockComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   readonly headline = input('');
   readonly headlineSecondary = input('');
   readonly subtext = input('');
@@ -81,7 +84,7 @@ export class BrandEndCardMockComponent {
   protected readonly qrPad = computed(() => round(this.layout().qrU * 0.07, 2));
   protected readonly empty = computed(() => this.layout().lines.length === 0 && this.layout().qrU === 0);
   protected readonly summary = computed(() =>
-    `End card layout: ${this.layout().lines.map((l) => l.text).join(', ') || 'empty'}${this.layout().qrU ? ', with a QR code' : ''}`);
+    tr('studio.admin.brand-endcard-mock.end-card-layout', [this.layout().lines.map((l) => l.text).join(', ') || tr('studio.admin.brand-endcard-mock.empty'), this.layout().qrU ? tr('studio.admin.brand-endcard-mock.with-a-qr-code') : '']));
 
   protected langOf(text: string): string | null {
     return scriptLang(text);

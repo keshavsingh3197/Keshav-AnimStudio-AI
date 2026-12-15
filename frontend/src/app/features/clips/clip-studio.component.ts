@@ -23,12 +23,13 @@ import { clipboardFiles } from '../../shared/file-drop.directive';
 import { YouTubePublishDialogComponent } from '../../shared/youtube-publish-dialog.component';
 import { MediaInspectorDialogComponent } from '../../shared/transcript/media-inspector-dialog.component';
 import { lastApplied, loadStoredLibrary, spokenText } from './components/inspector-dock/tabs/voice-script-library';
+import { StudioEnglishTextPipe, StudioTextPipe, ui } from './i18n/studio-text.pipe';
 
 @Component({
   selector: 'app-clip-studio',
   standalone: true,
   providers: [StudioStateService],
-  imports: [
+  imports: [StudioTextPipe, StudioEnglishTextPipe,
     CommonModule,
     FormsModule,
     TopicPickerComponent,
@@ -98,7 +99,7 @@ export class ClipStudioComponent implements OnDestroy {
               replaceUrl: true,
             });
           },
-          error: () => this.state.status.error.set("Could not load this project's videos."),
+          error: () => this.state.status.error.set(ui("Could not load this project's videos.")),
         });
       });
     });
@@ -195,7 +196,7 @@ export class ClipStudioComponent implements OnDestroy {
   readonly driveFolderError = computed<string | null>(() => {
     const name = this.driveFolder().trim();
     return name && !isValidDriveFolderName(name)
-      ? 'Use up to 100 letters, digits, spaces and - _ . ( ) &.'
+      ? ui('Use up to 100 letters, digits, spaces and - _ . ( ) &.')
       : null;
   });
   private drivePollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -252,7 +253,7 @@ export class ClipStudioComponent implements OnDestroy {
         this.pollDriveCopy(copy.id);
       },
       error: (e: Error) => {
-        this.driveError.set(e.message || 'Could not start Google Drive upload.');
+        this.driveError.set(e.message || ui('Could not start Google Drive upload.'));
       },
     });
   }
@@ -263,14 +264,14 @@ export class ClipStudioComponent implements OnDestroy {
     this.youtube.startDriveConnect(this.publishReturnPath(jobId), this.driveChannelId() || null).subscribe({
       next: (url) => {
         if (!url.startsWith('https://accounts.google.com/')) {
-          this.driveError.set('Unexpected Google sign-in URL.');
+          this.driveError.set(ui('Unexpected Google sign-in URL.'));
           this.driveConnectBusy.set(false);
           return;
         }
         window.location.assign(url);
       },
       error: (e: Error) => {
-        this.driveError.set(e.message || 'Could not connect Google Drive.');
+        this.driveError.set(e.message || ui('Could not connect Google Drive.'));
         this.driveConnectBusy.set(false);
       },
     });
@@ -361,7 +362,7 @@ export class ClipStudioComponent implements OnDestroy {
       error: () => {
         this.setEndCardPreview(null);
         this.endCardPreviewBusy.set(false);
-        this.endCardPreviewError.set('Could not render the end card. Check Settings → Outro or Admin → Branding.');
+        this.endCardPreviewError.set(ui('Could not render the end card. Check Settings → Outro or Admin → Branding.'));
       },
     });
   }

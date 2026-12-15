@@ -1,6 +1,7 @@
 import { DestroyRef, Directive, ElementRef, inject, input, output, signal } from '@angular/core';
 import { StatusService } from '../core/services/status.service';
 
+import { LocaleService } from '../core/services/locale.service';
 /**
  * Turns any element into a file target: drag files onto it, or press Ctrl+V with a copied
  * file or screenshot while it is hovered, focused, or was the last zone clicked. The click
@@ -27,6 +28,7 @@ import { StatusService } from '../core/services/status.service';
   },
 })
 export class FileDropDirective {
+  protected readonly locale = inject(LocaleService);
   readonly accept = input<string>('', { alias: 'appFileDrop' });
   readonly fileDropMultiple = input(false);
   readonly fileDropDisabled = input(false);
@@ -93,11 +95,13 @@ export class FileDropDirective {
     const rejected = files.length - accepted.length;
     if (accepted.length === 0) {
       this.status.notify([
-        rejected === 1 ? `"${files[0].name}" is not a supported file here.` : 'None of those files are supported here.',
+        rejected === 1
+          ? this.locale.t('studio.fileDrop.unsupported1', '', { name: files[0].name })
+          : this.locale.t('studio.fileDrop.unsupportedAll'),
       ]);
       return;
     }
-    if (rejected > 0) this.status.notify([`Skipped ${rejected} unsupported file(s).`]);
+    if (rejected > 0) this.status.notify([this.locale.t('studio.fileDrop.skipped', '', { n: rejected })]);
     this.filesDropped.emit(this.fileDropMultiple() ? accepted : accepted.slice(0, 1));
   }
 }

@@ -1,5 +1,6 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, inject } from '@angular/core';
 
+import { LocaleService } from '../core/services/locale.service';
 export type LoadingStateMode = 'cards' | 'list' | 'table' | 'inline';
 
 /**
@@ -16,7 +17,7 @@ export type LoadingStateMode = 'cards' | 'list' | 'table' | 'inline';
           <span class="btn-spin als-head-spin" aria-hidden="true"></span>
           <div class="als-head-copy">
             @if (title()) {
-              <strong>{{ title() }}</strong>
+              <strong>{{ title() === DEFAULT_TITLE ? locale.t('studio.loading') : title() }}</strong>
             }
             @if (subtitle()) {
               <span>{{ subtitle() }}</span>
@@ -190,8 +191,11 @@ export type LoadingStateMode = 'cards' | 'list' | 'table' | 'inline';
   `],
 })
 export class LoadingStateComponent {
+  protected readonly locale = inject(LocaleService);
   readonly mode = input<LoadingStateMode>('cards');
   readonly count = input(3);
+  protected readonly DEFAULT_TITLE = 'Loading…';
+  /** Heading; the default is shown as the translated "Loading…". */
   readonly title = input<string>('Loading…');
   readonly subtitle = input<string | null>(null);
   readonly compact = input(false);

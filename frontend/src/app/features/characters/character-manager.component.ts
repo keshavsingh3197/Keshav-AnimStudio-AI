@@ -18,6 +18,8 @@ import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { CharacterVoice, VOICE_PRESETS, describeVoice, sanitizeVoice, voiceFromPreset } from '../../shared/voice/character-voice';
 import { TEST_LINE_SECONDS, VoiceTester } from '../../shared/voice/voice-tester';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../core/i18n/video.i18n';
 
 export type CharacterFilterChipId = 'all' | 'image' | 'voice' | 'lipsync' | 'marked';
 export type CharacterSortKey = 'name' | 'newest';
@@ -56,6 +58,14 @@ export interface ArchetypePreset {
   styleUrls: ['./character-manager.component.css'],
 })
 export class CharacterManagerComponent implements OnDestroy {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   private readonly api = inject(ApiService);
 
   readonly store = inject(ProjectStore);
@@ -72,9 +82,10 @@ export class CharacterManagerComponent implements OnDestroy {
   readonly currentPage = signal<number>(1);
   readonly pageSize = signal<number>(12);
 
+  readonly sortOptionsView = computed<readonly UiSortOption[]>(() => this.sortOptions.map((o) => ({ ...o, label: this.tr(o.label) })));
   readonly sortOptions: readonly UiSortOption[] = [
-    { value: 'name', label: 'Name' },
-    { value: 'newest', label: 'Newest' },
+    { value: 'name', label: 'studio.video.characters.sort.name' },
+    { value: 'newest', label: 'studio.video.characters.sort.newest' },
   ];
 
   // Lip-Flap animation test in card list
@@ -130,7 +141,7 @@ export class CharacterManagerComponent implements OnDestroy {
   readonly archetypes: ArchetypePreset[] = [
     {
       id: 'young-hero',
-      label: 'Young Protagonist',
+      label: 'studio.video.characters.arch.youngHero',
       icon: '⚡',
       name: 'Aarav',
       description: 'The energetic and courageous main character on a journey of discovery.',
@@ -143,7 +154,7 @@ export class CharacterManagerComponent implements OnDestroy {
     },
     {
       id: 'wise-mentor',
-      label: 'Wise Mentor / Elder',
+      label: 'studio.video.characters.arch.mentor',
       icon: '🧙',
       name: 'Guru Ji',
       description: 'A venerable teacher who guides with ancient wisdom and patience.',
@@ -157,7 +168,7 @@ export class CharacterManagerComponent implements OnDestroy {
     },
     {
       id: 'narrator',
-      label: 'Master Narrator',
+      label: 'studio.video.characters.arch.narrator',
       icon: '🎙️',
       name: 'Narrator',
       description: 'The omniscient storyteller presenting background context and lore.',
@@ -171,7 +182,7 @@ export class CharacterManagerComponent implements OnDestroy {
     },
     {
       id: 'action-hero',
-      label: 'Anime Action Hero',
+      label: 'studio.video.characters.arch.anime',
       icon: '🦸',
       name: 'Ren',
       description: 'A dynamic martial artist with explosive agility and fierce determination.',
@@ -184,7 +195,7 @@ export class CharacterManagerComponent implements OnDestroy {
     },
     {
       id: 'cyber-hacker',
-      label: 'Cyberpunk Specialist',
+      label: 'studio.video.characters.arch.cyberpunk',
       icon: '💻',
       name: 'Nyx',
       description: 'A tech-savvy hacker navigating neon dystopias with quick wit.',
@@ -197,7 +208,7 @@ export class CharacterManagerComponent implements OnDestroy {
     },
     {
       id: 'cheerful-friend',
-      label: 'Cheerful Companion',
+      label: 'studio.video.characters.arch.companion',
       icon: '🌸',
       name: 'Maya',
       description: 'The heartwarming, optimistic sidekick who brings laughter and loyalty.',
@@ -238,11 +249,11 @@ export class CharacterManagerComponent implements OnDestroy {
   readonly filterChips = computed<readonly UiFilterChip[]>(() => {
     const all = this.store.characters();
     return [
-      { id: 'all', label: 'All', count: all.length },
-      { id: 'image', label: 'Has Image', count: this.hasImageCount(), tone: 'brand' },
-      { id: 'voice', label: 'Has Voice', count: this.hasVoiceCount(), tone: 'ok' },
-      { id: 'lipsync', label: 'Lip-Sync Ready', count: this.animatedCount(), tone: 'ok' },
-      { id: 'marked', label: 'Marked', count: this.markedCount(), tone: 'warn', icon: '★' },
+      { id: 'all', label: this.tr('studio.video.characters.chip.all'), count: all.length },
+      { id: 'image', label: this.tr('studio.video.characters.chip.image'), count: this.hasImageCount(), tone: 'brand' },
+      { id: 'voice', label: this.tr('studio.video.characters.chip.voice'), count: this.hasVoiceCount(), tone: 'ok' },
+      { id: 'lipsync', label: this.tr('studio.video.characters.chip.lipsync'), count: this.animatedCount(), tone: 'ok' },
+      { id: 'marked', label: this.tr('studio.video.characters.chip.marked'), count: this.markedCount(), tone: 'warn', icon: '★' },
     ];
   });
 
@@ -380,7 +391,7 @@ export class CharacterManagerComponent implements OnDestroy {
       this.isUploadingSample.set(false);
       this.store.refreshAssets();
       this.setVoiceSample(asset.id);
-      this.status.notify([`Uploaded voice sample: ${asset.name}`]);
+      this.status.notify([this.tr('studio.video.characters.voiceUploaded', { name: asset.name })]);
     });
   }
 
@@ -421,8 +432,8 @@ export class CharacterManagerComponent implements OnDestroy {
     } catch (err: unknown) {
       const refused = err instanceof DOMException && err.name === 'NotAllowedError';
       this.testerError.set(refused
-        ? 'Microphone permission was refused. Allow it in the address bar, then try again.'
-        : "The microphone couldn't be opened.");
+        ? this.tr('studio.video.characters.mic.refused')
+        : this.tr('studio.video.characters.mic.failed'));
     }
   }
 
@@ -441,7 +452,7 @@ export class CharacterManagerComponent implements OnDestroy {
       await this.tester.play(studio);
       this.hearingStudio.set(true);
     } catch (err: unknown) {
-      this.testerError.set(err instanceof ApiFailure ? (err.hint ? `${err.message} ${err.hint}` : err.message) : "The studio voice couldn't be made.");
+      this.testerError.set(err instanceof ApiFailure ? (err.hint ? `${err.message} ${err.hint}` : err.message) : this.tr('studio.video.characters.voice.failed'));
     } finally {
       this.studioBusy.set(false);
     }
@@ -455,9 +466,9 @@ export class CharacterManagerComponent implements OnDestroy {
     }
     try {
       await this.tester.play();
-      if (this.tester.pitchUnavailable) this.testerError.set("Pitch changes can't run in this browser; the other effects still play.");
+      if (this.tester.pitchUnavailable) this.testerError.set(this.tr('studio.video.characters.voice.noPitch'));
     } catch {
-      this.testerError.set("The test line couldn't be played.");
+      this.testerError.set(this.tr('studio.video.characters.voice.playFailed'));
     }
   }
 
@@ -551,7 +562,7 @@ export class CharacterManagerComponent implements OnDestroy {
         this.isUploadingClosed.set(false);
         this.form.closedMouthAssetId = asset.id;
         this.store.refreshAssets();
-        this.status.notify([`Uploaded closed-mouth sprite: ${asset.name}`]);
+        this.status.notify([this.tr('studio.video.characters.spriteClosed', { name: asset.name })]);
       }
     );
   }
@@ -574,7 +585,7 @@ export class CharacterManagerComponent implements OnDestroy {
         this.isUploadingOpen.set(false);
         this.form.openMouthAssetId = asset.id;
         this.store.refreshAssets();
-        this.status.notify([`Uploaded open-mouth sprite: ${asset.name}`]);
+        this.status.notify([this.tr('studio.video.characters.spriteOpen', { name: asset.name })]);
       }
     );
   }
@@ -598,7 +609,7 @@ export class CharacterManagerComponent implements OnDestroy {
     this.form.clothes = preset.clothes;
     this.form.additionalDetails = preset.additionalDetails;
     this.setVoicePreset(preset.voice ?? null);
-    this.status.notify([`Applied archetype preset: ${preset.label}`]);
+    this.status.notify([this.tr('studio.video.characters.presetApplied', { label: this.tr(preset.label) })]);
     this.scrollToForm();
   }
 
@@ -644,7 +655,7 @@ export class CharacterManagerComponent implements OnDestroy {
       additionalDetails: character.appearance.additionalDetails ?? '',
       voice: sanitizeVoice(character.voice),
     };
-    this.status.notify([`Duplicated "${character.name}" into form.`]);
+    this.status.notify([this.tr('studio.video.characters.duplicated', { name: character.name })]);
     this.scrollToForm();
   }
 
@@ -697,7 +708,7 @@ export class CharacterManagerComponent implements OnDestroy {
     this.status.run(call, () => {
       this.cancel();
       this.store.refreshCharacters();
-      this.status.notify([id === null ? 'Character created successfully.' : 'Character updated successfully.']);
+      this.status.notify([id === null ? this.tr('studio.video.characters.created') : this.tr('studio.video.characters.updated')]);
     });
   }
 
@@ -709,10 +720,10 @@ export class CharacterManagerComponent implements OnDestroy {
 
       if (scenesTouched > 0) {
         this.status.notify([
-          `Its lines in ${scenesTouched} scene(s) were handed to the narrator.`,
+          this.tr('studio.video.characters.removedLines', { n: scenesTouched }),
         ]);
       } else {
-        this.status.notify(['Character removed.']);
+        this.status.notify([this.tr('studio.video.characters.removed')]);
       }
     });
   }

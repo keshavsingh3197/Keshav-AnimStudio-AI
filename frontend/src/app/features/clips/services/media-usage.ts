@@ -2,6 +2,7 @@ import { Clip, TimelineItem } from '../../../core/models/api.models';
 import { ClipAudioSetting, ClipRow, MusicTrackRow, isVoiceoverTrack } from '../models/clip-studio.models';
 import { baseAssetId } from './timeline-transfer';
 import { asRecord } from '../../../core/utils/guards';
+import { uiMark } from '../i18n/studio-text.pipe';
 
 /**
  * Which library files a saved timeline actually uses, and where. Pure functions over the
@@ -16,12 +17,12 @@ import { asRecord } from '../../../core/utils/guards';
 export type UsageRole = 'video' | 'overlay' | 'image' | 'voice' | 'music' | 'clipSound';
 
 export const USAGE_ROLE_LABELS: Record<UsageRole, string> = {
-  video: 'Main track (V1)',
-  overlay: 'Video overlay',
-  image: 'Image',
-  voice: 'Voice-over (A1)',
-  music: 'Music & sound (A2)',
-  clipSound: 'Clip audio',
+  video: uiMark('Main track (V1)'),
+  overlay: uiMark('Video overlay'),
+  image: uiMark('Image'),
+  voice: uiMark('Voice-over (A1)'),
+  music: uiMark('Music & sound (A2)'),
+  clipSound: uiMark('Clip audio'),
 };
 
 /** Per file, how many times it appears in each role. */

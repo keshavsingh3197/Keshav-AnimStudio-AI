@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 
+import { LocaleService } from '../core/services/locale.service';
 /** A crop rectangle in the image's own pixels. */
 interface Box { x: number; y: number; w: number; h: number; }
 
@@ -27,19 +28,19 @@ const MIN_SIDE = 16;
   host: { '(document:keydown.escape)': 'cancelled.emit()' },
   template: `
     <div class="crop-backdrop" (click)="cancelled.emit()">
-      <div class="crop-dialog" role="dialog" aria-modal="true" [attr.aria-label]="title()" (click)="$event.stopPropagation()">
+      <div class="crop-dialog" role="dialog" aria-modal="true" [attr.aria-label]="titleText()" (click)="$event.stopPropagation()">
         <div class="crop-head">
-          <h4>✂ {{ title() }}</h4>
-          <button type="button" class="crop-x" aria-label="Close" (click)="cancelled.emit()">✕</button>
+          <h4>✂ {{ titleText() }}</h4>
+          <button type="button" class="crop-x" [attr.aria-label]="locale.t('studio.common.close')" (click)="cancelled.emit()">✕</button>
         </div>
-        <p class="crop-hint">Drag on the image to draw a box, drag the box to move it, drag its corners to resize.</p>
+        <p class="crop-hint">{{ locale.t('studio.crop.hint') }}</p>
 
         <div class="crop-stage">
           @if (url(); as src) {
             <div #frame class="crop-frame"
                  (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)"
                  (pointerup)="endDrag($event)" (pointercancel)="endDrag($event)">
-              <img [src]="src" alt="Image to crop" draggable="false" (load)="onLoaded($event)" />
+              <img [src]="src" [alt]="locale.t('studio.crop.imageAlt')" draggable="false" (load)="onLoaded($event)" />
               @if (box(); as b) {
                 <div class="crop-box" [style.left.%]="pct(b.x, 'w')" [style.top.%]="pct(b.y, 'h')"
                      [style.width.%]="pct(b.w, 'w')" [style.height.%]="pct(b.h, 'h')" data-part="box">
@@ -54,19 +55,19 @@ const MIN_SIDE = 16;
 
         <div class="crop-tools">
           <label class="crop-check">
-            <input type="checkbox" [checked]="lockSquare()" (change)="toggleSquare()" /> Keep it square
+            <input type="checkbox" [checked]="lockSquare()" (change)="toggleSquare()" /> {{ locale.t('studio.crop.square') }}
           </label>
-          <button type="button" class="btn-outline" (click)="rotate()">⟳ Rotate 90°</button>
-          <button type="button" class="btn-outline" (click)="selectAll()">Whole image</button>
+          <button type="button" class="btn-outline" (click)="rotate()">⟳ {{ locale.t('studio.crop.rotate') }}</button>
+          <button type="button" class="btn-outline" (click)="selectAll()">{{ locale.t('studio.crop.whole') }}</button>
           @if (box(); as b) {
             <span class="crop-size">{{ round(b.w) }} × {{ round(b.h) }} px</span>
           }
         </div>
 
         <div class="crop-actions">
-          <button type="button" class="btn-outline" (click)="cancelled.emit()">Cancel</button>
+          <button type="button" class="btn-outline" (click)="cancelled.emit()">{{ locale.t('studio.common.cancel') }}</button>
           <button type="button" class="btn-primary" [disabled]="!box() || busy()" (click)="confirm()">
-            {{ busy() ? 'Cropping…' : 'Use crop' }}
+            {{ busy() ? locale.t('studio.crop.cropping') : locale.t('studio.crop.use') }}
           </button>
         </div>
       </div>
@@ -104,8 +105,13 @@ const MIN_SIDE = 16;
   `],
 })
 export class ImageCropDialogComponent {
+  protected readonly locale = inject(LocaleService);
   readonly source = input.required<Blob>();
-  readonly title = input('Crop image');
+  /** Dialog heading; empty means the translated "Crop image". */
+  readonly title = input('');
+  protected titleText(): string {
+    return this.title() || this.locale.t('studio.crop.title');
+  }
   /** Starts with the square lock on - right for QR codes and logos. */
   readonly square = input(false);
   readonly fileName = input('cropped.png');

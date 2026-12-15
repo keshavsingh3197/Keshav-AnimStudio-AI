@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -13,6 +12,9 @@ import {
 import { YouTubePublishService } from '../../core/services/youtube-publish.service';
 import { AuthService } from '../../core/services/auth.service';
 import { csvCell } from '../../core/utils/csv';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, liveT, liveIntl } from '../../core/i18n/live.i18n';
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
@@ -74,11 +76,13 @@ function loadPrefs(): Prefs {
  */
 @Component({
   selector: 'app-youtube-dashboard',
-  imports: [DatePipe, FormsModule, RouterLink, YtNavComponent],
+  imports: [LiveDatePipe, FormsModule, RouterLink, YtNavComponent],
   templateUrl: './youtube-dashboard.component.html',
   styleUrl: './youtube-dashboard.component.css',
 })
 export class YouTubeDashboardComponent implements OnInit, OnDestroy {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(YouTubePublishService);
   private readonly sanitizer = inject(DomSanitizer);
   readonly auth = inject(AuthService);
@@ -268,11 +272,11 @@ export class YouTubeDashboardComponent implements OnInit, OnDestroy {
   readonly filters = computed<{ key: VideoFilter; label: string; n: number }[]>(() => {
     const c = this.counts();
     return [
-      { key: 'all', label: 'All', n: c.all },
-      { key: 'public', label: 'Public', n: c.public },
-      { key: 'unlisted', label: 'Unlisted', n: c.unlisted },
-      { key: 'private', label: 'Private', n: c.private },
-      { key: 'attention', label: 'Needs attention', n: c.attention },
+      { key: 'all', label: liveT('studio.live.all'), n: c.all },
+      { key: 'public', label: liveT('studio.live.public2'), n: c.public },
+      { key: 'unlisted', label: liveT('studio.live.unlisted2'), n: c.unlisted },
+      { key: 'private', label: liveT('studio.live.private2'), n: c.private },
+      { key: 'attention', label: liveT('studio.live.needsAttention'), n: c.attention },
     ];
   });
 
@@ -330,7 +334,7 @@ export class YouTubeDashboardComponent implements OnInit, OnDestroy {
     const total = this.rows().length;
     if (total === 0) return '0';
     const start = this.pageIndex() * this.pageSize();
-    return `${start + 1}–${Math.min(start + this.pageSize(), total)} of ${total}`;
+    return liveT('studio.live.p0P1P2', { p0: start + 1, p1: Math.min(start + this.pageSize(), total), p2: total });
   });
 
   /** Page buttons: first, last and the neighbours of the current page; null is a gap. */
@@ -408,9 +412,9 @@ export class YouTubeDashboardComponent implements OnInit, OnDestroy {
     const links = this.selectedRows().map((r) => r.video.videoUrl).join('\n');
     if (!links) return;
     this.flash(navigator.clipboard
-      ? navigator.clipboard.writeText(links).then(() => `Copied ${this.selectedCount()} link${this.selectedCount() === 1 ? '' : 's'}.`,
-        () => 'The browser did not allow copying. Allow clipboard access for this site and try again.')
-      : Promise.resolve('The browser did not allow copying.'));
+      ? navigator.clipboard.writeText(links).then(() => liveT('studio.live.copiedP0LinkP1', { p0: this.selectedCount(), p1: this.selectedCount() === 1 ? '' : 's' }),
+        () => liveT('studio.live.browserDidNotAllowCopying'))
+      : Promise.resolve(liveT('studio.live.browserDidNotAllowCopying2')));
   }
 
   /** Exports the selection, or every video the filters show when nothing is selected. */
@@ -454,11 +458,11 @@ export class YouTubeDashboardComponent implements OnInit, OnDestroy {
   ago(iso: string): string {
     const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
     if (!Number.isFinite(days) || days < 0) return '';
-    if (days === 0) return 'Today';
-    if (days === 1) return 'Yesterday';
-    if (days < 30) return `${days}d ago`;
-    if (days < 365) return `${Math.floor(days / 30)}mo ago`;
-    return `${Math.floor(days / 365)}y ago`;
+    if (days === 0) return liveT('studio.live.today2');
+    if (days === 1) return liveT('studio.live.yesterday');
+    if (days < 30) return liveT('studio.live.p0DAgo', { p0: days });
+    if (days < 365) return liveT('studio.live.p0MoAgo', { p0: Math.floor(days / 30) });
+    return liveT('studio.live.p0YAgo', { p0: Math.floor(days / 365) });
   }
 
   readonly topVideo = computed(() => {
@@ -551,16 +555,16 @@ export class YouTubeDashboardComponent implements OnInit, OnDestroy {
 
   healthLabel(v: YouTubePublication): { text: string; tone: string } {
     switch (v.health) {
-      case 'Ok': return { text: 'Live', tone: 'ok' };
-      case 'Processing': return { text: 'Processing', tone: 'warn' };
-      case 'Issue': return { text: 'Needs attention', tone: 'err' };
-      case 'Removed': return { text: 'Removed', tone: 'err' };
-      default: return { text: 'Not checked', tone: '' };
+      case 'Ok': return { text: liveT('studio.live.live'), tone: 'ok' };
+      case 'Processing': return { text: liveT('studio.live.processing'), tone: 'warn' };
+      case 'Issue': return { text: liveT('studio.live.needsAttention'), tone: 'err' };
+      case 'Removed': return { text: liveT('studio.live.removed'), tone: 'err' };
+      default: return { text: liveT('studio.live.notChecked'), tone: '' };
     }
   }
 
   subscriberText(c: YouTubeChannelOverview): string {
-    if (c.subscribersHidden) return 'Hidden';
+    if (c.subscribersHidden) return liveT('studio.live.hidden2');
     return compact(c.subscribers);
   }
 
@@ -598,13 +602,21 @@ function privacyOf(v: YouTubePublication): string {
   return (v.privacyStatus || v.privacy || '').toLowerCase();
 }
 
-const compactFormat = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
-const fullFormat = new Intl.NumberFormat();
+/** Number formats per UI locale (hi-IN / en-IN), built once each. */
+const numberFormats = new Map<string, { compact: Intl.NumberFormat; full: Intl.NumberFormat }>();
+function formatsFor(locale: string): { compact: Intl.NumberFormat; full: Intl.NumberFormat } {
+  let f = numberFormats.get(locale);
+  if (!f) {
+    f = { compact: new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }), full: new Intl.NumberFormat(locale) };
+    numberFormats.set(locale, f);
+  }
+  return f;
+}
 
 function compact(n: number | null | undefined): string {
-  return n === null || n === undefined ? '—' : compactFormat.format(n);
+  return n === null || n === undefined ? '—' : formatsFor(liveIntl()).compact.format(n);
 }
 
 function full(n: number | null | undefined): string {
-  return n === null || n === undefined ? 'Not available' : fullFormat.format(n);
+  return n === null || n === undefined ? liveT('studio.live.notAvailable') : formatsFor(liveIntl()).full.format(n);
 }

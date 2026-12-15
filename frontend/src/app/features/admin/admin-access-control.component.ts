@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, signal, viewChild,
 } from '@angular/core';
@@ -26,6 +25,7 @@ import {
   matchesNavQuery, matchesScopeFilter, mergePolicy, parseNumberInput, policyErrors, purgePreview, savePrefs,
   sortChannels, sortScopes, tabIcon, toChannelRows, toPolicyForm, toScopeRows, withCurrent,
 } from './admin-access-control.helpers';
+import { fmtDate, fmtNum, injectAdminT, pluralWord, tr, uiLocale } from './admin-i18n';
 
 type SaveScope = 'all' | ChangeSection;
 type DialogKind = 'purge' | 'save-confirm' | 'leave';
@@ -69,24 +69,24 @@ const UNDO_SECONDS = 8;
 const CHANNEL_PREVIEW_ROWS = 10;
 
 const SCOPE_SORT_OPTIONS: readonly { key: ScopeSortKey; dir: SortDir; label: string }[] = [
-  { key: 'lastActive', dir: 'desc', label: 'Last active: newest first' },
-  { key: 'lastActive', dir: 'asc', label: 'Last active: oldest first' },
-  { key: 'projects', dir: 'desc', label: 'Projects: most first' },
-  { key: 'projects', dir: 'asc', label: 'Projects: fewest first' },
-  { key: 'storage', dir: 'desc', label: 'Storage: most first' },
-  { key: 'storage', dir: 'asc', label: 'Storage: least first' },
-  { key: 'name', dir: 'asc', label: 'Name: A to Z' },
-  { key: 'name', dir: 'desc', label: 'Name: Z to A' },
-  { key: 'type', dir: 'asc', label: 'Type: members first' },
-  { key: 'type', dir: 'desc', label: 'Type: guests first' },
+  { key: 'lastActive', dir: 'desc', get label() { return tr('studio.admin.access-control.last-active-newest-first'); } },
+  { key: 'lastActive', dir: 'asc', get label() { return tr('studio.admin.access-control.last-active-oldest-first'); } },
+  { key: 'projects', dir: 'desc', get label() { return tr('studio.admin.access-control.projects-most-first'); } },
+  { key: 'projects', dir: 'asc', get label() { return tr('studio.admin.access-control.projects-fewest-first'); } },
+  { key: 'storage', dir: 'desc', get label() { return tr('studio.admin.access-control.storage-most-first'); } },
+  { key: 'storage', dir: 'asc', get label() { return tr('studio.admin.access-control.storage-least-first'); } },
+  { key: 'name', dir: 'asc', get label() { return tr('studio.admin.access-control.name-a-to-z'); } },
+  { key: 'name', dir: 'desc', get label() { return tr('studio.admin.access-control.name-z-to-a'); } },
+  { key: 'type', dir: 'asc', get label() { return tr('studio.admin.access-control.type-members-first'); } },
+  { key: 'type', dir: 'desc', get label() { return tr('studio.admin.access-control.type-guests-first'); } },
 ];
 
 const CHANNEL_SORT_OPTIONS: readonly { key: ChannelSortKey; dir: SortDir; label: string }[] = [
-  { key: 'connected', dir: 'desc', label: 'Newest connection first' },
-  { key: 'connected', dir: 'asc', label: 'Oldest connection first' },
-  { key: 'lastActive', dir: 'desc', label: 'Recently used first' },
-  { key: 'title', dir: 'asc', label: 'Name: A to Z' },
-  { key: 'title', dir: 'desc', label: 'Name: Z to A' },
+  { key: 'connected', dir: 'desc', get label() { return tr('studio.admin.access-control.newest-connection-first'); } },
+  { key: 'connected', dir: 'asc', get label() { return tr('studio.admin.access-control.oldest-connection-first'); } },
+  { key: 'lastActive', dir: 'desc', get label() { return tr('studio.admin.access-control.recently-used-first'); } },
+  { key: 'title', dir: 'asc', get label() { return tr('studio.admin.access-control.name-a-to-z'); } },
+  { key: 'title', dir: 'desc', get label() { return tr('studio.admin.access-control.name-z-to-a'); } },
 ];
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -105,11 +105,14 @@ function errorMessage(err: unknown, fallback: string): string {
  */
 @Component({
   selector: 'app-admin-access-control',
-  imports: [DatePipe, RouterLink],
+  imports: [RouterLink],
   templateUrl: './admin-access-control.component.html',
   styleUrl: './admin-access-control.component.css',
 })
 export class AdminAccessControlComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
+  readonly fmtDate = fmtDate;
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly status = inject(StatusService);
@@ -124,41 +127,41 @@ export class AdminAccessControlComponent {
   // --- static text for the template ----------------------------------------------------------
 
   readonly sectionNav: readonly { id: SectionId; label: string }[] = [
-    { id: 'preview', label: 'Preview' },
-    { id: 'nav', label: 'Navigation' },
-    { id: 'policy', label: 'Guest policy' },
-    { id: 'session', label: 'Session timeout' },
-    { id: 'scopes', label: 'Users & guests' },
-    { id: 'identity', label: 'Identity & channels' },
+    { id: 'preview', get label() { return tr('studio.admin.access-control.preview'); } },
+    { id: 'nav', get label() { return tr('studio.admin.access-control.navigation-2'); } },
+    { id: 'policy', get label() { return tr('studio.admin.access-control.guest-policy'); } },
+    { id: 'session', get label() { return tr('studio.admin.access-control.session-timeout'); } },
+    { id: 'scopes', get label() { return tr('studio.admin.access-control.users-guests'); } },
+    { id: 'identity', get label() { return tr('studio.admin.access-control.identity-channels'); } },
   ];
 
   readonly personaMeta: Readonly<Record<Persona, { label: string; short: string; icon: string; blurb: string }>> = {
-    guest: { label: 'Anonymous visitor', short: 'Guest', icon: '👤', blurb: 'Not signed in' },
-    member: { label: 'Signed-in member', short: 'Member', icon: '🧑', blurb: 'AnimStudio account' },
-    admin: { label: 'Administrator', short: 'Admin', icon: '🛡️', blurb: 'Admin role' },
+    guest: { get label() { return tr('studio.admin.access-control.anonymous-visitor'); }, get short() { return tr('studio.admin.access-control.guest'); }, icon: '👤', get blurb() { return tr('studio.admin.access-control.not-signed-in'); } },
+    member: { get label() { return tr('studio.admin.access-control.signed-in-member'); }, get short() { return tr('studio.admin.access-control.member'); }, icon: '🧑', get blurb() { return tr('studio.admin.access-control.animstudio-account'); } },
+    admin: { get label() { return tr('studio.admin.access-control.administrator'); }, get short() { return tr('studio.admin.access-control.admin'); }, icon: '🛡️', get blurb() { return tr('studio.admin.access-control.admin-role'); } },
   };
 
   readonly navFilterOptions: readonly { id: NavFilter; label: string }[] = [
-    { id: 'all', label: 'All' },
-    { id: 'changed', label: 'Changed' },
-    { id: 'guest-visible', label: 'Shown to guests' },
-    { id: 'guest-hidden', label: 'Hidden from guests' },
-    { id: 'sensitive', label: 'Sensitive' },
-    { id: 'disabled', label: 'Disabled' },
+    { id: 'all', get label() { return tr('studio.admin.access-control.all'); } },
+    { id: 'changed', get label() { return tr('studio.admin.access-control.changed'); } },
+    { id: 'guest-visible', get label() { return tr('studio.admin.access-control.shown-to-guests'); } },
+    { id: 'guest-hidden', get label() { return tr('studio.admin.access-control.hidden-from-guests'); } },
+    { id: 'sensitive', get label() { return tr('studio.admin.access-control.sensitive'); } },
+    { id: 'disabled', get label() { return tr('studio.admin.access-control.disabled'); } },
   ];
 
   readonly channelFilterOptions: readonly { id: ChannelFilter; label: string }[] = [
-    { id: 'all', label: 'All' },
-    { id: 'connected', label: 'Connected' },
-    { id: 'reconnect', label: 'Needs reconnect' },
+    { id: 'all', get label() { return tr('studio.admin.access-control.all'); } },
+    { id: 'connected', get label() { return tr('studio.admin.access-control.connected'); } },
+    { id: 'reconnect', get label() { return tr('studio.admin.access-control.needs-reconnect'); } },
   ];
 
   readonly activityOptions: readonly { id: ScopeActivity; label: string }[] = [
-    { id: 'any', label: 'Any time' },
-    { id: 'day', label: 'Last 24 hours' },
-    { id: 'week', label: 'Last 7 days' },
-    { id: 'month', label: 'Last 30 days' },
-    { id: 'older', label: 'Over 30 days ago' },
+    { id: 'any', get label() { return tr('studio.admin.access-control.any-time'); } },
+    { id: 'day', get label() { return tr('studio.admin.access-control.last-24-hours'); } },
+    { id: 'week', get label() { return tr('studio.admin.access-control.last-7-days'); } },
+    { id: 'month', get label() { return tr('studio.admin.access-control.last-30-days'); } },
+    { id: 'older', get label() { return tr('studio.admin.access-control.over-30-days-ago'); } },
   ];
 
   readonly scopeSortOptions = SCOPE_SORT_OPTIONS;
@@ -220,9 +223,9 @@ export class AdminAccessControlComponent {
   readonly changedPolicyKeys = computed<ReadonlySet<string>>(() => new Set(this.policyChanges().map((c) => c.target)));
   readonly changeBreakdown = computed(() => {
     const parts: string[] = [];
-    if (this.tabChanges().length) parts.push(`Navigation ${this.tabChanges().length}`);
-    if (this.policyChanges().length) parts.push(`Guest policy ${this.policyChanges().length}`);
-    if (this.sessionChanges().length) parts.push(`Session ${this.sessionChanges().length}`);
+    if (this.tabChanges().length) parts.push(tr('studio.admin.access-control.navigation-3', [this.tabChanges().length]));
+    if (this.policyChanges().length) parts.push(tr('studio.admin.access-control.guest-policy-2', [this.policyChanges().length]));
+    if (this.sessionChanges().length) parts.push(tr('studio.admin.access-control.session', [this.sessionChanges().length]));
     return parts.join(' · ');
   });
 
@@ -281,14 +284,14 @@ export class AdminAccessControlComponent {
         changed: flagsByTab.get(tab.id) ?? NO_FLAGS,
         guestNote: locked ? null
           : !tab.visibleToAnonymous ? null
-          : !tab.enabled ? { text: 'Tab is off', hint: 'Switched on for guests, but the tab is switched off for everyone.' }
+          : !tab.enabled ? { get text() { return tr('studio.admin.access-control.tab-is-off'); }, get hint() { return tr('studio.admin.access-control.switched-on-for-guests-but-the'); } }
           : tab.isSensitive && !allowSensitive
-            ? { text: 'Hidden anyway', hint: 'Sensitive tabs stay hidden from guests while guest YouTube publishing is off.' }
+            ? { get text() { return tr('studio.admin.access-control.hidden-anyway'); }, get hint() { return tr('studio.admin.access-control.sensitive-tabs-stay-hidden-from-guests'); } }
             : null,
         memberNote: locked || !tab.visibleToMembers || tab.enabled ? null
-          : { text: 'Tab is off', hint: 'Switched on for members, but the tab is switched off for everyone.' },
+          : { get text() { return tr('studio.admin.access-control.tab-is-off'); }, get hint() { return tr('studio.admin.access-control.switched-on-for-members-but-the'); } },
         enabledNote: tab.id === 'admin' && !tab.enabled
-          ? { text: 'Settings link hidden', hint: 'Nobody sees the Settings link in the navigation while this is off. /admin still opens directly.' }
+          ? { get text() { return tr('studio.admin.access-control.settings-link-hidden'); }, get hint() { return tr('studio.admin.access-control.nobody-sees-the-settings-link-in'); } }
           : null,
       };
     });
@@ -304,7 +307,7 @@ export class AdminAccessControlComponent {
     return {
       browsing: live.enabled,
       publishing: live.allowYouTubePublish || live.allowGoogleDrivePublish,
-      render: live.allowRender ? `Guest renders up to ${live.maxRenderDurationSeconds ?? '?'} s` : 'Guest renders off',
+      render: live.allowRender ? tr('studio.admin.access-control.guest-renders-up-to-s', [live.maxRenderDurationSeconds ?? '?']) : tr('studio.admin.access-control.guest-renders-off'),
     };
   });
 
@@ -406,16 +409,20 @@ export class AdminAccessControlComponent {
     const session = this.draftSession();
     const scopes = this.scopeCounts();
     return {
-      preview: `Guests ${counts.guest} · members ${counts.member} · admins ${counts.admin} of ${total} tabs`,
-      nav: `${counts.guest} of ${total} tabs shown to guests, ${counts.member} to members`,
+      get preview() { return tr('studio.admin.access-control.guests-members-admins-of-tabs', [counts.guest, counts.member, counts.admin, total]); },
+      get nav() { return tr('studio.admin.access-control.of-tabs-shown-to-guests-to', [counts.guest, total, counts.member]); },
       policy: policy.enabled
-        ? `Browsing on · ${policy.allowRender ? `${policy.maxRenderDurationSeconds ?? '?'} s renders` : 'no renders'} · ${policy.maxAiCallsPerDay ?? '?'} AI calls/day · publishing ${policy.allowYouTubePublish || policy.allowGoogleDrivePublish ? 'allowed' : 'blocked'}`
-        : 'Anonymous browsing is off',
-      session: `Signs out after ${session.timeoutMinutes} min idle, warns ${session.warningMinutes} min before`,
+        ? tr('studio.admin.access-control.summary-policy', [
+          policy.allowRender ? tr('studio.admin.access-control.summary-s-renders', [policy.maxRenderDurationSeconds ?? '?']) : tr('studio.admin.access-control.summary-no-renders'),
+          policy.maxAiCallsPerDay ?? '?',
+          policy.allowYouTubePublish || policy.allowGoogleDrivePublish ? tr('studio.admin.access-control.summary-allowed') : tr('studio.admin.access-control.summary-blocked'),
+        ])
+        : tr('studio.admin.access-control.anonymous-browsing-is-off'),
+      get session() { return tr('studio.admin.access-control.signs-out-after-min-idle-warns', [session.timeoutMinutes, session.warningMinutes]); },
       scopes: this.userScopes()
-        ? `${scopes.guest} guest sessions · ${scopes.registered} members · ${scopes.stale} idle ${this.staleDays()}+ days`
-        : this.loadingScopes() ? 'Loading…' : 'Not loaded',
-      identity: `${this.accessInfo()?.mode ?? '…'} · ${this.accessInfo()?.availableRoles?.length ?? 0} roles · ${this.channelCounts().all} channels`,
+        ? tr('studio.admin.access-control.guest-sessions-members-idle-days', [scopes.guest, scopes.registered, scopes.stale, this.staleDays()])
+        : this.loadingScopes() ? tr('studio.admin.access-control.loading') : tr('studio.admin.access-control.not-loaded'),
+      identity: tr('studio.admin.access-control.roles-channels', [this.accessInfo()?.mode ?? '…', this.accessInfo()?.availableRoles?.length ?? 0, this.channelCounts().all]),
     };
   });
 
@@ -484,7 +491,7 @@ export class AdminAccessControlComponent {
       },
       error: (err: unknown) => {
         // The editors stay hidden: saving the placeholder values over the real settings would be worse than an error.
-        const message = errorMessage(err, 'Failed to load access control settings.');
+        const message = errorMessage(err, tr('studio.admin.access-control.failed-to-load-access-control-settings'));
         this.loadError.set(message);
         this.status.showError(message);
         this.loading.set(false);
@@ -502,7 +509,7 @@ export class AdminAccessControlComponent {
         this.loadingScopes.set(false);
       },
       error: (err: unknown) => {
-        this.scopesError.set(errorMessage(err, 'Could not load users and guest sessions.'));
+        this.scopesError.set(errorMessage(err, tr('studio.admin.access-control.could-not-load-users-and-guest')));
         this.loadingScopes.set(false);
       },
     });
@@ -518,7 +525,7 @@ export class AdminAccessControlComponent {
         this.loadingChannels.set(false);
       },
       error: (err: unknown) => {
-        this.channelsError.set(errorMessage(err, 'Could not load connected channels.'));
+        this.channelsError.set(errorMessage(err, tr('studio.admin.access-control.could-not-load-connected-channels')));
         this.loadingChannels.set(false);
       },
     });
@@ -647,18 +654,20 @@ export class AdminAccessControlComponent {
     });
 
     if (changed === 0) {
-      this.showToast(skipped > 0 ? `Nothing changed: ${skipped} tab${skipped === 1 ? ' needs' : 's need'} an individual choice.` : 'Nothing to change.', 'info');
+      this.showToast(skipped > 0 ? tr('studio.admin.access-control.nothing-changed-tab-an-individual-choice', [skipped, skipped === 1 ? ' needs' : 's need']) : tr('studio.admin.access-control.nothing-to-change'), 'info');
       return;
     }
 
     this.draftTabs.set(next);
-    const who = flag === 'visibleToAnonymous' ? 'guests' : 'members';
-    const tabs = `${changed} tab${changed === 1 ? '' : 's'}`;
+    const guests = flag === 'visibleToAnonymous';
+    const tabs = this.plural(changed, 'tab');
     const text = flag === 'enabled'
-      ? `${value ? 'Enabled' : 'Disabled'} ${tabs}.`
-      : `${value ? 'Showed' : 'Hid'} ${tabs} ${value ? 'to' : 'from'} ${who}.`;
-    const note = skipped > 0 ? ` Left ${skipped} that need${skipped === 1 ? 's' : ''} an individual choice.` : '';
-    this.showToast(text + note, 'ok', { label: 'Undo', run: () => restore() });
+      ? tr(value ? 'studio.admin.access-control.bulk-enabled-tabs' : 'studio.admin.access-control.bulk-disabled-tabs', [tabs])
+      : tr(value
+        ? (guests ? 'studio.admin.access-control.bulk-showed-to-guests' : 'studio.admin.access-control.bulk-showed-to-members')
+        : (guests ? 'studio.admin.access-control.bulk-hid-from-guests' : 'studio.admin.access-control.bulk-hid-from-members'), [tabs]);
+    const note = skipped > 0 ? ' ' + tr('studio.admin.access-control.bulk-left-skipped', [skipped, skipped === 1 ? 's' : '']) : '';
+    this.showToast(text + note, 'ok', { get label() { return tr('studio.admin.access-control.undo'); }, run: () => restore() });
   }
 
   /** The old "Strict Privacy" preset: nothing sensitive or sign-in-only is offered to guests. */
@@ -672,11 +681,11 @@ export class AdminAccessControlComponent {
       return { ...tab, visibleToAnonymous: false };
     });
     if (changed === 0) {
-      this.showToast('Already strict: no sensitive or sign-in-only tab is shown to guests.', 'info');
+      this.showToast(tr('studio.admin.access-control.already-strict-no-sensitive-or-sign'), 'info');
       return;
     }
     this.draftTabs.set(next);
-    this.showToast(`Strict privacy: hid ${changed} sensitive or sign-in tab${changed === 1 ? '' : 's'} from guests.`, 'ok', { label: 'Undo', run: () => restore() });
+    this.showToast(tr('studio.admin.access-control.strict-privacy-hid-sensitive-or-sign', [changed, changed === 1 ? '' : 's']), 'ok', { get label() { return tr('studio.admin.access-control.undo'); }, run: () => restore() });
   }
 
   /**
@@ -696,11 +705,11 @@ export class AdminAccessControlComponent {
       return { ...tab, visibleToAnonymous: base.visibleToAnonymous, visibleToMembers: base.visibleToMembers, enabled: base.enabled };
     });
     if (changed === 0) {
-      this.showToast('Already at the defaults.', 'info');
+      this.showToast(tr('studio.admin.access-control.already-at-the-defaults'), 'info');
       return;
     }
     this.draftTabs.set(next);
-    this.showToast(`Reset ${changed} tab${changed === 1 ? '' : 's'} to default visibility.`, 'ok', { label: 'Undo', run: () => restore() });
+    this.showToast(tr('studio.admin.access-control.reset-tab-to-default-visibility', [changed, changed === 1 ? '' : 's']), 'ok', { get label() { return tr('studio.admin.access-control.undo'); }, run: () => restore() });
   }
 
   // --- guest policy --------------------------------------------------------------------------
@@ -742,19 +751,19 @@ export class AdminAccessControlComponent {
     if (this.saving()) return;
     const policy = this.draftPolicy();
     if (!policy.allowYouTubePublish && !policy.allowGoogleDrivePublish && !policy.allowCloudSave) {
-      this.showToast('Publishing and cloud save are already off for guests.', 'info');
+      this.showToast(tr('studio.admin.access-control.publishing-and-cloud-save-are-already'), 'info');
       return;
     }
     const restore = this.snapshotAll();
     this.draftPolicy.set({ ...policy, allowYouTubePublish: false, allowGoogleDrivePublish: false, allowCloudSave: false });
-    this.showToast('Guest publishing and cloud save switched off.', 'ok', { label: 'Undo', run: () => restore() });
+    this.showToast(tr('studio.admin.access-control.guest-publishing-and-cloud-save-switched'), 'ok', { get label() { return tr('studio.admin.access-control.undo'); }, run: () => restore() });
   }
 
   resetPolicyDefaults(): void {
     if (this.saving()) return;
     const restore = this.snapshotAll();
     this.draftPolicy.set({ ...DEFAULT_POLICY_FORM });
-    this.showToast('Guest policy set to the built-in defaults.', 'ok', { label: 'Undo', run: () => restore() });
+    this.showToast(tr('studio.admin.access-control.guest-policy-set-to-the-built'), 'ok', { get label() { return tr('studio.admin.access-control.undo'); }, run: () => restore() });
   }
 
   // --- session timeout (this browser) --------------------------------------------------------
@@ -820,16 +829,16 @@ export class AdminAccessControlComponent {
     const saved: string[] = [];
     if (doSession) {
       this.applySession();
-      saved.push(`session timeout (${this.savedSession().timeoutMinutes} min)`);
+      saved.push(tr('studio.admin.access-control.session-timeout-min', [this.savedSession().timeoutMinutes]));
     }
 
     const steps: Observable<unknown>[] = [];
-    if (doPolicy) steps.push(defer(() => this.savePolicy()).pipe(tap(() => saved.push('guest policy'))));
-    if (doNav) steps.push(defer(() => this.saveNavigation()).pipe(tap(() => saved.push('navigation'))));
+    if (doPolicy) steps.push(defer(() => this.savePolicy()).pipe(tap(() => saved.push(tr('studio.admin.access-control.guest-policy-3')))));
+    if (doNav) steps.push(defer(() => this.saveNavigation()).pipe(tap(() => saved.push(tr('studio.admin.access-control.saved-navigation')))));
 
     concat(...steps).subscribe({
       error: (err: unknown) => {
-        const message = errorMessage(err, 'Failed to update access control settings.');
+        const message = errorMessage(err, tr('studio.admin.access-control.failed-to-update-access-control-settings'));
         this.saving.set(false);
         this.saveError.set(message);
         this.status.showError(message);
@@ -839,7 +848,7 @@ export class AdminAccessControlComponent {
       complete: () => {
         this.saving.set(false);
         this.lastSavedAt.set(Date.now());
-        this.showToast(`Saved ${saved.join(' and ')}.`, 'ok');
+        this.showToast(tr('studio.admin.access-control.saved', [saved.join(tr('studio.admin.access-control.join-and'))]), 'ok');
         done?.(true);
       },
     });
@@ -871,7 +880,7 @@ export class AdminAccessControlComponent {
         }
         this.auth.fetchSystemSession().subscribe();
       }),
-      catchError((err: unknown) => throwError(() => new Error(errorMessage(err, 'Failed to update access control settings.')))),
+      catchError((err: unknown) => throwError(() => new Error(errorMessage(err, tr('studio.admin.access-control.failed-to-update-access-control-settings'))))),
     );
   }
 
@@ -889,7 +898,7 @@ export class AdminAccessControlComponent {
         this.draftTabs.set(applied.map((tab) => ({ ...tab })));
         this.uiNav.settings.set({ enforceGuestRestrictions: true, tabs: applied.map((tab) => ({ ...tab })) });
       }),
-      catchError((err: unknown) => throwError(() => new Error(errorMessage(err, 'Failed to update UI navigation settings.')))),
+      catchError((err: unknown) => throwError(() => new Error(errorMessage(err, tr('studio.admin.access-control.failed-to-update-ui-navigation-settings'))))),
     );
   }
 
@@ -917,11 +926,11 @@ export class AdminAccessControlComponent {
     const restore = this.snapshotAll();
     this.resetDrafts();
     this.reviewOpen.set(false);
-    this.showToast(`Discarded ${count} unsaved change${count === 1 ? '' : 's'}.`, 'info', {
-      label: 'Undo',
+    this.showToast(tr('studio.admin.access-control.discarded-unsaved-change', [count, count === 1 ? '' : 's']), 'info', {
+      get label() { return tr('studio.admin.access-control.undo'); },
       run: () => {
         restore();
-        this.showToast('Your changes are back.', 'ok');
+        this.showToast(tr('studio.admin.access-control.your-changes-are-back'), 'ok');
       },
     });
   }
@@ -1008,7 +1017,7 @@ export class AdminAccessControlComponent {
     if (!this.pendingPurge()) return;
     this.stopPurgeTimer();
     this.pendingPurge.set(null);
-    this.showToast('Purge cancelled. Nothing was deleted.', 'info');
+    this.showToast(tr('studio.admin.access-control.purge-cancelled-nothing-was-deleted'), 'info');
   }
 
   private tickPurge(): void {
@@ -1032,11 +1041,11 @@ export class AdminAccessControlComponent {
     this.api.purgeGuestProjects(days).subscribe({
       next: (res) => {
         this.purging.set(false);
-        this.showToast(`Purged ${res.projectsPurged} stale guest project(s) across ${res.guestScopesCleaned} guest scope(s).`, 'ok');
+        this.showToast(tr('studio.admin.access-control.purged-stale-guest-project-s-across', [res.projectsPurged, res.guestScopesCleaned]), 'ok');
         this.loadUserScopes();
       },
       error: (err: unknown) => {
-        const message = errorMessage(err, 'Failed to purge guest projects.');
+        const message = errorMessage(err, tr('studio.admin.access-control.failed-to-purge-guest-projects'));
         this.purging.set(false);
         this.purgeError.set(message);
         this.status.showError(message);
@@ -1133,12 +1142,12 @@ export class AdminAccessControlComponent {
   copyId(id: string): void {
     const clipboard = navigator.clipboard;
     if (!clipboard) {
-      this.showToast('Copying is not available in this browser.', 'warn');
+      this.showToast(tr('studio.admin.access-control.copying-is-not-available-in-this'), 'warn');
       return;
     }
     clipboard.writeText(id).then(
-      () => this.showToast('ID copied to the clipboard.', 'ok'),
-      () => this.showToast('Could not copy the ID.', 'warn'),
+      () => this.showToast(tr('studio.admin.access-control.id-copied-to-the-clipboard'), 'ok'),
+      () => this.showToast(tr('studio.admin.access-control.could-not-copy-the-id'), 'warn'),
     );
   }
 
@@ -1252,7 +1261,7 @@ export class AdminAccessControlComponent {
       event.preventDefault();
       if (this.dialog() || this.loading() || this.loadError() !== null) return;
       if (this.dirty()) this.requestSave('all');
-      else this.showToast('Nothing to save.', 'info');
+      else this.showToast(tr('studio.admin.access-control.nothing-to-save'), 'info');
       return;
     }
     if (event.key === 'Escape') this.onEscape(event);
@@ -1300,8 +1309,10 @@ export class AdminAccessControlComponent {
   // --- small helpers for the template --------------------------------------------------------
 
   timeoutLabel(minutes: number): string {
-    const hours = minutes >= 60 && minutes % 60 === 0 ? ` (${minutes / 60} hour${minutes === 60 ? '' : 's'})` : '';
-    return `${minutes} minutes${hours}${minutes === DEFAULT_TIMEOUT_MINUTES ? ', default' : ''}`;
+    const hours = minutes >= 60 && minutes % 60 === 0
+      ? ' ' + tr('studio.admin.access-control.timeout-hours', [minutes / 60, minutes === 60 ? '' : 's']) : '';
+    return tr('studio.admin.access-control.timeout-minutes', [minutes])
+      + hours + (minutes === DEFAULT_TIMEOUT_MINUTES ? tr('studio.admin.access-control.timeout-default') : '');
   }
 
   valueOf(event: Event): string {
@@ -1313,11 +1324,11 @@ export class AdminAccessControlComponent {
   }
 
   plural(count: number, word: string): string {
-    return `${count.toLocaleString()} ${word}${count === 1 ? '' : 's'}`;
+    return uiLocale() === 'hi' ? pluralWord(count, word) : `${fmtNum(count)} ${word}${count === 1 ? '' : 's'}`;
   }
 
   fmt(value: number): string {
-    return value.toLocaleString();
+    return fmtNum(value);
   }
 
   ago(ms: number | null): string {

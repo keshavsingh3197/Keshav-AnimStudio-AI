@@ -1,3 +1,5 @@
+import { liveT } from '../../core/i18n/live.i18n';
+
 /**
  * A QR code encoder (ISO/IEC 18004, byte mode, versions 1-40), so the studio can draw a
  * scannable code without a third-party package. The structure follows Project Nayuki's
@@ -43,7 +45,7 @@ export function encodeQr(text: string, minEcc: QrEcc = 'M'): QrCode {
   let version = 1;
   let ecc = minEcc;
   for (; ; version++) {
-    if (version > 40) throw new RangeError('Text is too long for a QR code.');
+    if (version > 40) throw new RangeError(liveT('studio.live.textTooLongQrCode'));
     if (dataBitsFor(bytes.length, version) <= numDataCodewords(version, ecc) * 8) break;
   }
   for (const higher of ['M', 'Q', 'H'] as const) {

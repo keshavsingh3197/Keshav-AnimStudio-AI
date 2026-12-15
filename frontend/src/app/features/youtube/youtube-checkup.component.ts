@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, HostListener, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -26,6 +25,9 @@ import { csvCell } from '../../core/utils/csv';
 import { YtNavComponent } from './yt-nav.component';
 import { YouTubePolicyAuditComponent } from './youtube-policy-audit.component';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, liveT } from '../../core/i18n/live.i18n';
 
 /** The issues the page counts and filters by, in the order they're shown. */
 const ISSUE_LABELS: readonly { code: string; label: string }[] = [
@@ -148,11 +150,13 @@ function loadViewMode(): ViewMode {
  */
 @Component({
   selector: 'app-youtube-checkup',
-  imports: [DatePipe, FormsModule, RouterLink, CheckupVideoEditorComponent, YtNavComponent, YouTubePolicyAuditComponent, LoadingStateComponent],
+  imports: [LiveDatePipe, FormsModule, RouterLink, CheckupVideoEditorComponent, YtNavComponent, YouTubePolicyAuditComponent, LoadingStateComponent],
   templateUrl: './youtube-checkup.component.html',
   styleUrl: './youtube-checkup.component.css',
 })
 export class YouTubeCheckupComponent implements OnInit {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(YouTubePublishService);
   private readonly calendar = inject(ContentCalendarService);
   private readonly ecosystem = inject(EcosystemConfigService);
@@ -362,8 +366,8 @@ export class YouTubeCheckupComponent implements OnInit {
   readonly hasPrev = computed(() => this.openIndex() > 0);
   readonly hasNext = computed(() => this.openIndex() >= 0 && this.openIndex() < this.rows().length - 1);
   readonly aiSummary = computed(() => {
-    const engine = this.engines().find((e) => e.id === this.engine())?.name ?? 'Auto engine';
-    return `${engine}, tone ${this.tone()}, ${languageLabel(this.language())}`;
+    const engine = this.engines().find((e) => e.id === this.engine())?.name ?? liveT('studio.live.autoEngine2');
+    return liveT('studio.live.p0ToneP1P2', { p0: engine, p1: this.tone(), p2: languageLabel(this.language()) });
   });
 
   /** Selected drafts that would change something - an untouched draft isn't worth a YouTube call. */
@@ -459,7 +463,7 @@ export class YouTubeCheckupComponent implements OnInit {
       this.filter.set('all');
       this.openEditor(v);
     } else {
-      this.notice.set(`That video isn't among the newest ${this.max()} checked. Raise the scan depth to find it.`);
+      this.notice.set(liveT('studio.live.videoIsnTAmongNewest', { p0: this.max() }));
     }
   }
 
@@ -746,7 +750,7 @@ export class YouTubeCheckupComponent implements OnInit {
       this.setDraft(v.videoId, { tagsText: fitTags([...splitTags(d.tagsText), ...add]).join(', ') });
     }
     this.bulkTags.set('');
-    this.notice.set(`Added ${add.length} tag${add.length === 1 ? '' : 's'} to ${targets.length} draft${targets.length === 1 ? '' : 's'}. Review, then Save.`);
+    this.notice.set(liveT('studio.live.addedP0TagP1P2', { p0: add.length, p1: add.length === 1 ? '' : 's', p2: targets.length, p3: targets.length === 1 ? '' : 's' }));
   }
 
   /** Appends a block of text (links, credits, hashtags) to the end of every selected video's description draft, once. */
@@ -763,8 +767,8 @@ export class YouTubeCheckupComponent implements OnInit {
     }
     this.bulkDescription.set('');
     this.notice.set(changed === 0
-      ? 'Every selected description already has that text.'
-      : `Added the text to ${changed} description${changed === 1 ? '' : 's'}. Review, then Save.`);
+      ? liveT('studio.live.everySelectedDescriptionAlreadyHas')
+      : liveT('studio.live.addedTextP0DescriptionP1', { p0: changed, p1: changed === 1 ? '' : 's' }));
   }
 
   clearSelection(): void {
@@ -790,11 +794,11 @@ export class YouTubeCheckupComponent implements OnInit {
   }
 
   draftAllSelected(): void {
-    this.runQueue(this.selectedVideos(), 'Writing drafts', (v) => this.runSuggest(v));
+    this.runQueue(this.selectedVideos(), liveT('studio.live.writingDrafts'), (v) => this.runSuggest(v));
   }
 
   saveAllSelected(): void {
-    this.runQueue(this.draftsToSave(), 'Saving to YouTube', (v) => this.runSave(v));
+    this.runQueue(this.draftsToSave(), liveT('studio.live.savingYoutube2'), (v) => this.runSave(v));
   }
 
   // --- hand-off to the creator's own AI tool
@@ -810,16 +814,16 @@ export class YouTubeCheckupComponent implements OnInit {
       this.pasteOpen.set(true);
       setTimeout(() => this.promptCopied.set(null), 2500);
       if (!v && list.length > MAX_PROMPT_VIDEOS) {
-        this.notice.set(`The prompt has the first ${MAX_PROMPT_VIDEOS} of ${list.length} selected videos - paste the answer, then copy again for the rest.`);
+        this.notice.set(liveT('studio.live.promptHasFirstP0P1', { p0: MAX_PROMPT_VIDEOS, p1: list.length }));
       }
     } catch {
-      this.error.set('The browser did not allow copying. Allow clipboard access for this site and try again.');
+      this.error.set(liveT('studio.live.browserDidNotAllowCopying'));
     }
   }
 
   /** Reads a pasted answer into the review. Saves nothing. */
   applyPasted(): void {
-    if (this.openReview(this.pasteText(), 'Pasted answer')) this.pasteText.set('');
+    if (this.openReview(this.pasteText(), liveT('studio.live.pastedAnswer'))) this.pasteText.set('');
   }
 
   // --- export, import and review
@@ -864,7 +868,7 @@ export class YouTubeCheckupComponent implements OnInit {
     else if (kind === 'csv') download(buildSheetCsv(list, ctx), `${name}-details-${stamp}.csv`, 'text/csv;charset=utf-8');
     else download(buildPromptText(list, ctx), `${name}-details-prompt-${stamp}.txt`, 'text/plain;charset=utf-8');
     const shown = Math.min(list.length, MAX_SHEET_VIDEOS);
-    this.notice.set(`Exported ${shown} video${shown === 1 ? '' : 's'}. Give the file to your AI tool (or fill the new_ columns), then Import it here to review.`);
+    this.notice.set(liveT('studio.live.exportedP0VideoP1Give', { p0: shown, p1: shown === 1 ? '' : 's' }));
   }
 
   /** Reads a chosen file into the review. */
@@ -874,12 +878,12 @@ export class YouTubeCheckupComponent implements OnInit {
     input.value = '';
     if (!file) return;
     if (file.size > MAX_IMPORT_CHARS * 2) {
-      this.pasteReport.set({ ok: false, lines: ['That file is too big. Split it into smaller files.'] });
+      this.pasteReport.set({ ok: false, lines: [liveT('studio.live.fileTooBigSplitInto')] });
       return;
     }
     file.text().then(
       (text) => this.openReview(text, file.name),
-      () => this.pasteReport.set({ ok: false, lines: ['The file could not be read.'] }),
+      () => this.pasteReport.set({ ok: false, lines: [liveT('studio.live.fileCouldNotRead')] }),
     );
   }
 
@@ -892,7 +896,7 @@ export class YouTubeCheckupComponent implements OnInit {
       return false;
     }
     if (result.items.length === 0) {
-      this.pasteReport.set({ ok: false, lines: ['Nothing in it can be applied.', ...result.skipped] });
+      this.pasteReport.set({ ok: false, lines: [liveT('studio.live.nothingCanApplied'), ...result.skipped] });
       return false;
     }
     const accepted = new Set(result.items.filter((i) => i.problems.length === 0 && !i.unchanged).map((i) => i.videoId));
@@ -968,7 +972,7 @@ export class YouTubeCheckupComponent implements OnInit {
       const first = this.rows()[0];
       if (first) this.openEditor(first);
     } else {
-      this.notice.set(`${applied.length} draft${applied.length === 1 ? '' : 's'} filled and selected. Check them, then Save to YouTube.`);
+      this.notice.set(liveT('studio.live.p0DraftP1FilledSelected', { p0: applied.length, p1: applied.length === 1 ? '' : 's' }));
     }
   }
 
@@ -1027,7 +1031,7 @@ export class YouTubeCheckupComponent implements OnInit {
   fixOldLinksInSelected(): void {
     const url = this.currentChannelUrl();
     if (!url) {
-      this.error.set('This channel\'s handle isn\'t known yet. Reconnect it so AnimStudio can read its @handle.');
+      this.error.set(liveT('studio.live.channelSHandleIsnT'));
       return;
     }
     const targets = this.selectedWithOldLink();
@@ -1036,7 +1040,7 @@ export class YouTubeCheckupComponent implements OnInit {
       const d = this.state(v.videoId).draft!;
       this.setDraft(v.videoId, { description: replaceRetiredLinks(d.description, url, this.ecosystem.retiredChannelUrls()) });
     }
-    this.notice.set(`Changed the old channel link to ${url} in ${targets.length} draft${targets.length === 1 ? '' : 's'}. Review, then Save.`);
+    this.notice.set(liveT('studio.live.changedOldChannelLinkP0', { p0: url, p1: targets.length, p2: targets.length === 1 ? '' : 's' }));
   }
 
   /** The tags as one line for the review. */
@@ -1073,7 +1077,7 @@ export class YouTubeCheckupComponent implements OnInit {
           this.bulkRunning.set(`${label} ${done}/${list.length}…`);
           if (done === list.length) {
             this.bulkRunning.set(null);
-            this.notice.set(`${label}: ${ok} of ${list.length} done${ok < list.length ? ' - the others show why on their row' : ''}.`);
+            this.notice.set(liveT('studio.live.p0P1P2DoneP3', { p0: label, p1: ok, p2: list.length, p3: ok < list.length ? ' - the others show why on their row' : '' }));
           } else {
             next();
           }
@@ -1121,10 +1125,10 @@ export class YouTubeCheckupComponent implements OnInit {
       const d = this.state(v.videoId).draft;
       if (!d) { sub.next(false); sub.complete(); return; }
       // An update here always carries all three; YouTube itself only insists on the title.
-      const missing = [!d.title.trim() && 'a title', !d.description.trim() && 'a description', splitTags(d.tagsText).length === 0 && 'tags']
+      const missing = [!d.title.trim() && liveT('studio.live.title2'), !d.description.trim() && liveT('studio.live.description3'), splitTags(d.tagsText).length === 0 && 'tags']
         .filter((x): x is string => !!x);
       if (missing.length > 0) {
-        this.patch(v.videoId, { error: `Add ${missing.join(', ').replace(/, ([^,]*)$/, ' and $1')} before saving.` });
+        this.patch(v.videoId, { error: liveT('studio.live.addP0BeforeSaving', { p0: missing.join(', ').replace(/, ([^,]*)$/, ' and $1') }) });
         sub.next(false);
         sub.complete();
         return;
@@ -1153,7 +1157,7 @@ export class YouTubeCheckupComponent implements OnInit {
           : this.api.scheduleVideo(channelId, v.videoId, publishAt).pipe(
             map((s) => ({ ...res, video: { ...res.video, privacy: s.privacy, scheduledAt: s.scheduledAt } })),
             // The details are saved; a refused schedule is reported on the row, not lost with them.
-            catchError((e: unknown) => of({ ...res, warnings: [...res.warnings, `Details saved, but the schedule wasn't: ${errorMessage(e)}`] })),
+            catchError((e: unknown) => of({ ...res, warnings: [...res.warnings, liveT('studio.live.detailsSavedButScheduleWasn', { p0: errorMessage(e) })] })),
           )),
       ).subscribe({
         next: (res) => {
@@ -1294,7 +1298,7 @@ export class YouTubeCheckupComponent implements OnInit {
         if (this.urlCopiedKey() === key) this.urlCopiedKey.set(null);
       }, 2000);
     } catch {
-      this.error.set('Clipboard access was blocked by the browser.');
+      this.error.set(liveT('studio.live.clipboardAccessWasBlockedBrowser'));
     }
   }
 

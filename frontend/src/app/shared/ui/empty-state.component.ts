@@ -1,4 +1,6 @@
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
+
+import { LocaleService } from '../../core/services/locale.service';
 
 /**
  * Polished Obsidian Studio 2.0 empty state & zero-matches component.
@@ -19,7 +21,7 @@ import { Component, input, output } from '@angular/core';
       <div class="ui-empty-actions">
         @if (filtered()) {
           <button type="button" class="ui-btn" (click)="resetFilters.emit()">
-            {{ resetLabel() }}
+            {{ resetLabel() || locale.t('studio.empty.clearFilters') }}
           </button>
         }
         @if (actionLabel()) {
@@ -124,7 +126,9 @@ export class UiEmptyStateComponent {
   readonly description = input<string>('');
   readonly filtered = input<boolean>(false);
   readonly actionLabel = input<string>('');
-  readonly resetLabel = input<string>('Clear filters');
+  /** Empty means the translated "Clear filters". */
+  readonly resetLabel = input<string>('');
+  protected readonly locale = inject(LocaleService);
   readonly compact = input<boolean>(false);
 
   readonly action = output<void>();

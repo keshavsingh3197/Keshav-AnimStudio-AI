@@ -2,41 +2,40 @@
   <app-story-hub-nav />
 
   <header>
-    <a routerLink="/story-agent">← Story Agent</a>
-    <h1>Story Template Studio</h1>
-    <p>Build one template for a whole series — characters, backgrounds, actions, camera moves, dialogue and funny endings —
-      give it to ChatGPT or any AI tool, paste the filled template back, check every scene, and create the stories.
-      <strong>Nothing on this page uses AI credits.</strong></p>
+    <a routerLink="/story-agent">{{ t('studio.storyTemplate.story_agent') }}</a>
+    <h1>{{ t('studio.storyTemplate.story_template_studio') }}</h1>
+    <p>{{ t('studio.storyTemplate.build_one_template_for_a_whole') }}
+      <strong>{{ t('studio.storyTemplate.nothing_on_this_page_uses_ai') }}</strong></p>
     <nav class="st-links">
-      <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">Manage memes &amp; reactions</a>
-      <a routerLink="/automation/comedy">Comedy workspace</a>
+      <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">{{ t('studio.storyTemplate.manage_memes_reactions') }}</a>
+      <a routerLink="/automation/comedy">{{ t('studio.storyTemplate.comedy_workspace') }}</a>
     </nav>
   </header>
 
-  <ol class="st-steps" aria-label="Steps">
-    <li>Choose story, characters &amp; memes</li>
-    <li>Copy the template to your AI tool</li>
-    <li>Paste the filled template back</li>
-    <li>Check the live preview</li>
-    <li>Create the stories</li>
+  <ol class="st-steps" [attr.aria-label]="t('studio.storyTemplate.steps')">
+    <li>{{ t('studio.storyTemplate.choose_story_characters_memes') }}</li>
+    <li>{{ t('studio.storyTemplate.copy_the_template_to_your_ai') }}</li>
+    <li>{{ t('studio.storyTemplate.paste_the_filled_template_back') }}</li>
+    <li>{{ t('studio.storyTemplate.check_the_live_preview') }}</li>
+    <li>{{ t('studio.storyTemplate.create_the_stories') }}</li>
   </ol>
 
   <!-- 1. the story -->
   <section class="card st-section">
-    <h2>1. Your story</h2>
-    <label for="st-title">Series title</label>
-    <input id="st-title" maxlength="160" [ngModel]="title()" (ngModelChange)="title.set($event)" placeholder="Golu and Dadi's crazy kitchen" />
-    <label for="st-idea">Story, idea or rough script <span class="muted">(optional — the AI tool writes the rest)</span></label>
+    <h2>{{ t('studio.storyTemplate.your_story') }}</h2>
+    <label for="st-title">{{ t('studio.storyTemplate.series_title') }}</label>
+    <input id="st-title" maxlength="160" [ngModel]="title()" (ngModelChange)="title.set($event)" [placeholder]="t('studio.storyTemplate.golu_and_dadi_s_crazy_kitchen')" />
+    <label for="st-idea">{{ t('studio.storyTemplate.story_idea_or_rough_script') }} <span class="muted">{{ t('studio.storyTemplate.optional_the_ai_tool_writes_the') }}</span></label>
     <textarea id="st-idea" rows="6" maxlength="20000" [ngModel]="idea()" (ngModelChange)="idea.set($event)"
-      placeholder="Paste your story, plot points, jokes or a full script. Several stories are fine: they become episodes."></textarea>
+      [placeholder]="t('studio.storyTemplate.paste_your_story_plot_points_jokes')"></textarea>
     <div class="st-row">
-      <label>Genre
+      <label>{{ t('studio.storyTemplate.genre') }}
         <select [ngModel]="genreId()" (ngModelChange)="onGenreChange($event)">
           @for (genre of genres; track genre.id) { <option [value]="genre.id">{{ genre.label }}</option> }
         </select>
       </label>
       @if (genreId() === 'funny') {
-        <label>Comedy style / dialect
+        <label>{{ t('studio.storyTemplate.comedy_style_dialect') }}
           <select [ngModel]="comedyStyle()" (ngModelChange)="comedyStyle.set($event)">
             @for (tone of comedyToneOptions; track tone.id) {
               <option [value]="tone.id">{{ tone.label }}</option>
@@ -44,55 +43,55 @@
           </select>
         </label>
       }
-      <label>Language
+      <label>{{ t('studio.storyTemplate.language') }}
         <select [ngModel]="language()" (ngModelChange)="language.set($event)">
-          <option value="hi">Hindi</option><option value="en">English</option>
+          <option value="hi">{{ t('studio.storyTemplate.hindi') }}</option><option value="en">{{ t('studio.storyTemplate.english') }}</option>
         </select>
       </label>
-      <label>Visual style
+      <label>{{ t('studio.storyTemplate.visual_style') }}
         <select [ngModel]="style()" (ngModelChange)="style.set($event)">
-          <option value="2D">2D cartoon</option><option value="3D">3D cartoon</option>
+          <option value="2D">{{ t('studio.storyTemplate.2d_cartoon') }}</option><option value="3D">{{ t('studio.storyTemplate.3d_cartoon') }}</option>
         </select>
       </label>
-      <label>Frame
+      <label>{{ t('studio.storyTemplate.frame') }}
         <select [ngModel]="format()" (ngModelChange)="format.set($event)">
-          <option value="Vertical">Vertical (Shorts)</option><option value="Wide">Wide (YouTube)</option>
+          <option value="Vertical">{{ t('studio.storyTemplate.vertical_shorts') }}</option><option value="Wide">{{ t('studio.storyTemplate.wide_youtube') }}</option>
         </select>
       </label>
-      <label>Speaking
+      <label>{{ t('studio.storyTemplate.speaking') }}
         <select [ngModel]="voicing()" (ngModelChange)="voicing.set($event)">
-          <option value="CharactersOnly">Characters only</option><option value="Narrated">With a narrator</option>
+          <option value="CharactersOnly">{{ t('studio.storyTemplate.characters_only') }}</option><option value="Narrated">{{ t('studio.storyTemplate.with_a_narrator') }}</option>
         </select>
       </label>
     </div>
     <div class="st-row">
-      <label>Episodes
+      <label>{{ t('studio.storyTemplate.episodes') }}
         <input type="number" min="1" [max]="maxEpisodes" [ngModel]="episodes()"
           (ngModelChange)="episodes.set(Math.min(maxEpisodes, Math.max(1, +$event || 1)))" />
       </label>
-      <label>Scenes per episode
+      <label>{{ t('studio.storyTemplate.scenes_per_episode') }}
         <input type="number" min="2" max="30" [ngModel]="scenesPerEpisode()"
           (ngModelChange)="scenesPerEpisode.set(Math.min(30, Math.max(2, +$event || 2)))" />
       </label>
-      <label>Seconds per episode
+      <label>{{ t('studio.storyTemplate.seconds_per_episode') }}
         <select [ngModel]="secondsPerEpisode()" (ngModelChange)="secondsPerEpisode.set(+$event)">
-          <option [ngValue]="30">About 30</option><option [ngValue]="60">About 60</option>
-          <option [ngValue]="120">About 2 minutes</option><option [ngValue]="300">About 5 minutes</option>
+          <option [ngValue]="30">{{ t('studio.storyTemplate.about') }}</option><option [ngValue]="60">{{ t('studio.storyTemplate.about_2') }}</option>
+          <option [ngValue]="120">{{ t('studio.storyTemplate.about_minutes') }}</option><option [ngValue]="300">{{ t('studio.storyTemplate.about_minutes_2') }}</option>
         </select>
       </label>
-      <label>Funny endings &amp; mid-video memes
+      <label>{{ t('studio.storyTemplate.funny_endings_mid_video_memes') }}
         <select [ngModel]="funnyEndings()" (ngModelChange)="funnyEndings.set($event)">
-          <option value="mid-and-end">Mid-video reaction + climax ending (YouTube comedy)</option>
-          <option value="episode-end">At the end of each episode</option>
-          <option value="every-scene">After every scene</option>
-          <option value="ai-decides">Where a joke lands (AI decides)</option>
-          <option value="none">None</option>
+          <option value="mid-and-end">{{ t('studio.storyTemplate.mid_video_reaction_climax_ending_youtube') }}</option>
+          <option value="episode-end">{{ t('studio.storyTemplate.at_the_end_of_each_episode') }}</option>
+          <option value="every-scene">{{ t('studio.storyTemplate.after_every_scene') }}</option>
+          <option value="ai-decides">{{ t('studio.storyTemplate.where_a_joke_lands_ai_decides') }}</option>
+          <option value="none">{{ t('studio.storyTemplate.none') }}</option>
         </select>
       </label>
-      <label>Pictures
+      <label>{{ t('studio.storyTemplate.pictures') }}
         <select [ngModel]="visuals()" (ngModelChange)="visuals.set($event)">
-          <option value="UploadsOnly">My uploads / plain placeholder (free)</option>
-          <option value="Auto">Configured image engine (may use credits)</option>
+          <option value="UploadsOnly">{{ t('studio.storyTemplate.my_uploads_plain_placeholder_free') }}</option>
+          <option value="Auto">{{ t('studio.storyTemplate.configured_image_engine_may_use_credits') }}</option>
         </select>
       </label>
     </div>
@@ -100,20 +99,19 @@
 
   <!-- 2. characters -->
   <section class="card st-section">
-    <h2>2. Characters</h2>
-    <p class="muted">Reuse characters you already made on a project's character page, or add new ones. Their looks go into the
-      template so the AI tool keeps them consistent in every scene.</p>
-    <label>Pick from a project
+    <h2>{{ t('studio.storyTemplate.characters') }}</h2>
+    <p class="muted">{{ t('studio.storyTemplate.reuse_characters_you_already_made_on') }}</p>
+    <label>{{ t('studio.storyTemplate.pick_from_a_project') }}
       <select [ngModel]="projectId()" (ngModelChange)="selectProject($event)" [disabled]="loading()">
-        <option value="">Choose a project…</option>
+        <option value="">{{ t('studio.storyTemplate.choose_a_project') }}</option>
         @for (project of projects(); track project.id) { <option [value]="project.id">{{ project.name }}</option> }
       </select>
     </label>
     @if (projectId()) {
       @if (loadingCharacters()) {
-        <app-loading-state mode="inline" [compact]="true" title="Loading project characters…" />
+        <app-loading-state mode="inline" [compact]="true" [title]="t('studio.storyTemplate.loading_project_characters')" />
       } @else if (projectCharacters().length) {
-        <div class="st-chips" role="group" aria-label="Project characters">
+        <div class="st-chips" role="group" [attr.aria-label]="t('studio.storyTemplate.project_characters')">
           @for (character of projectCharacters(); track character.id) {
             <button type="button" class="st-chip" [class.on]="isPicked(character.name)" [attr.aria-pressed]="isPicked(character.name)"
               (click)="toggleCharacter(character)">
@@ -122,57 +120,56 @@
           }
         </div>
       } @else {
-        <p class="muted">This project has no characters yet. <a [routerLink]="['/projects', projectId(), 'characters']">Open its character page</a>.</p>
+        <p class="muted">{{ t('studio.storyTemplate.this_project_has_no_characters_yet') }} <a [routerLink]="['/projects', projectId(), 'characters']">{{ t('studio.storyTemplate.open_its_character_page') }}</a>.</p>
       }
     }
     <details>
-      <summary>Add a new character</summary>
+      <summary>{{ t('studio.storyTemplate.add_a_new_character') }}</summary>
       <div class="st-row">
-        <label>Name <input maxlength="60" [ngModel]="newName()" (ngModelChange)="newName.set($event)" /></label>
-        <label>Gender
+        <label>{{ t('studio.storyTemplate.name') }} <input maxlength="60" [ngModel]="newName()" (ngModelChange)="newName.set($event)" /></label>
+        <label>{{ t('studio.storyTemplate.gender') }}
           <select [ngModel]="newGender()" (ngModelChange)="newGender.set($event)">
-            <option value="">Any</option><option value="male">Male</option><option value="female">Female</option>
+            <option value="">{{ t('studio.storyTemplate.any') }}</option><option value="male">{{ t('studio.storyTemplate.male') }}</option><option value="female">{{ t('studio.storyTemplate.female') }}</option>
           </select>
         </label>
-        <label>Age
+        <label>{{ t('studio.storyTemplate.age') }}
           <select [ngModel]="newAge()" (ngModelChange)="newAge.set($event)">
-            <option value="">Any</option><option value="child">Child</option><option value="young">Young</option>
-            <option value="adult">Adult</option><option value="elder">Elder</option>
+            <option value="">{{ t('studio.storyTemplate.any') }}</option><option value="child">{{ t('studio.storyTemplate.child') }}</option><option value="young">{{ t('studio.storyTemplate.young') }}</option>
+            <option value="adult">{{ t('studio.storyTemplate.adult') }}</option><option value="elder">{{ t('studio.storyTemplate.elder') }}</option>
           </select>
         </label>
       </div>
-      <label>Look <span class="muted">(English: body, face, hair, clothes, colours)</span>
-        <input maxlength="300" [ngModel]="newLook()" (ngModelChange)="newLook.set($event)" placeholder="chubby boy, messy black hair, yellow t-shirt" />
+      <label>{{ t('studio.storyTemplate.look') }} <span class="muted">{{ t('studio.storyTemplate.english_body_face_hair_clothes_colours') }}</span>
+        <input maxlength="300" [ngModel]="newLook()" (ngModelChange)="newLook.set($event)" [placeholder]="t('studio.storyTemplate.chubby_boy_messy_black_hair_yellow')" />
       </label>
-      <button type="button" class="secondary" [disabled]="!newName().trim()" (click)="addCharacter()">Add character</button>
+      <button type="button" class="secondary" [disabled]="!newName().trim()" (click)="addCharacter()">{{ t('studio.storyTemplate.add_character') }}</button>
     </details>
     @if (picked().length) {
       <ul class="st-cast">
         @for (character of picked(); track character.name) {
           <li>
             <strong>{{ character.name }}</strong>
-            @if (character.fromLibrary) { <span class="st-badge ok">from library</span> } @else { <span class="st-badge">new</span> }
+            @if (character.fromLibrary) { <span class="st-badge ok">{{ t('studio.storyTemplate.from_library') }}</span> } @else { <span class="st-badge">{{ t('studio.storyTemplate.new') }}</span> }
             <span class="muted">{{ character.gender || '' }} {{ character.age || '' }}</span>
-            <span>{{ character.look || 'No look given — the AI tool will describe one.' }}</span>
-            <button type="button" class="link" (click)="removeCharacter(character.name)" [attr.aria-label]="'Remove ' + character.name">Remove</button>
+            <span>{{ character.look || t('studio.storyTemplate.no_look_given_the_ai_tool') }}</span>
+            <button type="button" class="link" (click)="removeCharacter(character.name)" [attr.aria-label]="t('studio.storyTemplate.remove', [character.name])">{{ t('studio.storyTemplate.remove_2') }}</button>
           </li>
         }
       </ul>
     } @else {
-      <p class="muted">No characters chosen: the AI tool will invent them.</p>
+      <p class="muted">{{ t('studio.storyTemplate.no_characters_chosen_the_ai_tool') }}</p>
     }
   </section>
 
   <!-- 3. memes -->
   <section class="card st-section">
-    <h2>3. Memes for mid-video &amp; funny endings</h2>
-    <p class="muted">Pick the memes the AI tool may use (for Comedy stories, matching Reaction Memes from your library are pre-selected automatically so they trigger in mid-video buildup punchlines as well as the climax).
-      Only MP4 clips and pictures can be played. A meme name your library does not have (matched by name or tag) holds the scene's last picture as a freeze-frame under its caption instead.</p>
+    <h2>{{ t('studio.storyTemplate.memes_for_mid_video_funny_endings') }}</h2>
+    <p class="muted">{{ t('studio.storyTemplate.pick_the_memes_the_ai_tool') }}</p>
     @if (memeLibrary().length) {
       <div class="st-actions" style="margin-bottom: 8px;">
-        <button type="button" class="secondary" (click)="autoPickComedyMemes()">⚡ Auto-pick reaction memes</button>
+        <button type="button" class="secondary" (click)="autoPickComedyMemes()">{{ t('studio.storyTemplate.auto_pick_reaction_memes') }}</button>
       </div>
-      <div class="st-chips" role="group" aria-label="Memes">
+      <div class="st-chips" role="group" [attr.aria-label]="t('studio.storyTemplate.memes')">
         @for (meme of memeLibrary(); track meme.id) {
           <button type="button" class="st-chip" [class.on]="memeIds().has(meme.id)" [attr.aria-pressed]="memeIds().has(meme.id)"
             (click)="toggleMeme(meme.id)">
@@ -181,35 +178,34 @@
         }
       </div>
     } @else if (!loading()) {
-      <p class="muted">Your library has no memes yet. <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">Add some</a>, then come back.</p>
+      <p class="muted">{{ t('studio.storyTemplate.your_library_has_no_memes_yet') }} <a routerLink="/effects" [queryParams]="{ show: 'reactions' }">{{ t('studio.storyTemplate.add_some') }}</a>{{ t('studio.storyTemplate.then_come_back') }}</p>
     }
   </section>
 
   <!-- 4. the template -->
   <section class="card st-section">
-    <h2>4. Template for your AI tool</h2>
-    <p>Copy this and paste it into ChatGPT, Gemini or any chat. It updates as you change the choices above.
-      Ask the tool to reply with the JSON only.</p>
-    <textarea aria-label="Template prompt" rows="12" readonly [value]="prompt()"></textarea>
+    <h2>{{ t('studio.storyTemplate.template_for_your_ai_tool') }}</h2>
+    <p>{{ t('studio.storyTemplate.copy_this_and_paste_it_into') }}</p>
+    <textarea [attr.aria-label]="t('studio.storyTemplate.template_prompt')" rows="12" readonly [value]="prompt()"></textarea>
     <div class="st-actions">
-      <button type="button" (click)="copy(prompt(), 'Template')">Copy template</button>
-      <button type="button" class="secondary" (click)="downloadPrompt()">Download prompt (.txt)</button>
-      <button type="button" class="secondary" (click)="downloadTemplate()">Download JSON only</button>
+      <button type="button" (click)="copy(prompt(), 'Template')">{{ t('studio.storyTemplate.copy_template') }}</button>
+      <button type="button" class="secondary" (click)="downloadPrompt()">{{ t('studio.storyTemplate.download_prompt_txt') }}</button>
+      <button type="button" class="secondary" (click)="downloadTemplate()">{{ t('studio.storyTemplate.download_json_only') }}</button>
     </div>
-    <p class="muted">The prompt includes your idea, character names and looks, and meme names. That text goes to whichever tool you paste it into.</p>
+    <p class="muted">{{ t('studio.storyTemplate.the_prompt_includes_your_idea_character') }}</p>
   </section>
 
   <!-- 5. the reply -->
   <section class="card st-section">
-    <h2>5. Paste the filled template</h2>
-    <label for="st-reply">The AI tool's reply (a story pack, or a single story file)</label>
+    <h2>{{ t('studio.storyTemplate.paste_the_filled_template') }}</h2>
+    <label for="st-reply">{{ t('studio.storyTemplate.the_ai_tool_s_reply_a') }}</label>
     <textarea id="st-reply" rows="12" [ngModel]="reply()" (ngModelChange)="updateReply($event)"
-      placeholder="Paste the whole JSON reply here. The preview below updates as you type."></textarea>
+      [placeholder]="t('studio.storyTemplate.paste_the_whole_json_reply_here')"></textarea>
     <div class="st-actions">
-      <label class="st-file">Or upload a file <input type="file" accept=".json,.txt,application/json,text/plain" (change)="pickFile($event)" /></label>
-      <button type="button" class="secondary" [disabled]="!pack()" (click)="autoFix()">Auto-fix common problems</button>
-      <button type="button" class="secondary" [disabled]="!pack()" (click)="downloadPack()">Download pack</button>
-      <button type="button" class="secondary" [disabled]="!reply()" (click)="clearReply()">Clear</button>
+      <label class="st-file">{{ t('studio.storyTemplate.or_upload_a_file') }} <input type="file" accept=".json,.txt,application/json,text/plain" (change)="pickFile($event)" /></label>
+      <button type="button" class="secondary" [disabled]="!pack()" (click)="autoFix()">{{ t('studio.storyTemplate.auto_fix_common_problems') }}</button>
+      <button type="button" class="secondary" [disabled]="!pack()" (click)="downloadPack()">{{ t('studio.storyTemplate.download_pack') }}</button>
+      <button type="button" class="secondary" [disabled]="!reply()" (click)="clearReply()">{{ t('studio.storyTemplate.clear') }}</button>
     </div>
     @if (parseError(); as problem) { <div class="notice error" role="alert">{{ problem }}</div> }
   </section>
@@ -217,35 +213,35 @@
   <!-- 6. the live preview -->
   @if (review(); as preview) {
     <section class="card st-section">
-      <h2>6. Live preview: {{ preview.title }}</h2>
+      <h2>{{ t('studio.storyTemplate.live_preview', [preview.title]) }}</h2>
       <p>
-        {{ preview.episodes.length }} episode(s) ·
-        @if (preview.warningCount) { <span class="st-warn">{{ preview.warningCount }} thing(s) to check</span> }
-        @else { <span class="st-ok">Everything looks right</span> }
+        {{ t('studio.storyTemplate.episode_s', [preview.episodes.length]) }}
+        @if (preview.warningCount) { <span class="st-warn">{{ t('studio.storyTemplate.thing_s_to_check', [preview.warningCount]) }}</span> }
+        @else { <span class="st-ok">{{ t('studio.storyTemplate.everything_looks_right') }}</span> }
       </p>
       <div class="st-actions">
-        <button type="button" class="secondary" (click)="copy(characterPrompts(), 'Character prompts')">Copy character prompts</button>
-        <button type="button" class="secondary" (click)="copy(backgroundPrompts(), 'Background prompts')">Copy background prompts</button>
+        <button type="button" class="secondary" (click)="copy(characterPrompts(), 'Character prompts')">{{ t('studio.storyTemplate.copy_character_prompts') }}</button>
+        <button type="button" class="secondary" (click)="copy(backgroundPrompts(), 'Background prompts')">{{ t('studio.storyTemplate.copy_background_prompts') }}</button>
       </div>
-      <p class="muted">Use these in any free image tool to make character sheets and empty backgrounds, then attach the pictures to each scene in Story Agent.</p>
+      <p class="muted">{{ t('studio.storyTemplate.use_these_in_any_free_image') }}</p>
 
       @for (episode of preview.episodes; track episode.number) {
         <article class="st-episode">
           <header class="st-episode-head">
-            <h3>Episode {{ episode.number }}: {{ episode.title }}</h3>
-            <span class="muted">{{ episode.scenes.length }} scenes · about {{ formatSeconds(episode.seconds) }} · {{ episode.memeCount }} funny ending(s)</span>
+            <h3>{{ t('studio.storyTemplate.episode', [episode.number, episode.title]) }}</h3>
+            <span class="muted">{{ t('studio.storyTemplate.scenes_about_funny_ending_s', [episode.scenes.length, formatSeconds(episode.seconds), episode.memeCount]) }}</span>
           </header>
           @if (episode.summary) { <p>{{ episode.summary }}</p> }
           <div class="st-chips">
             @for (member of episode.cast; track member.name) {
-              <span class="st-chip static" [title]="member.look || 'No look given'">
-                {{ member.name }} @if (member.fromLibrary) { <span class="st-badge ok">library</span> }
+              <span class="st-chip static" [title]="member.look || t('studio.storyTemplate.no_look_given')">
+                {{ member.name }} @if (member.fromLibrary) { <span class="st-badge ok">{{ t('studio.storyTemplate.library') }}</span> }
               </span>
             }
           </div>
           @if (episode.warnings.length) {
             <details class="notice error" open>
-              <summary>{{ episode.warnings.length }} thing(s) to check</summary>
+              <summary>{{ t('studio.storyTemplate.thing_s_to_check', [episode.warnings.length]) }}</summary>
               <ul>@for (warning of episode.warnings; track $index) { <li>{{ warning }}</li> }</ul>
             </details>
           }
@@ -254,25 +250,25 @@
               <li class="st-scene">
                 <h4>{{ scene.number }}. {{ scene.headline }} <span class="muted">~{{ formatSeconds(scene.seconds) }}</span></h4>
                 <dl>
-                  <dt>🏞 Background</dt><dd>{{ scene.background || '—' }}</dd>
-                  <dt>👥 On screen</dt><dd>{{ scene.onScreen.join(', ') || '—' }}</dd>
-                  <dt>🎬 Action</dt><dd>{{ scene.action || '—' }}</dd>
-                  <dt>🎥 Camera</dt>
-                  <dd>{{ scene.camera || 'auto' }}@if (scene.cameraSpeed) { ({{ scene.cameraSpeed }}) } → {{ scene.transition || 'auto cut' }}</dd>
+                  <dt>{{ t('studio.storyTemplate.background') }}</dt><dd>{{ scene.background || '—' }}</dd>
+                  <dt>{{ t('studio.storyTemplate.on_screen') }}</dt><dd>{{ scene.onScreen.join(', ') || '—' }}</dd>
+                  <dt>{{ t('studio.storyTemplate.action') }}</dt><dd>{{ scene.action || '—' }}</dd>
+                  <dt>{{ t('studio.storyTemplate.camera') }}</dt>
+                  <dd>{{ scene.camera || 'auto' }}@if (scene.cameraSpeed) { ({{ scene.cameraSpeed }}) } → {{ scene.transition || t('studio.storyTemplate.auto_cut') }}</dd>
                 </dl>
                 <ul class="st-lines">
                   @for (line of scene.lines; track $index) {
                     <li><strong>{{ line.speaker }}</strong> {{ line.emoji }} <span class="muted">{{ line.emotion || '' }}</span>: {{ line.text }}</li>
                   } @empty {
-                    <li><strong>narrator</strong>: {{ scene.narration }}</li>
+                    <li><strong>{{ t('studio.storyTemplate.narrator') }}</strong>: {{ scene.narration }}</li>
                   }
                 </ul>
                 @if (scene.meme; as meme) {
                   <p class="st-meme" [class.missing]="!meme.found">
-                    😂 Funny ending: <strong>{{ meme.name }}</strong>
+                    {{ t('studio.storyTemplate.funny_ending') }} <strong>{{ meme.name }}</strong>
                     @if (meme.caption) { — “{{ meme.caption }}” }
                     @if (meme.seconds) { ({{ meme.seconds }}s) }
-                    @if (!meme.found) { <span class="st-badge">not in library: freeze-frame</span> }
+                    @if (!meme.found) { <span class="st-badge">{{ t('studio.storyTemplate.not_in_library_freeze_frame') }}</span> }
                   </p>
                 }
               </li>
@@ -280,11 +276,11 @@
           </ol>
           <div class="st-actions">
             @if (resultFor(episode.number); as result) {
-              @if (result.runId) { <a class="button" [routerLink]="['/story-agent', result.runId]">Open episode {{ episode.number }} in Story Agent →</a> }
+              @if (result.runId) { <a class="button" [routerLink]="['/story-agent', result.runId]">{{ t('studio.storyTemplate.open_episode_in_story_agent', [episode.number]) }}</a> }
               @else { <span class="st-warn">{{ result.error }}</span>
-                <button type="button" class="secondary" [disabled]="busy()" (click)="importEpisodes(episode.number)">Try again</button> }
+                <button type="button" class="secondary" [disabled]="busy()" (click)="importEpisodes(episode.number)">{{ t('studio.storyTemplate.try_again') }}</button> }
             } @else {
-              <button type="button" class="secondary" [disabled]="busy()" (click)="importEpisodes(episode.number)">Create only this episode</button>
+              <button type="button" class="secondary" [disabled]="busy()" (click)="importEpisodes(episode.number)">{{ t('studio.storyTemplate.create_only_this_episode') }}</button>
             }
           </div>
         </article>
@@ -293,20 +289,19 @@
 
     <!-- 7. create -->
     <section class="card st-section">
-      <h2>7. Create the stories</h2>
-      <p>Each episode becomes its own Story Agent story, ready for review. The server checks every script again.
-        Nothing is built until you open an episode and press Build.
-        @if (visuals() === 'UploadsOnly') { Pictures use your uploads or a plain placeholder, so no image credits are spent. }</p>
+      <h2>{{ t('studio.storyTemplate.create_the_stories_2') }}</h2>
+      <p>{{ t('studio.storyTemplate.each_episode_becomes_its_own_story') }}
+        @if (visuals() === 'UploadsOnly') { {{ t('studio.storyTemplate.pictures_use_your_uploads_or_a') }} }</p>
       <div class="st-actions">
         <button type="button" [disabled]="busy()" (click)="importEpisodes()">
-          {{ busy() ? 'Creating…' : 'Create all ' + preview.episodes.length + ' episode(s)' }}
+          {{ busy() ? t('studio.storyTemplate.creating') : t('studio.storyTemplate.create_all_episode_s', [preview.episodes.length]) }}
         </button>
       </div>
       @if (results().length) {
         <ul>
           @for (result of results(); track result.episode) {
-            <li>Episode {{ result.episode }} — {{ result.title }}:
-              @if (result.runId) { <a [routerLink]="['/story-agent', result.runId]">open</a> } @else { <span class="st-warn">{{ result.error }}</span> }
+            <li>{{ t('studio.storyTemplate.episode_2', [result.episode, result.title]) }}
+              @if (result.runId) { <a [routerLink]="['/story-agent', result.runId]">{{ t('studio.storyTemplate.open') }}</a> } @else { <span class="st-warn">{{ result.error }}</span> }
             </li>
           }
         </ul>

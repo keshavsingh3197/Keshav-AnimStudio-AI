@@ -5,6 +5,7 @@ import { TextBoxStyle, TimelineItemTextStyle } from '../../../../../core/models/
 import {
   TEXT_DESIGNS, TEXT_MAX_OUTLINE, TextDesign, hexToRgba, resolveTextLook,
 } from '../../../services/text-overlay-layout';
+import { StudioEnglishTextPipe, StudioTextPipe } from '../../../i18n/studio-text.pipe';
 
 /**
  * Everything about how a block of text looks: a design to start from, then size, colour,
@@ -14,7 +15,7 @@ import {
 @Component({
   selector: 'app-text-style-editor',
   standalone: true,
-  imports: [FormsModule, DecimalPipe],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, FormsModule, DecimalPipe],
   templateUrl: './text-style-editor.component.html',
   styleUrls: ['./text-style-editor.component.css'],
 })

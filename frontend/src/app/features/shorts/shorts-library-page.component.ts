@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, HostListener, Injector, OnDestroy, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -13,6 +13,8 @@ import { YouTubePublishService } from '../../core/services/youtube-publish.servi
 import { ContentTopic } from '../../core/models/calendar.models';
 import { ContentCalendarService } from '../../core/services/content-calendar.service';
 import { newTopicRequest } from '../../shared/topic-picker.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../core/i18n/video.i18n';
 
 type Sort = NonNullable<LibraryQuery['sort']>;
 type ViewMode = 'xl' | 'large' | 'medium' | 'small' | 'list' | 'details' | 'tiles' | 'content';
@@ -55,44 +57,44 @@ const BATCH = 10;
 @Component({
   selector: 'app-shorts-library-page',
   standalone: true,
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe],
+  imports: [FormsModule, RouterLink, DecimalPipe],
   template: `
     <div class="lp studio-wide-page">
       <div class="lp-content" [attr.inert]="sampleItem() || moveDialog() || confirmDialog() ? '' : null">
       <header class="lp-head" [attr.inert]="busy() ? '' : null">
         <div>
-          <h2>Drive &amp; Topics Library</h2>
-          <p class="muted">Your exported videos, organised by topic. Preview before posting, download MP4s, and track what you have already used.</p>
+          <h2>{{ tr('studio.video.shortsLib.driveTopicsLibrary') }}</h2>
+          <p class="muted">{{ tr('studio.video.shortsLib.yourExportedVideosOrganisedByTopic') }}</p>
         </div>
         <div class="lp-head-actions">
-          <a routerLink="/shorts" class="lp-btn">← Shorts Studio</a>
-          <a routerLink="/projects" class="lp-btn">🎬 Projects</a>
-          <a routerLink="/calendar" class="lp-btn">📅 Topics &amp; Calendar</a>
+          <a routerLink="/shorts" class="lp-btn">← {{ tr('studio.video.shortsLib.shortsStudio') }}</a>
+          <a routerLink="/projects" class="lp-btn">🎬 {{ tr('studio.video.shortsLib.projects') }}</a>
+          <a routerLink="/calendar" class="lp-btn">📅 {{ tr('studio.video.shortsLib.topicsCalendar') }}</a>
           @if (driveState() === 'ok' && driveAccount()) {
-            <span class="lp-drive-pill" [title]="'Connected Google Drive: ' + driveAccount()">☁ {{ driveAccount() }}</span>
+            <span class="lp-drive-pill" [title]="tr('studio.video.shortsLib.connectedDrive', { name: driveAccount() })">☁ {{ driveAccount() }}</span>
           }
-          <button type="button" class="lp-btn" (click)="syncDrive()" [disabled]="busy() || loading() || driveState() === 'missing' || driveState() === 'reconnect'" title="Check Google Drive &amp; organize topic folders">
-            ☁ Sync Drive
+          <button type="button" class="lp-btn" (click)="syncDrive()" [disabled]="busy() || loading() || driveState() === 'missing' || driveState() === 'reconnect'" [title]="tr('studio.video.shortsLib.checkGoogleDriveOrganizeTopicFolders')">
+            ☁ {{ tr('studio.video.shortsLib.syncDrive') }}
           </button>
-          <button type="button" class="lp-btn" (click)="reload()" [disabled]="busy() || loading()">↻ Refresh</button>
+          <button type="button" class="lp-btn" (click)="reload()" [disabled]="busy() || loading()">↻ {{ tr('studio.video.shortsLib.refresh') }}</button>
           <button type="button" class="lp-btn danger" (click)="deleteUsed()" [disabled]="busy() || !(data()?.counts?.used)">
-            🗑 Delete {{ usedBatchCount() }} used
+            🗑 {{ tr('studio.video.shortsLib.delete') }} {{ usedBatchCount() }} {{ tr('studio.video.shortsLib.used') }}
           </button>
         </div>
       </header>
 
       @if (op(); as o) {
-        <section class="lp-progress" [class.danger]="o.tone === 'danger'" aria-label="Progress">
+        <section class="lp-progress" [class.danger]="o.tone === 'danger'" [attr.aria-label]="tr('studio.video.shortsLib.progress')">
           <div class="lp-progress-head">
             <span class="lp-spinner" aria-hidden="true"></span>
             <strong>{{ o.title }}</strong>
             @if (o.detail) { <span class="muted">{{ o.detail }}</span> }
             <span class="lp-spacer"></span>
             @if (o.total) {
-              <span class="lp-progress-count">{{ o.steps ? 'Step ' + stepNumber(o) + ' of ' + o.total : (o.done | number) + ' / ' + (o.total | number) }} · {{ opPercent() }}%</span>
+              <span class="lp-progress-count">{{ o.steps ? tr('studio.video.shortsLib.stepOf', { i: stepNumber(o), n: o.total }) : (o.done | number) + ' / ' + (o.total | number) }} · {{ opPercent() }}%</span>
             }
             @if (o.cancellable) {
-              <button type="button" class="lp-btn sm" (click)="stopOp()" [disabled]="stopping()">{{ stopping() ? 'Stopping after this batch…' : 'Stop' }}</button>
+              <button type="button" class="lp-btn sm" (click)="stopOp()" [disabled]="stopping()">{{ stopping() ? tr('studio.video.shortsLib.stoppingAfterThisBatch') : tr('studio.video.shortsLib.stop') }}</button>
             }
           </div>
           <div class="lp-progress-track" [class.indeterminate]="!o.total" role="progressbar" [attr.aria-label]="o.title"
@@ -100,16 +102,16 @@ const BATCH = 10;
             <div class="lp-progress-fill" [style.width.%]="o.total ? opWidth() : null"></div>
           </div>
           <p class="lp-sr" role="status" aria-live="polite">{{ o.title }} {{ o.total ? opPercent() + '%' : '' }}</p>
-          @if (o.failed) { <small class="lp-progress-failed">{{ o.failed }} failed so far. The rest continue.</small> }
+          @if (o.failed) { <small class="lp-progress-failed">{{ o.failed }} {{ tr('studio.video.shortsLib.failedSoFarTheRestContinue') }}</small> }
         </section>
       } @else if (importing()) {
-        <section class="lp-progress slim" aria-label="Checking Google Drive">
-          <div class="lp-progress-head"><span class="lp-spinner" aria-hidden="true"></span><span>Checking Google Drive for new videos…</span></div>
-          <div class="lp-progress-track indeterminate" role="progressbar" aria-label="Checking Google Drive for new videos"><div class="lp-progress-fill"></div></div>
+        <section class="lp-progress slim" [attr.aria-label]="tr('studio.video.shortsLib.checkingGoogleDrive')">
+          <div class="lp-progress-head"><span class="lp-spinner" aria-hidden="true"></span><span>{{ tr('studio.video.shortsLib.checkingGoogleDriveForNewVideos') }}</span></div>
+          <div class="lp-progress-track indeterminate" role="progressbar" [attr.aria-label]="tr('studio.video.shortsLib.checkingGoogleDriveForNewVideos2')"><div class="lp-progress-fill"></div></div>
         </section>
       }
 
-      <section class="lp-overview" aria-label="Library overview" [attr.inert]="busy() ? '' : null">
+      <section class="lp-overview" [attr.aria-label]="tr('studio.video.shortsLib.libraryOverview')" [attr.inert]="busy() ? '' : null">
         @for (v of views(); track v.id) {
           <button type="button" class="lp-stat" [class.on]="view() === v.id" [attr.aria-pressed]="view() === v.id" (click)="setView(v.id)">
             <strong>{{ v.count | number }}</strong><span>{{ v.label }}</span>
@@ -119,54 +121,54 @@ const BATCH = 10;
 
       <section class="lp-card" [attr.inert]="busy() ? '' : null">
         <div class="lp-filters">
-          <label class="lp-field lp-search"><span>Search library</span>
-          <input class="lp-input" type="search" maxlength="100" placeholder="Video title, project or topic…"
+          <label class="lp-field lp-search"><span>{{ tr('studio.video.shortsLib.searchLibrary') }}</span>
+          <input class="lp-input" type="search" maxlength="100" [placeholder]="tr('studio.video.shortsLib.videoTitleProjectOrTopic')"
                  [ngModel]="search()" (ngModelChange)="onSearch($event)" />
           </label>
-          <label class="lp-field"><span>Format</span>
+          <label class="lp-field"><span>{{ tr('studio.video.shortsLib.format') }}</span>
           <select class="lp-input" [ngModel]="formatFilter()" (ngModelChange)="setFormat($event)">
-            <option value="all">All formats</option>
-            <option value="short">📱 Shorts (9:16)</option>
-            <option value="video">🎬 Landscape Videos (16:9)</option>
-            <option value="square">Square (1:1)</option>
-            <option value="unknown">Unknown dimensions</option>
+            <option value="all">{{ tr('studio.video.shortsLib.allFormats') }}</option>
+            <option value="short">📱 {{ tr('studio.video.shortsLib.shorts916') }}</option>
+            <option value="video">🎬 {{ tr('studio.video.shortsLib.landscapeVideos169') }}</option>
+            <option value="square">{{ tr('studio.video.shortsLib.square11') }}</option>
+            <option value="unknown">{{ tr('studio.video.shortsLib.unknownDimensions') }}</option>
           </select>
           </label>
-          <label class="lp-field"><span>Layout</span>
+          <label class="lp-field"><span>{{ tr('studio.video.shortsLib.layout') }}</span>
           <select class="lp-input" [ngModel]="mode()" (ngModelChange)="setMode($event)">
-            @for (m of modes; track m.id) { <option [value]="m.id">{{ m.icon }} {{ m.label }}</option> }
+            @for (m of modes; track m.id) { <option [value]="m.id">{{ m.icon }} {{ tr(m.label) }}</option> }
           </select>
           </label>
-          <label class="lp-field"><span>Sort by</span>
+          <label class="lp-field"><span>{{ tr('studio.video.shortsLib.sortBy') }}</span>
           <select class="lp-input" [ngModel]="sort()" (ngModelChange)="setSort($event)">
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="name">Name A–Z</option>
-            <option value="used">Recently used</option>
+            <option value="newest">{{ tr('studio.video.shortsLib.newestFirst') }}</option>
+            <option value="oldest">{{ tr('studio.video.shortsLib.oldestFirst') }}</option>
+            <option value="name">{{ tr('studio.video.shortsLib.nameAZ') }}</option>
+            <option value="used">{{ tr('studio.video.shortsLib.recentlyUsed') }}</option>
           </select>
           </label>
-          <label class="lp-field"><span>Items per page</span>
+          <label class="lp-field"><span>{{ tr('studio.video.shortsLib.itemsPerPage') }}</span>
           <select class="lp-input" [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)">
-            @for (n of pageSizes; track n) { <option [ngValue]="n">{{ n }} / page</option> }
+            @for (n of pageSizes; track n) { <option [ngValue]="n">{{ n }} / {{ tr('studio.video.shortsLib.page') }}</option> }
           </select>
           </label>
         </div>
 
         <div class="lp-filter-summary">
-          <span class="muted">{{ loading() ? 'Updating results…' : rangeText() }} · {{ activeTopicName() }}</span>
-          @if (hasFilters()) { <button type="button" class="lp-btn" (click)="resetFilters()">Reset filters</button> }
+          <span class="muted">{{ loading() ? tr('studio.video.shortsLib.updatingResults') : rangeText() }} · {{ activeTopicName() }}</span>
+          @if (hasFilters()) { <button type="button" class="lp-btn" (click)="resetFilters()">{{ tr('studio.video.shortsLib.resetFilters') }}</button> }
         </div>
 
-        <div class="lp-chips" role="group" aria-label="Filter by topic">
+        <div class="lp-chips" role="group" [attr.aria-label]="tr('studio.video.shortsLib.filterByTopic')">
           <button type="button" class="lp-chip" [class.on]="!topicId()" [attr.aria-pressed]="!topicId()" (click)="setTopic('')">
-            📁 All topics <small>{{ data()?.counts?.active ?? 0 }}</small>
+            📁 {{ tr('studio.video.shortsLib.allTopics') }} <small>{{ data()?.counts?.active ?? 0 }}</small>
           </button>
           <button type="button" class="lp-chip" [class.on]="topicId() === 'none'" [attr.aria-pressed]="topicId() === 'none'" (click)="setTopic('none')">
-            No topic <small>{{ data()?.counts?.noTopic ?? 0 }}</small>
+            {{ tr('studio.video.shortsLib.noTopic') }} <small>{{ data()?.counts?.noTopic ?? 0 }}</small>
           </button>
           @for (t of data()?.topics ?? []; track t.topicId) {
             <button type="button" class="lp-chip" [class.on]="topicId() === t.topicId" [attr.aria-pressed]="topicId() === t.topicId" (click)="setTopic(t.topicId)"
-                    [title]="t.unused + ' unused of ' + t.shorts + ' total in ' + t.name">
+                    [title]="tr('studio.video.shortsLib.topicCounts', { unused: t.unused, total: t.shorts, name: t.name })">
               <span class="lp-dot" [style.background]="t.color"></span>{{ t.name }} <small>{{ t.unused }}/{{ t.shorts }}</small>
             </button>
           }
@@ -176,93 +178,93 @@ const BATCH = 10;
       @if (message(); as m) { <p class="lp-msg" role="status">{{ m }}</p> }
       @if (loadError()) {
         <div class="lp-msg lp-error" role="alert">{{ loadErrorMessage() }}
-          @if (data()) { <span>Previous results are shown below; their actions are disabled until the library reloads.</span> }
-          <button type="button" class="lp-btn" (click)="reload()" [disabled]="loading()">Retry</button>
+          @if (data()) { <span>{{ tr('studio.video.shortsLib.previousResultsAreShownBelowTheir') }}</span> }
+          <button type="button" class="lp-btn" (click)="reload()" [disabled]="loading()">{{ tr('studio.video.shortsLib.retry') }}</button>
         </div>
       }
 
       @if (driveState() === 'missing' || driveState() === 'reconnect') {
         <section class="lp-card lp-connect" [class.warn]="driveState() === 'reconnect'" role="alert">
           <div>
-            <strong>{{ driveState() === 'reconnect' ? 'Reconnect Google Drive' : 'Connect Google Drive' }}</strong>
+            <strong>{{ driveState() === 'reconnect' ? tr('studio.video.shortsLib.reconnectGoogleDrive') : tr('studio.video.shortsLib.connectGoogleDrive') }}</strong>
             <p class="muted">{{ driveState() === 'reconnect'
-              ? 'Google access for ' + (driveAccount() || 'your Drive') + ' expired or was removed. Reconnect once before syncing or downloading from Drive.'
-              : 'Connect your Google Drive once and your shorts and videos are saved, organised by topic, and available to fetch and download here.' }}</p>
+              ? tr('studio.video.shortsLib.accessExpired', { name: driveAccount() || tr('studio.video.shortsLib.yourDrive') })
+              : tr('studio.video.shortsLib.connectYourGoogleDriveOnceAnd') }}</p>
           </div>
           <button type="button" class="lp-btn primary" (click)="connectDrive()" [disabled]="driveBusy()">
-            {{ driveBusy() ? 'Opening Google…' : (driveState() === 'reconnect' ? 'Reconnect Google Drive' : 'Connect Google Drive') }}
+            {{ driveBusy() ? tr('studio.video.shortsLib.openingGoogle') : (driveState() === 'reconnect' ? tr('studio.video.shortsLib.reconnectGoogleDrive') : tr('studio.video.shortsLib.connectGoogleDrive')) }}
           </button>
         </section>
       } @else if (driveState() === 'unknown' && driveCheckFailed()) {
         <section class="lp-card lp-connect" role="status">
           <div>
-            <strong>Could not verify Google Drive connection</strong>
-            <p class="muted">Check that the backend is running or retry checking your Drive status.</p>
+            <strong>{{ tr('studio.video.shortsLib.couldNotVerifyGoogleDriveConnection') }}</strong>
+            <p class="muted">{{ tr('studio.video.shortsLib.checkThatTheBackendIsRunning') }}</p>
           </div>
-          <button type="button" class="lp-btn" (click)="checkDriveAndSync()">↻ Retry Drive check</button>
+          <button type="button" class="lp-btn" (click)="checkDriveAndSync()">↻ {{ tr('studio.video.shortsLib.retryDriveCheck') }}</button>
         </section>
       }
 
       <section class="lp-card" [attr.aria-busy]="loading() || busy()">
         <div class="lp-bar">
-          <label class="lp-check"><input type="checkbox" [checked]="allOnPageSelected()" [indeterminate]="someOnPageSelected()" [disabled]="loading() || busy() || loadError() || !pageItems().length" (change)="togglePage()" /> Select page</label>
-          <span class="muted" role="status">{{ selected().size }} selected</span>
+          <label class="lp-check"><input type="checkbox" [checked]="allOnPageSelected()" [indeterminate]="someOnPageSelected()" [disabled]="loading() || busy() || loadError() || !pageItems().length" (change)="togglePage()" /> {{ tr('studio.video.shortsLib.selectPage') }}</label>
+          <span class="muted" role="status">{{ selected().size }} {{ tr('studio.video.shortsLib.selected') }}</span>
           @if (allOnPageSelected() && (data()?.total ?? 0) > pageItems().length && selected().size < (data()?.total ?? 0)) {
             <button type="button" class="lp-link" (click)="selectAllMatching()" [disabled]="busy() || loading()">
-              Select all {{ data()?.total }} matching
+              {{ tr('studio.video.shortsLib.selectAll') }} {{ data()?.total }} {{ tr('studio.video.shortsLib.matching') }}
             </button>
           }
           @if (selected().size) {
-            <button type="button" class="lp-link" (click)="selected.set(empty)" [disabled]="busy()">Clear selection</button>
+            <button type="button" class="lp-link" (click)="selected.set(empty)" [disabled]="busy()">{{ tr('studio.video.shortsLib.clearSelection') }}</button>
           }
           <span class="lp-spacer"></span>
-          <span class="muted">{{ loading() ? 'Loading library…' : rangeText() }}</span>
+          <span class="muted">{{ loading() ? tr('studio.video.shortsLib.loadingLibrary') : rangeText() }}</span>
         </div>
         @if (selected().size) {
-        <div class="lp-bulk" role="group" aria-label="Selected video actions" [attr.inert]="loading() || busy() || loadError() ? '' : null">
+        <div class="lp-bulk" role="group" [attr.aria-label]="tr('studio.video.shortsLib.selectedVideoActions')" [attr.inert]="loading() || busy() || loadError() ? '' : null">
           <button type="button" class="lp-btn dl-btn" (click)="downloadSelected()" [disabled]="busy() || loading() || !selectedOnPage().length"
-                  title="Downloads selected videos on this page. Other bulk actions apply to the full selection.">
+                  [title]="tr('studio.video.shortsLib.downloadsSelectedVideosOnThisPage')">
             <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
             </svg>
-            Download page selection ({{ selectedOnPage().length }})
+            {{ tr('studio.video.shortsLib.downloadPageSelection') }}{{ selectedOnPage().length }})
           </button>
           <button type="button" class="lp-btn" (click)="setUsed(true)" [disabled]="busy() || !selected().size">
-            ✓ Mark used
+            ✓ {{ tr('studio.video.shortsLib.markUsed') }}
           </button>
           <button type="button" class="lp-btn" (click)="setUsed(false)" [disabled]="busy() || !selected().size">
-            ↺ Mark unused
+            ↺ {{ tr('studio.video.shortsLib.markUnused') }}
           </button>
           <button type="button" class="lp-btn move-btn" (click)="openMove([...selected()])" [disabled]="busy() || !selected().size"
-                  aria-haspopup="dialog" title="Choose a topic for the selected videos">
+                  aria-haspopup="dialog" [title]="tr('studio.video.shortsLib.chooseATopicForTheSelected')">
             <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /><path d="M10 13h6m0 0l-2-2m2 2l-2 2" /></svg>
-            Move to topic…
+            {{ tr('studio.video.shortsLib.moveToTopic') }}
           </button>
           @if (view() === 'archived') {
-            <button type="button" class="lp-btn" (click)="restoreSelected()" [disabled]="busy() || !selected().size">Restore</button>
+            <button type="button" class="lp-btn" (click)="restoreSelected()" [disabled]="busy() || !selected().size">{{ tr('studio.video.shortsLib.restore') }}</button>
           } @else {
-            <button type="button" class="lp-btn" (click)="archiveSelected()" [disabled]="busy() || !selected().size">Archive</button>
+            <button type="button" class="lp-btn" (click)="archiveSelected()" [disabled]="busy() || !selected().size">{{ tr('studio.video.shortsLib.archive') }}</button>
           }
-          <button type="button" class="lp-btn danger" (click)="deleteSelected()" [disabled]="busy() || !selected().size">🗑 Delete</button>
+          <button type="button" class="lp-btn danger" (click)="deleteSelected()" [disabled]="busy() || !selected().size">🗑 {{ tr('studio.video.shortsLib.delete') }}</button>
         </div>
         @if (selected().size > selectedOnPage().length) {
-          <p class="lp-hint muted">Selection includes other pages. Mark, archive, restore, move and delete apply to all {{ selected().size }} selected items; downloads apply to {{ selectedOnPage().length }} on this page.</p>
+          <p class="lp-hint muted">{{ tr('studio.video.shortsLib.selectionIncludesOtherPagesMarkArchive') }} {{ selected().size }} {{ tr('studio.video.shortsLib.selectedItemsDownloadsApplyTo') }} {{ selectedOnPage().length }} {{ tr('studio.video.shortsLib.onThisPage') }}</p>
         }
         }
         <details class="lp-download-settings">
-          <summary>Download &amp; usage settings <span>{{ autoArchive() ? 'Auto-delete ON' : 'Keep used videos' }}</span></summary>
-          <label class="lp-check" title="Used shorts are deleted automatically (Drive file moves to the Drive trash)">
+          <summary>{{ tr('studio.video.shortsLib.downloadUsageSettings') }} <span>{{ autoArchive() ? tr('studio.video.shortsLib.autoDeleteOn') : tr('studio.video.shortsLib.keepUsedVideos') }}</span></summary>
+          <label class="lp-check" [title]="tr('studio.video.shortsLib.usedShortsAreDeletedAutomaticallyDrive')">
             <input type="checkbox" [ngModel]="autoArchive()" (ngModelChange)="autoArchive.set($event)" [disabled]="busy()" />
-            Auto-delete when used
+            {{ tr('studio.video.shortsLib.autoDeleteWhenUsed') }}
           </label>
-          <p class="lp-hint muted">Downloads mark videos used. With auto-delete enabled, downloading or marking used also moves the Drive copy to trash. You will be asked to confirm first. Archiving is a separate action.</p>
-          <label class="lp-check" title="Sync Drive removes videos you deleted or trashed directly on Google Drive">
+          <p class="lp-hint muted">{{ tr('studio.video.shortsLib.downloadsMarkVideosUsedWithAuto') }}</p>
+          <label class="lp-check" [title]="tr('studio.video.shortsLib.syncDriveRemovesVideosYouDeleted')">
             <input type="checkbox" [ngModel]="removeMissingOnSync()" (ngModelChange)="setRemoveMissingOnSync($event)" [disabled]="busy()" />
-            Remove videos deleted on Drive when syncing
+            {{ tr('studio.video.shortsLib.removeVideosDeletedOnDriveWhen') }}
           </label>
-          <p class="lp-hint muted">When on, Sync Drive takes videos you deleted or trashed on Google Drive out of the library. Their renders stay in Shorts Studio, so you can save them to Drive again. When off, they are only flagged as missing.</p>
+          <p class="lp-hint muted">{{ tr('studio.video.shortsLib.whenOnSyncDriveTakesVideos') }}</p>
         </details>
-        @if (busy() && !op()) { <p class="lp-hint" role="status">Applying your changes…</p> }
+        @if (busy() && !op()) { <p class="lp-hint" role="status">{{ tr('studio.video.shortsLib.applyingYourChanges') }}</p> }
 
         <div class="lp-results" [class.unavailable]="loadError()" [attr.inert]="loading() || busy() || loadError() ? '' : null">
         @if (loading() && !data()) {
@@ -280,32 +282,32 @@ const BATCH = 10;
             <table class="lp-table">
               <thead>
                 <tr>
-                  <th class="c-sel"><input type="checkbox" [checked]="allOnPageSelected()" [indeterminate]="someOnPageSelected()" (change)="togglePage()" aria-label="Select page" /></th>
-                  <th class="c-sample">Sample</th>
-                  <th><button type="button" class="lp-th" (click)="sortBy('name')">Name {{ arrow('name') }}</button></th>
-                  <th>Project</th>
-                  <th>Topic</th>
-                  <th>Format</th>
-                  <th>Length</th>
-                  <th>Size</th>
-                  <th><button type="button" class="lp-th" (click)="sortBy('date')">Created {{ arrow('date') }}</button></th>
-                  <th><button type="button" class="lp-th" (click)="sortBy('used')">Status {{ arrow('used') }}</button></th>
-                  <th class="c-act">Actions</th>
+                  <th class="c-sel"><input type="checkbox" [checked]="allOnPageSelected()" [indeterminate]="someOnPageSelected()" (change)="togglePage()" [attr.aria-label]="tr('studio.video.shortsLib.selectPage')" /></th>
+                  <th class="c-sample">{{ tr('studio.video.shortsLib.sample') }}</th>
+                  <th><button type="button" class="lp-th" (click)="sortBy('name')">{{ tr('studio.video.shortsLib.name') }} {{ arrow('name') }}</button></th>
+                  <th>{{ tr('studio.video.shortsLib.project') }}</th>
+                  <th>{{ tr('studio.video.shortsLib.topic') }}</th>
+                  <th>{{ tr('studio.video.shortsLib.format') }}</th>
+                  <th>{{ tr('studio.video.shortsLib.length') }}</th>
+                  <th>{{ tr('studio.video.shortsLib.size') }}</th>
+                  <th><button type="button" class="lp-th" (click)="sortBy('date')">{{ tr('studio.video.shortsLib.created') }} {{ arrow('date') }}</button></th>
+                  <th><button type="button" class="lp-th" (click)="sortBy('used')">{{ tr('studio.video.shortsLib.status') }} {{ arrow('used') }}</button></th>
+                  <th class="c-act">{{ tr('studio.video.shortsLib.actions') }}</th>
                 </tr>
               </thead>
               <tbody>
                 @for (i of pageItems(); track i.handoffId) {
                   <tr [class.used]="!!i.usedAt" [class.sel]="selected().has(i.handoffId)" (dblclick)="openSample(i)">
-                    <td class="c-sel"><input type="checkbox" [checked]="selected().has(i.handoffId)" (change)="toggle(i.handoffId)" [attr.aria-label]="'Select ' + i.title" /></td>
+                    <td class="c-sel"><input type="checkbox" [checked]="selected().has(i.handoffId)" (change)="toggle(i.handoffId)" [attr.aria-label]="tr('studio.video.common.select', { name: i.title })" /></td>
                     <td class="c-sample">
-                      <button type="button" class="lp-row-thumb" (click)="openSample(i)" title="Play video sample">
+                      <button type="button" class="lp-row-thumb" (click)="openSample(i)" [title]="tr('studio.video.shortsLib.playVideoSample')">
                         @if (showThumb(i)) {
                           <img [src]="thumbUrl(i)" alt="" loading="lazy" (error)="onThumbError(i.handoffId)" />
                         }
                         <span class="lp-row-play">▶</span>
                       </button>
                     </td>
-                    <td class="c-name" [title]="i.title">{{ i.title || 'Short' }}</td>
+                    <td class="c-name" [title]="i.title">{{ i.title || tr('studio.video.shortsLib.short') }}</td>
                     <td class="muted">{{ i.projectName }}</td>
                     <td>@if (i.topicName) { <span class="lp-tag"><span class="lp-dot" [style.background]="i.topicColor"></span>{{ i.topicName }}</span> } @else { <span class="muted">—</span> }</td>
                     <td>
@@ -314,37 +316,37 @@ const BATCH = 10;
                       </span>
                     </td>
                     <td class="muted">@if (i.durationSeconds) { {{ i.durationSeconds | number: '1.0-0' }}s }</td>
-                    <td class="muted">@if (i.sizeBytes) { {{ mb(i.sizeBytes) }} MB }</td>
-                    <td class="muted">{{ i.createdAt | date: 'mediumDate' }}</td>
+                    <td class="muted">@if (i.sizeBytes) { {{ mb(i.sizeBytes) }} {{ tr('studio.video.shortsLib.mb') }} }</td>
+                    <td class="muted">{{ fmtDate(i.createdAt, 'mediumDate') }}</td>
                     <td>
-                      @if (i.archived) { <span class="lp-tag">Archived</span> }
-                      @else if (i.usedAt) { <span class="lp-tag used" [title]="'Used ' + (i.usedAt | date:'medium')">✓ Used</span> }
-                      @else { <span class="lp-tag unused">Unused</span> }
+                      @if (i.archived) { <span class="lp-tag">{{ tr('studio.video.shortsLib.archived') }}</span> }
+                      @else if (i.usedAt) { <span class="lp-tag used" [title]="tr('studio.video.shortsLib.usedAt', { when: fmtDate(i.usedAt, 'medium') })">✓ {{ tr('studio.video.shortsLib.used2') }}</span> }
+                      @else { <span class="lp-tag unused">{{ tr('studio.video.shortsLib.unused') }}</span> }
                     </td>
                     <td class="c-act">
                       <div class="lp-row-acts">
-                        <button type="button" class="lp-btn sm icon-btn" (click)="openSample(i)" title="Sample / Preview video">
+                        <button type="button" class="lp-btn sm icon-btn" (click)="openSample(i)" [title]="tr('studio.video.shortsLib.samplePreviewVideo')">
                           <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none" /></svg>
-                          Sample
+                          {{ tr('studio.video.shortsLib.sample') }}
                         </button>
-                        <button type="button" class="lp-btn sm dl-btn icon-btn" (click)="downloadOne(i)" [disabled]="busy()" title="Download MP4 (marks as used)">
+                        <button type="button" class="lp-btn sm dl-btn icon-btn" (click)="downloadOne(i)" [disabled]="busy()" [title]="tr('studio.video.shortsLib.downloadMp4MarksAsUsed')">
                           <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true">
                             <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
                           </svg>
-                          Download
+                          {{ tr('studio.video.shortsLib.download') }}
                         </button>
                         <button type="button" class="lp-btn sm use-btn" [class.is-used]="!!i.usedAt"
                                 (click)="toggleItemUsed(i)" [disabled]="busy()"
-                                [title]="i.usedAt ? 'Mark as unused again' : 'Mark as used'">
-                          {{ i.usedAt ? '↺ Unused' : '✓ Use' }}
+                                [title]="i.usedAt ? tr('studio.video.shortsLib.markAsUnusedAgain') : tr('studio.video.shortsLib.markAsUsed')">
+                          {{ i.usedAt ? tr('studio.video.shortsLib.unused2') : tr('studio.video.shortsLib.use') }}
                         </button>
                         <button type="button" class="lp-btn sm icon-btn" (click)="openMove([i.handoffId])" [disabled]="busy()" aria-haspopup="dialog"
-                                title="Move to a topic" [attr.aria-label]="'Move to topic: ' + i.title">
+                                [title]="tr('studio.video.shortsLib.moveToATopic')" [attr.aria-label]="tr('studio.video.shortsLib.moveToTopicAria', { name: i.title })">
                           <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>
-                          Move
+                          {{ tr('studio.video.shortsLib.move') }}
                         </button>
                         @if (i.driveUrl) {
-                          <a class="lp-btn sm icon-only" [href]="i.driveUrl" target="_blank" rel="noopener" title="Open in Google Drive" [attr.aria-label]="'Open ' + i.title + ' in Google Drive (new tab)'">
+                          <a class="lp-btn sm icon-only" [href]="i.driveUrl" target="_blank" rel="noopener" [title]="tr('studio.video.shortsLib.openInGoogleDrive')" [attr.aria-label]="tr('studio.video.shortsLib.openDriveAria', { name: i.title })">
                             <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true">
                               <path d="M14 3h7v7m0-7L10 14M5 5h5M5 5v14h14v-5" />
                             </svg>
@@ -354,7 +356,7 @@ const BATCH = 10;
                     </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="11" class="lp-empty muted">{{ emptyText() }} @if (hasFilters() && !loading()) { <button type="button" class="lp-btn" (click)="resetFilters()">Reset filters</button> }</td></tr>
+                  <tr><td colspan="11" class="lp-empty muted">{{ emptyText() }} @if (hasFilters() && !loading()) { <button type="button" class="lp-btn" (click)="resetFilters()">{{ tr('studio.video.shortsLib.resetFilters') }}</button> }</td></tr>
                 }
               </tbody>
             </table>
@@ -364,69 +366,69 @@ const BATCH = 10;
             @for (i of pageItems(); track i.handoffId) {
               <li class="lp-item" [class.used]="!!i.usedAt" [class.sel]="selected().has(i.handoffId)" [class.wide]="i.format === 'video'">
                 <label class="lp-pick" (click)="$event.stopPropagation()">
-                  <input type="checkbox" [checked]="selected().has(i.handoffId)" (change)="toggle(i.handoffId)" [attr.aria-label]="'Select ' + i.title" />
+                  <input type="checkbox" [checked]="selected().has(i.handoffId)" (change)="toggle(i.handoffId)" [attr.aria-label]="tr('studio.video.common.select', { name: i.title })" />
                 </label>
 
                 <div class="lp-thumb" [class.wide]="i.format === 'video'" [class.square]="i.format === 'square'" [style.--tc]="i.topicColor || '#6c8cff'">
                   @if (playingInlineId() === i.handoffId) {
                     <video class="lp-inline-video" [src]="streamUrl(i)" controls autoplay playsinline preload="metadata" (error)="onPreviewError(i)"></video>
-                    <button type="button" class="lp-thumb-close" (click)="stopInline($event)" aria-label="Stop sample" title="Stop sample">✕</button>
-                    <button type="button" class="lp-thumb-expand" (click)="openSample(i, $event)" aria-label="Expand player" title="Expand player">⤢</button>
+                    <button type="button" class="lp-thumb-close" (click)="stopInline($event)" [attr.aria-label]="tr('studio.video.shortsLib.stopSample')" [title]="tr('studio.video.shortsLib.stopSample')">✕</button>
+                    <button type="button" class="lp-thumb-expand" (click)="openSample(i, $event)" [attr.aria-label]="tr('studio.video.shortsLib.expandPlayer')" [title]="tr('studio.video.shortsLib.expandPlayer')">⤢</button>
                   } @else {
                     @if (showThumb(i)) {
                       <img class="lp-thumb-img" [src]="thumbUrl(i)" alt="" loading="lazy" (error)="onThumbError(i.handoffId)" />
                     }
-                    <button type="button" class="lp-thumb-overlay" (click)="onThumbClick(i)" [attr.aria-label]="'Preview ' + i.title">
-                      <span class="lp-play-circle" title="Click to play video sample">
+                    <button type="button" class="lp-thumb-overlay" (click)="onThumbClick(i)" [attr.aria-label]="tr('studio.video.shortsLib.previewAria', { name: i.title })">
+                      <span class="lp-play-circle" [title]="tr('studio.video.shortsLib.clickToPlayVideoSample')">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="8,5 20,12 8,19" fill="currentColor" /></svg>
                       </span>
                     </button>
                     <span class="lp-fmt-pill">{{ formatLabel(i) }}</span>
                     @if (i.durationSeconds) { <span class="lp-dur">{{ i.durationSeconds | number: '1.0-0' }}s</span> }
                     @if (i.usedAt) {
-                      <span class="lp-badge used" [title]="'Marked used ' + (i.usedAt | date:'short')">✓ Used</span>
+                      <span class="lp-badge used" [title]="tr('studio.video.shortsLib.markedUsedAt', { when: fmtDate(i.usedAt, 'short') })">✓ {{ tr('studio.video.shortsLib.used2') }}</span>
                     } @else {
-                      <span class="lp-badge unused">Unused</span>
+                      <span class="lp-badge unused">{{ tr('studio.video.shortsLib.unused') }}</span>
                     }
                   }
                 </div>
 
                 <div class="lp-main">
-                  <button type="button" class="lp-title" [title]="i.title" (click)="openSample(i)">{{ i.title || 'Short' }}</button>
-                  <span class="lp-meta muted">{{ i.projectName }} · {{ i.createdAt | date: 'mediumDate' }}@if (i.sizeBytes) { · {{ mb(i.sizeBytes) }} MB }</span>
+                  <button type="button" class="lp-title" [title]="i.title" (click)="openSample(i)">{{ i.title || tr('studio.video.shortsLib.short') }}</button>
+                  <span class="lp-meta muted">{{ i.projectName }} · {{ fmtDate(i.createdAt, 'mediumDate') }}@if (i.sizeBytes) { · {{ mb(i.sizeBytes) }} {{ tr('studio.video.shortsLib.mb') }} }</span>
                   @if (mode() === 'content') { <span class="lp-meta muted">📁 {{ i.drivePath }}</span> }
                   <span class="lp-tags">
                     @if (i.topicName) { <span class="lp-tag"><span class="lp-dot" [style.background]="i.topicColor"></span>{{ i.topicName }}</span> }
-                    @if (i.archived) { <span class="lp-tag">Archived</span> }
+                    @if (i.archived) { <span class="lp-tag">{{ tr('studio.video.shortsLib.archived') }}</span> }
                   </span>
                 </div>
 
                 <div class="lp-acts">
-                  <button type="button" class="lp-btn sm icon-btn grow act-sample" (click)="openSample(i)" title="Play video sample" [attr.aria-label]="'Sample ' + i.title">
+                  <button type="button" class="lp-btn sm icon-btn grow act-sample" (click)="openSample(i)" [title]="tr('studio.video.shortsLib.playVideoSample')" [attr.aria-label]="tr('studio.video.shortsLib.sampleAria', { name: i.title })">
                     <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none" /></svg>
-                    <span class="act-lbl">Sample</span>
+                    <span class="act-lbl">{{ tr('studio.video.shortsLib.sample') }}</span>
                   </button>
-                  <button type="button" class="lp-btn sm dl-btn icon-btn grow" (click)="downloadOne(i)" [disabled]="busy()" title="Download MP4 (marks as used)" [attr.aria-label]="'Download ' + i.title + ' (marks as used)'">
+                  <button type="button" class="lp-btn sm dl-btn icon-btn grow" (click)="downloadOne(i)" [disabled]="busy()" [title]="tr('studio.video.shortsLib.downloadMp4MarksAsUsed')" [attr.aria-label]="tr('studio.video.shortsLib.downloadAria', { name: i.title })">
                     <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
                     </svg>
-                    <span class="act-lbl">Download</span>
+                    <span class="act-lbl">{{ tr('studio.video.shortsLib.download') }}</span>
                   </button>
                   <button type="button" class="lp-btn sm use-btn icon-btn grow" [class.is-used]="!!i.usedAt"
                           (click)="toggleItemUsed(i)" [disabled]="busy()"
-                          [title]="i.usedAt ? 'Mark as unused again' : 'Mark as used'" [attr.aria-label]="(i.usedAt ? 'Mark unused: ' : 'Mark used: ') + i.title">
+                          [title]="i.usedAt ? tr('studio.video.shortsLib.markAsUnusedAgain') : tr('studio.video.shortsLib.markAsUsed')" [attr.aria-label]="(i.usedAt ? tr('studio.video.shortsLib.markUnused2') : tr('studio.video.shortsLib.markUsed2')) + i.title">
                     <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true">
                       @if (i.usedAt) { <path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8M3 3v5h5" /> } @else { <path d="M5 12.5l4.5 4.5L19 7.5" /> }
                     </svg>
-                    <span class="act-lbl">{{ i.usedAt ? 'Unused' : 'Mark used' }}</span>
+                    <span class="act-lbl">{{ i.usedAt ? tr('studio.video.shortsLib.unused') : tr('studio.video.shortsLib.markUsed') }}</span>
                   </button>
                   <button type="button" class="lp-btn sm icon-btn grow" (click)="openMove([i.handoffId])" [disabled]="busy()" aria-haspopup="dialog"
-                          [title]="i.topicName ? 'Move from ' + i.topicName + ' to another topic' : 'Move to a topic'" [attr.aria-label]="'Move to topic: ' + i.title">
+                          [title]="i.topicName ? tr('studio.video.shortsLib.moveFromTo', { name: i.topicName }) : tr('studio.video.shortsLib.moveToATopic')" [attr.aria-label]="tr('studio.video.shortsLib.moveToTopicAria', { name: i.title })">
                     <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" /></svg>
-                    <span class="act-lbl">Move</span>
+                    <span class="act-lbl">{{ tr('studio.video.shortsLib.move') }}</span>
                   </button>
                   @if (i.driveUrl) {
-                    <a class="lp-btn sm icon-btn grow act-drive" [href]="i.driveUrl" target="_blank" rel="noopener" title="Open in Google Drive" [attr.aria-label]="'Open ' + i.title + ' in Google Drive (new tab)'">
+                    <a class="lp-btn sm icon-btn grow act-drive" [href]="i.driveUrl" target="_blank" rel="noopener" [title]="tr('studio.video.shortsLib.openInGoogleDrive')" [attr.aria-label]="tr('studio.video.shortsLib.openDriveAria', { name: i.title })">
                       <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M14 3h7v7m0-7L10 14M5 5h5M5 5v14h14v-5" />
                       </svg>
@@ -435,20 +437,20 @@ const BATCH = 10;
                 </div>
               </li>
             } @empty {
-              <li class="lp-empty muted">{{ emptyText() }} @if (hasFilters() && !loading()) { <button type="button" class="lp-btn" (click)="resetFilters()">Reset filters</button> }</li>
+              <li class="lp-empty muted">{{ emptyText() }} @if (hasFilters() && !loading()) { <button type="button" class="lp-btn" (click)="resetFilters()">{{ tr('studio.video.shortsLib.resetFilters') }}</button> }</li>
             }
           </ul>
         }
         </div>
 
-        <nav class="lp-pager" aria-label="Pagination">
+        <nav class="lp-pager" [attr.aria-label]="tr('studio.video.shortsLib.pagination')">
           <span class="muted">{{ rangeText() }}</span>
           <span class="lp-spacer"></span>
-          <button type="button" class="lp-btn" (click)="go(1)" [disabled]="loading() || busy() || page() <= 1" aria-label="First page">«</button>
-          <button type="button" class="lp-btn" (click)="go(page() - 1)" [disabled]="loading() || busy() || page() <= 1">‹ Prev</button>
-          <span>Page {{ page() }} of {{ data()?.pages ?? 1 }}</span>
-          <button type="button" class="lp-btn" (click)="go(page() + 1)" [disabled]="loading() || busy() || page() >= (data()?.pages ?? 1)">Next ›</button>
-          <button type="button" class="lp-btn" (click)="go(data()?.pages ?? 1)" [disabled]="loading() || busy() || page() >= (data()?.pages ?? 1)" aria-label="Last page">»</button>
+          <button type="button" class="lp-btn" (click)="go(1)" [disabled]="loading() || busy() || page() <= 1" [attr.aria-label]="tr('studio.video.shortsLib.firstPage')">«</button>
+          <button type="button" class="lp-btn" (click)="go(page() - 1)" [disabled]="loading() || busy() || page() <= 1">‹ {{ tr('studio.video.shortsLib.prev') }}</button>
+          <span>{{ tr('studio.video.shortsLib.page2') }} {{ page() }} {{ tr('studio.video.shortsLib.of') }} {{ data()?.pages ?? 1 }}</span>
+          <button type="button" class="lp-btn" (click)="go(page() + 1)" [disabled]="loading() || busy() || page() >= (data()?.pages ?? 1)">{{ tr('studio.video.shortsLib.next') }}</button>
+          <button type="button" class="lp-btn" (click)="go(data()?.pages ?? 1)" [disabled]="loading() || busy() || page() >= (data()?.pages ?? 1)" [attr.aria-label]="tr('studio.video.shortsLib.lastPage')">»</button>
         </nav>
       </section>
       </div>
@@ -459,33 +461,33 @@ const BATCH = 10;
           <div #moveDialogEl class="lp-modal lp-move-modal" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="lp-move-title" (click)="$event.stopPropagation()">
             <header class="lp-modal-head">
               <div class="lp-modal-title-wrap">
-                <h3 id="lp-move-title">Move {{ mv.ids.length === 1 ? '1 video' : mv.ids.length + ' videos' }} to a topic</h3>
-                <p class="lp-modal-sub">The Google Drive {{ mv.ids.length === 1 ? 'file is' : 'files are' }} also moved into the chosen topic's folder.</p>
+                <h3 id="lp-move-title">{{ tr('studio.video.shortsLib.moveTitle', { n: mv.ids.length }) }}</h3>
+                <p class="lp-modal-sub">{{ tr('studio.video.shortsLib.theGoogleDrive') }} {{ mv.ids.length === 1 ? tr('studio.video.shortsLib.fileIs') : tr('studio.video.shortsLib.filesAre') }} {{ tr('studio.video.shortsLib.alsoMovedIntoTheChosenTopic') }}</p>
               </div>
-              <button type="button" class="lp-modal-close" (click)="closeMove()" [disabled]="moveSaving()" aria-label="Close">✕</button>
+              <button type="button" class="lp-modal-close" (click)="closeMove()" [disabled]="moveSaving()" [attr.aria-label]="tr('studio.video.shortsLib.close')">✕</button>
             </header>
 
             <label class="lp-field">
-              <span>Find a topic</span>
-              <input #moveSearchEl class="lp-input" type="search" autocomplete="off" placeholder="Type to filter topics"
+              <span>{{ tr('studio.video.shortsLib.findATopic') }}</span>
+              <input #moveSearchEl class="lp-input" type="search" autocomplete="off" [placeholder]="tr('studio.video.shortsLib.typeToFilterTopics')"
                      [ngModel]="moveSearch()" (ngModelChange)="moveSearch.set($event)" [disabled]="moveSaving()" />
             </label>
 
             @if (moveTopicsLoading()) {
-              <p class="lp-hint muted" role="status">Loading topics…</p>
+              <p class="lp-hint muted" role="status">{{ tr('studio.video.shortsLib.loadingTopics') }}</p>
             } @else if (moveTopicsError()) {
               <p class="lp-msg lp-error" role="alert">
                 {{ moveTopicsError() }}
-                <button type="button" class="lp-link" (click)="loadMoveTopics()">Retry</button>
+                <button type="button" class="lp-link" (click)="loadMoveTopics()">{{ tr('studio.video.shortsLib.retry') }}</button>
               </p>
             }
 
-            <div class="lp-topic-list" role="group" aria-label="Topics">
+            <div class="lp-topic-list" role="group" [attr.aria-label]="tr('studio.video.shortsLib.topics')">
               @if (moveShowsNone()) {
                 <button type="button" class="lp-topic-opt" [class.on]="moveChoice() === null" [attr.aria-pressed]="moveChoice() === null"
                         (click)="moveChoice.set(null)" [disabled]="moveSaving()">
                   <span class="lp-dot none"></span>
-                  <span class="lp-topic-name">No topic <small class="muted">— remove from its topic</small></span>
+                  <span class="lp-topic-name">{{ tr('studio.video.shortsLib.noTopic') }} <small class="muted">— {{ tr('studio.video.shortsLib.removeFromItsTopic') }}</small></span>
                   <span class="lp-topic-count">{{ data()?.counts?.noTopic ?? 0 }}</span>
                 </button>
               }
@@ -493,29 +495,29 @@ const BATCH = 10;
                 <button type="button" class="lp-topic-opt" [class.on]="moveChoice() === t.id" [attr.aria-pressed]="moveChoice() === t.id"
                         (click)="moveChoice.set(t.id)" [disabled]="moveSaving()">
                   <span class="lp-dot" [style.background]="t.color || '#6c8cff'"></span>
-                  <span class="lp-topic-name">{{ t.name }} @if (mv.currentTopicId === t.id) { <small class="muted">— current</small> }</span>
-                  <span class="lp-topic-count" [attr.aria-label]="moveCount(t.id) + ' videos'">{{ moveCount(t.id) }}</span>
+                  <span class="lp-topic-name">{{ t.name }} @if (mv.currentTopicId === t.id) { <small class="muted">— {{ tr('studio.video.shortsLib.current') }}</small> }</span>
+                  <span class="lp-topic-count" [attr.aria-label]="tr('studio.video.shortsLib.nVideos', { n: moveCount(t.id) })">{{ moveCount(t.id) }}</span>
                 </button>
               } @empty {
                 @if (!moveTopicsLoading() && !moveTopicsError()) {
-                  <p class="lp-hint muted">{{ moveSearch().trim() ? 'No topic matches that search.' : 'No topics yet. Create one below.' }}</p>
+                  <p class="lp-hint muted">{{ moveSearch().trim() ? tr('studio.video.shortsLib.noTopicMatchesThatSearch') : tr('studio.video.shortsLib.noTopicsYetCreateOneBelow') }}</p>
                 }
               }
             </div>
 
             <form class="lp-topic-new" (ngSubmit)="createMoveTopic()">
-              <input class="lp-input" name="newTopic" maxlength="80" placeholder="Or create a new topic, e.g. Mahadev" aria-label="New topic name"
+              <input class="lp-input" name="newTopic" maxlength="80" [placeholder]="tr('studio.video.shortsLib.orCreateANewTopicE')" [attr.aria-label]="tr('studio.video.shortsLib.newTopicName')"
                      [ngModel]="newTopicName()" (ngModelChange)="newTopicName.set($event)" [disabled]="moveSaving() || creatingTopic()" />
               <button type="submit" class="lp-btn" [disabled]="moveSaving() || creatingTopic() || !newTopicName().trim()">
-                {{ creatingTopic() ? 'Creating…' : '+ Create' }}
+                {{ creatingTopic() ? tr('studio.video.shortsLib.creating') : tr('studio.video.shortsLib.create') }}
               </button>
             </form>
             @if (moveError()) { <p class="lp-msg lp-error" role="alert">{{ moveError() }}</p> }
 
             <footer class="lp-modal-foot">
-              <button type="button" class="lp-btn" (click)="closeMove()" [disabled]="moveSaving()">Cancel</button>
+              <button type="button" class="lp-btn" (click)="closeMove()" [disabled]="moveSaving()">{{ tr('studio.video.shortsLib.cancel') }}</button>
               <button type="button" class="lp-btn primary" (click)="confirmMove()" [disabled]="moveSaving() || creatingTopic() || moveChoice() === undefined">
-                {{ moveSaving() ? 'Moving…' : moveChoice() === undefined ? 'Choose a topic' : moveChoice() === null ? 'Remove from topic' : 'Move to ' + moveChoiceName() }}
+                {{ moveSaving() ? tr('studio.video.shortsLib.moving') : moveChoice() === undefined ? tr('studio.video.shortsLib.chooseATopic') : moveChoice() === null ? tr('studio.video.shortsLib.removeFromTopic') : tr('studio.video.shortsLib.moveTo') + moveChoiceName() }}
               </button>
             </footer>
           </div>
@@ -525,10 +527,10 @@ const BATCH = 10;
       <!-- VIDEO SAMPLE & QUICK ACTIONS MODAL -->
       @if (sampleItem(); as s) {
         <div class="lp-modal-backdrop" (click)="closeSample()" [attr.inert]="confirmDialog() ? '' : null">
-          <div #sampleDialog class="lp-modal" role="dialog" aria-modal="true" tabindex="-1" [attr.aria-label]="s.title || 'Video Sample'" (click)="$event.stopPropagation()">
+          <div #sampleDialog class="lp-modal" role="dialog" aria-modal="true" tabindex="-1" [attr.aria-label]="s.title || tr('studio.video.shortsLib.videoSample')" (click)="$event.stopPropagation()">
             <header class="lp-modal-head">
               <div class="lp-modal-title-wrap">
-                <h3>{{ s.title || 'Short' }}</h3>
+                <h3>{{ s.title || tr('studio.video.shortsLib.short') }}</h3>
                 <div class="lp-modal-sub">
                   <span>{{ s.projectName }}</span>
                   @if (s.topicName) {
@@ -536,12 +538,12 @@ const BATCH = 10;
                     <span class="lp-tag"><span class="lp-dot" [style.background]="s.topicColor"></span>{{ s.topicName }}</span>
                   }
                   <span>·</span>
-                  <span>{{ s.createdAt | date: 'medium' }}</span>
-                  @if (s.sizeBytes) { <span>· {{ mb(s.sizeBytes) }} MB</span> }
+                  <span>{{ fmtDate(s.createdAt, 'medium') }}</span>
+                  @if (s.sizeBytes) { <span>· {{ mb(s.sizeBytes) }} {{ tr('studio.video.shortsLib.mb') }}</span> }
                   @if (s.durationSeconds) { <span>· {{ s.durationSeconds | number: '1.0-1' }}s</span> }
                 </div>
               </div>
-              <button type="button" class="lp-modal-close" (click)="closeSample()" aria-label="Close">✕</button>
+              <button type="button" class="lp-modal-close" (click)="closeSample()" [attr.aria-label]="tr('studio.video.shortsLib.close')">✕</button>
             </header>
 
             <div class="lp-modal-player-box" [class.wide]="s.format === 'video'">
@@ -550,21 +552,21 @@ const BATCH = 10;
             @if (previewError()) { <p class="lp-msg lp-error" role="alert">{{ previewError() }}</p> }
 
             <div class="lp-modal-meta-bar">
-              <span class="muted">📁 {{ s.drivePath || 'Local Topic Library' }}</span>
+              <span class="muted">📁 {{ s.drivePath || tr('studio.video.shortsLib.localTopicLibrary') }}</span>
               <span class="lp-spacer"></span>
-              @if (s.archived) { <span class="lp-tag">Archived</span> }
+              @if (s.archived) { <span class="lp-tag">{{ tr('studio.video.shortsLib.archived') }}</span> }
               @else if (s.usedAt) {
-                <span class="lp-tag used">✓ Used ({{ s.usedAt | date: 'short' }})</span>
+                <span class="lp-tag used">✓ {{ tr('studio.video.shortsLib.used3') }}{{ fmtDate(s.usedAt, 'short') }})</span>
               } @else {
-                <span class="lp-tag unused">● Unused — ready to post</span>
+                <span class="lp-tag unused">● {{ tr('studio.video.shortsLib.unusedReadyToPost') }}</span>
               }
             </div>
 
             <footer class="lp-modal-foot">
               <div class="lp-modal-nav">
-                <button type="button" class="lp-btn" (click)="stepSample(-1)" [disabled]="sampleIndex() <= 0">‹ Prev</button>
+                <button type="button" class="lp-btn" (click)="stepSample(-1)" [disabled]="sampleIndex() <= 0">‹ {{ tr('studio.video.shortsLib.prev') }}</button>
                 <span class="muted">{{ sampleIndex() + 1 }} / {{ pageItems().length }}</span>
-                <button type="button" class="lp-btn" (click)="stepSample(1)" [disabled]="sampleIndex() < 0 || sampleIndex() >= pageItems().length - 1">Next ›</button>
+                <button type="button" class="lp-btn" (click)="stepSample(1)" [disabled]="sampleIndex() < 0 || sampleIndex() >= pageItems().length - 1">{{ tr('studio.video.shortsLib.next') }}</button>
               </div>
               <div class="lp-modal-actions">
                 @if (s.driveUrl) {
@@ -572,17 +574,17 @@ const BATCH = 10;
                     <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M14 3h7v7m0-7L10 14M5 5h5M5 5v14h14v-5" />
                     </svg>
-                    Open in Drive
+                    {{ tr('studio.video.shortsLib.openInDrive') }}
                   </a>
                 }
                 <button type="button" class="lp-btn use-btn" [class.is-used]="!!s.usedAt" (click)="toggleItemUsed(s)" [disabled]="busy()">
-                  {{ s.usedAt ? '↺ Mark Unused' : '✓ Mark Used' }}
+                  {{ s.usedAt ? tr('studio.video.shortsLib.markUnused3') : tr('studio.video.shortsLib.markUsed3') }}
                 </button>
                 <button type="button" class="lp-btn primary dl-btn icon-btn" (click)="downloadOne(s)" [disabled]="busy()">
                   <svg class="lp-ico" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
                   </svg>
-                  Download MP4
+                  {{ tr('studio.video.shortsLib.downloadMp4') }}
                 </button>
               </div>
             </footer>
@@ -611,17 +613,17 @@ const BATCH = 10;
 
             @if (c.items?.length) {
               <div class="lp-confirm-items">
-                <span class="muted">Includes</span>
+                <span class="muted">{{ tr('studio.video.shortsLib.includes') }}</span>
                 <ul>
                   @for (t of c.items; track $index) { <li [title]="t">{{ t }}</li> }
-                  @if (c.more) { <li class="muted">+ {{ c.more | number }} more</li> }
+                  @if (c.more) { <li class="muted">+ {{ c.more | number }} {{ tr('studio.video.shortsLib.more') }}</li> }
                 </ul>
               </div>
             }
 
             @if (c.typeToConfirm) {
               <label class="lp-field">
-                <span>Type <strong>{{ c.typeToConfirm }}</strong> to confirm</span>
+                <span>{{ tr('studio.video.shortsLib.type') }} <strong>{{ c.typeToConfirm }}</strong> {{ tr('studio.video.shortsLib.toConfirm') }}</span>
                 <input class="lp-input lp-confirm-input" autocomplete="off" spellcheck="false" maxlength="20"
                        [ngModel]="confirmTyped()" (ngModelChange)="confirmTyped.set($event)"
                        (keydown.enter)="confirmReady() && answerConfirm(true)" />
@@ -629,7 +631,7 @@ const BATCH = 10;
             }
 
             <footer class="lp-modal-foot">
-              <button type="button" class="lp-btn lp-confirm-cancel" (click)="answerConfirm(false)">Cancel</button>
+              <button type="button" class="lp-btn lp-confirm-cancel" (click)="answerConfirm(false)">{{ tr('studio.video.shortsLib.cancel') }}</button>
               <button type="button" class="lp-btn" [class.danger-solid]="c.tone === 'danger'" [class.primary]="c.tone !== 'danger'"
                       (click)="answerConfirm(true)" [disabled]="!confirmReady()">{{ c.confirmLabel }}</button>
             </footer>
@@ -936,6 +938,14 @@ const BATCH = 10;
   `],
 })
 export class ShortsLibraryPageComponent implements OnDestroy {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   private readonly api = inject(ShortsService);
   private readonly media = inject(MediaTicketService);
   private readonly route = inject(ActivatedRoute);
@@ -961,9 +971,9 @@ export class ShortsLibraryPageComponent implements OnDestroy {
 
   readonly pageSizes = [10, 25, 50, 100];
   readonly modes: { id: ViewMode; label: string; icon: string }[] = [
-    { id: 'large', label: 'Grid', icon: '▢' },
-    { id: 'list', label: 'List', icon: '☰' },
-    { id: 'details', label: 'Table', icon: '▤' },
+    { id: 'large', label: 'studio.video.shortsLib.mode.grid', icon: '▢' },
+    { id: 'list', label: 'studio.video.shortsLib.mode.list', icon: '☰' },
+    { id: 'details', label: 'studio.video.shortsLib.mode.table', icon: '▤' },
   ];
   readonly mode = signal<ViewMode>(this.savedMode());
   readonly empty: ReadonlySet<string> = new Set();
@@ -1036,8 +1046,8 @@ export class ShortsLibraryPageComponent implements OnDestroy {
   readonly pageItems = computed(() => this.data()?.items ?? []);
   readonly selectedOnPage = computed(() => this.pageItems().filter(i => this.selected().has(i.handoffId)));
   readonly someOnPageSelected = computed(() => this.selectedOnPage().length > 0 && !this.allOnPageSelected());
-  readonly activeTopicName = computed(() => this.topicId() === 'none' ? 'No topic'
-    : this.topicId() ? this.data()?.topics.find(t => t.topicId === this.topicId())?.name ?? 'Selected topic' : 'All topics');
+  readonly activeTopicName = computed(() => this.topicId() === 'none' ? this.tr('studio.video.shortsLib.topic.none')
+    : this.topicId() ? this.data()?.topics.find(t => t.topicId === this.topicId())?.name ?? this.tr('studio.video.shortsLib.topic.selected') : this.tr('studio.video.shortsLib.topic.all'));
 
   readonly sampleIndex = computed(() => {
     const cur = this.sampleItem();
@@ -1054,18 +1064,18 @@ export class ShortsLibraryPageComponent implements OnDestroy {
   readonly views = computed(() => {
     const c = this.data()?.counts;
     return [
-      { id: 'active' as LibraryView, label: 'All active', count: c?.active ?? 0 },
-      { id: 'unused' as LibraryView, label: 'Unused', count: c?.unused ?? 0 },
-      { id: 'used' as LibraryView, label: 'Used', count: c?.used ?? 0 },
-      { id: 'archived' as LibraryView, label: 'Archive', count: c?.archived ?? 0 },
+      { id: 'active' as LibraryView, label: this.tr('studio.video.shortsLib.view.active'), count: c?.active ?? 0 },
+      { id: 'unused' as LibraryView, label: this.tr('studio.video.shortsLib.view.unused'), count: c?.unused ?? 0 },
+      { id: 'used' as LibraryView, label: this.tr('studio.video.shortsLib.view.used'), count: c?.used ?? 0 },
+      { id: 'archived' as LibraryView, label: this.tr('studio.video.shortsLib.view.archive'), count: c?.archived ?? 0 },
     ];
   });
 
   readonly rangeText = computed(() => {
     const d = this.data();
-    if (!d || d.total === 0) return '0 items';
+    if (!d || d.total === 0) return this.tr('studio.video.shortsLib.range.empty');
     const from = (d.page - 1) * d.pageSize + 1;
-    return `${from}–${Math.min(d.total, from + d.items.length - 1)} of ${d.total}`;
+    return this.tr('studio.video.shortsLib.range.of', { from, to: Math.min(d.total, from + d.items.length - 1), total: d.total });
   });
 
   private debounce: ReturnType<typeof setTimeout> | null = null;
@@ -1127,25 +1137,25 @@ export class ShortsLibraryPageComponent implements OnDestroy {
         this.importing.set(false);
         if (imp.needsReconnect) {
           this.driveState.set('reconnect');
-          this.message.set(imp.error || 'Google Drive access expired or was removed. Reconnect Google Drive above to sync new videos.');
+          this.message.set(imp.error || this.tr('studio.video.shortsLib.msg.reconnect'));
           return;
         }
         if (imp.skippedDrives > 0 && imp.drives === 0) {
-          this.message.set(imp.error || 'Could not read Google Drive right now. Existing library items are still shown.');
+          this.message.set(imp.error || this.tr('studio.video.shortsLib.msg.cantRead'));
           this.checkDriveAndSync();
           return;
         }
         if (imp.added > 0 || imp.topicsAdded > 0 || imp.revived > 0) {
-          this.message.set(`${imp.added} video(s) imported from Google Drive${imp.revived ? `, ${imp.revived} linked` : ''}.`);
+          this.message.set(this.tr('studio.video.shortsLib.msg.imported', { n: imp.added }) + (imp.revived ? this.tr('studio.video.shortsLib.msg.linked', { n: imp.revived }) : '') + '.');
           this.reload(false);
         }
       },
       error: (err: unknown) => {
         this.importing.set(false);
         const reason = err instanceof TimeoutError
-          ? 'Google Drive check timed out.'
-          : err instanceof ApiFailure ? err.message : 'Could not import videos from Drive.';
-        this.message.set(`${reason} Existing library items are still available; use Sync Drive to retry.`);
+          ? this.tr('studio.video.shortsLib.msg.checkTimeout')
+          : err instanceof ApiFailure ? err.message : this.tr('studio.video.shortsLib.msg.importFailed');
+        this.message.set(this.tr('studio.video.shortsLib.msg.importRetry', { reason }));
       },
     });
   }
@@ -1156,14 +1166,14 @@ export class ShortsLibraryPageComponent implements OnDestroy {
       next: (url) => {
         if (!url.startsWith('https://accounts.google.com/')) {
           this.driveBusy.set(false);
-          this.message.set('Unexpected Google sign-in URL.');
+          this.message.set(this.tr('studio.video.shortsBoard.err.signInUrl'));
           return;
         }
         window.location.assign(url);
       },
       error: (e: Error) => {
         this.driveBusy.set(false);
-        this.message.set(e.message || 'Could not connect Google Drive.');
+        this.message.set(e.message || this.tr('studio.video.shortsLib.msg.connectFailed'));
       },
     });
   }
@@ -1242,13 +1252,9 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     return { items, more: ids.length - items.length };
   }
 
-  private plural(n: number, word: string): string {
-    return `${n} ${word}${n === 1 ? '' : 's'}`;
-  }
-
   formatLabel(item: LibraryItem): string {
-    return item.format === 'video' ? '16:9 Video' : item.format === 'square' ? '1:1 Square'
-      : item.format === 'short' ? '9:16 Short' : 'Unknown format';
+    return item.format === 'video' ? this.tr('studio.video.shortsLib.fmt.video') : item.format === 'square' ? this.tr('studio.video.shortsLib.fmt.square')
+      : item.format === 'short' ? this.tr('studio.video.shortsLib.fmt.short') : this.tr('studio.video.shortsLib.fmt.unknown');
   }
 
   onPreviewError(item: LibraryItem): void {
@@ -1259,7 +1265,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
   }
 
   private showPreviewError(item: LibraryItem): void {
-    const text = `Could not play "${item.title || 'short'}". Try opening it in Google Drive${item.driveUrl ? ' using the Drive link' : ' after syncing the library'}.`;
+    const text = this.tr(item.driveUrl ? 'studio.video.shortsLib.playErr.link' : 'studio.video.shortsLib.playErr.sync', { title: item.title || 'short' });
     if (this.sampleItem()?.handoffId === item.handoffId) this.previewError.set(text);
     else {
       this.playingInlineId.set(null);
@@ -1365,10 +1371,10 @@ export class ShortsLibraryPageComponent implements OnDestroy {
   }
 
   emptyText(): string {
-    return this.loadError() ? 'Library unavailable. Use Retry above.'
-      : this.loading() ? 'Loading…'
-      : this.hasFilters() ? 'No videos or shorts match these filters.'
-      : 'Nothing here yet. Videos and shorts appear once exported with a topic or saved to Google Drive.';
+    return this.loadError() ? this.tr('studio.video.shortsLib.empty.unavailable')
+      : this.loading() ? this.tr('studio.video.shortsLib.empty.loading')
+      : this.hasFilters() ? this.tr('studio.video.shortsLib.empty.noMatch')
+      : this.tr('studio.video.shortsLib.empty.nothing');
   }
 
   /** Date switches direction; name sorts A-Z and status sorts recently used first. */
@@ -1447,9 +1453,9 @@ export class ShortsLibraryPageComponent implements OnDestroy {
         this.loading.set(false);
         this.loadError.set(true);
         this.loadErrorMessage.set(error instanceof TimeoutError
-          ? 'The library took too long to respond. Click Retry.'
+          ? this.tr('studio.video.shortsLib.err.timeout')
           : error instanceof ApiFailure ? `${error.message}${error.hint ? ' ' + error.hint : ''}`
-            : 'Could not update the library. Check your connection and try again.');
+            : this.tr('studio.video.shortsLib.err.update'));
         this.selected.set(new Set());
       },
     });
@@ -1463,30 +1469,30 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     const step = (done: number, title: string, detail: string) =>
       this.op.set({ title, detail, done, total: 2, failed: 0, tone: 'brand', steps: true });
     try {
-      step(0, 'Reading your Google Drives', 'Finding new videos and topic folders…');
+      step(0, this.tr('studio.video.shortsLib.sync.reading'), this.tr('studio.video.shortsLib.sync.finding'));
       const imp = await firstValueFrom(this.api.importFromDrive({ silent: true }).pipe(timeout(45_000), takeUntilDestroyed(this.destroyRef)));
       if (imp.needsReconnect && imp.drives === 0) {
         this.driveState.set('reconnect');
-        this.message.set(imp.error || 'Google Drive access expired or was removed. Click Reconnect Google Drive above, then sync again.');
+        this.message.set(imp.error || this.tr('studio.video.shortsLib.sync.reconnect'));
         this.busy.set(false);
         this.op.set(null);
         return;
       }
-      imported = `${imp.added} imported from ${imp.drives} Drive(s)${imp.topicsAdded ? `, ${imp.topicsAdded} new topic(s)` : ''}${imp.skippedDrives ? `; ${imp.skippedDrives} Drive(s) could not be checked` : ''}.`;
-      step(1, 'Checking files & organizing topic folders', removeMissing ? 'Videos deleted on Drive are removed here too…' : 'Videos deleted on Drive are flagged as missing…');
+      imported = this.tr('studio.video.shortsLib.sync.imported', { n: imp.added, drives: imp.drives }) + (imp.topicsAdded ? this.tr('studio.video.shortsLib.sync.newTopics', { n: imp.topicsAdded }) : '') + (imp.skippedDrives ? this.tr('studio.video.shortsLib.sync.skippedDrives', { n: imp.skippedDrives }) : '') + '.';
+      step(1, this.tr('studio.video.shortsLib.sync.checking'), removeMissing ? this.tr('studio.video.shortsLib.sync.removeMissing') : this.tr('studio.video.shortsLib.sync.flagMissing'));
       const res = await firstValueFrom(this.api.checkDrive(true, removeMissing).pipe(timeout(90_000), takeUntilDestroyed(this.destroyRef)));
-      step(2, 'Drive sync complete', '');
-      const gone = res.removed ? `${res.removed} deleted on Drive and removed from the library` : `${res.missing} missing`;
-      this.message.set(`Drive checked: ${res.present} present, ${res.moved} organized, ${gone}, ${res.failed} failed${res.error ? `: ${res.error}` : '.'} ${imported}`);
+      step(2, this.tr('studio.video.shortsLib.sync.complete'), '');
+      const gone = res.removed ? this.tr('studio.video.shortsLib.sync.removed', { n: res.removed }) : this.tr('studio.video.shortsLib.sync.missing', { n: res.missing });
+      this.message.set(this.tr('studio.video.shortsLib.sync.summary', { present: res.present, moved: res.moved, gone, failed: res.failed }) + (res.error ? `: ${res.error}` : '.') + ` ${imported}`);
       if (res.failed > 0 && res.error?.toLowerCase().includes('connect drive again')) {
         this.driveState.set('reconnect');
       }
     } catch (error: unknown) {
       if (this.destroyed) return;
       const reason = error instanceof TimeoutError
-        ? 'Drive sync timed out.'
-        : error instanceof ApiFailure ? error.message : 'Could not complete Drive sync.';
-      this.message.set(`${imported ? imported + ' ' : ''}${reason} Please try again.`);
+        ? this.tr('studio.video.shortsLib.sync.timeout')
+        : error instanceof ApiFailure ? error.message : this.tr('studio.video.shortsLib.sync.failed');
+      this.message.set(`${imported ? imported + ' ' : ''}${reason} ` + this.tr('studio.video.shortsLib.tryAgain'));
     }
     this.busy.set(false);
     this.op.set(null);
@@ -1511,7 +1517,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
 
   private checkSelectionLimit(count: number): boolean {
     if (count <= 200) return true;
-    this.message.set('Bulk actions support up to 200 videos at a time. Narrow the filters or clear your selection before selecting more.');
+    this.message.set(this.tr('studio.video.shortsLib.bulk.limitSelect'));
     return false;
   }
 
@@ -1523,12 +1529,12 @@ export class ShortsLibraryPageComponent implements OnDestroy {
         this.busy.set(false);
         if (request !== this.requestId) return;
         if (ids.length > 200) {
-          this.message.set('Bulk actions support up to 200 videos at a time. Narrow the topic or format filters, or select individual pages.');
+          this.message.set(this.tr('studio.video.shortsLib.bulk.limitAll'));
           return;
         }
         this.selected.set(new Set(ids));
       },
-      error: () => { this.busy.set(false); this.message.set('Could not select every match.'); },
+      error: () => { this.busy.set(false); this.message.set(this.tr('studio.video.shortsLib.bulk.selectFailed')); },
     });
   }
 
@@ -1568,7 +1574,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
       error: () => {
         if (request !== this.moveRequest) return;
         this.moveTopicsLoading.set(false);
-        this.moveTopicsError.set('Could not load your topics. Check your connection and retry.');
+        this.moveTopicsError.set(this.tr('studio.video.shortsLib.move.loadTopics'));
       },
     });
   }
@@ -1599,7 +1605,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
       },
       error: () => {
         this.creatingTopic.set(false);
-        this.moveError.set('Could not create that topic. Try again.');
+        this.moveError.set(this.tr('studio.video.shortsLib.move.createTopic'));
       },
     });
   }
@@ -1608,7 +1614,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     const dialog = this.moveDialog();
     const choice = this.moveChoice();
     if (!dialog || choice === undefined || this.moveSaving() || this.creatingTopic()) return;
-    const destination = choice === null ? 'their topic' : this.moveChoiceName();
+    const destination = this.moveChoiceName();
     this.moveSaving.set(true);
     this.moveError.set(null);
     this.busy.set(true);
@@ -1618,14 +1624,14 @@ export class ShortsLibraryPageComponent implements OnDestroy {
         this.moveSaving.set(false);
         const moved = new Set(dialog.ids);
         this.selected.update((current) => new Set([...current].filter((id) => !moved.has(id))));
-        this.report(result, choice === null ? 'removed from their topic' : `moved to ${destination}`);
+        this.report(result, choice === null ? this.tr('studio.video.shortsLib.verb.removedTopic') : this.tr('studio.video.shortsLib.verb.movedTo', { destination }));
         this.closeMove();
         this.reload(false);
       },
       error: () => {
         this.busy.set(false);
         this.moveSaving.set(false);
-        this.moveError.set('Could not move the videos. Please try again.');
+        this.moveError.set(this.tr('studio.video.shortsLib.move.failed'));
       },
     });
   }
@@ -1635,8 +1641,8 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     if (used && !(await this.confirmAutoDelete(ids, 'Mark used'))) return;
     const autoDelete = used && this.autoArchive();
     await this.runBatches(ids, (chunk) => this.api.markUsed(chunk, used, this.autoArchive()), {
-      title: used ? (autoDelete ? 'Marking used & deleting from Drive' : 'Marking used') : 'Marking unused',
-      verb: used ? (autoDelete ? 'marked used and deleted' : 'marked used') : 'marked unused',
+      title: used ? (autoDelete ? this.tr('studio.video.shortsLib.op.markUsedDelete') : this.tr('studio.video.shortsLib.op.markUsed')) : this.tr('studio.video.shortsLib.op.markUnused'),
+      verb: used ? (autoDelete ? this.tr('studio.video.shortsLib.verb.usedDeleted') : this.tr('studio.video.shortsLib.verb.used')) : this.tr('studio.video.shortsLib.verb.unused'),
       tone: autoDelete ? 'danger' : 'brand',
     });
   }
@@ -1647,25 +1653,25 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     if (nextUsed && !(await this.confirmAutoDelete([item.handoffId], 'Mark used'))) return;
     const autoDelete = nextUsed && this.autoArchive();
     await this.runBatches([item.handoffId], (chunk) => this.api.markUsed(chunk, nextUsed, this.autoArchive()), {
-      title: nextUsed ? (autoDelete ? 'Marking used & deleting from Drive' : 'Marking used') : 'Marking unused',
-      verb: nextUsed ? (autoDelete ? 'marked used and deleted' : 'marked used') : 'marked unused',
+      title: nextUsed ? (autoDelete ? this.tr('studio.video.shortsLib.op.markUsedDelete') : this.tr('studio.video.shortsLib.op.markUsed')) : this.tr('studio.video.shortsLib.op.markUnused'),
+      verb: nextUsed ? (autoDelete ? this.tr('studio.video.shortsLib.verb.usedDeleted') : this.tr('studio.video.shortsLib.verb.used')) : this.tr('studio.video.shortsLib.verb.unused'),
       tone: autoDelete ? 'danger' : 'brand',
     });
   }
 
   archiveSelected(): void {
-    void this.runBatches([...this.selected()], (chunk) => this.api.archive(chunk), { title: 'Archiving', verb: 'archived', tone: 'brand' });
+    void this.runBatches([...this.selected()], (chunk) => this.api.archive(chunk), { title: this.tr('studio.video.shortsLib.op.archiving'), verb: this.tr('studio.video.shortsLib.verb.archived'), tone: 'brand' });
   }
 
   restoreSelected(): void {
-    void this.runBatches([...this.selected()], (chunk) => this.api.restore(chunk), { title: 'Restoring', verb: 'restored', tone: 'brand' });
+    void this.runBatches([...this.selected()], (chunk) => this.api.restore(chunk), { title: this.tr('studio.video.shortsLib.op.restoring'), verb: this.tr('studio.video.shortsLib.verb.restored'), tone: 'brand' });
   }
 
   /** Looks up exactly which used videos will go, warns with that number, then deletes them in batches. */
   async deleteUsed(): Promise<void> {
     this.busy.set(true);
     this.message.set(null);
-    this.op.set({ title: 'Finding used videos', detail: '', done: 0, total: 0, failed: 0, tone: 'danger' });
+    this.op.set({ title: this.tr('studio.video.shortsLib.op.findingUsed'), detail: '', done: 0, total: 0, failed: 0, tone: 'danger' });
     let ids: string[];
     try {
       ids = await firstValueFrom(this.api.libraryIds({ view: 'used', page: 1, pageSize: 200 }).pipe(timeout(60_000), takeUntilDestroyed(this.destroyRef)));
@@ -1673,33 +1679,33 @@ export class ShortsLibraryPageComponent implements OnDestroy {
       if (this.destroyed) return;
       this.busy.set(false);
       this.op.set(null);
-      this.message.set('Could not look up the used videos. Nothing was deleted. Please try again.');
+      this.message.set(this.tr('studio.video.shortsLib.del.lookupFailed'));
       return;
     }
     this.busy.set(false);
     this.op.set(null);
     ids = ids.slice(0, 200);
     if (!ids.length) {
-      this.message.set('There are no used videos to delete.');
+      this.message.set(this.tr('studio.video.shortsLib.del.noneUsed'));
       this.reload(false);
       return;
     }
     const ok = await this.ask({
       tone: 'danger',
-      title: `Delete ${this.plural(ids.length, 'used video')}?`,
-      lead: 'This removes them from the library and from Google Drive, so both stay in sync.',
+      title: this.tr('studio.video.shortsLib.del.titleUsed', { n: ids.length }),
+      lead: this.tr('studio.video.shortsLib.del.lead'),
       points: [
-        'They leave the Drive & Topics Library (every topic) for good.',
-        'Their Google Drive files go to the Drive trash, so your topic folders match this library.',
-        'Google keeps trashed files for about 30 days; restore one from the Drive trash if needed.',
-        'Unused and archived-only videos are not touched.',
+        this.tr('studio.video.shortsLib.del.pointEveryTopic'),
+        this.tr('studio.video.shortsLib.del.pointTrash'),
+        this.tr('studio.video.shortsLib.del.point30'),
+        this.tr('studio.video.shortsLib.del.pointUnused'),
       ],
       ...this.preview(ids),
       typeToConfirm: ids.length > 10 ? 'DELETE' : undefined,
-      confirmLabel: `Delete ${this.plural(ids.length, 'video')}`,
+      confirmLabel: this.tr('studio.video.shortsLib.del.confirm', { n: ids.length }),
     });
     if (!ok) return;
-    await this.runBatches(ids, (chunk) => this.api.deleteArchived(chunk), { title: 'Deleting from library & Google Drive', verb: 'deleted', tone: 'danger' });
+    await this.runBatches(ids, (chunk) => this.api.deleteArchived(chunk), { title: this.tr('studio.video.shortsLib.op.deleting'), verb: this.tr('studio.video.shortsLib.verb.deleted'), tone: 'danger' });
   }
 
   async deleteSelected(): Promise<void> {
@@ -1707,20 +1713,20 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     const unusedOnPage = this.selectedOnPage().filter((i) => !i.usedAt && !i.archived).length;
     const ok = await this.ask({
       tone: 'danger',
-      title: `Delete ${this.plural(ids.length, 'video')}?`,
-      lead: 'This removes them from the library and from Google Drive, so both stay in sync.',
+      title: this.tr('studio.video.shortsLib.del.title', { n: ids.length }),
+      lead: this.tr('studio.video.shortsLib.del.lead'),
       points: [
-        'They leave the Drive & Topics Library for good.',
-        'Their Google Drive files go to the Drive trash, so your topic folders match this library.',
-        'Google keeps trashed files for about 30 days; restore one from the Drive trash if needed.',
-        ...(unusedOnPage ? [`${this.plural(unusedOnPage, 'unused video')} in this selection will be skipped. Only used or archived videos can be deleted.`] : []),
+        this.tr('studio.video.shortsLib.del.pointGood'),
+        this.tr('studio.video.shortsLib.del.pointTrash'),
+        this.tr('studio.video.shortsLib.del.point30'),
+        ...(unusedOnPage ? [this.tr('studio.video.shortsLib.del.pointSkip', { n: unusedOnPage })] : []),
       ],
       ...this.preview(ids),
       typeToConfirm: ids.length > 10 ? 'DELETE' : undefined,
-      confirmLabel: `Delete ${this.plural(ids.length, 'video')}`,
+      confirmLabel: this.tr('studio.video.shortsLib.del.confirm', { n: ids.length }),
     });
     if (!ok) return;
-    await this.runBatches(ids, (chunk) => this.api.deleteArchived(chunk), { title: 'Deleting from library & Google Drive', verb: 'deleted', tone: 'danger' });
+    await this.runBatches(ids, (chunk) => this.api.deleteArchived(chunk), { title: this.tr('studio.video.shortsLib.op.deleting'), verb: this.tr('studio.video.shortsLib.verb.deleted'), tone: 'danger' });
   }
 
   async downloadOne(item: LibraryItem): Promise<void> {
@@ -1731,7 +1737,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
   async downloadSelected(): Promise<void> {
     const chosen = this.selectedOnPage();
     if (chosen.length === 0) {
-      this.message.set('Downloads run for the items on this page; select them here first.');
+      this.message.set(this.tr('studio.video.shortsLib.dl.selectFirst'));
       return;
     }
     if (!(await this.confirmReuse(chosen)) || !(await this.confirmAutoDelete(chosen.map((i) => i.handoffId), 'Download'))) return;
@@ -1744,29 +1750,29 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     if (!used.length) return Promise.resolve(true);
     return this.ask({
       tone: 'warn',
-      title: used.length === 1 && items.length === 1 ? 'Already used. Download again?' : `${used.length} of ${items.length} already used`,
-      lead: `${used.length === 1 ? 'This video was' : 'These videos were'} marked used earlier, so ${used.length === 1 ? 'it' : 'they'} may already be posted.`,
-      points: ['Posting the same video twice can hurt reach on YouTube and Instagram.'],
+      title: used.length === 1 && items.length === 1 ? this.tr('studio.video.shortsLib.reuse.one') : this.tr('studio.video.shortsLib.reuse.many', { used: used.length, total: items.length }),
+      lead: this.tr(used.length === 1 ? 'studio.video.shortsLib.reuse.leadOne' : 'studio.video.shortsLib.reuse.leadMany'),
+      points: [this.tr('studio.video.shortsLib.reuse.point')],
       ...this.preview(used.map((i) => i.handoffId)),
-      confirmLabel: 'Download anyway',
+      confirmLabel: this.tr('studio.video.shortsLib.reuse.confirm'),
     });
   }
 
   private confirmAutoDelete(ids: string[], action: 'Download' | 'Mark used'): Promise<boolean> {
     if (!this.autoArchive()) return Promise.resolve(true);
     const n = ids.length;
-    const them = n === 1 ? 'it' : 'them';
+    
     return this.ask({
       tone: 'danger',
-      title: `${action} ${this.plural(n, 'video')}?`,
-      lead: `Auto-delete is ON, so this also deletes ${them} from the library and from Google Drive.`,
+      title: this.tr(action === 'Download' ? 'studio.video.shortsLib.auto.titleDownload' : 'studio.video.shortsLib.auto.titleMark', { n }),
+      lead: this.tr(n === 1 ? 'studio.video.shortsLib.auto.leadOne' : 'studio.video.shortsLib.auto.leadMany'),
       points: [
-        action === 'Download' ? `The MP4 ${n === 1 ? 'file is' : 'files are'} saved to this device first, then marked used.` : `${n === 1 ? 'It is' : 'They are'} marked used.`,
-        `The Google Drive ${n === 1 ? 'copy goes' : 'copies go'} to the Drive trash and ${n === 1 ? 'leaves' : 'leave'} this library, so both stay in sync.`,
-        'Want to keep used videos? Turn off "Auto-delete when used" under Download & usage settings.',
+        this.tr(action === 'Download' ? (n === 1 ? 'studio.video.shortsLib.auto.dlOne' : 'studio.video.shortsLib.auto.dlMany') : (n === 1 ? 'studio.video.shortsLib.auto.markOne' : 'studio.video.shortsLib.auto.markMany')),
+        this.tr(n === 1 ? 'studio.video.shortsLib.auto.trashOne' : 'studio.video.shortsLib.auto.trashMany'),
+        this.tr('studio.video.shortsLib.auto.keepTip'),
       ],
       ...this.preview(ids),
-      confirmLabel: action === 'Download' ? 'Download & delete' : 'Mark used & delete',
+      confirmLabel: this.tr(action === 'Download' ? 'studio.video.shortsLib.auto.confirmDl' : 'studio.video.shortsLib.auto.confirmMark'),
     });
   }
 
@@ -1778,7 +1784,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     let ok = 0;
     const failed: string[] = [];
     const set = (detail: string) => this.op.set({
-      title: autoDelete ? 'Downloading & deleting from Drive' : 'Downloading',
+      title: this.tr(autoDelete ? 'studio.video.shortsLib.op.dlDelete' : 'studio.video.shortsLib.op.dl'),
       detail, done: ok + failed.length, total: items.length, failed: failed.length,
       tone: autoDelete ? 'danger' : 'brand', cancellable: items.length > 1,
     });
@@ -1803,9 +1809,9 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     this.busy.set(false);
     this.op.set(null);
     this.stopping.set(false);
-    this.message.set(`${ok} download${ok === 1 ? '' : 's'} requested and marked used${autoDelete && ok ? '; auto-delete requested' : ''}.`
-      + `${skipped ? ` Stopped: ${skipped} not downloaded.` : ''}`
-      + `${failed.length ? ` ${failed.length} failed: ${failed.join(', ')}. Try again.` : ' Check your browser downloads; allow multiple downloads if prompted.'}`);
+    this.message.set(this.tr('studio.video.shortsLib.dl.done', { n: ok }) + (autoDelete && ok ? this.tr('studio.video.shortsLib.dl.autoDelete') : '') + '.'
+      + (skipped ? ' ' + this.tr('studio.video.shortsLib.dl.stopped', { n: skipped }) : '')
+      + ' ' + (failed.length ? this.tr('studio.video.shortsLib.dl.failed', { n: failed.length, names: failed.join(', ') }) : this.tr('studio.video.shortsLib.dl.check')));
     this.selected.set(new Set());
     this.reload(false);
   }
@@ -1833,7 +1839,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     for (let at = 0; at < total; at += BATCH) {
       if (this.stopRequested) break;
       const chunk = ids.slice(at, at + BATCH);
-      this.op.update((p) => p && { ...p, detail: total > 1 ? `Videos ${processed + 1}–${processed + chunk.length}` : '' });
+      this.op.update((p) => p && { ...p, detail: total > 1 ? this.tr('studio.video.shortsLib.op.range', { from: processed + 1, to: processed + chunk.length }) : '' });
       try {
         const r = await firstValueFrom(call(chunk).pipe(takeUntilDestroyed(this.destroyRef)));
         result.done += r.done;
@@ -1841,7 +1847,7 @@ export class ShortsLibraryPageComponent implements OnDestroy {
         result.error = r.error ?? result.error;
       } catch (error: unknown) {
         if (this.destroyed) return;
-        requestFailed = error instanceof ApiFailure ? error.message : 'The server did not respond.';
+        requestFailed = error instanceof ApiFailure ? error.message : this.tr('studio.video.shortsLib.err.noResponse');
         break;
       }
       processed += chunk.length;
@@ -1852,15 +1858,15 @@ export class ShortsLibraryPageComponent implements OnDestroy {
     this.op.set(null);
     this.stopping.set(false);
     this.report(result, o.verb);
-    if (requestFailed) this.message.update((m) => `${m} ${requestFailed} ${total - processed} not processed; nothing more was changed. Please try again.`);
-    else if (stopped) this.message.update((m) => `${m} Stopped: ${total - processed} left unchanged.`);
+    if (requestFailed) this.message.update((m) => this.tr('studio.video.shortsLib.op.requestFailed', { m, reason: requestFailed, n: total - processed }));
+    else if (stopped) this.message.update((m) => this.tr('studio.video.shortsLib.op.stopped', { m, n: total - processed }));
     this.selected.set(new Set());
     this.reload(false);
   }
 
   private report(r: LibraryBulk, verb: string): void {
     this.message.set(r.failed > 0
-      ? `${r.done} ${verb}, ${r.failed} failed${r.error ? `: ${r.error}` : '.'}`
-      : `${r.done} ${verb}.`);
+      ? this.tr('studio.video.shortsLib.report.failed', { n: r.done, verb, failed: r.failed }) + (r.error ? `: ${r.error}` : '.')
+      : this.tr('studio.video.shortsLib.report.ok', { n: r.done, verb }));
   }
 }

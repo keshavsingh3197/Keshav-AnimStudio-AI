@@ -1,19 +1,17 @@
-<section class="wd" aria-label="Wardrobe">
+<section class="wd" [attr.aria-label]="tx('studio.live.wardrobe2')">
   <p class="wd-intro muted">
-    Dress your characters from one place: {{ totalItems }} clothes, glasses, hats, shoes and things to hold, all drawn in the
-    app. Each piece moves with its body part (glasses turn with the head, shoes walk with the feet, a book stays in the hand),
-    and what you save here is what the character wears in every Video → Cartoon.
+    {{ tx('studio.live.dressCharactersOnePlaceP0', { p0: (totalItems) }) }}
   </p>
 
   @if (!characters().length) {
-    <p class="wd-note info">Make a character in the Characters tab first, then dress it here.</p>
+    <p class="wd-note info">{{ tx('studio.live.makeCharacterCharactersTabFirst') }}</p>
   } @else {
     <div class="wd-body">
       <!-- The character, live -->
       <div class="wd-stage">
         <label class="wd-field">
-          <span>Character</span>
-          <select [ngModel]="characterId()" (ngModelChange)="pick($event)" aria-label="Character to dress">
+          <span>{{ tx('studio.live.character2') }}</span>
+          <select [ngModel]="characterId()" (ngModelChange)="pick($event)" [attr.aria-label]="tx('studio.live.characterDress')">
             @for (c of characters(); track c.id) {
               <option [value]="c.id">{{ c.name }}</option>
             }
@@ -21,47 +19,47 @@
         </label>
 
         <div class="wd-canvas-wrap">
-          <canvas #previewCanvas width="360" height="480" aria-label="The character wearing the outfit"></canvas>
+          <canvas #previewCanvas width="360" height="480" [attr.aria-label]="tx('studio.live.characterWearingOutfit')"></canvas>
           @if (busy(); as b) {
             <div class="wd-overlay">{{ b }}</div>
           } @else if (noFigure()) {
-            <div class="wd-overlay">This character has no picture to dress yet. Add one in the Characters tab.</div>
+            <div class="wd-overlay">{{ tx('studio.live.characterHasNoPictureDress') }}</div>
           }
         </div>
 
-        <div class="wd-pills" role="group" aria-label="Body">
+        <div class="wd-pills" role="group" [attr.aria-label]="tx('studio.live.body')">
           <button type="button" [class.active]="!plainBody()" (click)="plainBody.set(false)"
-            title="Their picture as it was made, clothes and all; wardrobe pieces go over it">Their picture's body</button>
+            [title]="tx('studio.live.theirPictureWasMadeClothes')">{{ tx('studio.live.theirPictureSBody') }}</button>
           <button type="button" [class.active]="plainBody()" (click)="plainBody.set(true)"
-            title="Their own head on a plain body drawn here: dress it from the wardrobe and every piece fits">Plain body to dress</button>
+            [title]="tx('studio.live.theirOwnHeadPlainBody')">{{ tx('studio.live.plainBodyDress') }}</button>
         </div>
         @if (plainBody()) {
-          <p class="small muted">Their head, face and talking mouth stay; the body is drawn here, so clothes, shoes and things in hand fit in every pose.</p>
+          <p class="small muted">{{ tx('studio.live.theirHeadFaceTalkingMouth') }}</p>
           @if (!hasBare()) {
-            <p class="small muted">Glasses, a hat or jewellery painted on their head stay until the picture is made bare.</p>
+            <p class="small muted">{{ tx('studio.live.glassesHatJewelleryPaintedTheir') }}</p>
           }
           <div class="wd-actions">
             <button type="button" class="btn" [disabled]="!!busy() || !character()?.closedMouthUrl" (click)="makeBare()"
-              title="One image edit: the same face, hair and size, with nothing worn. The original picture is kept.">
-              {{ hasBare() ? '✨ Make bare again (AI)' : '✨ Make bare (AI)' }}
+              [title]="tx('studio.live.oneImageEditSameFace')">
+              {{ hasBare() ? tx('studio.live.makeBareAgainAi') : tx('studio.live.makeBareAi') }}
             </button>
           </div>
         } @else {
-          <p class="small muted">A picture from another tool already wears clothes. For wardrobe clothes that fit, pick <strong>Plain body to dress</strong>.</p>
+          <p class="small muted">{{ tx('studio.live.pictureAnotherToolAlreadyWears') }} <strong>{{ tx('studio.live.plainBodyDress') }}</strong>.</p>
         }
 
         <label class="wd-field">
-          <span>Try a pose</span>
-          <select [ngModel]="pose().id" (ngModelChange)="setPose($event)" aria-label="Pose to try the outfit in">
-            @for (p of poses; track p.id) { <option [value]="p.id">{{ p.label }}</option> }
+          <span>{{ tx('studio.live.tryPose') }}</span>
+          <select [ngModel]="pose().id" (ngModelChange)="setPose($event)" [attr.aria-label]="tx('studio.live.poseTryOutfit')">
+            @for (p of poses; track p.id) { <option [value]="p.id">{{ tx.text(p.label) }}</option> }
           </select>
         </label>
 
-        <div class="wd-pills" role="group" aria-label="Preview">
-          <button type="button" [class.active]="turn() === -1" (click)="turn.set(-1)">◀ Look left</button>
-          <button type="button" [class.active]="turn() === 0" (click)="turn.set(0)">Front</button>
-          <button type="button" [class.active]="turn() === 1" (click)="turn.set(1)">Look right ▶</button>
-          <button type="button" [class.active]="talking()" (click)="talking.set(!talking())">🗣 Talk</button>
+        <div class="wd-pills" role="group" [attr.aria-label]="tx('studio.live.preview')">
+          <button type="button" [class.active]="turn() === -1" (click)="turn.set(-1)">{{ tx('studio.live.lookLeft') }}</button>
+          <button type="button" [class.active]="turn() === 0" (click)="turn.set(0)">{{ tx('studio.live.front') }}</button>
+          <button type="button" [class.active]="turn() === 1" (click)="turn.set(1)">{{ tx('studio.live.lookRight') }}</button>
+          <button type="button" [class.active]="talking()" (click)="talking.set(!talking())">{{ tx('studio.live.talk') }}</button>
         </div>
 
         @if (error(); as e) {
@@ -72,16 +70,16 @@
         }
 
         <div class="wd-actions">
-          <button type="button" class="btn primary" [disabled]="!isDirty() || !!busy()" (click)="save()">💾 Save outfit</button>
-          <button type="button" class="btn" [disabled]="!isDirty() || !!busy()" (click)="undo()">↺ Undo changes</button>
-          <button type="button" class="btn" [disabled]="!outfit().length || !!busy()" (click)="takeAllOff()">Take everything off</button>
+          <button type="button" class="btn primary" [disabled]="!isDirty() || !!busy()" (click)="save()">{{ tx('studio.live.saveOutfit') }}</button>
+          <button type="button" class="btn" [disabled]="!isDirty() || !!busy()" (click)="undo()">{{ tx('studio.live.undoChanges2') }}</button>
+          <button type="button" class="btn" [disabled]="!outfit().length || !!busy()" (click)="takeAllOff()">{{ tx('studio.live.takeEverythingOff') }}</button>
         </div>
 
         <!-- What is worn -->
         <div class="wd-worn">
-          <h3>Wearing {{ worn().length }} / {{ maxOutfit }}</h3>
+          <h3>{{ tx('studio.live.wearingP0P1', { p0: (worn().length), p1: (maxOutfit) }) }}</h3>
           @if (!worn().length) {
-            <p class="muted small">Nothing yet. Pick items from the gallery.</p>
+            <p class="muted small">{{ tx('studio.live.nothingYetPickItemsGallery') }}</p>
           }
           @for (w of worn(); track w.item.id) {
             <div class="wd-piece">
@@ -90,10 +88,10 @@
                 <div class="wd-piece-head">
                   <strong>{{ w.item.name }}</strong>
                   <input type="color" [ngModel]="w.piece.colour" (ngModelChange)="update(w.item.id, { colour: $event })"
-                         [attr.aria-label]="w.item.name + ' colour'" />
-                  <button type="button" class="wd-x" (click)="remove(w.item.id)" [attr.aria-label]="'Take off ' + w.item.name">✕</button>
+                         [attr.aria-label]="tx('studio.live.p0Colour', { p0: (w.item.name) })" />
+                  <button type="button" class="wd-x" (click)="remove(w.item.id)" [attr.aria-label]="tx('studio.live.takeOffP0', { p0: (w.item.name) })">✕</button>
                 </div>
-                <label class="wd-range">Size
+                <label class="wd-range">{{ tx('studio.live.size') }}
                   <input type="range" min="0.5" max="2" step="0.05" [ngModel]="w.piece.scale" (ngModelChange)="update(w.item.id, { scale: +$event })" />
                 </label>
                 <label class="wd-range">← →
@@ -110,9 +108,9 @@
 
       <!-- The gallery -->
       <div class="wd-gallery">
-        <div class="wd-chips" role="tablist" aria-label="Wardrobe categories">
+        <div class="wd-chips" role="tablist" [attr.aria-label]="tx('studio.live.wardrobeCategories')">
           <button type="button" role="tab" [class.active]="category() === 'all'" (click)="category.set('all')">
-            All <span class="wd-cnt">{{ totalItems }}</span>
+            {{ tx('studio.live.all') }} <span class="wd-cnt">{{ totalItems }}</span>
           </button>
           @for (c of categories; track c) {
             <button type="button" role="tab" [class.active]="category() === c" (click)="category.set(c)">
@@ -128,12 +126,12 @@
               <span class="wd-name">{{ item.name }}</span>
               <span class="wd-cat muted">{{ item.category }}</span>
               @if (wornIds().has(item.id)) {
-                <span class="wd-on">✓ Wearing</span>
+                <span class="wd-on">{{ tx('studio.live.wearing') }}</span>
               }
             </button>
           }
         </div>
-        <p class="muted small">One item per place: a new hat replaces the old one. Click a worn item again to take it off.</p>
+        <p class="muted small">{{ tx('studio.live.oneItemPerPlaceNew') }}</p>
       </div>
     </div>
   }

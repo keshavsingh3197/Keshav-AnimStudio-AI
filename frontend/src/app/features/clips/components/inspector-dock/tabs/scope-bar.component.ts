@@ -1,5 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { StudioStateService } from '../../../services/studio-state.service';
+import { StudioTextPipe, ui } from '../../../i18n/studio-text.pipe';
 
 /**
  * The one answer to "what am I about to change?", shared by every clip-scoped tab.
@@ -12,30 +13,31 @@ import { StudioStateService } from '../../../services/studio-state.service';
  */
 @Component({
   selector: 'app-scope-bar',
+  imports: [StudioTextPipe],
   standalone: true,
   template: `
     @if (targetCount() === 0) {
       <div class="scope-bar scope-bar-empty">
-        <div class="scope-empty-title">Nothing to {{ verb() }} yet</div>
+        <div class="scope-empty-title">{{ 'studio.clips.scopeBar.nothingToYet' | st : (verb()) }}</div>
         <p class="scope-empty-hint">
-          Pick clips on the timeline or in the media library, or choose a target here.
+          {{ 'studio.clips.scopeBar.pickClipsOnTheTimelineOr' | st }}
         </p>
         <div class="scope-empty-actions">
           @if (state.currentScheduledClip()) {
             <button type="button" class="scope-empty-btn"
                     (click)="state.selectScopeOption('current')">
-              ▶ Clip under the playhead
+              {{ 'studio.clips.scopeBar.clipUnderThePlayhead' | st }}
             </button>
           }
           @if (state.clipsUnderMusic().length > 0) {
             <button type="button" class="scope-empty-btn"
                     (click)="state.selectScopeOption('under_music')">
-              🎵 Clips under music ({{ state.clipsUnderMusic().length }})
+              {{ 'studio.clips.scopeBar.clipsUnderMusic' | st : (state.clipsUnderMusic().length) }}
             </button>
           }
           <button type="button" class="scope-empty-btn"
                   (click)="state.selectScopeOption('all')">
-            ☰ All clips ({{ state.included().length }})
+            {{ 'studio.clips.scopeBar.allClips' | st : (state.included().length) }}
           </button>
         </div>
       </div>
@@ -43,7 +45,7 @@ import { StudioStateService } from '../../../services/studio-state.service';
       <div class="scope-bar" [class.scope-bar-batch]="targetCount() > 1">
         <span class="scope-bar-icon">{{ icon() }}</span>
         <span class="scope-bar-text">
-          <strong>{{ what() }}</strong> applies to <strong>{{ summary() }}</strong>.
+          <strong>{{ what() }}</strong> {{ 'studio.clips.scopeBar.appliesTo' | st }} <strong>{{ summary() }}</strong>.
         </span>
       </div>
     }
@@ -73,13 +75,13 @@ export class ScopeBarComponent {
     const scope = this.state.targetScope();
     const count = this.targetCount();
 
-    if (scope === 'all') return `all ${count} clips`;
-    if (scope === 'under_music') return `${count} clips under music`;
-    if (scope === 'under_selected_music') return `${count} clips under this music track`;
-    if (count > 1) return `${count} selected clips`;
+    if (scope === 'all') return ui('all {0} clips', count);
+    if (scope === 'under_music') return ui('{0} clips under music', count);
+    if (scope === 'under_selected_music') return ui('{0} clips under this music track', count);
+    if (count > 1) return ui('{0} selected clips', count);
 
     const ids = this.state.getTargetClipIds();
     const name = this.state.included().find((r) => r.clip.id === ids[0])?.clip.name;
-    return name ?? 'this clip';
+    return name ?? ui('this clip');
   });
 }

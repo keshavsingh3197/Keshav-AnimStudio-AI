@@ -4,13 +4,13 @@
     <div class="yt-head-left">
       <p class="yt-eyebrow">
         <span class="yt-logo-badge" aria-hidden="true">▶</span>
-        <span>YouTube Studio Hub</span>
+        <span>{{ tx('studio.live.youtubeStudioHub') }}</span>
       </p>
-      <h1>Your Channel at a Glance</h1>
+      <h1>{{ tx('studio.live.channelGlance') }}</h1>
       <p class="yt-subhead">
-        Track real-time performance, subscriber metrics, and manage every video published through AnimStudio.
+        {{ tx('studio.live.trackRealTimePerformanceSubscriber') }}
         @if (data()?.statsFetchedAt; as at) {
-          <span class="yt-fetched-badge">Synced at {{ at | date: 'shortTime' }}</span>
+          <span class="yt-fetched-badge">{{ tx('studio.live.syncedP0', { p0: (at | liveDate: 'shortTime' : tx.intl()) }) }}</span>
         }
       </p>
     </div>
@@ -18,11 +18,11 @@
     <div class="yt-head-actions">
       <button type="button" class="yt-btn-secondary" (click)="load(true)" [disabled]="refreshing() || loading()">
         <span class="yt-btn-icon" [class.spinning]="refreshing()">↻</span>
-        {{ refreshing() ? 'Refreshing…' : 'Refresh Numbers' }}
+        {{ refreshing() ? tx('studio.live.refreshing') : tx('studio.live.refreshNumbers2') }}
       </button>
       @if (data()?.configured) {
         <button type="button" class="yt-btn-primary" (click)="connect()" [disabled]="connecting()">
-          {{ connecting() ? 'Opening Google…' : '+ Connect Channel' }}
+          {{ connecting() ? tx('studio.live.openingGoogle') : tx('studio.live.connectChannel2') }}
         </button>
       }
     </div>
@@ -33,17 +33,16 @@
   @if (auth.isAnonymous()) {
     <div class="yt-empty-card yt-auth-card">
       <div class="yt-empty-icon">🔒</div>
-      <h3>YouTube Studio Hub Requires Authentication</h3>
+      <h3>{{ tx('studio.live.youtubeStudioHubRequiresAuthentication') }}</h3>
       <p>
-        Connecting YouTube channels, auditing video metadata, and publishing renders involves sensitive Google OAuth credentials and channel permissions.
-        To protect channel security, anonymous visitors cannot access YouTube integrations.
+        {{ tx('studio.live.connectingYoutubeChannelsAuditingVideo') }}
       </p>
       <div class="yt-auth-actions">
         <button type="button" class="yt-btn-primary" (click)="auth.openAuthModal()">
-          Sign In to Connect Channel
+          {{ tx('studio.live.signConnectChannel') }}
         </button>
         <a routerLink="/projects" class="yt-btn-secondary">
-          Return to Projects
+          {{ tx('studio.live.returnProjects') }}
         </a>
       </div>
     </div>
@@ -67,8 +66,8 @@
     @if (!d.configured) {
       <div class="yt-empty-card">
         <div class="yt-empty-icon">⚙️</div>
-        <h3>YouTube Publishing Not Configured</h3>
-        <p>An administrator must set <span class="mono">YouTube:Publish:ClientId</span>, <span class="mono">ClientSecret</span>, and <span class="mono">RedirectUri</span>.</p>
+        <h3>{{ tx('studio.live.youtubePublishingNotConfigured') }}</h3>
+        <p>{{ tx('studio.live.administratorMustSet') }} <span class="mono">{{ tx('studio.live.youtubePublishClientid') }}</span>, <span class="mono">ClientSecret</span>{{ tx('studio.live.and2') }} <span class="mono">RedirectUri</span>.</p>
       </div>
     }
 
@@ -76,20 +75,20 @@
     @if (channels().length === 0 && d.configured) {
       <div class="yt-connect-card">
         <div class="yt-connect-icon" aria-hidden="true">▶</div>
-        <h3>Connect Your YouTube Channel</h3>
-        <p>Authorize AnimStudio to publish renders directly, track views and likes, and audit your metadata with AI.</p>
+        <h3>{{ tx('studio.live.connectYoutubeChannel2') }}</h3>
+        <p>{{ tx('studio.live.authorizeAnimstudioPublishRendersDirectly') }}</p>
         <button type="button" class="yt-btn-primary yt-btn-lg" (click)="connect()" [disabled]="connecting()">
-          Connect with Google
+          {{ tx('studio.live.connectGoogle') }}
         </button>
       </div>
     }
 
     <!-- Channel Switcher (when multiple channels are connected) -->
     @if (channels().length > 1) {
-      <div class="yt-channel-switcher" role="tablist" aria-label="Connected channels">
+      <div class="yt-channel-switcher" role="tablist" [attr.aria-label]="tx('studio.live.connectedChannels')">
         <button type="button" role="tab" class="yt-ch-tab" [class.is-active]="channelFilter() === 'all'"
                 [attr.aria-selected]="channelFilter() === 'all'" (click)="setChannel('all')">
-          All Channels ({{ channels().length }})
+          {{ tx('studio.live.allChannelsP0', { p0: (channels().length) }) }}
         </button>
         @for (c of channels(); track c.channelId) {
           <button type="button" role="tab" class="yt-ch-tab" [class.is-active]="channelFilter() === c.channelId"
@@ -98,7 +97,7 @@
               <img [src]="c.thumbnailUrl" alt="" width="20" height="20" referrerpolicy="no-referrer" />
             }
             <span>{{ c.channelTitle }}</span>
-            @if (c.needsReconnect) { <span class="yt-ch-dot warn" title="Needs reconnect"></span> }
+            @if (c.needsReconnect) { <span class="yt-ch-dot warn" [title]="tx('studio.live.needsReconnect')"></span> }
             @else { <span class="yt-ch-dot ok"></span> }
           </button>
         }
@@ -120,78 +119,78 @@
             <div class="yt-channel-details">
               <div class="yt-channel-title-row">
                 <h2>{{ c.channelTitle }}</h2>
-                <span class="yt-channel-connected-pill">● Connected</span>
+                <span class="yt-channel-connected-pill">{{ tx('studio.live.connected') }}</span>
               </div>
               <p class="yt-channel-meta">
                 @if (c.channelHandle) {
                   <span class="yt-handle">{{ c.channelHandle }}</span>
                   <span class="yt-sep">·</span>
                 }
-                <span>Connected {{ c.connectedAt | date: 'mediumDate' }}</span>
+                <span>{{ tx('studio.live.connectedP0', { p0: (c.connectedAt | liveDate: 'mediumDate' : tx.intl()) }) }}</span>
                 @if (c.lastUploadAt) {
                   <span class="yt-sep">·</span>
-                  <span>Last upload {{ c.lastUploadAt | date: 'mediumDate' }}</span>
+                  <span>{{ tx('studio.live.lastUploadP0', { p0: (c.lastUploadAt | liveDate: 'mediumDate' : tx.intl()) }) }}</span>
                 }
               </p>
             </div>
           </div>
 
           <div class="yt-channel-quick-links">
-            <a class="yt-btn-outline" routerLink="/youtube/analysis" title="Open Channel Analysis &amp; Plan">
-              📈 Analysis
+            <a class="yt-btn-outline" routerLink="/youtube/analysis" [title]="tx('studio.live.openChannelAnalysisPlan')">
+              {{ tx('studio.live.analysis') }}
             </a>
-            <a class="yt-btn-outline" routerLink="/youtube/checkup" [queryParams]="{ channel: c.channelId }" title="Audit video metadata on this channel">
-              🩺 Checkup
+            <a class="yt-btn-outline" routerLink="/youtube/checkup" [queryParams]="{ channel: c.channelId }" [title]="tx('studio.live.auditVideoMetadataChannel')">
+              {{ tx('studio.live.checkup') }}
             </a>
             <a class="yt-btn-outline" [href]="c.channelUrl" target="_blank" rel="noopener noreferrer">
-              View Channel ↗
+              {{ tx('studio.live.viewChannel') }}
             </a>
             <a class="yt-btn-outline yt-btn-studio" [href]="c.studioUrl" target="_blank" rel="noopener noreferrer">
-              YouTube Studio ↗
+              {{ tx('studio.live.youtubeStudio2') }}
             </a>
           </div>
         </div>
 
         <div class="yt-channel-stats-grid">
           <div class="yt-stat-card yt-stat-subscribers">
-            <span class="yt-stat-label">Subscribers</span>
-            <span class="yt-stat-number" [title]="c.subscribersHidden ? 'Channel hides its subscriber count' : full(c.subscribers)">
+            <span class="yt-stat-label">{{ tx('studio.live.subscribers3') }}</span>
+            <span class="yt-stat-number" [title]="c.subscribersHidden ? tx('studio.live.channelHidesItsSubscriberCount') : full(c.subscribers)">
               {{ subscriberText(c) }}
             </span>
-            <span class="yt-stat-hint">Total audience reach</span>
+            <span class="yt-stat-hint">{{ tx('studio.live.totalAudienceReach') }}</span>
           </div>
 
           <div class="yt-stat-card">
-            <span class="yt-stat-label">Channel Views</span>
+            <span class="yt-stat-label">{{ tx('studio.live.channelViews') }}</span>
             <span class="yt-stat-number" [title]="full(c.totalViews)">{{ compact(c.totalViews) }}</span>
-            <span class="yt-stat-hint">Across entire channel</span>
+            <span class="yt-stat-hint">{{ tx('studio.live.acrossEntireChannel') }}</span>
           </div>
 
           <div class="yt-stat-card">
-            <span class="yt-stat-label">Total Videos</span>
+            <span class="yt-stat-label">{{ tx('studio.live.totalVideos') }}</span>
             <span class="yt-stat-number" [title]="full(c.totalVideos)">{{ compact(c.totalVideos) }}</span>
-            <span class="yt-stat-hint">Published on channel</span>
+            <span class="yt-stat-hint">{{ tx('studio.live.publishedChannel') }}</span>
           </div>
 
           <div class="yt-stat-card">
-            <span class="yt-stat-label">AnimStudio Uploads</span>
+            <span class="yt-stat-label">{{ tx('studio.live.animstudioUploads') }}</span>
             <span class="yt-stat-number">{{ c.appUploads }}</span>
-            <span class="yt-stat-hint">Managed via app</span>
+            <span class="yt-stat-hint">{{ tx('studio.live.managedViaApp') }}</span>
           </div>
         </div>
 
         @if (c.needsReconnect) {
           <div class="yt-channel-alert yt-alert-warn">
-            <span>⚠️ YouTube access for this channel has expired or permissions were revoked.</span>
+            <span>{{ tx('studio.live.youtubeAccessChannelHasExpired') }}</span>
             <button type="button" class="yt-btn-reconnect" (click)="connect()" [disabled]="connecting()">
-              {{ connecting() ? 'Opening Google…' : '🔄 Reconnect Channel' }}
+              {{ connecting() ? tx('studio.live.openingGoogle') : tx('studio.live.reconnectChannel') }}
             </button>
           </div>
         } @else if (c.statsError) {
           <div class="yt-channel-alert yt-alert-info">
             <span>ℹ️ {{ c.statsError }}</span>
             <button type="button" class="yt-btn-outline" (click)="connect()" [disabled]="connecting()">
-              {{ connecting() ? 'Opening Google…' : '🔄 Reconnect' }}
+              {{ connecting() ? tx('studio.live.openingGoogle') : tx('studio.live.reconnect') }}
             </button>
           </div>
         }
@@ -204,23 +203,23 @@
       <section class="yt-channel-hero" style="padding:1rem 1.25rem;">
         <div class="yt-channel-banner" style="margin-bottom:0.5rem;">
           <div>
-            <h3 style="margin:0 0 0.2rem;">💾 Google Drive Connections (Auto-Save &amp; Send to Phone)</h3>
-            <p class="yt-channel-meta" style="margin:0;">Connect or reconnect Personal or Channel Google Drive anytime right from here.</p>
+            <h3 style="margin:0 0 0.2rem;">{{ tx('studio.live.googleDriveConnectionsAutoSave') }}</h3>
+            <p class="yt-channel-meta" style="margin:0;">{{ tx('studio.live.connectReconnectPersonalChannelGoogle') }}</p>
           </div>
           <button type="button" class="yt-btn-secondary" (click)="connectDrive(null)" [disabled]="connectingDriveKey() !== null">
-            {{ connectingDriveKey() === 'personal' ? 'Opening Google…' : '+ Connect / Reconnect Personal Drive' }}
+            {{ connectingDriveKey() === 'personal' ? tx('studio.live.openingGoogle') : tx('studio.live.connectReconnectPersonalDrive') }}
           </button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:0.65rem;">
           @for (dr of drives(); track dr.channelId ?? 'personal') {
             <div style="display:flex;align-items:center;gap:0.55rem;padding:0.45rem 0.75rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);">
-              <span>{{ dr.channelId ? '📺 ' + (dr.channelTitle || dr.channelId) : '🏠 Personal Drive' }}</span>
+              <span>{{ dr.channelId ? '📺 ' + (dr.channelTitle || dr.channelId) : tx('studio.live.personalDrive') }}</span>
               @if (dr.accountEmail) { <small class="yt-handle">({{ dr.accountEmail }})</small> }
               <span class="yt-channel-connected-pill" [style.color]="dr.needsReconnect ? '#ef4444' : dr.connected ? '#10b981' : 'var(--muted)'">
-                {{ dr.needsReconnect ? '⚠ Expired' : dr.connected ? '✓ Connected' : 'Not connected' }}
+                {{ dr.needsReconnect ? tx('studio.live.expired') : dr.connected ? tx('studio.live.connected2') : tx('studio.live.notConnected') }}
               </span>
               <button type="button" class="yt-btn-outline" (click)="connectDrive(dr.channelId)" [disabled]="connectingDriveKey() !== null">
-                {{ connectingDriveKey() === (dr.channelId || 'personal') ? 'Opening…' : !dr.connected ? 'Connect Drive' : dr.needsReconnect ? '🔄 Reconnect Drive' : '↻ Re-auth' }}
+                {{ connectingDriveKey() === (dr.channelId || tx('studio.live.personal')) ? tx('studio.live.opening') : !dr.connected ? tx('studio.live.connectDrive2') : dr.needsReconnect ? tx('studio.live.reconnectDrive2') : tx('studio.live.reAuth') }}
               </button>
             </div>
           }
@@ -232,36 +231,36 @@
     @if (videos().length > 0) {
       <div class="yt-kpis">
         <div class="yt-kpi">
-          <span class="yt-kpi-label">AnimStudio Uploads</span>
+          <span class="yt-kpi-label">{{ tx('studio.live.animstudioUploads') }}</span>
           <span class="yt-kpi-value">{{ totals().uploaded }}</span>
-          <span class="yt-kpi-sub">{{ totals().live }} public &amp; live</span>
+          <span class="yt-kpi-sub">{{ tx('studio.live.p0PublicLive', { p0: (totals().live) }) }}</span>
         </div>
 
         <div class="yt-kpi">
-          <span class="yt-kpi-label">Views on These Videos</span>
+          <span class="yt-kpi-label">{{ tx('studio.live.viewsTheseVideos') }}</span>
           <span class="yt-kpi-value" [title]="full(totals().views)">{{ compact(totals().views) }}</span>
           @if (topVideo(); as top) {
-            <span class="yt-kpi-sub" [title]="top.video.title">🔥 Top: {{ top.video.title }}</span>
+            <span class="yt-kpi-sub" [title]="top.video.title">{{ tx('studio.live.topP0', { p0: (top.video.title) }) }}</span>
           } @else {
-            <span class="yt-kpi-sub">Total views generated</span>
+            <span class="yt-kpi-sub">{{ tx('studio.live.totalViewsGenerated') }}</span>
           }
         </div>
 
         <div class="yt-kpi">
-          <span class="yt-kpi-label">Engagement (Likes &amp; Comments)</span>
+          <span class="yt-kpi-label">{{ tx('studio.live.engagementLikesComments') }}</span>
           <div class="yt-kpi-engagement">
             <span>👍 {{ compact(totals().likes) }}</span>
             <span class="yt-sep">·</span>
             <span>💬 {{ compact(totals().comments) }}</span>
           </div>
-          <span class="yt-kpi-sub">Across all uploaded videos</span>
+          <span class="yt-kpi-sub">{{ tx('studio.live.acrossAllUploadedVideos') }}</span>
         </div>
 
         <button type="button" class="yt-kpi yt-kpi-button" [class.yt-kpi-alert]="totals().attention > 0"
                 (click)="setFilter('attention')" [disabled]="totals().attention === 0">
-          <span class="yt-kpi-label">Needs Attention</span>
+          <span class="yt-kpi-label">{{ tx('studio.live.needsAttention2') }}</span>
           <span class="yt-kpi-value" [class.yt-val-alert]="totals().attention > 0">{{ totals().attention }}</span>
-          <span class="yt-kpi-sub">{{ totals().attention > 0 ? '⚠️ Issues found — click to filter' : '✓ All uploads healthy' }}</span>
+          <span class="yt-kpi-sub">{{ totals().attention > 0 ? tx('studio.live.issuesFoundClickFilter') : tx('studio.live.allUploadsHealthy') }}</span>
         </button>
       </div>
     }
@@ -269,12 +268,12 @@
     <!-- Active Uploads Progress -->
     @if (activeUploads().length > 0) {
       <div class="yt-uploading-card">
-        <h3>Uploading in Progress</h3>
+        <h3>{{ tx('studio.live.uploadingProgress') }}</h3>
         @for (u of activeUploads(); track u.uploadId) {
           <div class="yt-upload-item">
             <div class="yt-upload-meta">
               <strong>{{ u.title }}</strong>
-              <span class="yt-upload-status">to {{ u.channelTitle }} · {{ u.state === 'Queued' ? 'Waiting to start…' : u.percent + '%' }}</span>
+              <span class="yt-upload-status">{{ tx('studio.live.p0P1', { p0: (u.channelTitle), p1: (u.state === 'Queued' ? tx('studio.live.waitingStart') : u.percent + '%') }) }}</span>
             </div>
             <div class="yt-progress-track">
               <div class="yt-progress-fill" [style.width.%]="u.percent"></div>
@@ -287,16 +286,16 @@
     <!-- Videos Section -->
     <div class="yt-section-header">
       <div class="yt-section-title-wrap">
-        <h3>Published Videos</h3>
-        <span class="yt-count-pill">{{ rows().length }} of {{ videos().length }}</span>
+        <h3>{{ tx('studio.live.publishedVideos') }}</h3>
+        <span class="yt-count-pill">{{ tx('studio.live.p0P12', { p0: (rows().length), p1: (videos().length) }) }}</span>
       </div>
       <div class="yt-section-tools">
         <button type="button" class="yt-btn-outline" (click)="exportCsv()" [disabled]="rows().length === 0"
-                [title]="selectedCount() > 0 ? 'Export the selected videos to CSV' : 'Export every video shown to CSV'">
-          ⬇ Export CSV{{ selectedCount() > 0 ? ' (' + selectedCount() + ')' : '' }}
+                [title]="selectedCount() > 0 ? tx('studio.live.exportSelectedVideosCsv') : tx('studio.live.exportEveryVideoShownCsv')">
+          {{ tx('studio.live.exportCsvP0', { p0: (selectedCount() > 0 ? ' (' + selectedCount() + ')' : '') }) }}
         </button>
         <a routerLink="/youtube/checkup" class="yt-section-link">
-          🩺 Open Video Checkup &amp; AI Optimizer →
+          {{ tx('studio.live.openVideoCheckupAiOptimizer') }}
         </a>
       </div>
     </div>
@@ -304,18 +303,18 @@
     @if (videos().length === 0) {
       <div class="yt-empty-card">
         <div class="yt-empty-icon">🎬</div>
-        <h3>No Videos Published Yet</h3>
-        <p>Render an animation project and choose <strong>Publish to YouTube</strong>. Every upload will appear here with analytics and links.</p>
-        <a routerLink="/projects" class="yt-btn-primary">Browse Projects</a>
+        <h3>{{ tx('studio.live.noVideosPublishedYet') }}</h3>
+        <p>{{ tx('studio.live.renderAnimationProjectChoose') }} <strong>{{ tx('studio.live.publishYoutube') }}</strong>{{ tx('studio.live.everyUploadWillAppearHere') }}</p>
+        <a routerLink="/projects" class="yt-btn-primary">{{ tx('studio.live.browseProjects') }}</a>
       </div>
     } @else {
       <!-- Filter & Search Toolbar -->
       <div class="yt-toolbar">
-        <div class="yt-tabs" role="tablist" aria-label="Filter videos">
+        <div class="yt-tabs" role="tablist" [attr.aria-label]="tx('studio.live.filterVideos')">
           @for (f of filters(); track f.key) {
             <button type="button" role="tab" class="yt-tab" [class.is-active]="filter() === f.key"
                     [attr.aria-selected]="filter() === f.key" (click)="setFilter(f.key)">
-              {{ f.label }} <span class="yt-tab-count">{{ f.n }}</span>
+              {{ tx.text(f.label) }} <span class="yt-tab-count">{{ f.n }}</span>
             </button>
           }
         </div>
@@ -326,17 +325,17 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="yt-search-icon" aria-hidden="true">
               <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
             </svg>
-            <input #searchBox type="text" class="yt-search-input" placeholder="Search title or ID…  ( / )" maxlength="100"
-                   [ngModel]="query()" (ngModelChange)="setQuery($event)" aria-label="Search videos" />
+            <input #searchBox type="text" class="yt-search-input" [placeholder]="tx('studio.live.searchTitleId')" maxlength="100"
+                   [ngModel]="query()" (ngModelChange)="setQuery($event)" [attr.aria-label]="tx('studio.live.searchVideos')" />
             @if (query()) {
-              <button type="button" class="yt-search-clear" (click)="setQuery('')" aria-label="Clear search">✕</button>
+              <button type="button" class="yt-search-clear" (click)="setQuery('')" [attr.aria-label]="tx('studio.live.clearSearch')">✕</button>
             }
           </div>
 
           @if (filterChannels().length > 1) {
             <div class="yt-select-box">
-              <select class="yt-select" [ngModel]="channelFilter()" (ngModelChange)="setChannel($event)" aria-label="Filter by channel">
-                <option value="all">All Channels</option>
+              <select class="yt-select" [ngModel]="channelFilter()" (ngModelChange)="setChannel($event)" [attr.aria-label]="tx('studio.live.filterChannel')">
+                <option value="all">{{ tx('studio.live.allChannels2') }}</option>
                 @for (c of filterChannels(); track c.id) {
                   <option [value]="c.id">{{ c.title }}</option>
                 }
@@ -346,47 +345,47 @@
           }
 
           <div class="yt-select-box">
-            <select class="yt-select" [ngModel]="format()" (ngModelChange)="setFormat($event)" aria-label="Filter by format">
-              <option value="all">All formats</option>
-              <option value="long">🎬 Videos</option>
-              <option value="short">⚡ Shorts</option>
+            <select class="yt-select" [ngModel]="format()" (ngModelChange)="setFormat($event)" [attr.aria-label]="tx('studio.live.filterFormat')">
+              <option value="all">{{ tx('studio.live.allFormats') }}</option>
+              <option value="long">{{ tx('studio.live.videos2') }}</option>
+              <option value="short">{{ tx('studio.live.shorts3') }}</option>
             </select>
             <span class="yt-select-chevron">▾</span>
           </div>
 
           <div class="yt-select-box">
-            <select class="yt-select" [ngModel]="range()" (ngModelChange)="setRange($event)" aria-label="Filter by publish date">
-              <option value="all">Any time</option>
-              <option value="7">Last 7 days</option>
-              <option value="30">Last 30 days</option>
-              <option value="90">Last 90 days</option>
-              <option value="365">Last year</option>
+            <select class="yt-select" [ngModel]="range()" (ngModelChange)="setRange($event)" [attr.aria-label]="tx('studio.live.filterPublishDate')">
+              <option value="all">{{ tx('studio.live.anyTime') }}</option>
+              <option value="7">{{ tx('studio.live.last7Days') }}</option>
+              <option value="30">{{ tx('studio.live.last30Days') }}</option>
+              <option value="90">{{ tx('studio.live.last90Days') }}</option>
+              <option value="365">{{ tx('studio.live.lastYear') }}</option>
             </select>
             <span class="yt-select-chevron">▾</span>
           </div>
 
           <div class="yt-select-box">
-            <select class="yt-select" [ngModel]="sort()" (ngModelChange)="setSort($event)" aria-label="Sort videos">
-              <option value="newest">🕒 Newest first</option>
-              <option value="oldest">🕘 Oldest first</option>
-              <option value="views">👁 Most viewed</option>
-              <option value="likes">👍 Most liked</option>
-              <option value="comments">💬 Most commented</option>
-              <option value="engagement">🔥 Best engagement</option>
-              <option value="title">🔤 Title A–Z</option>
+            <select class="yt-select" [ngModel]="sort()" (ngModelChange)="setSort($event)" [attr.aria-label]="tx('studio.live.sortVideos')">
+              <option value="newest">{{ tx('studio.live.newestFirst2') }}</option>
+              <option value="oldest">{{ tx('studio.live.oldestFirst2') }}</option>
+              <option value="views">{{ tx('studio.live.mostViewed') }}</option>
+              <option value="likes">{{ tx('studio.live.mostLiked') }}</option>
+              <option value="comments">{{ tx('studio.live.mostCommented') }}</option>
+              <option value="engagement">{{ tx('studio.live.bestEngagement') }}</option>
+              <option value="title">{{ tx('studio.live.titleZ') }}</option>
             </select>
             <span class="yt-select-chevron">▾</span>
           </div>
 
           <!-- View Mode Switcher -->
-          <div class="yt-view-switcher" role="group" aria-label="View format">
-            <button type="button" class="yt-view-btn" [class.is-active]="viewMode() === 'list'" (click)="setViewMode('list')" title="List view" aria-label="List view">
+          <div class="yt-view-switcher" role="group" [attr.aria-label]="tx('studio.live.viewFormat')">
+            <button type="button" class="yt-view-btn" [class.is-active]="viewMode() === 'list'" (click)="setViewMode('list')" [title]="tx('studio.live.listView')" [attr.aria-label]="tx('studio.live.listView')">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>
             </button>
-            <button type="button" class="yt-view-btn" [class.is-active]="viewMode() === 'grid'" (click)="setViewMode('grid')" title="Cards / Grid view" aria-label="Grid view">
+            <button type="button" class="yt-view-btn" [class.is-active]="viewMode() === 'grid'" (click)="setViewMode('grid')" [title]="tx('studio.live.cardsGridView')" [attr.aria-label]="tx('studio.live.gridView')">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
             </button>
-            <button type="button" class="yt-view-btn" [class.is-active]="viewMode() === 'table'" (click)="setViewMode('table')" title="Compact table" aria-label="Table view">
+            <button type="button" class="yt-view-btn" [class.is-active]="viewMode() === 'table'" (click)="setViewMode('table')" [title]="tx('studio.live.compactTable')" [attr.aria-label]="tx('studio.live.tableView')">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
             </button>
           </div>
@@ -395,17 +394,17 @@
 
       <!-- Totals of whatever the filters show -->
       @if (rows().length > 0) {
-        <div class="yt-summary" aria-label="Totals for the videos shown">
-          <span><strong>{{ summary().count }}</strong> video{{ summary().count === 1 ? '' : 's' }}</span>
-          <span title="{{ full(summary().views) }} views">👁 <strong>{{ compact(summary().views) }}</strong> views</span>
+        <div class="yt-summary" [attr.aria-label]="tx('studio.live.totalsVideosShown')">
+          <span><strong>{{ summary().count }}</strong> {{ tx('studio.live.videoP0', { p0: (summary().count === 1 ? '' : 's') }) }}</span>
+          <span [title]="tx('studio.live.p0Views', { p0: (full(summary().views)) })">👁 <strong>{{ compact(summary().views) }}</strong> {{ tx('studio.live.views') }}</span>
           <span>👍 <strong>{{ compact(summary().likes) }}</strong></span>
           <span>💬 <strong>{{ compact(summary().comments) }}</strong></span>
-          <span title="Average views per video">⌀ <strong>{{ compact(summary().avgViews) }}</strong> / video</span>
+          <span [title]="tx('studio.live.averageViewsPerVideo')">⌀ <strong>{{ compact(summary().avgViews) }}</strong> {{ tx('studio.live.video3') }}</span>
           @if (summary().avgEngagement !== null) {
-            <span title="Average of (likes + comments) / views">🔥 <strong>{{ summary().avgEngagement!.toFixed(1) }}%</strong> engagement</span>
+            <span [title]="tx('studio.live.averageLikesCommentsViews')">🔥 <strong>{{ summary().avgEngagement!.toFixed(1) }}%</strong> {{ tx('studio.live.engagement') }}</span>
           }
           @if (hasActiveFilters()) {
-            <button type="button" class="yt-link-btn" (click)="resetFilters()">Clear filters</button>
+            <button type="button" class="yt-link-btn" (click)="resetFilters()">{{ tx('studio.live.clearFilters') }}</button>
           }
         </div>
       }
@@ -413,17 +412,17 @@
       <!-- Bulk selection bar -->
       @if (rows().length > 0) {
         <div class="yt-bulk" [class.is-active]="selectedCount() > 0">
-          <label class="yt-check" title="Select every video on this page">
+          <label class="yt-check" [title]="tx('studio.live.selectEveryVideoPage')">
             <input type="checkbox" [checked]="pageAllSelected()" [indeterminate]="pageSomeSelected()" (change)="togglePage()" />
-            <span>{{ selectedCount() > 0 ? selectedCount() + ' selected' : 'Select page' }}</span>
+            <span>{{ selectedCount() > 0 ? tx('studio.live.p0Selected', { p0: selectedCount() }) : tx('studio.live.selectPage') }}</span>
           </label>
           @if (selectedCount() > 0) {
-            <button type="button" class="yt-action-btn" (click)="copySelectedLinks()">🔗 Copy links</button>
-            <button type="button" class="yt-action-btn" (click)="exportCsv()">⬇ Export CSV</button>
+            <button type="button" class="yt-action-btn" (click)="copySelectedLinks()">{{ tx('studio.live.copyLinks') }}</button>
+            <button type="button" class="yt-action-btn" (click)="exportCsv()">{{ tx('studio.live.exportCsv') }}</button>
             @if (selectedCount() < rows().length) {
-              <button type="button" class="yt-link-btn" (click)="selectAllFiltered()">Select all {{ rows().length }}</button>
+              <button type="button" class="yt-link-btn" (click)="selectAllFiltered()">{{ tx('studio.live.selectAllP0', { p0: (rows().length) }) }}</button>
             }
-            <button type="button" class="yt-link-btn" (click)="clearSelection()">Clear</button>
+            <button type="button" class="yt-link-btn" (click)="clearSelection()">{{ tx('studio.live.clear2') }}</button>
           }
           @if (notice(); as n) {
             <span class="yt-notice" role="status">{{ n }}</span>
@@ -433,8 +432,8 @@
 
       @if (rows().length === 0) {
         <div class="yt-empty-filter">
-          <p>No videos match your search or filters.</p>
-          <button type="button" class="yt-btn-outline" (click)="resetFilters()">Reset Filters</button>
+          <p>{{ tx('studio.live.noVideosMatchSearchFilters') }}</p>
+          <button type="button" class="yt-btn-outline" (click)="resetFilters()">{{ tx('studio.live.resetFilters2') }}</button>
         </div>
       }
 
@@ -443,11 +442,11 @@
         <ul class="yt-list">
           @for (r of pageRows(); track r.video.id) {
             <li class="yt-video-card" [class.has-issue]="needsAttention(r.video)" [class.is-selected]="selected().has(r.video.id)">
-              <label class="yt-card-check" title="Select video">
-                <input type="checkbox" [checked]="selected().has(r.video.id)" (change)="toggle(r.video.id)" [attr.aria-label]="'Select ' + r.video.title" />
+              <label class="yt-card-check" [title]="tx('studio.live.selectVideo')">
+                <input type="checkbox" [checked]="selected().has(r.video.id)" (change)="toggle(r.video.id)" [attr.aria-label]="tx('studio.live.selectP0', { p0: (r.video.title) })" />
               </label>
               <!-- Thumbnail with Play Trigger -->
-              <div class="yt-thumb" [class.is-short]="r.isShort" (click)="openPreview(r.video)" (keydown.enter)="openPreview(r.video)" role="button" tabindex="0" title="Click to play video preview">
+              <div class="yt-thumb" [class.is-short]="r.isShort" (click)="openPreview(r.video)" (keydown.enter)="openPreview(r.video)" role="button" tabindex="0" [title]="tx('studio.live.clickPlayVideoPreview')">
                 @if (r.video.thumbnailUrl) {
                   <img [src]="r.video.thumbnailUrl" alt="" loading="lazy" referrerpolicy="no-referrer" />
                 } @else {
@@ -457,10 +456,10 @@
                   <span class="yt-play-bubble">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                   </span>
-                  <span class="yt-play-text">Preview</span>
+                  <span class="yt-play-text">{{ tx('studio.live.preview') }}</span>
                 </div>
                 @if (isShortVideo(r.video)) {
-                  <span class="yt-short-badge">⚡ Short</span>
+                  <span class="yt-short-badge">{{ tx('studio.live.short5') }}</span>
                 }
               </div>
 
@@ -471,12 +470,12 @@
                 </button>
 
                 <div class="yt-video-meta">
-                  <span class="yt-meta-date" [title]="r.video.publishedAt | date: 'medium'">{{ r.video.publishedAt | date: 'mediumDate' }}<span class="yt-ago"> · {{ ago(r.video.publishedAt) }}</span></span>
+                  <span class="yt-meta-date" [title]="r.video.publishedAt | liveDate: 'medium' : tx.intl()">{{ r.video.publishedAt | liveDate: 'mediumDate' : tx.intl() }}<span class="yt-ago"> · {{ ago(r.video.publishedAt) }}</span></span>
                   @if (filterChannels().length > 1) {
                     <span class="yt-channel-tag">{{ r.video.channelTitle }}</span>
                   }
                   <span class="yt-pill yt-privacy" [class.public]="r.privacy === 'public'">
-                    <span class="yt-dot"></span> {{ r.privacy || 'unknown' }}
+                    <span class="yt-dot"></span> {{ r.privacy || tx('studio.live.unknown') }}
                   </span>
                   @if (healthLabel(r.video); as h) {
                     <span class="yt-pill" [class.is-ok]="h.tone === 'ok'" [class.is-warn]="h.tone === 'warn'" [class.is-err]="h.tone === 'err'">
@@ -484,7 +483,7 @@
                     </span>
                   }
                   @if (isShortVideo(r.video)) {
-                    <span class="yt-pill yt-format-short">Short</span>
+                    <span class="yt-pill yt-format-short">{{ tx('studio.live.short2') }}</span>
                   }
                 </div>
 
@@ -494,61 +493,61 @@
 
                 <!-- Action Toolbar -->
                 <div class="yt-video-actions">
-                  <button type="button" class="yt-action-btn yt-action-play" (click)="openPreview(r.video)" title="Play preview in app">
-                    ▶ Play
+                  <button type="button" class="yt-action-btn yt-action-play" (click)="openPreview(r.video)" [title]="tx('studio.live.playPreviewApp')">
+                    {{ tx('studio.live.play') }}
                   </button>
-                  <a routerLink="/youtube/checkup" [queryParams]="{ channel: r.video.channelId, video: r.video.videoId }" class="yt-action-link yt-action-checkup" title="Open Details Checkup &amp; AI Optimizer for this video">
-                    🩺 Fix Details
+                  <a routerLink="/youtube/checkup" [queryParams]="{ channel: r.video.channelId, video: r.video.videoId }" class="yt-action-link yt-action-checkup" [title]="tx('studio.live.openDetailsCheckupAiOptimizer')">
+                    {{ tx('studio.live.fixDetails') }}
                   </a>
-                  <a [href]="r.video.studioUrl" target="_blank" rel="noopener noreferrer" class="yt-action-link" title="Open safely in YouTube Studio (recommended — does not create self-views)">
-                    Studio ↗
+                  <a [href]="r.video.studioUrl" target="_blank" rel="noopener noreferrer" class="yt-action-link" [title]="tx('studio.live.openSafelyYoutubeStudioRecommended2')">
+                    {{ tx('studio.live.studio') }}
                   </a>
-                  <a [href]="r.video.videoUrl" target="_blank" rel="noopener noreferrer" class="yt-action-link" title="Public watch link (for sharing — avoid repeatedly watching your own video from the same account/device)">
-                    Watch ↗
+                  <a [href]="r.video.videoUrl" target="_blank" rel="noopener noreferrer" class="yt-action-link" [title]="tx('studio.live.publicWatchLinkSharingAvoid')">
+                    {{ tx('studio.live.watch') }}
                   </a>
-                  <button type="button" class="yt-action-btn" (click)="copy(r.video)" title="Copy video URL to clipboard">
-                    {{ copiedId() === r.video.id ? 'Copied ✓' : 'Copy link' }}
+                  <button type="button" class="yt-action-btn" (click)="copy(r.video)" [title]="tx('studio.live.copyVideoUrlClipboard')">
+                    {{ copiedId() === r.video.id ? tx('studio.live.copied3') : tx('studio.live.copyLink') }}
                   </button>
-                  <a [routerLink]="['/projects', r.video.projectId, 'render']" class="yt-action-link yt-action-project" title="Open AnimStudio project">
-                    📁 Project
+                  <a [routerLink]="['/projects', r.video.projectId, 'render']" class="yt-action-link yt-action-project" [title]="tx('studio.live.openAnimstudioProject')">
+                    {{ tx('studio.live.project2') }}
                   </a>
                 </div>
               </div>
 
               <!-- Stats Analytics Column -->
               <div class="yt-video-stats-panel">
-                <div class="yt-stat-item" [title]="full(r.stats?.views) + ' views'">
+                <div class="yt-stat-item" [title]="tx('studio.live.p0Views', { p0: (full(r.stats?.views)) })">
                   <span class="yt-stat-icon">👁</span>
                   <div class="yt-stat-data">
                     <span class="yt-stat-val">{{ compact(r.stats?.views) }}</span>
-                    <span class="yt-stat-tag">Views</span>
+                    <span class="yt-stat-tag">{{ tx('studio.live.views2') }}</span>
                   </div>
                 </div>
 
-                <div class="yt-stat-item" [title]="full(r.stats?.likes) + ' likes'">
+                <div class="yt-stat-item" [title]="tx('studio.live.p0Likes', { p0: (full(r.stats?.likes)) })">
                   <span class="yt-stat-icon">👍</span>
                   <div class="yt-stat-data">
                     <span class="yt-stat-val">{{ compact(r.stats?.likes) }}</span>
-                    <span class="yt-stat-tag">Likes</span>
+                    <span class="yt-stat-tag">{{ tx('studio.live.likes2') }}</span>
                   </div>
                 </div>
 
-                <div class="yt-stat-item" [title]="full(r.stats?.comments) + ' comments'">
+                <div class="yt-stat-item" [title]="tx('studio.live.p0Comments', { p0: (full(r.stats?.comments)) })">
                   <span class="yt-stat-icon">💬</span>
                   <div class="yt-stat-data">
                     <span class="yt-stat-val">{{ compact(r.stats?.comments) }}</span>
-                    <span class="yt-stat-tag">Comments</span>
+                    <span class="yt-stat-tag">{{ tx('studio.live.comments2') }}</span>
                   </div>
                 </div>
-                <div class="yt-stat-item yt-stat-engage" title="Engagement: (likes + comments) / views">
+                <div class="yt-stat-item yt-stat-engage" [title]="tx('studio.live.engagementLikesCommentsViews')">
                   <span class="yt-stat-icon">🔥</span>
                   <div class="yt-stat-data">
                     <span class="yt-stat-val">{{ engagementText(r) }}</span>
-                    <span class="yt-stat-tag">Engage</span>
+                    <span class="yt-stat-tag">{{ tx('studio.live.engage') }}</span>
                   </div>
                 </div>
               </div>
-              <div class="yt-share-bar" [title]="viewShare(r) + '% of the top video in this list'"><span [style.width.%]="viewShare(r)"></span></div>
+              <div class="yt-share-bar" [title]="tx('studio.live.p0TopVideoList', { p0: (viewShare(r)) })"><span [style.width.%]="viewShare(r)"></span></div>
             </li>
           }
         </ul>
@@ -561,20 +560,20 @@
             <div class="yt-grid-card" [class.has-issue]="needsAttention(r.video)" [class.is-selected]="selected().has(r.video.id)">
               <!-- Thumbnail -->
               <div class="yt-grid-thumb-stage" [class.is-short]="r.isShort">
-                <label class="yt-card-check yt-grid-check" title="Select video">
-                  <input type="checkbox" [checked]="selected().has(r.video.id)" (change)="toggle(r.video.id)" [attr.aria-label]="'Select ' + r.video.title" />
+                <label class="yt-card-check yt-grid-check" [title]="tx('studio.live.selectVideo')">
+                  <input type="checkbox" [checked]="selected().has(r.video.id)" (change)="toggle(r.video.id)" [attr.aria-label]="tx('studio.live.selectP0', { p0: (r.video.title) })" />
                 </label>
                 @if (r.video.thumbnailUrl) {
                   <img [src]="r.video.thumbnailUrl" alt="" loading="lazy" referrerpolicy="no-referrer" />
                 } @else {
                   <span class="yt-thumb-fallback">▶</span>
                 }
-                <button type="button" class="yt-grid-play-overlay" (click)="openPreview(r.video)" [attr.aria-label]="'Play ' + r.video.title">
+                <button type="button" class="yt-grid-play-overlay" (click)="openPreview(r.video)" [attr.aria-label]="tx('studio.live.playP0', { p0: (r.video.title) })">
                   <span class="yt-grid-play-bubble">▶</span>
-                  <span class="yt-grid-play-hint">Watch Preview</span>
+                  <span class="yt-grid-play-hint">{{ tx('studio.live.watchPreview') }}</span>
                 </button>
                 @if (isShortVideo(r.video)) {
-                  <span class="yt-short-badge">⚡ Short</span>
+                  <span class="yt-short-badge">{{ tx('studio.live.short5') }}</span>
                 }
               </div>
 
@@ -585,7 +584,7 @@
                 </button>
 
                 <div class="yt-grid-meta">
-                  <span [title]="r.video.publishedAt | date: 'medium'">{{ ago(r.video.publishedAt) || (r.video.publishedAt | date: 'mediumDate') }}</span>
+                  <span [title]="r.video.publishedAt | liveDate: 'medium' : tx.intl()">{{ ago(r.video.publishedAt) || (r.video.publishedAt | liveDate: 'mediumDate' : tx.intl()) }}</span>
                   <span class="yt-pill yt-privacy" [class.public]="r.privacy === 'public'">{{ r.privacy }}</span>
                   @if (healthLabel(r.video); as h) {
                     <span class="yt-pill" [class.is-ok]="h.tone === 'ok'" [class.is-warn]="h.tone === 'warn'" [class.is-err]="h.tone === 'err'">{{ h.text }}</span>
@@ -594,26 +593,26 @@
 
                 <!-- Stats summary -->
                 <div class="yt-grid-stats-row">
-                  <span title="Views">👁 {{ compact(r.stats?.views) }}</span>
+                  <span [title]="tx('studio.live.views2')">👁 {{ compact(r.stats?.views) }}</span>
                   <span class="yt-sep">·</span>
-                  <span title="Likes">👍 {{ compact(r.stats?.likes) }}</span>
+                  <span [title]="tx('studio.live.likes2')">👍 {{ compact(r.stats?.likes) }}</span>
                   <span class="yt-sep">·</span>
-                  <span title="Comments">💬 {{ compact(r.stats?.comments) }}</span>
+                  <span [title]="tx('studio.live.comments2')">💬 {{ compact(r.stats?.comments) }}</span>
                   <span class="yt-sep">·</span>
-                  <span title="Engagement: (likes + comments) / views">🔥 {{ engagementText(r) }}</span>
+                  <span [title]="tx('studio.live.engagementLikesCommentsViews')">🔥 {{ engagementText(r) }}</span>
                 </div>
-                <div class="yt-share-bar" [title]="viewShare(r) + '% of the top video in this list'"><span [style.width.%]="viewShare(r)"></span></div>
+                <div class="yt-share-bar" [title]="tx('studio.live.p0TopVideoList', { p0: (viewShare(r)) })"><span [style.width.%]="viewShare(r)"></span></div>
 
                 <!-- Footer buttons -->
                 <div class="yt-grid-card-foot">
                   <a routerLink="/youtube/checkup" [queryParams]="{ channel: r.video.channelId, video: r.video.videoId }" class="yt-action-link yt-action-checkup yt-flex-btn">
-                    🩺 Fix Details
+                    {{ tx('studio.live.fixDetails') }}
                   </a>
                   <button type="button" class="yt-action-btn" (click)="openPreview(r.video)">
-                    ▶ Play
+                    {{ tx('studio.live.play') }}
                   </button>
                   <a [href]="r.video.studioUrl" target="_blank" rel="noopener noreferrer" class="yt-action-link">
-                    Studio ↗
+                    {{ tx('studio.live.studio') }}
                   </a>
                 </div>
               </div>
@@ -629,27 +628,27 @@
             <thead>
               <tr>
                 <th class="col-check">
-                  <input type="checkbox" [checked]="pageAllSelected()" [indeterminate]="pageSomeSelected()" (change)="togglePage()" aria-label="Select page" />
+                  <input type="checkbox" [checked]="pageAllSelected()" [indeterminate]="pageSomeSelected()" (change)="togglePage()" [attr.aria-label]="tx('studio.live.selectPage')" />
                 </th>
                 <th [attr.aria-sort]="sort() === 'title' ? 'ascending' : 'none'">
-                  <button type="button" class="yt-th-btn" (click)="sortByColumn('title')">Video {{ sort() === 'title' ? '▲' : '' }}</button>
+                  <button type="button" class="yt-th-btn" (click)="sortByColumn('title')">{{ tx('studio.live.videoP02', { p0: (sort() === 'title' ? '▲' : '') }) }}</button>
                 </th>
                 <th [attr.aria-sort]="sort() === 'newest' ? 'descending' : sort() === 'oldest' ? 'ascending' : 'none'">
-                  <button type="button" class="yt-th-btn" (click)="sortByColumn('date')">Published {{ sort() === 'newest' ? '▼' : sort() === 'oldest' ? '▲' : '' }}</button>
+                  <button type="button" class="yt-th-btn" (click)="sortByColumn('date')">{{ tx('studio.live.publishedP02', { p0: (sort() === 'newest' ? '▼' : sort() === 'oldest' ? '▲' : '') }) }}</button>
                 </th>
-                <th>Status</th>
-                <th class="num"><button type="button" class="yt-th-btn" (click)="sortByColumn('views')">Views {{ sort() === 'views' ? '▼' : '' }}</button></th>
-                <th class="num"><button type="button" class="yt-th-btn" (click)="sortByColumn('likes')">Likes {{ sort() === 'likes' ? '▼' : '' }}</button></th>
-                <th class="num"><button type="button" class="yt-th-btn" (click)="sortByColumn('comments')">Comments {{ sort() === 'comments' ? '▼' : '' }}</button></th>
-                <th class="num"><button type="button" class="yt-th-btn" (click)="sortByColumn('engagement')">Engage {{ sort() === 'engagement' ? '▼' : '' }}</button></th>
-                <th class="col-actions">Actions</th>
+                <th>{{ tx('studio.live.status') }}</th>
+                <th class="num"><button type="button" class="yt-th-btn" (click)="sortByColumn('views')">{{ tx('studio.live.viewsP02', { p0: (sort() === 'views' ? '▼' : '') }) }}</button></th>
+                <th class="num"><button type="button" class="yt-th-btn" (click)="sortByColumn('likes')">{{ tx('studio.live.likesP0', { p0: (sort() === 'likes' ? '▼' : '') }) }}</button></th>
+                <th class="num"><button type="button" class="yt-th-btn" (click)="sortByColumn('comments')">{{ tx('studio.live.commentsP0', { p0: (sort() === 'comments' ? '▼' : '') }) }}</button></th>
+                <th class="num"><button type="button" class="yt-th-btn" (click)="sortByColumn('engagement')">{{ tx('studio.live.engageP0', { p0: (sort() === 'engagement' ? '▼' : '') }) }}</button></th>
+                <th class="col-actions">{{ tx('studio.live.actions') }}</th>
               </tr>
             </thead>
             <tbody>
               @for (r of pageRows(); track r.video.id) {
                 <tr [class.has-issue]="needsAttention(r.video)" [class.is-selected]="selected().has(r.video.id)">
                   <td class="col-check">
-                    <input type="checkbox" [checked]="selected().has(r.video.id)" (change)="toggle(r.video.id)" [attr.aria-label]="'Select ' + r.video.title" />
+                    <input type="checkbox" [checked]="selected().has(r.video.id)" (change)="toggle(r.video.id)" [attr.aria-label]="tx('studio.live.selectP0', { p0: (r.video.title) })" />
                   </td>
                   <td class="col-video">
                     <button type="button" class="yt-table-video" (click)="openPreview(r.video)" [title]="r.video.title">
@@ -662,17 +661,17 @@
                       </span>
                       <span class="yt-table-title">
                         {{ r.video.title }}
-                        @if (r.isShort) { <span class="yt-pill yt-format-short">Short</span> }
+                        @if (r.isShort) { <span class="yt-pill yt-format-short">{{ tx('studio.live.short2') }}</span> }
                       </span>
                     </button>
                     @if (filterChannels().length > 1) { <span class="yt-channel-tag">{{ r.video.channelTitle }}</span> }
                   </td>
-                  <td class="col-date" [title]="r.video.publishedAt | date: 'medium'">
-                    {{ r.video.publishedAt | date: 'mediumDate' }}
+                  <td class="col-date" [title]="r.video.publishedAt | liveDate: 'medium' : tx.intl()">
+                    {{ r.video.publishedAt | liveDate: 'mediumDate' : tx.intl() }}
                     <span class="yt-ago">{{ ago(r.video.publishedAt) }}</span>
                   </td>
                   <td class="col-status">
-                    <span class="yt-pill yt-privacy" [class.public]="r.privacy === 'public'"><span class="yt-dot"></span> {{ r.privacy || 'unknown' }}</span>
+                    <span class="yt-pill yt-privacy" [class.public]="r.privacy === 'public'"><span class="yt-dot"></span> {{ r.privacy || tx('studio.live.unknown') }}</span>
                     @if (healthLabel(r.video); as h) {
                       <span class="yt-pill" [class.is-ok]="h.tone === 'ok'" [class.is-warn]="h.tone === 'warn'" [class.is-err]="h.tone === 'err'" [title]="r.video.issueMessage || ''">{{ h.text }}</span>
                     }
@@ -685,10 +684,10 @@
                   <td class="num" [title]="full(r.stats?.comments)">{{ compact(r.stats?.comments) }}</td>
                   <td class="num">{{ engagementText(r) }}</td>
                   <td class="col-actions">
-                    <button type="button" class="yt-icon-btn" (click)="openPreview(r.video)" title="Play preview" aria-label="Play preview">▶</button>
-                    <a class="yt-icon-btn" routerLink="/youtube/checkup" [queryParams]="{ channel: r.video.channelId, video: r.video.videoId }" title="Fix details" aria-label="Fix details">🩺</a>
-                    <a class="yt-icon-btn" [href]="r.video.videoUrl" target="_blank" rel="noopener noreferrer" title="Watch on YouTube" aria-label="Watch on YouTube">↗</a>
-                    <button type="button" class="yt-icon-btn" (click)="copy(r.video)" title="Copy link" aria-label="Copy link">{{ copiedId() === r.video.id ? '✓' : '🔗' }}</button>
+                    <button type="button" class="yt-icon-btn" (click)="openPreview(r.video)" [title]="tx('studio.live.playPreview')" [attr.aria-label]="tx('studio.live.playPreview')">▶</button>
+                    <a class="yt-icon-btn" routerLink="/youtube/checkup" [queryParams]="{ channel: r.video.channelId, video: r.video.videoId }" [title]="tx('studio.live.fixDetails2')" [attr.aria-label]="tx('studio.live.fixDetails2')">🩺</a>
+                    <a class="yt-icon-btn" [href]="r.video.videoUrl" target="_blank" rel="noopener noreferrer" [title]="tx('studio.live.watchYoutube')" [attr.aria-label]="tx('studio.live.watchYoutube')">↗</a>
+                    <button type="button" class="yt-icon-btn" (click)="copy(r.video)" [title]="tx('studio.live.copyLink')" [attr.aria-label]="tx('studio.live.copyLink')">{{ copiedId() === r.video.id ? '✓' : '🔗' }}</button>
                   </td>
                 </tr>
               }
@@ -699,10 +698,10 @@
 
       <!-- Pagination -->
       @if (rows().length > 0) {
-        <nav class="yt-pager" aria-label="Pagination">
-          <span class="yt-pager-range">Showing {{ rangeLabel() }}</span>
+        <nav class="yt-pager" [attr.aria-label]="tx('studio.live.pagination')">
+          <span class="yt-pager-range">{{ tx('studio.live.showingP0', { p0: (rangeLabel()) }) }}</span>
           <div class="yt-pager-pages">
-            <button type="button" class="yt-page-btn" (click)="page.set(pageIndex() - 1)" [disabled]="pageIndex() === 0" aria-label="Previous page">‹</button>
+            <button type="button" class="yt-page-btn" (click)="page.set(pageIndex() - 1)" [disabled]="pageIndex() === 0" [attr.aria-label]="tx('studio.live.previousPage')">‹</button>
             @for (p of pageButtons(); track $index) {
               @if (p === null) {
                 <span class="yt-page-gap">…</span>
@@ -711,12 +710,12 @@
                         [attr.aria-current]="p === pageIndex() ? 'page' : null">{{ p + 1 }}</button>
               }
             }
-            <button type="button" class="yt-page-btn" (click)="page.set(pageIndex() + 1)" [disabled]="pageIndex() >= pageCount() - 1" aria-label="Next page">›</button>
+            <button type="button" class="yt-page-btn" (click)="page.set(pageIndex() + 1)" [disabled]="pageIndex() >= pageCount() - 1" [attr.aria-label]="tx('studio.live.nextPage')">›</button>
           </div>
           <label class="yt-pager-size">
-            <span>Per page</span>
+            <span>{{ tx('studio.live.perPage') }}</span>
             <span class="yt-select-box">
-              <select class="yt-select" [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)" aria-label="Videos per page">
+              <select class="yt-select" [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)" [attr.aria-label]="tx('studio.live.videosPerPage')">
                 @for (n of pageSizes; track n) { <option [ngValue]="n">{{ n }}</option> }
               </select>
               <span class="yt-select-chevron">▾</span>
@@ -732,57 +731,57 @@
             <header class="yt-preview-head">
               <div class="yt-preview-title-wrap">
                 @if (isShortVideo(pv)) {
-                  <span class="yt-short-badge">⚡ Short</span>
+                  <span class="yt-short-badge">{{ tx('studio.live.short5') }}</span>
                 }
-                <h3>{{ pv.title || '(Untitled Video)' }}</h3>
+                <h3>{{ pv.title || tx('studio.live.untitledVideo') }}</h3>
               </div>
               <div class="yt-preview-nav">
-                <button type="button" class="yt-preview-close-btn" (click)="stepPreview(-1)" [disabled]="previewPosition() <= 0" aria-label="Previous video" title="Previous (←)">‹</button>
+                <button type="button" class="yt-preview-close-btn" (click)="stepPreview(-1)" [disabled]="previewPosition() <= 0" [attr.aria-label]="tx('studio.live.previousVideo')" [title]="tx('studio.live.previous')">‹</button>
                 @if (previewPosition() >= 0) { <span class="yt-preview-pos">{{ previewPosition() + 1 }} / {{ rows().length }}</span> }
-                <button type="button" class="yt-preview-close-btn" (click)="stepPreview(1)" [disabled]="previewPosition() < 0 || previewPosition() >= rows().length - 1" aria-label="Next video" title="Next (→)">›</button>
-                <button type="button" class="yt-preview-close-btn" (click)="closePreview()" aria-label="Close player" title="Close (Esc)">✕</button>
+                <button type="button" class="yt-preview-close-btn" (click)="stepPreview(1)" [disabled]="previewPosition() < 0 || previewPosition() >= rows().length - 1" [attr.aria-label]="tx('studio.live.nextVideo')" [title]="tx('studio.live.next2')">›</button>
+                <button type="button" class="yt-preview-close-btn" (click)="closePreview()" [attr.aria-label]="tx('studio.live.closePlayer')" [title]="tx('studio.live.closeEsc')">✕</button>
               </div>
             </header>
 
             <div class="yt-preview-stage" [class.is-vertical]="isShortVideo(pv)">
               @if (previewEmbedUrl(); as embedSrc) {
-                <iframe [src]="embedSrc" title="YouTube video player preview"
+                <iframe [src]="embedSrc" [title]="tx('studio.live.youtubeVideoPlayerPreview')"
                         allow="encrypted-media; picture-in-picture" allowfullscreen
                         referrerpolicy="strict-origin-when-cross-origin"></iframe>
               } @else {
                 <div class="yt-preview-error">
-                  <p>Unable to load video player for ID {{ pv.videoId }}</p>
+                  <p>{{ tx('studio.live.unableLoadVideoPlayerId', { p0: (pv.videoId) }) }}</p>
                 </div>
               }
             </div>
 
             <footer class="yt-preview-foot">
               <div class="notice warn" role="note" style="margin-bottom:8px;font-size:12px;">
-                🛡️ <strong>Invalid-Traffic Shield:</strong> Avoid repeatedly rewatching your own public videos or clicking ads from your creator Google account, device, or Wi-Fi. Prefer <strong>Studio ↗</strong> or AnimStudio's local MP4 render.
+                🛡️ <strong>{{ tx('studio.live.invalidTrafficShield') }}</strong> {{ tx('studio.live.avoidRepeatedlyRewatchingOwnPublic') }} <strong>{{ tx('studio.live.studio') }}</strong> {{ tx('studio.live.animstudioSLocalMp4Render') }}
               </div>
               <div class="yt-preview-meta">
-                <span>Published {{ pv.publishedAt | date: 'mediumDate' }}</span>
+                <span>{{ tx('studio.live.publishedP02', { p0: (pv.publishedAt | liveDate: 'mediumDate' : tx.intl()) }) }}</span>
                 <span class="yt-pill">{{ pv.privacy }}</span>
                 <span>{{ pv.channelTitle }}</span>
                 @if (previewRow(); as pr) {
-                  <span title="Views">👁 {{ compact(pr.stats?.views) }}</span>
-                  <span title="Likes">👍 {{ compact(pr.stats?.likes) }}</span>
-                  <span title="Comments">💬 {{ compact(pr.stats?.comments) }}</span>
+                  <span [title]="tx('studio.live.views2')">👁 {{ compact(pr.stats?.views) }}</span>
+                  <span [title]="tx('studio.live.likes2')">👍 {{ compact(pr.stats?.likes) }}</span>
+                  <span [title]="tx('studio.live.comments2')">💬 {{ compact(pr.stats?.comments) }}</span>
                 }
               </div>
 
               <div class="yt-preview-actions">
                 <a routerLink="/youtube/checkup" [queryParams]="{ channel: pv.channelId, video: pv.videoId }" class="yt-btn-primary" (click)="closePreview()">
-                  🩺 Open in Details Optimizer
+                  {{ tx('studio.live.openDetailsOptimizer') }}
                 </a>
-                <a [href]="pv.studioUrl" target="_blank" rel="noopener noreferrer" class="yt-btn-outline yt-btn-studio" title="Review safely in YouTube Studio without public self-views">
-                  Studio (Safe) ↗
+                <a [href]="pv.studioUrl" target="_blank" rel="noopener noreferrer" class="yt-btn-outline yt-btn-studio" [title]="tx('studio.live.reviewSafelyYoutubeStudioWithout')">
+                  {{ tx('studio.live.studioSafe') }}
                 </a>
-                <a [href]="pv.videoUrl" target="_blank" rel="noopener noreferrer" class="yt-btn-outline" title="Public link — avoid rewatching from your creator account/device">
-                  Public Link ↗
+                <a [href]="pv.videoUrl" target="_blank" rel="noopener noreferrer" class="yt-btn-outline" [title]="tx('studio.live.publicLinkAvoidRewatchingCreator')">
+                  {{ tx('studio.live.publicLink') }}
                 </a>
-                <button type="button" class="yt-btn-outline" (click)="copy(pv)" title="Copy video URL">
-                  {{ copiedId() === pv.id ? '✓ Copied' : '🔗 Copy URL' }}
+                <button type="button" class="yt-btn-outline" (click)="copy(pv)" [title]="tx('studio.live.copyVideoUrl')">
+                  {{ copiedId() === pv.id ? tx('studio.live.copied') : tx('studio.live.copyUrl') }}
                 </button>
               </div>
             </footer>

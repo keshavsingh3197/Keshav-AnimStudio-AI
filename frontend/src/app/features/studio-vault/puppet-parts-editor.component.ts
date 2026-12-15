@@ -19,6 +19,9 @@ import { PuppetViewArt, drawPuppet, puppetView } from '../video-cartoon/cartoon-
 import { jointsOf } from '../video-cartoon/cartoon-puppet-load';
 import { jointsOfPicture } from '../video-cartoon/cartoon-rig';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, liveT, liveText } from '../../core/i18n/live.i18n';
+
 /** The biggest side a picture is cut at: the same cap Video → Cartoon rigs at. */
 const MAX_SIDE = 1024;
 
@@ -65,6 +68,8 @@ interface ViewWork {
   styleUrl: './puppet-parts-editor.component.css',
 })
 export class PuppetPartsEditorComponent implements AfterViewInit, OnDestroy {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly vault = inject(StudioVaultService);
 
   readonly character = input.required<VaultCharacterDto>();
@@ -149,14 +154,14 @@ export class PuppetPartsEditorComponent implements AfterViewInit, OnDestroy {
   /** Has the image AI draw the character in this view, then cuts it. */
   async drawWithAi(): Promise<void> {
     const view = this.view();
-    this.busy.set('The image AI is drawing this view… (up to a minute)');
+    this.busy.set(liveT('studio.live.imageAiDrawingViewUp'));
     this.error.set(null);
     try {
       const source = await firstValueFrom(this.vault.generatePuppetSource(this.current().id, view));
       this.work.delete(view);
       await this.cut(view, source.url, source.assetId, null, null);
     } catch (err) {
-      this.error.set(this.errorText(err, 'The image AI could not draw this view.'));
+      this.error.set(this.errorText(err, liveT('studio.live.imageAiCouldNotDraw')));
     } finally {
       this.busy.set(null);
     }
@@ -167,7 +172,7 @@ export class PuppetPartsEditorComponent implements AfterViewInit, OnDestroy {
     const w = this.work.get(this.view());
     if (w) w.dirty = true;
     if (!w) return;
-    this.busy.set('Cutting the parts…');
+    this.busy.set(liveT('studio.live.cuttingParts'));
     await nextFrame();
     try {
       if (!fromJoints) {
@@ -185,7 +190,7 @@ export class PuppetPartsEditorComponent implements AfterViewInit, OnDestroy {
     const view = this.view();
     const w = this.work.get(view);
     if (!w) return;
-    this.busy.set('Saving the parts…');
+    this.busy.set(liveT('studio.live.savingParts'));
     this.error.set(null);
     try {
       const blobs = new Map<string, Blob>();
@@ -203,10 +208,10 @@ export class PuppetPartsEditorComponent implements AfterViewInit, OnDestroy {
       this.latest.set(updated);
       w.dirty = false;
       this.revision.update((r) => r + 1);
-      this.notice.set(`${VIEW_LABELS[view]} parts saved. Video → Cartoon now animates ${updated.name} as a puppet.`);
+      this.notice.set(liveT('studio.live.p0PartsSavedVideoCartoon', { p0: liveText(VIEW_LABELS[view]), p1: updated.name }));
       this.saved.emit(updated);
     } catch (err) {
-      this.error.set(this.errorText(err, 'The parts could not be saved.'));
+      this.error.set(this.errorText(err, liveT('studio.live.partsCouldNotSaved')));
     } finally {
       this.busy.set(null);
     }
@@ -214,18 +219,18 @@ export class PuppetPartsEditorComponent implements AfterViewInit, OnDestroy {
 
   async remove(): Promise<void> {
     const view = this.view();
-    this.busy.set('Removing…');
+    this.busy.set(liveT('studio.live.removing'));
     try {
       const updated = await firstValueFrom(this.vault.deletePuppetView(this.current().id, view));
       this.latest.set(updated);
       this.work.delete(view);
       this.revision.update((r) => r + 1);
       this.saved.emit(updated);
-      this.notice.set(`${VIEW_LABELS[view]} parts removed.`);
+      this.notice.set(liveT('studio.live.p0PartsRemoved', { p0: liveText(VIEW_LABELS[view]) }));
       if (view === 'front') void this.openView('front');
       else this.redraw();
     } catch (err) {
-      this.error.set(this.errorText(err, 'The parts could not be removed.'));
+      this.error.set(this.errorText(err, liveT('studio.live.partsCouldNotRemoved')));
     } finally {
       this.busy.set(null);
     }
@@ -296,15 +301,15 @@ export class PuppetPartsEditorComponent implements AfterViewInit, OnDestroy {
   // --- Cutting ---
 
   private async cut(view: VaultPuppetViewName, url: string, sourceAssetId: string | null, openUrl: string | null, joints: FullJoints | null): Promise<void> {
-    this.busy.set('Finding the joints and cutting the parts…');
+    this.busy.set(liveT('studio.live.findingJointsCuttingParts'));
     try {
       const picture = await this.loadPicture(url, null);
-      if (!picture) throw new Error('The picture could not be loaded.');
+      if (!picture) throw new Error(liveT('studio.live.pictureCouldNotLoaded'));
       const open = openUrl ? await this.loadPicture(openUrl, picture) : null;
       const detected = joints ? null : jointsOfPicture(picture, await this.motionEngine());
       const found = joints ?? (detected ? settleShoulders(detected) : null);
       if (!found) {
-        this.error.set('No body could be read from this picture: it needs the whole character, head to feet, on a plain background.');
+        this.error.set(liveT('studio.live.noBodyCouldReadPicture'));
         return;
       }
       await nextFrame();
@@ -320,7 +325,7 @@ export class PuppetPartsEditorComponent implements AfterViewInit, OnDestroy {
       this.work.set(view, w);
       this.rebuild(w, !joints);
     } catch (err) {
-      this.error.set(this.errorText(err, 'The picture could not be cut into parts.'));
+      this.error.set(this.errorText(err, liveT('studio.live.pictureCouldNotCutInto')));
     } finally {
       this.busy.set(null);
     }

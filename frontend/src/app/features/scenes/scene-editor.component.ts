@@ -15,6 +15,8 @@ import { UiMarksService } from '../../core/services/ui-marks.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../core/i18n/video.i18n';
 
 /**
  * Interactive Studio Workbench for a single scene.
@@ -37,6 +39,14 @@ import { UiPaginationComponent } from '../../shared/ui/pagination.component';
   styleUrl: './scene-editor.component.css',
 })
 export class SceneEditorComponent implements OnDestroy {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   readonly sceneId = input.required<string>();
 
   private readonly api = inject(ApiService);
@@ -177,7 +187,7 @@ export class SceneEditorComponent implements OnDestroy {
     for (const d of detail.dialogue) {
       const id = d.speakerCharacterId || '__unattributed__';
       if (!seen.has(id)) {
-        seen.set(id, d.speakerCharacterId ? this.characterName(d.speakerCharacterId) : 'Unattributed');
+        seen.set(id, d.speakerCharacterId ? this.characterName(d.speakerCharacterId) : this.tr('studio.video.sceneEdit.unattributedSpeaker'));
       }
     }
     return Array.from(seen.entries()).map(([id, label]) => ({ id, label }));

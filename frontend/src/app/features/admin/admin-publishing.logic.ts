@@ -2,6 +2,7 @@ import type { BrandChannel } from '../../core/models/api.models';
 import { youTubeTagsLength } from '../../core/models/youtube.models';
 import type { YouTubeCategory, YouTubePublishStatus } from '../../core/models/youtube.models';
 import type { ChannelBranding, ChannelPublishSettings } from '../../core/services/admin-settings.service';
+import { tr } from './admin-i18n';
 
 /** The limits below mirror what the server enforces when the page is saved. */
 export const MAX_TAGS_LENGTH = 500;
@@ -11,9 +12,9 @@ export const MAX_DESCRIPTION_BYTES = 5000;
 export const MAX_COMMENT_LENGTH = 10_000;
 
 export const PRIVACY_OPTIONS = [
-  { id: 'public', label: 'Public', hint: 'Anyone can find and watch it the moment it is uploaded.' },
-  { id: 'unlisted', label: 'Unlisted', hint: 'Only people with the link can watch it.' },
-  { id: 'private', label: 'Private', hint: 'Only you can watch it until you change it.' },
+  { id: 'public', get label() { return tr('studio.admin.publishing-logic.public'); }, get hint() { return tr('studio.admin.publishing-logic.anyone-can-find-and-watch-it'); } },
+  { id: 'unlisted', get label() { return tr('studio.admin.publishing-logic.unlisted'); }, get hint() { return tr('studio.admin.publishing-logic.only-people-with-the-link-can'); } },
+  { id: 'private', get label() { return tr('studio.admin.publishing-logic.private'); }, get hint() { return tr('studio.admin.publishing-logic.only-you-can-watch-it-until'); } },
 ] as const;
 
 export type Privacy = (typeof PRIVACY_OPTIONS)[number]['id'];
@@ -42,35 +43,35 @@ const BAD_TAG = /[<>,"]/;
 
 /** The tags added to every upload of a channel: YouTube's 500-character budget applies. */
 export const CHANNEL_TAG_RULES: TagRules = {
-  noun: 'tag',
+  get noun() { return tr('studio.admin.publishing-logic.tag-2'); },
   maxCount: MAX_TAG_COUNT,
   maxLength: null,
-  budget: { limit: MAX_TAGS_LENGTH, unit: 'characters', measure: (tags) => youTubeTagsLength([...tags]) },
+  budget: { limit: MAX_TAGS_LENGTH, get unit() { return tr('studio.admin.publishing-logic.characters'); }, measure: (tags) => youTubeTagsLength([...tags]) },
   split: /[,\n\r]/,
   clean: tidy,
-  reject: (t) => (BAD_TAG.test(t) ? 'Tags can’t contain < > , or quotes.' : null),
+  reject: (t) => (BAD_TAG.test(t) ? tr('studio.admin.publishing-logic.tags-can-t-contain-or-quotes') : null),
 };
 
 /** Hashtags in AI-written descriptions: letters, numbers and _ only. */
 export const HASHTAG_RULES: TagRules = {
-  noun: 'hashtag',
+  get noun() { return tr('studio.admin.publishing-logic.hashtag'); },
   maxCount: 10,
   maxLength: 30,
   budget: null,
   split: /[\s,]/,
   clean: (raw) => raw.replace(/\p{Cc}/gu, ' ').trim().replace(/^#+/, '').trim(),
-  reject: (t) => (/^[\p{L}\p{M}\p{N}_]+$/u.test(t) ? null : 'Hashtags use letters, numbers and _ only.'),
+  reject: (t) => (/^[\p{L}\p{M}\p{N}_]+$/u.test(t) ? null : tr('studio.admin.publishing-logic.hashtags-use-letters-numbers-and-only')),
 };
 
 /** Extra search tags offered with a video. */
 export const BRAND_TAG_RULES: TagRules = {
-  noun: 'tag',
+  get noun() { return tr('studio.admin.publishing-logic.tag-2'); },
   maxCount: 15,
   maxLength: 40,
   budget: null,
   split: /[,\n\r]/,
   clean: tidy,
-  reject: (t) => (BAD_TAG.test(t) ? 'Tags can’t contain < > , or quotes.' : null),
+  reject: (t) => (BAD_TAG.test(t) ? tr('studio.admin.publishing-logic.tags-can-t-contain-or-quotes') : null),
 };
 
 export interface AddTagsResult {
@@ -93,17 +94,17 @@ export function addTags(existing: readonly string[], raw: string, rules: TagRule
     if (!tag) continue;
     if (seen.has(tag.toLowerCase())) { out.duplicates.push(tag); continue; }
     if (rules.maxLength !== null && tag.length > rules.maxLength) {
-      out.rejected.push({ tag, reason: `Longer than ${rules.maxLength} characters.` });
+      out.rejected.push({ tag, get reason() { return tr('studio.admin.publishing-logic.longer-than-characters', [rules.maxLength]); } });
       continue;
     }
     const why = rules.reject(tag);
     if (why) { out.rejected.push({ tag, reason: why }); continue; }
     if (tags.length >= rules.maxCount) {
-      out.overflow.push({ tag, reason: `Up to ${rules.maxCount} ${rules.noun}s fit.` });
+      out.overflow.push({ tag, get reason() { return tr('studio.admin.publishing-logic.up-to-s-fit', [rules.maxCount, rules.noun]); } });
       continue;
     }
     if (rules.budget && rules.budget.measure([...tags, tag]) > rules.budget.limit) {
-      out.overflow.push({ tag, reason: `It would pass the ${rules.budget.limit}-${rules.budget.unit.replace(/s$/, '')} budget.` });
+      out.overflow.push({ tag, reason: tr('studio.admin.publishing-logic.it-would-pass-the-budget', [rules.budget.limit, rules.budget.unit.replace(/s$/, '')]) });
       continue;
     }
     seen.add(tag.toLowerCase());
@@ -121,11 +122,11 @@ export function tagBudget(tags: readonly string[], rules: TagRules): { used: num
 
 /** Why a list already in the form (loaded from the server) breaks the rules, or null. */
 export function tagListProblem(tags: readonly string[], rules: TagRules): string | null {
-  if (tags.length > rules.maxCount) return `Use at most ${rules.maxCount} ${rules.noun}s (there are ${tags.length}).`;
+  if (tags.length > rules.maxCount) return tr('studio.admin.publishing-logic.use-at-most-s-there-are', [rules.maxCount, rules.noun, tags.length]);
   const b = tagBudget(tags, rules);
-  if (b && b.used > b.limit) return `${rules.noun[0].toUpperCase()}${rules.noun.slice(1)}s can total at most ${b.limit} ${b.unit} (these are ${b.used}).`;
+  if (b && b.used > b.limit) return tr('studio.admin.publishing-logic.nouns-can-total-at-most', [`${rules.noun[0].toUpperCase()}${rules.noun.slice(1)}`, b.limit, b.unit, b.used]);
   for (const t of tags) {
-    if (rules.maxLength !== null && t.length > rules.maxLength) return `“${t}” is longer than ${rules.maxLength} characters.`;
+    if (rules.maxLength !== null && t.length > rules.maxLength) return tr('studio.admin.publishing-logic.is-longer-than-characters', [t, rules.maxLength]);
     const why = rules.reject(t);
     if (why) return `“${t}”: ${why}`;
   }
@@ -180,15 +181,15 @@ export function footerReport(footer: string | null | undefined): FooterReport {
 
 export function footerProblem(footer: string | null | undefined): string | null {
   const r = footerReport(footer);
-  if (r.over) return `The footer can be at most ${MAX_FOOTER_BYTES} bytes (this one is ${r.bytes}; emoji and non-Latin letters count as more than one).`;
-  if (r.hasAngle) return 'YouTube doesn’t allow < or > in a description.';
+  if (r.over) return tr('studio.admin.publishing-logic.the-footer-can-be-at-most', [MAX_FOOTER_BYTES, r.bytes]);
+  if (r.hasAngle) return tr('studio.admin.publishing-logic.youtube-doesn-t-allow-or-in');
   return null;
 }
 
 export function commentProblem(comment: string | null | undefined): string | null {
   const text = (comment ?? '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
-  if (text.length > MAX_COMMENT_LENGTH) return `A comment can be at most ${MAX_COMMENT_LENGTH} characters (this one is ${text.length}).`;
-  if (/[\p{Cc}]/u.test(text.replace(/[\n\t]/g, ''))) return 'The comment contains characters YouTube won’t accept.';
+  if (text.length > MAX_COMMENT_LENGTH) return tr('studio.admin.publishing-logic.a-comment-can-be-at-most', [MAX_COMMENT_LENGTH, text.length]);
+  if (/[\p{Cc}]/u.test(text.replace(/[\n\t]/g, ''))) return tr('studio.admin.publishing-logic.the-comment-contains-characters-youtube-won');
   return null;
 }
 
@@ -214,18 +215,18 @@ export const BRAND_TEXT_MAX: Readonly<Record<'channelName' | 'tagline' | 'creato
 export function brandTextProblem(value: string | null | undefined, max: number): string | null {
   const clean = (value ?? '').replace(/[\p{C}\s]+/gu, ' ').trim();
   if (!clean) return null;
-  if (/[<>]/.test(clean)) return 'Branding text can’t contain < or >.';
-  return clean.length > max ? `Keep this under ${max} characters (it is ${clean.length}).` : null;
+  if (/[<>]/.test(clean)) return tr('studio.admin.publishing-logic.branding-text-can-t-contain-or');
+  return clean.length > max ? tr('studio.admin.publishing-logic.keep-this-under-characters-it-is', [max, clean.length]) : null;
 }
 
 export function brandUrlProblem(value: string | null | undefined): string | null {
   const clean = (value ?? '').trim();
   if (!clean) return null;
-  if (clean.length > 300 || /\s/.test(clean) || /[<>]/.test(clean)) return 'Use a full https:// link, up to 300 characters, with no spaces.';
+  if (clean.length > 300 || /\s/.test(clean) || /[<>]/.test(clean)) return tr('studio.admin.publishing-logic.use-a-full-https-link-up');
   try {
-    return new URL(clean).protocol === 'https:' ? null : 'Use a full https:// link.';
+    return new URL(clean).protocol === 'https:' ? null : tr('studio.admin.publishing-logic.use-a-full-https-link');
   } catch {
-    return 'Use a full https:// link.';
+    return tr('studio.admin.publishing-logic.use-a-full-https-link');
   }
 }
 
@@ -336,26 +337,26 @@ export function channelHealth(
 
   if (!linked) {
     issues.push({
-      id: 'unlinked', level: 'info', title: 'Not linked to a YouTube channel', action: 'link',
-      detail: 'The Publish dialog asks which YouTube channel to use each time.',
+      id: 'unlinked', level: 'info', get title() { return tr('studio.admin.publishing-logic.not-linked-to-a-youtube-channel'); }, action: 'link',
+      get detail() { return tr('studio.admin.publishing-logic.the-publish-dialog-asks-which-youtube'); },
     });
   } else if (yt) {
     if (!conn) {
       issues.push({
-        id: 'not-connected', level: 'warn', title: 'Not connected under your account', action: 'reconnect',
-        detail: 'Whoever publishes to this channel has to connect it with Google first.',
+        id: 'not-connected', level: 'warn', get title() { return tr('studio.admin.publishing-logic.not-connected-under-your-account'); }, action: 'reconnect',
+        get detail() { return tr('studio.admin.publishing-logic.whoever-publishes-to-this-channel-has'); },
       });
     } else if (conn.needsReconnect) {
       issues.push({
-        id: 'token', level: 'err', title: 'Reconnect needed', action: 'reconnect',
-        detail: 'Google no longer accepts the saved access (it expired or was revoked), so uploads to this channel fail.',
+        id: 'token', level: 'err', get title() { return tr('studio.admin.publishing-logic.reconnect-needed'); }, action: 'reconnect',
+        get detail() { return tr('studio.admin.publishing-logic.google-no-longer-accepts-the-saved'); },
       });
     } else if (!conn.canComment) {
       issues.push({
-        id: 'permission', level: comment ? 'warn' : 'info', title: 'Comment permission missing', action: 'reconnect',
+        id: 'permission', level: comment ? 'warn' : 'info', get title() { return tr('studio.admin.publishing-logic.comment-permission-missing'); }, action: 'reconnect',
         detail: comment
-          ? 'This connection was made before comments were requested, so the first comment can’t be posted. Reconnect to allow it.'
-          : 'This connection can’t post comments. Reconnect if you want a first comment on uploads.',
+          ? tr('studio.admin.publishing-logic.this-connection-was-made-before-comments')
+          : tr('studio.admin.publishing-logic.this-connection-can-t-post-comments'),
       });
     }
   }
@@ -363,34 +364,34 @@ export function channelHealth(
   if (settings) {
     if (!isPrivacy((settings.privacy ?? '').toLowerCase())) {
       issues.push({
-        id: 'visibility', level: 'warn', title: 'No default visibility', action: 'visibility',
-        detail: 'Choose Public, Unlisted or Private so uploads don’t start with an arbitrary setting.',
+        id: 'visibility', level: 'warn', get title() { return tr('studio.admin.publishing-logic.no-default-visibility'); }, action: 'visibility',
+        get detail() { return tr('studio.admin.publishing-logic.choose-public-unlisted-or-private-so'); },
       });
     }
     if (tagListProblem(settings.tags ?? [], CHANNEL_TAG_RULES)) {
-      issues.push({ id: 'tags', level: 'warn', title: 'Tags break YouTube’s limits', action: 'tags', detail: tagListProblem(settings.tags ?? [], CHANNEL_TAG_RULES)! });
+      issues.push({ id: 'tags', level: 'warn', get title() { return tr('studio.admin.publishing-logic.tags-break-youtube-s-limits'); }, action: 'tags', detail: tagListProblem(settings.tags ?? [], CHANNEL_TAG_RULES)! });
     }
     const fp = footerProblem(settings.descriptionFooter);
-    if (fp) issues.push({ id: 'footer', level: 'warn', title: 'Description footer is not valid', action: 'footer', detail: fp });
+    if (fp) issues.push({ id: 'footer', level: 'warn', get title() { return tr('studio.admin.publishing-logic.description-footer-is-not-valid'); }, action: 'footer', detail: fp });
     if (comment && settings.madeForKids) {
       issues.push({
-        id: 'kids-comment', level: 'info', title: 'First comment won’t be posted', action: 'comment',
-        detail: 'YouTube turns comments off on videos made for kids.',
+        id: 'kids-comment', level: 'info', get title() { return tr('studio.admin.publishing-logic.first-comment-won-t-be-posted'); }, action: 'comment',
+        get detail() { return tr('studio.admin.publishing-logic.youtube-turns-comments-off-on-videos'); },
       });
     } else if (comment && (settings.privacy ?? '').toLowerCase() === 'private') {
       issues.push({
-        id: 'private-comment', level: 'info', title: 'First comment waits for a public video', action: 'comment',
-        detail: 'A private video has no one to read a comment, so it isn’t posted while uploads start private.',
+        id: 'private-comment', level: 'info', get title() { return tr('studio.admin.publishing-logic.first-comment-waits-for-a-public'); }, action: 'comment',
+        get detail() { return tr('studio.admin.publishing-logic.a-private-video-has-no-one'); },
       });
     }
   }
 
   const level = worst(issues.map((i) => i.level));
   const top = [...issues].sort((a, b) => RANK[b.level] - RANK[a.level])[0];
-  return { level, label: top ? top.title : 'Ready to publish', issues: issues.sort((a, b) => RANK[b.level] - RANK[a.level]) };
+  return { level, label: top ? top.title : tr('studio.admin.publishing-logic.ready-to-publish'), issues: issues.sort((a, b) => RANK[b.level] - RANK[a.level]) };
 }
 
-export const HEALTH_SHORT: Readonly<Record<HealthLevel, string>> = { ok: 'Ready', info: 'Note', warn: 'Check', err: 'Reconnect' };
+export const HEALTH_SHORT: Readonly<Record<HealthLevel, string>> = { get ok() { return tr('studio.admin.publishing-logic.ready'); }, get info() { return tr('studio.admin.publishing-logic.note'); }, get warn() { return tr('studio.admin.publishing-logic.check'); }, get err() { return tr('studio.admin.publishing-logic.reconnect'); } };
 
 // ------------------------------------------------------------------------------------ bulk apply
 
@@ -440,7 +441,7 @@ export function copySharedBranding(source: ChannelBranding | null | undefined, t
 
 const overridesLabel = (b: ChannelBranding | null | undefined): string => {
   const n = brandOverrideCount(b);
-  return n === 0 ? 'all inherited' : `${n} own value${n === 1 ? '' : 's'}`;
+  return n === 0 ? tr('studio.admin.publishing-logic.all-inherited') : tr('studio.admin.publishing-logic.own-value', [n, n === 1 ? '' : 's']);
 };
 
 export interface BulkChange {
@@ -460,10 +461,10 @@ const sameText = (a: string | null | undefined, b: string | null | undefined): b
 
 const shorten = (text: string, n = 38): string => {
   const one = text.replace(/\s+/g, ' ').trim();
-  return one.length > n ? `${one.slice(0, n - 1)}…` : one || 'empty';
+  return one.length > n ? `${one.slice(0, n - 1)}…` : one || tr('studio.admin.publishing-logic.empty');
 };
 
-const tagCount = (n: number): string => `${n} tag${n === 1 ? '' : 's'}`;
+const tagCount = (n: number): string => tr('studio.admin.publishing-logic.tag', [n, n === 1 ? '' : 's']);
 
 /** What applying the chosen fields of `source` does to `target`. */
 export function planBulk(
@@ -473,23 +474,23 @@ export function planBulk(
   const changes: BulkChange[] = [];
   let blocked: string | null = null;
   const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? id;
-  const privacyName = (p: string) => PRIVACY_OPTIONS.find((o) => o.id === (p ?? '').toLowerCase())?.label ?? (p || 'not set');
+  const privacyName = (p: string) => PRIVACY_OPTIONS.find((o) => o.id === (p ?? '').toLowerCase())?.label ?? (p || tr('studio.admin.publishing-logic.not-set'));
 
   if (choice.privacy && (source.privacy ?? '').toLowerCase() !== (target.privacy ?? '').toLowerCase()) {
     after.privacy = (source.privacy ?? '').toLowerCase() as Privacy;
-    changes.push({ field: 'Visibility', from: privacyName(target.privacy), to: privacyName(source.privacy) });
+    changes.push({ get field() { return tr('studio.admin.publishing-logic.visibility'); }, from: privacyName(target.privacy), to: privacyName(source.privacy) });
   }
   if (choice.categoryId && source.categoryId !== target.categoryId) {
     after.categoryId = source.categoryId;
-    changes.push({ field: 'Category', from: categoryName(target.categoryId), to: categoryName(source.categoryId) });
+    changes.push({ get field() { return tr('studio.admin.publishing-logic.category'); }, from: categoryName(target.categoryId), to: categoryName(source.categoryId) });
   }
   if (choice.madeForKids && source.madeForKids !== target.madeForKids) {
     after.madeForKids = source.madeForKids;
-    changes.push({ field: 'Audience', from: target.madeForKids ? 'Made for kids' : 'Not for kids', to: source.madeForKids ? 'Made for kids' : 'Not for kids' });
+    changes.push({ get field() { return tr('studio.admin.publishing-logic.audience'); }, from: target.madeForKids ? tr('studio.admin.publishing-logic.made-for-kids') : tr('studio.admin.publishing-logic.not-for-kids'), to: source.madeForKids ? tr('studio.admin.publishing-logic.made-for-kids') : tr('studio.admin.publishing-logic.not-for-kids') });
   }
   if (choice.notifySubscribers && source.notifySubscribers !== target.notifySubscribers) {
     after.notifySubscribers = source.notifySubscribers;
-    changes.push({ field: 'Notify subscribers', from: target.notifySubscribers ? 'On' : 'Off', to: source.notifySubscribers ? 'On' : 'Off' });
+    changes.push({ get field() { return tr('studio.admin.publishing-logic.notify-subscribers'); }, from: target.notifySubscribers ? 'On' : tr('studio.admin.publishing-logic.off'), to: source.notifySubscribers ? 'On' : tr('studio.admin.publishing-logic.off') });
   }
 
   if (choice.tags === 'replace') {
@@ -497,15 +498,15 @@ export function planBulk(
     const now = target.tags ?? [];
     if (next.length !== now.length || next.some((t, i) => t !== now[i])) {
       after.tags = [...next];
-      changes.push({ field: 'Tags', from: tagCount(now.length), to: `${tagCount(next.length)} (replaced)` });
+      changes.push({ get field() { return tr('studio.admin.publishing-logic.tags'); }, from: tagCount(now.length), get to() { return tr('studio.admin.publishing-logic.replaced', [tagCount(next.length)]); } });
     }
   } else if (choice.tags === 'add') {
     const merged = addTags(target.tags ?? [], (source.tags ?? []).join('\n'), CHANNEL_TAG_RULES);
     if (merged.overflow.length > 0) {
-      blocked = `The tags won’t fit: ${merged.overflow.length} would pass the limit (${merged.overflow[0].reason})`;
+      blocked = tr('studio.admin.publishing-logic.the-tags-won-t-fit-would', [merged.overflow.length, merged.overflow[0].reason]);
     } else if (merged.added.length > 0) {
       after.tags = merged.tags;
-      changes.push({ field: 'Tags', from: tagCount((target.tags ?? []).length), to: `+${merged.added.length}: ${shorten(merged.added.join(', '))}` });
+      changes.push({ get field() { return tr('studio.admin.publishing-logic.tags'); }, from: tagCount((target.tags ?? []).length), to: `+${merged.added.length}: ${shorten(merged.added.join(', '))}` });
     }
   }
 
@@ -513,22 +514,22 @@ export function planBulk(
     const text = cleanMultiline(source.descriptionFooter);
     after.descriptionFooter = text || null;
     changes.push({
-      field: 'Footer',
-      from: cleanMultiline(target.descriptionFooter) ? `${utf8Bytes(cleanMultiline(target.descriptionFooter))} bytes` : 'empty',
-      to: text ? `${utf8Bytes(text)} bytes` : 'cleared',
+      get field() { return tr('studio.admin.publishing-logic.footer'); },
+      from: cleanMultiline(target.descriptionFooter) ? tr('studio.admin.publishing-logic.bytes', [utf8Bytes(cleanMultiline(target.descriptionFooter))]) : 'empty',
+      to: text ? tr('studio.admin.publishing-logic.bytes', [utf8Bytes(text)]) : tr('studio.admin.publishing-logic.cleared'),
     });
   }
   if (choice.firstComment && !sameText(source.firstComment, target.firstComment)) {
     const text = (source.firstComment ?? '').trim();
     after.firstComment = text || null;
-    changes.push({ field: 'First comment', from: (target.firstComment ?? '').trim() ? shorten(target.firstComment ?? '') : 'none', to: text ? shorten(text) : 'cleared' });
+    changes.push({ get field() { return tr('studio.admin.publishing-logic.first-comment'); }, from: (target.firstComment ?? '').trim() ? shorten(target.firstComment ?? '') : tr('studio.admin.publishing-logic.none'), to: text ? shorten(text) : tr('studio.admin.publishing-logic.cleared') });
   }
   if (choice.branding) {
     const next = copySharedBranding(source.branding, target.branding);
     const norm = (b: ChannelBranding | null | undefined) => JSON.stringify(hasAnyBranding(b) ? copySharedBranding(b, b) : null);
     if (norm(next) !== norm(target.branding)) {
       after.branding = next;
-      changes.push({ field: 'AI branding', from: overridesLabel(target.branding), to: overridesLabel(next) });
+      changes.push({ get field() { return tr('studio.admin.publishing-logic.ai-branding'); }, from: overridesLabel(target.branding), to: overridesLabel(next) });
     }
   }
 
@@ -551,10 +552,10 @@ export function describeChoice(c: BulkChoice): string {
   if (c.categoryId) parts.push('category');
   if (c.madeForKids) parts.push('audience');
   if (c.notifySubscribers) parts.push('notifications');
-  if (c.tags !== 'off') parts.push(c.tags === 'add' ? 'tags (added)' : 'tags (replaced)');
+  if (c.tags !== 'off') parts.push(c.tags === 'add' ? tr('studio.admin.publishing-logic.tags-added') : tr('studio.admin.publishing-logic.tags-replaced'));
   if (c.descriptionFooter) parts.push('footer');
-  if (c.firstComment) parts.push('first comment');
-  if (c.branding) parts.push('AI branding');
+  if (c.firstComment) parts.push(tr('studio.admin.publishing-logic.first-comment-2'));
+  if (c.branding) parts.push(tr('studio.admin.publishing-logic.ai-branding'));
   return parts.join(', ');
 }
 

@@ -1,3 +1,5 @@
+import { tr } from './admin-i18n';
+
 /**
  * Every page of the Admin Console, organized into 6 clean top-level workspaces so the
  * sidebar stays compact while `/` search still jumps directly to any sub-tab or control.
@@ -16,6 +18,20 @@ export interface SettingsPage {
 export const SETTINGS_GROUPS = ['Overview', 'Channels & Branding', 'AI & Stories', 'Access & Users', 'Operations & Logs', 'Settings'] as const;
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 
+const GROUP_KEYS: Record<SettingsGroup, string> = {
+  Overview: 'studio.admin.registry.group.overview',
+  'Channels & Branding': 'studio.admin.registry.group.channels-branding',
+  'AI & Stories': 'studio.admin.registry.group.ai-stories',
+  'Access & Users': 'studio.admin.registry.group.access-users',
+  'Operations & Logs': 'studio.admin.registry.group.operations-logs',
+  Settings: 'studio.admin.registry.group.settings',
+};
+
+/** The group's name in the active UI language (the group value itself stays English). */
+export function groupLabel(group: SettingsGroup): string {
+  return tr(GROUP_KEYS[group]);
+}
+
 export interface AdminWorkspace {
   group: SettingsGroup;
   icon: string;
@@ -25,108 +41,108 @@ export interface AdminWorkspace {
 
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   {
-    id: 'overview', group: 'Overview', label: 'Overview', icon: '🏠', route: 'overview',
-    description: 'Sign-ups, renders, machine health, AI, storage and recent changes at a glance.',
+    id: 'overview', group: 'Overview', get label() { return tr('studio.admin.registry.overview.label'); }, icon: '🏠', route: 'overview',
+    get description() { return tr('studio.admin.registry.overview.description'); },
     keywords: ['dashboard', 'home', 'status', 'summary', 'attention', 'overview', 'health check', 'at a glance'],
   },
   // Channels & Branding
   {
-    id: 'channels', group: 'Channels & Branding', label: 'Channels', icon: '📺', route: 'channels',
-    description: 'Brand channels, Go Live stream keys, and connected YouTube accounts.',
+    id: 'channels', group: 'Channels & Branding', get label() { return tr('studio.admin.registry.channels.label'); }, icon: '📺', route: 'channels',
+    get description() { return tr('studio.admin.registry.channels.description'); },
     keywords: ['channel', 'channels', 'youtube', 'brand', 'add channel', 'rename', 'delete', 'duplicate', 'projects', 'stream key'],
   },
   {
-    id: 'watermark', group: 'Channels & Branding', label: 'Watermark', icon: '🛡️', route: 'branding/watermark',
-    description: 'Each channel\'s logo or text mark, its position, size and opacity.',
+    id: 'watermark', group: 'Channels & Branding', get label() { return tr('studio.admin.registry.watermark.label'); }, icon: '🛡️', route: 'branding/watermark',
+    get description() { return tr('studio.admin.registry.watermark.description'); },
     keywords: ['brand', 'hallmark', 'logo', 'text', 'position', 'opacity', 'size', 'margin', 'colour', 'color', 'backplate'],
   },
   {
-    id: 'end-card', group: 'Channels & Branding', label: 'End card', icon: '🎬', route: 'branding/end-card',
-    description: 'Outro bumper, end-card graphic or support card per channel.',
+    id: 'end-card', group: 'Channels & Branding', get label() { return tr('studio.admin.registry.end-card.label'); }, icon: '🎬', route: 'branding/end-card',
+    get description() { return tr('studio.admin.registry.end-card.description'); },
     keywords: ['outro', 'bumper', 'end screen', 'qr', 'support', 'headline', 'language', 'hindi', 'transition', 'card'],
   },
   {
-    id: 'publishing', group: 'Channels & Branding', label: 'YouTube publishing', icon: '▶️', route: 'branding/publishing',
-    description: 'Default YouTube visibility, tags, description footer and central admin sync.',
+    id: 'publishing', group: 'Channels & Branding', get label() { return tr('studio.admin.registry.publishing.label'); }, icon: '▶️', route: 'branding/publishing',
+    get description() { return tr('studio.admin.registry.publishing.description'); },
     keywords: ['youtube', 'publish', 'upload', 'privacy', 'visibility', 'category', 'tags', 'footer', 'kids', 'connect', 'oauth'],
   },
   // AI & Stories
   {
-    id: 'providers', group: 'AI & Stories', label: 'AI providers', icon: '🤖', route: 'providers',
-    description: 'Which AI services write, draw, speak and transcribe, and in what fallback order.',
+    id: 'providers', group: 'AI & Stories', get label() { return tr('studio.admin.registry.providers.label'); }, icon: '🤖', route: 'providers',
+    get description() { return tr('studio.admin.registry.providers.description'); },
     keywords: ['groq', 'openrouter', 'ollama', 'lm studio', 'key', 'model', 'order', 'chain', 'image', 'speech', 'tts', 'whisper'],
   },
   {
-    id: 'api-keys', group: 'AI & Stories', label: 'API key pools', icon: '🔑', route: 'api-keys',
-    description: 'Encrypted multi-key vendor pools with priority failover and cooldown management.',
+    id: 'api-keys', group: 'AI & Stories', get label() { return tr('studio.admin.registry.api-keys.label'); }, icon: '🔑', route: 'api-keys',
+    get description() { return tr('studio.admin.registry.api-keys.description'); },
     keywords: ['api keys', 'google', 'gemini', 'ai studio', 'backup key', 'failover', 'rotation', 'quota', 'groq', 'openrouter'],
   },
   {
-    id: 'usage', group: 'AI & Stories', label: 'AI usage', icon: '📊', route: 'usage',
-    description: 'Requests, cache hits and errors per provider over recent days.',
+    id: 'usage', group: 'AI & Stories', get label() { return tr('studio.admin.registry.usage.label'); }, icon: '📊', route: 'usage',
+    get description() { return tr('studio.admin.registry.usage.description'); },
     keywords: ['cost', 'tokens', 'limit', 'quota', 'requests', 'daily'],
   },
   {
-    id: 'story-genres', group: 'AI & Stories', label: 'Story genres', icon: '📚', route: 'story-genres',
-    description: 'Story Agent genre style guides, topics, scripture sources, tags and defaults.',
+    id: 'story-genres', group: 'AI & Stories', get label() { return tr('studio.admin.registry.story-genres.label'); }, icon: '📚', route: 'story-genres',
+    get description() { return tr('studio.admin.registry.story-genres.description'); },
     keywords: ['story', 'story agent', 'genre', 'genres', 'devotional', 'funny', 'comedy', 'kids', 'moral', 'bedtime', 'topics', 'granth', 'sources'],
   },
   // Access & Users
   {
-    id: 'signups', group: 'Access & Users', label: 'Sign-ups & members', icon: '🧑‍🤝‍🧑', route: 'signups',
-    description: 'Approve or reject access requests and manage member accounts.',
+    id: 'signups', group: 'Access & Users', get label() { return tr('studio.admin.registry.signups.label'); }, icon: '🧑‍🤝‍🧑', route: 'signups',
+    get description() { return tr('studio.admin.registry.signups.description'); },
     keywords: ['signup', 'sign up', 'register', 'registration', 'request', 'access request', 'approve', 'reject', 'pending', 'members', 'users', 'accounts', 'invite'],
   },
   {
-    id: 'access', group: 'Access & Users', label: 'Quotas & navigation', icon: '🔐', route: 'access',
-    description: 'UI navigation visibility, guest quotas, user session scopes and purge controls.',
+    id: 'access', group: 'Access & Users', get label() { return tr('studio.admin.registry.access.label'); }, icon: '🔐', route: 'access',
+    get description() { return tr('studio.admin.registry.access.description'); },
     keywords: ['access', 'auth', 'roles', 'permissions', 'anonymous', 'guest', 'quota', 'navigation', 'tabs', 'pages', 'visibility', 'privacy', 'purge', 'security', 'rbac', 'scopes'],
   },
   // Operations & Logs
   {
-    id: 'jobs', group: 'Operations & Logs', label: 'Render queue', icon: '🎞️', route: 'jobs',
-    description: 'Global render queue: running, failed and finished jobs.',
+    id: 'jobs', group: 'Operations & Logs', get label() { return tr('studio.admin.registry.jobs.label'); }, icon: '🎞️', route: 'jobs',
+    get description() { return tr('studio.admin.registry.jobs.description'); },
     keywords: ['queue', 'job', 'cancel', 'retry', 'export', 'failed', 'renders'],
   },
   {
-    id: 'health', group: 'Operations & Logs', label: 'Server health', icon: '🖥️', route: 'health',
-    description: 'FFmpeg, encoders, yt-dlp and tools installed on this server.',
+    id: 'health', group: 'Operations & Logs', get label() { return tr('studio.admin.registry.health.label'); }, icon: '🖥️', route: 'health',
+    get description() { return tr('studio.admin.registry.health.description'); },
     keywords: ['ffmpeg', 'encoder', 'gpu', 'qsv', 'nvenc', 'yt-dlp', 'fonts', 'health', 'version', 'machine'],
   },
   {
-    id: 'cloud-gpu', group: 'Operations & Logs', label: 'Cloud GPU', icon: '☁️', route: 'cloud-gpu',
-    description: 'Start and stop the Google Cloud T4 render machine, costs and idle auto-stop.',
+    id: 'cloud-gpu', group: 'Operations & Logs', get label() { return tr('studio.admin.registry.cloud-gpu.label'); }, icon: '☁️', route: 'cloud-gpu',
+    get description() { return tr('studio.admin.registry.cloud-gpu.description'); },
     keywords: ['gpu', 't4', 'nvidia', 'google cloud', 'compute engine', 'vm', 'cost', 'billing', 'auto-stop', 'idle'],
   },
   {
-    id: 'storage', group: 'Operations & Logs', label: 'Storage', icon: '💾', route: 'storage',
-    description: 'Space used by media and renders, by folder, and storage quota.',
+    id: 'storage', group: 'Operations & Logs', get label() { return tr('studio.admin.registry.storage.label'); }, icon: '💾', route: 'storage',
+    get description() { return tr('studio.admin.registry.storage.description'); },
     keywords: ['disk', 'space', 'quota', 'gb', 'folder', 'usage', 'size', 'free'],
   },
   {
-    id: 'logs', group: 'Operations & Logs', label: 'Server logs', icon: '📟', route: 'logs',
-    description: 'Rolling daily server logs and client session diagnostic entries.',
+    id: 'logs', group: 'Operations & Logs', get label() { return tr('studio.admin.registry.logs.label'); }, icon: '📟', route: 'logs',
+    get description() { return tr('studio.admin.registry.logs.description'); },
     keywords: ['logs', 'server logs', 'errors', 'diagnostics', 'terminal', 'stdout', 'debug'],
   },
   {
-    id: 'activity', group: 'Operations & Logs', label: 'Audit log', icon: '📜', route: 'activity',
-    description: 'Who changed which admin setting, and when.',
+    id: 'activity', group: 'Operations & Logs', get label() { return tr('studio.admin.registry.activity.label'); }, icon: '📜', route: 'activity',
+    get description() { return tr('studio.admin.registry.activity.description'); },
     keywords: ['audit', 'log', 'history', 'changes', 'activity'],
   },
   // Settings
   {
-    id: 'app-settings', group: 'Settings', label: 'Application settings', icon: '⚙️', route: 'settings',
-    description: 'Runtime settings, UI localization policy, render quality, limits and streaming options.',
+    id: 'app-settings', group: 'Settings', get label() { return tr('studio.admin.registry.app-settings.label'); }, icon: '⚙️', route: 'settings',
+    get description() { return tr('studio.admin.registry.app-settings.description'); },
     keywords: ['config', 'configuration', 'appsettings', 'websettings', 'refresh', 'reload', 'crf', 'preset', 'fps', 'timeout', 'limit', 'language', 'localization', 'hindi'],
   },
   {
-    id: 'video-engine', group: 'Settings', label: 'Video engine', icon: '🎥', route: 'video-engine',
-    description: 'Default video engine for new videos: Godot 3D, Fast 2D, WebGL 3D or Auto.',
+    id: 'video-engine', group: 'Settings', get label() { return tr('studio.admin.registry.video-engine.label'); }, icon: '🎥', route: 'video-engine',
+    get description() { return tr('studio.admin.registry.video-engine.description'); },
     keywords: ['engine', 'render', 'renderer', 'godot', '3d', '2d', 'cpu', 'webgl', 'default', 'auto'],
   },
   {
-    id: 'chunking', group: 'Settings', label: 'Video chunking', icon: '✂️', route: 'media/chunking',
-    description: 'Default segment length and timeline image duration.',
+    id: 'chunking', group: 'Settings', get label() { return tr('studio.admin.registry.chunking.label'); }, icon: '✂️', route: 'media/chunking',
+    get description() { return tr('studio.admin.registry.chunking.description'); },
     keywords: ['split', 'segment', 'duration', 'seconds', 'shorts', 'chunk'],
   },
 ];

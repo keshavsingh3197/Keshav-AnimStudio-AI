@@ -14,6 +14,8 @@ import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
 import { StoryContinueComponent } from './story-continue.component';
 import { STATUS_LABEL, clock, publicationState, statusTone, timeAgo } from './story-agent.utils';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 const POLL_MS = 5000;
 
@@ -38,6 +40,12 @@ const POLL_MS = 5000;
   styleUrls: ['./story-series.component.css'],
 })
 export class StorySeriesComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly stories = inject(StoryAgentService);
   private readonly router = inject(Router);
   private readonly marks = inject(UiMarksService);
@@ -58,11 +66,11 @@ export class StorySeriesComponent {
   readonly page = signal(1);
   readonly pageSize = signal(10);
   readonly pageSizeOptions: readonly number[] = [10, 20, 40];
-  readonly sortOptions: readonly UiSortOption[] = [
-    { value: 'newest', label: 'Recently updated' },
-    { value: 'name', label: 'Name A–Z' },
-    { value: 'parts', label: 'Most episodes' },
-  ];
+  readonly sortOptions = computed<readonly UiSortOption[]>(() => [
+    { value: 'newest', label: this.t('studio.storySeries.recently_updated') },
+    { value: 'name', label: this.t('studio.storySeries.name_a_z') },
+    { value: 'parts', label: this.t('studio.storySeries.most_episodes') },
+  ]);
 
   readonly label = STATUS_LABEL;
   readonly tone = statusTone;
@@ -166,7 +174,7 @@ export class StorySeriesComponent {
       },
       error: (failure: unknown) => {
         if (this.destroyed) return;
-        this.error.set(failure instanceof ApiFailure ? failure.message : 'Your series could not be loaded.');
+        this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storySeries.your_series_could_not_be_loaded'));
         if (this.all() === null) this.all.set([]);
       },
     });
@@ -201,7 +209,7 @@ export class StorySeriesComponent {
       const run = await firstValueFrom(this.stories.get(id));
       if (!this.destroyed) this.latest.set(run);
     } catch (failure: unknown) {
-      if (!this.destroyed) this.latestError.set(failure instanceof ApiFailure ? failure.message : 'The latest part could not be loaded.');
+      if (!this.destroyed) this.latestError.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storySeries.the_latest_part_could_not_be'));
     }
   }
 }

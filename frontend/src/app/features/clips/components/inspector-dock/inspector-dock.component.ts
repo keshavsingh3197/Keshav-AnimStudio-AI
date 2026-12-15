@@ -12,11 +12,12 @@ import { FrameLayoutInspectorComponent } from './tabs/frame-layout-inspector.com
 import { VoiceoverPanelComponent } from './tabs/voiceover-panel.component';
 import { ImageShotInspectorComponent } from './tabs/image-shot-inspector.component';
 import { CelebrationInspectorComponent } from './tabs/celebration-inspector.component';
+import { StudioEnglishTextPipe, StudioTextPipe } from '../../i18n/studio-text.pipe';
 
 @Component({
   selector: 'app-inspector-dock',
   standalone: true,
-  imports: [
+  imports: [StudioTextPipe, StudioEnglishTextPipe,
     CelebrationInspectorComponent,
     ImageShotInspectorComponent,
     TransformInspectorComponent,

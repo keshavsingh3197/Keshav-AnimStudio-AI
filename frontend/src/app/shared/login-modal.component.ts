@@ -7,6 +7,7 @@ import { StatusService } from '../core/services/status.service';
 import { environment } from '../../environments/environment';
 import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, ServerCredentialOptions } from '../core/services/webauthn';
 
+import { LocaleService } from '../core/services/locale.service';
 @Component({
   selector: 'app-login-modal',
   standalone: true,
@@ -18,9 +19,9 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
           <header class="modal-header">
             <div class="modal-title-group">
               <span class="modal-badge">SSO</span>
-              <h3>{{ mode() === 'signin' ? 'Sign in to AnimStudio AI' : 'Request AnimStudio access' }}</h3>
+              <h3>{{ mode() === 'signin' ? locale.t('studio.login.title') : locale.t('studio.login.requestTitle') }}</h3>
             </div>
-            <button type="button" class="close-btn" (click)="auth.closeAuthModal()" aria-label="Close">
+            <button type="button" class="close-btn" (click)="auth.closeAuthModal()" [attr.aria-label]="locale.t('studio.common.close')">
               &times;
             </button>
           </header>
@@ -36,34 +37,33 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
             @if (mode() === 'sent') {
               <div class="request-sent" role="status">
                 <div class="request-sent-icon" aria-hidden="true">✓</div>
-                <h4>Request sent</h4>
+                <h4>{{ locale.t('studio.login.sent') }}</h4>
                 <p>{{ sentMessage() }}</p>
-                <p class="field-hint">Nothing else is needed from you. Come back and sign in with the email and password you chose once an administrator has approved it.</p>
+                <p class="field-hint">{{ locale.t('studio.login.sentHint') }}</p>
                 <div class="modal-actions">
-                  <button type="button" class="btn btn-primary" (click)="backToSignIn()">Back to sign in</button>
+                  <button type="button" class="btn btn-primary" (click)="backToSignIn()">{{ locale.t('studio.login.backToSignIn') }}</button>
                 </div>
               </div>
             } @else if (mode() === 'request') {
               <form (ngSubmit)="submitRequest()" autocomplete="on">
                 <p class="form-hint">
-                  Ask for an AnimStudio account. An administrator reviews every request; once approved you can sign in
-                  here. The account works for AnimStudio only - it cannot be used to sign in anywhere else.
+                  {{ locale.t('studio.login.requestHint') }}
                 </p>
 
                 <div class="form-field">
-                  <label for="rq-name">Your name</label>
+                  <label for="rq-name">{{ locale.t('studio.login.yourName') }}</label>
                   <input id="rq-name" name="rq-name" type="text" autocomplete="name" maxlength="120" [(ngModel)]="reqName" required />
                 </div>
 
                 <div class="form-field">
-                  <label for="rq-email">Email</label>
+                  <label for="rq-email">{{ locale.t('studio.login.email') }}</label>
                   <input id="rq-email" name="rq-email" type="email" autocomplete="email" maxlength="256" placeholder="you@example.com" [(ngModel)]="reqEmail" required />
                 </div>
 
                 <div class="form-field">
                   <div class="form-label-row">
-                    <label for="rq-password">Choose a password</label>
-                    <button type="button" class="btn-text-link" (click)="showReqPassword.set(!showReqPassword())">{{ showReqPassword() ? 'Hide' : 'Show' }}</button>
+                    <label for="rq-password">{{ locale.t('studio.login.choosePassword') }}</label>
+                    <button type="button" class="btn-text-link" (click)="showReqPassword.set(!showReqPassword())">{{ showReqPassword() ? locale.t('studio.login.hide') : locale.t('studio.login.show') }}</button>
                   </div>
                   <input id="rq-password" name="rq-password" [type]="showReqPassword() ? 'text' : 'password'" autocomplete="new-password"
                          maxlength="256" [(ngModel)]="reqPassword" required />
@@ -72,18 +72,18 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
                 </div>
 
                 <div class="form-field">
-                  <label for="rq-confirm">Repeat the password</label>
+                  <label for="rq-confirm">{{ locale.t('studio.login.repeatPassword') }}</label>
                   <input id="rq-confirm" name="rq-confirm" [type]="showReqPassword() ? 'text' : 'password'" autocomplete="new-password"
                          maxlength="256" [(ngModel)]="reqConfirm" required />
                   @if (reqConfirm && reqConfirm !== reqPassword) {
-                    <span class="field-hint hint-bad">The two passwords don't match.</span>
+                    <span class="field-hint hint-bad">{{ locale.t('studio.login.mismatch') }}</span>
                   }
                 </div>
 
                 <div class="form-field">
-                  <label for="rq-reason">What will you make? <span class="optional">(optional)</span></label>
+                  <label for="rq-reason">{{ locale.t('studio.login.whatMake') }} <span class="optional">{{ locale.t('studio.login.optional') }}</span></label>
                   <textarea id="rq-reason" name="rq-reason" rows="2" maxlength="900" [(ngModel)]="reqReason"
-                            placeholder="A line for the administrator reviewing your request"></textarea>
+                            [placeholder]="locale.t('studio.login.reasonPh')"></textarea>
                 </div>
 
                 <!-- Hidden from people; only a script fills it in. -->
@@ -93,12 +93,12 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
                 </div>
 
                 <div class="modal-actions">
-                  <button type="button" class="btn btn-secondary" (click)="backToSignIn()">Back</button>
+                  <button type="button" class="btn btn-secondary" (click)="backToSignIn()">{{ locale.t('studio.login.back') }}</button>
                   <button type="submit" class="btn btn-primary" [disabled]="!canSubmitRequest() || loading()">
                     @if (loading()) {
-                      <span class="spinner"></span> Sending...
+                      <span class="spinner"></span> {{ locale.t('studio.login.sending') }}
                     } @else {
-                      Send request
+                      {{ locale.t('studio.login.sendRequest') }}
                     }
                   </button>
                 </div>
@@ -107,22 +107,22 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
               <form (ngSubmit)="submitTwoFactor()">
                 <p class="form-hint">
                   @if (isBackupMode()) {
-                    Enter one of your 8-character emergency backup codes generated when 2FA was set up.
+                    {{ locale.t('studio.login.backupHint') }}
                   } @else {
-                    Two-Factor Authentication is enabled on this account. Enter the 6-digit code from your authenticator app.
+                    {{ locale.t('studio.login.totpHint') }}
                   }
                 </p>
                 <div class="form-field">
                   <div class="form-label-row">
-                    <label for="twoFactorCode">{{ isBackupMode() ? 'Backup Code' : 'Verification Code' }}</label>
+                    <label for="twoFactorCode">{{ isBackupMode() ? locale.t('studio.login.backupCode') : locale.t('studio.login.verifyCode') }}</label>
                     <button type="button" class="btn-text-link" (click)="toggleBackupMode()">
-                      {{ isBackupMode() ? 'Use Authenticator App' : 'Use a backup code' }}
+                      {{ isBackupMode() ? locale.t('studio.login.useApp') : locale.t('studio.login.useBackup') }}
                     </button>
                   </div>
                   <input
                     id="twoFactorCode"
                     type="text"
-                    [placeholder]="isBackupMode() ? 'e.g. a1b2-c3d4' : '000000'"
+                    [placeholder]="isBackupMode() ? locale.t('studio.login.backupPh') : '000000'"
                     [(ngModel)]="twoFactorCode"
                     name="twoFactorCode"
                     required
@@ -130,19 +130,19 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
                   />
                   <span class="field-hint">
                     @if (isBackupMode()) {
-                      Backup codes are single-use emergency codes.
+                      {{ locale.t('studio.login.backupNote') }}
                     } @else {
-                      Codes change every 30 seconds. If a code was already submitted or just rotated, wait for the next 30s code or sync your phone clock.
+                      {{ locale.t('studio.login.totpNote') }}
                     }
                   </span>
                 </div>
                 <div class="modal-actions">
-                  <button type="button" class="btn btn-secondary" (click)="resetForm()">Back</button>
+                  <button type="button" class="btn btn-secondary" (click)="resetForm()">{{ locale.t('studio.login.back') }}</button>
                   <button type="submit" class="btn btn-primary" [disabled]="loading()">
                     @if (loading()) {
-                      <span class="spinner"></span> Verifying...
+                      <span class="spinner"></span> {{ locale.t('studio.login.verifying') }}
                     } @else {
-                      Verify & Sign In
+                      {{ locale.t('studio.login.verifySignIn') }}
                     }
                   </button>
                 </div>
@@ -150,7 +150,7 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
             } @else {
               <form (ngSubmit)="submitLogin()">
                 <div class="form-field">
-                  <label for="email">Email or Username</label>
+                  <label for="email">{{ locale.t('studio.login.emailOrUser') }}</label>
                   <input
                     id="email"
                     type="text"
@@ -163,7 +163,7 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
                 </div>
 
                 <div class="form-field">
-                  <label for="password">Password</label>
+                  <label for="password">{{ locale.t('studio.login.password') }}</label>
                   <input
                     id="password"
                     type="password"
@@ -178,27 +178,27 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
                 <div class="info-callout">
                   <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                   <span>
-                    Use your Central SSO password here, not a device PIN or passkey. To use a passkey, choose the passkey button below.
+                    {{ locale.t('studio.login.ssoNote') }}
                   </span>
                 </div>
 
                 <div class="modal-actions">
-                  <button type="button" class="btn btn-secondary" (click)="auth.closeAuthModal()">Cancel</button>
+                  <button type="button" class="btn btn-secondary" (click)="auth.closeAuthModal()">{{ locale.t('studio.common.cancel') }}</button>
                   <button type="submit" class="btn btn-primary" [disabled]="loading() || passkeyLoading() || !email || !password">
                     @if (loading()) {
-                      <span class="spinner"></span> Signing in...
+                      <span class="spinner"></span> {{ locale.t('studio.login.signingIn') }}
                     } @else {
-                      Sign In
+                      {{ locale.t('studio.ui.signIn') }}
                     }
                   </button>
                 </div>
               </form>
 
               @if (passkeySupported) {
-                <div class="or-divider"><span>or</span></div>
+                <div class="or-divider"><span>{{ locale.t('studio.login.or') }}</span></div>
                 <button class="btn-passkey" type="button" [disabled]="loading() || passkeyLoading()"
                         (click)="signInWithPasskey()">
-                  🔑 {{ passkeyLoading() ? 'Connecting to passkey…' : (isLocalhost ? 'Sign in with Passkey (Central SSO)' : 'Sign in with a passkey') }}
+                  🔑 {{ passkeyLoading() ? locale.t('studio.login.passkeyConnecting') : (isLocalhost ? locale.t('studio.login.passkeySso') : locale.t('studio.login.passkey')) }}
                 </button>
               }
             }
@@ -207,10 +207,10 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
           @if (mode() === 'signin' && !twoFactorRequired()) {
             <footer class="modal-footer">
               @if (signupOpen()) {
-                <span class="footer-note">New to AnimStudio?</span>
-                <button type="button" class="link-register" (click)="startRequest()">Request access &rarr;</button>
+                <span class="footer-note">{{ locale.t('studio.login.newTo') }}</span>
+                <button type="button" class="link-register" (click)="startRequest()">{{ locale.t('studio.login.requestAccess') }} &rarr;</button>
               } @else {
-                <span class="footer-note">Access requests are closed right now.</span>
+                <span class="footer-note">{{ locale.t('studio.login.closed') }}</span>
               }
             </footer>
           }
@@ -625,6 +625,7 @@ import { createPasskeyErrorMessage, getPasskeyAssertion, isPasskeySupported, Ser
   `],
 })
 export class LoginModalComponent {
+  protected readonly locale = inject(LocaleService);
   readonly auth = inject(AuthService);
   private readonly status = inject(StatusService);
   private readonly signup = inject(SignupService);
@@ -673,18 +674,19 @@ export class LoginModalComponent {
   /** What the password still needs, as the server will judge it (twelve characters or more, not guessable). */
   passwordStrength(): { percent: number; tone: string; text: string; ok: boolean } {
     const p = this.reqPassword;
-    if (!p) return { percent: 0, tone: 'weak', text: 'Use at least 12 characters - a few words together work well.', ok: false };
+    const t = this.locale;
+    if (!p) return { percent: 0, tone: 'weak', text: t.t('studio.login.pw.empty'), ok: false };
     const local = this.reqEmail.split('@')[0]?.toLowerCase() ?? '';
     const name = this.reqName.trim().toLowerCase();
     const lower = p.toLowerCase();
-    if (p.length < 12) return { percent: Math.max(8, (p.length / 12) * 45), tone: 'weak', text: `${12 - p.length} more character${12 - p.length === 1 ? '' : 's'} needed.`, ok: false };
-    if (new Set(p).size < 5) return { percent: 30, tone: 'weak', text: 'Too repetitive. Mix it up.', ok: false };
+    if (p.length < 12) return { percent: Math.max(8, (p.length / 12) * 45), tone: 'weak', text: 12 - p.length === 1 ? t.t('studio.login.pw.more1') : t.t('studio.login.pw.moreN', '', { n: 12 - p.length }), ok: false };
+    if (new Set(p).size < 5) return { percent: 30, tone: 'weak', text: t.t('studio.login.pw.repetitive'), ok: false };
     if ((local.length >= 4 && lower.includes(local)) || (name.length >= 4 && lower.includes(name))) {
-      return { percent: 40, tone: 'weak', text: "Don't include your name or email in the password.", ok: false };
+      return { percent: 40, tone: 'weak', text: t.t('studio.login.pw.personal'), ok: false };
     }
     const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(p)).length;
     const percent = Math.min(100, 55 + kinds * 10 + Math.min(15, p.length - 12));
-    return { percent, tone: kinds >= 3 || p.length >= 16 ? 'strong' : 'fair', text: kinds >= 3 || p.length >= 16 ? 'Good password.' : 'Fine - longer or more varied is stronger.', ok: true };
+    return { percent, tone: kinds >= 3 || p.length >= 16 ? 'strong' : 'fair', text: kinds >= 3 || p.length >= 16 ? t.t('studio.login.pw.good') : t.t('studio.login.pw.fine'), ok: true };
   }
 
   canSubmitRequest(): boolean {
@@ -714,7 +716,7 @@ export class LoginModalComponent {
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(err?.message || 'The request could not be sent.');
+        this.errorMessage.set(err?.message || this.locale.t('studio.login.err.request'));
       },
     });
   }
@@ -762,33 +764,33 @@ export class LoginModalComponent {
             next: (cRes) => {
               this.loading.set(false);
               if (cRes.success) {
-                this.status.showNotice(`Welcome back, ${cRes.user?.displayName || cRes.user?.email || 'User'}!`);
+                this.status.showNotice(this.locale.t('studio.login.welcome', '', { name: cRes.user?.displayName || cRes.user?.email || this.locale.t('studio.login.user') }));
                 this.resetForm();
                 this.email = '';
                 this.password = '';
                 this.auth.closeAuthModal();
               } else {
-                this.errorMessage.set(cRes.error || 'Failed to establish session.');
+                this.errorMessage.set(cRes.error || this.locale.t('studio.login.err.session'));
               }
             },
             error: (err) => {
               this.loading.set(false);
-              this.errorMessage.set(err?.message || 'Failed to confirm session.');
+              this.errorMessage.set(err?.message || this.locale.t('studio.login.err.confirm'));
             },
           });
         } else if (res.success) {
-          this.status.showNotice(`Welcome back, ${res.user?.displayName || res.user?.email || 'User'}!`);
+          this.status.showNotice(this.locale.t('studio.login.welcome', '', { name: res.user?.displayName || res.user?.email || this.locale.t('studio.login.user') }));
           this.resetForm();
           this.email = '';
           this.password = '';
           this.auth.closeAuthModal();
         } else {
-          this.errorMessage.set(res.error || 'Invalid email or password.');
+          this.errorMessage.set(res.error || this.locale.t('studio.login.err.invalid'));
         }
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(err?.message || 'Failed to sign in.');
+        this.errorMessage.set(err?.message || this.locale.t('studio.login.err.signIn'));
       },
     });
   }
@@ -818,7 +820,7 @@ export class LoginModalComponent {
       next: (res) => {
         this.loading.set(false);
         if (res.success) {
-          this.status.showNotice(`Welcome back, ${res.user?.displayName || 'User'}!`);
+          this.status.showNotice(this.locale.t('studio.login.welcome', '', { name: res.user?.displayName || this.locale.t('studio.login.user') }));
           this.resetForm();
           this.email = '';
           this.password = '';
@@ -829,27 +831,27 @@ export class LoginModalComponent {
             next: (cRes) => {
               this.loading.set(false);
               if (cRes.success) {
-                this.status.showNotice(`Welcome back, ${cRes.user?.displayName || 'User'}!`);
+                this.status.showNotice(this.locale.t('studio.login.welcome', '', { name: cRes.user?.displayName || this.locale.t('studio.login.user') }));
                 this.resetForm();
                 this.email = '';
                 this.password = '';
                 this.auth.closeAuthModal();
               } else {
-                this.errorMessage.set(cRes.error || 'Failed to establish session.');
+                this.errorMessage.set(cRes.error || this.locale.t('studio.login.err.session'));
               }
             },
             error: (err) => {
               this.loading.set(false);
-              this.errorMessage.set(err?.message || 'Failed to confirm session.');
+              this.errorMessage.set(err?.message || this.locale.t('studio.login.err.confirm'));
             },
           });
         } else {
-          this.errorMessage.set(res.error || 'Invalid verification code.');
+          this.errorMessage.set(res.error || this.locale.t('studio.login.err.code'));
         }
       },
       error: (err) => {
         this.loading.set(false);
-        this.errorMessage.set(err?.message || 'Verification failed.');
+        this.errorMessage.set(err?.message || this.locale.t('studio.login.err.verify'));
       },
     });
   }
@@ -879,14 +881,14 @@ export class LoginModalComponent {
     const ssoUrl = this.buildCentralSsoUrl('passkey');
     const popup = window.open(ssoUrl, '_blank');
     if (!popup) {
-      this.errorMessage.set('Your browser blocked the Central SSO window. Allow pop-ups for AnimStudio and try again.');
+      this.errorMessage.set(this.locale.t('studio.login.err.popup'));
       return;
     }
     try {
       sessionStorage.setItem('animstudio_passkey_pending', 'true');
     } catch {}
     popup.opener = null;
-    this.status.showNotice('Complete passkey sign-in in the Central SSO tab. AnimStudio will stay open and update when you return.');
+    this.status.showNotice(this.locale.t('studio.login.passkeyTab'));
   }
 
   async signInWithPasskey(): Promise<void> {
@@ -906,20 +908,20 @@ export class LoginModalComponent {
       const assertion = await getPasskeyAssertion(begin.options as unknown as ServerCredentialOptions);
       const res = await firstValueFrom(this.auth.passkeyLoginComplete(begin.handle, assertion));
       if (res.success) {
-        this.status.showNotice(`Welcome back, ${res.user?.displayName || res.user?.email || 'User'}!`);
+        this.status.showNotice(this.locale.t('studio.login.welcome', '', { name: res.user?.displayName || res.user?.email || this.locale.t('studio.login.user') }));
         this.resetForm();
         this.email = '';
         this.password = '';
         this.auth.closeAuthModal();
       } else {
-        this.errorMessage.set(res.error || 'Passkey sign-in failed.');
+        this.errorMessage.set(res.error || this.locale.t('studio.login.err.passkey'));
       }
     } catch (err: unknown) {
       if (typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'SecurityError') {
         this.openPasskeyPopup();
         return;
       }
-      this.errorMessage.set(createPasskeyErrorMessage(err, 'Passkey sign-in failed.'));
+      this.errorMessage.set(createPasskeyErrorMessage(err, this.locale.t('studio.login.err.passkey'), (k, f) => this.locale.t(k, f)));
     } finally {
       this.passkeyLoading.set(false);
     }

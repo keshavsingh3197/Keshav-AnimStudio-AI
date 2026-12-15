@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, OnDestroy, inject, input, output, viewChild } from '@angular/core';
+import { injectAdminT } from './admin-i18n';
 
 let nextId = 0;
 
@@ -28,7 +29,7 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
             }
           </span>
           <h2 class="bd-title" [id]="uid + '-title'">{{ title() }}</h2>
-          <button type="button" class="bd-x" aria-label="Close dialog" [disabled]="busy()" (click)="dismissed.emit()">&#10005;</button>
+          <button type="button" class="bd-x" [attr.aria-label]="tr('studio.admin.brand-dialog.close-dialog')" [disabled]="busy()" (click)="dismissed.emit()">&#10005;</button>
         </header>
         <div class="bd-body" [id]="uid + '-body'"><ng-content /></div>
         <footer class="bd-foot"><ng-content select="[bdActions]" /></footer>
@@ -62,6 +63,8 @@ const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:
   `],
 })
 export class BrandDialogComponent implements AfterViewInit, OnDestroy {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   readonly title = input.required<string>();
   readonly tone = input<'neutral' | 'warn' | 'danger'>('neutral');
   /** While true the dialog cannot be dismissed (a save or a bulk update is running). */

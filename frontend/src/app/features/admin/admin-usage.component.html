@@ -7,24 +7,24 @@
     </div>
     <div>
       <div class="row">
-        <h2>AI Usage &amp; Cache Telemetry</h2>
-        <span class="pill brand">Last {{ days() }} days</span>
+        <h2>{{ tr('studio.admin.usage.ai-usage-cache-telemetry') }}</h2>
+        <span class="pill brand">{{ tr('studio.admin.usage.last-days', [days()]) }}</span>
       </div>
-      <p class="muted">Provider call volumes, how much the cache saved, and which provider is failing &mdash; in UTC days.</p>
+      <p class="muted">{{ tr('studio.admin.usage.provider-call-volumes-how-much-the') }}</p>
     </div>
   </div>
   <div class="row us-actions">
-    <div class="us-range" role="group" aria-label="Time window">
+    <div class="us-range" role="group" [attr.aria-label]="tr('studio.admin.usage.time-window')">
       @for (option of dayOptions; track option) {
         <button type="button" class="ad-chip" [class.is-active]="days() === option" [attr.aria-pressed]="days() === option"
-                (click)="setDays(option)">{{ option }} days</button>
+                (click)="setDays(option)">{{ tr('studio.admin.usage.days', [option]) }}</button>
       }
     </div>
     <button type="button" class="secondary" (click)="exportCsv()" [disabled]="dayRows().length === 0"
-            title="Download the day-by-day rows the filters show">⬇ Export CSV</button>
+            [title]="tr('studio.admin.usage.download-the-day-by-day-rows')">{{ tr('studio.admin.usage.export-csv') }}</button>
     <button type="button" class="secondary" (click)="reload()" [disabled]="loading()">
       @if (loading()) { <span class="spinner" aria-hidden="true"></span> }
-      ↻ Refresh
+      {{ tr('studio.admin.usage.refresh') }}
     </button>
   </div>
 </div>
@@ -32,7 +32,7 @@
 @if (failure(); as message) {
   <div class="notice error ad-flash" role="alert">
     <span>{{ message }}</span>
-    <button type="button" class="ad-link" (click)="reload()">Try again</button>
+    <button type="button" class="ad-link" (click)="reload()">{{ tr('studio.admin.usage.try-again') }}</button>
   </div>
 }
 
@@ -46,33 +46,31 @@
     }
   </div>
   <div class="card" aria-hidden="true"><span class="ad-skel" style="height: 9rem; width: 100%"></span></div>
-  <span class="ad-sr" role="status">Loading usage…</span>
+  <span class="ad-sr" role="status">{{ tr('studio.admin.usage.loading-usage') }}</span>
 } @else if (usage() && nothingYet()) {
   <div class="card ad-empty">
     <span class="ad-empty-ico" aria-hidden="true">📊</span>
-    <strong>No AI calls in the last {{ days() }} days</strong>
+    <strong>{{ tr('studio.admin.usage.no-ai-calls-in-the-last', [days()]) }}</strong>
     <p>
-      Expected if you are working from bundles &mdash; that path never calls a provider. Once a provider answers
-      (or the cache answers for it), every request is counted here by day.
+      {{ tr('studio.admin.usage.expected-if-you-are-working-from') }}
     </p>
-    <a class="ad-btn" routerLink="/admin/providers">Open AI providers</a>
+    <a class="ad-btn" routerLink="/admin/providers">{{ tr('studio.admin.usage.open-ai-providers') }}</a>
   </div>
 } @else if (usage()) {
   @if (warnings().length > 0) {
     <div class="notice error us-warn" role="alert">
       <div>
-        <strong>{{ warnings().length === 1 ? 'A provider is' : 'Some providers are' }} failing often.</strong>
+        <strong>{{ tr('studio.admin.usage.failing-often', [warnings().length === 1 ? tr('studio.admin.usage.a-provider-is') : tr('studio.admin.usage.some-providers-are')]) }}</strong>
         <ul>
           @for (w of warnings(); track w.key) {
             <li>
-              <span class="mono">{{ w.providerId }}</span> ({{ w.capability }}) failed {{ w.failures }} of {{ w.fresh }}
-              fresh calls &mdash; {{ percent(w.failRate) }}.
+              <span class="mono">{{ w.providerId }}</span> {{ tr('studio.admin.usage.failed-of-fresh-calls', [w.capability, w.failures, w.fresh, percent(w.failRate)]) }}
             </li>
           }
         </ul>
-        <span class="muted">Check its key, daily limit and timeout, or move it down the fallback order.</span>
+        <span class="muted">{{ tr('studio.admin.usage.check-its-key-daily-limit-and') }}</span>
       </div>
-      <a class="ad-btn" routerLink="/admin/providers">Open AI providers</a>
+      <a class="ad-btn" routerLink="/admin/providers">{{ tr('studio.admin.usage.open-ai-providers') }}</a>
     </div>
   }
 
@@ -81,13 +79,13 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
       </svg>
-      <input #search type="search" placeholder="Search a provider…" aria-label="Search providers"
+      <input #search type="search" [placeholder]="tr('studio.admin.usage.search-a-provider')" [attr.aria-label]="tr('studio.admin.usage.search-providers')"
              [value]="query()" (input)="query.set(search.value); focus.set(null)" (keydown.escape)="query.set('')" />
     </div>
     @if (capabilities().length > 1) {
-      <div class="ad-chips us-caps" role="group" aria-label="Filter by what the provider does">
+      <div class="ad-chips us-caps" role="group" [attr.aria-label]="tr('studio.admin.usage.filter-by-what-the-provider-does')">
         <button type="button" class="ad-chip" [class.is-active]="capability() === 'all'" [attr.aria-pressed]="capability() === 'all'"
-                (click)="setCapability('all')">All</button>
+                (click)="setCapability('all')">{{ tr('studio.admin.usage.all') }}</button>
         @for (c of capabilities(); track c.id) {
           <button type="button" class="ad-chip" [class.is-active]="capability() === c.id" [attr.aria-pressed]="capability() === c.id"
                   (click)="setCapability(c.id)">{{ c.id }} <span>{{ c.requests }}</span></button>
@@ -96,46 +94,46 @@
     }
     <span class="ad-grow"></span>
     @if (hasFilters()) {
-      <button type="button" class="ad-link" (click)="clearFilters()">Clear filters</button>
+      <button type="button" class="ad-link" (click)="clearFilters()">{{ tr('studio.admin.usage.clear-filters') }}</button>
     }
   </div>
 
   @if (focus()) {
     <div class="us-focusbar" role="status">
-      Showing only <strong class="mono">{{ focusLabel() }}</strong>
-      <button type="button" class="ad-link" (click)="focus.set(null)">Show all providers</button>
+      {{ tr('studio.admin.usage.showing-only') }} <strong class="mono">{{ focusLabel() }}</strong>
+      <button type="button" class="ad-link" (click)="focus.set(null)">{{ tr('studio.admin.usage.show-all-providers') }}</button>
     </div>
   }
 
   <div class="ad-kpis">
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Requests</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.usage.requests') }}</span>
       <strong class="ad-kpi-val">{{ sums().requests }}</strong>
-      <span class="ad-kpi-sub">every attempted call</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.usage.every-attempted-call') }}</span>
     </div>
     <div class="ad-kpi" [class.is-ok]="sums().requests > 0 && sums().hitRate >= 0.5">
-      <span class="ad-kpi-label">Served from cache</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.usage.served-from-cache') }}</span>
       <strong class="ad-kpi-val">{{ sums().cacheHits }}</strong>
-      <span class="ad-kpi-sub">{{ percent(sums().hitRate) }} of requests &mdash; cost nothing</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.usage.of-requests-cost-nothing', [percent(sums().hitRate)]) }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Fresh calls</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.usage.fresh-calls') }}</span>
       <strong class="ad-kpi-val">{{ sums().fresh }}</strong>
-      <span class="ad-kpi-sub">went to a provider</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.usage.went-to-a-provider') }}</span>
     </div>
     <div class="ad-kpi" [class.is-err]="sums().failures > 0 && sums().failRate >= 0.1" [class.is-warn]="sums().failures > 0 && sums().failRate < 0.1">
-      <span class="ad-kpi-label">Failed</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.usage.failed') }}</span>
       <strong class="ad-kpi-val">{{ sums().failures }}</strong>
-      <span class="ad-kpi-sub">{{ percent(sums().failRate) }} of fresh calls</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.usage.of-fresh-calls', [percent(sums().failRate)]) }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Busiest day</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.usage.busiest-day') }}</span>
       @if (busiest(); as b) {
         <strong class="ad-kpi-val us-small">{{ b.label }}</strong>
-        <span class="ad-kpi-sub">{{ b.requests }} requests</span>
+        <span class="ad-kpi-sub">{{ tr('studio.admin.usage.requests-2', [b.requests]) }}</span>
       } @else {
         <strong class="ad-kpi-val">&mdash;</strong>
-        <span class="ad-kpi-sub">no activity</span>
+        <span class="ad-kpi-sub">{{ tr('studio.admin.usage.no-activity') }}</span>
       }
     </div>
   </div>
@@ -143,16 +141,16 @@
   <div class="card us-chart">
     <div class="studio-card-head">
       <div class="studio-card-title-group">
-        <h3>Requests per day</h3>
-        <span class="pill">{{ sums().providers }} {{ sums().providers === 1 ? 'provider' : 'providers' }}</span>
+        <h3>{{ tr('studio.admin.usage.requests-per-day') }}</h3>
+        <span class="pill">{{ sums().providers }} {{ sums().providers === 1 ? tr('studio.admin.usage.provider') : tr('studio.admin.usage.providers') }}</span>
       </div>
       <div class="us-legend" aria-hidden="true">
-        <span><i class="us-dot fresh"></i>Fresh</span>
-        <span><i class="us-dot cache"></i>Cache</span>
-        <span><i class="us-dot fail"></i>Failed</span>
+        <span><i class="us-dot fresh"></i>{{ tr('studio.admin.usage.fresh') }}</span>
+        <span><i class="us-dot cache"></i>{{ tr('studio.admin.usage.cache') }}</span>
+        <span><i class="us-dot fail"></i>{{ tr('studio.admin.usage.failed') }}</span>
       </div>
     </div>
-    <div class="us-bars" role="img" [attr.aria-label]="'Requests per day over the last ' + days() + ' days. Busiest day: ' + (busiest()?.label ?? 'none')">
+    <div class="us-bars" role="img" [attr.aria-label]="(tr('studio.admin.usage.requests-per-day-over-the-last') + ' ') + days() + (' ' + tr('studio.admin.usage.days-busiest-day') + ' ') + (busiest()?.label ?? tr('studio.admin.usage.none'))">
       @for (b of series(); track b.day) {
         <div class="us-col" [title]="barTitle(b)">
           <div class="us-stack" [style.height]="barHeight(b.requests)">
@@ -171,30 +169,30 @@
   <div class="card">
     <div class="studio-card-head">
       <div class="studio-card-title-group">
-        <h3>By provider</h3>
+        <h3>{{ tr('studio.admin.usage.by-provider') }}</h3>
         <span class="pill brand">{{ totals().length }}</span>
       </div>
-      <span class="muted us-hint-inline">Select a provider to focus the chart and the daily rows on it.</span>
+      <span class="muted us-hint-inline">{{ tr('studio.admin.usage.select-a-provider-to-focus-the') }}</span>
     </div>
     @if (totals().length === 0) {
       <div class="ad-empty">
         <span class="ad-empty-ico" aria-hidden="true">🔎</span>
-        <strong>No provider matches</strong>
-        <button type="button" class="ad-btn" (click)="clearFilters()">Clear filters</button>
+        <strong>{{ tr('studio.admin.usage.no-provider-matches') }}</strong>
+        <button type="button" class="ad-btn" (click)="clearFilters()">{{ tr('studio.admin.usage.clear-filters') }}</button>
       </div>
     } @else {
       <div class="studio-table-wrap">
         <table class="us-table">
           <thead>
             <tr>
-              <th [attr.aria-sort]="ariaSort('name')"><button type="button" class="us-th" (click)="sortBy('name')">Provider @if (sortKey() === 'name') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
-              <th [attr.aria-sort]="ariaSort('requests')"><button type="button" class="us-th" (click)="sortBy('requests')">Requests @if (sortKey() === 'requests') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
-              <th [attr.aria-sort]="ariaSort('fresh')"><button type="button" class="us-th" (click)="sortBy('fresh')">Fresh calls @if (sortKey() === 'fresh') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
-              <th [attr.aria-sort]="ariaSort('cache')"><button type="button" class="us-th" (click)="sortBy('cache')">From cache @if (sortKey() === 'cache') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
-              <th [attr.aria-sort]="ariaSort('failed')"><button type="button" class="us-th" (click)="sortBy('failed')">Failed @if (sortKey() === 'failed') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
-              <th [attr.aria-sort]="ariaSort('rate')"><button type="button" class="us-th" (click)="sortBy('rate')">Failure rate @if (sortKey() === 'rate') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
-              <th>Share</th>
-              <th>Last active</th>
+              <th [attr.aria-sort]="ariaSort('name')"><button type="button" class="us-th" (click)="sortBy('name')">{{ tr('studio.admin.usage.provider-2') }} @if (sortKey() === 'name') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
+              <th [attr.aria-sort]="ariaSort('requests')"><button type="button" class="us-th" (click)="sortBy('requests')">{{ tr('studio.admin.usage.requests') }} @if (sortKey() === 'requests') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
+              <th [attr.aria-sort]="ariaSort('fresh')"><button type="button" class="us-th" (click)="sortBy('fresh')">{{ tr('studio.admin.usage.fresh-calls') }} @if (sortKey() === 'fresh') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
+              <th [attr.aria-sort]="ariaSort('cache')"><button type="button" class="us-th" (click)="sortBy('cache')">{{ tr('studio.admin.usage.from-cache') }} @if (sortKey() === 'cache') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
+              <th [attr.aria-sort]="ariaSort('failed')"><button type="button" class="us-th" (click)="sortBy('failed')">{{ tr('studio.admin.usage.failed') }} @if (sortKey() === 'failed') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
+              <th [attr.aria-sort]="ariaSort('rate')"><button type="button" class="us-th" (click)="sortBy('rate')">{{ tr('studio.admin.usage.failure-rate') }} @if (sortKey() === 'rate') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
+              <th>{{ tr('studio.admin.usage.share') }}</th>
+              <th>{{ tr('studio.admin.usage.last-active') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -202,7 +200,7 @@
               <tr [class.is-focus]="focus() === t.key">
                 <td>
                   <button type="button" class="us-focus" (click)="toggleFocus(t)" [attr.aria-pressed]="focus() === t.key"
-                          [title]="focus() === t.key ? 'Show all providers' : 'Focus on this provider'">
+                          [title]="focus() === t.key ? tr('studio.admin.usage.show-all-providers') : tr('studio.admin.usage.focus-on-this-provider')">
                     <strong class="mono">{{ t.providerId }}</strong>
                     <span class="pill">{{ t.capability }}</span>
                   </button>
@@ -220,7 +218,7 @@
                   {{ t.fresh === 0 ? '—' : percent(t.failRate) }}
                 </td>
                 <td class="us-share">
-                  <div class="spark" [attr.aria-label]="share(t) + ' of requests'"><i [style.width]="share(t)"></i></div>
+                  <div class="spark" [attr.aria-label]="share(t) + (' ' + tr('studio.admin.usage.of-requests'))"><i [style.width]="share(t)"></i></div>
                   <span class="muted mono">{{ share(t) }}</span>
                 </td>
                 <td class="muted mono">{{ t.lastDay || '—' }}</td>
@@ -231,30 +229,28 @@
       </div>
     }
     <p class="hint us-note">
-      A request is any attempted call. A call served from cache spent nothing: the same prompt, model and seed produce the
-      same result, so it is fetched rather than re-generated. That ratio is what decides whether a free tier survives a
-      long project. The failure rate is failures as a share of fresh calls &mdash; the ones that actually left for a provider.
+      {{ tr('studio.admin.usage.a-request-is-any-attempted-call') }}
     </p>
   </div>
 
   <div class="card">
     <div class="studio-card-head">
       <div class="studio-card-title-group">
-        <h3>Day by day</h3>
-        <span class="pill">{{ dayRows().length }} rows</span>
+        <h3>{{ tr('studio.admin.usage.day-by-day') }}</h3>
+        <span class="pill">{{ tr('studio.admin.usage.rows', [dayRows().length]) }}</span>
       </div>
     </div>
     @if (dayRows().length === 0) {
       <div class="ad-empty">
         <span class="ad-empty-ico" aria-hidden="true">🔎</span>
-        <strong>Nothing to show for these filters</strong>
-        <button type="button" class="ad-btn" (click)="clearFilters()">Clear filters</button>
+        <strong>{{ tr('studio.admin.usage.nothing-to-show-for-these-filters') }}</strong>
+        <button type="button" class="ad-btn" (click)="clearFilters()">{{ tr('studio.admin.usage.clear-filters') }}</button>
       </div>
     } @else {
       <div class="studio-table-wrap">
         <table>
           <thead>
-            <tr><th>Day</th><th>Provider</th><th>For</th><th>Requests</th><th>From cache</th><th>Fresh</th><th>Failed</th><th>Units</th></tr>
+            <tr><th>{{ tr('studio.admin.usage.day') }}</th><th>{{ tr('studio.admin.usage.provider-2') }}</th><th>{{ tr('studio.admin.usage.for') }}</th><th>{{ tr('studio.admin.usage.requests') }}</th><th>{{ tr('studio.admin.usage.from-cache') }}</th><th>{{ tr('studio.admin.usage.fresh') }}</th><th>{{ tr('studio.admin.usage.failed') }}</th><th>{{ tr('studio.admin.usage.units') }}</th></tr>
           </thead>
           <tbody>
             @for (row of visibleDayRows(); track row.day + '|' + row.providerId + '|' + row.capability) {
@@ -276,9 +272,9 @@
       </div>
       @if (dayRows().length > visibleDayRows().length) {
         <div class="us-more">
-          <span class="muted">Showing {{ visibleDayRows().length }} of {{ dayRows().length }}</span>
-          <button type="button" class="ad-btn" (click)="shown.set(shown() + 25)">Show 25 more</button>
-          <button type="button" class="ad-link" (click)="shown.set(dayRows().length)">Show all</button>
+          <span class="muted">{{ tr('studio.admin.usage.showing-of', [visibleDayRows().length, dayRows().length]) }}</span>
+          <button type="button" class="ad-btn" (click)="shown.set(shown() + 25)">{{ tr('studio.admin.usage.show-25-more') }}</button>
+          <button type="button" class="ad-link" (click)="shown.set(dayRows().length)">{{ tr('studio.admin.usage.show-all') }}</button>
         </div>
       }
     }

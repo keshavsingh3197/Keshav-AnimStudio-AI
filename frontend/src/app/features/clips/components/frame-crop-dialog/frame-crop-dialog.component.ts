@@ -5,6 +5,7 @@ import { OverlayShape } from '../../../../core/models/api.models';
 import { StudioStateService } from '../../services/studio-state.service';
 import { FrameCrop, FrameImage, MAX_CROP_EDGE } from '../../services/text-overlay-layout';
 import { MAX_BORDER_WIDTH, SHAPES, measureMediaAspect, shapeRadius } from '../../services/frame-media';
+import { StudioEnglishTextPipe, StudioTextPipe } from '../../i18n/studio-text.pipe';
 
 /** Crop window in percent of the source: left/top corner and size. */
 interface Rect {
@@ -37,7 +38,7 @@ const MIN_SIDE = 100 - 2 * MAX_CROP_EDGE;
 @Component({
   selector: 'app-frame-crop-dialog',
   standalone: true,
-  imports: [FormsModule, DecimalPipe],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, FormsModule, DecimalPipe],
   templateUrl: './frame-crop-dialog.component.html',
   styleUrls: ['./frame-crop-dialog.component.css'],
 })

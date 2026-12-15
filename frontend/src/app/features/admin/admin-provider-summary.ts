@@ -1,4 +1,5 @@
 import { AdminProvider, AdminProviders } from '../../core/models/api.models';
+import { tr } from './admin-i18n';
 
 export const CAPABILITIES = ['Text', 'Image', 'Speech', 'Transcription'] as const;
 
@@ -13,10 +14,10 @@ export interface CapabilitySummary {
 
 export function capabilityLabel(capability: string): string {
   switch (capability) {
-    case 'Text': return 'Writing';
-    case 'Image': return 'Pictures';
-    case 'Speech': return 'Voices';
-    case 'Transcription': return 'Listening';
+    case 'Text': return tr('studio.admin.provider-summary.writing');
+    case 'Image': return tr('studio.admin.provider-summary.pictures');
+    case 'Speech': return tr('studio.admin.provider-summary.voices');
+    case 'Transcription': return tr('studio.admin.provider-summary.listening');
     default: return capability;
   }
 }
@@ -27,7 +28,7 @@ export function summariseCapability(data: AdminProviders, capability: string): C
   const label = capabilityLabel(capability).toLowerCase();
 
   if (!chain || chain.providerIds.length === 0) {
-    return { capability, tone: '', headline: 'Off', detail: 'Nothing is listed, so this is switched off entirely.' };
+    return { capability, tone: '', get headline() { return tr('studio.admin.provider-summary.off'); }, get detail() { return tr('studio.admin.provider-summary.nothing-is-listed-so-this-is'); } };
   }
 
   const members = chain.providerIds
@@ -36,16 +37,16 @@ export function summariseCapability(data: AdminProviders, capability: string): C
   const index = members.findIndex((p) => p.enabled && p.ready);
 
   if (index < 0) {
-    return { capability, tone: 'err', headline: 'Nothing ready', detail: `No provider in the ${label} order can answer right now.` };
+    return { capability, tone: 'err', get headline() { return tr('studio.admin.provider-summary.nothing-ready'); }, get detail() { return tr('studio.admin.provider-summary.no-provider-in-the-order-can', [label]); } };
   }
   if (index === 0) {
     return {
       capability, tone: 'ok', headline: members[0].displayName,
-      detail: members.length > 1 ? `first of ${members.length}, others stand by` : 'the only one listed',
+      detail: members.length > 1 ? tr('studio.admin.provider-summary.first-of-others-stand-by', [members.length]) : tr('studio.admin.provider-summary.the-only-one-listed'),
     };
   }
   return {
     capability, tone: 'warn', headline: members[index].displayName,
-    detail: `${index} earlier ${index === 1 ? 'one is' : 'ones are'} being skipped`,
+    get detail() { return tr('studio.admin.provider-summary.earlier-being-skipped', [index, index === 1 ? 'one is' : 'ones are']); },
   };
 }

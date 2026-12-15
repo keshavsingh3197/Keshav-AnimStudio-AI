@@ -4,23 +4,19 @@
   <div class="rk-head-left">
     <div class="studio-icon-badge purple">🎵</div>
     <div class="sb-studio-title-col">
-      <h2>Music Release Kit</h2>
+      <h2>{{ t('studio.releaseKit.music_release_kit') }}</h2>
       <p class="muted rk-lede">
-        Turn a finished song into everything a distributor asks for: a loudness-normalised WAV master,
-        3000×3000 cover art, a release sheet to copy from, and promo videos for YouTube, Reels and Spotify Canvas.
+        {{ t('studio.releaseKit.turn_a_finished_song_into_everything') }}
       </p>
     </div>
   </div>
   <div class="sb-studio-actions">
-    <span class="pill brand">-14 LUFS · 3000×3000</span>
+    <span class="pill brand">{{ t('studio.releaseKit.lufs') }}</span>
   </div>
 </div>
 
 <div class="rk-note">
-  <strong>How this reaches Spotify, Apple Music and other stores:</strong> stores only take uploads from
-  distributors they have contracts with. This kit prepares your files so the upload to your distributor
-  is quick and doesn't get rejected. YouTube Music is different: publish the visualizer from here and it is
-  listed there under your channel.
+  <strong>{{ t('studio.releaseKit.how_this_reaches_spotify_apple_music') }}</strong> {{ t('studio.releaseKit.stores_only_take_uploads_from_distributors') }}
 </div>
 
 <div class="rk-grid">
@@ -29,53 +25,52 @@
   <!-- ===================================================================== -->
   <div class="rk-col">
     <section class="card">
-      <h3 class="rk-step"><span>1</span> Song &amp; artwork</h3>
+      <h3 class="rk-step"><span>1</span> {{ t('studio.releaseKit.song_artwork') }}</h3>
 
       <div class="rk-drop" [appFileDrop]="audioAccept" (filesDropped)="useAudio($event[0])" (click)="audioInput.click()">
         <input #audioInput type="file" [accept]="audioAccept" hidden (change)="onAudioPicked($event)" />
         @if (audioFile(); as f) {
           <div class="rk-drop-icon">🎧</div>
           <strong class="rk-file-name">{{ f.name }}</strong>
-          <div class="muted">{{ f.size / (1024 * 1024) | number: '1.1-1' }} MB · click to replace</div>
+          <div class="muted">{{ t('studio.releaseKit.mb_click_to_replace', [(f.size / (1024 * 1024) | number: '1.1-1')]) }}</div>
         } @else {
           <div class="rk-drop-icon">🎧</div>
-          <strong>Drop your final mix here, or click to browse</strong>
-          <div class="muted">WAV, FLAC or AIFF preferred · MP3 / M4A accepted · up to 512 MB</div>
+          <strong>{{ t('studio.releaseKit.drop_your_final_mix_here_or') }}</strong>
+          <div class="muted">{{ t('studio.releaseKit.wav_flac_or_aiff_preferred_mp3') }}</div>
         }
       </div>
       @if (audioIsLossy()) {
-        <p class="rk-inline-warn">⚠️ MP3/M4A are lossy. Export a WAV or FLAC from your project if you can. Distributors prefer it.</p>
+        <p class="rk-inline-warn">{{ t('studio.releaseKit.mp3_m4a_are_lossy_export_a') }}</p>
       }
 
       <div class="rk-cover-row">
         <div class="rk-drop rk-drop-cover" [appFileDrop]="coverAccept" (filesDropped)="useCover($event[0])" (click)="coverInput.click()">
           <input #coverInput type="file" [accept]="coverAccept" hidden (change)="onCoverPicked($event)" />
           @if (coverPreview(); as src) {
-            <img [src]="src" alt="Cover art preview" class="rk-cover-img" />
+            <img [src]="src" [alt]="t('studio.releaseKit.cover_art_preview')" class="rk-cover-img" />
           } @else {
             <div class="rk-drop-icon">🖼️</div>
-            <strong>Cover art</strong>
-            <div class="muted">PNG / JPG / WEBP</div>
+            <strong>{{ t('studio.releaseKit.cover_art') }}</strong>
+            <div class="muted">{{ t('studio.releaseKit.png_jpg_webp') }}</div>
           }
         </div>
         <div class="rk-cover-info">
           <p class="muted">
-            Stores require square artwork of at least 3000×3000 px, with no URLs, social handles or
-            store logos. It's resized and centre-cropped to exactly 3000×3000.
+            {{ t('studio.releaseKit.stores_require_square_artwork_of_at') }}
           </p>
           @if (coverSize(); as s) {
-            <p>Your image: <strong>{{ s.width }}×{{ s.height }}</strong></p>
+            <p>{{ t('studio.releaseKit.your_image') }} <strong>{{ s.width }}×{{ s.height }}</strong></p>
             @if (coverTooSmall()) {
-              <p class="rk-inline-warn">⚠️ Smaller than 3000 px, so it will be enlarged and may look soft.</p>
+              <p class="rk-inline-warn">{{ t('studio.releaseKit.smaller_than_px_so_it_will') }}</p>
             }
             @if (coverNotSquare()) {
-              <p class="rk-inline-warn">⚠️ Not square, so the edges would be centre-cropped. Choose the square yourself instead:</p>
+              <p class="rk-inline-warn">{{ t('studio.releaseKit.not_square_so_the_edges_would') }}</p>
             }
           }
           @if (coverFile()) {
             <div class="rk-cover-actions">
-              <button type="button" class="secondary rk-small" (click)="cropCover()">✂ {{ coverNotSquare() ? 'Crop to square' : 'Crop' }}</button>
-              <button type="button" class="secondary rk-small" (click)="clearCover()">Remove cover</button>
+              <button type="button" class="secondary rk-small" (click)="cropCover()">✂ {{ coverNotSquare() ? t('studio.releaseKit.crop_to_square') : t('studio.releaseKit.crop') }}</button>
+              <button type="button" class="secondary rk-small" (click)="clearCover()">{{ t('studio.releaseKit.remove_cover') }}</button>
             </div>
           }
         </div>
@@ -83,39 +78,39 @@
     </section>
 
     <section class="card">
-      <h3 class="rk-step"><span>2</span> Release details</h3>
+      <h3 class="rk-step"><span>2</span> {{ t('studio.releaseKit.release_details') }}</h3>
 
       <div class="rk-fields">
         <div class="rk-field rk-span-2">
-          <label for="rk-title">Title *</label>
-          <input id="rk-title" type="text" maxlength="200" [(ngModel)]="form.title" placeholder="Song title, without feat./prod. credits" />
+          <label for="rk-title">{{ t('studio.releaseKit.title') }}</label>
+          <input id="rk-title" type="text" maxlength="200" [(ngModel)]="form.title" [placeholder]="t('studio.releaseKit.song_title_without_feat_prod_credits')" />
         </div>
         <div class="rk-field">
-          <label for="rk-version">Version</label>
-          <input id="rk-version" type="text" maxlength="120" [(ngModel)]="form.versionTitle" placeholder="Acoustic, Remix, Slowed…" />
+          <label for="rk-version">{{ t('studio.releaseKit.version') }}</label>
+          <input id="rk-version" type="text" maxlength="120" [(ngModel)]="form.versionTitle" [placeholder]="t('studio.releaseKit.acoustic_remix_slowed')" />
         </div>
         <div class="rk-field">
-          <label for="rk-artist">Primary artist *</label>
+          <label for="rk-artist">{{ t('studio.releaseKit.primary_artist') }}</label>
           <input id="rk-artist" type="text" maxlength="120" [(ngModel)]="form.primaryArtist" />
         </div>
         <div class="rk-field">
-          <label for="rk-featured">Featured artists</label>
-          <input id="rk-featured" type="text" [(ngModel)]="form.featuredArtists" placeholder="Comma-separated" />
+          <label for="rk-featured">{{ t('studio.releaseKit.featured_artists') }}</label>
+          <input id="rk-featured" type="text" [(ngModel)]="form.featuredArtists" [placeholder]="t('studio.releaseKit.comma_separated')" />
         </div>
         <div class="rk-field">
-          <label for="rk-writers">Songwriters (legal names)</label>
-          <input id="rk-writers" type="text" [(ngModel)]="form.songwriters" placeholder="Comma-separated" />
+          <label for="rk-writers">{{ t('studio.releaseKit.songwriters_legal_names') }}</label>
+          <input id="rk-writers" type="text" [(ngModel)]="form.songwriters" [placeholder]="t('studio.releaseKit.comma_separated')" />
         </div>
         <div class="rk-field">
-          <label for="rk-producers">Producers</label>
-          <input id="rk-producers" type="text" [(ngModel)]="form.producers" placeholder="Comma-separated" />
+          <label for="rk-producers">{{ t('studio.releaseKit.producers') }}</label>
+          <input id="rk-producers" type="text" [(ngModel)]="form.producers" [placeholder]="t('studio.releaseKit.comma_separated')" />
         </div>
         <div class="rk-field">
-          <label for="rk-genre">Genre *</label>
+          <label for="rk-genre">{{ t('studio.releaseKit.genre') }}</label>
           <input id="rk-genre" type="text" maxlength="60" list="rk-genres" [(ngModel)]="form.genre" />
         </div>
         <div class="rk-field">
-          <label for="rk-genre2">Secondary genre</label>
+          <label for="rk-genre2">{{ t('studio.releaseKit.secondary_genre') }}</label>
           <input id="rk-genre2" type="text" maxlength="60" list="rk-genres" [(ngModel)]="form.secondaryGenre" />
         </div>
         <datalist id="rk-genres">
@@ -124,7 +119,7 @@
           }
         </datalist>
         <div class="rk-field">
-          <label for="rk-lang">Lyrics language</label>
+          <label for="rk-lang">{{ t('studio.releaseKit.lyrics_language') }}</label>
           <select id="rk-lang" [(ngModel)]="form.language" [disabled]="form.instrumental">
             @for (l of languages; track l.code) {
               <option [value]="l.code">{{ l.name }}</option>
@@ -132,83 +127,82 @@
           </select>
         </div>
         <div class="rk-field">
-          <label for="rk-date">Release date</label>
+          <label for="rk-date">{{ t('studio.releaseKit.release_date') }}</label>
           <input id="rk-date" type="date" [(ngModel)]="form.releaseDate" />
         </div>
         <div class="rk-field rk-checks">
-          <label><input type="checkbox" [ngModel]="form.instrumental" (ngModelChange)="onInstrumentalChange($event)" /> Instrumental</label>
-          <label><input type="checkbox" [(ngModel)]="form.explicit" /> Explicit lyrics</label>
+          <label><input type="checkbox" [ngModel]="form.instrumental" (ngModelChange)="onInstrumentalChange($event)" /> {{ t('studio.releaseKit.instrumental') }}</label>
+          <label><input type="checkbox" [(ngModel)]="form.explicit" /> {{ t('studio.releaseKit.explicit_lyrics') }}</label>
         </div>
         <div class="rk-field">
-          <label for="rk-label">Record label</label>
-          <input id="rk-label" type="text" maxlength="120" [(ngModel)]="form.recordLabel" placeholder="Your own name works if independent" />
+          <label for="rk-label">{{ t('studio.releaseKit.record_label') }}</label>
+          <input id="rk-label" type="text" maxlength="120" [(ngModel)]="form.recordLabel" [placeholder]="t('studio.releaseKit.your_own_name_works_if_independent')" />
         </div>
         <div class="rk-field">
-          <label for="rk-pline">℗ line (recording)</label>
-          <input id="rk-pline" type="text" maxlength="200" [(ngModel)]="form.recordingCopyright" placeholder="2026 Your Name" />
+          <label for="rk-pline">{{ t('studio.releaseKit.line_recording') }}</label>
+          <input id="rk-pline" type="text" maxlength="200" [(ngModel)]="form.recordingCopyright" [placeholder]="t('studio.releaseKit.your_name')" />
         </div>
         <div class="rk-field">
-          <label for="rk-cline">© line (composition)</label>
-          <input id="rk-cline" type="text" maxlength="200" [(ngModel)]="form.compositionCopyright" placeholder="2026 Your Name" />
+          <label for="rk-cline">{{ t('studio.releaseKit.line_composition') }}</label>
+          <input id="rk-cline" type="text" maxlength="200" [(ngModel)]="form.compositionCopyright" [placeholder]="t('studio.releaseKit.your_name')" />
         </div>
         <div class="rk-field">
-          <label for="rk-isrc">ISRC</label>
-          <input id="rk-isrc" type="text" maxlength="20" [(ngModel)]="form.isrc" placeholder="Leave blank to get one from your distributor" />
+          <label for="rk-isrc">{{ t('studio.releaseKit.isrc') }}</label>
+          <input id="rk-isrc" type="text" maxlength="20" [(ngModel)]="form.isrc" [placeholder]="t('studio.releaseKit.leave_blank_to_get_one_from')" />
         </div>
         <div class="rk-field">
-          <label for="rk-upc">UPC / EAN</label>
-          <input id="rk-upc" type="text" maxlength="20" inputmode="numeric" [(ngModel)]="form.upc" placeholder="Leave blank to get one from your distributor" />
+          <label for="rk-upc">{{ t('studio.releaseKit.upc_ean') }}</label>
+          <input id="rk-upc" type="text" maxlength="20" inputmode="numeric" [(ngModel)]="form.upc" [placeholder]="t('studio.releaseKit.leave_blank_to_get_one_from')" />
         </div>
         @if (!form.instrumental) {
           <div class="rk-field rk-span-2">
-            <label for="rk-lyrics">Lyrics</label>
-            <textarea id="rk-lyrics" maxlength="20000" [(ngModel)]="form.lyrics" placeholder="Optional. Saved as lyrics.txt in the kit."></textarea>
+            <label for="rk-lyrics">{{ t('studio.releaseKit.lyrics') }}</label>
+            <textarea id="rk-lyrics" maxlength="20000" [(ngModel)]="form.lyrics" [placeholder]="t('studio.releaseKit.optional_saved_as_lyrics_txt_in')"></textarea>
           </div>
         }
       </div>
       <label class="rk-remember">
         <input type="checkbox" [ngModel]="rememberDetails()" (ngModelChange)="onRememberChange($event)" />
-        Remember the artist, credits, genre and label lines on this browser for my next release
+        {{ t('studio.releaseKit.remember_the_artist_credits_genre_and') }}
       </label>
     </section>
 
     <section class="card">
-      <h3 class="rk-step"><span>3</span> Master &amp; promo</h3>
+      <h3 class="rk-step"><span>3</span> {{ t('studio.releaseKit.master_promo') }}</h3>
       <div class="rk-fields">
         <div class="rk-field rk-span-2">
-          <label for="rk-lufs">Loudness target</label>
+          <label for="rk-lufs">{{ t('studio.releaseKit.loudness_target') }}</label>
           <select id="rk-lufs" [(ngModel)]="options.targetLufs">
-            @for (p of loudnessPresets; track p.lufs) {
+            @for (p of loudnessPresets(); track p.lufs) {
               <option [ngValue]="p.lufs">{{ p.label }}</option>
             }
           </select>
         </div>
         <div class="rk-field">
-          <label for="rk-rate">Sample rate</label>
+          <label for="rk-rate">{{ t('studio.releaseKit.sample_rate') }}</label>
           <select id="rk-rate" [(ngModel)]="options.sampleRate">
-            <option [ngValue]="44100">44.1 kHz (standard)</option>
-            <option [ngValue]="48000">48 kHz</option>
-            <option [ngValue]="96000">96 kHz (hi-res)</option>
+            <option [ngValue]="44100">{{ t('studio.releaseKit.khz_standard') }}</option>
+            <option [ngValue]="48000">{{ t('studio.releaseKit.khz') }}</option>
+            <option [ngValue]="96000">{{ t('studio.releaseKit.khz_hi_res') }}</option>
           </select>
         </div>
         <div class="rk-field">
-          <label for="rk-depth">Bit depth</label>
+          <label for="rk-depth">{{ t('studio.releaseKit.bit_depth') }}</label>
           <select id="rk-depth" [(ngModel)]="options.bitDepth">
-            <option [ngValue]="24">24-bit (recommended)</option>
-            <option [ngValue]="16">16-bit (CD, dithered)</option>
+            <option [ngValue]="24">{{ t('studio.releaseKit.bit_recommended') }}</option>
+            <option [ngValue]="16">{{ t('studio.releaseKit.bit_cd_dithered') }}</option>
           </select>
         </div>
         <div class="rk-field rk-checks rk-span-2">
-          <label><input type="checkbox" [(ngModel)]="options.makeVisualizer" [disabled]="!coverFile()" /> YouTube visualizer video (16:9, full song)</label>
-          <label><input type="checkbox" [(ngModel)]="options.makePromoLoop" [disabled]="!coverFile()" /> 8-second 9:16 promo loop (Canvas / Reels / Shorts)</label>
+          <label><input type="checkbox" [(ngModel)]="options.makeVisualizer" [disabled]="!coverFile()" /> {{ t('studio.releaseKit.youtube_visualizer_video_full_song') }}</label>
+          <label><input type="checkbox" [(ngModel)]="options.makePromoLoop" [disabled]="!coverFile()" /> {{ t('studio.releaseKit.second_promo_loop_canvas_reels_shorts') }}</label>
           @if (!coverFile()) {
-            <span class="muted">Add cover art to make the promo videos.</span>
+            <span class="muted">{{ t('studio.releaseKit.add_cover_art_to_make_the') }}</span>
           }
         </div>
       </div>
       <p class="muted rk-small-print">
-        The master is gain-adjusted to the target with a true-peak ceiling of -1 dBTP, so stores won't turn it down
-        or distort it when they encode. Dynamics are kept; if the target would clip, the gain stops short of it.
+        {{ t('studio.releaseKit.the_master_is_gain_adjusted_to') }}
       </p>
     </section>
 
@@ -216,23 +210,22 @@
       <label class="rk-rights">
         <input type="checkbox" [(ngModel)]="form.rightsConfirmed" />
         <span>
-          I own or control all rights to this recording, its composition and its artwork, including any samples,
-          beats or vocals in it. Downloaded or third-party material without a licence can't be released.
+          {{ t('studio.releaseKit.i_own_or_control_all_rights') }}
         </span>
       </label>
 
       <button type="button" class="rk-build" [disabled]="missing().length > 0 || building()" (click)="build()">
         @if (building()) {
-          ⏳ Building kit… {{ elapsed() }}s
+          {{ t('studio.releaseKit.building_kit_s', [elapsed()]) }}
         } @else {
-          🎛️ Build release kit
+          {{ t('studio.releaseKit.build_release_kit') }}
         }
       </button>
       @if (!building() && missing().length > 0) {
-        <p class="muted rk-small-print">Still needed: {{ missing().join(', ') }}.</p>
+        <p class="muted rk-small-print">{{ t('studio.releaseKit.still_needed', [missing().join(', ')]) }}</p>
       }
       @if (building()) {
-        <p class="muted rk-small-print">Measuring loudness, mastering, and rendering videos. A full-length visualizer can take a few minutes.</p>
+        <p class="muted rk-small-print">{{ t('studio.releaseKit.measuring_loudness_mastering_and_rendering_video') }}</p>
       }
     </section>
   </div>
@@ -257,21 +250,21 @@
             <h3>{{ r.title }}</h3>
             <div class="muted">{{ r.primaryArtist }} · {{ formatDuration(r.durationSeconds) }}</div>
           </div>
-          <button type="button" (click)="downloadZip()" [disabled]="loadingFile() !== null">⬇️ Download kit (ZIP)</button>
+          <button type="button" (click)="downloadZip()" [disabled]="loadingFile() !== null">{{ t('studio.releaseKit.download_kit_zip') }}</button>
         </div>
 
         <div class="rk-meters">
           <div class="rk-meter">
-            <span class="muted">Loudness</span>
-            <strong>{{ r.before.integratedLufs | number: '1.1-1' }} → {{ r.after.integratedLufs | number: '1.1-1' }} LUFS</strong>
+            <span class="muted">{{ t('studio.releaseKit.loudness') }}</span>
+            <strong>{{ t('studio.releaseKit.lufs_2', [(r.before.integratedLufs | number: '1.1-1'), (r.after.integratedLufs | number: '1.1-1')]) }}</strong>
           </div>
           <div class="rk-meter">
-            <span class="muted">True peak</span>
-            <strong>{{ r.before.truePeakDb | number: '1.1-1' }} → {{ r.after.truePeakDb | number: '1.1-1' }} dBTP</strong>
+            <span class="muted">{{ t('studio.releaseKit.true_peak') }}</span>
+            <strong>{{ t('studio.releaseKit.dbtp', [(r.before.truePeakDb | number: '1.1-1'), (r.after.truePeakDb | number: '1.1-1')]) }}</strong>
           </div>
           <div class="rk-meter">
-            <span class="muted">Source</span>
-            <strong>{{ r.sourceCodec }} · {{ r.sourceSampleRate / 1000 | number: '1.0-1' }} kHz · {{ r.sourceChannels === 1 ? 'mono' : 'stereo' }}</strong>
+            <span class="muted">{{ t('studio.releaseKit.source') }}</span>
+            <strong>{{ t('studio.releaseKit.khz_2', [r.sourceCodec, (r.sourceSampleRate / 1000 | number: '1.0-1'), r.sourceChannels === 1 ? t('studio.releaseKit.u_mono') : t('studio.releaseKit.u_stereo')]) }}</strong>
           </div>
         </div>
 
@@ -282,39 +275,36 @@
             }
           </ul>
         } @else {
-          <p class="rk-ok">✅ No problems found. This kit meets common distributor specs.</p>
+          <p class="rk-ok">{{ t('studio.releaseKit.no_problems_found_this_kit_meets') }}</p>
         }
       </section>
 
       <section class="card rk-publish">
-        <h3>▶ Publish to YouTube Music</h3>
+        <h3>{{ t('studio.releaseKit.publish_to_youtube_music') }}</h3>
         @if (hasVisualizer()) {
           <p class="muted">
-            Uploads the visualizer (cover art, waveform and the mastered audio) to your connected channel in the
-            Music category, with the title, credits and lyrics filled in from this release. YouTube Music lists it
-            under your channel. Audio-only tracks and albums there still come from your distributor.
+            {{ t('studio.releaseKit.uploads_the_visualizer_cover_art_waveform') }}
           </p>
           <button type="button" (click)="publishToYouTube()" [disabled]="loadingFile() === visualizer()!.name">
-            {{ loadingFile() === visualizer()!.name ? 'Loading…' : '▶ Publish song to YouTube Music' }}
+            {{ loadingFile() === visualizer()!.name ? t('studio.releaseKit.loading') : t('studio.releaseKit.publish_song_to_youtube_music') }}
           </button>
         } @else {
-          <p class="muted">This kit has no visualizer video. Add a cover and tick "YouTube visualizer video", then build again.</p>
+          <p class="muted">{{ t('studio.releaseKit.this_kit_has_no_visualizer_video') }}</p>
         }
       </section>
 
       <section class="card rk-live">
-        <h3>🔴 Go live with it</h3>
+        <h3>{{ t('studio.releaseKit.go_live_with_it') }}</h3>
         <p class="muted">
-          Premiere the song on YouTube Live, or keep it running as a 24/7 stream - straight from this kit, nothing to
-          upload again. You can add more songs to the same stream on the next page.
+          {{ t('studio.releaseKit.premiere_the_song_on_youtube_live') }}
         </p>
         <div class="rk-live-actions">
           <a routerLink="/live" [queryParams]="{ kitId: r.jobId, title: r.primaryArtist + ' - ' + r.title }">
-            <button type="button">🎵 Cover + song with live waveform</button>
+            <button type="button">{{ t('studio.releaseKit.cover_song_with_live_waveform') }}</button>
           </a>
           @if (hasVisualizer()) {
             <a routerLink="/live" [queryParams]="{ kitId: r.jobId, visualizer: 1, title: r.primaryArtist + ' - ' + r.title }">
-              <button type="button" class="secondary">📺 Stream the visualizer</button>
+              <button type="button" class="secondary">{{ t('studio.releaseKit.stream_the_visualizer') }}</button>
             </a>
           }
         </div>
@@ -322,14 +312,14 @@
 
       @if (mediaFiles().length > 0) {
         <section class="card">
-          <h3>Preview</h3>
+          <h3>{{ t('studio.releaseKit.preview') }}</h3>
           @for (f of mediaFiles(); track f.name) {
             <div class="rk-preview">
               <div class="rk-preview-head">
                 <span>{{ f.label }}</span>
                 @if (!previews()[f.name]) {
                   <button type="button" class="secondary rk-small" (click)="preview(f)" [disabled]="loadingFile() === f.name">
-                    {{ loadingFile() === f.name ? 'Loading…' : '▶️ Load preview' }}
+                    {{ loadingFile() === f.name ? t('studio.releaseKit.loading') : t('studio.releaseKit.load_preview') }}
                   </button>
                 }
               </div>
@@ -346,7 +336,7 @@
       }
 
       <section class="card">
-        <h3>Files</h3>
+        <h3>{{ t('studio.releaseKit.files') }}</h3>
         <ul class="rk-files">
           @for (f of r.files; track f.name) {
             <li>
@@ -360,29 +350,29 @@
             </li>
           }
         </ul>
-        <p class="muted rk-small-print">Kits are kept on the server for 24 hours.</p>
+        <p class="muted rk-small-print">{{ t('studio.releaseKit.kits_are_kept_on_the_server') }}</p>
       </section>
 
       <section class="card">
-        <h3>Next steps</h3>
+        <h3>{{ t('studio.releaseKit.next_steps') }}</h3>
         <ol class="rk-steps">
-          <li>Pick a distributor and compare its fees, royalty split and payout terms. These change often.</li>
-          <li>Upload <code>master.wav</code> and <code>cover_3000x3000.jpg</code>, then copy each field from <code>release_sheet.txt</code>.</li>
-          <li>Set the release date at least 2–3 weeks ahead, so you can pitch the song to playlists before it's out.</li>
-          <li>Once the distributor assigns an ISRC and UPC, save them and reuse them for every future release of this recording.</li>
-          <li>Publish the visualizer to YouTube Music above, and use the promo loop as Spotify Canvas or as a Reels/Shorts background.</li>
+          <li>{{ t('studio.releaseKit.pick_a_distributor_and_compare_its') }}</li>
+          <li>{{ t('studio.releaseKit.upload') }} <code>master.wav</code> {{ t('studio.releaseKit.and') }} <code>cover_3000x3000.jpg</code>{{ t('studio.releaseKit.then_copy_each_field_from') }} <code>release_sheet.txt</code>.</li>
+          <li>{{ t('studio.releaseKit.set_the_release_date_at_least') }}</li>
+          <li>{{ t('studio.releaseKit.once_the_distributor_assigns_an_isrc') }}</li>
+          <li>{{ t('studio.releaseKit.publish_the_visualizer_to_youtube_music') }}</li>
         </ol>
       </section>
     } @else if (!error()) {
       <section class="card rk-empty">
         <div class="rk-empty-icon">📦</div>
-        <h3>Your kit will appear here</h3>
+        <h3>{{ t('studio.releaseKit.your_kit_will_appear_here') }}</h3>
         <ul class="rk-checklist">
-          <li>🎚️ WAV master at -14 LUFS / -1 dBTP</li>
-          <li>🖼️ Cover art at exactly 3000×3000</li>
-          <li>📝 Release sheet + metadata.json</li>
-          <li>📺 YouTube visualizer (16:9)</li>
-          <li>📱 Promo loop for Canvas / Reels (9:16)</li>
+          <li>{{ t('studio.releaseKit.wav_master_at_lufs_dbtp') }}</li>
+          <li>{{ t('studio.releaseKit.cover_art_at_exactly') }}</li>
+          <li>{{ t('studio.releaseKit.release_sheet_metadata_json') }}</li>
+          <li>{{ t('studio.releaseKit.youtube_visualizer') }}</li>
+          <li>{{ t('studio.releaseKit.promo_loop_for_canvas_reels') }}</li>
         </ul>
       </section>
     }
@@ -390,7 +380,7 @@
 </div>
 
 @if (cropSource(); as src) {
-  <app-image-crop-dialog [source]="src" [square]="true" title="Crop the cover to a square" fileName="cover-square.png"
+  <app-image-crop-dialog [source]="src" [square]="true" [title]="t('studio.releaseKit.crop_the_cover_to_a_square')" fileName="cover-square.png"
                          (cropped)="onCropped($event)" (cancelled)="cropSource.set(null)" />
 }
 

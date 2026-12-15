@@ -8,15 +8,15 @@
     </div>
     <div>
       <div class="row">
-        <h2>Cloud GPU</h2>
+        <h2>{{ tr('studio.admin.cloud-gpu.cloud-gpu') }}</h2>
         @if (status(); as s) {
           <span class="pill" [class.ok]="tone() === 'ok'" [class.warn]="tone() === 'warn'" [class.err]="tone() === 'err'">{{ statusWord() }}</span>
         }
       </div>
       <p class="muted">
-        A Google Compute Engine machine with an NVIDIA T4 for heavy renders.
+        {{ tr('studio.admin.cloud-gpu.a-google-compute-engine-machine-with') }}
         @if (status(); as s) {
-          <span class="cg-target">{{ s.instanceName }} · {{ s.vmZone ?? (ephemeral() ? 'no VM' : s.zone) }} · {{ s.projectId }} · {{ s.lifecycle }}</span>
+          <span class="cg-target">{{ s.instanceName }} · {{ s.vmZone ?? (ephemeral() ? tr('studio.admin.cloud-gpu.no-vm') : s.zone) }} · {{ s.projectId }} · {{ s.lifecycle }}</span>
         }
       </p>
     </div>
@@ -24,7 +24,7 @@
   <div class="row hl-actions">
     <button type="button" class="secondary" (click)="reload()" [disabled]="loading()">
       @if (loading()) { <span class="spinner" aria-hidden="true"></span> }
-      ↻ Refresh
+      {{ tr('studio.admin.cloud-gpu.refresh') }}
     </button>
   </div>
 </div>
@@ -32,22 +32,21 @@
 @if (failure(); as message) {
   <div class="notice error ad-flash" role="alert">
     <span>{{ message }}</span>
-    <button type="button" class="ad-link" (click)="failure.set(null)">Dismiss</button>
+    <button type="button" class="ad-link" (click)="failure.set(null)">{{ tr('studio.admin.cloud-gpu.dismiss') }}</button>
   </div>
 }
 @if (flash(); as message) {
   <div class="notice notice-info ad-flash" role="status">
     <span>{{ message }}</span>
-    <button type="button" class="ad-link" (click)="flash.set(null)">Dismiss</button>
+    <button type="button" class="ad-link" (click)="flash.set(null)">{{ tr('studio.admin.cloud-gpu.dismiss') }}</button>
   </div>
 }
 
 @if (status(); as s) {
   @if (!s.enabled) {
     <div class="notice notice-info" role="status">
-      <strong>Cloud GPU control is turned off.</strong>
-      Turn on <code>CloudGpu:Enabled</code> in Application settings to {{ ephemeral() ? 'create and auto-delete' : 'start, stop and auto-stop' }} the machine. While it is off, nothing calls Google
-      - and a machine started from the Google console is <em>not</em> {{ ephemeral() ? 'deleted' : 'auto-stopped' }} by AnimStudio.
+      <strong>{{ tr('studio.admin.cloud-gpu.cloud-gpu-control-is-turned-off') }}</strong>
+      {{ tr('studio.admin.cloud-gpu.turn-on') }} <code>CloudGpu:Enabled</code> {{ tr('studio.admin.cloud-gpu.in-application-settings-to-the-machine', [ephemeral() ? tr('studio.admin.cloud-gpu.create-and-auto-delete') : tr('studio.admin.cloud-gpu.start-stop-and-auto-stop')]) }} <em>{{ tr('studio.admin.cloud-gpu.not') }}</em> {{ tr('studio.admin.cloud-gpu.by-animstudio', [ephemeral() ? tr('studio.admin.cloud-gpu.deleted') : tr('studio.admin.cloud-gpu.auto-stopped')]) }}
     </div>
   }
 
@@ -55,14 +54,14 @@
   <section class="card cg-card">
     <div class="cg-row">
       <div>
-        <h3 class="cg-h">Google Cloud access</h3>
+        <h3 class="cg-h">{{ tr('studio.admin.cloud-gpu.google-cloud-access') }}</h3>
         @if (!s.connected) {
-          <p class="muted">Not connected. Sign in with the Google account that owns the project, and allow AnimStudio to manage Compute Engine.</p>
+          <p class="muted">{{ tr('studio.admin.cloud-gpu.not-connected-sign-in-with-the') }}</p>
         } @else if (s.needsReconnect) {
-          <p class="cg-warn">Google no longer accepts the saved access. Connect again.</p>
+          <p class="cg-warn">{{ tr('studio.admin.cloud-gpu.google-no-longer-accepts-the-saved') }}</p>
         } @else {
           <p class="muted">
-            Connected{{ s.accountEmail ? ' as ' + s.accountEmail : '' }}
+            {{ tr('studio.admin.cloud-gpu.connected', [s.accountEmail ? (' ' + tr('studio.admin.cloud-gpu.as') + ' ') + s.accountEmail : '']) }}
             @if (s.connectedAt) { <time [attr.datetime]="s.connectedAt" [title]="whenLong(s.connectedAt)">{{ when(s.connectedAt) }}</time> }.
           </p>
         }
@@ -70,10 +69,10 @@
       <div class="row cg-actions">
         <button type="button" [class.secondary]="s.connected && !s.needsReconnect" (click)="connect()" [disabled]="busy() !== null">
           @if (busy() === 'connect') { <span class="spinner" aria-hidden="true"></span> }
-          {{ s.connected ? 'Reconnect' : 'Connect Google Cloud' }}
+          {{ s.connected ? tr('studio.admin.cloud-gpu.reconnect') : tr('studio.admin.cloud-gpu.connect-google-cloud') }}
         </button>
         @if (s.connected) {
-          <button type="button" class="secondary" (click)="disconnect()" [disabled]="busy() !== null">Disconnect</button>
+          <button type="button" class="secondary" (click)="disconnect()" [disabled]="busy() !== null">{{ tr('studio.admin.cloud-gpu.disconnect') }}</button>
         }
       </div>
     </div>
@@ -87,25 +86,25 @@
         {{ statusWord() }}
       </div>
       <div class="cg-spec muted">
-        {{ s.machineType ?? 'n1-standard-4' }} · {{ s.gpu ?? '1 × NVIDIA T4' }}
-        @if (s.vmZone && vmExists()) { · in <strong>{{ s.vmZone }}</strong> }
-        @if (s.checkedAt) { · checked <time [attr.datetime]="s.checkedAt">{{ when(s.checkedAt) }}</time> }
+        {{ s.machineType ?? tr('studio.admin.cloud-gpu.n1-standard-4') }} · {{ s.gpu ?? tr('studio.admin.cloud-gpu.1-nvidia-t4') }}
+        @if (s.vmZone && vmExists()) { {{ tr('studio.admin.cloud-gpu.in') }} <strong>{{ s.vmZone }}</strong> }
+        @if (s.checkedAt) { {{ tr('studio.admin.cloud-gpu.checked') }} <time [attr.datetime]="s.checkedAt">{{ when(s.checkedAt) }}</time> }
       </div>
       <div class="row cg-actions">
         <button type="button" (click)="start()" [disabled]="!canControl() || !canStart() || busy() !== null || ask() !== null"
-                [title]="'Starts billing at about ' + usd(s.hourlyRunningUsd) + '/hour'">
+                [title]="(tr('studio.admin.cloud-gpu.starts-billing-at-about') + ' ') + usd(s.hourlyRunningUsd) + '/hour'">
           @if (busy() === 'start') { <span class="spinner" aria-hidden="true"></span> }
-          {{ ephemeral() ? '▶ Create & start' : '▶ Start' }}
+          {{ ephemeral() ? tr('studio.admin.cloud-gpu.create-start') : tr('studio.admin.cloud-gpu.start') }}
         </button>
         @if (ephemeral()) {
           <button type="button" class="danger" (click)="deleteVm()" [disabled]="!canControl() || !canDelete() || busy() !== null || ask() !== null">
             @if (busy() === 'delete') { <span class="spinner" aria-hidden="true"></span> }
-            {{ provisioning() && !vmExists() ? '✕ Cancel search' : '✕ Delete VM now' }}
+            {{ provisioning() && !vmExists() ? tr('studio.admin.cloud-gpu.cancel-search') : tr('studio.admin.cloud-gpu.delete-vm-now') }}
           </button>
         } @else {
           <button type="button" class="danger" (click)="stop()" [disabled]="!canControl() || !isRunning() || busy() !== null || ask() !== null">
             @if (busy() === 'stop') { <span class="spinner" aria-hidden="true"></span> }
-            ■ Stop
+            {{ tr('studio.admin.cloud-gpu.stop') }}
           </button>
         }
       </div>
@@ -117,7 +116,7 @@
         @for (line of a.lines; track $index) { <p>{{ line }}</p> }
         <div class="row cg-actions">
           <button type="button" [class.danger]="a.danger" (click)="confirmAsk()" [disabled]="busy() !== null">{{ a.confirmLabel }}</button>
-          <button type="button" class="secondary" (click)="cancelAsk()">Cancel</button>
+          <button type="button" class="secondary" (click)="cancelAsk()">{{ tr('studio.admin.cloud-gpu.cancel') }}</button>
         </div>
       </div>
     }
@@ -126,25 +125,25 @@
       <div class="cg-provision" [class.is-failed]="s.provisioning.state === 'failed'" [class.is-ready]="s.provisioning.state === 'ready'" role="status">
         @switch (s.provisioning.state) {
           @case ('searching') {
-            <div><span class="spinner" aria-hidden="true"></span> <strong>Looking for a free T4…</strong></div>
+            <div><span class="spinner" aria-hidden="true"></span> <strong>{{ tr('studio.admin.cloud-gpu.looking-for-a-free-t4') }}</strong></div>
           }
           @case ('creating') {
-            <div><span class="spinner" aria-hidden="true"></span> <strong>Trying {{ s.provisioning.currentZone }}…</strong></div>
+            <div><span class="spinner" aria-hidden="true"></span> <strong>{{ tr('studio.admin.cloud-gpu.trying', [s.provisioning.currentZone]) }}</strong></div>
           }
           @case ('ready') {
-            <div><strong>VM created{{ s.provisioning.currentZone ? ' in ' + s.provisioning.currentZone : '' }}.</strong></div>
+            <div><strong>{{ tr('studio.admin.cloud-gpu.vm-created', [s.provisioning.currentZone ? (' ' + tr('studio.admin.cloud-gpu.in-2') + ' ') + s.provisioning.currentZone : '']) }}</strong></div>
           }
           @case ('failed') {
-            <div><strong>No VM was created.</strong></div>
+            <div><strong>{{ tr('studio.admin.cloud-gpu.no-vm-was-created') }}</strong></div>
           }
         }
         @if (s.provisioning.message) { <div>{{ s.provisioning.message }}</div> }
         <div class="muted cg-provision-meta">
-          {{ s.provisioning.zonesTried }} zone{{ s.provisioning.zonesTried === 1 ? '' : 's' }} tried of {{ s.provisioning.zoneCount }}
-          @if (s.provisioning.round > 1) { · round {{ s.provisioning.round }} }
+          {{ tr('studio.admin.cloud-gpu.zone-tried-of', [s.provisioning.zonesTried, s.provisioning.zonesTried === 1 ? '' : 's', s.provisioning.zoneCount]) }}
+          @if (s.provisioning.round > 1) { {{ tr('studio.admin.cloud-gpu.round', [s.provisioning.round]) }} }
           @if (provisioning()) {
-            · {{ seconds(searchElapsed()) }} elapsed
-            @if (s.provisioning.giveUpAt) { · gives up <time [attr.datetime]="s.provisioning.giveUpAt">{{ until(s.provisioning.giveUpAt) }}</time> }
+            {{ tr('studio.admin.cloud-gpu.elapsed', [seconds(searchElapsed())]) }}
+            @if (s.provisioning.giveUpAt) { {{ tr('studio.admin.cloud-gpu.gives-up') }} <time [attr.datetime]="s.provisioning.giveUpAt">{{ until(s.provisioning.giveUpAt) }}</time> }
           } @else if (s.provisioning.finishedAt) {
             · <time [attr.datetime]="s.provisioning.finishedAt" [title]="whenLong(s.provisioning.finishedAt)">{{ when(s.provisioning.finishedAt) }}</time>
           }
@@ -159,16 +158,16 @@
     @if (isRunning()) {
       <div class="cg-live">
         <div>
-          <strong>This session:</strong>
+          <strong>{{ tr('studio.admin.cloud-gpu.this-session') }}</strong>
           {{ minutes(s.currentSessionMinutes) }} · ~{{ usd(s.currentSessionUsd) }}
           <span class="muted">(~{{ inr(s.currentSessionUsd * s.usdToInr) }})</span>
         </div>
         @if (s.activeLeases > 0) {
-          <div class="cg-warn">{{ s.activeLeases }} GPU {{ s.activeLeases === 1 ? 'job is' : 'jobs are' }} using it - it won't be {{ ephemeral() ? 'deleted' : 'auto-stopped' }} until they finish.</div>
+          <div class="cg-warn">{{ tr('studio.admin.cloud-gpu.gpu-using-it-it-won-t', [s.activeLeases, s.activeLeases === 1 ? tr('studio.admin.cloud-gpu.job-is') : tr('studio.admin.cloud-gpu.jobs-are'), ephemeral() ? tr('studio.admin.cloud-gpu.deleted') : tr('studio.admin.cloud-gpu.auto-stopped')]) }}</div>
         } @else if (autoStopIn() !== null) {
-          <div>{{ ephemeral() ? 'Auto-delete' : 'Auto-stop' }} in <strong>{{ autoStopIn() }} min</strong> ({{ autoStopWhy() }}) · idle {{ minutes(s.idleMinutes) }}</div>
+          <div>{{ tr('studio.admin.cloud-gpu.in-3', [ephemeral() ? tr('studio.admin.cloud-gpu.auto-delete') : tr('studio.admin.cloud-gpu.auto-stop')]) }} <strong>{{ tr('studio.admin.cloud-gpu.min', [autoStopIn()]) }}</strong> {{ tr('studio.admin.cloud-gpu.idle', [autoStopWhy(), minutes(s.idleMinutes)]) }}</div>
         } @else {
-          <div class="cg-warn">Auto-{{ ephemeral() ? 'delete' : 'stop' }} is off - it keeps billing until you press {{ ephemeral() ? 'Delete VM now' : 'Stop' }}.</div>
+          <div class="cg-warn">{{ tr('studio.admin.cloud-gpu.auto-is-off-it-keeps-billing', [ephemeral() ? tr('studio.admin.cloud-gpu.delete') : tr('studio.admin.cloud-gpu.stop-2'), ephemeral() ? tr('studio.admin.cloud-gpu.delete-vm-now-2') : tr('studio.admin.cloud-gpu.stop-3')]) }}</div>
         }
       </div>
     }
@@ -177,81 +176,77 @@
   <!-- Money -->
   <div class="ad-kpis">
     <div class="ad-kpi">
-      <span class="ad-kpi-label">This month (est.)</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.cloud-gpu.this-month-est') }}</span>
       <strong class="ad-kpi-val">{{ usd(s.monthTotalUsd) }}</strong>
       <span class="ad-kpi-sub">~{{ inr(s.monthTotalInr) }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Compute (est.)</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.cloud-gpu.compute-est') }}</span>
       <strong class="ad-kpi-val">{{ usd(s.monthComputeUsd) }}</strong>
-      <span class="ad-kpi-sub">~{{ inr(s.monthComputeUsd * s.usdToInr) }} · running time</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.cloud-gpu.running-time', [inr(s.monthComputeUsd * s.usdToInr)]) }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Disk (est.)</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.cloud-gpu.disk-est') }}</span>
       <strong class="ad-kpi-val">{{ usd(s.monthDiskUsd) }}</strong>
-      <span class="ad-kpi-sub">~{{ inr(s.monthDiskUsd * s.usdToInr) }} · {{ ephemeral() ? 'only while a VM exists' : 'bills even when stopped' }}</span>
+      <span class="ad-kpi-sub">~{{ inr(s.monthDiskUsd * s.usdToInr) }} · {{ ephemeral() ? tr('studio.admin.cloud-gpu.only-while-a-vm-exists') : tr('studio.admin.cloud-gpu.bills-even-when-stopped') }}</span>
     </div>
     <div class="ad-kpi" [class.is-warn]="isRunning()">
-      <span class="ad-kpi-label">Running rate (est.)</span>
-      <strong class="ad-kpi-val">{{ usd(s.hourlyRunningUsd) }}/hr</strong>
-      <span class="ad-kpi-sub">~{{ inr(s.hourlyRunningUsd * s.usdToInr) }}/hr</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.cloud-gpu.running-rate-est') }}</span>
+      <strong class="ad-kpi-val">{{ tr('studio.admin.cloud-gpu.hr', [usd(s.hourlyRunningUsd)]) }}</strong>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.cloud-gpu.hr-2', [inr(s.hourlyRunningUsd * s.usdToInr)]) }}</span>
     </div>
   </div>
 
   <div class="notice notice-info cg-explainer">
-    <strong>What this costs (estimates).</strong>
-    Running: ~{{ usd(s.hourlyRunningUsd) }}/hr (GPU {{ usd(s.gpuHourlyUsd) }} + machine {{ usd(s.vmHourlyUsd) }}).
+    <strong>{{ tr('studio.admin.cloud-gpu.what-this-costs-estimates') }}</strong>
+    {{ tr('studio.admin.cloud-gpu.running-hr-gpu-machine', [usd(s.hourlyRunningUsd), usd(s.gpuHourlyUsd), usd(s.vmHourlyUsd)]) }}
     @if (ephemeral()) {
-      Nothing exists while idle: {{ usd(s.idleMonthlyUsd) }}. Each use creates a fresh VM (about 1–3 min) and deletes it, disk included, when done.
-      The {{ s.diskGb }} GB disk adds about {{ usd(s.monthlyStoppedUsd / 730) }}/hr while the VM exists.
-      @if (s.maxSessionHours > 0) { Google itself deletes the VM after {{ s.maxSessionHours }} hours, even if this server is off. }
+      {{ tr('studio.admin.cloud-gpu.nothing-exists-while-idle-each-use', [usd(s.idleMonthlyUsd), s.diskGb, usd(s.monthlyStoppedUsd / 730)]) }}
+      @if (s.maxSessionHours > 0) { {{ tr('studio.admin.cloud-gpu.google-itself-deletes-the-vm-after', [s.maxSessionHours]) }} }
     } @else {
-      Stopped: you pay only the {{ s.diskGb }} GB disk, ~{{ usd(s.monthlyStoppedUsd) }}/month (~{{ inr(s.monthlyStoppedUsd * s.usdToInr) }}).
-      Deleting the VM stops all charges.
+      {{ tr('studio.admin.cloud-gpu.stopped-you-pay-only-the-gb', [s.diskGb, usd(s.monthlyStoppedUsd), inr(s.monthlyStoppedUsd * s.usdToInr)]) }}
     }
     <br />
-    Google's monthly price for this machine assumes a sustained-use discount that only applies to heavy, near 24/7 use;
-    switched on and off like here, it is billed at the hourly rate above.
-    Google's <a [href]="s.billingUrl" target="_blank" rel="noopener noreferrer">Billing page</a> has the real figures.
+    {{ tr('studio.admin.cloud-gpu.google-s-monthly-price-for-this') }} <a [href]="s.billingUrl" target="_blank" rel="noopener noreferrer">{{ tr('studio.admin.cloud-gpu.billing-page') }}</a> {{ tr('studio.admin.cloud-gpu.has-the-real-figures') }}
   </div>
 
   <!-- Auto-stop -->
   <section class="card cg-card">
-    <h3 class="cg-h">{{ ephemeral() ? 'Auto-delete' : 'Auto-stop' }}</h3>
+    <h3 class="cg-h">{{ ephemeral() ? tr('studio.admin.cloud-gpu.auto-delete') : tr('studio.admin.cloud-gpu.auto-stop') }}</h3>
     <div class="cg-settings">
       <label class="cg-toggle">
         <input type="checkbox" [checked]="s.autoStopEnabled" [disabled]="busy() !== null"
                (change)="toggleAutoStop($any($event.target).checked)" />
-        {{ ephemeral() ? 'Delete the VM' : 'Stop the machine' }} when it has been idle for
+        {{ tr('studio.admin.cloud-gpu.when-it-has-been-idle-for', [ephemeral() ? tr('studio.admin.cloud-gpu.delete-the-vm') : tr('studio.admin.cloud-gpu.stop-the-machine')]) }}
       </label>
-      <input #idle class="cg-num" type="number" min="5" max="240" step="1" aria-label="Idle minutes before stopping"
+      <input #idle class="cg-num" type="number" min="5" max="240" step="1" [attr.aria-label]="tr('studio.admin.cloud-gpu.idle-minutes-before-stopping')"
              [value]="idleDraft() ?? s.idleStopMinutes" (input)="setIdleDraft(idle.value)" (keydown.enter)="saveIdle()" />
-      <span>minutes</span>
+      <span>{{ tr('studio.admin.cloud-gpu.minutes') }}</span>
       <button type="button" class="secondary" (click)="saveIdle()" [disabled]="busy() !== null || idleDraft() === s.idleStopMinutes">
         @if (busy() === 'settings') { <span class="spinner" aria-hidden="true"></span> }
-        Save
+        {{ tr('studio.admin.cloud-gpu.save') }}
       </button>
     </div>
     <p class="muted cg-note">
-      Safety net: whatever is set here, a session nothing is using is {{ ephemeral() ? 'deleted' : 'stopped' }} after {{ s.maxSessionHours }} hours.
+      {{ tr('studio.admin.cloud-gpu.safety-net-whatever-is-set-here', [ephemeral() ? tr('studio.admin.cloud-gpu.deleted') : tr('studio.admin.cloud-gpu.stopped'), s.maxSessionHours]) }}
       @if (ephemeral()) {
-        A VM found stopped is deleted at once. Only the VM named {{ s.instanceName }} with the <code>managed-by=animstudio</code> label is ever deleted.
+        {{ tr('studio.admin.cloud-gpu.a-vm-found-stopped-is-deleted', [s.instanceName]) }} <code>managed-by=animstudio</code> {{ tr('studio.admin.cloud-gpu.label-is-ever-deleted') }}
       } @else {
-        Machines started from the Google console are detected and stopped the same way.
+        {{ tr('studio.admin.cloud-gpu.machines-started-from-the-google-console') }}
       }
     </p>
   </section>
 
   <!-- Sessions -->
   <section class="card cg-card">
-    <h3 class="cg-h">Recent sessions</h3>
+    <h3 class="cg-h">{{ tr('studio.admin.cloud-gpu.recent-sessions') }}</h3>
     @if (s.recentSessions.length === 0) {
-      <p class="muted">No sessions yet.</p>
+      <p class="muted">{{ tr('studio.admin.cloud-gpu.no-sessions-yet') }}</p>
     } @else {
       <div class="cg-table-wrap">
         <table class="cg-table">
           <thead>
-            <tr><th>Started</th><th>Started by</th><th>{{ ephemeral() ? 'Ended by' : 'Stopped by' }}</th><th>Zone</th><th>Outcome</th><th>Ran</th><th>Est. cost</th></tr>
+            <tr><th>{{ tr('studio.admin.cloud-gpu.started') }}</th><th>{{ tr('studio.admin.cloud-gpu.started-by') }}</th><th>{{ ephemeral() ? tr('studio.admin.cloud-gpu.ended-by') : tr('studio.admin.cloud-gpu.stopped-by') }}</th><th>{{ tr('studio.admin.cloud-gpu.zone') }}</th><th>{{ tr('studio.admin.cloud-gpu.outcome') }}</th><th>{{ tr('studio.admin.cloud-gpu.ran') }}</th><th>{{ tr('studio.admin.cloud-gpu.est-cost') }}</th></tr>
           </thead>
           <tbody>
             @for (x of pagedSessions(); track x.id) {
@@ -260,7 +255,7 @@
                 <td>{{ actor(x.startedBy) }}@if (x.reason) { <span class="muted"> · {{ x.reason }}</span> }</td>
                 <td>{{ actor(x.stoppedBy) }}</td>
                 <td>{{ x.zone ?? '–' }}</td>
-                <td>{{ outcome(x) || '–' }}@if (x.zonesTried > 0) { <span class="muted"> · {{ x.zonesTried }} zone{{ x.zonesTried === 1 ? '' : 's' }} tried</span> }</td>
+                <td>{{ outcome(x) || '–' }}@if (x.zonesTried > 0) { <span class="muted"> {{ tr('studio.admin.cloud-gpu.zone-tried', [x.zonesTried, x.zonesTried === 1 ? '' : 's']) }}</span> }</td>
                 <td>{{ minutes(sessionMinutes(x)) }}</td>
                 <td>~{{ usd(x.stoppedAt ? x.estimatedUsd : sessionMinutes(x) / 60 * s.hourlyRunningUsd) }}</td>
               </tr>
@@ -274,16 +269,16 @@
         [total]="s.recentSessions.length"
         [pageSizeOptions]="[5, 10, 20, 50]"
         [compact]="true"
-        itemLabel="sessions"
+        [itemLabel]="tr('studio.admin.cloud-gpu.sessions')"
         (pageChange)="sessionsPage.set($event)"
         (pageSizeChange)="sessionsPageSize.set($event); sessionsPage.set(1)" />
     }
   </section>
 
   <p class="cg-links">
-    <a [href]="s.consoleUrl" target="_blank" rel="noopener noreferrer">Open in Google Cloud console ↗</a>
-    <a [href]="s.billingUrl" target="_blank" rel="noopener noreferrer">Billing ↗</a>
+    <a [href]="s.consoleUrl" target="_blank" rel="noopener noreferrer">{{ tr('studio.admin.cloud-gpu.open-in-google-cloud-console') }}</a>
+    <a [href]="s.billingUrl" target="_blank" rel="noopener noreferrer">{{ tr('studio.admin.cloud-gpu.billing') }}</a>
   </p>
 } @else if (loading()) {
-  <app-loading-state mode="cards" [count]="3" title="Loading Cloud GPU status…" />
+  <app-loading-state mode="cards" [count]="3" [title]="tr('studio.admin.cloud-gpu.loading-cloud-gpu-status')" />
 }

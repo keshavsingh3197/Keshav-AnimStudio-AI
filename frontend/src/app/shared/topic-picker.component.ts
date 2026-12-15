@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ContentTopic, ContentTopicRequest } from '../core/models/calendar.models';
 import { ContentCalendarService } from '../core/services/content-calendar.service';
 
+import { LocaleService } from '../core/services/locale.service';
 const NEW = '__new';
 
 /** The request for a topic that only needs a name; the calendar fills in sensible planning defaults. */
@@ -30,19 +31,19 @@ export function newTopicRequest(name: string): ContentTopicRequest {
       <div class="tp-row">
         <span class="tp-dot" [style.background]="dot()"></span>
         <select class="tp-select" [ngModel]="adding() ? NEW : (value() ?? '')" (ngModelChange)="pick($event)" [disabled]="disabled() || loadingTopics()">
-          <option value="">{{ loadingTopics() && topics().length === 0 ? 'Loading topics…' : emptyLabel() }}</option>
+          <option value="">{{ loadingTopics() && topics().length === 0 ? locale.t('studio.topic.loading') : (emptyLabel() || locale.t('studio.topic.none')) }}</option>
           @for (t of topics(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
-          <option [value]="NEW">+ New topic…</option>
+          <option [value]="NEW">+ {{ locale.t('studio.topic.new') }}</option>
         </select>
       </div>
       @if (adding()) {
         <div class="tp-row">
-          <input class="tp-input" maxlength="80" placeholder="Topic name, e.g. Mahadev" [ngModel]="draft()"
+          <input class="tp-input" maxlength="80" [placeholder]="locale.t('studio.topic.namePh')" [ngModel]="draft()"
                  (ngModelChange)="draft.set($event)" (keydown.enter)="create()" autofocus />
           <button type="button" class="tp-btn" (click)="create()" [disabled]="saving() || !draft().trim()">
-            @if (saving()) { <span class="btn-spin" aria-hidden="true"></span> Adding… } @else { Add }
+            @if (saving()) { <span class="btn-spin" aria-hidden="true"></span> {{ locale.t('studio.topic.adding') }} } @else { {{ locale.t('studio.topic.add') }} }
           </button>
-          <button type="button" class="tp-btn" (click)="cancel()">Cancel</button>
+          <button type="button" class="tp-btn" (click)="cancel()">{{ locale.t('studio.common.cancel') }}</button>
         </div>
       }
       @if (error(); as e) { <p class="tp-error">{{ e }}</p> }
@@ -61,6 +62,7 @@ export function newTopicRequest(name: string): ContentTopicRequest {
   `],
 })
 export class TopicPickerComponent {
+  protected readonly locale = inject(LocaleService);
   private readonly calendar = inject(ContentCalendarService);
 
   readonly NEW = NEW;
@@ -68,7 +70,8 @@ export class TopicPickerComponent {
   /** The chosen topic id, or null for none. */
   readonly value = model<string | null>(null);
   readonly label = input<string>('');
-  readonly emptyLabel = input<string>('No topic');
+  /** Empty means the translated "No topic". */
+  readonly emptyLabel = input<string>('');
   readonly disabled = input(false);
   /** Change this to make the picker reload its list (e.g. after the page created topics). */
   readonly refresh = input<unknown>(null);
@@ -111,7 +114,7 @@ export class TopicPickerComponent {
     this.saving.set(true);
     this.calendar.createTopic(newTopicRequest(name)).subscribe({
       next: (t) => { this.saving.set(false); this.topics.update((l) => [...l, t]); this.finish(t); },
-      error: () => { this.saving.set(false); this.error.set('Could not create the topic.'); },
+      error: () => { this.saving.set(false); this.error.set(this.locale.t('studio.topic.createFailed')); },
     });
   }
 
@@ -136,7 +139,7 @@ export class TopicPickerComponent {
       },
       error: () => {
         this.loadingTopics.set(false);
-        this.error.set('Could not load topics.');
+        this.error.set(this.locale.t('studio.topic.loadFailed'));
       },
     });
   }

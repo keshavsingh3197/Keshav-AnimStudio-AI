@@ -22,6 +22,8 @@ import { StatusService } from '../../core/services/status.service';
 import { StoryAgentService } from '../../core/services/story-agent.service';
 import { UiConfirmDialogComponent } from '../../shared/ui/confirm-dialog.component';
 import { copyText, timeAgo } from './story-agent.utils';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 /** Must match the server's limits. */
 const MAX_STYLE_CHARS = 300;
@@ -83,6 +85,12 @@ const LISTEN_SPEEDS = [1, 1.25, 1.5, 1.75, 2] as const;
   styleUrls: ['./story-review.component.css'],
 })
 export class StoryReviewComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly stories = inject(StoryAgentService);
   private readonly api = inject(ApiService);
   private readonly status = inject(StatusService);
@@ -246,7 +254,7 @@ export class StoryReviewComponent {
       this.audio.update((all) => ({ ...all, [key]: url }));
       return url;
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'That audio could not be loaded.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyReview.that_audio_could_not_be_loaded'));
       return null;
     } finally {
       this.loadingAudio.set(null);
@@ -309,7 +317,7 @@ export class StoryReviewComponent {
       if (done) this.status.showNotice(done);
       return true;
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'That did not work. Please try again.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyReview.that_did_not_work_please_try'));
       return false;
     } finally {
       this.busy.set(null);
@@ -367,7 +375,7 @@ export class StoryReviewComponent {
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 1800);
     } else {
-      this.status.showError('The browser did not allow copying. Select the brief and copy it by hand.');
+      this.status.showError(this.t('studio.storyReview.the_browser_did_not_allow_copying'));
     }
   }
 
@@ -402,7 +410,7 @@ export class StoryReviewComponent {
     field.value = '';
     if (!file) return;
     if (file.size > MAX_MUSIC_BYTES) {
-      this.error.set('A music file can be at most 25 MB.');
+      this.error.set(this.t('studio.storyReview.a_music_file_can_be_at'));
       return;
     }
     const run = this.run();

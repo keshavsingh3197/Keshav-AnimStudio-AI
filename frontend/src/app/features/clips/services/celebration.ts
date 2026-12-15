@@ -1,3 +1,4 @@
+import { uiMark } from '../i18n/studio-text.pipe';
 /**
  * Celebrations: confetti, a flower shower, hearts, sparkles, snow and balloons over the video.
  *
@@ -30,15 +31,15 @@ export interface CelebrationOption {
 }
 
 export const CELEBRATIONS: readonly CelebrationOption[] = [
-  { id: 'flowers', label: 'Flower shower', icon: '🌼', hint: 'Marigolds and rose petals drift down - pushp varsha' },
-  { id: 'petals', label: 'Rose petals', icon: '🌹', hint: 'Soft red and pink petals float down' },
-  { id: 'confetti', label: 'Confetti', icon: '🎊', hint: 'Colourful confetti rains from the top' },
-  { id: 'cannon', label: 'Confetti cannon', icon: '🎉', hint: 'Two bursts shoot up from the bottom corners' },
-  { id: 'hearts', label: 'Hearts', icon: '💖', hint: 'Hearts float up like live reactions' },
-  { id: 'sparkles', label: 'Sparkles', icon: '✨', hint: 'Twinkling golden stars across the frame' },
-  { id: 'balloons', label: 'Balloons', icon: '🎈', hint: 'Balloons rise from below' },
-  { id: 'snow', label: 'Snow', icon: '❄', hint: 'Gentle snowfall' },
-  { id: 'cosmic', label: 'Cosmic stars & dust', icon: '🌌', hint: 'Subtle drifting stars, dust motes and nebula glow' },
+  { id: 'flowers', label: uiMark('Flower shower'), icon: '🌼', hint: uiMark('Marigolds and rose petals drift down - pushp varsha') },
+  { id: 'petals', label: uiMark('Rose petals'), icon: '🌹', hint: uiMark('Soft red and pink petals float down') },
+  { id: 'confetti', label: uiMark('Confetti'), icon: '🎊', hint: uiMark('Colourful confetti rains from the top') },
+  { id: 'cannon', label: uiMark('Confetti cannon'), icon: '🎉', hint: uiMark('Two bursts shoot up from the bottom corners') },
+  { id: 'hearts', label: uiMark('Hearts'), icon: '💖', hint: uiMark('Hearts float up like live reactions') },
+  { id: 'sparkles', label: uiMark('Sparkles'), icon: '✨', hint: uiMark('Twinkling golden stars across the frame') },
+  { id: 'balloons', label: uiMark('Balloons'), icon: '🎈', hint: uiMark('Balloons rise from below') },
+  { id: 'snow', label: uiMark('Snow'), icon: '❄', hint: uiMark('Gentle snowfall') },
+  { id: 'cosmic', label: uiMark('Cosmic stars & dust'), icon: '🌌', hint: uiMark('Subtle drifting stars, dust motes and nebula glow') },
 ];
 
 export const CELEBRATION_MAX_PARTICLES = 48;

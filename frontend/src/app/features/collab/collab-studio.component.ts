@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -37,6 +36,9 @@ import { LiveHubNavComponent } from '../../shared/ui/live-hub-nav.component';
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { CollabMixer, MixLevels } from './collab-mixer';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveNumberPipe, liveT } from '../../core/i18n/live.i18n';
 
 type RecState = 'idle' | 'countdown' | 'recording' | 'rendering' | 'saving' | 'voicing';
 type SourceTab = 'computer' | 'project';
@@ -150,9 +152,8 @@ function once(target: EventTarget, event: string): Promise<void> {
  */
 @Component({
   selector: 'app-collab-studio',
-  imports: [
+  imports: [LiveNumberPipe, 
     FormsModule,
-    DecimalPipe,
     RouterLink,
     LiveHubNavComponent,
     LoadingStateComponent,
@@ -166,6 +167,8 @@ function once(target: EventTarget, event: string): Promise<void> {
   host: { '(document:keydown)': 'onKey($event)' },
 })
 export class CollabStudioComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(ApiService);
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
@@ -275,7 +278,7 @@ export class CollabStudioComponent {
   readonly portrait = computed(() => this.settings().aspect === 'portrait');
   readonly square = computed(() => this.settings().aspect === 'square');
   readonly rangeSeconds = computed(() => Math.max(0, this.rangeOut() - this.rangeIn()));
-  readonly layoutHint = computed(() => LAYOUTS.find((l) => l.id === this.settings().layout)?.hint ?? '');
+  readonly layoutHint = computed(() => this.tx.text(LAYOUTS.find((l) => l.id === this.settings().layout)?.hint ?? ''));
   readonly turnBased = computed(() => takesTurns(this.settings().layout));
   readonly speakingAs = computed(() => this.speakers().find((c) => c.id === this.speakAsId()) ?? null);
   /** The selected take was made with other settings, and can be rebuilt with these. */
@@ -288,11 +291,11 @@ export class CollabStudioComponent {
     !this.busy() && this.cameraOn() && !!this.sourceName() && !!this.format && this.rangeSeconds() > 0.5
     && (!this.micOnly() || this.settings().layout === 'dub'));
   readonly recordBlocker = computed(() => {
-    if (!this.format) return 'This browser can\'t record video. Use a current Chrome or Edge.';
-    if (!this.sourceName()) return 'Pick a video to collab with first.';
-    if (!this.cameraOn()) return this.settings().layout === 'dub' ? 'Turn on your microphone first.' : 'Turn on your camera first.';
-    if (this.micOnly() && this.settings().layout !== 'dub') return 'This layout shows you: turn the camera on, or pick the Dub layout.';
-    if (this.rangeSeconds() <= 0.5) return 'The chosen part of the video is too short.';
+    if (!this.format) return liveT('studio.live.browserCanTRecordVideo2');
+    if (!this.sourceName()) return liveT('studio.live.pickVideoCollabFirst');
+    if (!this.cameraOn()) return this.settings().layout === 'dub' ? liveT('studio.live.turnMicrophoneFirst') : liveT('studio.live.turnCameraFirst');
+    if (this.micOnly() && this.settings().layout !== 'dub') return liveT('studio.live.layoutShowsYouTurnCamera');
+    if (this.rangeSeconds() <= 0.5) return liveT('studio.live.chosenPartVideoTooShort');
     return null;
   });
 
@@ -422,7 +425,7 @@ export class CollabStudioComponent {
     input.value = '';
     if (!file) return;
     if (!file.type.startsWith('video/')) {
-      this.error.set('That isn\'t a video file.');
+      this.error.set(liveT('studio.live.isnTVideoFile'));
       return;
     }
     this.ensureMixer();
@@ -541,7 +544,7 @@ export class CollabStudioComponent {
       this.projectVideos.set(assets.filter((a) => a.kind === 'Video'));
     } catch (err: unknown) {
       this.projectVideos.set([]);
-      this.error.set(this.describe(err, 'Couldn\'t list that project\'s videos.'));
+      this.error.set(this.describe(err, liveT('studio.live.couldnTListProjectS')));
     } finally {
       this.loadingVideos.set(false);
     }
@@ -561,7 +564,7 @@ export class CollabStudioComponent {
       const blob = await firstValueFrom(this.http.get(this.api.assetUrl(asset.id), { responseType: 'blob' }));
       this.useSource(URL.createObjectURL(blob), asset.name, true);
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'Couldn\'t load that video.'));
+      this.error.set(this.describe(err, liveT('studio.live.couldnTLoadVideo')));
     } finally {
       this.loadingSource.set(false);
     }
@@ -571,8 +574,8 @@ export class CollabStudioComponent {
   useTakeAsSource(take: Take): void {
     if (this.busy()) return;
     this.ensureMixer();
-    this.useSource(take.mixUrl, `Take ${take.id}`, false, take.seconds);
-    this.notice.set(`Take ${take.id} is now the original. Record again to add another layer.`);
+    this.useSource(take.mixUrl, liveT('studio.live.takeP0', { p0: take.id }), false, take.seconds);
+    this.notice.set(liveT('studio.live.takeP0NowOriginalRecord', { p0: take.id }));
   }
 
   /** `knownSeconds` covers browser recordings, which often don't say how long they are. */
@@ -607,7 +610,7 @@ export class CollabStudioComponent {
     video.addEventListener('play', () => this.sourcePlaying.set(true));
     video.addEventListener('pause', () => this.sourcePlaying.set(false));
     video.addEventListener('error', () =>
-      this.error.set('This video can\'t be played in the browser. Try an MP4 (H.264) or WebM file.'));
+      this.error.set(liveT('studio.live.videoCanTPlayedBrowser')));
     this.mixer.setSource(video);
     this.sourceVideo = video;
   }
@@ -678,7 +681,7 @@ export class CollabStudioComponent {
   async openCamera(withVideo = true): Promise<void> {
     if (this.openingCamera()) return;
     if (!navigator.mediaDevices?.getUserMedia) {
-      this.error.set('This browser can\'t open a camera. Use Chrome, Edge, Firefox or Safari over https or localhost.');
+      this.error.set(liveT('studio.live.browserCanTOpenCamera'));
       return;
     }
     this.ensureMixer();
@@ -753,7 +756,7 @@ export class CollabStudioComponent {
       this.cutoutState.set('ready');
     } catch {
       this.cutoutState.set('failed');
-      this.error.set(`The green screen couldn't start: ${this.vision.error ?? 'the person model didn\'t load'}. Run "npm run vision:models" once, or pick another layout.`);
+      this.error.set(liveT('studio.live.greenScreenCouldnTStart', { p0: this.vision.error ?? 'the person model didn\'t load' }));
     }
   }
 
@@ -879,7 +882,7 @@ export class CollabStudioComponent {
       const bitrate = s.quality === 1080 ? 10_000_000 : 6_000_000;
       // Without a camera the raw take is just your voice; a video format can't record that everywhere.
       const rawFormat = this.micOnly() ? pickFormat(AUDIO_FORMATS) : this.format!;
-      if (!rawFormat) throw new Error('this browser can\'t record the microphone on its own');
+      if (!rawFormat) throw new Error(liveT('studio.live.browserCanTRecordMicrophone'));
       const raw = new MediaRecorder(this.cameraMedia!, this.micOnly()
         ? { mimeType: rawFormat, audioBitsPerSecond: 128_000 }
         : { mimeType: rawFormat, videoBitsPerSecond: 6_000_000 });
@@ -908,7 +911,7 @@ export class CollabStudioComponent {
     } catch (err: unknown) {
       this.state.set('idle');
       this.mixer!.setVoiceOn(true);
-      this.error.set(`Recording couldn't start: ${err instanceof Error ? err.message : 'unknown error'}.`);
+      this.error.set(liveT('studio.live.recordingCouldnTStartP0', { p0: err instanceof Error ? err.message : 'unknown error' }));
     }
   }
 
@@ -955,14 +958,14 @@ export class CollabStudioComponent {
       return;
     }
     if (v.ended || v.currentTime >= this.rangeOut() - 0.05) {
-      this.notice.set('That was the end of the chosen part. Press stop when you\'ve finished talking.');
+      this.notice.set(liveT('studio.live.wasEndChosenPartPress'));
       return;
     }
     rec.resuming = true;
     try {
       await v.play();
     } catch (err: unknown) {
-      this.error.set(`The original couldn't carry on: ${err instanceof Error ? err.message : 'unknown error'}.`);
+      this.error.set(liveT('studio.live.originalCouldnTCarryP0', { p0: err instanceof Error ? err.message : 'unknown error' }));
       return;
     } finally {
       rec.resuming = false;
@@ -1048,7 +1051,7 @@ export class CollabStudioComponent {
   deleteTake(take: Take): void {
     if (this.busy()) return;
     if (this.sourceUrl === take.mixUrl) {
-      this.error.set('That take is the current original. Pick another video first.');
+      this.error.set(liveT('studio.live.takeCurrentOriginalPickAnother'));
       return;
     }
     this.releaseTake(take);
@@ -1083,7 +1086,7 @@ export class CollabStudioComponent {
     if (this.busy() || take.sourceKey !== this.sourceKeyNow()) return;
     const timeline = this.studioTimeline(take);
     if (!timeline) {
-      this.error.set('This take switches voice too often for a studio voice. Record it in shorter takes.');
+      this.error.set(liveT('studio.live.takeSwitchesVoiceTooOften'));
       return;
     }
     this.sourceVideo?.pause();
@@ -1096,12 +1099,12 @@ export class CollabStudioComponent {
       voiced = { ...take, studio: { raw, url: URL.createObjectURL(raw) } };
       this.takes.update((list) => list.map((t) => (t.id === take.id ? voiced : t)));
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'The studio voice couldn\'t be made.'));
+      this.error.set(this.describe(err, liveT('studio.live.studioVoiceCouldnTMade')));
       return;
     } finally {
       this.state.set('idle');
     }
-    await this.applyChanges(voiced, `Take ${take.id} now speaks with its studio voice.`);
+    await this.applyChanges(voiced, liveT('studio.live.takeP0NowSpeaksIts', { p0: take.id }));
   }
 
   /** Back to the voice heard while recording. */
@@ -1110,7 +1113,7 @@ export class CollabStudioComponent {
     URL.revokeObjectURL(take.studio.url);
     const live: Take = { ...take, studio: null };
     this.takes.update((list) => list.map((t) => (t.id === take.id ? live : t)));
-    await this.applyChanges(live, `Take ${take.id} is back to the live voice.`);
+    await this.applyChanges(live, liveT('studio.live.takeP0BackLiveVoice', { p0: take.id }));
   }
 
   /**
@@ -1202,7 +1205,7 @@ export class CollabStudioComponent {
           },
         };
         camera.addEventListener('ended', () => resolve(), { once: true });
-        camera.addEventListener('error', () => reject(new Error('the camera take couldn\'t be played')), { once: true });
+        camera.addEventListener('error', () => reject(new Error(liveT('studio.live.cameraTakeCouldnTPlayed'))), { once: true });
         this.render = job;
       });
       await camera.play();
@@ -1216,10 +1219,10 @@ export class CollabStudioComponent {
       URL.revokeObjectURL(take.mixUrl);
       const rebuilt: Take = { ...take, mix, mixUrl: URL.createObjectURL(mix), look: lookOf(s), syncMs, savedAs: null };
       this.takes.update((list) => list.map((t) => (t.id === take.id ? rebuilt : t)));
-      this.notice.set(doneMessage ?? `Take ${take.id} rebuilt with your changes.`);
+      this.notice.set(doneMessage ?? liveT('studio.live.takeP0RebuiltChanges', { p0: take.id }));
     } catch (err: unknown) {
       if (recorder && recorder.state !== 'inactive') recorder.stop();
-      this.error.set(`The take couldn't be rebuilt: ${err instanceof Error ? err.message : 'unknown error'}.`);
+      this.error.set(liveT('studio.live.takeCouldnTRebuiltP0', { p0: err instanceof Error ? err.message : 'unknown error' }));
     } finally {
       this.render = null;
       canvasTrack?.stop();
@@ -1302,7 +1305,7 @@ export class CollabStudioComponent {
   async saveToProject(take: Take): Promise<void> {
     if (!this.projectId || this.busy()) return;
     if (!take.mimeType.startsWith('video/mp4')) {
-      this.error.set('Only MP4 takes can be saved to a project, and this browser records WebM. Download it instead, or use Chrome or Edge.');
+      this.error.set(liveT('studio.live.onlyMp4TakesCanSaved'));
       return;
     }
     this.state.set('saving');
@@ -1311,10 +1314,10 @@ export class CollabStudioComponent {
       const name = this.fileName(take);
       await firstValueFrom(this.api.uploadAsset(this.projectId, new File([take.mix], name, { type: 'video/mp4' })));
       this.takes.update((list) => list.map((t) => (t.id === take.id ? { ...t, savedAs: name } : t)));
-      this.notice.set(`Saved to the project as ${name}. It's ready in the video editor.`);
+      this.notice.set(liveT('studio.live.savedProjectP0SReady', { p0: name }));
       if (this.sourceTab() === 'project') void this.loadProjectVideos();
     } catch (err: unknown) {
-      this.error.set(this.describe(err, 'Couldn\'t save the take to the project.'));
+      this.error.set(this.describe(err, liveT('studio.live.couldnTSaveTakeProject')));
     } finally {
       this.state.set('idle');
     }
@@ -1445,10 +1448,10 @@ export class CollabStudioComponent {
 
   private describeMediaError(err: unknown): string {
     const name = err instanceof DOMException ? err.name : '';
-    if (name === 'NotAllowedError') return 'Camera or microphone permission was refused. Allow it in the address bar, then try again.';
-    if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'That camera or microphone isn\'t available. Pick another one.';
-    if (name === 'NotReadableError') return 'The camera is in use by another app or tab. Close it and try again.';
-    return 'The camera couldn\'t be opened.';
+    if (name === 'NotAllowedError') return liveT('studio.live.cameraMicrophonePermissionWasRefused');
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') return liveT('studio.live.cameraMicrophoneIsnTAvailable');
+    if (name === 'NotReadableError') return liveT('studio.live.cameraUseAnotherAppTab');
+    return liveT('studio.live.cameraCouldnTOpened');
   }
 
   private restore(): void {

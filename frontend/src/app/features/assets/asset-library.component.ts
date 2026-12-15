@@ -19,10 +19,12 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { optimizeThumbnailImage } from '../../core/utils/image-utils';
 import { RouterLink } from '@angular/router';
+import { LocaleService } from '../../core/services/locale.service';
+import { StudioEnglishTextPipe, StudioTextPipe, registerStudioLocale, ui } from '../clips/i18n/studio-text.pipe';
 
 @Component({
   selector: 'app-asset-library',
-  imports: [
+  imports: [StudioTextPipe, StudioEnglishTextPipe,
     FormsModule,
     FileDropDirective,
     RouterLink,
@@ -39,6 +41,8 @@ import { RouterLink } from '@angular/router';
   styleUrls: ['./asset-library.component.css']
 })
 export class AssetLibraryComponent {
+  /** Lets `ui()` status lines follow the UI language picker. */
+  private readonly uiLocale = registerStudioLocale(inject(LocaleService));
   private readonly api = inject(ApiService);
   private readonly activity = inject(ActivityService);
   readonly store = inject(ProjectStore);
@@ -156,18 +160,18 @@ export class AssetLibraryComponent {
 
   readonly selectedFolderLabel = computed(() => {
     const id = this.selectedFolderId();
-    if (id === 'all') return 'All Assets';
-    if (id === 'images') return 'Images';
-    if (id === 'videos') return 'Videos';
-    if (id === 'audio') return 'Audio';
-    if (id === 'subtitles') return 'Subtitles';
-    return this.store.folders().find((f) => f.id === id)?.name ?? 'Folder';
+    if (id === 'all') return ui('All Assets');
+    if (id === 'images') return ui('Images');
+    if (id === 'videos') return ui('Videos');
+    if (id === 'audio') return ui('Audio');
+    if (id === 'subtitles') return ui('Subtitles');
+    return this.store.folders().find((f) => f.id === id)?.name ?? ui('Folder');
   });
 
   readonly confirmingFolderName = computed(() => {
     const id = this.confirmingFolderDelete();
     if (!id) return '';
-    return this.store.folders().find((f) => f.id === id)?.name ?? 'this folder';
+    return this.store.folders().find((f) => f.id === id)?.name ?? ui('this folder');
   });
 
   readonly filteredAssets = computed(() => {
@@ -309,8 +313,8 @@ export class AssetLibraryComponent {
     }
     this.status.notify([
       starred
-        ? `Bookmarked ${ids.length} asset${ids.length === 1 ? '' : 's'}.`
-        : `Removed bookmark from ${ids.length} asset${ids.length === 1 ? '' : 's'}.`,
+        ? ui('Bookmarked {0} asset{1}.', ids.length, ids.length === 1 ? '' : 's')
+        : ui('Removed bookmark from {0} asset{1}.', ids.length, ids.length === 1 ? '' : 's'),
     ]);
   }
 
@@ -322,7 +326,7 @@ export class AssetLibraryComponent {
     const targetFolderId = this.bulkMoveTargetFolderId === '__root__' ? null : this.bulkMoveTargetFolderId;
     const folderLabel = targetFolderId
       ? (this.store.folders().find((f) => f.id === targetFolderId)?.name ?? 'folder')
-      : 'Root Library';
+      : ui('Root Library');
 
     this.bulkBusy.set(true);
     let moved = 0;
@@ -335,7 +339,7 @@ export class AssetLibraryComponent {
       this.store.refreshAssets();
     } catch (err) {
       this.status.showError(
-        `Moved ${moved} of ${ids.length} asset(s): ${(err as { message?: string })?.message ?? 'request failed'}`,
+        ui('Moved {0} of {1} asset(s): {2}', moved, ids.length, (err as { message?: string })?.message ?? ui('request failed')),
       );
       this.store.refreshAssets();
     } finally {
@@ -343,13 +347,13 @@ export class AssetLibraryComponent {
     }
 
     if (moved > 0) {
-      this.status.notify([`Moved ${moved} asset${moved === 1 ? '' : 's'} to ${folderLabel}.`]);
+      this.status.notify([ui('Moved {0} asset{1} to {2}.', moved, moved === 1 ? '' : 's', folderLabel)]);
     }
   }
 
   openBulkDeleteConfirm(): void {
     if (this.selectedDeletableAssets().length === 0) {
-      this.status.showNotice('Shared assets belong to the parent project and cannot be deleted here.');
+      this.status.showNotice(ui('Shared assets belong to the parent project and cannot be deleted here.'));
       return;
     }
     this.confirmingBulkDelete.set(true);
@@ -376,7 +380,7 @@ export class AssetLibraryComponent {
       this.store.refreshAssets();
     } catch (err) {
       this.status.showError(
-        `Deleted ${deleted} of ${targets.length} asset(s): ${(err as { message?: string })?.message ?? 'request failed'}`,
+        ui('Deleted {0} of {1} asset(s): {2}', deleted, targets.length, (err as { message?: string })?.message ?? ui('request failed')),
       );
       this.store.refreshAssets();
     } finally {
@@ -384,7 +388,7 @@ export class AssetLibraryComponent {
     }
 
     if (deleted > 0) {
-      this.status.notify([`Deleted ${deleted} asset${deleted === 1 ? '' : 's'}.`]);
+      this.status.notify([ui('Deleted {0} asset{1}.', deleted, deleted === 1 ? '' : 's')]);
     }
   }
 
@@ -446,7 +450,7 @@ export class AssetLibraryComponent {
     if (this.sysAudio() !== 'idle' || !this.store.projectId()) return;
     this.sysAudioNote.set('');
     if (!navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder === 'undefined') {
-      this.sysAudioNote.set('This browser cannot record shared audio. Use Chrome or Edge.');
+      this.sysAudioNote.set(ui('This browser cannot record shared audio. Use Chrome or Edge.'));
       return;
     }
 
@@ -462,7 +466,7 @@ export class AssetLibraryComponent {
         selfBrowserSurface: 'exclude',
       } as DisplayMediaStreamOptions);
     } catch {
-      this.sysAudioNote.set('Sharing was cancelled, so nothing was recorded.');
+      this.sysAudioNote.set(ui('Sharing was cancelled, so nothing was recorded.'));
       return;
     }
 
@@ -470,8 +474,8 @@ export class AssetLibraryComponent {
     shared.getVideoTracks().forEach((t) => t.stop());
     if (audioTracks.length === 0) {
       this.sysAudioNote.set(
-        'No sound was shared. In the share dialog pick a tab and tick "Also share tab audio" '
-        + '(or pick Entire screen and tick "Share system audio"). Firefox cannot share audio: use Chrome or Edge.');
+        ui('No sound was shared. In the share dialog pick a tab and tick "Also share tab audio" ')
+        + ui('(or pick Entire screen and tick "Share system audio"). Firefox cannot share audio: use Chrome or Edge.'));
       return;
     }
 
@@ -483,7 +487,7 @@ export class AssetLibraryComponent {
       recorder = new MediaRecorder(audioOnly, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: 192_000 });
     } catch {
       audioTracks.forEach((t) => t.stop());
-      this.sysAudioNote.set('This browser cannot record the shared audio. Use Chrome or Edge.');
+      this.sysAudioNote.set(ui('This browser cannot record the shared audio. Use Chrome or Edge.'));
       return;
     }
 
@@ -495,7 +499,7 @@ export class AssetLibraryComponent {
       this.sysRecorder = null;
       if (this.sysDiscard) {
         this.sysAudio.set('idle');
-        this.sysAudioNote.set('Recording discarded.');
+        this.sysAudioNote.set(ui('Recording discarded.'));
         return;
       }
       void this.saveSystemAudio(new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' }));
@@ -534,7 +538,7 @@ export class AssetLibraryComponent {
     }
     if (take.size === 0) {
       this.sysAudio.set('idle');
-      this.sysAudioNote.set('Nothing was recorded.');
+      this.sysAudioNote.set(ui('Nothing was recorded.'));
       return;
     }
     this.sysAudio.set('saving');
@@ -543,9 +547,9 @@ export class AssetLibraryComponent {
       const asset = await firstValueFrom(
         this.api.recordSystemAudio(projectId, take, '', this.realSelectedFolderId()));
       this.store.refreshAssets();
-      this.sysAudioNote.set(`Saved "${asset.name}" (${this.formatClock(Math.round(asset.durationSeconds ?? seconds))}).`);
+      this.sysAudioNote.set(ui('Saved "{0}" ({1}).', asset.name, this.formatClock(Math.round(asset.durationSeconds ?? seconds))));
     } catch (err: unknown) {
-      this.sysAudioNote.set(err instanceof Error ? err.message : 'The recording could not be saved.');
+      this.sysAudioNote.set(err instanceof Error ? err.message : ui('The recording could not be saved.'));
     } finally {
       this.sysAudio.set('idle');
     }
@@ -584,8 +588,8 @@ export class AssetLibraryComponent {
 
         if (asset.kind === 'Image' && !asset.hasAlpha) {
           this.status.notify([
-            `"${asset.name}" has no transparency. That is fine for a background, but as a `
-            + 'character sprite it will render as a solid rectangle.',
+            ui('"{0}" has no transparency. That is fine for a background, but as a ', asset.name)
+            + ui('character sprite it will render as a solid rectangle.'),
           ]);
         }
       });
@@ -832,11 +836,11 @@ export class AssetLibraryComponent {
         }),
         (updated) => {
           this.store.project.set(updated);
-          this.status.notify([`"${asset.name}" is now the project thumbnail.`]);
+          this.status.notify([ui('"{0}" is now the project thumbnail.', asset.name)]);
         }
       );
     } catch {
-      this.status.notify(['Failed to set the project thumbnail.']);
+      this.status.notify([ui('Failed to set the project thumbnail.')]);
     }
   }
 

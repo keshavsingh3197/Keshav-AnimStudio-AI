@@ -1,4 +1,3 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -20,6 +19,9 @@ import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { ChannelStyleComponent } from './channel-style.component';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, LiveNumberPipe, liveT } from '../../core/i18n/live.i18n';
 
 type MlTab = 'overview' | 'style' | 'youtube' | 'semantic' | 'emotion' | 'highlights';
 
@@ -47,11 +49,9 @@ const HOUR_BLOCKS = [0, 4, 8, 12, 16, 20] as const;
 
 @Component({
   selector: 'app-ml-studio',
-  imports: [
+  imports: [LiveDatePipe, LiveNumberPipe, 
     FormsModule,
     RouterLink,
-    DatePipe,
-    DecimalPipe,
     AiLabNavComponent,
     LoadingStateComponent,
     UiEmptyStateComponent,
@@ -63,6 +63,8 @@ const HOUR_BLOCKS = [0, 4, 8, 12, 16, 20] as const;
   styleUrls: ['./ml-studio.component.css'],
 })
 export class MlStudioComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly ml = inject(MlStudioService);
   private readonly status = inject(StatusService);
 
@@ -168,7 +170,7 @@ export class MlStudioComponent {
       },
       error: (err: unknown) => {
         this.loadingOverview.set(false);
-        this.error.set(this.messageOf(err, 'Could not load Machine Learning studio overview.'));
+        this.error.set(this.messageOf(err, liveT('studio.live.couldNotLoadMachineLearning')));
       },
     });
   }
@@ -181,13 +183,13 @@ export class MlStudioComponent {
         this.overview.set(data);
         this.trainingModelKey.set(null);
         this.status.notify([
-          modelKey ? `Retrained ${modelKey} on latest studio data` : 'Retrained all 5 local ML models on latest studio data',
+          modelKey ? liveT('studio.live.retrainedP0LatestStudioData', { p0: modelKey }) : liveT('studio.live.retrainedAll5LocalMl'),
         ]);
         if (this.activeTab() === 'highlights') this.loadBandit();
       },
       error: (err: unknown) => {
         this.trainingModelKey.set(null);
-        this.error.set(this.messageOf(err, 'Model retraining failed.'));
+        this.error.set(this.messageOf(err, liveT('studio.live.modelRetrainingFailed')));
       },
     });
   }
@@ -198,7 +200,7 @@ export class MlStudioComponent {
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
     if (candidateTitles.length === 0) {
-      this.error.set('Enter at least one candidate title (one per line).');
+      this.error.set(liveT('studio.live.enterLeastOneCandidateTitle'));
       return;
     }
 
@@ -223,7 +225,7 @@ export class MlStudioComponent {
         },
         error: (err: unknown) => {
           this.ytLoading.set(false);
-          this.error.set(this.messageOf(err, 'Could not score titles.'));
+          this.error.set(this.messageOf(err, liveT('studio.live.couldNotScoreTitles')));
         },
       });
   }
@@ -252,7 +254,7 @@ export class MlStudioComponent {
         },
         error: (err: unknown) => {
           this.semanticLoading.set(false);
-          this.error.set(this.messageOf(err, 'Semantic search failed.'));
+          this.error.set(this.messageOf(err, liveT('studio.live.semanticSearchFailed')));
         },
       });
   }
@@ -270,7 +272,7 @@ export class MlStudioComponent {
       .filter((l) => l.length > 0);
 
     if (!projectId && lines.length === 0) {
-      this.error.set('Select a project or paste dialogue lines to classify.');
+      this.error.set(liveT('studio.live.selectProjectPasteDialogueLines'));
       return;
     }
 
@@ -285,7 +287,7 @@ export class MlStudioComponent {
         },
         error: (err: unknown) => {
           this.emotionLoading.set(false);
-          this.error.set(this.messageOf(err, 'Emotion classification failed.'));
+          this.error.set(this.messageOf(err, liveT('studio.live.emotionClassificationFailed')));
         },
       });
   }
@@ -304,13 +306,13 @@ export class MlStudioComponent {
         next: (saved) => {
           this.savingFeedbackIdx.set(null);
           this.feedbackList.update((list) => [saved, ...list]);
-          this.status.notify([`Model updated: taught "${correctedLabel}" for line #${row.index}`]);
+          this.status.notify([liveT('studio.live.modelUpdatedTaughtP0Line', { p0: correctedLabel, p1: row.index })]);
           this.runEmotionClassify();
           this.loadOverview();
         },
         error: (err: unknown) => {
           this.savingFeedbackIdx.set(null);
-          this.error.set(this.messageOf(err, 'Could not save active-learning feedback.'));
+          this.error.set(this.messageOf(err, liveT('studio.live.couldNotSaveActiveLearning')));
         },
       });
   }
@@ -328,10 +330,10 @@ export class MlStudioComponent {
     this.ml.deleteFeedback(id).subscribe({
       next: () => {
         this.feedbackList.update((list) => list.filter((f) => f.id !== id));
-        this.status.notify(['Removed feedback sample from training set']);
+        this.status.notify([liveT('studio.live.removedFeedbackSampleTrainingSet')]);
         this.loadOverview();
       },
-      error: (err: unknown) => this.error.set(this.messageOf(err, 'Could not remove feedback sample.')),
+      error: (err: unknown) => this.error.set(this.messageOf(err, liveT('studio.live.couldNotRemoveFeedbackSample'))),
     });
   }
 
@@ -339,7 +341,7 @@ export class MlStudioComponent {
     const projectId = this.highlightProjectId.trim();
     const rawScript = this.highlightScriptText.trim();
     if (!projectId && !rawScript) {
-      this.error.set('Pick a project or paste a script to score viral Shorts highlights.');
+      this.error.set(liveT('studio.live.pickProjectPasteScriptScore'));
       return;
     }
 
@@ -355,7 +357,7 @@ export class MlStudioComponent {
         },
         error: (err: unknown) => {
           this.highlightLoading.set(false);
-          this.error.set(this.messageOf(err, 'Highlight scoring failed.'));
+          this.error.set(this.messageOf(err, liveT('studio.live.highlightScoringFailed')));
         },
       });
   }
@@ -397,11 +399,11 @@ export class MlStudioComponent {
 
   itemTypeLabel(type: string): string {
     switch (type) {
-      case 'Effect': return 'Effect / Meme';
-      case 'VaultCharacter': return 'Vault Cast';
-      case 'VaultBackground': return 'Background';
-      case 'Song': return 'Song';
-      case 'Project': return 'Project';
+      case 'Effect': return liveT('studio.live.effectMeme');
+      case 'VaultCharacter': return liveT('studio.live.vaultCast');
+      case 'VaultBackground': return liveT('studio.live.background');
+      case 'Song': return liveT('studio.live.song');
+      case 'Project': return liveT('studio.live.project');
       default: return type;
     }
   }

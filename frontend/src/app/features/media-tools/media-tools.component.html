@@ -4,24 +4,23 @@
   <div class="mt-head-left">
     <div class="studio-icon-badge">🎬</div>
     <div class="sb-studio-title-col">
-      <h2><span class="studio-title">Media Studio</span></h2>
+      <h2><span class="studio-title">{{ 'studio.mediaTools.mediaTools.mediaStudio' | st }}</span></h2>
       <p class="muted">
-        Download video or audio from YouTube, LinkedIn, Instagram, X, TikTok and more, straight to your computer or into a
-        project, or split any video into clips.
+        {{ 'studio.mediaTools.mediaTools.downloadVideoOrAudioFromYoutube' | st }}
       </p>
     </div>
   </div>
   <div class="sb-studio-actions">
-    <span class="pill brand">Ingest &amp; Chunker</span>
+    <span class="pill brand">{{ 'studio.mediaTools.mediaTools.ingestChunker' | st }}</span>
   </div>
 </div>
 
 <div class="tabs-bar">
   <button type="button" class="tab-btn" [class.active]="activeTab() === 'downloader'" (click)="activeTab.set('downloader')">
-    <span>⬇️</span> Downloader
+    <span>⬇️</span> {{ 'studio.mediaTools.mediaTools.downloader' | st }}
   </button>
   <button type="button" class="tab-btn" [class.active]="activeTab() === 'chunker'" (click)="activeTab.set('chunker')">
-    <span>✂️</span> Smart Video Chunker ({{ chunkDurationSeconds() }}s)
+    <span>✂️</span> {{ 'studio.mediaTools.mediaTools.smartVideoChunkerS' | st : (chunkDurationSeconds()) }}
   </button>
 </div>
 
@@ -30,11 +29,11 @@
   <div class="dl-error" role="alert">
     <div class="dl-error-title">⚠️ {{ e.message }}</div>
     @if (e.hint) {
-      <div class="dl-error-hint"><strong>What to try:</strong> {{ e.hint }}</div>
+      <div class="dl-error-hint"><strong>{{ 'studio.mediaTools.mediaTools.whatToTry' | st }}</strong> {{ e.hint | stEn }}</div>
     }
     @if (e.detail) {
       <details class="dl-error-detail">
-        <summary>Technical details</summary>
+        <summary>{{ 'studio.mediaTools.mediaTools.technicalDetails' | st }}</summary>
         <code>{{ e.detail }}</code>
       </details>
     }
@@ -47,14 +46,14 @@
 @if (activeTab() === 'downloader') {
   <div class="card dl-card">
     <div class="section-head">
-      <h3>Download from a link</h3>
+      <h3>{{ 'studio.mediaTools.mediaTools.downloadFromALink' | st }}</h3>
       <button type="button" class="link-btn" (click)="showSources.set(!showSources())" [attr.aria-expanded]="showSources()">
-        {{ showSources() ? 'Hide' : 'Where can I download from?' }}
+        {{ showSources() ? ('studio.mediaTools.mediaTools.hide' | st) : ('studio.mediaTools.mediaTools.whereCanIDownloadFrom' | st) }}
       </button>
     </div>
 
     <!-- Supported sources -->
-    <div class="source-strip" aria-label="Supported sources">
+    <div class="source-strip" [attr.aria-label]="'studio.mediaTools.mediaTools.supportedSources' | st">
       @for (p of sources()?.platforms ?? []; track p.id) {
         <span class="source-chip"
               [class.on]="detected().state === 'supported' && $any(detected()).platform.id === p.id"
@@ -65,9 +64,9 @@
       @if (sources(); as s) {
         <span class="source-status" [class.bad]="!s.downloaderAvailable">
           @if (s.downloaderAvailable) {
-            ● yt-dlp {{ s.downloaderVersion }}
+            {{ 'studio.mediaTools.mediaTools.ytDlp' | st : (s.downloaderVersion) }}
           } @else {
-            ● downloader missing
+            {{ 'studio.mediaTools.mediaTools.downloaderMissing' | st }}
           }
         </span>
       }
@@ -77,7 +76,7 @@
       <div class="sources-table-wrap">
         <table class="sources-table">
           <thead>
-            <tr><th>Source</th><th>Link looks like</th><th>Notes</th></tr>
+            <tr><th>{{ 'studio.mediaTools.mediaTools.source' | st }}</th><th>{{ 'studio.mediaTools.mediaTools.linkLooksLike' | st }}</th><th>{{ 'studio.mediaTools.mediaTools.notes' | st }}</th></tr>
           </thead>
           <tbody>
             @for (p of sources()?.platforms ?? []; track p.id) {
@@ -87,7 +86,7 @@
                 <td>
                   {{ p.notes }}
                   @if (p.loginOftenRequired && !sources()?.cookiesConfigured) {
-                    <span class="sign-in-tag" title="Set Ingest:YtDlp:CookiesFromBrowser on the API to use your browser's signed-in session">may need sign-in</span>
+                    <span class="sign-in-tag" [title]="'studio.mediaTools.mediaTools.setIngestYtdlpCookiesfrombrowserOnThe' | st">{{ 'studio.mediaTools.mediaTools.mayNeedSignIn' | st }}</span>
                   }
                 </td>
               </tr>
@@ -95,18 +94,14 @@
           </tbody>
         </table>
         <p class="muted small">
-          Only these sites are accepted. Paste the post's own link (Share → Copy link); link shorteners such as
-          lnkd.in or t.co are not followed.
+          {{ 'studio.mediaTools.mediaTools.onlyTheseSitesAreAcceptedPaste' | st }}
           @if (sources()?.cookiesConfigured) {
-            Signed-in browser cookies are enabled for private or login-only posts.
+            {{ 'studio.mediaTools.mediaTools.signedInBrowserCookiesAreEnabled' | st }}
           }
         </p>
         <p class="muted small">
-          <strong>Members-only post?</strong> LinkedIn group posts and private Facebook groups show a sign-in wall
-          to anything but your own browser, so no link can reach them. Open the post, play the video, then in
-          DevTools (F12) → <strong>Network</strong> → filter <strong>Media</strong>, right-click the video request →
-          <strong>Copy</strong> → <strong>Copy URL</strong>, and paste that here. Those links are signed and expire
-          after a few hours, so download straight away.
+          <strong>{{ 'studio.mediaTools.mediaTools.membersOnlyPost' | st }}</strong> {{ 'studio.mediaTools.mediaTools.linkedinGroupPostsAndPrivateFacebook' | st }} <strong>{{ 'studio.mediaTools.mediaTools.network' | st }}</strong> {{ 'studio.mediaTools.mediaTools.filter' | st }} <strong>{{ 'studio.mediaTools.mediaTools.media' | st }}</strong>{{ 'studio.mediaTools.mediaTools.rightClickTheVideoRequest' | st }}
+          <strong>{{ 'studio.mediaTools.mediaTools.copy' | st }}</strong> → <strong>{{ 'studio.mediaTools.mediaTools.copyUrl' | st }}</strong>{{ 'studio.mediaTools.mediaTools.andPasteThatHereThoseLinks' | st }}
         </p>
       </div>
     }
@@ -121,32 +116,32 @@
       <span class="url-bar-badge">
         @switch (detected().state) {
           @case ('supported') { <span class="source-chip-icon">{{ platformIcon($any(detected()).platform.id) }}</span>{{ $any(detected()).platform.name }} }
-          @case ('unsupported') { Not supported }
-          @case ('invalid') { Not a link }
-          @default { 🔗 Link }
+          @case ('unsupported') { {{ 'studio.mediaTools.mediaTools.notSupported' | st }} }
+          @case ('invalid') { {{ 'studio.mediaTools.mediaTools.notALink' | st }} }
+          @default { {{ 'studio.mediaTools.mediaTools.link' | st }} }
         }
       </span>
       <input type="url" [ngModel]="url()" (ngModelChange)="url.set($event)"
-             placeholder="Paste a link from YouTube, LinkedIn, Instagram, X, TikTok, Vimeo…"
-             aria-label="Video link"
+             [placeholder]="'studio.mediaTools.mediaTools.pasteALinkFromYoutubeLinkedin' | st"
+             [attr.aria-label]="'studio.mediaTools.mediaTools.videoLink' | st"
              (paste)="onUrlPaste()"
              (keyup.enter)="probe()" />
       @if (url()) {
-        <button type="button" class="icon-btn" (click)="clearUrl()" title="Clear" aria-label="Clear link">✕</button>
+        <button type="button" class="icon-btn" (click)="clearUrl()" [title]="'studio.mediaTools.mediaTools.clear' | st" [attr.aria-label]="'studio.mediaTools.mediaTools.clearLink' | st">✕</button>
       } @else {
-        <button type="button" class="secondary" (click)="pasteFromClipboard()">📋 Paste</button>
+        <button type="button" class="secondary" (click)="pasteFromClipboard()">{{ 'studio.mediaTools.mediaTools.paste' | st }}</button>
       }
       <button type="button" (click)="probe()" [disabled]="probing() || !url().trim() || !!downloaderProblem()">
-        {{ probing() ? 'Checking…' : 'Inspect' }}
+        {{ probing() ? ('studio.mediaTools.mediaTools.checking' | st) : ('studio.mediaTools.mediaTools.inspect' | st) }}
       </button>
     </div>
     <div class="url-bar-help muted small">
       @switch (detected().state) {
-        @case ('supported') { Detected {{ $any(detected()).platform.name }} - {{ $any(detected()).platform.notes }} }
-        @case ('unsupported') { {{ $any(detected()).host }} isn't on the supported list. }
+        @case ('supported') { {{ 'studio.mediaTools.mediaTools.detected' | st : ($any(detected()).platform.name) : ($any(detected()).platform.notes) }} }
+        @case ('unsupported') { {{ 'studio.mediaTools.mediaTools.isnTOnTheSupportedList' | st : ($any(detected()).host) }} }
         @default {
-          Paste a link to detect the source automatically.
-          <button type="button" class="link-btn" (click)="sampleShortsUrl()">Try a sample</button>
+          {{ 'studio.mediaTools.mediaTools.pasteALinkToDetectThe' | st }}
+          <button type="button" class="link-btn" (click)="sampleShortsUrl()">{{ 'studio.mediaTools.mediaTools.tryASample' | st }}</button>
         }
       }
     </div>
@@ -167,7 +162,7 @@
       <div class="media-preview-card">
         <div class="thumb-wrapper" [class.vertical]="meta.isShort">
           @if (meta.thumbnailUrl) {
-            <img [src]="meta.thumbnailUrl" [alt]="meta.title" class="thumb-img" referrerpolicy="no-referrer" />
+            <img [src]="meta.thumbnailUrl" [alt]="meta.title | stEn" class="thumb-img" referrerpolicy="no-referrer" />
           } @else {
             <div class="thumb-placeholder">{{ platformIcon(meta.platformId) }}</div>
           }
@@ -175,22 +170,22 @@
         </div>
         <div class="preview-details">
           <span class="platform-pill">{{ platformIcon(meta.platformId) }} {{ meta.platformName }}</span>
-          <h4 class="video-title" [title]="meta.title">{{ meta.title }}</h4>
+          <h4 class="video-title" [title]="meta.title | stEn">{{ meta.title | stEn }}</h4>
           <div class="channel-meta">
             <span>👤 {{ meta.channel }}</span>
-            <span>⏱️ {{ meta.durationFormatted || 'Length unknown' }}</span>
+            <span>⏱️ {{ meta.durationFormatted || ('studio.mediaTools.mediaTools.lengthUnknown' | st) }}</span>
             @if (meta.width && meta.height) {
               <span>📐 {{ meta.width }}×{{ meta.height }}</span>
             }
           </div>
           <div class="row preview-actions">
-            <a class="pill-option" [href]="meta.canonicalUrl" target="_blank" rel="noopener noreferrer">↗ Open original</a>
+            <a class="pill-option" [href]="meta.canonicalUrl" target="_blank" rel="noopener noreferrer">{{ 'studio.mediaTools.mediaTools.openOriginal' | st }}</a>
             @if (sourceYoutubeEmbedUrl()) {
               <button type="button" class="pill-option" (click)="toggleSourcePlayer()">
-                {{ showSourcePlayer() ? 'Hide preview' : '▶ Preview' }}
+                {{ showSourcePlayer() ? ('studio.mediaTools.mediaTools.hidePreview' | st) : ('studio.mediaTools.mediaTools.preview' | st) }}
               </button>
             }
-            <button type="button" class="pill-option" (click)="sendToChunker()">✂️ Send to chunker</button>
+            <button type="button" class="pill-option" (click)="sendToChunker()">{{ 'studio.mediaTools.mediaTools.sendToChunker' | st }}</button>
           </div>
         </div>
       </div>
@@ -200,7 +195,7 @@
           <div [class.vertical-player]="meta.isShort" [class.horizontal-player]="!meta.isShort">
             <iframe [src]="sourceYoutubeEmbedUrl()" frameborder="0"
                     allow="autoplay; encrypted-media" allowfullscreen
-                    class="yt-embed" title="Source preview"></iframe>
+                    class="yt-embed" [title]="'studio.mediaTools.mediaTools.sourcePreview' | st"></iframe>
           </div>
         </div>
       }
@@ -208,16 +203,16 @@
       <div class="dl-grid">
         <!-- Step 1: format -->
         <section class="dl-panel" data-tone="violet">
-          <h4><span class="step">1</span> Format</h4>
+          <h4><span class="step">1</span> {{ 'studio.mediaTools.mediaTools.format' | st }}</h4>
 
-          <div class="segmented" role="group" aria-label="Media type">
-            <button type="button" [class.active]="downloadType() === 'video'" (click)="downloadType.set('video')">🎥 Video</button>
-            <button type="button" [class.active]="downloadType() === 'audio'" (click)="downloadType.set('audio')">🎵 Audio only</button>
+          <div class="segmented" role="group" [attr.aria-label]="'studio.mediaTools.mediaTools.mediaType' | st">
+            <button type="button" [class.active]="downloadType() === 'video'" (click)="downloadType.set('video')">{{ 'studio.mediaTools.mediaTools.video' | st }}</button>
+            <button type="button" [class.active]="downloadType() === 'audio'" (click)="downloadType.set('audio')">{{ 'studio.mediaTools.mediaTools.audioOnly' | st }}</button>
           </div>
 
           @if (downloadType() === 'video') {
             <div class="field">
-              <span class="field-label">Container</span>
+              <span class="field-label">{{ 'studio.mediaTools.mediaTools.container' | st }}</span>
               <div class="pills-container">
                 @for (fmt of videoFormats; track fmt) {
                   <button type="button" class="pill-option" [class.active]="selectedVideoFormat() === fmt" (click)="selectedVideoFormat.set(fmt)">
@@ -228,25 +223,25 @@
             </div>
 
             <div class="field">
-              <span class="field-label">Max resolution</span>
+              <span class="field-label">{{ 'studio.mediaTools.mediaTools.maxResolution' | st }}</span>
               <div class="pills-container">
                 @for (res of meta.availableResolutions; track res) {
                   <button type="button" class="pill-option pill-sized" [class.active]="selectedResolution() === res.toLowerCase()" (click)="selectedResolution.set(res.toLowerCase())">
                     {{ res }}
                     @if (resolutionSizes()[res.toLowerCase()]; as mb) {
-                      <small>~{{ mb | number:'1.0-1' }} MB</small>
+                      <small>{{ 'studio.mediaTools.mediaTools.mb' | st : (mb | number:'1.0-1') }}</small>
                     }
                   </button>
                 }
               </div>
               @if (meta.availableResolutions.length === 1) {
-                <span class="muted small">{{ meta.platformName }} doesn't list resolutions - the best available is downloaded.</span>
+                <span class="muted small">{{ 'studio.mediaTools.mediaTools.doesnTListResolutionsTheBest' | st : (meta.platformName) }}</span>
               }
             </div>
 
             <div class="field">
-              <span class="field-label">Compression <span class="muted">· estimated size for this video</span></span>
-              <div class="comp-grid" role="radiogroup" aria-label="Compression">
+              <span class="field-label">{{ 'studio.mediaTools.mediaTools.compression' | st }} <span class="muted">{{ 'studio.mediaTools.mediaTools.estimatedSizeForThisVideo' | st }}</span></span>
+              <div class="comp-grid" role="radiogroup" [attr.aria-label]="'studio.mediaTools.mediaTools.compression' | st">
                 @for (c of compressionOptions(); track c.id) {
                   <button type="button" role="radio" class="comp-card" [attr.data-tone]="c.tone"
                           [class.active]="selectedCompression() === c.id"
@@ -254,22 +249,22 @@
                           (click)="selectedCompression.set(c.id)">
                     <span class="comp-head">
                       <span class="comp-icon">{{ c.icon }}</span>
-                      <span class="comp-name">{{ c.label }}</span>
+                      <span class="comp-name">{{ c.label | stEn }}</span>
                       <span class="comp-check" aria-hidden="true">✓</span>
                     </span>
                     <span class="comp-size">
-                      @if (c.sizeMB !== null) { ~{{ c.sizeMB | number:'1.0-1' }} <small>MB</small> } @else { - }
+                      @if (c.sizeMB !== null) { ~{{ c.sizeMB | number:'1.0-1' }} <small>{{ 'studio.mediaTools.mediaTools.mb2' | st }}</small> } @else { - }
                     </span>
                     <span class="comp-bar"><span [style.width.%]="c.barPct"></span></span>
-                    <span class="comp-saving">{{ c.saving }}</span>
-                    <span class="comp-desc">{{ c.desc }}</span>
+                    <span class="comp-saving">{{ c.saving | stEn }}</span>
+                    <span class="comp-desc">{{ c.desc | stEn }}</span>
                   </button>
                 }
               </div>
             </div>
           } @else {
             <div class="field">
-              <span class="field-label">Audio format</span>
+              <span class="field-label">{{ 'studio.mediaTools.mediaTools.audioFormat' | st }}</span>
               <div class="pills-container">
                 @for (fmt of audioFormats; track fmt) {
                   <button type="button" class="pill-option" [class.active]="selectedAudioFormat() === fmt" (click)="selectedAudioFormat.set(fmt)">
@@ -280,13 +275,13 @@
             </div>
 
             <div class="field">
-              <span class="field-label">Quality</span>
+              <span class="field-label">{{ 'studio.mediaTools.mediaTools.quality' | st }}</span>
               <div class="pills-container">
                 @for (br of audioBitrates; track br) {
                   <button type="button" class="pill-option pill-sized" [class.active]="selectedAudioBitrate() === br" (click)="selectedAudioBitrate.set(br)">
                     {{ br }}
                     @if (audioBitrateSizes()[br]; as mb) {
-                      <small>~{{ mb | number:'1.0-1' }} MB</small>
+                      <small>{{ 'studio.mediaTools.mediaTools.mb' | st : (mb | number:'1.0-1') }}</small>
                     }
                   </button>
                 }
@@ -298,9 +293,9 @@
             <div class="est-summary">
               <span class="est-icon">📦</span>
               <span>
-                <strong>~{{ est.sizeMB | number:'1.1-1' }} MB</strong>
-                <span class="muted small"> estimated · {{ est.durationFormatted }}
-                  @if (est.isCompressed) { · re-encoded after download }</span>
+                <strong>{{ 'studio.mediaTools.mediaTools.mb' | st : (est.sizeMB | number:'1.1-1') }}</strong>
+                <span class="muted small"> {{ 'studio.mediaTools.mediaTools.estimated' | st : (est.durationFormatted) }}
+                  @if (est.isCompressed) { {{ 'studio.mediaTools.mediaTools.reEncodedAfterDownload' | st }} }</span>
               </span>
             </div>
           }
@@ -308,17 +303,17 @@
 
         <!-- Step 2: destination -->
         <section class="dl-panel" data-tone="teal">
-          <h4><span class="step">2</span> Save to</h4>
+          <h4><span class="step">2</span> {{ 'studio.mediaTools.mediaTools.saveTo' | st }}</h4>
 
           <label class="dest-option" [class.active]="saveToComputer()">
             <input type="checkbox" [ngModel]="saveToComputer()" (ngModelChange)="saveToComputer.set($event)" />
             <span>
-              <strong>💻 My computer</strong>
+              <strong>{{ 'studio.mediaTools.mediaTools.myComputer' | st }}</strong>
               <span class="muted small">
                 @if (supportsSavePicker) {
-                  Your browser's Downloads folder, or pick a folder below.
+                  {{ 'studio.mediaTools.mediaTools.yourBrowserSDownloadsFolderOr' | st }}
                 } @else {
-                  Saved to your browser's Downloads folder. To choose a folder each time, turn on "Always ask where to save files" in your browser settings.
+                  {{ 'studio.mediaTools.mediaTools.savedToYourBrowserSDownloads' | st }}
                 }
               </span>
             </span>
@@ -326,33 +321,33 @@
           @if (saveToComputer() && supportsSavePicker) {
             <label class="sub-option">
               <input type="checkbox" [ngModel]="askWhereToSave()" (ngModelChange)="askWhereToSave.set($event)" />
-              Choose the folder and file name when downloading
+              {{ 'studio.mediaTools.mediaTools.chooseTheFolderAndFileName' | st }}
             </label>
           }
 
           <div class="field dl-topic">
-            <label class="field-label" for="dl-topic">Save the link under a calendar topic</label>
+            <label class="field-label" for="dl-topic">{{ 'studio.mediaTools.mediaTools.saveTheLinkUnderACalendar' | st }}</label>
             <select id="dl-topic" [ngModel]="linkTopic()" (ngModelChange)="linkTopic.set($event)">
-              <option value="">- No topic (still kept in Saved links) -</option>
-              @for (t of calendarTopics(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
+              <option value="">{{ 'studio.mediaTools.mediaTools.noTopicStillKeptInSaved' | st }}</option>
+              @for (t of calendarTopics(); track t.id) { <option [value]="t.id">{{ t.name | stEn }}</option> }
             </select>
           </div>
 
           <label class="dest-option" [class.active]="addToProject()">
             <input type="checkbox" [ngModel]="addToProject()" (ngModelChange)="addToProject.set($event)" />
             <span>
-              <strong>🎞️ A project's asset library</strong>
-              <span class="muted small">Ready to edit in the Video Editor and Clip Studio.</span>
+              <strong>{{ 'studio.mediaTools.mediaTools.aProjectSAssetLibrary' | st }}</strong>
+              <span class="muted small">{{ 'studio.mediaTools.mediaTools.readyToEditInTheVideo' | st }}</span>
             </span>
           </label>
 
           @if (addToProject()) {
             <div class="dest-details">
               <div class="field">
-                <label class="field-label" for="dl-project">Project</label>
+                <label class="field-label" for="dl-project">{{ 'studio.mediaTools.mediaTools.project' | st }}</label>
                 <select id="dl-project" [ngModel]="projectChoice()" (ngModelChange)="selectProject($event)">
-                  <option value="">- Choose a project -</option>
-                  <option [value]="NEW_PROJECT">＋ Create a new project…</option>
+                  <option value="">{{ 'studio.mediaTools.mediaTools.chooseAProject' | st }}</option>
+                  <option [value]="NEW_PROJECT">{{ 'studio.mediaTools.mediaTools.createANewProject' | st }}</option>
                   @for (p of projects(); track p.id) {
                     <option [value]="p.id">{{ p.name }}</option>
                   }
@@ -361,18 +356,18 @@
 
               @if (projectChoice() === NEW_PROJECT) {
                 <div class="field">
-                  <label class="field-label" for="dl-new-project">New project name</label>
+                  <label class="field-label" for="dl-new-project">{{ 'studio.mediaTools.mediaTools.newProjectName' | st }}</label>
                   <input id="dl-new-project" type="text" maxlength="100" [ngModel]="newProjectName()" (ngModelChange)="newProjectName.set($event)" />
-                  <span class="muted small">Created as {{ meta.isShort ? '1080×1920 (vertical)' : '1920×1080 (landscape)' }}, 30 fps - change it later in project settings.</span>
+                  <span class="muted small">{{ 'studio.mediaTools.mediaTools.createdAs30FpsChangeIt' | st : (meta.isShort ? ('studio.mediaTools.mediaTools.n10801920Vertical' | st) : ('studio.mediaTools.mediaTools.n19201080Landscape' | st)) }}</span>
                 </div>
               }
 
               @if (projectChoice()) {
                 <div class="field">
-                  <label class="field-label" for="dl-folder">Folder</label>
+                  <label class="field-label" for="dl-folder">{{ 'studio.mediaTools.mediaTools.folder' | st }}</label>
                   <select id="dl-folder" [ngModel]="folderChoice()" (ngModelChange)="folderChoice.set($event)">
-                    <option value="">Library root (no folder)</option>
-                    <option [value]="NEW_FOLDER">＋ New folder…</option>
+                    <option value="">{{ 'studio.mediaTools.mediaTools.libraryRootNoFolder' | st }}</option>
+                    <option [value]="NEW_FOLDER">{{ 'studio.mediaTools.mediaTools.newFolder' | st }}</option>
                     @for (f of projectFolders(); track f.id) {
                       <option [value]="f.id">📁 {{ f.name }}</option>
                     }
@@ -380,15 +375,15 @@
                 </div>
                 @if (folderChoice() === NEW_FOLDER) {
                   <div class="field">
-                    <label class="field-label" for="dl-new-folder">Folder name</label>
-                    <input id="dl-new-folder" type="text" maxlength="100" [ngModel]="newFolderName()" (ngModelChange)="newFolderName.set($event)" placeholder="Downloads" />
-                    <span class="muted small">Reuses an existing folder with the same name.</span>
+                    <label class="field-label" for="dl-new-folder">{{ 'studio.mediaTools.mediaTools.folderName' | st }}</label>
+                    <input id="dl-new-folder" type="text" maxlength="100" [ngModel]="newFolderName()" (ngModelChange)="newFolderName.set($event)" [placeholder]="'studio.mediaTools.mediaTools.downloads' | st" />
+                    <span class="muted small">{{ 'studio.mediaTools.mediaTools.reusesAnExistingFolderWithThe' | st }}</span>
                   </div>
                 }
                 @if (downloadType() === 'video') {
                   <label class="sub-option">
                     <input type="checkbox" [ngModel]="addToTimeline()" (ngModelChange)="addToTimeline.set($event)" />
-                    Also add to the project's clip order
+                    {{ 'studio.mediaTools.mediaTools.alsoAddToTheProjectS' | st }}
                   </label>
                 }
               }
@@ -400,21 +395,21 @@
       <!-- Actions -->
       <div class="dl-actions">
         <button type="button" class="primary-lg" [disabled]="downloading() || !!destinationProblem()" (click)="download(false)">
-          {{ downloading() ? 'Working…' : '⬇️ ' + primaryActionLabel() }}
+          {{ downloading() ? ('studio.mediaTools.mediaTools.working' | st) : '⬇️ ' + primaryActionLabel() }}
         </button>
         <button type="button" class="secondary split-btn" [disabled]="downloading() || chunking()" (click)="download(true)">
-          ✂️ Split into {{ chunkDurationSeconds() }}s clips instead
+          {{ 'studio.mediaTools.mediaTools.splitIntoSClipsInstead' | st : (chunkDurationSeconds()) }}
         </button>
         @if (downloadSizeEstimate(); as est) {
           <span class="action-summary">
             <span class="tag tag-violet">{{ downloadType() === 'video' ? (selectedVideoFormat() | uppercase) : (selectedAudioFormat() | uppercase) }}</span>
             @if (downloadType() === 'video') {
-              <span class="tag tag-sky">{{ selectedResolution() === 'best' ? 'Best' : selectedResolution() }}</span>
+              <span class="tag tag-sky">{{ selectedResolution() === 'best' ? ('studio.mediaTools.mediaTools.best' | st) : selectedResolution() }}</span>
               <span class="tag tag-green">{{ compressionLabel() }}</span>
             } @else {
               <span class="tag tag-sky">{{ selectedAudioBitrate() }}</span>
             }
-            <span class="tag tag-amber">~{{ est.sizeMB | number:'1.0-1' }} MB</span>
+            <span class="tag tag-amber">{{ 'studio.mediaTools.mediaTools.mb' | st : (est.sizeMB | number:'1.0-1') }}</span>
           </span>
         }
         @if (destinationProblem(); as why) {
@@ -425,7 +420,7 @@
       @if (downloading()) {
         <div class="dl-progress" aria-live="polite">
           <div class="dl-progress-bar"><div></div></div>
-          <span>{{ downloadProgressText() }} <span class="muted">{{ elapsedSeconds() }}s</span></span>
+          <span>{{ downloadProgressText() }} <span class="muted">{{ 'studio.mediaTools.mediaTools.s' | st : (elapsedSeconds()) }}</span></span>
         </div>
       }
 
@@ -439,21 +434,21 @@
           <ul class="dl-success-list">
             @if (dl.savedLocally) {
               <li>
-                💻 Saved to your computer.
-                <a [href]="dl.result.streamUrl" [download]="dl.result.fileName">Download again</a>
+                {{ 'studio.mediaTools.mediaTools.savedToYourComputer' | st }}
+                <a [href]="dl.result.streamUrl" [download]="dl.result.fileName">{{ 'studio.mediaTools.mediaTools.downloadAgain' | st }}</a>
               </li>
             }
             @if (dl.projectName && dl.result.projectId) {
               <li>
-                🎞️ Added to <strong>{{ dl.projectName }}</strong>
+                {{ 'studio.mediaTools.mediaTools.addedTo' | st }} <strong>{{ dl.projectName }}</strong>
                 @if (dl.result.folderName) { › 📁 {{ dl.result.folderName }} }
-                <button type="button" class="link-btn" (click)="openProjectAssets(dl.result.projectId!)">Open assets →</button>
+                <button type="button" class="link-btn" (click)="openProjectAssets(dl.result.projectId!)">{{ 'studio.mediaTools.mediaTools.openAssets' | st }}</button>
               </li>
             }
             @if (dl.result.assetId) {
               <li>
-                🔴 Stream it live, alone or in a playlist.
-                <button type="button" class="link-btn" (click)="goLive(dl)">Go live →</button>
+                {{ 'studio.mediaTools.mediaTools.streamItLiveAloneOrIn' | st }}
+                <button type="button" class="link-btn" (click)="goLive(dl)">{{ 'studio.mediaTools.mediaTools.goLive' | st }}</button>
               </li>
             }
           </ul>
@@ -464,29 +459,29 @@
     @if (recentDownloads().length > 1) {
       <div class="recent">
         <div class="recent-head">
-          <h4>Recent downloads (this session · {{ recentDownloads().length }})</h4>
+          <h4>{{ 'studio.mediaTools.mediaTools.recentDownloadsThisSession' | st : (recentDownloads().length) }}</h4>
           <div class="recent-tools">
             <input
               type="search"
               class="recent-search"
               [ngModel]="recentQuery()"
               (ngModelChange)="recentQuery.set($event)"
-              placeholder="Search recent downloads…"
-              aria-label="Search recent downloads" />
+              [placeholder]="'studio.mediaTools.mediaTools.searchRecentDownloads' | st"
+              [attr.aria-label]="'studio.mediaTools.mediaTools.searchRecentDownloads2' | st" />
             @if (recentQuery().trim()) {
-              <button type="button" class="secondary small" (click)="recentQuery.set('')">Clear search</button>
+              <button type="button" class="secondary small" (click)="recentQuery.set('')">{{ 'studio.mediaTools.mediaTools.clearSearch' | st }}</button>
             }
-            <button type="button" class="secondary small" (click)="clearRecentDownloads()">Clear list</button>
+            <button type="button" class="secondary small" (click)="clearRecentDownloads()">{{ 'studio.mediaTools.mediaTools.clearList' | st }}</button>
           </div>
         </div>
         @if (filteredRecentDownloads().length === 0) {
-          <p class="muted small">No recent downloads match “{{ recentQuery() }}”.</p>
+          <p class="muted small">{{ 'studio.mediaTools.mediaTools.noRecentDownloadsMatch' | st : (recentQuery()) }}</p>
         } @else {
           <ul>
             @for (r of filteredRecentDownloads(); track r.result.ticket) {
               <li>
                 <span class="platform-pill">{{ r.platformName }}</span>
-                <span class="recent-title" [title]="r.title">{{ r.title }}</span>
+                <span class="recent-title" [title]="r.title | stEn">{{ r.title | stEn }}</span>
                 <span class="muted small">{{ formatBytes(r.result.fileSizeBytes) }}</span>
                 @if (r.projectName) { <span class="muted small">→ {{ r.projectName }}</span> }
                 <a [href]="r.result.streamUrl" [download]="r.result.fileName">⬇</a>
@@ -505,27 +500,27 @@
 @if (activeTab() === 'chunker') {
   <div class="card">
     <div class="section-head">
-      <h3>Split Video into Clips (Default {{ chunkDurationSeconds() }}s)</h3>
-      <span class="badge">Global Default: {{ globalDefaultDuration() }}s</span>
+      <h3>{{ 'studio.mediaTools.mediaTools.splitVideoIntoClipsDefaultS' | st : (chunkDurationSeconds()) }}</h3>
+      <span class="badge">{{ 'studio.mediaTools.mediaTools.globalDefaultS' | st : (globalDefaultDuration()) }}</span>
     </div>
 
     <p class="muted">
-      Splits long videos or Shorts into perfectly sized segments. Ready for editing, Reels, TikTok, or multi-scene rendering.
+      {{ 'studio.mediaTools.mediaTools.splitsLongVideosOrShortsInto' | st }}
     </p>
 
     <!-- Source Selection -->
     <div style="margin-bottom: 1.25rem;">
-      <label style="font-weight: 600; font-size: 0.85rem;">Video Source:</label>
+      <label style="font-weight: 600; font-size: 0.85rem;">{{ 'studio.mediaTools.mediaTools.videoSource' | st }}</label>
       <div class="pills-container">
         <button type="button" class="pill-option" [class.active]="chunkSourceType() === 'url'" (click)="chunkSourceType.set('url')">
-          🌐 From a link
+          {{ 'studio.mediaTools.mediaTools.fromALink' | st }}
         </button>
         <button type="button" class="pill-option" [class.active]="chunkSourceType() === 'file'" (click)="chunkSourceType.set('file')">
-          📁 Upload Video File
+          {{ 'studio.mediaTools.mediaTools.uploadVideoFile' | st }}
         </button>
         @if (store?.project()) {
           <button type="button" class="pill-option" [class.active]="chunkSourceType() === 'asset'" (click)="chunkSourceType.set('asset')">
-            🎞️ Select Project Asset
+            {{ 'studio.mediaTools.mediaTools.selectProjectAsset' | st }}
           </button>
         }
       </div>
@@ -533,13 +528,13 @@
 
     @if (chunkSourceType() === 'url') {
       <div style="margin-bottom: 1rem;">
-        <label for="chunk-url">Video link (YouTube, LinkedIn, Instagram, X, TikTok…):</label>
+        <label for="chunk-url">{{ 'studio.mediaTools.mediaTools.videoLinkYoutubeLinkedinInstagramX' | st }}</label>
         <div class="probe-input-group">
           <input id="chunk-url" type="text" [ngModel]="chunkUrl()" (ngModelChange)="chunkUrl.set($event)"
-                 placeholder="https://www.youtube.com/shorts/..." />
+                 [placeholder]="'studio.mediaTools.mediaTools.httpsWwwYoutubeComShorts' | st" />
           @if (probeResult()?.videoId) {
             <button type="button" class="secondary" (click)="toggleSourcePlayer()">
-              {{ showSourcePlayer() ? '🙈 Hide' : '▶️ Preview' }}
+              {{ showSourcePlayer() ? ('studio.mediaTools.mediaTools.hide2' | st) : ('studio.mediaTools.mediaTools.preview2' | st) }}
             </button>
           }
         </div>
@@ -549,7 +544,7 @@
       @if (showSourcePlayer() && sourceYoutubeEmbedUrl() && chunkSourceType() === 'url') {
         <div class="source-player-wrap" style="margin-bottom: 1rem;">
           <div class="source-player-header">
-            <span class="badge">📺 Source Preview</span>
+            <span class="badge">{{ 'studio.mediaTools.mediaTools.sourcePreview2' | st }}</span>
             <button type="button" class="icon-btn" (click)="toggleSourcePlayer()">✕</button>
           </div>
           @if (probeResult(); as meta) {
@@ -569,10 +564,10 @@
         <input #fileInput type="file" accept="video/*" style="display: none;" (change)="onFileChange($event)" />
         <div style="font-size: 2rem; margin-bottom: 0.5rem;">📹</div>
         @if (selectedFile(); as f) {
-          <strong style="color: var(--c-sky);">{{ f.name }}</strong> ({{ f.size / (1024 * 1024) | number:'1.1-2' }} MB)
+          <strong style="color: var(--c-sky);">{{ f.name }}</strong> {{ 'studio.mediaTools.mediaTools.mb3' | st : (f.size / (1024 * 1024) | number:'1.1-2') }}
         } @else {
-          <strong>Drop a video file here, paste with Ctrl+V, or click to browse</strong>
-          <div class="muted" style="font-size: 0.8rem; margin-top: 0.25rem;">Supports MP4, MOV, WebM, MKV up to 512 MB</div>
+          <strong>{{ 'studio.mediaTools.mediaTools.dropAVideoFileHerePaste' | st }}</strong>
+          <div class="muted" style="font-size: 0.8rem; margin-top: 0.25rem;">{{ 'studio.mediaTools.mediaTools.supportsMp4MovWebmMkvUp' | st }}</div>
         }
       </div>
 
@@ -580,7 +575,7 @@
       @if (selectedFileObjectUrl() && showSourcePlayer()) {
         <div class="source-player-wrap" style="margin-bottom: 1rem;">
           <div class="source-player-header">
-            <span class="badge">📺 Source Preview</span>
+            <span class="badge">{{ 'studio.mediaTools.mediaTools.sourcePreview2' | st }}</span>
             <button type="button" class="icon-btn" (click)="toggleSourcePlayer()">✕</button>
           </div>
           <video [src]="selectedFileObjectUrl()!" controls class="source-file-player"></video>
@@ -588,18 +583,18 @@
       }
       @if (selectedFile() && !showSourcePlayer()) {
         <button type="button" class="secondary" style="margin-bottom: 0.75rem;" (click)="toggleSourcePlayer()">
-          ▶️ Preview Source Video
+          {{ 'studio.mediaTools.mediaTools.previewSourceVideo' | st }}
         </button>
       }
     }
 
     @if (chunkSourceType() === 'asset') {
       <div style="margin-bottom: 1rem;">
-        <label for="chunk-asset">Choose Video Asset:</label>
+        <label for="chunk-asset">{{ 'studio.mediaTools.mediaTools.chooseVideoAsset' | st }}</label>
         <select id="chunk-asset" [ngModel]="selectedAssetId()" (ngModelChange)="selectedAssetId.set($event)">
-          <option value="">-- Choose a video from project assets --</option>
+          <option value="">{{ 'studio.mediaTools.mediaTools.chooseAVideoFromProjectAssets' | st }}</option>
           @for (a of store?.videos?.(); track a.id) {
-            <option [value]="a.id">{{ a.name }} ({{ a.durationSeconds | number:'1.1-1' }}s)</option>
+            <option [value]="a.id">{{ 'studio.mediaTools.mediaTools.s2' | st : (a.name) : (a.durationSeconds | number:'1.1-1') }}</option>
           }
         </select>
       </div>
@@ -608,9 +603,9 @@
     <!-- Chunk Duration Setting -->
     <div class="card" style="background: color-mix(in srgb, var(--surface-elevated) 40%, transparent); border: 1px solid var(--border-bright); margin-top: 1rem;">
       <div class="section-head">
-        <label style="font-weight: 600;">Chunk Duration (Seconds):</label>
+        <label style="font-weight: 600;">{{ 'studio.mediaTools.mediaTools.chunkDurationSeconds' | st }}</label>
         <button type="button" class="secondary" [disabled]="savingGlobalDefault()" (click)="saveAsGlobalDefault()">
-          {{ savingGlobalDefault() ? 'Saving...' : '💾 Save ' + chunkDurationSeconds() + 's as Global Default' }}
+          {{ savingGlobalDefault() ? ('studio.mediaTools.mediaTools.saving' | st) : ('studio.mediaTools.mediaTools.save' | st) + chunkDurationSeconds() + ('studio.mediaTools.mediaTools.sAsGlobalDefault' | st) }}
         </button>
       </div>
 
@@ -618,13 +613,13 @@
         <input type="number" min="1" max="300" step="1"
                style="max-width: 130px; font-size: 1.1rem; font-weight: 700;"
                [ngModel]="chunkDurationSeconds()" (ngModelChange)="chunkDurationSeconds.set($event)" />
-        <span class="muted">seconds per chunk</span>
+        <span class="muted">{{ 'studio.mediaTools.mediaTools.secondsPerChunk' | st }}</span>
       </div>
 
       <div class="pills-container" style="margin-top: 0.75rem;">
         @for (sec of durationPresets; track sec) {
           <button type="button" class="pill-option" [class.active]="chunkDurationSeconds() === sec" (click)="setDuration(sec)">
-            {{ sec }}s {{ sec === globalDefaultDuration() ? ' (Default)' : '' }}
+            {{ 'studio.mediaTools.mediaTools.s3' | st : (sec) : (sec === globalDefaultDuration() ? ('studio.mediaTools.mediaTools.default' | st) : '') }}
           </button>
         }
       </div>
@@ -634,17 +629,17 @@
         <div class="size-estimate-banner">
           <div class="size-est-row">
             <span class="size-est-icon">📊</span>
-            <span class="size-est-label">Estimated split:</span>
+            <span class="size-est-label">{{ 'studio.mediaTools.mediaTools.estimatedSplit' | st }}</span>
             @if (est.numChunks !== null) {
-              <strong class="size-est-value">{{ est.numChunks }} clips</strong>
+              <strong class="size-est-value">{{ 'studio.mediaTools.mediaTools.clips' | st : (est.numChunks) }}</strong>
               <span class="size-est-sep">·</span>
-              <strong class="size-est-value">~{{ est.chunkSizeMB! | number:'1.1-2' }} MB/clip</strong>
+              <strong class="size-est-value">{{ 'studio.mediaTools.mediaTools.mbClip' | st : (est.chunkSizeMB! | number:'1.1-2') }}</strong>
               <span class="size-est-sep">·</span>
-              <span class="size-est-label">Total: ~{{ est.totalSizeMB | number:'1.1-2' }} MB</span>
+              <span class="size-est-label">{{ 'studio.mediaTools.mediaTools.totalMb' | st : (est.totalSizeMB | number:'1.1-2') }}</span>
             } @else {
-              <strong class="size-est-value">Source: ~{{ est.totalSizeMB | number:'1.1-2' }} MB</strong>
+              <strong class="size-est-value">{{ 'studio.mediaTools.mediaTools.sourceMb' | st : (est.totalSizeMB | number:'1.1-2') }}</strong>
               <span class="size-est-sep">·</span>
-              <span class="size-est-label">Duration unknown (will probe after upload)</span>
+              <span class="size-est-label">{{ 'studio.mediaTools.mediaTools.durationUnknownWillProbeAfterUpload' | st }}</span>
             }
           </div>
           @if (est.numChunks !== null && est.totalDuration) {
@@ -652,7 +647,7 @@
               @for (i of [].constructor(est.numChunks); track $index) {
                 <div class="breakdown-segment" [style.flex]="1"
                      [class.breakdown-last]="$index === est.numChunks! - 1"
-                     [title]="'Clip ' + ($index + 1) + ': ~' + (est.chunkSizeMB! | number:'1.1-2') + ' MB'">
+                     [title]="('studio.mediaTools.mediaTools.clipMb' | st : (($index + 1)) : ((est.chunkSizeMB! | number:'1.1-2')))">
                   <span class="breakdown-label">{{ $index + 1 }}</span>
                 </div>
               }
@@ -663,8 +658,8 @@
 
       <!-- Compression Level Option -->
       <div style="margin-top: 1rem;">
-        <label style="font-weight: 600; font-size: 0.85rem;">Compression &amp; File Size (Chunks):</label>
-        <div class="comp-grid" role="radiogroup" aria-label="Chunk compression" style="margin-top: 0.4rem;">
+        <label style="font-weight: 600; font-size: 0.85rem;">{{ 'studio.mediaTools.mediaTools.compressionFileSizeChunks' | st }}</label>
+        <div class="comp-grid" role="radiogroup" [attr.aria-label]="'studio.mediaTools.mediaTools.chunkCompression' | st" style="margin-top: 0.4rem;">
           @for (c of chunkCompressionOptions(); track c.id) {
             <button type="button" role="radio" class="comp-card" [attr.data-tone]="c.tone"
                     [class.active]="chunkCompression() === c.id"
@@ -672,15 +667,15 @@
                     (click)="chunkCompression.set(c.id)">
               <span class="comp-head">
                 <span class="comp-icon">{{ c.icon }}</span>
-                <span class="comp-name">{{ c.label }}</span>
+                <span class="comp-name">{{ c.label | stEn }}</span>
                 <span class="comp-check" aria-hidden="true">✓</span>
               </span>
               @if (c.sizeMB !== null) {
-                <span class="comp-size">~{{ c.sizeMB | number:'1.0-1' }} <small>MB total</small></span>
+                <span class="comp-size">~{{ c.sizeMB | number:'1.0-1' }} <small>{{ 'studio.mediaTools.mediaTools.mbTotal' | st }}</small></span>
               }
               <span class="comp-bar"><span [style.width.%]="c.factor * 100"></span></span>
-              <span class="comp-saving">{{ c.saving }}</span>
-              <span class="comp-desc">{{ c.desc }}</span>
+              <span class="comp-saving">{{ c.saving | stEn }}</span>
+              <span class="comp-desc">{{ c.desc | stEn }}</span>
             </button>
           }
         </div>
@@ -688,8 +683,8 @@
 
       <!-- Visual Style & Layout Presets (1-Click) -->
       <div style="margin-top: 1rem;">
-        <label style="font-weight: 600; font-size: 0.85rem;">🎨 Chunk Visual Style &amp; Layout Preset:</label>
-        <div class="comp-grid" role="radiogroup" aria-label="Chunk style preset" style="margin-top: 0.4rem;">
+        <label style="font-weight: 600; font-size: 0.85rem;">{{ 'studio.mediaTools.mediaTools.chunkVisualStyleLayoutPreset' | st }}</label>
+        <div class="comp-grid" role="radiogroup" [attr.aria-label]="'studio.mediaTools.mediaTools.chunkStylePreset' | st" style="margin-top: 0.4rem;">
           @for (s of chunkStylePresets; track s.id) {
             <button type="button" role="radio" class="comp-card"
                     [class.active]="chunkStyle() === s.id"
@@ -697,10 +692,10 @@
                     (click)="selectChunkStyle(s.id)">
               <span class="comp-head">
                 <span class="comp-icon">{{ s.icon }}</span>
-                <span class="comp-name">{{ s.label }}</span>
+                <span class="comp-name">{{ s.label | stEn }}</span>
                 <span class="comp-check" aria-hidden="true">✓</span>
               </span>
-              <span class="comp-desc">{{ s.desc }}</span>
+              <span class="comp-desc">{{ s.desc | stEn }}</span>
             </button>
           }
         </div>
@@ -710,19 +705,19 @@
       @if (chunkStyle() !== 'original' || convertTo916() || chunkHookText() || chunkShowPartBadge() || chunkSubtleZoom()) {
         <div style="margin-top: 0.85rem; padding: 0.75rem; background: color-mix(in srgb, var(--surface-2) 55%, transparent); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px;">
           <div style="font-size: 0.8rem; font-weight: 600; color: var(--c-sky); margin-bottom: 0.5rem;">
-            ✨ Short / Ad Overlay Customization (Optional)
+            {{ 'studio.mediaTools.mediaTools.shortAdOverlayCustomizationOptional' | st }}
           </div>
           <div class="row" style="gap: 0.75rem; align-items: center; flex-wrap: wrap;">
             <input type="text" style="flex: 1; min-width: 220px;"
                    [ngModel]="chunkHookText()" (ngModelChange)="chunkHookText.set($event)"
-                   placeholder="Optional top hook banner (e.g. Wait for Part 2 😱 or Secret Name Report)" />
+                   [placeholder]="'studio.mediaTools.mediaTools.optionalTopHookBannerEG' | st" />
             <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.82rem; margin: 0;">
               <input type="checkbox" [ngModel]="chunkShowPartBadge()" (ngModelChange)="chunkShowPartBadge.set($event)" />
-              <span>Burn <strong>PART 1, 2…</strong> badge</span>
+              <span>{{ 'studio.mediaTools.mediaTools.burn' | st }} <strong>{{ 'studio.mediaTools.mediaTools.part12' | st }}</strong> {{ 'studio.mediaTools.mediaTools.badge' | st }}</span>
             </label>
             <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.82rem; margin: 0;">
               <input type="checkbox" [ngModel]="chunkSubtleZoom()" (ngModelChange)="chunkSubtleZoom.set($event)" />
-              <span>Subtle Zoom-In (Slow Push)</span>
+              <span>{{ 'studio.mediaTools.mediaTools.subtleZoomInSlowPush' | st }}</span>
             </label>
           </div>
         </div>
@@ -732,18 +727,18 @@
       <div style="margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
         <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
           <input type="checkbox" [ngModel]="accurateCut()" (ngModelChange)="accurateCut.set($event)" />
-          <span><strong>Accurate Cut:</strong> Re-encode clips at exact frame boundaries (instead of fast keyframe stream-copy)</span>
+          <span><strong>{{ 'studio.mediaTools.mediaTools.accurateCut' | st }}</strong> {{ 'studio.mediaTools.mediaTools.reEncodeClipsAtExactFrame' | st }}</span>
         </label>
 
         <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
           <input type="checkbox" [ngModel]="convertTo916()" (ngModelChange)="onConvertTo916Change($event)" />
-          <span><strong>Convert to 9:16 Shorts:</strong> Auto-format landscape video with vertical backdrop</span>
+          <span><strong>{{ 'studio.mediaTools.mediaTools.convertTo916Shorts' | st }}</strong> {{ 'studio.mediaTools.mediaTools.autoFormatLandscapeVideoWithVertical' | st }}</span>
         </label>
 
         @if (store?.project()) {
           <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
             <input type="checkbox" [ngModel]="importAsClips()" (ngModelChange)="importAsClips.set($event)" />
-            <span><strong>Import as Project Clips (in order):</strong> Add generated chunks directly into Video Studio timeline &amp; Auto Shorts</span>
+            <span><strong>{{ 'studio.mediaTools.mediaTools.importAsProjectClipsInOrder' | st }}</strong> {{ 'studio.mediaTools.mediaTools.addGeneratedChunksDirectlyIntoVideo' | st }}</span>
           </label>
         }
       </div>
@@ -751,7 +746,7 @@
 
     <div class="row" style="margin-top: 1.5rem; gap: 1rem;">
       <button type="button" [disabled]="chunking()" (click)="chunkVideo()">
-        {{ chunking() ? '⏳ Processing...' : '✂️ Split Video into ' + chunkDurationSeconds() + 's Chunks' }}
+        {{ chunking() ? ('studio.mediaTools.mediaTools.processing' | st) : ('studio.mediaTools.mediaTools.splitVideoInto' | st) + chunkDurationSeconds() + ('studio.mediaTools.mediaTools.sChunks' | st) }}
       </button>
     </div>
 
@@ -761,17 +756,17 @@
         <div class="progress-steps">
           <div class="progress-step" [class.active]="chunkProgressStep() >= 1" [class.done]="chunkProgressStep() > 1">
             <div class="step-dot"></div>
-            <span>Download</span>
+            <span>{{ 'studio.mediaTools.mediaTools.download' | st }}</span>
           </div>
           <div class="progress-connector" [class.active]="chunkProgressStep() >= 2"></div>
           <div class="progress-step" [class.active]="chunkProgressStep() >= 2" [class.done]="chunkProgressStep() > 2">
             <div class="step-dot"></div>
-            <span>Split</span>
+            <span>{{ 'studio.mediaTools.mediaTools.split' | st }}</span>
           </div>
           <div class="progress-connector" [class.active]="chunkProgressStep() >= 3"></div>
           <div class="progress-step" [class.active]="chunkProgressStep() >= 3" [class.done]="false">
             <div class="step-dot"></div>
-            <span>Package</span>
+            <span>{{ 'studio.mediaTools.mediaTools.package' | st }}</span>
           </div>
         </div>
 
@@ -798,36 +793,36 @@
         <!-- Summary Stats -->
         <div class="chunk-stats-bar">
           <div class="stat-item">
-            <span class="stat-label">Total Clips</span>
+            <span class="stat-label">{{ 'studio.mediaTools.mediaTools.totalClips' | st }}</span>
             <strong class="stat-value">{{ result.totalChunks }}</strong>
           </div>
           <div class="stat-item">
-            <span class="stat-label">Duration Each</span>
-            <strong class="stat-value">{{ result.chunkDurationSeconds }}s</strong>
+            <span class="stat-label">{{ 'studio.mediaTools.mediaTools.durationEach' | st }}</span>
+            <strong class="stat-value">{{ 'studio.mediaTools.mediaTools.s' | st : (result.chunkDurationSeconds) }}</strong>
           </div>
           <div class="stat-item">
-            <span class="stat-label">Total Duration</span>
-            <strong class="stat-value">{{ result.totalDurationSeconds | number:'1.1-1' }}s</strong>
+            <span class="stat-label">{{ 'studio.mediaTools.mediaTools.totalDuration' | st }}</span>
+            <strong class="stat-value">{{ 'studio.mediaTools.mediaTools.s' | st : (result.totalDurationSeconds | number:'1.1-1') }}</strong>
           </div>
           <div class="stat-item">
-            <span class="stat-label">Total Size</span>
+            <span class="stat-label">{{ 'studio.mediaTools.mediaTools.totalSize' | st }}</span>
             <strong class="stat-value">{{ formatBytes(totalChunkSizeBytes(result.chunks)) }}</strong>
           </div>
           <div class="stat-item">
-            <span class="stat-label">Avg Clip Size</span>
+            <span class="stat-label">{{ 'studio.mediaTools.mediaTools.avgClipSize' | st }}</span>
             <strong class="stat-value">{{ formatBytes(avgChunkSizeBytes(result.chunks)) }}</strong>
           </div>
         </div>
 
         <div class="section-head" style="margin-top: 1rem;">
-          <h4>📋 Generated {{ result.totalChunks }} Chunks</h4>
+          <h4>{{ 'studio.mediaTools.mediaTools.generatedChunks' | st : (result.totalChunks) }}</h4>
           <div class="row" style="gap: 0.5rem;">
             <button type="button" (click)="downloadAllZip()">
-              📦 Download All (ZIP)
+              {{ 'studio.mediaTools.mediaTools.downloadAllZip' | st }}
             </button>
             @if (store?.project()) {
               <button type="button" class="secondary" (click)="openInClipStudio()">
-                🎬 Open in Video Editor
+                {{ 'studio.mediaTools.mediaTools.openInVideoEditor' | st }}
               </button>
             }
           </div>
@@ -836,17 +831,17 @@
         <!-- Visual Timeline Blocks (clickable) -->
         <div class="timeline-section">
           <div class="timeline-label">
-            <span>🕐 Timeline — click any block to jump playback</span>
+            <span>{{ 'studio.mediaTools.mediaTools.timelineClickAnyBlockToJump' | st }}</span>
           </div>
           <div class="timeline-blocks">
             @for (c of result.chunks; track c.index) {
               <button type="button" class="time-block"
                       [class.active]="activeChunkIndex() === c.index"
                       (click)="playFromChunk(c.index)"
-                      [title]="'Part ' + c.index + ': ' + c.startFormatted + ' – ' + c.endFormatted + ' (' + (c.fileSizeBytes / (1024*1024) | number:'1.1-2') + ' MB)'">
-                <div class="block-title">Part {{ c.index }}</div>
+                      [title]="('studio.mediaTools.mediaTools.partMb' | st : (c.index) : (c.startFormatted) : (c.endFormatted) : ((c.fileSizeBytes / (1024*1024) | number:'1.1-2')))">
+                <div class="block-title">{{ 'studio.mediaTools.mediaTools.part' | st : (c.index) }}</div>
                 <div class="block-time">{{ c.startFormatted }}</div>
-                <div class="block-size">{{ c.fileSizeBytes / (1024*1024) | number:'1.1-1' }}MB</div>
+                <div class="block-size">{{ 'studio.mediaTools.mediaTools.mb4' | st : (c.fileSizeBytes / (1024*1024) | number:'1.1-1') }}</div>
               </button>
             }
           </div>
@@ -856,16 +851,16 @@
         <div class="playback-controls-bar">
           <div class="playback-ctrl-row">
             <button type="button" class="play-all-btn" (click)="playAll()" [disabled]="isPlaying()">
-              ▶️ Play All (auto-advance)
+              {{ 'studio.mediaTools.mediaTools.playAllAutoAdvance' | st }}
             </button>
             <button type="button" class="secondary stop-btn" (click)="stopAll()" [disabled]="!isPlaying()">
-              ⏹ Stop
+              {{ 'studio.mediaTools.mediaTools.stop' | st }}
             </button>
             <div class="play-from-picker">
-              <label>▶ Start from clip:</label>
+              <label>{{ 'studio.mediaTools.mediaTools.startFromClip' | st }}</label>
               <select [ngModel]="playFromChunkIndex()" (ngModelChange)="playFromChunkIndex.set($event); playFromChunk($event)">
                 @for (c of result.chunks; track c.index) {
-                  <option [value]="c.index">Clip {{ c.index }} ({{ c.startFormatted }})</option>
+                  <option [value]="c.index">{{ 'studio.mediaTools.mediaTools.clip' | st : (c.index) : (c.startFormatted) }}</option>
                 }
               </select>
             </div>
@@ -873,7 +868,7 @@
 
           @if (isPlaying() && activeChunk(); as playing) {
             <div class="now-playing-bar">
-              🎵 Now playing: <strong>Part {{ playing.index }}</strong>
+              {{ 'studio.mediaTools.mediaTools.nowPlaying' | st }} <strong>{{ 'studio.mediaTools.mediaTools.part' | st : (playing.index) }}</strong>
               ({{ playing.startFormatted }} → {{ playing.endFormatted }})
             </div>
           }
@@ -888,23 +883,23 @@
               [class.active]="chunkMarkedOnly()"
               [attr.aria-pressed]="chunkMarkedOnly()"
               (click)="toggleChunkMarkedOnly()">
-              {{ chunkMarkedOnly() ? '★' : '☆' }} Marked keepers ({{ markedChunksCount() }})
+              {{ 'studio.mediaTools.mediaTools.markedKeepers' | st : (chunkMarkedOnly() ? '★' : '☆') : (markedChunksCount()) }}
             </button>
             @if (pagedChunks().length > 0) {
               <button type="button" class="pill-option" (click)="toggleMarkAllOnChunkPage()">
-                {{ allChunksOnPageMarked() ? '✕ Unstar all on page' : '★ Star all on page' }}
+                {{ allChunksOnPageMarked() ? ('studio.mediaTools.mediaTools.unstarAllOnPage' | st) : ('studio.mediaTools.mediaTools.starAllOnPage' | st) }}
               </button>
             }
           </div>
-          <span class="muted small">Showing {{ pagedChunks().length }} on page · {{ filteredChunks().length }} of {{ result.chunks.length }} chunks</span>
+          <span class="muted small">{{ 'studio.mediaTools.mediaTools.showingOnPageOfChunks' | st : (pagedChunks().length) : (filteredChunks().length) : (result.chunks.length) }}</span>
         </div>
 
         <!-- Chunks Grid with Preview Players (paginated so long splits never mount 100+ video tags) -->
         @if (filteredChunks().length === 0) {
           <app-empty-state
             icon="★"
-            title="No marked keeper chunks yet"
-            description="Star or mark chunks you want to keep, or switch back to view all chunks."
+            [title]="'studio.mediaTools.mediaTools.noMarkedKeeperChunksYet' | st"
+            [description]="'studio.mediaTools.mediaTools.starOrMarkChunksYouWant' | st"
             [filtered]="true"
             [compact]="true"
             (resetFilters)="chunkMarkedOnly.set(false)" />
@@ -914,13 +909,13 @@
               <div class="chunk-card" [class.active-chunk]="activeChunkIndex() === chunk.index">
                 <div class="chunk-card-head">
                   <span class="chunk-idx">
-                    Part {{ chunk.index }}
+                    {{ 'studio.mediaTools.mediaTools.part' | st : (chunk.index) }}
                     @if (activeChunkIndex() === chunk.index && isPlaying()) {
-                      <span class="playing-indicator">▶ Playing</span>
+                      <span class="playing-indicator">{{ 'studio.mediaTools.mediaTools.playing' | st }}</span>
                     }
                   </span>
                   <div class="chunk-head-right">
-                    <span class="chunk-dur">{{ chunk.startFormatted }} &rarr; {{ chunk.endFormatted }} ({{ chunk.durationSeconds | number:'1.1-1' }}s)</span>
+                    <span class="chunk-dur">{{ 'studio.mediaTools.mediaTools.s4' | st : (chunk.startFormatted) : (chunk.endFormatted) : (chunk.durationSeconds | number:'1.1-1') }}</span>
                     <app-mark-button scope="media-chunks" [itemId]="chunkMarkId(result.jobId, chunk.index)" [showStatus]="true" />
                   </div>
                 </div>
@@ -939,15 +934,15 @@
                 <div class="chunk-footer">
                   <div class="chunk-size-badge">
                     <span class="size-icon">💾</span>
-                    <strong>{{ chunk.fileSizeBytes / (1024 * 1024) | number:'1.2-2' }} MB</strong>
+                    <strong>{{ 'studio.mediaTools.mediaTools.mb5' | st : (chunk.fileSizeBytes / (1024 * 1024) | number:'1.2-2') }}</strong>
                   </div>
                   <div class="chunk-actions">
                     <button type="button" class="pill-option" (click)="playFromChunk(chunk.index)">
-                      ▶ Play
+                      {{ 'studio.mediaTools.mediaTools.play' | st }}
                     </button>
                     <a [href]="chunk.streamUrl" [download]="chunk.fileName"
                        class="pill-option active" style="text-decoration: none; font-size: 0.75rem; padding: 0.25rem 0.6rem;">
-                      ⬇️ Save
+                      {{ 'studio.mediaTools.mediaTools.save2' | st }}
                     </a>
                   </div>
                 </div>

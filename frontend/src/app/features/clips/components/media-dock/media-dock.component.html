@@ -4,18 +4,18 @@
 
   <!-- Search & View Dropdown Header -->
   <div class="media-search-header">
-    <label class="media-import-btn" title="Import media files (Videos, Images, Audio)">
+    <label class="media-import-btn" [title]="'studio.clips.mediaDock.importMediaFilesVideosImagesAudio' | st">
       <input type="file" multiple accept="video/*,audio/*,image/*,.mp4,.webm,.mov,.png,.jpg,.jpeg,.webp,.gif,.mp3,.wav,.ogg,.m4a,.aac,.flac" (change)="state.onPick($event)" style="display:none" />
       <span class="import-plus">+</span>
     </label>
     <button type="button" class="media-import-btn" (click)="urlImportOpen.set(true)" [disabled]="!state.store.project()"
-            title="Import from links - paste many URLs and download them all into this project">🔗</button>
+            [title]="'studio.clips.mediaDock.importFromLinksPasteManyUrls' | st">🔗</button>
     <button type="button" class="media-import-btn" (click)="reuseOpen.set(true)" [disabled]="!state.store.project()"
-            title="Reuse from other projects - search this channel's (or every) project and add their files here">♻️</button>
+            [title]="'studio.clips.mediaDock.reuseFromOtherProjectsSearchThis' | st">♻️</button>
     <button type="button" class="media-import-btn" (click)="openMusic()" [disabled]="!state.store.project()"
-            title="Music library - search, listen and add royalty-free music to the timeline">🎵</button>
+            [title]="'studio.clips.mediaDock.musicLibrarySearchListenAndAdd' | st">🎵</button>
     <button type="button" class="media-import-btn" [class.active]="effectsOpen()" (click)="toggleEffects()" [disabled]="!state.store.project()"
-            title="Effects - your subscribe buttons, stingers, end screens and sounds, ready to drop on the timeline">✨</button>
+            [title]="'studio.clips.mediaDock.effectsYourSubscribeButtonsStingersEnd' | st">✨</button>
 
     <div class="media-search-box">
       <svg class="search-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -23,53 +23,53 @@
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>
       <input type="text" class="media-search-input"
-             placeholder="Search media..." [ngModel]="state.searchQuery()" (ngModelChange)="state.searchQuery.set($event); state.currentPage.set(0)" />
+             [placeholder]="'studio.clips.mediaDock.searchMedia' | st" [ngModel]="state.searchQuery()" (ngModelChange)="state.searchQuery.set($event); state.currentPage.set(0)" />
       @if (state.searchQuery()) {
-        <button type="button" class="search-clear-btn" (click)="state.searchQuery.set(''); state.currentPage.set(0)" title="Clear search">✕</button>
+        <button type="button" class="search-clear-btn" (click)="state.searchQuery.set(''); state.currentPage.set(0)" [title]="'studio.clips.mediaDock.clearSearch' | st">✕</button>
       }
     </div>
 
-    <button class="media-menu-btn" type="button" (click)="state.showOrganizeMenu = !state.showOrganizeMenu" title="View, Sort &amp; Selection Tools">
+    <button class="media-menu-btn" type="button" (click)="state.showOrganizeMenu = !state.showOrganizeMenu" [title]="'studio.clips.mediaDock.viewSortSelectionTools' | st">
       ⋮
     </button>
 
     @if (state.showOrganizeMenu) {
       <div class="organize-backdrop" (click)="state.showOrganizeMenu = false"></div>
       <div class="organize-dropdown shadow-lg">
-        <div class="dropdown-group-title">View Mode</div>
+        <div class="dropdown-group-title">{{ 'studio.clips.mediaDock.viewMode' | st }}</div>
         <button type="button" class="dropdown-item-btn" (click)="state.viewMode = 'grid'; state.showOrganizeMenu = false" [class.active]="state.viewMode === 'grid'">
-          <span>⊞ Grid</span>
+          <span>{{ 'studio.clips.mediaDock.grid' | st }}</span>
         </button>
         <button type="button" class="dropdown-item-btn" (click)="state.viewMode = 'list'; state.showOrganizeMenu = false" [class.active]="state.viewMode === 'list'">
-          <span>☰ List</span>
+          <span>{{ 'studio.clips.mediaDock.list' | st }}</span>
         </button>
         <div class="dropdown-divider"></div>
-        <div class="dropdown-group-title">Sort By</div>
+        <div class="dropdown-group-title">{{ 'studio.clips.mediaDock.sortBy' | st }}</div>
         <button type="button" class="dropdown-item-btn" (click)="state.sortMedia('name'); state.showOrganizeMenu = false">
-          <span>Name (A-Z)</span>
+          <span>{{ 'studio.clips.mediaDock.nameAZ' | st }}</span>
         </button>
         <button type="button" class="dropdown-item-btn" (click)="state.sortMedia('duration'); state.showOrganizeMenu = false">
-          <span>Duration</span>
+          <span>{{ 'studio.clips.mediaDock.duration' | st }}</span>
         </button>
         <button type="button" class="dropdown-item-btn" (click)="state.reverse(); state.showOrganizeMenu = false">
-          <span>Reverse Order</span>
+          <span>{{ 'studio.clips.mediaDock.reverseOrder' | st }}</span>
         </button>
         <div class="dropdown-divider"></div>
-        <div class="dropdown-group-title">Selection</div>
+        <div class="dropdown-group-title">{{ 'studio.clips.mediaDock.selection' | st }}</div>
         <button type="button" class="dropdown-item-btn" (click)="selectAll(); state.showOrganizeMenu = false">
-          <span>Select All ({{ state.totalItems() }})</span>
+          <span>{{ 'studio.clips.mediaDock.selectAll' | st : (state.totalItems()) }}</span>
         </button>
         <button type="button" class="dropdown-item-btn highlight-unused" (click)="selectUnused(); state.showOrganizeMenu = false">
-          <span>Select Unused ({{ state.unusedCount() }})</span>
+          <span>{{ 'studio.clips.mediaDock.selectUnused' | st : (state.unusedCount()) }}</span>
         </button>
         <button type="button" class="dropdown-item-btn highlight-incut" (click)="selectInCut(); state.showOrganizeMenu = false">
-          <span>Select In-Cut ({{ state.inCutCount() }})</span>
+          <span>{{ 'studio.clips.mediaDock.selectInCut' | st : (state.inCutCount()) }}</span>
         </button>
         <button type="button" class="dropdown-item-btn" (click)="invertSelection(); state.showOrganizeMenu = false">
-          <span>Invert Selection</span>
+          <span>{{ 'studio.clips.mediaDock.invertSelection' | st }}</span>
         </button>
         <button type="button" class="dropdown-item-btn" (click)="deselectAll(); state.showOrganizeMenu = false">
-          <span>Clear Selection</span>
+          <span>{{ 'studio.clips.mediaDock.clearSelection' | st }}</span>
         </button>
       </div>
     }
@@ -83,33 +83,33 @@
     <button type="button" class="cat-pill"
             [class.active]="state.activeCategory() === 'all'"
             (click)="state.activeCategory.set('all'); state.currentPage.set(0)">
-      All ({{ state.totalMediaCount() }})
+      {{ 'studio.clips.mediaDock.all' | st : (state.totalMediaCount()) }}
     </button>
     <button type="button" class="cat-pill"
             [class.active]="state.activeCategory() === 'video'"
             (click)="state.activeCategory.set('video'); state.currentPage.set(0)">
-      Videos ({{ state.videoCount() }})
+      {{ 'studio.clips.mediaDock.videos' | st : (state.videoCount()) }}
     </button>
     <button type="button" class="cat-pill"
             [class.active]="state.activeCategory() === 'image'"
             (click)="state.activeCategory.set('image'); state.currentPage.set(0)">
-      Images ({{ state.imageCount() }})
+      {{ 'studio.clips.mediaDock.images' | st : (state.imageCount()) }}
     </button>
     <button type="button" class="cat-pill"
             [class.active]="state.activeCategory() === 'audio'"
             (click)="state.activeCategory.set('audio'); state.currentPage.set(0)">
-      Audio ({{ state.audioCount() }})
+      {{ 'studio.clips.mediaDock.audio' | st : (state.audioCount()) }}
     </button>
     <select class="hdr-btn" style="margin-left:auto;max-width:130px;padding:2px 6px;font-size:0.72rem;"
-            aria-label="Filter media by usage"
+            [attr.aria-label]="'studio.clips.mediaDock.filterMediaByUsage' | st"
             [ngModel]="state.statusFilter()"
             (ngModelChange)="state.statusFilter.set($event); state.currentPage.set(0)">
-      <option value="all">Usage: All</option>
-      <option value="new">New ({{ state.newUnusedCount() }})</option>
-      <option value="unused">Unused ({{ state.unusedAnywhereCount() }})</option>
-      <option value="not_in_cut">Not in Cut ({{ state.unusedCount() }})</option>
-      <option value="in_cut">In Cut ({{ state.inCutCount() }})</option>
-      <option value="other">In Others ({{ state.inOtherVideosCount() }})</option>
+      <option value="all">{{ 'studio.clips.mediaDock.usageAll' | st }}</option>
+      <option value="new">{{ 'studio.clips.mediaDock.new' | st : (state.newUnusedCount()) }}</option>
+      <option value="unused">{{ 'studio.clips.mediaDock.unused' | st : (state.unusedAnywhereCount()) }}</option>
+      <option value="not_in_cut">{{ 'studio.clips.mediaDock.notInCut' | st : (state.unusedCount()) }}</option>
+      <option value="in_cut">{{ 'studio.clips.mediaDock.inCut' | st : (state.inCutCount()) }}</option>
+      <option value="other">{{ 'studio.clips.mediaDock.inOthers' | st : (state.inOtherVideosCount()) }}</option>
     </select>
   </div>
 
@@ -118,47 +118,47 @@
     <div class="media-bulk-bar">
       <div class="media-bulk-count">
         <span class="bulk-dot"></span>
-        <span class="bulk-count-text">{{ state.selectedCount() }} selected</span>
-        <span class="bulk-breakdown">({{ state.selectedUnplacedCount() }} unused, {{ state.selectedPlacedCount() }} in cut)</span>
+        <span class="bulk-count-text">{{ 'studio.clips.mediaDock.selected' | st : (state.selectedCount()) }}</span>
+        <span class="bulk-breakdown">{{ 'studio.clips.mediaDock.unusedInCut' | st : (state.selectedUnplacedCount()) : (state.selectedPlacedCount()) }}</span>
       </div>
       <div class="media-bulk-actions">
         @if (state.selectedUnplacedCount() > 0) {
           <button class="bulk-action-btn bulk-btn-add" type="button" (click)="state.addSelectedToTimeline()"
-                  [title]="'Add ' + state.selectedUnplacedCount() + ' clip(s) ' + state.insertPointLabel()">
+                  [title]="('studio.clips.mediaDock.addClipS' | st : (state.selectedUnplacedCount()) : (state.insertPointLabel()))">
             <span class="bulk-btn-icon">+</span>
-            <span>Add to Cut ({{ state.selectedUnplacedCount() }})</span>
+            <span>{{ 'studio.clips.mediaDock.addToCut' | st : (state.selectedUnplacedCount()) }}</span>
           </button>
         }
         @if (state.selectedPlacedCount() > 0) {
-          <button class="bulk-action-btn bulk-btn-remove" type="button" (click)="state.removeSelectedFromTimeline()" title="Remove {{ state.selectedPlacedCount() }} clips from timeline cut">
+          <button class="bulk-action-btn bulk-btn-remove" type="button" (click)="state.removeSelectedFromTimeline()" [title]="'studio.clips.mediaDock.removeClipsFromTimelineCut' | st : (state.selectedPlacedCount())">
             <span class="bulk-btn-icon">✕</span>
-            <span>Remove ({{ state.selectedPlacedCount() }})</span>
+            <span>{{ 'studio.clips.mediaDock.remove' | st : (state.selectedPlacedCount()) }}</span>
           </button>
         }
         @if (state.selectedUnplacedCount() > 0 && state.selectedPlacedCount() > 0) {
-          <button class="bulk-action-btn bulk-btn-narrow" type="button" (click)="state.selectOnlyUnusedFromCurrent()" title="Keep only unused in selection">
-            Keep Unused
+          <button class="bulk-action-btn bulk-btn-narrow" type="button" (click)="state.selectOnlyUnusedFromCurrent()" [title]="'studio.clips.mediaDock.keepOnlyUnusedInSelection' | st">
+            {{ 'studio.clips.mediaDock.keepUnused' | st }}
           </button>
-          <button class="bulk-action-btn bulk-btn-narrow" type="button" (click)="state.selectOnlyInCutFromCurrent()" title="Keep only in-cut in selection">
-            Keep In-Cut
+          <button class="bulk-action-btn bulk-btn-narrow" type="button" (click)="state.selectOnlyInCutFromCurrent()" [title]="'studio.clips.mediaDock.keepOnlyInCutInSelection' | st">
+            {{ 'studio.clips.mediaDock.keepInCut' | st }}
           </button>
         }
         @if (state.confirmingDelete()) {
-          <button class="bulk-action-btn bulk-btn-confirm" type="button" (click)="state.removeFromLibrary()" title="Confirm delete from library">
-            Delete
+          <button class="bulk-action-btn bulk-btn-confirm" type="button" (click)="state.removeFromLibrary()" [title]="'studio.clips.mediaDock.confirmDeleteFromLibrary' | st">
+            {{ 'studio.clips.mediaDock.delete' | st }}
           </button>
-          <button class="bulk-action-btn bulk-btn-cancel" type="button" (click)="state.confirmingDelete.set(false)" title="Cancel">
+          <button class="bulk-action-btn bulk-btn-cancel" type="button" (click)="state.confirmingDelete.set(false)" [title]="'studio.clips.mediaDock.cancel' | st">
             ✕
           </button>
         } @else {
-          <button class="bulk-action-btn bulk-btn-del" type="button" (click)="state.deleteSelected()" title="Delete selected from library">
+          <button class="bulk-action-btn bulk-btn-del" type="button" (click)="state.deleteSelected()" [title]="'studio.clips.mediaDock.deleteSelectedFromLibrary' | st">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
               <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
               <path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
             </svg>
           </button>
         }
-        <button class="bulk-action-btn bulk-btn-clear" type="button" (click)="state.clearAllSelections()" title="Deselect all">
+        <button class="bulk-action-btn bulk-btn-clear" type="button" (click)="state.clearAllSelections()" [title]="'studio.clips.mediaDock.deselectAll' | st">
           ✕
         </button>
       </div>
@@ -169,7 +169,7 @@
   @if (state.uploading()) {
     <div class="upload-progress-card">
       <div class="upload-progress-head">
-        <strong>Uploading Media...</strong>
+        <strong>{{ 'studio.clips.mediaDock.uploadingMedia' | st }}</strong>
         <span>{{ state.uploadDone() + 1 }} / {{ state.uploadTotal() }}</span>
       </div>
       <div class="upload-progress-track">
@@ -231,45 +231,45 @@
               <div class="clip-audio-thumb">
                 <button type="button" class="audio-play-btn"
                         (click)="togglePreviewAudio(row.clip.id, $event)"
-                        [title]="previewingAudioId() === row.clip.id ? 'Pause audio preview' : 'Play audio preview'">
+                        [title]="previewingAudioId() === row.clip.id ? ('studio.clips.mediaDock.pauseAudioPreview' | st) : ('studio.clips.mediaDock.playAudioPreview' | st)">
                   @if (previewingAudioId() === row.clip.id) { ⏸ } @else { ▶ }
                 </button>
-                <span class="audio-track-label">Audio Track</span>
+                <span class="audio-track-label">{{ 'studio.clips.mediaDock.audioTrack' | st }}</span>
               </div>
             }
 
             <!-- Top-Left Selection Checkbox -->
-            <label class="clip-check-wrap" (click)="$event.stopPropagation()" title="Select media item">
+            <label class="clip-check-wrap" (click)="$event.stopPropagation()" [title]="'studio.clips.mediaDock.selectMediaItem' | st">
               <input type="checkbox" [checked]="state.isLibrarySelected(row.clip.id)" (change)="state.toggleLibrarySelection(row.clip.id)" class="clip-check-input" />
               <span class="clip-check-custom"></span>
             </label>
 
             <!-- Top-Left In-Cut Tag (Before Hover) -->
             @if (state.isClipOnTimeline(row.clip.id)) {
-              <span class="clip-in-cut-tag" title="In timeline cut">
-                <span class="cut-dot"></span> In Cut
+              <span class="clip-in-cut-tag" [title]="'studio.clips.mediaDock.inTimelineCut' | st">
+                <span class="cut-dot"></span> {{ 'studio.clips.mediaDock.inCut2' | st }}
                 @if (state.usedInOtherVideosCount(row.clip) > 0) {
-                  <span class="cut-other-cnt" title="Also in {{ state.usedInOtherVideosCount(row.clip) }} other video(s)">+{{ state.usedInOtherVideosCount(row.clip) }}</span>
+                  <span class="cut-other-cnt" [title]="'studio.clips.mediaDock.alsoInOtherVideoS' | st : (state.usedInOtherVideosCount(row.clip))">+{{ state.usedInOtherVideosCount(row.clip) }}</span>
                 }
               </span>
             } @else if (state.usedInOtherVideosCount(row.clip) > 0) {
-              <span class="clip-in-cut-tag clip-other-tag" title="Not in this cut, but used in other videos of this project">
+              <span class="clip-in-cut-tag clip-other-tag" [title]="'studio.clips.mediaDock.notInThisCutButUsed' | st">
                 <span class="cut-dot"></span>
-                In {{ state.usedInOtherVideosCount(row.clip) }} other{{ state.usedInOtherVideosCount(row.clip) === 1 ? '' : 's' }}
+                {{ 'studio.clips.mediaDock.inOther' | st : (state.usedInOtherVideosCount(row.clip)) : (state.usedInOtherVideosCount(row.clip) === 1 ? '' : 's') }}
               </span>
             } @else if (state.isClipAddedToday(row.clip)) {
-              <span class="clip-in-cut-tag clip-new-tag" title="Added today, not used in any video yet">
-                <span class="cut-dot"></span> New
+              <span class="clip-in-cut-tag clip-new-tag" [title]="'studio.clips.mediaDock.addedTodayNotUsedInAny' | st">
+                <span class="cut-dot"></span> {{ 'studio.clips.mediaDock.new2' | st }}
               </span>
             } @else {
-              <span class="clip-in-cut-tag clip-unused-tag" title="Not used in any video of this project">
-                <span class="cut-dot"></span> Unused
+              <span class="clip-in-cut-tag clip-unused-tag" [title]="'studio.clips.mediaDock.notUsedInAnyVideoOf' | st">
+                <span class="cut-dot"></span> {{ 'studio.clips.mediaDock.unused2' | st }}
               </span>
             }
 
             <!-- Occurrence Badge if clip used multiple times -->
             @if (state.getClipTimelineCount(row.clip.id) > 1) {
-              <span class="cut-repeat-cnt" title="Used {{ state.getClipTimelineCount(row.clip.id) }} times on timeline">
+              <span class="cut-repeat-cnt" [title]="'studio.clips.mediaDock.usedTimesOnTimeline' | st : (state.getClipTimelineCount(row.clip.id))">
                 ×{{ state.getClipTimelineCount(row.clip.id) }}
               </span>
             }
@@ -277,21 +277,21 @@
             <!-- Top-Right Media Type Badge -->
             <div class="clip-top-right-badges">
               @if (isShared(row.clip)) {
-                <span class="clip-type-badge shared" title="Shared from project family">🔗 Shared</span>
+                <span class="clip-type-badge shared" [title]="'studio.clips.mediaDock.sharedFromProjectFamily' | st">{{ 'studio.clips.mediaDock.shared' | st }}</span>
               }
               @if (state.getClipType(row.clip) === 'ai') {
-                <span class="clip-type-badge ai" title="AI Generated">✨ AI</span>
+                <span class="clip-type-badge ai" [title]="'studio.clips.mediaDock.aiGenerated' | st">{{ 'studio.clips.mediaDock.ai' | st }}</span>
               } @else if (state.getClipType(row.clip) === 'image') {
-                <span class="clip-type-badge img" title="Image Asset">🖼 IMG</span>
+                <span class="clip-type-badge img" [title]="'studio.clips.mediaDock.imageAsset' | st">{{ 'studio.clips.mediaDock.img' | st }}</span>
               } @else if (state.getClipType(row.clip) === 'audio') {
-                <span class="clip-type-badge aud" title="Audio Track">🎵 AUD</span>
+                <span class="clip-type-badge aud" [title]="'studio.clips.mediaDock.audioTrack' | st">{{ 'studio.clips.mediaDock.aud' | st }}</span>
               }
             </div>
 
             <!-- Bottom-Right Duration Badge -->
             @if (row.clip.durationSeconds) {
               <span class="clip-duration-badge">
-                {{ row.clip.durationSeconds | number:'1.1-1' }}s
+                {{ 'studio.clips.mediaDock.s' | st : (row.clip.durationSeconds | number:'1.1-1') }}
               </span>
             }
 
@@ -300,16 +300,16 @@
               @if (state.isClipOnTimeline(row.clip.id)) {
                 <button class="thumb-hover-btn btn-remove-cut" type="button"
                         (click)="state.removeClipFromTimeline(row.clip.id)"
-                        title="Remove clip from timeline cut">
+                        [title]="'studio.clips.mediaDock.removeClipFromTimelineCut' | st">
                   <span class="hover-btn-icon">✕</span>
-                  <span>Remove from Cut</span>
+                  <span>{{ 'studio.clips.mediaDock.removeFromCut' | st }}</span>
                 </button>
               } @else {
                 <button class="thumb-hover-btn btn-add-cut" type="button"
                         (click)="state.addClipToCutWithPrompt(row.clip.id)"
-                        title="Add this clip to the cut — you choose where">
+                        [title]="'studio.clips.mediaDock.addThisClipToTheCut' | st">
                   <span class="hover-btn-icon">+</span>
-                  <span>Add to Cut</span>
+                  <span>{{ 'studio.clips.mediaDock.addToCut2' | st }}</span>
                 </button>
               }
             </div>
@@ -321,12 +321,12 @@
             <span class="clip-title-text" [title]="row.clip.name">{{ row.clip.name }}</span>
             <div class="clip-footer-actions">
               <button class="clip-action-icon-btn inspect" type="button" (click)="$event.stopPropagation(); inspect(row.clip)"
-                      [title]="state.getClipType(row.clip) === 'image' ? 'Inspect' : 'Inspect - play it and read, search and copy what is said'"
-                      aria-label="Inspect and transcript">📝</button>
-              <button class="clip-action-icon-btn info" type="button" (click)="$event.stopPropagation(); usageClip.set(row.clip)" title="Details and where it is used">ⓘ</button>
-              <button class="clip-action-icon-btn dup" type="button" (click)="$event.stopPropagation(); state.duplicateClip(row.clip.id)" title="Duplicate clip">⧉</button>
+                      [title]="state.getClipType(row.clip) === 'image' ? ('studio.clips.mediaDock.inspect' | st) : ('studio.clips.mediaDock.inspectPlayItAndReadSearch' | st)"
+                      [attr.aria-label]="'studio.clips.mediaDock.inspectAndTranscript' | st">📝</button>
+              <button class="clip-action-icon-btn info" type="button" (click)="$event.stopPropagation(); usageClip.set(row.clip)" [title]="'studio.clips.mediaDock.detailsAndWhereItIsUsed' | st">ⓘ</button>
+              <button class="clip-action-icon-btn dup" type="button" (click)="$event.stopPropagation(); state.duplicateClip(row.clip.id)" [title]="'studio.clips.mediaDock.duplicateClip' | st">⧉</button>
               <button class="clip-action-icon-btn fx-save" type="button" (click)="$event.stopPropagation(); state.saveClipToEffects(row.clip)"
-                      title="Save to effects - keep this in your effects library to reuse in any video">🌟</button>
+                      [title]="'studio.clips.mediaDock.saveToEffectsKeepThisIn' | st">🌟</button>
             </div>
           </div>
         </div>
@@ -335,7 +335,7 @@
       @if (state.filteredRows().length === 0) {
         <div class="media-empty-state">
           <span class="empty-icon">📂</span>
-          <p class="empty-text">No media found in library.</p>
+          <p class="empty-text">{{ 'studio.clips.mediaDock.noMediaFoundInLibrary' | st }}</p>
         </div>
       }
     </div>
@@ -345,16 +345,16 @@
   <div class="media-pagination-bar">
     <select class="pagination-select"
             [ngModel]="state.pageSize()" (ngModelChange)="state.pageSize.set($event); state.currentPage.set(0)">
-      <option [ngValue]="6">6 / page</option>
-      <option [ngValue]="12">12 / page</option>
-      <option [ngValue]="24">24 / page</option>
-      <option [ngValue]="48">48 / page</option>
-      <option [ngValue]="96">96 / page</option>
-      <option [ngValue]="1000">All</option>
+      <option [ngValue]="6">{{ 'studio.clips.mediaDock.n6Page' | st }}</option>
+      <option [ngValue]="12">{{ 'studio.clips.mediaDock.n12Page' | st }}</option>
+      <option [ngValue]="24">{{ 'studio.clips.mediaDock.n24Page' | st }}</option>
+      <option [ngValue]="48">{{ 'studio.clips.mediaDock.n48Page' | st }}</option>
+      <option [ngValue]="96">{{ 'studio.clips.mediaDock.n96Page' | st }}</option>
+      <option [ngValue]="1000">{{ 'studio.clips.mediaDock.all2' | st }}</option>
     </select>
 
     <span class="pagination-range">
-      {{ state.startIndex() }}–{{ state.endIndex() }} of {{ state.totalItems() }}
+      {{ 'studio.clips.mediaDock.of' | st : (state.startIndex()) : (state.endIndex()) : (state.totalItems()) }}
     </span>
 
     <div class="pagination-stepper">

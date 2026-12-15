@@ -4,15 +4,16 @@ import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { AdminSettingsService, WebSetting, WebSettingsOverview } from '../../core/services/admin-settings.service';
 import { copyText, downloadText, fileStamp, parseUtc, relativeTime } from './admin-format';
+import { injectAdminT, tr } from './admin-i18n';
 
 type Filter = 'all' | 'overridden' | 'unsaved' | 'restart';
 type Note = { tone: 'ok' | 'warn' | 'err'; text: string };
 
 const FILTERS: readonly { id: Filter; label: string }[] = [
-  { id: 'all', label: 'All settings' },
-  { id: 'overridden', label: 'Set here' },
-  { id: 'unsaved', label: 'Unsaved' },
-  { id: 'restart', label: 'Waiting for restart' },
+  { id: 'all', get label() { return tr('studio.admin.settings.all-settings'); } },
+  { id: 'overridden', get label() { return tr('studio.admin.settings.set-here'); } },
+  { id: 'unsaved', get label() { return tr('studio.admin.settings.unsaved'); } },
+  { id: 'restart', get label() { return tr('studio.admin.settings.waiting-for-restart'); } },
 ];
 const PREFS_KEY = 'animstudio.admin.settings';
 
@@ -31,6 +32,8 @@ const PREFS_KEY = 'animstudio.admin.settings';
   styleUrls: ['./admin-ui.css', './admin-settings.component.css'],
 })
 export class AdminSettingsComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly api = inject(AdminSettingsService);
 
   readonly filters = FILTERS;
@@ -127,7 +130,7 @@ export class AdminSettingsComponent {
       next: (o) => this.applyOverview(o),
       error: (e: unknown) => {
         this.loading.set(false);
-        this.failure.set(this.messageOf(e, 'The settings could not be loaded.'));
+        this.failure.set(this.messageOf(e, tr('studio.admin.settings.the-settings-could-not-be-loaded')));
       },
     });
   }
@@ -142,7 +145,7 @@ export class AdminSettingsComponent {
       },
       error: (e: unknown) => {
         this.refreshing.set(false);
-        this.failure.set(this.messageOf(e, 'The settings could not be reloaded.'));
+        this.failure.set(this.messageOf(e, tr('studio.admin.settings.the-settings-could-not-be-reloaded')));
       },
     });
   }
@@ -195,27 +198,27 @@ export class AdminSettingsComponent {
     switch (s.type) {
       case 'Integer':
       case 'Number': {
-        if (value === '') return 'A number is needed.';
+        if (value === '') return tr('studio.admin.settings.a-number-is-needed');
         const n = Number(value);
-        if (!Number.isFinite(n)) return 'That is not a number.';
-        if (s.type === 'Integer' && !Number.isInteger(n)) return 'Use a whole number.';
-        if (s.min != null && n < s.min) return `At least ${s.min}.`;
-        if (s.max != null && n > s.max) return `At most ${s.max}.`;
+        if (!Number.isFinite(n)) return tr('studio.admin.settings.that-is-not-a-number');
+        if (s.type === 'Integer' && !Number.isInteger(n)) return tr('studio.admin.settings.use-a-whole-number');
+        if (s.min != null && n < s.min) return tr('studio.admin.settings.at-least', [s.min]);
+        if (s.max != null && n > s.max) return tr('studio.admin.settings.at-most', [s.max]);
         return null;
       }
       case 'Url': {
         if (value === '') return null;
         try {
           const url = new URL(value);
-          return ['http:', 'https:'].includes(url.protocol) ? null : 'Use an http or https address.';
+          return ['http:', 'https:'].includes(url.protocol) ? null : tr('studio.admin.settings.use-an-http-or-https-address');
         } catch {
-          return 'That is not a valid address.';
+          return tr('studio.admin.settings.that-is-not-a-valid-address');
         }
       }
       case 'Choice':
-        return s.choices && !s.choices.includes(this.draftOf(s)) ? 'Pick one of the choices.' : null;
+        return s.choices && !s.choices.includes(this.draftOf(s)) ? tr('studio.admin.settings.pick-one-of-the-choices') : null;
       case 'Text':
-        return value.length > s.maxLength ? `At most ${s.maxLength} characters.` : null;
+        return value.length > s.maxLength ? tr('studio.admin.settings.at-most-characters', [s.maxLength]) : null;
       default:
         return null;
     }
@@ -235,7 +238,7 @@ export class AdminSettingsComponent {
       },
       error: (e: unknown) => {
         this.setWorking([s.key], false);
-        this.note(s.key, { tone: 'err', text: this.messageOf(e, 'That could not be saved.') }, false);
+        this.note(s.key, { tone: 'err', text: this.messageOf(e, tr('studio.admin.settings.that-could-not-be-saved')) }, false);
       },
     });
   }
@@ -251,7 +254,7 @@ export class AdminSettingsComponent {
     from(targets).pipe(
       concatMap((s) => this.api.set(s.key, this.draftOf(s)).pipe(
         map((overview) => ({ s, overview, error: null as string | null })),
-        catchError((e: unknown) => of({ s, overview: null as WebSettingsOverview | null, error: this.messageOf(e, 'That could not be saved.') })),
+        catchError((e: unknown) => of({ s, overview: null as WebSettingsOverview | null, error: this.messageOf(e, tr('studio.admin.settings.that-could-not-be-saved')) })),
       )),
       toArray(),
     ).subscribe((results) => {
@@ -286,11 +289,11 @@ export class AdminSettingsComponent {
       next: (o) => {
         this.setWorking([s.key], false);
         this.applyOverview(o, [s.key]);
-        this.note(s.key, { tone: 'ok', text: 'Back to the appsettings.json value.' });
+        this.note(s.key, { tone: 'ok', get text() { return tr('studio.admin.settings.back-to-the-appsettings-json-value'); } });
       },
       error: (e: unknown) => {
         this.setWorking([s.key], false);
-        this.note(s.key, { tone: 'err', text: this.messageOf(e, 'That could not be reset.') }, false);
+        this.note(s.key, { tone: 'err', text: this.messageOf(e, tr('studio.admin.settings.that-could-not-be-reset')) }, false);
       },
     });
   }
@@ -381,8 +384,8 @@ export class AdminSettingsComponent {
 
   private savedNote(s: WebSetting): Note {
     return s.appliesLive
-      ? { tone: 'ok', text: 'Saved and applied.' }
-      : { tone: 'warn', text: 'Saved. It takes effect after the server restarts.' };
+      ? { tone: 'ok', get text() { return tr('studio.admin.settings.saved-and-applied'); } }
+      : { tone: 'warn', get text() { return tr('studio.admin.settings.saved-it-takes-effect-after-the'); } };
   }
 
   private note(key: string, note: Note, fade = true): void {
@@ -534,12 +537,13 @@ export class AdminSettingsComponent {
         this.locSaving.set(false);
         this.locAdminState.set(state);
         this.locSavedMsg.set(
-          `Saved (${state.effectivePolicy.controlledBy === 'site-override' ? 'Local Studio Override' : 'Central Admin'}).`,
+          tr('studio.admin.settings.saved-controlled-by', [state.effectivePolicy.controlledBy === 'site-override'
+            ? tr('studio.admin.settings.local-studio-override') : tr('studio.admin.settings.central-admin')]),
         );
       },
       error: (e: unknown) => {
         this.locSaving.set(false);
-        this.locSavedMsg.set(this.messageOf(e, 'Failed to save localization policy.'));
+        this.locSavedMsg.set(this.messageOf(e, tr('studio.admin.settings.failed-to-save-localization-policy')));
       },
     });
   }
