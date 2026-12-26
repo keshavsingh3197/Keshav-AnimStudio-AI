@@ -8,6 +8,8 @@ import { Asset, ClipFit, RenderJob, quickMergeBody } from '../../core/models/api
 import { ApiService } from '../../core/services/api.service';
 import { StatusService } from '../../core/services/status.service';
 import { FileDropDirective } from '../../shared/file-drop.directive';
+import { LocaleService } from '../../core/services/locale.service';
+import { StudioTextPipe, registerStudioLocale, ui } from './i18n/studio-text.pipe';
 
 type AspectPreset = 'vertical' | 'wide' | 'square';
 
@@ -30,11 +32,13 @@ const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 @Component({
   selector: 'app-clip-drop-studio',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, RouterLink, FileDropDirective],
+  imports: [StudioTextPipe, FormsModule, DecimalPipe, RouterLink, FileDropDirective],
   templateUrl: './clip-drop-studio.component.html',
   styleUrls: ['./clip-drop-studio.component.css'],
 })
 export class ClipDropStudioComponent {
+  /** Lets `ui()` status lines follow the UI language picker. */
+  private readonly uiLocale = registerStudioLocale(inject(LocaleService));
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly status = inject(StatusService);
@@ -96,11 +100,11 @@ export class ClipDropStudioComponent {
     input.value = '';
     if (!file) return;
     if (!this.isAudioFile(file)) {
-      this.errorMessage.set(`${file.name}: choose an .mp3, .wav, or .m4a audio file.`);
+      this.errorMessage.set(ui('{0}: choose an .mp3, .wav, or .m4a audio file.', file.name));
       return;
     }
     if (file.size > MAX_MEDIA_BYTES) {
-      this.errorMessage.set(`${file.name} exceeds the 25 MB audio limit.`);
+      this.errorMessage.set(ui('{0} exceeds the 25 MB audio limit.', file.name));
       return;
     }
     this.errorMessage.set(null);
@@ -115,7 +119,7 @@ export class ClipDropStudioComponent {
     for (const file of files) {
       if (this.isAudioFile(file)) {
         if (file.size > MAX_MEDIA_BYTES) {
-          errors.push(`${file.name}: audio files can be at most 25 MB.`);
+          errors.push(ui('{0}: audio files can be at most 25 MB.', file.name));
         } else {
           this.musicFile.set(file);
         }
@@ -124,7 +128,7 @@ export class ClipDropStudioComponent {
 
       if (this.isVideoFile(file)) {
         if (file.size > MAX_VIDEO_BYTES) {
-          errors.push(`${file.name}: video clips can be at most 512 MB.`);
+          errors.push(ui('{0}: video clips can be at most 512 MB.', file.name));
           continue;
         }
         addedVisuals.push({
@@ -138,7 +142,7 @@ export class ClipDropStudioComponent {
 
       if (this.isImageFile(file)) {
         if (file.size > MAX_MEDIA_BYTES) {
-          errors.push(`${file.name}: images can be at most 25 MB.`);
+          errors.push(ui('{0}: images can be at most 25 MB.', file.name));
           continue;
         }
         addedVisuals.push({
@@ -150,7 +154,7 @@ export class ClipDropStudioComponent {
         continue;
       }
 
-      errors.push(`${file.name}: unsupported format. Drop MP4, MOV, WebM, PNG, JPG, WebP, MP3, WAV, or M4A.`);
+      errors.push(ui('{0}: unsupported format. Drop MP4, MOV, WebM, PNG, JPG, WebP, MP3, WAV, or M4A.', file.name));
     }
 
     if (addedVisuals.length > 0) {
@@ -215,7 +219,7 @@ export class ClipDropStudioComponent {
     try {
       const dims = ASPECT_DIMS[this.aspectPreset()];
       const title = this.projectTitle().trim() || `Drop Studio (${new Date().toLocaleDateString()})`;
-      this.progressMessage.set(`Creating project "${title}"…`);
+      this.progressMessage.set(ui('Creating project "{0}"…', title));
 
       const project = await firstValueFrom(this.api.createProject({
         name: title,
@@ -229,7 +233,7 @@ export class ClipDropStudioComponent {
 
       const uploadedVisuals: { asset: Asset; kind: 'video' | 'image'; name: string }[] = [];
       for (let i = 0; i < items.length; i++) {
-        this.progressMessage.set(`Uploading ${i + 1} of ${items.length}: ${items[i].file.name}…`);
+        this.progressMessage.set(ui('Uploading {0} of {1}: {2}…', i + 1, items.length, items[i].file.name));
         const asset = await firstValueFrom(this.api.uploadAsset(project.id, items[i].file));
         uploadedVisuals.push({ asset, kind: items[i].kind, name: items[i].file.name });
       }
@@ -240,19 +244,19 @@ export class ClipDropStudioComponent {
       let musicAssetId: string | null = null;
       const mf = this.musicFile();
       if (mf) {
-        this.progressMessage.set(`Uploading audio: ${mf.name}…`);
+        this.progressMessage.set(ui('Uploading audio: {0}…', mf.name));
         const audioAsset = await firstValueFrom(this.api.uploadAsset(project.id, mf));
         musicAssetId = audioAsset.id;
       }
 
       if (!renderVideoNow) {
-        this.progressMessage.set('Editable project created! Opening Video Editor…');
-        this.status.showNotice(`Project "${project.name}" created with ${uploadedVisuals.length} clip(s)!`);
+        this.progressMessage.set(ui('Editable project created! Opening Video Editor…'));
+        this.status.showNotice(ui('Project "{0}" created with {1} clip(s)!', project.name, uploadedVisuals.length));
         await this.router.navigate(['/projects', project.id, 'clips']);
         return;
       }
 
-      this.progressMessage.set('Queueing final video render…');
+      this.progressMessage.set(ui('Queueing final video render…'));
       const trans = this.transition();
       const transSecs = trans === 'None' ? 0 : 0.5;
       const photoSecs = Math.min(30, Math.max(1, Number(this.imageSeconds()) || 4));
@@ -290,10 +294,10 @@ export class ClipDropStudioComponent {
       })));
 
       this.renderJob.set(job);
-      this.progressMessage.set('Rendering final video…');
+      this.progressMessage.set(ui('Rendering final video…'));
       this.startPolling(job.jobId);
     } catch (err: unknown) {
-      const msg = err instanceof Error && err.message ? err.message : 'Failed to process dropped clips.';
+      const msg = err instanceof Error && err.message ? err.message : ui('Failed to process dropped clips.');
       this.errorMessage.set(msg);
       this.status.showError(msg);
       this.progressMessage.set(null);
@@ -318,10 +322,10 @@ export class ClipDropStudioComponent {
             this.progressMessage.set(null);
             this.busy.set(false);
             this.activeMode.set(null);
-            this.status.showNotice('Your video is ready to preview & download!');
+            this.status.showNotice(ui('Your video is ready to preview & download!'));
           } else if (job.status === 'Failed' || job.status === 'Cancelled') {
             this.stopPolling();
-            const err = job.errorMessage || 'Video render failed.';
+            const err = job.errorMessage || ui('Video render failed.');
             this.errorMessage.set(err);
             this.progressMessage.set(null);
             this.busy.set(false);

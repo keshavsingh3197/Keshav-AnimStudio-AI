@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -11,23 +10,25 @@ import {
 } from '../../core/services/live-quiz.service';
 import { LocaleService } from '../../core/services/locale.service';
 
+import { liveTx, LiveDatePipe, liveT } from '../../core/i18n/live.i18n';
+
 @Component({
   selector: 'app-live-quiz-panel',
   standalone: true,
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [LiveDatePipe, FormsModule, RouterLink],
   template: `
     <section class="card lq-card">
       <div class="lq-head">
         <div>
-          <h3 style="margin: 0">🏆 Live Stream Quiz &amp; First Live Playbook</h3>
+          <h3 style="margin: 0">{{ tx('studio.live.liveStreamQuizFirstLive') }}</h3>
           <p class="muted lq-sub">
-            {{ isHindi() ? 'लाइव चैट + प्रतयोगिता जीरो-लॉग चैनल सत्यापन से रैंडम (CSPRNG) विजेता चुनें' : 'Pick cryptographically random verified winners across YouTube Live Chat + Pratiyogita Zero-Log verification' }}
+            {{ isHindi() ? tx('studio.live.csprng') : tx('studio.live.pickCryptographicallyRandomVerifiedWinners') }}
           </p>
         </div>
         <div class="lq-tabs">
-          <button type="button" class="secondary lq-btn-sm" [class.active]="tab() === 'quiz'" (click)="tab.set('quiz')">🎯 Quiz Host</button>
-          <button type="button" class="secondary lq-btn-sm" [class.active]="tab() === 'playbook'" (click)="tab.set('playbook')">🚀 First Live Plan</button>
-          <a routerLink="/live/quiz-overlay" target="_blank" rel="noopener" class="secondary lq-btn-sm lq-link-btn">📺 OBS Overlay ↗</a>
+          <button type="button" class="secondary lq-btn-sm" [class.active]="tab() === 'quiz'" (click)="tab.set('quiz')">{{ tx('studio.live.quizHost') }}</button>
+          <button type="button" class="secondary lq-btn-sm" [class.active]="tab() === 'playbook'" (click)="tab.set('playbook')">{{ tx('studio.live.firstLivePlan') }}</button>
+          <a routerLink="/live/quiz-overlay" target="_blank" rel="noopener" class="secondary lq-btn-sm lq-link-btn">{{ tx('studio.live.obsOverlay') }}</a>
         </div>
       </div>
 
@@ -44,10 +45,10 @@ import { LocaleService } from '../../core/services/locale.service';
             <div class="lq-pb-top">
               <div>
                 <strong>{{ isHindi() ? pb.planTitleHi : pb.planTitle }}</strong>
-                <div class="muted">{{ pb.totalMinutes }} min · Pratiyogita URL: <code>{{ pb.pratiyogitaWinnersUrl }}</code></div>
+                <div class="muted">{{ tx('studio.live.p0MinPratiyogitaUrl', { p0: (pb.totalMinutes) }) }} <code>{{ pb.pratiyogitaWinnersUrl }}</code></div>
               </div>
               <button type="button" class="lq-primary-btn" (click)="applyPlaybookPreset()">
-                ✨ Fill Launch Stream Title
+                {{ tx('studio.live.fillLaunchStreamTitle') }}
               </button>
             </div>
 
@@ -62,19 +63,19 @@ import { LocaleService } from '../../core/services/locale.service';
             </div>
 
             <div class="lq-starters">
-              <strong>🎁 1-Click Starter Quiz Questions (Hindi + English)</strong>
+              <strong>{{ tx('studio.live.n1ClickStarterQuizQuestions') }}</strong>
               <div class="lq-starter-list">
                 @for (sq of pb.starterQuestions; track sq.id) {
                   <button type="button" class="secondary lq-starter-btn" (click)="loadStarterQuestion(sq)">
                     <span>{{ isHindi() ? sq.questionHi : sq.question }}</span>
-                    <span class="lq-pill">Load Round →</span>
+                    <span class="lq-pill">{{ tx('studio.live.loadRound') }}</span>
                   </button>
                 }
               </div>
             </div>
 
             <details class="lq-checklist">
-              <summary>✅ Pre-Flight Checklist ({{ pb.preFlightChecklist.length }} steps)</summary>
+              <summary>{{ tx('studio.live.preFlightChecklistP0Steps', { p0: (pb.preFlightChecklist.length) }) }}</summary>
               <ul>
                 @for (step of pb.preFlightChecklist; track step) {
                   <li>{{ step }}</li>
@@ -83,7 +84,7 @@ import { LocaleService } from '../../core/services/locale.service';
             </details>
           </div>
         } @else {
-          <p class="muted">Loading Keshav First Live Playbook…</p>
+          <p class="muted">{{ tx('studio.live.loadingKeshavFirstLivePlaybook') }}</p>
         }
       } @else {
         <div class="lq-grid">
@@ -91,8 +92,8 @@ import { LocaleService } from '../../core/services/locale.service';
           <div class="lq-form">
             <div class="lq-form-row">
               <label>
-                Question (English)
-                <input type="text" [(ngModel)]="draft.question" placeholder="Ask viewers a live trivia question..." />
+                {{ tx('studio.live.questionEnglish') }}
+                <input type="text" [(ngModel)]="draft.question" [placeholder]="tx('studio.live.askViewersLiveTriviaQuestion')" />
               </label>
               <label>
                 प्रश्न (हिन्दी)
@@ -104,15 +105,15 @@ import { LocaleService } from '../../core/services/locale.service';
               @for (opt of draft.options; track opt.key) {
                 <div class="lq-opt-edit">
                   <span class="lq-opt-badge">{{ opt.key }}</span>
-                  <input type="text" [(ngModel)]="opt.text" [placeholder]="'Option ' + opt.key + ' (EN)'" />
-                  <input type="text" [(ngModel)]="opt.textHi" [placeholder]="'विकल्प ' + opt.key + ' (HI)'" />
+                  <input type="text" [(ngModel)]="opt.text" [placeholder]="tx('studio.live.optionP0En', { p0: (opt.key) })" />
+                  <input type="text" [(ngModel)]="opt.textHi" [placeholder]="tx('studio.live.p0Hi', { p0: (opt.key) })" />
                 </div>
               }
             </div>
 
             <div class="lq-form-row lq-meta-row">
               <label>
-                Correct Option
+                {{ tx('studio.live.correctOption') }}
                 <select [(ngModel)]="draft.correctOptionKey">
                   <option value="A">A</option>
                   <option value="B">B</option>
@@ -121,29 +122,29 @@ import { LocaleService } from '../../core/services/locale.service';
                 </select>
               </label>
               <label>
-                Channel Handle
-                <input type="text" [(ngModel)]="draft.streamChannelHandle" placeholder="@keshavsinghworld" />
+                {{ tx('studio.live.channelHandle') }}
+                <input type="text" [(ngModel)]="draft.streamChannelHandle" [placeholder]="tx('studio.live.keshavsinghworld')" />
               </label>
               <label>
-                Broadcast / Video ID
-                <input type="text" [(ngModel)]="draft.broadcastId" placeholder="11-char YT Live Video ID" />
+                {{ tx('studio.live.broadcastVideoId') }}
+                <input type="text" [(ngModel)]="draft.broadcastId" [placeholder]="tx('studio.live.n11CharYtLiveVideo')" />
               </label>
               <label>
-                Quiz UI Language
+                {{ tx('studio.live.quizUiLanguage') }}
                 <select [(ngModel)]="draft.language">
-                  <option value="hi">Hindi + English (HI Default)</option>
-                  <option value="en">English + Hindi (EN Default)</option>
+                  <option value="hi">{{ tx('studio.live.hindiEnglishHiDefault') }}</option>
+                  <option value="en">{{ tx('studio.live.englishHindiEnDefault') }}</option>
                 </select>
               </label>
             </div>
 
             <div class="lq-actions-bar">
               <button type="button" class="lq-primary-btn" (click)="launchRound()" [disabled]="busy() || !draft.question.trim()">
-                {{ busy() ? 'Starting…' : '🚀 Launch Quiz Round Live' }}
+                {{ busy() ? tx('studio.live.starting') : tx('studio.live.launchQuizRoundLive') }}
               </button>
               @if (playbook(); as pb) {
                 <button type="button" class="secondary" (click)="loadStarterQuestion(pb.starterQuestions[0])">
-                  ⚡ Fill Sample Q1
+                  {{ tx('studio.live.fillSampleQ1') }}
                 </button>
               }
             </div>
@@ -154,8 +155,8 @@ import { LocaleService } from '../../core/services/locale.service';
             @if (activeQuiz(); as q) {
               <div class="lq-status-bar">
                 <span class="lq-badge" [attr.data-state]="q.status">{{ q.status }}</span>
-                <span>Entrants: <strong>{{ q.totalEntrants }}</strong> (Chat: {{ q.chatEntrantCount }} · Web: {{ q.webEntrantCount }})</span>
-                <span>Correct: <strong>{{ q.eligibleEntrants }}</strong></span>
+                <span>{{ tx('studio.live.entrants') }} <strong>{{ q.totalEntrants }}</strong> {{ tx('studio.live.chatP0WebP1', { p0: (q.chatEntrantCount), p1: (q.webEntrantCount) }) }}</span>
+                <span>{{ tx('studio.live.correct') }} <strong>{{ q.eligibleEntrants }}</strong></span>
               </div>
 
               <div class="lq-active-q">
@@ -165,25 +166,25 @@ import { LocaleService } from '../../core/services/locale.service';
 
               <div class="lq-controls">
                 <button type="button" class="secondary" (click)="pollChat()" [disabled]="busy() || q.status !== 'Open'"
-                        title="Reads active YouTube Live Chat messages for !ans A/B/C/D">
-                  💬 Poll YT Live Chat
+                        [title]="tx('studio.live.readsActiveYoutubeLiveChat')">
+                  {{ tx('studio.live.pollYtLiveChat') }}
                 </button>
-                <button type="button" class="secondary" (click)="refreshActive()" [disabled]="busy()">↻ Refresh Web Entries</button>
+                <button type="button" class="secondary" (click)="refreshActive()" [disabled]="busy()">{{ tx('studio.live.refreshWebEntries') }}</button>
                 <button type="button" class="secondary" (click)="addTestEntrant()" [disabled]="busy() || q.status !== 'Open'"
-                        title="Add a rehearsal entrant to dry-run winner draw offline">
-                  🧪 Dry-Run Entry
+                        [title]="tx('studio.live.addRehearsalEntrantDryRun')">
+                  {{ tx('studio.live.dryRunEntry') }}
                 </button>
                 <button type="button" class="lq-draw-btn" (click)="drawWinner()" [disabled]="busy() || q.eligibleEntrants === 0">
-                  🎲 Draw Winner (CSPRNG)
+                  {{ tx('studio.live.drawWinnerCsprng') }}
                 </button>
               </div>
 
               @if (q.winner; as w) {
                 <div class="lq-winner-card">
-                  <div class="lq-win-title">🏆 WINNER ANNOUNCED &amp; ARCHIVED TO PRATIYOGITA</div>
+                  <div class="lq-win-title">{{ tx('studio.live.winnerAnnouncedArchivedPratiyogita') }}</div>
                   <div class="lq-win-name">{{ w.winnerChannelTitle }} {{ w.winnerChannelHandle ? '(' + w.winnerChannelHandle + ')' : '' }}</div>
                   <div class="muted" style="font-size: 0.8rem">
-                    {{ w.prizeTitle }} · {{ w.eligibleEntrants }} eligible / {{ w.totalEntrants }} total · {{ w.selectedAtUtc | date: 'shortTime' }}
+                    {{ tx('studio.live.p0P1EligibleP2Total', { p0: (w.prizeTitle), p1: (w.eligibleEntrants), p2: (w.totalEntrants), p3: (w.selectedAtUtc | liveDate: 'shortTime' : tx.intl()) }) }}
                   </div>
                 </div>
               }
@@ -192,15 +193,15 @@ import { LocaleService } from '../../core/services/locale.service';
                 <ul class="lq-entrants">
                   @for (e of q.recentEntrants; track e.channelTitle + e.submittedAtUtc) {
                     <li>
-                      <span><strong>{{ e.channelTitle }}</strong> ({{ e.source === 'youtube_chat' ? 'Chat' : (e.source === 'pratiyogita_web' ? 'Pratiyogita' : 'Test') }})</span>
-                      <span class="lq-opt-tag">Option {{ e.answerOption }}</span>
+                      <span><strong>{{ e.channelTitle }}</strong> ({{ e.source === 'youtube_chat' ? tx('studio.live.chat2') : (e.source === 'pratiyogita_web' ? 'Pratiyogita' : tx('studio.live.test')) }})</span>
+                      <span class="lq-opt-tag">{{ tx('studio.live.optionP0', { p0: (e.answerOption) }) }}</span>
                     </li>
                   }
                 </ul>
               }
             } @else {
               <div class="lq-empty">
-                <p class="muted">No active quiz round right now. Launch one on the left or pick a starter from <strong>First Live Plan</strong>.</p>
+                <p class="muted">{{ tx('studio.live.noActiveQuizRoundRight') }} <strong>{{ tx('studio.live.firstLivePlan2') }}</strong>.</p>
               </div>
             }
           </div>
@@ -255,6 +256,8 @@ import { LocaleService } from '../../core/services/locale.service';
   `],
 })
 export class LiveQuizPanelComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly quizService = inject(LiveQuizService);
   private readonly i18n = inject(LocaleService);
 
@@ -328,7 +331,7 @@ export class LiveQuizPanelComponent {
     this.draft.correctOptionKey = sq.correctOptionKey;
     this.draft.prizeTitle = sq.prizeTitle;
     this.tab.set('quiz');
-    this.notice.set('Loaded starter question into Quiz Host.');
+    this.notice.set(liveT('studio.live.loadedStarterQuestionIntoQuiz'));
   }
 
   applyPlaybookPreset(): void {
@@ -361,9 +364,9 @@ export class LiveQuizPanelComponent {
         })
       );
       this.activeQuiz.set(created);
-      this.notice.set('Quiz round is LIVE! Overlay and pratiyogita.keshavsingh.in/winners updated.');
+      this.notice.set(liveT('studio.live.quizRoundLiveOverlayPratiyogita'));
     } catch (err: unknown) {
-      this.error.set(this.readError(err, 'Could not launch quiz round.'));
+      this.error.set(this.readError(err, liveT('studio.live.couldNotLaunchQuizRound')));
     } finally {
       this.busy.set(false);
     }
@@ -383,9 +386,9 @@ export class LiveQuizPanelComponent {
         )
       );
       this.activeQuiz.set(res.session);
-      this.notice.set(`Scanned ${res.messagesScanned} chat messages; added ${res.newEntriesAdded} new verified answer(s).`);
+      this.notice.set(liveT('studio.live.scannedP0ChatMessagesAdded', { p0: res.messagesScanned, p1: res.newEntriesAdded }));
     } catch (err: unknown) {
-      this.error.set(this.readError(err, 'Could not poll YouTube Live Chat. Check broadcast ID and connected channel.'));
+      this.error.set(this.readError(err, liveT('studio.live.couldNotPollYoutubeLive')));
     } finally {
       this.busy.set(false);
     }
@@ -423,10 +426,10 @@ export class LiveQuizPanelComponent {
       const drawn = await firstValueFrom(this.quizService.drawWinner(q.id));
       this.activeQuiz.set(drawn);
       if (drawn.winner) {
-        this.notice.set(`Winner picked: ${drawn.winner.winnerChannelTitle}! Revealed on overlay & archived to Pratiyogita.`);
+        this.notice.set(liveT('studio.live.winnerPickedP0RevealedOverlay', { p0: drawn.winner.winnerChannelTitle }));
       }
     } catch (err: unknown) {
-      this.error.set(this.readError(err, 'No eligible correct entrants found yet.'));
+      this.error.set(this.readError(err, liveT('studio.live.noEligibleCorrectEntrantsFound')));
     } finally {
       this.busy.set(false);
     }

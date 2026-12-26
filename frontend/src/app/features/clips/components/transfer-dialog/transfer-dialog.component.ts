@@ -11,6 +11,7 @@ import {
   ALL_TRANSFER_LAYERS, TRANSFER_LAYERS, TimelineFragment, TransferLayer, TransferRange,
   draftSpanSeconds, extractFragment, fragmentAssetIds, fragmentToDraft, isEmptyFragment, withPendingRange,
 } from '../../services/timeline-transfer';
+import { StudioEnglishTextPipe, StudioTextPipe, ui } from '../../i18n/studio-text.pipe';
 
 export type TransferMode = 'import' | 'create';
 
@@ -37,7 +38,7 @@ type RangeChoice = 'all' | 'selection' | 'custom';
 @Component({
   selector: 'app-transfer-dialog',
   standalone: true,
-  imports: [FormsModule, LoadingStateComponent],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, FormsModule, LoadingStateComponent],
   templateUrl: './transfer-dialog.component.html',
   styleUrls: ['./transfer-dialog.component.css'],
 })
@@ -96,8 +97,8 @@ export class TransferDialogComponent implements OnInit {
   readonly rangeInvalid = computed<string | null>(() => {
     const r = this.range();
     if (!r) return null;
-    if (!(r.end > r.start)) return 'The end must come after the start.';
-    if (r.start >= this.sourceSeconds()) return 'The start is past the end of the video.';
+    if (!(r.end > r.start)) return ui('The end must come after the start.');
+    if (r.start >= this.sourceSeconds()) return ui('The start is past the end of the video.');
     return null;
   });
 
@@ -131,13 +132,13 @@ export class TransferDialogComponent implements OnInit {
 
   readonly previewSummary = computed<string>(() => {
     const f = this.preview();
-    if (!f || isEmptyFragment(f)) return 'Nothing to take with these choices.';
+    if (!f || isEmptyFragment(f)) return ui('Nothing to take with these choices.');
     const parts: string[] = [];
-    if (f.rows.length) parts.push(`${f.rows.length} clip${f.rows.length > 1 ? 's' : ''}`);
+    if (f.rows.length) parts.push(ui('{0} clip{1}', f.rows.length, f.rows.length > 1 ? 's' : ''));
     const items = f.items.length;
-    if (items) parts.push(`${items} overlay/text item${items > 1 ? 's' : ''}`);
-    if (f.musicTracks.length) parts.push(`${f.musicTracks.length} audio track${f.musicTracks.length > 1 ? 's' : ''}`);
-    return `${parts.join(' · ')} — ${this.state.formatTimecode(f.spanSeconds)} long`;
+    if (items) parts.push(ui('{0} overlay/text item{1}', items, items > 1 ? 's' : ''));
+    if (f.musicTracks.length) parts.push(ui('{0} audio track{1}', f.musicTracks.length, f.musicTracks.length > 1 ? 's' : ''));
+    return ui('{0} — {1} long', parts.join(' · '), this.state.formatTimecode(f.spanSeconds));
   });
 
   readonly canConfirm = computed(() => {
@@ -173,7 +174,7 @@ export class TransferDialogComponent implements OnInit {
     const projectId = this.state.openProjectId;
     this.api.listProjects().subscribe({
       next: (list) => this.projects.set(list),
-      error: () => this.error.set('Could not list your projects.'),
+      error: () => this.error.set(ui('Could not list your projects.')),
     });
     if (projectId) this.pickProject(projectId);
   }
@@ -194,7 +195,7 @@ export class TransferDialogComponent implements OnInit {
         const first = list.find((e) => e.id !== this.state.openEditId) ?? list[0];
         if (first) this.pickEdit(first.id);
       },
-      error: () => this.error.set('Could not list the videos of that project.'),
+      error: () => this.error.set(ui('Could not list the videos of that project.')),
     });
   }
 
@@ -223,7 +224,7 @@ export class TransferDialogComponent implements OnInit {
       },
       error: () => {
         this.loadingSource.set(false);
-        this.error.set('Could not open that video.');
+        this.error.set(ui('Could not open that video.'));
       },
     });
   }
@@ -348,19 +349,19 @@ export class TransferDialogComponent implements OnInit {
       },
       error: () => {
         this.working.set(false);
-        this.error.set('Could not copy the files from that project.');
+        this.error.set(ui('Could not copy the files from that project.'));
       },
     });
   }
 
   private finishImport(fragment: TimelineFragment, missingFiles: number): void {
     if (isEmptyFragment(fragment)) {
-      this.error.set('Nothing could be brought over.');
+      this.error.set(ui('Nothing could be brought over.'));
       return;
     }
     this.state.importFragment(fragment, this.placement());
-    const note = missingFiles > 0 ? ` ${missingFiles} file${missingFiles > 1 ? 's' : ''} could not be copied and ${missingFiles > 1 ? 'were' : 'was'} left out.` : '';
-    this.state.status.notify([`Brought in ${this.previewSummaryOf(fragment)}.${note}`]);
+    const note = missingFiles > 0 ? ui(' {0} file{1} could not be copied and {2} left out.', missingFiles, missingFiles > 1 ? 's' : '', missingFiles > 1 ? 'were' : 'was') : '';
+    this.state.status.notify([ui('Brought in {0}.{1}', this.previewSummaryOf(fragment), note)]);
     this.closed.emit();
   }
 
@@ -390,7 +391,7 @@ export class TransferDialogComponent implements OnInit {
       next: (edit) => {
         this.working.set(false);
         this.state.refreshProjectEdits();
-        this.state.status.notify([`Created "${edit.name}" with ${this.previewSummaryOf(fragment)}.`]);
+        this.state.status.notify([ui('Created "{0}" with {1}.', edit.name, this.previewSummaryOf(fragment))]);
         this.closed.emit();
         if (this.openAfterCreate()) {
           this.router.navigate([], { queryParams: { edit: edit.id }, queryParamsHandling: 'merge' });
@@ -398,23 +399,23 @@ export class TransferDialogComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.working.set(false);
-        this.error.set(err instanceof ApiFailure && err.status === 409 && err.message ? err.message : 'Could not create the new video.');
+        this.error.set(err instanceof ApiFailure && err.status === 409 && err.message ? err.message : ui('Could not create the new video.'));
       },
     });
   }
 
   private previewSummaryOf(f: TimelineFragment): string {
     const parts: string[] = [];
-    if (f.rows.length) parts.push(`${f.rows.length} clip${f.rows.length > 1 ? 's' : ''}`);
-    if (f.items.length) parts.push(`${f.items.length} overlay/text item${f.items.length > 1 ? 's' : ''}`);
-    if (f.musicTracks.length) parts.push(`${f.musicTracks.length} audio track${f.musicTracks.length > 1 ? 's' : ''}`);
+    if (f.rows.length) parts.push(ui('{0} clip{1}', f.rows.length, f.rows.length > 1 ? 's' : ''));
+    if (f.items.length) parts.push(ui('{0} overlay/text item{1}', f.items.length, f.items.length > 1 ? 's' : ''));
+    if (f.musicTracks.length) parts.push(ui('{0} audio track{1}', f.musicTracks.length, f.musicTracks.length > 1 ? 's' : ''));
     return parts.join(', ');
   }
 
   editLabel(e: ProjectEdit): string {
     const fmt = e.format === 'Short' ? '9:16' : e.format === 'Square' ? '1:1' : '16:9';
     const s = Math.max(0, Math.round(e.durationSeconds));
-    const self = e.id === this.state.openEditId && this.sourceProjectId() === this.state.openProjectId ? ' (this one)' : '';
+    const self = e.id === this.state.openEditId && this.sourceProjectId() === this.state.openProjectId ? ui(' (this one)') : '';
     return `${e.name}${self} · ${fmt} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 }

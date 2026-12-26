@@ -15,11 +15,11 @@
             <line x1="17" y1="7" x2="22" y2="7"></line>
           </svg>
         </span>
-        <h1 class="studio-title">Productions</h1>
-        <span class="project-count-badge">{{ totalCount }} Projects</span>
+        <h1 class="studio-title">{{ locale.t('studio.projects.title') }}</h1>
+        <span class="project-count-badge">{{ locale.t('studio.projects.countBadge', '', { n: totalCount }) }}</span>
       </div>
       <p class="studio-subtitle">
-        Create, edit, and manage high-quality animated videos, shorts, and social media productions.
+        {{ locale.t('studio.projects.subtitle') }}
       </p>
     </div>
 
@@ -29,7 +29,7 @@
           <line x1="12" y1="5" x2="12" y2="19"></line>
           <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
-        <span>New Project</span>
+        <span>{{ locale.t('studio.projects.newProject') }}</span>
       </button>
     </div>
   </header>
@@ -45,12 +45,12 @@
           </svg>
         </div>
         <div class="card-content">
-          <div class="card-tag">Editor &amp; Storyboard</div>
-          <h3 class="card-title">New Video Project</h3>
-          <p class="card-desc">Start in the multi-track timeline, storyboard scenes, or import a script or bundle.</p>
+          <div class="card-tag">{{ locale.t('studio.projects.lp1Tag') }}</div>
+          <h3 class="card-title">{{ locale.t('studio.projects.lp1Title') }}</h3>
+          <p class="card-desc">{{ locale.t('studio.projects.lp1Desc') }}</p>
         </div>
         <div class="card-footer-cta">
-          <span>Create Project</span>
+          <span>{{ locale.t('studio.projects.lp1Cta') }}</span>
           <span class="arrow">&rarr;</span>
         </div>
       </button>
@@ -64,12 +64,12 @@
           </svg>
         </div>
         <div class="card-content">
-          <div class="card-tag">1-Click Assembly</div>
-          <h3 class="card-title">Quick Drop Clips</h3>
-          <p class="card-desc">Drop videos, images, and music to render a final MP4 or open an editable timeline.</p>
+          <div class="card-tag">{{ locale.t('studio.projects.lp2Tag') }}</div>
+          <h3 class="card-title">{{ locale.t('studio.projects.lp2Title') }}</h3>
+          <p class="card-desc">{{ locale.t('studio.projects.lp2Desc') }}</p>
         </div>
         <div class="card-footer-cta">
-          <span>Drop Clips</span>
+          <span>{{ locale.t('studio.nav.drop-studio') }}</span>
           <span class="arrow">&rarr;</span>
         </div>
       </a>
@@ -83,12 +83,12 @@
           </svg>
         </div>
         <div class="card-content">
-          <div class="card-tag">Story Agent</div>
-          <h3 class="card-title">AI Story to Video</h3>
-          <p class="card-desc">Give a title to write, narrate, visualize, and prepare ready-to-publish YouTube details.</p>
+          <div class="card-tag">{{ locale.t('studio.nav.story-agent') }}</div>
+          <h3 class="card-title">{{ locale.t('studio.projects.lp3Title') }}</h3>
+          <p class="card-desc">{{ locale.t('studio.projects.lp3Desc') }}</p>
         </div>
         <div class="card-footer-cta">
-          <span>Start a Story</span>
+          <span>{{ locale.t('studio.projects.lp3Cta') }}</span>
           <span class="arrow">&rarr;</span>
         </div>
       </a>
@@ -109,18 +109,18 @@
             </span>
             <h3 id="creation-dialog-title">{{ heading(point) }}</h3>
           </div>
-          <button type="button" class="btn-close-drawer" (click)="cancelStart()" title="Close creation dialog"
-                  aria-label="Close creation dialog">✕</button>
+          <button type="button" class="btn-close-drawer" (click)="cancelStart()" [title]="locale.t('studio.projects.closeCreate')"
+                  [attr.aria-label]="locale.t('studio.projects.closeCreate')">✕</button>
         </div>
 
         <div class="drawer-body">
         <!-- Project Name Input -->
         <div class="drawer-field-group">
-          <label for="projectNameInput" class="drawer-label">Project Title</label>
+          <label for="projectNameInput" class="drawer-label">{{ locale.t('studio.projects.projectTitle') }}</label>
           <div class="input-with-button">
             <input id="projectNameInput" type="text" class="drawer-input"
                    [(ngModel)]="name"
-                   placeholder="e.g., My Viral Story Short"
+                   [placeholder]="locale.t('studio.projects.projectTitlePh')"
                    (keyup.enter)="create()"
                    autofocus />
           </div>
@@ -128,18 +128,18 @@
 
         <!-- Starting workspace picker -->
         <div class="drawer-field-group">
-          <label class="drawer-label">Start In</label>
-          <div class="start-mode-pills" role="group" aria-label="Starting workspace">
-            <button type="button" class="status-pill-btn" [class.active]="point === 'clips'" (click)="starting.set('clips')">Video Editor</button>
-            <button type="button" class="status-pill-btn" [class.active]="point === 'scenes'" (click)="starting.set('scenes')">Storyboard</button>
-            <button type="button" class="status-pill-btn" [class.active]="point === 'import' || point === 'prompt'" (click)="starting.set('import')">Script &amp; AI</button>
-            <button type="button" class="status-pill-btn" [class.active]="point === 'bundle'" (click)="starting.set('bundle')">Bundle (.zip)</button>
+          <label class="drawer-label">{{ locale.t('studio.projects.startIn') }}</label>
+          <div class="start-mode-pills" role="group" [attr.aria-label]="locale.t('studio.projects.startingWorkspace')">
+            <button type="button" class="status-pill-btn" [class.active]="point === 'clips'" (click)="starting.set('clips')">{{ locale.t('studio.nav.clips') }}</button>
+            <button type="button" class="status-pill-btn" [class.active]="point === 'scenes'" (click)="starting.set('scenes')">{{ locale.t('studio.project.tab.storyboard') }}</button>
+            <button type="button" class="status-pill-btn" [class.active]="point === 'import' || point === 'prompt'" (click)="starting.set('import')">{{ locale.t('studio.projects.scriptAi') }}</button>
+            <button type="button" class="status-pill-btn" [class.active]="point === 'bundle'" (click)="starting.set('bundle')">{{ locale.t('studio.projects.bundleZip') }}</button>
           </div>
         </div>
 
         <!-- Format & Aspect Ratio Selector -->
         <div class="drawer-field-group">
-          <label class="drawer-label">Select Canvas Format &amp; Aspect Ratio</label>
+          <label class="drawer-label">{{ locale.t('studio.projects.canvasFormat') }}</label>
           <div class="format-presets-grid">
             @for (preset of presets; track preset.label) {
               <button type="button" class="format-preset-card"
@@ -152,7 +152,7 @@
                        [style.height.px]="preset.height >= preset.width ? 48 : 48 * preset.height / preset.width"></div>
                 </div>
                 <div class="preset-details">
-                  <span class="preset-name">{{ preset.label }}</span>
+                  <span class="preset-name">{{ presetLabel(preset.label) }}</span>
                   <span class="preset-res">{{ preset.width }}&times;{{ preset.height }}</span>
                 </div>
               </button>
@@ -163,15 +163,15 @@
         <!-- Advanced Toggle (FPS, Intent) -->
         <div class="advanced-settings-toggle">
           <button type="button" class="btn-toggle-advanced" (click)="showDetails.set(!showDetails())">
-            <span>{{ showDetails() ? '▾ Hide Advanced Quality Settings' : '▸ Show Frame Rate & Distribution Settings' }}</span>
+            <span>{{ showDetails() ? '▾ ' + locale.t('studio.projects.hideAdvanced') : '▸ ' + locale.t('studio.projects.showAdvanced') }}</span>
           </button>
 
           @if (channels().length > 1) {
             <div class="advanced-col" style="margin-bottom: 0.75rem;">
-              <label for="channelSelect" class="drawer-label">YouTube Channel / Brand</label>
+              <label for="channelSelect" class="drawer-label">{{ locale.t('studio.projects.channelBrand') }}</label>
               <select id="channelSelect" class="drawer-select" [(ngModel)]="channelId">
                 @for (c of channels(); track c.id) {
-                  <option [ngValue]="c.id">{{ c.name }}{{ c.isDefault ? ' (default)' : '' }}</option>
+                  <option [ngValue]="c.id">{{ c.name }}{{ c.isDefault ? ' ' + locale.t('studio.common.defaultSuffix') : '' }}</option>
                 }
               </select>
             </div>
@@ -180,20 +180,20 @@
           @if (showDetails()) {
             <div class="advanced-grid">
               <div class="advanced-col">
-                <label for="fpsSelect" class="drawer-label">Frame Rate</label>
+                <label for="fpsSelect" class="drawer-label">{{ locale.t('studio.projects.frameRate') }}</label>
                 <select id="fpsSelect" class="drawer-select" [(ngModel)]="fps">
-                  <option [ngValue]="24">24 fps (Cinematic Film)</option>
-                  <option [ngValue]="25">25 fps (PAL / Europe)</option>
-                  <option [ngValue]="30">30 fps (Standard Web/Social)</option>
-                  <option [ngValue]="60">60 fps (Smooth 60p)</option>
+                  <option [ngValue]="24">{{ locale.t('studio.projects.fps24') }}</option>
+                  <option [ngValue]="25">{{ locale.t('studio.projects.fps25') }}</option>
+                  <option [ngValue]="30">{{ locale.t('studio.projects.fps30') }}</option>
+                  <option [ngValue]="60">{{ locale.t('studio.projects.fps60') }}</option>
                 </select>
               </div>
 
               <div class="advanced-col">
-                <label for="intentSelect" class="drawer-label">Intended Distribution</label>
+                <label for="intentSelect" class="drawer-label">{{ locale.t('studio.projects.intent') }}</label>
                 <select id="intentSelect" class="drawer-select" [(ngModel)]="intent">
                   @for (option of intents; track option) {
-                    <option [ngValue]="option">{{ option }}</option>
+                    <option [ngValue]="option">{{ intentLabel(option) }}</option>
                   }
                 </select>
               </div>
@@ -203,9 +203,9 @@
         </div>
 
         <div class="drawer-footer">
-          <button type="button" class="btn-cancel" (click)="cancelStart()">Cancel</button>
+          <button type="button" class="btn-cancel" (click)="cancelStart()">{{ locale.t('studio.common.cancel') }}</button>
           <button type="button" class="btn-create-primary" (click)="create()" [disabled]="status.busy() || !name.trim()">
-            <span>Create &amp; Open Editor</span>
+            <span>{{ locale.t('studio.projects.createOpen') }}</span>
             <span class="arrow">&rarr;</span>
           </button>
         </div>
@@ -225,12 +225,12 @@
           </svg>
         </span>
         <input type="search" class="search-field"
-               placeholder="Search projects or child sub-projects..."
-               aria-label="Search projects and sub-projects"
+               [placeholder]="locale.t('studio.projects.searchPh')"
+               [attr.aria-label]="locale.t('studio.projects.searchAria')"
                [ngModel]="searchTerm"
                (ngModelChange)="onSearchChange($event)" />
         @if (searchTerm) {
-          <button type="button" class="search-clear-btn" aria-label="Clear search" title="Clear search" (click)="clearSearch()">✕</button>
+          <button type="button" class="search-clear-btn" [attr.aria-label]="locale.t('studio.logs.clearSearch')" [title]="locale.t('studio.logs.clearSearch')" (click)="clearSearch()">✕</button>
         }
       </div>
 
@@ -239,17 +239,17 @@
         <button type="button" class="status-pill-btn"
                 [class.active]="statusFilter === 'All'"
                 (click)="setStatusFilter('All')">
-          All <span class="pill-count">({{ totalCount }})</span>
+          {{ locale.t('studio.activity.filter.all') }} <span class="pill-count">({{ totalCount }})</span>
         </button>
         <button type="button" class="status-pill-btn"
                 [class.active]="statusFilter === 'Rendered'"
                 (click)="setStatusFilter('Rendered')">
-          Rendered <span class="pill-count">({{ totalRendered }})</span>
+          {{ locale.t('studio.projects.rendered') }} <span class="pill-count">({{ totalRendered }})</span>
         </button>
         <button type="button" class="status-pill-btn"
                 [class.active]="statusFilter === 'Drafts'"
                 (click)="setStatusFilter('Drafts')">
-          Drafts <span class="pill-count">({{ totalDrafts }})</span>
+          {{ locale.t('studio.projects.drafts') }} <span class="pill-count">({{ totalDrafts }})</span>
         </button>
       </div>
 
@@ -257,31 +257,31 @@
       <button type="button" class="btn-marked-filter"
               [class.active]="pinnedOrMarkedOnly()"
               [attr.aria-pressed]="pinnedOrMarkedOnly()"
-              title="Show only pinned, bookmarked, or status-marked projects"
+              [title]="locale.t('studio.projects.pinnedTitle')"
               (click)="togglePinnedOrMarkedOnly()">
         <span aria-hidden="true">{{ pinnedOrMarkedOnly() ? '★' : '☆' }}</span>
-        <span>Pinned / Marked</span>
+        <span>{{ locale.t('studio.projects.pinnedMarked') }}</span>
         @if (pinnedOrMarkedCount > 0) {
           <span class="marked-pill-count">{{ pinnedOrMarkedCount }}</span>
         }
       </button>
 
       <!-- Format Filter Dropdown -->
-      <select class="toolbar-select" [ngModel]="aspectFilter" (ngModelChange)="setAspectFilter($event)" aria-label="Filter by format">
-        <option value="All">All Formats</option>
-        <option value="9:16 Shorts">9:16 Shorts</option>
-        <option value="16:9 Video">16:9 Video</option>
+      <select class="toolbar-select" [ngModel]="aspectFilter" (ngModelChange)="setAspectFilter($event)" [attr.aria-label]="locale.t('studio.projects.filterFormat')">
+        <option value="All">{{ locale.t('studio.projects.allFormats') }}</option>
+        <option value="9:16 Shorts">{{ locale.t('studio.projects.fmtShorts') }}</option>
+        <option value="16:9 Video">{{ locale.t('studio.projects.fmtVideo') }}</option>
       </select>
 
-      <select class="toolbar-select" [ngModel]="contentFilter" (ngModelChange)="setContentFilter($event)" aria-label="Filter by what the project makes">
-        <option value="All">Video &amp; Music</option>
-        <option value="video">Videos</option>
-        <option value="music">♪ Music</option>
+      <select class="toolbar-select" [ngModel]="contentFilter" (ngModelChange)="setContentFilter($event)" [attr.aria-label]="locale.t('studio.projects.filterContent')">
+        <option value="All">{{ locale.t('studio.projects.videoMusic') }}</option>
+        <option value="video">{{ locale.t('studio.projects.videos') }}</option>
+        <option value="music">♪ {{ locale.t('studio.projects.music') }}</option>
       </select>
 
       @if (channels().length > 1) {
-        <select class="toolbar-select" [ngModel]="channelFilter" (ngModelChange)="setChannelFilter($event)" aria-label="Filter by channel">
-          <option value="All">All Channels</option>
+        <select class="toolbar-select" [ngModel]="channelFilter" (ngModelChange)="setChannelFilter($event)" [attr.aria-label]="locale.t('studio.projects.filterChannel')">
+          <option value="All">{{ locale.t('studio.projects.allChannels') }}</option>
           @for (c of channels(); track c.id) {
             <option [value]="c.id">{{ c.name }}</option>
           }
@@ -292,11 +292,11 @@
     <div class="toolbar-right">
       <!-- Sort Dropdown -->
       <div class="sort-wrap">
-        <span class="sort-label">Sort by:</span>
-        <select class="toolbar-select" [ngModel]="sortBy()" (ngModelChange)="setSortBy($event)" aria-label="Sort projects">
-          <option value="updated">Recently Updated</option>
-          <option value="name">Project Name (A–Z)</option>
-          <option value="newest">Newest Created</option>
+        <span class="sort-label">{{ locale.t('studio.projects.sortBy') }}</span>
+        <select class="toolbar-select" [ngModel]="sortBy()" (ngModelChange)="setSortBy($event)" [attr.aria-label]="locale.t('studio.projects.sortAria')">
+          <option value="updated">{{ locale.t('studio.projects.sortUpdated') }}</option>
+          <option value="name">{{ locale.t('studio.projects.sortName') }}</option>
+          <option value="newest">{{ locale.t('studio.projects.sortNewest') }}</option>
         </select>
       </div>
 
@@ -306,8 +306,8 @@
                 [class.active]="viewMode() === 'grid'"
                 (click)="saveViewMode('grid')"
                 [attr.aria-pressed]="viewMode() === 'grid'"
-                aria-label="Grid card view"
-                title="Grid Card View">
+                [attr.aria-label]="locale.t('studio.projects.gridView')"
+                [title]="locale.t('studio.projects.gridView')">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <rect x="3" y="3" width="7" height="7" rx="1"></rect>
             <rect x="14" y="3" width="7" height="7" rx="1"></rect>
@@ -319,8 +319,8 @@
                 [class.active]="viewMode() === 'table'"
                 (click)="saveViewMode('table')"
                 [attr.aria-pressed]="viewMode() === 'table'"
-                aria-label="Table list view"
-                title="Table List View">
+                [attr.aria-label]="locale.t('studio.projects.tableView')"
+                [title]="locale.t('studio.projects.tableView')">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <line x1="8" y1="6" x2="21" y2="6"></line>
             <line x1="8" y1="12" x2="21" y2="12"></line>
@@ -335,49 +335,49 @@
 
     <!-- Active Filter Chips Strip -->
     @if (hasActiveFilters) {
-      <div class="active-filters-strip" aria-label="Active filters">
+      <div class="active-filters-strip" [attr.aria-label]="locale.t('studio.projects.activeFilters')">
         <span class="active-filters-count">
-          Showing {{ filteredAndSortedProjects.length }} of {{ totalCount }} productions
+          {{ locale.t('studio.projects.showingOf', '', { shown: filteredAndSortedProjects.length, total: totalCount }) }}
         </span>
         <div class="active-filter-chips">
           @if (searchTerm.trim()) {
             <span class="active-filter-chip">
-              <span>Search: &ldquo;{{ searchTerm.trim() }}&rdquo;</span>
-              <button type="button" class="chip-x" aria-label="Remove search filter" (click)="clearSearch()">✕</button>
+              <span>{{ locale.t('studio.projects.chipSearch', '', { q: searchTerm.trim() }) }}</span>
+              <button type="button" class="chip-x" [attr.aria-label]="locale.t('studio.projects.removeSearch')" (click)="clearSearch()">✕</button>
             </span>
           }
           @if (statusFilter !== 'All') {
             <span class="active-filter-chip">
-              <span>Status: {{ statusFilter }}</span>
-              <button type="button" class="chip-x" aria-label="Remove status filter" (click)="setStatusFilter('All')">✕</button>
+              <span>{{ locale.t('studio.projects.chipStatus', '', { v: statusFilter === 'Rendered' ? locale.t('studio.projects.rendered') : locale.t('studio.projects.drafts') }) }}</span>
+              <button type="button" class="chip-x" [attr.aria-label]="locale.t('studio.projects.removeStatus')" (click)="setStatusFilter('All')">✕</button>
             </span>
           }
           @if (pinnedOrMarkedOnly()) {
             <span class="active-filter-chip is-warn">
-              <span>★ Pinned / Marked</span>
-              <button type="button" class="chip-x" aria-label="Show unmarked projects too" (click)="togglePinnedOrMarkedOnly()">✕</button>
+              <span>★ {{ locale.t('studio.projects.pinnedMarked') }}</span>
+              <button type="button" class="chip-x" [attr.aria-label]="locale.t('studio.projects.showUnmarked')" (click)="togglePinnedOrMarkedOnly()">✕</button>
             </span>
           }
           @if (aspectFilter !== 'All') {
             <span class="active-filter-chip">
-              <span>Format: {{ aspectFilter }}</span>
-              <button type="button" class="chip-x" aria-label="Remove format filter" (click)="setAspectFilter('All')">✕</button>
+              <span>{{ locale.t('studio.projects.chipFormat', '', { v: aspectFilter === '9:16 Shorts' ? locale.t('studio.projects.fmtShorts') : locale.t('studio.projects.fmtVideo') }) }}</span>
+              <button type="button" class="chip-x" [attr.aria-label]="locale.t('studio.projects.removeFormat')" (click)="setAspectFilter('All')">✕</button>
             </span>
           }
           @if (contentFilter !== 'All') {
             <span class="active-filter-chip">
-              <span>Type: {{ contentFilter === 'music' ? '♪ Music' : 'Videos' }}</span>
-              <button type="button" class="chip-x" aria-label="Remove content type filter" (click)="setContentFilter('All')">✕</button>
+              <span>{{ locale.t('studio.projects.chipType', '', { v: contentFilter === 'music' ? '♪ ' + locale.t('studio.projects.music') : locale.t('studio.projects.videos') }) }}</span>
+              <button type="button" class="chip-x" [attr.aria-label]="locale.t('studio.projects.removeType')" (click)="setContentFilter('All')">✕</button>
             </span>
           }
           @if (channelFilter !== 'All') {
             <span class="active-filter-chip">
-              <span>Channel: {{ channelFilterLabel(channelFilter) }}</span>
-              <button type="button" class="chip-x" aria-label="Remove channel filter" (click)="setChannelFilter('All')">✕</button>
+              <span>{{ locale.t('studio.projects.chipChannel', '', { v: channelFilterLabel(channelFilter) }) }}</span>
+              <button type="button" class="chip-x" [attr.aria-label]="locale.t('studio.projects.removeChannel')" (click)="setChannelFilter('All')">✕</button>
             </span>
           }
         </div>
-        <button type="button" class="btn-clear-all-filters" (click)="clearFilters()">Clear all</button>
+        <button type="button" class="btn-clear-all-filters" (click)="clearFilters()">{{ locale.t('studio.activity.clearAll') }}</button>
       </div>
     }
   </section>
@@ -387,17 +387,17 @@
     <div class="bulk-action-bar">
       <div class="bulk-info">
         <span class="bulk-badge">{{ selectedProjectIds.size }}</span>
-        <span>project(s) selected</span>
+        <span>{{ locale.t('studio.projects.selected') }}</span>
       </div>
       <div class="bulk-buttons">
         <button type="button" class="btn-bulk-clear" (click)="openMoveSelected()">
-          Move to project…
+          {{ locale.t('studio.projects.moveTo') }}
         </button>
         <button type="button" class="btn-bulk-danger" (click)="deleteSelected()">
-          Delete Selected
+          {{ locale.t('studio.projects.deleteSelected') }}
         </button>
         <button type="button" class="btn-bulk-clear" (click)="clearSelection()">
-          Clear Selection
+          {{ locale.t('studio.projects.clearSelection') }}
         </button>
       </div>
     </div>
@@ -405,15 +405,15 @@
 
   <!-- Empty Search/Filter / Initial Loading State -->
   @if (loadingProjects() && projects().length === 0) {
-    <app-loading-state mode="cards" [count]="6" title="Loading your studio projects…" subtitle="Warming up workspace &amp; thumbnails…" />
+    <app-loading-state mode="cards" [count]="6" [title]="locale.t('studio.projects.loading')" [subtitle]="locale.t('studio.projects.loadingSub')" />
   } @else if (filteredAndSortedProjects.length === 0) {
     <app-empty-state
       [icon]="hasActiveFilters ? '🔍' : '🎬'"
-      [title]="hasActiveFilters ? 'No projects match these filters' : 'Your next production starts here'"
-      [description]="hasActiveFilters ? 'Try adjusting your search, status, or marked filter to see more productions.' : 'Choose a creation path above or start a new project to bring your next idea to life.'"
+      [title]="hasActiveFilters ? locale.t('studio.projects.emptyFilteredTitle') : locale.t('studio.projects.emptyTitle')"
+      [description]="hasActiveFilters ? locale.t('studio.projects.emptyFilteredDesc') : locale.t('studio.projects.emptyDesc')"
       [filtered]="hasActiveFilters"
-      resetLabel="Clear all filters"
-      [actionLabel]="hasActiveFilters ? '' : 'New Project'"
+      [resetLabel]="locale.t('studio.projects.clearAllFilters')"
+      [actionLabel]="hasActiveFilters ? '' : locale.t('studio.projects.newProject')"
       (resetFilters)="clearFilters()"
       (action)="start('clips')" />
   } @else {
@@ -428,8 +428,8 @@
               <input type="checkbox" class="project-checkbox"
                      [checked]="selectedProjectIds.has(project.id)"
                      (change)="toggleSelection(project.id, $event)"
-                     [attr.aria-label]="'Select ' + project.name"
-                     title="Select project" />
+                     [attr.aria-label]="locale.t('studio.projects.selectName', '', { name: project.name })"
+                     [title]="locale.t('studio.projects.selectProject')" />
 
               <div class="card-overlay-right">
                 <app-mark-button
@@ -441,8 +441,8 @@
                         [class.pinned]="isPinned(project.id)"
                         [attr.aria-pressed]="isPinned(project.id)"
                         (click)="togglePin(project, $event)"
-                        [attr.aria-label]="isPinned(project.id) ? 'Unpin project' : 'Pin project to top'"
-                        [attr.title]="isPinned(project.id) ? 'Unpin project' : 'Pin project to top'">
+                        [attr.aria-label]="isPinned(project.id) ? locale.t('studio.projects.unpin') : locale.t('studio.projects.pin')"
+                        [attr.title]="isPinned(project.id) ? locale.t('studio.projects.unpin') : locale.t('studio.projects.pin')">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="m16 3 5 5-4 1-4 4v4l-2 2-3-7-4-3 2-2h4l4-4 2 0Z"/>
                     <path d="m2 22 7-7"/>
@@ -454,7 +454,7 @@
             <!-- Thumbnail Visual Area -->
             <div class="project-thumb-container" [style.background]="getProjectGradient(project)"
                  appFileDrop="image/*" (filesDropped)="setThumbnail($event[0], project)"
-                 title="Drop an image or press Ctrl+V to set the thumbnail">
+                 [title]="locale.t('studio.projects.dropThumb')">
               @if (project.customThumbnail) {
                 <img [src]="project.customThumbnail" loading="lazy" decoding="async" class="project-custom-img" alt="" />
               } @else {
@@ -481,13 +481,13 @@
               <!-- Badges on Thumbnail -->
               <div class="thumb-badges-top">
                 <span class="format-badge" [class.short]="format(project.width, project.height) === 'Short'">
-                  {{ format(project.width, project.height) === 'Short' ? '9:16 Short' : '16:9 Video' }}
+                  {{ format(project.width, project.height) === 'Short' ? locale.t('studio.projects.fmtShort1') : locale.t('studio.projects.fmtVideo') }}
                 </span>
                 @if (project.contentType === 'music') {
-                  <span class="format-badge music" title="Publishes to YouTube Music">♪ Music</span>
+                  <span class="format-badge music" [title]="locale.t('studio.projects.ytMusic')">♪ {{ locale.t('studio.projects.music') }}</span>
                 }
                 <span class="status-badge" [class.rendered]="project.status === 'Rendered' || project.status === 'completed'">
-                  {{ project.status === 'Rendered' || project.status === 'completed' ? '● Rendered' : '○ Draft' }}
+                  {{ project.status === 'Rendered' || project.status === 'completed' ? '● ' + locale.t('studio.projects.renderedOne') : '○ ' + locale.t('studio.projects.draftOne') }}
                 </span>
               </div>
 
@@ -501,12 +501,12 @@
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
                     <polygon points="5 3 19 12 5 21 5 3"/>
                   </svg>
-                  <span>Open Video Editor</span>
+                  <span>{{ locale.t('studio.project.openEditor') }}</span>
                 </div>
               </div>
 
               <!-- Upload Custom Thumbnail Button -->
-              <label class="btn-upload-thumb" (click)="$event.stopPropagation()" title="Upload Custom Thumbnail Image">
+              <label class="btn-upload-thumb" (click)="$event.stopPropagation()" [title]="locale.t('studio.projects.uploadThumb')">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
                   <circle cx="12" cy="13" r="4"/>
@@ -525,7 +525,7 @@
                 <!-- Context Menu Toggle Button -->
                 <div class="menu-container" (click)="$event.stopPropagation()">
                   <button type="button" class="btn-menu-dots" (click)="toggleProjectMenu(project.id, $event)"
-                          [attr.aria-label]="'Actions for ' + project.name"
+                          [attr.aria-label]="locale.t('studio.projects.actionsFor', '', { name: project.name })"
                           [attr.aria-expanded]="activeMenuProjectId() === project.id">
                     ⋮
                   </button>
@@ -534,45 +534,45 @@
                     <div class="studio-dropdown-menu" [style.top.px]="menuPos().top" [style.bottom.px]="menuPos().bottom" [style.right.px]="menuPos().right">
                       <button type="button" class="dropdown-item" (click)="openInClips(project.id, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
-                        Open Video Editor
+                        {{ locale.t('studio.project.openEditor') }}
                       </button>
                       <button type="button" class="dropdown-item" (click)="openInScenes(project.id, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-                        Open Scene Editor
+                        {{ locale.t('studio.projects.openScenes') }}
                       </button>
                       <button type="button" class="dropdown-item" (click)="renameProject(project, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                        Rename Project
+                        {{ locale.t('studio.project.rename') }}
                       </button>
                       <button type="button" class="dropdown-item" (click)="openCreateSubProject(project, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        Add Sub-project
+                        {{ locale.t('studio.projects.addSub') }}
                       </button>
                       <button type="button" class="dropdown-item" (click)="openMoveProject(project, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-                        Move to project…
+                        {{ locale.t('studio.projects.moveTo') }}
                       </button>
                       <button type="button" class="dropdown-item" (click)="duplicateProject(project, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                        Duplicate
+                        {{ locale.t('studio.projects.duplicate') }}
                       </button>
                       <button type="button" class="dropdown-item" (click)="exportProject(project, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        Export Bundle (.zip)
+                        {{ locale.t('studio.projects.exportBundle') }}
                       </button>
                       <button type="button" class="dropdown-item" (click)="openThumbnailPicker(project, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                        Thumbnail from Assets
+                        {{ locale.t('studio.projects.thumbFromAssets') }}
                       </button>
                       @if (project.customThumbnail) {
                         <button type="button" class="dropdown-item" (click)="removeThumbnail(project, $event)">                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                          Reset Thumbnail
+                          {{ locale.t('studio.projects.resetThumb') }}
                         </button>
                       }
                       <div class="dropdown-divider"></div>
                       <button type="button" class="dropdown-item danger" (click)="confirmDelete(project.id, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                        Delete Project
+                        {{ locale.t('studio.projects.deleteProject') }}
                       </button>
                     </div>
                   }
@@ -584,16 +584,16 @@
               }
 
               <div class="card-meta-row">
-                <span class="meta-time">Edited {{ project.updatedAt | date:'mediumDate' }}</span>
+                <span class="meta-time">{{ locale.t('studio.projects.edited', '', { date: locale.formatDate(project.updatedAt, { dateStyle: 'medium' }) }) }}</span>
                 <span class="meta-aspect">{{ aspect(project.width, project.height) }}</span>
               </div>
               @if (channels().length > 1) {
                 <div class="card-channel-row">
-                  <span class="channel-chip" [title]="'Publishes under ' + channelName(project)">
+                  <span class="channel-chip" [title]="locale.t('studio.projects.publishesUnder', '', { name: channelName(project) })">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -1px; margin-right: 3px;"><rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></svg>
                     {{ channelName(project) }}
                   </span>
-                  @if (project.followChannelWatermark === false) { <span class="channel-own" title="This project uses its own watermark instead of the channel's">custom watermark</span> }
+                  @if (project.followChannelWatermark === false) { <span class="channel-own" [title]="locale.t('studio.projects.ownWatermarkTitle')">{{ locale.t('studio.projects.ownWatermark') }}</span> }
                 </div>
               }
 
@@ -602,20 +602,20 @@
                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                   @if (subProjectsCount(project) > 0) {
                     <button type="button" class="btn-subprojects-toggle" (click)="toggleExpandSubProjects(project.id, $event)" style="background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.3); color: var(--text-dim); padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; cursor: pointer; display: flex; align-items: center; gap: 4px;">
-                      <span>{{ subProjectsCount(project) }} Sub-project{{ subProjectsCount(project) > 1 ? 's' : '' }}</span>
+                      <span>{{ subProjectsCount(project) > 1 ? locale.t('studio.projects.nSubs', '', { n: subProjectsCount(project) }) : locale.t('studio.projects.oneSub') }}</span>
                       <span>{{ shouldShowSubProjects(project.id) ? '▴' : '▾' }}</span>
                     </button>
                     @if (hasMatchedSubProjects(project.id)) {
                       <span class="matched-child-badge">
-                        Matched child project{{ getMatchingSubProjects(project.id).length > 1 ? 's (' + getMatchingSubProjects(project.id).length + ')' : '' }}
+                        {{ getMatchingSubProjects(project.id).length > 1 ? locale.t('studio.projects.matchedN', '', { n: getMatchingSubProjects(project.id).length }) : locale.t('studio.projects.matched1') }}
                       </span>
                     }
                   } @else {
-                    <span style="color: var(--muted); font-size: 0.75rem;">No sub-projects</span>
+                    <span style="color: var(--muted); font-size: 0.75rem;">{{ locale.t('studio.projects.noSubs') }}</span>
                   }
                 </div>
-                <button type="button" class="btn-add-subproject" (click)="openCreateSubProject(project, $event)" title="Create a sub-project in this production" style="background: transparent; border: 1px dashed var(--ov-5); color: var(--text-dim); padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; cursor: pointer;">
-                  + Sub-project
+                <button type="button" class="btn-add-subproject" (click)="openCreateSubProject(project, $event)" [title]="locale.t('studio.projects.addSubTitle')" style="background: transparent; border: 1px dashed var(--ov-5); color: var(--text-dim); padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; cursor: pointer;">
+                  + {{ locale.t('studio.projects.subProject') }}
                 </button>
               </div>
 
@@ -628,22 +628,22 @@
                         <span style="color: var(--brand); font-size: 0.75rem;">↳</span>
                         <span class="subproject-item-name" [title]="sub.name">{{ sub.name }}</span>
                         @if (isSubProjectMatched(sub)) {
-                          <span class="matched-child-badge compact">Matched child project</span>
+                          <span class="matched-child-badge compact">{{ locale.t('studio.projects.matched1') }}</span>
                         }
                         @if (sub.useSharedAssets !== false) {
-                          <span style="font-size: 0.65rem; color: var(--c-green); background: rgba(52,211,153,0.1); padding: 1px 4px; border-radius: 3px; flex-shrink: 0;" title="Shares parent asset pool">shared assets</span>
+                          <span style="font-size: 0.65rem; color: var(--c-green); background: rgba(52,211,153,0.1); padding: 1px 4px; border-radius: 3px; flex-shrink: 0;" [title]="locale.t('studio.projects.sharesPool')">{{ locale.t('studio.projects.sharedAssets') }}</span>
                         }
                       </div>
                       @if (confirming() === sub.id) {
                         <div class="subproject-delete-confirm" (click)="$event.stopPropagation()">
-                          <button type="button" class="btn-confirm-delete" (click)="delete(sub.id, $event)">Delete</button>
-                          <button type="button" class="btn-cancel-delete" (click)="cancelDelete($event)">Cancel</button>
+                          <button type="button" class="btn-confirm-delete" (click)="delete(sub.id, $event)">{{ locale.t('studio.common.delete') }}</button>
+                          <button type="button" class="btn-cancel-delete" (click)="cancelDelete($event)">{{ locale.t('studio.common.cancel') }}</button>
                         </div>
                       } @else {
                         <div class="subproject-actions" (click)="$event.stopPropagation()">
                           <app-mark-button scope="projects" [itemId]="sub.id" size="sm" />
-                          <button type="button" class="action-btn btn-sm" (click)="openInClips(sub.id, $event)" title="Open Video Editor" style="font-size: 0.7rem; padding: 1px 4px;">Clips</button>
-                          <button type="button" class="btn-subproject-delete" (click)="confirmDelete(sub.id, $event)" title="Delete sub-project" aria-label="Delete sub-project">
+                          <button type="button" class="action-btn btn-sm" (click)="openInClips(sub.id, $event)" [title]="locale.t('studio.project.openEditor')" style="font-size: 0.7rem; padding: 1px 4px;">{{ locale.t('studio.projects.clips') }}</button>
+                          <button type="button" class="btn-subproject-delete" (click)="confirmDelete(sub.id, $event)" [title]="locale.t('studio.projects.deleteSub')" [attr.aria-label]="locale.t('studio.projects.deleteSub')">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                               <path d="M3 6h18"/>
                               <path d="M8 6V4h8v2"/>
@@ -661,10 +661,10 @@
               <!-- Inline Delete Confirmation -->
               @if (confirming() === project.id) {
                 <div class="inline-delete-box" (click)="$event.stopPropagation()">
-                  <span class="delete-prompt">Delete this project?</span>
+                  <span class="delete-prompt">{{ locale.t('studio.projects.deleteThis') }}</span>
                   <div class="delete-btns">
-                    <button type="button" class="btn-confirm-delete" (click)="delete(project.id, $event)">Delete</button>
-                    <button type="button" class="btn-cancel-delete" (click)="cancelDelete($event)">Cancel</button>
+                    <button type="button" class="btn-confirm-delete" (click)="delete(project.id, $event)">{{ locale.t('studio.common.delete') }}</button>
+                    <button type="button" class="btn-cancel-delete" (click)="cancelDelete($event)">{{ locale.t('studio.common.cancel') }}</button>
                   </div>
                 </div>
               }
@@ -682,16 +682,16 @@
             <tr>
               <th style="width: 44px">
                 <input type="checkbox" class="project-checkbox"
-                       aria-label="Select all visible projects"
+                       [attr.aria-label]="locale.t('studio.projects.selectAll')"
                        [checked]="isAllSelected()"
                        (change)="toggleAll($event)" />
               </th>
-              <th>Production</th>
-              <th>Format</th>
-              <th>Resolution & FPS</th>
-              <th>Status</th>
-              <th>Last Modified</th>
-              <th style="text-align: right">Actions</th>
+              <th>{{ locale.t('studio.projects.colProduction') }}</th>
+              <th>{{ locale.t('studio.projects.colFormat') }}</th>
+              <th>{{ locale.t('studio.projects.colResolution') }}</th>
+              <th>{{ locale.t('studio.projects.colStatus') }}</th>
+              <th>{{ locale.t('studio.projects.colModified') }}</th>
+              <th style="text-align: right">{{ locale.t('studio.logs.colActions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -700,14 +700,14 @@
                   (dragstart)="onProjectDragStart(project, $event)" (dragend)="onProjectDragEnd()" (dragover)="onProjectDragOver(project, $event)" (dragleave)="onProjectDragLeave(project)" (drop)="onProjectDrop(project, $event)">
                 <td>
                   <input type="checkbox" class="project-checkbox"
-                         [attr.aria-label]="'Select ' + project.name"
+                         [attr.aria-label]="locale.t('studio.projects.selectName', '', { name: project.name })"
                          [checked]="selectedProjectIds.has(project.id)"
                          (change)="toggleSelection(project.id, $event)" />
                 </td>
                 <td>
                   <div class="table-project-cell">
                     @if (subProjectsCount(project) > 0) {
-                      <button type="button" class="btn-table-expand" (click)="toggleExpandSubProjects(project.id, $event)" title="Toggle sub-projects" style="background:none; border:none; color:var(--text-dim); cursor:pointer; padding:2px 4px; font-size:12px; margin-right: 2px;">
+                      <button type="button" class="btn-table-expand" (click)="toggleExpandSubProjects(project.id, $event)" [title]="locale.t('studio.projects.toggleSubs')" style="background:none; border:none; color:var(--text-dim); cursor:pointer; padding:2px 4px; font-size:12px; margin-right: 2px;">
                         {{ shouldShowSubProjects(project.id) ? '▼' : '▶' }}
                       </button>
                     }
@@ -724,7 +724,7 @@
                           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/></svg>
                         }
                       }
-                      <label class="btn-upload-thumb mini" (click)="$event.stopPropagation()" title="Upload Thumbnail">
+                      <label class="btn-upload-thumb mini" (click)="$event.stopPropagation()" [title]="locale.t('studio.projects.uploadThumbShort')">
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                           <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
                         </svg>
@@ -738,7 +738,7 @@
                           {{ project.name }}
                         </a>
                         @if (subProjectsCount(project) > 0) {
-                          <span style="font-size: 0.72rem; color: var(--brand); background: rgba(99,102,241,0.12); padding: 1px 6px; border-radius: 10px;">{{ subProjectsCount(project) }} sub</span>
+                          <span style="font-size: 0.72rem; color: var(--brand); background: rgba(99,102,241,0.12); padding: 1px 6px; border-radius: 10px;">{{ locale.t('studio.projects.nSubShort', '', { n: subProjectsCount(project) }) }}</span>
                         }
                       </div>
                       @if (project.description) {
@@ -752,7 +752,7 @@
                 </td>
                 <td>
                   <span class="format-badge" [class.short]="format(project.width, project.height) === 'Short'">
-                    {{ format(project.width, project.height) === 'Short' ? '9:16 Short' : '16:9 Video' }}
+                    {{ format(project.width, project.height) === 'Short' ? locale.t('studio.projects.fmtShort1') : locale.t('studio.projects.fmtVideo') }}
                   </span>
                 </td>
                 <td class="mono-cell">
@@ -760,17 +760,17 @@
                 </td>
                 <td>
                   <span class="status-badge" [class.rendered]="project.status === 'Rendered' || project.status === 'completed'">
-                    {{ project.status === 'Rendered' || project.status === 'completed' ? '● Rendered' : '○ Draft' }}
+                    {{ project.status === 'Rendered' || project.status === 'completed' ? '● ' + locale.t('studio.projects.renderedOne') : '○ ' + locale.t('studio.projects.draftOne') }}
                   </span>
                 </td>
                 <td class="time-cell">
-                  {{ project.updatedAt | date:'mediumDate' }}
+                  {{ locale.formatDate(project.updatedAt, { dateStyle: 'medium' }) }}
                 </td>
                 <td class="actions-cell">
                   @if (confirming() === project.id) {
                     <div class="inline-delete-box compact" (click)="$event.stopPropagation()">
-                      <button type="button" class="btn-confirm-delete" (click)="delete(project.id, $event)">Delete</button>
-                      <button type="button" class="btn-cancel-delete" (click)="cancelDelete($event)">Cancel</button>
+                      <button type="button" class="btn-confirm-delete" (click)="delete(project.id, $event)">{{ locale.t('studio.common.delete') }}</button>
+                      <button type="button" class="btn-cancel-delete" (click)="cancelDelete($event)">{{ locale.t('studio.common.cancel') }}</button>
                     </div>
                   } @else {
                     <div class="table-actions-group" (click)="$event.stopPropagation()">
@@ -779,8 +779,8 @@
                               [class.pinned]="isPinned(project.id)"
                               [attr.aria-pressed]="isPinned(project.id)"
                               (click)="togglePin(project, $event)"
-                              [attr.aria-label]="isPinned(project.id) ? 'Unpin project' : 'Pin project to top'"
-                              [attr.title]="isPinned(project.id) ? 'Unpin project' : 'Pin project to top'">
+                              [attr.aria-label]="isPinned(project.id) ? locale.t('studio.projects.unpin') : locale.t('studio.projects.pin')"
+                              [attr.title]="isPinned(project.id) ? locale.t('studio.projects.unpin') : locale.t('studio.projects.pin')">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                           <path d="m16 3 5 5-4 1-4 4v4l-2 2-3-7-4-3 2-2h4l4-4 2 0Z"/>
                           <path d="m2 22 7-7"/>
@@ -788,11 +788,11 @@
                       </button>
                       <button type="button" class="btn-table-edit" (click)="openInClips(project.id, $event)">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                        Edit
+                        {{ locale.t('studio.common.edit') }}
                       </button>
 
                       <div class="menu-container">
-                        <button type="button" class="btn-menu-dots" (click)="toggleProjectMenu(project.id, $event)">
+                        <button type="button" class="btn-menu-dots" (click)="toggleProjectMenu(project.id, $event)" [attr.aria-label]="locale.t('studio.projects.actionsFor', '', { name: project.name })">
                           ⋮
                         </button>
 
@@ -800,42 +800,42 @@
                           <div class="studio-dropdown-menu" [style.top.px]="menuPos().top" [style.bottom.px]="menuPos().bottom" [style.right.px]="menuPos().right">
                             <button type="button" class="dropdown-item" (click)="openInClips(project.id, $event)">
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
-                              Open Video Editor
+                              {{ locale.t('studio.project.openEditor') }}
                             </button>
                             <button type="button" class="dropdown-item" (click)="openInScenes(project.id, $event)">
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-                              Open Scene Editor
+                              {{ locale.t('studio.projects.openScenes') }}
                             </button>
                             <button type="button" class="dropdown-item" (click)="renameProject(project, $event)">
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                              Rename Project
+                              {{ locale.t('studio.project.rename') }}
                             </button>
                             <button type="button" class="dropdown-item" (click)="openCreateSubProject(project, $event)">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                        Add Sub-project
+                        {{ locale.t('studio.projects.addSub') }}
                       </button>
                       <button type="button" class="dropdown-item" (click)="openMoveProject(project, $event)">
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-                              Move to project…
+                              {{ locale.t('studio.projects.moveTo') }}
                             </button>
                       <button type="button" class="dropdown-item" (click)="duplicateProject(project, $event)">
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                              Duplicate
+                              {{ locale.t('studio.projects.duplicate') }}
                             </button>
                             <button type="button" class="dropdown-item" (click)="exportProject(project, $event)">
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                              Export Bundle (.zip)
+                              {{ locale.t('studio.projects.exportBundle') }}
                             </button>
                             @if (project.customThumbnail) {
                               <button type="button" class="dropdown-item" (click)="removeThumbnail(project, $event)">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                                Reset Thumbnail
+                                {{ locale.t('studio.projects.resetThumb') }}
                               </button>
                             }
                             <div class="dropdown-divider"></div>
                             <button type="button" class="dropdown-item danger" (click)="confirmDelete(project.id, $event)">
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                              Delete Project
+                              {{ locale.t('studio.projects.deleteProject') }}
                             </button>
                           </div>
                         }
@@ -858,10 +858,10 @@
                               {{ sub.name }}
                             </a>
                             @if (isSubProjectMatched(sub)) {
-                              <span class="matched-child-badge compact">Matched child project</span>
+                              <span class="matched-child-badge compact">{{ locale.t('studio.projects.matched1') }}</span>
                             }
                             @if (sub.useSharedAssets !== false) {
-                              <span style="font-size: 0.65rem; color: var(--c-green); background: rgba(52,211,153,0.1); padding: 1px 4px; border-radius: 3px;" title="Shares parent asset pool">shared assets</span>
+                              <span style="font-size: 0.65rem; color: var(--c-green); background: rgba(52,211,153,0.1); padding: 1px 4px; border-radius: 3px;" [title]="locale.t('studio.projects.sharesPool')">{{ locale.t('studio.projects.sharedAssets') }}</span>
                             }
                           </div>
                         </div>
@@ -869,7 +869,7 @@
                     </td>
                     <td>
                       <span class="format-badge" [class.short]="format(sub.width, sub.height) === 'Short'">
-                        {{ format(sub.width, sub.height) === 'Short' ? '9:16 Short' : '16:9 Video' }}
+                        {{ format(sub.width, sub.height) === 'Short' ? locale.t('studio.projects.fmtShort1') : locale.t('studio.projects.fmtVideo') }}
                       </span>
                     </td>
                     <td class="mono-cell">
@@ -877,26 +877,26 @@
                     </td>
                     <td>
                       <span class="status-badge" [class.rendered]="sub.status === 'Rendered' || sub.status === 'completed'">
-                        {{ sub.status === 'Rendered' || sub.status === 'completed' ? '● Rendered' : '○ Draft' }}
+                        {{ sub.status === 'Rendered' || sub.status === 'completed' ? '● ' + locale.t('studio.projects.renderedOne') : '○ ' + locale.t('studio.projects.draftOne') }}
                       </span>
                     </td>
                     <td class="time-cell">
-                      {{ sub.updatedAt | date:'mediumDate' }}
+                      {{ locale.formatDate(sub.updatedAt, { dateStyle: 'medium' }) }}
                     </td>
                     <td class="actions-cell">
                       @if (confirming() === sub.id) {
                         <div class="inline-delete-box compact" (click)="$event.stopPropagation()">
-                          <button type="button" class="btn-confirm-delete" (click)="delete(sub.id, $event)">Delete</button>
-                          <button type="button" class="btn-cancel-delete" (click)="cancelDelete($event)">Cancel</button>
+                          <button type="button" class="btn-confirm-delete" (click)="delete(sub.id, $event)">{{ locale.t('studio.common.delete') }}</button>
+                          <button type="button" class="btn-cancel-delete" (click)="cancelDelete($event)">{{ locale.t('studio.common.cancel') }}</button>
                         </div>
                       } @else {
                         <div class="table-actions-group" (click)="$event.stopPropagation()">
                           <app-mark-button scope="projects" [itemId]="sub.id" size="sm" />
                           <button type="button" class="btn-table-edit" (click)="openInClips(sub.id, $event)">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                            Edit
+                            {{ locale.t('studio.common.edit') }}
                           </button>
-                          <button type="button" class="action-btn danger btn-sm" (click)="confirmDelete(sub.id, $event)" title="Delete sub-project" style="padding: 4px 8px; font-size: 11px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 4px; color: var(--c-red); cursor: pointer;">
+                          <button type="button" class="action-btn danger btn-sm" (click)="confirmDelete(sub.id, $event)" [title]="locale.t('studio.projects.deleteSub')" [attr.aria-label]="locale.t('studio.projects.deleteSub')" style="padding: 4px 8px; font-size: 11px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 4px; color: var(--c-red); cursor: pointer;">
                             ✕
                           </button>
                         </div>
@@ -917,7 +917,7 @@
       [pageSize]="pageSize()"
       [total]="filteredAndSortedProjects.length"
       [pageSizeOptions]="[12, 24, 48]"
-      itemLabel="productions"
+      [itemLabel]="locale.t('studio.projects.itemProductions')"
       (pageChange)="setPage($event)"
       (pageSizeChange)="setPageSize($event)" />
   }
@@ -925,31 +925,31 @@
 
 @if (renamingProject(); as rp) {
   <app-dialog
-    title="Rename Project"
-    [subtitle]="'Current name: ' + rp.name"
+    [title]="locale.t('studio.project.rename')"
+    [subtitle]="locale.t('studio.project.currentName', '', { name: rp.name })"
     size="sm"
     [busy]="renameBusy()"
     (dismissed)="cancelRenameProject()">
     <div class="pl-dlg-stack">
       <div>
-        <label for="renameProjectInput">New Project Name</label>
+        <label for="renameProjectInput">{{ locale.t('studio.projects.newName') }}</label>
         <input
           id="renameProjectInput"
           type="text"
           data-autofocus
           [(ngModel)]="renameDraft"
-          placeholder="Enter project name..."
+          [placeholder]="locale.t('studio.project.namePlaceholder')"
           (keyup.enter)="submitRenameProject()" />
       </div>
     </div>
     <div dialogActions class="pl-dlg-foot-right">
-      <button type="button" class="ui-btn ui-btn-sm" [disabled]="renameBusy()" (click)="cancelRenameProject()">Cancel</button>
+      <button type="button" class="ui-btn ui-btn-sm" [disabled]="renameBusy()" (click)="cancelRenameProject()">{{ locale.t('studio.common.cancel') }}</button>
       <button
         type="button"
         class="ui-btn ui-btn-primary ui-btn-sm"
         [disabled]="renameBusy() || !renameDraft.trim()"
         (click)="submitRenameProject()">
-        {{ renameBusy() ? 'Saving…' : 'Save Name' }}
+        {{ renameBusy() ? locale.t('studio.common.saving') : locale.t('studio.project.saveName') }}
       </button>
     </div>
   </app-dialog>
@@ -957,10 +957,10 @@
 
 @if (confirmingBulkDelete()) {
   <app-confirm-dialog
-    title="Delete selected projects?"
-    [message]="'Permanently delete ' + selectedProjectIds.size + ' selected project' + (selectedProjectIds.size === 1 ? '' : 's') + '? This cannot be undone.'"
-    confirmLabel="Delete Projects"
-    cancelLabel="Cancel"
+    [title]="locale.t('studio.projects.bulkDeleteTitle')"
+    [message]="selectedProjectIds.size === 1 ? locale.t('studio.projects.bulkDelete1') : locale.t('studio.projects.bulkDeleteN', '', { n: selectedProjectIds.size })"
+    [confirmLabel]="locale.t('studio.projects.deleteProjects')"
+    [cancelLabel]="locale.t('studio.common.cancel')"
     tone="danger"
     [busy]="bulkDeleteBusy()"
     (confirmed)="confirmBulkDelete()"
@@ -973,8 +973,8 @@
 
 @if (movingProjects().length > 0) {
   <app-dialog
-    title="Move into another project"
-    [subtitle]="movingProjects().length === 1 ? 'Project: ' + movingProjects()[0].name : movingProjects().length + ' projects selected'"
+    [title]="locale.t('studio.projects.moveTitle')"
+    [subtitle]="movingProjects().length === 1 ? locale.t('studio.projects.moveOne', '', { name: movingProjects()[0].name }) : locale.t('studio.projects.moveN', '', { n: movingProjects().length })"
     size="md"
     [busy]="moveBusy()"
     (dismissed)="cancelMoveProject()">
@@ -987,12 +987,12 @@
     }
 
     @if (moveCandidates(movingProjects()).length === 0) {
-      <p style="margin:0;color:var(--warn)">There is no other project to move this under.</p>
+      <p style="margin:0;color:var(--warn)">{{ locale.t('studio.projects.moveNone') }}</p>
     } @else {
       <div class="pl-dlg-stack">
         <div>
-          <label for="moveSearchInput">Parent project</label>
-          <input id="moveSearchInput" type="search" data-autofocus placeholder="Search projects…" autocomplete="off"
+          <label for="moveSearchInput">{{ locale.t('studio.projects.parentProject') }}</label>
+          <input id="moveSearchInput" type="search" data-autofocus [placeholder]="locale.t('studio.projects.searchProjects')" autocomplete="off"
                  [ngModel]="moveSearch()" (ngModelChange)="moveSearch.set($event)" style="margin-bottom:.5rem" />
           <div role="listbox" class="pl-listbox">
             @for (c of filteredMoveCandidates(movingProjects()); track c.id) {
@@ -1003,26 +1003,26 @@
                 @if (moveParentId === c.id) { <span style="color:var(--brand)">✓</span> }
               </button>
             } @empty {
-              <p class="pl-list-empty">No projects match "{{ moveSearch() }}".</p>
+              <p class="pl-list-empty">{{ locale.t('studio.projects.noMatchQ', '', { q: moveSearch() }) }}</p>
             }
           </div>
         </div>
 
         <div class="pl-radio-box">
-          <strong>Assets</strong>
+          <strong>{{ locale.t('studio.projects.assets') }}</strong>
           <label class="pl-radio-row">
             <input type="radio" name="moveAssetMode" value="share" [(ngModel)]="moveAssetMode" />
-            <span><strong>Share (linked)</strong> – both see the same pool, new uploads appear on both sides.</span>
+            <span><strong>{{ locale.t('studio.projects.modeShare') }}</strong> – {{ locale.t('studio.projects.moveShareDesc') }}</span>
           </label>
           <label class="pl-radio-row">
             <input type="radio" name="moveAssetMode" value="copy" [(ngModel)]="moveAssetMode" />
-            <span><strong>Copy the parent's assets</strong> into this project; they stay independent afterwards.</span>
+            <span><strong>{{ locale.t('studio.projects.modeCopy') }}</strong> – {{ locale.t('studio.projects.moveCopyDesc') }}</span>
           </label>
           <label class="pl-radio-row">
             <input type="radio" name="moveAssetMode" value="none" [(ngModel)]="moveAssetMode" />
-            <span><strong>Keep apart</strong> – only this project's own files.</span>
+            <span><strong>{{ locale.t('studio.projects.modeApart') }}</strong> – {{ locale.t('studio.projects.moveApartDesc') }}</span>
           </label>
-          <small class="muted">Files this project already uses from a family it leaves are copied in automatically so scenes and cast keep working.</small>
+          <small class="muted">{{ locale.t('studio.projects.moveNote') }}</small>
         </div>
       </div>
     }
@@ -1030,13 +1030,13 @@
     <div dialogActions class="pl-dlg-foot">
       <div>
         @if (hasMovingChild()) {
-          <button type="button" class="ui-btn ui-btn-sm" (click)="submitMoveProject(true)" [disabled]="moveBusy()">Make top-level</button>
+          <button type="button" class="ui-btn ui-btn-sm" (click)="submitMoveProject(true)" [disabled]="moveBusy()">{{ locale.t('studio.projects.makeTop') }}</button>
         }
       </div>
       <div class="pl-dlg-foot-right">
-        <button type="button" class="ui-btn ui-btn-sm" (click)="cancelMoveProject()" [disabled]="moveBusy()">Cancel</button>
+        <button type="button" class="ui-btn ui-btn-sm" (click)="cancelMoveProject()" [disabled]="moveBusy()">{{ locale.t('studio.common.cancel') }}</button>
         <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="submitMoveProject()" [disabled]="!moveParentId || moveBusy() || moveCandidates(movingProjects()).length === 0">
-          {{ moveBusy() ? 'Moving…' : 'Move' }}
+          {{ moveBusy() ? locale.t('studio.projects.moving') : locale.t('studio.projects.move') }}
         </button>
       </div>
     </div>
@@ -1045,42 +1045,42 @@
 
 @if (creatingSubProjectFor(); as parent) {
   <app-dialog
-    title="Create Sub-project"
-    [subtitle]="'In production: ' + parent.name"
+    [title]="locale.t('studio.projects.createSub')"
+    [subtitle]="locale.t('studio.projects.inProduction', '', { name: parent.name })"
     size="md"
     (dismissed)="cancelCreateSubProject()">
     <div class="pl-dlg-stack">
       <div>
-        <label for="subProjTitle">Sub-project Title <span style="color:var(--c-red)">*</span></label>
-        <input id="subProjTitle" type="text" data-autofocus [(ngModel)]="subProjectName" placeholder="e.g. Episode 2, Version B..." />
+        <label for="subProjTitle">{{ locale.t('studio.projects.subTitle') }} <span style="color:var(--c-red)">*</span></label>
+        <input id="subProjTitle" type="text" data-autofocus [(ngModel)]="subProjectName" [placeholder]="locale.t('studio.projects.subTitlePh')" />
       </div>
 
       <div>
-        <label for="subProjDesc">Description (Optional)</label>
-        <textarea id="subProjDesc" [(ngModel)]="subProjectDescription" placeholder="Notes for this sub-project..." rows="2"></textarea>
+        <label for="subProjDesc">{{ locale.t('studio.projects.descOptional') }}</label>
+        <textarea id="subProjDesc" [(ngModel)]="subProjectDescription" [placeholder]="locale.t('studio.projects.descPh')" rows="2"></textarea>
       </div>
 
       <div class="pl-radio-box">
-        <strong>Assets from "{{ parent.name }}"</strong>
+        <strong>{{ locale.t('studio.projects.assetsFrom', '', { name: parent.name }) }}</strong>
         <label class="pl-radio-row">
           <input type="radio" name="subAssetMode" value="share" [(ngModel)]="subProjectAssetMode" />
-          <span><strong>Share (linked)</strong> – both see the same pool; files added to either show up in the other.</span>
+          <span><strong>{{ locale.t('studio.projects.modeShare') }}</strong> – {{ locale.t('studio.projects.subShareDesc') }}</span>
         </label>
         <label class="pl-radio-row">
           <input type="radio" name="subAssetMode" value="copy" [(ngModel)]="subProjectAssetMode" />
-          <span><strong>Copy the parent's assets</strong> – independent copies now; later changes stay separate.</span>
+          <span><strong>{{ locale.t('studio.projects.modeCopy') }}</strong> – {{ locale.t('studio.projects.subCopyDesc') }}</span>
         </label>
         <label class="pl-radio-row">
           <input type="radio" name="subAssetMode" value="none" [(ngModel)]="subProjectAssetMode" />
-          <span><strong>Start empty</strong> – only this sub-project's own uploads.</span>
+          <span><strong>{{ locale.t('studio.projects.modeEmpty') }}</strong> – {{ locale.t('studio.projects.subEmptyDesc') }}</span>
         </label>
       </div>
     </div>
 
     <div dialogActions class="pl-dlg-foot-right">
-      <button type="button" class="ui-btn ui-btn-sm" (click)="cancelCreateSubProject()">Cancel</button>
+      <button type="button" class="ui-btn ui-btn-sm" (click)="cancelCreateSubProject()">{{ locale.t('studio.common.cancel') }}</button>
       <button type="button" class="ui-btn ui-btn-primary ui-btn-sm" (click)="submitCreateSubProject()" [disabled]="!subProjectName.trim()">
-        Create Sub-project
+        {{ locale.t('studio.projects.createSub') }}
       </button>
     </div>
   </app-dialog>

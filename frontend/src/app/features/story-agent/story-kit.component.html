@@ -2,20 +2,20 @@
 
 <section class="card sk" aria-labelledby="sk-heading">
   <div class="sk-head">
-    <h3 id="sk-heading">For YouTube</h3>
-    <span class="muted">Copy each part when you upload. Nothing here is sent anywhere.</span>
+    <h3 id="sk-heading">{{ t('studio.storyKit.for_youtube') }}</h3>
+    <span class="muted">{{ t('studio.storyKit.copy_each_part_when_you_upload') }}</span>
   </div>
 
   <div class="sk-block">
-    <div class="sk-label">Title <span class="muted">· pick one</span></div>
+    <div class="sk-label">{{ t('studio.storyKit.title') }} <span class="muted">{{ t('studio.storyKit.pick_one') }}</span></div>
     <ul class="sk-list">
       @for (title of k.titleOptions; track $index; let first = $first) {
         <li class="sk-row">
           <span class="sk-text" lang="hi">{{ title }}</span>
           <span class="sk-meta muted" [class.sk-over]="title.length > titleLimit">{{ title.length }}/{{ titleLimit }}</span>
-          @if (first) { <span class="pill brand">Recommended</span> }
+          @if (first) { <span class="pill brand">{{ t('studio.storyKit.recommended') }}</span> }
           <button type="button" class="secondary small" (click)="copy('title' + $index, title)">
-            {{ copied() === 'title' + $index ? '✓ Copied' : 'Copy' }}
+            {{ copied() === 'title' + $index ? t('studio.storyKit.copied') : t('studio.storyKit.copy') }}
           </button>
         </li>
       }
@@ -24,21 +24,21 @@
 
   <div class="sk-block">
     <div class="sk-label">
-      Description
-      <span class="muted" [class.sk-over]="k.descriptionBytes > descriptionLimit">· {{ k.descriptionBytes }} / {{ descriptionLimit }} bytes</span>
+      {{ t('studio.storyKit.description') }}
+      <span class="muted" [class.sk-over]="k.descriptionBytes > descriptionLimit">{{ t('studio.storyKit.bytes', [k.descriptionBytes, descriptionLimit]) }}</span>
       <button type="button" class="secondary small sk-copy" (click)="copy('description', k.description)">
-        {{ copied() === 'description' ? '✓ Copied' : 'Copy' }}
+        {{ copied() === 'description' ? t('studio.storyKit.copied') : t('studio.storyKit.copy') }}
       </button>
     </div>
-    <textarea readonly rows="12" class="sk-area" lang="hi" aria-label="Description" [value]="k.description"></textarea>
+    <textarea readonly rows="12" class="sk-area" lang="hi" [attr.aria-label]="t('studio.storyKit.description')" [value]="k.description"></textarea>
   </div>
 
   <div class="sk-block">
     <div class="sk-label">
-      Tags
-      <span class="muted" [class.sk-over]="k.tagsLength > tagsLimit">· {{ k.tagsLength }} / {{ tagsLimit }} characters</span>
+      {{ t('studio.storyKit.tags') }}
+      <span class="muted" [class.sk-over]="k.tagsLength > tagsLimit">{{ t('studio.storyKit.characters', [k.tagsLength, tagsLimit]) }}</span>
       <button type="button" class="secondary small sk-copy" (click)="copy('tags', tagsText())">
-        {{ copied() === 'tags' ? '✓ Copied' : 'Copy tags' }}
+        {{ copied() === 'tags' ? t('studio.storyKit.copied') : t('studio.storyKit.copy_tags') }}
       </button>
     </div>
     <div class="chips" role="list">
@@ -46,15 +46,15 @@
         <span class="chip sk-chip" role="listitem" lang="hi">{{ tag }}</span>
       }
     </div>
-    <p class="muted sk-help">Paste into YouTube's Tags box, separated by commas.</p>
+    <p class="muted sk-help">{{ t('studio.storyKit.paste_into_youtube_s_tags_box') }}</p>
   </div>
 
   @if (k.hashtags.length > 0) {
     <div class="sk-block">
       <div class="sk-label">
-        Hashtags
+        {{ t('studio.storyKit.hashtags') }}
         <button type="button" class="secondary small sk-copy" (click)="copy('hashtags', hashtagsText())">
-          {{ copied() === 'hashtags' ? '✓ Copied' : 'Copy' }}
+          {{ copied() === 'hashtags' ? t('studio.storyKit.copied') : t('studio.storyKit.copy') }}
         </button>
       </div>
       <div class="sk-hashtags" lang="hi">{{ hashtagsText() }}</div>
@@ -64,9 +64,9 @@
   @if (k.chapters.length > 0) {
     <div class="sk-block">
       <div class="sk-label">
-        Chapters <span class="muted">· already in the description, shown here to check</span>
+        {{ t('studio.storyKit.chapters') }} <span class="muted">{{ t('studio.storyKit.already_in_the_description_shown_here') }}</span>
         <button type="button" class="secondary small sk-copy" (click)="copy('chapters', chaptersText())">
-          {{ copied() === 'chapters' ? '✓ Copied' : 'Copy' }}
+          {{ copied() === 'chapters' ? t('studio.storyKit.copied') : t('studio.storyKit.copy') }}
         </button>
       </div>
       <ol class="sk-chapters">
@@ -80,18 +80,18 @@
   <div class="sk-pair">
     <div class="sk-block">
       <div class="sk-label">
-        Pinned comment
+        {{ t('studio.storyKit.pinned_comment') }}
         <button type="button" class="secondary small sk-copy" (click)="copy('pinned', k.pinnedComment)">
-          {{ copied() === 'pinned' ? '✓ Copied' : 'Copy' }}
+          {{ copied() === 'pinned' ? t('studio.storyKit.copied') : t('studio.storyKit.copy') }}
         </button>
       </div>
       <p class="sk-quote" lang="hi">{{ k.pinnedComment }}</p>
     </div>
     <div class="sk-block">
       <div class="sk-label">
-        A question for the comments
+        {{ t('studio.storyKit.a_question_for_the_comments') }}
         <button type="button" class="secondary small sk-copy" (click)="copy('engage', k.engagementComment)">
-          {{ copied() === 'engage' ? '✓ Copied' : 'Copy' }}
+          {{ copied() === 'engage' ? t('studio.storyKit.copied') : t('studio.storyKit.copy') }}
         </button>
       </div>
       <p class="sk-quote" lang="hi">{{ k.engagementComment }}</p>
@@ -100,11 +100,11 @@
 
   @if (music(); as m) {
     <div class="sk-block">
-      <div class="sk-label">Music credit <span class="muted">· already in the description</span></div>
+      <div class="sk-label">{{ t('studio.storyKit.music_credit') }} <span class="muted">{{ t('studio.storyKit.already_in_the_description') }}</span></div>
       <p class="sk-quote">
         {{ m.attribution }}
         @if (m.pageUrl) {
-          · <a [href]="m.pageUrl" target="_blank" rel="noopener noreferrer">track page</a>
+          · <a [href]="m.pageUrl" target="_blank" rel="noopener noreferrer">{{ t('studio.storyKit.track_page') }}</a>
         }
       </p>
     </div>
@@ -112,7 +112,7 @@
 
   @if (k.checklist.length > 0) {
     <div class="sk-block">
-      <div class="sk-label">Before and after you upload</div>
+      <div class="sk-label">{{ t('studio.storyKit.before_and_after_you_upload') }}</div>
       <ul class="sk-checks">
         @for (item of k.checklist; track $index) {
           <li>

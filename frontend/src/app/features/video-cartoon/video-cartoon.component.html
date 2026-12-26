@@ -3,17 +3,15 @@
 
   <header class="vc-head">
     <div>
-      <h1>🎭 Video → Cartoon</h1>
+      <h1>🎭 {{ tr('studio.video.cartoon.videoCartoon') }}</h1>
       <p>
-        Upload a video and the AI writes down its script: who says what, how, and to whom. Your channel's cartoon
-        characters then act it from scratch in a matching background, with new AI voices (or the video's own sound).
-        You can edit every line, the cast and each voice.
+        {{ tr('studio.video.cartoon.uploadAVideoAndTheAi') }}
       </p>
     </div>
-    <div class="vc-tabs" role="tablist" aria-label="Video to Cartoon">
-      <button type="button" role="tab" [attr.aria-selected]="view() === 'create'" [class.on]="view() === 'create'" (click)="view.set('create')">🎬 Create</button>
+    <div class="vc-tabs" role="tablist" [attr.aria-label]="tr('studio.video.cartoon.videoToCartoon')">
+      <button type="button" role="tab" [attr.aria-selected]="view() === 'create'" [class.on]="view() === 'create'" (click)="view.set('create')">🎬 {{ tr('studio.video.cartoon.create') }}</button>
       <button type="button" role="tab" [attr.aria-selected]="view() === 'library'" [class.on]="view() === 'library'" (click)="view.set('library'); loadLibrary()">
-        📚 My cartoons @if (library().length) { <span class="vc-count">{{ library().length }}</span> }
+        📚 {{ tr('studio.video.cartoon.myCartoons') }} @if (library().length) { <span class="vc-count">{{ library().length }}</span> }
       </button>
     </div>
   </header>
@@ -21,14 +19,14 @@
   <!-- Create: kept in the page (hidden) while the library shows, so a render keeps going. -->
   <div class="vc-grid" [hidden]="view() !== 'create'">
     <div class="vc-panel">
-      <ol class="vc-wizard" aria-label="Steps">
+      <ol class="vc-wizard" [attr.aria-label]="tr('studio.video.cartoon.steps')">
         @for (w of wizardSteps; track w.key; let i = $index) {
           <li>
             <button type="button" [class.on]="wizard() === w.key" [class.done]="hasResult() && i < wizardIndex()"
                     [disabled]="busy() || (w.key !== 'upload' && !hasResult())" (click)="goTo(w.key)"
                     [attr.aria-current]="wizard() === w.key ? 'step' : null">
               <span class="vc-wiz-num">{{ hasResult() && i < wizardIndex() ? '✓' : i + 1 }}</span>
-              <span>{{ w.label }}</span>
+              <span>{{ tr(w.label) }}</span>
             </button>
           </li>
         }
@@ -37,23 +35,23 @@
       @switch (wizard()) {
         @case ('upload') {
           @if (draft(); as d) {
-            <div class="vc-card vc-draft" role="region" aria-label="Saved draft">
+            <div class="vc-card vc-draft" role="region" [attr.aria-label]="tr('studio.video.cartoon.savedDraft')">
               <div>
-                <strong>📝 Carry on with your draft?</strong>
-                <p class="vc-note">{{ d.fileName }} · saved {{ draftAgo(d.savedAt) }}. Your script, cast, voices, background, memes and title are kept.</p>
+                <strong>📝 {{ tr('studio.video.cartoon.carryOnWithYourDraft') }}</strong>
+                <p class="vc-note">{{ d.fileName }} · {{ tr('studio.video.cartoon.saved') }} {{ draftAgo(d.savedAt) }}. {{ tr('studio.video.cartoon.yourScriptCastVoicesBackgroundMemes') }}</p>
               </div>
               <div class="vc-draft-actions">
-                <button type="button" class="vc-btn" (click)="resumeDraft()" [disabled]="draftBusy() || busy()">{{ draftBusy() ? 'Opening…' : 'Carry on' }}</button>
-                <button type="button" class="vc-btn vc-btn-quiet" (click)="discardDraft()" [disabled]="draftBusy()">Start fresh</button>
+                <button type="button" class="vc-btn" (click)="resumeDraft()" [disabled]="draftBusy() || busy()">{{ draftBusy() ? tr('studio.video.cartoon.opening') : tr('studio.video.cartoon.carryOn') }}</button>
+                <button type="button" class="vc-btn vc-btn-quiet" (click)="discardDraft()" [disabled]="draftBusy()">{{ tr('studio.video.cartoon.startFresh') }}</button>
               </div>
             </div>
           }
           <div class="vc-card">
             <label class="vc-field">
-              <span>Channel</span>
+              <span>{{ tr('studio.video.cartoon.channel') }}</span>
               <select [ngModel]="channelId() ?? ''" (ngModelChange)="pickChannel($event)" [disabled]="busy()">
                 @if (channels().length === 0) {
-                  <option value="">No channels (using all Creative Vault characters)</option>
+                  <option value="">{{ tr('studio.video.cartoon.noChannelsUsingAllCreativeVault') }}</option>
                 }
                 @for (ch of channels(); track ch.id) {
                   <option [value]="ch.id">{{ ch.name }}</option>
@@ -62,11 +60,11 @@
             </label>
             @if (drawable().length === 0) {
               <p class="vc-warn">
-                Your Creative Vault has no characters with pictures yet.
-                <a routerLink="/studio-vault" target="_blank" rel="noopener">Add characters in the Creative Vault →</a>
+                {{ tr('studio.video.cartoon.yourCreativeVaultHasNoCharacters') }}
+                <a routerLink="/studio-vault" target="_blank" rel="noopener">{{ tr('studio.video.cartoon.addCharactersInTheCreativeVault') }}</a>
               </p>
             } @else {
-              <div class="vc-strip" aria-label="Cast">
+              <div class="vc-strip" [attr.aria-label]="tr('studio.video.cartoon.cast')">
                 @for (c of offered(); track c.id) {
                   <figure class="vc-mini" [class.main]="c.id === mainId()">
                     @if (thumb(c); as src) { <img [src]="src" [alt]="c.name" loading="lazy" /> }
@@ -75,41 +73,37 @@
                 }
               </div>
               @if (!usingChannelCast()) {
-                <p class="vc-note">This channel has no cast yet, so all your characters are offered. <a routerLink="/studio-vault" target="_blank" rel="noopener">Pick the channel's cast →</a></p>
+                <p class="vc-note">{{ tr('studio.video.cartoon.thisChannelHasNoCastYet') }} <a routerLink="/studio-vault" target="_blank" rel="noopener">{{ tr('studio.video.cartoon.pickTheChannelSCast') }}</a></p>
               }
             }
           </div>
 
           <div class="vc-card vc-ai">
             <p class="vc-note">
-              🧠 Gemini watches and listens to the whole clip and writes down its script: who is in it, every line and
-              who says it, how, and to whom. Your characters then act that script from scratch: nothing of the video's
-              picture or movement is copied.
+              🧠 {{ tr('studio.video.cartoon.geminiWatchesAndListensToThe') }}
             </p>
             <p class="vc-warn vc-rights">
-              ⚖️ This sends the video (or its YouTube link) to Google Gemini on the studio's key. Only use videos you own
-              or have the rights to have analysed: YouTube's terms allow reading a video only with those rights. People
-              are described by what they wear, never identified. A video read once is kept for you and not sent again.
+              ⚖️ {{ tr('studio.video.cartoon.thisSendsTheVideoOrIts') }}
             </p>
             <label class="vc-check">
               <input type="checkbox" [ngModel]="rightsOk()" (ngModelChange)="setRightsOk($event)" [disabled]="busy()" />
-              <span><strong>I own these videos or have the rights to have them analysed</strong></span>
+              <span><strong>{{ tr('studio.video.cartoon.iOwnTheseVideosOrHave') }}</strong></span>
             </label>
             <label class="vc-check">
               <input type="checkbox" [ngModel]="autoMake()" (ngModelChange)="setAutoMake($event)" [disabled]="busy()" />
-              <span><strong>Make the cartoon by itself</strong><small>Once the video is read: its script, cast, background and voices, then the render, with nothing to click. Untick to check the script first.</small></span>
+              <span><strong>{{ tr('studio.video.cartoon.makeTheCartoonByItself') }}</strong><small>{{ tr('studio.video.cartoon.onceTheVideoIsReadIts') }}</small></span>
             </label>
             @if (aiAvailable() === false) {
-              <p class="vc-note">No AI video reader is set up yet. Add a Gemini key in AI settings, or sign in.</p>
+              <p class="vc-note">{{ tr('studio.video.cartoon.noAiVideoReaderIsSet') }}</p>
             }
-            <div class="vc-ai-source" role="radiogroup" aria-label="Read from">
-              <label><input type="radio" name="aiSource" value="file" [ngModel]="aiSource()" (ngModelChange)="aiSource.set($event)" [disabled]="busy()" /> The uploaded file</label>
-              <label><input type="radio" name="aiSource" value="youtube" [ngModel]="aiSource()" (ngModelChange)="aiSource.set($event)" [disabled]="busy()" /> Its YouTube link</label>
+            <div class="vc-ai-source" role="radiogroup" [attr.aria-label]="tr('studio.video.cartoon.readFrom')">
+              <label><input type="radio" name="aiSource" value="file" [ngModel]="aiSource()" (ngModelChange)="aiSource.set($event)" [disabled]="busy()" /> {{ tr('studio.video.cartoon.theUploadedFile') }}</label>
+              <label><input type="radio" name="aiSource" value="youtube" [ngModel]="aiSource()" (ngModelChange)="aiSource.set($event)" [disabled]="busy()" /> {{ tr('studio.video.cartoon.itsYoutubeLink') }}</label>
             </div>
             @if (aiSource() === 'youtube') {
               <label class="vc-field">
-                <span>YouTube link of the same video (upload the file too: its length and sound come from it)</span>
-                <input type="url" maxlength="300" placeholder="https://www.youtube.com/shorts/…" [ngModel]="youtubeUrl()" (ngModelChange)="youtubeUrl.set($event)" [disabled]="busy()" />
+                <span>{{ tr('studio.video.cartoon.youtubeLinkOfTheSameVideo') }}</span>
+                <input type="url" maxlength="300" [placeholder]="tr('studio.video.cartoon.httpsWwwYoutubeComShorts')" [ngModel]="youtubeUrl()" (ngModelChange)="youtubeUrl.set($event)" [disabled]="busy()" />
               </label>
             }
           </div>
@@ -120,32 +114,32 @@
             <span class="vc-drop-icon" aria-hidden="true">⬆️</span>
             @if (fileName()) {
               <strong>{{ fileName() }}</strong>
-              <small>Drop another video, or click to choose</small>
+              <small>{{ tr('studio.video.cartoon.dropAnotherVideoOrClickTo') }}</small>
             } @else {
-              <strong>{{ rightsOk() ? 'Drop a video here, or click to choose' : 'Tick the box above, then choose a video' }}</strong>
-              <small>MP4 or WebM, up to 10 minutes</small>
+              <strong>{{ rightsOk() ? tr('studio.video.cartoon.dropAVideoHereOrClick') : tr('studio.video.cartoon.tickTheBoxAboveThenChoose') }}</strong>
+              <small>{{ tr('studio.video.cartoon.mp4OrWebmUpTo10') }}</small>
             }
           </label>
 
           @if (phase() !== 'idle' || error()) {
             <div class="vc-card">
-              <strong>What the app did</strong>
+              <strong>{{ tr('studio.video.cartoon.whatTheAppDid') }}</strong>
               <ol class="vc-steps">
                 @for (s of steps(); track s.key) {
                   <li [attr.data-state]="s.state">
                     <span class="vc-step-dot" aria-hidden="true">{{ s.state === 'done' ? '✓' : s.state === 'skip' ? '–' : s.state === 'run' ? '…' : '' }}</span>
-                    <span>{{ s.label }}@if (s.note) { <small>{{ s.note }}</small> }</span>
+                    <span>{{ tr(s.label) }}@if (s.note) { <small>{{ s.note }}</small> }</span>
                   </li>
                 }
               </ol>
               @if (phase() === 'analysing') {
-                <div class="vc-actions"><button type="button" class="vc-btn vc-btn-quiet sm" (click)="stop()">Stop</button></div>
+                <div class="vc-actions"><button type="button" class="vc-btn vc-btn-quiet sm" (click)="stop()">{{ tr('studio.video.cartoon.stop') }}</button></div>
               }
               @if (!busy() && !hasResult() && fileName() && rightsOk()) {
-                <div class="vc-actions"><button type="button" class="vc-btn sm" (click)="analyse()">Read it again</button></div>
+                <div class="vc-actions"><button type="button" class="vc-btn sm" (click)="analyse()">{{ tr('studio.video.cartoon.readItAgain') }}</button></div>
               }
               @if (hasResult() && !busy()) {
-                <div class="vc-actions"><button type="button" class="vc-btn" (click)="goTo('script')">Next: the script →</button></div>
+                <div class="vc-actions"><button type="button" class="vc-btn" (click)="goTo('script')">{{ tr('studio.video.cartoon.nextTheScript') }}</button></div>
               }
             </div>
           }
@@ -155,47 +149,47 @@
           @if (script(); as s) {
             <div class="vc-card">
               <div class="vc-card-head">
-                <strong>🗣️ Voices</strong>
+                <strong>🗣️ {{ tr('studio.video.cartoon.voices') }}</strong>
               </div>
-              <div class="vc-voice-modes" role="radiogroup" aria-label="Where the voices come from">
+              <div class="vc-voice-modes" role="radiogroup" [attr.aria-label]="tr('studio.video.cartoon.whereTheVoicesComeFrom')">
                 <label class="vc-check">
                   <input type="radio" name="voiceMode" [checked]="voiceMode() === 'tune'" (change)="setVoiceMode('tune')" [disabled]="busy() || rewriting()" />
-                  <span><strong>New AI voices in the video's tune</strong><small>Gemini says the video's words in each character's voice, with the same mood and pace, each line when it comes in the video.</small></span>
+                  <span><strong>{{ tr('studio.video.cartoon.newAiVoicesInTheVideo') }}</strong><small>{{ tr('studio.video.cartoon.geminiSaysTheVideoSWords') }}</small></span>
                 </label>
                 <label class="vc-check">
                   <input type="radio" name="voiceMode" [checked]="voiceMode() === 'ai'" (change)="setVoiceMode('ai')" [disabled]="busy() || rewriting()" />
-                  <span><strong>New AI voices, the video's words, tighter</strong><small>The same lines one after another, without the video's pauses: a shorter cartoon.</small></span>
+                  <span><strong>{{ tr('studio.video.cartoon.newAiVoicesTheVideoS') }}</strong><small>{{ tr('studio.video.cartoon.theSameLinesOneAfterAnother') }}</small></span>
                 </label>
                 <label class="vc-check">
                   <input type="radio" name="voiceMode" [checked]="voiceMode() === 'rewrite'" (change)="setVoiceMode('rewrite')" [disabled]="busy() || rewriting()" />
-                  <span><strong>New AI voices, new words</strong><small>The AI tells the same story line for line in its own words, so nobody's lines are copied. {{ rewriting() ? 'Rewriting…' : '' }}</small></span>
+                  <span><strong>{{ tr('studio.video.cartoon.newAiVoicesNewWords') }}</strong><small>{{ tr('studio.video.cartoon.theAiTellsTheSameStory') }} {{ rewriting() ? tr('studio.video.cartoon.rewriting') : '' }}</small></span>
                 </label>
                 <label class="vc-check">
                   <input type="radio" name="voiceMode" [checked]="voiceMode() === 'original'" (change)="setVoiceMode('original')" [disabled]="busy() || rewriting()" />
-                  <span><strong>The video's own sound</strong><small>For videos you own: the lines keep their times, and the words below only steer who talks when.</small></span>
+                  <span><strong>{{ tr('studio.video.cartoon.theVideoSOwnSound') }}</strong><small>{{ tr('studio.video.cartoon.forVideosYouOwnTheLines') }}</small></span>
                 </label>
               </div>
               @if (modeNote(); as note) {
                 <p class="vc-note">{{ note }}</p>
               }
               @if (voiceMode() !== 'original' && wordless() > 0) {
-                <p class="vc-warn">{{ wordless() }} {{ wordless() === 1 ? 'line has' : 'lines have' }} no words yet (the AI couldn't make them out). Write them below, or they are left out.</p>
+                <p class="vc-warn">{{ wordless() }} {{ wordless() === 1 ? tr('studio.video.cartoon.lineHas') : tr('studio.video.cartoon.linesHave') }} {{ tr('studio.video.cartoon.noWordsYetTheAiCouldn') }}</p>
               }
             </div>
 
             <div class="vc-card">
               <div class="vc-card-head">
-                <strong>📜 The script</strong>
+                <strong>📜 {{ tr('studio.video.cartoon.theScript') }}</strong>
                 <span class="vc-head-actions">
                   @if (voiceMode() === 'rewrite') {
-                    <button type="button" class="vc-btn vc-btn-quiet sm" (click)="rewriteScript()" [disabled]="busy() || rewriting()">↻ New words again</button>
+                    <button type="button" class="vc-btn vc-btn-quiet sm" (click)="rewriteScript()" [disabled]="busy() || rewriting()">↻ {{ tr('studio.video.cartoon.newWordsAgain') }}</button>
                   }
-                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="resetScript()" [disabled]="busy() || rewriting()" title="Drop every edit and start from what the AI heard">Start over</button>
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="resetScript()" [disabled]="busy() || rewriting()" [title]="tr('studio.video.cartoon.dropEveryEditAndStartFrom')">{{ tr('studio.video.cartoon.startOver') }}</button>
                 </span>
               </div>
               <p class="vc-note">
-                {{ s.lines.length }} lines between {{ s.people.length }} {{ s.people.length === 1 ? 'person' : 'people' }}.
-                The speaker talks and gestures; the others turn to whoever they are spoken to. Click a time to see it.
+                {{ s.lines.length }} {{ tr('studio.video.cartoon.linesBetween') }} {{ s.people.length }} {{ s.people.length === 1 ? 'person' : 'people' }}.
+                {{ tr('studio.video.cartoon.theSpeakerTalksAndGesturesThe') }}
               </p>
               <ol class="vc-lines">
                 @for (l of s.lines; track l.id; let i = $index; let first = $first; let last = $last) {
@@ -204,38 +198,38 @@
                       <button type="button" class="vc-link vc-line-time" (click)="showLine(l)" [disabled]="busy()">
                         {{ lineStarts().has(l.id) ? lineStarts().get(l.id)!.toFixed(1) + 's' : '—' }}
                       </button>
-                      <label class="vc-sr" [attr.for]="'sp-' + l.id">Who says line {{ i + 1 }}</label>
+                      <label class="vc-sr" [attr.for]="'sp-' + l.id">{{ tr('studio.video.cartoon.whoSaysLine') }} {{ i + 1 }}</label>
                       <select [id]="'sp-' + l.id" [ngModel]="'' + l.speaker" (ngModelChange)="setLineSpeaker(l.id, $event)" [disabled]="busy()">
                         @for (p of s.people; track p.id) { <option [value]="'' + p.id">{{ who(p.id) }}</option> }
                       </select>
                       <span aria-hidden="true">→</span>
-                      <label class="vc-sr" [attr.for]="'to-' + l.id">Said to</label>
+                      <label class="vc-sr" [attr.for]="'to-' + l.id">{{ tr('studio.video.cartoon.saidTo') }}</label>
                       <select [id]="'to-' + l.id" [ngModel]="l.to === null ? '' : '' + l.to" (ngModelChange)="setLineTo(l.id, $event)" [disabled]="busy()">
-                        <option value="">everyone</option>
+                        <option value="">{{ tr('studio.video.cartoon.everyone') }}</option>
                         @for (p of s.people; track p.id) {
                           @if (p.id !== l.speaker) { <option [value]="'' + p.id">{{ who(p.id) }}</option> }
                         }
                       </select>
                       <span class="vc-line-tools">
-                        <button type="button" class="vc-icon" (click)="shiftLine(l.id, -1)" [disabled]="busy() || first" [attr.aria-label]="'Move line ' + (i + 1) + ' up'">↑</button>
-                        <button type="button" class="vc-icon" (click)="shiftLine(l.id, 1)" [disabled]="busy() || last" [attr.aria-label]="'Move line ' + (i + 1) + ' down'">↓</button>
-                        <button type="button" class="vc-icon" (click)="addLine(l.id)" [disabled]="busy()" [attr.aria-label]="'Add a line after line ' + (i + 1)">＋</button>
-                        <button type="button" class="vc-icon" (click)="deleteLine(l.id)" [disabled]="busy()" [attr.aria-label]="'Delete line ' + (i + 1)">✕</button>
+                        <button type="button" class="vc-icon" (click)="shiftLine(l.id, -1)" [disabled]="busy() || first" [attr.aria-label]="tr('studio.video.cartoon.aria.lineUp', { n: i + 1 })">↑</button>
+                        <button type="button" class="vc-icon" (click)="shiftLine(l.id, 1)" [disabled]="busy() || last" [attr.aria-label]="tr('studio.video.cartoon.aria.lineDown', { n: i + 1 })">↓</button>
+                        <button type="button" class="vc-icon" (click)="addLine(l.id)" [disabled]="busy()" [attr.aria-label]="tr('studio.video.cartoon.aria.lineAdd', { n: i + 1 })">＋</button>
+                        <button type="button" class="vc-icon" (click)="deleteLine(l.id)" [disabled]="busy()" [attr.aria-label]="tr('studio.video.cartoon.aria.lineDelete', { n: i + 1 })">✕</button>
                       </span>
                     </div>
-                    <label class="vc-sr" [attr.for]="'tx-' + l.id">Words of line {{ i + 1 }}</label>
+                    <label class="vc-sr" [attr.for]="'tx-' + l.id">{{ tr('studio.video.cartoon.wordsOfLine') }} {{ i + 1 }}</label>
                     <textarea [id]="'tx-' + l.id" rows="2" [maxlength]="lineMax" [ngModel]="l.text" (ngModelChange)="setLineText(l.id, $event)" [disabled]="busy() || rewriting()"
-                              placeholder="What they say (any language)"></textarea>
+                              [placeholder]="tr('studio.video.cartoon.whatTheySayAnyLanguage')"></textarea>
                     <div class="vc-line-how">
                       <label>
-                        <span>How</span>
+                        <span>{{ tr('studio.video.cartoon.how') }}</span>
                         <select [ngModel]="l.emotion" (ngModelChange)="setLineEmotion(l.id, $event)" [disabled]="busy()">
-                          @if (l.emotion === 'unknown') { <option value="unknown">as it comes</option> }
+                          @if (l.emotion === 'unknown') { <option value="unknown">{{ tr('studio.video.cartoon.asItComes') }}</option> }
                           @for (e of emotions; track e) { <option [value]="e">{{ e }}</option> }
                         </select>
                       </label>
                       <label>
-                        <span>Hands</span>
+                        <span>{{ tr('studio.video.cartoon.hands') }}</span>
                         <select [ngModel]="l.gesture" (ngModelChange)="setLineGesture(l.id, $event)" [disabled]="busy()">
                           @for (g of gestures; track g) { <option [value]="g">{{ g === 'none' ? 'still' : g }}</option> }
                         </select>
@@ -245,13 +239,13 @@
                 }
               </ol>
               <div class="vc-actions">
-                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="addLine(null)" [disabled]="busy()">＋ Add a line</button>
+                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="addLine(null)" [disabled]="busy()">＋ {{ tr('studio.video.cartoon.addALine') }}</button>
               </div>
             </div>
           }
           <div class="vc-actions vc-nav">
-            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('upload')">← Video</button>
-            <button type="button" class="vc-btn" (click)="goTo('cast')">Next: cast and voices →</button>
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('upload')">← {{ tr('studio.video.cartoon.video') }}</button>
+            <button type="button" class="vc-btn" (click)="goTo('cast')">{{ tr('studio.video.cartoon.nextCastAndVoices') }}</button>
           </div>
         }
 
@@ -259,10 +253,10 @@
           @if (script(); as s) {
             <div class="vc-card">
               <div class="vc-card-head">
-                <strong>Who plays whom</strong>
+                <strong>{{ tr('studio.video.cartoon.whoPlaysWhom') }}</strong>
                 <span class="vc-head-actions">
-                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="applyAutoCast()" [disabled]="busy()">Auto-cast again</button>
-                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="openCast()" [disabled]="busy()">Change cast</button>
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="applyAutoCast()" [disabled]="busy()">{{ tr('studio.video.cartoon.autoCastAgain') }}</button>
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="openCast()" [disabled]="busy()">{{ tr('studio.video.cartoon.changeCast') }}</button>
                 </span>
               </div>
               @for (p of s.people; track p.id) {
@@ -272,107 +266,107 @@
                     @if (thumb(c); as src) { <img class="vc-char-img" [src]="src" [alt]="c.name" /> }
                     <span>
                       <strong>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</strong>
-                      <small>plays {{ p.label }}{{ p.role ? ' (' + p.role + ')' : '' }} · {{ side(p) }} · speaks {{ (speaks().get(p.id) ?? 0).toFixed(0) }} s</small>
+                      <small>{{ tr('studio.video.cartoon.plays') }} {{ p.label }}{{ p.role ? ' (' + p.role + ')' : '' }} · {{ side(p) }} · {{ tr('studio.video.cartoon.speaks') }} {{ (speaks().get(p.id) ?? 0).toFixed(0) }} s</small>
                     </span>
                   } @else {
-                    <span><strong>Left out</strong><small>{{ p.label }}{{ p.role ? ' (' + p.role + ')' : '' }} · {{ side(p) }}</small></span>
+                    <span><strong>{{ tr('studio.video.cartoon.leftOut') }}</strong><small>{{ p.label }}{{ p.role ? ' (' + p.role + ')' : '' }} · {{ side(p) }}</small></span>
                   }
                   @if (voiceMode() !== 'original') {
                     <label class="vc-voice">
-                      <span class="vc-sr">Voice of {{ who(p.id) }}</span>
+                      <span class="vc-sr">{{ tr('studio.video.cartoon.voiceOf') }} {{ who(p.id) }}</span>
                       <select [ngModel]="voiceOf(p.id)" (ngModelChange)="setVoice(p.id, $event)" [disabled]="busy()">
                         @for (v of geminiVoices; track v.id) { <option [value]="v.id">{{ v.id }} · {{ v.sound }}</option> }
                       </select>
                     </label>
-                    <button type="button" class="vc-btn vc-btn-quiet sm" (click)="hearVoice(p.id)" [disabled]="busy()" [attr.aria-label]="'Hear ' + who(p.id) + '’s voice'">▶ Hear</button>
+                    <button type="button" class="vc-btn vc-btn-quiet sm" (click)="hearVoice(p.id)" [disabled]="busy()" [attr.aria-label]="tr('studio.video.cartoon.aria.hearVoice', { name: who(p.id) })">▶ {{ tr('studio.video.cartoon.hear') }}</button>
                   }
                   @if (character(pickFor(p.id)); as c) {
                     @if (!canTurn(c.id)) {
                       <button type="button" class="vc-btn vc-btn-quiet sm" (click)="makeTurnViews(c.id)" [disabled]="busy() || !!turning()"
-                              title="The image AI draws {{ c.name }} turned to the side (one call), so they can turn to whoever they talk with. Saved to the Creative Vault.">
-                        {{ turning() === c.id ? 'Drawing the turn…' : '↻ Let them turn (AI)' }}
+                              [title]="tr('studio.video.cartoon.titleTurnSide', { name: c.name })">
+                        {{ turning() === c.id ? tr('studio.video.cartoon.drawingTheTurn') : tr('studio.video.cartoon.letThemTurnAi') }}
                       </button>
                     }
                   }
                 </div>
               }
               <p class="vc-note">
-                {{ riggedCount() > 0 ? '🕺 ' + riggedCount() + ' character' + (riggedCount() === 1 ? '' : 's') + ' cut into moving parts, so nothing stretches.' : '' }}
-                Voices follow each character's card (age and gender); a voice you pick is remembered for that character.
+                {{ riggedCount() > 0 ? '🕺 ' + tr('studio.video.cartoon.rigged', { n: riggedCount() }) : '' }}
+                {{ tr('studio.video.cartoon.voicesFollowEachCharacterSCard') }}
               </p>
               @if (turnNote(); as note) { <p class="vc-note" role="status">{{ note }}</p> }
             </div>
             @if (breakdown(); as b) {
               @if (b.onScreenText.length) {
                 <div class="vc-card vc-ai">
-                  <p class="vc-note">🔤 Text on screen in the video: @for (x of b.onScreenText; track $index) {<span class="vc-ai-chip">“{{ x.text }}”</span>}</p>
+                  <p class="vc-note">🔤 {{ tr('studio.video.cartoon.textOnScreenInTheVideo') }} @for (x of b.onScreenText; track $index) {<span class="vc-ai-chip">“{{ x.text }}”</span>}</p>
                 </div>
               }
             }
           }
           <div class="vc-actions vc-nav">
-            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('script')">← Script</button>
-            <button type="button" class="vc-btn" (click)="goTo('look')">Next: background →</button>
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('script')">← {{ tr('studio.video.cartoon.script') }}</button>
+            <button type="button" class="vc-btn" (click)="goTo('look')">{{ tr('studio.video.cartoon.nextBackground') }}</button>
           </div>
         }
 
         @case ('look') {
           <div class="vc-card">
             <div class="vc-card-head">
-              <strong>Background</strong>
+              <strong>{{ tr('studio.video.cartoon.background') }}</strong>
               @if (imageAi()) {
-                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="openGenerate()" [disabled]="busy() || sceneState() === 'creating'">✨ Generate new</button>
+                <button type="button" class="vc-btn vc-btn-quiet sm" (click)="openGenerate()" [disabled]="busy() || sceneState() === 'creating'">✨ {{ tr('studio.video.cartoon.generateNew') }}</button>
               }
             </div>
             @switch (sceneState()) {
-              @case ('creating') { <p class="vc-note">✨ Creating a 2D cartoon background in your Creative Vault… (about a minute)</p> }
+              @case ('creating') { <p class="vc-note">✨ {{ tr('studio.video.cartoon.creatingA2dCartoonBackgroundIn') }}</p> }
               @case ('missing') {
                 <p class="vc-note">
-                  🏠 {{ scene()?.settingLabel ?? scene()?.setting }}{{ scene()?.place ? ': ' + scene()?.place : '' }}. Your Creative Vault has no background for it yet.
-                  @if (imageAi()) { <button type="button" class="vc-link" (click)="openGenerate()">Create one</button> }
+                  🏠 {{ scene()?.settingLabel ?? scene()?.setting }}{{ scene()?.place ? ': ' + scene()?.place : '' }}. {{ tr('studio.video.cartoon.yourCreativeVaultHasNoBackground') }}
+                  @if (imageAi()) { <button type="button" class="vc-link" (click)="openGenerate()">{{ tr('studio.video.cartoon.createOne') }}</button> }
                 </p>
               }
-              @case ('matched') { <p class="vc-ok">🏠 {{ scene()?.settingLabel ?? scene()?.setting ?? 'Scene' }}{{ scene()?.place ? ': ' + scene()?.place : '' }}</p> }
-              @case ('unavailable') { <p class="vc-note">The AI could not tell where the video takes place. Pick a background.</p> }
+              @case ('matched') { <p class="vc-ok">🏠 {{ scene()?.settingLabel ?? scene()?.setting ?? tr('studio.video.cartoon.scene') }}{{ scene()?.place ? ': ' + scene()?.place : '' }}</p> }
+              @case ('unavailable') { <p class="vc-note">{{ tr('studio.video.cartoon.theAiCouldNotTellWhere') }}</p> }
             }
             @if (backgroundOptions().length > 0) {
               <div class="vc-quick-search">
                 <input
                   class="vc-search"
                   type="search"
-                  placeholder="Search vault backgrounds…"
+                  [placeholder]="tr('studio.video.cartoon.searchVaultBackgrounds')"
                   [ngModel]="bgQuickQuery()"
                   (ngModelChange)="bgQuickQuery.set($event)"
                   [disabled]="busy()"
-                  aria-label="Search vault backgrounds" />
+                  [attr.aria-label]="tr('studio.video.cartoon.searchVaultBackgrounds2')" />
                 @if (bgQuickQuery().trim()) {
-                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgQuickQuery.set('')">Clear</button>
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgQuickQuery.set('')">{{ tr('studio.video.cartoon.clear') }}</button>
                 }
               </div>
             }
             <div class="vc-bgs">
               @if (!bgQuickQuery().trim()) {
                 <button type="button" class="vc-bg" [class.on]="background() === 'studio'" (click)="setBackground('studio')" [disabled]="busy()">
-                  <span class="vc-bg-art studio" aria-hidden="true"></span><span>Cartoon room</span>
+                  <span class="vc-bg-art studio" aria-hidden="true"></span><span>{{ tr('studio.video.cartoon.cartoonRoom') }}</span>
                 </button>
               }
               @for (o of visibleStepBackgrounds(); track o.background.assetId) {
                 <button type="button" class="vc-bg" [class.on]="background() === 'vault' && backdropId() === o.background.assetId"
                         (click)="useBackdrop(o.background.assetId)" [disabled]="busy()" [title]="o.background.name">
                   @if (backgroundUrl(o.background); as src) { <img [src]="src" alt="" loading="lazy" /> }
-                  @if (o.match) { <span class="vc-badge">Match</span> }
+                  @if (o.match) { <span class="vc-badge">{{ tr('studio.video.cartoon.match') }}</span> }
                   <span>{{ bgName(o.background.name) }}</span>
                 </button>
               } @empty {
                 @if (bgQuickQuery().trim()) {
-                  <p class="vc-note vc-bg-empty">No vault backgrounds match “{{ bgQuickQuery() }}”.</p>
+                  <p class="vc-note vc-bg-empty">{{ tr('studio.video.cartoon.noVaultBackgroundsMatch') }}{{ bgQuickQuery() }}”.</p>
                 }
               }
             </div>
             @if (backgroundOptions().length > topBackgrounds().length) {
               <div class="vc-actions">
                 <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgQuery.set(bgQuickQuery()); bgPage.set(0); bgBrowseOpen.set(true)" [disabled]="busy()">
-                  Browse all {{ backgroundOptions().length }} backgrounds
+                  {{ tr('studio.video.cartoon.browseAll') }} {{ backgroundOptions().length }} {{ tr('studio.video.cartoon.backgrounds') }}
                 </button>
               </div>
             }
@@ -380,40 +374,39 @@
 
           <div class="vc-card">
             <div class="vc-card-head">
-              <strong>Cut-aways and memes</strong>
-              <button type="button" class="vc-link" (click)="openMemePicker('add')" [disabled]="busy()">+ Add memes</button>
+              <strong>{{ tr('studio.video.cartoon.cutAwaysAndMemes') }}</strong>
+              <button type="button" class="vc-link" (click)="openMemePicker('add')" [disabled]="busy()">+ {{ tr('studio.video.cartoon.addMemes') }}</button>
             </div>
             @if (cutaways().length === 0) {
-              <p class="vc-note">The video never cuts away from its people, so there are no cut-aways.</p>
+              <p class="vc-note">{{ tr('studio.video.cartoon.theVideoNeverCutsAwayFrom') }}</p>
             } @else {
               <p class="vc-note">
-                Moments the video cut to something else (a meme, a close-up). Show one of your memes (the suggested one is
-                picked for you), or stay in the cartoon scene. The original clip is never shown.
+                {{ tr('studio.video.cartoon.momentsTheVideoCutToSomething') }}
               </p>
               @for (c of cutaways(); track $index; let i = $index) {
                 <div class="vc-cut">
                   <button type="button" class="vc-link" (click)="showCutaway(i)" [disabled]="busy()">
-                    {{ cutawayStart(i) !== null ? 'at ' + cutawayStart(i)!.toFixed(1) + 's' : '' }} ({{ (c.end - c.start).toFixed(1) }}s)
+                    {{ cutawayStart(i) !== null ? tr('studio.video.cartoon.at') + cutawayStart(i)!.toFixed(1) + 's' : '' }} ({{ (c.end - c.start).toFixed(1) }}s)
                   </button>
-                  <button type="button" class="vc-pick" (click)="openMemePicker(i)" [disabled]="busy()" [attr.aria-label]="'Change what cut-away ' + (i + 1) + ' shows'">
+                  <button type="button" class="vc-pick" (click)="openMemePicker(i)" [disabled]="busy()" [attr.aria-label]="tr('studio.video.cartoon.aria.cutaway', { n: i + 1 })">
                     @if (memeById(cutawayValue(c)); as m) {
                       @if (memeThumb(m); as src) { <img [src]="src" alt="" /> } @else { <span class="vc-pick-icon">{{ m.kind === 'Video' ? '🎞️' : '🖼️' }}</span> }
                     } @else {
                       <span class="vc-pick-icon">🏠</span>
                     }
                     <span>{{ memeName(c) }}</span>
-                    <span class="vc-pick-change">Change</span>
+                    <span class="vc-pick-change">{{ tr('studio.video.cartoon.change') }}</span>
                   </button>
                 </div>
               }
               @if (memes().length === 0) {
-                <p class="vc-note">Your Effects library has no memes yet. <button type="button" class="vc-link" (click)="openMemePicker('add')">Add some</button> to use them here.</p>
+                <p class="vc-note">{{ tr('studio.video.cartoon.yourEffectsLibraryHasNoMemes') }} <button type="button" class="vc-link" (click)="openMemePicker('add')">{{ tr('studio.video.cartoon.addSome') }}</button> {{ tr('studio.video.cartoon.toUseThemHere') }}</p>
               }
             }
           </div>
           <div class="vc-actions vc-nav">
-            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('cast')">← Cast</button>
-            <button type="button" class="vc-btn" (click)="goTo('finish')">Next: finish →</button>
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('cast')">← {{ tr('studio.video.cartoon.cast') }}</button>
+            <button type="button" class="vc-btn" (click)="goTo('finish')">{{ tr('studio.video.cartoon.nextFinish') }}</button>
           </div>
         }
 
@@ -421,7 +414,7 @@
           <div class="vc-card">
             <label class="vc-check">
               <input type="checkbox" [ngModel]="laughEnding()" (ngModelChange)="laughEnding.set($event); $event ? previewEnding() : refreshPreview()" [disabled]="busy()" />
-              😂 End with a laugh (a must for comedy)
+              😂 {{ tr('studio.video.cartoon.endWithALaughAMust') }}
             </label>
             @if (laughEnding()) {
               <button type="button" class="vc-pick" (click)="openMemePicker('ending')" [disabled]="busy()">
@@ -429,13 +422,13 @@
                   @if (memeThumb(m); as src) { <img [src]="src" alt="" /> } @else { <span class="vc-pick-icon">🎞️</span> }
                   <span>{{ m.name }}</span>
                 } @else {
-                  <span class="vc-pick-icon">😂</span><span>Built-in “HA HA HA” laugh</span>
+                  <span class="vc-pick-icon">😂</span><span>{{ tr('studio.video.cartoon.builtInHaHaHaLaugh') }}</span>
                 }
-                <span class="vc-pick-change">Change</span>
+                <span class="vc-pick-change">{{ tr('studio.video.cartoon.change') }}</span>
               </button>
               <p class="vc-note">
-                {{ sounds().length ? (laughSoundId() ? '🔊 With a laugh sound from your library.' : 'No laugh sound in your library; the ending is silent.') : 'Add a laugh sound to the Effects library to hear it at the end.' }}
-                <button type="button" class="vc-link" (click)="previewEnding()" [disabled]="busy()">Preview the ending</button>
+                {{ sounds().length ? (laughSoundId() ? tr('studio.video.cartoon.withALaughSoundFromYour') : tr('studio.video.cartoon.noLaughSoundInYourLibrary')) : tr('studio.video.cartoon.addALaughSoundToThe') }}
+                <button type="button" class="vc-link" (click)="previewEnding()" [disabled]="busy()">{{ tr('studio.video.cartoon.previewTheEnding') }}</button>
               </p>
             }
           </div>
@@ -443,26 +436,26 @@
           <div class="vc-card">
             <label class="vc-check">
               <input type="checkbox" [ngModel]="cameraMoves()" (ngModelChange)="cameraMoves.set($event); refreshPreview()" [disabled]="busy()" />
-              Camera moves: wide, two-shot, close-ups, push-ins, punch-ins on a shout
+              {{ tr('studio.video.cartoon.cameraMovesWideTwoShotClose') }}
             </label>
             <label class="vc-check">
               <input type="checkbox" [ngModel]="depthLook()" (ngModelChange)="depthLook.set($event); refreshPreview()" [disabled]="busy()" />
-              3D look: depth, parallax, floor shadows and light
+              {{ tr('studio.video.cartoon.3dLookDepthParallaxFloorShadows') }}
             </label>
           </div>
 
           <div class="vc-card">
             <label class="vc-check">
               <input type="checkbox" [ngModel]="showBanner()" (ngModelChange)="showBanner.set($event); refreshPreview()" [disabled]="busy()" />
-              Title banner at the top
+              {{ tr('studio.video.cartoon.titleBannerAtTheTop') }}
             </label>
             @if (showBanner()) {
               <label class="vc-field">
-                <span>Title</span>
+                <span>{{ tr('studio.video.cartoon.title') }}</span>
                 <input type="text" maxlength="100" [ngModel]="title()" (ngModelChange)="title.set($event)" (blur)="refreshPreview()" [disabled]="busy()" />
               </label>
               <label class="vc-field">
-                <span>Line under it</span>
+                <span>{{ tr('studio.video.cartoon.lineUnderIt') }}</span>
                 <input type="text" maxlength="60" [ngModel]="tagline()" (ngModelChange)="tagline.set($event)" (blur)="refreshPreview()" [disabled]="busy()" />
               </label>
             }
@@ -471,28 +464,28 @@
           <div class="vc-card">
             <label class="vc-check">
               <input type="checkbox" [ngModel]="sendToAutoPost()" (ngModelChange)="sendToAutoPost.set($event)" [disabled]="busy()" />
-              Also queue it in {{ channel()?.name ?? 'the channel' }}'s Auto-Post
+              {{ tr('studio.video.cartoon.alsoQueueItIn') }} {{ channel()?.name ?? tr('studio.video.cartoon.theChannel') }}{{ tr('studio.video.cartoon.sAutoPost') }}
             </label>
             <div class="vc-actions">
               @if (phase() === 'ready') {
-                <button type="button" class="vc-btn" (click)="render()" [disabled]="busy()">🎬 Render and save</button>
+                <button type="button" class="vc-btn" (click)="render()" [disabled]="busy()">🎬 {{ tr('studio.video.cartoon.renderAndSave') }}</button>
               }
               @if (phase() === 'rendering') {
                 <progress class="vc-progress" max="1" [value]="progress()"></progress>
                 <span class="vc-note vc-eta">{{ (progress() * 100).toFixed(0) }}%{{ timeLeft() ? ' · ' + timeLeft() : '' }}</span>
-                <button type="button" class="vc-btn vc-btn-quiet" (click)="stop()">Stop rendering</button>
+                <button type="button" class="vc-btn vc-btn-quiet" (click)="stop()">{{ tr('studio.video.cartoon.stopRendering') }}</button>
               }
             </div>
-            <p class="vc-note">{{ voiceMode() === 'original' ? 'With the video\'s own sound.' : 'The voices are made first (a few seconds per line), then it' }} plays through once in real time and is saved to My cartoons.</p>
+            <p class="vc-note">{{ voiceMode() === 'original' ? tr('studio.video.cartoon.withTheVideoSOwnSound') : tr('studio.video.cartoon.theVoicesAreMadeFirstA') }} {{ tr('studio.video.cartoon.playsThroughOnceInRealTime') }}</p>
           </div>
           <div class="vc-actions vc-nav">
-            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('look')" [disabled]="busy()">← Background</button>
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="goTo('look')" [disabled]="busy()">← {{ tr('studio.video.cartoon.background') }}</button>
           </div>
         }
       }
 
       <p class="vc-status" aria-live="polite">{{ status() }}</p>
-      @if (draftSaved() && hasResult()) { <p class="vc-saved">✓ Draft saved in this browser {{ draftAgo(draftSaved()!) }}. Leave and come back any time.</p> }
+      @if (draftSaved() && hasResult()) { <p class="vc-saved">✓ {{ tr('studio.video.cartoon.draftSavedInThisBrowser') }} {{ draftAgo(draftSaved()!) }}. {{ tr('studio.video.cartoon.leaveAndComeBackAnyTime') }}</p> }
       @if (error()) { <p class="vc-error" role="alert">{{ error() }}</p> }
     </div>
 
@@ -501,19 +494,19 @@
       @if ((phase() === 'ready' || playing()) && duration() > 0) {
         <div class="vc-player">
           @if (playing() || makingSound()) {
-            <button type="button" class="vc-btn sm" (click)="stop()">■ Stop</button>
+            <button type="button" class="vc-btn sm" (click)="stop()">■ {{ tr('studio.video.cartoon.stop') }}</button>
           } @else {
-            <button type="button" class="vc-btn sm" (click)="playPreview()" [disabled]="busy()">▶ Play</button>
+            <button type="button" class="vc-btn sm" (click)="playPreview()" [disabled]="busy()">▶ {{ tr('studio.video.cartoon.play') }}</button>
           }
           @if (voiceMode() !== 'original' && !soundReady() && !makingSound()) {
-            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="makeVoices()" [disabled]="busy()" title="Gemini speaks every line now; Play and Render also do it the first time">🎙️ Make the voices</button>
+            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="makeVoices()" [disabled]="busy()" [title]="tr('studio.video.cartoon.geminiSpeaksEveryLineNowPlay')">🎙️ {{ tr('studio.video.cartoon.makeTheVoices') }}</button>
           }
           @if (makingSound()) {
             <progress class="vc-progress" max="1" [value]="progress()"></progress>
           }
         </div>
         <label class="vc-field vc-scrub">
-          <span>{{ playing() ? 'Playing' : 'Preview at' }} {{ previewT().toFixed(1) }}s of {{ duration().toFixed(1) }}s{{ voiceMode() !== 'original' && !soundReady() ? ' (timing estimated until the voices are made)' : '' }}</span>
+          <span>{{ playing() ? tr('studio.video.cartoon.playing') : tr('studio.video.cartoon.previewAt') }} {{ previewT().toFixed(1) }}{{ tr('studio.video.cartoon.sOf') }} {{ duration().toFixed(1) }}s{{ voiceMode() !== 'original' && !soundReady() ? tr('studio.video.cartoon.timingEstimatedUntilTheVoicesAre') : '' }}</span>
           <input type="range" min="0" [max]="duration()" step="0.1" [ngModel]="previewT()" (change)="setPreviewT(+$any($event.target).value)" [disabled]="busy()" />
         </label>
       }
@@ -521,8 +514,8 @@
         <div class="vc-empty">
           <div>
             <p class="vc-empty-big">{{ phase() === 'analysing' ? '🧠' : '🎭' }}</p>
-            <p>{{ phase() === 'analysing' ? 'Gemini is watching and listening…' : 'Your cartoon appears here.' }}</p>
-            <p class="vc-note">{{ phase() === 'analysing' ? 'It writes down who says what, how and to whom.' : 'Upload a video on the left: people talking, any language.' }}</p>
+            <p>{{ phase() === 'analysing' ? tr('studio.video.cartoon.geminiIsWatchingAndListening') : tr('studio.video.cartoon.yourCartoonAppearsHere') }}</p>
+            <p class="vc-note">{{ phase() === 'analysing' ? tr('studio.video.cartoon.itWritesDownWhoSaysWhat') : tr('studio.video.cartoon.uploadAVideoOnTheLeft') }}</p>
           </div>
         </div>
       }
@@ -531,12 +524,12 @@
           <video [src]="resultUrl()" controls playsinline></video>
           @if (exported()) { <p class="vc-ok">✅ {{ exported() }}</p> }
           <div class="vc-actions">
-            <a class="vc-btn" [href]="resultUrl()" [download]="'video-cartoon.' + resultExt()">Download</a>
+            <a class="vc-btn" [href]="resultUrl()" [download]="'video-cartoon.' + resultExt()">{{ tr('studio.video.cartoon.download') }}</a>
             @if (!exported()) {
-              <button type="button" class="vc-btn" (click)="save()" [disabled]="exporting()">{{ exporting() ? 'Saving…' : 'Save to My cartoons' }}</button>
+              <button type="button" class="vc-btn" (click)="save()" [disabled]="exporting()">{{ exporting() ? tr('studio.video.cartoon.saving') : tr('studio.video.cartoon.saveToMyCartoons') }}</button>
             }
-            <button type="button" class="vc-btn vc-btn-quiet" (click)="view.set('library')">Open My cartoons</button>
-            <button type="button" class="vc-btn vc-btn-quiet" (click)="backToCast()">Change cast or look</button>
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="view.set('library')">{{ tr('studio.video.cartoon.openMyCartoons') }}</button>
+            <button type="button" class="vc-btn vc-btn-quiet" (click)="backToCast()">{{ tr('studio.video.cartoon.changeCastOrLook') }}</button>
           </div>
         </div>
       }
@@ -546,28 +539,28 @@
   @if (view() === 'library') {
     <div class="vc-library">
       <div class="vc-card-head">
-        <p class="vc-note">Every cartoon you render is saved here (Studio project “Video Cartoons”).</p>
-        <button type="button" class="vc-btn vc-btn-quiet sm" (click)="loadLibrary()" [disabled]="libraryLoading()">Refresh</button>
+        <p class="vc-note">{{ tr('studio.video.cartoon.everyCartoonYouRenderIsSaved') }}</p>
+        <button type="button" class="vc-btn vc-btn-quiet sm" (click)="loadLibrary()" [disabled]="libraryLoading()">{{ tr('studio.video.cartoon.refresh') }}</button>
       </div>
       @if (libraryLoading()) {
-        <app-loading-state title="Loading your cartoons…" mode="cards" [count]="6" />
+        <app-loading-state [title]="tr('studio.video.cartoon.loadingYourCartoons')" mode="cards" [count]="6" />
       } @else if (libraryError()) {
         <p class="vc-error">{{ libraryError() }}</p>
       } @else if (library().length === 0) {
         <app-empty-state
           icon="📚"
-          title="No cartoons yet"
-          description="Render your first Video → Cartoon clip and it will appear here ready to preview, mark, and download."
+          [title]="tr('studio.video.cartoon.noCartoonsYet')"
+          [description]="tr('studio.video.cartoon.renderYourFirstVideoCartoonClip')"
           actionLabel="Make your first one"
           (action)="view.set('create')" />
       } @else {
         <app-filter-bar
           [query]="libQuery()"
-          placeholder="Search cartoons by title, style, cast, or notes…"
+          [placeholder]="tr('studio.video.cartoon.searchCartoonsByTitleStyleCast')"
           searchLabel="Search saved cartoons"
           [chips]="libChips()"
           [activeChip]="libChip()"
-          [sortOptions]="libSortOptions"
+          [sortOptions]="libSortOptionsView()"
           [sort]="libSort()"
           [shownCount]="filteredLibrary().length"
           [totalCount]="library().length"
@@ -580,8 +573,8 @@
         @if (filteredLibrary().length === 0) {
           <app-empty-state
             icon="🔎"
-            title="No cartoons match your filters"
-            description="Try a different search term or switch back to All cartoons."
+            [title]="tr('studio.video.cartoon.noCartoonsMatchYourFilters')"
+            [description]="tr('studio.video.cartoon.tryADifferentSearchTermOr')"
             [filtered]="true"
             (resetFilters)="resetLibraryFilters()" />
         } @else {
@@ -592,22 +585,22 @@
                   <video [src]="previewUrl(job)" controls playsinline preload="metadata"></video>
                 } @else {
                   <div class="vc-lib-rendering">
-                    <span>⏳ Rendering…</span>
+                    <span>⏳ {{ tr('studio.video.cartoon.rendering') }}</span>
                     <small>{{ job.currentStage || job.status }}</small>
                   </div>
                 }
                 <div class="vc-lib-meta">
                   <div class="vc-lib-title-row">
-                    <strong [title]="job.name ?? ''">{{ job.name || 'Cartoon' }}</strong>
+                    <strong [title]="job.name ?? ''">{{ job.name || tr('studio.video.cartoon.cartoon') }}</strong>
                     <app-mark-button scope="cartoons" [itemId]="job.jobId" [showStatus]="true" />
                   </div>
-                  <small>{{ job.createdAt | date: 'd MMM y, HH:mm' }}{{ job.outputDurationSeconds ? ' · ' + job.outputDurationSeconds.toFixed(0) + 's' : '' }}</small>
+                  <small>{{ fmtDate(job.createdAt, 'medium') }}{{ job.outputDurationSeconds ? ' · ' + job.outputDurationSeconds.toFixed(0) + 's' : '' }}</small>
                 </div>
                 <div class="vc-actions">
                   @if (job.hasOutput) {
-                    <a class="vc-btn sm" [href]="downloadUrl(job)">Download</a>
+                    <a class="vc-btn sm" [href]="downloadUrl(job)">{{ tr('studio.video.cartoon.download') }}</a>
                   }
-                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="deleting.set(job)">Delete</button>
+                  <button type="button" class="vc-btn vc-btn-quiet sm" (click)="deleting.set(job)">{{ tr('studio.video.cartoon.delete') }}</button>
                 </div>
               </article>
             }
@@ -627,96 +620,96 @@
   }
 
   @if (castOpen()) {
-    <app-dialog title="Who plays whom?" subtitle="Picked by who each person is (their role, age and the place). Change any of them." size="xl" (dismissed)="closeCast()">
+    <app-dialog [title]="tr('studio.video.cartoon.whoPlaysWhom2')" [subtitle]="tr('studio.video.cartoon.pickedByWhoEachPersonIs')" size="xl" (dismissed)="closeCast()">
       <div class="vc-cast-dlg">
         <div class="vc-quick-search">
           <input
             class="vc-search"
             type="search"
-            placeholder="Search cast characters by name, role, or voice…"
+            [placeholder]="tr('studio.video.cartoon.searchCastCharactersByNameRole')"
             [ngModel]="castQuery()"
             (ngModelChange)="castQuery.set($event)"
-            aria-label="Search cast characters" />
+            [attr.aria-label]="tr('studio.video.cartoon.searchCastCharacters')" />
           @if (castQuery().trim()) {
-            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="castQuery.set('')">Clear</button>
+            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="castQuery.set('')">{{ tr('studio.video.cartoon.clear') }}</button>
           }
-          <span class="vc-note">{{ filteredOfferedCast().length }} of {{ offered().length }} characters</span>
+          <span class="vc-note">{{ filteredOfferedCast().length }} {{ tr('studio.video.cartoon.of') }} {{ offered().length }} {{ tr('studio.video.cartoon.characters') }}</span>
         </div>
         @for (p of script()?.people ?? []; track p.id) {
           <section class="vc-cast-person">
             <div class="vc-cast-who">
               <div>
                 <strong>{{ p.label }}{{ p.role ? ' (' + p.role + ')' : '' }}</strong>
-                <small>{{ p.description }} · {{ side(p) }} · speaks {{ (speaks().get(p.id) ?? 0).toFixed(0) }} s</small>
+                <small>{{ p.description }} · {{ side(p) }} · {{ tr('studio.video.cartoon.speaks') }} {{ (speaks().get(p.id) ?? 0).toFixed(0) }} s</small>
               </div>
             </div>
-            <div class="vc-cast-choices" role="radiogroup" [attr.aria-label]="'Character for ' + p.label">
+            <div class="vc-cast-choices" role="radiogroup" [attr.aria-label]="tr('studio.video.cartoon.aria.characterFor', { label: p.label })">
               @for (c of filteredOfferedCast(); track c.id) {
                 <button type="button" class="vc-choice" role="radio" [attr.aria-checked]="pickFor(p.id) === c.id" [class.on]="pickFor(p.id) === c.id" (click)="setPick(p.id, c.id)">
                   @if (thumb(c); as src) { <img [src]="src" alt="" loading="lazy" /> }
                   <span>{{ c.name }}{{ c.id === mainId() ? ' ★' : '' }}</span>
                 </button>
               } @empty {
-                <p class="vc-note vc-bg-empty">No characters match “{{ castQuery() }}”.</p>
+                <p class="vc-note vc-bg-empty">{{ tr('studio.video.cartoon.noCharactersMatch') }}{{ castQuery() }}”.</p>
               }
               <button type="button" class="vc-choice none" role="radio" [attr.aria-checked]="!pickFor(p.id)" [class.on]="!pickFor(p.id)" (click)="setPick(p.id, null)">
-                <span class="vc-none-art" aria-hidden="true">🚫</span><span>Leave out</span>
+                <span class="vc-none-art" aria-hidden="true">🚫</span><span>{{ tr('studio.video.cartoon.leaveOut') }}</span>
               </button>
             </div>
           </section>
         }
       </div>
       <div dialogActions class="vc-actions">
-        <button type="button" class="vc-btn vc-btn-quiet" (click)="applyAutoCast()">Auto-cast again</button>
-        <button type="button" class="vc-btn" (click)="closeCast()">Looks good</button>
+        <button type="button" class="vc-btn vc-btn-quiet" (click)="applyAutoCast()">{{ tr('studio.video.cartoon.autoCastAgain') }}</button>
+        <button type="button" class="vc-btn" (click)="closeCast()">{{ tr('studio.video.cartoon.looksGood') }}</button>
       </div>
     </app-dialog>
   }
 
   @if (memePicker() !== null) {
-    <app-dialog [title]="memePicker() === 'ending' ? 'Pick the laugh ending' : memePicker() === 'add' ? 'Your memes' : 'What shows in this cut-away?'"
-                [subtitle]="memePicker() === 'add' ? 'Add pictures, GIFs or clips. They go to your Effects library, and this page keeps your work.' : 'Suggested picks are marked. Upload your own here: they go to your Effects library.'"
+    <app-dialog [title]="memePicker() === 'ending' ? tr('studio.video.cartoon.pickTheLaughEnding') : memePicker() === 'add' ? tr('studio.video.cartoon.yourMemes') : tr('studio.video.cartoon.whatShowsInThisCutAway')"
+                [subtitle]="memePicker() === 'add' ? tr('studio.video.cartoon.addPicturesGifsOrClipsThey') : tr('studio.video.cartoon.suggestedPicksAreMarkedUploadYour')"
                 size="xl" (dismissed)="memePicker.set(null)">
       <div class="vc-picker">
         <div class="vc-upload-row">
           <label class="vc-btn sm" [class.disabled]="!!memeUpload()">
-            {{ memeUpload() ? 'Adding ' + (memeUpload()!.done + 1) + ' of ' + memeUpload()!.total + '… ' + memeUpload()!.percent + '%' : '⬆ Upload memes' }}
+            {{ memeUpload() ? tr('studio.video.cartoon.memeAdding', { i: memeUpload()!.done + 1, n: memeUpload()!.total, pct: memeUpload()!.percent }) : tr('studio.video.cartoon.uploadMemes') }}
             <input #memeFiles type="file" accept="image/*,video/*" multiple hidden [disabled]="!!memeUpload()" (change)="addMemes(memeFiles)" />
           </label>
-          <small class="vc-note">Pictures, GIFs or short clips from your computer.</small>
+          <small class="vc-note">{{ tr('studio.video.cartoon.picturesGifsOrShortClipsFrom') }}</small>
         </div>
         @if (memeUploadNote(); as note) { <p class="vc-note" role="status">{{ note }}</p> }
         <div class="vc-picker-top">
           @if (memePicker() === 'ending') {
             <button type="button" class="vc-tile" [class.on]="pickedInPicker() === 'builtin'" (click)="chooseMeme('builtin')">
-              <span class="vc-tile-art">😂</span><span>Built-in laugh</span>
+              <span class="vc-tile-art">😂</span><span>{{ tr('studio.video.cartoon.builtInLaugh') }}</span>
             </button>
           } @else if (memePicker() !== 'add') {
             <button type="button" class="vc-tile" [class.on]="pickedInPicker() === 'scene'" (click)="chooseMeme('scene')">
-              <span class="vc-tile-art">🏠</span><span>Cartoon scene</span>
+              <span class="vc-tile-art">🏠</span><span>{{ tr('studio.video.cartoon.cartoonScene') }}</span>
             </button>
           }
-          <input class="vc-search" type="search" placeholder="Search memes" [ngModel]="memeQuery()" (ngModelChange)="memeQuery.set($event); memePage.set(0)" aria-label="Search memes" />
+          <input class="vc-search" type="search" [placeholder]="tr('studio.video.cartoon.searchMemes')" [ngModel]="memeQuery()" (ngModelChange)="memeQuery.set($event); memePage.set(0)" [attr.aria-label]="tr('studio.video.cartoon.searchMemes')" />
         </div>
         @if (memes().length === 0) {
-          <p class="vc-note">No memes yet. Upload some above.</p>
+          <p class="vc-note">{{ tr('studio.video.cartoon.noMemesYetUploadSomeAbove') }}</p>
         } @else {
           <div class="vc-tiles">
             @for (m of memePageData().items; track m.id) {
               <button type="button" class="vc-tile" [class.on]="pickedInPicker() === m.id" (click)="chooseMeme(m.id)" [title]="m.name" [disabled]="memePicker() === 'add'">
                 @if (memeThumb(m); as src) { <img [src]="src" alt="" loading="lazy" /> } @else { <span class="vc-tile-art">{{ m.kind === 'Video' ? '🎞️' : '🖼️' }}</span> }
-                @if (m.id === (memePicker() === 'ending' ? laughMemeId() : suggestedMemeId())) { <span class="vc-badge">Suggested</span> }
+                @if (m.id === (memePicker() === 'ending' ? laughMemeId() : suggestedMemeId())) { <span class="vc-badge">{{ tr('studio.video.cartoon.suggested') }}</span> }
                 <span>{{ m.name }}</span>
               </button>
             } @empty {
-              <p class="vc-note">Nothing matches “{{ memeQuery() }}”.</p>
+              <p class="vc-note">{{ tr('studio.video.cartoon.nothingMatches') }}{{ memeQuery() }}”.</p>
             }
           </div>
           @if (memePageData().pages > 1) {
             <div class="vc-pager">
-              <button type="button" class="vc-btn vc-btn-quiet sm" (click)="memePage.set(memePageData().page - 1)" [disabled]="memePageData().page === 0">← Previous</button>
-              <span>Page {{ memePageData().page + 1 }} of {{ memePageData().pages }} · {{ memePageData().total }} memes</span>
-              <button type="button" class="vc-btn vc-btn-quiet sm" (click)="memePage.set(memePageData().page + 1)" [disabled]="memePageData().page >= memePageData().pages - 1">Next →</button>
+              <button type="button" class="vc-btn vc-btn-quiet sm" (click)="memePage.set(memePageData().page - 1)" [disabled]="memePageData().page === 0">← {{ tr('studio.video.cartoon.previous') }}</button>
+              <span>{{ tr('studio.video.cartoon.page') }} {{ memePageData().page + 1 }} {{ tr('studio.video.cartoon.of') }} {{ memePageData().pages }} · {{ memePageData().total }} {{ tr('studio.video.cartoon.memes') }}</span>
+              <button type="button" class="vc-btn vc-btn-quiet sm" (click)="memePage.set(memePageData().page + 1)" [disabled]="memePageData().page >= memePageData().pages - 1">{{ tr('studio.video.cartoon.next') }}</button>
             </div>
           }
         }
@@ -725,66 +718,66 @@
   }
 
   @if (bgBrowseOpen()) {
-    <app-dialog title="All backgrounds" subtitle="The ones that fit the place come first." size="xl" (dismissed)="bgBrowseOpen.set(false)">
+    <app-dialog [title]="tr('studio.video.cartoon.allBackgrounds')" [subtitle]="tr('studio.video.cartoon.theOnesThatFitThePlace')" size="xl" (dismissed)="bgBrowseOpen.set(false)">
       <div class="vc-picker">
         <div class="vc-picker-top">
-          <input class="vc-search" type="search" placeholder="Search backgrounds" [ngModel]="bgQuery()" (ngModelChange)="bgQuery.set($event); bgPage.set(0)" aria-label="Search backgrounds" />
+          <input class="vc-search" type="search" [placeholder]="tr('studio.video.cartoon.searchBackgrounds')" [ngModel]="bgQuery()" (ngModelChange)="bgQuery.set($event); bgPage.set(0)" [attr.aria-label]="tr('studio.video.cartoon.searchBackgrounds')" />
         </div>
         <div class="vc-tiles">
           @for (o of bgPageData().items; track o.background.assetId) {
             <button type="button" class="vc-tile tall" [class.on]="background() === 'vault' && backdropId() === o.background.assetId"
                     (click)="useBackdrop(o.background.assetId); bgBrowseOpen.set(false)" [title]="o.background.name">
               @if (backgroundUrl(o.background); as src) { <img [src]="src" alt="" loading="lazy" /> }
-              @if (o.match) { <span class="vc-badge">Match</span> }
+              @if (o.match) { <span class="vc-badge">{{ tr('studio.video.cartoon.match') }}</span> }
               <span>{{ bgName(o.background.name) }}</span>
             </button>
           } @empty {
-            <p class="vc-note">Nothing matches “{{ bgQuery() }}”.</p>
+            <p class="vc-note">{{ tr('studio.video.cartoon.nothingMatches') }}{{ bgQuery() }}”.</p>
           }
         </div>
         @if (bgPageData().pages > 1) {
           <div class="vc-pager">
-            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgPage.set(bgPageData().page - 1)" [disabled]="bgPageData().page === 0">← Previous</button>
-            <span>Page {{ bgPageData().page + 1 }} of {{ bgPageData().pages }} · {{ bgPageData().total }} backgrounds</span>
-            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgPage.set(bgPageData().page + 1)" [disabled]="bgPageData().page >= bgPageData().pages - 1">Next →</button>
+            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgPage.set(bgPageData().page - 1)" [disabled]="bgPageData().page === 0">← {{ tr('studio.video.cartoon.previous') }}</button>
+            <span>{{ tr('studio.video.cartoon.page') }} {{ bgPageData().page + 1 }} {{ tr('studio.video.cartoon.of') }} {{ bgPageData().pages }} · {{ bgPageData().total }} {{ tr('studio.video.cartoon.backgrounds') }}</span>
+            <button type="button" class="vc-btn vc-btn-quiet sm" (click)="bgPage.set(bgPageData().page + 1)" [disabled]="bgPageData().page >= bgPageData().pages - 1">{{ tr('studio.video.cartoon.next') }}</button>
           </div>
         }
       </div>
       <div dialogActions class="vc-actions">
-        @if (imageAi()) { <button type="button" class="vc-btn vc-btn-quiet" (click)="bgBrowseOpen.set(false); openGenerate()">✨ Generate new</button> }
-        <button type="button" class="vc-btn" (click)="bgBrowseOpen.set(false)">Done</button>
+        @if (imageAi()) { <button type="button" class="vc-btn vc-btn-quiet" (click)="bgBrowseOpen.set(false); openGenerate()">✨ {{ tr('studio.video.cartoon.generateNew') }}</button> }
+        <button type="button" class="vc-btn" (click)="bgBrowseOpen.set(false)">{{ tr('studio.video.cartoon.done') }}</button>
       </div>
     </app-dialog>
   }
 
   @if (genOpen()) {
-    <app-dialog title="Generate a background" subtitle="A flat 2D cartoon background, saved to your Creative Vault and used right away." size="md" (dismissed)="genOpen.set(false)">
+    <app-dialog [title]="tr('studio.video.cartoon.generateABackground')" [subtitle]="tr('studio.video.cartoon.aFlat2dCartoonBackgroundSaved')" size="md" (dismissed)="genOpen.set(false)">
       <div class="vc-gen">
         <label class="vc-field">
-          <span>Setting</span>
+          <span>{{ tr('studio.video.cartoon.setting') }}</span>
           <select [ngModel]="genSetting()" (ngModelChange)="genSetting.set($event)">
             @for (p of presets(); track p.settingKey) {
-              <option [value]="p.settingKey">{{ p.label }}{{ p.settingKey === scene()?.setting ? ' (detected)' : '' }}</option>
+              <option [value]="p.settingKey">{{ p.label }}{{ p.settingKey === scene()?.setting ? tr('studio.video.cartoon.detected') : '' }}</option>
             }
           </select>
         </label>
         <label class="vc-field">
-          <span>Describe the place (optional)</span>
-          <input type="text" maxlength="160" [ngModel]="genPlace()" (ngModelChange)="genPlace.set($event)" placeholder="e.g. a school classroom with a green chalkboard" />
+          <span>{{ tr('studio.video.cartoon.describeThePlaceOptional') }}</span>
+          <input type="text" maxlength="160" [ngModel]="genPlace()" (ngModelChange)="genPlace.set($event)" [placeholder]="tr('studio.video.cartoon.eGASchoolClassroomWith')" />
         </label>
       </div>
       <div dialogActions class="vc-actions">
-        <button type="button" class="vc-btn vc-btn-quiet" (click)="genOpen.set(false)">Cancel</button>
-        <button type="button" class="vc-btn" (click)="createSceneBackground()" [disabled]="!genSetting()">✨ Generate</button>
+        <button type="button" class="vc-btn vc-btn-quiet" (click)="genOpen.set(false)">{{ tr('studio.video.cartoon.cancel') }}</button>
+        <button type="button" class="vc-btn" (click)="createSceneBackground()" [disabled]="!genSetting()">✨ {{ tr('studio.video.cartoon.generate') }}</button>
       </div>
     </app-dialog>
   }
 
   @if (deleting(); as job) {
     <app-confirm-dialog
-      title="Delete this cartoon?"
-      [message]="'“' + (job.name || 'Cartoon') + '” will be removed from My cartoons and the Studio. This cannot be undone.'"
-      confirmLabel="Delete"
+      [title]="tr('studio.video.cartoon.deleteThisCartoon')"
+      [message]="tr('studio.video.cartoon.deleteMsg', { name: job.name || tr('studio.video.cartoon.cartoon') })"
+      [confirmLabel]="tr('studio.video.cartoon.delete')"
       tone="danger"
       [busy]="deleteBusy()"
       (confirmed)="confirmDelete()"

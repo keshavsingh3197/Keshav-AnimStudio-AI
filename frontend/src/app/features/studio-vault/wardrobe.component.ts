@@ -20,6 +20,9 @@ import {
   newPiece, wardrobeItem, wear,
 } from '../video-cartoon/cartoon-wardrobe';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, liveT } from '../../core/i18n/live.i18n';
+
 const TILE = 96;
 
 /** Which way the preview character looks. */
@@ -57,6 +60,8 @@ export const PREVIEW_POSES: readonly PreviewPose[] = [
   styleUrl: './wardrobe.component.css',
 })
 export class WardrobeComponent implements AfterViewInit, OnDestroy {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly vault = inject(StudioVaultService);
 
   readonly characters = input.required<readonly VaultCharacterDto[]>();
@@ -186,7 +191,7 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
   async save(): Promise<void> {
     const c = this.character();
     if (!c || this.busy()) return;
-    this.busy.set('Saving the outfit…');
+    this.busy.set(liveT('studio.live.savingOutfit'));
     this.error.set(null);
     try {
       const pieces = this.outfit();
@@ -196,10 +201,10 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
       this.savedPlain.update((m) => new Map(m).set(c.id, !!updated.plainBody));
       this.plainBody.set(!!updated.plainBody);
       this.outfit.set(kept);
-      this.notice.set(`${c.name} now wears this in every Video → Cartoon.`);
+      this.notice.set(liveT('studio.live.p0NowWearsEveryVideo', { p0: c.name }));
       this.saved.emit(updated);
     } catch (e) {
-      this.error.set(e instanceof ApiFailure ? e.message : 'Could not save the outfit. Try again.');
+      this.error.set(e instanceof ApiFailure ? e.message : liveT('studio.live.couldNotSaveOutfitTry'));
     } finally {
       this.busy.set(null);
     }
@@ -210,7 +215,7 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
   async makeBare(): Promise<void> {
     const c = this.character();
     if (!c || this.busy()) return;
-    this.busy.set(`Making ${c.name} bare… (about half a minute)`);
+    this.busy.set(liveT('studio.live.makingP0BareAboutHalf', { p0: c.name }));
     this.error.set(null);
     this.notice.set(null);
     try {
@@ -221,9 +226,9 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
       this.plainBody.set(true);
       this.saved.emit(updated);
       await this.loadBare(updated);
-      this.notice.set(`${updated.name} is bare now: dress them from the wardrobe. Their original picture is kept.`);
+      this.notice.set(liveT('studio.live.p0BareNowDressThem', { p0: updated.name }));
     } catch (e) {
-      this.error.set(e instanceof ApiFailure ? e.message : 'The picture could not be made bare. Try again.');
+      this.error.set(e instanceof ApiFailure ? e.message : liveT('studio.live.pictureCouldNotMadeBare'));
     } finally {
       this.busy.set(null);
     }
@@ -254,7 +259,7 @@ export class WardrobeComponent implements AfterViewInit, OnDestroy {
       this.noFigure.set(!this.figures.get(c.id));
       return;
     }
-    this.busy.set(`Getting ${c.name} ready…`);
+    this.busy.set(liveT('studio.live.gettingP0Ready', { p0: c.name }));
     this.noFigure.set(false);
     let figure: PuppetViewArt | null = null;
     try {

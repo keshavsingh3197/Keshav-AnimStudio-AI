@@ -9,6 +9,7 @@ import {
 } from '../../../../core/models/effects.models';
 import { EffectsService } from '../../../../core/services/effects.service';
 import { StudioStateService } from '../../services/studio-state.service';
+import { StudioEnglishTextPipe, StudioTextPipe, ui } from '../../i18n/studio-text.pipe';
 
 /**
  * The Effects tab of the media panel: the user's effects library, favourites first, ready to
@@ -18,45 +19,45 @@ import { StudioStateService } from '../../services/studio-state.service';
 @Component({
   selector: 'app-effects-panel',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, RouterLink],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, FormsModule, DecimalPipe, RouterLink],
   template: `
     <div class="ef">
       <div class="ef-head">
-        <button type="button" class="ef-back" (click)="closed.emit()" title="Back to this project media">‹ Media</button>
-        <strong class="ef-title">✨ Effects</strong>
-        <a class="ef-manage" routerLink="/effects" target="_blank" rel="noopener" title="Upload and organise effects (opens a new tab)">Manage ↗</a>
+        <button type="button" class="ef-back" (click)="closed.emit()" [title]="'studio.clips.effectsPanel.backToThisProjectMedia' | st">{{ 'studio.clips.effectsPanel.media' | st }}</button>
+        <strong class="ef-title">{{ 'studio.clips.effectsPanel.effects' | st }}</strong>
+        <a class="ef-manage" routerLink="/effects" target="_blank" rel="noopener" [title]="'studio.clips.effectsPanel.uploadAndOrganiseEffectsOpensA' | st">{{ 'studio.clips.effectsPanel.manage' | st }}</a>
       </div>
 
       <div class="ef-filters">
-        <input type="search" class="media-search-input ef-search" placeholder="Search effects..." maxlength="100"
-               [ngModel]="query()" (ngModelChange)="query.set($event)" aria-label="Search effects" />
-        <select class="ef-select" [ngModel]="category()" (ngModelChange)="category.set($event)" aria-label="Category">
-          <option value="">All</option>
-          @for (c of categories; track c.id) { <option [value]="c.id">{{ c.icon }} {{ c.label }}</option> }
+        <input type="search" class="media-search-input ef-search" [placeholder]="'studio.clips.effectsPanel.searchEffects' | st" maxlength="100"
+               [ngModel]="query()" (ngModelChange)="query.set($event)" [attr.aria-label]="'studio.clips.effectsPanel.searchEffects2' | st" />
+        <select class="ef-select" [ngModel]="category()" (ngModelChange)="category.set($event)" [attr.aria-label]="'studio.clips.effectsPanel.category' | st">
+          <option value="">{{ 'studio.clips.effectsPanel.all' | st }}</option>
+          @for (c of categories; track c.id) { <option [value]="c.id">{{ c.icon }} {{ c.label | stEn }}</option> }
         </select>
       </div>
 
       @if (loading()) {
-        <p class="ef-note">Loading your effects...</p>
+        <p class="ef-note">{{ 'studio.clips.effectsPanel.loadingYourEffects' | st }}</p>
       } @else if (error(); as err) {
-        <p class="ef-note err">{{ err }} <button type="button" class="ef-link" (click)="load()">Retry</button></p>
+        <p class="ef-note err">{{ err }} <button type="button" class="ef-link" (click)="load()">{{ 'studio.clips.effectsPanel.retry' | st }}</button></p>
       } @else if (effects().length === 0) {
         <div class="ef-empty">
           <span class="ef-empty-icon">✨</span>
-          <p>Your effects library is empty.</p>
-          <p class="ef-note">Upload subscribe buttons, stingers, end screens and sounds once on the
-            <a routerLink="/effects" target="_blank" rel="noopener">Effects page</a>, or use 🌟 on any file here to save it.</p>
+          <p>{{ 'studio.clips.effectsPanel.yourEffectsLibraryIsEmpty' | st }}</p>
+          <p class="ef-note">{{ 'studio.clips.effectsPanel.uploadSubscribeButtonsStingersEndScreens' | st }}
+            <a routerLink="/effects" target="_blank" rel="noopener">{{ 'studio.clips.effectsPanel.effectsPage' | st }}</a>{{ 'studio.clips.effectsPanel.orUseOnAnyFileHere' | st }}</p>
         </div>
       } @else if (visible().length === 0) {
-        <p class="ef-note">Nothing matches.</p>
+        <p class="ef-note">{{ 'studio.clips.effectsPanel.nothingMatches' | st }}</p>
       } @else {
         <ul class="ef-list">
           @for (e of visible(); track e.id) {
             <li class="ef-row" draggable="true" (dragstart)="onDragStart(e, $event)" (dragend)="state.draggingEffect.set(null)"
-                title="Drag onto the timeline, or use the buttons">
+                [title]="'studio.clips.effectsPanel.dragOntoTheTimelineOrUse' | st">
               <div class="ef-thumb" [attr.data-kind]="e.kind">
                 @if (e.kind === 'Audio') {
-                  <button type="button" class="ef-play" (click)="toggleAudio(e)" [attr.aria-label]="playingId() === e.id ? 'Stop' : 'Play'">
+                  <button type="button" class="ef-play" (click)="toggleAudio(e)" [attr.aria-label]="playingId() === e.id ? ('studio.clips.effectsPanel.stop' | st) : ('studio.clips.effectsPanel.play' | st)">
                     {{ playingId() === e.id ? '⏸' : '▶' }}
                   </button>
                 } @else if (thumbUrl(e); as t) {
@@ -72,23 +73,23 @@ import { StudioStateService } from '../../services/studio-state.service';
                 </span>
                 <span class="ef-meta">
                   {{ icon(e.category) }} {{ label(e.category) }}
-                  @if (e.durationSeconds) { · {{ e.durationSeconds | number:'1.1-1' }}s }
-                  @if (e.isGreenScreen) { · <span class="ef-gs">GS</span> }
+                  @if (e.durationSeconds) { {{ 'studio.clips.effectsPanel.s' | st : (e.durationSeconds | number:'1.1-1') }} }
+                  @if (e.isGreenScreen) { · <span class="ef-gs">{{ 'studio.clips.effectsPanel.gs' | st }}</span> }
                   @if (e.hasAlpha) { · α }
                 </span>
               </div>
               <div class="ef-actions">
                 @if (state.addingEffectIds().has(e.id)) {
-                  <span class="ef-note">Adding...</span>
+                  <span class="ef-note">{{ 'studio.clips.effectsPanel.adding' | st }}</span>
                 } @else {
-                  <button type="button" class="ef-btn" (click)="state.addEffect(e, 'playhead')" title="Add at the playhead">+ Here</button>
+                  <button type="button" class="ef-btn" (click)="state.addEffect(e, 'playhead')" [title]="'studio.clips.effectsPanel.addAtThePlayhead' | st">{{ 'studio.clips.effectsPanel.here' | st }}</button>
                   @if (e.category === 'Transition' || e.category === 'SoundEffect' || e.category === 'Reaction') {
                     <button type="button" class="ef-btn" (click)="state.addEffect(e, 'cut')"
                             [disabled]="state.effectCutSeconds() === null"
-                            title="Centre on the selected cut, or the cut nearest the playhead. Adjust the timing on the timeline if the stinger's peak is not its midpoint.">+ At cut</button>
+                            [title]="'studio.clips.effectsPanel.centreOnTheSelectedCutOr' | st">{{ 'studio.clips.effectsPanel.atCut' | st }}</button>
                   }
                   @if (e.kind !== 'Audio') {
-                    <button type="button" class="ef-btn" (click)="state.addEffect(e, 'end')" title="Add so it finishes with the video">+ End</button>
+                    <button type="button" class="ef-btn" (click)="state.addEffect(e, 'end')" [title]="'studio.clips.effectsPanel.addSoItFinishesWithThe' | st">{{ 'studio.clips.effectsPanel.end' | st }}</button>
                   }
                 }
               </div>
@@ -176,7 +177,7 @@ export class EffectsPanelComponent implements OnInit, OnDestroy {
         this.loading.set(false);
       },
       error: (err: unknown) => {
-        this.error.set(err instanceof ApiFailure ? err.message : 'Could not load your effects.');
+        this.error.set(err instanceof ApiFailure ? err.message : ui('Could not load your effects.'));
         this.loading.set(false);
       },
     });

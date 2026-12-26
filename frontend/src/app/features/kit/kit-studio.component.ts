@@ -15,6 +15,8 @@ import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/u
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { KitModelPreviewComponent } from './kit-model-preview.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { StudioEnglishTextPipe, StudioTextPipe, registerStudioLocale, ui, uiMark } from '../clips/i18n/studio-text.pipe';
 
 type Tab = 'Character' | 'Prop' | 'Set';
 
@@ -37,11 +39,11 @@ interface Draft {
 }
 
 const COLOR_KEYS: { key: keyof KitColors; label: string }[] = [
-  { key: 'hair', label: 'Hair' },
-  { key: 'skin', label: 'Skin' },
-  { key: 'top', label: 'Top / kurta / shirt' },
-  { key: 'lower', label: 'Dhoti / pants' },
-  { key: 'shoes', label: 'Shoes' },
+  { key: 'hair', label: uiMark('Hair') },
+  { key: 'skin', label: uiMark('Skin') },
+  { key: 'top', label: uiMark('Top / kurta / shirt') },
+  { key: 'lower', label: uiMark('Dhoti / pants') },
+  { key: 'shoes', label: uiMark('Shoes') },
 ];
 
 /**
@@ -51,7 +53,7 @@ const COLOR_KEYS: { key: keyof KitColors; label: string }[] = [
  */
 @Component({
   selector: 'app-kit-studio',
-  imports: [
+  imports: [StudioTextPipe, StudioEnglishTextPipe,
     FormsModule,
     KitModelPreviewComponent,
     UiFilterBarComponent,
@@ -65,6 +67,8 @@ const COLOR_KEYS: { key: keyof KitColors; label: string }[] = [
   styleUrls: ['./kit-studio.component.css'],
 })
 export class KitStudioComponent {
+  /** Lets `ui()` status lines follow the UI language picker. */
+  private readonly uiLocale = registerStudioLocale(inject(LocaleService));
   private readonly kit = inject(KitService);
   private readonly api = inject(ApiService);
   readonly store = inject(ProjectStore);
@@ -91,16 +95,18 @@ export class KitStudioComponent {
   readonly pageSize = signal(12);
   readonly pageSizeOptions: readonly number[] = [12, 24, 48];
   readonly sortOptions: readonly UiSortOption[] = [
-    { value: 'name', label: 'Name A–Z' },
-    { value: 'model', label: '3D .glb first' },
+    { value: 'name', label: uiMark('Name A–Z') },
+    { value: 'model', label: uiMark('3D .glb first') },
   ];
+  /** The sort labels in the active UI language. */
+  readonly sortOptionsShown = computed(() => this.sortOptions.map((o) => ({ ...o, label: ui(o.label) })));
   readonly deleteTarget = signal<KitItem | null>(null);
 
   readonly tabItemLabel = computed(() => {
     switch (this.tab()) {
-      case 'Prop': return 'props';
-      case 'Set': return 'sets';
-      default: return 'characters';
+      case 'Prop': return ui('props');
+      case 'Set': return ui('sets');
+      default: return ui('characters');
     }
   });
 
@@ -110,9 +116,9 @@ export class KitStudioComponent {
     const list = this.tabItems();
     const glb = list.filter((i) => i.hasModel).length;
     return [
-      { id: 'all', label: 'All', count: list.length },
-      { id: 'glb', label: 'With .glb model', count: glb, tone: 'ok' },
-      { id: 'procedural', label: 'Built-in / procedural', count: list.length - glb, tone: 'brand' },
+      { id: 'all', label: ui('All'), count: list.length },
+      { id: 'glb', label: ui('With .glb model'), count: glb, tone: 'ok' },
+      { id: 'procedural', label: ui('Built-in / procedural'), count: list.length - glb, tone: 'brand' },
     ];
   });
 
@@ -218,7 +224,7 @@ export class KitStudioComponent {
   });
 
   constructor() {
-    this.kit.catalog().subscribe({ next: (c) => this.catalog.set(c), error: () => this.error.set('Could not load the prop catalogue.') });
+    this.kit.catalog().subscribe({ next: (c) => this.catalog.set(c), error: () => this.error.set(ui('Could not load the prop catalogue.')) });
     // The project may still be loading when this page opens; load its kit once its id is known (and on a switch).
     let loadedFor: string | null = null;
     effect(() => {
@@ -240,7 +246,7 @@ export class KitStudioComponent {
     this.loading.set(true);
     this.kit.list(pid).subscribe({
       next: (list) => { this.items.set(list); this.loading.set(false); },
-      error: () => { this.loading.set(false); this.error.set('Could not load the 3D Kit.'); },
+      error: () => { this.loading.set(false); this.error.set(ui('Could not load the 3D Kit.')); },
     });
   }
 
@@ -340,7 +346,7 @@ export class KitStudioComponent {
         : await firstValueFrom(this.kit.create(pid, this.toInput(d)));
       this.upsert(saved);
       this.edit(saved);
-      this.status.notify([`Saved "${saved.name}" to the 3D Kit.`]);
+      this.status.notify([ui('Saved "{0}" to the 3D Kit.', saved.name)]);
     });
   }
 
@@ -368,7 +374,7 @@ export class KitStudioComponent {
     await this.run(async () => {
       const saved = await firstValueFrom(this.kit.uploadModel(d.id!, file));
       this.upsert(saved);
-      this.status.notify([`Imported ${file.name}.`]);
+      this.status.notify([ui('Imported {0}.', file.name)]);
     });
   }
 
@@ -393,7 +399,7 @@ export class KitStudioComponent {
     const pid = this.projectId();
     if (!file || !pid) return;
     if (file.size > 64 * 1024) {
-      this.error.set('That card file is too large.');
+      this.error.set(ui('That card file is too large.'));
       return;
     }
     await this.run(async () => {
@@ -432,20 +438,20 @@ export class KitStudioComponent {
     if (!this.draft() || !pid) return;
     const assetId = this.referencePicture();
     if (!assetId) {
-      this.error.set('Add a reference picture first (a full-body front view works best).');
+      this.error.set(ui('Add a reference picture first (a full-body front view works best).'));
       return;
     }
     await this.run(async () => {
       const s = await firstValueFrom(this.kit.describePicture(pid, assetId));
       if (!s) {
-        this.error.set('Could not describe that picture. Try a clearer, full-body picture.');
+        this.error.set(ui('Could not describe that picture. Try a clearer, full-body picture.'));
         return;
       }
       const cur = this.draft();
       if (!cur) return;
       const colors = Object.fromEntries(Object.entries(s.colors ?? {}).filter(([, v]) => !!v));
       this.draft.set({ ...cur, look: s.look, role: s.role ?? cur.role, colors: { ...cur.colors, ...colors } });
-      this.status.notify(['Look, role and colours filled in from the picture. Check them, then save.']);
+      this.status.notify([ui('Look, role and colours filled in from the picture. Check them, then save.')]);
     });
   }
 
@@ -456,18 +462,18 @@ export class KitStudioComponent {
     if (!d || !pid) return;
     const assetId = d.referenceAssetIds['front'] ?? d.referenceAssetIds['360'] ?? Object.values(d.referenceAssetIds)[0];
     if (!assetId) {
-      this.error.set('Add a reference picture first (a full-body front view works best).');
+      this.error.set(ui('Add a reference picture first (a full-body front view works best).'));
       return;
     }
     await this.run(async () => {
       const colors = await firstValueFrom(this.kit.readColors(pid, assetId));
       if (!colors) {
-        this.error.set('Could not read colours from that picture.');
+        this.error.set(ui('Could not read colours from that picture.'));
         return;
       }
       const cur = this.draft();
       if (cur) this.draft.set({ ...cur, colors: { ...cur.colors, ...Object.fromEntries(Object.entries(colors).filter(([, v]) => !!v)) } });
-      this.status.notify(['Colours read from the picture. Adjust any that look off, then save.']);
+      this.status.notify([ui('Colours read from the picture. Adjust any that look off, then save.')]);
     });
   }
 
@@ -478,7 +484,7 @@ export class KitStudioComponent {
       const created = await firstValueFrom(this.kit.generate(pid, this.generateScript(), this.generateProps()));
       this.items.set([...this.items(), ...created]);
       this.showGenerate.set(false);
-      this.status.notify([created.length ? `Added ${created.length} item(s) from the script.` : 'Everyone in that script already has a kit entry.']);
+      this.status.notify([created.length ? ui('Added {0} item(s) from the script.', created.length) : ui('Everyone in that script already has a kit entry.')]);
     });
   }
 
@@ -515,7 +521,7 @@ export class KitStudioComponent {
     try {
       await work();
     } catch (e: unknown) {
-      this.error.set(e instanceof ApiFailure ? (e.hint ? `${e.message} ${e.hint}` : e.message) : 'That did not work. Please try again.');
+      this.error.set(e instanceof ApiFailure ? (e.hint ? `${e.message} ${e.hint}` : e.message) : ui('That did not work. Please try again.'));
     } finally {
       this.busy.set(false);
     }

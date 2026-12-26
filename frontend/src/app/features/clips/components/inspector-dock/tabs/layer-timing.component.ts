@@ -2,6 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { StudioStateService } from '../../../services/studio-state.service';
 import { FrameTiming, layerWindow } from '../../../services/text-overlay-layout';
+import { StudioEnglishTextPipe, StudioTextPipe, ui } from '../../../i18n/studio-text.pipe';
 
 type Mode = 'whole' | 'clips' | 'custom';
 
@@ -16,40 +17,40 @@ const QUICK_SECONDS = [1, 2, 3, 5, 10];
 @Component({
   selector: 'app-layer-timing',
   standalone: true,
-  imports: [DecimalPipe],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, DecimalPipe],
   template: `
     @let w = window();
     <div class="lt">
-      <div class="lt-seg" role="radiogroup" aria-label="When it shows">
+      <div class="lt-seg" role="radiogroup" [attr.aria-label]="'studio.clips.layerTiming.whenItShows' | st">
         <button type="button" role="radio" [class.on]="mode() === 'whole'" [attr.aria-checked]="mode() === 'whole'"
-                (click)="setWhole()" title="From the first frame to the last">Whole video</button>
+                (click)="setWhole()" [title]="'studio.clips.layerTiming.fromTheFirstFrameToThe' | st">{{ 'studio.clips.layerTiming.wholeVideo' | st }}</button>
         <button type="button" role="radio" [class.on]="mode() === 'clips'" [attr.aria-checked]="mode() === 'clips'"
                 [disabled]="clips().length === 0" (click)="setClips(currentIndex(), currentIndex())"
-                title="Exactly one clip, or a run of clips">Clips</button>
+                [title]="'studio.clips.layerTiming.exactlyOneClipOrARun' | st">{{ 'studio.clips.layerTiming.clips' | st }}</button>
         <button type="button" role="radio" [class.on]="mode() === 'custom'" [attr.aria-checked]="mode() === 'custom'"
-                (click)="setCustom()" title="Any start and length">Custom</button>
+                (click)="setCustom()" [title]="'studio.clips.layerTiming.anyStartAndLength' | st">{{ 'studio.clips.layerTiming.custom' | st }}</button>
       </div>
 
       <!-- Where the window falls in the video. -->
-      <div class="lt-bar" [title]="(w[0] | number:'1.1-1') + 's – ' + (w[1] | number:'1.1-1') + 's'">
+      <div class="lt-bar" [title]="('studio.clips.layerTiming.sS' | st : ((w[0] | number:'1.1-1')) : ((w[1] | number:'1.1-1')))">
         <span class="lt-fill" [style.left.%]="pct(w[0])" [style.width.%]="pct(w[1]) - pct(w[0])"></span>
         <span class="lt-head" [style.left.%]="pct(state.currentTime())"></span>
       </div>
 
       @if (mode() === 'clips') {
         <div class="lt-row">
-          <span class="lt-lbl">From</span>
+          <span class="lt-lbl">{{ 'studio.clips.layerTiming.from' | st }}</span>
           <select class="lt-sel" [value]="clipRange()[0]" (change)="setClips(+$any($event.target).value, clipRange()[1])"
-                  aria-label="First clip">
-            @for (c of clips(); track c.index) { <option [value]="c.index">{{ c.label }}</option> }
+                  [attr.aria-label]="'studio.clips.layerTiming.firstClip' | st">
+            @for (c of clips(); track c.index) { <option [value]="c.index">{{ c.label | stEn }}</option> }
           </select>
         </div>
         <div class="lt-row">
-          <span class="lt-lbl">To</span>
+          <span class="lt-lbl">{{ 'studio.clips.layerTiming.to' | st }}</span>
           <select class="lt-sel" [value]="clipRange()[1]" (change)="setClips(clipRange()[0], +$any($event.target).value)"
-                  aria-label="Last clip">
+                  [attr.aria-label]="'studio.clips.layerTiming.lastClip' | st">
             @for (c of clips(); track c.index) {
-              <option [value]="c.index" [disabled]="c.index < clipRange()[0]">{{ c.label }}</option>
+              <option [value]="c.index" [disabled]="c.index < clipRange()[0]">{{ c.label | stEn }}</option>
             }
           </select>
         </div>
@@ -57,32 +58,32 @@ const QUICK_SECONDS = [1, 2, 3, 5, 10];
 
       @if (mode() === 'custom') {
         <div class="lt-row">
-          <span class="lt-lbl">Start</span>
+          <span class="lt-lbl">{{ 'studio.clips.layerTiming.start' | st }}</span>
           <input type="number" class="lt-num" min="0" step="0.1" [value]="w[0] | number:'1.0-2'"
-                 (change)="setStart($any($event.target).value)" aria-label="Start (seconds)" />
-          <span class="lt-unit">s</span>
-          <button type="button" class="lt-mini" (click)="startAtPlayhead()" title="Start at the playhead, keeping the length">⏱ Here</button>
+                 (change)="setStart($any($event.target).value)" [attr.aria-label]="'studio.clips.layerTiming.startSeconds' | st" />
+          <span class="lt-unit">{{ 'studio.clips.layerTiming.s' | st }}</span>
+          <button type="button" class="lt-mini" (click)="startAtPlayhead()" [title]="'studio.clips.layerTiming.startAtThePlayheadKeepingThe' | st">{{ 'studio.clips.layerTiming.here' | st }}</button>
         </div>
         <div class="lt-row">
-          <span class="lt-lbl">Length</span>
+          <span class="lt-lbl">{{ 'studio.clips.layerTiming.length' | st }}</span>
           <input type="number" class="lt-num" min="0.1" step="0.1" [value]="layer().end == null ? '' : (w[1] - w[0] | number:'1.0-2')"
-                 placeholder="to end" (change)="setLength($any($event.target).value)" aria-label="Length (seconds); empty runs to the end" />
-          <span class="lt-unit">s</span>
-          <span class="lt-hint">ends {{ w[1] | number:'1.1-1' }}s</span>
+                 [placeholder]="'studio.clips.layerTiming.toEnd' | st" (change)="setLength($any($event.target).value)" [attr.aria-label]="'studio.clips.layerTiming.lengthSecondsEmptyRunsToThe' | st" />
+          <span class="lt-unit">{{ 'studio.clips.layerTiming.s' | st }}</span>
+          <span class="lt-hint">{{ 'studio.clips.layerTiming.endsS' | st : (w[1] | number:'1.1-1') }}</span>
         </div>
         <div class="lt-chips">
           @for (s of quick; track s) {
             <button type="button" class="lt-chip" [class.on]="layer().end != null && near(w[1] - w[0], s)"
-                    (click)="setLength(s)">{{ s }}s</button>
+                    (click)="setLength(s)">{{ 'studio.clips.layerTiming.s2' | st : (s) }}</button>
           }
           <button type="button" class="lt-chip" [class.on]="layer().end == null" (click)="setLength('')"
-                  title="Until the video ends">to end</button>
+                  [title]="'studio.clips.layerTiming.untilTheVideoEnds' | st">{{ 'studio.clips.layerTiming.toEnd' | st }}</button>
         </div>
       }
 
       <div class="lt-foot">
         <span class="lt-hint">{{ summary() }}</span>
-        <button type="button" class="lt-mini" (click)="state.seekTo(w[0])" title="Move the playhead to where it starts">⏮ Go to start</button>
+        <button type="button" class="lt-mini" (click)="state.seekTo(w[0])" [title]="'studio.clips.layerTiming.moveThePlayheadToWhereIt' | st">{{ 'studio.clips.layerTiming.goToStart' | st }}</button>
       </div>
     </div>
   `,
@@ -125,7 +126,7 @@ export class LayerTimingComponent {
     index: c.index,
     start: c.startSeconds,
     end: c.endSeconds,
-    label: `${c.index + 1} · ${c.clip.name} (${c.startSeconds.toFixed(1)}–${c.endSeconds.toFixed(1)}s)`,
+    label: ui('{0} · {1} ({2}–{3}s)', c.index + 1, c.clip.name, c.startSeconds.toFixed(1), c.endSeconds.toFixed(1)),
   })));
 
   /** The clips the window lines up with exactly, or null when it does not. */
@@ -153,10 +154,10 @@ export class LayerTimingComponent {
 
   readonly summary = computed(() => {
     const [s, e] = this.window();
-    if (this.mode() === 'whole') return `Shows for the whole ${e.toFixed(1)}s`;
+    if (this.mode() === 'whole') return ui('Shows for the whole {0}s', e.toFixed(1));
     const range = this.matchedClips();
-    const what = range ? (range[0] === range[1] ? `clip ${range[0] + 1}` : `clips ${range[0] + 1}–${range[1] + 1}`) : `${s.toFixed(1)}s → ${e.toFixed(1)}s`;
-    return `Shows on ${what} · ${(e - s).toFixed(1)}s`;
+    const what = range ? (range[0] === range[1] ? ui('clip {0}', range[0] + 1) : ui('clips {0}–{1}', range[0] + 1, range[1] + 1)) : ui('{0}s → {1}s', s.toFixed(1), e.toFixed(1));
+    return ui('Shows on {0} · {1}s', what, (e - s).toFixed(1));
   });
 
   pct(seconds: number): number {

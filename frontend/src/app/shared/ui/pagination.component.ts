@@ -1,4 +1,6 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+
+import { LocaleService } from '../../core/services/locale.service';
 
 export type UiPageToken =
   | { readonly kind: 'page'; readonly value: number; readonly key: string }
@@ -21,15 +23,15 @@ let nextPagerId = 0;
       <nav
         class="ui-pager"
         [class.is-compact]="compact()"
-        [attr.aria-label]="itemLabel() + ' pagination'">
+        [attr.aria-label]="locale.t('studio.pager.aria', '', { label: label() })">
         <div class="ui-pager-meta">
           <span class="ui-pager-summary">
-            Showing <strong>{{ rangeStart() }}&ndash;{{ rangeEnd() }}</strong> of <strong>{{ total() }}</strong> {{ itemLabel() }}
+            {{ locale.t('studio.pager.showing') }} <strong>{{ rangeStart() }}&ndash;{{ rangeEnd() }}</strong> {{ locale.t('studio.pager.of') }} <strong>{{ total() }}</strong> {{ label() }}
           </span>
 
           @if (showPageSize() && resolvedPageSizeOptions().length > 1) {
             <label class="ui-pager-size" [attr.for]="sizeSelectId">
-              <span class="ui-pager-size-lbl">Per page</span>
+              <span class="ui-pager-size-lbl">{{ locale.t('studio.pager.perPage') }}</span>
               <select
                 [id]="sizeSelectId"
                 class="ui-pager-select"
@@ -44,14 +46,14 @@ let nextPagerId = 0;
         </div>
 
         @if (totalPages() > 1) {
-          <div class="ui-pager-controls" role="group" aria-label="Page navigation">
+          <div class="ui-pager-controls" role="group" [attr.aria-label]="locale.t('studio.pager.nav')">
             @if (!compact()) {
               <button
                 type="button"
                 class="ui-pg-btn"
                 [disabled]="safePage() <= 1"
-                aria-label="First page"
-                title="First page"
+                [attr.aria-label]="locale.t('studio.pager.first')"
+                [title]="locale.t('studio.pager.first')"
                 (click)="goTo(1)">&laquo;</button>
             }
 
@@ -59,8 +61,8 @@ let nextPagerId = 0;
               type="button"
               class="ui-pg-btn"
               [disabled]="safePage() <= 1"
-              aria-label="Previous page"
-              title="Previous page"
+              [attr.aria-label]="locale.t('studio.pager.prev')"
+              [title]="locale.t('studio.pager.prev')"
               (click)="goTo(safePage() - 1)">&lsaquo;</button>
 
             @for (token of tokens(); track token.key) {
@@ -72,7 +74,7 @@ let nextPagerId = 0;
                   class="ui-pg-btn ui-pg-num"
                   [class.active]="token.value === safePage()"
                   [attr.aria-current]="token.value === safePage() ? 'page' : null"
-                  [attr.aria-label]="'Page ' + token.value"
+                  [attr.aria-label]="locale.t('studio.pager.page', '', { n: token.value })"
                   (click)="goTo(token.value)">{{ token.value }}</button>
               }
             }
@@ -81,8 +83,8 @@ let nextPagerId = 0;
               type="button"
               class="ui-pg-btn"
               [disabled]="safePage() >= totalPages()"
-              aria-label="Next page"
-              title="Next page"
+              [attr.aria-label]="locale.t('studio.pager.next')"
+              [title]="locale.t('studio.pager.next')"
               (click)="goTo(safePage() + 1)">&rsaquo;</button>
 
             @if (!compact()) {
@@ -90,8 +92,8 @@ let nextPagerId = 0;
                 type="button"
                 class="ui-pg-btn"
                 [disabled]="safePage() >= totalPages()"
-                aria-label="Last page"
-                title="Last page"
+                [attr.aria-label]="locale.t('studio.pager.last')"
+                [title]="locale.t('studio.pager.last')"
                 (click)="goTo(totalPages())">&raquo;</button>
             }
           </div>
@@ -246,7 +248,10 @@ export class UiPaginationComponent {
   readonly total = input.required<number>();
   readonly pageSizeOptions = input<readonly number[]>([12, 24, 48, 96]);
   readonly showPageSize = input<boolean>(true);
-  readonly itemLabel = input<string>('items');
+  /** Plural noun for the counted things; empty means the translated "items". */
+  readonly itemLabel = input<string>('');
+  protected readonly locale = inject(LocaleService);
+  protected readonly label = computed(() => this.itemLabel() || this.locale.t('studio.pager.items'));
   readonly compact = input<boolean>(false);
 
   readonly pageChange = output<number>();

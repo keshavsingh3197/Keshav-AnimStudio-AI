@@ -7,6 +7,9 @@ import { LiveStreamStatus } from '../../core/models/live-stream.models';
 import { LiveStreamService } from '../../core/services/live-stream.service';
 import { SelectedYouTubeBroadcast } from '../../shared/youtube-live-setup.component';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, liveT } from '../../core/i18n/live.i18n';
+
 /** One frame grabbed from a prepared item, offered as a thumbnail background. */
 interface Candidate {
   key: string;
@@ -41,6 +44,8 @@ const ACCENTS = ['#ff3b30', '#ffcc00', '#34c759', '#0a84ff', '#bf5af2', '#ff9f0a
   styleUrls: ['./live-thumbnail-studio.component.css'],
 })
 export class LiveThumbnailStudioComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly live = inject(LiveStreamService);
 
   /** The caller's streams; frames come from the selected one's prepared items. */
@@ -176,7 +181,7 @@ export class LiveThumbnailStudioComponent {
     inputEl.value = '';
     if (!file) return;
     if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > MAX_UPLOAD_BYTES) {
-      this.result.set({ ok: false, text: 'Use a PNG, JPEG or WebP picture under 8 MB.' });
+      this.result.set({ ok: false, text: liveT('studio.live.usePngJpegWebpPicture') });
       return;
     }
     try {
@@ -188,7 +193,7 @@ export class LiveThumbnailStudioComponent {
       this.layout.set('single');
       this.result.set(null);
     } catch {
-      this.result.set({ ok: false, text: 'That picture could not be read.' });
+      this.result.set({ ok: false, text: liveT('studio.live.pictureCouldNotRead') });
     }
   }
 
@@ -225,9 +230,9 @@ export class LiveThumbnailStudioComponent {
         broadcastId: target.broadcast.broadcastId,
         imageBase64: canvas.toDataURL('image/jpeg', 0.9),
       }));
-      this.result.set({ ok: true, text: `Thumbnail set on "${target.broadcast.title}".` });
+      this.result.set({ ok: true, text: liveT('studio.live.thumbnailSetP0', { p0: target.broadcast.title }) });
     } catch (err: unknown) {
-      const message = err instanceof ApiFailure ? err.message : 'YouTube did not accept the thumbnail. Try again.';
+      const message = err instanceof ApiFailure ? err.message : liveT('studio.live.youtubeDidNotAcceptThumbnail');
       this.result.set({ ok: false, text: message });
     } finally {
       this.busy.set(null);
@@ -285,9 +290,9 @@ export class LiveThumbnailStudioComponent {
     if (this.streamId() !== streamId) return;
     this.loading.set(false);
     if (this.candidates().length === 0 && jobs.length > 0) {
-      this.loadError.set('No frames could be taken from this stream. It may have expired on the server - prepare it again.');
+      this.loadError.set(liveT('studio.live.noFramesCouldTakenStream'));
     } else if (failures > 0) {
-      this.loadError.set(`${failures} frame${failures === 1 ? '' : 's'} couldn't be taken; the rest are below.`);
+      this.loadError.set(liveT('studio.live.p0FrameP1CouldnT', { p0: failures, p1: failures === 1 ? '' : 's' }));
     }
     if (this.picks().length === 0 && !this.upload()) this.autoPick();
   }

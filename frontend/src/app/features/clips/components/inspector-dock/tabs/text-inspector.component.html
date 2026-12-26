@@ -4,68 +4,68 @@
       <div style="background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px;">
         <div class="d-flex justify-content-between align-items-center mb-2">
           <div style="font-size: 0.82rem; font-weight: 700; color: var(--text);">
-            <span style="color: #10b981; margin-right: 4px;">T</span> Timeline Text (TXT1)
+            <span style="color: #10b981; margin-right: 4px;">{{ 'studio.clips.textInspector.t' | st }}</span> {{ 'studio.clips.textInspector.timelineTextTxt1' | st }}
           </div>
           <div class="d-flex gap-1">
             <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.7rem;"
-                    (click)="state.clearAllSelections()" title="Deselect text overlay (Esc)">
-              ✕ Deselect
+                    (click)="state.clearAllSelections()" [title]="'studio.clips.textInspector.deselectTextOverlayEsc' | st">
+              {{ 'studio.clips.textInspector.deselect' | st }}
             </button>
             <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 0.7rem;"
-                    (click)="state.removeTimelineItem(txtItem.id)" title="Delete text overlay (Del)">
-              🗑 Remove
+                    (click)="state.removeTimelineItem(txtItem.id)" [title]="'studio.clips.textInspector.deleteTextOverlayDel' | st">
+              {{ 'studio.clips.textInspector.remove' | st }}
             </button>
           </div>
         </div>
 
         <!-- Placement: its own slot on a card, or over the picture -->
         <div class="mb-2 p-2" style="background: rgba(0,0,0,0.25); border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
-          <div style="font-size: 0.72rem; font-weight: 700; color: #10b981; margin-bottom: 6px;">▣ Placement</div>
-          <div class="btn-group w-100 mb-1" role="group" aria-label="Text placement">
+          <div style="font-size: 0.72rem; font-weight: 700; color: #10b981; margin-bottom: 6px;">{{ 'studio.clips.textInspector.placement' | st }}</div>
+          <div class="btn-group w-100 mb-1" role="group" [attr.aria-label]="'studio.clips.textInspector.textPlacement' | st">
             <button type="button" class="btn btn-sm py-1" style="font-size: 0.7rem;"
                     [class.btn-primary]="!txtItem.overlay" [class.btn-outline-secondary]="!!txtItem.overlay"
                     [attr.aria-pressed]="!txtItem.overlay"
                     (click)="state.setTextPlacement(txtItem.id, false)">
-              Own slot (card)
+              {{ 'studio.clips.textInspector.ownSlotCard' | st }}
             </button>
             <button type="button" class="btn btn-sm py-1" style="font-size: 0.7rem;"
                     [class.btn-primary]="!!txtItem.overlay" [class.btn-outline-secondary]="!txtItem.overlay"
                     [attr.aria-pressed]="!!txtItem.overlay"
                     (click)="state.setTextPlacement(txtItem.id, true)">
-              Over the picture
+              {{ 'studio.clips.textInspector.overThePicture' | st }}
             </button>
           </div>
           <div style="font-size: 0.68rem; color: var(--text-muted);">
             @if (txtItem.overlay) {
-              Shows on top of whatever image or video is under it, for its own time. Nothing moves to make room.
+              {{ 'studio.clips.textInspector.showsOnTopOfWhateverImage' | st }}
             } @else {
-              Plays between clips on its own card; everything after it moves along.
+              {{ 'studio.clips.textInspector.playsBetweenClipsOnItsOwn' | st }}
             }
           </div>
 
           @if (!txtItem.overlay) {
             <div class="d-flex gap-2 align-items-center mt-2">
-              <label for="txtCardColor" style="font-size: 0.72rem; color: var(--text-muted); width: 60px;">Card</label>
+              <label for="txtCardColor" style="font-size: 0.72rem; color: var(--text-muted); width: 60px;">{{ 'studio.clips.textInspector.card' | st }}</label>
               <input id="txtCardColor" type="color" class="form-control form-control-color form-control-sm p-0"
                      style="width: 34px; height: 26px;"
                      [ngModel]="txtItem.textStyle?.cardColor ?? '#111827'"
                      (ngModelChange)="state.updateTextItemStyle(txtItem.id, { cardColor: $event })"
-                     title="Card colour" />
+                     [title]="'studio.clips.textInspector.cardColour' | st" />
               <input type="range" class="form-range flex-fill" min="0" max="1" step="0.05"
-                     aria-label="Card opacity"
+                     [attr.aria-label]="'studio.clips.textInspector.cardOpacity' | st"
                      [ngModel]="cardOpacity(txtItem)"
                      (ngModelChange)="state.updateTextItemStyle(txtItem.id, { cardColor: txtItem.textStyle?.cardColor ?? '#111827', cardOpacity: $event })"
-                     title="Card opacity (0 shows the project backdrop)" />
+                     [title]="'studio.clips.textInspector.cardOpacity0ShowsTheProject' | st" />
               <span class="mono" style="font-size: 0.68rem; color: var(--text-muted); width: 32px;">{{ cardOpacity(txtItem) * 100 | number:'1.0-0' }}%</span>
             </div>
             <div class="d-flex gap-2 align-items-center mt-1">
-              <label for="txtCardEffect" style="font-size: 0.72rem; color: var(--text-muted); width: 60px;">Effect</label>
+              <label for="txtCardEffect" style="font-size: 0.72rem; color: var(--text-muted); width: 60px;">{{ 'studio.clips.textInspector.effect' | st }}</label>
               <select id="txtCardEffect" class="form-select form-select-sm bg-dark text-light border-secondary border-opacity-50 py-0 flex-fill"
                       style="font-size: 0.72rem; height: 26px;"
                       [ngModel]="txtItem.textStyle?.cardEffect ?? 'none'"
                       (ngModelChange)="state.updateTextItemStyle(txtItem.id, { cardColor: txtItem.textStyle?.cardColor ?? '#111827', cardEffect: $event })">
                 @for (e of cardEffects; track e.id) {
-                  <option [value]="e.id">{{ e.label }}</option>
+                  <option [value]="e.id">{{ e.label | stEn }}</option>
                 }
               </select>
             </div>
@@ -75,8 +75,8 @@
         <!-- Timing & Auto-Fit Section -->
         <div class="mb-2 p-2" style="background: rgba(0,0,0,0.25); border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
           <div class="d-flex justify-content-between align-items-center mb-1">
-            <span style="font-size: 0.72rem; font-weight: 700; color: #38bdf8;">⏱ Timing &amp; Auto-Fit</span>
-            <span class="mono" style="font-size: 0.68rem; color: var(--text-muted);">{{ txtItem.startTime | number:'1.1-1' }}s – {{ (txtItem.startTime + txtItem.duration) | number:'1.1-1' }}s ({{ txtItem.duration | number:'1.1-1' }}s)</span>
+            <span style="font-size: 0.72rem; font-weight: 700; color: #38bdf8;">{{ 'studio.clips.textInspector.timingAutoFit' | st }}</span>
+            <span class="mono" style="font-size: 0.68rem; color: var(--text-muted);">{{ 'studio.clips.textInspector.sSS' | st : (txtItem.startTime | number:'1.1-1') : ((txtItem.startTime + txtItem.duration) | number:'1.1-1') : (txtItem.duration | number:'1.1-1') }}</span>
           </div>
 
           <!-- Quick Fit Buttons -->
@@ -84,44 +84,44 @@
             <button type="button" class="btn btn-sm btn-outline-primary flex-fill py-1 px-1"
                     style="font-size: 0.68rem; font-weight: 600;"
                     (click)="state.fitTextOverlayToClip(txtItem.id)"
-                    title="Automatically fit start and duration to the video clip under playhead">
-              ⚡ Fit to Clip
+                    [title]="'studio.clips.textInspector.automaticallyFitStartAndDurationTo' | st">
+              {{ 'studio.clips.textInspector.fitToClip' | st }}
             </button>
             <button type="button" class="btn btn-sm btn-outline-secondary flex-fill py-1 px-1"
                     style="font-size: 0.68rem; font-weight: 600;"
                     (click)="state.fitTextOverlayToAudio(txtItem.id)"
-                    title="Fit text duration to match background audio">
-              🎵 Fit to Audio
+                    [title]="'studio.clips.textInspector.fitTextDurationToMatchBackground' | st">
+              {{ 'studio.clips.textInspector.fitToAudio' | st }}
             </button>
             <button type="button" class="btn btn-sm btn-outline-secondary flex-fill py-1 px-1"
                     style="font-size: 0.68rem;"
                     (click)="state.fitTextOverlayToTimeline(txtItem.id)"
-                    title="Extend text duration to full timeline">
-              Full Video
+                    [title]="'studio.clips.textInspector.extendTextDurationToFullTimeline' | st">
+              {{ 'studio.clips.textInspector.fullVideo' | st }}
             </button>
           </div>
 
           <!-- Duration Presets -->
           <div class="d-flex gap-1 align-items-center">
-            <span style="font-size: 0.68rem; color: var(--text-muted); margin-right: 4px;">Preset:</span>
+            <span style="font-size: 0.68rem; color: var(--text-muted); margin-right: 4px;">{{ 'studio.clips.textInspector.preset' | st }}</span>
             @for (d of [2, 3, 4, 5, 8]; track d) {
               <button type="button" class="btn btn-sm py-0 px-2"
                       [class.btn-primary]="Math.abs(txtItem.duration - d) < 0.1"
                       [class.btn-outline-secondary]="Math.abs(txtItem.duration - d) >= 0.1"
                       style="font-size: 0.67rem; min-width: 26px;"
                       (click)="state.setTextOverlayDuration(txtItem.id, d)">
-                {{ d }}s
+                {{ 'studio.clips.textInspector.s' | st : (d) }}
               </button>
             }
           </div>
         </div>
 
         <div class="mb-2">
-          <label for="txtOverlayInput" style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 3px; display: block;">Overlay Text Content</label>
+          <label for="txtOverlayInput" style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 3px; display: block;">{{ 'studio.clips.textInspector.overlayTextContent' | st }}</label>
           <textarea id="txtOverlayInput" rows="2" class="form-control form-control-sm bg-dark text-light border-secondary border-opacity-50"
                     [ngModel]="txtItem.src"
                     (ngModelChange)="state.updateTextItemContent(txtItem.id, $event)"
-                    placeholder="Enter overlay text / subtitles..."></textarea>
+                    [placeholder]="'studio.clips.textInspector.enterOverlayTextSubtitles' | st"></textarea>
         </div>
 
         <!-- Look: design, position, size, colours, plate, outline -->
@@ -131,53 +131,53 @@
         <!-- In / Out Transition Animations -->
         <div class="mt-3 pt-2" style="border-top: 1px solid var(--border);">
           <div style="font-size: 0.74rem; font-weight: 700; color: #a78bfa; margin-bottom: 6px;">
-            ⚡ Entrance &amp; Exit Animations
+            {{ 'studio.clips.textInspector.entranceExitAnimations' | st }}
           </div>
 
           <!-- Entrance In -->
           <div class="d-flex gap-2 align-items-center mb-2">
-            <span style="font-size: 0.72rem; color: var(--text-muted); width: 60px;">In (Enter)</span>
+            <span style="font-size: 0.72rem; color: var(--text-muted); width: 60px;">{{ 'studio.clips.textInspector.inEnter' | st }}</span>
             <select class="form-select form-select-sm bg-dark text-light border-secondary border-opacity-50 py-0 flex-fill"
                     style="font-size: 0.72rem; height: 26px;"
                     [ngModel]="txtItem.textStyle?.transitionIn ?? 'fade'"
                     (ngModelChange)="state.updateTextItemStyle(txtItem.id, { transitionIn: $event })">
-              <option value="none">None (Cut)</option>
-              <option value="fade">Fade In</option>
-              <option value="slide-up">Slide Up</option>
-              <option value="slide-down">Slide Down</option>
-              <option value="zoom-in">Zoom In (fades in export)</option>
-              <option value="slide-left">From right ←</option>
-              <option value="slide-right">From left →</option>
-              <option value="typewriter">⌨ Typewriter</option>
-              <option value="wipe">Write on →</option>
+              <option value="none">{{ 'studio.clips.textInspector.noneCut' | st }}</option>
+              <option value="fade">{{ 'studio.clips.textInspector.fadeIn' | st }}</option>
+              <option value="slide-up">{{ 'studio.clips.textInspector.slideUp' | st }}</option>
+              <option value="slide-down">{{ 'studio.clips.textInspector.slideDown' | st }}</option>
+              <option value="zoom-in">{{ 'studio.clips.textInspector.zoomInFadesInExport' | st }}</option>
+              <option value="slide-left">{{ 'studio.clips.textInspector.fromRight' | st }}</option>
+              <option value="slide-right">{{ 'studio.clips.textInspector.fromLeft' | st }}</option>
+              <option value="typewriter">{{ 'studio.clips.textInspector.typewriter' | st }}</option>
+              <option value="wipe">{{ 'studio.clips.textInspector.writeOn' | st }}</option>
             </select>
             <input type="range" class="form-range" style="width: 80px;" min="0.1" max="3.0" step="0.1"
                    [ngModel]="txtItem.textStyle?.transitionInDuration ?? 0.5"
                    (ngModelChange)="state.updateTextItemStyle(txtItem.id, { transitionInDuration: $event })"
-                   title="In duration (s)" />
-            <span class="mono" style="font-size: 0.68rem; color: var(--text-muted); width: 28px;">{{ txtItem.textStyle?.transitionInDuration ?? 0.5 | number:'1.1-1' }}s</span>
+                   [title]="'studio.clips.textInspector.inDurationS' | st" />
+            <span class="mono" style="font-size: 0.68rem; color: var(--text-muted); width: 28px;">{{ 'studio.clips.textInspector.s' | st : (txtItem.textStyle?.transitionInDuration ?? 0.5 | number:'1.1-1') }}</span>
           </div>
 
           <!-- Exit Out -->
           <div class="d-flex gap-2 align-items-center">
-            <span style="font-size: 0.72rem; color: var(--text-muted); width: 60px;">Out (Exit)</span>
+            <span style="font-size: 0.72rem; color: var(--text-muted); width: 60px;">{{ 'studio.clips.textInspector.outExit' | st }}</span>
             <select class="form-select form-select-sm bg-dark text-light border-secondary border-opacity-50 py-0 flex-fill"
                     style="font-size: 0.72rem; height: 26px;"
                     [ngModel]="txtItem.textStyle?.transitionOut ?? 'fade'"
                     (ngModelChange)="state.updateTextItemStyle(txtItem.id, { transitionOut: $event })">
-              <option value="none">None (Cut)</option>
-              <option value="fade">Fade Out</option>
-              <option value="slide-down">Slide Down</option>
-              <option value="slide-up">Slide Up</option>
-              <option value="zoom-out">Zoom Out (fades in export)</option>
-              <option value="slide-left">Exit left ←</option>
-              <option value="slide-right">Exit right →</option>
+              <option value="none">{{ 'studio.clips.textInspector.noneCut' | st }}</option>
+              <option value="fade">{{ 'studio.clips.textInspector.fadeOut' | st }}</option>
+              <option value="slide-down">{{ 'studio.clips.textInspector.slideDown' | st }}</option>
+              <option value="slide-up">{{ 'studio.clips.textInspector.slideUp' | st }}</option>
+              <option value="zoom-out">{{ 'studio.clips.textInspector.zoomOutFadesInExport' | st }}</option>
+              <option value="slide-left">{{ 'studio.clips.textInspector.exitLeft' | st }}</option>
+              <option value="slide-right">{{ 'studio.clips.textInspector.exitRight' | st }}</option>
             </select>
             <input type="range" class="form-range" style="width: 80px;" min="0.1" max="3.0" step="0.1"
                    [ngModel]="txtItem.textStyle?.transitionOutDuration ?? 0.5"
                    (ngModelChange)="state.updateTextItemStyle(txtItem.id, { transitionOutDuration: $event })"
-                   title="Out duration (s)" />
-            <span class="mono" style="font-size: 0.68rem; color: var(--text-muted); width: 28px;">{{ txtItem.textStyle?.transitionOutDuration ?? 0.5 | number:'1.1-1' }}s</span>
+                   [title]="'studio.clips.textInspector.outDurationS' | st" />
+            <span class="mono" style="font-size: 0.68rem; color: var(--text-muted); width: 28px;">{{ 'studio.clips.textInspector.s' | st : (txtItem.textStyle?.transitionOutDuration ?? 0.5 | number:'1.1-1') }}</span>
           </div>
         </div>
       </div>
@@ -187,74 +187,74 @@
 
 @if (state.targetScope() === 'selected' && state.getTargetClipIds().length === 0 && !state.selectedTimelineItem()) {
   <div class="p-4 text-center text-secondary">
-    <div style="font-size: 1.8rem; margin-bottom: 8px;">T</div>
-    <div style="font-size: 0.85rem; font-weight: 600; color: var(--text);">No Clip or Text Item Selected</div>
-    <div style="font-size: 0.75rem; margin-top: 4px; margin-bottom: 12px;">Pick clips with the Apply to chooser above to add a title card to them, or place a text overlay on the TXT1 track.</div>
+    <div style="font-size: 1.8rem; margin-bottom: 8px;">{{ 'studio.clips.textInspector.t' | st }}</div>
+    <div style="font-size: 0.85rem; font-weight: 600; color: var(--text);">{{ 'studio.clips.textInspector.noClipOrTextItemSelected' | st }}</div>
+    <div style="font-size: 0.75rem; margin-top: 4px; margin-bottom: 12px;">{{ 'studio.clips.textInspector.pickClipsWithTheApplyTo' | st }}</div>
     <button type="button" class="btn btn-primary btn-sm" (click)="state.addTextOverlay()">
-      + Add Text Overlay on TXT1
+      {{ 'studio.clips.textInspector.addTextOverlayOnTxt1' | st }}
     </button>
     <div style="font-size: 0.72rem; margin-top: 10px;">
-      A headline or caption for the whole Short?
+      {{ 'studio.clips.textInspector.aHeadlineOrCaptionForThe' | st }}
       <button type="button" class="btn btn-link btn-sm p-0 align-baseline" style="font-size: 0.72rem;"
-              (click)="state.setInspectorTab('layout')">Use Frame &amp; Titles</button>
+              (click)="state.setInspectorTab('layout')">{{ 'studio.clips.textInspector.useFrameTitles' | st }}</button>
     </div>
   </div>
 } @else if (state.getTargetClipIds().length > 0 || state.targetScope() !== 'selected') {
   <div style="display: flex; flex-direction: column; gap: 8px;">
-    <app-scope-bar what="The title card" verb="title" />
+    <app-scope-bar [what]="'studio.clips.textInspector.theTitleCard' | st" [verb]="'studio.clips.textInspector.title' | st" />
 
     <div style="background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px;">
       <div class="d-flex justify-content-between align-items-center mb-1">
-        <div class="qa-title mb-0" style="font-size: 0.82rem; font-weight: 700;">T Lower-Third Title Card</div>
+        <div class="qa-title mb-0" style="font-size: 0.82rem; font-weight: 700;">{{ 'studio.clips.textInspector.tLowerThirdTitleCard' | st }}</div>
         <div class="form-check form-switch m-0 p-0 d-flex align-items-center gap-2">
           <input class="form-check-input m-0 cursor-pointer" type="checkbox" id="ltSwitch"
                  [checked]="state.activeScopeTextSetting().enabled"
                  (change)="state.setScopeTextEnabled(!state.activeScopeTextSetting().enabled)" />
           <label class="form-check-label small text-muted cursor-pointer" for="ltSwitch" style="font-size: 0.74rem;">
-            {{ state.activeScopeTextSetting().enabled ? 'Enabled' : 'Disabled' }}
+            {{ state.activeScopeTextSetting().enabled ? ('studio.clips.textInspector.enabled' | st) : ('studio.clips.textInspector.disabled' | st) }}
           </label>
         </div>
       </div>
       <p class="muted" style="font-size: .74rem; margin: 0 0 .6rem">
-        Broadcast title banner rendered at the bottom of the video.
+        {{ 'studio.clips.textInspector.broadcastTitleBannerRenderedAtThe' | st }}
       </p>
 
       <!-- Quick Templates -->
       <div class="d-flex flex-wrap gap-1 mb-3">
         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.72rem;"
                 (click)="state.applyScopeTextTemplate('Presenter Name', 'Host / Speaker')">
-          👤 Presenter
+          {{ 'studio.clips.textInspector.presenter' | st }}
         </button>
         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.72rem;"
                 (click)="state.applyScopeTextTemplate('Chapter 1', 'Introduction')">
-          📌 Chapter
+          {{ 'studio.clips.textInspector.chapter' | st }}
         </button>
         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size: 0.72rem;"
                 (click)="state.applyScopeTextTemplate('Key Takeaway', 'Source Citation')">
-          💬 Quote
+          {{ 'studio.clips.textInspector.quote' | st }}
         </button>
       </div>
 
       @if (state.activeScopeTextSetting().enabled) {
         <div class="d-flex flex-column gap-2">
           <div>
-            <label for="ltTitle" style="font-size: .75rem; margin-bottom: 2px;">Main Title / Speaker</label>
+            <label for="ltTitle" style="font-size: .75rem; margin-bottom: 2px;">{{ 'studio.clips.textInspector.mainTitleSpeaker' | st }}</label>
             <input id="ltTitle" type="text" class="form-control form-control-sm bg-dark text-light border-secondary border-opacity-50"
                    [ngModel]="state.activeScopeTextSetting().title"
                    (ngModelChange)="state.setScopeTextTitle($event)"
-                   placeholder="e.g. Host Name or Chapter 1" />
+                   [placeholder]="'studio.clips.textInspector.eGHostNameOrChapter' | st" />
           </div>
           <div>
-            <label for="ltSub" style="font-size: .75rem; margin-bottom: 2px;">Subtitle / Role</label>
+            <label for="ltSub" style="font-size: .75rem; margin-bottom: 2px;">{{ 'studio.clips.textInspector.subtitleRole' | st }}</label>
             <input id="ltSub" type="text" class="form-control form-control-sm bg-dark text-light border-secondary border-opacity-50"
                    [ngModel]="state.activeScopeTextSetting().subtitle"
                    (ngModelChange)="state.setScopeTextSubtitle($event)"
-                   placeholder="e.g. Lead Animator" />
+                   [placeholder]="'studio.clips.textInspector.eGLeadAnimator' | st" />
           </div>
         </div>
       } @else {
         <p class="muted text-center py-2" style="font-size: .74rem; margin: 0;">
-          Toggle switch above to activate lower-third title on monitor.
+          {{ 'studio.clips.textInspector.toggleSwitchAboveToActivateLower' | st }}
         </p>
       }
     </div>

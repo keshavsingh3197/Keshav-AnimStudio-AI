@@ -2,6 +2,7 @@ import { Component, inject } from '@angular/core';
 
 import { LoadingService } from '../core/services/loading.service';
 
+import { LocaleService } from '../core/services/locale.service';
 /**
  * Top studio progress indicator + delayed cold-start backend wakeup banner.
  * Uses Obsidian Studio CSS tokens so it adapts seamlessly between dark & light themes.
@@ -11,7 +12,7 @@ import { LoadingService } from '../core/services/loading.service';
   standalone: true,
   template: `
     @if (loading.active()) {
-      <div class="agl-bar" role="progressbar" aria-label="Loading studio data">
+      <div class="agl-bar" role="progressbar" [attr.aria-label]="locale.t('studio.loader.aria')">
         <div class="agl-bar-track"></div>
       </div>
     }
@@ -20,17 +21,17 @@ import { LoadingService } from '../core/services/loading.service';
       <aside class="agl-wakeup" role="status" aria-live="polite">
         <span class="btn-spin agl-spin" aria-hidden="true"></span>
         <div class="agl-copy">
-          <strong>Waking up AnimStudio AI… ({{ loading.elapsedSec() }}s)</strong>
+          <strong>{{ locale.t('studio.loader.waking', '', { s: loading.elapsedSec() }) }}</strong>
           <span>
             @if (loading.navigating() && !loading.httpActive()) {
-              Loading studio workspace view…
+              {{ locale.t('studio.loader.view') }}
             } @else {
-              Starting backend &amp; media services — first load after idle can take up to 30–50s.
+              {{ locale.t('studio.loader.backend') }}
             }
           </span>
         </div>
         <button type="button" class="agl-dismiss secondary small" (click)="loading.dismissSlow()">
-          Dismiss
+          {{ locale.t('studio.shell.dismiss') }}
         </button>
       </aside>
     }
@@ -125,5 +126,6 @@ import { LoadingService } from '../core/services/loading.service';
   `],
 })
 export class GlobalLoaderComponent {
+  protected readonly locale = inject(LocaleService);
   readonly loading = inject(LoadingService);
 }

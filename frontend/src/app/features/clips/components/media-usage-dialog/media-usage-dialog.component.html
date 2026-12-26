@@ -1,8 +1,8 @@
 <div class="modal-backdrop" (click)="close()">
-  <div class="usage-dialog" role="dialog" aria-modal="true" aria-label="Media details" (click)="$event.stopPropagation()">
+  <div class="usage-dialog" role="dialog" aria-modal="true" [attr.aria-label]="'studio.clips.mediaUsageDialog.mediaDetails' | st" (click)="$event.stopPropagation()">
     <div class="usage-header">
-      <h3>Media details</h3>
-      <button class="usage-close" type="button" (click)="close()" aria-label="Close">&times;</button>
+      <h3>{{ 'studio.clips.mediaUsageDialog.mediaDetails' | st }}</h3>
+      <button class="usage-close" type="button" (click)="close()" [attr.aria-label]="'studio.clips.mediaUsageDialog.close' | st">&times;</button>
     </div>
 
     <div class="usage-body">
@@ -17,23 +17,23 @@
         <div class="usage-facts">
           <div class="usage-name" [title]="clip().name">{{ clip().name }}</div>
           <dl>
-            <dt>Type</dt>
-            <dd>{{ type() === 'ai' ? 'AI video' : type() === 'image' ? 'Image' : type() === 'audio' ? 'Audio' : 'Video' }}</dd>
+            <dt>{{ 'studio.clips.mediaUsageDialog.type' | st }}</dt>
+            <dd>{{ type() === 'ai' ? ('studio.clips.mediaUsageDialog.aiVideo' | st) : type() === 'image' ? ('studio.clips.mediaUsageDialog.image' | st) : type() === 'audio' ? ('studio.clips.mediaUsageDialog.audio' | st) : ('studio.clips.mediaUsageDialog.video' | st) }}</dd>
             @if (clip().durationSeconds) {
-              <dt>Length</dt><dd>{{ clip().durationSeconds | number:'1.1-1' }}s</dd>
+              <dt>{{ 'studio.clips.mediaUsageDialog.length' | st }}</dt><dd>{{ 'studio.clips.mediaUsageDialog.s' | st : (clip().durationSeconds | number:'1.1-1') }}</dd>
             }
             @if (clip().width && clip().height) {
-              <dt>Size</dt><dd>{{ clip().width }} × {{ clip().height }}</dd>
+              <dt>{{ 'studio.clips.mediaUsageDialog.size' | st }}</dt><dd>{{ clip().width }} × {{ clip().height }}</dd>
             }
-            <dt>File</dt><dd>{{ fileSize(clip().fileSizeBytes) }}</dd>
+            <dt>{{ 'studio.clips.mediaUsageDialog.file' | st }}</dt><dd>{{ fileSize(clip().fileSizeBytes) }}</dd>
             @if (type() !== 'image') {
-              <dt>Sound</dt><dd>{{ clip().hasAudio || type() === 'audio' ? 'Yes' : 'No' }}</dd>
+              <dt>{{ 'studio.clips.mediaUsageDialog.sound' | st }}</dt><dd>{{ clip().hasAudio || type() === 'audio' ? ('studio.clips.mediaUsageDialog.yes' | st) : ('studio.clips.mediaUsageDialog.no' | st) }}</dd>
             }
             @if (clip().createdAt) {
-              <dt>Added</dt>
+              <dt>{{ 'studio.clips.mediaUsageDialog.added' | st }}</dt>
               <dd>
-                {{ clip().createdAt | date:'d MMM y, HH:mm' }}
-                @if (addedToday()) { <span class="usage-chip new">Today</span> }
+                {{ clip().createdAt | stDate: 'medium' }}
+                @if (addedToday()) { <span class="usage-chip new">{{ 'studio.clips.mediaUsageDialog.today' | st }}</span> }
               </dd>
             }
           </dl>
@@ -43,14 +43,12 @@
       <div class="usage-summary" [class.unused]="places().length === 0">
         @if (places().length === 0) {
           @if (state.mediaUsageLoading()) {
-            <app-loading-state mode="inline" [compact]="true" title="Checking this project's videos…" />
+            <app-loading-state mode="inline" [compact]="true" [title]="'studio.clips.mediaUsageDialog.checkingThisProjectSVideos' | st" />
           } @else {
-            Not used in any video of this project yet.
+            {{ 'studio.clips.mediaUsageDialog.notUsedInAnyVideoOf' | st }}
           }
         } @else {
-          Used in <strong>{{ places().length }}</strong> of {{ state.projectEdits().length || 1 }}
-          video{{ (state.projectEdits().length || 1) === 1 ? '' : 's' }}
-          · {{ placements() }} placement{{ placements() === 1 ? '' : 's' }}
+          {{ 'studio.clips.mediaUsageDialog.usedIn' | st }} <strong>{{ places().length }}</strong> {{ 'studio.clips.mediaUsageDialog.ofVideoPlacement' | st : (state.projectEdits().length || 1) : ((state.projectEdits().length || 1) === 1 ? '' : 's') : (placements()) : (placements() === 1 ? '' : 's') }}
         }
       </div>
 
@@ -62,17 +60,17 @@
               <div class="usage-row-main">
                 <div class="usage-row-name">
                   {{ p.name }}
-                  @if (p.isCurrent) { <span class="usage-chip open">Open now</span> }
+                  @if (p.isCurrent) { <span class="usage-chip open">{{ 'studio.clips.mediaUsageDialog.openNow' | st }}</span> }
                 </div>
                 <div class="usage-roles">
                   @for (r of p.roles; track r.role) {
-                    <span class="usage-chip">{{ r.label }}@if (r.count > 1) { ×{{ r.count }} }</span>
+                    <span class="usage-chip">{{ r.label | stEn }}@if (r.count > 1) { ×{{ r.count }} }</span>
                   }
                 </div>
               </div>
               @if (!p.isCurrent) {
                 <a class="usage-open" [routerLink]="[]" [queryParams]="{ edit: p.editId }" queryParamsHandling="merge"
-                   (click)="close()">Open ›</a>
+                   (click)="close()">{{ 'studio.clips.mediaUsageDialog.open' | st }}</a>
               }
             </li>
           }
@@ -80,21 +78,21 @@
       }
 
       @if (state.mediaUsageLoading() && places().length > 0) {
-        <div class="usage-note">Still checking the other videos…</div>
+        <div class="usage-note">{{ 'studio.clips.mediaUsageDialog.stillCheckingTheOtherVideos' | st }}</div>
       }
       @if (state.mediaUsageFailed().length > 0) {
         <div class="usage-note warn">
-          Could not read {{ state.mediaUsageFailed().join(', ') }}; it may use this file too.
+          {{ 'studio.clips.mediaUsageDialog.couldNotReadItMayUse' | st : (state.mediaUsageFailed().join(', ')) }}
         </div>
       }
-      <div class="usage-note">Other videos are read as last saved; this one includes unsaved changes.</div>
+      <div class="usage-note">{{ 'studio.clips.mediaUsageDialog.otherVideosAreReadAsLast' | st }}</div>
     </div>
 
     <div class="usage-footer">
       @if (!inCurrent()) {
-        <button type="button" class="usage-btn primary" (click)="addToCut()">+ Add to this cut</button>
+        <button type="button" class="usage-btn primary" (click)="addToCut()">{{ 'studio.clips.mediaUsageDialog.addToThisCut' | st }}</button>
       }
-      <button type="button" class="usage-btn" (click)="close()">Close</button>
+      <button type="button" class="usage-btn" (click)="close()">{{ 'studio.clips.mediaUsageDialog.close' | st }}</button>
     </div>
   </div>
 </div>

@@ -3,35 +3,34 @@
     <div class="vp-head-left">
       <div class="studio-icon-badge">🎬</div>
       <div class="sb-studio-title-col">
-        <h2>Videos &amp; Shorts</h2>
+        <h2>{{ tr('studio.video.videos.videosShorts') }}</h2>
         <p class="muted">
-          Every video here uses this project's assets, and each one keeps its own timeline.
-          Make a Short from part of a long video, then edit either without changing the other.
+          {{ tr('studio.video.videos.everyVideoHereUsesThisProject') }}
         </p>
       </div>
     </div>
     <div class="sb-studio-actions">
-      <span class="pill brand">{{ formatCounts()['All'] }} Timelines</span>
-      <a routerLink="/shorts/library" class="vp-btn" style="text-decoration:none">📂 Drive Library</a>
-      <button type="button" class="vp-new" (click)="openCreate()">+ New video or Short</button>
+      <span class="pill brand">{{ formatCounts()['All'] }} {{ tr('studio.video.videos.timelines') }}</span>
+      <a routerLink="/shorts/library" class="vp-btn" style="text-decoration:none">📂 {{ tr('studio.video.videos.driveLibrary') }}</a>
+      <button type="button" class="vp-new" (click)="openCreate()">+ {{ tr('studio.video.videos.newVideoOrShort') }}</button>
     </div>
   </header>
 
   <div class="sb-kpi-strip">
     <div class="sb-kpi-card">
-      <span class="sb-kpi-label">All Timelines</span>
+      <span class="sb-kpi-label">{{ tr('studio.video.videos.allTimelines') }}</span>
       <span class="sb-kpi-val brand">{{ formatCounts()['All'] }}</span>
     </div>
     <div class="sb-kpi-card">
-      <span class="sb-kpi-label">9:16 Shorts</span>
+      <span class="sb-kpi-label">{{ tr('studio.video.videos.916Shorts') }}</span>
       <span class="sb-kpi-val">{{ formatCounts()['Short'] || 0 }}</span>
     </div>
     <div class="sb-kpi-card">
-      <span class="sb-kpi-label">Ready / Exported</span>
+      <span class="sb-kpi-label">{{ tr('studio.video.videos.readyExported') }}</span>
       <span class="sb-kpi-val ok">{{ statusCounts().ExportedOnly }}</span>
     </div>
     <div class="sb-kpi-card">
-      <span class="sb-kpi-label">Published on YouTube</span>
+      <span class="sb-kpi-label">{{ tr('studio.video.videos.publishedOnYoutube') }}</span>
       <span class="sb-kpi-val">{{ statusCounts().OnYouTube }}</span>
     </div>
   </div>
@@ -40,41 +39,41 @@
   <div class="vp-filter-panel">
     <div class="vp-toolbar">
       <div class="vp-search-wrap">
-        <input type="search" class="vp-search" placeholder="Search name, category or tag…"
-               [value]="search()" (input)="setSearch($any($event.target).value)" aria-label="Search videos" />
+        <input type="search" class="vp-search" [placeholder]="tr('studio.video.videos.searchNameCategoryOrTag')"
+               [value]="search()" (input)="setSearch($any($event.target).value)" [attr.aria-label]="tr('studio.video.videos.searchVideos')" />
         @if (search()) {
-          <button type="button" class="vp-search-clear" aria-label="Clear search" title="Clear search" (click)="setSearch('')">✕</button>
+          <button type="button" class="vp-search-clear" [attr.aria-label]="tr('studio.video.videos.clearSearch')" [title]="tr('studio.video.videos.clearSearch')" (click)="setSearch('')">✕</button>
         }
       </div>
 
-      <div class="chips" role="group" aria-label="Format">
+      <div class="chips" role="group" [attr.aria-label]="tr('studio.video.videos.format')">
         <button type="button" class="chip" [class.on]="formatFilter() === 'All'" (click)="setFormatFilter('All')">
-          All <span>{{ formatCounts()['All'] }}</span>
+          {{ tr('studio.video.videos.all') }} <span>{{ formatCounts()['All'] }}</span>
         </button>
         @for (f of formats; track f.value) {
           <button type="button" class="chip" [class.on]="formatFilter() === f.value" (click)="setFormatFilter(f.value)">
-            {{ f.label }} <span>{{ formatCounts()[f.value] }}</span>
+            {{ formatLabel(f.value) }} <span>{{ formatCounts()[f.value] }}</span>
           </button>
         }
       </div>
 
       <button type="button" class="chip vp-mark-chip" [class.on]="markedOnly()" [attr.aria-pressed]="markedOnly()"
-              title="Show bookmarked or status-marked videos only"
+              [title]="tr('studio.video.videos.showBookmarkedOrStatusMarkedVideos')"
               (click)="toggleMarkedOnly()">
-        {{ markedOnly() ? '★' : '☆' }} Marked
+        {{ markedOnly() ? '★' : '☆' }} {{ tr('studio.video.videos.marked') }}
         @if (markedCount() > 0) { <span>{{ markedCount() }}</span> }
       </button>
 
-      <select class="vp-sort" [value]="sort()" (change)="setSort($any($event.target).value)" aria-label="Sort">
-        <option value="recent">Recently edited</option>
-        <option value="number">Order (#) newest first</option>
-        <option value="name">Name</option>
-        <option value="longest">Longest first</option>
+      <select class="vp-sort" [value]="sort()" (change)="setSort($any($event.target).value)" [attr.aria-label]="tr('studio.video.videos.sort')">
+        <option value="recent">{{ tr('studio.video.videos.recentlyEdited') }}</option>
+        <option value="number">{{ tr('studio.video.videos.orderNewestFirst') }}</option>
+        <option value="name">{{ tr('studio.video.videos.name') }}</option>
+        <option value="longest">{{ tr('studio.video.videos.longestFirst') }}</option>
       </select>
 
-      <div class="vp-view-toggle" role="group" aria-label="View mode">
+      <div class="vp-view-toggle" role="group" [attr.aria-label]="tr('studio.video.videos.viewMode')">
         <button type="button" class="vp-view-btn" [class.on]="viewMode() === 'grid'"
-                [attr.aria-pressed]="viewMode() === 'grid'" aria-label="Grid view" title="Grid view"
+                [attr.aria-pressed]="viewMode() === 'grid'" [attr.aria-label]="tr('studio.video.videos.gridView')" [title]="tr('studio.video.videos.gridView')"
                 (click)="viewMode.set('grid')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
             <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
@@ -82,7 +81,7 @@
           </svg>
         </button>
         <button type="button" class="vp-view-btn" [class.on]="viewMode() === 'list'"
-                [attr.aria-pressed]="viewMode() === 'list'" aria-label="List view" title="List view"
+                [attr.aria-pressed]="viewMode() === 'list'" [attr.aria-label]="tr('studio.video.videos.listView')" [title]="tr('studio.video.videos.listView')"
                 (click)="viewMode.set('list')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1">
             <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
@@ -92,27 +91,27 @@
       </div>
     </div>
 
-    <div class="chips cats" role="group" aria-label="Status">
-      <span class="chips-label">Status</span>
-      <button type="button" class="chip small" [class.on]="statusFilter() === 'All'" (click)="setStatusFilter('All')">Any</button>
+    <div class="chips cats" role="group" [attr.aria-label]="tr('studio.video.videos.status')">
+      <span class="chips-label">{{ tr('studio.video.videos.status') }}</span>
+      <button type="button" class="chip small" [class.on]="statusFilter() === 'All'" (click)="setStatusFilter('All')">{{ tr('studio.video.videos.any') }}</button>
       <button type="button" class="chip small" [class.on]="statusFilter() === 'NotUploaded'" (click)="setStatusFilter('NotUploaded')"
-              title="Not on YouTube yet, exported or not">Not on YouTube <span>{{ statusCounts().NotUploaded }}</span></button>
+              [title]="tr('studio.video.videos.notOnYoutubeYetExportedOr')">{{ tr('studio.video.videos.notOnYoutube') }} <span>{{ statusCounts().NotUploaded }}</span></button>
       <button type="button" class="chip small" [class.on]="statusFilter() === 'NotExported'" (click)="setStatusFilter('NotExported')">
-        Not exported <span>{{ statusCounts().NotExported }}</span></button>
+        {{ tr('studio.video.videos.notExported') }} <span>{{ statusCounts().NotExported }}</span></button>
       <button type="button" class="chip small" [class.on]="statusFilter() === 'ExportedOnly'" (click)="setStatusFilter('ExportedOnly')"
-              title="Exported but not uploaded">Exported, not uploaded <span>{{ statusCounts().ExportedOnly }}</span></button>
+              [title]="tr('studio.video.videos.exportedButNotUploaded')">{{ tr('studio.video.videos.exportedNotUploaded') }} <span>{{ statusCounts().ExportedOnly }}</span></button>
       <button type="button" class="chip small" [class.on]="statusFilter() === 'OnYouTube'" (click)="setStatusFilter('OnYouTube')">
-        On YouTube <span>{{ statusCounts().OnYouTube }}</span></button>
+        {{ tr('studio.video.videos.onYoutube') }} <span>{{ statusCounts().OnYouTube }}</span></button>
 
       @if (hasActiveFilters()) {
-        <button type="button" class="vp-reset-btn" (click)="resetFilters()">Reset filters</button>
+        <button type="button" class="vp-reset-btn" (click)="resetFilters()">{{ tr('studio.video.videos.resetFilters') }}</button>
       }
     </div>
 
     @if (categories().length > 0) {
-      <div class="chips cats" role="group" aria-label="Category">
-        <span class="chips-label">Category</span>
-        <button type="button" class="chip small" [class.on]="!categoryFilter()" (click)="setCategoryFilter(null)">Any</button>
+      <div class="chips cats" role="group" [attr.aria-label]="tr('studio.video.videos.category')">
+        <span class="chips-label">{{ tr('studio.video.videos.category') }}</span>
+        <button type="button" class="chip small" [class.on]="!categoryFilter()" (click)="setCategoryFilter(null)">{{ tr('studio.video.videos.any') }}</button>
         @for (c of categories(); track c) {
           <button type="button" class="chip small" [class.on]="categoryFilter() === c" (click)="setCategoryFilter(c)">{{ c }}</button>
         }
@@ -121,19 +120,19 @@
   </div>
 
   @if (loading()) {
-    <app-loading-state mode="cards" [count]="4" title="Loading project videos &amp; shorts…" />
+    <app-loading-state mode="cards" [count]="4" [title]="tr('studio.video.videos.loadingProjectVideosShorts')" />
   } @else if (edits().length === 0) {
     <app-empty-state
       icon="🎬"
-      title="No videos or Shorts yet"
-      description="Create a new timeline or carve a 9:16 Short from your project assets."
+      [title]="tr('studio.video.videos.noVideosOrShortsYet')"
+      [description]="tr('studio.video.videos.createANewTimelineOrCarve')"
       actionLabel="+ New video or Short"
       (action)="openCreate()" />
   } @else if (visible().length === 0) {
     <app-empty-state
       icon="🔍"
-      title="No videos match these filters"
-      description="Try clearing your search, format, status, or marked filter to see your project timelines."
+      [title]="tr('studio.video.videos.noVideosMatchTheseFilters')"
+      [description]="tr('studio.video.videos.tryClearingYourSearchFormatStatus')"
       [filtered]="true"
       resetLabel="Reset filters"
       (resetFilters)="resetFilters()" />
@@ -142,50 +141,50 @@
       @for (e of paginatedVisible(); track e.id) {
         @let b = badge(e);
         <article class="vcard" [class.is-list]="viewMode() === 'list'">
-          <button type="button" class="vthumb" (click)="open(e)" [title]="'Open ' + e.name + ' in the editor'">
+          <button type="button" class="vthumb" (click)="open(e)" [title]="tr('studio.video.videos.openInEditorTitle', { name: e.name })">
             <div class="vframe" [class]="'vframe f-' + e.format.toLowerCase()">
               @if (thumbUrl(e); as url) {
                 <img [src]="url" alt="" loading="lazy" />
               } @else {
-                <span class="vframe-empty">No clips yet</span>
+                <span class="vframe-empty">{{ tr('studio.video.videos.noClipsYet') }}</span>
               }
             </div>
             <span class="badge fmt" [class]="'badge fmt f-' + e.format.toLowerCase()">{{ ratio(e.format) }}</span>
             <span class="badge dur">{{ clock(e.durationSeconds) }}</span>
-            <span class="badge num" title="Order in this project">#{{ e.number }}</span>
-            <span class="vopen">Open in editor →</span>
+            <span class="badge num" [title]="tr('studio.video.videos.orderInThisProject')">#{{ e.number }}</span>
+            <span class="vopen">{{ tr('studio.video.videos.openInEditor') }}</span>
           </button>
 
           <div class="vbody">
             <div class="vtitle-row">
               <h3 class="vtitle" [title]="e.name">{{ e.name }}</h3>
               <app-mark-button scope="videos" [itemId]="e.id" [showStatus]="true" size="sm" />
-              <button type="button" class="icon" title="Rename, format, category and tags" (click)="openDetails(e)">✎</button>
+              <button type="button" class="icon" [title]="tr('studio.video.videos.renameFormatCategoryAndTags')" (click)="openDetails(e)">✎</button>
             </div>
             <div class="vmeta">
-              {{ formatLabel(e.format) }} · {{ e.clipCount }} clip{{ e.clipCount === 1 ? '' : 's' }} · edited {{ ago(e.updatedAt) }}
+              {{ formatLabel(e.format) }} · {{ tr('studio.video.videos.clipCount', { n: e.clipCount }) }} · {{ tr('studio.video.videos.edited') }} {{ ago(e.updatedAt) }}
             </div>
             <div class="vstatus">
               <span [class]="'vst st-' + b.kind" [title]="b.title">{{ b.label }}</span>
               @if (e.publish.youTubeUrl; as yt) {
-                <a class="vst-link" [href]="yt" target="_blank" rel="noopener noreferrer">Watch ↗</a>
+                <a class="vst-link" [href]="yt" target="_blank" rel="noopener noreferrer">{{ tr('studio.video.videos.watch') }}</a>
               }
-              @if (e.publish.lastExportedAt; as at) { <span class="muted">exported {{ ago(at) }}</span> }
+              @if (e.publish.lastExportedAt; as at) { <span class="muted">{{ tr('studio.video.videos.exported') }} {{ ago(at) }}</span> }
               @if (e.publish.youTubeState === 'MarkedUploaded') {
                 <button type="button" class="linkish" (click)="setUploaded(e, false)" [disabled]="busy()"
-                        title="Take back the 'uploaded' mark">Unmark</button>
+                        [title]="tr('studio.video.videos.takeBackTheUploadedMark')">{{ tr('studio.video.videos.unmark') }}</button>
               } @else if (e.publish.youTubeState === 'NotUploaded' && markingId() !== e.id) {
                 <button type="button" class="linkish" (click)="startMarking(e)"
-                        title="Uploaded it to YouTube yourself? Mark it so it is not uploaded twice">Mark as uploaded…</button>
+                        [title]="tr('studio.video.videos.uploadedItToYoutubeYourselfMark')">{{ tr('studio.video.videos.markAsUploaded') }}</button>
               }
             </div>
             @if (markingId() === e.id) {
               <div class="vmark">
-                <input type="url" maxlength="2048" placeholder="YouTube link (optional)" [value]="markUrl()"
+                <input type="url" maxlength="2048" [placeholder]="tr('studio.video.videos.youtubeLinkOptional')" [value]="markUrl()"
                        (input)="markUrl.set($any($event.target).value)" (keydown.enter)="setUploaded(e, true)"
-                       aria-label="YouTube link of the uploaded video" />
-                <button type="button" class="primary-sm" (click)="setUploaded(e, true)" [disabled]="busy()">Mark uploaded</button>
-                <button type="button" class="secondary sm" (click)="markingId.set(null)">Cancel</button>
+                       [attr.aria-label]="tr('studio.video.videos.youtubeLinkOfTheUploadedVideo')" />
+                <button type="button" class="primary-sm" (click)="setUploaded(e, true)" [disabled]="busy()">{{ tr('studio.video.videos.markUploaded') }}</button>
+                <button type="button" class="secondary sm" (click)="markingId.set(null)">{{ tr('studio.video.videos.cancel') }}</button>
               </div>
             }
             <div class="vtags">
@@ -193,30 +192,30 @@
               @for (t of e.tags; track t) { <span class="tag">#{{ t }}</span> }
             </div>
             @if (sourceName(e); as src) {
-              <div class="vsource">From “{{ src }}”</div>
+              <div class="vsource">{{ tr('studio.video.videos.fromSource', { name: src }) }}</div>
             }
             @if (e.pendingRangeStart !== null && e.pendingRangeEnd !== null) {
-              <div class="vpending" title="Applied the first time you open it">
-                Keeps {{ clock(e.pendingRangeStart) }}–{{ clock(e.pendingRangeEnd) }} of the original
+              <div class="vpending" [title]="tr('studio.video.videos.appliedTheFirstTimeYouOpen')">
+                {{ tr('studio.video.videos.keeps') }} {{ clock(e.pendingRangeStart) }}–{{ clock(e.pendingRangeEnd) }} {{ tr('studio.video.videos.ofTheOriginal') }}
               </div>
             }
             @if (e.format === 'Short' && e.durationSeconds > shortsMax) {
-              <div class="vwarn">Longer than {{ shortsMax / 60 }} min — too long to post as a Short.</div>
+              <div class="vwarn">{{ tr('studio.video.videos.longerThan') }} {{ shortsMax / 60 }} {{ tr('studio.video.videos.minTooLongToPostAs') }}</div>
             }
           </div>
 
           <footer class="vactions">
-            <button type="button" class="primary-sm" (click)="open(e)">Open</button>
-            <button type="button" class="secondary sm" title="Make a Short from part of this video" (click)="openCreate(e, 'Range', 'Short')">✂ Make Short</button>
-            <button type="button" class="secondary sm" title="Duplicate" (click)="duplicate(e)" [disabled]="busy()">⧉</button>
+            <button type="button" class="primary-sm" (click)="open(e)">{{ tr('studio.video.videos.open') }}</button>
+            <button type="button" class="secondary sm" [title]="tr('studio.video.videos.makeAShortFromPartOf')" (click)="openCreate(e, 'Range', 'Short')">✂ {{ tr('studio.video.videos.makeShort') }}</button>
+            <button type="button" class="secondary sm" [title]="tr('studio.video.videos.duplicate')" (click)="duplicate(e)" [disabled]="busy()">⧉</button>
             @if (confirmDeleteId() === e.id) {
               <span class="confirm">
-                Delete?
-                <button type="button" class="danger sm" (click)="remove(e)" [disabled]="busy()">Yes</button>
-                <button type="button" class="secondary sm" (click)="confirmDeleteId.set(null)">No</button>
+                {{ tr('studio.video.videos.delete') }}
+                <button type="button" class="danger sm" (click)="remove(e)" [disabled]="busy()">{{ tr('studio.video.videos.yes') }}</button>
+                <button type="button" class="secondary sm" (click)="confirmDeleteId.set(null)">{{ tr('studio.video.videos.no') }}</button>
               </span>
             } @else {
-              <button type="button" class="secondary sm" title="Delete this video (the project's assets are kept)"
+              <button type="button" class="secondary sm" [title]="tr('studio.video.videos.deleteThisVideoTheProjectS')"
                       (click)="confirmDeleteId.set(e.id)" [disabled]="edits().length <= 1">🗑</button>
             }
           </footer>
@@ -238,10 +237,10 @@
   @if (projectId(); as pid) {
     <div class="vp-shorts">
       <div class="vp-shorts-head">
-        <h3>Shorts made from this project</h3>
-        <a routerLink="/shorts" class="vp-shorts-all">All projects ↗</a>
+        <h3>{{ tr('studio.video.videos.shortsMadeFromThisProject') }}</h3>
+        <a routerLink="/shorts" class="vp-shorts-all">{{ tr('studio.video.videos.allProjects') }}</a>
       </div>
-      <p class="muted">Every Auto Shorts batch is kept here as a folder, with where each short has gone. Select several to save them to Google Drive or publish them to YouTube in one go.</p>
+      <p class="muted">{{ tr('studio.video.videos.everyAutoShortsBatchIsKept') }}</p>
       <app-shorts-board [projectId]="pid" [compact]="true" />
     </div>
   }
@@ -251,25 +250,25 @@
 @if (dialog(); as d) {
   @let f = form();
   <div class="dlg-backdrop" (click)="closeDialog()"></div>
-  <div class="dlg" [class.wide]="d.kind === 'create' && f.mode === 'Range'" role="dialog" aria-modal="true" [attr.aria-label]="d.kind === 'create' ? 'New video or Short' : 'Video details'">
+  <div class="dlg" [class.wide]="d.kind === 'create' && f.mode === 'Range'" role="dialog" aria-modal="true" [attr.aria-label]="d.kind === 'create' ? tr('studio.video.videos.newVideoOrShort') : tr('studio.video.videos.videoDetails')">
     <header class="dlg-head">
-      <h3>{{ d.kind === 'create' ? 'New video or Short' : 'Video details' }}</h3>
-      <button type="button" class="icon" (click)="closeDialog()" aria-label="Close">✕</button>
+      <h3>{{ d.kind === 'create' ? tr('studio.video.videos.newVideoOrShort') : tr('studio.video.videos.videoDetails') }}</h3>
+      <button type="button" class="icon" (click)="closeDialog()" [attr.aria-label]="tr('studio.video.videos.close')">✕</button>
     </header>
 
     <div class="dlg-body">
       <label class="fld">
-        <span>Name</span>
+        <span>{{ tr('studio.video.videos.name') }}</span>
         <input type="text" maxlength="120" [value]="f.name" (input)="patchForm({ name: $any($event.target).value })" />
       </label>
 
       <div class="fld">
-        <span>Format</span>
+        <span>{{ tr('studio.video.videos.format') }}</span>
         <div class="fmt-tiles">
           @for (opt of formats; track opt.value) {
             <button type="button" class="fmt-tile" [class.on]="f.format === opt.value" (click)="setFormat(opt.value)">
               <span class="fmt-shape" [class]="'fmt-shape f-' + opt.value.toLowerCase()"></span>
-              <strong>{{ opt.label }}</strong>
+              <strong>{{ formatLabel(opt.value) }}</strong>
               <small>{{ opt.ratio }}</small>
             </button>
           }
@@ -278,28 +277,28 @@
 
       @if (d.kind === 'create') {
         <div class="fld">
-          <span>Start from</span>
+          <span>{{ tr('studio.video.videos.startFrom') }}</span>
           <div class="mode-list">
             <button type="button" class="mode-opt" [class.on]="f.mode === 'Blank'" (click)="patchForm({ mode: 'Blank' })">
-              <strong>Empty timeline</strong>
-              <small>All project assets are available; you pick what goes in.</small>
+              <strong>{{ tr('studio.video.videos.emptyTimeline') }}</strong>
+              <small>{{ tr('studio.video.videos.allProjectAssetsAreAvailableYou') }}</small>
             </button>
             <button type="button" class="mode-opt" [class.on]="f.mode === 'Copy'" (click)="patchForm({ mode: 'Copy' })"
                     [disabled]="edits().length === 0">
-              <strong>Copy of a video</strong>
-              <small>Same clips, edits and audio - e.g. to re-frame it as a Short.</small>
+              <strong>{{ tr('studio.video.videos.copyOfAVideo') }}</strong>
+              <small>{{ tr('studio.video.videos.sameClipsEditsAndAudioE') }}</small>
             </button>
             <button type="button" class="mode-opt" [class.on]="f.mode === 'Range'" (click)="patchForm({ mode: 'Range' })"
                     [disabled]="edits().length === 0">
-              <strong>Part of a video</strong>
-              <small>Keep only the time range you choose.</small>
+              <strong>{{ tr('studio.video.videos.partOfAVideo') }}</strong>
+              <small>{{ tr('studio.video.videos.keepOnlyTheTimeRangeYou') }}</small>
             </button>
           </div>
         </div>
 
         @if (f.mode !== 'Blank') {
           <label class="fld">
-            <span>Video</span>
+            <span>{{ tr('studio.video.videos.video') }}</span>
             <select [value]="f.sourceEditId ?? ''" (change)="setSource($any($event.target).value)">
               @for (e of edits(); track e.id) {
                 <option [value]="e.id" [selected]="e.id === f.sourceEditId">{{ e.name }} ({{ ratio(e.format) }}, {{ clock(e.durationSeconds) }})</option>
@@ -310,7 +309,7 @@
 
         @if (f.mode === 'Range') {
           <div class="fld">
-            <span>Part to keep <small class="muted">- play it, then drag the edges or mark start / end at the playhead</small></span>
+            <span>{{ tr('studio.video.videos.partToKeep') }} <small class="muted">- {{ tr('studio.video.videos.playItThenDragTheEdges') }}</small></span>
             @if (projectId(); as pid) {
               @if (formSource(); as src) {
                 <app-range-picker
@@ -330,16 +329,16 @@
 
       <div class="fld-row">
         <label class="fld">
-          <span>Category</span>
-          <input type="text" list="vp-cats" maxlength="40" placeholder="e.g. Teaser" [value]="f.category"
+          <span>{{ tr('studio.video.videos.category') }}</span>
+          <input type="text" list="vp-cats" maxlength="40" [placeholder]="tr('studio.video.videos.eGTeaser')" [value]="f.category"
                  (input)="patchForm({ category: $any($event.target).value })" />
           <datalist id="vp-cats">
             @for (c of categorySuggestions(); track c) { <option [value]="c"></option> }
           </datalist>
         </label>
         <label class="fld">
-          <span>Tags <small class="muted">(comma separated)</small></span>
-          <input type="text" placeholder="hindi, bhajan" [value]="f.tags" (input)="patchForm({ tags: $any($event.target).value })" />
+          <span>{{ tr('studio.video.videos.tags') }} <small class="muted">{{ tr('studio.video.videos.commaSeparated') }}</small></span>
+          <input type="text" [placeholder]="tr('studio.video.videos.hindiBhajan')" [value]="f.tags" (input)="patchForm({ tags: $any($event.target).value })" />
         </label>
       </div>
     </div>
@@ -349,12 +348,12 @@
       @if (d.kind === 'create') {
         <label class="open-after">
           <input type="checkbox" [checked]="f.openAfter" (change)="patchForm({ openAfter: $any($event.target).checked })" />
-          Open in editor
+          {{ tr('studio.video.videos.openInEditor2') }}
         </label>
       }
-      <button type="button" class="secondary" (click)="closeDialog()">Cancel</button>
+      <button type="button" class="secondary" (click)="closeDialog()">{{ tr('studio.video.videos.cancel') }}</button>
       <button type="button" (click)="submit()" [disabled]="!!formError() || busy()">
-        {{ d.kind === 'create' ? 'Create' : 'Save' }}
+        {{ d.kind === 'create' ? tr('studio.video.videos.create') : tr('studio.video.videos.save') }}
       </button>
     </footer>
   </div>

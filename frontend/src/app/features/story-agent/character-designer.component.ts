@@ -8,6 +8,8 @@ import {
 } from './character-designer';
 import { roleFor } from './comedy-script';
 import type { Actor3D, Movie3DStage } from './movie-3d-stage';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 /** A cast member as the script has them, to open in the designer. */
 export interface DesignerCast {
@@ -31,6 +33,12 @@ const GESTURES = ['explain', 'wave', 'hips', 'point', 'think', 'shrug'] as const
   styleUrl: './character-designer.component.css',
 })
 export class CharacterDesignerComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   /** The script's cast, to open one of them. */
   readonly cast = input<readonly DesignerCast[]>([]);
   /** Which style to preview first. */
@@ -80,7 +88,7 @@ export class CharacterDesignerComponent {
     const c = this.cast().find((x) => x.name === name);
     if (!c) return;
     this.design.set(designFrom(c.name, c.roleWords, c.look, c.voice));
-    this.status.set(`Opened ${c.name}. Their look was: ${c.look || '(none written)'}`);
+    this.status.set(this.t('studio.characterDesigner.opened_their_look_was', [c.name, c.look || '(none written)']));
   }
 
   startNew(): void {
@@ -90,16 +98,16 @@ export class CharacterDesignerComponent {
 
   addToScript(): void {
     this.apply.emit({ line: this.line(), name: this.design().name });
-    this.status.set(`${this.design().name} is in the script. Press "Make the movie" to see them in every scene.`);
+    this.status.set(this.t('studio.characterDesigner.is_in_the_script_press_make', [this.design().name]));
   }
 
   async copyLine(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.line());
-      this.status.set('The [CAST] line is copied.');
+      this.status.set(this.t('studio.characterDesigner.the_cast_line_is_copied'));
     } catch (e) {
       console.error('Copying the cast line failed', e);
-      this.status.set('Could not copy: select the line and copy it yourself.');
+      this.status.set(this.t('studio.characterDesigner.could_not_copy_select_the_line'));
     }
   }
 

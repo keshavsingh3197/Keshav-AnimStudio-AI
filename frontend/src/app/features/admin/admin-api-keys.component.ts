@@ -15,6 +15,7 @@ import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { UiFilterBarComponent, UiFilterChip } from '../../shared/ui/filter-bar.component';
 import { parseUtc, relativeTime } from './admin-format';
+import { injectAdminT, intlLocale, tr } from './admin-i18n';
 
 type KeyStatusFilter = 'all' | 'ready' | 'cooldown' | 'disabled';
 
@@ -40,6 +41,8 @@ interface KeyDraft {
   styleUrls: ['./admin-ui.css', './admin-api-keys.component.css'],
 })
 export class AdminApiKeysComponent implements OnInit {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly status = inject(StatusService);
@@ -69,10 +72,10 @@ export class AdminApiKeysComponent implements OnInit {
     this.vendors().reduce((sum, v) => sum + v.keys.filter((k) => !k.enabled || k.status === 'Disabled').length, 0),
   );
   readonly filterChips = computed<readonly UiFilterChip[]>(() => [
-    { id: 'all', label: 'All', count: this.totalKeys() },
-    { id: 'ready', label: 'Ready', count: this.readyKeys(), tone: 'ok' },
-    { id: 'cooldown', label: 'Cooldown / Issues', count: this.cooldownKeys(), tone: 'warn' },
-    { id: 'disabled', label: 'Disabled', count: this.disabledKeys() },
+    { id: 'all', get label() { return tr('studio.admin.api-keys.all'); }, count: this.totalKeys() },
+    { id: 'ready', get label() { return tr('studio.admin.api-keys.ready-2'); }, count: this.readyKeys(), tone: 'ok' },
+    { id: 'cooldown', get label() { return tr('studio.admin.api-keys.cooldown-issues'); }, count: this.cooldownKeys(), tone: 'warn' },
+    { id: 'disabled', get label() { return tr('studio.admin.api-keys.disabled'); }, count: this.disabledKeys() },
   ]);
   readonly visibleVendors = computed(() => {
     const q = this.query().trim().toLowerCase();
@@ -156,7 +159,7 @@ export class AdminApiKeysComponent implements OnInit {
         this.loading.set(false);
       },
       error: (err) => {
-        this.failure.set(this.errorText(err, 'Could not load API keys.'));
+        this.failure.set(this.errorText(err, tr('studio.admin.api-keys.could-not-load-api-keys')));
         this.loading.set(false);
       },
     });
@@ -239,14 +242,14 @@ export class AdminApiKeysComponent implements OnInit {
 
     const secret = draft.key.trim();
     if (!secret) {
-      this.status.notify(['Paste the API key before saving.']);
+      this.status.notify([tr('studio.admin.api-keys.paste-the-api-key-before-saving')]);
       return;
     }
 
-    const label = draft.label.trim() || `${vendor.displayName} Key #${vendor.keys.length + 1}`;
+    const label = draft.label.trim() || tr('studio.admin.api-keys.key-2', [vendor.displayName, vendor.keys.length + 1]);
     const providerIds = draft.allInVendor ? [] : [...draft.providerIds];
     if (!draft.allInVendor && providerIds.length === 0) {
-      this.status.notify(['Select at least one provider or choose "All services in group".']);
+      this.status.notify([tr('studio.admin.api-keys.select-at-least-one-provider-or')]);
       return;
     }
 
@@ -266,11 +269,11 @@ export class AdminApiKeysComponent implements OnInit {
           this.addingVendor.set(null);
           this.addDraft.set(null);
           this.busy.set(null);
-          this.status.notify([`Added API key "${label}" under ${vendor.displayName}.`]);
+          this.status.notify([tr('studio.admin.api-keys.added-api-key-under', [label, vendor.displayName])]);
         },
         error: (err) => {
           this.busy.set(null);
-          this.status.notify([this.errorText(err, 'Could not add API key.')]);
+          this.status.notify([this.errorText(err, tr('studio.admin.api-keys.could-not-add-api-key'))]);
         },
       });
   }
@@ -305,7 +308,7 @@ export class AdminApiKeysComponent implements OnInit {
     const label = draft.label.trim() || key.label;
     const providerIds = draft.allInVendor ? [] : [...draft.providerIds];
     if (!draft.allInVendor && providerIds.length === 0) {
-      this.status.notify(['Select at least one provider or choose "All services in group".']);
+      this.status.notify([tr('studio.admin.api-keys.select-at-least-one-provider-or')]);
       return;
     }
 
@@ -325,11 +328,11 @@ export class AdminApiKeysComponent implements OnInit {
           this.editingKeyId.set(null);
           this.editDraft.set(null);
           this.busy.set(null);
-          this.status.notify([`Saved "${label}".`]);
+          this.status.notify([tr('studio.admin.api-keys.saved', [label])]);
         },
         error: (err) => {
           this.busy.set(null);
-          this.status.notify([this.errorText(err, 'Could not save API key changes.')]);
+          this.status.notify([this.errorText(err, tr('studio.admin.api-keys.could-not-save-api-key-changes'))]);
         },
       });
   }
@@ -350,12 +353,12 @@ export class AdminApiKeysComponent implements OnInit {
           this.applySnapshot(snapshot);
           this.busy.set(null);
           this.status.notify([
-            key.enabled ? `Paused "${key.label}".` : `Enabled "${key.label}".`,
+            key.enabled ? tr('studio.admin.api-keys.paused', [key.label]) : tr('studio.admin.api-keys.enabled-2', [key.label]),
           ]);
         },
         error: (err) => {
           this.busy.set(null);
-          this.status.notify([this.errorText(err, 'Could not update key state.')]);
+          this.status.notify([this.errorText(err, tr('studio.admin.api-keys.could-not-update-key-state'))]);
         },
       });
   }
@@ -375,11 +378,11 @@ export class AdminApiKeysComponent implements OnInit {
       next: (snapshot) => {
         this.applySnapshot(snapshot);
         this.busy.set(null);
-        this.status.notify([`Updated failover order under ${vendor.displayName}.`]);
+        this.status.notify([tr('studio.admin.api-keys.updated-failover-order-under', [vendor.displayName])]);
       },
       error: (err) => {
         this.busy.set(null);
-        this.status.notify([this.errorText(err, 'Could not reorder keys.')]);
+        this.status.notify([this.errorText(err, tr('studio.admin.api-keys.could-not-reorder-keys'))]);
       },
     });
   }
@@ -398,7 +401,7 @@ export class AdminApiKeysComponent implements OnInit {
       },
       error: (err) => {
         this.busy.set(null);
-        this.status.notify([this.errorText(err, `Could not test "${key.label}".`)]);
+        this.status.notify([this.errorText(err, tr('studio.admin.api-keys.could-not-test', [key.label]))]);
       },
     });
   }
@@ -410,11 +413,11 @@ export class AdminApiKeysComponent implements OnInit {
       next: (snapshot) => {
         this.applySnapshot(snapshot);
         this.busy.set(null);
-        this.status.notify([`Cleared cooldown for "${key.label}".`]);
+        this.status.notify([tr('studio.admin.api-keys.cleared-cooldown-for', [key.label])]);
       },
       error: (err) => {
         this.busy.set(null);
-        this.status.notify([this.errorText(err, 'Could not reset key status.')]);
+        this.status.notify([this.errorText(err, tr('studio.admin.api-keys.could-not-reset-key-status'))]);
       },
     });
   }
@@ -427,11 +430,11 @@ export class AdminApiKeysComponent implements OnInit {
         this.applySnapshot(snapshot);
         this.confirmDeleteId.set(null);
         this.busy.set(null);
-        this.status.notify([`Deleted "${key.label}".`]);
+        this.status.notify([tr('studio.admin.api-keys.deleted', [key.label])]);
       },
       error: (err) => {
         this.busy.set(null);
-        this.status.notify([this.errorText(err, 'Could not delete API key.')]);
+        this.status.notify([this.errorText(err, tr('studio.admin.api-keys.could-not-delete-api-key'))]);
       },
     });
   }
@@ -483,15 +486,15 @@ export class AdminApiKeysComponent implements OnInit {
   statusLabel(key: AdminApiKey): string {
     switch (key.status) {
       case 'Ready':
-        return 'Active';
+        return tr('studio.admin.api-keys.active');
       case 'QuotaExhausted':
-        return 'Quota cooldown';
+        return tr('studio.admin.api-keys.quota-cooldown');
       case 'Cooldown':
-        return 'Rate cooldown';
+        return tr('studio.admin.api-keys.rate-cooldown');
       case 'Rejected':
-        return 'Rejected';
+        return tr('studio.admin.api-keys.rejected');
       case 'Disabled':
-        return 'Paused';
+        return tr('studio.admin.api-keys.paused-2');
     }
   }
 
@@ -512,16 +515,16 @@ export class AdminApiKeysComponent implements OnInit {
   formatLocalTime(iso: string | null): string {
     const ms = parseUtc(iso);
     if (Number.isNaN(ms)) return '';
-    return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return new Date(ms).toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' });
   }
 
   ago(iso: string | null): string {
     const ms = parseUtc(iso);
-    return Number.isNaN(ms) ? 'never' : relativeTime(ms, Date.now());
+    return Number.isNaN(ms) ? tr('studio.admin.api-keys.never') : relativeTime(ms, Date.now());
   }
 
   scopeText(vendor: AdminApiKeyVendor, key: AdminApiKey): string {
-    if (key.providerIds.length === 0) return `All ${vendor.providers.length} services`;
+    if (key.providerIds.length === 0) return tr('studio.admin.api-keys.all-services', [vendor.providers.length]);
     return key.providerIds.join(', ');
   }
 

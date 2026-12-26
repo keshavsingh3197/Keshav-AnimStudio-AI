@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { timeout } from 'rxjs';
@@ -18,6 +17,9 @@ import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { YtNavComponent } from '../youtube/yt-nav.component';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, liveT, liveIntl } from '../../core/i18n/live.i18n';
 
 type CalendarView = 'agenda' | 'month' | 'progress';
 type ProgressPeriod = 'month' | 'last30' | 'next30' | 'quarter';
@@ -75,8 +77,7 @@ const VIEW_KEY = 'animstudio.calendar.view';
  */
 @Component({
   selector: 'app-content-calendar',
-  imports: [
-    DatePipe,
+  imports: [LiveDatePipe, 
     FormsModule,
     RouterLink,
     DayPanelComponent,
@@ -91,6 +92,8 @@ const VIEW_KEY = 'animstudio.calendar.view';
   styleUrl: './content-calendar.component.css',
 })
 export class ContentCalendarComponent implements OnInit {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(ContentCalendarService);
   private readonly marks = inject(UiMarksService);
   private readonly route = inject(ActivatedRoute);
@@ -357,7 +360,7 @@ export class ContentCalendarComponent implements OnInit {
   readonly progressLabel = computed(() => {
     const [from, to] = this.progressRange();
     const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
-    return `${from.toLocaleDateString(undefined, opts)} – ${new Date(to.getTime() - 1).toLocaleDateString(undefined, opts)}`;
+    return `${from.toLocaleDateString(liveIntl(), opts)} – ${new Date(to.getTime() - 1).toLocaleDateString(liveIntl(), opts)}`;
   });
 
   ngOnInit(): void {
@@ -368,7 +371,7 @@ export class ContentCalendarComponent implements OnInit {
     if (post && /^[0-9a-f]{32}$/.test(post)) {
       this.api.getItem(post).subscribe({
         next: (item) => this.panelItem.set(item),
-        error: (err: unknown) => this.error.set(errorText(err, 'That post could not be opened.')),
+        error: (err: unknown) => this.error.set(errorText(err, liveT('studio.live.postCouldNotOpened'))),
       });
     }
   }
@@ -388,7 +391,7 @@ export class ContentCalendarComponent implements OnInit {
       error: (err: unknown) => {
         if (request !== this.topicsRequest) return;
         this.topicsLoading.set(false);
-        this.topicsError.set(errorText(err, 'Topics could not be loaded.'));
+        this.topicsError.set(errorText(err, liveT('studio.live.topicsCouldNotLoaded')));
       },
     });
   }
@@ -412,7 +415,7 @@ export class ContentCalendarComponent implements OnInit {
       error: (err: unknown) => {
         if (request !== this.itemsRequest) return;
         this.loading.set(false);
-        this.error.set(errorText(err, 'The calendar could not be loaded.'));
+        this.error.set(errorText(err, liveT('studio.live.calendarCouldNotLoaded')));
       },
     });
   }
@@ -564,7 +567,7 @@ export class ContentCalendarComponent implements OnInit {
     });
     this.api.setStatus(item.id, status).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (saved) => { finish(); this.postSaved(saved); },
-      error: (err: unknown) => { finish(); this.error.set(errorText(err, 'The status could not be changed.')); },
+      error: (err: unknown) => { finish(); this.error.set(errorText(err, liveT('studio.live.statusCouldNotChanged'))); },
     });
   }
 

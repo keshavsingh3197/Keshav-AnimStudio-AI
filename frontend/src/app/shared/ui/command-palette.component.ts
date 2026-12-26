@@ -21,6 +21,7 @@ import {
   NavWorkspaceGroupId,
   StudioBadgeTone,
   UiNavigationService,
+  hasDefaultNavDescription,
 } from '../../core/services/ui-navigation.service';
 import { SETTINGS_PAGES } from '../../features/admin/settings-registry';
 
@@ -51,6 +52,11 @@ interface DisplayedCommandItem {
 
 const RECENT_STORAGE_KEY = 'animstudio.ui.recentRoutes.v1';
 const MAX_RECENT = 5;
+
+/** Command-palette text key for a slug (`Story Hub` → `studio.cmd.group.story-hub`). */
+function cmdSlug(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
 
 const CATEGORY_TABS: ReadonlyArray<{ readonly id: StudioCommandCategory; readonly label: string }> = [
   { id: 'all', label: 'All' },
@@ -266,7 +272,7 @@ function saveRecentRoutes(routes: readonly string[]): void {
           class="ui-cp-panel"
           role="dialog"
           aria-modal="true"
-          aria-label="Studio Command Palette">
+          [attr.aria-label]="locale.t('studio.cmd.paletteAria')">
           <div class="ui-cp-search-row">
             <svg
               class="ui-cp-search-ico"
@@ -287,8 +293,8 @@ function saveRecentRoutes(routes: readonly string[]): void {
               #searchInput
               type="search"
               class="ui-cp-input"
-              placeholder="Jump to any studio tool, hub, AI lab, or setting…"
-              aria-label="Search studio tools and pages"
+              [placeholder]="locale.t('studio.cmd.placeholder')"
+              [attr.aria-label]="locale.t('studio.cmd.searchAria')"
               [value]="query()"
               (input)="onQueryInput($event)"
               (keydown)="onInputKeydown($event)" />
@@ -297,20 +303,20 @@ function saveRecentRoutes(routes: readonly string[]): void {
               <button
                 type="button"
                 class="ui-cp-clear"
-                aria-label="Clear search"
+                [attr.aria-label]="locale.t('studio.logs.clearSearch')"
                 (click)="clearQuery()">&#10005;</button>
             }
 
             <button
               type="button"
               class="ui-cp-esc-btn"
-              aria-label="Close command palette"
+              [attr.aria-label]="locale.t('studio.cmd.close')"
               (click)="close()">
               <kbd>Esc</kbd>
             </button>
           </div>
 
-          <div class="ui-cp-cats" role="tablist" aria-label="Filter by studio area">
+          <div class="ui-cp-cats" role="tablist" [attr.aria-label]="locale.t('studio.cmd.filterArea')">
             @for (cat of visibleCategories(); track cat.id) {
               <button
                 type="button"
@@ -319,18 +325,18 @@ function saveRecentRoutes(routes: readonly string[]): void {
                 [class.active]="category() === cat.id"
                 [attr.aria-selected]="category() === cat.id"
                 (click)="setCategory(cat.id)">
-                <span>{{ cat.label }}</span>
+                <span>{{ locale.t('studio.cmd.cat.' + cat.id, cat.label) }}</span>
                 <span class="ui-cp-cat-n">{{ categoryCounts()[cat.id] }}</span>
               </button>
             }
           </div>
 
-          <div #listEl class="ui-cp-list" role="listbox" aria-label="Matching studio commands">
+          <div #listEl class="ui-cp-list" role="listbox" [attr.aria-label]="locale.t('studio.cmd.listAria')">
             @if (displayedItems().length === 0) {
               <div class="ui-cp-empty">
                 <span class="ui-cp-empty-ico" aria-hidden="true">⌕</span>
-                <p>No studio tools match &ldquo;{{ query().trim() }}&rdquo;.</p>
-                <button type="button" class="ui-btn ui-btn-sm" (click)="resetSearch()">Show all features</button>
+                <p>{{ locale.t('studio.cmd.noMatch', '', { q: query().trim() }) }}</p>
+                <button type="button" class="ui-btn ui-btn-sm" (click)="resetSearch()">{{ locale.t('studio.cmd.showAll') }}</button>
               </div>
             } @else {
               @for (item of displayedItems(); track item.key) {
@@ -351,7 +357,7 @@ function saveRecentRoutes(routes: readonly string[]): void {
                     <span class="ui-cp-item-head">
                       <strong class="ui-cp-item-title">{{ item.entry.label }}</strong>
                       @if (item.entry.badge) {
-                        <span [class]="badgeClass(item.entry.badgeTone)">{{ item.entry.badge }}</span>
+                        <span [class]="badgeClass(item.entry.badgeTone)">{{ locale.t('studio.badge.' + item.entry.badge.toLowerCase(), item.entry.badge) }}</span>
                       }
                       <span class="ui-cp-item-group">{{ item.entry.groupLabel }}</span>
                     </span>
@@ -365,11 +371,11 @@ function saveRecentRoutes(routes: readonly string[]): void {
 
           <footer class="ui-cp-foot">
             <span class="ui-cp-hints">
-              <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
-              <span><kbd>↵</kbd> Open</span>
-              <span><kbd>Esc</kbd> Close</span>
+              <span><kbd>↑</kbd><kbd>↓</kbd> {{ locale.t('studio.cmd.navigate') }}</span>
+              <span><kbd>↵</kbd> {{ locale.t('studio.activity.open') }}</span>
+              <span><kbd>Esc</kbd> {{ locale.t('studio.common.close') }}</span>
             </span>
-            <span class="ui-cp-total">{{ displayedItems().length }} {{ displayedItems().length === 1 ? 'result' : 'results' }}</span>
+            <span class="ui-cp-total">{{ displayedItems().length === 1 ? locale.t('studio.cmd.result1') : locale.t('studio.cmd.resultN', '', { n: displayedItems().length }) }}</span>
           </footer>
         </div>
       </div>
@@ -726,7 +732,7 @@ export class UiCommandPaletteComponent {
   private readonly document = inject(DOCUMENT);
   private readonly uiNav = inject(UiNavigationService);
   private readonly auth = inject(AuthService);
-  private readonly locale = inject(LocaleService);
+  protected readonly locale = inject(LocaleService);
   private readonly theme = inject(ThemeService);
 
   readonly open = input<boolean>(false);
@@ -763,7 +769,9 @@ export class UiCommandPaletteComponent {
         out.push({
           id: `nav:${item.id}`,
           label: this.locale.tabLabel(item.id, item.label),
-          description: item.description || groupLabel,
+          description: hasDefaultNavDescription(item)
+            ? this.locale.t(`studio.navdesc.${item.id}`, item.description || groupLabel)
+            : item.description || groupLabel,
           category: cat,
           groupLabel,
           icon: item.emoji || '✦',
@@ -779,7 +787,13 @@ export class UiCommandPaletteComponent {
     for (const sub of SUB_HUB_DIRECTORY) {
       if (sub.route && !this.uiNav.canAccess(sub.route)) continue;
       if (sub.route && !sub.queryParams && seenRoutes.has(sub.route)) continue;
-      out.push(sub);
+      const key = `studio.cmd.${sub.id.replace(/^sub:/, '')}`;
+      out.push({
+        ...sub,
+        label: this.locale.t(`${key}.label`, sub.label),
+        description: this.locale.t(`${key}.desc`, sub.description),
+        groupLabel: this.locale.t(`studio.cmd.group.${cmdSlug(sub.groupLabel)}`, sub.groupLabel),
+      });
     }
 
     // 3. Admin console settings pages (admins only).
@@ -787,10 +801,10 @@ export class UiCommandPaletteComponent {
       for (const page of SETTINGS_PAGES) {
         out.push({
           id: `admin:${page.id}`,
-          label: page.label,
-          description: page.description,
+          label: this.locale.t(`studio.cmd.admin.${page.id}.label`, page.label),
+          description: this.locale.t(`studio.cmd.admin.${page.id}.desc`, page.description),
           category: 'admin',
-          groupLabel: `Admin · ${page.group}`,
+          groupLabel: `${this.locale.t('studio.nav.admin')} · ${this.locale.t(`studio.cmd.admingroup.${cmdSlug(page.group)}`, page.group)}`,
           icon: page.icon,
           badge: 'Admin',
           badgeTone: 'pro',
@@ -805,13 +819,12 @@ export class UiCommandPaletteComponent {
       out.push(extra);
     }
 
-    const nextTheme = this.theme.theme() === 'dark' ? 'Light' : 'Dark';
     out.push({
       id: 'action:toggle-theme',
-      label: `Switch to ${nextTheme} Theme`,
-      description: 'Toggle Obsidian Studio appearance between dark and light mode',
+      label: this.theme.theme() === 'dark' ? this.locale.t('studio.shell.toLight') : this.locale.t('studio.shell.toDark'),
+      description: this.locale.t('studio.cmd.themeDesc'),
       category: 'library',
-      groupLabel: 'Preferences',
+      groupLabel: this.locale.t('studio.cmd.preferences'),
       icon: this.theme.theme() === 'dark' ? '☀️' : '🌙',
       badge: 'Studio',
       badgeTone: 'studio',
@@ -856,7 +869,7 @@ export class UiCommandPaletteComponent {
 
       let lastSection = '';
       for (const { entry } of scored) {
-        const section = entry.category === 'admin' ? 'Admin Console' : 'Matching Features';
+        const section = entry.category === 'admin' ? this.locale.t('studio.cmd.sec.admin') : this.locale.t('studio.cmd.sec.matching');
         rows.push({
           key: `q:${entry.id}`,
           entry,
@@ -887,7 +900,7 @@ export class UiCommandPaletteComponent {
         rows.push({
           key: `recent:${entry.id}`,
           entry,
-          section: 'Recent',
+          section: this.locale.t('studio.cmd.sec.recent'),
           isSectionStart: idx === 0,
           index: index++,
         });
@@ -895,11 +908,11 @@ export class UiCommandPaletteComponent {
     }
 
     const sectionOrder: ReadonlyArray<{ cat: Exclude<StudioCommandCategory, 'all'>; title: string }> = [
-      { cat: 'create', title: 'Create & Stories' },
-      { cat: 'lab', title: 'AI Lab & Media Tools' },
-      { cat: 'library', title: 'Library & Preferences' },
-      { cat: 'publish', title: 'Publish & Go Live' },
-      { cat: 'admin', title: 'Admin Console' },
+      { cat: 'create', title: this.locale.t('studio.cmd.sec.create') },
+      { cat: 'lab', title: this.locale.t('studio.cmd.sec.lab') },
+      { cat: 'library', title: this.locale.t('studio.cmd.sec.library') },
+      { cat: 'publish', title: this.locale.t('studio.cmd.sec.publish') },
+      { cat: 'admin', title: this.locale.t('studio.cmd.sec.admin') },
     ];
 
     for (const sec of sectionOrder) {

@@ -7,31 +7,31 @@
     </div>
     <div>
       <div class="row">
-        <h2>This Machine &amp; System Health</h2>
+        <h2>{{ tr('studio.admin.health.this-machine-system-health') }}</h2>
         @if (health(); as h) {
           <span class="pill" [class.ok]="h.healthy" [class.err]="!h.healthy">
-            {{ h.healthy ? 'All Required Ready' : 'Attention Needed' }}
+            {{ h.healthy ? tr('studio.admin.health.all-required-ready') : tr('studio.admin.health.attention-needed') }}
           </span>
         }
       </div>
       <p class="muted">
         @if (health()) {
-          Last checked <time [attr.datetime]="health()!.checkedAtUtc" [title]="checkedLong()">{{ checked() }}</time>.
+          {{ tr('studio.admin.health.last-checked') }} <time [attr.datetime]="health()!.checkedAtUtc" [title]="checkedLong()">{{ checked() }}</time>.
         } @else {
-          Checking what is installed on the server&hellip;
+          {{ tr('studio.admin.health.checking-what-is-installed-on-the') }}
         }
       </p>
     </div>
   </div>
   <div class="row hl-actions">
     <button type="button" class="secondary" (click)="copyReport()" [disabled]="!health()"
-            title="Copy the whole check as plain text, ready to paste into a support request">
-      {{ copied() === 'report' ? '✓ Copied' : '⧉ Copy report' }}
+            [title]="tr('studio.admin.health.copy-the-whole-check-as-plain')">
+      {{ copied() === 'report' ? tr('studio.admin.health.copied') : tr('studio.admin.health.copy-report') }}
     </button>
-    <button type="button" class="secondary" (click)="downloadReport()" [disabled]="!health()">⬇ Save .txt</button>
+    <button type="button" class="secondary" (click)="downloadReport()" [disabled]="!health()">{{ tr('studio.admin.health.save-txt') }}</button>
     <button type="button" class="secondary" (click)="reload()" [disabled]="loading()">
       @if (loading()) { <span class="spinner" aria-hidden="true"></span> }
-      ↻ Check again
+      {{ tr('studio.admin.health.check-again') }}
     </button>
   </div>
 </div>
@@ -39,46 +39,46 @@
 @if (failure(); as message) {
   <div class="notice error ad-flash" role="alert">
     <span>{{ message }}</span>
-    <button type="button" class="ad-link" (click)="reload()">Try again</button>
+    <button type="button" class="ad-link" (click)="reload()">{{ tr('studio.admin.health.try-again') }}</button>
   </div>
 }
 
 @if (health(); as h) {
   @if (h.healthy) {
     <div class="notice notice-info hl-banner is-ok" role="status">
-      <strong>Everything a video needs is present.</strong>
+      <strong>{{ tr('studio.admin.health.everything-a-video-needs-is-present') }}</strong>
       @if (stats().broken > 0) {
-        {{ stats().broken }} optional {{ stats().broken === 1 ? 'tool is' : 'tools are' }} installed but not working properly.
+        {{ tr('studio.admin.health.optional-installed-but-not-working-properly', [stats().broken, stats().broken === 1 ? tr('studio.admin.health.tool-is') : tr('studio.admin.health.tools-are')]) }}
       }
     </div>
   } @else {
     <div class="notice error hl-banner" role="alert">
-      <strong>Something a render depends on is missing.</strong>
-      The checks marked <em>needed</em> have to work before a video can be produced.
-      <button type="button" class="ad-link" (click)="filter.set('attention')">Show only what needs attention</button>
+      <strong>{{ tr('studio.admin.health.something-a-render-depends-on-is') }}</strong>
+      {{ tr('studio.admin.health.the-checks-marked') }} <em>{{ tr('studio.admin.health.needed') }}</em> {{ tr('studio.admin.health.have-to-work-before-a-video') }}
+      <button type="button" class="ad-link" (click)="filter.set('attention')">{{ tr('studio.admin.health.show-only-what-needs-attention') }}</button>
     </div>
   }
 
   <div class="ad-kpis">
     <div class="ad-kpi" [class.is-ok]="stats().requiredOk === stats().requiredTotal" [class.is-err]="stats().requiredOk < stats().requiredTotal">
-      <span class="ad-kpi-label">Needed</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.health.needed-2') }}</span>
       <strong class="ad-kpi-val">{{ stats().requiredOk }} / {{ stats().requiredTotal }}</strong>
-      <span class="ad-kpi-sub">working</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.health.working') }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Optional extras</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.health.optional-extras') }}</span>
       <strong class="ad-kpi-val">{{ stats().optionalOk }} / {{ stats().optionalTotal }}</strong>
-      <span class="ad-kpi-sub">installed</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.health.installed') }}</span>
     </div>
     <div class="ad-kpi" [class.is-warn]="stats().attention > 0" [class.is-ok]="stats().attention === 0">
-      <span class="ad-kpi-label">Needs attention</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.health.needs-attention') }}</span>
       <strong class="ad-kpi-val">{{ stats().attention }}</strong>
-      <span class="ad-kpi-sub">{{ stats().attention === 0 ? 'nothing to fix' : 'see below' }}</span>
+      <span class="ad-kpi-sub">{{ stats().attention === 0 ? tr('studio.admin.health.nothing-to-fix') : tr('studio.admin.health.see-below') }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Checks run</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.health.checks-run') }}</span>
       <strong class="ad-kpi-val">{{ probes().length }}</strong>
-      <span class="ad-kpi-sub">on this machine</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.health.on-this-machine') }}</span>
     </div>
   </div>
 
@@ -87,16 +87,16 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
       </svg>
-      <input #search type="search" placeholder="Search ffmpeg, piper, a path…" aria-label="Search the checks"
+      <input #search type="search" [placeholder]="tr('studio.admin.health.search-ffmpeg-piper-a-path')" [attr.aria-label]="tr('studio.admin.health.search-the-checks')"
              [value]="query()" (input)="query.set(search.value)" (keydown.escape)="query.set('')" />
     </div>
     <span class="ad-grow"></span>
     @if (query() || filter() !== 'all') {
-      <button type="button" class="ad-link" (click)="clearFilters()">Clear filters</button>
+      <button type="button" class="ad-link" (click)="clearFilters()">{{ tr('studio.admin.health.clear-filters') }}</button>
     }
   </div>
 
-  <div class="ad-chips" role="group" aria-label="Filter the checks">
+  <div class="ad-chips" role="group" [attr.aria-label]="tr('studio.admin.health.filter-the-checks')">
     @for (f of filters; track f.id) {
       <button type="button" class="ad-chip" [class.is-active]="filter() === f.id" [attr.aria-pressed]="filter() === f.id"
               [disabled]="counts()[f.id] === 0 && filter() !== f.id" (click)="filter.set(f.id)">
@@ -108,9 +108,9 @@
   @if (required().length === 0 && optional().length === 0) {
     <div class="card ad-empty">
       <span class="ad-empty-ico" aria-hidden="true">🔎</span>
-      <strong>No checks match</strong>
-      <p>Try another filter or fewer search words.</p>
-      <button type="button" class="ad-btn" (click)="clearFilters()">Clear filters</button>
+      <strong>{{ tr('studio.admin.health.no-checks-match') }}</strong>
+      <p>{{ tr('studio.admin.health.try-another-filter-or-fewer-search') }}</p>
+      <button type="button" class="ad-btn" (click)="clearFilters()">{{ tr('studio.admin.health.clear-filters') }}</button>
     </div>
   }
 
@@ -118,7 +118,7 @@
     <div class="card hl-card">
       <div class="studio-card-head">
         <div class="studio-card-title-group">
-          <h3>Needed to make a video</h3>
+          <h3>{{ tr('studio.admin.health.needed-to-make-a-video') }}</h3>
           <span class="pill brand">{{ required().length }}</span>
         </div>
       </div>
@@ -135,7 +135,7 @@
               @if (p.advice) {
                 <div class="hl-advice" [class.is-problem]="needsAttention(p)">
                   <span>{{ p.advice }}</span>
-                  <button type="button" class="ad-link" (click)="copy(p.advice, p.key)">{{ copied() === p.key ? 'Copied' : 'Copy' }}</button>
+                  <button type="button" class="ad-link" (click)="copy(p.advice, p.key)">{{ copied() === p.key ? tr('studio.admin.health.copied-2') : tr('studio.admin.health.copy') }}</button>
                 </div>
               }
             </div>
@@ -149,7 +149,7 @@
     <div class="card hl-card">
       <div class="studio-card-head">
         <div class="studio-card-title-group">
-          <h3>Optional extras</h3>
+          <h3>{{ tr('studio.admin.health.optional-extras') }}</h3>
           <span class="pill">{{ optional().length }}</span>
         </div>
       </div>
@@ -161,13 +161,13 @@
               <div class="hl-name">
                 <strong>{{ p.displayName }}</strong>
                 <span class="pill" [class]="'pill ' + tone(p)">{{ word(p) }}</span>
-                <span class="muted hl-opt">optional</span>
+                <span class="muted hl-opt">{{ tr('studio.admin.health.optional') }}</span>
               </div>
               @if (p.detail) { <div class="mono hl-detail">{{ p.detail }}</div> }
               @if (p.advice) {
                 <div class="hl-advice" [class.is-problem]="needsAttention(p)">
                   <span>{{ p.advice }}</span>
-                  <button type="button" class="ad-link" (click)="copy(p.advice, p.key)">{{ copied() === p.key ? 'Copied' : 'Copy' }}</button>
+                  <button type="button" class="ad-link" (click)="copy(p.advice, p.key)">{{ copied() === p.key ? tr('studio.admin.health.copied-2') : tr('studio.admin.health.copy') }}</button>
                 </div>
               }
             </div>
@@ -181,14 +181,11 @@
     <div class="studio-card-head">
       <div class="studio-card-title-group">
         <span class="studio-icon-badge" style="width: 2rem; height: 2rem; border-radius: 8px">💡</span>
-        <h3>Why so much of this is optional</h3>
+        <h3>{{ tr('studio.admin.health.why-so-much-of-this-is') }}</h3>
       </div>
     </div>
     <p class="muted" style="margin: 0">
-      A bundle carries its own pictures, sounds and dialogue, so the only things a render
-      truly needs are the renderer, the media inspector, somewhere to keep files and a
-      database. Everything else on this list buys convenience: yt-dlp fetches captions from a
-      link, Piper reads dialogue aloud, whisper.cpp writes a transcript from audio.
+      {{ tr('studio.admin.health.a-bundle-carries-its-own-pictures') }}
     </p>
   </div>
 } @else if (!failure()) {
@@ -211,5 +208,5 @@
       </div>
     }
   </div>
-  <span class="ad-sr" role="status">Checking this machine…</span>
+  <span class="ad-sr" role="status">{{ tr('studio.admin.health.checking-this-machine') }}</span>
 }

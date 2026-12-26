@@ -2,6 +2,7 @@ import type { BrandChannel } from '../../core/models/api.models';
 import type { LiveStreamKeyStatus, LiveStreamSetup } from '../../core/models/live-stream.models';
 import type { YouTubeChannel } from '../../core/models/youtube.models';
 import { fold } from './admin-channel-utils';
+import { tr } from './admin-i18n';
 
 /** Mirrors BrandChannel.MaxNameLength / MaxChannels on the server. */
 export const MAX_NAME_LENGTH = 60;
@@ -39,23 +40,23 @@ export const ANY_FACETS: Facets = { watermark: 'any', endCard: 'any', key: 'any'
 export const DEFAULT_PREFS: ViewPrefs = { view: 'all', sort: 'default-first', facets: ANY_FACETS, pageSize: 25 };
 
 export const VIEW_LABELS: Readonly<Record<ViewFilter, string>> = {
-  all: 'All',
-  attention: 'Needs attention',
-  youtube: 'On YouTube',
-  'not-youtube': 'Not on YouTube',
-  unused: 'Unused',
+  get all() { return tr('studio.admin.channels-logic.all'); },
+  get attention() { return tr('studio.admin.channels-logic.needs-attention'); },
+  get youtube() { return tr('studio.admin.channels-logic.on-youtube'); },
+  get 'not-youtube'() { return tr('studio.admin.channels-logic.not-on-youtube'); },
+  get unused() { return tr('studio.admin.channels-logic.unused'); },
 };
 
 export const SORT_LABELS: Readonly<Record<SortKey, string>> = {
-  'default-first': 'Default first, then name',
-  'name-asc': 'Name A to Z',
-  'name-desc': 'Name Z to A',
-  'projects-desc': 'Most projects',
-  'projects-asc': 'Fewest projects',
-  newest: 'Newest first',
-  oldest: 'Oldest first',
-  attention: 'Needs attention first',
-  custom: 'My order (this browser)',
+  get 'default-first'() { return tr('studio.admin.channels-logic.default-first-then-name'); },
+  get 'name-asc'() { return tr('studio.admin.channels-logic.name-a-to-z'); },
+  get 'name-desc'() { return tr('studio.admin.channels-logic.name-z-to-a'); },
+  get 'projects-desc'() { return tr('studio.admin.channels-logic.most-projects'); },
+  get 'projects-asc'() { return tr('studio.admin.channels-logic.fewest-projects'); },
+  get newest() { return tr('studio.admin.channels-logic.newest-first'); },
+  get oldest() { return tr('studio.admin.channels-logic.oldest-first'); },
+  get attention() { return tr('studio.admin.channels-logic.needs-attention-first'); },
+  get custom() { return tr('studio.admin.channels-logic.my-order-this-browser'); },
 };
 
 export const PREFS_KEY = 'animstudio.admin.channels.view';
@@ -109,10 +110,10 @@ export function connectionOf(c: BrandChannel, connected: readonly YouTubeChannel
 
 /** The worst state across a channel's destinations - a refused key is what needs doing first. */
 export function keySummary(keys: readonly LiveStreamKeyStatus[]): { state: Exclude<KeyState, 'off'>; label: string } {
-  if (keys.some((k) => k.state === 'Rejected' || k.state === 'Unreadable')) return { state: 'refused', label: 'Key refused' };
+  if (keys.some((k) => k.state === 'Rejected' || k.state === 'Unreadable')) return { state: 'refused', get label() { return tr('studio.admin.channels-logic.key-refused'); } };
   const saved = keys.filter((k) => k.state === 'Saved');
-  if (saved.length > 0) return { state: 'saved', label: saved.length === 1 ? `Key ${saved[0].masked}` : `${saved.length} keys` };
-  return { state: 'missing', label: 'No stream key' };
+  if (saved.length > 0) return { state: 'saved', label: saved.length === 1 ? tr('studio.admin.channels-logic.key', [saved[0].masked]) : tr('studio.admin.channels-logic.keys', [saved.length]) };
+  return { state: 'missing', get label() { return tr('studio.admin.channels-logic.no-stream-key'); } };
 }
 
 export function buildRows(
@@ -253,14 +254,14 @@ export function checkChannelName(
   const name = raw.trim();
   const base = { name, length: raw.length, empty: name.length === 0 };
   if (base.empty) return { ...base, error: null };
-  if (CONTROL_CHARS.test(raw)) return { ...base, error: 'Remove the line breaks or other hidden characters.' };
-  if (/[<>]/.test(raw)) return { ...base, error: 'Names can’t contain < or >.' };
+  if (CONTROL_CHARS.test(raw)) return { ...base, get error() { return tr('studio.admin.channels-logic.remove-the-line-breaks-or-other'); } };
+  if (/[<>]/.test(raw)) return { ...base, get error() { return tr('studio.admin.channels-logic.names-can-t-contain-or'); } };
   if (raw.length > MAX_NAME_LENGTH) {
     const over = raw.length - MAX_NAME_LENGTH;
-    return { ...base, error: `Too long by ${over} character${over === 1 ? '' : 's'} (the limit is ${MAX_NAME_LENGTH}).` };
+    return { ...base, get error() { return tr('studio.admin.channels-logic.too-long-by-character-the-limit', [over, over === 1 ? '' : 's', MAX_NAME_LENGTH]); } };
   }
   const twin = others.find((o) => o.id !== selfId && o.name.trim().toLowerCase() === name.toLowerCase());
-  if (twin) return { ...base, error: `There is already a channel called “${twin.name}”. Names are unique, ignoring capitals.` };
+  if (twin) return { ...base, get error() { return tr('studio.admin.channels-logic.there-is-already-a-channel-called', [twin.name]); } };
   return { ...base, error: null };
 }
 

@@ -1,3 +1,5 @@
+import { liveT, liveText } from '../../core/i18n/live.i18n';
+
 /** Most effects one scene can show; the server refuses more. */
 export const MAX_SCENE_EFFECTS = 4;
 
@@ -27,12 +29,12 @@ export function toggleEffect(current: readonly string[] | null | undefined, effe
     return { ok: true, effects: effects.length ? effects : null };
   }
   if (effects.length >= MAX_SCENE_EFFECTS) {
-    return { ok: false, message: `A scene can have up to ${MAX_SCENE_EFFECTS} effects. Turn one off first.` };
+    return { ok: false, message: liveT('studio.live.sceneCanHaveUpP0', { p0: MAX_SCENE_EFFECTS }) };
   }
   return { ok: true, effects: [...effects, effect] };
 }
 
 /** The label for an effect, falling back to the word itself for one this page doesn't know yet. */
 export function effectLabel(effect: string): string {
-  return EFFECT_LABELS[effect] ?? effect;
+  return liveText(EFFECT_LABELS[effect] ?? effect);
 }

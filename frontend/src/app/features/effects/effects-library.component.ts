@@ -36,6 +36,8 @@ import {
   StudioSfxId,
   StudioThemeId,
 } from './studio-effect-generators';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../core/i18n/video.i18n';
 
 /** The inline editor's working copy of one card. */
 interface EffectDraft {
@@ -79,6 +81,17 @@ interface GeneratedBatchItem {
   styleUrl: './effects-library.component.css',
 })
 export class EffectsLibraryComponent implements OnInit, OnDestroy {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+  protected trOr(key: string, fallback: string): string {
+    return this.uiLocale.t(key, '') || fallback;
+  }
+
   @Input() embedded = false;
   private readonly api = inject(EffectsService);
   private readonly media = inject(MediaToolsService);
@@ -95,9 +108,14 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
   readonly categories = EFFECT_CATEGORIES;
   readonly scopes = EFFECT_SCOPES;
   readonly accept = EFFECT_ACCEPT;
-  readonly categoryLabel = effectCategoryLabel;
+  categoryLabel(id: string): string {
+    return this.trOr('studio.video.effects.cat.' + id, effectCategoryLabel(id as EffectCategory));
+  }
   readonly categoryIcon = effectCategoryIcon;
-  readonly scopeLabel = effectScopeLabel;
+  scopeLabel(id: string): string {
+    const meta = this.scopes.find((x) => x.id === id);
+    return meta ? `${meta.icon} ${this.trOr('studio.video.effects.scope.' + meta.id, meta.label)}` : effectScopeLabel(id);
+  }
 
   readonly effects = signal<EffectClip[]>([]);
   readonly loading = signal(true);
@@ -196,7 +214,9 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
 
   readonly activeReactionScopeLabel = computed(() => {
     const s = this.reactionScope();
-    return s === 'all' ? 'All Comedy & Love Reactions' : effectScopeLabel(s);
+    if (s === 'all') return this.tr('studio.video.effects.allReactions');
+    const meta = this.scopes.find((x) => x.id === s);
+    return meta ? `${meta.icon} ${this.trOr('studio.video.effects.scope.' + meta.id, meta.label)}` : effectScopeLabel(s);
   });
 
   readonly linkUrl = signal('');
@@ -317,7 +337,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         }
       },
       error: (err) => {
-        this.loadError.set(this.errorText(err, 'Could not load your effects. Try again.'));
+        this.loadError.set(this.errorText(err, this.tr('studio.video.effects.err.load')));
         this.loading.set(false);
       },
     });
@@ -394,14 +414,14 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         this.sfxImporting.set(false);
         this.status.notify([
           res.imported > 0
-            ? `Added ${res.imported} tagged SFX to your Effects Library (${res.skipped} already present).`
-            : 'All selected SFX are already in your Effects Library.',
+            ? this.tr('studio.video.effects.sfx.added', { n: res.imported, skipped: res.skipped })
+            : this.tr('studio.video.effects.sfx.allPresent'),
         ]);
         this.load();
       },
       error: (err) => {
         this.sfxImporting.set(false);
-        this.status.notify([this.errorText(err, 'Could not import SFX pack.')]);
+        this.status.notify([this.errorText(err, this.tr('studio.video.effects.sfx.failed'))]);
       },
     });
   }
@@ -439,7 +459,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         this.uploadPercent.set(0);
         const added = files.length - failures.length;
         this.status.notify([
-          ...(added > 0 ? [`Added ${added} effect${added === 1 ? '' : 's'} to your library.`] : []),
+          ...(added > 0 ? [this.tr('studio.video.effects.added', { n: added })] : []),
           ...failures,
         ]);
         return;
@@ -509,7 +529,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
       this.reactionPreview.set(preview);
     } catch (error) {
       this.reactionPreview.set(null);
-      this.status.notify([this.errorText(error, 'Could not create the reaction graphic in this browser.')]);
+      this.status.notify([this.errorText(error, this.tr('studio.video.effects.err.reactionGraphic'))]);
     }
   }
 
@@ -533,7 +553,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         scopes,
       }]);
     } catch (error) {
-      this.status.notify([this.errorText(error, 'Could not prepare the reaction for upload.')]);
+      this.status.notify([this.errorText(error, this.tr('studio.video.effects.err.reactionUpload'))]);
     }
   }
 
@@ -550,7 +570,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         scopes: [...preset.scopes],
       }]);
     } catch (error) {
-      this.status.notify([this.errorText(error, `Could not generate "${preset.name}".`)]);
+      this.status.notify([this.errorText(error, this.tr('studio.video.effects.err.generate', { name: preset.name }))]);
     }
   }
 
@@ -559,14 +579,14 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     const saved = this.savedNamesLower();
     const missing = presets.filter((p) => !saved.has(p.name.toLowerCase()));
     if (missing.length === 0) {
-      this.studioStatus.set('All reactions in this scope are already saved in your library.');
-      this.status.notify(['All reactions in this scope are already in your library.']);
+      this.studioStatus.set(this.tr('studio.video.effects.reactions.allSaved'));
+      this.status.notify([this.tr('studio.video.effects.reactions.allIn')]);
       return;
     }
 
     this.studioBusy.set(true);
     this.studioError.set(null);
-    this.studioStatus.set(`Generating ${missing.length} tagged reactions with details & comedy scopes...`);
+    this.studioStatus.set(this.tr('studio.video.effects.reactions.generating', { n: missing.length }));
     try {
       const items: GeneratedBatchItem[] = missing.map((preset) => ({
         file: generateReactionFile(preset.id, preset.defaultCaption),
@@ -579,7 +599,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
       await this.uploadGeneratedBatch(items);
     } catch (error) {
       this.studioBusy.set(false);
-      this.studioError.set(this.errorText(error, 'Could not build the reactions pack.'));
+      this.studioError.set(this.errorText(error, this.tr('studio.video.effects.err.reactionsPack')));
     }
   }
 
@@ -598,7 +618,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
       this.studioPreview.set(canvas.toDataURL('image/png'));
     } catch (err) {
       this.studioPreview.set(null);
-      this.status.notify([this.errorText(err, 'Could not preview that studio graphic.')]);
+      this.status.notify([this.errorText(err, this.tr('studio.video.effects.err.preview'))]);
     }
   }
 
@@ -663,7 +683,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         scopes: [...meta.scopes],
       }));
     if (items.length === 0) {
-      this.studioStatus.set('All synthesized SFX are already in your library.');
+      this.studioStatus.set(this.tr('studio.video.effects.sfx.allSynth'));
       return;
     }
     await this.uploadGeneratedBatch(items);
@@ -673,7 +693,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     if (this.studioBusy()) return;
     const meta = this.videoPresets.find((v) => v.id === id)!;
     this.studioBusy.set(true);
-    this.studioStatus.set(`Rendering animated "${meta.name}" WebM clip (~${meta.durationSec}s)...`);
+    this.studioStatus.set(this.tr('studio.video.effects.webm.rendering', { name: meta.name, sec: meta.durationSec }));
     try {
       const file = await generateStudioAnimatedClipFile(id, this.studioTheme(), this.studioTitle());
       await this.uploadGeneratedBatch([{
@@ -686,7 +706,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         isGreenScreen: meta.isGreenScreen,
       }]);
     } catch (err) {
-      this.status.notify([this.errorText(err, 'Could not generate animated WebM effect.')]);
+      this.status.notify([this.errorText(err, this.tr('studio.video.effects.err.webm'))]);
       this.studioBusy.set(false);
       this.studioStatus.set(null);
     }
@@ -699,7 +719,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
       return;
     }
     this.studioBusy.set(true);
-    this.studioStatus.set('Building 8 essential graphics, frames, animations & SFX...');
+    this.studioStatus.set(this.tr('studio.video.effects.building8'));
     try {
       const graphicIds: StudioGraphicTemplateId[] = ['subscribe-pill', 'lower-third', 'palace-frame', 'cinema-vignette', 'end-screen'];
       const items: GeneratedBatchItem[] = [];
@@ -746,7 +766,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
     const errors: string[] = [];
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      this.studioStatus.set(`Uploading ${i + 1} of ${items.length}: ${item.name}...`);
+      this.studioStatus.set(this.tr('studio.video.effects.uploadingItem', { i: i + 1, n: items.length, name: item.name }));
       try {
         const effect = await firstValueFrom(this.api.upload({
           file: item.file,
@@ -760,14 +780,14 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
         this.effects.update((list) => [effect, ...list.filter((e) => e.id !== effect.id)]);
         added++;
       } catch (err) {
-        errors.push(`${item.name}: ${this.errorText(err, 'upload failed.')}`);
+        errors.push(`${item.name}: ${this.errorText(err, this.tr('studio.video.effects.err.uploadFailed'))}`);
       }
     }
     this.studioBusy.set(false);
-    this.studioStatus.set(added > 0 ? `Added ${added} effect${added === 1 ? '' : 's'} to your library!` : null);
+    this.studioStatus.set(added > 0 ? this.tr('studio.video.effects.addedBang', { n: added }) : null);
     this.studioError.set(errors.length > 0 ? errors.join(' · ') : null);
     this.status.notify([
-      ...(added > 0 ? [`Added ${added} studio effect${added === 1 ? '' : 's'} ready for your videos & clips.`] : []),
+      ...(added > 0 ? [this.tr('studio.video.effects.addedStudio', { n: added })] : []),
       ...errors,
     ]);
   }
@@ -782,23 +802,23 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
       try {
         url = new URL(this.linkUrl().trim());
       } catch {
-        throw new Error('Enter a valid HTTPS link.');
+        throw new Error(this.tr('studio.video.effects.link.invalid'));
       }
       if (url.protocol !== 'https:' || url.username || url.password)
-        throw new Error('Enter a public HTTPS link without credentials.');
+        throw new Error(this.tr('studio.video.effects.link.creds'));
 
       let file: File;
       if (this.linkType() === 'platform') {
         const download = await firstValueFrom(this.media.downloadMedia({ url: url.href, format: 'mp4', resolution: 'best' }));
-        if (download.fileSizeBytes > 200 * 1024 * 1024) throw new Error('Videos can be at most 200 MB.');
+        if (download.fileSizeBytes > 200 * 1024 * 1024) throw new Error(this.tr('studio.video.effects.link.videoMax'));
         const blob = await firstValueFrom(this.media.fetchFile(download.streamUrl));
         file = new File([blob], download.fileName, { type: download.mimeType });
       } else {
         const response = await fetch(url.href, { credentials: 'omit', redirect: 'follow' });
-        if (!response.ok) throw new Error(`The file host returned HTTP ${response.status}.`);
+        if (!response.ok) throw new Error(this.tr('studio.video.effects.link.http', { status: response.status }));
         const max = 200 * 1024 * 1024;
-        if (Number(response.headers.get('content-length')) > max) throw new Error('Files can be at most 200 MB.');
-        if (!response.body) throw new Error('The file host returned no file.');
+        if (Number(response.headers.get('content-length')) > max) throw new Error(this.tr('studio.video.effects.link.fileMax'));
+        if (!response.body) throw new Error(this.tr('studio.video.effects.link.noFile'));
         const reader = response.body.getReader();
         const chunks: Uint8Array<ArrayBuffer>[] = [];
         let size = 0;
@@ -807,7 +827,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
             const part = await reader.read();
             if (part.done) break;
             size += part.value.byteLength;
-            if (size > max) { await reader.cancel(); throw new Error('Files can be at most 200 MB.'); }
+            if (size > max) { await reader.cancel(); throw new Error(this.tr('studio.video.effects.link.fileMax')); }
             chunks.push(part.value);
           }
         } finally {
@@ -819,12 +839,12 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
 
       const effect = await firstValueFrom(this.api.upload({ file, category: this.uploadCategory() || null }));
       this.effects.update((list) => [effect, ...list.filter((item) => item.id !== effect.id)]);
-      this.linkNotice.set(`Added "${effect.name}" to your Effects library.`);
+      this.linkNotice.set(this.tr('studio.video.effects.link.added', { name: effect.name }));
       this.linkUrl.set('');
     } catch (error: unknown) {
-      this.linkError.set(error instanceof ApiFailure ? this.errorText(error, 'Import failed.')
-        : error instanceof TypeError ? 'The file host did not allow access from your browser. Download the file and upload it instead.'
-        : error instanceof Error ? error.message : 'Could not import that link.');
+      this.linkError.set(error instanceof ApiFailure ? this.errorText(error, this.tr('studio.video.effects.link.importFailed'))
+        : error instanceof TypeError ? this.tr('studio.video.effects.link.cors')
+        : error instanceof Error ? error.message : this.tr('studio.video.effects.link.failed'));
     } finally {
       this.linkBusy.set(false);
     }
@@ -946,7 +966,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.busyId.set(null);
-        this.status.notify([this.errorText(err, 'Could not save that change.')]);
+        this.status.notify([this.errorText(err, this.tr('studio.video.effects.err.save'))]);
       },
     });
   }
@@ -962,7 +982,7 @@ export class EffectsLibraryComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.busyId.set(null);
-        this.status.notify([this.errorText(err, 'Could not delete that effect.')]);
+        this.status.notify([this.errorText(err, this.tr('studio.video.effects.err.delete'))]);
       },
     });
   }

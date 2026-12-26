@@ -21,6 +21,8 @@ import { UiFilterBarComponent, UiFilterChip, UiSortOption } from '../../shared/u
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../core/i18n/video.i18n';
 
 export type AnimalPresetId = 'duck-leopard' | 'honey-badger';
 export type StudioTab = 'prompts' | 'media' | 'audio' | 'render';
@@ -303,32 +305,32 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
       <!-- CLEAN WORKSPACE HEADER -->
       <header class="card as-head">
         <div class="as-top-links">
-          <a routerLink="/automation/comedy" class="as-pill-link">← 3D Comedy Studio</a>
-          <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" class="as-pill-link">🎭 Memes &amp; SFX Library ↗</a>
-          <a routerLink="/automation" class="as-pill-link as-devotional-link">🪷 Devotional / Bhakti Reels (Auto Post Hub) ↗</a>
-          <a routerLink="/youtube" class="as-pill-link">📺 YouTube Connect ↗</a>
+          <a routerLink="/automation/comedy" class="as-pill-link">← {{ tr('studio.video.animals.3dComedyStudio') }}</a>
+          <a routerLink="/effects" [queryParams]="{ show: 'reactions' }" class="as-pill-link">🎭 {{ tr('studio.video.animals.memesSfxLibrary') }}</a>
+          <a routerLink="/automation" class="as-pill-link as-devotional-link">🪷 {{ tr('studio.video.animals.devotionalBhaktiReelsAutoPostHub') }}</a>
+          <a routerLink="/youtube" class="as-pill-link">📺 {{ tr('studio.video.animals.youtubeConnect') }}</a>
         </div>
 
         <div class="as-head-main">
           <div>
-            <p class="as-eyebrow">ACTION &amp; ANIMAL COMEDY REELS STUDIO · GOOGLE FLOW + REALISTIC VOICEOVER</p>
-            <h1>🦆 Action &amp; Animal Comedy Reels</h1>
+            <p class="as-eyebrow">{{ tr('studio.video.animals.actionAnimalComedyReelsStudioGoogle') }}</p>
+            <h1>🦆 {{ tr('studio.video.animals.actionAnimalComedyReels') }}</h1>
             <p class="muted">
-              4 clean steps: <strong>1) Copy low-credit, zero-speech prompts</strong> →
-              <strong>2) Drop 1–10s clips/images</strong> →
-              <strong>3) Aggressive Comedy voiceover, Shayari, memes &amp; sentence-end SFX</strong> →
-              <strong>4) Checks &amp; Render MP4</strong>.
+              {{ tr('studio.video.animals.4CleanSteps') }} <strong>{{ tr('studio.video.animals.1CopyLowCreditZeroSpeech') }}</strong> →
+              <strong>{{ tr('studio.video.animals.2Drop110sClipsImages') }}</strong> →
+              <strong>{{ tr('studio.video.animals.3AggressiveComedyVoiceoverShayariMemes') }}</strong> →
+              <strong>{{ tr('studio.video.animals.4ChecksRenderMp4') }}</strong>.
             </p>
           </div>
           <div class="as-preset-pills">
             <button type="button" class="as-pill" [class.active]="preset() === 'duck-leopard'" (click)="selectPreset('duck-leopard')">
-              🦆 Duck Duo vs Leopard
+              🦆 {{ tr('studio.video.animals.duckDuoVsLeopard') }}
             </button>
             <button type="button" class="as-pill" [class.active]="preset() === 'honey-badger'" (click)="selectPreset('honey-badger')">
-              🦡 Honey Badger
+              🦡 {{ tr('studio.video.animals.honeyBadger') }}
             </button>
             <button type="button" class="as-pill as-accent-pill" (click)="generateFreshStoryAndSetting()">
-              🎲 New Story &amp; Place
+              🎲 {{ tr('studio.video.animals.newStoryPlace') }}
             </button>
           </div>
         </div>
@@ -336,8 +338,8 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
         <!-- OVERALL READINESS PROGRESS BAR -->
         <div class="as-overall-bar">
           <div class="as-overall-meta">
-            <span><strong>Pipeline Readiness:</strong> {{ overallProgress() }}% ({{ readyCount() }}/{{ scenes().length }} clips attached · {{ totalSeconds() }}s total)</span>
-            <span class="muted">Place: {{ currentSetting() }}</span>
+            <span><strong>{{ tr('studio.video.animals.pipelineReadiness') }}</strong> {{ overallProgress() }}% ({{ readyCount() }}/{{ scenes().length }} {{ tr('studio.video.animals.clipsAttached') }} {{ totalSeconds() }}{{ tr('studio.video.animals.sTotal') }}</span>
+            <span class="muted">{{ tr('studio.video.animals.place') }} {{ currentSetting() }}</span>
           </div>
           <div class="as-progress-track">
             <div class="as-progress-fill" [style.width.%]="overallProgress()"></div>
@@ -350,22 +352,22 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
       }
 
       <!-- 4 SINGLE-PURPOSE TABS (NOTHING CROWDED ON ONE PAGE) -->
-      <nav class="as-tabs" role="tablist" aria-label="Animal Comedy Studio Workflow">
+      <nav class="as-tabs" role="tablist" [attr.aria-label]="tr('studio.video.animals.animalComedyStudioWorkflow')">
         <button type="button" role="tab" [class.active]="activeTab() === 'prompts'" (click)="activeTab.set('prompts')">
-          <span>🎬 1. Prompts &amp; Action Clone</span>
-          <span class="as-tab-badge">{{ scenes().length }} scenes</span>
+          <span>🎬 {{ tr('studio.video.animals.1PromptsActionClone') }}</span>
+          <span class="as-tab-badge">{{ scenes().length }} {{ tr('studio.video.animals.scenes') }}</span>
         </button>
         <button type="button" role="tab" [class.active]="activeTab() === 'media'" (click)="activeTab.set('media')">
-          <span>📥 2. Clips &amp; Timing (1–10s)</span>
+          <span>📥 {{ tr('studio.video.animals.2ClipsTiming110s') }}</span>
           <span class="as-tab-badge" [class.ok]="readyCount() > 0">{{ readyCount() }}/{{ scenes().length }}</span>
         </button>
         <button type="button" role="tab" [class.active]="activeTab() === 'audio'" (click)="activeTab.set('audio')">
-          <span>🗣️ 3. Voice, Shayari &amp; Memes</span>
+          <span>🗣️ {{ tr('studio.video.animals.3VoiceShayariMemes') }}</span>
           <span class="as-tab-badge" [class.ok]="voicedCount() === scenes().length">{{ voicedCount() }}/{{ scenes().length }}</span>
         </button>
         <button type="button" role="tab" [class.active]="activeTab() === 'render'" (click)="activeTab.set('render'); loadGeneratedReels()">
-          <span>🚀 4. Checks, Render &amp; Reels</span>
-          <span class="as-tab-badge" [class.ok]="failedChecksCount() === 0">{{ failedChecksCount() === 0 ? 'Ready' : failedChecksCount() + ' req' }}</span>
+          <span>🚀 {{ tr('studio.video.animals.4ChecksRenderReels') }}</span>
+          <span class="as-tab-badge" [class.ok]="failedChecksCount() === 0">{{ failedChecksCount() === 0 ? tr('studio.video.animals.ready') : tr('studio.video.animals.nRequired', { n: failedChecksCount() }) }}</span>
         </button>
       </nav>
 
@@ -374,38 +376,38 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
         <section class="card as-panel">
           <div class="as-bar">
             <div>
-              <h2>1. Locked-Position Prompts &amp; Action Cloner</h2>
-              <small class="muted">Every prompt locks exact left/center/right character positions and enforces <strong>strictly NO human speaking</strong> at lowest Google Flow credit cost.</small>
+              <h2>{{ tr('studio.video.animals.1LockedPositionPromptsActionCloner') }}</h2>
+              <small class="muted">{{ tr('studio.video.animals.everyPromptLocksExactLeftCenter') }} <strong>{{ tr('studio.video.animals.strictlyNoHumanSpeaking') }}</strong> {{ tr('studio.video.animals.atLowestGoogleFlowCreditCost') }}</small>
             </div>
             <div class="as-actions">
-              <button type="button" class="btn secondary" (click)="addEmptyScene()">➕ Add Scene (1–10s)</button>
+              <button type="button" class="btn secondary" (click)="addEmptyScene()">➕ {{ tr('studio.video.animals.addScene110s') }}</button>
               <button type="button" class="btn primary" (click)="copyAllPrompts()">
-                {{ copiedId() === 'all' ? '✓ Copied Batch Prompts!' : '📋 Copy All Low-Credit Prompts' }}
+                {{ copiedId() === 'all' ? tr('studio.video.animals.copiedBatchPrompts') : tr('studio.video.animals.copyAllLowCreditPrompts') }}
               </button>
             </div>
           </div>
 
           <div class="as-field-row as-subcard">
-            <label>Clone Channel Actions or Custom Idea (use <code>-&gt;</code> between shots to lock every shot)
-              <input type="text" [(ngModel)]="customIdeaInput" placeholder="e.g. 2 Ducks peek bushes -> Sprint fast -> Shaktiman dust tornado -> Snatch rabbit -> Leopard shock" />
+            <label>{{ tr('studio.video.animals.cloneChannelActionsOrCustomIdea') }} <code>-&gt;</code> {{ tr('studio.video.animals.betweenShotsToLockEveryShot') }}
+              <input type="text" [(ngModel)]="customIdeaInput" [placeholder]="tr('studio.video.animals.eG2DucksPeekBushes')" />
             </label>
-            <label>External Google Flow Model (Dynamic · Selectable in Flow)
+            <label>{{ tr('studio.video.animals.externalGoogleFlowModelDynamicSelectable') }}
               <select [(ngModel)]="flowModel">
-                <option value="auto-latest">Auto / Latest Google Flow Model (Recommended · Dynamic)</option>
-                <option value="nano-banana-0cr">Low-Cost Image Tier (e.g. Nano Banana / latest image · 0 Credits)</option>
-                <option value="omni-1.2-flash-3cr">Fast Low-Credit Video Tier (e.g. Flash 360p 3s · ~3 Credits)</option>
-                <option value="veo-3.1-lite-10cr">Standard Video Tier (e.g. Veo Lite / latest video · ~10 Credits)</option>
+                <option value="auto-latest">{{ tr('studio.video.animals.autoLatestGoogleFlowModelRecommended') }}</option>
+                <option value="nano-banana-0cr">{{ tr('studio.video.animals.lowCostImageTierEG') }}</option>
+                <option value="omni-1.2-flash-3cr">{{ tr('studio.video.animals.fastLowCreditVideoTierE') }}</option>
+                <option value="veo-3.1-lite-10cr">{{ tr('studio.video.animals.standardVideoTierEGVeo') }}</option>
               </select>
             </label>
-            <label>Aspect Ratio
+            <label>{{ tr('studio.video.animals.aspectRatio') }}
               <select [(ngModel)]="aspect">
-                <option value="9:16">9:16 Reels / Shorts (1080×1920)</option>
-                <option value="16:9">16:9 Widescreen (1920×1080)</option>
+                <option value="9:16">{{ tr('studio.video.animals.916ReelsShorts10801920') }}</option>
+                <option value="16:9">{{ tr('studio.video.animals.169Widescreen19201080') }}</option>
               </select>
             </label>
             <div style="display:flex;align-items:flex-end;">
               <button type="button" class="btn secondary" [disabled]="!customIdeaInput.trim()" (click)="applyCustomIdea()">
-                ✨ Build Position-Locked Prompts
+                ✨ {{ tr('studio.video.animals.buildPositionLockedPrompts') }}
               </button>
             </div>
           </div>
@@ -414,18 +416,18 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
             @for (sc of scenes(); track sc.index) {
               <article class="as-scene-card">
                 <div class="as-scene-top">
-                  <strong>Scene {{ sc.index }} · {{ sc.title }}</strong>
-                  <span class="as-badge">{{ sc.timeRange }} · 🔇 No Speech</span>
+                  <strong>{{ tr('studio.video.animals.scene') }} {{ sc.index }} · {{ sc.title }}</strong>
+                  <span class="as-badge">{{ sc.timeRange }} · 🔇 {{ tr('studio.video.animals.noSpeech') }}</span>
                 </div>
-                <p class="as-pos"><strong>Exact Positions:</strong> {{ sc.positionsNote }}</p>
+                <p class="as-pos"><strong>{{ tr('studio.video.animals.exactPositions') }}</strong> {{ sc.positionsNote }}</p>
                 <textarea rows="4" [ngModel]="sc.googleFlowPrompt" (ngModelChange)="updatePrompt(sc.index, $event)"></textarea>
                 <div class="as-actions">
                   <button type="button" class="btn small" (click)="copyScenePrompt(sc)">
-                    {{ copiedId() === 'sc_' + sc.index ? '✓ Copied!' : '📋 Copy Prompt' }}
+                    {{ copiedId() === 'sc_' + sc.index ? tr('studio.video.animals.copied') : tr('studio.video.animals.copyPrompt') }}
                   </button>
-                  <button type="button" class="btn small secondary" (click)="rebuildScene(sc.index)">🔄 Rebuild</button>
+                  <button type="button" class="btn small secondary" (click)="rebuildScene(sc.index)">🔄 {{ tr('studio.video.animals.rebuild') }}</button>
                   @if (scenes().length > 1) {
-                    <button type="button" class="btn small secondary" (click)="removeScene(sc.index)">🗑 Remove</button>
+                    <button type="button" class="btn small secondary" (click)="removeScene(sc.index)">🗑 {{ tr('studio.video.animals.remove') }}</button>
                   }
                 </div>
               </article>
@@ -433,8 +435,8 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
           </div>
 
           <div class="as-step-footer">
-            <span class="muted">Done generating in Google Flow? Drop all clips/images on the next tab.</span>
-            <button type="button" class="btn primary" (click)="activeTab.set('media')">Next: Upload Clips &amp; Timing →</button>
+            <span class="muted">{{ tr('studio.video.animals.doneGeneratingInGoogleFlowDrop') }}</span>
+            <button type="button" class="btn primary" (click)="activeTab.set('media')">{{ tr('studio.video.animals.nextUploadClipsTiming') }}</button>
           </div>
         </section>
       }
@@ -444,22 +446,22 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
         <section class="card as-panel">
           <div class="as-bar">
             <div>
-              <h2>2. Upload Google Flow Clips or Images (1–10s per scene)</h2>
-              <small class="muted">Total duration: <strong>{{ totalSeconds() }}s</strong> · Ready: <strong>{{ readyCount() }}/{{ scenes().length }}</strong></small>
+              <h2>{{ tr('studio.video.animals.2UploadGoogleFlowClipsOr') }}</h2>
+              <small class="muted">{{ tr('studio.video.animals.totalDuration') }} <strong>{{ totalSeconds() }}s</strong> · {{ tr('studio.video.animals.ready2') }} <strong>{{ readyCount() }}/{{ scenes().length }}</strong></small>
             </div>
             <div class="as-actions">
-              <button type="button" class="btn secondary" (click)="optimizePacing()">⚡ Auto-Optimize Pacing</button>
-              <button type="button" class="btn secondary" (click)="addEmptyScene()">➕ Add Scene Slot</button>
+              <button type="button" class="btn secondary" (click)="optimizePacing()">⚡ {{ tr('studio.video.animals.autoOptimizePacing') }}</button>
+              <button type="button" class="btn secondary" (click)="addEmptyScene()">➕ {{ tr('studio.video.animals.addSceneSlot') }}</button>
             </div>
           </div>
 
           <div class="as-batch-box" [appFileDrop]="'image/*,video/*'" [fileDropMultiple]="true" (filesDropped)="onDropAllFiles($event)">
             <div class="as-batch-left">
-              <strong>📥 Drag &amp; Drop All {{ scenes().length }} Clips or Images Here</strong>
-              <small class="muted">Supports 1–8s Google Flow MP4 clips or PNG/JPG images. Auto-matched by filename (<code>Scene 1..{{ scenes().length }}</code>) or order.</small>
+              <strong>📥 {{ tr('studio.video.animals.dragDropAll') }} {{ scenes().length }} {{ tr('studio.video.animals.clipsOrImagesHere') }}</strong>
+              <small class="muted">{{ tr('studio.video.animals.supports18sGoogleFlowMp4') }}<code>Scene 1..{{ scenes().length }}</code>) {{ tr('studio.video.animals.orOrder') }}</small>
             </div>
             <label class="btn primary">
-              📂 Select All Files
+              📂 {{ tr('studio.video.animals.selectAllFiles') }}
               <input type="file" accept="image/*,video/*" multiple hidden (change)="onSelectAllFiles($event)" />
             </label>
           </div>
@@ -468,7 +470,7 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
             @for (sc of scenes(); track sc.index; let idx = $index) {
               <article class="as-scene-card" [class.ready]="sc.status === 'ready'" [class.failed]="sc.status === 'failed'">
                 <div class="as-scene-top">
-                  <strong>Scene {{ sc.index }} · {{ sc.title }}</strong>
+                  <strong>{{ tr('studio.video.animals.scene') }} {{ sc.index }} · {{ sc.title }}</strong>
                   <span class="as-badge" [class]="sc.status">{{ sc.timeRange }} · {{ statusLabel(sc.status) }}</span>
                 </div>
 
@@ -479,19 +481,19 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
                     <img class="as-preview" [src]="sc.previewUrl" [alt]="sc.title" />
                   }
                 } @else {
-                  <div class="as-empty-preview">No clip/image attached yet</div>
+                  <div class="as-empty-preview">{{ tr('studio.video.animals.noClipImageAttachedYet') }}</div>
                 }
 
                 <div class="as-scene-config">
                   <label class="as-dur-label">
-                    Duration (1–10s):
+                    {{ tr('studio.video.animals.duration110s') }}
                     <input type="number" min="1" max="10" [ngModel]="sc.durationSeconds" (ngModelChange)="updateDuration(sc.index, $event)" />
                   </label>
                   <div class="as-actions">
-                    <button type="button" class="btn small secondary" [disabled]="idx === 0" title="Move Earlier" (click)="moveScene(idx, -1)">◀</button>
-                    <button type="button" class="btn small secondary" [disabled]="idx === scenes().length - 1" title="Move Later" (click)="moveScene(idx, 1)">▶</button>
+                    <button type="button" class="btn small secondary" [disabled]="idx === 0" [title]="tr('studio.video.animals.moveEarlier')" (click)="moveScene(idx, -1)">◀</button>
+                    <button type="button" class="btn small secondary" [disabled]="idx === scenes().length - 1" [title]="tr('studio.video.animals.moveLater')" (click)="moveScene(idx, 1)">▶</button>
                     @if (sc.file) {
-                      <button type="button" class="btn small secondary" title="Clear Media" (click)="clearSceneMedia(sc.index)">✕</button>
+                      <button type="button" class="btn small secondary" [title]="tr('studio.video.animals.clearMedia')" (click)="clearSceneMedia(sc.index)">✕</button>
                     }
                   </div>
                 </div>
@@ -502,7 +504,7 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
 
                 <div class="as-actions">
                   <label class="btn small secondary">
-                    ⬆ {{ sc.file ? 'Replace Clip/Image' : 'Upload Clip/Image' }}
+                    ⬆ {{ sc.file ? tr('studio.video.animals.replaceClipImage') : tr('studio.video.animals.uploadClipImage') }}
                     <input type="file" accept="image/*,video/*" hidden (change)="onUploadSceneFile(sc.index, $event)" />
                   </label>
                 </div>
@@ -511,8 +513,8 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
           </div>
 
           <div class="as-step-footer">
-            <button type="button" class="btn secondary" (click)="activeTab.set('prompts')">← Back: Prompts</button>
-            <button type="button" class="btn primary" (click)="activeTab.set('audio')">Next: Voice, Shayari &amp; Memes →</button>
+            <button type="button" class="btn secondary" (click)="activeTab.set('prompts')">← {{ tr('studio.video.animals.backPrompts') }}</button>
+            <button type="button" class="btn primary" (click)="activeTab.set('audio')">{{ tr('studio.video.animals.nextVoiceShayariMemes') }}</button>
           </div>
         </section>
       }
@@ -522,43 +524,43 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
         <section class="card as-panel">
           <div class="as-bar">
             <div>
-              <h2>3. Realistic Voiceover, Aggressive Shayari, Memes &amp; SFX</h2>
-              <small class="muted">Replaces unrealistic Google Flow audio with our realistic TTS voiceover and triggers comedy SFX right after every sentence completes.</small>
+              <h2>{{ tr('studio.video.animals.3RealisticVoiceoverAggressiveShayariMeme') }}</h2>
+              <small class="muted">{{ tr('studio.video.animals.replacesUnrealisticGoogleFlowAudioWith') }}</small>
             </div>
             <div class="as-actions">
-              <button type="button" class="btn secondary" (click)="injectShayari()">🎤 + Shuffle Aggressive Shayari</button>
-              <button type="button" class="btn secondary" [disabled]="busy()" (click)="importComedySfx()">🔊 Import Comedy SFX Pack</button>
+              <button type="button" class="btn secondary" (click)="injectShayari()">🎤 + {{ tr('studio.video.animals.shuffleAggressiveShayari') }}</button>
+              <button type="button" class="btn secondary" [disabled]="busy()" (click)="importComedySfx()">🔊 {{ tr('studio.video.animals.importComedySfxPack') }}</button>
             </div>
           </div>
 
           <div class="as-subcard">
             <div class="as-toggles">
-              <label><input type="checkbox" [(ngModel)]="useOurVoiceover" /> 🗣️ Use Our Realistic Voiceover (Sentence + Shayari)</label>
-              <label><input type="checkbox" [(ngModel)]="muteGoogleFlowAudio" /> 🔇 Mute Google Flow Clip Audio</label>
-              <label><input type="checkbox" [(ngModel)]="autoAddSfx" /> 🔊 Sync Comedy SFX After Every Sentence</label>
-              <label><input type="checkbox" [(ngModel)]="autoAddMemes" /> 😂 Add Funny Meme Captions &amp; Confetti Outro</label>
+              <label><input type="checkbox" [(ngModel)]="useOurVoiceover" /> 🗣️ {{ tr('studio.video.animals.useOurRealisticVoiceoverSentenceShayari') }}</label>
+              <label><input type="checkbox" [(ngModel)]="muteGoogleFlowAudio" /> 🔇 {{ tr('studio.video.animals.muteGoogleFlowClipAudio') }}</label>
+              <label><input type="checkbox" [(ngModel)]="autoAddSfx" /> 🔊 {{ tr('studio.video.animals.syncComedySfxAfterEverySentence') }}</label>
+              <label><input type="checkbox" [(ngModel)]="autoAddMemes" /> 😂 {{ tr('studio.video.animals.addFunnyMemeCaptionsConfettiOutro') }}</label>
             </div>
 
             <div class="as-field-row" style="margin-top:0.75rem;">
-              <label>Our Realistic Voiceover Model
+              <label>{{ tr('studio.video.animals.ourRealisticVoiceoverModel') }}
                 <select [(ngModel)]="selectedVoiceId">
                   @if (voices().length === 0) {
-                    <option value="">{{ auth.isAuthenticated() ? 'Loading voices or default engine…' : 'Sign in to load server TTS voices' }}</option>
+                    <option value="">{{ auth.isAuthenticated() ? tr('studio.video.animals.loadingVoicesOrDefaultEngine') : tr('studio.video.animals.signInToLoadServerTts') }}</option>
                   }
                   @for (v of voices(); track v.id) {
                     <option [value]="v.id">{{ v.name }} ({{ v.languageCode || v.gender || 'multi' }})</option>
                   }
                 </select>
               </label>
-              <label>Comedy Delivery Style
+              <label>{{ tr('studio.video.animals.comedyDeliveryStyle') }}
                 <select [(ngModel)]="voiceTone">
-                  <option value="aggressive-comedy">🔥 Aggressive Desi Comedy + Shayari</option>
-                  <option value="slapstick">😂 Punchy Cartoon Slapstick</option>
+                  <option value="aggressive-comedy">🔥 {{ tr('studio.video.animals.aggressiveDesiComedyShayari') }}</option>
+                  <option value="slapstick">😂 {{ tr('studio.video.animals.punchyCartoonSlapstick') }}</option>
                 </select>
               </label>
-              <label>🎵 Energetic BGM Song (from /songs)
+              <label>🎵 {{ tr('studio.video.animals.energeticBgmSongFromSongs') }}
                 <select [(ngModel)]="attachedSongId">
-                  <option value="">-- No Background Song (Voice + SFX only) --</option>
+                  <option value="">-- {{ tr('studio.video.animals.noBackgroundSongVoiceSfxOnly') }}</option>
                   @for (s of songs(); track s.id) {
                     <option [value]="s.id">🔥 {{ s.title }} ({{ s.style }})</option>
                   }
@@ -566,7 +568,7 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
               </label>
             </div>
             <div class="as-actions" style="margin-top:0.5rem;">
-              <a routerLink="/songs" class="btn small secondary">🎵 Compose New High-Energy Song in /songs ↗</a>
+              <a routerLink="/songs" class="btn small secondary">🎵 {{ tr('studio.video.animals.composeNewHighEnergySongIn') }}</a>
             </div>
           </div>
 
@@ -574,24 +576,24 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
             @for (sc of scenes(); track sc.index) {
               <article class="as-scene-card">
                 <div class="as-scene-top">
-                  <strong>Scene {{ sc.index }} · {{ sc.title }}</strong>
-                  <span class="as-badge">{{ sc.timeRange }} · [SFX: {{ sc.sfxId }}]</span>
+                  <strong>{{ tr('studio.video.animals.scene') }} {{ sc.index }} · {{ sc.title }}</strong>
+                  <span class="as-badge">{{ sc.timeRange }} · [{{ tr('studio.video.animals.sfx') }} {{ sc.sfxId }}]</span>
                 </div>
                 <label class="as-meme-label">
-                  <span>🗣️ Voiceover Sentence / Shayari (SFX fires right after sentence ends)</span>
-                  <textarea rows="2" [ngModel]="sc.voiceLine || ''" (ngModelChange)="updateVoiceLine(sc.index, $event)" placeholder="Punchline or Shayari..."></textarea>
+                  <span>🗣️ {{ tr('studio.video.animals.voiceoverSentenceShayariSfxFiresRight') }}</span>
+                  <textarea rows="2" [ngModel]="sc.voiceLine || ''" (ngModelChange)="updateVoiceLine(sc.index, $event)" [placeholder]="tr('studio.video.animals.punchlineOrShayari')"></textarea>
                 </label>
                 <label class="as-meme-label">
-                  <span>😂 Funny Meme Caption Overlay (T1 Track)</span>
-                  <input type="text" [ngModel]="sc.memeCaption || ''" (ngModelChange)="updateMemeCaption(sc.index, $event)" placeholder="e.g. SHAKTIMAN TORNADO! 🌪️🔥" />
+                  <span>😂 {{ tr('studio.video.animals.funnyMemeCaptionOverlayT1Track') }}</span>
+                  <input type="text" [ngModel]="sc.memeCaption || ''" (ngModelChange)="updateMemeCaption(sc.index, $event)" [placeholder]="tr('studio.video.animals.eGShaktimanTornado')" />
                 </label>
               </article>
             }
           </div>
 
           <div class="as-step-footer">
-            <button type="button" class="btn secondary" (click)="activeTab.set('media')">← Back: Clips &amp; Timing</button>
-            <button type="button" class="btn primary" (click)="activeTab.set('render')">Next: Pre-Flight Checks &amp; Render →</button>
+            <button type="button" class="btn secondary" (click)="activeTab.set('media')">← {{ tr('studio.video.animals.backClipsTiming') }}</button>
+            <button type="button" class="btn primary" (click)="activeTab.set('render')">{{ tr('studio.video.animals.nextPreFlightChecksRender') }}</button>
           </div>
         </section>
       }
@@ -601,11 +603,11 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
         <section class="card as-panel">
           <div class="as-bar">
             <div>
-              <h2>4. Pre-Flight Readiness Checks &amp; 1-Click Render</h2>
-              <small class="muted">Verify every check below, then click Render to build your synced MP4 with realistic voiceover, Shayari, SFX &amp; memes.</small>
+              <h2>{{ tr('studio.video.animals.4PreFlightReadinessChecks1') }}</h2>
+              <small class="muted">{{ tr('studio.video.animals.verifyEveryCheckBelowThenClick') }}</small>
             </div>
             @if (!auth.isAuthenticated()) {
-              <button type="button" class="btn primary" (click)="auth.openAuthModal()">Sign In to Render</button>
+              <button type="button" class="btn primary" (click)="auth.openAuthModal()">{{ tr('studio.video.animals.signInToRender') }}</button>
             }
           </div>
 
@@ -619,7 +621,7 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
                     {{ chk.label }}
                   </strong>
                   @if (chk.severity !== 'pass' && chk.fixTab) {
-                    <button type="button" class="btn small secondary" (click)="activeTab.set(chk.fixTab!)">Fix →</button>
+                    <button type="button" class="btn small secondary" (click)="activeTab.set(chk.fixTab!)">{{ tr('studio.video.animals.fix') }}</button>
                   }
                 </div>
                 <small class="muted">{{ chk.detail }}</small>
@@ -630,14 +632,14 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
           <!-- RENDER SETTINGS + SEO PACKAGE + CTA -->
           <div class="as-subcard">
             <div class="as-field-row">
-              <label>Reel Title (Analytics Policy Check: keep &le; 55 chars to prevent mobile truncation)
+              <label>{{ tr('studio.video.animals.reelTitleAnalyticsPolicyCheckKeep') }}
                 <input type="text" [(ngModel)]="customTitle" maxlength="100" />
-                <small [style.color]="customTitle.length > 55 ? '#f59e0b' : '#10b981'">{{ customTitle.length }} / 55 recommended chars</small>
+                <small [style.color]="customTitle.length > 55 ? '#f59e0b' : '#10b981'">{{ customTitle.length }} / {{ tr('studio.video.animals.55RecommendedChars') }}</small>
               </label>
-              <label>Output Format
+              <label>{{ tr('studio.video.animals.outputFormat') }}
                 <select [(ngModel)]="aspect">
-                  <option value="9:16">9:16 Vertical Shorts (1080×1920)</option>
-                  <option value="16:9">16:9 Widescreen (1920×1080)</option>
+                  <option value="9:16">{{ tr('studio.video.animals.916VerticalShorts10801920') }}</option>
+                  <option value="16:9">{{ tr('studio.video.animals.169Widescreen19201080') }}</option>
                 </select>
               </label>
               <div style="display:flex;align-items:flex-end;">
@@ -648,24 +650,24 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
                   [disabled]="failedChecksCount() > 0 || busy() || rendering()"
                   (click)="autoBuildAndRenderReel()"
                 >
-                  {{ rendering() ? '⏳ Building & Rendering…' : '🚀 Build, Sync Audio/Memes & Render MP4' }}
+                  {{ rendering() ? tr('studio.video.animals.buildingRendering') : tr('studio.video.animals.buildSyncAudioMemesRenderMp4') }}
                 </button>
               </div>
             </div>
             @if (auth.isAuthenticated()) {
               <div class="as-bar" style="margin-top:0.75rem;padding-top:0.65rem;border-top:1px solid var(--border);">
                 <small class="muted">
-                  📺 YouTube: <strong>{{ youtubeChannels().length }}</strong> connected
-                  @if (expiredYouTubeCount() > 0) { (<span class="as-err">{{ expiredYouTubeCount() }} expired</span>) }
-                  · 💾 Drive: <strong>{{ driveNeedsReconnect() ? '⚠ Reconnect needed' : personalDrive() ? (personalDrive()!.connected ? '✓ Connected' : 'Not connected') : 'Not connected' }}</strong>
+                  📺 {{ tr('studio.video.animals.youtube') }} <strong>{{ youtubeChannels().length }}</strong> {{ tr('studio.video.animals.connected') }}
+                  @if (expiredYouTubeCount() > 0) { (<span class="as-err">{{ expiredYouTubeCount() }} {{ tr('studio.video.animals.expired') }}</span>) }
+                  · 💾 {{ tr('studio.video.animals.drive') }} <strong>{{ driveNeedsReconnect() ? tr('studio.video.animals.reconnectNeeded') : personalDrive() ? (personalDrive()!.connected ? tr('studio.video.animals.connected2') : tr('studio.video.animals.notConnected')) : tr('studio.video.animals.notConnected') }}</strong>
                 </small>
                 <div class="as-actions">
                   @if (expiredYouTubeCount() > 0 || youtubeChannels().length === 0) {
-                    <button type="button" class="btn small secondary" (click)="reconnectYouTube()">🔄 Reconnect YouTube</button>
+                    <button type="button" class="btn small secondary" (click)="reconnectYouTube()">🔄 {{ tr('studio.video.animals.reconnectYoutube') }}</button>
                   }
-                  <button type="button" class="btn small secondary" (click)="reconnectDrive()">💾 Connect / Reconnect Drive</button>
+                  <button type="button" class="btn small secondary" (click)="reconnectDrive()">💾 {{ tr('studio.video.animals.connectReconnectDrive') }}</button>
                   <button type="button" class="btn small secondary" (click)="copyYouTubeSeoPack()">
-                    {{ copiedId() === 'seo' ? '✓ Copied SEO + Poll!' : '📋 Copy SEO Title, Desc & Pinned Poll' }}
+                    {{ copiedId() === 'seo' ? tr('studio.video.animals.copiedSeoPoll') : tr('studio.video.animals.copySeoTitleDescPinnedPoll') }}
                   </button>
                 </div>
               </div>
@@ -677,11 +679,11 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
             <div class="as-render-card">
               <div class="as-bar">
                 <div>
-                  <strong>{{ renderStatus() || 'Preparing render pipeline…' }}</strong>
+                  <strong>{{ renderStatus() || tr('studio.video.animals.preparingRenderPipeline') }}</strong>
                   <small class="muted" style="display:block;">
-                    Pipeline Progress: <strong>{{ renderProgressPercent() }}%</strong>
+                    {{ tr('studio.video.animals.pipelineProgress') }} <strong>{{ renderProgressPercent() }}%</strong>
                     @if (renderJob(); as job) {
-                      · Server Encoder: <strong>{{ job.status }}</strong> ({{ job.progress }}%)
+                      · {{ tr('studio.video.animals.serverEncoder') }} <strong>{{ job.status }}</strong> ({{ job.progress }}%)
                       @if (job.errorMessage) { · <span class="as-err">{{ job.errorMessage }}</span> }
                     }
                   </small>
@@ -689,10 +691,10 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
                 @if (renderProjectId(); as pid) {
                   <div class="as-actions">
                     @if (isRenderReady(renderJob()) && renderJob(); as job) {
-                      <a class="btn small primary" [href]="downloadUrl(job.jobId)" target="_blank" rel="noopener">⬇ Download MP4</a>
+                      <a class="btn small primary" [href]="downloadUrl(job.jobId)" target="_blank" rel="noopener">⬇ {{ tr('studio.video.animals.downloadMp4') }}</a>
                     }
-                    <a class="btn small secondary" [routerLink]="['/projects', pid, 'clips']">🎬 Open Video Editor</a>
-                    <a class="btn small secondary" [routerLink]="['/projects', pid, 'videos']">📺 Videos &amp; Shorts</a>
+                    <a class="btn small secondary" [routerLink]="['/projects', pid, 'clips']">🎬 {{ tr('studio.video.animals.openVideoEditor') }}</a>
+                    <a class="btn small secondary" [routerLink]="['/projects', pid, 'videos']">📺 {{ tr('studio.video.animals.videosShorts') }}</a>
                   </div>
                 }
               </div>
@@ -719,23 +721,23 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
 
           <!-- GENERATED REELS LIBRARY -->
           <div class="as-bar" style="margin-top:0.5rem;">
-            <h3>📺 Saved Action &amp; Animal Comedy Reels ({{ generatedReels().length }})</h3>
-            <button type="button" class="btn small secondary" (click)="loadGeneratedReels()">🔄 Refresh Library</button>
+            <h3>📺 {{ tr('studio.video.animals.savedActionAnimalComedyReels') }}{{ generatedReels().length }})</h3>
+            <button type="button" class="btn small secondary" (click)="loadGeneratedReels()">🔄 {{ tr('studio.video.animals.refreshLibrary') }}</button>
           </div>
           @if (generatedReels().length === 0) {
             <app-empty-state
               icon="🦆"
-              title="No saved animal reels yet"
-              description="Complete the Pre-Flight Checks above and click Render to build your first MP4 reel."
+              [title]="tr('studio.video.animals.noSavedAnimalReelsYet')"
+              [description]="tr('studio.video.animals.completeThePreFlightChecksAbove')"
               [compact]="true" />
           } @else {
             <app-filter-bar
               [query]="reelsQuery()"
-              placeholder="Search saved reels by title or resolution…"
+              [placeholder]="tr('studio.video.animals.searchSavedReelsByTitleOr')"
               searchLabel="Search saved animal reels"
               [chips]="reelsChips()"
               [activeChip]="reelsChip()"
-              [sortOptions]="reelsSortOptions"
+              [sortOptions]="reelsSortOptionsView()"
               [sort]="reelsSort()"
               [showMarkedToggle]="true"
               [markedOnly]="reelsMarkedOnly()"
@@ -752,8 +754,8 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
             @if (filteredReels().length === 0) {
               <app-empty-state
                 icon="🔎"
-                title="No saved reels match your filters"
-                description="Try another search query or reset the format / Marked filters."
+                [title]="tr('studio.video.animals.noSavedReelsMatchYourFilters')"
+                [description]="tr('studio.video.animals.tryAnotherSearchQueryOrReset')"
                 [filtered]="true"
                 [compact]="true"
                 (resetFilters)="resetReelsFilters()" />
@@ -765,10 +767,10 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
                       <strong>{{ proj.name }}</strong>
                       <app-mark-button scope="animal-reels" [itemId]="proj.id" [showStatus]="true" />
                     </div>
-                    <small class="muted">{{ proj.width }}×{{ proj.height }} · {{ proj.updatedAt | date:'medium' }}</small>
+                    <small class="muted">{{ proj.width }}×{{ proj.height }} · {{ fmtDate(proj.updatedAt, 'medium') }}</small>
                     <div class="as-actions">
-                      <a class="btn small primary" [routerLink]="['/projects', proj.id, 'clips']">🎬 Video Editor</a>
-                      <a class="btn small secondary" [routerLink]="['/projects', proj.id, 'videos']">▶ Watch / Shorts</a>
+                      <a class="btn small primary" [routerLink]="['/projects', proj.id, 'clips']">🎬 {{ tr('studio.video.animals.videoEditor') }}</a>
+                      <a class="btn small secondary" [routerLink]="['/projects', proj.id, 'videos']">▶ {{ tr('studio.video.animals.watchShorts') }}</a>
                     </div>
                   </article>
                 }
@@ -786,7 +788,7 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
           }
 
           <div class="as-step-footer">
-            <button type="button" class="btn secondary" (click)="activeTab.set('audio')">← Back: Voice, Shayari &amp; Memes</button>
+            <button type="button" class="btn secondary" (click)="activeTab.set('audio')">← {{ tr('studio.video.animals.backVoiceShayariMemes') }}</button>
           </div>
         </section>
       }
@@ -856,6 +858,14 @@ const HONEY_BADGER_SCENES: AnimalSceneSlot[] = [
   `,
 })
 export class AnimalStudioComponent implements OnInit {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   private readonly api = inject(ApiService);
   private readonly activity = inject(ActivityService);
   private readonly effects = inject(EffectsService);
@@ -888,9 +898,10 @@ export class AnimalStudioComponent implements OnInit {
   readonly reelsPage = signal(1);
   readonly reelsPageSize = signal(9);
   readonly reelsPageSizeOptions: readonly number[] = [6, 9, 18, 36];
+  readonly reelsSortOptionsView = computed<readonly UiSortOption[]>(() => this.reelsSortOptions.map((o) => ({ ...o, label: this.tr(o.label) })));
   readonly reelsSortOptions: readonly UiSortOption[] = [
-    { value: 'newest', label: 'Newest' },
-    { value: 'title', label: 'Title A–Z' },
+    { value: 'newest', label: 'studio.video.animals.sort.newest' },
+    { value: 'title', label: 'studio.video.animals.sort.title' },
   ];
   readonly voices = signal<VoiceoverVoice[]>([]);
   readonly songs = signal<Song[]>([]);
@@ -927,9 +938,9 @@ export class AnimalStudioComponent implements OnInit {
     const vertical = list.filter((p) => (p.height ?? 0) > (p.width ?? 0)).length;
     const wide = list.filter((p) => (p.width ?? 0) >= (p.height ?? 0)).length;
     return [
-      { id: 'all', label: 'All', count: list.length },
-      { id: 'vertical', label: '9:16 Vertical', count: vertical, tone: 'brand' },
-      { id: 'wide', label: '16:9 Wide', count: wide, tone: 'ok' },
+      { id: 'all', label: this.tr('studio.video.animals.chip.all'), count: list.length },
+      { id: 'vertical', label: this.tr('studio.video.animals.chip.vertical'), count: vertical, tone: 'brand' },
+      { id: 'wide', label: this.tr('studio.video.animals.chip.wide'), count: wide, tone: 'ok' },
     ];
   });
 
@@ -1021,43 +1032,43 @@ export class AnimalStudioComponent implements OnInit {
     return [
       {
         id: 'auth',
-        label: 'Account Authentication',
-        detail: authed ? 'Signed in and ready to render.' : 'Sign in required before rendering.',
+        label: this.tr('studio.video.animals.check.auth'),
+        detail: authed ? this.tr('studio.video.animals.check.authOk') : this.tr('studio.video.animals.check.authFail'),
         severity: authed ? 'pass' : 'fail',
       },
       {
         id: 'media',
-        label: 'Scene Clips / Images Uploaded',
+        label: this.tr('studio.video.animals.check.media'),
         detail: ready === 0
-          ? 'No images or video clips uploaded yet.'
+          ? this.tr('studio.video.animals.check.mediaNone')
           : ready === total
-            ? `All ${total} scenes attached.`
-            : `${ready} of ${total} scenes attached (remaining skipped cleanly).`,
+            ? this.tr('studio.video.animals.check.mediaAll', { n: total })
+            : this.tr('studio.video.animals.check.mediaSome', { ready, total }),
         severity: ready === 0 ? 'fail' : ready === total ? 'pass' : 'warn',
         fixTab: 'media',
       },
       {
         id: 'timing',
-        label: 'Pacing & Clip Length (1–10s)',
-        detail: `${secs}s total across ${total} scenes (${secs >= 15 && secs <= 45 ? 'optimal Shorts length' : 'click Auto-Optimize Pacing for 19–24s'})`,
+        label: this.tr('studio.video.animals.check.timing'),
+        detail: this.tr(secs >= 15 && secs <= 45 ? 'studio.video.animals.check.timingOk' : 'studio.video.animals.check.timingFix', { secs, total }),
         severity: secs >= 12 && secs <= 60 ? 'pass' : 'warn',
         fixTab: 'media',
       },
       {
         id: 'voice',
-        label: 'Our Realistic Voiceover & Shayari',
+        label: this.tr('studio.video.animals.check.voice'),
         detail: !this.useOurVoiceover
-          ? 'Disabled — only SFX and clip audio will play.'
+          ? this.tr('studio.video.animals.check.voiceOff')
           : !this.selectedVoiceId && this.voices().length > 0
-            ? 'Select a voice model in Tab 3.'
-            : `${voiced}/${total} lines ready (with mute Flow audio ${this.muteGoogleFlowAudio ? 'ON' : 'OFF'}).`,
+            ? this.tr('studio.video.animals.check.voicePick')
+            : this.tr(this.muteGoogleFlowAudio ? 'studio.video.animals.check.voiceReadyOn' : 'studio.video.animals.check.voiceReadyOff', { voiced, total }),
         severity: !this.useOurVoiceover ? 'warn' : voiced > 0 ? 'pass' : 'warn',
         fixTab: 'audio',
       },
       {
         id: 'sfx-memes',
-        label: 'Sentence-End SFX & Funny Memes',
-        detail: `SFX sync ${this.autoAddSfx ? 'ON' : 'OFF'} · Meme overlays (${memes}/${total}) ${this.autoAddMemes ? 'ON' : 'OFF'} · Zero human speaking in Flow prompts.`,
+        label: this.tr('studio.video.animals.check.sfx'),
+        detail: this.tr('studio.video.animals.check.sfxDetail', { sfx: this.tr(this.autoAddSfx ? 'studio.video.animals.on' : 'studio.video.animals.off'), memes, total, memeState: this.tr(this.autoAddMemes ? 'studio.video.animals.on' : 'studio.video.animals.off') }),
         severity: this.autoAddSfx && this.autoAddMemes ? 'pass' : 'warn',
         fixTab: 'audio',
       },
@@ -1133,7 +1144,7 @@ export class AnimalStudioComponent implements OnInit {
     ].join('\n');
     void navigator.clipboard?.writeText(seo);
     this.copiedId.set('seo');
-    this.notice.set('Copied Analytics-Optimized Title (<=55 chars), Description, Hashtags & Pinned Poll!');
+    this.notice.set(this.tr('studio.video.animals.copiedMeta'));
     setTimeout(() => this.copiedId.set(null), 2500);
   }
 
@@ -1307,7 +1318,7 @@ export class AnimalStudioComponent implements OnInit {
         status: 'prompt-ready',
       },
     ]));
-    this.notice.set(`Generated fresh non-repeating story in "${place}" with aggressive comedy & Shayari!`);
+    this.notice.set(this.tr('studio.video.animals.storyGenerated', { place }));
   }
 
   applyCustomIdea(): void {
@@ -1341,7 +1352,7 @@ export class AnimalStudioComponent implements OnInit {
         status: 'prompt-ready' as SceneSlotStatus,
       };
     })));
-    this.notice.set(`Built ${steps.length} position-locked prompts (zero human speaking) + aggressive comedy lines & Shayari!`);
+    this.notice.set(this.tr('studio.video.animals.promptsBuilt', { n: steps.length }));
   }
 
   addEmptyScene(): void {
@@ -1360,7 +1371,7 @@ export class AnimalStudioComponent implements OnInit {
       status: 'prompt-ready',
     };
     this.scenes.update((list) => this.recalculateTimeRanges([...list, slot]));
-    this.notice.set(`Added Scene ${nextIdx} (1–10s).`);
+    this.notice.set(this.tr('studio.video.animals.sceneAdded', { n: nextIdx }));
   }
 
   removeScene(index: number): void {
@@ -1371,10 +1382,10 @@ export class AnimalStudioComponent implements OnInit {
   }
 
   statusLabel(s: SceneSlotStatus): string {
-    if (s === 'ready') return 'Ready';
-    if (s === 'uploading') return 'Uploading…';
-    if (s === 'failed') return 'Retry';
-    return 'Empty';
+    if (s === 'ready') return this.tr('studio.video.animals.slot.ready');
+    if (s === 'uploading') return this.tr('studio.video.animals.slot.uploading');
+    if (s === 'failed') return this.tr('studio.video.animals.slot.retry');
+    return this.tr('studio.video.animals.slot.empty');
   }
 
   updatePrompt(index: number, value: string): void {
@@ -1394,7 +1405,7 @@ export class AnimalStudioComponent implements OnInit {
     const list = this.scenes();
     const targetIdx = list.length >= 3 ? list[2].index : list[0].index;
     this.scenes.update((items) => items.map((s) => (s.index === targetIdx ? { ...s, voiceLine: shayari } : s)));
-    this.notice.set(`Updated Scene ${targetIdx} with aggressive comedy Shayari: "${shayari}"`);
+    this.notice.set(this.tr('studio.video.animals.shayariUpdated', { n: targetIdx, shayari }));
   }
 
   optimizePacing(): void {
@@ -1408,7 +1419,7 @@ export class AnimalStudioComponent implements OnInit {
         })),
       ),
     );
-    this.notice.set('⚡ Auto-Optimized scene durations for snappy viral pacing!');
+    this.notice.set(this.tr('studio.video.animals.pacingOptimized'));
   }
 
   copyScenePrompt(sc: AnimalSceneSlot): void {
@@ -1432,7 +1443,7 @@ export class AnimalStudioComponent implements OnInit {
     ].join('\n\n');
     void navigator.clipboard?.writeText(text);
     this.copiedId.set('all');
-    this.notice.set(`Copied ${this.scenes().length} prompts (${modelLabel}, no human speech)! Go to Tab 2 once generated.`);
+    this.notice.set(this.tr('studio.video.animals.promptsCopied', { n: this.scenes().length, model: modelLabel }));
     setTimeout(() => this.copiedId.set(null), 2500);
   }
 
@@ -1450,7 +1461,7 @@ export class AnimalStudioComponent implements OnInit {
   private assignBatchFiles(rawFiles: File[]): void {
     const files = rawFiles.filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
     if (files.length === 0) {
-      this.notice.set('Please drop image or video files (.png, .jpg, .webp, .mp4, .mov).');
+      this.notice.set(this.tr('studio.video.animals.dropTypes'));
       return;
     }
 
@@ -1487,7 +1498,7 @@ export class AnimalStudioComponent implements OnInit {
     }
 
     this.scenes.set(current);
-    this.notice.set(`Attached ${usedSlots.size} clip/image file(s)! Adjust timing if needed, then proceed to Tab 3.`);
+    this.notice.set(this.tr('studio.video.animals.attachedMany', { n: usedSlots.size }));
   }
 
   onUploadSceneFile(index: number, event: Event): void {
@@ -1500,7 +1511,7 @@ export class AnimalStudioComponent implements OnInit {
     this.scenes.update((list) =>
       list.map((s) => (s.index === index ? { ...s, file, previewUrl, isVideo, status: 'ready', errorMessage: undefined } : s)),
     );
-    this.notice.set(`Attached "${file.name}" to Scene ${index}.`);
+    this.notice.set(this.tr('studio.video.animals.attachedOne', { name: file.name, n: index }));
   }
 
   updateDuration(index: number, rawSeconds: number): void {
@@ -1526,7 +1537,7 @@ export class AnimalStudioComponent implements OnInit {
     this.scenes.update((list) =>
       list.map((s) => (s.index === index ? { ...s, status: s.file ? 'ready' : 'prompt-ready', errorMessage: undefined } : s)),
     );
-    this.notice.set(`Scene ${index} reset.`);
+    this.notice.set(this.tr('studio.video.animals.sceneReset', { n: index }));
   }
 
   private recalculateTimeRanges(list: AnimalSceneSlot[]): AnimalSceneSlot[] {
@@ -1545,11 +1556,11 @@ export class AnimalStudioComponent implements OnInit {
     this.effects.importSfxPack({ genre: 'comedy' }).subscribe({
       next: (res) => {
         this.busy.set(false);
-        this.notice.set(`Imported ${res.imported} Comedy/Bandook/Meme SFX (${res.skipped} already in library).`);
+        this.notice.set(this.tr('studio.video.animals.sfxImported', { n: res.imported, skipped: res.skipped }));
       },
       error: () => {
         this.busy.set(false);
-        this.notice.set('Sign in to import SFX into your Effects Library.');
+        this.notice.set(this.tr('studio.video.animals.sfxSignIn'));
       },
     });
   }
@@ -1564,7 +1575,7 @@ export class AnimalStudioComponent implements OnInit {
 
   async autoBuildAndRenderReel(): Promise<void> {
     if (this.failedChecksCount() > 0) {
-      this.notice.set('Please resolve required Pre-Flight Checks before rendering.');
+      this.notice.set(this.tr('studio.video.animals.resolveChecks'));
       return;
     }
     const withFiles = this.scenes().filter((s) => !!s.file);
@@ -1574,7 +1585,7 @@ export class AnimalStudioComponent implements OnInit {
     this.renderProjectId.set(null);
     this.renderStepIndex.set(1);
     this.renderProgressPercent.set(10);
-    this.renderStatus.set(`Stage 1/5: Creating ${this.aspect} project…`);
+    this.renderStatus.set(this.tr('studio.video.animals.stage1', { aspect: this.aspect }));
 
     try {
       const outW = this.aspect === '9:16' ? 1080 : 1920;
@@ -1600,7 +1611,7 @@ export class AnimalStudioComponent implements OnInit {
 
       for (let i = 0; i < withFiles.length; i++) {
         const sc = withFiles[i];
-        this.renderStatus.set(`Stage 2/5: Uploading scene ${i + 1} of ${withFiles.length} (${sc.title})…`);
+        this.renderStatus.set(this.tr('studio.video.animals.stage2', { i: i + 1, n: withFiles.length, title: sc.title }));
         this.renderProgressPercent.set(15 + Math.round(((i + 1) / withFiles.length) * 25));
         this.scenes.update((list) => list.map((x) => (x.index === sc.index ? { ...x, status: 'uploading' } : x)));
         try {
@@ -1648,7 +1659,7 @@ export class AnimalStudioComponent implements OnInit {
       }
 
       if (uploadedIds.length === 0) {
-        this.renderStatus.set('All scene uploads failed. Please retry.');
+        this.renderStatus.set(this.tr('studio.video.animals.uploadsFailed'));
         return;
       }
 
@@ -1662,7 +1673,7 @@ export class AnimalStudioComponent implements OnInit {
           const { sc, startTime } = sceneStarts[i];
           const text = sc.voiceLine?.trim();
           if (!text) continue;
-          this.renderStatus.set(`Stage 3/5: Generating realistic voiceover (${i + 1}/${sceneStarts.length})…`);
+          this.renderStatus.set(this.tr('studio.video.animals.stage3', { i: i + 1, n: sceneStarts.length }));
           this.renderProgressPercent.set(45 + Math.round(((i + 1) / sceneStarts.length) * 15));
           try {
             const voiceAsset = await firstValueFrom(
@@ -1691,7 +1702,7 @@ export class AnimalStudioComponent implements OnInit {
       // Stage 4: Sync Sentence-End SFX & Victory Confetti
       this.renderStepIndex.set(4);
       this.renderProgressPercent.set(65);
-      this.renderStatus.set('Stage 4/5: Syncing sentence-end comedy SFX & confetti outro…');
+      this.renderStatus.set(this.tr('studio.video.animals.stage4sfx'));
 
       if (this.autoAddMemes && sceneStarts.length > 0) {
         const last = sceneStarts[sceneStarts.length - 1];
@@ -1747,7 +1758,7 @@ export class AnimalStudioComponent implements OnInit {
       // Stage 4b: Attach Energetic Song from /songs (if selected)
       let bgMusicAssetId: string | null = null;
       if (this.attachedSongId) {
-        this.renderStatus.set('Stage 4/5: Attaching energetic background song…');
+        this.renderStatus.set(this.tr('studio.video.animals.stage4song'));
         try {
           const songBlob = await firstValueFrom(this.songsApi.audio(this.attachedSongId));
           const ext = songBlob.type === 'audio/mpeg' ? 'mp3' : 'wav';
@@ -1762,7 +1773,7 @@ export class AnimalStudioComponent implements OnInit {
       // Stage 5: Server MP4 Render
       this.renderStepIndex.set(5);
       this.renderProgressPercent.set(75);
-      this.renderStatus.set(`Stage 5/5: Rendering ${this.aspect} MP4 (${uploadedIds.length} scenes, ${musicTracks.length} audio tracks)…`);
+      this.renderStatus.set(this.tr('studio.video.animals.stage5', { aspect: this.aspect, scenes: uploadedIds.length, tracks: musicTracks.length }));
 
       let job = await firstValueFrom(
         this.api.mergeClips(proj.id, quickMergeBody(uploadedIds, {
@@ -1790,15 +1801,15 @@ export class AnimalStudioComponent implements OnInit {
       if (this.isRenderReady(job)) {
         this.renderStepIndex.set(6);
         this.renderProgressPercent.set(100);
-        this.renderStatus.set('✅ MP4 Ready! Watch below, download, or open in Video Editor.');
-        this.notice.set(`Rendered "${this.customTitle}" successfully!`);
-        this.status.notify([`Rendered Action Comedy Reel "${this.customTitle}" (${uploadedIds.length} scenes).`]);
+        this.renderStatus.set(this.tr('studio.video.animals.mp4Ready'));
+        this.notice.set(this.tr('studio.video.animals.rendered', { title: this.customTitle }));
+        this.status.notify([this.tr('studio.video.animals.renderedReel', { title: this.customTitle, n: uploadedIds.length })]);
         this.loadGeneratedReels();
       } else {
         this.renderStatus.set(`Render ${job.status}: ${job.errorMessage || 'Check Video Editor for details.'}`);
       }
     } catch {
-      this.renderStatus.set('Render pipeline failed. Check backend connection and retry.');
+      this.renderStatus.set(this.tr('studio.video.animals.renderFailed'));
     } finally {
       this.rendering.set(false);
     }

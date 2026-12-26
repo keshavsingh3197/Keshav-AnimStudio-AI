@@ -9,11 +9,12 @@ import { AssetReuseDialogComponent } from '../../../../shared/asset-reuse-dialog
 import { MediaUsageDialogComponent } from '../media-usage-dialog/media-usage-dialog.component';
 import { MusicPickerDialogComponent } from '../../../music/music-picker-dialog.component';
 import { EffectsPanelComponent } from './effects-panel.component';
+import { StudioTextPipe } from '../../i18n/studio-text.pipe';
 
 @Component({
   selector: 'app-media-dock',
   standalone: true,
-  imports: [CommonModule, FormsModule, UrlImportDialogComponent, AssetReuseDialogComponent, MediaUsageDialogComponent, MusicPickerDialogComponent, EffectsPanelComponent],
+  imports: [StudioTextPipe, CommonModule, FormsModule, UrlImportDialogComponent, AssetReuseDialogComponent, MediaUsageDialogComponent, MusicPickerDialogComponent, EffectsPanelComponent],
   templateUrl: './media-dock.component.html',
   styleUrls: ['./media-dock.component.css'],
 })

@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { CelebrationKind, CelebrationMode, celebrationOption } from '../../../services/celebration';
 import { StudioStateService } from '../../../services/studio-state.service';
 import { CelebrationTilesComponent } from '../../celebration/celebration-tiles.component';
+import { StudioTextPipe, ui } from '../../../i18n/studio-text.pipe';
 
 /**
  * Celebrations in the Effects tab: pick one to drop it at the playhead on FX1, or - with a
@@ -13,45 +14,45 @@ import { CelebrationTilesComponent } from '../../celebration/celebration-tiles.c
 @Component({
   selector: 'app-celebration-inspector',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, CelebrationTilesComponent],
+  imports: [StudioTextPipe, FormsModule, DecimalPipe, CelebrationTilesComponent],
   template: `
     <div class="cel-card">
       <div class="cel-head">
         <span class="cel-icon" aria-hidden="true">🎉</span>
         <div>
-          <div class="cel-title">{{ item() ? 'Celebration' : 'Celebrations' }}</div>
-          <div class="cel-sub">{{ item() ? 'Change it, or pick another kind below' : 'Click one to drop it at the playhead - it plays over everything' }}</div>
+          <div class="cel-title">{{ item() ? ('studio.clips.celebrationInspector.celebration' | st) : ('studio.clips.celebrationInspector.celebrations' | st) }}</div>
+          <div class="cel-sub">{{ item() ? ('studio.clips.celebrationInspector.changeItOrPickAnotherKind' | st) : ('studio.clips.celebrationInspector.clickOneToDropItAt' | st) }}</div>
         </div>
       </div>
 
       <app-celebration-tiles [selected]="item()?.src ?? null" (picked)="pick($event)"
-                             [label]="item() ? 'Change celebration' : 'Add a celebration'" />
+                             [label]="item() ? ('studio.clips.celebrationInspector.changeCelebration' | st) : ('studio.clips.celebrationInspector.addACelebration' | st)" />
 
       @if (item(); as it) {
         @let c = it.celebration ?? {};
-        <div class="cel-seg" role="radiogroup" aria-label="How it plays">
+        <div class="cel-seg" role="radiogroup" [attr.aria-label]="'studio.clips.celebrationInspector.howItPlays' | st">
           <button type="button" role="radio" [class.on]="(c.mode ?? 'burst') === 'burst'" [attr.aria-checked]="(c.mode ?? 'burst') === 'burst'"
-                  (click)="set(it.id, { mode: 'burst' })" title="One shower that falls (or rises) and is gone">Once</button>
+                  (click)="set(it.id, { mode: 'burst' })" [title]="'studio.clips.celebrationInspector.oneShowerThatFallsOrRises' | st">{{ 'studio.clips.celebrationInspector.once' | st }}</button>
           <button type="button" role="radio" [class.on]="c.mode === 'rain'" [attr.aria-checked]="c.mode === 'rain'"
-                  (click)="set(it.id, { mode: 'rain' })" title="Keeps coming for as long as it lasts">Keep going</button>
+                  (click)="set(it.id, { mode: 'rain' })" [title]="'studio.clips.celebrationInspector.keepsComingForAsLongAs' | st">{{ 'studio.clips.celebrationInspector.keepGoing' | st }}</button>
         </div>
-        <label class="cel-slider"><span>Amount</span>
+        <label class="cel-slider"><span>{{ 'studio.clips.celebrationInspector.amount' | st }}</span>
           <input type="range" min="1" max="100" step="1" [ngModel]="c.density ?? 50" (ngModelChange)="set(it.id, { density: +$event })" />
           <span class="mono">{{ c.density ?? 50 }}</span></label>
-        <label class="cel-slider"><span>Size</span>
+        <label class="cel-slider"><span>{{ 'studio.clips.celebrationInspector.size' | st }}</span>
           <input type="range" min="0.5" max="2" step="0.05" [ngModel]="c.size ?? 1" (ngModelChange)="set(it.id, { size: +$event })" />
           <span class="mono">{{ (c.size ?? 1) * 100 | number:'1.0-0' }}%</span></label>
-        <label class="cel-slider"><span>Speed</span>
+        <label class="cel-slider"><span>{{ 'studio.clips.celebrationInspector.speed' | st }}</span>
           <input type="range" min="0.5" max="2" step="0.05" [ngModel]="c.speed ?? 1" (ngModelChange)="set(it.id, { speed: +$event })" />
           <span class="mono">{{ (c.speed ?? 1) * 100 | number:'1.0-0' }}%</span></label>
-        <label class="cel-slider"><span>Length</span>
+        <label class="cel-slider"><span>{{ 'studio.clips.celebrationInspector.length' | st }}</span>
           <input type="range" min="1" max="30" step="0.5" [ngModel]="it.duration" (ngModelChange)="state.setCelebrationDuration(it.id, +$event)" />
-          <span class="mono">{{ it.duration | number:'1.1-1' }}s</span></label>
+          <span class="mono">{{ 'studio.clips.celebrationInspector.s' | st : (it.duration | number:'1.1-1') }}</span></label>
         <div class="cel-actions">
-          <button type="button" class="cel-btn primary" (click)="playIt(it.startTime)">▶ Play it</button>
-          <button type="button" class="cel-btn" (click)="state.removeTimelineItem(it.id)">✕ Remove</button>
+          <button type="button" class="cel-btn primary" (click)="playIt(it.startTime)">{{ 'studio.clips.celebrationInspector.playIt' | st }}</button>
+          <button type="button" class="cel-btn" (click)="state.removeTimelineItem(it.id)">{{ 'studio.clips.celebrationInspector.remove' | st }}</button>
         </div>
-        <p class="cel-hint">The monitor shows the particles the export draws. Drag the FX1 bar to move it.</p>
+        <p class="cel-hint">{{ 'studio.clips.celebrationInspector.theMonitorShowsTheParticlesThe' | st }}</p>
       }
     </div>
   `,
@@ -90,7 +91,7 @@ export class CelebrationInspectorComponent {
     const it = this.item();
     if (it) {
       this.state.updateCelebration(it.id, { kind });
-      this.state.status.notify([`Changed to ${celebrationOption(kind)?.label ?? kind}.`]);
+      this.state.status.notify([ui('Changed to {0}.', ui(celebrationOption(kind)?.label ?? kind))]);
     } else {
       this.state.addCelebration(kind);
     }

@@ -4,28 +4,28 @@
     <div class="fx-head-left">
       <div class="studio-icon-badge">{{ reactionsPage() ? '😂' : '✨' }}</div>
       <div>
-        <h2>{{ reactionsPage() ? 'Memes &amp; reactions library' : 'Effects &amp; reactions' }}</h2>
+        <h2>{{ reactionsPage() ? tr('studio.video.effects.memesAmpReactionsLibrary') : tr('studio.video.effects.effectsAmpReactions') }}</h2>
         <p class="muted">
           @if (reactionsPage()) {
-            Comedy, love, roast, slapstick, Honey Badger, Desi Khadi/MJO &amp; general story reactions — complete with usage details, comedy-type scopes, names and tags so auto-generation picks the right beat.
+            {{ tr('studio.video.effects.comedyLoveRoastSlapstickHoneyBadger') }}
           } @else {
-            Your shared studio library of subscribe overlays, lower thirds, royal/comedy frames, sound effects, animated stingers and reactions. Save once here and drop onto any video in the editor.
+            {{ tr('studio.video.effects.yourSharedStudioLibraryOfSubscribe') }}
           }
         </p>
-        <a routerLink="/studio-vault">🎭 Open Creative Vault (Characters, Backgrounds &amp; Effects)</a> · <a routerLink="/automation/comedy">Open comedy workspace</a> · <a routerLink="/story-template">Use memes in story template</a>
+        <a routerLink="/studio-vault">🎭 {{ tr('studio.video.effects.openCreativeVaultCharactersBackgroundsEf') }}</a> · <a routerLink="/automation/comedy">{{ tr('studio.video.effects.openComedyWorkspace') }}</a> · <a routerLink="/story-template">{{ tr('studio.video.effects.useMemesInStoryTemplate') }}</a>
       </div>
     </div>
     <div class="fx-head-actions">
       <button type="button" class="fx-btn" [class.primary]="!showStudioPanel()" (click)="toggleStudioPanel()">
-        {{ showStudioPanel() ? 'Hide Generator & Upload Studio ▴' : '＋ Add / Generate Effect' }}
+        {{ showStudioPanel() ? tr('studio.video.effects.hideGeneratorUploadStudio') : tr('studio.video.effects.addGenerateEffect') }}
       </button>
       <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="installStarterPack()">
         @if (studioBusy()) {
-          Installing effects…
+          {{ tr('studio.video.effects.installingEffects') }}
         } @else if (reactionsPage()) {
-          🚀 Install Reactions Kit ({{ missingAllReactions().length > 0 ? missingAllReactions().length + ' New' : 'All Saved' }})
+          🚀 {{ tr('studio.video.effects.installReactionsKitN', { state: missingAllReactions().length > 0 ? tr('studio.video.effects.nNew', { n: missingAllReactions().length }) : tr('studio.video.effects.allSaved') }) }}
         } @else {
-          🚀 Install Starter Kit (8 Effects)
+          🚀 {{ tr('studio.video.effects.installStarterKit8Effects') }}
         }
       </button>
     </div>
@@ -33,20 +33,20 @@
   } @else {
     <div class="fx-embedded-bar">
       <div class="fx-embedded-title">
-        <strong>✨ Effects, Overlays &amp; Sound Effects</strong>
-        <span class="muted">({{ effects().length }} saved)</span>
+        <strong>✨ {{ tr('studio.video.effects.effectsOverlaysSoundEffects') }}</strong>
+        <span class="muted">({{ effects().length }} {{ tr('studio.video.effects.saved') }}</span>
       </div>
       <div class="fx-head-actions">
         <button type="button" class="fx-btn" [class.primary]="!showStudioPanel()" (click)="toggleStudioPanel()">
-          {{ showStudioPanel() ? 'Hide Generator & Upload Studio ▴' : '＋ Add / Generate Effect' }}
+          {{ showStudioPanel() ? tr('studio.video.effects.hideGeneratorUploadStudio') : tr('studio.video.effects.addGenerateEffect') }}
         </button>
         <button type="button" class="fx-btn" [disabled]="studioBusy() || uploading()" (click)="installStarterPack()">
           @if (studioBusy()) {
-            Installing effects…
+            {{ tr('studio.video.effects.installingEffects') }}
           } @else if (reactionsPage()) {
-            🚀 Install Reactions Kit ({{ missingAllReactions().length > 0 ? missingAllReactions().length + ' New' : 'All Saved' }})
+            🚀 {{ tr('studio.video.effects.installReactionsKitN', { state: missingAllReactions().length > 0 ? tr('studio.video.effects.nNew', { n: missingAllReactions().length }) : tr('studio.video.effects.allSaved') }) }}
           } @else {
-            🚀 Install Starter Kit (8 Effects)
+            🚀 {{ tr('studio.video.effects.installStarterKit8Effects') }}
           }
         </button>
       </div>
@@ -59,14 +59,14 @@
   <section class="card fx-create">
     <div class="fx-gen-head">
       <div>
-        <h3>✨ Built-in AnimStudio Effect Generators</h3>
-        <p class="muted" style="margin:0;">Create transparent overlays, lower thirds, love &amp; comedy reactions with details/scopes/tags, synthesized SFX, and animated WebM clips — zero copyright issues.</p>
+        <h3>✨ {{ tr('studio.video.effects.builtInAnimstudioEffectGenerators') }}</h3>
+        <p class="muted" style="margin:0;">{{ tr('studio.video.effects.createTransparentOverlaysLowerThirdsLove') }}</p>
       </div>
       <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;">
         <div class="fx-chips" role="tablist">
-          <button type="button" [class.active]="generatorTab() === 'graphics'" (click)="generatorTab.set('graphics')">🎨 Overlays &amp; Frames</button>
-          <button type="button" [class.active]="generatorTab() === 'reactions'" (click)="generatorTab.set('reactions')">😂 {{ reactionPresets.length }} Reactions</button>
-          <button type="button" [class.active]="generatorTab() === 'audioVideo'" (click)="generatorTab.set('audioVideo')">🔊 SFX &amp; Clips</button>
+          <button type="button" [class.active]="generatorTab() === 'graphics'" (click)="generatorTab.set('graphics')">🎨 {{ tr('studio.video.effects.overlaysFrames') }}</button>
+          <button type="button" [class.active]="generatorTab() === 'reactions'" (click)="generatorTab.set('reactions')">😂 {{ reactionPresets.length }} {{ tr('studio.video.effects.reactions') }}</button>
+          <button type="button" [class.active]="generatorTab() === 'audioVideo'" (click)="generatorTab.set('audioVideo')">🔊 {{ tr('studio.video.effects.sfxClips') }}</button>
         </div>
       </div>
     </div>
@@ -80,42 +80,42 @@
 
     @if (generatorTab() === 'graphics') {
       <div class="fx-create-fields">
-        <label>Effect Template
+        <label>{{ tr('studio.video.effects.effectTemplate') }}
           <select class="form-select" [ngModel]="studioTemplate()" (ngModelChange)="studioTemplate.set($event); makeStudioGraphicPreview()">
             @for (tpl of graphicTemplates; track tpl.id) {
               <option [value]="tpl.id">{{ tpl.label }}</option>
             }
           </select>
         </label>
-        <label>Style Palette
+        <label>{{ tr('studio.video.effects.stylePalette') }}
           <select class="form-select" [ngModel]="studioTheme()" (ngModelChange)="studioTheme.set($event); makeStudioGraphicPreview()">
-            <option value="royal-gold">🏰 Royal Palace Gold (Guzarish)</option>
-            <option value="comedy-fire">😂 MJO Comedy Fire</option>
-            <option value="sacred-saffron">🪷 Sacred Temple Saffron</option>
-            <option value="cyber-neon">⚡ Cyber Neon</option>
+            <option value="royal-gold">🏰 {{ tr('studio.video.effects.royalPalaceGoldGuzarish') }}</option>
+            <option value="comedy-fire">😂 {{ tr('studio.video.effects.mjoComedyFire') }}</option>
+            <option value="sacred-saffron">🪷 {{ tr('studio.video.effects.sacredTempleSaffron') }}</option>
+            <option value="cyber-neon">⚡ {{ tr('studio.video.effects.cyberNeon') }}</option>
           </select>
         </label>
-        <label>Format
+        <label>{{ tr('studio.video.effects.format') }}
           <select class="form-select" [ngModel]="studioAspect()" (ngModelChange)="studioAspect.set($event); makeStudioGraphicPreview()">
-            <option value="16:9">16:9 Widescreen (1280×720)</option>
-            <option value="9:16">9:16 Shorts / Reels (720×1280)</option>
+            <option value="16:9">{{ tr('studio.video.effects.169Widescreen1280720') }}</option>
+            <option value="9:16">{{ tr('studio.video.effects.916ShortsReels7201280') }}</option>
           </select>
         </label>
-        <label>Headline / Channel Text
+        <label>{{ tr('studio.video.effects.headlineChannelText') }}
           <input type="text" maxlength="40" [ngModel]="studioTitle()" (ngModelChange)="studioTitle.set($event); studioPreview.set(null)" />
         </label>
-        <label>Subtitle / Tagline
+        <label>{{ tr('studio.video.effects.subtitleTagline') }}
           <input type="text" maxlength="60" [ngModel]="studioSubtitle()" (ngModelChange)="studioSubtitle.set($event); studioPreview.set(null)" />
         </label>
-        <button type="button" class="fx-btn" (click)="makeStudioGraphicPreview()">👁 Preview</button>
-        <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveStudioGraphic()">＋ Save to Library</button>
+        <button type="button" class="fx-btn" (click)="makeStudioGraphicPreview()">👁 {{ tr('studio.video.effects.preview') }}</button>
+        <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveStudioGraphic()">＋ {{ tr('studio.video.effects.saveToLibrary') }}</button>
       </div>
       @if (studioPreview(); as sPrev) {
         <div class="fx-reaction-result">
-          <img class="fx-wide-preview" [src]="sPrev" alt="Preview of generated transparent studio overlay" />
+          <img class="fx-wide-preview" [src]="sPrev" [alt]="tr('studio.video.effects.previewOfGeneratedTransparentStudioOverl')" />
           <div class="fx-actions">
-            <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveStudioGraphic()">Save to Effects Library</button>
-            <a class="fx-btn" [href]="sPrev" [download]="studioTemplate() + '.png'">Download PNG</a>
+            <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveStudioGraphic()">{{ tr('studio.video.effects.saveToEffectsLibrary') }}</button>
+            <a class="fx-btn" [href]="sPrev" [download]="studioTemplate() + '.png'">{{ tr('studio.video.effects.downloadPng') }}</a>
           </div>
         </div>
       }
@@ -123,24 +123,24 @@
       <div class="fx-av-block">
         <div class="fx-av-head">
           <div>
-            <strong>🎭 Browse &amp; Bulk-Install by Comedy Type / Scope</strong>
-            <span class="muted fx-sub-inline"> — Every reaction saves with its clean name, usage details, comedy-type scopes &amp; AI matching tags.</span>
+            <strong>🎭 {{ tr('studio.video.effects.browseBulkInstallByComedyType') }}</strong>
+            <span class="muted fx-sub-inline"> — {{ tr('studio.video.effects.everyReactionSavesWithItsClean') }}</span>
           </div>
           <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="installReactionPack()">
             @if (missingInReactionScope().length > 0) {
-              ⚡ Add {{ missingInReactionScope().length }} New ({{ activeReactionScopeLabel() }})
+              ⚡ {{ tr('studio.video.effects.add') }} {{ missingInReactionScope().length }} {{ tr('studio.video.effects.new') }}{{ activeReactionScopeLabel() }})
             } @else {
-              ✓ All {{ scopedReactionPresets().length }} in Scope Saved
+              ✓ {{ tr('studio.video.effects.all') }} {{ scopedReactionPresets().length }} {{ tr('studio.video.effects.inScopeSaved') }}
             }
           </button>
         </div>
 
-        <nav class="fx-chips" aria-label="Reaction Comedy Type &amp; Scope">
-          <button type="button" [class.active]="reactionScope() === 'all'" (click)="selectReactionScope('all')">✨ All ({{ reactionPresets.length }})</button>
+        <nav class="fx-chips" [attr.aria-label]="tr('studio.video.effects.reactionComedyTypeScope')">
+          <button type="button" [class.active]="reactionScope() === 'all'" (click)="selectReactionScope('all')">✨ {{ tr('studio.video.effects.all2') }}{{ reactionPresets.length }})</button>
           @for (s of scopes; track s.id) {
             @if (reactionScopeCounts().get(s.id)) {
-              <button type="button" [class.active]="reactionScope() === s.id" [title]="s.hint" (click)="selectReactionScope(s.id)">
-                {{ s.icon }} {{ s.label }} ({{ reactionScopeCounts().get(s.id) }})
+              <button type="button" [class.active]="reactionScope() === s.id" [title]="trOr('studio.video.effects.scopeHint.' + s.id, s.hint)" (click)="selectReactionScope(s.id)">
+                {{ s.icon }} {{ trOr('studio.video.effects.scope.' + s.id, s.label) }} ({{ reactionScopeCounts().get(s.id) }})
               </button>
             }
           }
@@ -149,37 +149,37 @@
         <!-- Customizer & Live Preview -->
         <div class="fx-reaction-builder">
           <div class="fx-create-fields">
-            <label>Sticker Expression
+            <label>{{ tr('studio.video.effects.stickerExpression') }}
               <select class="form-select" [ngModel]="reactionExpression()" (ngModelChange)="updateReactionExpression($event)">
                 @for (r of scopedReactionPresets(); track r.id) {
                   <option [value]="r.id">{{ r.label }}</option>
                 }
               </select>
             </label>
-            <label>Library Name
-              <input type="text" maxlength="80" [ngModel]="reactionName()" (ngModelChange)="reactionName.set($event)" placeholder="e.g. Heart Eyes Love" />
+            <label>{{ tr('studio.video.effects.libraryName') }}
+              <input type="text" maxlength="80" [ngModel]="reactionName()" (ngModelChange)="reactionName.set($event)" [placeholder]="tr('studio.video.effects.eGHeartEyesLove')" />
             </label>
-            <label>Caption (Hindi / English punchline)
-              <input type="text" maxlength="40" [ngModel]="reactionCaption()" (ngModelChange)="updateReactionCaption($event)" placeholder="e.g. HAAYE PYAAR!" />
+            <label>{{ tr('studio.video.effects.captionHindiEnglishPunchline') }}
+              <input type="text" maxlength="40" [ngModel]="reactionCaption()" (ngModelChange)="updateReactionCaption($event)" [placeholder]="tr('studio.video.effects.eGHaayePyaar')" />
             </label>
-            <button type="button" class="fx-btn" (click)="makeReaction()">👁 Refresh Preview</button>
+            <button type="button" class="fx-btn" (click)="makeReaction()">👁 {{ tr('studio.video.effects.refreshPreview') }}</button>
           </div>
 
           <div class="fx-create-fields" style="margin-top:.55rem;">
-            <label class="fx-field-wide">Details / Usage Notes <span class="muted">(guides AI comedy &amp; story placement)</span>
-              <input type="text" maxlength="240" [ngModel]="reactionDescription()" (ngModelChange)="reactionDescription.set($event)" placeholder="When and where this reaction fits best..." />
+            <label class="fx-field-wide">{{ tr('studio.video.effects.detailsUsageNotes') }} <span class="muted">{{ tr('studio.video.effects.guidesAiComedyStoryPlacement') }}</span>
+              <input type="text" maxlength="240" [ngModel]="reactionDescription()" (ngModelChange)="reactionDescription.set($event)" [placeholder]="tr('studio.video.effects.whenAndWhereThisReactionFits')" />
             </label>
-            <label class="fx-field-wide">Tags <span class="muted">(comma separated, up to 12)</span>
-              <input type="text" maxlength="400" [ngModel]="reactionTags()" (ngModelChange)="reactionTags.set($event)" placeholder="reaction, comedy, meme, love, happy" />
+            <label class="fx-field-wide">{{ tr('studio.video.effects.tags') }} <span class="muted">{{ tr('studio.video.effects.commaSeparatedUpTo12') }}</span>
+              <input type="text" maxlength="400" [ngModel]="reactionTags()" (ngModelChange)="reactionTags.set($event)" [placeholder]="tr('studio.video.effects.reactionComedyMemeLoveHappy')" />
             </label>
           </div>
 
           <div class="fx-scope-picker">
-            <span class="fx-scope-label">Scopes (comedy types &amp; genres, up to 8):</span>
+            <span class="fx-scope-label">{{ tr('studio.video.effects.scopesComedyTypesGenresUpTo') }}</span>
             <div class="fx-chips">
               @for (s of scopes; track s.id) {
-                <button type="button" class="fx-chip-sm" [class.active]="reactionScopes().includes(s.id)" [title]="s.hint" (click)="toggleReactionScope(s.id)">
-                  {{ s.icon }} {{ s.label }}
+                <button type="button" class="fx-chip-sm" [class.active]="reactionScopes().includes(s.id)" [title]="trOr('studio.video.effects.scopeHint.' + s.id, s.hint)" (click)="toggleReactionScope(s.id)">
+                  {{ s.icon }} {{ trOr('studio.video.effects.scope.' + s.id, s.label) }}
                 </button>
               }
             </div>
@@ -187,13 +187,13 @@
 
           @if (reactionPreview(); as preview) {
             <div class="fx-reaction-result">
-              <img [src]="preview" alt="Preview of your original reaction graphic" />
+              <img [src]="preview" [alt]="tr('studio.video.effects.previewOfYourOriginalReactionGraphic')" />
               <div class="fx-reaction-meta">
                 <strong>{{ reactionName() }}</strong>
                 <p class="muted" style="margin:.2rem 0 .4rem;font-size:.82rem;">{{ reactionDescription() }}</p>
                 <div class="fx-actions">
-                  <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="saveReaction()">＋ Save Custom to Meme Library</button>
-                  <a class="fx-btn" [href]="preview" [download]="'reaction-' + reactionExpression() + '.png'">Download PNG</a>
+                  <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="saveReaction()">＋ {{ tr('studio.video.effects.saveCustomToMemeLibrary') }}</button>
+                  <a class="fx-btn" [href]="preview" [download]="'reaction-' + reactionExpression() + '.png'">{{ tr('studio.video.effects.downloadPng') }}</a>
                 </div>
               </div>
             </div>
@@ -218,11 +218,11 @@
                 @for (t of p.tags.slice(0, 6); track t) { <span>#{{ t }}</span> }
               </div>
               <div class="fx-actions">
-                <button type="button" class="fx-btn" (click)="updateReactionExpression(p.id)">👁 Preview</button>
+                <button type="button" class="fx-btn" (click)="updateReactionExpression(p.id)">👁 {{ tr('studio.video.effects.preview') }}</button>
                 @if (isPresetSaved(p)) {
-                  <span class="fx-saved-badge">✓ Saved</span>
+                  <span class="fx-saved-badge">✓ {{ tr('studio.video.effects.saved2') }}</span>
                 } @else {
-                  <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="quickSaveReactionPreset(p)">＋ Add</button>
+                  <button type="button" class="fx-btn primary" [disabled]="studioBusy() || uploading()" (click)="quickSaveReactionPreset(p)">＋ {{ tr('studio.video.effects.add') }}</button>
                 }
               </div>
             </div>
@@ -232,8 +232,8 @@
     } @else {
       <div class="fx-av-block">
         <div class="fx-av-head">
-          <strong>🔊 Clean Synthesized Sound Effects (.WAV)</strong>
-          <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveAllSfx()">📦 Add All {{ sfxPresets.length }} SFX to Library</button>
+          <strong>🔊 {{ tr('studio.video.effects.cleanSynthesizedSoundEffectsWav') }}</strong>
+          <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveAllSfx()">📦 {{ tr('studio.video.effects.addAll') }} {{ sfxPresets.length }} {{ tr('studio.video.effects.sfxToLibrary') }}</button>
         </div>
         <div class="fx-sfx-grid">
           @for (s of sfxPresets; track s.id) {
@@ -244,15 +244,15 @@
                 @for (sc of s.scopes; track sc) { <span class="fx-scope-pill">{{ scopeLabel(sc) }}</span> }
               </div>
               <div class="fx-actions">
-                <button type="button" class="fx-btn" (click)="previewSfx(s.id)">{{ playingSfxId() === s.id ? '⏸ Playing' : '▶ Hear' }}</button>
-                <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveSfx(s.id)">＋ Save</button>
+                <button type="button" class="fx-btn" (click)="previewSfx(s.id)">{{ playingSfxId() === s.id ? tr('studio.video.effects.playing') : tr('studio.video.effects.hear') }}</button>
+                <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveSfx(s.id)">＋ {{ tr('studio.video.effects.save') }}</button>
               </div>
             </div>
           }
         </div>
 
         <div class="fx-av-head" style="margin-top:.85rem;">
-          <strong>🎬 Animated Video Overlays, Reactions &amp; Stingers (.WebM)</strong>
+          <strong>🎬 {{ tr('studio.video.effects.animatedVideoOverlaysReactionsStingersWe') }}</strong>
         </div>
         <div class="fx-sfx-grid">
           @for (v of videoPresets; track v.id) {
@@ -263,7 +263,7 @@
                 @for (sc of v.scopes; track sc) { <span class="fx-scope-pill">{{ scopeLabel(sc) }}</span> }
               </div>
               <div class="fx-actions">
-                <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveAnimatedClip(v.id)">🎬 Generate &amp; Save</button>
+                <button type="button" class="fx-btn primary" [disabled]="studioBusy()" (click)="saveAnimatedClip(v.id)">🎬 {{ tr('studio.video.effects.generateSave') }}</button>
               </div>
             </div>
           }
@@ -273,29 +273,29 @@
   </section>
 
   <section class="card fx-create">
-    <h3>Import from a link</h3>
+    <h3>{{ tr('studio.video.effects.importFromALink') }}</h3>
     <form (ngSubmit)="importLink()">
       <div class="fx-create-fields">
-        <label>Link type
+        <label>{{ tr('studio.video.effects.linkType') }}
           <select name="linkType" [ngModel]="linkType()" (ngModelChange)="linkType.set($event)">
-            <option value="platform">Supported video platform</option>
-            <option value="file">Direct media file</option>
+            <option value="platform">{{ tr('studio.video.effects.supportedVideoPlatform') }}</option>
+            <option value="file">{{ tr('studio.video.effects.directMediaFile') }}</option>
           </select>
         </label>
-        <label>HTTPS link
-          <input type="url" name="effectUrl" maxlength="2048" [ngModel]="linkUrl()" (ngModelChange)="linkUrl.set($event)" placeholder="https://..." required />
+        <label>{{ tr('studio.video.effects.httpsLink') }}
+          <input type="url" name="effectUrl" maxlength="2048" [ngModel]="linkUrl()" (ngModelChange)="linkUrl.set($event)" [placeholder]="tr('studio.video.effects.https')" required />
         </label>
-        <label>Category
+        <label>{{ tr('studio.video.effects.category') }}
           <select name="linkCategory" [ngModel]="uploadCategory()" (ngModelChange)="uploadCategory.set($event)">
-            <option value="">File by type</option>
-            @for (c of categories; track c.id) { <option [value]="c.id">{{ c.label }}</option> }
+            <option value="">{{ tr('studio.video.effects.fileByType') }}</option>
+            @for (c of categories; track c.id) { <option [value]="c.id">{{ trOr('studio.video.effects.cat.' + c.id, c.label) }}</option> }
           </select>
         </label>
-        <button type="submit" [disabled]="linkBusy() || !linkUrl().trim() || !linkRights()">{{ linkBusy() ? 'Importing…' : 'Import to library' }}</button>
+        <button type="submit" [disabled]="linkBusy() || !linkUrl().trim() || !linkRights()">{{ linkBusy() ? tr('studio.video.effects.importing') : tr('studio.video.effects.importToLibrary') }}</button>
       </div>
-      <label class="fx-check"><input type="checkbox" name="linkRights" [ngModel]="linkRights()" (ngModelChange)="linkRights.set($event)" /> I have permission to download and use this media.</label>
+      <label class="fx-check"><input type="checkbox" name="linkRights" [ngModel]="linkRights()" (ngModelChange)="linkRights.set($event)" /> {{ tr('studio.video.effects.iHavePermissionToDownloadAnd') }}</label>
     </form>
-    <p class="muted">Video platform links use Media Studio's supported sites and downloader. Direct file links are fetched by your browser; some hosts block access, in which case download and upload the file instead.</p>
+    <p class="muted">{{ tr('studio.video.effects.videoPlatformLinksUseMediaStudio') }}</p>
     @if (linkError(); as error) { <p class="fx-error" role="alert">{{ error }}</p> }
     @if (linkNotice(); as notice) { <p role="status">{{ notice }}</p> }
   </section>
@@ -306,27 +306,26 @@
     <div class="fx-upload-main">
       <span class="fx-upload-icon" aria-hidden="true">⬆</span>
       <div>
-        <strong>Drop clips, stills or sounds here</strong>
-        <span class="muted fx-upload-sub">MP4, WebM, MOV, PNG, JPG, WEBP, MP3, WAV or M4A. Videos up to 200MB, stills and sounds up to 25MB.
-          WebM/MOV with transparency and PNGs keep their see-through parts.</span>
+        <strong>{{ tr('studio.video.effects.dropClipsStillsOrSoundsHere') }}</strong>
+        <span class="muted fx-upload-sub">{{ tr('studio.video.effects.mp4WebmMovPngJpgWebp') }}</span>
       </div>
     </div>
     <div class="fx-upload-opts">
-      <select class="form-select" [ngModel]="uploadCategory()" (ngModelChange)="uploadCategory.set($event)" aria-label="Category for new uploads">
-        <option value="">File by type</option>
-        @for (c of categories; track c.id) { <option [value]="c.id">{{ c.icon }} {{ c.label }}</option> }
+      <select class="form-select" [ngModel]="uploadCategory()" (ngModelChange)="uploadCategory.set($event)" [attr.aria-label]="tr('studio.video.effects.categoryForNewUploads')">
+        <option value="">{{ tr('studio.video.effects.fileByType') }}</option>
+        @for (c of categories; track c.id) { <option [value]="c.id">{{ c.icon }} {{ trOr('studio.video.effects.cat.' + c.id, c.label) }}</option> }
       </select>
-      <label class="fx-check" title="Shot on a green screen: the green is keyed out when you add it to a video">
-        <input type="checkbox" [ngModel]="uploadGreen()" (ngModelChange)="uploadGreen.set($event)" /> Green screen
+      <label class="fx-check" [title]="tr('studio.video.effects.shotOnAGreenScreenThe')">
+        <input type="checkbox" [ngModel]="uploadGreen()" (ngModelChange)="uploadGreen.set($event)" /> {{ tr('studio.video.effects.greenScreen') }}
       </label>
       <label class="fx-btn primary" [class.disabled]="uploading()">
         <input type="file" multiple [accept]="accept" (change)="onPick($event)" [disabled]="uploading()" hidden />
-        Choose files
+        {{ tr('studio.video.effects.chooseFiles') }}
       </label>
     </div>
     @if (uploading()) {
       <div class="fx-progress" role="status">
-        <span>Uploading {{ uploadDone() + 1 }} of {{ uploadTotal() }}… {{ uploadPercent() }}%</span>
+        <span>{{ tr('studio.video.effects.uploading') }} {{ uploadDone() + 1 }} {{ tr('studio.video.effects.of') }} {{ uploadTotal() }}… {{ uploadPercent() }}%</span>
         <div class="fx-progress-track"><div class="fx-progress-bar" [style.width.%]="uploadPercent()"></div></div>
       </div>
     }
@@ -337,15 +336,15 @@
     <section class="card fx-create">
       <div class="fx-gen-head">
         <div>
-          <h3>🎧 Built-in Comedy (Bandook &amp; Memes) + Devotional SFX Pack</h3>
-          <p class="muted" style="margin:0;">Preview and import tagged sound effects (with usage details &amp; comedy scopes) directly into your Effects Library.</p>
+          <h3>🎧 {{ tr('studio.video.effects.builtInComedyBandookMemesDevotional') }}</h3>
+          <p class="muted" style="margin:0;">{{ tr('studio.video.effects.previewAndImportTaggedSoundEffects') }}</p>
         </div>
         <div class="fx-chips">
-          <button type="button" [class.active]="sfxGenre() === 'all'" (click)="sfxGenre.set('all')">All ({{ sfxLibrary().length }})</button>
-          <button type="button" [class.active]="sfxGenre() === 'comedy'" (click)="sfxGenre.set('comedy')">😂 Comedy &amp; Memes</button>
-          <button type="button" [class.active]="sfxGenre() === 'devotional'" (click)="sfxGenre.set('devotional')">🕉 Devotional</button>
-          <button type="button" class="fx-btn primary" [disabled]="sfxImporting()" (click)="importSfx({ genre: 'comedy' })">⚡ Import Comedy Pack</button>
-          <button type="button" class="fx-btn" [disabled]="sfxImporting()" (click)="importSfx({ genre: 'devotional' })">🕉 Import Devotional Pack</button>
+          <button type="button" [class.active]="sfxGenre() === 'all'" (click)="sfxGenre.set('all')">{{ tr('studio.video.effects.all2') }}{{ sfxLibrary().length }})</button>
+          <button type="button" [class.active]="sfxGenre() === 'comedy'" (click)="sfxGenre.set('comedy')">😂 {{ tr('studio.video.effects.comedyMemes') }}</button>
+          <button type="button" [class.active]="sfxGenre() === 'devotional'" (click)="sfxGenre.set('devotional')">🕉 {{ tr('studio.video.effects.devotional') }}</button>
+          <button type="button" class="fx-btn primary" [disabled]="sfxImporting()" (click)="importSfx({ genre: 'comedy' })">⚡ {{ tr('studio.video.effects.importComedyPack') }}</button>
+          <button type="button" class="fx-btn" [disabled]="sfxImporting()" (click)="importSfx({ genre: 'devotional' })">🕉 {{ tr('studio.video.effects.importDevotionalPack') }}</button>
         </div>
       </div>
       <div class="fx-chips" style="margin-top:0.5rem;">
@@ -353,7 +352,7 @@
           <div style="display:inline-flex;align-items:center;gap:0.35rem;padding:0.25rem 0.5rem;border:1px solid var(--border);border-radius:8px;" [title]="item.description || item.name">
             <span>{{ item.genre === 'devotional' ? '🕉' : '😂' }} <strong>{{ item.name }}</strong> <small class="muted">({{ item.durationSeconds }}s)</small></span>
             <button type="button" class="fx-btn" (click)="previewPackSfx(item)">▶</button>
-            <button type="button" class="fx-btn" [disabled]="sfxImporting()" (click)="importSfx({ id: item.id })">＋ Add</button>
+            <button type="button" class="fx-btn" [disabled]="sfxImporting()" (click)="importSfx({ id: item.id })">＋ {{ tr('studio.video.effects.add') }}</button>
           </div>
         }
       </div>
@@ -363,17 +362,17 @@
   }
 
   <!-- Filters -->
-  <nav class="fx-chips" aria-label="Categories">
-    <button type="button" [class.active]="category() === 'all'" (click)="selectCategory('all')">All ({{ effects().length }})</button>
+  <nav class="fx-chips" [attr.aria-label]="tr('studio.video.effects.categories')">
+    <button type="button" [class.active]="category() === 'all'" (click)="selectCategory('all')">{{ tr('studio.video.effects.all2') }}{{ effects().length }})</button>
     @for (c of categories; track c.id) {
       @if (counts().get(c.id) || c.id === 'Reaction') {
-        <button type="button" [class.active]="category() === c.id" [title]="c.hint" (click)="selectCategory(c.id)">{{ c.icon }} {{ c.label }} ({{ counts().get(c.id) || 0 }})</button>
+        <button type="button" [class.active]="category() === c.id" [title]="trOr('studio.video.effects.catHint.' + c.id, c.hint)" (click)="selectCategory(c.id)">{{ c.icon }} {{ trOr('studio.video.effects.cat.' + c.id, c.label) }} ({{ counts().get(c.id) || 0 }})</button>
       }
     }
   </nav>
 
-  <nav class="fx-chips" aria-label="Genre &amp; Meme Tags">
-    <button type="button" [class.active]="selectedTag() === ''" (click)="setSelectedTag('')">All tags</button>
+  <nav class="fx-chips" [attr.aria-label]="tr('studio.video.effects.genreMemeTags')">
+    <button type="button" [class.active]="selectedTag() === ''" (click)="setSelectedTag('')">{{ tr('studio.video.effects.allTags') }}</button>
     @for (t of quickTags; track t) {
       <button type="button" [class.active]="selectedTag() === t" (click)="setSelectedTag(selectedTag() === t ? '' : t)">#{{ t }}</button>
     }
@@ -381,60 +380,60 @@
 
   <div class="fx-filters">
     <div class="fx-search-wrap">
-      <input type="search" class="fx-search" placeholder="Search names, details, scopes and tags…" maxlength="100"
-             [ngModel]="query()" (ngModelChange)="setQuery($event)" aria-label="Search effects" />
+      <input type="search" class="fx-search" [placeholder]="tr('studio.video.effects.searchNamesDetailsScopesAndTags')" maxlength="100"
+             [ngModel]="query()" (ngModelChange)="setQuery($event)" [attr.aria-label]="tr('studio.video.effects.searchEffects')" />
       @if (query()) {
-        <button type="button" class="fx-search-clear" aria-label="Clear search" title="Clear search" (click)="setQuery('')">✕</button>
+        <button type="button" class="fx-search-clear" [attr.aria-label]="tr('studio.video.effects.clearSearch')" [title]="tr('studio.video.effects.clearSearch')" (click)="setQuery('')">✕</button>
       }
     </div>
-    <select class="form-select" [ngModel]="selectedScope()" (ngModelChange)="setSelectedScope($event)" aria-label="Scope">
-      <option value="">All scopes</option>
-      @for (s of scopes; track s.id) { <option [value]="s.id">{{ s.icon }} {{ s.label }}</option> }
+    <select class="form-select" [ngModel]="selectedScope()" (ngModelChange)="setSelectedScope($event)" [attr.aria-label]="tr('studio.video.effects.scope')">
+      <option value="">{{ tr('studio.video.effects.allScopes') }}</option>
+      @for (s of scopes; track s.id) { <option [value]="s.id">{{ s.icon }} {{ trOr('studio.video.effects.scope.' + s.id, s.label) }}</option> }
     </select>
-    <select class="form-select" [ngModel]="kind()" (ngModelChange)="setKind($event)" aria-label="Type">
-      <option value="">Any type</option>
-      <option value="Video">Videos</option>
-      <option value="Image">Stills</option>
-      <option value="Audio">Sounds</option>
+    <select class="form-select" [ngModel]="kind()" (ngModelChange)="setKind($event)" [attr.aria-label]="tr('studio.video.effects.type')">
+      <option value="">{{ tr('studio.video.effects.anyType') }}</option>
+      <option value="Video">{{ tr('studio.video.effects.videos') }}</option>
+      <option value="Image">{{ tr('studio.video.effects.stills') }}</option>
+      <option value="Audio">{{ tr('studio.video.effects.sounds') }}</option>
     </select>
-    <select class="form-select" [ngModel]="sortBy()" (ngModelChange)="setSortBy($event)" aria-label="Sort effects">
-      <option value="favorites">Sort: Favorites first</option>
-      <option value="mostUsed">Sort: Most used</option>
-      <option value="name">Sort: Name A–Z</option>
-      <option value="newest">Sort: Newest</option>
-      <option value="size">Sort: File size</option>
+    <select class="form-select" [ngModel]="sortBy()" (ngModelChange)="setSortBy($event)" [attr.aria-label]="tr('studio.video.effects.sortEffects')">
+      <option value="favorites">{{ tr('studio.video.effects.sortFavoritesFirst') }}</option>
+      <option value="mostUsed">{{ tr('studio.video.effects.sortMostUsed') }}</option>
+      <option value="name">{{ tr('studio.video.effects.sortNameAZ') }}</option>
+      <option value="newest">{{ tr('studio.video.effects.sortNewest') }}</option>
+      <option value="size">{{ tr('studio.video.effects.sortFileSize') }}</option>
     </select>
-    <label class="fx-check"><input type="checkbox" [ngModel]="favoritesOnly()" (ngModelChange)="setFavoritesOnly($event)" /> ★ Favourites only</label>
+    <label class="fx-check"><input type="checkbox" [ngModel]="favoritesOnly()" (ngModelChange)="setFavoritesOnly($event)" /> ★ {{ tr('studio.video.effects.favouritesOnly') }}</label>
     @if (filtersActive()) {
-      <button type="button" class="link" (click)="clearFilters()">Clear filters</button>
+      <button type="button" class="link" (click)="clearFilters()">{{ tr('studio.video.effects.clearFilters') }}</button>
     }
     @if (effects().length > 0) {
       <span class="muted fx-result-count">
-        {{ filtersActive() ? ('Showing ' + visible().length + ' of ' + effects().length) : (effects().length + ' effects') }}
+        {{ filtersActive() ? tr('studio.video.effects.showingOf', { shown: visible().length, total: effects().length }) : tr('studio.video.effects.countEffects', { n: effects().length }) }}
       </span>
     }
   </div>
 
   @if (loading()) {
-    <app-loading-state mode="cards" [count]="4" title="Loading effects &amp; overlays…" />
+    <app-loading-state mode="cards" [count]="4" [title]="tr('studio.video.effects.loadingEffectsOverlays')" />
   } @else if (loadError(); as err) {
-    <div class="card fx-error"><p>{{ err }}</p><button type="button" (click)="load()">Try again</button></div>
+    <div class="card fx-error"><p>{{ err }}</p><button type="button" (click)="load()">{{ tr('studio.video.effects.tryAgain') }}</button></div>
   } @else if (effects().length === 0) {
     <app-empty-state
       icon="✨"
-      title="Build your effects &amp; reactions kit"
-      description="Install the starter kit or open the generator &amp; upload studio to add subscribe overlays, transitions, SFX, lower thirds, and comedy/love reactions."
+      [title]="tr('studio.video.effects.buildYourEffectsReactionsKit')"
+      [description]="tr('studio.video.effects.installTheStarterKitOrOpen')"
       actionLabel="＋ Add / Generate Effect"
       (action)="showStudioPanel.set(true)">
       <button type="button" class="ui-btn" [disabled]="studioBusy() || uploading()" (click)="installStarterPack()">
-        🚀 {{ reactionsPage() ? 'Install Reactions Kit' : 'Install Starter Kit' }}
+        🚀 {{ reactionsPage() ? tr('studio.video.effects.installReactionsKit2') : tr('studio.video.effects.installStarterKit') }}
       </button>
     </app-empty-state>
   } @else if (visible().length === 0) {
     <app-empty-state
       icon="🔍"
-      title="No effects match these filters"
-      [description]="reactionsPage() ? 'Try clearing your filters, or open Add / Generate Effect to create a new reaction.' : 'Try adjusting your search query, category, scope, or favourites filter.'"
+      [title]="tr('studio.video.effects.noEffectsMatchTheseFilters')"
+      [description]="reactionsPage() ? tr('studio.video.effects.tryClearingYourFiltersOrOpen') : tr('studio.video.effects.tryAdjustingYourSearchQueryCategory')"
       [filtered]="true"
       resetLabel="Clear filters"
       (resetFilters)="clearFilters()" />
@@ -456,49 +455,49 @@
               <img [src]="thumbUrl(e) ?? contentUrl(e)" loading="lazy" alt="" />
             } @else {
               <button type="button" class="fx-play" (click)="toggleAudio(e, $event)"
-                      [attr.aria-label]="previewId() === e.id ? 'Stop' : 'Play ' + e.name">
+                      [attr.aria-label]="previewId() === e.id ? tr('studio.video.effects.stop') : tr('studio.video.effects.play') + e.name">
                 {{ previewId() === e.id ? '⏸' : '▶' }}
               </button>
             }
             <span class="fx-badge cat">{{ categoryIcon(e.category) }} {{ categoryLabel(e.category) }}</span>
             @if (e.durationSeconds) { <span class="fx-badge dur">{{ e.durationSeconds | number:'1.1-1' }}s</span> }
             <span class="fx-flags">
-              @if (e.hasAlpha) { <span class="fx-flag" title="Has transparency">α</span> }
-              @if (e.isGreenScreen) { <span class="fx-flag green" title="Green screen - keyed out when added">GS</span> }
+              @if (e.hasAlpha) { <span class="fx-flag" [title]="tr('studio.video.effects.hasTransparency')">α</span> }
+              @if (e.isGreenScreen) { <span class="fx-flag green" [title]="tr('studio.video.effects.greenScreenKeyedOutWhenAdded')">{{ tr('studio.video.effects.gs') }}</span> }
             </span>
           </div>
 
           @if (draft()?.id === e.id) {
             @let d = draft()!;
             <form class="fx-edit" (ngSubmit)="saveDraft()">
-              <label>Name
+              <label>{{ tr('studio.video.effects.name') }}
                 <input type="text" maxlength="80" required name="name" [ngModel]="d.name" (ngModelChange)="patchDraft({ name: $event })" />
               </label>
-              <label>Details / usage notes
-                <input type="text" maxlength="240" name="description" placeholder="When this reaction or effect fits best..." [ngModel]="d.description" (ngModelChange)="patchDraft({ description: $event })" />
+              <label>{{ tr('studio.video.effects.detailsUsageNotes2') }}
+                <input type="text" maxlength="240" name="description" [placeholder]="tr('studio.video.effects.whenThisReactionOrEffectFits')" [ngModel]="d.description" (ngModelChange)="patchDraft({ description: $event })" />
               </label>
-              <label>Category
+              <label>{{ tr('studio.video.effects.category') }}
                 <select class="form-select" name="category" [ngModel]="d.category" (ngModelChange)="patchDraft({ category: $event })">
-                  @for (c of categories; track c.id) { <option [value]="c.id">{{ c.icon }} {{ c.label }}</option> }
+                  @for (c of categories; track c.id) { <option [value]="c.id">{{ c.icon }} {{ trOr('studio.video.effects.cat.' + c.id, c.label) }}</option> }
                 </select>
               </label>
-              <label>Scopes <span class="muted">(comedy types / genres, comma separated)</span>
-                <input type="text" maxlength="260" name="scopes" placeholder="comedy-all, love-romance, desi-khadi-sitcom" [ngModel]="d.scopes" (ngModelChange)="patchDraft({ scopes: $event })" />
+              <label>{{ tr('studio.video.effects.scopes') }} <span class="muted">{{ tr('studio.video.effects.comedyTypesGenresCommaSeparated') }}</span>
+                <input type="text" maxlength="260" name="scopes" [placeholder]="tr('studio.video.effects.comedyAllLoveRomanceDesiKhadi')" [ngModel]="d.scopes" (ngModelChange)="patchDraft({ scopes: $event })" />
               </label>
               <div class="fx-chips fx-draft-scopes">
                 @for (s of scopes; track s.id) {
-                  <button type="button" class="fx-chip-xs" [class.active]="draftHasScope(s.id)" (click)="toggleDraftScope(s.id)">{{ s.icon }} {{ s.label }}</button>
+                  <button type="button" class="fx-chip-xs" [class.active]="draftHasScope(s.id)" (click)="toggleDraftScope(s.id)">{{ s.icon }} {{ trOr('studio.video.effects.scope.' + s.id, s.label) }}</button>
                 }
               </div>
-              <label>Tags <span class="muted">(comma separated)</span>
-                <input type="text" maxlength="400" name="tags" placeholder="comedy, meme, reaction, love" [ngModel]="d.tags" (ngModelChange)="patchDraft({ tags: $event })" />
+              <label>{{ tr('studio.video.effects.tags') }} <span class="muted">{{ tr('studio.video.effects.commaSeparated') }}</span>
+                <input type="text" maxlength="400" name="tags" [placeholder]="tr('studio.video.effects.comedyMemeReactionLove')" [ngModel]="d.tags" (ngModelChange)="patchDraft({ tags: $event })" />
               </label>
               @if (e.kind !== 'Audio') {
-                <label class="fx-check"><input type="checkbox" name="green" [ngModel]="d.isGreenScreen" (ngModelChange)="patchDraft({ isGreenScreen: $event })" /> Green screen (key out the green when added)</label>
+                <label class="fx-check"><input type="checkbox" name="green" [ngModel]="d.isGreenScreen" (ngModelChange)="patchDraft({ isGreenScreen: $event })" /> {{ tr('studio.video.effects.greenScreenKeyOutTheGreen') }}</label>
               }
               <div class="fx-edit-actions">
-                <button type="submit" class="primary" [disabled]="busyId() === e.id">Save</button>
-                <button type="button" class="secondary" (click)="draft.set(null)">Cancel</button>
+                <button type="submit" class="primary" [disabled]="busyId() === e.id">{{ tr('studio.video.effects.save') }}</button>
+                <button type="button" class="secondary" (click)="draft.set(null)">{{ tr('studio.video.effects.cancel') }}</button>
               </div>
             </form>
           } @else {
@@ -506,8 +505,8 @@
               <div class="fx-title-row">
                 <span class="fx-name" [title]="e.name">{{ e.name }}</span>
                 <button type="button" class="fx-icon-btn star" [class.on]="e.favorite" (click)="toggleFavorite(e)"
-                        [attr.aria-label]="e.favorite ? 'Remove from favourites' : 'Add to favourites'"
-                        [title]="e.favorite ? 'Favourite - shown first' : 'Mark as favourite'">{{ e.favorite ? '★' : '☆' }}</button>
+                        [attr.aria-label]="e.favorite ? tr('studio.video.effects.removeFromFavourites') : tr('studio.video.effects.addToFavourites')"
+                        [title]="e.favorite ? tr('studio.video.effects.favouriteShownFirst') : tr('studio.video.effects.markAsFavourite')">{{ e.favorite ? '★' : '☆' }}</button>
               </div>
               @if (e.description) {
                 <p class="fx-desc muted" [title]="e.description">{{ e.description }}</p>
@@ -520,16 +519,16 @@
               }
               <div class="fx-meta muted">
                 {{ sizeLabel(e.sizeBytes) }}@if (e.width && e.height) { · {{ e.width }}×{{ e.height }} }
-                · used {{ e.useCount }}×
+                · {{ tr('studio.video.effects.used') }} {{ e.useCount }}×
               </div>
               <div class="fx-actions">
                 @if (confirmDeleteId() === e.id) {
-                  <span class="fx-confirm">Delete for good?</span>
-                  <button type="button" class="danger" (click)="remove(e)" [disabled]="busyId() === e.id">Delete</button>
-                  <button type="button" class="secondary" (click)="confirmDeleteId.set(null)">Keep</button>
+                  <span class="fx-confirm">{{ tr('studio.video.effects.deleteForGood') }}</span>
+                  <button type="button" class="danger" (click)="remove(e)" [disabled]="busyId() === e.id">{{ tr('studio.video.effects.delete') }}</button>
+                  <button type="button" class="secondary" (click)="confirmDeleteId.set(null)">{{ tr('studio.video.effects.keep') }}</button>
                 } @else {
-                  <button type="button" class="secondary" (click)="startEdit(e)">Edit</button>
-                  <button type="button" class="secondary" (click)="confirmDeleteId.set(e.id)" title="Videos it was already added to keep their copy">Delete</button>
+                  <button type="button" class="secondary" (click)="startEdit(e)">{{ tr('studio.video.effects.edit') }}</button>
+                  <button type="button" class="secondary" (click)="confirmDeleteId.set(e.id)" [title]="tr('studio.video.effects.videosItWasAlreadyAddedTo')">{{ tr('studio.video.effects.delete') }}</button>
                 }
               </div>
             </div>

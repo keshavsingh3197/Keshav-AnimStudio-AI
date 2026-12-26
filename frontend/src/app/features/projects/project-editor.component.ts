@@ -6,6 +6,7 @@ import { finalize } from 'rxjs';
 
 import { aspectRatioLabel, videoFormat } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
+import { LocaleService } from '../../core/services/locale.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
 import { UiDialogComponent } from '../../shared/ui/dialog.component';
@@ -32,6 +33,7 @@ export class ProjectEditorComponent {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
   private readonly status = inject(StatusService);
+  protected readonly locale = inject(LocaleService);
 
   readonly currentUrl = signal(this.router.url);
   readonly renderCount = signal<number | null>(null);
@@ -47,10 +49,11 @@ export class ProjectEditorComponent {
 
   readonly totalDurationFormatted = computed(() => {
     const total = Math.round(this.totalDurationSeconds());
-    if (total <= 0) return '0s';
+    const t = this.locale;
+    if (total <= 0) return t.t('studio.common.durationS', '', { s: 0 });
     const m = Math.floor(total / 60);
     const s = total % 60;
-    return m > 0 ? `${m}m ${s}s` : `${s}s`;
+    return m > 0 ? t.t('studio.common.durationMS', '', { m, s }) : t.t('studio.common.durationS', '', { s });
   });
 
   readonly isVideoEditor = computed(() => this.activeGroup() === 'clips');
@@ -87,6 +90,15 @@ export class ProjectEditorComponent {
 
   format(width: number, height: number): string {
     return videoFormat(width, height);
+  }
+
+  formatLabel(width: number, height: number): string {
+    const f = videoFormat(width, height);
+    return this.locale.t(`studio.common.format.${f.toLowerCase()}`, f);
+  }
+
+  statusLabel(status: string): string {
+    return this.locale.t(`studio.common.projectStatus.${(status || '').toLowerCase()}`, status);
   }
 
   aspect(width: number, height: number): string {
@@ -144,7 +156,7 @@ export class ProjectEditorComponent {
       (updated) => {
         this.store.project.set(updated);
         this.renaming.set(false);
-        this.status.notify([`Project renamed to "${updated.name}".`]);
+        this.status.notify([this.locale.t('studio.project.renamed', '', { name: updated.name })]);
       },
     );
   }

@@ -6,11 +6,12 @@ import { ScopeBarComponent } from './scope-bar.component';
 import { TextStyleEditorComponent } from './text-style-editor.component';
 import { TEXT_CARD_EFFECTS } from '../../../services/text-overlay-layout';
 import { TimelineItem } from '../../../../../core/models/api.models';
+import { StudioEnglishTextPipe, StudioTextPipe } from '../../../i18n/studio-text.pipe';
 
 @Component({
   selector: 'app-text-inspector',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, ScopeBarComponent, TextStyleEditorComponent],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, FormsModule, DecimalPipe, ScopeBarComponent, TextStyleEditorComponent],
   templateUrl: './text-inspector.component.html',
 })
 export class TextInspectorComponent {

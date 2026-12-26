@@ -7,6 +7,7 @@ import {
   POSITION_LABEL, clamp, effectiveInsetPct, nearestPosition, parseRgb, round, stepPosition, uiZones, watermarkBodyFromDraft,
   type Aspect, type PreviewBackdrop, type WatermarkDraft,
 } from './branding.logic';
+import { injectAdminT, tr } from './admin-i18n';
 
 interface DragState {
   readonly startX: number;
@@ -63,10 +64,10 @@ interface DragState {
             <ng-container [ngTemplateOutlet]="markBody" />
           </div>
         } @else {
-          <span class="ws-none">No watermark</span>
+          <span class="ws-none">{{ tr('studio.admin.brand-watermark-stage.no-watermark') }}</span>
         }
       </div>
-      <span class="sr-only" aria-live="polite">Position: {{ positionName() }}</span>
+      <span class="sr-only" aria-live="polite">{{ tr('studio.admin.brand-watermark-stage.position', [positionName()]) }}</span>
     </div>
 
     <ng-template #markBody>
@@ -76,7 +77,7 @@ interface DragState {
       } @else if (logoUrl() && !logoFailed()) {
         <img class="ws-logo" [src]="logoUrl()" alt="" draggable="false" [style.opacity]="draft().opacity" (error)="logoFailed.set(true)" />
       } @else {
-        <span class="ws-missing">{{ logoFailed() ? 'Logo not found' : 'Your logo' }}</span>
+        <span class="ws-missing">{{ logoFailed() ? tr('studio.admin.brand-watermark-stage.logo-not-found') : tr('studio.admin.brand-watermark-stage.your-logo') }}</span>
       }
     </ng-template>
   `,
@@ -128,6 +129,8 @@ interface DragState {
   `],
 })
 export class BrandWatermarkStageComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   readonly draft = input.required<WatermarkDraft>();
   readonly aspect = input.required<Aspect>();
   readonly logoUrl = input<string | null>(null);
@@ -146,7 +149,7 @@ export class BrandWatermarkStageComponent {
   protected readonly ratio = computed(() => round(this.aspect().width / this.aspect().height, 4));
   protected readonly positionName = computed(() => POSITION_LABEL[this.draft().position]);
   protected readonly hasText = computed(() => this.draft().text.trim().length > 0);
-  protected readonly shownText = computed(() => this.draft().text.trim() || 'Your text');
+  protected readonly shownText = computed(() => this.draft().text.trim() || tr('studio.admin.brand-watermark-stage.your-text'));
   protected readonly zones = computed(() => uiZones(this.aspect()));
   protected readonly inset = computed(() => {
     const a = this.aspect();
@@ -182,11 +185,11 @@ export class BrandWatermarkStageComponent {
 
   protected readonly groupLabel = computed(() => {
     const d = this.draft();
-    const what = d.kind === 'None' ? 'No watermark' : d.kind === 'Text' ? 'Text watermark' : 'Logo watermark';
-    return `${what}, preview at ${this.aspect().label}`;
+    const what = d.kind === 'None' ? tr('studio.admin.brand-watermark-stage.no-watermark') : d.kind === 'Text' ? tr('studio.admin.brand-watermark-stage.text-watermark') : tr('studio.admin.brand-watermark-stage.logo-watermark');
+    return tr('studio.admin.brand-watermark-stage.preview-at', [what, this.aspect().label]);
   });
   protected readonly markLabel = computed(() =>
-    `Watermark, ${this.positionName()}. ${this.interactive() ? 'Drag it, or use the arrow keys, to move it.' : ''}`);
+    tr('studio.admin.brand-watermark-stage.watermark', [this.positionName(), this.interactive() ? tr('studio.admin.brand-watermark-stage.drag-it-or-use-the-arrow-keys') : '']));
 
   constructor() {
     effect(() => {

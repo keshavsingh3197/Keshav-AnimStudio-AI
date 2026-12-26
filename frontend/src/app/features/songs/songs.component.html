@@ -2,122 +2,121 @@
   <app-music-hub-nav />
 
   <header>
-    <h1>Music Studio — Compose AI Songs</h1>
-    <p>Write lyrics (or let AI draft them from a story), then compose with Google Lyria and send straight into the Release Kit.</p>
+    <h1>{{ t('studio.songs.music_studio_compose_ai_songs') }}</h1>
+    <p>{{ t('studio.songs.write_lyrics_or_let_ai_draft') }}</p>
   </header>
 
   @if (!loading() && !composerConfigured()) {
     <div class="notice error" role="alert">
-      Google Lyria is not set up. Turn on <strong>Google Gemini speech</strong> in
-      <a routerLink="/admin">Settings → AI providers</a>; Lyria uses the same Google key. You can still draft lyrics here.
+      {{ t('studio.songs.google_lyria_is_not_set_up') }} <strong>{{ t('studio.songs.google_gemini_speech') }}</strong> {{ t('studio.songs.in') }}
+      <a routerLink="/admin">{{ t('studio.songs.settings_ai_providers') }}</a>{{ t('studio.songs.lyria_uses_the_same_google_key') }}
     </div>
   }
 
   <div class="sg-grid">
     <div class="sg-form">
       <section class="card sg-section">
-        <h2>1. What is the song about?</h2>
+        <h2>{{ t('studio.songs.what_is_the_song_about') }}</h2>
         <div class="sg-actions" style="margin-bottom:0.65rem;">
-          <button type="button" class="secondary" (click)="applyEnergyPreset('comedy-trap')">🔥 Comedy / Action Trap (138 BPM)</button>
-          <button type="button" class="secondary" (click)="applyEnergyPreset('phonk-dhol')">⚡ Viral Phonk + Dholki (140 BPM)</button>
-          <button type="button" class="secondary" (click)="applyEnergyPreset('bhakti-tandav')">🔱 Power Bhakti Tandav (128 BPM)</button>
+          <button type="button" class="secondary" (click)="applyEnergyPreset('comedy-trap')">{{ t('studio.songs.comedy_action_trap_bpm') }}</button>
+          <button type="button" class="secondary" (click)="applyEnergyPreset('phonk-dhol')">{{ t('studio.songs.viral_phonk_dholki_bpm') }}</button>
+          <button type="button" class="secondary" (click)="applyEnergyPreset('bhakti-tandav')">{{ t('studio.songs.power_bhakti_tandav_bpm') }}</button>
         </div>
-        <label for="sg-theme">Story, festival, deity or idea</label>
+        <label for="sg-theme">{{ t('studio.songs.story_festival_deity_or_idea') }}</label>
         <textarea id="sg-theme" rows="6" maxlength="6000" [ngModel]="theme()" (ngModelChange)="theme.set($event)"
-          placeholder="e.g. Dhruva's devotion to Lord Vishnu as a child, or paste an auto post's script"></textarea>
+          [placeholder]="t('studio.songs.e_g_dhruva_s_devotion_to')"></textarea>
         <span class="muted">{{ theme().length }} / 6000</span>
         <div class="sg-row">
-          <label>Language
+          <label>{{ t('studio.songs.language') }}
             <select [ngModel]="language()" (ngModelChange)="language.set($event)">
-              <option value="hi">Hindi</option><option value="en">English</option>
+              <option value="hi">{{ t('studio.songs.hindi') }}</option><option value="en">{{ t('studio.songs.english') }}</option>
             </select>
           </label>
-          <label>Style
+          <label>{{ t('studio.songs.style') }}
             <select [ngModel]="style()" (ngModelChange)="style.set($event)">
               @for (s of styles; track s.value) { <option [value]="s.value">{{ s.label }}</option> }
             </select>
           </label>
-          <label>Feel / tune <span class="muted">(optional)</span>
-            <input maxlength="80" [ngModel]="mood()" (ngModelChange)="mood.set($event)" placeholder="peaceful, harmonium and tabla" />
-            <button type="button" class="link" (click)="freshTune()" title="Pick a new raga, tempo, instruments and voice">🎲 Fresh tune</button>
+          <label>{{ t('studio.songs.feel_tune') }} <span class="muted">{{ t('studio.songs.optional') }}</span>
+            <input maxlength="80" [ngModel]="mood()" (ngModelChange)="mood.set($event)" [placeholder]="t('studio.songs.peaceful_harmonium_and_tabla')" />
+            <button type="button" class="link" (click)="freshTune()" [title]="t('studio.songs.pick_a_new_raga_tempo_instruments')">{{ t('studio.songs.fresh_tune') }}</button>
           </label>
         </div>
 
-        <div class="choice-row" role="radiogroup" aria-label="Who writes the lyrics">
+        <div class="choice-row" role="radiogroup" [attr.aria-label]="t('studio.songs.who_writes_the_lyrics')">
           <button type="button" class="choice" [class.selected]="lyricsSource() === 'ai'" (click)="lyricsSource.set('ai')"
                   role="radio" [attr.aria-checked]="lyricsSource() === 'ai'">
-            <strong>✨ AI writes the lyrics</strong><small>Your configured text model, one request</small>
+            <strong>{{ t('studio.songs.ai_writes_the_lyrics') }}</strong><small>{{ t('studio.songs.your_configured_text_model_one_request') }}</small>
           </button>
           <button type="button" class="choice" [class.selected]="lyricsSource() === 'template'" (click)="lyricsSource.set('template')"
                   role="radio" [attr.aria-checked]="lyricsSource() === 'template'">
-            <strong>📋 Template → my AI tool</strong><small>Copy a prompt into ChatGPT, Gemini or Claude, paste the answer back</small>
+            <strong>{{ t('studio.songs.template_my_ai_tool') }}</strong><small>{{ t('studio.songs.copy_a_prompt_into_chatgpt_gemini') }}</small>
           </button>
         </div>
 
         @if (lyricsSource() === 'ai') {
           <div class="sg-actions">
             <button type="button" [disabled]="!canWriteLyrics()" (click)="writeLyrics()">
-              @if (busy() === 'lyrics') { <span class="btn-spin" aria-hidden="true"></span> Writing… } @else { ✍ Draft lyrics with AI }
+              @if (busy() === 'lyrics') { <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.songs.writing') }} } @else { {{ t('studio.songs.draft_lyrics_with_ai') }} }
             </button>
           </div>
-          <p class="muted">Uses your configured text model (one request). The lyrics are original; always read them before use.</p>
+          <p class="muted">{{ t('studio.songs.uses_your_configured_text_model_one') }}</p>
         } @else {
-          <label for="sg-template">Step A: copy this template <span class="muted">— built from the story, language, style, feel and song length</span></label>
+          <label for="sg-template">{{ t('studio.songs.step_a_copy_this_template') }} <span class="muted">{{ t('studio.songs.built_from_the_story_language_style') }}</span></label>
           <textarea id="sg-template" rows="8" readonly [value]="lyricsTemplate()"></textarea>
           <div class="sg-actions">
-            <button type="button" (click)="copyTemplate()">📋 Copy template</button>
+            <button type="button" (click)="copyTemplate()">{{ t('studio.songs.copy_template') }}</button>
             <a class="sg-chip" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">↗ ChatGPT</a>
             <a class="sg-chip" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">↗ Gemini</a>
             <a class="sg-chip" href="https://claude.ai/new" target="_blank" rel="noopener noreferrer">↗ Claude</a>
           </div>
-          <label for="sg-reply">Step B: paste the AI's whole answer</label>
+          <label for="sg-reply">{{ t('studio.songs.step_b_paste_the_ai_s') }}</label>
           <textarea id="sg-reply" rows="8" maxlength="12000" [ngModel]="templateReply()" (ngModelChange)="templateReply.set($event)"
             [placeholder]="'TITLE: ...\nMUSIC STYLE: ...\nLYRICS:\n[Verse 1]\n...'"></textarea>
           <div class="sg-actions">
-            <button type="button" [disabled]="templateReply().trim().length < 10" (click)="usePastedSong()">⤵ Use this answer</button>
+            <button type="button" [disabled]="templateReply().trim().length < 10" (click)="usePastedSong()">{{ t('studio.songs.use_this_answer') }}</button>
           </div>
-          <p class="muted">The title, music style (as the feel) and lyrics go into the form below for you to check. Every template asks for a fresh melody direction.</p>
+          <p class="muted">{{ t('studio.songs.the_title_music_style_as_the') }}</p>
         }
       </section>
 
       <section class="card sg-section">
-        <h2>2. Lyrics</h2>
-        <label for="sg-title">Song title</label>
+        <h2>{{ t('studio.songs.lyrics') }}</h2>
+        <label for="sg-title">{{ t('studio.songs.song_title') }}</label>
         <input id="sg-title" maxlength="120" [ngModel]="title()" (ngModelChange)="title.set($event)" placeholder="शिव वंदना" />
         <label class="sg-check">
           <input type="checkbox" [ngModel]="instrumental()" (ngModelChange)="instrumental.set($event)" />
-          Instrumental (no singing)
+          {{ t('studio.songs.instrumental_no_singing') }}
         </label>
         @if (!instrumental()) {
-          <label for="sg-lyrics">Lyrics <span class="muted">— section names go in square brackets: [Verse 1], [Chorus]</span></label>
+          <label for="sg-lyrics">{{ t('studio.songs.lyrics_2') }} <span class="muted">{{ t('studio.songs.section_names_go_in_square_brackets') }}</span></label>
           <textarea id="sg-lyrics" class="sg-lyrics" rows="14" [ngModel]="lyrics()" (ngModelChange)="lyrics.set($event)"
             [placeholder]="'[Verse 1]\n...\n\n[Chorus]\n...'"></textarea>
           <span class="muted" [class.sg-over]="lyricsTooLong()">
-            {{ lyrics().length }} / {{ maxLyricsChars() }} characters
-            @if (lyricsTooLong()) { — too long for Lyria; shorten a verse. }
+            {{ t('studio.songs.characters', [lyrics().length, maxLyricsChars()]) }}
+            @if (lyricsTooLong()) { {{ t('studio.songs.too_long_for_lyria_shorten_a') }} }
           </span>
         }
       </section>
 
       <section class="card sg-section">
-        <h2>3. Compose</h2>
-        <div class="choice-row" role="radiogroup" aria-label="Song length">
+        <h2>{{ t('studio.songs.compose') }}</h2>
+        <div class="choice-row" role="radiogroup" [attr.aria-label]="t('studio.songs.song_length')">
           <button type="button" class="choice" [class.selected]="fullLength()" (click)="fullLength.set(true)" role="radio" [attr.aria-checked]="fullLength()">
-            <strong>Google Lyria Full Song</strong><small>Full arrangement · intro, verses, chorus, outro</small>
+            <strong>{{ t('studio.songs.google_lyria_full_song') }}</strong><small>{{ t('studio.songs.full_arrangement_intro_verses_chorus_outro') }}</small>
           </button>
           <button type="button" class="choice" [class.selected]="!fullLength()" (click)="fullLength.set(false)" role="radio" [attr.aria-checked]="!fullLength()">
-            <strong>Google Lyria 30s Clip</strong><small>Fast 30-second clip · good for a Short</small>
+            <strong>{{ t('studio.songs.google_lyria_30s_clip') }}</strong><small>{{ t('studio.songs.fast_second_clip_good_for_a') }}</small>
           </button>
         </div>
         <div class="sg-actions">
           <button type="button" [disabled]="!canCompose()" (click)="compose()">
-            @if (busy() === 'compose') { <span class="btn-spin" aria-hidden="true"></span> Composing… this can take a minute }
-            @else { 🎵 Compose song (Downloadable in App) }
+            @if (busy() === 'compose') { <span class="btn-spin" aria-hidden="true"></span> {{ t('studio.songs.composing_this_can_take_a_minute') }} }
+            @else { {{ t('studio.songs.compose_song_downloadable_in_app') }} }
           </button>
-          <button type="button" class="secondary" (click)="copyLyricsAndStyle()">📋 Copy Lyrics &amp; Energetic Style</button>
+          <button type="button" class="secondary" (click)="copyLyricsAndStyle()">{{ t('studio.songs.copy_lyrics_energetic_style') }}</button>
         </div>
-        <p class="muted">One Lyria request each time (your Tier 1 allowance is 500 a day). Keep this page open until it finishes.
-          Lyria may not follow every word; listen before you publish. Songs are AI-made: tick YouTube's altered-content box when you use one.</p>
+        <p class="muted">{{ t('studio.songs.one_lyria_request_each_time_your') }}</p>
       </section>
 
       @if (error(); as problem) { <div class="notice error" role="alert">{{ problem }}</div> }
@@ -125,27 +124,27 @@
     </div>
 
     <aside class="card sg-section sg-list">
-      <h2>My songs @if (songs().length) { <span class="muted">({{ songs().length }})</span> }</h2>
+      <h2>{{ t('studio.songs.my_songs') }} @if (songs().length) { <span class="muted">({{ songs().length }})</span> }</h2>
       @if (loading()) {
-        <app-loading-state title="Loading songs…" mode="list" [count]="4" [compact]="true" />
+        <app-loading-state [title]="t('studio.songs.loading_songs')" mode="list" [count]="4" [compact]="true" />
       } @else if (songs().length === 0) {
         <app-empty-state
           icon="🎵"
-          title="No songs yet"
-          description="Compose your first AI song on the left and it will appear here ready to play, mark, or send to the Release Kit."
+          [title]="t('studio.songs.no_songs_yet')"
+          [description]="t('studio.songs.compose_your_first_ai_song_on')"
           [compact]="true" />
       } @else {
         <app-filter-bar
           [query]="songQuery()"
-          placeholder="Search songs by title, style, mood, or lyrics…"
-          searchLabel="Search my songs"
+          [placeholder]="t('studio.songs.search_songs_by_title_style_mood')"
+          [searchLabel]="t('studio.songs.search_my_songs')"
           [chips]="songChips()"
           [activeChip]="songChip()"
-          [sortOptions]="songSortOptions"
+          [sortOptions]="songSortOptions()"
           [sort]="songSort()"
           [shownCount]="filteredSongs().length"
           [totalCount]="songs().length"
-          itemLabel="songs"
+          [itemLabel]="t('studio.songs.songs')"
           (queryChange)="onSongQueryChange($event)"
           (chipChange)="onSongChipChange($event)"
           (sortChange)="onSongSortChange($event)"
@@ -154,8 +153,8 @@
         @if (filteredSongs().length === 0) {
           <app-empty-state
             icon="🔎"
-            title="No songs match your filters"
-            description="Try a different search term or reset the Full / Clip / Marked filter."
+            [title]="t('studio.songs.no_songs_match_your_filters')"
+            [description]="t('studio.songs.try_a_different_search_term_or')"
             [filtered]="true"
             [compact]="true"
             (resetFilters)="resetSongFilters()" />
@@ -167,10 +166,10 @@
                   <button type="button" class="sg-song-head" (click)="toggle(song)" [attr.aria-expanded]="expanded() === song.id">
                     <strong>{{ song.title }}</strong>
                     <small>
-                      {{ styleLabel(song.style) }} · {{ song.language === 'hi' ? 'Hindi' : 'English' }}
-                      @if (song.instrumental) { · Instrumental }
+                      {{ styleLabel(song.style) }} · {{ song.language === 'hi' ? t('studio.songs.hindi') : t('studio.songs.english') }}
+                      @if (song.instrumental) { {{ t('studio.songs.instrumental') }} }
                       @if (song.durationSeconds) { · {{ duration(song.durationSeconds) }} }
-                      · {{ song.createdAtUtc | date: 'd MMM, HH:mm' }}
+                      · {{ song.createdAtUtc | date: t('studio.songs.d_mmm_hh_mm') }}
                     </small>
                   </button>
                   <div class="sg-song-mark">
@@ -182,16 +181,16 @@
                     @if (audioUrls()[song.id]; as url) {
                       <audio controls preload="metadata" [src]="url"></audio>
                     } @else {
-                      <p class="muted"><span class="btn-spin" aria-hidden="true"></span> Loading audio…</p>
+                      <p class="muted"><span class="btn-spin" aria-hidden="true"></span> {{ t('studio.songs.loading_audio') }}</p>
                     }
                     @if (song.lyrics) { <pre class="sg-lyrics-view">{{ song.lyrics }}</pre> }
                     <div class="sg-actions">
-                      <button type="button" class="secondary" (click)="download(song)">⬇ Download</button>
-                      <button type="button" class="secondary" (click)="sendToReleaseKit(song)">💿 Send to Release Kit &rarr;</button>
-                      <button type="button" class="secondary" (click)="reuse(song)">↺ Edit &amp; compose again</button>
-                      <button type="button" class="secondary danger" (click)="remove(song)">Delete</button>
+                      <button type="button" class="secondary" (click)="download(song)">{{ t('studio.songs.download') }}</button>
+                      <button type="button" class="secondary" (click)="sendToReleaseKit(song)">{{ t('studio.songs.send_to_release_kit') }}</button>
+                      <button type="button" class="secondary" (click)="reuse(song)">{{ t('studio.songs.edit_compose_again') }}</button>
+                      <button type="button" class="secondary danger" (click)="remove(song)">{{ t('studio.songs.delete') }}</button>
                     </div>
-                    <small class="muted">{{ song.model }}@if (song.sourcePostId) { · from an auto post }</small>
+                    <small class="muted">{{ song.model }}@if (song.sourcePostId) { {{ t('studio.songs.from_an_auto_post') }} }</small>
                   </div>
                 }
               </li>
@@ -204,7 +203,7 @@
             [total]="filteredSongs().length"
             [pageSizeOptions]="songPageSizeOptions"
             [compact]="true"
-            itemLabel="songs"
+            [itemLabel]="t('studio.songs.songs')"
             (pageChange)="songPage.set($event)"
             (pageSizeChange)="onSongPageSizeChange($event)" />
         }

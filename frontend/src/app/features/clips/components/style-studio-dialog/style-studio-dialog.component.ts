@@ -15,6 +15,7 @@ import {
   lookFilter,
 } from '../../services/cinematic-image';
 import { CELEBRATIONS, CelebrationKind } from '../../services/celebration';
+import { StudioEnglishTextPipe, StudioTextPipe, uiMark } from '../../i18n/studio-text.pipe';
 
 interface AccentSegment {
   text: string;
@@ -38,25 +39,25 @@ function parseAccentSegments(line: string): AccentSegment[] {
 @Component({
   selector: 'app-style-studio-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, CommonModule, FormsModule],
   template: `
     <div class="ss-backdrop" (click)="close()">
-      <div class="ss-dialog" role="dialog" aria-modal="true" aria-label="Styles, Effects and Layouts Studio"
+      <div class="ss-dialog" role="dialog" aria-modal="true" [attr.aria-label]="'studio.clips.styleStudioDialog.stylesEffectsAndLayoutsStudio' | st"
            (click)="$event.stopPropagation()">
 
         <!-- Header -->
         <div class="ss-head">
           <div class="ss-head-left">
             <div class="ss-head-tags">
-              <span class="ss-badge">✨ ANIMSTUDIO AI STYLE ENGINE</span>
+              <span class="ss-badge">{{ 'studio.clips.styleStudioDialog.animstudioAiStyleEngine' | st }}</span>
               <span class="ss-scope-tag">
-                Scope: {{ scope() === 'all' ? 'All ' + state.included().length + ' Clips' : state.getTargetClipIds().length + ' Selected Clips' }}
+                {{ 'studio.clips.styleStudioDialog.scope' | st : (scope() === 'all' ? ('studio.clips.styleStudioDialog.all' | st) + state.included().length + ('studio.clips.styleStudioDialog.clips' | st) : state.getTargetClipIds().length + ('studio.clips.styleStudioDialog.selectedClips' | st)) }}
               </span>
             </div>
-            <h2>Short-Form Styles, Camera FX &amp; Direct-Response Layouts</h2>
-            <p>Apply viral hooks, dynamic split-screens, cosmic cards, Ken Burns motion, 1-word pop captions, or cinematic grades directly to your timeline.</p>
+            <h2>{{ 'studio.clips.styleStudioDialog.shortFormStylesCameraFxDirect' | st }}</h2>
+            <p>{{ 'studio.clips.styleStudioDialog.applyViralHooksDynamicSplitScreens' | st }}</p>
           </div>
-          <button type="button" class="ss-close" (click)="close()" title="Close (Esc)" aria-label="Close styles studio">✕</button>
+          <button type="button" class="ss-close" (click)="close()" [title]="'studio.clips.styleStudioDialog.closeEsc' | st" [attr.aria-label]="'studio.clips.styleStudioDialog.closeStylesStudio' | st">✕</button>
         </div>
 
         <!-- Top Navigation Segmented Tabs -->
@@ -64,33 +65,33 @@ function parseAccentSegments(line: string): AccentSegment[] {
           <div class="ss-tabs">
             <button type="button" class="ss-tab" [class.on]="activeTab() === 'styles'" (click)="activeTab.set('styles')">
               <span class="ss-tab-icon">🎬</span>
-              <span>Style Presets ({{ presets.length }})</span>
+              <span>{{ 'studio.clips.styleStudioDialog.stylePresets' | st : (presets.length) }}</span>
             </button>
             <button type="button" class="ss-tab" [class.on]="activeTab() === 'layouts'" (click)="activeTab.set('layouts')">
               <span class="ss-tab-icon">📐</span>
-              <span>Ad &amp; Split Layouts (5)</span>
+              <span>{{ 'studio.clips.styleStudioDialog.adSplitLayouts5' | st }}</span>
             </button>
             <button type="button" class="ss-tab" [class.on]="activeTab() === 'captions'" (click)="activeTab.set('captions')">
               <span class="ss-tab-icon">💬</span>
-              <span>Kinetic Captions &amp; Pop</span>
+              <span>{{ 'studio.clips.styleStudioDialog.kineticCaptionsPop' | st }}</span>
             </button>
             <button type="button" class="ss-tab" [class.on]="activeTab() === 'camera_fx'" (click)="activeTab.set('camera_fx')">
               <span class="ss-tab-icon">🎥</span>
-              <span>Camera Moves &amp; Lens FX</span>
+              <span>{{ 'studio.clips.styleStudioDialog.cameraMovesLensFx' | st }}</span>
             </button>
           </div>
 
           <!-- Scope Switcher in Tab Bar -->
           <div class="ss-scope-switch">
-            <span class="ss-scope-switch-lbl">Target:</span>
+            <span class="ss-scope-switch-lbl">{{ 'studio.clips.styleStudioDialog.target' | st }}</span>
             <div class="ss-scope-pills">
               <button type="button" [class.on]="scope() === 'all'" (click)="scope.set('all')">
-                Whole Timeline
+                {{ 'studio.clips.styleStudioDialog.wholeTimeline' | st }}
               </button>
               <button type="button" [class.on]="scope() === 'selected'" (click)="scope.set('selected')"
                       [disabled]="state.getTargetClipIds().length === 0"
-                      [title]="state.getTargetClipIds().length === 0 ? 'Select clips on the timeline first' : 'Apply only to currently selected clips'">
-                Selected ({{ state.getTargetClipIds().length }})
+                      [title]="state.getTargetClipIds().length === 0 ? ('studio.clips.styleStudioDialog.selectClipsOnTheTimelineFirst' | st) : ('studio.clips.styleStudioDialog.applyOnlyToCurrentlySelectedClips' | st)">
+                {{ 'studio.clips.styleStudioDialog.selected' | st : (state.getTargetClipIds().length) }}
               </button>
             </div>
           </div>
@@ -107,11 +108,11 @@ function parseAccentSegments(line: string): AccentSegment[] {
               <div class="ss-tab-pane">
                 <div class="ss-pane-header">
                   <div>
-                    <h3 class="ss-pane-title">Choose Visual Style &amp; Mood</h3>
-                    <p class="ss-pane-desc">Click any style to preview its camera pacing, color look, transitions, atmosphere particles, and kinetic captions.</p>
+                    <h3 class="ss-pane-title">{{ 'studio.clips.styleStudioDialog.chooseVisualStyleMood' | st }}</h3>
+                    <p class="ss-pane-desc">{{ 'studio.clips.styleStudioDialog.clickAnyStyleToPreviewIts' | st }}</p>
                   </div>
-                  <button type="button" class="ss-btn-batch" (click)="openBatchAutoShorts()" title="Open Auto-Shorts to generate multiple batch variants at once">
-                    ⚡ Batch Auto-Shorts →
+                  <button type="button" class="ss-btn-batch" (click)="openBatchAutoShorts()" [title]="'studio.clips.styleStudioDialog.openAutoShortsToGenerateMultiple' | st">
+                    {{ 'studio.clips.styleStudioDialog.batchAutoShorts' | st }}
                   </button>
                 </div>
 
@@ -122,12 +123,12 @@ function parseAccentSegments(line: string): AccentSegment[] {
                       <div class="ss-card-header">
                         <div class="ss-card-title-group">
                           <span class="ss-card-icon">{{ p.icon }}</span>
-                          <span class="ss-card-title">{{ p.label }}</span>
+                          <span class="ss-card-title">{{ p.label | stEn }}</span>
                         </div>
-                        <span class="ss-card-tag">{{ p.tag }}</span>
+                        <span class="ss-card-tag">{{ p.tag | stEn }}</span>
                       </div>
 
-                      <div class="ss-card-desc">{{ p.description }}</div>
+                      <div class="ss-card-desc">{{ p.description | stEn }}</div>
 
                       <div class="ss-card-specs">
                         <div class="ss-spec-pill">
@@ -136,11 +137,11 @@ function parseAccentSegments(line: string): AccentSegment[] {
                         </div>
                         <div class="ss-spec-pill">
                           <span class="ss-spec-k">🎨</span>
-                          <span>{{ p.look }}</span>
+                          <span>{{ p.look | stEn }}</span>
                         </div>
                         <div class="ss-spec-pill">
                           <span class="ss-spec-k">⚡</span>
-                          <span>{{ p.transitions[0] }} ({{ p.transitionSeconds }}s)</span>
+                          <span>{{ 'studio.clips.styleStudioDialog.s' | st : (p.transitions[0]) : (p.transitionSeconds) }}</span>
                         </div>
                         @if (p.defaultCelebration !== 'none') {
                           <div class="ss-spec-pill highlight">
@@ -151,7 +152,7 @@ function parseAccentSegments(line: string): AccentSegment[] {
                       </div>
 
                       @if (selectedStyleId() === p.id) {
-                        <div class="ss-card-check">✓ Active Style</div>
+                        <div class="ss-card-check">{{ 'studio.clips.styleStudioDialog.activeStyle' | st }}</div>
                       }
                     </div>
                   }
@@ -164,25 +165,25 @@ function parseAccentSegments(line: string): AccentSegment[] {
               <div class="ss-tab-pane">
                 <div class="ss-pane-header">
                   <div>
-                    <h3 class="ss-pane-title">Direct-Response Ad &amp; Multi-Clip Layouts</h3>
-                    <p class="ss-pane-desc">Choose a multi-layer composition style. These layouts combine talking heads, product reports, PDF documents, and cards.</p>
+                    <h3 class="ss-pane-title">{{ 'studio.clips.styleStudioDialog.directResponseAdMultiClipLayouts' | st }}</h3>
+                    <p class="ss-pane-desc">{{ 'studio.clips.styleStudioDialog.chooseAMultiLayerCompositionStyle' | st }}</p>
                   </div>
-                  <button class="ss-clear-layout-btn" type="button" (click)="clearLayout()" title="Remove all split-screen cards and revert to standard full-frame video">
-                    🗑 Revert to Full Frame
+                  <button class="ss-clear-layout-btn" type="button" (click)="clearLayout()" [title]="'studio.clips.styleStudioDialog.removeAllSplitScreenCardsAnd' | st">
+                    {{ 'studio.clips.styleStudioDialog.revertToFullFrame' | st }}
                   </button>
                 </div>
 
                 <div class="ss-timing-control-strip">
-                  <span class="ss-timing-label">⏱ Active Timing:</span>
+                  <span class="ss-timing-label">{{ 'studio.clips.styleStudioDialog.activeTiming' | st }}</span>
                   <div class="ss-timing-chips">
                     <button class="ss-timing-chip" type="button" [class.active]="layoutScope() === 'intro'" (click)="layoutScope.set('intro')">
-                      ⚡ Intro Hook (00:00–00:05)
+                      {{ 'studio.clips.styleStudioDialog.introHook00000005' | st }}
                     </button>
                     <button class="ss-timing-chip" type="button" [class.active]="layoutScope() === 'selected'" (click)="layoutScope.set('selected')">
-                      🎯 Selected Shot Only
+                      {{ 'studio.clips.styleStudioDialog.selectedShotOnly' | st }}
                     </button>
                     <button class="ss-timing-chip" type="button" [class.active]="layoutScope() === 'all'" (click)="layoutScope.set('all')">
-                      📺 Whole Video (00:00–End)
+                      {{ 'studio.clips.styleStudioDialog.wholeVideo0000End' | st }}
                     </button>
                   </div>
                 </div>
@@ -195,8 +196,8 @@ function parseAccentSegments(line: string): AccentSegment[] {
                       <div class="ss-wireframe full"></div>
                     </div>
                     <div class="ss-layout-info">
-                      <div class="ss-layout-name">Full-Frame Standard Cut</div>
-                      <div class="ss-layout-sub">Standard edge-to-edge video layout without split-screen borders or container cards.</div>
+                      <div class="ss-layout-name">{{ 'studio.clips.styleStudioDialog.fullFrameStandardCut' | st }}</div>
+                      <div class="ss-layout-sub">{{ 'studio.clips.styleStudioDialog.standardEdgeToEdgeVideoLayout' | st }}</div>
                     </div>
                     <div class="ss-layout-radio" [class.checked]="adLayout() === 'none'"></div>
                   </div>
@@ -212,8 +213,8 @@ function parseAccentSegments(line: string): AccentSegment[] {
                       </div>
                     </div>
                     <div class="ss-layout-info">
-                      <div class="ss-layout-name">▦ 3-Row Dynamic Video Stack (00:00–00:07)</div>
-                      <div class="ss-layout-sub">Divides the 9:16 frame into three equal horizontal video bands with staggered slide-in layer reveals.</div>
+                      <div class="ss-layout-name">{{ 'studio.clips.styleStudioDialog.n3RowDynamicVideoStack00' | st }}</div>
+                      <div class="ss-layout-sub">{{ 'studio.clips.styleStudioDialog.dividesThe916FrameInto' | st }}</div>
                     </div>
                     <div class="ss-layout-radio" [class.checked]="adLayout() === 'stack-3'"></div>
                   </div>
@@ -228,8 +229,8 @@ function parseAccentSegments(line: string): AccentSegment[] {
                       </div>
                     </div>
                     <div class="ss-layout-info">
-                      <div class="ss-layout-name">📄 50/50 Talking Head + Document Showcase (00:13–00:29)</div>
-                      <div class="ss-layout-sub">Top half features the speaker video, while the bottom half displays a scrolling PDF/report preview with a decorative gold banner.</div>
+                      <div class="ss-layout-name">{{ 'studio.clips.styleStudioDialog.n5050TalkingHeadDocumentShowcase' | st }}</div>
+                      <div class="ss-layout-sub">{{ 'studio.clips.styleStudioDialog.topHalfFeaturesTheSpeakerVideo' | st }}</div>
                     </div>
                     <div class="ss-layout-radio" [class.checked]="adLayout() === 'doc-split'"></div>
                   </div>
@@ -243,8 +244,8 @@ function parseAccentSegments(line: string): AccentSegment[] {
                       </div>
                     </div>
                     <div class="ss-layout-info">
-                      <div class="ss-layout-name">🌌 Framed Cosmic Glassmorphic Container (00:03, 00:07)</div>
-                      <div class="ss-layout-sub">Centered vertical card featuring a rounded neon/glass border, starry dark-blue gradient, and Jonath[a]n letter comparison strip.</div>
+                      <div class="ss-layout-name">{{ 'studio.clips.styleStudioDialog.framedCosmicGlassmorphicContainer0003' | st }}</div>
+                      <div class="ss-layout-sub">{{ 'studio.clips.styleStudioDialog.centeredVerticalCardFeaturingARounded' | st }}</div>
                     </div>
                     <div class="ss-layout-radio" [class.checked]="adLayout() === 'cosmic-card'"></div>
                   </div>
@@ -260,8 +261,8 @@ function parseAccentSegments(line: string): AccentSegment[] {
                       </div>
                     </div>
                     <div class="ss-layout-info">
-                      <div class="ss-layout-name">📘 Floating 3D Report Mockup + Social Proof Badge (00:18, 00:34)</div>
-                      <div class="ss-layout-sub">Digital report displayed in angled 3D perspective over starry particles, paired with "10,000+ REPORTS SOLD" badge and Order Now CTA.</div>
+                      <div class="ss-layout-name">{{ 'studio.clips.styleStudioDialog.floating3dReportMockupSocialProof' | st }}</div>
+                      <div class="ss-layout-sub">{{ 'studio.clips.styleStudioDialog.digitalReportDisplayedInAngled3d' | st }}</div>
                     </div>
                     <div class="ss-layout-radio" [class.checked]="adLayout() === 'book-mockup'"></div>
                   </div>
@@ -274,12 +275,12 @@ function parseAccentSegments(line: string): AccentSegment[] {
               <div class="ss-tab-pane">
                 <div class="ss-pane-header">
                   <div>
-                    <h3 class="ss-pane-title">Kinetic Subtitles, Word-Pop &amp; CTA Buttons</h3>
-                    <p class="ss-pane-desc">Generate word-by-word punchy captions with bracket-based emphatic text coloring on track TXT1.</p>
+                    <h3 class="ss-pane-title">{{ 'studio.clips.styleStudioDialog.kineticSubtitlesWordPopCtaButtons' | st }}</h3>
+                    <p class="ss-pane-desc">{{ 'studio.clips.styleStudioDialog.generateWordByWordPunchyCaptions' | st }}</p>
                   </div>
                   <label class="ss-cta-toggle-pill">
                     <input type="checkbox" [ngModel]="addCtaButton()" (ngModelChange)="addCtaButton.set($event)" />
-                    <span>Pulsing "👆 ORDER NOW →" CTA</span>
+                    <span>{{ 'studio.clips.styleStudioDialog.pulsingOrderNowCta' | st }}</span>
                   </label>
                 </div>
 
@@ -288,12 +289,12 @@ function parseAccentSegments(line: string): AccentSegment[] {
                     <div class="ss-mode-card" [class.selected]="textMode() === tm.id"
                          role="button" tabindex="0" (click)="textMode.set(tm.id)">
                       <div class="ss-mode-head">
-                        <span class="ss-mode-title">{{ tm.label }}</span>
+                        <span class="ss-mode-title">{{ tm.label | stEn }}</span>
                         @if (textMode() === tm.id) {
                           <span class="ss-mode-check">✓</span>
                         }
                       </div>
-                      <div class="ss-mode-desc">{{ tm.hint }}</div>
+                      <div class="ss-mode-desc">{{ tm.hint | stEn }}</div>
                     </div>
                   }
                 </div>
@@ -301,18 +302,18 @@ function parseAccentSegments(line: string): AccentSegment[] {
                 @if (textMode() !== 'None') {
                   <div class="ss-script-editor-card">
                     <div class="ss-editor-top">
-                      <span class="ss-editor-lbl">Captions Script (One line per shot or hook):</span>
+                      <span class="ss-editor-lbl">{{ 'studio.clips.styleStudioDialog.captionsScriptOneLinePerShot' | st }}</span>
                       <button type="button" class="ss-btn-sample" (click)="resetLinesToPreset()">
-                        ↺ Use Style Default Lines
+                        {{ 'studio.clips.styleStudioDialog.useStyleDefaultLines' | st }}
                       </button>
                     </div>
 
                     <textarea class="ss-script-textarea" rows="4"
                               [ngModel]="linesText()" (ngModelChange)="linesText.set($event)"
-                              placeholder="⚡ [3] SIGNS YOUR NAME VIBRATION MATTERS&#10;Original: Jonath[o]n vs Jonath[a]n&#10;10,000+ [REPORTS] SOLD WORLDWIDE"></textarea>
+                              [placeholder]="'studio.clips.styleStudioDialog.n3SignsYourNameVibrationMatters' | st"></textarea>
 
                     <div class="ss-editor-tip">
-                      💡 <strong>Accent Color Tip:</strong> Wrap any word or letter inside <code>[brackets]</code> to highlight it in vibrant yellow/cyan (e.g. <code>⚡ [3] SIGNS</code> or <code>Jonath[a]n</code>).
+                      💡 <strong>{{ 'studio.clips.styleStudioDialog.accentColorTip' | st }}</strong> {{ 'studio.clips.styleStudioDialog.wrapAnyWordOrLetterInside' | st }} <code>{{ 'studio.clips.styleStudioDialog.brackets' | st }}</code> {{ 'studio.clips.styleStudioDialog.toHighlightItInVibrantYellow' | st }} <code>{{ 'studio.clips.styleStudioDialog.n3Signs' | st }}</code> {{ 'studio.clips.styleStudioDialog.or' | st }} <code>{{ 'studio.clips.styleStudioDialog.jonathAN' | st }}</code>).
                     </div>
                   </div>
                 }
@@ -324,8 +325,8 @@ function parseAccentSegments(line: string): AccentSegment[] {
               <div class="ss-tab-pane">
                 <div class="ss-pane-header">
                   <div>
-                    <h3 class="ss-pane-title">Fine-Tune Camera Motion, Color Look &amp; Atmosphere</h3>
-                    <p class="ss-pane-desc">Manually customize the camera path, intensity, grading filter, lens finishes, and floating particle overlay.</p>
+                    <h3 class="ss-pane-title">{{ 'studio.clips.styleStudioDialog.fineTuneCameraMotionColorLook' | st }}</h3>
+                    <p class="ss-pane-desc">{{ 'studio.clips.styleStudioDialog.manuallyCustomizeTheCameraPathIntensity' | st }}</p>
                   </div>
                 </div>
 
@@ -334,22 +335,22 @@ function parseAccentSegments(line: string): AccentSegment[] {
                   <label class="ss-toggle-card">
                     <input type="checkbox" [ngModel]="applyMotion()" (ngModelChange)="applyMotion.set($event)" />
                     <div>
-                      <strong>Camera Motion (Ken Burns)</strong>
-                      <span>Slow pan, zoom-in, drift, and handheld sway</span>
+                      <strong>{{ 'studio.clips.styleStudioDialog.cameraMotionKenBurns' | st }}</strong>
+                      <span>{{ 'studio.clips.styleStudioDialog.slowPanZoomInDriftAnd' | st }}</span>
                     </div>
                   </label>
                   <label class="ss-toggle-card">
                     <input type="checkbox" [ngModel]="applyLook()" (ngModelChange)="applyLook.set($event)" />
                     <div>
-                      <strong>Color Grading &amp; Filter</strong>
-                      <span>Vivid, cinematic, warm, noir, or matte grade</span>
+                      <strong>{{ 'studio.clips.styleStudioDialog.colorGradingFilter' | st }}</strong>
+                      <span>{{ 'studio.clips.styleStudioDialog.vividCinematicWarmNoirOrMatte' | st }}</span>
                     </div>
                   </label>
                   <label class="ss-toggle-card">
                     <input type="checkbox" [ngModel]="applyTransitions()" (ngModelChange)="applyTransitions.set($event)" />
                     <div>
-                      <strong>Cut Transitions</strong>
-                      <span>Seamless push, slide, wipe, and cross-dissolves</span>
+                      <strong>{{ 'studio.clips.styleStudioDialog.cutTransitions' | st }}</strong>
+                      <span>{{ 'studio.clips.styleStudioDialog.seamlessPushSlideWipeAndCross' | st }}</span>
                     </div>
                   </label>
                 </div>
@@ -357,31 +358,31 @@ function parseAccentSegments(line: string): AccentSegment[] {
                 <!-- Selectors Grid -->
                 <div class="ss-fields-grid">
                   <div class="ss-field-card">
-                    <label class="ss-field-lbl">Camera Move Motion</label>
+                    <label class="ss-field-lbl">{{ 'studio.clips.styleStudioDialog.cameraMoveMotion' | st }}</label>
                     <select class="ss-select" [ngModel]="overrideMotion()" (ngModelChange)="overrideMotion.set($event)" [disabled]="!applyMotion()">
-                      <option value="preset">✨ Auto-Cycle Style Moves ({{ activePreset().motions.join(', ') }})</option>
+                      <option value="preset">{{ 'studio.clips.styleStudioDialog.autoCycleStyleMoves' | st : (activePreset().motions.join(', ')) }}</option>
                       @for (m of motions; track m.id) {
-                        <option [value]="m.id">{{ m.icon }} {{ m.label }} ({{ m.hint }})</option>
+                        <option [value]="m.id">{{ m.icon }} {{ m.label | stEn }} ({{ m.hint | stEn }})</option>
                       }
                     </select>
                   </div>
 
                   <div class="ss-field-card">
-                    <label class="ss-field-lbl">Color Look Grade</label>
+                    <label class="ss-field-lbl">{{ 'studio.clips.styleStudioDialog.colorLookGrade' | st }}</label>
                     <select class="ss-select" [ngModel]="overrideLook()" (ngModelChange)="overrideLook.set($event)" [disabled]="!applyLook()">
-                      <option value="preset">✨ Style Default Look ({{ activePreset().look }})</option>
+                      <option value="preset">{{ 'studio.clips.styleStudioDialog.styleDefaultLook' | st : (activePreset().look | stEn) }}</option>
                       @for (l of looks; track l.id) {
-                        <option [value]="l.id">{{ l.label }}</option>
+                        <option [value]="l.id">{{ l.label | stEn }}</option>
                       }
                     </select>
                   </div>
 
                   <div class="ss-field-card">
-                    <label class="ss-field-lbl">Atmosphere &amp; Particles (FX1)</label>
+                    <label class="ss-field-lbl">{{ 'studio.clips.styleStudioDialog.atmosphereParticlesFx1' | st }}</label>
                     <select class="ss-select" [ngModel]="celebration()" (ngModelChange)="celebration.set($event)">
-                      <option value="none">None (No particle layer)</option>
+                      <option value="none">{{ 'studio.clips.styleStudioDialog.noneNoParticleLayer' | st }}</option>
                       @for (c of celebrations; track c.id) {
-                        <option [value]="c.id">{{ c.icon }} {{ c.label }} — {{ c.hint }}</option>
+                        <option [value]="c.id">{{ c.icon }} {{ c.label | stEn }} — {{ c.hint | stEn }}</option>
                       }
                     </select>
                   </div>
@@ -390,18 +391,18 @@ function parseAccentSegments(line: string): AccentSegment[] {
                 <!-- Lens Finishes -->
                 @if (applyLook()) {
                   <div class="ss-lens-finishes">
-                    <span class="ss-lens-title">Lens Finishes &amp; Cinema Aspect:</span>
+                    <span class="ss-lens-title">{{ 'studio.clips.styleStudioDialog.lensFinishesCinemaAspect' | st }}</span>
                     <label class="ss-lens-chip">
                       <input type="checkbox" [ngModel]="vignette()" (ngModelChange)="vignette.set($event)" />
-                      <span>Soft Edge Vignette</span>
+                      <span>{{ 'studio.clips.styleStudioDialog.softEdgeVignette' | st }}</span>
                     </label>
                     <label class="ss-lens-chip">
                       <input type="checkbox" [ngModel]="grain()" (ngModelChange)="grain.set($event)" />
-                      <span>35mm Film Grain</span>
+                      <span>{{ 'studio.clips.styleStudioDialog.n35mmFilmGrain' | st }}</span>
                     </label>
                     <label class="ss-lens-chip">
                       <input type="checkbox" [ngModel]="cinemaBars()" (ngModelChange)="cinemaBars.set($event)" />
-                      <span>2.39:1 Cinema Letterbox Bars</span>
+                      <span>{{ 'studio.clips.styleStudioDialog.n2391CinemaLetterboxBars' | st }}</span>
                     </label>
                   </div>
                 }
@@ -418,12 +419,12 @@ function parseAccentSegments(line: string): AccentSegment[] {
               <div class="ss-mon-header">
                 <div class="ss-mon-status">
                   <span class="ss-pulse-dot"></span>
-                  <strong>Live Preview</strong>
+                  <strong>{{ 'studio.clips.styleStudioDialog.livePreview' | st }}</strong>
                 </div>
                 <div class="ss-shot-pills">
                   @for (s of previewClips().slice(0, 4); track $index) {
                     <button type="button" class="ss-shot-btn" [class.on]="previewShotIndex() === $index"
-                            (click)="setManualShot($index)" [title]="'Preview Shot ' + ($index + 1)">
+                            (click)="setManualShot($index)" [title]="('studio.clips.styleStudioDialog.previewShot' | st : (($index + 1)))">
                       #{{ $index + 1 }}
                     </button>
                   }
@@ -462,32 +463,32 @@ function parseAccentSegments(line: string): AccentSegment[] {
                   <!-- Ad Layout Templates Overlays -->
                   @if (adLayout() === 'stack-3') {
                     <div class="ss-layout-overlay stack-3">
-                      <div class="ss-band b1"><span>Row 1 · Hook Clip</span></div>
-                      <div class="ss-band b2"><span>Row 2 · Feature Clip</span></div>
-                      <div class="ss-band b3"><span>Row 3 · Proof Clip</span></div>
+                      <div class="ss-band b1"><span>{{ 'studio.clips.styleStudioDialog.row1HookClip' | st }}</span></div>
+                      <div class="ss-band b2"><span>{{ 'studio.clips.styleStudioDialog.row2FeatureClip' | st }}</span></div>
+                      <div class="ss-band b3"><span>{{ 'studio.clips.styleStudioDialog.row3ProofClip' | st }}</span></div>
                     </div>
                   } @else if (adLayout() === 'doc-split') {
                     <div class="ss-layout-overlay doc-split">
-                      <div class="ss-doc-head"><span>Talking Head Speaker</span></div>
-                      <div class="ss-doc-gold-banner">★ PERSONAL REPORT PREVIEW ★</div>
-                      <div class="ss-doc-preview"><span>📄 Report PDF Preview</span></div>
+                      <div class="ss-doc-head"><span>{{ 'studio.clips.styleStudioDialog.talkingHeadSpeaker' | st }}</span></div>
+                      <div class="ss-doc-gold-banner">{{ 'studio.clips.styleStudioDialog.personalReportPreview' | st }}</div>
+                      <div class="ss-doc-preview"><span>{{ 'studio.clips.styleStudioDialog.reportPdfPreview' | st }}</span></div>
                     </div>
                   } @else if (adLayout() === 'cosmic-card') {
                     <div class="ss-layout-overlay cosmic-card">
                       <div class="ss-glass-card">
-                        <div class="ss-glass-header">✨ <span class="acc-gold">COSMIC</span> NAME ANALYSIS</div>
+                        <div class="ss-glass-header">✨ <span class="acc-gold">{{ 'studio.clips.styleStudioDialog.cosmic' | st }}</span> {{ 'studio.clips.styleStudioDialog.nameAnalysis' | st }}</div>
                         <div class="ss-glass-comp-strip">
-                          <div>Original: Jonath<span class="acc-gold">o</span>n</div>
-                          <div>Changed: Jonath<span class="acc-gold">a</span>n</div>
+                          <div>{{ 'studio.clips.styleStudioDialog.originalJonath' | st }}<span class="acc-gold">{{ 'studio.clips.styleStudioDialog.o' | st }}</span>{{ 'studio.clips.styleStudioDialog.n' | st }}</div>
+                          <div>{{ 'studio.clips.styleStudioDialog.changedJonath' | st }}<span class="acc-gold">{{ 'studio.clips.styleStudioDialog.a' | st }}</span>{{ 'studio.clips.styleStudioDialog.n' | st }}</div>
                         </div>
-                        <div class="ss-glass-footer">✔ Vibrational <span class="acc-cyan">Alignment</span> Unlocked</div>
+                        <div class="ss-glass-footer">{{ 'studio.clips.styleStudioDialog.vibrational' | st }} <span class="acc-cyan">{{ 'studio.clips.styleStudioDialog.alignment' | st }}</span> {{ 'studio.clips.styleStudioDialog.unlocked' | st }}</div>
                       </div>
                     </div>
                   } @else if (adLayout() === 'book-mockup') {
                     <div class="ss-layout-overlay book-mockup">
-                      <div class="ss-badge-sold">★ <span class="acc-gold">10,000+</span> REPORTS SOLD</div>
+                      <div class="ss-badge-sold">★ <span class="acc-gold">10,000+</span> {{ 'studio.clips.styleStudioDialog.reportsSold' | st }}</div>
                       <div class="ss-book-perspective">
-                        <div class="ss-book-inner">📘 3D REPORT</div>
+                        <div class="ss-book-inner">{{ 'studio.clips.styleStudioDialog.n3dReport' | st }}</div>
                       </div>
                     </div>
                   }
@@ -532,7 +533,7 @@ function parseAccentSegments(line: string): AccentSegment[] {
                   <!-- Pulsing CTA Button -->
                   @if (addCtaButton()) {
                     <div class="ss-cta-overlay">
-                      <div class="ss-cta-pill">👆 <span>ORDER NOW</span> →</div>
+                      <div class="ss-cta-pill">👆 <span>{{ 'studio.clips.styleStudioDialog.orderNow' | st }}</span> →</div>
                     </div>
                   }
 
@@ -551,17 +552,17 @@ function parseAccentSegments(line: string): AccentSegment[] {
               <!-- Live Pacing & Playback Strip -->
               <div class="ss-mon-controls">
                 <button type="button" class="ss-btn-play" (click)="togglePlayPause()">
-                  {{ isPreviewPaused() ? '▶ Play' : '⏸ Pause' }}
+                  {{ isPreviewPaused() ? ('studio.clips.styleStudioDialog.play' | st) : ('studio.clips.styleStudioDialog.pause' | st) }}
                 </button>
                 <div class="ss-mon-summary">
-                  <span>{{ activePreset().icon }} {{ activePreset().label }}</span>
-                  <small>{{ adLayout() !== 'none' ? adLayout() : textMode() }}</small>
+                  <span>{{ activePreset().icon }} {{ activePreset().label | stEn }}</span>
+                  <small>{{ (adLayout() !== 'none' ? adLayout() : textMode()) | stEn }}</small>
                 </div>
               </div>
 
               <!-- Quick Apply Action Button -->
               <button type="button" class="ss-btn-apply-primary" (click)="applyToTimeline()">
-                ✨ Apply Style to Timeline &amp; Preview
+                {{ 'studio.clips.styleStudioDialog.applyStyleToTimelinePreview' | st }}
               </button>
 
             </div>
@@ -572,12 +573,12 @@ function parseAccentSegments(line: string): AccentSegment[] {
         <!-- Footer -->
         <div class="ss-foot">
           <div class="ss-foot-hint">
-            ✓ Full timeline updates in 1 click &middot; Live playback in editor viewport &middot; Easily undoable with <code>Ctrl+Z</code>
+            {{ 'studio.clips.styleStudioDialog.fullTimelineUpdatesIn1Click' | st }} <code>{{ 'studio.clips.styleStudioDialog.ctrlZ' | st }}</code>
           </div>
           <div class="ss-foot-buttons">
-            <button type="button" class="ss-btn-cancel" (click)="close()">Close</button>
+            <button type="button" class="ss-btn-cancel" (click)="close()">{{ 'studio.clips.styleStudioDialog.close' | st }}</button>
             <button type="button" class="ss-btn-submit" (click)="applyToTimeline()">
-              ✨ Apply to Timeline &amp; Preview Live
+              {{ 'studio.clips.styleStudioDialog.applyToTimelinePreviewLive' | st }}
             </button>
           </div>
         </div>
@@ -1127,12 +1128,12 @@ export class StyleStudioDialogComponent implements OnInit, OnDestroy {
   readonly celebrations = CELEBRATIONS;
 
   readonly textModes: { id: AutoShortTextMode; label: string; hint: string }[] = [
-    { id: 'HookAndWordPop', label: '⚡ Hook + 1-Word Pop', hint: 'Opening hook + rapid word-by-word punch' },
-    { id: 'WordPop', label: '💬 1-Word Kinetic Pop', hint: 'Single/double word pop synced across shots' },
-    { id: 'HookAndPerShot', label: '🎬 Hook + Per-Shot Card', hint: 'Opening headline + caption on each cut' },
-    { id: 'PerShot', label: '📝 Per-Shot Captions', hint: 'One styled caption card per timeline clip' },
-    { id: 'Hook', label: '🔥 Opening Hook Only', hint: 'Bold attention hook on the first clip' },
-    { id: 'None', label: '🚫 No New Captions', hint: 'Keep existing TXT1 text overlays unchanged' },
+    { id: 'HookAndWordPop', label: uiMark('⚡ Hook + 1-Word Pop'), hint: uiMark('Opening hook + rapid word-by-word punch') },
+    { id: 'WordPop', label: uiMark('💬 1-Word Kinetic Pop'), hint: uiMark('Single/double word pop synced across shots') },
+    { id: 'HookAndPerShot', label: uiMark('🎬 Hook + Per-Shot Card'), hint: uiMark('Opening headline + caption on each cut') },
+    { id: 'PerShot', label: uiMark('📝 Per-Shot Captions'), hint: uiMark('One styled caption card per timeline clip') },
+    { id: 'Hook', label: uiMark('🔥 Opening Hook Only'), hint: uiMark('Bold attention hook on the first clip') },
+    { id: 'None', label: uiMark('🚫 No New Captions'), hint: uiMark('Keep existing TXT1 text overlays unchanged') },
   ];
 
   readonly activeTab = signal<'styles' | 'layouts' | 'captions' | 'camera_fx'>('styles');

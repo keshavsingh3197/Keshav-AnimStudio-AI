@@ -12,6 +12,7 @@ import { MusicTrackRow, isCutEffectTrack, isVoiceoverTrack } from '../../models/
 import { cameraTransformCentered, lookFilter } from '../../services/cinematic-image';
 import { transitionPreviewFrame } from '../../services/transition-preview';
 import { CelebrationCue, CelebrationLayerComponent } from '../celebration/celebration-layer.component';
+import { StudioEnglishTextPipe, StudioTextPipe, ui } from '../../i18n/studio-text.pipe';
 
 /** Longest the playhead waits for the media it follows to load before going on without it. */
 const MAX_STALL_MS = 4000;
@@ -24,7 +25,7 @@ function isRunning(el: HTMLMediaElement): boolean {
 @Component({
   selector: 'app-video-viewport',
   standalone: true,
-  imports: [CommonModule, FormsModule, CelebrationLayerComponent],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, CommonModule, FormsModule, CelebrationLayerComponent],
   templateUrl: './video-viewport.component.html',
   styleUrls: ['./video-viewport.component.css'],
 })
@@ -1486,7 +1487,7 @@ export class VideoViewportComponent implements OnInit, OnDestroy {
       : this.videoMonitorBRef?.nativeElement;
 
     if (!video || video.videoWidth === 0) {
-      this.state.status.notify(['Play or load video to capture a snapshot frame.']);
+      this.state.status.notify([ui('Play or load video to capture a snapshot frame.')]);
       return;
     }
 

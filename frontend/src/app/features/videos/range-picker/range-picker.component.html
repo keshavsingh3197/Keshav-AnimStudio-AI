@@ -30,49 +30,49 @@
       }
 
       @if (loading()) {
-        <div class="rp-msg">Loading preview…</div>
+        <div class="rp-msg">{{ tr('studio.video.range.loadingPreview') }}</div>
       } @else if (loadError(); as err) {
         <div class="rp-msg">{{ err }}</div>
       } @else if (timeline() && length() === 0) {
-        <div class="rp-msg">This video has no clips yet.</div>
+        <div class="rp-msg">{{ tr('studio.video.range.thisVideoHasNoClipsYet') }}</div>
       } @else if (!playing() && !activeClip() && length() > 0) {
-        <div class="rp-msg subtle">End of video</div>
+        <div class="rp-msg subtle">{{ tr('studio.video.range.endOfVideo') }}</div>
       }
 
       @if (length() > 0) {
-        <button type="button" class="rp-bigplay" [class.hidden]="playing()" (click)="toggle()" aria-label="Play">▶</button>
+        <button type="button" class="rp-bigplay" [class.hidden]="playing()" (click)="toggle()" [attr.aria-label]="tr('studio.video.range.play')">▶</button>
       }
     </div>
   </div>
 
   <!-- Transport -->
   <div class="rp-transport">
-    <button type="button" class="tbtn" (click)="seek(start())" title="Go to start of the part" [disabled]="length() === 0">⇤</button>
-    <button type="button" class="tbtn" (click)="seek(time() - 5)" title="Back 5 s (Shift+←)" [disabled]="length() === 0">−5</button>
-    <button type="button" class="tbtn play" (click)="toggle()" [title]="playing() ? 'Pause (Space)' : 'Play (Space)'" [disabled]="length() === 0">
+    <button type="button" class="tbtn" (click)="seek(start())" [title]="tr('studio.video.range.goToStartOfThePart')" [disabled]="length() === 0">⇤</button>
+    <button type="button" class="tbtn" (click)="seek(time() - 5)" [title]="tr('studio.video.range.back5SShift')" [disabled]="length() === 0">−5</button>
+    <button type="button" class="tbtn play" (click)="toggle()" [title]="playing() ? tr('studio.video.range.pauseSpace') : tr('studio.video.range.playSpace')" [disabled]="length() === 0">
       {{ playing() ? '❚❚' : '▶' }}
     </button>
-    <button type="button" class="tbtn" (click)="seek(time() + 5)" title="Forward 5 s (Shift+→)" [disabled]="length() === 0">+5</button>
-    <button type="button" class="tbtn" (click)="seek(end() - 0.1)" title="Go to end of the part" [disabled]="length() === 0">⇥</button>
+    <button type="button" class="tbtn" (click)="seek(time() + 5)" [title]="tr('studio.video.range.forward5SShift')" [disabled]="length() === 0">+5</button>
+    <button type="button" class="tbtn" (click)="seek(end() - 0.1)" [title]="tr('studio.video.range.goToEndOfThePart')" [disabled]="length() === 0">⇥</button>
 
     <span class="rp-time"><strong>{{ clock(time(), true) }}</strong> / {{ clock(length()) }}</span>
 
     <span class="spacer"></span>
 
-    <button type="button" class="tbtn mark" (click)="setStartHere()" title="Start the part at the playhead (I)" [disabled]="length() === 0">
-      [ Start here
+    <button type="button" class="tbtn mark" (click)="setStartHere()" [title]="tr('studio.video.range.startThePartAtThePlayhead')" [disabled]="length() === 0">
+      [ {{ tr('studio.video.range.startHere') }}
     </button>
-    <button type="button" class="tbtn mark" (click)="setEndHere()" title="End the part at the playhead (O)" [disabled]="length() === 0">
-      End here ]
+    <button type="button" class="tbtn mark" (click)="setEndHere()" [title]="tr('studio.video.range.endThePartAtThePlayhead')" [disabled]="length() === 0">
+      {{ tr('studio.video.range.endHere') }}
     </button>
-    <button type="button" class="tbtn accent" (click)="playSelection()" title="Play only the chosen part" [disabled]="length() === 0">
-      ▶ Play part
+    <button type="button" class="tbtn accent" (click)="playSelection()" [title]="tr('studio.video.range.playOnlyTheChosenPart')" [disabled]="length() === 0">
+      ▶ {{ tr('studio.video.range.playPart') }}
     </button>
   </div>
 
   <!-- Overview: the whole video, the part, and the playhead -->
   @if (length() > 0) {
-    <div class="rp-overview" (pointerdown)="overviewSeek($event)" title="Click to jump">
+    <div class="rp-overview" (pointerdown)="overviewSeek($event)" [title]="tr('studio.video.range.clickToJump')">
       <div class="ov-sel" [class.over]="overLimit()" [style.left.%]="pct(start())" [style.width.%]="pct(end() - start())"></div>
       <div class="ov-head" [style.left.%]="pct(time())"></div>
     </div>
@@ -84,8 +84,8 @@
       <div class="rp-strip">
         <div class="lane-names">
           <span class="ruler-name"></span>
-          <span>Video</span>
-          @for (l of laneItems(); track l.id) { <span>{{ l.label }}</span> }
+          <span>{{ tr('studio.video.range.video') }}</span>
+          @for (l of laneItems(); track l.id) { <span>{{ tr(l.label) }}</span> }
         </div>
 
         <div class="rp-scroller" #scroller (wheel)="onWheel($event)">
@@ -106,7 +106,7 @@
                 <div class="blk clip" [style.left.%]="pct(c.start)" [style.width.%]="pct(c.end - c.start)"
                      [style.background-image]="thumbBackground(c.assetId)"
                      [class.active]="activeClipIndex() === $index"
-                     [title]="c.name + ' · ' + clock(c.start) + '–' + clock(c.end) + ' · double-click to keep just this clip'"
+                     [title]="c.name + ' · ' + clock(c.start) + '–' + clock(c.end) + ' · ' + tr('studio.video.range.dblClip')"
                      (dblclick)="selectSpan(c)">
                   <span>{{ c.name }}</span>
                 </div>
@@ -117,7 +117,7 @@
               <div [class]="'lane ' + l.id">
                 @for (it of l.items; track it.id) {
                   <div [class]="'blk ' + it.kind" [style.left.%]="pct(it.start)" [style.width.%]="pct(it.end - it.start)"
-                       [title]="it.label + ' · ' + clock(it.start) + '–' + clock(it.end) + ' · double-click to keep this span'"
+                       [title]="it.label + ' · ' + clock(it.start) + '–' + clock(it.end) + ' · ' + tr('studio.video.range.dblSpan')"
                        (dblclick)="selectSpan(it)">
                     <span>{{ it.kind === 'text' ? '“' + it.label + '”' : it.label }}</span>
                   </div>
@@ -129,11 +129,11 @@
             <div class="dim" [style.left.%]="0" [style.width.%]="pct(start())"></div>
             <div class="dim" [style.left.%]="pct(end())" [style.right.%]="0"></div>
             <div class="sel" [class.over]="overLimit()" [style.left.%]="pct(start())" [style.width.%]="pct(end() - start())">
-              <div class="sel-grip" title="Drag to move the part" (pointerdown)="startDrag($event, 'move')">
+              <div class="sel-grip" [title]="tr('studio.video.range.dragToMoveThePart')" (pointerdown)="startDrag($event, 'move')">
                 {{ clock(selLength()) }}
               </div>
-              <div class="sel-handle left" title="Drag to change the start (Alt: no snapping)" (pointerdown)="startDrag($event, 'start')"></div>
-              <div class="sel-handle right" title="Drag to change the end (Alt: no snapping)" (pointerdown)="startDrag($event, 'end')"></div>
+              <div class="sel-handle left" [title]="tr('studio.video.range.dragToChangeTheStartAlt')" (pointerdown)="startDrag($event, 'start')"></div>
+              <div class="sel-handle right" [title]="tr('studio.video.range.dragToChangeTheEndAlt')" (pointerdown)="startDrag($event, 'end')"></div>
             </div>
 
             <div class="playhead" [style.left.%]="pct(time())"></div>
@@ -142,16 +142,16 @@
       </div>
 
       <div class="rp-zoom">
-        <button type="button" class="chip small" (click)="zoomBy(0.5)" [disabled]="zoom() <= 1" title="Zoom out">−</button>
-        <button type="button" class="chip small" (click)="zoomBy(2)" title="Zoom in (Ctrl+wheel)">+</button>
-        <button type="button" class="chip small" (click)="zoomToSelection()">Zoom to part</button>
-        <button type="button" class="chip small" (click)="setZoomAll()" [disabled]="zoom() <= 1">Whole video</button>
+        <button type="button" class="chip small" (click)="zoomBy(0.5)" [disabled]="zoom() <= 1" [title]="tr('studio.video.range.zoomOut')">−</button>
+        <button type="button" class="chip small" (click)="zoomBy(2)" [title]="tr('studio.video.range.zoomInCtrlWheel')">+</button>
+        <button type="button" class="chip small" (click)="zoomToSelection()">{{ tr('studio.video.range.zoomToPart') }}</button>
+        <button type="button" class="chip small" (click)="setZoomAll()" [disabled]="zoom() <= 1">{{ tr('studio.video.range.wholeVideo') }}</button>
         <span class="spacer"></span>
-        <label class="opt"><input type="checkbox" [checked]="loopSelection()" (change)="loopSelection.set($any($event.target).checked)" /> Loop part</label>
+        <label class="opt"><input type="checkbox" [checked]="loopSelection()" (change)="loopSelection.set($any($event.target).checked)" /> {{ tr('studio.video.range.loopPart') }}</label>
         @if (frameDiffers()) {
-          <label class="opt"><input type="checkbox" [checked]="showFrame()" (change)="showFrame.set($any($event.target).checked)" /> {{ targetSpec().ratio }} frame</label>
+          <label class="opt"><input type="checkbox" [checked]="showFrame()" (change)="showFrame.set($any($event.target).checked)" /> {{ targetSpec().ratio }} {{ tr('studio.video.range.frame') }}</label>
         }
-        <button type="button" class="chip small" (click)="toggleMute()">{{ muted() ? '🔇 Muted' : '🔊 Sound' }}</button>
+        <button type="button" class="chip small" (click)="toggleMute()">{{ muted() ? tr('studio.video.range.muted') : tr('studio.video.range.sound') }}</button>
       </div>
     }
   }
@@ -159,51 +159,51 @@
   <!-- Exact times and quick picks -->
   <div class="rp-times">
     <label class="clockfld">
-      <small>From</small>
-      <input type="text" class="clock" [value]="clock(start(), true)" (change)="typed('start', $any($event.target).value)" aria-label="Start time" />
+      <small>{{ tr('studio.video.range.from') }}</small>
+      <input type="text" class="clock" [value]="clock(start(), true)" (change)="typed('start', $any($event.target).value)" [attr.aria-label]="tr('studio.video.range.startTime')" />
     </label>
     <label class="clockfld">
-      <small>To</small>
-      <input type="text" class="clock" [value]="clock(end(), true)" (change)="typed('end', $any($event.target).value)" aria-label="End time" />
+      <small>{{ tr('studio.video.range.to') }}</small>
+      <input type="text" class="clock" [value]="clock(end(), true)" (change)="typed('end', $any($event.target).value)" [attr.aria-label]="tr('studio.video.range.endTime')" />
     </label>
     <span class="rp-len" [class.over]="overLimit()">= {{ clock(selLength(), true) }}</span>
     @if (overLimit()) {
-      <button type="button" class="chip small warnchip" (click)="fitToLimit()">Cut to {{ clock(maxSeconds() ?? 0) }}</button>
+      <button type="button" class="chip small warnchip" (click)="fitToLimit()">{{ tr('studio.video.range.cutTo') }} {{ clock(maxSeconds() ?? 0) }}</button>
     }
   </div>
 
   @if (length() > 0) {
     <div class="presets">
-      <button type="button" class="chip small" (click)="preset('playhead', 15)">15 s from playhead</button>
-      <button type="button" class="chip small" (click)="preset('playhead', 30)">30 s from playhead</button>
-      <button type="button" class="chip small" (click)="preset('playhead', 60)">60 s from playhead</button>
-      <button type="button" class="chip small" (click)="preset('first', 60)">First 60 s</button>
-      <button type="button" class="chip small" (click)="preset('middle', 60)">Middle 60 s</button>
-      <button type="button" class="chip small" (click)="preset('last', 60)">Last 60 s</button>
+      <button type="button" class="chip small" (click)="preset('playhead', 15)">{{ tr('studio.video.range.15SFromPlayhead') }}</button>
+      <button type="button" class="chip small" (click)="preset('playhead', 30)">{{ tr('studio.video.range.30SFromPlayhead') }}</button>
+      <button type="button" class="chip small" (click)="preset('playhead', 60)">{{ tr('studio.video.range.60SFromPlayhead') }}</button>
+      <button type="button" class="chip small" (click)="preset('first', 60)">{{ tr('studio.video.range.first60S') }}</button>
+      <button type="button" class="chip small" (click)="preset('middle', 60)">{{ tr('studio.video.range.middle60S') }}</button>
+      <button type="button" class="chip small" (click)="preset('last', 60)">{{ tr('studio.video.range.last60S') }}</button>
     </div>
   }
 
   <!-- What comes along -->
   @if (carried(); as c) {
     <div class="rp-carried">
-      <span class="carried-title">Copied into the new one</span>
-      <span class="pill">🎬 {{ c.clips }} clip{{ c.clips === 1 ? '' : 's' }}@if (c.trimmedClips > 0) { <em>({{ c.trimmedClips }} trimmed)</em> }</span>
+      <span class="carried-title">{{ tr('studio.video.range.copiedIntoTheNewOne') }}</span>
+      <span class="pill">🎬 {{ c.clips }} {{ tr('studio.video.range.clip') }}{{ c.clips === 1 ? '' : 's' }}@if (c.trimmedClips > 0) { <em>({{ c.trimmedClips }} {{ tr('studio.video.range.trimmed') }}</em> }</span>
       @if (c.texts.length > 0) {
-        <span class="pill" [title]="textList(c.texts)">T {{ c.texts.length }} text{{ c.texts.length === 1 ? '' : 's' }}</span>
+        <span class="pill" [title]="textList(c.texts)">T {{ c.texts.length }} {{ tr('studio.video.range.text') }}{{ c.texts.length === 1 ? '' : 's' }}</span>
       }
       @if (c.images.length > 0) {
-        <span class="pill">🖼 {{ c.images.length }} image{{ c.images.length === 1 ? '' : 's' }}</span>
+        <span class="pill">🖼 {{ c.images.length }} {{ tr('studio.video.range.image') }}{{ c.images.length === 1 ? '' : 's' }}</span>
       }
       @if (c.audio.length > 0) {
-        <span class="pill" [title]="textList(c.audio)">♪ {{ c.audio.length }} audio · {{ c.audio[0].label }}@if (c.audio.length > 1) { +{{ c.audio.length - 1 }} }</span>
+        <span class="pill" [title]="textList(c.audio)">♪ {{ c.audio.length }} {{ tr('studio.video.range.audio') }} {{ c.audio[0].label }}@if (c.audio.length > 1) { +{{ c.audio.length - 1 }} }</span>
       }
       @if (c.trimmedItems > 0) {
-        <small class="muted">Anything crossing an edge is trimmed to fit; music continues from the same point.</small>
+        <small class="muted">{{ tr('studio.video.range.anythingCrossingAnEdgeIsTrimmed') }}</small>
       }
     </div>
   }
 
   <small class="rp-keys muted">
-    <kbd>Space</kbd> play · <kbd>I</kbd>/<kbd>O</kbd> start/end at playhead · <kbd>←</kbd><kbd>→</kbd> 1 s (Shift 5 s) · <kbd>,</kbd><kbd>.</kbd> 0.1 s · double-click a block to keep just it
+    <kbd>{{ tr('studio.video.range.space') }}</kbd> {{ tr('studio.video.range.play2') }} <kbd>I</kbd>/<kbd>O</kbd> {{ tr('studio.video.range.startEndAtPlayhead') }} <kbd>←</kbd><kbd>→</kbd> {{ tr('studio.video.range.1SShift5S') }} <kbd>,</kbd><kbd>.</kbd> {{ tr('studio.video.range.01SDoubleClickA') }}
   </small>
 </div>

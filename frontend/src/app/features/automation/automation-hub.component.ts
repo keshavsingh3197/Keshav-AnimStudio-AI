@@ -92,6 +92,9 @@ import {
   reviewTarget, toLocalDateTimeInput, youtubeCommunityUrl, youtubeTagsLength,
 } from './automation-hub.helpers';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, LiveNumberPipe, liveT, liveIntl } from '../../core/i18n/live.i18n';
+
 type QueueSort = 'newest' | 'scheduled' | 'status' | 'title';
 type RuleStatusFilter = 'all' | 'enabled' | 'paused';
 type AutomationConfirm =
@@ -102,7 +105,7 @@ type AutomationConfirm =
 @Component({
   selector: 'app-automation-hub',
   standalone: true,
-  imports: [
+  imports: [LiveDatePipe, LiveNumberPipe, 
     CommonModule,
     FormsModule,
     RouterLink,
@@ -120,6 +123,8 @@ type AutomationConfirm =
   styleUrl: './automation-hub.component.css',
 })
 export class AutomationHubComponent implements OnInit {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(AutomationService);
   private readonly studioApi = inject(ApiService);
   private readonly storyAgent = inject(StoryAgentService);
@@ -138,9 +143,9 @@ export class AutomationHubComponent implements OnInit {
   );
   readonly driveStatusSummary = computed(() => {
     const list = this.drives();
-    if (list.length === 0 || list.every((d) => !d.connected)) return '💾 Connect Drive';
-    if (list.some((d) => d.needsReconnect)) return '⚠️ Reconnect Drive';
-    return '✓ Drive Ready';
+    if (list.length === 0 || list.every((d) => !d.connected)) return liveT('studio.live.connectDrive');
+    if (list.some((d) => d.needsReconnect)) return liveT('studio.live.reconnectDrive');
+    return liveT('studio.live.driveReady');
   });
 
   reconnectYouTubeFromHub(): void {
@@ -149,7 +154,7 @@ export class AutomationHubComponent implements OnInit {
       next: (url) => { window.location.href = url; },
       error: (err: unknown) => {
         this.reconnectingOAuth.set(null);
-        this.errorMessage.set(readErr(err, 'Could not start YouTube reconnect.'));
+        this.errorMessage.set(readErr(err, liveT('studio.live.couldNotStartYoutubeReconnect')));
       },
     });
   }
@@ -160,7 +165,7 @@ export class AutomationHubComponent implements OnInit {
       next: (url) => { window.location.href = url; },
       error: (err: unknown) => {
         this.reconnectingOAuth.set(null);
-        this.errorMessage.set(readErr(err, 'Could not start Google Drive connect.'));
+        this.errorMessage.set(readErr(err, liveT('studio.live.couldNotStartGoogleDrive')));
       },
     });
   }
@@ -384,7 +389,7 @@ export class AutomationHubComponent implements OnInit {
     // Until the first poll sees the post as GeneratingVideo, its percent is from an older render.
     const live = post?.status === 'GeneratingVideo';
     const percent = live ? Math.min(99, Math.max(1, post?.storyProgressPercent ?? 1)) : 1;
-    const stage = live ? (post?.storyStageSummary || 'Rendering…') : 'Starting render…';
+    const stage = live ? (post?.storyStageSummary || liveT('studio.live.rendering2')) : liveT('studio.live.startingRender');
     const started = this.renderStartedAt();
     const secs = started ? Math.max(0, Math.floor((this.nowMs() - started) / 1000)) : 0;
     const elapsed = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
@@ -572,7 +577,7 @@ export class AutomationHubComponent implements OnInit {
     const items = Array.from(map.entries())
       .map(([id, label]) => ({ id, label }))
       .sort((a, b) => a.label.localeCompare(b.label));
-    if (hasUnassigned) items.push({ id: '__unassigned__', label: 'Unassigned channel' });
+    if (hasUnassigned) items.push({ id: '__unassigned__', label: liveT('studio.live.unassignedChannel') });
     return items;
   });
 
@@ -658,7 +663,7 @@ export class AutomationHubComponent implements OnInit {
     const items = Array.from(map.entries())
       .map(([id, label]) => ({ id, label }))
       .sort((a, b) => a.label.localeCompare(b.label));
-    if (hasUnassigned) items.push({ id: '__unassigned__', label: 'Unassigned channel' });
+    if (hasUnassigned) items.push({ id: '__unassigned__', label: liveT('studio.live.unassignedChannel') });
     return items;
   });
 
@@ -774,7 +779,7 @@ export class AutomationHubComponent implements OnInit {
 
   postDurationLabel(postId: string): string {
     const seconds = this.postDurationSeconds(postId);
-    return this.fullVideoDurationOptions.find((o) => o.value === seconds)?.label ?? `${seconds}s`;
+    return this.tx.text(this.fullVideoDurationOptions.find((o) => o.value === seconds)?.label ?? `${seconds}s`);
   }
 
   setPostDurationSeconds(postId: string, seconds: number | string): void {
@@ -943,11 +948,11 @@ export class AutomationHubComponent implements OnInit {
   readonly isProceduralWizard = isProceduralWizard;
 
   myVoiceLabel(v: MyVoice): string {
-    return v.googleEngine ? `🎙️ ${v.name} ✓ Google Voice` : `🎙️ ${v.name} (Local Voice)`;
+    return v.googleEngine ? liveT('studio.live.p0GoogleVoice', { p0: v.name }) : liveT('studio.live.p0LocalVoice', { p0: v.name });
   }
 
   deityFocusLabel(focus?: string | null): string {
-    return DEITY_FOCUS_OPTIONS.find((x) => x.value === (focus || 'auto'))?.label ?? 'Daily Rotating Deities';
+    return this.tx.text(DEITY_FOCUS_OPTIONS.find((x) => x.value === (focus || 'auto'))?.label) || liveT('studio.live.dailyRotatingDeities');
   }
 
   setStageVoice(voiceId: string | null): void {
@@ -991,7 +996,7 @@ export class AutomationHubComponent implements OnInit {
   async retryVideo(post: AutomationPost): Promise<void> {
     await this.runAction(`ai-video:${post.id}`, async () => {
       await firstValueFrom(this.api.retryVideo(post.id));
-      this.status.showNotice('Retrying from the failed step. What was already made is kept.');
+      this.status.showNotice(liveT('studio.live.retryingFailedStepWhatWas'));
       await this.loadOverview(true);
     });
   }
@@ -1036,7 +1041,7 @@ export class AutomationHubComponent implements OnInit {
       this.draftMatchClipDuration.set(run.options?.matchClipDuration ?? true);
       this.draftKeepClipAudio.set(run.options?.keepClipAudio ?? false);
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'Could not load saved story draft scenes.'));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotLoadSavedStory')));
     } finally {
       this.wizardStoryLoading.set(false);
     }
@@ -1129,18 +1134,18 @@ export class AutomationHubComponent implements OnInit {
   wizardSteps(): { key: WizardStep; label: string }[] {
     const wz = this.wizard();
     const steps: { key: WizardStep; label: string }[] = [
-      { key: 'engine', label: 'Engine' },
-      { key: 'source', label: 'Script' },
+      { key: 'engine', label: liveT('studio.live.engine') },
+      { key: 'source', label: liveT('studio.live.script') },
     ];
     if (isProceduralWizard(wz?.engine)) {
-      steps.push({ key: 'background', label: wz?.engine === 'DevotionalImageReel' ? 'Images & Motion' : 'Background' }, { key: 'audio', label: 'Music & voice' });
+      steps.push({ key: 'background', label: wz?.engine === 'DevotionalImageReel' ? liveT('studio.live.imagesMotion') : liveT('studio.live.background') }, { key: 'audio', label: liveT('studio.live.musicVoice') });
     } else {
-      steps.push({ key: 'audio', label: 'Music & voice' });
+      steps.push({ key: 'audio', label: liveT('studio.live.musicVoice') });
     }
     if (wz?.source === 'template' || wz?.step === 'template' || wz?.step === 'clips') {
-      steps.push({ key: 'template', label: 'Template & Paste' });
+      steps.push({ key: 'template', label: liveT('studio.live.templatePaste') });
       if (!isProceduralWizard(wz.engine)) {
-        steps.push({ key: 'clips', label: 'Clips & Build' });
+        steps.push({ key: 'clips', label: liveT('studio.live.clipsBuild') });
       }
     }
     return steps;
@@ -1243,7 +1248,7 @@ export class AutomationHubComponent implements OnInit {
       this.bgPromptText.set(built.prompt);
       this.bgPromptEdited = false;
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'Could not build the picture prompt.'));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotBuildPicturePrompt')));
     } finally {
       this.bgPromptLoading.set(false);
     }
@@ -1276,7 +1281,7 @@ export class AutomationHubComponent implements OnInit {
       if (this.wizard()?.postId !== wz.postId) return;
       this.updateStage({ backgroundTemplateAssetId: made.assetId });
       this.storageCatalog.set(null); // the new picture shows next time the library opens
-      this.status.showNotice('Background picture made. Place your characters on it, or generate another.');
+      this.status.showNotice(liveT('studio.live.backgroundPictureMadePlaceCharacters'));
     });
   }
 
@@ -1314,7 +1319,7 @@ export class AutomationHubComponent implements OnInit {
         .map((p) => p.id);
     }
     if (ids.length < 2) {
-      this.status.showError('Select (or render) at least 2 FunnyComedy shorts to compile.');
+      this.status.showError(liveT('studio.live.selectRenderLeast2Funnycomedy'));
       return;
     }
     await this.runAction('compile-comedy', async () => {
@@ -1327,7 +1332,7 @@ export class AutomationHubComponent implements OnInit {
       );
       this.selectedComedyIds.set([]);
       this.compilationTitle.set('');
-      this.status.showNotice(`Compiled ${res.clipCount} comedy clips (${res.durationSeconds}s) into a ready-to-publish post!`);
+      this.status.showNotice(liveT('studio.live.compiledP0ComedyClipsP1', { p0: res.clipCount, p1: res.durationSeconds }));
       await this.loadOverview(true);
     });
   }
@@ -1348,7 +1353,7 @@ export class AutomationHubComponent implements OnInit {
       this.storageCatalog.set(await firstValueFrom(this.api.getStorageMediaCatalog()));
     } catch (err: unknown) {
       this.showTemplateLibrary.set(false);
-      this.status.showError(readErr(err, 'Could not load your Studio Storage images.'));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotLoadStudioStorage2')));
     }
   }
 
@@ -1363,11 +1368,11 @@ export class AutomationHubComponent implements OnInit {
     if (!file) return;
     // Quick checks for a clear message; the server validates the real file type and size again.
     if (!TEMPLATE_TYPES.includes(file.type)) {
-      this.status.showError('Pick a PNG, JPG or WebP picture.');
+      this.status.showError(liveT('studio.live.pickPngJpgWebpPicture'));
       return;
     }
     if (file.size > MAX_TEMPLATE_BYTES) {
-      this.status.showError('That picture is larger than 25 MB.');
+      this.status.showError(liveT('studio.live.pictureLargerThan25Mb'));
       return;
     }
     await this.runAction('bg-upload', async () => {
@@ -1375,7 +1380,7 @@ export class AutomationHubComponent implements OnInit {
       const asset = await firstValueFrom(this.studioApi.uploadAsset(projectId, file));
       this.updateStage({ backgroundTemplateAssetId: asset.id });
       this.storageCatalog.set(null); // the new picture shows next time the library opens
-      this.status.showNotice('Background picture uploaded. Now place your characters on it.');
+      this.status.showNotice(liveT('studio.live.backgroundPictureUploadedNowPlace'));
     });
   }
 
@@ -1462,7 +1467,7 @@ export class AutomationHubComponent implements OnInit {
     const post = this.wizardPost();
     const hasAttachedImages = (post?.attachedAssetIds?.length ?? 0) > 0;
     if (wz.engine === 'Procedural3D' && wz.backdrop === 'picture' && !wz.stage.backgroundTemplateAssetId) {
-      this.status.showError('Upload or pick a background picture, or go Back and choose the animated 3D stage.');
+      this.status.showError(liveT('studio.live.uploadPickBackgroundPictureGo'));
       return false;
     }
     if (wz.engine === 'DevotionalImageReel' && wz.backdrop === 'picture' && !wz.stage.backgroundTemplateAssetId && !hasAttachedImages) {
@@ -1534,7 +1539,7 @@ export class AutomationHubComponent implements OnInit {
     this.stopTemplatePoll();
     const wz = this.wizard();
     if (!wz) return;
-    if (!this.templateState()) this.templateState.set({ ready: false, message: 'Preparing your template…' });
+    if (!this.templateState()) this.templateState.set({ ready: false, message: liveT('studio.live.preparingTemplate') });
 
     void firstValueFrom(this.api.getScriptTemplate(wz.postId, wz.engine, this.postDurationSeconds(wz.postId))).then(
       (tpl) => {
@@ -1545,7 +1550,7 @@ export class AutomationHubComponent implements OnInit {
       },
       (err: unknown) => {
         if (!this.wizard()) return;
-        this.templateState.set({ ready: false, message: readErr(err, 'Could not load the template.') });
+        this.templateState.set({ ready: false, message: readErr(err, liveT('studio.live.couldNotLoadTemplate')) });
       }
     );
   }
@@ -1612,7 +1617,7 @@ export class AutomationHubComponent implements OnInit {
       this.scenePicMeta.set(plan.scenes.map((_, i) => (nextPics[i] ? currentMeta[i] ?? null : null)));
     } catch (err: unknown) {
       this.scenePlan.set(null);
-      this.status.showError(readErr(err, 'Could not read the scenes of this script.'));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotReadScenesScript')));
     } finally {
       this.scenePlanLoading.set(false);
     }
@@ -1668,7 +1673,7 @@ export class AutomationHubComponent implements OnInit {
     this.copyWithFlash(
       'batch',
       text,
-      `All ${plan.scenes.length} picture prompts copied (with filenames & avoid rules)! Paste into your AI image tool.`,
+      liveT('studio.live.allP0PicturePromptsCopied', { p0: plan.scenes.length }),
     );
   }
 
@@ -1729,10 +1734,10 @@ export class AutomationHubComponent implements OnInit {
       }
       this.storageCatalog.set(null);
       const summary = summarizeSceneUploadPlan(completed, matchPlan.skipped.length);
-      const skipNote = matchPlan.skipped[0]?.reason ? ` First skipped: ${matchPlan.skipped[0].file.name} (${matchPlan.skipped[0].reason})` : '';
+      const skipNote = matchPlan.skipped[0]?.reason ? liveT('studio.live.firstSkippedP0P1', { p0: matchPlan.skipped[0].file.name, p1: matchPlan.skipped[0].reason }) : '';
       this.status.showNotice(`${summary}${skipNote}`);
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'A picture could not be uploaded. The ones before it are kept.'));
+      this.status.showError(readErr(err, liveT('studio.live.pictureCouldNotUploadedOnes')));
     } finally {
       this.sceneBusy.set(null);
     }
@@ -1758,11 +1763,11 @@ export class AutomationHubComponent implements OnInit {
       const { projectId } = await firstValueFrom(this.api.backgroundTemplateProject());
       await this.uploadSceneSlotAsset(projectId, wz.postId, index, file, {
         name: file.name,
-        reasonText: 'picked for scene',
+        reasonText: liveT('studio.live.pickedScene'),
       });
       this.storageCatalog.set(null);
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'Could not upload that picture.'));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotUploadPicture')));
     } finally {
       this.sceneBusy.set(null);
     }
@@ -1781,7 +1786,7 @@ export class AutomationHubComponent implements OnInit {
       this.storageCatalog.set(null);
       return true;
     } catch (err: unknown) {
-      this.status.showError(readErr(err, `Could not make the picture for scene ${index + 1}.`));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotMakePictureScene', { p0: index + 1 })));
       return false;
     } finally {
       this.sceneBusy.set(null);
@@ -1794,7 +1799,7 @@ export class AutomationHubComponent implements OnInit {
     for (const i of empty) {
       if (!(await this.generateScenePicture(i))) return;
     }
-    if (empty.length > 0) this.status.showNotice('Every scene has a picture now.');
+    if (empty.length > 0) this.status.showNotice(liveT('studio.live.everySceneHasPictureNow'));
   }
 
   sceneLabel(setting: string, time: string): string {
@@ -1815,7 +1820,7 @@ export class AutomationHubComponent implements OnInit {
       const pics = this.scenePics();
       const filled = pics.filter((id) => !!id).length;
       if (filled > 0 && filled < pics.length) {
-        this.status.showError(`Add a picture for every scene (${filled} of ${pics.length} done), or clear them to use the 3D stage.`);
+        this.status.showError(liveT('studio.live.addPictureEverySceneP0', { p0: filled, p1: pics.length }));
         return;
       }
       const ids = filled > 0 ? (pics as string[]) : [];
@@ -1833,8 +1838,8 @@ export class AutomationHubComponent implements OnInit {
       }));
       this.status.showNotice(
         is3d
-          ? 'Script accepted. Enhanced 3D video rendered.'
-          : 'Script accepted. Scenes, voices, music and the render are now being made.'
+          ? liveT('studio.live.scriptAcceptedEnhanced3dVideo')
+          : liveT('studio.live.scriptAcceptedScenesVoicesMusic')
       );
       this.closeWizardFor(post.id);
       await this.loadOverview(true);
@@ -1857,7 +1862,7 @@ export class AutomationHubComponent implements OnInit {
       if (updated.attachedStoryRunId) {
         this.wizard.update((cur) => (cur && cur.postId === post.id ? { ...cur, step: 'clips' } : cur));
         await this.loadWizardStoryRun(updated.attachedStoryRunId, post.id);
-        this.status.showNotice('Draft saved! Attach your MP4 clips or pictures per scene, or close and add them later.');
+        this.status.showNotice(liveT('studio.live.draftSavedAttachMp4Clips'));
       } else {
         this.closeWizardFor(post.id);
       }
@@ -1876,7 +1881,7 @@ export class AutomationHubComponent implements OnInit {
         targetSeconds: this.postDurationSeconds(post.id),
         createProjectOnly: true,
       }));
-      this.status.showNotice('Script accepted! Creating your editable Project (voices, visuals & timeline without final render).');
+      this.status.showNotice(liveT('studio.live.scriptAcceptedCreatingEditableProject'));
       this.closeWizardFor(post.id);
       await this.loadOverview(true);
     });
@@ -1895,8 +1900,8 @@ export class AutomationHubComponent implements OnInit {
       }));
       this.status.showNotice(
         createProjectOnly
-          ? 'Building your editable Project from the draft & attached clips!'
-          : 'Building your full video from the draft & attached clips!'
+          ? liveT('studio.live.buildingEditableProjectDraftAttached')
+          : liveT('studio.live.buildingFullVideoDraftAttached')
       );
       this.closeWizardFor(post.id);
       await this.loadOverview(true);
@@ -1929,9 +1934,9 @@ export class AutomationHubComponent implements OnInit {
   copyCommunityPost(post: AutomationPost): void {
     const body = (post.communityPostText || post.script || '').trim();
     const poll = (post.communityPollOptions?.length ?? 0) > 0
-      ? `\n\nPoll Options:\n${post.communityPollOptions!.map((o, idx) => `${idx + 1}. ${o}`).join('\n')}`
+      ? liveT('studio.live.pollOptionsP0', { p0: post.communityPollOptions!.map((o, idx) => `${idx + 1}. ${o}`).join('\n') })
       : '';
-    this.copyText(`${body}${poll}`, 'Community post text + poll copied!');
+    this.copyText(`${body}${poll}`, liveT('studio.live.communityPostTextPollCopied'));
   }
 
   statusInfo(st: AutomationPostStatus) {
@@ -1939,19 +1944,19 @@ export class AutomationHubComponent implements OnInit {
   }
 
   modeLabel(mode: AutomationPostMode): string {
-    return MODE_LABELS[mode] ?? mode;
+    return this.tx.text(MODE_LABELS[mode] ?? mode);
   }
 
   strategyLabel(strategy: AutomationVideoStrategy): string {
-    return STRATEGY_LABELS[strategy] ?? strategy;
+    return this.tx.text(STRATEGY_LABELS[strategy] ?? strategy);
   }
 
   visualEngineLabel(engine?: AutomationVisualEngine | null): string {
-    return VISUAL_ENGINE_OPTIONS.find((v) => v.value === (engine ?? 'Auto'))?.label ?? 'Auto Engine';
+    return this.tx.text(VISUAL_ENGINE_OPTIONS.find((v) => v.value === (engine ?? 'Auto'))?.label) || liveT('studio.live.autoEngine');
   }
 
   narrativeModeLabel(mode?: AutomationNarrativeMode | null): string {
-    return NARRATIVE_MODE_OPTIONS.find((m) => m.value === (mode ?? 'Auto'))?.shortLabel ?? 'Auto Length';
+    return this.tx.text(NARRATIVE_MODE_OPTIONS.find((m) => m.value === (mode ?? 'Auto'))?.shortLabel) || liveT('studio.live.autoLength');
   }
 
   storageAssetThumbnailUrl(assetId: string): string {
@@ -1986,7 +1991,7 @@ export class AutomationHubComponent implements OnInit {
       }
     } catch (err: unknown) {
       if (!silent) {
-        this.errorMessage.set(readErr(err, 'Failed to load Auto-Post workspace overview.'));
+        this.errorMessage.set(readErr(err, liveT('studio.live.failedLoadAutoPostWorkspace')));
       }
     } finally {
       if (!silent) this.loading.set(false);
@@ -2004,7 +2009,7 @@ export class AutomationHubComponent implements OnInit {
         })
       );
       this.status.showNotice(
-        `Prepared ${res.postsCreated} new / ${res.postsUpdated} updated item(s) across ${res.daysNewlyPrepared} missing day(s) in your 14-day Current + Next Week buffer.`
+        liveT('studio.live.preparedP0NewP1Updated2', { p0: res.postsCreated, p1: res.postsUpdated, p2: res.daysNewlyPrepared })
       );
       await this.loadOverview(true);
     });
@@ -2051,7 +2056,7 @@ export class AutomationHubComponent implements OnInit {
   async bootstrapStarterRules(): Promise<void> {
     await this.runAction('bootstrap', async () => {
       const created = await firstValueFrom(this.api.bootstrapRules());
-      this.status.showNotice(`Configured ${created.length} dynamic ecosystem pipeline(s).`);
+      this.status.showNotice(liveT('studio.live.configuredP0DynamicEcosystemPipeline', { p0: created.length }));
       await this.loadOverview(true);
       this.activeTab.set('rules');
     });
@@ -2063,7 +2068,7 @@ export class AutomationHubComponent implements OnInit {
         this.api.prepare({ dateKey: this.selectedDate(), forceRegenerate })
       );
       this.status.showNotice(
-        `Prepared ${res.postsCreated} new / ${res.postsUpdated} updated post(s) for ${res.dateKey}.`
+        liveT('studio.live.preparedP0NewP1Updated', { p0: res.postsCreated, p1: res.postsUpdated, p2: res.dateKey })
       );
       await this.loadOverview(true);
       this.activeTab.set('queue');
@@ -2074,7 +2079,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction('rebalance', async () => {
       const res = await firstValueFrom(this.api.rebalanceChannels());
       this.status.showNotice(
-        `Routed ${res.rulesUpdated} rule(s), ${res.topicsUpdated} topic(s) & ${res.postsUpdated} draft(s) cleanly across Bhakti and World/History channels.`
+        liveT('studio.live.routedP0RuleSP1', { p0: res.rulesUpdated, p1: res.topicsUpdated, p2: res.postsUpdated })
       );
       await this.loadOverview(true);
     });
@@ -2091,9 +2096,9 @@ export class AutomationHubComponent implements OnInit {
           scheduleOnYouTubePrivate: true,
         })
       );
-      const warnSuffix = res.warnings.length > 0 ? ` (${res.warnings.length} note(s): ${res.warnings[0]})` : '';
+      const warnSuffix = res.warnings.length > 0 ? liveT('studio.live.p0NoteSP1', { p0: res.warnings.length, p1: res.warnings[0] }) : '';
       this.status.showNotice(
-        `Prepared ${res.preparedCount} item(s) for ${res.dateKey}: ${res.videosReadyCount} video(s), ${res.thumbnailsReadyCount} thumb(s), ${res.calendarSyncedCount} synced to Calendar, ${res.scheduledPrivateOnYouTubeCount} uploaded Private/Scheduled${warnSuffix}.`
+        liveT('studio.live.preparedP0ItemSP12', { p0: res.preparedCount, p1: res.dateKey, p2: res.videosReadyCount, p3: res.thumbnailsReadyCount, p4: res.calendarSyncedCount, p5: res.scheduledPrivateOnYouTubeCount, p6: warnSuffix })
       );
       await this.loadOverview(true);
       this.activeTab.set('queue');
@@ -2105,7 +2110,7 @@ export class AutomationHubComponent implements OnInit {
       const res = await firstValueFrom(
         this.api.prepare({ dateKey: this.selectedDate(), ruleId: rule.id, forceRegenerate: true })
       );
-      this.status.showNotice(`Prepared ${res.posts.length} item(s) from "${rule.name}".`);
+      this.status.showNotice(liveT('studio.live.preparedP0ItemSP1', { p0: res.posts.length, p1: rule.name }));
       await this.loadOverview(true);
       this.activeTab.set('queue');
     });
@@ -2153,7 +2158,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction('save-post', async () => {
       await firstValueFrom(this.api.updatePost(draft.id, draft));
       this.editingPost.set(null);
-      this.status.showNotice('Post metadata, schedule and YouTube details updated.');
+      this.status.showNotice(liveT('studio.live.postMetadataScheduleYoutubeDetails'));
       await this.loadOverview(true);
     });
   }
@@ -2167,7 +2172,7 @@ export class AutomationHubComponent implements OnInit {
   }
 
   categoryName(categoryId?: string | null): string {
-    return this.youtubeCategories.find((c) => c.id === categoryId)?.name ?? (categoryId || 'People & Blogs');
+    return this.tx.text(this.youtubeCategories.find((c) => c.id === categoryId)?.name ?? (categoryId || 'People & Blogs'));
   }
 
   readonly youtubeTagsLength = youtubeTagsLength;
@@ -2230,11 +2235,11 @@ export class AutomationHubComponent implements OnInit {
     if (!file) return;
 
     if (!/^image\/(jpeg|png)$/i.test(file.type) && !/\.(png|jpe?g)$/i.test(file.name)) {
-      this.status.showError('A thumbnail must be a JPG or PNG picture.');
+      this.status.showError(liveT('studio.live.thumbnailMustJpgPngPicture'));
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      this.status.showError('Thumbnail upload must be 2 MB or smaller.');
+      this.status.showError(liveT('studio.live.thumbnailUploadMust2Mb'));
       return;
     }
 
@@ -2247,7 +2252,7 @@ export class AutomationHubComponent implements OnInit {
         reader.readAsDataURL(file);
       });
     } catch {
-      this.status.showError('That thumbnail picture could not be read.');
+      this.status.showError(liveT('studio.live.thumbnailPictureCouldNotRead'));
       return;
     }
 
@@ -2255,10 +2260,10 @@ export class AutomationHubComponent implements OnInit {
     try {
       const updated = await firstValueFrom(this.api.setPostThumbnail(post.id, { imageBase64: dataUrl }));
       this.syncUpdatedPostState(updated);
-      this.status.showNotice(`Thumbnail uploaded for "${updated.title}".`);
+      this.status.showNotice(liveT('studio.live.thumbnailUploadedP0', { p0: updated.title }));
       await this.loadOverview(true);
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'Thumbnail upload failed.'));
+      this.status.showError(readErr(err, liveT('studio.live.thumbnailUploadFailed')));
     } finally {
       this.thumbnailBusyId.set(null);
     }
@@ -2269,10 +2274,10 @@ export class AutomationHubComponent implements OnInit {
     try {
       const updated = await firstValueFrom(this.api.generateAiThumbnail(post.id, promptOverride ?? post.aiThumbnailPrompt));
       this.syncUpdatedPostState(updated);
-      this.status.showNotice(`Generated AI thumbnail for "${updated.title}".`);
+      this.status.showNotice(liveT('studio.live.generatedAiThumbnailP0', { p0: updated.title }));
       await this.loadOverview(true);
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'AI thumbnail generation failed.'));
+      this.status.showError(readErr(err, liveT('studio.live.aiThumbnailGenerationFailed')));
     } finally {
       this.thumbnailBusyId.set(null);
     }
@@ -2284,10 +2289,10 @@ export class AutomationHubComponent implements OnInit {
     try {
       const updated = await firstValueFrom(this.api.setPostThumbnail(post.id, { frameAtSeconds: secs }));
       this.syncUpdatedPostState(updated);
-      this.status.showNotice(`Thumbnail set to video frame at ${secs}s.`);
+      this.status.showNotice(liveT('studio.live.thumbnailSetVideoFrameP0', { p0: secs }));
       await this.loadOverview(true);
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'Could not pick video frame for thumbnail.'));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotPickVideoFrame')));
     } finally {
       this.thumbnailBusyId.set(null);
     }
@@ -2298,10 +2303,10 @@ export class AutomationHubComponent implements OnInit {
     try {
       const updated = await firstValueFrom(this.api.deletePostThumbnail(post.id));
       this.syncUpdatedPostState(updated);
-      this.status.showNotice('Custom thumbnail cleared.');
+      this.status.showNotice(liveT('studio.live.customThumbnailCleared'));
       await this.loadOverview(true);
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'Could not remove thumbnail.'));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotRemoveThumbnail')));
     } finally {
       this.thumbnailBusyId.set(null);
     }
@@ -2311,7 +2316,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction(`autofill:${post.id}`, async () => {
       const updated = await firstValueFrom(this.api.autoFillDetails(post.id));
       this.syncUpdatedPostState(updated, true);
-      this.status.showNotice(`Auto-filled missing metadata, tags & thumbnail check for "${updated.title}".`);
+      this.status.showNotice(liveT('studio.live.autoFilledMissingMetadataTags', { p0: updated.title }));
       await this.loadOverview(true);
     });
   }
@@ -2320,7 +2325,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction(`ai-title:${post.id}`, async () => {
       const updated = await firstValueFrom(this.api.regenerateTitleOnly(post.id, { avoidTitle: post.title }));
       this.syncUpdatedPostState(updated, true);
-      this.status.showNotice(`AI rewrote ONLY the title to "${updated.title}".`);
+      this.status.showNotice(liveT('studio.live.aiRewroteOnlyTitleP0', { p0: updated.title }));
       await this.loadOverview(true);
     });
   }
@@ -2332,7 +2337,7 @@ export class AutomationHubComponent implements OnInit {
         this.syncUpdatedPostState(updated, false);
       }
       this.status.showNotice(
-        `Generated High-SEO text+page thumbnails for ${result.generatedCount} of ${result.scannedCount} missing posts.`
+        liveT('studio.live.generatedHighSeoTextPage', { p0: result.generatedCount, p1: result.scannedCount })
       );
       await this.loadOverview(true);
     });
@@ -2355,7 +2360,7 @@ export class AutomationHubComponent implements OnInit {
       if (result.post) {
         this.syncUpdatedPostState(result.post, true);
       }
-      this.status.showNotice(`Uploaded "${file.name}" to Google Drive and attached it to "${post.title}".`);
+      this.status.showNotice(liveT('studio.live.uploadedP0GoogleDriveAttached', { p0: file.name, p1: post.title }));
       await this.loadOverview(true);
     });
   }
@@ -2366,11 +2371,11 @@ export class AutomationHubComponent implements OnInit {
       const updated = await firstValueFrom(this.api.verifyPost(post.id));
       this.syncUpdatedPostState(updated, true);
       if (hadPublishedVideo && !updated.publishedVideoId && updated.status !== 'Published') {
-        this.status.showNotice('Detected video was deleted on YouTube — upload & schedule buttons re-enabled!');
+        this.status.showNotice(liveT('studio.live.detectedVideoWasDeletedYoutube'));
       } else if (updated.verificationStatus === 'Mismatch') {
-        this.status.showError(updated.verificationSummary || 'Date/fact mismatch detected.');
+        this.status.showError(updated.verificationSummary || liveT('studio.live.dateFactMismatchDetected'));
       } else {
-        this.status.showNotice(updated.verificationSummary || `Facts verified for "${updated.title}".`);
+        this.status.showNotice(updated.verificationSummary || liveT('studio.live.factsVerifiedP0', { p0: updated.title }));
       }
       await this.loadOverview(true);
     });
@@ -2380,7 +2385,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction(`fix:${post.id}`, async () => {
       const updated = await firstValueFrom(this.api.reverifyAndFixPost(post.id));
       this.syncUpdatedPostState(updated, true);
-      this.status.showNotice(`Refreshed "${updated.title}" with live verified facts for ${updated.dateKey}.`);
+      this.status.showNotice(liveT('studio.live.refreshedP0LiveVerifiedFacts', { p0: updated.title, p1: updated.dateKey }));
       await this.loadOverview(true);
     });
   }
@@ -2406,7 +2411,7 @@ export class AutomationHubComponent implements OnInit {
       const list = await firstValueFrom(this.api.getVideoCandidates(post.id));
       this.videoCandidates.set(list);
     } catch (err: unknown) {
-      this.errorMessage.set(readErr(err, 'Could not load video candidates.'));
+      this.errorMessage.set(readErr(err, liveT('studio.live.couldNotLoadVideoCandidates')));
     } finally {
       this.loadingCandidates.set(false);
     }
@@ -2420,7 +2425,7 @@ export class AutomationHubComponent implements OnInit {
         this.api.attachVideo(post.id, cand.kind === 'drive' ? { handoffId: cand.id } : { renderJobId: cand.id })
       );
       this.pickingPost.set(null);
-      this.status.showNotice(`Attached "${cand.title}" to post.`);
+      this.status.showNotice(liveT('studio.live.attachedP0Post', { p0: cand.title }));
       await this.loadOverview(true);
     });
   }
@@ -2440,13 +2445,13 @@ export class AutomationHubComponent implements OnInit {
         })
       );
       if (useTemplateScript) {
-        this.status.showNotice('Template story started. Researching the topic, then your template will be ready to copy.');
+        this.status.showNotice(liveT('studio.live.templateStoryStartedResearchingTopic'));
       } else if (engine === 'ClipTemplateVoiceover') {
-        this.status.showNotice(`Rendered voiced clip template: ${updated.attachedVideoSourceLabel ?? 'Ready to review'}.`);
+        this.status.showNotice(liveT('studio.live.renderedVoicedClipTemplateP0', { p0: updated.attachedVideoSourceLabel ?? 'Ready to review' }));
       } else if (isProceduralWizard(engine)) {
-        this.status.showNotice(`Rendered video: ${updated.attachedVideoSourceLabel ?? 'Ready to review'}.`);
+        this.status.showNotice(liveT('studio.live.renderedVideoP0', { p0: updated.attachedVideoSourceLabel ?? 'Ready to review' }));
       } else {
-        this.status.showNotice('Started multi-scene Story Agent render (cast + voice + visuals + BGM). Live progress will update automatically.');
+        this.status.showNotice(liveT('studio.live.startedMultiSceneStoryAgent'));
       }
       await this.loadOverview(true);
     });
@@ -2472,7 +2477,7 @@ export class AutomationHubComponent implements OnInit {
           speechProviderId: post.speechProviderId ?? null,
         })
       );
-      this.status.showNotice(`Generated MP4: ${updated.attachedVideoSourceLabel ?? 'Ready to review'}.`);
+      this.status.showNotice(liveT('studio.live.generatedMp4P0', { p0: updated.attachedVideoSourceLabel ?? 'Ready to review' }));
       await this.loadOverview(true);
     }));
   }
@@ -2522,7 +2527,7 @@ export class AutomationHubComponent implements OnInit {
       const cat = await firstValueFrom(this.api.getStorageMediaCatalog());
       this.storageCatalog.set(cat);
     } catch (err: unknown) {
-      this.errorMessage.set(readErr(err, 'Could not load Studio Storage image library.'));
+      this.errorMessage.set(readErr(err, liveT('studio.live.couldNotLoadStudioStorage')));
     } finally {
       this.loadingStorageCatalog.set(false);
     }
@@ -2554,20 +2559,20 @@ export class AutomationHubComponent implements OnInit {
     if (target.kind === 'settings-bg') {
       const assetId = picked[0] ?? null;
       this.settingsForm.update((f) => (f ? { ...f, panchangDefaultBackgroundAssetId: assetId } : f));
-      this.status.showNotice('Default Panchang / Rashifal background selected (remember to click Save Global Settings).');
+      this.status.showNotice(liveT('studio.live.defaultPanchangRashifalBackgroundSelected'));
       return;
     }
 
     if (target.kind === 'settings-thumb') {
       const assetId = picked[0] ?? null;
       this.settingsForm.update((f) => (f ? { ...f, panchangDefaultThumbnailAssetId: assetId } : f));
-      this.status.showNotice('Default Panchang / Rashifal fixed thumbnail selected (remember to click Save Global Settings).');
+      this.status.showNotice(liveT('studio.live.defaultPanchangRashifalFixedThumbnail'));
       return;
     }
 
     if (target.kind === 'template-thumb') {
       this.templateBgAssetId.set(picked[0] ?? '');
-      this.status.showNotice('Background image selected for Fixed 2D Template.');
+      this.status.showNotice(liveT('studio.live.backgroundImageSelectedFixed2d'));
       return;
     }
 
@@ -2578,10 +2583,10 @@ export class AutomationHubComponent implements OnInit {
       try {
         const updated = await firstValueFrom(this.api.setPostThumbnail(target.post.id, { storageAssetId: assetId }));
         this.syncUpdatedPostState(updated);
-        this.status.showNotice(`Thumbnail set from Studio Storage for "${updated.title}".`);
+        this.status.showNotice(liveT('studio.live.thumbnailSetStudioStorageP0', { p0: updated.title }));
         await this.loadOverview(true);
       } catch (err: unknown) {
-        this.status.showError(readErr(err, 'Could not apply storage image as thumbnail.'));
+        this.status.showError(readErr(err, liveT('studio.live.couldNotApplyStorageImage')));
       } finally {
         this.thumbnailBusyId.set(null);
       }
@@ -2609,7 +2614,7 @@ export class AutomationHubComponent implements OnInit {
     if (post.format === format) return;
     await this.runAction(`fmt:${post.id}`, async () => {
       await firstValueFrom(this.api.updatePost(post.id, { ...post, format }));
-      this.status.showNotice(`Switched "${post.title}" format to ${format}.`);
+      this.status.showNotice(liveT('studio.live.switchedP0FormatP1', { p0: post.title, p1: format }));
       await this.loadOverview(true);
     });
   }
@@ -2624,7 +2629,7 @@ export class AutomationHubComponent implements OnInit {
   async generateCommunityCard(post: AutomationPost): Promise<void> {
     await this.runAction(`card:${post.id}`, async () => {
       await firstValueFrom(this.api.generateCommunityCard(post.id));
-      this.status.showNotice('Generated 1080×1080 event-themed PNG promo card!');
+      this.status.showNotice(liveT('studio.live.generated10801080EventThemed'));
       await this.loadOverview(true);
     });
   }
@@ -2632,7 +2637,7 @@ export class AutomationHubComponent implements OnInit {
   async markCommunityPosted(post: AutomationPost): Promise<void> {
     await this.runAction(`mark-community:${post.id}`, async () => {
       await firstValueFrom(this.api.markCommunityPosted(post.id));
-      this.status.showNotice('Marked Community Post as published.');
+      this.status.showNotice(liveT('studio.live.markedCommunityPostPublished'));
       await this.loadOverview(true);
     });
   }
@@ -2641,7 +2646,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction(`sync:${post.id}`, async () => {
       try {
         await firstValueFrom(this.api.syncToPanchang(post.id));
-        this.status.showNotice(`Published "${post.title}" to the Panchang Videos Hub.`);
+        this.status.showNotice(liveT('studio.live.publishedP0PanchangVideosHub', { p0: post.title }));
       } finally {
         await this.loadOverview(true);
       }
@@ -2652,9 +2657,9 @@ export class AutomationHubComponent implements OnInit {
     this.pendingConfirm.set({
       kind: 'remove-panchang',
       post,
-      title: 'Unlist from Panchang Videos Hub?',
-      message: `Take "${post.title}" off the Panchang Videos Hub? The video will remain published on YouTube.`,
-      confirmLabel: 'Unlist from Panchang',
+      title: liveT('studio.live.unlistPanchangVideosHub'),
+      message: liveT('studio.live.takeP0OffPanchangVideos', { p0: post.title }),
+      confirmLabel: liveT('studio.live.unlistPanchang2'),
       tone: 'warn',
     });
   }
@@ -2663,7 +2668,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction(`unsync:${post.id}`, async () => {
       try {
         await firstValueFrom(this.api.removeFromPanchang(post.id));
-        this.status.showNotice(`Removed "${post.title}" from the Panchang Videos Hub.`);
+        this.status.showNotice(liveT('studio.live.removedP0PanchangVideosHub', { p0: post.title }));
       } finally {
         await this.loadOverview(true);
       }
@@ -2690,7 +2695,7 @@ export class AutomationHubComponent implements OnInit {
   async publishNow(post: AutomationPost): Promise<void> {
     await this.runAction('publish', async () => {
       await firstValueFrom(this.api.publishPost(post.id, { publishNow: true }));
-      this.status.showNotice(`Uploading "${post.title}" to YouTube!`);
+      this.status.showNotice(liveT('studio.live.uploadingP0Youtube', { p0: post.title }));
       await this.loadOverview(true);
     });
   }
@@ -2712,7 +2717,7 @@ export class AutomationHubComponent implements OnInit {
           scheduleOnYouTube: true,
         })
       );
-      this.status.showNotice(`Uploaded "${filled.title}" Private -> scheduled on YouTube for peak time!`);
+      this.status.showNotice(liveT('studio.live.uploadedP0PrivateScheduledYoutube', { p0: filled.title }));
       await this.loadOverview(true);
     });
   }
@@ -2722,7 +2727,7 @@ export class AutomationHubComponent implements OnInit {
       await firstValueFrom(
         this.api.publishPost(post.id, { publishNow: false, scheduledAtUtc: post.scheduledAtUtc ?? null })
       );
-      this.status.showNotice('Approved and scheduled on the automation queue.');
+      this.status.showNotice(liveT('studio.live.approvedScheduledAutomationQueue'));
       await this.loadOverview(true);
     });
   }
@@ -2753,9 +2758,9 @@ export class AutomationHubComponent implements OnInit {
         kind: 'delete-yt',
         post,
         form: { ...form },
-        title: 'Permanently delete video from YouTube?',
-        message: `Permanently delete ${post.publishedVideoUrl ?? 'this video'} from YouTube? Views, likes and comments on it will be lost. This cannot be undone.`,
-        confirmLabel: 'Delete from YouTube',
+        title: liveT('studio.live.permanentlyDeleteVideoYoutube'),
+        message: liveT('studio.live.permanentlyDeleteP0YoutubeViews', { p0: post.publishedVideoUrl ?? 'this video' }),
+        confirmLabel: liveT('studio.live.deleteYoutube'),
         tone: 'danger',
       });
       return;
@@ -2768,11 +2773,11 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction('yt-removal', async () => {
       const updated = await firstValueFrom(this.api.removeFromYouTube(post.id, form));
       this.closeYouTubeRemoval();
-      const target = updated.targetChannelTitle ?? 'the channel';
+      const target = updated.targetChannelTitle ?? liveT('studio.live.channel6');
       this.status.showNotice(
         updated.status === 'Publishing'
-          ? `Removed from YouTube. Uploading again to ${target}…`
-          : `Removed from YouTube. The card is ready to publish${form.targetChannelId ? ` to ${target}` : ''}.`
+          ? liveT('studio.live.removedYoutubeUploadingAgainP0', { p0: target })
+          : liveT('studio.live.removedYoutubeCardReadyPublish', { p0: form.targetChannelId ? ` to ${target}` : '' })
       );
       await this.loadOverview(true);
     });
@@ -2784,9 +2789,9 @@ export class AutomationHubComponent implements OnInit {
       this.pendingConfirm.set({
         kind: 'remove-published-post',
         post,
-        title: 'Remove Auto Post card?',
-        message: `Remove this Auto Post card${refUrl} from AnimStudio? This only removes the card here; the video stays on YouTube. To delete the video on YouTube or move channels, use "Remove / Move" instead.`,
-        confirmLabel: 'Remove card',
+        title: liveT('studio.live.removeAutoPostCard'),
+        message: liveT('studio.live.removeAutoPostCardP0', { p0: refUrl }),
+        confirmLabel: liveT('studio.live.removeCard'),
         tone: 'warn',
       });
       return;
@@ -2798,7 +2803,7 @@ export class AutomationHubComponent implements OnInit {
   private async executeRemovePost(post: AutomationPost): Promise<void> {
     await this.runAction('delete-post', async () => {
       await firstValueFrom(this.api.deletePost(post.id));
-      this.status.showNotice('Prepared post removed.');
+      this.status.showNotice(liveT('studio.live.preparedPostRemoved'));
       await this.loadOverview(true);
     });
   }
@@ -2877,7 +2882,7 @@ export class AutomationHubComponent implements OnInit {
   }
 
   comedyToneLabel(style?: ComedyToneStyle | null): string {
-    return this.comedyToneOptions.find((x) => x.value === (style ?? 'Auto'))?.label ?? 'YouTube Auto';
+    return this.tx.text(this.comedyToneOptions.find((x) => x.value === (style ?? 'Auto'))?.label) || liveT('studio.live.youtubeAuto');
   }
 
   readonly dailyBatchBusy = signal(false);
@@ -3015,10 +3020,10 @@ export class AutomationHubComponent implements OnInit {
         };
         await firstValueFrom(this.api.createRule(rule));
       }
-      this.status.notify([`Synced ${this.dailyBatchSlots().length} daily channel pipeline(s) (${this.totalDailyBatchVideos()} videos/day).`]);
+      this.status.notify([liveT('studio.live.syncedP0DailyChannelPipeline', { p0: this.dailyBatchSlots().length, p1: this.totalDailyBatchVideos() })]);
       await this.loadOverview();
     } catch {
-      this.status.notify(['Could not sync all daily pipelines. Check channel selection and try again.']);
+      this.status.notify([liveT('studio.live.couldNotSyncAllDaily')]);
     } finally {
       this.dailyBatchBusy.set(false);
     }
@@ -3141,8 +3146,8 @@ export class AutomationHubComponent implements OnInit {
     rule.autoInsertMemes = true;
     this.status.showNotice(
       isIntl
-        ? 'Applied International Zero-Dialogue 3D Slapstick config (Global Shorts + Auto Memes).'
-        : 'Applied Desi Khadi Sitcom auto-config (Tu-Tadak + Auto Memes).',
+        ? liveT('studio.live.appliedInternationalZeroDialogue3d')
+        : liveT('studio.live.appliedDesiKhadiSitcomAuto'),
     );
   }
 
@@ -3174,10 +3179,10 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction('save-rule', async () => {
       if (this.editingRuleIsNew()) {
         await firstValueFrom(this.api.createRule(draft));
-        this.status.showNotice(`Created pipeline "${draft.name}".`);
+        this.status.showNotice(liveT('studio.live.createdPipelineP0', { p0: draft.name }));
       } else {
         await firstValueFrom(this.api.updateRule(draft.id, draft));
-        this.status.showNotice(`Updated pipeline "${draft.name}".`);
+        this.status.showNotice(liveT('studio.live.updatedPipelineP0', { p0: draft.name }));
       }
       this.editingRule.set(null);
       await this.loadOverview(true);
@@ -3194,7 +3199,7 @@ export class AutomationHubComponent implements OnInit {
   async deleteRule(rule: AutomationRule): Promise<void> {
     await this.runAction('delete-rule', async () => {
       await firstValueFrom(this.api.deleteRule(rule.id));
-      this.status.showNotice(`Deleted pipeline "${rule.name}".`);
+      this.status.showNotice(liveT('studio.live.deletedPipelineP0', { p0: rule.name }));
       await this.loadOverview(true);
     });
   }
@@ -3237,7 +3242,7 @@ export class AutomationHubComponent implements OnInit {
       }
     }
     this.settingsPanchangTagsCsv.set(merged.join(', '));
-    this.status.showNotice(`Loaded ${merged.length} high-intent Panchang SEO tags — click Save Settings to apply.`);
+    this.status.showNotice(liveT('studio.live.loadedP0HighIntentPanchang', { p0: merged.length }));
   }
 
   panchangSchedulePreview(daysBefore?: number | null, hhMm?: string | null): string {
@@ -3252,8 +3257,8 @@ export class AutomationHubComponent implements OnInit {
     const base = new Date(`${this.selectedDate()}T00:00:00`);
     const panchangDate = new Date(base.getTime() + 86_400_000);
     const uploadDate = new Date(panchangDate.getTime() - lead * 86_400_000);
-    const fmt = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-    return `Example: ${fmt(panchangDate)} Panchang → scheduled on ${fmt(uploadDate)} at ${timeLabel}`;
+    const fmt = (d: Date) => d.toLocaleDateString(liveIntl(), { day: 'numeric', month: 'short' });
+    return liveT('studio.live.exampleP0PanchangScheduledP1', { p0: fmt(panchangDate), p1: fmt(uploadDate), p2: timeLabel });
   }
 
   enabledPanchangClipTemplates(): AutomationVideoTemplate[] {
@@ -3292,10 +3297,10 @@ export class AutomationHubComponent implements OnInit {
     const cfg = this.overview()?.settings;
     if ((post.sourceType === 'HinduPanchang' || post.sourceType === 'DailyRashifal') && cfg?.panchangDefaultClipTemplateId) {
       const pinned = templates.find((t) => t.id === cfg.panchangDefaultClipTemplateId);
-      if (pinned) return `Pinned: ${pinned.name.split('(')[0].trim()}`;
+      if (pinned) return liveT('studio.live.pinnedP0', { p0: pinned.name.split('(')[0].trim() });
     }
     const nextAuto = this.matchingClipTemplatesFor(post)[0];
-    return nextAuto ? `Auto: ${nextAuto.name.split('(')[0].trim()}` : 'Auto (Smart Rotate)';
+    return nextAuto ? liveT('studio.live.autoP0', { p0: nextAuto.name.split('(')[0].trim() }) : liveT('studio.live.autoSmartRotate2');
   }
 
   async setPostPlannedClipTemplate(post: AutomationPost, templateId: string): Promise<void> {
@@ -3313,8 +3318,8 @@ export class AutomationHubComponent implements OnInit {
       this.syncUpdatedPostState(updated, false);
       this.status.showNotice(
         picked
-          ? `Clip template set to "${picked.name.split('(')[0].trim()}" — ready for video generation.`
-          : 'Clip template reset to Auto (Smart Rotate).'
+          ? liveT('studio.live.clipTemplateSetP0Ready', { p0: picked.name.split('(')[0].trim() })
+          : liveT('studio.live.clipTemplateResetAutoSmart')
       );
     });
   }
@@ -3332,7 +3337,7 @@ export class AutomationHubComponent implements OnInit {
       this.syncUpdatedPostState(updated, false);
       this.swapTemplateSelection.set(updated.selectedClipTemplateIds?.[0] || 'auto');
       this.status.showNotice(
-        `Swapped video clip template to "${updated.selectedClipTemplateName || 'New Template'}" (Title, SEO, tags, schedule & thumbnail unchanged).`
+        liveT('studio.live.swappedVideoClipTemplateP0', { p0: updated.selectedClipTemplateName || 'New Template' })
       );
       await this.loadOverview(true);
     });
@@ -3361,7 +3366,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction('save-settings', async () => {
       const saved = await firstValueFrom(this.api.saveSettings(payload));
       this.hydrateSettingsForm(saved);
-      this.status.showNotice('Global Autopilot, Panchang schedule, SEO tags & template defaults saved.');
+      this.status.showNotice(liveT('studio.live.globalAutopilotPanchangScheduleSeo'));
       await this.loadOverview(true);
     });
   }
@@ -3511,7 +3516,7 @@ export class AutomationHubComponent implements OnInit {
       );
       this.rashifalReport.set(report);
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'Could not load Daily Rashifal report.'));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotLoadDailyRashifal')));
     } finally {
       this.loadingRashifal.set(false);
     }
@@ -3534,7 +3539,7 @@ export class AutomationHubComponent implements OnInit {
         }),
       );
       this.status.showNotice(
-        `Prepared ${res.posts.length} Rashifal Short(s) (${res.renderedCount} fast 2D video(s) attached).`,
+        liveT('studio.live.preparedP0RashifalShortS', { p0: res.posts.length, p1: res.renderedCount }),
       );
       await this.loadOverview(true);
       this.highlightedSource.set('DailyRashifal');
@@ -3555,7 +3560,7 @@ export class AutomationHubComponent implements OnInit {
       const adv = await firstValueFrom(this.api.getPublishAdvice(sourceType, format, channelId, null, targetDate));
       this.publishAdvice.set(adv);
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'Could not compute peak publish slots.'));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotComputePeakPublish')));
     } finally {
       this.loadingAdvice.set(false);
     }
@@ -3578,7 +3583,7 @@ export class AutomationHubComponent implements OnInit {
           scheduleOnYouTube: true,
         }),
       );
-      this.status.showNotice('Uploaded to YouTube (Private -> Auto-Public at scheduled peak time)!');
+      this.status.showNotice(liveT('studio.live.uploadedYoutubePrivateAutoPublic'));
       this.editingPost.set(null);
       await this.loadOverview(true);
     });
@@ -3600,10 +3605,10 @@ export class AutomationHubComponent implements OnInit {
         }),
       );
       this.syncUpdatedPostState(updated, true);
-      this.status.showNotice(`Rendered instant Fixed 2D Template thumbnail for "${updated.title}".`);
+      this.status.showNotice(liveT('studio.live.renderedInstantFixed2dTemplate', { p0: updated.title }));
       await this.loadOverview(true);
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'Fixed 2D template thumbnail generation failed.'));
+      this.status.showError(readErr(err, liveT('studio.live.fixed2dTemplateThumbnailGeneration')));
     } finally {
       this.thumbnailBusyId.set(null);
     }
@@ -3622,7 +3627,7 @@ export class AutomationHubComponent implements OnInit {
         });
       }
     } catch (err: unknown) {
-      this.status.showError(readErr(err, 'Could not load video clip templates.'));
+      this.status.showError(readErr(err, liveT('studio.live.couldNotLoadVideoClip')));
     } finally {
       this.loadingVideoTemplates.set(false);
     }
@@ -3658,7 +3663,7 @@ export class AutomationHubComponent implements OnInit {
   async uploadNewVideoTemplate(): Promise<void> {
     const file = this.templateUploadFile();
     if (!file) {
-      this.status.showError('Choose an MP4, MOV, or WebM clip file first.');
+      this.status.showError(liveT('studio.live.chooseMp4MovWebmClip'));
       return;
     }
     const name = this.templateUploadName().trim() || file.name.replace(/\.[^.]+$/, '');
@@ -3678,7 +3683,7 @@ export class AutomationHubComponent implements OnInit {
       this.templateUploadFile.set(null);
       this.templateUploadName.set('');
       this.templateUploadDesc.set('');
-      this.status.showNotice(`Saved reusable clip template "${created.name}" (${created.width}x${created.height}).`);
+      this.status.showNotice(liveT('studio.live.savedReusableClipTemplateP0', { p0: created.name, p1: created.width, p2: created.height }));
       await this.loadOverview(true);
     });
   }
@@ -3686,7 +3691,7 @@ export class AutomationHubComponent implements OnInit {
   async promoteExistingSourceToTemplate(): Promise<void> {
     const picked = this.templateSourcePromoteId().trim();
     if (!picked) {
-      this.status.showError('Select an existing Studio Render or Drive clip first.');
+      this.status.showError(liveT('studio.live.selectExistingStudioRenderDrive'));
       return;
     }
     const [kind, id] = picked.split(':', 2);
@@ -3706,7 +3711,7 @@ export class AutomationHubComponent implements OnInit {
       );
       this.videoTemplates.update((cur) => [created, ...cur]);
       this.templateSourcePromoteId.set('');
-      this.status.showNotice(`Promoted "${created.name}" to reusable Clip Templates library.`);
+      this.status.showNotice(liveT('studio.live.promotedP0ReusableClipTemplates', { p0: created.name }));
       await this.loadOverview(true);
     });
   }
@@ -3717,7 +3722,7 @@ export class AutomationHubComponent implements OnInit {
       this.videoTemplates.set(res.templates ?? []);
       const extra = res.notes?.length ? ` (${res.notes[0]})` : '';
       this.status.showNotice(
-        `Added ${res.createdCount} starter Flow template(s) • ${res.skippedExistingCount} already present${extra}`,
+        liveT('studio.live.addedP0StarterFlowTemplate', { p0: res.createdCount, p1: res.skippedExistingCount, p2: extra }),
       );
       await this.loadOverview(true);
     });
@@ -3739,7 +3744,7 @@ export class AutomationHubComponent implements OnInit {
         }),
       );
       this.videoTemplates.update((cur) => cur.map((x) => (x.id === updated.id ? updated : x)));
-      this.status.showNotice(`${updated.name}: ${updated.enabled ? 'Enabled' : 'Paused'}.`);
+      this.status.showNotice(`${updated.name}: ${updated.enabled ? liveT('studio.live.enabled') : liveT('studio.live.paused')}.`);
     });
   }
 
@@ -3747,7 +3752,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction(`tpl-del:${tpl.id}`, async () => {
       await firstValueFrom(this.api.deleteVideoTemplate(tpl.id));
       this.videoTemplates.update((cur) => cur.filter((x) => x.id !== tpl.id));
-      this.status.showNotice(`Deleted template "${tpl.name}".`);
+      this.status.showNotice(liveT('studio.live.deletedTemplateP0', { p0: tpl.name }));
       await this.loadOverview(true);
     });
   }
@@ -3769,7 +3774,7 @@ export class AutomationHubComponent implements OnInit {
       const res = await firstValueFrom(this.api.autoGeneratePanchang(body));
       const warnSuffix = res.warnings.length > 0 ? ` (${res.warnings[0]})` : '';
       this.status.showNotice(
-        `Auto-generated Panchang (${res.dateKeys.join(', ')}): ${res.videosReadyCount}/${res.preparedCount} video(s) + ${res.thumbnailsReadyCount} thumbnail(s) ready with SEO, Choghadiya & Social links${warnSuffix}.`
+        liveT('studio.live.autoGeneratedPanchangP0P1', { p0: res.dateKeys.join(', '), p1: res.videosReadyCount, p2: res.preparedCount, p3: res.thumbnailsReadyCount, p4: warnSuffix })
       );
       if (mode === 'today-tomorrow') {
         this.showAllDates.set(true);
@@ -3787,11 +3792,11 @@ export class AutomationHubComponent implements OnInit {
       this.syncUpdatedPostState(updated, true);
       if (updated.status === 'GeneratingVideo') {
         this.status.showNotice(
-          `Video generation started for "${updated.title}" — live progress will update automatically.`
+          liveT('studio.live.videoGenerationStartedP0Live', { p0: updated.title })
         );
       } else {
         this.status.showNotice(
-          `Auto-generated video, thumbnail & SEO for "${updated.title}" (${updated.attachedVideoSourceLabel ?? 'Ready'}).`
+          liveT('studio.live.autoGeneratedVideoThumbnailSeo', { p0: updated.title, p1: updated.attachedVideoSourceLabel ?? 'Ready' })
         );
       }
       await this.loadOverview(true);
@@ -3802,7 +3807,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction(`tpl-gen:${post.id}`, async () => {
       const updated = await firstValueFrom(this.api.generateFromClipTemplates(post.id));
       this.syncUpdatedPostState(updated, true);
-      this.status.showNotice(`Rendered voiced video from Clip Templates: ${updated.attachedVideoSourceLabel ?? 'Ready'}`);
+      this.status.showNotice(liveT('studio.live.renderedVoicedVideoClipTemplates', { p0: updated.attachedVideoSourceLabel ?? 'Ready' }));
       await this.loadOverview(true);
     });
   }
@@ -3811,7 +3816,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction(format === 'Wide' ? 'create-creator-tip-wide' : 'create-creator-tip', async () => {
       const created = await firstValueFrom(this.api.createCreatorTipPost({ slug, dateKey: this.selectedDate(), format }));
       this.syncUpdatedPostState(created, true);
-      this.status.showNotice(`Prepared ${format === 'Wide' ? '16:9 ' : '9:16 '}Creator Tip draft on ${created.targetChannelTitle ?? 'target channel'}: "${created.title}".`);
+      this.status.showNotice(liveT('studio.live.preparedP0CreatorTipDraft', { p0: format === 'Wide' ? '16:9 ' : '9:16 ', p1: created.targetChannelTitle ?? 'target channel', p2: created.title }));
       await this.loadOverview(true);
     });
   }
@@ -3820,7 +3825,7 @@ export class AutomationHubComponent implements OnInit {
     await this.runAction(`tut-render:${post.id}`, async () => {
       const updated = await firstValueFrom(this.api.renderCreatorTutorial(post.id));
       this.syncUpdatedPostState(updated, true);
-      this.status.showNotice(`Rendered Creator Tutorial draft with animated stats, masked UI & talking-head PIP.`);
+      this.status.showNotice(liveT('studio.live.renderedCreatorTutorialDraftAnimated'));
       await this.loadOverview(true);
     });
   }
@@ -3833,7 +3838,7 @@ export class AutomationHubComponent implements OnInit {
     try {
       await work();
     } catch (err: unknown) {
-      const msg = readErr(err, 'Action failed.');
+      const msg = readErr(err, liveT('studio.live.actionFailed'));
       this.errorMessage.set(msg);
       this.status.showError(msg);
     } finally {

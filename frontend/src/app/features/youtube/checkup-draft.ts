@@ -1,4 +1,5 @@
 import { YouTubeCheckupVideo, YouTubePrivacy } from '../../core/models/youtube.models';
+import { liveT } from '../../core/i18n/live.i18n';
 
 /** The details being edited for one video; nothing reaches YouTube until it is saved. */
 export interface Draft {
@@ -167,10 +168,10 @@ export function earliestScheduleLocal(now = Date.now()): string {
 /** Why a scheduled time can't be used, or null when it can. */
 export function scheduleProblem(value: string | null | undefined, now = Date.now()): string | null {
   const iso = fromLocalInput(value);
-  if (!iso) return 'Pick a date and time.';
+  if (!iso) return liveT('studio.live.pickDateTime');
   const t = Date.parse(iso);
-  if (t < now + MIN_SCHEDULE_LEAD_MS) return 'Pick a time at least 10 minutes from now.';
-  if (t > now + MAX_SCHEDULE_LEAD_MS) return 'Pick a time within the next year.';
+  if (t < now + MIN_SCHEDULE_LEAD_MS) return liveT('studio.live.pickTimeLeast10Minutes');
+  if (t > now + MAX_SCHEDULE_LEAD_MS) return liveT('studio.live.pickTimeWithinNextYear');
   return null;
 }
 
@@ -220,34 +221,34 @@ export function draftChecklist(v: YouTubeCheckupVideo, d: Draft, footer: string 
   const title = d.title.trim();
   const description = d.description.trim();
   const items: ChecklistItem[] = [
-    { label: 'A real title', ok: title.length > 0 && !FILE_NAME_TITLE.test(title) },
-    { label: `A description (${SHORT_DESCRIPTION_CHARS}+ characters)`, ok: description.length >= SHORT_DESCRIPTION_CHARS },
-    { label: 'Tags', ok: splitTags(d.tagsText).length > 0 },
-    { label: v.isShort ? 'Hashtags (#shorts and a few topics)' : 'Hashtags', ok: HASHTAG.test(`${title}\n${description}`) },
-    { label: 'Audience declared', ok: d.madeForKids !== null },
+    { label: liveT('studio.live.realTitle'), ok: title.length > 0 && !FILE_NAME_TITLE.test(title) },
+    { label: liveT('studio.live.descriptionP0Characters', { p0: SHORT_DESCRIPTION_CHARS }), ok: description.length >= SHORT_DESCRIPTION_CHARS },
+    { label: liveT('studio.live.tags'), ok: splitTags(d.tagsText).length > 0 },
+    { label: v.isShort ? liveT('studio.live.hashtagsShortsFewTopics') : liveT('studio.live.hashtags'), ok: HASHTAG.test(`${title}\n${description}`) },
+    { label: liveT('studio.live.audienceDeclared'), ok: d.madeForKids !== null },
   ];
-  if (playlistsKnown) items.push({ label: 'In a playlist (recommended)', ok: v.playlistIds.length > 0 || d.addPlaylistIds.length > 0, optional: true });
-  if (footer) items.push({ label: 'Channel footer (links, credits)', ok: hasFooter(d.description, footer), optional: true });
+  if (playlistsKnown) items.push({ label: liveT('studio.live.playlistRecommended'), ok: v.playlistIds.length > 0 || d.addPlaylistIds.length > 0, optional: true });
+  if (footer) items.push({ label: liveT('studio.live.channelFooterLinksCredits'), ok: hasFooter(d.description, footer), optional: true });
   return items;
 }
 
 /** A tone id as the pickers show it. */
 export function toneLabel(t: string): string {
   const labels: Record<string, string> = {
-    auto: '🎯 Auto Tone',
-    'devotional-omkr': '🕉️ Brand Devotional (Studio Rules)',
-    devotional: '🙏 Devotional',
-    funny: '😂 Funny',
-    emotional: '🥹 Emotional',
-    dramatic: '🎭 Dramatic',
-    informative: '📘 Informative',
-    energetic: '⚡ Energetic',
-    kids: '🧸 For Kids',
-    motivational: '💪 Motivational',
-    'clickbait-free': '✅ Honest / No Clickbait',
-    seo: '🔎 Search-first (SEO)',
-    curiosity: '🧲 Curiosity Hook',
-    storytelling: '📖 Storytelling',
+    auto: liveT('studio.live.autoTone'),
+    'devotional-omkr': liveT('studio.live.brandDevotionalStudioRules'),
+    devotional: liveT('studio.live.devotional'),
+    funny: liveT('studio.live.funny'),
+    emotional: liveT('studio.live.emotional'),
+    dramatic: liveT('studio.live.dramatic'),
+    informative: liveT('studio.live.informative'),
+    energetic: liveT('studio.live.energetic'),
+    kids: liveT('studio.live.kids'),
+    motivational: liveT('studio.live.motivational'),
+    'clickbait-free': liveT('studio.live.honestNoClickbait'),
+    seo: liveT('studio.live.searchFirstSeo'),
+    curiosity: liveT('studio.live.curiosityHook'),
+    storytelling: liveT('studio.live.storytelling'),
   };
   return labels[t] ?? t;
 }

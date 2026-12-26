@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -13,6 +12,9 @@ import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { YtNavComponent } from '../youtube/yt-nav.component';
 import { copyText, errorText, safeHttps } from './calendar-helpers';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, liveT } from '../../core/i18n/live.i18n';
 
 type LinkSort = 'newest' | 'oldest' | 'title' | 'downloads';
 
@@ -30,8 +32,7 @@ const LINK_SORTS: readonly UiSortOption[] = [
  */
 @Component({
   selector: 'app-source-links',
-  imports: [
-    DatePipe,
+  imports: [LiveDatePipe, 
     FormsModule,
     RouterLink,
     YtNavComponent,
@@ -45,6 +46,8 @@ const LINK_SORTS: readonly UiSortOption[] = [
   styleUrl: './source-links.component.css',
 })
 export class SourceLinksComponent implements OnInit {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(ContentCalendarService);
   private readonly marks = inject(UiMarksService);
 
@@ -84,7 +87,7 @@ export class SourceLinksComponent implements OnInit {
     }
     const sorted = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     return [
-      { id: 'all', label: 'All platforms', count: this.links().length },
+      { id: 'all', label: liveT('studio.live.allPlatforms'), count: this.links().length },
       ...sorted.map(([name, count]) => ({ id: name, label: name, count })),
     ];
   });
@@ -95,9 +98,9 @@ export class SourceLinksComponent implements OnInit {
   readonly activeFilterTags = computed<readonly string[]>(() => {
     const tags: string[] = [];
     const topic = this.topicFilter();
-    if (topic === 'none') tags.push('Topic: No topic');
-    else if (topic !== 'all') tags.push(`Topic: ${this.topicName(topic) ?? topic}`);
-    if (this.unusedOnly()) tags.push('Not used yet');
+    if (topic === 'none') tags.push(liveT('studio.live.topicNoTopic'));
+    else if (topic !== 'all') tags.push(liveT('studio.live.topicP0', { p0: this.topicName(topic) ?? topic }));
+    if (this.unusedOnly()) tags.push(liveT('studio.live.notUsedYet2'));
     return tags;
   });
 
@@ -158,7 +161,7 @@ export class SourceLinksComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.loading.set(false);
-        this.error.set(errorText(err, 'Saved links could not be loaded.'));
+        this.error.set(errorText(err, liveT('studio.live.savedLinksCouldNotLoaded')));
       },
     });
   }
@@ -226,11 +229,11 @@ export class SourceLinksComponent implements OnInit {
         this.links.update((list) => [saved, ...list.filter((l) => l.id !== saved.id)]);
         this.newUrl = this.newTitle = this.newNote = '';
         this.showAdd.set(false);
-        this.notice.set('Link saved.');
+        this.notice.set(liveT('studio.live.linkSaved'));
       },
       error: (err: unknown) => {
         this.busyId.set(null);
-        this.error.set(errorText(err, 'The link could not be saved.'));
+        this.error.set(errorText(err, liveT('studio.live.linkCouldNotSaved')));
       },
     });
   }
@@ -253,13 +256,13 @@ export class SourceLinksComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.busyId.set(null);
-        this.error.set(errorText(err, 'The link could not be deleted.'));
+        this.error.set(errorText(err, liveT('studio.live.linkCouldNotDeleted')));
       },
     });
   }
 
   async copy(link: ContentSourceLink): Promise<void> {
-    this.notice.set((await copyText(link.url)) ? 'Link copied.' : 'Copy failed - long-press the link to copy it.');
+    this.notice.set((await copyText(link.url)) ? liveT('studio.live.linkCopied') : liveT('studio.live.copyFailedLongPressLink'));
   }
 
   async share(link: ContentSourceLink): Promise<void> {
@@ -294,7 +297,7 @@ export class SourceLinksComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.busyId.set(null);
-        this.error.set(errorText(err, 'The link could not be updated.'));
+        this.error.set(errorText(err, liveT('studio.live.linkCouldNotUpdated')));
       },
     });
   }

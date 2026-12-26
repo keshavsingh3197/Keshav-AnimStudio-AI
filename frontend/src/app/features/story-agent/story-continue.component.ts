@@ -6,6 +6,8 @@ import { firstValueFrom } from 'rxjs';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { ContinueStoryBody, StoryRun } from '../../core/models/story-agent.models';
 import { StoryAgentService } from '../../core/services/story-agent.service';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 type Busy = 'ideas' | 'fresh' | 'continue' | 'auto';
 
@@ -24,6 +26,12 @@ const AHEAD = [1, 2, 3, 5, 10] as const;
   styleUrls: ['./story-continue.component.css'],
 })
 export class StoryContinueComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly stories = inject(StoryAgentService);
   private readonly router = inject(Router);
 
@@ -93,7 +101,7 @@ export class StoryContinueComponent {
     try {
       await work();
     } catch (failure: unknown) {
-      this.error.set(failure instanceof ApiFailure ? failure.message : 'That did not work. Please try again.');
+      this.error.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyContinue.that_did_not_work_please_try'));
     } finally {
       this.busy.set(null);
     }

@@ -3,6 +3,7 @@ import {
   UiNavigationItemConfig,
   UserScopeItem,
 } from '../../core/models/auth.models';
+import { tr } from './admin-i18n';
 
 /*
  * Pure logic for the Access & UI Navigation page: what changed, what each audience will see,
@@ -178,15 +179,15 @@ interface PolicyFieldMeta {
 }
 
 export const POLICY_FIELDS: Readonly<Record<PolicyKey, PolicyFieldMeta>> = {
-  enabled: { label: 'Anonymous browsing', kind: 'bool' },
-  allowGuestProjectCreation: { label: 'Guest project creation', kind: 'bool' },
-  maxGuestProjects: { label: 'Max projects per guest', kind: 'number', unit: 'projects' },
-  allowCloudSave: { label: 'Guest cloud save', kind: 'bool' },
-  allowRender: { label: 'Guest renders', kind: 'bool' },
-  maxRenderDurationSeconds: { label: 'Max render length', kind: 'number', unit: 's' },
-  maxAiCallsPerDay: { label: 'Guest AI calls per day', kind: 'number', unit: '/day' },
-  allowYouTubePublish: { label: 'Guest YouTube publishing', kind: 'bool' },
-  allowGoogleDrivePublish: { label: 'Guest Google Drive publishing', kind: 'bool' },
+  enabled: { get label() { return tr('studio.admin.access-control-helpers.anonymous-browsing'); }, kind: 'bool' },
+  allowGuestProjectCreation: { get label() { return tr('studio.admin.access-control-helpers.guest-project-creation'); }, kind: 'bool' },
+  maxGuestProjects: { get label() { return tr('studio.admin.access-control-helpers.max-projects-per-guest'); }, kind: 'number', unit: 'projects' },
+  allowCloudSave: { get label() { return tr('studio.admin.access-control-helpers.guest-cloud-save'); }, kind: 'bool' },
+  allowRender: { get label() { return tr('studio.admin.access-control-helpers.guest-renders'); }, kind: 'bool' },
+  maxRenderDurationSeconds: { get label() { return tr('studio.admin.access-control-helpers.max-render-length'); }, kind: 'number', unit: 's' },
+  maxAiCallsPerDay: { get label() { return tr('studio.admin.access-control-helpers.guest-ai-calls-per-day'); }, kind: 'number', unit: '/day' },
+  allowYouTubePublish: { get label() { return tr('studio.admin.access-control-helpers.guest-youtube-publishing'); }, kind: 'bool' },
+  allowGoogleDrivePublish: { get label() { return tr('studio.admin.access-control-helpers.guest-google-drive-publishing'); }, kind: 'bool' },
 };
 
 export const POLICY_KEYS = Object.keys(POLICY_FIELDS) as PolicyKey[];
@@ -194,10 +195,10 @@ export const POLICY_NUMBER_KEYS: readonly PolicyNumberKey[] = ['maxGuestProjects
 
 /** A change in this direction deserves a second look before it is saved. */
 const POLICY_CAUTIONS: Partial<Record<PolicyKey, { when: boolean; text: string }>> = {
-  enabled: { when: false, text: 'Visitors who are not signed in will no longer be able to use the studio.' },
-  allowCloudSave: { when: true, text: 'Guest projects will be stored in the central database.' },
-  allowYouTubePublish: { when: true, text: 'Signed-out visitors will be able to connect a YouTube channel and publish. Sensitive tabs shown to guests will appear.' },
-  allowGoogleDrivePublish: { when: true, text: 'Signed-out visitors will be able to connect Google Drive and export to it.' },
+  enabled: { when: false, get text() { return tr('studio.admin.access-control-helpers.visitors-who-are-not-signed-in'); } },
+  allowCloudSave: { when: true, get text() { return tr('studio.admin.access-control-helpers.guest-projects-will-be-stored-in'); } },
+  allowYouTubePublish: { when: true, get text() { return tr('studio.admin.access-control-helpers.signed-out-visitors-will-be-able'); } },
+  allowGoogleDrivePublish: { when: true, get text() { return tr('studio.admin.access-control-helpers.signed-out-visitors-will-be-able-2'); } },
 };
 
 function finiteNumber(value: unknown, fallback: number): number {
@@ -244,17 +245,17 @@ export function policyErrors(form: PolicyForm): Partial<Record<PolicyNumberKey, 
   for (const key of POLICY_NUMBER_KEYS) {
     const value = form[key];
     const { min, max } = POLICY_LIMITS[key];
-    if (value === null || !Number.isFinite(value)) errors[key] = 'Enter a whole number.';
-    else if (!Number.isInteger(value)) errors[key] = 'Whole numbers only.';
-    else if (value < min || value > max) errors[key] = `Use a value from ${min} to ${max}.`;
+    if (value === null || !Number.isFinite(value)) errors[key] = tr('studio.admin.access-control-helpers.enter-a-whole-number');
+    else if (!Number.isInteger(value)) errors[key] = tr('studio.admin.access-control-helpers.whole-numbers-only');
+    else if (value < min || value > max) errors[key] = tr('studio.admin.access-control-helpers.use-a-value-from-to', [min, max]);
   }
   return errors;
 }
 
 export function formatPolicyValue(key: PolicyKey, value: boolean | number | null): string {
   const meta = POLICY_FIELDS[key];
-  if (meta.kind === 'bool') return value ? 'On' : 'Off';
-  if (value === null) return 'empty';
+  if (meta.kind === 'bool') return value ? 'On' : tr('studio.admin.access-control-helpers.off');
+  if (value === null) return tr('studio.admin.access-control-helpers.empty');
   return meta.unit === 's' ? `${value} s` : String(value);
 }
 
@@ -286,9 +287,9 @@ export type NavFlag = 'visibleToAnonymous' | 'visibleToMembers' | 'enabled';
 export const NAV_FLAGS: readonly NavFlag[] = ['visibleToAnonymous', 'visibleToMembers', 'enabled'];
 
 export const NAV_FLAG_LABEL: Readonly<Record<NavFlag, string>> = {
-  visibleToAnonymous: 'Guests',
-  visibleToMembers: 'Members',
-  enabled: 'Enabled',
+  get visibleToAnonymous() { return tr('studio.admin.access-control-helpers.guests'); },
+  get visibleToMembers() { return tr('studio.admin.access-control-helpers.members'); },
+  get enabled() { return tr('studio.admin.access-control-helpers.enabled'); },
 };
 
 /** Mirrors UiNavigationService: these two are shown to administrators only, whatever their switches say. */
@@ -331,21 +332,21 @@ const hiddenBecause = (reason: string): Verdict => ({ visible: false, reason });
  * do not reveal.
  */
 export function verdict(persona: Persona, tab: UiNavigationItemConfig, guestsMaySeeSensitive: boolean): Verdict {
-  if (!tab.enabled) return hiddenBecause('Switched off for everyone');
+  if (!tab.enabled) return hiddenBecause(tr('studio.admin.access-control-helpers.switched-off-for-everyone'));
   const adminOnly = isAdminOnlyTab(tab);
 
   switch (persona) {
     case 'guest':
-      if (adminOnly) return hiddenBecause('Administrators only');
-      if (!tab.visibleToAnonymous) return hiddenBecause('Hidden from guests');
-      if (tab.isSensitive && !guestsMaySeeSensitive) return hiddenBecause('Sensitive: withheld while guest YouTube publishing is off');
+      if (adminOnly) return hiddenBecause(tr('studio.admin.access-control-helpers.administrators-only'));
+      if (!tab.visibleToAnonymous) return hiddenBecause(tr('studio.admin.access-control-helpers.hidden-from-guests'));
+      if (tab.isSensitive && !guestsMaySeeSensitive) return hiddenBecause(tr('studio.admin.access-control-helpers.sensitive-withheld-while-guest-youtube-publishin'));
       return SHOWN;
     case 'member':
-      if (adminOnly) return hiddenBecause('Administrators only');
-      return tab.visibleToMembers ? SHOWN : hiddenBecause('Hidden from members');
+      if (adminOnly) return hiddenBecause(tr('studio.admin.access-control-helpers.administrators-only'));
+      return tab.visibleToMembers ? SHOWN : hiddenBecause(tr('studio.admin.access-control-helpers.hidden-from-members'));
     case 'admin':
       if (adminOnly) return SHOWN;
-      return tab.visibleToMembers ? SHOWN : hiddenBecause('Hidden from members (administrators follow that switch)');
+      return tab.visibleToMembers ? SHOWN : hiddenBecause(tr('studio.admin.access-control-helpers.hidden-from-members-administrators-follow-that'));
   }
 }
 
@@ -410,39 +411,39 @@ export function guestCapabilities(saved: PolicyForm, draft: PolicyForm): Capabil
   const on = (allowed: boolean, yes: string, no: string): { value: string; tone: CapabilityTone } =>
     allowed ? { value: yes, tone: 'on' } : { value: no, tone: 'off' };
 
-  const browse = on(draft.enabled, 'Allowed', 'Blocked: sign-in required');
+  const browse = on(draft.enabled, tr('studio.admin.access-control-helpers.allowed'), tr('studio.admin.access-control-helpers.blocked-sign-in-required'));
   const create = !draft.enabled
-    ? { value: 'Not applicable', tone: 'off' as CapabilityTone }
-    : on(draft.allowGuestProjectCreation, `Up to ${draft.maxGuestProjects ?? '?'} projects`, 'Not allowed');
+    ? { get value() { return tr('studio.admin.access-control-helpers.not-applicable'); }, tone: 'off' as CapabilityTone }
+    : on(draft.allowGuestProjectCreation, tr('studio.admin.access-control-helpers.up-to-projects', [draft.maxGuestProjects ?? '?']), tr('studio.admin.access-control-helpers.not-allowed'));
   const render = !draft.enabled
-    ? { value: 'Not applicable', tone: 'off' as CapabilityTone }
-    : on(draft.allowRender, `Up to ${draft.maxRenderDurationSeconds ?? '?'} s per render`, 'Not allowed');
+    ? { get value() { return tr('studio.admin.access-control-helpers.not-applicable'); }, tone: 'off' as CapabilityTone }
+    : on(draft.allowRender, tr('studio.admin.access-control-helpers.up-to-s-per-render', [draft.maxRenderDurationSeconds ?? '?']), tr('studio.admin.access-control-helpers.not-allowed'));
   const ai = !draft.enabled
-    ? { value: 'Not applicable', tone: 'off' as CapabilityTone }
+    ? { get value() { return tr('studio.admin.access-control-helpers.not-applicable'); }, tone: 'off' as CapabilityTone }
     : draft.maxAiCallsPerDay === 0
-      ? { value: 'None', tone: 'off' as CapabilityTone }
-      : { value: `${draft.maxAiCallsPerDay ?? '?'} calls per day`, tone: 'on' as CapabilityTone };
+      ? { get value() { return tr('studio.admin.access-control-helpers.none'); }, tone: 'off' as CapabilityTone }
+      : { get value() { return tr('studio.admin.access-control-helpers.calls-per-day', [draft.maxAiCallsPerDay ?? '?']); }, tone: 'on' as CapabilityTone };
 
   return [
-    { key: 'browse', label: 'Use the studio', ...browse, changed: differs('enabled') },
-    { key: 'create', label: 'Create projects', ...create, changed: differs('enabled', 'allowGuestProjectCreation', 'maxGuestProjects') },
-    { key: 'render', label: 'Render previews', ...render, changed: differs('enabled', 'allowRender', 'maxRenderDurationSeconds') },
-    { key: 'ai', label: 'AI requests', ...ai, changed: differs('enabled', 'maxAiCallsPerDay') },
+    { key: 'browse', get label() { return tr('studio.admin.access-control-helpers.use-the-studio'); }, ...browse, changed: differs('enabled') },
+    { key: 'create', get label() { return tr('studio.admin.access-control-helpers.create-projects'); }, ...create, changed: differs('enabled', 'allowGuestProjectCreation', 'maxGuestProjects') },
+    { key: 'render', get label() { return tr('studio.admin.access-control-helpers.render-previews'); }, ...render, changed: differs('enabled', 'allowRender', 'maxRenderDurationSeconds') },
+    { key: 'ai', get label() { return tr('studio.admin.access-control-helpers.ai-requests'); }, ...ai, changed: differs('enabled', 'maxAiCallsPerDay') },
     {
-      key: 'cloud', label: 'Where projects live',
-      value: draft.allowCloudSave ? 'Central database' : 'This session only',
+      key: 'cloud', get label() { return tr('studio.admin.access-control-helpers.where-projects-live'); },
+      value: draft.allowCloudSave ? tr('studio.admin.access-control-helpers.central-database') : tr('studio.admin.access-control-helpers.this-session-only'),
       tone: draft.allowCloudSave ? 'risk' : 'safe',
       changed: differs('allowCloudSave'),
     },
     {
-      key: 'youtube', label: 'Publish to YouTube',
-      value: draft.allowYouTubePublish ? 'Allowed' : 'Blocked',
+      key: 'youtube', get label() { return tr('studio.admin.access-control-helpers.publish-to-youtube'); },
+      value: draft.allowYouTubePublish ? tr('studio.admin.access-control-helpers.allowed') : tr('studio.admin.access-control-helpers.blocked'),
       tone: draft.allowYouTubePublish ? 'risk' : 'safe',
       changed: differs('allowYouTubePublish'),
     },
     {
-      key: 'drive', label: 'Export to Google Drive',
-      value: draft.allowGoogleDrivePublish ? 'Allowed' : 'Blocked',
+      key: 'drive', get label() { return tr('studio.admin.access-control-helpers.export-to-google-drive'); },
+      value: draft.allowGoogleDrivePublish ? tr('studio.admin.access-control-helpers.allowed') : tr('studio.admin.access-control-helpers.blocked'),
       tone: draft.allowGoogleDrivePublish ? 'risk' : 'safe',
       changed: differs('allowGoogleDrivePublish'),
     },
@@ -467,22 +468,22 @@ export interface ChangeItem {
 }
 
 export const SECTION_LABEL: Readonly<Record<ChangeSection, string>> = {
-  nav: 'Navigation',
-  policy: 'Guest policy',
-  session: 'Session',
+  get nav() { return tr('studio.admin.access-control-helpers.navigation'); },
+  get policy() { return tr('studio.admin.access-control-helpers.guest-policy'); },
+  get session() { return tr('studio.admin.access-control-helpers.session'); },
 };
 
 function navWord(flag: NavFlag, on: boolean): string {
-  if (flag === 'enabled') return on ? 'Enabled' : 'Disabled';
-  return on ? 'Visible' : 'Hidden';
+  if (flag === 'enabled') return on ? 'Enabled' : tr('studio.admin.access-control-helpers.disabled');
+  return on ? tr('studio.admin.access-control-helpers.visible') : tr('studio.admin.access-control-helpers.hidden');
 }
 
 function navCaution(tab: UiNavigationItemConfig, flag: NavFlag): string | null {
   if (flag === 'visibleToAnonymous' && tab.visibleToAnonymous && !isAdminOnlyTab(tab) && (tab.isSensitive || tab.requiresAuth)) {
-    return `${tab.label} is ${tab.isSensitive ? 'a sensitive tab' : 'meant for signed-in people'}, and this shows it to signed-out visitors.`;
+    return tr('studio.admin.access-control-helpers.is-and-this-shows-it-to', [tab.label, tab.isSensitive ? tr('studio.admin.access-control-helpers.caution-a-sensitive-tab') : tr('studio.admin.access-control-helpers.caution-meant-for-signed-in')]);
   }
   if (flag === 'enabled' && !tab.enabled && tab.id === 'admin') {
-    return 'This removes the Settings link from the navigation for everyone, including you. /admin still opens directly.';
+    return tr('studio.admin.access-control-helpers.this-removes-the-settings-link-from');
   }
   return null;
 }
@@ -534,13 +535,13 @@ export function diffSession(saved: SessionForm, draft: SessionForm): ChangeItem[
   if (saved.timeoutMinutes !== draft.timeoutMinutes) {
     changes.push({
       id: 'session:timeoutMinutes', section: 'session', target: 'timeoutMinutes', field: 'value',
-      title: 'Inactivity timeout', from: `${saved.timeoutMinutes} min`, to: `${draft.timeoutMinutes} min`, caution: null,
+      get title() { return tr('studio.admin.access-control-helpers.inactivity-timeout'); }, from: `${saved.timeoutMinutes} min`, get to() { return tr('studio.admin.access-control-helpers.min', [draft.timeoutMinutes]); }, caution: null,
     });
   }
   if (saved.warningMinutes !== draft.warningMinutes) {
     changes.push({
       id: 'session:warningMinutes', section: 'session', target: 'warningMinutes', field: 'value',
-      title: 'Warning window', from: `${saved.warningMinutes} min`, to: `${draft.warningMinutes} min`, caution: null,
+      get title() { return tr('studio.admin.access-control-helpers.warning-window'); }, from: `${saved.warningMinutes} min`, get to() { return tr('studio.admin.access-control-helpers.min', [draft.warningMinutes]); }, caution: null,
     });
   }
   return changes;
@@ -585,15 +586,15 @@ export function ago(ms: number | null, now: number): string {
   if (ms === null) return '—';
   const diff = now - ms;
   const minutes = Math.floor(diff / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 1) return tr('studio.admin.access-control-helpers.just-now');
+  if (minutes < 60) return tr('studio.admin.access-control-helpers.m-ago', [minutes]);
   const hours = Math.floor(diff / 3_600_000);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return tr('studio.admin.access-control-helpers.h-ago', [hours]);
   const days = Math.floor(diff / DAY_MS);
-  if (days < 60) return `${days}d ago`;
+  if (days < 60) return tr('studio.admin.access-control-helpers.d-ago', [days]);
   const months = Math.floor(days / 30);
-  if (months < 24) return `${months}mo ago`;
-  return `${Math.floor(days / 365)}y ago`;
+  if (months < 24) return tr('studio.admin.access-control-helpers.mo-ago', [months]);
+  return tr('studio.admin.access-control-helpers.y-ago', [Math.floor(days / 365)]);
 }
 
 // --- user and guest scopes ---------------------------------------------------------------------
@@ -770,7 +771,7 @@ export function toChannelRows(list: readonly unknown[] | null | undefined): Chan
     const owner = text(raw['ownerUserId']);
     const statusText = text(raw['status']);
     const needsReconnect = flag(raw['needsReconnect']) ?? (statusText !== null && statusText.toLowerCase() !== 'connected');
-    const title = text(raw['channelTitle']) ?? 'Untitled channel';
+    const title = text(raw['channelTitle']) ?? tr('studio.admin.access-control-helpers.untitled-channel');
 
     let key = text(raw['id']) ?? `${owner ?? ''}:${channelId}`;
     if (seen.has(key)) key = `${key}#${index}`;
@@ -783,7 +784,7 @@ export function toChannelRows(list: readonly unknown[] | null | undefined): Chan
       handle: text(raw['channelHandle']),
       thumbnail: safeImage(text(raw['thumbnailUrl'])),
       owner,
-      status: statusText ?? (needsReconnect ? 'Needs reconnect' : 'Connected'),
+      status: statusText ?? (needsReconnect ? tr('studio.admin.access-control-helpers.needs-reconnect') : tr('studio.admin.access-control-helpers.connected')),
       needsReconnect,
       canComment: flag(raw['canComment']),
       connectedMs: parseUtc(raw['connectedAt']),

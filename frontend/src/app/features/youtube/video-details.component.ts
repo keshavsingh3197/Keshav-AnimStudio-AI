@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -12,6 +11,9 @@ import { YouTubePublishService } from '../../core/services/youtube-publish.servi
 import { csvCell } from '../../core/utils/csv';
 import { YOUTUBE_LANGUAGES, splitTags, toneLabel } from './checkup-draft';
 import { YtNavComponent } from './yt-nav.component';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, liveT } from '../../core/i18n/live.i18n';
 
 /** The most videos one run reads; each one is a watch page, captions and an AI draft. */
 export const MAX_VIDEOS = 25;
@@ -56,11 +58,13 @@ export interface DetailsItem {
  */
 @Component({
   selector: 'app-video-details',
-  imports: [DatePipe, FormsModule, RouterLink, YtNavComponent],
+  imports: [LiveDatePipe, FormsModule, RouterLink, YtNavComponent],
   templateUrl: './video-details.component.html',
   styleUrl: './video-details.component.css',
 })
 export class VideoDetailsComponent implements OnInit {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(YouTubePublishService);
 
   readonly maxVideos = MAX_VIDEOS;
@@ -166,14 +170,14 @@ export class VideoDetailsComponent implements OnInit {
     input.value = '';
     if (!file) return;
     if (file.size > 1_000_000) {
-      this.notice.set('That file is over 1 MB. Export just the video ID or link column and try again.');
+      this.notice.set(liveT('studio.live.fileOver1MbExport'));
       return;
     }
     const text = await file.text();
     const current = this.input().trimEnd();
     this.input.set(current ? `${current}\n${text}` : text);
     const n = this.parsed().videos.length;
-    this.notice.set(`Read ${file.name}: ${n} video${n === 1 ? '' : 's'} in the list now.`);
+    this.notice.set(liveT('studio.live.readP0P1VideoP2', { p0: file.name, p1: n, p2: n === 1 ? '' : 's' }));
   }
 
   clearInput(): void {
@@ -210,13 +214,13 @@ export class VideoDetailsComponent implements OnInit {
     if (this.running()) return;
     const { videos, rejected } = this.parsed();
     if (videos.length === 0) {
-      this.notice.set('Paste at least one video ID or YouTube link.');
+      this.notice.set(liveT('studio.live.pasteLeastOneVideoId'));
       return;
     }
     const list = videos.slice(0, MAX_VIDEOS);
     const skipped: string[] = [];
-    if (videos.length > MAX_VIDEOS) skipped.push(`Only the first ${MAX_VIDEOS} videos are read; run the rest next.`);
-    if (rejected.length > 0) skipped.push(`Not a YouTube video: ${rejected.slice(0, 5).join(', ')}${rejected.length > 5 ? '…' : ''}`);
+    if (videos.length > MAX_VIDEOS) skipped.push(liveT('studio.live.onlyFirstP0VideosRead', { p0: MAX_VIDEOS }));
+    if (rejected.length > 0) skipped.push(liveT('studio.live.notYoutubeVideoP0P1', { p0: rejected.slice(0, 5).join(', '), p1: rejected.length > 5 ? '…' : '' }));
     this.notice.set(skipped.length > 0 ? skipped.join(' ') : null);
 
     this.items.set(list.map((v) => emptyItem(v.videoId, v.reference)));
@@ -346,12 +350,12 @@ export class VideoDetailsComponent implements OnInit {
   /** Why the reviewed details can't go to YouTube as they are, or null. */
   applyProblem(item: DetailsItem): string | null {
     const title = item.title.trim();
-    if (!title) return 'Write a title first.';
-    if (title.length > MAX_TITLE) return `The title is over ${MAX_TITLE} characters.`;
-    if (/[<>]/.test(title) || /[<>]/.test(item.description)) return 'Remove the < and > characters - YouTube refuses them.';
-    if (this.descriptionBytes(item.description) > MAX_DESCRIPTION_BYTES) return 'The description is over YouTube’s 5,000-byte limit.';
-    if (this.tagsLength(item.tagsText) > MAX_TAGS) return `The tags are over ${MAX_TAGS} characters.`;
-    if (item.madeForKids === null) return 'Choose whether the video is made for kids.';
+    if (!title) return liveT('studio.live.writeTitleFirst');
+    if (title.length > MAX_TITLE) return liveT('studio.live.titleOverP0Characters', { p0: MAX_TITLE });
+    if (/[<>]/.test(title) || /[<>]/.test(item.description)) return liveT('studio.live.removeCharactersYoutubeRefusesThem');
+    if (this.descriptionBytes(item.description) > MAX_DESCRIPTION_BYTES) return liveT('studio.live.descriptionOverYoutubeS5');
+    if (this.tagsLength(item.tagsText) > MAX_TAGS) return liveT('studio.live.tagsOverP0Characters', { p0: MAX_TAGS });
+    if (item.madeForKids === null) return liveT('studio.live.chooseWhetherVideoMadeKids');
     return null;
   }
 
@@ -393,7 +397,7 @@ export class VideoDetailsComponent implements OnInit {
       this.copied.set(key);
       setTimeout(() => { if (this.copied() === key) this.copied.set(null); }, 2000);
     } catch {
-      this.notice.set('The browser did not allow copying. Allow clipboard access for this site and try again.');
+      this.notice.set(liveT('studio.live.browserDidNotAllowCopying'));
     }
   }
 
@@ -436,7 +440,7 @@ export class VideoDetailsComponent implements OnInit {
   }
 
   sourceLabel(source: string): string {
-    return source === 'youtube-music-card' ? 'YouTube music card' : source === 'description' ? 'From description' : source;
+    return source === 'youtube-music-card' ? liveT('studio.live.youtubeMusicCard') : source === 'description' ? liveT('studio.live.description2') : source;
   }
 }
 

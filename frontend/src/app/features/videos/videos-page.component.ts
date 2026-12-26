@@ -13,11 +13,17 @@ import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import {
-  CreateEditBody, CreateEditMode, EDIT_CATEGORY_SUGGESTIONS, EDIT_FORMATS, EditFormat, ProjectEdit, SHORTS_MAX_SECONDS,
+  CreateEditBody, CreateEditMode, EDIT_CATEGORY_SUGGESTIONS, EDIT_FORMATS, EditFormat, EditStatusBadge, ProjectEdit, SHORTS_MAX_SECONDS,
   editNameTaken, editStatusBadge, nextEditName,
 } from '../../core/models/api.models';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../core/i18n/video.i18n';
 
 type SortKey = 'recent' | 'number' | 'name' | 'longest';
+
+const BADGE_VARIANT: Record<EditStatusBadge['kind'], string> = {
+  yt: 'yt', 'yt-marked': 'ytMarked', exported: 'exported', exporting: 'exporting', failed: 'failed', none: 'none',
+};
 
 /** Where a video stands on its way out: the filter chips under the search. */
 type StatusFilter = 'All' | 'NotUploaded' | 'NotExported' | 'ExportedOnly' | 'OnYouTube';
@@ -56,6 +62,14 @@ interface EditForm {
   styleUrl: './videos-page.component.css',
 })
 export class VideosPageComponent {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   private readonly api = inject(ApiService);
   private readonly store = inject(ProjectStore);
   private readonly status = inject(StatusService);
@@ -94,7 +108,13 @@ export class VideosPageComponent {
     this.markedOnly()
   );
 
-  readonly badge = editStatusBadge;
+  /** The shared status badge, with its label and tooltip in the UI language. */
+  badge(e: ProjectEdit): EditStatusBadge {
+    const b = editStatusBadge(e);
+    const variant = !e.publish ? 'noPublish' : BADGE_VARIANT[b.kind];
+    const issue = b.kind === 'yt' && e.publish?.youTubeHealth ? b.label.replace(/^On YouTube/, '') : '';
+    return { kind: b.kind, label: this.tr(`studio.video.videos.badge.${variant}`) + issue, title: this.tr(`studio.video.videos.badgeTitle.${variant}`) };
+  }
 
   readonly statusCounts = computed(() => {
     const c: Record<StatusFilter, number> = { All: 0, NotUploaded: 0, NotExported: 0, ExportedOnly: 0, OnYouTube: 0 };
@@ -208,14 +228,14 @@ export class VideosPageComponent {
   readonly formRangeLength = computed(() => Math.max(0, this.form().rangeEnd - this.form().rangeStart));
   readonly formError = computed<string | null>(() => {
     const f = this.form();
-    if (!f.name.trim()) return 'Give it a name.';
+    if (!f.name.trim()) return this.tr('studio.video.videos.err.giveName');
     const d = this.dialog();
     if (editNameTaken(f.name, this.edits(), d?.kind === 'details' ? d.edit.id : undefined)) {
-      return 'Another video in this project already has this name.';
+      return this.tr('studio.video.videos.err.nameTaken');
     }
     if (this.dialog()?.kind !== 'create') return null;
-    if (f.mode !== 'Blank' && !f.sourceEditId) return 'Choose which video to start from.';
-    if (f.mode === 'Range' && this.formRangeLength() < 1) return 'The part to keep must be at least one second long.';
+    if (f.mode !== 'Blank' && !f.sourceEditId) return this.tr('studio.video.videos.err.chooseSource');
+    if (f.mode === 'Range' && this.formRangeLength() < 1) return this.tr('studio.video.videos.err.rangeTooShort');
     return null;
   });
 
@@ -250,7 +270,7 @@ export class VideosPageComponent {
       },
       error: () => {
         this.loading.set(false);
-        this.status.error.set("Could not load this project's videos.");
+        this.status.error.set(this.tr('studio.video.videos.err.load'));
       },
     });
   }
@@ -289,7 +309,7 @@ export class VideosPageComponent {
       },
       error: (err: unknown) => {
         this.busy.set(false);
-        this.status.error.set(err instanceof ApiFailure && err.message ? err.message : 'Could not update the YouTube status.');
+        this.status.error.set(err instanceof ApiFailure && err.message ? err.message : this.tr('studio.video.videos.err.youtubeStatus'));
       },
     });
   }
@@ -305,11 +325,12 @@ export class VideosPageComponent {
   }
 
   formatLabel(format: EditFormat): string {
-    return EDIT_FORMATS.find((f) => f.value === format)?.label ?? format;
+    const label = EDIT_FORMATS.find((f) => f.value === format)?.label ?? format;
+    return this.uiLocale.t(`studio.video.format.${format}`, '') || label;
   }
 
   sourceName(e: ProjectEdit): string | null {
-    return e.sourceEditId ? this.edits().find((x) => x.id === e.sourceEditId)?.name ?? 'a deleted video' : null;
+    return e.sourceEditId ? this.edits().find((x) => x.id === e.sourceEditId)?.name ?? this.tr('studio.video.videos.deletedVideo') : null;
   }
 
   clock(seconds: number | null | undefined): string {
@@ -322,11 +343,11 @@ export class VideosPageComponent {
 
   ago(iso: string): string {
     const diff = (Date.now() - new Date(iso).getTime()) / 1000;
-    if (diff < 60) return 'just now';
-    if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
-    if (diff < 86400 * 30) return `${Math.floor(diff / 86400)} d ago`;
-    return new Date(iso).toLocaleDateString();
+    if (diff < 60) return this.tr('studio.video.videos.ago.now');
+    if (diff < 3600) return this.tr('studio.video.videos.ago.min', { n: Math.floor(diff / 60) });
+    if (diff < 86400) return this.tr('studio.video.videos.ago.hour', { n: Math.floor(diff / 3600) });
+    if (diff < 86400 * 30) return this.tr('studio.video.videos.ago.day', { n: Math.floor(diff / 86400) });
+    return this.fmtDate(iso, 'mediumDate');
   }
 
   // --- actions
@@ -441,7 +462,7 @@ export class VideosPageComponent {
           this.busy.set(false);
           this.closeDialog();
         },
-        error: (err: unknown) => { this.busy.set(false); this.status.error.set(this.failMessage(err, 'Could not save the details.')); },
+        error: (err: unknown) => { this.busy.set(false); this.status.error.set(this.failMessage(err, this.tr('studio.video.videos.err.save'))); },
       });
       return;
     }
@@ -463,7 +484,7 @@ export class VideosPageComponent {
         this.closeDialog();
         if (f.openAfter) this.open(created);
       },
-      error: (err: unknown) => { this.busy.set(false); this.status.error.set(this.failMessage(err, 'Could not create the video.')); },
+      error: (err: unknown) => { this.busy.set(false); this.status.error.set(this.failMessage(err, this.tr('studio.video.videos.err.create'))); },
     });
   }
 
@@ -478,7 +499,7 @@ export class VideosPageComponent {
     this.busy.set(true);
     this.api.duplicateEdit(id, e.id).subscribe({
       next: (copy) => { this.edits.update((list) => [copy, ...list]); this.busy.set(false); },
-      error: () => { this.busy.set(false); this.status.error.set('Could not duplicate the video.'); },
+      error: () => { this.busy.set(false); this.status.error.set(this.tr('studio.video.videos.err.duplicate')); },
     });
   }
 
@@ -496,8 +517,8 @@ export class VideosPageComponent {
         this.busy.set(false);
         this.confirmDeleteId.set(null);
         this.status.error.set(this.edits().length <= 1
-          ? 'A project keeps at least one video.'
-          : 'Could not delete the video.');
+          ? this.tr('studio.video.videos.err.keepOne')
+          : this.tr('studio.video.videos.err.delete'));
       },
     });
   }

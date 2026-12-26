@@ -18,6 +18,8 @@ import {
 import { saveBlob } from './story-agent.utils';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { StoryHubNavComponent } from '../../shared/ui/story-hub-nav.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 interface ImportResult { episode: number; title: string; runId?: string; error?: string }
 
@@ -35,6 +37,12 @@ const DRAFT_KEY = 'animstudio.story-template.reply';
   styleUrl: './story-template.component.css',
 })
 export class StoryTemplateComponent implements OnInit, OnDestroy {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly api = inject(ApiService);
   private readonly effects = inject(EffectsService);
   private readonly stories = inject(StoryAgentService);
@@ -133,7 +141,7 @@ export class StoryTemplateComponent implements OnInit, OnDestroy {
         this.autoPickComedyMemes();
       }
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'Your projects and memes could not be loaded.'));
+      this.error.set(this.message(failure, this.t('studio.storyTemplate.your_projects_and_memes_could_not')));
     } finally {
       this.loading.set(false);
     }
@@ -154,7 +162,7 @@ export class StoryTemplateComponent implements OnInit, OnDestroy {
       const characters = await firstValueFrom(this.api.listCharacters(id));
       this.projectCharacters.set(characters.filter(c => !c.isNarrator));
     } catch (failure: unknown) {
-      this.error.set(this.message(failure, 'That project’s characters could not be loaded.'));
+      this.error.set(this.message(failure, this.t('studio.storyTemplate.that_project_s_characters_could_not')));
     } finally {
       this.loadingCharacters.set(false);
     }
@@ -224,10 +232,10 @@ export class StoryTemplateComponent implements OnInit, OnDestroy {
   async copy(text: string, what: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
-      this.notice.set(`${what} copied.`);
+      this.notice.set(this.t('studio.storyTemplate.copied', [what]));
       this.error.set(null);
     } catch {
-      this.error.set(`Could not copy the ${what.toLowerCase()}. Select and copy the text instead.`);
+      this.error.set(this.t('studio.storyTemplate.could_not_copy_the_select_and', [what.toLowerCase()]));
     }
   }
 
@@ -265,7 +273,7 @@ export class StoryTemplateComponent implements OnInit, OnDestroy {
       this.parseError.set(null);
     } catch (failure: unknown) {
       this.pack.set(null);
-      this.parseError.set(this.message(failure, 'The text could not be read.'));
+      this.parseError.set(this.message(failure, this.t('studio.storyTemplate.the_text_could_not_be_read')));
     }
   }
 
@@ -275,7 +283,7 @@ export class StoryTemplateComponent implements OnInit, OnDestroy {
     input.value = '';
     if (!file) return;
     if (file.size > 4 * 1024 * 1024) {
-      this.error.set(`"${file.name}" is too big to be a story pack.`);
+      this.error.set(this.t('studio.storyTemplate.is_too_big_to_be_a', [file.name]));
       return;
     }
     this.updateReply(await file.text());
@@ -286,7 +294,7 @@ export class StoryTemplateComponent implements OnInit, OnDestroy {
     if (!pack) return;
     const { pack: fixed, fixes } = autoFixStoryPack(pack);
     this.updateReply(JSON.stringify(fixed, null, 2));
-    this.notice.set(fixes ? `${fixes} thing(s) fixed. Check the preview again.` : 'Nothing needed fixing.');
+    this.notice.set(fixes ? this.t('studio.storyTemplate.thing_s_fixed_check_the_preview', [fixes]) : this.t('studio.storyTemplate.nothing_needed_fixing'));
   }
 
   downloadPack(): void {
@@ -329,12 +337,12 @@ export class StoryTemplateComponent implements OnInit, OnDestroy {
           const run = await firstValueFrom(this.stories.importStory(file));
           results.push({ episode, title, runId: run.id });
         } catch (failure: unknown) {
-          results.push({ episode, title, error: this.message(failure, 'It could not be imported.') });
+          results.push({ episode, title, error: this.message(failure, this.t('studio.storyTemplate.it_could_not_be_imported')) });
         }
         this.results.set([...results].sort((a, b) => a.episode - b.episode));
       }
       const made = results.filter(r => r.runId).length;
-      this.notice.set(`${made} of ${results.length} episode(s) created in Story Agent. Open each to review, add pictures and build.`);
+      this.notice.set(this.t('studio.storyTemplate.of_episode_s_created_in_story', [made, results.length]));
     } finally {
       this.busy.set(false);
     }

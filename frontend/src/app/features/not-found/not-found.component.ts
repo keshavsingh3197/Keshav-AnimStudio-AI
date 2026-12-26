@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { LocaleService } from '../../core/services/locale.service';
 
 @Component({
   selector: 'app-not-found',
@@ -12,7 +13,7 @@ import { AuthService } from '../../core/services/auth.service';
         <div class="nf-badge">
           <span>404</span>
           <span class="sep">&bull;</span>
-          <span>Not Found</span>
+          <span>{{ locale.t('studio.notFound.badge') }}</span>
         </div>
 
         <div class="nf-icon-wrap" aria-hidden="true">
@@ -23,9 +24,9 @@ import { AuthService } from '../../core/services/auth.service';
           </svg>
         </div>
 
-        <h1 class="nf-title">Page Not Found</h1>
+        <h1 class="nf-title">{{ locale.t('studio.notFound.title') }}</h1>
         <p class="nf-desc">
-          The page you requested does not exist, has been moved, or requires authorization to view.
+          {{ locale.t('studio.notFound.desc') }}
         </p>
 
         <div class="nf-actions">
@@ -35,7 +36,7 @@ import { AuthService } from '../../core/services/auth.service';
               <line x1="8" y1="21" x2="16" y2="21"/>
               <line x1="12" y1="17" x2="12" y2="21"/>
             </svg>
-            <span>Back to Projects</span>
+            <span>{{ locale.t('studio.notFound.back') }}</span>
           </a>
 
           @if (!auth.isAuthenticated()) {
@@ -45,7 +46,7 @@ import { AuthService } from '../../core/services/auth.service';
                 <polyline points="10 17 15 12 10 7"/>
                 <line x1="15" y1="12" x2="3" y2="12"/>
               </svg>
-              <span>Sign In</span>
+              <span>{{ locale.t('studio.ui.signIn') }}</span>
             </button>
           }
         </div>
@@ -174,5 +175,6 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class NotFoundComponent {
   readonly auth = inject(AuthService);
+  protected readonly locale = inject(LocaleService);
 }
 

@@ -1,7 +1,7 @@
 <div class="studio-header">
   <div class="studio-header-left">
     <a routerLink="/projects" class="studio-brand" style="text-decoration: none; color: inherit; cursor: pointer;">
-      ✦ AnimStudio<strong>AI</strong>
+      {{ 'studio.clips.studioHeader.animstudio' | st }}<strong>{{ 'studio.clips.studioHeader.ai' | st }}</strong>
     </a>
     <div class="studio-breadcrumb">
       @if (state.store.parentProject(); as parent) {
@@ -11,27 +11,27 @@
         <span class="muted">›</span>
       }
       <a [routerLink]="['/projects', state.store.project()?.id, 'scenes']" class="muted" style="text-decoration: none; cursor: pointer;">
-        {{ state.store.project()?.name ?? 'Project' }}
+        {{ state.store.project()?.name ?? ('studio.clips.studioHeader.project' | st) }}
       </a>
       <span class="muted">/</span>
       <a [routerLink]="['/projects', state.store.projectId(), 'videos']" class="muted crumb-link"
-         title="All videos and Shorts of this project">Videos &amp; Shorts</a>
+         [title]="'studio.clips.studioHeader.allVideosAndShortsOfThis' | st">{{ 'studio.clips.studioHeader.videosShorts' | st }}</a>
       <span class="muted">/</span>
       <div class="cut-switch">
         <button type="button" class="cut-btn" (click)="cutMenuOpen.set(!cutMenuOpen())"
                 [attr.aria-expanded]="cutMenuOpen()"
                 aria-haspopup="menu"
-                [title]="'Switch to another video or Short of this project'">
-          <span class="cut-name">{{ state.currentEdit()?.name ?? 'Loading…' }}</span>
+                [title]="('studio.clips.studioHeader.switchToAnotherVideoOrShort' | st)">
+          <span class="cut-name">{{ state.currentEdit()?.name ?? ('studio.clips.studioHeader.loading' | st) }}</span>
           <span class="cut-caret">▾</span>
         </button>
         @if (cutMenuOpen()) {
           <div class="cut-backdrop" (click)="cutMenuOpen.set(false)"></div>
           <div class="cut-menu" role="menu">
             <div class="cut-menu-title">
-              This project's videos
+              {{ 'studio.clips.studioHeader.thisProjectSVideos' | st }}
               @if (notUploadedCount() > 0) {
-                <span class="cut-menu-count" title="Videos not on YouTube yet">· {{ notUploadedCount() }} not on YouTube</span>
+                <span class="cut-menu-count" [title]="'studio.clips.studioHeader.videosNotOnYoutubeYet' | st">{{ 'studio.clips.studioHeader.notOnYoutube' | st : (notUploadedCount()) }}</span>
               }
             </div>
             @for (e of editsByNumber(); track e.id) {
@@ -40,39 +40,39 @@
                  [routerLink]="[]" [queryParams]="{ edit: e.id }" queryParamsHandling="merge"
                  (click)="cutMenuOpen.set(false)">
                 <span class="cut-fmt" [class]="'cut-fmt fmt-' + e.format.toLowerCase()">{{ fmtLabel(e.format) }}</span>
-                <span class="cut-num" title="Order in this project">#{{ e.number }}</span>
+                <span class="cut-num" [title]="'studio.clips.studioHeader.orderInThisProject' | st">#{{ e.number }}</span>
                 <span class="cut-item-name" [title]="e.name">{{ e.name }}</span>
-                <span [class]="'cut-status st-' + b.kind" [title]="b.title">{{ b.label }}</span>
+                <span [class]="'cut-status st-' + b.kind" [title]="b.title | stEn">{{ b.label | stEn }}</span>
                 <span class="cut-item-dur">{{ duration(e.durationSeconds) }}</span>
               </a>
             }
             <div class="cut-menu-sep"></div>
             <button type="button" class="cut-item cut-action"
                     (click)="cutMenuOpen.set(false); state.transferDialogMode.set('import')">
-              ⇣ Bring in clips, audio or text from another video…
+              {{ 'studio.clips.studioHeader.bringInClipsAudioOrText' | st }}
             </button>
             <button type="button" class="cut-item cut-action"
                     (click)="cutMenuOpen.set(false); state.transferDialogMode.set('create')">
-              ✂ Carve new video or Short from this one…
+              {{ 'studio.clips.studioHeader.carveNewVideoOrShortFrom' | st }}
             </button>
             <a class="cut-item cut-action" [routerLink]="['/projects', state.store.projectId(), 'videos']"
                (click)="cutMenuOpen.set(false)">
-              ▦ Manage all videos &amp; Shorts
+              {{ 'studio.clips.studioHeader.manageAllVideosShorts' | st }}
             </a>
           </div>
         }
       </div>
       <span [class]="state.formatClass()" style="margin-left: .4rem">
-        {{ state.format() }} · {{ state.aspect() }}
+        {{ state.format() | stEn }} · {{ state.aspect() }}
       </span>
     </div>
   </div>
 
   <div class="studio-header-center">
     @if (state.hasUnsavedChanges()) {
-      <span class="save-status unsaved">● Unsaved</span>
+      <span class="save-status unsaved">{{ 'studio.clips.studioHeader.unsaved' | st }}</span>
     } @else if (state.lastSavedTime()) {
-      <span class="save-status saved">✓ Saved {{ state.lastSavedTime() }}</span>
+      <span class="save-status saved">{{ 'studio.clips.studioHeader.saved' | st : (state.lastSavedTime()) }}</span>
     }
   </div>
 
@@ -81,12 +81,12 @@
     <!-- Rich Interactive Header Render Progress Button -->
     @if (state.job(); as current) {
       <div class="hdr-render-progress" style="display:flex; align-items:center; gap:8px; padding:2px 8px; border-right:1px solid var(--border); margin-right:8px; background:rgba(0,0,0,0.25); border-radius:6px;">
-        <button type="button" (click)="state.openExportProgress()" class="hdr-progress-btn" style="background:none; border:none; color:inherit; cursor:pointer; display:flex; align-items:center; gap:8px; padding:2px 6px; text-align:left;" title="Open Export &amp; Render Diagnostics Monitor">
+        <button type="button" (click)="state.openExportProgress()" class="hdr-progress-btn" style="background:none; border:none; color:inherit; cursor:pointer; display:flex; align-items:center; gap:8px; padding:2px 6px; text-align:left;" [title]="'studio.clips.studioHeader.openExportRenderDiagnosticsMonitor' | st">
           <div style="display:flex; flex-direction:column; width:130px;">
             <div style="display:flex; justify-content:space-between; font-size:0.68rem; font-weight:600;">
               <span [class.text-success]="state.exportIsCompleted()" [class.text-warning]="!state.exportIsCompleted() && !state.exportIsFailed()" [class.text-danger]="state.exportIsFailed()">
-                @if (state.exportIsCompleted()) { ✓ Done }
-                @else if (state.exportIsFailed()) { ✕ Failed }
+                @if (state.exportIsCompleted()) { {{ 'studio.clips.studioHeader.done' | st }} }
+                @else if (state.exportIsFailed()) { {{ 'studio.clips.studioHeader.failed' | st }} }
                 @else { ⚡ {{ current.progress }}% }
               </span>
               <span class="mono" style="color:var(--text-dim); font-size:0.62rem;">
@@ -101,15 +101,15 @@
               <i [style.width.%]="current.progress" [style.background]="state.exportIsCompleted() ? 'var(--ok, #10b981)' : 'var(--brand, #3b82f6)'" style="height:100%; display:block; transition:width 0.3s ease;"></i>
             </div>
           </div>
-          <span style="font-size:0.75rem; color:var(--text-dim); text-decoration:underline;">📊 Diagnostics</span>
+          <span style="font-size:0.75rem; color:var(--text-dim); text-decoration:underline;">{{ 'studio.clips.studioHeader.diagnostics' | st }}</span>
         </button>
         @if (current.hasOutput) {
           <a [href]="state.downloadUrl(current.jobId)" [download]="(state.exportName() || state.defaultExportName()) + '.mp4'" style="text-decoration:none;">
-            <button type="button" class="btn-sm" style="background:var(--ok, #10b981); border:none; border-radius:4px; padding:3px 8px; font-weight:bold; color:#000; font-size:0.72rem; cursor:pointer;" title="Download rendered MP4">&#11123; MP4</button>
+            <button type="button" class="btn-sm" style="background:var(--ok, #10b981); border:none; border-radius:4px; padding:3px 8px; font-weight:bold; color:#000; font-size:0.72rem; cursor:pointer;" [title]="'studio.clips.studioHeader.downloadRenderedMp4' | st">{{ 'studio.clips.studioHeader.mp4' | st }}</button>
           </a>
         }
         @if (state.running()) {
-          <button class="icon" type="button" (click)="state.cancel()" title="Cancel Build" style="color:var(--err, #ef4444); background:none; border:none; cursor:pointer; font-size:0.85rem; padding:2px 4px;">&#10005;</button>
+          <button class="icon" type="button" (click)="state.cancel()" [title]="'studio.clips.studioHeader.cancelBuild' | st" style="color:var(--err, #ef4444); background:none; border:none; cursor:pointer; font-size:0.85rem; padding:2px 4px;">&#10005;</button>
         }
       </div>
     }
@@ -120,71 +120,71 @@
       </div>
     }
 
-    <button class="hdr-btn" type="button" [disabled]="!state.hasUnsavedChanges()" (click)="state.saveDraft()" title="Save draft (Ctrl+S)">
-      <span class="hdr-icon">💾</span> Save
+    <button class="hdr-btn" type="button" [disabled]="!state.hasUnsavedChanges()" (click)="state.saveDraft()" [title]="'studio.clips.studioHeader.saveDraftCtrlS' | st">
+      <span class="hdr-icon">💾</span> {{ 'studio.clips.studioHeader.save' | st }}
     </button>
     <button class="hdr-btn" type="button" (click)="state.styleStudioOpen.set(true)"
             style="background: linear-gradient(135deg, rgba(250,204,21,0.18), rgba(56,189,248,0.14)); border-color: rgba(250,204,21,0.45); color: #fef08a; font-weight: 700;"
-            title="Open Auto-Short Styles, Camera FX &amp; Ad Layouts Studio">
-      <span class="hdr-icon">✨</span> Styles &amp; FX
+            [title]="'studio.clips.studioHeader.openAutoShortStylesCameraFx' | st">
+      <span class="hdr-icon">✨</span> {{ 'studio.clips.studioHeader.stylesFx' | st }}
     </button>
 
     <!-- Unified Tools & Display Menu (replaces 8 cluttered header buttons) -->
     <div class="screen-mode-wrap">
       <button class="hdr-btn" type="button" (click)="toolsMenuOpen.set(!toolsMenuOpen())"
-              [attr.aria-expanded]="toolsMenuOpen()" title="Editor tools, generators, display mode &amp; shortcuts">
-        <span>Tools</span>
+              [attr.aria-expanded]="toolsMenuOpen()" [title]="'studio.clips.studioHeader.editorToolsGeneratorsDisplayModeShortcut' | st">
+        <span>{{ 'studio.clips.studioHeader.tools' | st }}</span>
         <span style="font-size:0.65rem; opacity:0.7;">▾</span>
       </button>
 
       @if (toolsMenuOpen()) {
         <div class="screen-mode-backdrop" (click)="toolsMenuOpen.set(false)"></div>
         <div class="screen-mode-menu" style="min-width: 230px;" (click)="$event.stopPropagation()">
-          <div class="cut-menu-title">Generators &amp; Import</div>
+          <div class="cut-menu-title">{{ 'studio.clips.studioHeader.generatorsImport' | st }}</div>
           <button type="button" class="screen-mode-item"
                   [disabled]="state.blockedReason() !== null"
                   (click)="toolsMenuOpen.set(false); state.autoShortsOpen.set(true)">
-            <span>🎲 Auto Shorts Batch</span>
+            <span>{{ 'studio.clips.studioHeader.autoShortsBatch' | st }}</span>
           </button>
           <button type="button" class="screen-mode-item"
                   [disabled]="state.running() || state.blockedReason() !== null"
                   (click)="toolsMenuOpen.set(false); state.photoStoryOpen.set(true)">
-            <span>🎞 Photo Story Wizard</span>
+            <span>{{ 'studio.clips.studioHeader.photoStoryWizard' | st }}</span>
           </button>
           <button type="button" class="screen-mode-item"
                   (click)="toolsMenuOpen.set(false); state.transferDialogMode.set('import')">
-            <span>⇣ Import from Another Video</span>
+            <span>{{ 'studio.clips.studioHeader.importFromAnotherVideo' | st }}</span>
           </button>
           <button type="button" class="screen-mode-item"
                   [disabled]="state.layingOutScenes()"
                   (click)="toolsMenuOpen.set(false); layOutScenes()">
-            <span>🎬 Lay Out From Storyboard Scenes</span>
+            <span>{{ 'studio.clips.studioHeader.layOutFromStoryboardScenes' | st }}</span>
           </button>
           <a class="screen-mode-item" routerLink="/tools" [queryParams]="{ tab: 'chunker', projectId: state.store.projectId() }"
              style="text-decoration:none;" (click)="toolsMenuOpen.set(false)">
-            <span>✂ Smart Video Chunker</span>
+            <span>{{ 'studio.clips.studioHeader.smartVideoChunker' | st }}</span>
           </a>
 
           <div class="cut-menu-sep"></div>
-          <div class="cut-menu-title">Display &amp; Help</div>
+          <div class="cut-menu-title">{{ 'studio.clips.studioHeader.displayHelp' | st }}</div>
           <button type="button" class="screen-mode-item" [class.active]="state.screenMode() === 'normal'"
                   (click)="state.setScreenMode('normal'); toolsMenuOpen.set(false)">
-            <span>⛶ Standard Window</span>
+            <span>{{ 'studio.clips.studioHeader.standardWindow' | st }}</span>
             @if (state.screenMode() === 'normal') { <span class="check-mark">✓</span> }
           </button>
           <button type="button" class="screen-mode-item" [class.active]="state.screenMode() === 'window'"
                   (click)="state.setScreenMode('window'); toolsMenuOpen.set(false)">
-            <span>🗖 Maximize in Window</span>
+            <span>{{ 'studio.clips.studioHeader.maximizeInWindow' | st }}</span>
             @if (state.screenMode() === 'window') { <span class="check-mark">✓</span> }
           </button>
           <button type="button" class="screen-mode-item" [class.active]="state.screenMode() === 'display'"
                   (click)="state.setScreenMode('display'); toolsMenuOpen.set(false)">
-            <span>🖥 Fullscreen (F11)</span>
+            <span>{{ 'studio.clips.studioHeader.fullscreenF11' | st }}</span>
             @if (state.screenMode() === 'display') { <span class="check-mark">✓</span> }
           </button>
           <button type="button" class="screen-mode-item"
                   (click)="toolsMenuOpen.set(false); state.showShortcutsModal.set(true)">
-            <span>⌨ Keyboard Shortcuts</span>
+            <span>{{ 'studio.clips.studioHeader.keyboardShortcuts' | st }}</span>
           </button>
         </div>
       }
@@ -193,12 +193,12 @@
     <button class="hdr-btn hdr-btn-secondary" type="button"
             (click)="state.buildShort()"
             [disabled]="state.status.busy() || state.uploading() || state.sideUpload() !== null || state.running() || state.blockedReason() !== null">
-      📱 Short (9:16)
+      {{ 'studio.clips.studioHeader.short916' | st }}
     </button>
     <button class="hdr-btn hdr-btn-cta" type="button"
             (click)="state.openExportModal()"
             [disabled]="state.status.busy() || state.uploading() || state.sideUpload() !== null || state.running() || state.blockedReason() !== null">
-      ↑ Export
+      {{ 'studio.clips.studioHeader.export' | st }}
     </button>
   </div>
 </div>

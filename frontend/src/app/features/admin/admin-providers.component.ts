@@ -11,6 +11,7 @@ import { ApiService } from '../../core/services/api.service';
 import { StatusService } from '../../core/services/status.service';
 import { parseUtc, relativeTime } from './admin-format';
 import { CAPABILITIES, CapabilitySummary, Tone, capabilityLabel, summariseCapability } from './admin-provider-summary';
+import { injectAdminT, tr } from './admin-i18n';
 
 /** The editable copy of one provider, held while a card is open. */
 interface Draft {
@@ -41,12 +42,12 @@ interface Confirm {
 }
 
 const FILTERS: readonly { id: Filter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'attention', label: 'Needs attention' },
-  { id: 'ready', label: 'Ready' },
-  { id: 'off', label: 'Switched off' },
-  { id: 'local', label: 'On this machine' },
-  { id: 'cloud', label: 'Cloud' },
+  { id: 'all', get label() { return tr('studio.admin.providers.all'); } },
+  { id: 'attention', get label() { return tr('studio.admin.providers.needs-attention'); } },
+  { id: 'ready', get label() { return tr('studio.admin.providers.ready'); } },
+  { id: 'off', get label() { return tr('studio.admin.providers.switched-off'); } },
+  { id: 'local', get label() { return tr('studio.admin.providers.on-this-machine-2'); } },
+  { id: 'cloud', get label() { return tr('studio.admin.providers.cloud'); } },
 ];
 const PREFS_KEY = 'animstudio.admin.providers';
 const MODEL_PATTERN = /^[A-Za-z0-9._\-/:@+]+$/;
@@ -74,6 +75,8 @@ const OLD_KEY_DAYS = 180;
   styleUrls: ['./admin-ui.css', './admin-providers.component.css'],
 })
 export class AdminProvidersComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly api = inject(ApiService);
   private readonly status = inject(StatusService);
 
@@ -156,7 +159,7 @@ export class AdminProvidersComponent {
       },
       error: (failure: unknown) => {
         this.loading.set(false);
-        this.failure.set(this.messageOf(failure, 'The providers could not be loaded.'));
+        this.failure.set(this.messageOf(failure, tr('studio.admin.providers.the-providers-could-not-be-loaded')));
       },
     });
   }
@@ -301,13 +304,13 @@ export class AdminProvidersComponent {
   catalogTooltip(provider: AdminProvider): string {
     const parts: string[] = [];
     if (provider.modelCatalogSource === 'live') {
-      parts.push('Live catalog from Google AI Studio');
+      parts.push(tr('studio.admin.providers.live-catalog-from-google-ai-studio'));
     } else {
-      parts.push('Static catalog fallback (sync when an API key is active)');
+      parts.push(tr('studio.admin.providers.static-catalog-fallback-sync-when-an'));
     }
     const updated = this.catalogUpdatedAgo(provider);
-    if (updated) parts.push(`Updated ${updated}`);
-    if (provider.resolvedAutoModel) parts.push(`Auto resolves to ${provider.resolvedAutoModel}`);
+    if (updated) parts.push(tr('studio.admin.providers.updated-2', [updated]));
+    if (provider.resolvedAutoModel) parts.push(tr('studio.admin.providers.auto-resolves-to', [provider.resolvedAutoModel]));
     return parts.join(' · ');
   }
 
@@ -324,14 +327,14 @@ export class AdminProvidersComponent {
         const liveCount = data.providers.filter((p) => p.supportsDynamicModels && p.modelCatalogSource === 'live').length;
         const totalDyn = data.providers.filter((p) => p.supportsDynamicModels).length;
         const msg = liveCount > 0
-          ? `Synced live Google AI Studio models for ${liveCount} of ${totalDyn} dynamic provider${totalDyn === 1 ? '' : 's'}.`
-          : 'Refreshed model catalog (using fallback catalog until a Google API key is active).';
+          ? tr('studio.admin.providers.synced-live-google-ai-studio-models', [liveCount, totalDyn, totalDyn === 1 ? '' : 's'])
+          : tr('studio.admin.providers.refreshed-model-catalog-using-fallback-catalog');
         this.syncNotice.set({ tone: 'ok', text: msg });
         this.status.notify([msg]);
       },
       error: (failure: unknown) => {
         this.syncingModels.set(false);
-        const msg = this.messageOf(failure, 'Could not sync live Google models.');
+        const msg = this.messageOf(failure, tr('studio.admin.providers.could-not-sync-live-google-models'));
         this.syncNotice.set({ tone: 'err', text: msg });
         this.status.notify([msg]);
       },
@@ -350,8 +353,8 @@ export class AdminProvidersComponent {
         this.syncOpenDraftWithData(data);
         const updated = data.providers.find((p) => p.id === provider.id);
         const note = updated?.modelCatalogSource === 'live'
-          ? `Live Google models refreshed (${updated.models?.length ?? 0} available).`
-          : 'Model catalog refreshed (catalog fallback).';
+          ? tr('studio.admin.providers.live-google-models-refreshed-available', [updated.models?.length ?? 0])
+          : tr('studio.admin.providers.model-catalog-refreshed-catalog-fallback');
         this.notes.update((all) => ({ ...all, [provider.id]: note }));
         setTimeout(() => this.notes.update((all) => {
           const rest = { ...all };
@@ -362,7 +365,7 @@ export class AdminProvidersComponent {
       },
       error: (failure: unknown) => {
         this.busy(scope, false);
-        this.setError(provider.id, this.messageOf(failure, 'Could not refresh live models.'));
+        this.setError(provider.id, this.messageOf(failure, tr('studio.admin.providers.could-not-refresh-live-models')));
       },
     });
   }
@@ -371,12 +374,12 @@ export class AdminProvidersComponent {
     this.mutate(
       provider.id,
       this.api.saveProvider(provider.id, { ...this.bodyFrom(provider), model: 'auto' }),
-      `Switched to Auto (${provider.resolvedAutoModel ?? provider.defaultModel ?? 'latest live'}).`,
+      tr('studio.admin.providers.switched-to-auto', [provider.resolvedAutoModel ?? provider.defaultModel ?? tr('studio.admin.providers.latest-live')]),
       () => {
         if (this.open() === provider.id) {
           this.draft.update((d) => (d ? { ...d, model: 'auto', customModel: false } : d));
         }
-        this.status.notify([`${provider.displayName} switched to Auto (latest live model).`]);
+        this.status.notify([tr('studio.admin.providers.switched-to-auto-latest-live-model', [provider.displayName])]);
       },
     );
   }
@@ -396,11 +399,11 @@ export class AdminProvidersComponent {
 
   tierLabel(tier: string | null): string {
     switch (tier) {
-      case 'best': return 'Best quality';
-      case 'balanced': return 'Balanced';
-      case 'cheaper': return 'Cheaper';
-      case 'cheapest': return 'Cheapest';
-      case 'legacy': return 'Older';
+      case 'best': return tr('studio.admin.providers.best-quality');
+      case 'balanced': return tr('studio.admin.providers.balanced');
+      case 'cheaper': return tr('studio.admin.providers.cheaper');
+      case 'cheapest': return tr('studio.admin.providers.cheapest');
+      case 'legacy': return tr('studio.admin.providers.older');
       default: return '';
     }
   }
@@ -420,28 +423,28 @@ export class AdminProvidersComponent {
     const url = draft.baseUrl.trim();
 
     if (model && (model.length > 200 || !MODEL_PATTERN.test(model))) {
-      found.model = 'Use letters, digits and . - _ / : @ + only.';
+      found.model = tr('studio.admin.providers.use-letters-digits-and-only');
     }
 
     if (url && !provider.needsExecutable) {
       try {
         const parsed = new URL(url);
-        if (!['http:', 'https:'].includes(parsed.protocol)) found.baseUrl = 'Use an http or https address.';
-        else if (!provider.runsLocally && parsed.protocol !== 'https:') found.baseUrl = 'A cloud address must be https.';
+        if (!['http:', 'https:'].includes(parsed.protocol)) found.baseUrl = tr('studio.admin.providers.use-an-http-or-https-address');
+        else if (!provider.runsLocally && parsed.protocol !== 'https:') found.baseUrl = tr('studio.admin.providers.a-cloud-address-must-be-https');
       } catch {
-        found.baseUrl = 'That is not a valid address.';
+        found.baseUrl = tr('studio.admin.providers.that-is-not-a-valid-address');
       }
     }
 
     const daily = draft.dailyRequestLimit;
     const monthly = draft.monthlyRequestLimit;
-    if (daily !== null && daily !== undefined && (!Number.isInteger(daily) || daily < 1)) found.daily = 'Use a whole number from 1 up, or leave it empty.';
-    if (monthly !== null && monthly !== undefined && (!Number.isInteger(monthly) || monthly < 1)) found.monthly = 'Use a whole number from 1 up, or leave it empty.';
-    if (!found.daily && !found.monthly && daily && monthly && monthly < daily) found.monthly = 'The monthly limit is lower than the daily one.';
+    if (daily !== null && daily !== undefined && (!Number.isInteger(daily) || daily < 1)) found.daily = tr('studio.admin.providers.use-a-whole-number-from-1');
+    if (monthly !== null && monthly !== undefined && (!Number.isInteger(monthly) || monthly < 1)) found.monthly = tr('studio.admin.providers.use-a-whole-number-from-1');
+    if (!found.daily && !found.monthly && daily && monthly && monthly < daily) found.monthly = tr('studio.admin.providers.the-monthly-limit-is-lower-than');
 
     const timeout = draft.timeoutSeconds;
     if (timeout !== null && timeout !== undefined && (!Number.isInteger(timeout) || timeout < 5 || timeout > 1800)) {
-      found.timeout = 'Between 5 and 1800 seconds.';
+      found.timeout = tr('studio.admin.providers.between-5-and-1800-seconds');
     }
     return found;
   }
@@ -455,7 +458,7 @@ export class AdminProvidersComponent {
    * provider off is the one action someone reaches for in a hurry.
    */
   toggleEnabled(provider: AdminProvider): void {
-    this.save(provider, { ...this.bodyFrom(provider), enabled: !provider.enabled }, provider.enabled ? 'Switched off.' : 'Switched on.');
+    this.save(provider, { ...this.bodyFrom(provider), enabled: !provider.enabled }, provider.enabled ? tr('studio.admin.providers.switched-off-2') : tr('studio.admin.providers.switched-on'));
   }
 
   saveDraft(provider: AdminProvider): void {
@@ -470,7 +473,7 @@ export class AdminProvidersComponent {
       monthlyRequestLimit: draft.monthlyRequestLimit ?? null,
       timeoutSeconds: draft.timeoutSeconds ?? null,
       supportsJsonMode: null,
-    }, 'Saved.');
+    }, tr('studio.admin.providers.saved'));
   }
 
   discardDraft(provider: AdminProvider): void {
@@ -494,7 +497,7 @@ export class AdminProvidersComponent {
 
   reset(provider: AdminProvider): void {
     this.confirm.set(null);
-    this.mutate(provider.id, this.api.resetProvider(provider.id), 'Back to the configuration file.', () => {
+    this.mutate(provider.id, this.api.resetProvider(provider.id), tr('studio.admin.providers.back-to-the-configuration-file-3'), () => {
       this.closeCard();
     });
   }
@@ -505,11 +508,11 @@ export class AdminProvidersComponent {
     const key = this.draft()?.key.trim();
     if (!key) return;
 
-    this.mutate(provider.id, this.api.setProviderKey(provider.id, key), 'Key saved. Test it to be sure.', () => {
+    this.mutate(provider.id, this.api.setProviderKey(provider.id, key), tr('studio.admin.providers.key-saved-test-it-to-be'), () => {
       // Cleared from memory the moment it has been sent. It is never coming back from the
       // server, and there is no reason for it to sit in a component.
       this.draft.update((current) => (current ? { ...current, key: '' } : current));
-      this.status.notify([`Key saved for ${provider.displayName}. Test it to be sure.`]);
+      this.status.notify([tr('studio.admin.providers.key-saved-for-test-it-to', [provider.displayName])]);
     });
   }
 
@@ -519,7 +522,7 @@ export class AdminProvidersComponent {
 
   removeKey(provider: AdminProvider): void {
     this.confirm.set(null);
-    this.mutate(provider.id, this.api.deleteProviderKey(provider.id), 'Key removed.');
+    this.mutate(provider.id, this.api.deleteProviderKey(provider.id), tr('studio.admin.providers.key-removed'));
   }
 
   /** "installed 3 months ago, rotated 2 weeks ago" - and a nudge when it has been a long time. */
@@ -533,8 +536,8 @@ export class AdminProvidersComponent {
     if (Number.isNaN(latest)) return null;
 
     const parts: string[] = [];
-    if (!Number.isNaN(created)) parts.push(`installed ${relativeTime(created, this.now())}`);
-    if (!Number.isNaN(rotated)) parts.push(`rotated ${relativeTime(rotated, this.now())}`);
+    if (!Number.isNaN(created)) parts.push(tr('studio.admin.providers.installed-2', [relativeTime(created, this.now())]));
+    if (!Number.isNaN(rotated)) parts.push(tr('studio.admin.providers.rotated', [relativeTime(rotated, this.now())]));
     return { text: parts.join(', '), old: this.now() - latest > OLD_KEY_DAYS * 86_400_000 };
   }
 
@@ -568,9 +571,9 @@ export class AdminProvidersComponent {
     return this.api.testProvider(id).pipe(
       map((result) => ({
         ok: result.healthy,
-        text: result.healthy ? 'Answered - this one is working.' : result.reason ?? 'No answer.',
+        text: result.healthy ? tr('studio.admin.providers.answered-this-one-is-working') : result.reason ?? tr('studio.admin.providers.no-answer'),
       })),
-      catchError((failure: unknown) => of({ ok: false, text: this.messageOf(failure, 'The test could not be run.') })),
+      catchError((failure: unknown) => of({ ok: false, text: this.messageOf(failure, tr('studio.admin.providers.the-test-could-not-be-run')) })),
       map((outcome) => {
         this.busy(id, false);
         this.tests.update((all) => ({
@@ -642,23 +645,23 @@ export class AdminProvidersComponent {
   explain(provider: AdminProvider): string {
     if (provider.ready) {
       return provider.dailyRemaining === null
-        ? 'Ready. No daily limit set.'
-        : `Ready. ${provider.dailyRemaining} calls left today.`;
+        ? tr('studio.admin.providers.ready-no-daily-limit-set')
+        : tr('studio.admin.providers.ready-calls-left-today', [provider.dailyRemaining]);
     }
 
     switch (provider.readyReason) {
       case 'Disabled':
-        return 'Switched off.';
+        return tr('studio.admin.providers.switched-off-2');
       case 'NotConfigured':
         return provider.needsExecutable
-          ? 'Needs the program’s path setting in the server’s configuration file.'
+          ? tr('studio.admin.providers.needs-the-program-s-path-setting')
           : provider.requiresApiKey
-            ? 'Needs an API key.'
-            : 'Needs an address.';
+            ? tr('studio.admin.providers.needs-an-api-key')
+            : tr('studio.admin.providers.needs-an-address');
       case 'QuotaExhausted':
-        return 'Today’s allowance is used up. It resets tomorrow.';
+        return tr('studio.admin.providers.today-s-allowance-is-used-up');
       case 'CircuitOpen':
-        return 'Recent calls kept failing, so it is being skipped for a few minutes.';
+        return tr('studio.admin.providers.recent-calls-kept-failing-so-it');
       default:
         return provider.readyReason;
     }
@@ -678,9 +681,9 @@ export class AdminProvidersComponent {
   shortReason(provider: AdminProvider): string {
     switch (provider.readyReason) {
       case 'NotConfigured':
-        return provider.needsExecutable ? 'program path not set' : provider.requiresApiKey ? 'no API key' : 'no address';
-      case 'QuotaExhausted': return 'daily allowance used up';
-      case 'CircuitOpen': return 'failing, being skipped';
+        return provider.needsExecutable ? tr('studio.admin.providers.program-path-not-set') : provider.requiresApiKey ? tr('studio.admin.providers.no-api-key') : tr('studio.admin.providers.no-address');
+      case 'QuotaExhausted': return tr('studio.admin.providers.daily-allowance-used-up');
+      case 'CircuitOpen': return tr('studio.admin.providers.failing-being-skipped');
       default: return provider.readyReason;
     }
   }
@@ -690,19 +693,19 @@ export class AdminProvidersComponent {
   }
 
   icon(capability: string): string {
-    return capability === 'Text' ? '✍️' : capability === 'Image' ? '🎨' : capability === 'Speech' ? '🗣️' : '🎧';
+    return capability === 'Text' ? '✍️' : capability === tr('studio.admin.providers.image') ? '🎨' : capability === tr('studio.admin.providers.speech') ? '🗣️' : '🎧';
   }
 
   describe(capability: string): string {
     switch (capability) {
       case 'Text':
-        return 'Inventing characters, scene descriptions and titles from a transcript.';
+        return tr('studio.admin.providers.inventing-characters-scene-descriptions-and-titl');
       case 'Image':
-        return 'Drawing character sprites and scene backgrounds.';
+        return tr('studio.admin.providers.drawing-character-sprites-and-scene-backgrounds');
       case 'Speech':
-        return 'Reading dialogue aloud, one call per line.';
+        return tr('studio.admin.providers.reading-dialogue-aloud-one-call-per');
       case 'Transcription':
-        return 'Turning audio into a transcript when a video has no captions.';
+        return tr('studio.admin.providers.turning-audio-into-a-transcript-when');
       default: return '';
     }
   }
@@ -744,7 +747,7 @@ export class AdminProvidersComponent {
   }
 
   private saveChain(capability: string, providerIds: string[]): void {
-    this.mutate(`chain:${capability}`, this.api.saveChain(capability, providerIds), 'Order saved.');
+    this.mutate(`chain:${capability}`, this.api.saveChain(capability, providerIds), tr('studio.admin.providers.order-saved'));
   }
 
   /**
@@ -770,7 +773,7 @@ export class AdminProvidersComponent {
       },
       error: (failure: unknown) => {
         this.busy(scope, false);
-        this.setError(scope, this.messageOf(failure, 'That could not be saved.'));
+        this.setError(scope, this.messageOf(failure, tr('studio.admin.providers.that-could-not-be-saved')));
       },
     });
   }

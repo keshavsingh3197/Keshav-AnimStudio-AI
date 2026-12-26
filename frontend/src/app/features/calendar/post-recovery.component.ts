@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
@@ -7,6 +6,9 @@ import { ContentPlanItem, ContentRecovery, STATUS_LABELS } from '../../core/mode
 import { ContentCalendarService } from '../../core/services/content-calendar.service';
 import { errorText, fromLocalInput, toLocalInput } from './calendar-helpers';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, liveT } from '../../core/i18n/live.i18n';
+
 /**
  * What to do with a post that won't be ready in time (or already missed its time): trade days
  * with a later post that is ready, move it to the topic's next free day, pick another time,
@@ -14,41 +16,41 @@ import { errorText, fromLocalInput, toLocalInput } from './calendar-helpers';
  */
 @Component({
   selector: 'app-post-recovery',
-  imports: [DatePipe, FormsModule],
+  imports: [LiveDatePipe, FormsModule],
   template: `
     <div class="recovery" [class.missed]="missed()">
       <p class="rec-head">
-        <strong>{{ missed() ? 'This post missed its time.' : 'Running late?' }}</strong>
-        <span class="muted small">{{ missed() ? 'Give it a new day, or skip it.' : 'Keep the channel on schedule:' }}</span>
+        <strong>{{ missed() ? tx('studio.live.postMissedItsTime') : tx('studio.live.runningLate') }}</strong>
+        <span class="muted small">{{ missed() ? tx('studio.live.giveNewDaySkip') : tx('studio.live.keepChannelSchedule') }}</span>
       </p>
       @if (loading()) {
-        <p class="muted small">Looking at the calendar…</p>
+        <p class="muted small">{{ tx('studio.live.lookingCalendar') }}</p>
       } @else if (options(); as o) {
         <div class="rec-options">
           @for (p of o.swapWith; track p.id) {
             <button type="button" class="rec-option" (click)="swap(p)" [disabled]="busy()">
-              <span class="rec-title">⇄ Publish “{{ p.title }}” instead</span>
+              <span class="rec-title">{{ tx('studio.live.publishP0Instead', { p0: (p.title) }) }}</span>
               <span class="muted small">
-                it is {{ statusLabels[p.status].toLowerCase() }}; this one moves to {{ p.publishAt | date: 'EEE d MMM, HH:mm' }}
+                {{ tx('studio.live.p0OneMovesP1', { p0: (statusLabels[p.status].toLowerCase()), p1: (p.publishAt | liveDate: 'EEE d MMM, HH:mm' : tx.intl()) }) }}
               </span>
             </button>
           }
           @if (o.nextFreeAt) {
             <button type="button" class="rec-option" (click)="postpone()" [disabled]="busy()">
-              <span class="rec-title">→ Move to {{ o.nextFreeAt | date: 'EEE d MMM, HH:mm' }}</span>
-              <span class="muted small">the next day this topic has free</span>
+              <span class="rec-title">{{ tx('studio.live.moveP0', { p0: (o.nextFreeAt | liveDate: 'EEE d MMM, HH:mm' : tx.intl()) }) }}</span>
+              <span class="muted small">{{ tx('studio.live.nextDayTopicHasFree') }}</span>
             </button>
           }
           <div class="rec-option rec-pick">
-            <span class="rec-title">🕑 Pick another time</span>
+            <span class="rec-title">{{ tx('studio.live.pickAnotherTime') }}</span>
             <span class="inline">
-              <input type="datetime-local" [(ngModel)]="customAt" aria-label="New go-live time" />
-              <button type="button" class="secondary small" (click)="postponeTo()" [disabled]="busy() || !customAt">Move</button>
+              <input type="datetime-local" [(ngModel)]="customAt" [attr.aria-label]="tx('studio.live.newGoLiveTime')" />
+              <button type="button" class="secondary small" (click)="postponeTo()" [disabled]="busy() || !customAt">{{ tx('studio.live.move') }}</button>
             </span>
           </div>
           <button type="button" class="rec-option" (click)="skip()" [disabled]="busy()">
-            <span class="rec-title">⤼ Skip this one</span>
-            <span class="muted small">the day stays empty and the planner won't refill it</span>
+            <span class="rec-title">{{ tx('studio.live.skipOne') }}</span>
+            <span class="muted small">{{ tx('studio.live.dayStaysEmptyPlannerWon') }}</span>
           </button>
         </div>
       }
@@ -71,6 +73,8 @@ import { errorText, fromLocalInput, toLocalInput } from './calendar-helpers';
   `,
 })
 export class PostRecoveryComponent implements OnInit {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(ContentCalendarService);
 
   readonly item = input.required<ContentPlanItem>();
@@ -97,7 +101,7 @@ export class PostRecoveryComponent implements OnInit {
       error: (err: unknown) => {
         this.options.set({ nextFreeAt: null, swapWith: [] });
         this.loading.set(false);
-        this.error.set(errorText(err, 'The options could not be loaded.'));
+        this.error.set(errorText(err, liveT('studio.live.optionsCouldNotLoaded')));
       },
     });
   }
@@ -112,7 +116,7 @@ export class PostRecoveryComponent implements OnInit {
 
   postponeTo(): void {
     const at = fromLocalInput(this.customAt);
-    if (!at) return this.error.set('Pick the new date and time.');
+    if (!at) return this.error.set(liveT('studio.live.pickNewDateTime'));
     this.run(this.api.postpone(this.item().id, at), (saved) => [saved]);
   }
 
@@ -130,7 +134,7 @@ export class PostRecoveryComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.busy.set(false);
-        this.error.set(errorText(err, 'That didn’t work. Try again.'));
+        this.error.set(errorText(err, liveT('studio.live.didnTWorkTryAgain')));
       },
     });
   }

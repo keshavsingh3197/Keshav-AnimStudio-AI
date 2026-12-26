@@ -3,39 +3,39 @@
 
   <div class="page-head sb-studio-bar">
     <div class="sb-studio-title-col">
-      <a routerLink="/story-agent" class="sb-back">← Story Agent</a>
-      <h2>Story Pipeline</h2>
-      <p class="muted">Every story you have made, from the first script to the video on YouTube. Open a card to carry on where it is.</p>
+      <a routerLink="/story-agent" class="sb-back">{{ t('studio.storyBoard.story_agent') }}</a>
+      <h2>{{ t('studio.storyBoard.story_pipeline') }}</h2>
+      <p class="muted">{{ t('studio.storyBoard.every_story_you_have_made_from') }}</p>
     </div>
     <div class="sb-studio-actions">
-      <input type="search" class="sb-search" placeholder="Find a story…" aria-label="Find a story" [value]="query()" (input)="query.set(text($event))" />
-      <a routerLink="/story-agent/series" class="secondary">📚 Series</a>
-      <a routerLink="/story-agent" class="sb-new">＋ New story</a>
+      <input type="search" class="sb-search" [placeholder]="t('studio.storyBoard.find_a_story')" [attr.aria-label]="t('studio.storyBoard.find_a_story_2')" [value]="query()" (input)="query.set(text($event))" />
+      <a routerLink="/story-agent/series" class="secondary">{{ t('studio.storyBoard.series') }}</a>
+      <a routerLink="/story-agent" class="sb-new">{{ t('studio.storyBoard.new_story') }}</a>
     </div>
   </div>
 
   @if (error(); as problem) {
     <div class="notice error" role="alert">
       {{ problem }}
-      <button type="button" class="secondary small" (click)="refresh()">Try again</button>
+      <button type="button" class="secondary small" (click)="refresh()">{{ t('studio.storyBoard.try_again') }}</button>
     </div>
   }
 
   @if (runs() === null) {
-    <app-loading-state title="Loading story pipeline…" mode="cards" [count]="4" />
+    <app-loading-state [title]="t('studio.storyBoard.loading_story_pipeline')" mode="cards" [count]="4" />
   } @else if ((runs() ?? []).length === 0) {
     <div class="card empty sb-center sb-none">
-      <p>No stories yet.</p>
-      <a routerLink="/story-agent" class="sb-new">Start your first story</a>
+      <p>{{ t('studio.storyBoard.no_stories_yet') }}</p>
+      <a routerLink="/story-agent" class="sb-new">{{ t('studio.storyBoard.start_your_first_story') }}</a>
     </div>
   } @else {
     @let c = counts();
-    <div class="sb-stats" role="list" aria-label="At a glance">
-      <div class="sb-stat" role="listitem"><strong>{{ c.total }}</strong><span>stories</span></div>
-      <div class="sb-stat sb-stat-warn" role="listitem"><strong>{{ c.waiting }}</strong><span>waiting for you</span></div>
-      <div class="sb-stat" role="listitem"><strong>{{ c.making }}</strong><span>being made</span></div>
-      <div class="sb-stat sb-stat-brand" role="listitem"><strong>{{ c.scheduled }}</strong><span>scheduled</span></div>
-      <div class="sb-stat sb-stat-ok" role="listitem"><strong>{{ c.published }}</strong><span>on YouTube</span></div>
+    <div class="sb-stats" role="list" [attr.aria-label]="t('studio.storyBoard.at_a_glance')">
+      <div class="sb-stat" role="listitem"><strong>{{ c.total }}</strong><span>{{ t('studio.storyBoard.stories') }}</span></div>
+      <div class="sb-stat sb-stat-warn" role="listitem"><strong>{{ c.waiting }}</strong><span>{{ t('studio.storyBoard.waiting_for_you') }}</span></div>
+      <div class="sb-stat" role="listitem"><strong>{{ c.making }}</strong><span>{{ t('studio.storyBoard.being_made') }}</span></div>
+      <div class="sb-stat sb-stat-brand" role="listitem"><strong>{{ c.scheduled }}</strong><span>{{ t('studio.storyBoard.scheduled') }}</span></div>
+      <div class="sb-stat sb-stat-ok" role="listitem"><strong>{{ c.published }}</strong><span>{{ t('studio.storyBoard.on_youtube') }}</span></div>
     </div>
 
     <div class="sb-board">
@@ -62,17 +62,17 @@
                 <div class="sb-card-body">
                   <a class="sb-title" [attr.lang]="run.language" [routerLink]="['/story-agent', run.id]" [queryParams]="tabFor(column)">{{ run.title }}</a>
                   <div class="sb-meta muted">
-                    @if (run.part) { <a routerLink="/story-agent/series" [queryParams]="{ id: run.seriesId }">📚 Part {{ run.part }}</a> · }
-                    {{ run.language === 'en' ? 'English' : 'Hindi' }} · {{ run.format === 'Vertical' ? '9:16' : '16:9' }}
-                    @if (run.sceneCount > 0) { · {{ run.sceneCount }} scenes }
+                    @if (run.part) { <a routerLink="/story-agent/series" [queryParams]="{ id: run.seriesId }">{{ t('studio.storyBoard.part', [run.part]) }}</a> · }
+                    {{ run.language === 'en' ? t('studio.storyBoard.english') : t('studio.storyBoard.hindi') }} · {{ run.format === 'Vertical' ? '9:16' : '16:9' }}
+                    @if (run.sceneCount > 0) { {{ t('studio.storyBoard.scenes', [run.sceneCount]) }} }
                   </div>
                   <div class="sb-pills">
                     <span class="pill" [class]="state.tone">{{ run.publication ? '▶ ' : '' }}{{ state.label }}</span>
-                    @if (run.publicationCount > 1) { <span class="pill">{{ run.publicationCount }} uploads</span> }
+                    @if (run.publicationCount > 1) { <span class="pill">{{ t('studio.storyBoard.uploads', [run.publicationCount]) }}</span> }
                     <app-mark-button scope="stories" [itemId]="run.id" [showStatus]="true" />
                   </div>
                   @if (run.working) {
-                    <div class="bar" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="run.progress" aria-valuemin="0" aria-valuemax="100">
+                    <div class="bar" role="progressbar" [attr.aria-label]="t('studio.storyBoard.progress')" [attr.aria-valuenow]="run.progress" aria-valuemin="0" aria-valuemax="100">
                       <i [style.width.%]="run.progress"></i>
                     </div>
                   }
@@ -80,21 +80,21 @@
                   <div class="sb-foot">
                     <span class="muted">
                       @if (run.publication?.publishAtUtc && state.label.startsWith('Scheduled')) {
-                        Goes live {{ when(run.publication!.publishAtUtc!) }}
+                        {{ t('studio.storyBoard.goes_live', [when(run.publication!.publishAtUtc!)]) }}
                       } @else if (run.publication) {
-                        Uploaded {{ ago(run.publication.publishedAtUtc) }} · {{ run.publication.channelTitle }}
+                        {{ t('studio.storyBoard.uploaded', [ago(run.publication.publishedAtUtc), run.publication.channelTitle]) }}
                       } @else {
-                        Updated {{ ago(run.updatedAtUtc) }}
+                        {{ t('studio.storyBoard.updated', [ago(run.updatedAtUtc)]) }}
                       }
                     </span>
                     @if (run.publication) {
-                      <a class="sb-watch" [href]="run.publication.videoUrl" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Watch ' + run.title + ' on YouTube'">Watch ↗</a>
+                      <a class="sb-watch" [href]="run.publication.videoUrl" target="_blank" rel="noopener noreferrer" [attr.aria-label]="t('studio.storyBoard.watch_on_youtube', [run.title])">{{ t('studio.storyBoard.watch') }}</a>
                     }
                   </div>
                 </div>
               </li>
             } @empty {
-              <li class="sb-empty muted">Nothing here.</li>
+              <li class="sb-empty muted">{{ t('studio.storyBoard.nothing_here') }}</li>
             }
           </ul>
         </section>

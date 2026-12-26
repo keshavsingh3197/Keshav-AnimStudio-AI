@@ -1,5 +1,6 @@
 import { ApiFailure } from '../../core/interceptors/api-error.interceptor';
 import { ContentTopic, DayOfWeekName, WEEK_DAYS } from '../../core/models/calendar.models';
+import { liveT, liveWeekday } from '../../core/i18n/live.i18n';
 
 /** "2026-10-26" in the viewer's local time - the calendar groups by the viewer's day. */
 export function localDayKey(value: string | Date): string {
@@ -33,14 +34,14 @@ export function browserTimeZone(): string {
 
 /** "Mon, Thu · 18:00" */
 export function cadenceLabel(topic: ContentTopic): string {
-  if (topic.days.length === 0) return 'No fixed days';
-  const days = WEEK_DAYS.filter((d) => topic.days.includes(d)).map((d) => d.slice(0, 3));
-  const label = days.length === 7 ? 'Every day' : days.join(', ');
+  if (topic.days.length === 0) return liveT('studio.live.noFixedDays2');
+  const days = WEEK_DAYS.filter((d) => topic.days.includes(d)).map((d) => liveWeekday(d));
+  const label = days.length === 7 ? liveT('studio.live.everyDay') : days.join(', ');
   return `${label} · ${topic.publishTime}`;
 }
 
 export function dayShort(day: DayOfWeekName): string {
-  return day.slice(0, 3);
+  return liveWeekday(day);
 }
 
 export function errorText(err: unknown, fallback: string): string {

@@ -31,6 +31,9 @@ import { WardrobeComponent } from './wardrobe.component';
 import { DesignSheetComponent } from './design-sheet.component';
 import { MAX_CHANNEL_CAST, castCharacters, sameCast, setCastMain, toggleCastMember } from './channel-cast';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, liveT } from '../../core/i18n/live.i18n';
+
 type VaultTab = 'characters' | 'backgrounds' | 'effects' | 'casts' | 'wardrobe' | 'design';
 type VaultCharChipId = 'all' | 'lipsync' | 'image' | 'marked';
 type VaultBgChipId = 'all' | 'global' | 'channel' | 'marked';
@@ -109,6 +112,8 @@ export const EFFECT_EXTERNAL_TEMPLATES: readonly EffectExternalTemplate[] = [
   styleUrl: './studio-vault.component.css',
 })
 export class StudioVaultComponent implements OnInit, OnDestroy {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly vault = inject(StudioVaultService);
   private readonly effectsApi = inject(EffectsService);
   private readonly route = inject(ActivatedRoute);
@@ -229,22 +234,22 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   readonly charFilterChips = computed<readonly UiFilterChip[]>(() => {
     const base = this.channelScopedCharacters();
     return [
-      { id: 'all', label: 'All', count: base.length },
+      { id: 'all', label: liveT('studio.live.all'), count: base.length },
       {
         id: 'lipsync',
-        label: 'Lip-Sync Ready',
+        label: liveT('studio.live.lipSyncReady2'),
         count: base.filter((c) => !!c.closedMouthAssetId && !!c.openMouthAssetId).length,
         tone: 'ok',
       },
       {
         id: 'image',
-        label: 'With Image',
+        label: liveT('studio.live.image3'),
         count: base.filter((c) => !!c.closedMouthUrl || !!c.openMouthUrl).length,
         tone: 'brand',
       },
       {
         id: 'marked',
-        label: 'Marked',
+        label: liveT('studio.live.marked'),
         count: base.filter((c) => this.marks.hasAnyMark('vault-characters', c.id)).length,
         tone: 'warn',
         icon: '★',
@@ -262,7 +267,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
     const chId = this.charChannelFilter();
     if (!chId) return [];
     const name = this.castChannels().find((c) => c.id === chId)?.name;
-    return name ? [`Channel: ${name}`] : [];
+    return name ? [liveT('studio.live.channelP02', { p0: name })] : [];
   });
 
   readonly shownCharacters = computed(() => {
@@ -327,12 +332,12 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   readonly bgFilterChips = computed<readonly UiFilterChip[]>(() => {
     const all = this.backgrounds();
     return [
-      { id: 'all', label: 'All', count: all.length },
-      { id: 'global', label: 'Global', count: all.filter((b) => b.isSharedVault).length, tone: 'ok' },
-      { id: 'channel', label: 'Channel', count: all.filter((b) => !b.isSharedVault).length, tone: 'brand' },
+      { id: 'all', label: liveT('studio.live.all'), count: all.length },
+      { id: 'global', label: liveT('studio.live.global'), count: all.filter((b) => b.isSharedVault).length, tone: 'ok' },
+      { id: 'channel', label: liveT('studio.live.channel'), count: all.filter((b) => !b.isSharedVault).length, tone: 'brand' },
       {
         id: 'marked',
-        label: 'Marked',
+        label: liveT('studio.live.marked'),
         count: all.filter((b) => this.marks.hasAnyMark('vault-backgrounds', b.assetId)).length,
         tone: 'warn',
         icon: '★',
@@ -555,9 +560,9 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
       next: (channels) => {
         this.castChannels.set(channels);
         if (this.castChannelId() === channel.id) this.pickCastChannel(channel.id);
-        this.noticeMsg.set(`${this.noticeMsg() ?? ''} Added to ${channel.name}'s cast.`.trim());
+        this.noticeMsg.set(liveT('studio.live.p0AddedP1SCast', { p0: this.noticeMsg() ?? '', p1: channel.name }).trim());
       },
-      error: (e: unknown) => this.error.set(this.castError(e, `Saved, but could not add it to ${channel.name}'s cast.`)),
+      error: (e: unknown) => this.error.set(this.castError(e, liveT('studio.live.savedButCouldNotAdd', { p0: channel.name }))),
     });
   }
 
@@ -585,7 +590,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
         const keep = channels.find((c) => c.id === this.castChannelId());
         this.pickCastChannel((keep ?? channels.find((c) => c.isComedyChannel) ?? channels[0])?.id ?? null);
       },
-      error: (e: unknown) => this.error.set(this.castError(e, 'Could not load your channels.')),
+      error: (e: unknown) => this.error.set(this.castError(e, liveT('studio.live.couldNotLoadChannels'))),
     });
   }
 
@@ -624,11 +629,11 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
         this.castChannels.set(channels);
         this.pickCastChannel(id);
         this.castBusy.set(false);
-        this.noticeMsg.set(`Saved the cast for ${this.castChannel()?.name ?? 'this channel'}.`);
+        this.noticeMsg.set(liveT('studio.live.savedCastP0', { p0: this.castChannel()?.name ?? liveT('studio.live.channel8') }));
       },
       error: (e: unknown) => {
         this.castBusy.set(false);
-        this.error.set(this.castError(e, 'Could not save the cast.'));
+        this.error.set(this.castError(e, liveT('studio.live.couldNotSaveCast')));
       },
     });
   }
@@ -664,7 +669,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
         }
       },
       error: (err) => {
-        this.error.set(this.errorText(err, 'Could not load Studio Creative Vault.'));
+        this.error.set(this.errorText(err, liveT('studio.live.couldNotLoadStudioCreative')));
         this.loading.set(false);
       },
     });
@@ -758,7 +763,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
     if (c.voicePreset) this.charVoice.set(c.voicePreset);
     this.pasteTargetCharId.set(c.id);
     this.refreshCharacterPrompt();
-    this.noticeMsg.set(`Editing '${c.name}'. Update fields or upload/paste new Closed & Open mouth images below.`);
+    this.noticeMsg.set(liveT('studio.live.editingP0UpdateFieldsUpload', { p0: c.name }));
   }
 
   refreshCharacterPrompt(): void {
@@ -789,11 +794,11 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   async generateCharacter(): Promise<void> {
     const name = this.charName().trim();
     if (!name) {
-      this.error.set('Enter a character name first.');
+      this.error.set(liveT('studio.live.enterCharacterNameFirst'));
       return;
     }
     this.charBusy.set(true);
-    this.busyMsg.set(`Generating realistic portrait for '${name}'...`);
+    this.busyMsg.set(liveT('studio.live.generatingRealisticPortraitP0', { p0: name }));
     this.error.set(null);
     this.noticeMsg.set(null);
     try {
@@ -823,12 +828,12 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
       this.charEditingId.set(saved.id);
       this.joinTargetChannel(saved.id);
       const mouthNote = saved.openMouthAssetId
-        ? 'Closed + Open mouth talking pair saved!'
-        : 'Closed-mouth portrait saved (click AI Make Open Mouth or upload open-mouth frame).';
-      this.noticeMsg.set(`'${saved.name}' ready in Creative Vault — ${mouthNote}`);
+        ? liveT('studio.live.closedOpenMouthTalkingPair')
+        : liveT('studio.live.closedMouthPortraitSavedClick');
+      this.noticeMsg.set(liveT('studio.live.p0ReadyCreativeVaultP1', { p0: saved.name, p1: mouthNote }));
       this.loadOverview(false);
     } catch (err) {
-      this.error.set(this.errorText(err, 'Could not generate character image. Copy the prompt into Gemini/ChatGPT/Flow and paste back below!'));
+      this.error.set(this.errorText(err, liveT('studio.live.couldNotGenerateCharacterImage')));
     } finally {
       this.charBusy.set(false);
       this.busyMsg.set(null);
@@ -838,7 +843,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   async saveCharacterProfile(): Promise<void> {
     const name = this.charName().trim();
     if (!name) {
-      this.error.set('Enter a character name to save.');
+      this.error.set(liveT('studio.live.enterCharacterNameSave'));
       return;
     }
     this.charBusy.set(true);
@@ -861,10 +866,10 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
         : await firstValueFrom(this.vault.createCharacter(body));
       this.charEditingId.set(saved.id);
       this.pasteTargetCharId.set(saved.id);
-      this.noticeMsg.set(`Saved '${saved.name}'. Now upload or Ctrl+V paste Closed & Open mouth portraits directly on their card.`);
+      this.noticeMsg.set(liveT('studio.live.savedP0NowUploadCtrl', { p0: saved.name }));
       this.loadOverview(false);
     } catch (err) {
-      this.error.set(this.errorText(err, 'Could not save character profile.'));
+      this.error.set(this.errorText(err, liveT('studio.live.couldNotSaveCharacterProfile')));
     } finally {
       this.charBusy.set(false);
     }
@@ -874,15 +879,15 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
     const file = files && files.length > 0 ? files[0] : null;
     if (!file) return;
     this.charBusy.set(true);
-    this.busyMsg.set(`Uploading ${mouth}-mouth portrait...`);
+    this.busyMsg.set(liveT('studio.live.uploadingP0MouthPortrait', { p0: mouth }));
     this.error.set(null);
     try {
       const updated = await firstValueFrom(this.vault.uploadCharacterSprite(characterId, mouth, file));
       this.pasteTargetCharId.set(updated.id);
-      this.noticeMsg.set(`Updated ${mouth}-mouth image for '${updated.name}'. Automatically active across stories & videos!`);
+      this.noticeMsg.set(liveT('studio.live.updatedP0MouthImageP1', { p0: mouth, p1: updated.name }));
       this.loadOverview(false);
     } catch (err) {
-      this.error.set(this.errorText(err, 'Could not upload character image. Use PNG, JPG or WebP under 25MB.'));
+      this.error.set(this.errorText(err, liveT('studio.live.couldNotUploadCharacterImage')));
     } finally {
       this.charBusy.set(false);
       this.busyMsg.set(null);
@@ -910,7 +915,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
         targetId = created.id;
         this.pasteTargetCharId.set(targetId);
       } catch (err) {
-        this.error.set(this.errorText(err, 'Could not create character for pasted image.'));
+        this.error.set(this.errorText(err, liveT('studio.live.couldNotCreateCharacterPasted')));
         return;
       }
     }
@@ -923,10 +928,10 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
     this.noticeMsg.set(null);
     try {
       const updated = await firstValueFrom(this.vault.generateOpenMouth(c.id));
-      this.noticeMsg.set(`Open-mouth talking frame generated for '${updated.name}'! Click Test Lip-Flap to preview.`);
+      this.noticeMsg.set(liveT('studio.live.openMouthTalkingFrameGenerated', { p0: updated.name }));
       this.loadOverview(false);
     } catch (err) {
-      this.error.set(this.errorText(err, 'Could not auto-generate open mouth frame. You can upload/paste an open-mouth picture manually!'));
+      this.error.set(this.errorText(err, liveT('studio.live.couldNotAutoGenerateOpen')));
     } finally {
       this.cardOpenMouthBusyId.set(null);
     }
@@ -940,7 +945,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
       if (this.pasteTargetCharId() === c.id) this.pasteTargetCharId.set(null);
       this.loadOverview(false);
     } catch (err) {
-      this.error.set(this.errorText(err, 'Could not delete character.'));
+      this.error.set(this.errorText(err, liveT('studio.live.couldNotDeleteCharacter')));
     }
   }
 
@@ -1018,7 +1023,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
 
   async generateBackground(): Promise<void> {
     this.bgBusy.set(true);
-    this.busyMsg.set('Generating background plate and saving to Vault...');
+    this.busyMsg.set(liveT('studio.live.generatingBackgroundPlateSavingVault'));
     this.error.set(null);
     this.noticeMsg.set(null);
     try {
@@ -1034,10 +1039,10 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
           negativePrompt: this.bgNegativePrompt().trim() || null,
         }),
       );
-      this.noticeMsg.set(`Background '${created.name}' saved! Stories & Automation sets matching [${created.settingTag ?? this.bgSetting()}] can use it immediately.`);
+      this.noticeMsg.set(liveT('studio.live.backgroundP0SavedStoriesAutomation', { p0: created.name, p1: created.settingTag ?? this.bgSetting() }));
       this.loadOverview(false);
     } catch (err) {
-      this.error.set(this.errorText(err, 'Could not generate background plate. Copy the prompt into Gemini/ChatGPT/Flow and upload or Ctrl+V paste here!'));
+      this.error.set(this.errorText(err, liveT('studio.live.couldNotGenerateBackgroundPlate')));
     } finally {
       this.bgBusy.set(false);
       this.busyMsg.set(null);
@@ -1061,10 +1066,10 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
         );
         count++;
       }
-      this.noticeMsg.set(`Saved ${count} background plate${count === 1 ? '' : 's'} into Creative Vault.`);
+      this.noticeMsg.set(liveT('studio.live.savedP0BackgroundPlateP1', { p0: count, p1: count === 1 ? '' : 's' }));
       this.loadOverview(false);
     } catch (err) {
-      this.error.set(this.errorText(err, 'Could not upload background image.'));
+      this.error.set(this.errorText(err, liveT('studio.live.couldNotUploadBackgroundImage')));
     } finally {
       this.bgBusy.set(false);
     }
@@ -1083,7 +1088,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
       this.editingBgId.set(null);
       this.loadOverview(false);
     } catch (err) {
-      this.error.set(this.errorText(err, 'Could not rename background.'));
+      this.error.set(this.errorText(err, liveT('studio.live.couldNotRenameBackground')));
     }
   }
 
@@ -1092,7 +1097,7 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
       await firstValueFrom(this.vault.deleteBackground(bg.assetId));
       this.loadOverview(false);
     } catch (err) {
-      this.error.set(this.errorText(err, 'Could not delete background.'));
+      this.error.set(this.errorText(err, liveT('studio.live.couldNotDeleteBackground')));
     }
   }
 
@@ -1114,10 +1119,10 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
           isGreenScreen: tpl.greenScreen,
         }),
       );
-      this.noticeMsg.set(`Saved '${tpl.label}' effect into your shared Effects library!`);
+      this.noticeMsg.set(liveT('studio.live.savedP0EffectIntoShared', { p0: tpl.label }));
       this.effectsComp?.load();
     } catch (err) {
-      this.error.set(this.errorText(err, 'Could not save effect image.'));
+      this.error.set(this.errorText(err, liveT('studio.live.couldNotSaveEffectImage')));
     } finally {
       this.effectPasteBusy.set(false);
     }
@@ -1126,13 +1131,13 @@ export class StudioVaultComponent implements OnInit, OnDestroy {
   // ---------------------------------------------------------------------------
   // Shared Utilities
   // ---------------------------------------------------------------------------
-  async copyText(text: string | undefined | null, label = 'Prompt'): Promise<void> {
+  async copyText(text: string | undefined | null, label = liveT('studio.live.prompt')): Promise<void> {
     if (!text?.trim()) return;
     try {
       await navigator.clipboard.writeText(text);
-      this.noticeMsg.set(`${label} copied! Generate in Gemini / ChatGPT / Midjourney / Flow, then press Ctrl+V right back here to save it.`);
+      this.noticeMsg.set(liveT('studio.live.p0CopiedGenerateGeminiChatgpt', { p0: label }));
     } catch {
-      this.error.set('Clipboard permission declined — select and copy the text box manually.');
+      this.error.set(liveT('studio.live.clipboardPermissionDeclinedSelectCopy'));
     }
   }
 

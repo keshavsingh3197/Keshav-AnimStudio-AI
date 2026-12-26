@@ -1,6 +1,7 @@
 import { Component, input, output } from '@angular/core';
 import { OverlayMotion } from '../../../../../core/models/api.models';
 import { MAX_MOTION_SECONDS, MotionOption, isTextReveal } from '../../../services/frame-media';
+import { StudioEnglishTextPipe, StudioTextPipe } from '../../../i18n/studio-text.pipe';
 
 /** One layer's entrance and exit, as the picker shows and edits them. */
 export interface LayerMotionValue {
@@ -17,31 +18,32 @@ export interface LayerMotionValue {
  */
 @Component({
   selector: 'app-motion-picker',
+  imports: [StudioTextPipe, StudioEnglishTextPipe],
   standalone: true,
   template: `
     <div class="mp" [class.compact]="compact()">
       <div class="mp-row">
-        <span class="mp-lbl">In</span>
-        <select class="mp-sel" [value]="value().in" (change)="set({ in: $any($event.target).value })" aria-label="Entrance">
-          @for (m of inOptions(); track m.id) { <option [value]="m.id" [selected]="m.id === value().in">{{ m.label }}</option> }
+        <span class="mp-lbl">{{ 'studio.clips.motionPicker.in' | st }}</span>
+        <select class="mp-sel" [value]="value().in" (change)="set({ in: $any($event.target).value })" [attr.aria-label]="'studio.clips.motionPicker.entrance' | st">
+          @for (m of inOptions(); track m.id) { <option [value]="m.id" [selected]="m.id === value().in">{{ m.label | stEn }}</option> }
         </select>
         <input type="number" class="mp-num" min="0.1" [max]="max" step="0.1" [disabled]="value().in === 'none'"
                [value]="value().inSeconds" (change)="seconds('inSeconds', $any($event.target).value)"
-               [title]="isReveal() ? 'Typing time for the whole text (seconds)' : 'Entrance length (seconds)'" />
-        <span class="mp-unit">s</span>
+               [title]="isReveal() ? ('studio.clips.motionPicker.typingTimeForTheWholeText' | st) : ('studio.clips.motionPicker.entranceLengthSeconds' | st)" />
+        <span class="mp-unit">{{ 'studio.clips.motionPicker.s' | st }}</span>
       </div>
       <div class="mp-row">
-        <span class="mp-lbl">Out</span>
-        <select class="mp-sel" [value]="value().out" (change)="set({ out: $any($event.target).value })" aria-label="Exit">
-          @for (m of outOptions(); track m.id) { <option [value]="m.id" [selected]="m.id === value().out">{{ m.label }}</option> }
+        <span class="mp-lbl">{{ 'studio.clips.motionPicker.out' | st }}</span>
+        <select class="mp-sel" [value]="value().out" (change)="set({ out: $any($event.target).value })" [attr.aria-label]="'studio.clips.motionPicker.exit' | st">
+          @for (m of outOptions(); track m.id) { <option [value]="m.id" [selected]="m.id === value().out">{{ m.label | stEn }}</option> }
         </select>
         <input type="number" class="mp-num" min="0.1" [max]="max" step="0.1" [disabled]="value().out === 'none'"
                [value]="value().outSeconds" (change)="seconds('outSeconds', $any($event.target).value)"
-               title="Exit length (seconds)" />
-        <span class="mp-unit">s</span>
+               [title]="'studio.clips.motionPicker.exitLengthSeconds' | st" />
+        <span class="mp-unit">{{ 'studio.clips.motionPicker.s' | st }}</span>
       </div>
       @if (isReveal() && !compact()) {
-        <p class="mp-hint">Typed left to right over {{ value().inSeconds }}s - at most 90% of the time it is on screen.</p>
+        <p class="mp-hint">{{ 'studio.clips.motionPicker.typedLeftToRightOverS' | st : (value().inSeconds) }}</p>
       }
     </div>
   `,

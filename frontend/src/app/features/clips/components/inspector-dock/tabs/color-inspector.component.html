@@ -1,5 +1,5 @@
 <div style="display: flex; flex-direction: column; gap: 8px;">
-  <app-scope-bar what="Color grading" verb="grade" />
+  <app-scope-bar [what]="'studio.clips.colorInspector.colorGrading' | st" [verb]="'studio.clips.colorInspector.grade' | st" />
 
   <!-- Controls stay hidden while the scope resolves to no clips: they would
        otherwise look editable but write to nothing. -->
@@ -8,13 +8,13 @@
     <!-- Color Grading & Look Presets -->
     <div style="background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px;">
       <div class="d-flex justify-content-between align-items-center mb-1">
-        <div class="qa-title mb-0" style="font-size: 0.82rem; font-weight: 700;">🎨 Color Grading & Look Presets</div>
+        <div class="qa-title mb-0" style="font-size: 0.82rem; font-weight: 700;">{{ 'studio.clips.colorInspector.colorGradingLookPresets' | st }}</div>
         <button class="link" type="button" style="font-size: .75rem" (click)="state.resetScopeColorGrading()">
-          ↺ Reset
+          {{ 'studio.clips.colorInspector.reset' | st }}
         </button>
       </div>
       <p class="muted" style="font-size: .74rem; margin: 0 0 .6rem">
-        Instant live styling applied to the Master Monitor.
+        {{ 'studio.clips.colorInspector.instantLiveStylingAppliedToThe' | st }}
       </p>
       <div class="filter-presets-grid">
         @for (preset of state.filterPresets; track preset.id) {
@@ -22,7 +22,7 @@
                [class.active]="state.activeScopeColorSetting().filter === preset.id"
                (click)="state.setScopeFilter(preset.id)">
             <div class="filter-swatch" [style.background]="preset.swatch"></div>
-            <span>{{ preset.label }}</span>
+            <span>{{ preset.label | stEn }}</span>
           </div>
         }
       </div>
@@ -30,9 +30,9 @@
       <div class="d-flex flex-column gap-2" style="margin-top: .85rem">
         <div>
           <div class="d-flex justify-content-between align-items-center mb-1">
-            <label style="font-size: .75rem; margin-bottom: 0;">Brightness</label>
+            <label style="font-size: .75rem; margin-bottom: 0;">{{ 'studio.clips.colorInspector.brightness' | st }}</label>
             <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1 font-monospace" style="font-size: 0.72rem;"
-                    (click)="state.setScopeBrightness(100)" title="Click to reset to 100%">
+                    (click)="state.setScopeBrightness(100)" [title]="'studio.clips.colorInspector.clickToResetTo100' | st">
               {{ state.activeScopeColorSetting().brightness }}%
             </button>
           </div>
@@ -42,9 +42,9 @@
         </div>
         <div>
           <div class="d-flex justify-content-between align-items-center mb-1">
-            <label style="font-size: .75rem; margin-bottom: 0;">Contrast</label>
+            <label style="font-size: .75rem; margin-bottom: 0;">{{ 'studio.clips.colorInspector.contrast' | st }}</label>
             <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1 font-monospace" style="font-size: 0.72rem;"
-                    (click)="state.setScopeContrast(100)" title="Click to reset to 100%">
+                    (click)="state.setScopeContrast(100)" [title]="'studio.clips.colorInspector.clickToResetTo100' | st">
               {{ state.activeScopeColorSetting().contrast }}%
             </button>
           </div>
@@ -54,9 +54,9 @@
         </div>
         <div>
           <div class="d-flex justify-content-between align-items-center mb-1">
-            <label style="font-size: .75rem; margin-bottom: 0;">Saturation</label>
+            <label style="font-size: .75rem; margin-bottom: 0;">{{ 'studio.clips.colorInspector.saturation' | st }}</label>
             <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-1 font-monospace" style="font-size: 0.72rem;"
-                    (click)="state.setScopeSaturation(100)" title="Click to reset to 100%">
+                    (click)="state.setScopeSaturation(100)" [title]="'studio.clips.colorInspector.clickToResetTo100' | st">
               {{ state.activeScopeColorSetting().saturation }}%
             </button>
           </div>

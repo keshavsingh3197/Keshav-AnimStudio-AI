@@ -1,6 +1,7 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 
 import { clamp, round } from './branding.logic';
+import { injectAdminT, tr } from './admin-i18n';
 
 let nextId = 0;
 
@@ -23,7 +24,7 @@ function decimalsOf(step: number): number {
         <label class="rg-label" [for]="uid + '-r'">{{ label() }}</label>
         <span class="rg-field">
           <input class="rg-num" type="number" inputmode="decimal" [id]="uid + '-n'"
-                 [attr.aria-label]="label() + ' value' + (unit() ? ' in ' + unitName() : '')"
+                 [attr.aria-label]="unit() ? tr('studio.admin.brand-range.value-in-unit', [label(), unitName()]) : tr('studio.admin.brand-range.value-of', [label()])"
                  [attr.aria-invalid]="invalid()" [attr.aria-describedby]="invalid() ? uid + '-e' : null"
                  [min]="lo()" [max]="hi()" [step]="step()" [disabled]="disabled()" [value]="field()"
                  (focus)="onFocus()" (input)="onNumberInput($event)" (change)="onNumberCommit($event)" (blur)="onNumberCommit($event)" />
@@ -37,7 +38,7 @@ function decimalsOf(step: number): number {
              (input)="onSlider($event)" />
       <div class="rg-scale" aria-hidden="true"><span>{{ min() }}{{ unit() }}</span><span>{{ max() }}{{ unit() }}</span></div>
       @if (invalid()) {
-        <p class="rg-error" [id]="uid + '-e'" role="alert">Use a value from {{ lo() }} to {{ hi() }}{{ unit() }}.</p>
+        <p class="rg-error" [id]="uid + '-e'" role="alert">{{ tr('studio.admin.brand-range.use-a-value-from-to', [lo(), hi(), unit()]) }}</p>
       }
       @if (hint()) { <p class="rg-hint" [id]="uid + '-h'">{{ hint() }}</p> }
     </div>
@@ -83,6 +84,8 @@ function decimalsOf(step: number): number {
   `],
 })
 export class BrandRangeComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   readonly label = input.required<string>();
   /** Shown after the number: "%", "s". */
   readonly unit = input('');
@@ -111,7 +114,7 @@ export class BrandRangeComponent {
     const span = this.max() - this.min();
     return span <= 0 ? 0 : round(((this.sliderValue() - this.min()) / span) * 100, 2);
   });
-  protected readonly unitName = computed(() => (this.unit() === '%' ? 'percent' : this.unit() === 's' ? 'seconds' : this.unit()));
+  protected readonly unitName = computed(() => (this.unit() === '%' ? tr('studio.admin.brand-range.percent') : this.unit() === 's' ? tr('studio.admin.brand-range.seconds') : this.unit()));
   protected readonly invalid = computed(() => {
     if (!this.editing()) return false;
     const raw = this.typed().trim();

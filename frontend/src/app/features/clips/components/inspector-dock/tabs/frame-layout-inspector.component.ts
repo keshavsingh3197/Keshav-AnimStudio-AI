@@ -11,6 +11,7 @@ import {
 } from '../../../services/text-overlay-layout';
 import { OverlayMotion, TimelineItemTextStyle } from '../../../../../core/models/api.models';
 import { MEDIA_IN, MEDIA_OUT, MotionOption, SHAPES, TEXT_IN, TEXT_OUT } from '../../../services/frame-media';
+import { StudioEnglishTextPipe, StudioTextPipe, ui } from '../../../i18n/studio-text.pipe';
 
 type Section = 'texts' | 'images' | 'subtitles' | 'animations';
 
@@ -28,7 +29,7 @@ type Section = 'texts' | 'images' | 'subtitles' | 'animations';
 @Component({
   selector: 'app-frame-layout-inspector',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, TextStyleEditorComponent, LayerTimingComponent, MotionPickerComponent],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, FormsModule, DecimalPipe, TextStyleEditorComponent, LayerTimingComponent, MotionPickerComponent],
   templateUrl: './frame-layout-inspector.component.html',
   styleUrls: ['./frame-layout-inspector.component.css'],
 })
@@ -117,7 +118,7 @@ export class FrameLayoutInspectorComponent {
 
   /** "0:03-0:08" for a collapsed layer; "whole video" when it has no window. */
   timingSummary(layer: { start?: number | null; end?: number | null }): string {
-    if (layer.start == null && layer.end == null) return 'whole video';
+    if (layer.start == null && layer.end == null) return ui('whole video');
     const fmt = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
     return `${fmt(layer.start ?? 0)}–${layer.end == null ? 'end' : fmt(layer.end)}`;
   }
@@ -188,8 +189,8 @@ export class FrameLayoutInspectorComponent {
   /** A one-word summary for a collapsed layer: "Typewriter in · Fade out". */
   motionSummary(value: LayerMotionValue, options: MotionOption[], outs: MotionOption[]): string {
     const label = (list: MotionOption[], id: OverlayMotion) => list.find((m) => m.id === id)?.label ?? id;
-    if (value.in === 'none' && value.out === 'none') return 'No animation';
-    return `${label(options, value.in)} in · ${label(outs, value.out)} out`;
+    if (value.in === 'none' && value.out === 'none') return ui('No animation');
+    return ui('{0} in · {1} out', ui(label(options, value.in)), ui(label(outs, value.out)));
   }
 
   onImageFile(event: Event): void {
@@ -211,25 +212,25 @@ export class FrameLayoutInspectorComponent {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    const mode = this.cueCount() > 0 && !confirm('Replace the subtitles you have? Cancel adds the file\'s lines to them instead.')
+    const mode = this.cueCount() > 0 && !confirm(ui('Replace the subtitles you have? Cancel adds the file\'s lines to them instead.'))
       ? 'append'
       : 'replace';
     const n = await this.state.importSubtitleFile(file, mode);
-    if (n > 0) this.state.status.notify([`Imported ${n} subtitle line${n === 1 ? '' : 's'}.`]);
+    if (n > 0) this.state.status.notify([ui('Imported {0} subtitle line{1}.', n, n === 1 ? '' : 's')]);
   }
 
   generateFromScript(): void {
     if (!this.script().trim()) return;
-    if (this.cueCount() > 0 && !confirm('Replace the subtitles you have with lines timed from this script?')) return;
+    if (this.cueCount() > 0 && !confirm(ui('Replace the subtitles you have with lines timed from this script?'))) return;
     const n = this.state.subtitlesFromScript(this.script(), this.wordsPerCue());
     if (n > 0) {
       this.scriptOpen.set(false);
-      this.state.status.notify([`Made ${n} subtitle line${n === 1 ? '' : 's'}, spread across the video. Fine-tune the times below.`]);
+      this.state.status.notify([ui('Made {0} subtitle line{1}, spread across the video. Fine-tune the times below.', n, n === 1 ? '' : 's')]);
     }
   }
 
   clearCues(): void {
-    if (confirm('Delete every subtitle line?')) this.state.clearSubtitles();
+    if (confirm(ui('Delete every subtitle line?'))) this.state.clearSubtitles();
   }
 
   applyWordPopPreset(): void {

@@ -8,7 +8,8 @@ import { AuthService } from '../../core/services/auth.service';
 import { SignupService } from '../../core/services/signup.service';
 import { StatusService } from '../../core/services/status.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
-import { ADMIN_WORKSPACES, SETTINGS_PAGES, searchSettings } from './settings-registry';
+import { ADMIN_WORKSPACES, SETTINGS_PAGES, groupLabel, searchSettings } from './settings-registry';
+import { injectAdminT } from './admin-i18n';
 
 /**
  * The frame around the console: a sidebar of every settings page, grouped and searchable,
@@ -27,6 +28,9 @@ import { ADMIN_WORKSPACES, SETTINGS_PAGES, searchSettings } from './settings-reg
   styleUrl: './admin-shell.component.css',
 })
 export class AdminShellComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
+  readonly groupLabel = groupLabel;
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);

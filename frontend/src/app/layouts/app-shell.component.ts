@@ -27,7 +27,10 @@ import { ThemeService } from '../core/services/theme.service';
 import {
   NavWorkspaceGroupId,
   StudioBadgeTone,
+  StudioNavItem,
   UiNavigationService,
+  hasDefaultNavDescription,
+  navBadgeKey,
 } from '../core/services/ui-navigation.service';
 
 /** How often the Shorts attention badge is re-read. */
@@ -136,12 +139,13 @@ export class AppShellComponent {
 
   readonly userShortName = computed(() => {
     const u = this.auth.user();
-    const raw = u?.displayName?.trim() || u?.email?.split('@')[0] || 'Account';
+    const raw = u?.displayName?.trim() || u?.email?.split('@')[0] || this.locale.t('studio.shell.account');
     return raw.length > 18 ? raw.slice(0, 17) + '…' : raw;
   });
 
   constructor() {
     this.ecosystem.ensureLoaded();
+    this.locale.init();
 
     // Poll Shorts attention badge per data owner.
     effect((onCleanup) => {
@@ -252,6 +256,17 @@ export class AppShellComponent {
     this.openMenu.set(null);
   }
 
+  /** Menu description in the UI language (admin-customised descriptions are shown as typed). */
+  navDescription(item: StudioNavItem): string {
+    if (hasDefaultNavDescription(item)) return this.locale.t(`studio.navdesc.${item.id}`, item.description ?? '');
+    return item.description ?? '';
+  }
+
+  badgeLabel(item: StudioNavItem): string {
+    const key = navBadgeKey(item.badge);
+    return key ? this.locale.t(key, item.badge) : item.badge ?? '';
+  }
+
   badgeClass(tone?: StudioBadgeTone): string {
     return tone ? `studio-badge studio-badge--${tone}` : 'studio-badge studio-badge--studio';
   }
@@ -260,17 +275,17 @@ export class AppShellComponent {
     if (this.signingOut()) return;
     this.signingOut.set(true);
     this.openMenu.set(null);
-    this.status.showNotice('Signing out...');
+    this.status.showNotice(this.locale.t('studio.shell.signingOut'));
 
     this.auth.logout().subscribe({
       next: () => {
         this.signingOut.set(false);
-        this.status.showNotice('Signed out successfully.');
+        this.status.showNotice(this.locale.t('studio.shell.signedOutOk'));
         window.location.href = '/projects';
       },
       error: () => {
         this.signingOut.set(false);
-        this.status.showNotice('Signed out.');
+        this.status.showNotice(this.locale.t('studio.shell.signedOut'));
         window.location.href = '/projects';
       },
     });

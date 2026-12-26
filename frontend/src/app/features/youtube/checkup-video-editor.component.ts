@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -21,6 +20,9 @@ import {
   Draft, HASHTAGS, RowState, YOUTUBE_LANGUAGES, draftChecklist, draftDiffers, earliestScheduleLocal, fitTags, hasFooter, insertAboveFooter, scheduleDiffers, scheduleProblem,
   splitTags, toneLabel, trimUtf8Bytes, viewerZone, withFooter,
 } from './checkup-draft';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, liveT, liveIntl } from '../../core/i18n/live.i18n';
 
 /** Where the frame picker samples the render, as fractions of its length; "Other moments" shifts them. */
 const FRAME_SPOTS = [0.1, 0.26, 0.42, 0.58, 0.74, 0.9];
@@ -55,12 +57,14 @@ const YOUTUBE_STILLS: readonly { key: string; label: string; file: string }[] = 
  */
 @Component({
   selector: 'app-checkup-video-editor',
-  imports: [DatePipe, FormsModule, RouterLink, AssetThumbnailPickerComponent],
+  imports: [LiveDatePipe, FormsModule, RouterLink, AssetThumbnailPickerComponent],
   templateUrl: './checkup-video-editor.component.html',
   styleUrl: './checkup-video-editor.component.css',
   host: { '(document:keydown)': 'onKey($event)', '(document:paste)': 'onPaste($event)' },
 })
 export class CheckupVideoEditorComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(YouTubePublishService);
   private readonly assets = inject(ApiService);
   private readonly calendar = inject(ContentCalendarService);
@@ -287,7 +291,7 @@ export class CheckupVideoEditorComponent {
     const vertical = s.h > s.w;
     const ratio = vertical ? '9:16' : Math.abs(s.w / s.h - 16 / 9) < 0.05 ? '16:9' : `${(s.w / s.h).toFixed(2)}:1`;
     const small = vertical ? s.h < 1280 : s.w < 1280;
-    return { text: `${s.w}×${s.h} · ${ratio}`, warn: small ? 'Smaller than the 1280×720 YouTube recommends - it may look soft.' : null };
+    return { text: `${s.w}×${s.h} · ${ratio}`, warn: small ? liveT('studio.live.smallerThan1280720Youtube') : null };
   });
 
   // How well the draft follows common YouTube search practice (guidance only).
@@ -355,7 +359,7 @@ export class CheckupVideoEditorComponent {
     this.contextLoad?.unsubscribe();
     this.contextLoad = this.api.videoContext(channelId, videoId).subscribe({
       next: (c) => this.context.set(c),
-      error: (e: unknown) => this.contextError.set(`The channel setup couldn't be loaded: ${errorMessage(e)}`),
+      error: (e: unknown) => this.contextError.set(liveT('studio.live.channelSetupCouldnTLoaded', { p0: errorMessage(e) })),
     });
   }
 
@@ -443,7 +447,7 @@ export class CheckupVideoEditorComponent {
   descCounterTooltip(text: string): string {
     const chars = text.length;
     const bytes = this.descriptionBytes(text);
-    return `${chars.toLocaleString()} characters (${bytes.toLocaleString()} UTF-8 bytes). YouTube Data API limits descriptions to 5,000 UTF-8 bytes. Non-Latin scripts like Devanagari/Hindi use 3 bytes per letter; emojis use 3–4 bytes.`;
+    return liveT('studio.live.p0CharactersP1Utf8', { p0: chars.toLocaleString(liveIntl()), p1: bytes.toLocaleString(liveIntl()) });
   }
 
   studioPlaylistsUrl(): string {
@@ -608,7 +612,7 @@ export class CheckupVideoEditorComponent {
   /** Who wrote the last suggestion, in words. */
   engineName(id: string | undefined): string {
     if (!id) return '';
-    return this.engines().find((e) => e.id === id)?.name ?? (id === 'free-local-seo' ? 'Free built-in engine' : id);
+    return this.engines().find((e) => e.id === id)?.name ?? (id === 'free-local-seo' ? liveT('studio.live.freeBuiltEngine') : id);
   }
 
   tags(text: string): string[] {
@@ -734,11 +738,11 @@ export class CheckupVideoEditorComponent {
     this.thumbError.set(null);
     this.thumbDone.set(false);
     if (!/^image\/(jpeg|png)$/.test(file.type)) {
-      this.thumbError.set('A thumbnail must be a JPG or PNG picture.');
+      this.thumbError.set(liveT('studio.live.thumbnailMustJpgPngPicture'));
       return;
     }
     if (file.size > MAX_THUMBNAIL_UPLOAD_BYTES) {
-      this.thumbError.set(`That picture is over ${MAX_THUMBNAIL_UPLOAD_BYTES / 1048576} MB. Use a smaller one.`);
+      this.thumbError.set(liveT('studio.live.pictureOverP0MbUse', { p0: MAX_THUMBNAIL_UPLOAD_BYTES / 1048576 }));
       return;
     }
     const reader = new FileReader();
@@ -750,7 +754,7 @@ export class CheckupVideoEditorComponent {
       this.thumbSource.set(mode);
       this.thumbMode.set(mode);
     };
-    reader.onerror = () => this.thumbError.set("That picture couldn't be read. Choose another.");
+    reader.onerror = () => this.thumbError.set(liveT('studio.live.pictureCouldnTReadChoose'));
     reader.readAsDataURL(file);
   }
 
@@ -779,8 +783,8 @@ export class CheckupVideoEditorComponent {
     } catch {
       this.ytStillPick.set(null);
       this.thumbError.set(still.key === 'max'
-        ? "YouTube has no HD picture for this video. Try one of the other stills."
-        : "That YouTube picture couldn't be loaded. Try another.");
+        ? liveT('studio.live.youtubeHasNoHdPicture')
+        : liveT('studio.live.youtubePictureCouldnTLoaded'));
     }
   }
 
@@ -796,7 +800,7 @@ export class CheckupVideoEditorComponent {
         this.thumbBusy.set(false);
         const type = blob.type === 'image/jpeg' || blob.type === 'image/png' ? blob.type : '';
         if (!type) {
-          this.thumbError.set('That asset is not a JPG or PNG picture. Pick another, or upload one.');
+          this.thumbError.set(liveT('studio.live.assetNotJpgPngPicture'));
           return;
         }
         this.readThumb(new File([blob], 'asset', { type }), 'library');
@@ -804,7 +808,7 @@ export class CheckupVideoEditorComponent {
       error: () => {
         if (generation !== this.generation) return;
         this.thumbBusy.set(false);
-        this.thumbError.set("That picture couldn't be loaded. Pick another.");
+        this.thumbError.set(liveT('studio.live.pictureCouldnTLoadedPick'));
       },
     });
   }

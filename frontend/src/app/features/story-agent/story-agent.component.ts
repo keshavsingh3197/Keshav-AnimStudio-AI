@@ -31,6 +31,8 @@ import { StoryImportDialogComponent } from './story-import-dialog.component';
 import { StoryOptionsComponent } from './story-options.component';
 import { STATUS_LABEL, saveStoryFile, statusTone, timeAgo } from './story-agent.utils';
 import { COMEDY_TEMPLATES, COMEDY_TONE_OPTIONS, ComedyTemplateId, ComedyToneStyle, comedyNotes } from './comedy-templates';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 /** The page's two halves: the stories already started, and a new one. */
 export type StoryAgentView = 'stories' | 'new';
@@ -110,6 +112,12 @@ const LENGTHS: { minutes: number; label: string }[] = [
   styleUrls: ['./story-agent.component.css'],
 })
 export class StoryAgentComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly stories = inject(StoryAgentService);
   private readonly router = inject(Router);
   private readonly status = inject(StatusService);
@@ -169,11 +177,11 @@ export class StoryAgentComponent {
   readonly page = signal(1);
   readonly pageSize = signal(12);
   readonly pageSizeOptions: readonly number[] = [12, 24, 48];
-  readonly sortOptions: readonly UiSortOption[] = [
-    { value: 'newest', label: 'Newest' },
-    { value: 'title', label: 'Title A–Z' },
-    { value: 'scenes', label: 'Most scenes' },
-  ];
+  readonly sortOptions = computed<readonly UiSortOption[]>(() => [
+    { value: 'newest', label: this.t('studio.storyAgent.newest') },
+    { value: 'title', label: this.t('studio.storyAgent.title_a_z') },
+    { value: 'scenes', label: this.t('studio.storyAgent.most_scenes') },
+  ]);
   readonly importing = signal(false);
   readonly exporting = signal<string | null>(null);
 
@@ -244,11 +252,11 @@ export class StoryAgentComponent {
   readonly filterChips = computed<readonly UiFilterChip[]>(() => {
     const c = this.counts();
     return [
-      { id: 'all', label: 'All', count: c.all },
-      { id: 'waiting', label: 'Needs you', count: c.waiting, tone: 'warn' },
-      { id: 'working', label: 'Being made', count: c.working, tone: 'brand' },
-      { id: 'done', label: 'Done', count: c.done, tone: 'ok' },
-      { id: 'stopped', label: 'Stopped', count: c.stopped, tone: 'err' },
+      { id: 'all', label: this.t('studio.storyAgent.all'), count: c.all },
+      { id: 'waiting', label: this.t('studio.storyAgent.needs_you'), count: c.waiting, tone: 'warn' },
+      { id: 'working', label: this.t('studio.storyAgent.being_made_2'), count: c.working, tone: 'brand' },
+      { id: 'done', label: this.t('studio.storyAgent.done'), count: c.done, tone: 'ok' },
+      { id: 'stopped', label: this.t('studio.storyAgent.stopped'), count: c.stopped, tone: 'err' },
     ];
   });
 
@@ -363,19 +371,19 @@ export class StoryAgentComponent {
       : this.writer() === 'Manual' ? 'You, from a chat' : 'A built-in story';
     const length = LENGTHS.find((l) => l.minutes === this.minutes())?.label ?? `${this.minutes()} minutes`;
     return [
-      ...(this.choosesChannel() ? [{ label: 'Channel', value: this.channel()?.name ?? '—', step: 'story' as NewStoryStep }] : []),
-      { label: 'Kind', value: this.genre()?.name ?? 'Devotional', step: 'story' as NewStoryStep },
+      ...(this.choosesChannel() ? [{ label: this.t('studio.storyAgent.channel'), value: this.channel()?.name ?? '—', step: 'story' as NewStoryStep }] : []),
+      { label: this.t('studio.storyAgent.kind'), value: this.genre()?.name ?? 'Devotional', step: 'story' as NewStoryStep },
       ...(this.genre()?.id === 'funny' && !builtIn && this.comedyTemplate() !== 'none'
-        ? [{ label: 'Comedy format', value: this.comedyTemplates.find((t) => t.id === this.comedyTemplate())?.label ?? '', step: 'story' as NewStoryStep }] : []),
+        ? [{ label: this.t('studio.storyAgent.comedy_format'), value: this.comedyTemplates.find((t) => t.id === this.comedyTemplate())?.label ?? '', step: 'story' as NewStoryStep }] : []),
       { label: builtIn ? 'Story' : 'Title', value: (builtIn ? this.pack()?.titleEnglish : this.title().trim()) || '—', step: 'story' as NewStoryStep },
-      { label: 'Written by', value: writer, step: 'story' as NewStoryStep },
-      { label: 'Language', value: this.language() === 'en' ? 'English' : 'Hindi', step: 'telling' as NewStoryStep },
-      { label: 'Length', value: builtIn ? 'As the story is written' : length, step: 'telling' as NewStoryStep },
-      { label: 'Told by', value: this.voicing() === 'CharactersOnly' && !builtIn ? 'Characters only' : 'A narrator', step: 'telling' as NewStoryStep },
-      { label: 'Shape', value: this.format() === 'Vertical' ? 'Vertical 9:16 · Shorts' : 'Wide 16:9 · YouTube', step: 'telling' as NewStoryStep },
-      { label: 'Voice', value: o?.narration === 'MyVoice' ? 'My voice' : o?.narration === 'Stock' ? 'A voice' : 'Subtitles only', step: 'making' as NewStoryStep },
-      { label: 'Music', value: o?.music ? 'With music' : 'No music', step: 'making' as NewStoryStep },
-      { label: 'Approval', value: o?.autoApprove ? 'Voice, music and video approved for me' : 'I listen and watch before it goes on', step: 'making' as NewStoryStep },
+      { label: this.t('studio.storyAgent.written_by'), value: writer, step: 'story' as NewStoryStep },
+      { label: this.t('studio.storyAgent.language'), value: this.language() === 'en' ? 'English' : 'Hindi', step: 'telling' as NewStoryStep },
+      { label: this.t('studio.storyAgent.length'), value: builtIn ? 'As the story is written' : length, step: 'telling' as NewStoryStep },
+      { label: this.t('studio.storyAgent.told_by'), value: this.voicing() === 'CharactersOnly' && !builtIn ? 'Characters only' : 'A narrator', step: 'telling' as NewStoryStep },
+      { label: this.t('studio.storyAgent.shape'), value: this.format() === 'Vertical' ? 'Vertical 9:16 · Shorts' : 'Wide 16:9 · YouTube', step: 'telling' as NewStoryStep },
+      { label: this.t('studio.storyAgent.voice'), value: o?.narration === 'MyVoice' ? 'My voice' : o?.narration === 'Stock' ? 'A voice' : 'Subtitles only', step: 'making' as NewStoryStep },
+      { label: this.t('studio.storyAgent.music_2'), value: o?.music ? 'With music' : 'No music', step: 'making' as NewStoryStep },
+      { label: this.t('studio.storyAgent.approval'), value: o?.autoApprove ? 'Voice, music and video approved for me' : 'I listen and watch before it goes on', step: 'making' as NewStoryStep },
     ];
   });
 
@@ -405,7 +413,7 @@ export class StoryAgentComponent {
         if (lang === 'en' || lang === 'hi') this.language.set(lang);
         if (format === 'Wide' || format === 'Vertical') this.format.set(format);
       },
-      error: (failure: unknown) => this.capsError.set(failure instanceof ApiFailure ? failure.message : 'The Story Agent could not be reached.'),
+      error: (failure: unknown) => this.capsError.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyAgent.the_story_agent_could_not_be')),
     });
     this.refresh();
     this.loadChannels(query.get('channel'));
@@ -517,7 +525,7 @@ export class StoryAgentComponent {
       },
       error: (failure: unknown) => {
         if (this.destroyed) return;
-        this.listError.set(failure instanceof ApiFailure ? failure.message : 'Your stories could not be loaded.');
+        this.listError.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyAgent.your_stories_could_not_be_loaded'));
         if (this.runs() === null) this.runs.set([]);
         if (this.view() === null) this.view.set('stories');
       },
@@ -552,7 +560,7 @@ export class StoryAgentComponent {
     try {
       saveStoryFile(await firstValueFrom(this.stories.exportStory(run.id)), run.title);
     } catch (failure: unknown) {
-      this.status.showError(failure instanceof ApiFailure ? failure.message : 'That story could not be exported.');
+      this.status.showError(failure instanceof ApiFailure ? failure.message : this.t('studio.storyAgent.that_story_could_not_be_exported'));
     } finally {
       this.exporting.set(null);
     }
@@ -571,7 +579,7 @@ export class StoryAgentComponent {
       this.runs.update((list) => (list ?? []).filter((item) => item.id !== run.id));
       this.deleteTarget.set(null);
     } catch (failure: unknown) {
-      this.status.showError(failure instanceof ApiFailure ? failure.message : 'That story could not be deleted.');
+      this.status.showError(failure instanceof ApiFailure ? failure.message : this.t('studio.storyAgent.that_story_could_not_be_deleted'));
     } finally {
       this.deleting.set(null);
     }
@@ -630,7 +638,7 @@ export class StoryAgentComponent {
       const run = await firstValueFrom(this.stories.create(body));
       await this.router.navigate(['/story-agent', run.id]);
     } catch (failure: unknown) {
-      this.startError.set(failure instanceof ApiFailure ? failure.message : 'The story could not be started.');
+      this.startError.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyAgent.the_story_could_not_be_started'));
     } finally {
       this.starting.set(false);
     }

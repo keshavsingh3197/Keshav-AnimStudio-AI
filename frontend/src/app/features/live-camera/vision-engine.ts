@@ -2,6 +2,7 @@ import type { FaceLandmarker, GestureRecognizer, ImageSegmenter, NormalizedLandm
 
 import { FaceObservation } from './face-tracker';
 import { BodyPose, EMPTY_MOTION, MotionFrame } from './motion';
+import { liveT } from '../../core/i18n/live.i18n';
 
 /**
  * On-device face tracking and person segmentation (MediaPipe Tasks, Apache-2.0). Everything
@@ -475,10 +476,10 @@ function clamp1(v: number): number {
   return Math.max(-1, Math.min(1, v));
 }
 
-function describeLoadError(err: unknown, what = 'face tracking'): string {
+function describeLoadError(err: unknown, what = liveT('studio.live.faceTracking')): string {
   const text = err instanceof Error ? err.message : String(err);
   if (/404|Failed to fetch|NetworkError|not found/i.test(text)) {
-    return `The ${what} models are missing. Run "npm run vision:models" in the frontend folder, then reload.`;
+    return liveT('studio.live.p0ModelsMissingRunNpm', { p0: what });
   }
-  return `${what[0].toUpperCase()}${what.slice(1)} could not start in this browser. Try Chrome or Edge with hardware acceleration on.`;
+  return liveT('studio.live.p0P1CouldNotStart', { p0: what[0].toUpperCase(), p1: what.slice(1) });
 }

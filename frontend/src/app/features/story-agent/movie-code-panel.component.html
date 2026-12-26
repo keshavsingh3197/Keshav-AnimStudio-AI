@@ -1,27 +1,26 @@
 <div class="mc">
-  <div class="mc-tabs" role="tablist" aria-label="Movie code">
-    <button type="button" role="tab" class="secondary" [class.on]="tab() === 'brief'" [attr.aria-selected]="tab() === 'brief'" (click)="show('brief')">✍️ Brief for an AI tool</button>
-    <button type="button" role="tab" class="secondary" [class.on]="tab() === 'paste'" [attr.aria-selected]="tab() === 'paste'" (click)="show('paste')">📥 Paste the AI's answer</button>
-    <button type="button" role="tab" class="secondary" [class.on]="tab() === 'check'" [attr.aria-selected]="tab() === 'check'" (click)="show('check')">✅ Check my script</button>
-    <button type="button" role="tab" class="secondary" [class.on]="tab() === 'seconds'" [attr.aria-selected]="tab() === 'seconds'" (click)="show('seconds')">⏱ Second by second</button>
+  <div class="mc-tabs" role="tablist" [attr.aria-label]="t('studio.movieCodePanel.movie_code')">
+    <button type="button" role="tab" class="secondary" [class.on]="tab() === 'brief'" [attr.aria-selected]="tab() === 'brief'" (click)="show('brief')">{{ t('studio.movieCodePanel.brief_for_an_ai_tool') }}</button>
+    <button type="button" role="tab" class="secondary" [class.on]="tab() === 'paste'" [attr.aria-selected]="tab() === 'paste'" (click)="show('paste')">{{ t('studio.movieCodePanel.paste_the_ai_s_answer') }}</button>
+    <button type="button" role="tab" class="secondary" [class.on]="tab() === 'check'" [attr.aria-selected]="tab() === 'check'" (click)="show('check')">{{ t('studio.movieCodePanel.check_my_script') }}</button>
+    <button type="button" role="tab" class="secondary" [class.on]="tab() === 'seconds'" [attr.aria-selected]="tab() === 'seconds'" (click)="show('seconds')">{{ t('studio.movieCodePanel.second_by_second') }}</button>
   </div>
 
   @if (tab() === 'brief') {
-    <section class="mc-pane" aria-label="Brief for an AI tool">
+    <section class="mc-pane" [attr.aria-label]="t('studio.movieCodePanel.brief_for_an_ai_tool_2')">
       <p class="muted mc-lede">
-        Say what you want, then copy the brief into ChatGPT, Gemini or Claude. It carries your settings, the second-by-second rules and every
-        word the app understands. Then open <strong>Paste the AI's answer</strong> and bring what it wrote back here.
+        {{ t('studio.movieCodePanel.say_what_you_want_then_copy') }} <strong>{{ t('studio.movieCodePanel.paste_the_ai_s_answer_2') }}</strong> {{ t('studio.movieCodePanel.and_bring_what_it_wrote_back') }}
       </p>
 
       <div class="mc-grid">
         <div class="mc-wide">
-          <label for="mc-idea">What is the movie about?</label>
+          <label for="mc-idea">{{ t('studio.movieCodePanel.what_is_the_movie_about') }}</label>
           <textarea id="mc-idea" rows="3" maxlength="2000" [ngModel]="idea()" (ngModelChange)="idea.set($event)"
-            placeholder="e.g. Two friends chase a monkey who stole a samosa through a busy market"></textarea>
+            [placeholder]="t('studio.movieCodePanel.e_g_two_friends_chase_a')"></textarea>
         </div>
 
         <div>
-          <label for="mc-language">Language</label>
+          <label for="mc-language">{{ t('studio.movieCodePanel.language') }}</label>
           <input id="mc-language" type="text" list="mc-languages" maxlength="40" autocomplete="off" [ngModel]="language()" (ngModelChange)="language.set($event)" />
           <datalist id="mc-languages">
             @for (l of languages; track l) { <option [value]="l"></option> }
@@ -29,7 +28,7 @@
         </div>
 
         <div>
-          <span class="mc-label" id="mc-style-label">Style</span>
+          <span class="mc-label" id="mc-style-label">{{ t('studio.movieCodePanel.style') }}</span>
           <span class="mc-choice" role="radiogroup" aria-labelledby="mc-style-label">
             <label><input type="radio" name="mcStyle" [checked]="styleNow() === '2d'" (change)="styleChoice.set('2d')" /> 2D</label>
             <label><input type="radio" name="mcStyle" [checked]="styleNow() === '3d'" (change)="styleChoice.set('3d')" /> 3D</label>
@@ -37,16 +36,16 @@
         </div>
 
         <div>
-          <span class="mc-label" id="mc-format-label">Format</span>
+          <span class="mc-label" id="mc-format-label">{{ t('studio.movieCodePanel.format') }}</span>
           <span class="mc-choice" role="radiogroup" aria-labelledby="mc-format-label">
-            <label><input type="radio" name="mcFormat" [checked]="formatNow() === 'Wide'" (change)="formatChoice.set('Wide')" /> Wide 16:9</label>
-            <label><input type="radio" name="mcFormat" [checked]="formatNow() === 'Vertical'" (change)="formatChoice.set('Vertical')" /> Vertical 9:16</label>
+            <label><input type="radio" name="mcFormat" [checked]="formatNow() === 'Wide'" (change)="formatChoice.set('Wide')" /> {{ t('studio.movieCodePanel.wide') }}</label>
+            <label><input type="radio" name="mcFormat" [checked]="formatNow() === 'Vertical'" (change)="formatChoice.set('Vertical')" /> {{ t('studio.movieCodePanel.vertical') }}</label>
           </span>
         </div>
 
         <div>
-          <label for="mc-seconds">Length (seconds)</label>
-          <input id="mc-seconds" class="mc-number" type="number" min="10" max="3600" step="5" inputmode="numeric" placeholder="AI chooses"
+          <label for="mc-seconds">{{ t('studio.movieCodePanel.length_seconds') }}</label>
+          <input id="mc-seconds" class="mc-number" type="number" min="10" max="3600" step="5" inputmode="numeric" [placeholder]="t('studio.movieCodePanel.ai_chooses')"
             [ngModel]="seconds()" (ngModelChange)="setSeconds($event)" />
           <span class="mc-chips">
             @for (q of lengths; track q.seconds) {
@@ -56,133 +55,131 @@
         </div>
 
         <div>
-          <label for="mc-scenes">Scenes</label>
-          <input id="mc-scenes" class="mc-number" type="number" min="1" max="60" step="1" inputmode="numeric" placeholder="Automatic"
+          <label for="mc-scenes">{{ t('studio.movieCodePanel.scenes') }}</label>
+          <input id="mc-scenes" class="mc-number" type="number" min="1" max="60" step="1" inputmode="numeric" [placeholder]="t('studio.movieCodePanel.automatic')"
             [ngModel]="scenes()" (ngModelChange)="setScenes($event)" />
         </div>
 
         <div>
-          <label for="mc-detail">How often must something new happen?</label>
+          <label for="mc-detail">{{ t('studio.movieCodePanel.how_often_must_something_new_happen') }}</label>
           <select id="mc-detail" [ngModel]="detail()" (ngModelChange)="detail.set($event)">
             @for (d of levels; track d.id) { <option [value]="d.id">{{ d.label }}</option> }
           </select>
         </div>
 
         <div>
-          <label for="mc-cast">Characters</label>
+          <label for="mc-cast">{{ t('studio.movieCodePanel.characters') }}</label>
           <select id="mc-cast" [ngModel]="castMode()" (ngModelChange)="castMode.set($event)">
-            <option value="invent">The AI invents them</option>
-            <option value="script" [disabled]="!castCount()">Use the cast in my script ({{ castCount() }})</option>
-            <option value="custom">I will describe them</option>
+            <option value="invent">{{ t('studio.movieCodePanel.the_ai_invents_them') }}</option>
+            <option value="script" [disabled]="!castCount()">{{ t('studio.movieCodePanel.use_the_cast_in_my_script', [castCount()]) }}</option>
+            <option value="custom">{{ t('studio.movieCodePanel.i_will_describe_them') }}</option>
           </select>
         </div>
 
         @if (castMode() === 'custom') {
           <div class="mc-wide">
-            <label for="mc-cast-text">Your characters (one per line: name | role | how they look)</label>
+            <label for="mc-cast-text">{{ t('studio.movieCodePanel.your_characters_one_per_line_name') }}</label>
             <textarea id="mc-cast-text" rows="3" maxlength="2000" [ngModel]="castText()" (ngModelChange)="castText.set($event)"
-              placeholder="Pappu | youth | orange hoodie, moustache&#10;Chintu | child | green shirt, curly hair"></textarea>
+              [placeholder]="t('studio.movieCodePanel.pappu_youth_orange_hoodie_moustache_chintu')"></textarea>
           </div>
         }
 
         <div class="mc-wide">
-          <label for="mc-video">A video to match, second by second (optional)</label>
-          <input id="mc-video" type="url" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="https://youtu.be/…"
+          <label for="mc-video">{{ t('studio.movieCodePanel.a_video_to_match_second_by') }}</label>
+          <input id="mc-video" type="url" maxlength="2048" autocomplete="off" spellcheck="false" [placeholder]="t('studio.movieCodePanel.https_youtu_be')"
             [ngModel]="video()" (ngModelChange)="video.set($event)" />
-          <span class="muted mc-hint">An AI tool that can watch videos (Gemini opens a YouTube link) will follow its timing. Use a video you made or may remake.</span>
+          <span class="muted mc-hint">{{ t('studio.movieCodePanel.an_ai_tool_that_can_watch') }}</span>
         </div>
 
         <div class="mc-wide">
-          <label for="mc-extra">Anything else (tone, catchphrases, jokes to keep)</label>
+          <label for="mc-extra">{{ t('studio.movieCodePanel.anything_else_tone_catchphrases_jokes_to') }}</label>
           <textarea id="mc-extra" rows="2" maxlength="1500" [ngModel]="extra()" (ngModelChange)="extra.set($event)"></textarea>
         </div>
 
         <div class="mc-wide">
-          <span class="mc-label" id="mc-mode-label">What should the AI do?</span>
+          <span class="mc-label" id="mc-mode-label">{{ t('studio.movieCodePanel.what_should_the_ai_do') }}</span>
           <span class="mc-choice" role="radiogroup" aria-labelledby="mc-mode-label">
-            <label><input type="radio" name="mcMode" [checked]="mode() === 'write'" (change)="mode.set('write')" /> Write a new script</label>
+            <label><input type="radio" name="mcMode" [checked]="mode() === 'write'" (change)="mode.set('write')" /> {{ t('studio.movieCodePanel.write_a_new_script') }}</label>
             <label><input type="radio" name="mcMode" [checked]="mode() === 'improve'" [disabled]="!hasScript()" (change)="mode.set('improve')" />
-              Repair and enrich the script I have now</label>
+              {{ t('studio.movieCodePanel.repair_and_enrich_the_script_i') }}</label>
           </span>
         </div>
       </div>
 
       <div class="mc-actions">
-        <button type="button" (click)="copyBrief()">⧉ Copy the brief</button>
-        <button type="button" class="secondary" (click)="downloadBrief()">⬇ Download the brief</button>
+        <button type="button" (click)="copyBrief()">{{ t('studio.movieCodePanel.copy_the_brief') }}</button>
+        <button type="button" class="secondary" (click)="downloadBrief()">{{ t('studio.movieCodePanel.download_the_brief') }}</button>
         <button type="button" class="secondary" [attr.aria-pressed]="previewOpen()" (click)="previewOpen.set(!previewOpen())">
-          {{ previewOpen() ? 'Hide the brief' : '👁 See the brief' }}
+          {{ previewOpen() ? t('studio.movieCodePanel.hide_the_brief') : t('studio.movieCodePanel.see_the_brief') }}
         </button>
       </div>
       @if (previewOpen()) {
-        <textarea class="mc-preview" rows="16" readonly spellcheck="false" aria-label="The brief" [value]="briefText()"></textarea>
+        <textarea class="mc-preview" rows="16" readonly spellcheck="false" [attr.aria-label]="t('studio.movieCodePanel.the_brief')" [value]="briefText()"></textarea>
       }
     </section>
   }
 
   @if (tab() === 'paste') {
-    <section class="mc-pane" aria-label="Paste the AI's answer">
+    <section class="mc-pane" [attr.aria-label]="t('studio.movieCodePanel.paste_the_ai_s_answer_2')">
       <p class="muted mc-lede">
-        Paste what the AI tool answered. The chat around the script, code-block marks, bullet points and a closing “# CONTINUE?” are taken off for you,
-        and the script is checked before anything changes. Your script stays as it is until you press a button.
+        {{ t('studio.movieCodePanel.paste_what_the_ai_tool_answered') }}
       </p>
       @if (isTemplate()) {
         <p class="mc-note" role="status">
-          The script box holds a whole downloaded template, so it is not replaced from here. Make the movie from it first, or open a plain script.
+          {{ t('studio.movieCodePanel.the_script_box_holds_a_whole') }}
         </p>
       }
       <div>
-        <label for="mc-answer">The AI tool's answer</label>
+        <label for="mc-answer">{{ t('studio.movieCodePanel.the_ai_tool_s_answer') }}</label>
         <textarea id="mc-answer" rows="9" spellcheck="false" [ngModel]="answer()" (ngModelChange)="answer.set($event)"
-          placeholder="Paste it here (Ctrl+V)"></textarea>
+          [placeholder]="t('studio.movieCodePanel.paste_it_here_ctrl_v')"></textarea>
       </div>
       <div class="mc-actions">
-        <button type="button" class="secondary" (click)="pasteFromClipboard()">📋 Paste from the clipboard</button>
-        <button type="button" class="secondary" (click)="answer.set('')" [disabled]="!answer()">Clear</button>
+        <button type="button" class="secondary" (click)="pasteFromClipboard()">{{ t('studio.movieCodePanel.paste_from_the_clipboard') }}</button>
+        <button type="button" class="secondary" (click)="answer.set('')" [disabled]="!answer()">{{ t('studio.movieCodePanel.clear') }}</button>
       </div>
 
       @if (answer().trim()) {
         @let c = cleaned();
         @if (!c.script) {
           <p class="mc-note" role="status">
-            No script was found in this answer. A script has lines like <code>[Pappu]: (happy, wave, at=0.0-2.0) Hello!</code>
+            {{ t('studio.movieCodePanel.no_script_was_found_in_this') }} <code>[Pappu]: (happy, wave, at=0.0-2.0) Hello!</code>
           </p>
         } @else {
           @let a = answerReport();
           <p class="mc-summary" role="status">
-            Found <strong>{{ a.scenes.length }}</strong> {{ a.scenes.length === 1 ? 'scene' : 'scenes' }} ·
-            <strong>{{ clock(a.seconds) }}</strong> · {{ a.lines }} {{ a.lines === 1 ? 'line' : 'lines' }} —
+            {{ t('studio.movieCodePanel.found') }} <strong>{{ a.scenes.length }}</strong> {{ a.scenes.length === 1 ? t('studio.movieCodePanel.u_scene') : t('studio.movieCodePanel.u_scenes') }} ·
+            <strong>{{ clock(a.seconds) }}</strong> · {{ a.lines }} {{ a.lines === 1 ? t('studio.movieCodePanel.u_line') : t('studio.movieCodePanel.u_lines') }} —
             @if (!a.errors && !a.warnings) {
-              <span class="mc-good">✔ nothing wrong</span>
+              <span class="mc-good">{{ t('studio.movieCodePanel.nothing_wrong') }}</span>
             } @else {
-              <span class="mc-bad">{{ a.errors }} {{ a.errors === 1 ? 'error' : 'errors' }}, {{ a.warnings }} {{ a.warnings === 1 ? 'warning' : 'warnings' }}</span>
+              <span class="mc-bad">{{ a.errors }} {{ a.errors === 1 ? t('studio.movieCodePanel.u_error') : t('studio.movieCodePanel.u_errors') }}, {{ a.warnings }} {{ a.warnings === 1 ? t('studio.movieCodePanel.u_warning') : t('studio.movieCodePanel.u_warnings') }}</span>
             }
           </p>
           @if (c.notes.length) {
-            <ul class="mc-changes" aria-label="What was taken off">
+            <ul class="mc-changes" [attr.aria-label]="t('studio.movieCodePanel.what_was_taken_off')">
               @for (n of c.notes; track n) { <li>{{ n }}</li> }
             </ul>
           }
           @if (answerProblems().length) {
-            <ul class="mc-issues" aria-label="Problems in the answer">
+            <ul class="mc-issues" [attr.aria-label]="t('studio.movieCodePanel.problems_in_the_answer')">
               @for (i of answerProblems().slice(0, 4); track $index) {
                 <li [class]="'mc-issue mc-' + i.level"><span aria-hidden="true">{{ levelIcon(i.level) }}</span><span>{{ i.message }}</span></li>
               }
             </ul>
             @if (answerProblems().length > 4) {
-              <p class="muted mc-hint">…and {{ answerProblems().length - 4 }} more. They are all listed under <strong>Check my script</strong>, with fixes.</p>
+              <p class="muted mc-hint">{{ t('studio.movieCodePanel.and_more_they_are_all_listed', [answerProblems().length - 4]) }} <strong>{{ t('studio.movieCodePanel.check_my_script_2') }}</strong>{{ t('studio.movieCodePanel.with_fixes') }}</p>
             }
           }
           <div class="mc-actions">
-            <button type="button" (click)="useAnswer()" [disabled]="!canPaste()">✔ Use as my script</button>
+            <button type="button" (click)="useAnswer()" [disabled]="!canPaste()">{{ t('studio.movieCodePanel.use_as_my_script') }}</button>
             @if (hasScript()) {
-              <button type="button" class="secondary" (click)="addAnswer()" [disabled]="!canPaste()">➕ Add to my script</button>
+              <button type="button" class="secondary" (click)="addAnswer()" [disabled]="!canPaste()">{{ t('studio.movieCodePanel.add_to_my_script') }}</button>
             }
           </div>
           @if (hasScript()) {
             <p class="muted mc-hint">
-              <strong>Use as my script</strong> replaces what is in the script box (you can put it back). <strong>Add to my script</strong> puts these
-              scenes after your scenes: for the next part, after you told the AI tool to “continue”.
+              <strong>{{ t('studio.movieCodePanel.use_as_my_script_2') }}</strong> {{ t('studio.movieCodePanel.replaces_what_is_in_the_script') }} <strong>{{ t('studio.movieCodePanel.add_to_my_script_2') }}</strong> {{ t('studio.movieCodePanel.puts_these_scenes_after_your_scenes') }}
             </p>
           }
         }
@@ -191,78 +188,77 @@
   }
 
   @if (tab() === 'check') {
-    <section class="mc-pane" aria-label="Check my script">
+    <section class="mc-pane" [attr.aria-label]="t('studio.movieCodePanel.check_my_script_2')">
       @if (isTemplate()) {
         <p class="mc-note" role="status">
-          The script box holds a whole downloaded template. It is checked below, but only <strong>Make the movie</strong> can take it in (it keeps
-          your recordings). Make the movie first, then fix.
+          {{ t('studio.movieCodePanel.the_script_box_holds_a_whole_2') }} <strong>{{ t('studio.movieCodePanel.make_the_movie') }}</strong> {{ t('studio.movieCodePanel.can_take_it_in_it_keeps') }}
         </p>
       }
       @if (!hasScript()) {
-        <p class="muted">Write or paste a script first, then it is checked here.</p>
+        <p class="muted">{{ t('studio.movieCodePanel.write_or_paste_a_script_first') }}</p>
       } @else {
         @let r = report();
         <p class="mc-summary" role="status">
-          <strong>{{ r.scenes.length }}</strong> {{ r.scenes.length === 1 ? 'scene' : 'scenes' }} ·
-          <strong>{{ clock(r.seconds) }}</strong> · {{ r.lines }} {{ r.lines === 1 ? 'line' : 'lines' }} —
+          <strong>{{ r.scenes.length }}</strong> {{ r.scenes.length === 1 ? t('studio.movieCodePanel.u_scene') : t('studio.movieCodePanel.u_scenes') }} ·
+          <strong>{{ clock(r.seconds) }}</strong> · {{ r.lines }} {{ r.lines === 1 ? t('studio.movieCodePanel.u_line') : t('studio.movieCodePanel.u_lines') }} —
           @if (!r.errors && !r.warnings) {
-            <span class="mc-good">✔ every scene is timed and nothing is wrong</span>
+            <span class="mc-good">{{ t('studio.movieCodePanel.every_scene_is_timed_and_nothing') }}</span>
           } @else {
-            <span class="mc-bad">{{ r.errors }} {{ r.errors === 1 ? 'error' : 'errors' }}, {{ r.warnings }} {{ r.warnings === 1 ? 'warning' : 'warnings' }}</span>
+            <span class="mc-bad">{{ r.errors }} {{ r.errors === 1 ? t('studio.movieCodePanel.u_error') : t('studio.movieCodePanel.u_errors') }}, {{ r.warnings }} {{ r.warnings === 1 ? t('studio.movieCodePanel.u_warning') : t('studio.movieCodePanel.u_warnings') }}</span>
           }
-          @if (notes().length) { <span class="muted"> · {{ notes().length }} {{ notes().length === 1 ? 'note' : 'notes' }}</span> }
+          @if (notes().length) { <span class="muted"> · {{ notes().length }} {{ notes().length === 1 ? t('studio.movieCodePanel.u_note') : t('studio.movieCodePanel.u_notes') }}</span> }
         </p>
 
         <div class="mc-row">
-          <label for="mc-check-detail">Something new should happen</label>
+          <label for="mc-check-detail">{{ t('studio.movieCodePanel.something_new_should_happen') }}</label>
           <select id="mc-check-detail" [ngModel]="detail()" (ngModelChange)="detail.set($event)">
             @for (d of levels; track d.id) { <option [value]="d.id">{{ d.label.toLowerCase() }}</option> }
           </select>
-          <label for="mc-target">The movie should run (seconds, optional)</label>
-          <input id="mc-target" class="mc-number" type="number" min="10" max="3600" step="5" inputmode="numeric" placeholder="any"
+          <label for="mc-target">{{ t('studio.movieCodePanel.the_movie_should_run_seconds_optional') }}</label>
+          <input id="mc-target" class="mc-number" type="number" min="10" max="3600" step="5" inputmode="numeric" [placeholder]="t('studio.movieCodePanel.any')"
             [ngModel]="target()" (ngModelChange)="setTarget($event)" />
         </div>
 
-        <ol class="mc-scenes" aria-label="Each scene, second by second">
+        <ol class="mc-scenes" [attr.aria-label]="t('studio.movieCodePanel.each_scene_second_by_second')">
           @for (s of r.scenes; track s.number) {
             <li>
               <div class="mc-scene-head">
-                <strong>Scene {{ s.number }}</strong> <span class="muted">{{ s.headline }}</span>
-                <span class="mc-scene-meta">{{ clock(s.start) }} · {{ s.length }} s{{ s.pinned ? '' : ' (guessed)' }} · {{ (s.covered * 100).toFixed(0) }}% filled</span>
+                <strong>{{ t('studio.movieCodePanel.scene', [s.number]) }}</strong> <span class="muted">{{ s.headline }}</span>
+                <span class="mc-scene-meta">{{ t('studio.movieCodePanel.s_filled', [clock(s.start), s.length, s.pinned ? '' : t('studio.movieCodePanel.guessed'), (s.covered * 100).toFixed(0)]) }}</span>
               </div>
-              <div class="mc-bar" role="img" [attr.aria-label]="'Scene ' + s.number + ': ' + s.length + ' seconds, ' + (s.covered * 100).toFixed(0) + ' percent filled, ' + s.gaps.length + ' empty stretches'">
+              <div class="mc-bar" role="img" [attr.aria-label]="t('studio.movieCodePanel.scene_seconds_percent_filled_empty_stretches', [s.number, s.length, (s.covered * 100).toFixed(0), s.gaps.length])">
                 @for (w of s.windows; track $index) {
                   <span class="mc-seg" [class.silent]="w.silent" [class.untimed]="!w.timed"
                     [style.left.%]="pct(w.start, s.length)" [style.width.%]="pct(w.end - w.start, s.length)" [style.background]="hue(w.who)"
-                    [attr.title]="'Line ' + w.line + ' · ' + w.who + ' · ' + w.start.toFixed(1) + '–' + w.end.toFixed(1) + ' s'"></span>
+                    [attr.title]="t('studio.movieCodePanel.line_s', [w.line, w.who, w.start.toFixed(1), w.end.toFixed(1)])"></span>
                 }
                 @for (g of s.gaps; track $index) {
                   <span class="mc-gap" [style.left.%]="pct(g.start, s.length)" [style.width.%]="pct(g.end - g.start, s.length)"
-                    [attr.title]="'Nothing from ' + g.start.toFixed(1) + ' to ' + g.end.toFixed(1) + ' s'"></span>
+                    [attr.title]="t('studio.movieCodePanel.nothing_from_to_s', [g.start.toFixed(1), g.end.toFixed(1)])"></span>
                 }
               </div>
             </li>
           }
         </ol>
-        <p class="muted mc-hint">Each coloured block is a line or beat (one colour per character; striped means a beat without words, a dashed edge means it has no at= time). Red hatching is empty time.</p>
+        <p class="muted mc-hint">{{ t('studio.movieCodePanel.each_coloured_block_is_a_line') }}</p>
 
         @if (problems().length) {
-          <ul class="mc-issues" aria-label="Problems found">
+          <ul class="mc-issues" [attr.aria-label]="t('studio.movieCodePanel.problems_found')">
             @for (i of shownProblems(); track $index) {
               <li [class]="'mc-issue mc-' + i.level">
                 <span aria-hidden="true">{{ levelIcon(i.level) }}</span>
                 <span>{{ i.message }}</span>
-                @if (i.fix && fixes().includes(i.fix)) { <span class="mc-fixable" title="The fix below repairs this">can be fixed</span> }
+                @if (i.fix && fixes().includes(i.fix)) { <span class="mc-fixable" [title]="t('studio.movieCodePanel.the_fix_below_repairs_this')">{{ t('studio.movieCodePanel.can_be_fixed') }}</span> }
               </li>
             }
           </ul>
           @if (problems().length > 25 && !showAll()) {
-            <button type="button" class="secondary mc-small" (click)="showAll.set(true)">Show all {{ problems().length }}</button>
+            <button type="button" class="secondary mc-small" (click)="showAll.set(true)">{{ t('studio.movieCodePanel.show_all', [problems().length]) }}</button>
           }
         }
         @if (notes().length) {
           <details class="mc-notes">
-            <summary>{{ notes().length }} {{ notes().length === 1 ? 'note' : 'notes' }}</summary>
+            <summary>{{ notes().length }} {{ notes().length === 1 ? t('studio.movieCodePanel.u_note') : t('studio.movieCodePanel.u_notes') }}</summary>
             <ul class="mc-issues">
               @for (i of notes(); track $index) { <li class="mc-issue mc-info"><span aria-hidden="true">ℹ️</span><span>{{ i.message }}</span></li> }
             </ul>
@@ -270,20 +266,20 @@
         }
 
         <fieldset class="mc-fixes" [disabled]="busy() || isTemplate()">
-          <legend>Fix it</legend>
-          <p class="muted mc-hint">The fix always does the safe ones: it adds a missing length=, gives lines without a time one, puts a reversed time right, pulls times back inside the scene, separates lines that land on top of each other and renames or removes tags we don't have. It can also:</p>
-          <label class="mc-check"><input type="checkbox" [checked]="holdPose()" (change)="holdPose.set(!holdPose())" /> Hold the pose through empty stretches up to 8 s ({{ gapCount() }} here)</label>
-          <label class="mc-check"><input type="checkbox" [checked]="writeAll()" (change)="writeAll.set(!writeAll())" /> Write a time into every line that has none, so every second is in the script ({{ untimedCount() ? 'yes, ' + untimedCount() : 'none to do' }})</label>
+          <legend>{{ t('studio.movieCodePanel.fix_it') }}</legend>
+          <p class="muted mc-hint">{{ t('studio.movieCodePanel.the_fix_always_does_the_safe') }}</p>
+          <label class="mc-check"><input type="checkbox" [checked]="holdPose()" (change)="holdPose.set(!holdPose())" /> {{ t('studio.movieCodePanel.hold_the_pose_through_empty_stretches', [gapCount()]) }}</label>
+          <label class="mc-check"><input type="checkbox" [checked]="writeAll()" (change)="writeAll.set(!writeAll())" /> {{ t('studio.movieCodePanel.write_a_time_into_every_line', [untimedCount() ? t('studio.movieCodePanel.yes', [untimedCount()]) : t('studio.movieCodePanel.none_to_do')]) }}</label>
           <div class="mc-actions">
-            <button type="button" (click)="fix()" [disabled]="busy() || isTemplate() || !fixable()">🛠 {{ fixable() ? 'Fix ' + fixable() + (fixable() === 1 ? ' problem' : ' problems') : 'Nothing to fix' }}</button>
-            <button type="button" class="secondary" (click)="undo()" [disabled]="busy() || !canUndo">↩ Put my script back</button>
-            <button type="button" class="secondary" (click)="copyFixBrief()">⧉ Copy a repair brief for an AI tool</button>
+            <button type="button" (click)="fix()" [disabled]="busy() || isTemplate() || !fixable()">🛠 {{ fixable() ? t('studio.movieCodePanel.fix', [fixable(), (fixable() === 1 ? t('studio.movieCodePanel.problem') : t('studio.movieCodePanel.problems'))]) : t('studio.movieCodePanel.nothing_to_fix') }}</button>
+            <button type="button" class="secondary" (click)="undo()" [disabled]="busy() || !canUndo">{{ t('studio.movieCodePanel.put_my_script_back') }}</button>
+            <button type="button" class="secondary" (click)="copyFixBrief()">{{ t('studio.movieCodePanel.copy_a_repair_brief_for_an') }}</button>
           </div>
         </fieldset>
 
         @if (changes().length) {
           <details class="mc-notes" open>
-            <summary>What was changed ({{ changes().length }})</summary>
+            <summary>{{ t('studio.movieCodePanel.what_was_changed', [changes().length]) }}</summary>
             <ul class="mc-changes">
               @for (c of changes(); track $index) { <li>{{ c }}</li> }
             </ul>
@@ -294,38 +290,38 @@
   }
 
   @if (tab() === 'seconds') {
-    <section class="mc-pane" aria-label="Second by second">
+    <section class="mc-pane" [attr.aria-label]="t('studio.movieCodePanel.second_by_second_2')">
       @if (!hasScript() || !beats().length) {
-        <p class="muted">Write or paste a script first: every second of the movie is listed here.</p>
+        <p class="muted">{{ t('studio.movieCodePanel.write_or_paste_a_script_first_2') }}</p>
       } @else {
         <div class="mc-actions">
-          <span class="mc-choice" role="radiogroup" aria-label="Show">
-            <label><input type="radio" name="mcView" [checked]="view() === 'seconds'" (change)="view.set('seconds')" /> By second</label>
-            <label><input type="radio" name="mcView" [checked]="view() === 'characters'" (change)="view.set('characters')" /> By character</label>
+          <span class="mc-choice" role="radiogroup" [attr.aria-label]="t('studio.movieCodePanel.show')">
+            <label><input type="radio" name="mcView" [checked]="view() === 'seconds'" (change)="view.set('seconds')" /> {{ t('studio.movieCodePanel.by_second') }}</label>
+            <label><input type="radio" name="mcView" [checked]="view() === 'characters'" (change)="view.set('characters')" /> {{ t('studio.movieCodePanel.by_character') }}</label>
           </span>
-          <button type="button" class="secondary mc-small" (click)="copyBeats('text')">⧉ Copy as text</button>
-          <button type="button" class="secondary mc-small" (click)="copyBeats('csv')">⧉ Copy as CSV</button>
-          <button type="button" class="secondary mc-small" (click)="downloadBeats()">⬇ Download CSV</button>
+          <button type="button" class="secondary mc-small" (click)="copyBeats('text')">{{ t('studio.movieCodePanel.copy_as_text') }}</button>
+          <button type="button" class="secondary mc-small" (click)="copyBeats('csv')">{{ t('studio.movieCodePanel.copy_as_csv') }}</button>
+          <button type="button" class="secondary mc-small" (click)="downloadBeats()">{{ t('studio.movieCodePanel.download_csv') }}</button>
         </div>
 
         @if (view() === 'seconds') {
           <div class="mc-table-wrap">
             <table class="mc-table">
-              <caption class="mc-sr">Every second of the movie</caption>
+              <caption class="mc-sr">{{ t('studio.movieCodePanel.every_second_of_the_movie') }}</caption>
               <thead>
-                <tr><th scope="col">Time</th><th scope="col">Scene</th><th scope="col">On stage</th><th scope="col">Who says or does what</th><th scope="col">Sounds and looks</th></tr>
+                <tr><th scope="col">{{ t('studio.movieCodePanel.time') }}</th><th scope="col">{{ t('studio.movieCodePanel.scene_2') }}</th><th scope="col">{{ t('studio.movieCodePanel.on_stage') }}</th><th scope="col">{{ t('studio.movieCodePanel.who_says_or_does_what') }}</th><th scope="col">{{ t('studio.movieCodePanel.sounds_and_looks') }}</th></tr>
               </thead>
               <tbody>
                 @for (b of shownBeats(); track b.t) {
                   <tr [class.mc-first]="b.sceneTime < 1">
                     <th scope="row">{{ b.clock }}</th>
-                    <td>{{ b.scene }} · {{ b.place }}<br /><span class="muted">camera {{ b.camera }}{{ b.music ? ' · ' + b.music : '' }}</span></td>
+                    <td>{{ b.scene }} · {{ b.place }}<br /><span class="muted">{{ t('studio.movieCodePanel.camera', [b.camera, b.music ? ' · ' + b.music : '']) }}</span></td>
                     <td>{{ b.onStage.join(', ') || '—' }}</td>
                     <td>
                       @for (p of b.speaking; track $index) {
                         <div><strong>{{ p.speaker ?? '?' }}</strong>@if (p.emotion || p.action) { <span class="muted"> ({{ p.emotion }}{{ p.emotion && p.action ? ', ' : '' }}{{ p.action }})</span> }: {{ p.text || '♪' }}</div>
                       } @empty {
-                        <span class="muted">no one speaks: nothing is written for this second</span>
+                        <span class="muted">{{ t('studio.movieCodePanel.no_one_speaks_nothing_is_written') }}</span>
                       }
                     </td>
                     <td>
@@ -338,16 +334,16 @@
             </table>
           </div>
           @if (beats().length > beatLimit()) {
-            <button type="button" class="secondary mc-small" (click)="beatLimit.set(beatLimit() + 120)">Show more ({{ beats().length - beatLimit() }} seconds left)</button>
+            <button type="button" class="secondary mc-small" (click)="beatLimit.set(beatLimit() + 120)">{{ t('studio.movieCodePanel.show_more_seconds_left', [beats().length - beatLimit()]) }}</button>
           }
         } @else {
           <div class="mc-tracks">
-            @for (t of tracks(); track t.who) {
+            @for (trk of tracks(); track trk.who) {
               <section class="mc-track">
-                <h4>{{ t.who }} <span class="muted">· has a line or beat for {{ t.acting }} s · on stage {{ t.onStage }} s</span></h4>
+                <h4>{{ trk.who }} <span class="muted">{{ t('studio.movieCodePanel.has_a_line_or_beat_for', [trk.acting, trk.onStage]) }}</span></h4>
                 <ol>
-                  @for (e of t.entries; track $index) {
-                    <li><code>{{ clock(e.start) }}–{{ clock(e.end) }}</code> scene {{ e.scene }}
+                  @for (e of trk.entries; track $index) {
+                    <li><code>{{ clock(e.start) }}–{{ clock(e.end) }}</code> {{ t('studio.movieCodePanel.scene_3', [e.scene]) }}
                       @if (e.emotion || e.action) { <span class="muted">({{ e.emotion }}{{ e.emotion && e.action ? ', ' : '' }}{{ e.action }})</span> }
                       {{ e.says || '♪' }}</li>
                   }

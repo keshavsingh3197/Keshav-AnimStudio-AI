@@ -20,6 +20,7 @@ import { PublishQueueService } from '../core/services/publish-queue.service';
 import { CategorySuggestion, PublishQueueItem, PublishQueueMode, PublishSlot, fromLocalInput, toLocalInput } from '../core/models/publish-queue.models';
 import { TopicPickerComponent } from './topic-picker.component';
 import { AuthService } from '../core/services/auth.service';
+import { LocaleService } from '../core/services/locale.service';
 import { LoadingStateComponent } from './loading-state.component';
 
 /** Remembered per browser so the next publish starts where the last one left off. */
@@ -104,6 +105,7 @@ export class YouTubePublishDialogComponent implements OnInit {
   private readonly activity = inject(ActivityService);
   private readonly calendar = inject(ContentCalendarService);
   readonly auth = inject(AuthService);
+  readonly locale = inject(LocaleService);
 
   readonly jobId = input.required<string>();
   /** A render (the default) or a release kit's visualizer. */

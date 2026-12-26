@@ -3,6 +3,7 @@ import {
   ClipAudioSetting, ClipColorSetting, ClipRow, ClipTextSetting, JunctionSetting, MusicTrackRow, isVoiceoverTrack,
 } from '../models/clip-studio.models';
 import { asRecord } from '../../../core/utils/guards';
+import { uiMark } from '../i18n/studio-text.pipe';
 
 /**
  * Taking part of one timeline into another - another cut of the same project, a cut of a
@@ -15,13 +16,13 @@ import { asRecord } from '../../../core/utils/guards';
 export type TransferLayer = 'video' | 'overlay' | 'image' | 'text' | 'voice' | 'music' | 'effects';
 
 export const TRANSFER_LAYERS: readonly { id: TransferLayer; label: string; hint: string }[] = [
-  { id: 'video', label: 'Video clips', hint: 'The main V1 sequence' },
-  { id: 'overlay', label: 'Video overlays', hint: 'Picture-in-picture on V2' },
-  { id: 'image', label: 'Images', hint: 'Stills on IMG1' },
-  { id: 'text', label: 'Text & titles', hint: 'Titles and captions on TXT1' },
-  { id: 'voice', label: 'Voice-over', hint: 'Narration lines on A1' },
-  { id: 'music', label: 'Music & sound', hint: 'Score and sound effects on A2' },
-  { id: 'effects', label: 'Clip effects', hint: 'Colour, transform, clip audio and transitions of the video clips' },
+  { id: 'video', label: uiMark('Video clips'), hint: uiMark('The main V1 sequence') },
+  { id: 'overlay', label: uiMark('Video overlays'), hint: uiMark('Picture-in-picture on V2') },
+  { id: 'image', label: uiMark('Images'), hint: uiMark('Stills on IMG1') },
+  { id: 'text', label: uiMark('Text & titles'), hint: uiMark('Titles and captions on TXT1') },
+  { id: 'voice', label: uiMark('Voice-over'), hint: uiMark('Narration lines on A1') },
+  { id: 'music', label: uiMark('Music & sound'), hint: uiMark('Score and sound effects on A2') },
+  { id: 'effects', label: uiMark('Clip effects'), hint: uiMark('Colour, transform, clip audio and transitions of the video clips') },
 ];
 
 export const ALL_TRANSFER_LAYERS: ReadonlySet<TransferLayer> = new Set(TRANSFER_LAYERS.map((l) => l.id));

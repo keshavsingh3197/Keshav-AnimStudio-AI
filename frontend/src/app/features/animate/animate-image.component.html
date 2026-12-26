@@ -4,48 +4,48 @@
   <header class="an-head">
     <div class="an-head-row">
       <div>
-        <h2>Animate Lab</h2>
+        <h2>{{ tr('studio.video.animate.animateLab') }}</h2>
         <p>
-          Convert images, videos, or scripts into animated MP4s using local encoders and AI keyframes.
+          {{ tr('studio.video.animate.convertImagesVideosOrScriptsInto') }}
         </p>
       </div>
-      <div class="an-mode-tabs" role="tablist" aria-label="Generator mode">
+      <div class="an-mode-tabs" role="tablist" [attr.aria-label]="tr('studio.video.animate.generatorMode')">
         <button type="button" [class.active]="studioMode() === 'scene3d'" (click)="studioMode.set('scene3d')">
-          🧊 Image / YouTube → 3D
+          🧊 {{ tr('studio.video.animate.imageYoutube3d') }}
         </button>
         <button type="button" [class.active]="studioMode() === 'video'" (click)="studioMode.set('video')">
-          🎞️ Video → Animated
+          🎞️ {{ tr('studio.video.animate.videoAnimated') }}
         </button>
         <button type="button" [class.active]="studioMode() === 'image'" (click)="studioMode.set('image')">
-          🖼️ Image → Animated
+          🖼️ {{ tr('studio.video.animate.imageAnimated') }}
         </button>
         <button type="button" [class.active]="studioMode() === 'procedural'" (click)="studioMode.set('procedural')">
-          ✨ 3D Script → MP4
+          ✨ {{ tr('studio.video.animate.3dScriptMp4') }}
         </button>
       </div>
     </div>
   </header>
 
   <!-- Collapsible Hardware & Model Matrix (hidden by default so creators see the workspace first) -->
-  <div class="an-device-bar" aria-label="Compute device and model capabilities">
+  <div class="an-device-bar" [attr.aria-label]="tr('studio.video.animate.computeDeviceAndModelCapabilities')">
     <div class="an-device-top">
       <div class="an-device-specs">
-        <strong>🖥️ Compute &amp; Models:</strong>
+        <strong>🖥️ {{ tr('studio.video.animate.computeModels') }}</strong>
         @if (liveDevice(); as dev) {
           <span class="an-spec-chip" [class.ok]="!!dev.hardwareEncoder">
-            {{ dev.hardwareEncoder ? ('HW: ' + dev.hardwareEncoder) : 'CPU Encode' }}
+            {{ dev.hardwareEncoder ? tr('studio.video.animate.hwEncoder', { name: dev.hardwareEncoder }) : tr('studio.video.animate.cpuEncode') }}
           </span>
-          <span class="an-spec-chip ok">{{ readyScene3DModelCount() + readyVideoModelCount() + readyImageModelCount() }} models ready</span>
+          <span class="an-spec-chip ok">{{ readyScene3DModelCount() + readyVideoModelCount() + readyImageModelCount() }} {{ tr('studio.video.animate.modelsReady') }}</span>
         } @else {
-          <span class="text-dim">{{ deviceLoading() ? 'Checking hardware…' : 'Ready' }}</span>
+          <span class="text-dim">{{ deviceLoading() ? tr('studio.video.animate.checkingHardware') : tr('studio.video.animate.ready') }}</span>
         }
       </div>
       <div class="an-row wrap">
         <button type="button" class="an-btn tiny" [disabled]="deviceLoading()" (click)="refreshDeviceAndModels(true)">
-          {{ deviceLoading() ? 'Probing…' : '🔄 Refresh' }}
+          {{ deviceLoading() ? tr('studio.video.animate.probing') : tr('studio.video.animate.refresh') }}
         </button>
         <button type="button" class="an-btn tiny" (click)="deviceExpanded.set(!deviceExpanded())">
-          {{ deviceExpanded() ? 'Hide Hardware & Models ▲' : 'Hardware & Model Matrix ▼' }}
+          {{ deviceExpanded() ? tr('studio.video.animate.hideHardwareModels') : tr('studio.video.animate.hardwareModelMatrix') }}
         </button>
       </div>
     </div>
@@ -53,17 +53,17 @@
     @if (deviceExpanded() && deviceAndModels(); as dm) {
       @if (liveDevice(); as dev) {
         <div class="an-device-specs" style="margin-top:.55rem;">
-          <span class="an-spec-chip">{{ dev.cpuName }} ({{ dev.logicalCores }} threads)</span>
-          <span class="an-spec-chip">{{ dev.ramTotalGb }} GB RAM</span>
+          <span class="an-spec-chip">{{ dev.cpuName }} ({{ dev.logicalCores }} {{ tr('studio.video.animate.threads') }}</span>
+          <span class="an-spec-chip">{{ dev.ramTotalGb }} {{ tr('studio.video.animate.gbRam') }}</span>
           <span class="an-spec-chip">{{ dev.gpuName }}</span>
           <span class="an-spec-chip" [class.ok]="dev.hasNvidiaCuda" [class.warn]="!dev.hasNvidiaCuda">
-            {{ dev.hasNvidiaCuda ? 'NVIDIA CUDA Active' : 'No CUDA GPU' }}
+            {{ dev.hasNvidiaCuda ? tr('studio.video.animate.nvidiaCudaActive') : tr('studio.video.animate.noCudaGpu') }}
           </span>
           <span class="an-spec-chip" [class.ok]="dev.comfyUiReachable">
-            {{ dev.comfyUiReachable ? 'ComfyUI Online' : 'ComfyUI :8188 Offline' }}
+            {{ dev.comfyUiReachable ? tr('studio.video.animate.comfyuiOnline') : tr('studio.video.animate.comfyui8188Offline') }}
           </span>
           <span class="an-spec-chip" [class.ok]="dev.cloudGpuConnected">
-            Cloud GPU: {{ dev.cloudGpuStatus || 'Not connected' }}
+            {{ tr('studio.video.animate.cloudGpu') }} {{ dev.cloudGpuStatus || tr('studio.video.animate.notConnected') }}
           </span>
         </div>
       }
@@ -75,7 +75,7 @@
               <span class="an-badge" [class.ok]="m.available" [class.warn]="!m.available">{{ m.status }}</span>
             </div>
             <small>{{ m.engineFamily }} · {{ m.speedTier }}</small>
-            <small>Device: {{ m.deviceTarget }}</small>
+            <small>{{ tr('studio.video.animate.device') }} {{ m.deviceTarget }}</small>
             @if (!m.available && m.unavailableReason) {
               <small style="color:var(--warn);">{{ m.unavailableReason }}</small>
             }
@@ -84,7 +84,7 @@
       </div>
       @if (dm.device.installedTools.length > 0) {
         <div class="an-model-meta">
-          <strong>Detected Local/AI Tools:</strong>
+          <strong>{{ tr('studio.video.animate.detectedLocalAiTools') }}</strong>
           @for (tool of dm.device.installedTools; track tool) {
             <span class="an-tag">{{ tool }}</span>
           }
@@ -95,7 +95,7 @@
 
   @if (caps()?.rendererAvailable === false) {
     <div class="an-alert">
-      Video rendering isn't available on this server right now.
+      {{ tr('studio.video.animate.videoRenderingIsnTAvailableOn') }}
       @if (caps()?.rendererUnavailableReason; as reason) { <span class="text-dim">({{ reason }})</span> }
     </div>
   }
@@ -105,35 +105,35 @@
       <!-- LEFT: Source (Photo / Video / YouTube Link) + Auto Vision Inspection -->
       <div class="an-panel">
         <div class="an-runs-head">
-          <strong>1. Source Photo, Video Clip, or YouTube Link</strong>
+          <strong>{{ tr('studio.video.animate.1SourcePhotoVideoClipOr') }}</strong>
           <div class="an-chips">
-            <button type="button" [class.active]="sceneSourceMode() === 'file'" (click)="sceneSourceMode.set('file')">📁 Upload Image / Video</button>
-            <button type="button" [class.active]="sceneSourceMode() === 'youtube'" (click)="sceneSourceMode.set('youtube')">▶️ YouTube URL</button>
+            <button type="button" [class.active]="sceneSourceMode() === 'file'" (click)="sceneSourceMode.set('file')">📁 {{ tr('studio.video.animate.uploadImageVideo') }}</button>
+            <button type="button" [class.active]="sceneSourceMode() === 'youtube'" (click)="sceneSourceMode.set('youtube')">▶️ {{ tr('studio.video.animate.youtubeUrl') }}</button>
           </div>
         </div>
 
         @if (sceneSourceMode() === 'youtube') {
           <div class="an-subbox">
             <label class="an-field">
-              <span>Paste YouTube Video or Shorts URL (convert scenes same-to-same into original 3D characters &amp; props with zero copyright replication)</span>
+              <span>{{ tr('studio.video.animate.pasteYoutubeVideoOrShortsUrl') }}</span>
               <input type="url" class="an-input" [ngModel]="sceneYoutubeUrl()" (ngModelChange)="sceneYoutubeUrl.set($event)"
-                placeholder="https://www.youtube.com/watch?v=... or https://youtube.com/shorts/..." />
+                [placeholder]="tr('studio.video.animate.httpsWwwYoutubeComWatchV')" />
             </label>
             <div class="an-row wrap">
               <label class="an-field" style="width:110px;">
-                <span>Start (s)</span>
+                <span>{{ tr('studio.video.animate.startS') }}</span>
                 <input type="number" class="an-input" min="0" [ngModel]="sceneStartSec()" (ngModelChange)="sceneStartSec.set($event)" />
               </label>
               <label class="an-field" style="width:115px;">
-                <span>Window (s)</span>
+                <span>{{ tr('studio.video.animate.windowS') }}</span>
                 <input type="number" class="an-input" min="3" max="30" [ngModel]="sceneMaxExtractSecs()" (ngModelChange)="sceneMaxExtractSecs.set($event)" />
               </label>
               <label class="an-field" style="width:115px;">
-                <span>Keyframes</span>
+                <span>{{ tr('studio.video.animate.keyframes') }}</span>
                 <input type="number" class="an-input" min="1" max="4" [ngModel]="sceneFrameCountToExtract()" (ngModelChange)="sceneFrameCountToExtract.set($event)" />
               </label>
               <button type="button" class="an-btn primary" [disabled]="extractingScenes()" (click)="extractAndInspect3DScenes()" style="margin-top:auto;">
-                {{ extractingScenes() ? 'Fetching & Extracting...' : '📥 Fetch & Extract Scenes' }}
+                {{ extractingScenes() ? tr('studio.video.animate.fetchingExtracting') : tr('studio.video.animate.fetchExtractScenes') }}
               </button>
             </div>
           </div>
@@ -142,26 +142,26 @@
             @if (sceneUploadFile()?.type?.startsWith('video/')) {
               <video class="an-video-preview" [src]="previewSrc" controls playsinline></video>
             } @else {
-              <img [src]="previewSrc" alt="Source scene" style="width:100%; max-height:310px; object-fit:contain; border-radius:7px; background:#000;" />
+              <img [src]="previewSrc" [alt]="tr('studio.video.animate.sourceScene')" style="width:100%; max-height:310px; object-fit:contain; border-radius:7px; background:#000;" />
             }
             <div class="an-stage-foot">
               <span class="text-dim">{{ sceneUploadFile()?.name }} · {{ formatBytes(sceneUploadFile()?.size ?? 0) }}</span>
               <div class="an-row wrap">
                 <button type="button" class="an-btn tiny" [disabled]="analyzingScene()" (click)="analyzeScene3D()">
-                  {{ analyzingScene() ? 'Inspecting...' : '🔍 Re-Inspect Elements' }}
+                  {{ analyzingScene() ? tr('studio.video.animate.inspecting') : tr('studio.video.animate.reInspectElements') }}
                 </button>
-                <button type="button" class="an-btn tiny" (click)="clearScene3DSource()">Change Source</button>
+                <button type="button" class="an-btn tiny" (click)="clearScene3DSource()">{{ tr('studio.video.animate.changeSource') }}</button>
               </div>
             </div>
           } @else {
             <label class="an-drop" [appFileDrop]="anyMediaAccept" (filesDropped)="onScene3DDropped($event)">
               <input type="file" [accept]="anyMediaAccept" (change)="onScene3DFileInput($event)" hidden />
               <span class="an-drop-icon">🧊</span>
-              <strong>Drop any Image or Video here to turn it into Realistic 3D Animation</strong>
-              <span class="text-dim">Supports PNG, JPEG, WebP (single shot -> 3D) or MP4, MOV, WebM clips · Preserves background &amp; objects like cycles while letting you swap characters</span>
+              <strong>{{ tr('studio.video.animate.dropAnyImageOrVideoHere') }}</strong>
+              <span class="text-dim">{{ tr('studio.video.animate.supportsPngJpegWebpSingleShot') }}</span>
             </label>
             <button type="button" class="an-btn" [disabled]="creatingSampleScene3D()" (click)="createSampleCyclistScene()">
-              {{ creatingSampleScene3D() ? 'Creating test scene...' : '🧪 Load Sample Cyclist-on-Road Scene (Instant 3D Test)' }}
+              {{ creatingSampleScene3D() ? tr('studio.video.animate.creatingTestScene') : tr('studio.video.animate.loadSampleCyclistOnRoadScene') }}
             </button>
           }
         }
@@ -169,13 +169,13 @@
         @if (sceneExtracted(); as ex) {
           <div class="an-subbox">
             <div class="an-runs-head">
-              <strong>Extracted Scene Keyframes ({{ ex.title || ex.sourceType }}) — click to toggle shots:</strong>
-              <span class="text-dim">{{ ex.durationSeconds }}s · {{ ex.hasAudio ? 'Has audio' : 'Silent' }}</span>
+              <strong>{{ tr('studio.video.animate.extractedSceneKeyframes') }}{{ ex.title || ex.sourceType }}) — {{ tr('studio.video.animate.clickToToggleShots') }}</strong>
+              <span class="text-dim">{{ ex.durationSeconds }}s · {{ ex.hasAudio ? tr('studio.video.animate.hasAudio') : tr('studio.video.animate.silent') }}</span>
             </div>
             <div class="an-frames-strip">
               @for (fr of ex.frames; track fr.index) {
                 <button type="button" class="an-frame-thumb" [class.active]="isSceneFrameSelected(fr.index)" (click)="toggleSceneFrame(fr)">
-                  <img [src]="fr.dataUrl" [alt]="'Frame ' + fr.index" />
+                  <img [src]="fr.dataUrl" [alt]="tr('studio.video.animate.frameAlt', { n: fr.index })" />
                   <span>{{ isSceneFrameSelected(fr.index) ? '✓ ' : '' }}{{ fr.timestampSeconds }}s</span>
                 </button>
               }
@@ -186,92 +186,92 @@
         <!-- Step 2: Vision AI Scene Breakdown (Editable) -->
         <div class="an-subbox">
           <div class="an-runs-head">
-            <strong>2. Detected Scene Elements (Edit or Replace Below)</strong>
+            <strong>{{ tr('studio.video.animate.2DetectedSceneElementsEditOr') }}</strong>
             @if (analyzingScene()) {
-              <span class="an-badge ok">Analyzing with Vision AI...</span>
+              <span class="an-badge ok">{{ tr('studio.video.animate.analyzingWithVisionAi') }}</span>
             } @else if (sceneBlueprint()?.analyzedBy; as aby) {
-              <span class="an-badge ok">Detected by {{ aby }}</span>
+              <span class="an-badge ok">{{ tr('studio.video.animate.detectedBy') }} {{ aby }}</span>
             }
           </div>
           <label class="an-field">
-            <span>Characters / People in Source</span>
+            <span>{{ tr('studio.video.animate.charactersPeopleInSource') }}</span>
             <input type="text" class="an-input" [ngModel]="sceneCharactersText()" (ngModelChange)="sceneCharactersText.set($event)"
-              placeholder="e.g. Young man in blue shirt riding..." />
+              [placeholder]="tr('studio.video.animate.eGYoungManInBlue')" />
           </label>
           <label class="an-field">
-            <span>Objects, Vehicles &amp; Props (Cycle, etc.)</span>
+            <span>{{ tr('studio.video.animate.objectsVehiclesPropsCycleEtc') }}</span>
             <input type="text" class="an-input" [ngModel]="sceneObjectsText()" (ngModelChange)="sceneObjectsText.set($event)"
-              placeholder="e.g. Black commuter bicycle (cycle) on paved road" />
+              [placeholder]="tr('studio.video.animate.eGBlackCommuterBicycleCycle')" />
           </label>
           <label class="an-field">
-            <span>Background Environment</span>
+            <span>{{ tr('studio.video.animate.backgroundEnvironment') }}</span>
             <input type="text" class="an-input" [ngModel]="sceneBackgroundText()" (ngModelChange)="sceneBackgroundText.set($event)"
-              placeholder="e.g. Tree-lined sunny street, houses and morning sky" />
+              [placeholder]="tr('studio.video.animate.eGTreeLinedSunnyStreet')" />
           </label>
         </div>
       </div>
 
       <!-- RIGHT: Element Replacer + 3D Realism Engine + Run & Compare -->
       <div class="an-panel">
-        <strong>3. Replace Whatever You Want (Or Keep Same-to-Same in Realistic 3D)</strong>
+        <strong>{{ tr('studio.video.animate.3ReplaceWhateverYouWantOr') }}</strong>
 
         <div class="an-subbox">
           <label class="an-field">
-            <span>Character Handling</span>
+            <span>{{ tr('studio.video.animate.characterHandling') }}</span>
             <select class="an-select" [ngModel]="sceneCharacterMode()" (ngModelChange)="sceneCharacterMode.set($event)">
-              <option value="keep-convert-3d">Convert Original Person(s) → Realistic 3D CGI Character</option>
-              <option value="replace-vault">Replace Person with Creative Vault Character</option>
-              <option value="replace-upload">Replace Person with Uploaded Character Photo</option>
-              <option value="replace-prompt">Replace Person by Description (Prompt)</option>
+              <option value="keep-convert-3d">{{ tr('studio.video.animate.convertOriginalPersonSRealistic3d') }}</option>
+              <option value="replace-vault">{{ tr('studio.video.animate.replacePersonWithCreativeVaultCharacter') }}</option>
+              <option value="replace-upload">{{ tr('studio.video.animate.replacePersonWithUploadedCharacterPhoto') }}</option>
+              <option value="replace-prompt">{{ tr('studio.video.animate.replacePersonByDescriptionPrompt') }}</option>
             </select>
           </label>
 
           @if (sceneCharacterMode() === 'replace-vault') {
             <div class="an-row wrap">
               <select class="an-select" style="flex:1;" [ngModel]="sceneVaultCharId()" (ngModelChange)="sceneVaultCharId.set($event)">
-                <option value="">-- Choose a Character from Creative Vault --</option>
+                <option value="">-- {{ tr('studio.video.animate.chooseACharacterFromCreativeVault') }}</option>
                 @for (vc of vaultCharacters(); track vc.id) {
-                  <option [value]="vc.id">{{ vc.name }}{{ vc.isSharedVault ? ' (Shared Vault)' : '' }}</option>
+                  <option [value]="vc.id">{{ vc.name }}{{ vc.isSharedVault ? tr('studio.video.animate.sharedVault') : '' }}</option>
                 }
               </select>
-              <a routerLink="/studio-vault" class="an-btn tiny">Open Vault →</a>
+              <a routerLink="/studio-vault" class="an-btn tiny">{{ tr('studio.video.animate.openVault') }}</a>
             </div>
             @if (vaultCharacters().length === 0) {
-              <small class="text-dim">No characters saved yet — upload/create reusable characters in <a routerLink="/studio-vault">Creative Vault</a> or use Upload Photo below.</small>
+              <small class="text-dim">{{ tr('studio.video.animate.noCharactersSavedYetUploadCreate') }} <a routerLink="/studio-vault">{{ tr('studio.video.animate.creativeVault') }}</a> {{ tr('studio.video.animate.orUseUploadPhotoBelow') }}</small>
             }
           }
           @if (sceneCharacterMode() === 'replace-upload') {
             <div class="an-row wrap">
               <input type="file" [accept]="accept" (change)="onSceneRepCharFile($event)" />
               @if (sceneRepCharPreviewUrl(); as curl) {
-                <img [src]="curl" alt="Replacement character" style="height:46px; width:46px; object-fit:cover; border-radius:6px; border:1px solid var(--border);" />
+                <img [src]="curl" [alt]="tr('studio.video.animate.replacementCharacter')" style="height:46px; width:46px; object-fit:cover; border-radius:6px; border:1px solid var(--border);" />
               }
             </div>
           }
           <label class="an-field">
-            <span>Custom 3D Character Notes (optional for swap)</span>
+            <span>{{ tr('studio.video.animate.custom3dCharacterNotesOptionalFor') }}</span>
             <input type="text" class="an-input" [ngModel]="sceneCharInstruction()" (ngModelChange)="sceneCharInstruction.set($event)"
-              placeholder="e.g. 3D Pixar young hero in orange jacket, expressive eyes, holding handlebars cleanly" />
+              [placeholder]="tr('studio.video.animate.eG3dPixarYoungHero')" />
           </label>
         </div>
 
         <div class="an-subbox">
           <label class="an-field">
-            <span>Objects &amp; Vehicles (Cycle / Furniture / Props)</span>
+            <span>{{ tr('studio.video.animate.objectsVehiclesCycleFurnitureProps') }}</span>
             <select class="an-select" [ngModel]="scenePropRule()" (ngModelChange)="scenePropRule.set($event)">
-              <option value="keep-exact-3d">Keep Exact Same Objects → Convert to Realistic 3D CGI (e.g. Cycle → 3D Cycle)</option>
-              <option value="replace-custom">Modify / Replace Key Object</option>
+              <option value="keep-exact-3d">{{ tr('studio.video.animate.keepExactSameObjectsConvertTo') }}</option>
+              <option value="replace-custom">{{ tr('studio.video.animate.modifyReplaceKeyObject') }}</option>
             </select>
           </label>
           <input type="text" class="an-input" [ngModel]="scenePropInstruction()" (ngModelChange)="scenePropInstruction.set($event)"
-            placeholder="Optional: e.g. Render cycle with sleek metallic 3D chrome alloy frame" />
+            [placeholder]="tr('studio.video.animate.optionalEGRenderCycleWith')" />
 
           <label class="an-field">
-            <span>Background Environment</span>
+            <span>{{ tr('studio.video.animate.backgroundEnvironment') }}</span>
             <select class="an-select" [ngModel]="sceneBgMode()" (ngModelChange)="sceneBgMode.set($event)">
-              <option value="keep-exact-3d">Keep Exact Same Background → Convert to Realistic 3D Environment (Zero Replication)</option>
-              <option value="replace-upload">Replace with Uploaded Background Image</option>
-              <option value="replace-prompt">Replace Background via Description</option>
+              <option value="keep-exact-3d">{{ tr('studio.video.animate.keepExactSameBackgroundConvertTo') }}</option>
+              <option value="replace-upload">{{ tr('studio.video.animate.replaceWithUploadedBackgroundImage') }}</option>
+              <option value="replace-prompt">{{ tr('studio.video.animate.replaceBackgroundViaDescription') }}</option>
             </select>
           </label>
           @if (sceneBgMode() === 'replace-upload') {
@@ -279,42 +279,42 @@
           }
           @if (sceneBgMode() !== 'keep-exact-3d') {
             <input type="text" class="an-input" [ngModel]="sceneBgInstruction()" (ngModelChange)="sceneBgInstruction.set($event)"
-              placeholder="Describe the new 3D background environment..." />
+              [placeholder]="tr('studio.video.animate.describeTheNew3dBackgroundEnvironment')" />
           }
 
           <label class="an-field">
-            <span>Extra Replacements (Change Whatever Else You Want)</span>
+            <span>{{ tr('studio.video.animate.extraReplacementsChangeWhateverElseYou') }}</span>
             <input type="text" class="an-input" [ngModel]="sceneExtraChanges()" (ngModelChange)="sceneExtraChanges.set($event)"
-              placeholder="e.g. Change shirt color to saffron, add warm sunset volumetric rays" />
+              [placeholder]="tr('studio.video.animate.eGChangeShirtColorTo')" />
           </label>
         </div>
 
         <div class="an-sliders">
           <label class="an-field">
-            <span>3D Realism Look</span>
+            <span>{{ tr('studio.video.animate.3dRealismLook') }}</span>
             <select class="an-select" [ngModel]="sceneRealismStyle()" (ngModelChange)="sceneRealismStyle.set($event)">
-              <option value="pixar-3d">Pixar / Feature Film 3D CGI</option>
-              <option value="ue5-photoreal">Unreal Engine 5 Photoreal 3D</option>
-              <option value="mythological-3d">Mythological Epic 3D Cinema</option>
-              <option value="blender-stylized">Blender Cycles Stylized 3D</option>
+              <option value="pixar-3d">{{ tr('studio.video.animate.pixarFeatureFilm3dCgi') }}</option>
+              <option value="ue5-photoreal">{{ tr('studio.video.animate.unrealEngine5Photoreal3d') }}</option>
+              <option value="mythological-3d">{{ tr('studio.video.animate.mythologicalEpic3dCinema') }}</option>
+              <option value="blender-stylized">{{ tr('studio.video.animate.blenderCyclesStylized3d') }}</option>
             </select>
           </label>
           <label class="an-field">
-            <span>3D Camera Depth Motion</span>
+            <span>{{ tr('studio.video.animate.3dCameraDepthMotion') }}</span>
             <select class="an-select" [ngModel]="sceneCameraMotion()" (ngModelChange)="sceneCameraMotion.set($event)">
-              <option value="3d-orbit-lr">3D Parallax Orbit (Left → Right)</option>
-              <option value="3d-dolly-push">3D Perspective Dolly Push-In</option>
-              <option value="3d-tracking-pan">3D Lateral Tracking Pan (Great for Cycle)</option>
-              <option value="3d-hero-sweep">3D Low-Angle Hero Sweep</option>
-              <option value="3d-figure8">3D Subtle Living Figure-8</option>
+              <option value="3d-orbit-lr">{{ tr('studio.video.animate.3dParallaxOrbitLeftRight') }}</option>
+              <option value="3d-dolly-push">{{ tr('studio.video.animate.3dPerspectiveDollyPushIn') }}</option>
+              <option value="3d-tracking-pan">{{ tr('studio.video.animate.3dLateralTrackingPanGreatFor') }}</option>
+              <option value="3d-hero-sweep">{{ tr('studio.video.animate.3dLowAngleHeroSweep') }}</option>
+              <option value="3d-figure8">{{ tr('studio.video.animate.3dSubtleLivingFigure8') }}</option>
             </select>
           </label>
           <label class="an-slider">
-            <span>3D Depth Parallax <em>{{ (sceneDepthStrength() * 100).toFixed(0) }}%</em></span>
+            <span>{{ tr('studio.video.animate.3dDepthParallax') }} <em>{{ (sceneDepthStrength() * 100).toFixed(0) }}%</em></span>
             <input type="range" min="0.2" max="1" step="0.05" [value]="sceneDepthStrength()" (input)="setSceneDepthStrength($any($event.target).value)" />
           </label>
           <label class="an-slider">
-            <span>3D Duration <em>{{ sceneDurationSeconds() }}s</em></span>
+            <span>{{ tr('studio.video.animate.3dDuration') }} <em>{{ sceneDurationSeconds() }}s</em></span>
             <input type="range" min="3" max="24" step="1" [value]="sceneDurationSeconds()" (input)="setSceneDurationSeconds($any($event.target).value)" />
           </label>
         </div>
@@ -322,20 +322,20 @@
         <div class="an-row wrap">
           <div class="an-chips">
             <button type="button" [class.active]="sceneFormat() === 'landscape'" (click)="sceneFormat.set('landscape')">16:9</button>
-            <button type="button" [class.active]="sceneFormat() === 'vertical'" (click)="sceneFormat.set('vertical')">9:16 Shorts</button>
+            <button type="button" [class.active]="sceneFormat() === 'vertical'" (click)="sceneFormat.set('vertical')">{{ tr('studio.video.animate.916Shorts') }}</button>
             <button type="button" [class.active]="sceneFormat() === 'square'" (click)="sceneFormat.set('square')">1:1</button>
           </div>
           @if (sceneExtracted()?.hasAudio) {
             <label class="an-check">
               <input type="checkbox" [ngModel]="sceneKeepAudio()" (ngModelChange)="sceneKeepAudio.set($event)" />
-              Keep Source Audio (Uncheck for Zero Audio Claim)
+              {{ tr('studio.video.animate.keepSourceAudioUncheckForZero') }}
             </label>
           }
         </div>
 
         <div class="an-runs-head">
-          <strong>3D Pipelines to Test &amp; Compare ({{ readyScene3DModelCount() }} ready)</strong>
-          <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('3d')">Select All Ready</button>
+          <strong>{{ tr('studio.video.animate.3dPipelinesToTestCompare') }}{{ readyScene3DModelCount() }} {{ tr('studio.video.animate.ready2') }}</strong>
+          <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('3d')">{{ tr('studio.video.animate.selectAllReady') }}</button>
         </div>
         <div class="an-model-list">
           @for (m of scene3dModels(); track m.id) {
@@ -364,7 +364,7 @@
         <button type="button" class="an-btn primary big"
           [disabled]="(!sceneUploadFile() && !sceneExtracted()) || selectedScene3DModelIds().length === 0 || scene3DBatchBusy()"
           (click)="runSelectedScene3DModels()">
-          {{ scene3DBatchBusy() ? 'Building Realistic 3D Animation...' : (sceneUploadFile() || sceneExtracted()) ? ('🧊 Convert to Realistic 3D & Compare (' + selectedScene3DModelIds().length + ')') : 'Upload an Image, Video, or Extract a YouTube URL First' }}
+          {{ scene3DBatchBusy() ? tr('studio.video.animate.buildingRealistic3dAnimation') : (sceneUploadFile() || sceneExtracted()) ? ('🧊 ' + tr('studio.video.animate.convert3d', { n: selectedScene3DModelIds().length })) : tr('studio.video.animate.uploadAnImageVideoOrExtract') }}
         </button>
       </div>
     </div>
@@ -372,8 +372,8 @@
     @if (scene3DRuns().length > 0) {
       <div class="an-panel">
         <div class="an-runs-head">
-          <h3>Realistic 3D Scene Results ({{ scene3DRuns().length }}) — Original vs 3D Re-Creation &amp; MP4</h3>
-          <button type="button" class="an-btn tiny" (click)="clearLabRuns('3d')">Clear Results</button>
+          <h3>{{ tr('studio.video.animate.realistic3dSceneResults') }}{{ scene3DRuns().length }}) — {{ tr('studio.video.animate.originalVs3dReCreationMp4') }}</h3>
+          <button type="button" class="an-btn tiny" (click)="clearLabRuns('3d')">{{ tr('studio.video.animate.clearResults') }}</button>
         </div>
         <div class="an-runs-grid">
           @for (run of scene3DRuns(); track run.id) {
@@ -381,26 +381,26 @@
               <div class="an-engine-head">
                 <strong>{{ run.modelName }}</strong>
                 @if (run.isBest) {
-                  <span class="an-badge ok">★ Best 3D Run</span>
+                  <span class="an-badge ok">★ {{ tr('studio.video.animate.best3dRun') }}</span>
                 } @else if (run.error) {
-                  <span class="an-badge warn">Failed</span>
+                  <span class="an-badge warn">{{ tr('studio.video.animate.failed') }}</span>
                 } @else {
                   <span class="an-badge ok">{{ (run.elapsedMs / 1000).toFixed(2) }}s</span>
                 }
               </div>
               <div class="an-run-stats">
-                <span>Device: <strong>{{ run.deviceUsed }}</strong></span>
-                <span>Encoder: {{ run.encoderUsed }}</span>
-                <span>Size: {{ formatBytes(run.sizeBytes) }}</span>
+                <span>{{ tr('studio.video.animate.device') }} <strong>{{ run.deviceUsed }}</strong></span>
+                <span>{{ tr('studio.video.animate.encoder') }} {{ run.encoderUsed }}</span>
+                <span>{{ tr('studio.video.animate.size') }} {{ formatBytes(run.sizeBytes) }}</span>
               </div>
               @if (run.settingsSummary) { <small class="text-dim">{{ run.settingsSummary }}</small> }
               @if (run.previewImageUrl && sceneSourcePreviewUrl()) {
                 <div class="an-before-after">
-                  <img [src]="sceneSourcePreviewUrl()!" alt="Original source" title="Original input" />
-                  <img [src]="run.previewImageUrl" alt="Converted 3D CGI" title="Reconstructed 3D CGI" />
+                  <img [src]="sceneSourcePreviewUrl()!" [alt]="tr('studio.video.animate.originalSource')" [title]="tr('studio.video.animate.originalInput')" />
+                  <img [src]="run.previewImageUrl" [alt]="tr('studio.video.animate.converted3dCgi')" [title]="tr('studio.video.animate.reconstructed3dCgi')" />
                 </div>
               } @else if (run.previewImageUrl) {
-                <img [src]="run.previewImageUrl" alt="Converted 3D CGI" style="width:100%; max-height:150px; object-fit:cover; border-radius:6px;" />
+                <img [src]="run.previewImageUrl" [alt]="tr('studio.video.animate.converted3dCgi')" style="width:100%; max-height:150px; object-fit:cover; border-radius:6px;" />
               }
               @if (run.notes.length > 0) { <small style="color:var(--warn);">{{ run.notes.join(' ') }}</small> }
               @if (run.error; as err) {
@@ -410,12 +410,12 @@
               }
               <div class="an-run-actions">
                 @if (run.videoUrl; as url) {
-                  <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">Download 3D MP4</a>
+                  <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">{{ tr('studio.video.animate.download3dMp4') }}</a>
                   <button type="button" class="an-btn tiny" (click)="markBestRun('3d', run.id)">
-                    {{ run.isBest ? '★ Marked Best' : '☆ Mark Best' }}
+                    {{ run.isBest ? tr('studio.video.animate.markedBest') : tr('studio.video.animate.markBest') }}
                   </button>
                 }
-                <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ Iterate Settings</button>
+                <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ {{ tr('studio.video.animate.iterateSettings') }}</button>
               </div>
             </div>
           }
@@ -429,34 +429,34 @@
           <video class="an-video-preview" [src]="vsrc" controls playsinline></video>
           <div class="an-stage-foot">
             <span class="text-dim">{{ videoFile()?.name }} · {{ formatBytes(videoFile()?.size ?? 0) }}</span>
-            <button type="button" class="an-btn tiny" (click)="clearVideo()">Change Video</button>
+            <button type="button" class="an-btn tiny" (click)="clearVideo()">{{ tr('studio.video.animate.changeVideo') }}</button>
           </div>
         } @else {
           <label class="an-drop" [appFileDrop]="videoAccept" (filesDropped)="onVideoDropped($event)">
             <input type="file" [accept]="videoAccept" (change)="onVideoFileInput($event)" hidden />
             <span class="an-drop-icon">🎞️</span>
-            <strong>Drop a video here or click to upload</strong>
-            <span class="text-dim">MP4, MOV, WebM or MKV up to 150 MB — convert to Anime Cel, 3D Cartoon, Comic Ink or Devotional Glow</span>
+            <strong>{{ tr('studio.video.animate.dropAVideoHereOrClick') }}</strong>
+            <span class="text-dim">{{ tr('studio.video.animate.mp4MovWebmOrMkvUp') }}</span>
           </label>
           <button type="button" class="an-btn" [disabled]="creatingSampleVideo()" (click)="createSampleVideo()">
-            {{ creatingSampleVideo() ? 'Recording 1.5s test clip...' : '🧪 Create 1.5s Sample Test Clip (Instant Benchmark)' }}
+            {{ creatingSampleVideo() ? tr('studio.video.animate.recording15sTestClip') : tr('studio.video.animate.create15sSampleTestClip') }}
           </button>
         }
 
         <div class="an-field">
-          <label for="vid-prompt">Animation Style Notes / Prompt</label>
+          <label for="vid-prompt">{{ tr('studio.video.animate.animationStyleNotesPrompt') }}</label>
           <textarea id="vid-prompt" rows="2" [ngModel]="videoPrompt()" (ngModelChange)="videoPrompt.set($event)"
-            placeholder="e.g. Smooth anime cel shading, crisp ink outlines, glowing golden contrast"></textarea>
+            [placeholder]="tr('studio.video.animate.eGSmoothAnimeCelShading')"></textarea>
         </div>
 
         <div class="an-sliders">
           <label class="an-slider">
-            <span>Max Seconds <em>{{ videoMaxSeconds() }}s</em></span>
+            <span>{{ tr('studio.video.animate.maxSeconds') }} <em>{{ videoMaxSeconds() }}s</em></span>
             <input type="range" min="2" max="45" step="1" [value]="videoMaxSeconds()"
               (input)="setVideoMaxSeconds($any($event.target).value)" />
           </label>
           <label class="an-slider">
-            <span>Stylization Strength <em>{{ (videoIntensity() * 100).toFixed(0) }}%</em></span>
+            <span>{{ tr('studio.video.animate.stylizationStrength') }} <em>{{ (videoIntensity() * 100).toFixed(0) }}%</em></span>
             <input type="range" min="0.1" max="1" step="0.05" [value]="videoIntensity()"
               (input)="setVideoIntensity($any($event.target).value)" />
           </label>
@@ -464,32 +464,32 @@
 
         <div class="an-row wrap">
           <div class="an-chips">
-            <button type="button" [class.active]="videoResolution() === '480p'" (click)="videoResolution.set('480p')">480p Fast Test</button>
-            <button type="button" [class.active]="videoResolution() === '720p'" (click)="videoResolution.set('720p')">720p HD</button>
+            <button type="button" [class.active]="videoResolution() === '480p'" (click)="videoResolution.set('480p')">{{ tr('studio.video.animate.480pFastTest') }}</button>
+            <button type="button" [class.active]="videoResolution() === '720p'" (click)="videoResolution.set('720p')">{{ tr('studio.video.animate.720pHd') }}</button>
             <button type="button" [class.active]="videoResolution() === '1080p'" (click)="videoResolution.set('1080p')">1080p</button>
           </div>
           <label class="an-check">
             <input type="checkbox" [ngModel]="videoIncludeAudio()" (ngModelChange)="videoIncludeAudio.set($event)" />
-            Keep audio track
+            {{ tr('studio.video.animate.keepAudioTrack') }}
           </label>
           <label class="an-check">
             <input type="checkbox" [ngModel]="videoPreferHw()" (ngModelChange)="videoPreferHw.set($event)" />
-            Prefer GPU hardware encoder
+            {{ tr('studio.video.animate.preferGpuHardwareEncoder') }}
           </label>
         </div>
       </div>
 
       <div class="an-panel">
         <div class="an-runs-head">
-          <strong>Select Models to Run &amp; Compare ({{ readyVideoModelCount() }} ready)</strong>
-          <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('video')">Select All Ready</button>
+          <strong>{{ tr('studio.video.animate.selectModelsToRunCompare') }}{{ readyVideoModelCount() }} {{ tr('studio.video.animate.ready2') }}</strong>
+          <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('video')">{{ tr('studio.video.animate.selectAllReady') }}</button>
         </div>
 
-        <div class="an-chips" role="group" aria-label="Filter video models">
-          <button type="button" [class.active]="videoModelFilter() === 'all'" (click)="videoModelFilter.set('all')">All ({{ videoModels().length }})</button>
-          <button type="button" [class.active]="videoModelFilter() === 'ready'" (click)="videoModelFilter.set('ready')">Ready ({{ readyVideoModelCount() }})</button>
-          <button type="button" [class.active]="videoModelFilter() === 'local'" (click)="videoModelFilter.set('local')">Local</button>
-          <button type="button" [class.active]="videoModelFilter() === 'cloud'" (click)="videoModelFilter.set('cloud')">Cloud</button>
+        <div class="an-chips" role="group" [attr.aria-label]="tr('studio.video.animate.filterVideoModels')">
+          <button type="button" [class.active]="videoModelFilter() === 'all'" (click)="videoModelFilter.set('all')">{{ tr('studio.video.animate.all') }}{{ videoModels().length }})</button>
+          <button type="button" [class.active]="videoModelFilter() === 'ready'" (click)="videoModelFilter.set('ready')">{{ tr('studio.video.animate.ready3') }}{{ readyVideoModelCount() }})</button>
+          <button type="button" [class.active]="videoModelFilter() === 'local'" (click)="videoModelFilter.set('local')">{{ tr('studio.video.animate.local') }}</button>
+          <button type="button" [class.active]="videoModelFilter() === 'cloud'" (click)="videoModelFilter.set('cloud')">{{ tr('studio.video.animate.cloud') }}</button>
         </div>
 
         <div class="an-model-list">
@@ -506,7 +506,7 @@
                 <div class="an-model-meta">
                   <span class="an-tag">{{ m.engineFamily }}</span>
                   <span class="an-tag">{{ m.speedTier }}</span>
-                  <span>Device: {{ m.deviceTarget }}</span>
+                  <span>{{ tr('studio.video.animate.device') }} {{ m.deviceTarget }}</span>
                 </div>
                 @if (!m.available && m.unavailableReason) {
                   <small style="color:var(--warn);">{{ m.unavailableReason }}</small>
@@ -526,7 +526,7 @@
         <button type="button" class="an-btn primary big"
           [disabled]="!videoFile() || selectedVideoModelIds().length === 0 || videoBatchBusy()"
           (click)="runSelectedVideoModels()">
-          {{ videoBatchBusy() ? 'Converting & Benchmarking...' : videoFile() ? ('▶ Convert & Compare (' + selectedVideoModelIds().length + ' model' + (selectedVideoModelIds().length === 1 ? '' : 's') + ')') : 'Upload or create a video clip first' }}
+          {{ videoBatchBusy() ? tr('studio.video.animate.convertingBenchmarking') : videoFile() ? ('▶ ' + tr('studio.video.animate.convertCompare', { n: selectedVideoModelIds().length })) : tr('studio.video.animate.uploadOrCreateAVideoClip') }}
         </button>
       </div>
     </div>
@@ -534,16 +534,16 @@
     @if (videoRuns().length > 0) {
       <div class="an-panel">
         <div class="an-runs-head">
-          <h3>Video Model Comparison Results ({{ videoRuns().length }})</h3>
-          <button type="button" class="an-btn tiny" (click)="clearLabRuns('video')">Clear Results</button>
+          <h3>{{ tr('studio.video.animate.videoModelComparisonResults') }}{{ videoRuns().length }})</h3>
+          <button type="button" class="an-btn tiny" (click)="clearLabRuns('video')">{{ tr('studio.video.animate.clearResults') }}</button>
         </div>
         <app-filter-bar
           [query]="videoRunsQuery()"
-          placeholder="Filter runs by model, device, encoder, or settings…"
+          [placeholder]="tr('studio.video.animate.filterRunsByModelDeviceEncoder')"
           searchLabel="Filter video model runs"
           [chips]="videoRunsChips()"
           [activeChip]="videoRunsChip()"
-          [sortOptions]="runsSortOptions"
+          [sortOptions]="runsSortOptionsView()"
           [sort]="videoRunsSort()"
           [shownCount]="filteredVideoRuns().length"
           [totalCount]="videoRuns().length"
@@ -555,8 +555,8 @@
         @if (filteredVideoRuns().length === 0) {
           <app-empty-state
             icon="🔎"
-            title="No video runs match your filter"
-            description="Try a different search or switch back to All runs."
+            [title]="tr('studio.video.animate.noVideoRunsMatchYourFilter')"
+            [description]="tr('studio.video.animate.tryADifferentSearchOrSwitch')"
             [filtered]="true"
             [compact]="true"
             (resetFilters)="resetVideoRunsFilters()" />
@@ -567,17 +567,17 @@
                 <div class="an-engine-head">
                   <strong>{{ run.modelName }}</strong>
                   @if (run.isBest) {
-                    <span class="an-badge ok">★ Best Run</span>
+                    <span class="an-badge ok">★ {{ tr('studio.video.animate.bestRun') }}</span>
                   } @else if (run.error) {
-                    <span class="an-badge warn">Failed</span>
+                    <span class="an-badge warn">{{ tr('studio.video.animate.failed') }}</span>
                   } @else {
                     <span class="an-badge ok">{{ (run.elapsedMs / 1000).toFixed(2) }}s</span>
                   }
                 </div>
                 <div class="an-run-stats">
-                  <span>Device: <strong>{{ run.deviceUsed }}</strong></span>
-                  <span>Encoder: {{ run.encoderUsed }}</span>
-                  <span>Size: {{ formatBytes(run.sizeBytes) }}</span>
+                  <span>{{ tr('studio.video.animate.device') }} <strong>{{ run.deviceUsed }}</strong></span>
+                  <span>{{ tr('studio.video.animate.encoder') }} {{ run.encoderUsed }}</span>
+                  <span>{{ tr('studio.video.animate.size') }} {{ formatBytes(run.sizeBytes) }}</span>
                 </div>
                 @if (run.settingsSummary) {
                   <small class="text-dim">{{ run.settingsSummary }}</small>
@@ -592,12 +592,12 @@
                 }
                 <div class="an-run-actions">
                   @if (run.videoUrl; as url) {
-                    <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">Download MP4</a>
+                    <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">{{ tr('studio.video.animate.downloadMp4') }}</a>
                     <button type="button" class="an-btn tiny" (click)="markBestRun('video', run.id)">
-                      {{ run.isBest ? '★ Marked Best' : '☆ Mark Best' }}
+                      {{ run.isBest ? tr('studio.video.animate.markedBest') : tr('studio.video.animate.markBest') }}
                     </button>
                   }
-                  <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ Iterate Settings</button>
+                  <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ {{ tr('studio.video.animate.iterateSettings') }}</button>
                 </div>
               </div>
             }
@@ -617,7 +617,7 @@
     <div class="an-grid">
       <div class="an-panel an-controls">
         <div class="an-field">
-          <label for="proc-title">Video Title (Animated Opening Hook)</label>
+          <label for="proc-title">{{ tr('studio.video.animate.videoTitleAnimatedOpeningHook') }}</label>
           <input id="proc-title" type="text" class="an-input" maxlength="120"
                  [ngModel]="procTitle()" (ngModelChange)="procTitle.set($event)"
                  placeholder="e.g. आज का शुभ पंचांग या महादेव कथा" />
@@ -625,55 +625,55 @@
 
         <div class="an-field">
           <div class="an-row">
-            <label for="proc-prompt">Visual Motion Prompt (Used for Auto 3D Theme + Copyable AI Prompt)</label>
+            <label for="proc-prompt">{{ tr('studio.video.animate.visualMotionPromptUsedForAuto') }}</label>
             <button type="button" class="an-btn tiny" (click)="copyProceduralPrompt()">
-              {{ procCopiedNotice() || 'Copy Prompt' }}
+              {{ procCopiedNotice() || tr('studio.video.animate.copyPrompt') }}
             </button>
           </div>
           <textarea id="proc-prompt" rows="3" maxlength="800"
                     [ngModel]="procPrompt()" (ngModelChange)="procPrompt.set($event)"
-                    placeholder="Describe visual world: Vedic sunrise temple, cosmic nakshatra rings, historical globe, neon cyber grid…"></textarea>
+                    [placeholder]="tr('studio.video.animate.describeVisualWorldVedicSunriseTemple')"></textarea>
           <div class="an-ideas">
             @for (idea of proceduralIdeas; track idea.label) {
-              <button type="button" (click)="applyProceduralIdea(idea)">{{ idea.label }}</button>
+              <button type="button" (click)="applyProceduralIdea(idea)">{{ tr(idea.label) }}</button>
             }
           </div>
         </div>
 
         <div class="an-field">
-          <label for="proc-script">Timed Subtitles / Narration &amp; Character Script</label>
+          <label for="proc-script">{{ tr('studio.video.animate.timedSubtitlesNarrationCharacterScript') }}</label>
           <textarea id="proc-script" rows="4" maxlength="2000"
                     [ngModel]="procScript()" (ngModelChange)="procScript.set($event)"
-                    placeholder="Paste monologue or dialogue: [Character A]: ... [Character B]: ..."></textarea>
+                    [placeholder]="tr('studio.video.animate.pasteMonologueOrDialogueCharacterA')"></textarea>
         </div>
 
         <div class="an-voice-box">
           <div class="an-row wrap">
-            <strong>Auto Voice &amp; Character Dialogue</strong>
+            <strong>{{ tr('studio.video.animate.autoVoiceCharacterDialogue') }}</strong>
             <label class="an-check">
               <input type="checkbox" [ngModel]="procIncludeSpeech()" (ngModelChange)="procIncludeSpeech.set($event)" />
-              Automatic Voiceover &amp; Lip-Sync
+              {{ tr('studio.video.animate.automaticVoiceoverLipSync') }}
             </label>
             <label class="an-check">
               <input type="checkbox" [ngModel]="procCharacterDialogue()" (ngModelChange)="procCharacterDialogue.set($event)" />
-              2-Character 3D Stage
+              {{ tr('studio.video.animate.2Character3dStage') }}
             </label>
           </div>
 
           <div class="an-sliders">
             <label class="an-field">
-              <span>Language</span>
+              <span>{{ tr('studio.video.animate.language') }}</span>
               <select class="an-input" [ngModel]="procLanguage()" (ngModelChange)="procLanguage.set($event)">
-                <option value="hi">Hindi (हिन्दी)</option>
-                <option value="en">English</option>
+                <option value="hi">{{ tr('studio.video.animate.hindi') }}</option>
+                <option value="en">{{ tr('studio.video.animate.english') }}</option>
               </select>
             </label>
             <label class="an-field">
-              <span>Voice AI Engine</span>
+              <span>{{ tr('studio.video.animate.voiceAiEngine') }}</span>
               <select class="an-input" [ngModel]="procSpeechProviderId()" (ngModelChange)="onSpeechEngineChange($event)" [disabled]="!procIncludeSpeech()">
-                <option value="">Auto Studio Chain (Gemini -> Kokoro -> Piper)</option>
+                <option value="">{{ tr('studio.video.animate.autoStudioChainGeminiKokoroPiper') }}</option>
                 @for (eng of availableSpeechEngines(); track eng.id) {
-                  <option [value]="eng.id">{{ eng.name }}{{ eng.runsLocally ? ' (Local)' : '' }}</option>
+                  <option [value]="eng.id">{{ eng.name }}{{ eng.runsLocally ? tr('studio.video.animate.local2') : '' }}</option>
                 }
               </select>
             </label>
@@ -681,11 +681,11 @@
 
           @if (procIncludeSpeech() && myVoices().length > 0) {
             <label class="an-field">
-              <span>Custom Cloned / Replicated Voice (My Voices)</span>
+              <span>{{ tr('studio.video.animate.customClonedReplicatedVoiceMyVoices') }}</span>
               <select class="an-input" [ngModel]="procVoiceProfileId()" (ngModelChange)="procVoiceProfileId.set($event)">
-                <option value="">-- Automatic Role-Matched Studio Voices --</option>
+                <option value="">-- {{ tr('studio.video.animate.automaticRoleMatchedStudioVoices') }}</option>
                 @for (mv of myVoices(); track mv.id) {
-                  <option [value]="mv.id">{{ mv.name }}{{ mv.googleEngine ? ' (Google Replicated)' : ' (Local Cloned)' }}</option>
+                  <option [value]="mv.id">{{ mv.name }}{{ mv.googleEngine ? tr('studio.video.animate.googleReplicated') : tr('studio.video.animate.localCloned') }}</option>
                 }
               </select>
             </label>
@@ -694,33 +694,33 @@
           @if (procCharacterDialogue()) {
             <div class="an-sliders">
               <label class="an-field">
-                <span>Speaker A Name</span>
+                <span>{{ tr('studio.video.animate.speakerAName') }}</span>
                 <input type="text" class="an-input" maxlength="60"
                        [ngModel]="procSpeakerAName()" (ngModelChange)="procSpeakerAName.set($event)"
-                       placeholder="e.g. Chacha / Krishna" />
+                       [placeholder]="tr('studio.video.animate.eGChachaKrishna')" />
               </label>
               <label class="an-field">
-                <span>Speaker B Name</span>
+                <span>{{ tr('studio.video.animate.speakerBName') }}</span>
                 <input type="text" class="an-input" maxlength="60"
                        [ngModel]="procSpeakerBName()" (ngModelChange)="procSpeakerBName.set($event)"
-                       placeholder="e.g. Raju / Arjun" />
+                       [placeholder]="tr('studio.video.animate.eGRajuArjun')" />
               </label>
             </div>
             @if (procIncludeSpeech() && availableVoices().length > 0) {
               <div class="an-sliders">
                 <label class="an-field">
-                  <span>Speaker A Voice Override</span>
+                  <span>{{ tr('studio.video.animate.speakerAVoiceOverride') }}</span>
                   <select class="an-input" [ngModel]="procSpeakerAVoiceId()" (ngModelChange)="procSpeakerAVoiceId.set($event)">
-                    <option value="">Auto-Cast by Character Role</option>
+                    <option value="">{{ tr('studio.video.animate.autoCastByCharacterRole') }}</option>
                     @for (v of availableVoices(); track v.id) {
                       <option [value]="v.id">{{ v.name }}{{ v.languageCode ? ' (' + v.languageCode + ')' : '' }}</option>
                     }
                   </select>
                 </label>
                 <label class="an-field">
-                  <span>Speaker B Voice Override</span>
+                  <span>{{ tr('studio.video.animate.speakerBVoiceOverride') }}</span>
                   <select class="an-input" [ngModel]="procSpeakerBVoiceId()" (ngModelChange)="procSpeakerBVoiceId.set($event)">
-                    <option value="">Auto-Cast by Character Role</option>
+                    <option value="">{{ tr('studio.video.animate.autoCastByCharacterRole') }}</option>
                     @for (v of availableVoices(); track v.id) {
                       <option [value]="v.id">{{ v.name }}{{ v.languageCode ? ' (' + v.languageCode + ')' : '' }}</option>
                     }
@@ -734,7 +734,7 @@
 
       <div class="an-panel an-controls">
         <div class="an-field">
-          <label>3D Visual World Theme</label>
+          <label>{{ tr('studio.video.animate.3dVisualWorldTheme') }}</label>
           <div class="an-theme-grid">
             @for (preset of proceduralThemes(); track preset.id) {
               <button type="button" class="an-theme-card"
@@ -742,48 +742,48 @@
                       (click)="procTheme.set(preset.theme)">
                 <span class="an-theme-dot" [style.background]="preset.accentHex"></span>
                 <span class="an-theme-meta">
-                  <strong>{{ preset.name }}</strong>
-                  <small>{{ preset.bestFor }}</small>
+                  <strong>{{ trOr('studio.video.animate.theme.' + preset.id, preset.name) }}</strong>
+                  <small>{{ trOr('studio.video.animate.themeFor.' + preset.id, preset.bestFor) }}</small>
                 </span>
               </button>
             }
           </div>
         </div>
 
-        <div class="an-formats" role="group" aria-label="Video shape">
-          <button type="button" [class.active]="procFormat() === 'vertical'" (click)="procFormat.set('vertical')">9:16 Shorts / Reels</button>
-          <button type="button" [class.active]="procFormat() === 'landscape'" (click)="procFormat.set('landscape')">16:9 YouTube</button>
-          <button type="button" [class.active]="procFormat() === 'square'" (click)="procFormat.set('square')">1:1 Square</button>
+        <div class="an-formats" role="group" [attr.aria-label]="tr('studio.video.animate.videoShape')">
+          <button type="button" [class.active]="procFormat() === 'vertical'" (click)="procFormat.set('vertical')">{{ tr('studio.video.animate.916ShortsReels') }}</button>
+          <button type="button" [class.active]="procFormat() === 'landscape'" (click)="procFormat.set('landscape')">{{ tr('studio.video.animate.169Youtube') }}</button>
+          <button type="button" [class.active]="procFormat() === 'square'" (click)="procFormat.set('square')">{{ tr('studio.video.animate.11Square') }}</button>
         </div>
 
         <div class="an-sliders">
           <label class="an-slider">
-            <span>Duration <em>{{ procDuration() }} s</em></span>
+            <span>{{ tr('studio.video.animate.duration') }} <em>{{ procDuration() }} s</em></span>
             <input type="range" [min]="procMinSeconds()" [max]="procMaxSeconds()" step="1"
                    [ngModel]="procDuration()" (ngModelChange)="setProceduralDuration($event)" />
           </label>
           <label class="an-field">
-            <span>Quality &amp; Resolution</span>
+            <span>{{ tr('studio.video.animate.qualityResolution') }}</span>
             <select class="an-input" [ngModel]="procResolution()" (ngModelChange)="procResolution.set($event)">
-              <option value="720p">720p HD (Fast — Recommended)</option>
-              <option value="1080p">1080p Full HD</option>
+              <option value="720p">{{ tr('studio.video.animate.720pHdFastRecommended') }}</option>
+              <option value="1080p">{{ tr('studio.video.animate.1080pFullHd') }}</option>
             </select>
           </label>
         </div>
 
         <div class="an-field">
-          <label>Video engine</label>
+          <label>{{ tr('studio.video.animate.videoEngine') }}</label>
           <app-engine-picker [value]="procEngine()" (valueChange)="setEngine($event)" />
         </div>
 
         <div class="an-runs-head">
-          <span class="text-dim">VFX, Brand Tag &amp; Advanced Audio / Caption Options</span>
+          <span class="text-dim">{{ tr('studio.video.animate.vfxBrandTagAdvancedAudioCaption') }}</span>
           <button
             type="button"
             class="an-btn tiny"
             [attr.aria-expanded]="showAdvancedProcedural()"
             (click)="showAdvancedProcedural.set(!showAdvancedProcedural())">
-            {{ showAdvancedProcedural() ? 'Hide Advanced Audio & VFX ▲' : 'Advanced Audio & VFX Settings ▼' }}
+            {{ showAdvancedProcedural() ? tr('studio.video.animate.hideAdvancedAudioVfx') : tr('studio.video.animate.advancedAudioVfxSettings') }}
           </button>
         </div>
 
@@ -791,44 +791,44 @@
           <div class="an-subbox">
             <div class="an-sliders">
               <label class="an-field">
-                <span>3D VFX &amp; Particles</span>
+                <span>{{ tr('studio.video.animate.3dVfxParticles') }}</span>
                 <select class="an-input" [ngModel]="procVfxStyle()" (ngModelChange)="procVfxStyle.set($event)">
-                  <option value="Auto">Auto-Match Emotion &amp; World</option>
-                  <option value="DivineAura">Divine Aura, Petals &amp; God Rays</option>
-                  <option value="ComedyBurst">Comedy Burst &amp; Sparkle Confetti</option>
-                  <option value="CinematicDrama">Cinematic Embers &amp; Drama</option>
-                  <option value="CyberNeon">Cyber Neon Rays &amp; Pulses</option>
+                  <option value="Auto">{{ tr('studio.video.animate.autoMatchEmotionWorld') }}</option>
+                  <option value="DivineAura">{{ tr('studio.video.animate.divineAuraPetalsGodRays') }}</option>
+                  <option value="ComedyBurst">{{ tr('studio.video.animate.comedyBurstSparkleConfetti') }}</option>
+                  <option value="CinematicDrama">{{ tr('studio.video.animate.cinematicEmbersDrama') }}</option>
+                  <option value="CyberNeon">{{ tr('studio.video.animate.cyberNeonRaysPulses') }}</option>
                 </select>
               </label>
               <label class="an-field">
-                <span>Optional Website / Brand Tag</span>
+                <span>{{ tr('studio.video.animate.optionalWebsiteBrandTag') }}</span>
                 <input id="proc-footer" type="text" class="an-input" maxlength="80"
                        [ngModel]="procFooter()" (ngModelChange)="procFooter.set($event)"
-                       placeholder="e.g. panchang.keshavsingh.in" />
+                       [placeholder]="tr('studio.video.animate.eGPanchangKeshavsinghIn')" />
               </label>
             </div>
 
             <div class="an-row wrap" style="margin-top:.55rem;">
-              <label class="an-check"><input type="checkbox" [ngModel]="procDynamicCamera()" (ngModelChange)="procDynamicCamera.set($event)" /> Dynamic Speaker 3D Camera Cuts</label>
-              <label class="an-check"><input type="checkbox" [ngModel]="procIncludeCaptions()" (ngModelChange)="procIncludeCaptions.set($event)" /> Burn Hindi/English Subtitles</label>
-              <label class="an-check"><input type="checkbox" [ngModel]="procIncludeAudio()" (ngModelChange)="procIncludeAudio.set($event)" /> Generate Ambient Music</label>
-              <label class="an-check"><input type="checkbox" [ngModel]="procEnableComedySfx()" (ngModelChange)="procEnableComedySfx.set($event)" /> Comedy SFX Hits</label>
-              <label class="an-check"><input type="checkbox" [ngModel]="procFollowScript()" (ngModelChange)="procFollowScript.set($event)" /> Speak Full Script As Written</label>
+              <label class="an-check"><input type="checkbox" [ngModel]="procDynamicCamera()" (ngModelChange)="procDynamicCamera.set($event)" /> {{ tr('studio.video.animate.dynamicSpeaker3dCameraCuts') }}</label>
+              <label class="an-check"><input type="checkbox" [ngModel]="procIncludeCaptions()" (ngModelChange)="procIncludeCaptions.set($event)" /> {{ tr('studio.video.animate.burnHindiEnglishSubtitles') }}</label>
+              <label class="an-check"><input type="checkbox" [ngModel]="procIncludeAudio()" (ngModelChange)="procIncludeAudio.set($event)" /> {{ tr('studio.video.animate.generateAmbientMusic') }}</label>
+              <label class="an-check"><input type="checkbox" [ngModel]="procEnableComedySfx()" (ngModelChange)="procEnableComedySfx.set($event)" /> {{ tr('studio.video.animate.comedySfxHits') }}</label>
+              <label class="an-check"><input type="checkbox" [ngModel]="procFollowScript()" (ngModelChange)="procFollowScript.set($event)" /> {{ tr('studio.video.animate.speakFullScriptAsWritten') }}</label>
               @if (isAuthenticated()) {
-                <label class="an-check"><input type="checkbox" [ngModel]="procSaveToLibrary()" (ngModelChange)="procSaveToLibrary.set($event)" /> Save to Studio Renders (for YouTube Publish)</label>
+                <label class="an-check"><input type="checkbox" [ngModel]="procSaveToLibrary()" (ngModelChange)="procSaveToLibrary.set($event)" /> {{ tr('studio.video.animate.saveToStudioRendersForYoutube') }}</label>
               }
             </div>
           </div>
         }
 
-        @if (procSpeechWarning(); as warn) { <div class="an-note">Voice warning: {{ warn }}</div> }
+        @if (procSpeechWarning(); as warn) { <div class="an-note">{{ tr('studio.video.animate.voiceWarning') }} {{ warn }}</div> }
 
         @if (procError(); as e) { <div class="an-alert" role="alert">{{ e }}</div> }
 
         <button type="button" class="an-btn primary big"
                 [disabled]="procRendering() || caps()?.rendererAvailable === false"
                 (click)="generateProceduralVideo()">
-          {{ procRendering() ? 'Rendering 3D Animation & Audio…' : '⚡ Generate 3D Animated Video Now' }}
+          {{ procRendering() ? tr('studio.video.animate.rendering3dAnimationAudio') : tr('studio.video.animate.generate3dAnimatedVideoNow') }}
         </button>
       </div>
     </div>
@@ -836,19 +836,19 @@
     @if (procResultUrl(); as url) {
       <div class="an-panel an-result">
         <div class="an-row">
-          <h3>Your 3D Animated Video</h3>
+          <h3>{{ tr('studio.video.animate.your3dAnimatedVideo') }}</h3>
           @if (procEngineUsed(); as eu) {
             <span class="an-badge ok">{{ eu }}</span>
           }
           @if (procRenderJobId(); as jid) {
-            <span class="text-dim">Saved to Studio Renders ({{ jid }}) — ready for Auto-Post &amp; YouTube Publish</span>
+            <span class="text-dim">{{ tr('studio.video.animate.savedToStudioRenders') }}{{ jid }}) — {{ tr('studio.video.animate.readyForAutoPostYoutubePublish') }}</span>
           }
         </div>
         <video [src]="url" controls autoplay loop playsinline [style.aspect-ratio]="procAspect()"></video>
         @if (procSummary(); as sum) { <p class="an-summary">{{ sum }}</p> }
         <div class="an-row wrap">
-          <a class="an-btn primary" [href]="procDownloadUrl() ?? url" download="animstudio-3d.mp4">Download MP4</a>
-          <button type="button" class="an-btn" (click)="copyProceduralPrompt()">Copy AI Prompt</button>
+          <a class="an-btn primary" [href]="procDownloadUrl() ?? url" download="animstudio-3d.mp4">{{ tr('studio.video.animate.downloadMp4') }}</a>
+          <button type="button" class="an-btn" (click)="copyProceduralPrompt()">{{ tr('studio.video.animate.copyAiPrompt') }}</button>
         </div>
       </div>
     }
@@ -858,8 +858,8 @@
     <div class="an-panel an-stage-panel">
       @if (imageUrl(); as url) {
         <div class="an-stage" [style.aspect-ratio]="aspect()" (click)="pickFocus($event)"
-             title="Click to choose where the zoom heads">
-          <img #stage class="an-stage-img" [src]="url" alt="Your picture, moving as it will in the video"
+             [title]="tr('studio.video.animate.clickToChooseWhereTheZoom')">
+          <img #stage class="an-stage-img" [src]="url" [alt]="tr('studio.video.animate.yourPictureMovingAsItWill')"
                [style.filter]="lookFilter()" />
           @if (plan().vignette) { <div class="an-vignette"></div> }
           @if (plan().grain) { <div class="an-grain"></div> }
@@ -870,34 +870,34 @@
           }
         </div>
         <div class="an-stage-foot">
-          <span class="text-dim">Live preview, close to the final video. Click the picture to set the zoom point.</span>
-          <button type="button" class="an-btn" (click)="clearPicture()">Change picture</button>
+          <span class="text-dim">{{ tr('studio.video.animate.livePreviewCloseToTheFinal') }}</span>
+          <button type="button" class="an-btn" (click)="clearPicture()">{{ tr('studio.video.animate.changePicture') }}</button>
         </div>
       } @else {
         <label class="an-drop" [appFileDrop]="accept" (filesDropped)="onDropped($event)">
           <input type="file" [accept]="accept" (change)="onFileInput($event)" hidden />
           <span class="an-drop-icon">🖼️</span>
-          <strong>Drop a picture here or click to choose one</strong>
-          <span class="text-dim">PNG, JPEG or WebP, up to {{ ((caps()?.maxImageBytes ?? 20971520) / 1048576) }} MB · You can also paste one (Ctrl+V).</span>
+          <strong>{{ tr('studio.video.animate.dropAPictureHereOrClick') }}</strong>
+          <span class="text-dim">{{ tr('studio.video.animate.pngJpegOrWebpUpTo') }} {{ ((caps()?.maxImageBytes ?? 20971520) / 1048576) }} {{ tr('studio.video.animate.mbYouCanAlsoPasteOne') }}</span>
         </label>
         <button type="button" class="an-btn" [disabled]="creatingSampleImage()" (click)="createSampleImage()">
-          {{ creatingSampleImage() ? 'Generating sample...' : '🧪 Load Sample Sunrise Picture (Instant Test)' }}
+          {{ creatingSampleImage() ? tr('studio.video.animate.generatingSample') : tr('studio.video.animate.loadSampleSunrisePictureInstantTest') }}
         </button>
       }
 
-      <div class="an-formats" role="group" aria-label="Video shape">
-        <button type="button" [class.active]="plan().format === 'landscape'" (click)="setFormat('landscape')">16:9 YouTube</button>
-        <button type="button" [class.active]="plan().format === 'vertical'" (click)="setFormat('vertical')">9:16 Shorts / Reels</button>
-        <button type="button" [class.active]="plan().format === 'square'" (click)="setFormat('square')">1:1 Square</button>
+      <div class="an-formats" role="group" [attr.aria-label]="tr('studio.video.animate.videoShape')">
+        <button type="button" [class.active]="plan().format === 'landscape'" (click)="setFormat('landscape')">{{ tr('studio.video.animate.169Youtube') }}</button>
+        <button type="button" [class.active]="plan().format === 'vertical'" (click)="setFormat('vertical')">{{ tr('studio.video.animate.916ShortsReels') }}</button>
+        <button type="button" [class.active]="plan().format === 'square'" (click)="setFormat('square')">{{ tr('studio.video.animate.11Square') }}</button>
       </div>
     </div>
 
     <!-- ------------------------------------------------------------ controls -->
     <div class="an-panel an-controls">
       <div class="an-field">
-        <label for="an-desc">How should it move?</label>
+        <label for="an-desc">{{ tr('studio.video.animate.howShouldItMove') }}</label>
         <textarea id="an-desc" rows="3" maxlength="500"
-                  placeholder="e.g. Slowly push in on her face with a warm sunset look, 8 seconds"
+                  [placeholder]="tr('studio.video.animate.eGSlowlyPushInOn')"
                   [ngModel]="description()" (ngModelChange)="description.set($event)"
                   (keydown.control.enter)="planFromWords()"></textarea>
         <div class="an-ideas">
@@ -908,18 +908,18 @@
         <div class="an-row">
           <label class="an-check">
             <input type="checkbox" [ngModel]="useAi()" (ngModelChange)="useAi.set($event)" />
-            Use AI to understand it
+            {{ tr('studio.video.animate.useAiToUnderstandIt') }}
           </label>
           <button type="button" class="an-btn primary" [disabled]="!description().trim() || planning()"
                   (click)="planFromWords()">
-            {{ planning() ? 'Reading…' : 'Apply description' }}
+            {{ planning() ? tr('studio.video.animate.reading') : tr('studio.video.animate.applyDescription') }}
           </button>
         </div>
         @if (plan().summary) {
           <p class="an-summary">
             <strong>{{ plan().summary }}</strong>
             @if (plannedBy(); as by) {
-              <span class="text-dim"> · planned by {{ by === 'built-in' ? 'built-in reader' : by }}</span>
+              <span class="text-dim"> · {{ tr('studio.video.animate.plannedBy') }} {{ by === 'built-in' ? tr('studio.video.animate.builtInReader') : by }}</span>
             }
           </p>
         }
@@ -927,72 +927,72 @@
       </div>
 
       <div class="an-field">
-        <label>Camera move</label>
+        <label>{{ tr('studio.video.animate.cameraMove') }}</label>
         <div class="an-chips">
           @for (m of motions; track m.id) {
-            <button type="button" [class.active]="plan().motion === m.id" (click)="update('motion', m.id)">{{ m.label }}</button>
+            <button type="button" [class.active]="plan().motion === m.id" (click)="update('motion', m.id)">{{ tr(m.label) }}</button>
           }
         </div>
       </div>
 
       <div class="an-sliders">
         <label class="an-slider">
-          <span>Strength <em>{{ (plan().intensity * 100).toFixed(0) }}%</em></span>
+          <span>{{ tr('studio.video.animate.strength') }} <em>{{ (plan().intensity * 100).toFixed(0) }}%</em></span>
           <input type="range" min="0.02" max="0.5" step="0.01"
                  [ngModel]="plan().intensity" (ngModelChange)="setNumber('intensity', $event)" />
         </label>
         <label class="an-slider">
-          <span>Length <em>{{ plan().durationSeconds }} s</em></span>
+          <span>{{ tr('studio.video.animate.length') }} <em>{{ plan().durationSeconds }} s</em></span>
           <input type="range" [min]="minSeconds()" [max]="maxSeconds()" step="1"
                  [ngModel]="plan().durationSeconds" (ngModelChange)="setNumber('durationSeconds', $event)" />
         </label>
       </div>
 
       <div class="an-field">
-        <label>Look</label>
+        <label>{{ tr('studio.video.animate.look') }}</label>
         <div class="an-chips">
           @for (l of looks; track l.id) {
-            <button type="button" [class.active]="plan().look === l.id" (click)="update('look', l.id)">{{ l.label }}</button>
+            <button type="button" [class.active]="plan().look === l.id" (click)="update('look', l.id)">{{ tr(l.label) }}</button>
           }
         </div>
         <div class="an-row wrap">
-          <label class="an-check"><input type="checkbox" [ngModel]="plan().vignette" (ngModelChange)="update('vignette', $event)" /> Vignette</label>
-          <label class="an-check"><input type="checkbox" [ngModel]="plan().grain" (ngModelChange)="update('grain', $event)" /> Film grain</label>
-          <label class="an-check"><input type="checkbox" [ngModel]="plan().cinemaBars" (ngModelChange)="update('cinemaBars', $event)" /> Cinema bars</label>
+          <label class="an-check"><input type="checkbox" [ngModel]="plan().vignette" (ngModelChange)="update('vignette', $event)" /> {{ tr('studio.video.animate.vignette') }}</label>
+          <label class="an-check"><input type="checkbox" [ngModel]="plan().grain" (ngModelChange)="update('grain', $event)" /> {{ tr('studio.video.animate.filmGrain') }}</label>
+          <label class="an-check"><input type="checkbox" [ngModel]="plan().cinemaBars" (ngModelChange)="update('cinemaBars', $event)" /> {{ tr('studio.video.animate.cinemaBars') }}</label>
           <label class="an-check">
             <input type="checkbox" [ngModel]="plan().easing === 'linear'"
-                   (ngModelChange)="update('easing', $event ? 'linear' : 'ease-in-out')" /> Constant speed
+                   (ngModelChange)="update('easing', $event ? 'linear' : 'ease-in-out')" /> {{ tr('studio.video.animate.constantSpeed') }}
           </label>
         </div>
       </div>
 
       <div class="an-field">
-        <label for="img-lab-prompt">AI Keyframe &amp; Animation Prompt (for Gemini Keyframe Morph)</label>
+        <label for="img-lab-prompt">{{ tr('studio.video.animate.aiKeyframeAnimationPromptForGemini') }}</label>
         <textarea id="img-lab-prompt" rows="2" [ngModel]="imagePrompt()" (ngModelChange)="imagePrompt.set($event)"
-          placeholder="Describe how this image should come alive as animation..."></textarea>
+          [placeholder]="tr('studio.video.animate.describeHowThisImageShouldCome')"></textarea>
         <div class="an-row wrap">
           <label class="an-slider" style="flex:1; min-width:180px;">
-            <span>Gemini Morph Keyframes <em>{{ imageKeyframes() }} beats</em></span>
+            <span>{{ tr('studio.video.animate.geminiMorphKeyframes') }} <em>{{ imageKeyframes() }} {{ tr('studio.video.animate.beats') }}</em></span>
             <input type="range" min="2" max="3" step="1" [value]="imageKeyframes()"
               (input)="setImageKeyframes($any($event.target).value)" />
           </label>
           <label class="an-check">
             <input type="checkbox" [ngModel]="imageLabPreferHw()" (ngModelChange)="imageLabPreferHw.set($event)" />
-            Prefer GPU encoder
+            {{ tr('studio.video.animate.preferGpuEncoder') }}
           </label>
         </div>
       </div>
 
       <div class="an-runs-head">
-        <strong>Image → Animated Models ({{ readyImageModelCount() }} ready)</strong>
-        <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('image')">Select All Ready</button>
+        <strong>{{ tr('studio.video.animate.imageAnimatedModels') }}{{ readyImageModelCount() }} {{ tr('studio.video.animate.ready2') }}</strong>
+        <button type="button" class="an-btn tiny" (click)="selectAllReadyModels('image')">{{ tr('studio.video.animate.selectAllReady') }}</button>
       </div>
 
-      <div class="an-chips" role="group" aria-label="Filter image models">
-        <button type="button" [class.active]="imageModelFilter() === 'all'" (click)="imageModelFilter.set('all')">All ({{ imageModels().length }})</button>
-        <button type="button" [class.active]="imageModelFilter() === 'ready'" (click)="imageModelFilter.set('ready')">Ready ({{ readyImageModelCount() }})</button>
-        <button type="button" [class.active]="imageModelFilter() === 'local'" (click)="imageModelFilter.set('local')">Local</button>
-        <button type="button" [class.active]="imageModelFilter() === 'cloud'" (click)="imageModelFilter.set('cloud')">Cloud</button>
+      <div class="an-chips" role="group" [attr.aria-label]="tr('studio.video.animate.filterImageModels')">
+        <button type="button" [class.active]="imageModelFilter() === 'all'" (click)="imageModelFilter.set('all')">{{ tr('studio.video.animate.all') }}{{ imageModels().length }})</button>
+        <button type="button" [class.active]="imageModelFilter() === 'ready'" (click)="imageModelFilter.set('ready')">{{ tr('studio.video.animate.ready3') }}{{ readyImageModelCount() }})</button>
+        <button type="button" [class.active]="imageModelFilter() === 'local'" (click)="imageModelFilter.set('local')">{{ tr('studio.video.animate.local') }}</button>
+        <button type="button" [class.active]="imageModelFilter() === 'cloud'" (click)="imageModelFilter.set('cloud')">{{ tr('studio.video.animate.cloud') }}</button>
       </div>
 
       <div class="an-model-list">
@@ -1028,10 +1028,10 @@
         <button type="button" class="an-btn primary big" style="flex:1;"
           [disabled]="!file() || selectedImageModelIds().length === 0 || imageBatchBusy()"
           (click)="runSelectedImageModels()">
-          {{ imageBatchBusy() ? 'Running Image Models...' : file() ? ('▶ Compare Selected Image Models (' + selectedImageModelIds().length + ')') : 'Add a picture first' }}
+          {{ imageBatchBusy() ? tr('studio.video.animate.runningImageModels') : file() ? ('▶ ' + tr('studio.video.animate.compareImages', { n: selectedImageModelIds().length })) : tr('studio.video.animate.addAPictureFirst') }}
         </button>
         <button type="button" class="an-btn" [disabled]="!canRender()" (click)="render()">
-          {{ rendering() ? 'Making Ken Burns…' : 'Single Ken Burns' }}
+          {{ rendering() ? tr('studio.video.animate.makingKenBurns') : tr('studio.video.animate.singleKenBurns') }}
         </button>
       </div>
     </div>
@@ -1040,16 +1040,16 @@
   @if (imageRuns().length > 0) {
     <div class="an-panel">
       <div class="an-runs-head">
-        <h3>Image Model Comparison Results ({{ imageRuns().length }})</h3>
-        <button type="button" class="an-btn tiny" (click)="clearLabRuns('image')">Clear Results</button>
+        <h3>{{ tr('studio.video.animate.imageModelComparisonResults') }}{{ imageRuns().length }})</h3>
+        <button type="button" class="an-btn tiny" (click)="clearLabRuns('image')">{{ tr('studio.video.animate.clearResults') }}</button>
       </div>
       <app-filter-bar
         [query]="imageRunsQuery()"
-        placeholder="Filter runs by model, device, encoder, or settings…"
+        [placeholder]="tr('studio.video.animate.filterRunsByModelDeviceEncoder')"
         searchLabel="Filter image model runs"
         [chips]="imageRunsChips()"
         [activeChip]="imageRunsChip()"
-        [sortOptions]="runsSortOptions"
+        [sortOptions]="runsSortOptionsView()"
         [sort]="imageRunsSort()"
         [shownCount]="filteredImageRuns().length"
         [totalCount]="imageRuns().length"
@@ -1061,8 +1061,8 @@
       @if (filteredImageRuns().length === 0) {
         <app-empty-state
           icon="🔎"
-          title="No image runs match your filter"
-          description="Try a different search or switch back to All runs."
+          [title]="tr('studio.video.animate.noImageRunsMatchYourFilter')"
+          [description]="tr('studio.video.animate.tryADifferentSearchOrSwitch')"
           [filtered]="true"
           [compact]="true"
           (resetFilters)="resetImageRunsFilters()" />
@@ -1073,17 +1073,17 @@
               <div class="an-engine-head">
                 <strong>{{ run.modelName }}</strong>
                 @if (run.isBest) {
-                  <span class="an-badge ok">★ Best Run</span>
+                  <span class="an-badge ok">★ {{ tr('studio.video.animate.bestRun') }}</span>
                 } @else if (run.error) {
-                  <span class="an-badge warn">Failed</span>
+                  <span class="an-badge warn">{{ tr('studio.video.animate.failed') }}</span>
                 } @else {
                   <span class="an-badge ok">{{ (run.elapsedMs / 1000).toFixed(2) }}s</span>
                 }
               </div>
               <div class="an-run-stats">
-                <span>Device: <strong>{{ run.deviceUsed }}</strong></span>
-                <span>Frames: {{ run.framesGenerated }}</span>
-                <span>Size: {{ formatBytes(run.sizeBytes) }}</span>
+                <span>{{ tr('studio.video.animate.device') }} <strong>{{ run.deviceUsed }}</strong></span>
+                <span>{{ tr('studio.video.animate.frames') }} {{ run.framesGenerated }}</span>
+                <span>{{ tr('studio.video.animate.size') }} {{ formatBytes(run.sizeBytes) }}</span>
               </div>
               @if (run.settingsSummary) {
                 <small class="text-dim">{{ run.settingsSummary }}</small>
@@ -1098,12 +1098,12 @@
               }
               <div class="an-run-actions">
                 @if (run.videoUrl; as url) {
-                  <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">Download MP4</a>
+                  <a class="an-btn primary tiny" [href]="url" [download]="run.downloadName">{{ tr('studio.video.animate.downloadMp4') }}</a>
                   <button type="button" class="an-btn tiny" (click)="markBestRun('image', run.id)">
-                    {{ run.isBest ? '★ Marked Best' : '☆ Mark Best' }}
+                    {{ run.isBest ? tr('studio.video.animate.markedBest') : tr('studio.video.animate.markBest') }}
                   </button>
                 }
-                <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ Iterate Settings</button>
+                <button type="button" class="an-btn tiny" (click)="loadRunSettings(run)">↺ {{ tr('studio.video.animate.iterateSettings') }}</button>
               </div>
             </div>
           }
@@ -1122,23 +1122,21 @@
 
   @if (videoUrl(); as video) {
     <div class="an-panel an-result">
-      <h3>Your video</h3>
+      <h3>{{ tr('studio.video.animate.yourVideo') }}</h3>
       <video [src]="video" controls autoplay loop muted playsinline [style.aspect-ratio]="aspect()"></video>
       <div class="an-row">
-        <a class="an-btn primary" [href]="video" download="animated.mp4">Download MP4</a>
-        <span class="text-dim">Silent MP4, 1080p. Add it to a project from the editor's media library.</span>
+        <a class="an-btn primary" [href]="video" download="animated.mp4">{{ tr('studio.video.animate.downloadMp4') }}</a>
+        <span class="text-dim">{{ tr('studio.video.animate.silentMp41080pAddItTo') }}</span>
       </div>
     </div>
   }
 
   <details class="an-panel an-more">
-    <summary>How each animation model works on your device</summary>
+    <summary>{{ tr('studio.video.animate.howEachAnimationModelWorksOn') }}</summary>
     <p>
-      <strong>Local FFmpeg CPU / Intel QSV models</strong> restyle every frame cleanly into Anime Cel, 3D Cartoon Bloom,
-      Comic Bold Ink, or Devotional Aura right on your CPU or QuickSync GPU in seconds.
-      <strong>Gemini Multimodal Keyframe Morph</strong> sends your uploaded picture to the active Google Gemini image model
-      (auto-selected in Admin → AI Providers) to paint multiple continuous animation keyframes and morphs them with smooth camera motion.
-      <strong>ComfyUI (:8188)</strong> and <strong>GCP Cloud GPU</strong> unlock full local/remote neural diffusion when connected.
+      <strong>{{ tr('studio.video.animate.localFfmpegCpuIntelQsvModels') }}</strong> {{ tr('studio.video.animate.restyleEveryFrameCleanlyIntoAnime') }}
+      <strong>{{ tr('studio.video.animate.geminiMultimodalKeyframeMorph') }}</strong> {{ tr('studio.video.animate.sendsYourUploadedPictureToThe') }}
+      <strong>{{ tr('studio.video.animate.comfyui8188') }}</strong> {{ tr('studio.video.animate.and') }} <strong>{{ tr('studio.video.animate.gcpCloudGpu') }}</strong> {{ tr('studio.video.animate.unlockFullLocalRemoteNeuralDiffusion') }}
     </p>
   </details>
   }

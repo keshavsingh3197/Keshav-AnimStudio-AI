@@ -7,127 +7,125 @@
     </div>
     <div>
       <div class="row" style="gap: 0.5rem; margin-bottom: 0.15rem">
-        <h2 style="margin: 0">Sign-ups &amp; Members</h2>
+        <h2 style="margin: 0">{{ tr('studio.admin.signups.sign-ups-members') }}</h2>
         @if (counts().pending > 0) {
-          <span class="pill warn">{{ counts().pending }} waiting</span>
+          <span class="pill warn">{{ tr('studio.admin.signups.waiting', [counts().pending]) }}</span>
         }
       </div>
-      <p class="muted">Decide who may use AnimStudio. Approved people can sign in to AnimStudio only.</p>
+      <p class="muted">{{ tr('studio.admin.signups.decide-who-may-use-animstudio-approved') }}</p>
     </div>
   </div>
   <div class="row">
-    <label class="switch" [title]="open() ? 'The sign-in dialog offers “Request access”' : 'The sign-in dialog does not offer “Request access”'">
+    <label class="switch" [title]="open() ? tr('studio.admin.signups.the-sign-in-dialog-offers-request') : tr('studio.admin.signups.the-sign-in-dialog-does-not')">
       <input type="checkbox" [checked]="open() === true" [disabled]="open() === null || openBusy()" (change)="toggleOpen()" />
       <span class="track"></span>
-      <span>Accepting requests</span>
+      <span>{{ tr('studio.admin.signups.accepting-requests') }}</span>
     </label>
-    <button type="button" class="secondary" (click)="reload()" [disabled]="loading()">↻ Refresh</button>
+    <button type="button" class="secondary" (click)="reload()" [disabled]="loading()">{{ tr('studio.admin.signups.refresh') }}</button>
   </div>
 </div>
 
 <div class="sg-callout">
   <span class="sg-callout-icon" aria-hidden="true">🔒</span>
   <p>
-    Approving creates a single-sign-on account with the <strong>AnimStudio-only</strong> role. The identity service refuses that role
-    on every other site, so a person approved here can use AnimStudio and nothing else. This screen cannot grant any other role, and it only
-    shows requests made from AnimStudio and accounts that hold nothing but that role.
+    {{ tr('studio.admin.signups.approving-creates-a-single-sign-on') }} <strong>{{ tr('studio.admin.signups.animstudio-only') }}</strong> {{ tr('studio.admin.signups.role-the-identity-service-refuses-that') }}
   </p>
 </div>
 
 @if (notice(); as n) {
   <div class="notice notice-info sg-flash" role="status">
     <span>{{ n }}</span>
-    <button type="button" class="sg-x" (click)="notice.set(null)" aria-label="Dismiss">✕</button>
+    <button type="button" class="sg-x" (click)="notice.set(null)" [attr.aria-label]="tr('studio.admin.signups.dismiss')">✕</button>
   </div>
 }
 @if (error(); as e) {
   <div class="notice error sg-flash" role="alert">
     <span>{{ e }}</span>
-    <button type="button" class="sg-x" (click)="error.set(null)" aria-label="Dismiss">✕</button>
+    <button type="button" class="sg-x" (click)="error.set(null)" [attr.aria-label]="tr('studio.admin.signups.dismiss')">✕</button>
   </div>
 }
 
 <div class="sg-bar">
   <div class="sg-tabs" role="tablist">
     <button type="button" role="tab" [class.is-active]="tab() === 'requests'" [attr.aria-selected]="tab() === 'requests'" (click)="setTab('requests')">
-      Requests <span class="sg-count" [class.hot]="counts().pending > 0">{{ counts().pending }}</span>
+      {{ tr('studio.admin.signups.requests') }} <span class="sg-count" [class.hot]="counts().pending > 0">{{ counts().pending }}</span>
     </button>
     <button type="button" role="tab" [class.is-active]="tab() === 'members'" [attr.aria-selected]="tab() === 'members'" (click)="setTab('members')">
-      Members @if (membersLoaded()) { <span class="sg-count">{{ members().length }}</span> }
+      {{ tr('studio.admin.signups.members') }} @if (membersLoaded()) { <span class="sg-count">{{ members().length }}</span> }
     </button>
   </div>
 
   <div class="sg-tools">
     <div class="sg-search">
-      <input type="search" placeholder="{{ tab() === 'requests' ? 'Search name, email or note…' : 'Search members…' }}" aria-label="Search"
+      <input type="search" [placeholder]="tab() === 'requests' ? tr('studio.admin.signups.search-name-email-or-note') : tr('studio.admin.signups.search-members')" [attr.aria-label]="tr('studio.admin.signups.search')"
              [ngModel]="query()" (ngModelChange)="setQuery($event)" (keydown.escape)="setQuery('')" maxlength="100" />
       @if (query().length > 0) {
-        <button type="button" class="sg-search-clear" aria-label="Clear search" title="Clear search" (click)="setQuery('')">&#10005;</button>
+        <button type="button" class="sg-search-clear" [attr.aria-label]="tr('studio.admin.signups.clear-search')" [title]="tr('studio.admin.signups.clear-search')" (click)="setQuery('')">&#10005;</button>
       }
     </div>
-    <select class="sg-sort" aria-label="Sort by" [ngModel]="sort()" (ngModelChange)="setSort($event)">
-      <option value="newest">Sort: Newest</option>
-      <option value="name">Sort: Name</option>
-      <option value="status">Sort: Status</option>
+    <select class="sg-sort" [attr.aria-label]="tr('studio.admin.signups.sort-by')" [ngModel]="sort()" (ngModelChange)="setSort($event)">
+      <option value="newest">{{ tr('studio.admin.signups.sort-newest') }}</option>
+      <option value="name">{{ tr('studio.admin.signups.sort-name') }}</option>
+      <option value="status">{{ tr('studio.admin.signups.sort-status') }}</option>
     </select>
   </div>
 </div>
 
 @if (tab() === 'requests') {
-  <div class="sg-chips" role="group" aria-label="Filter requests">
-    <button type="button" class="sg-chip" [class.is-active]="filter() === 'pending'" (click)="setFilter('pending')">Waiting <span>{{ counts().pending }}</span></button>
-    <button type="button" class="sg-chip" [class.is-active]="filter() === 'approved'" (click)="setFilter('approved')">Approved <span>{{ counts().approved }}</span></button>
-    <button type="button" class="sg-chip" [class.is-active]="filter() === 'rejected'" (click)="setFilter('rejected')">Rejected <span>{{ counts().rejected }}</span></button>
-    <button type="button" class="sg-chip" [class.is-active]="filter() === 'all'" (click)="setFilter('all')">All <span>{{ counts().all }}</span></button>
+  <div class="sg-chips" role="group" [attr.aria-label]="tr('studio.admin.signups.filter-requests')">
+    <button type="button" class="sg-chip" [class.is-active]="filter() === 'pending'" (click)="setFilter('pending')">{{ tr('studio.admin.signups.waiting-2') }} <span>{{ counts().pending }}</span></button>
+    <button type="button" class="sg-chip" [class.is-active]="filter() === 'approved'" (click)="setFilter('approved')">{{ tr('studio.admin.signups.approved') }} <span>{{ counts().approved }}</span></button>
+    <button type="button" class="sg-chip" [class.is-active]="filter() === 'rejected'" (click)="setFilter('rejected')">{{ tr('studio.admin.signups.rejected') }} <span>{{ counts().rejected }}</span></button>
+    <button type="button" class="sg-chip" [class.is-active]="filter() === 'all'" (click)="setFilter('all')">{{ tr('studio.admin.signups.all') }} <span>{{ counts().all }}</span></button>
   </div>
 
   @if (pendingShown().length > 0) {
     <div class="sg-bulk" [class.is-active]="selectedCount() > 0">
       <label class="sg-check">
         <input type="checkbox" [checked]="allPendingSelected()" (change)="toggleAll()" />
-        <span>{{ selectedCount() > 0 ? selectedCount() + ' selected' : 'Select all waiting' }}</span>
+        <span>{{ selectedCount() > 0 ? selectedCount() + (' ' + tr('studio.admin.signups.selected')) : tr('studio.admin.signups.select-all-waiting') }}</span>
       </label>
       @if (selectedCount() > 0) {
-        <button type="button" class="sg-btn sg-approve" (click)="ask('approve', selectedIds())">✓ Approve {{ selectedCount() }}</button>
-        <button type="button" class="sg-btn sg-reject" (click)="ask('reject', selectedIds())">✕ Reject {{ selectedCount() }}</button>
-        <button type="button" class="sg-link" (click)="clearSelection()">Clear</button>
+        <button type="button" class="sg-btn sg-approve" (click)="ask('approve', selectedIds())">{{ tr('studio.admin.signups.approve', [selectedCount()]) }}</button>
+        <button type="button" class="sg-btn sg-reject" (click)="ask('reject', selectedIds())">{{ tr('studio.admin.signups.reject', [selectedCount()]) }}</button>
+        <button type="button" class="sg-link" (click)="clearSelection()">{{ tr('studio.admin.signups.clear') }}</button>
       }
     </div>
   }
 
   @if (deciding(); as d) {
-    <div class="sg-confirm" [class.is-reject]="d.kind === 'reject'" role="alertdialog" aria-label="Confirm decision">
+    <div class="sg-confirm" [class.is-reject]="d.kind === 'reject'" role="alertdialog" [attr.aria-label]="tr('studio.admin.signups.confirm-decision')">
       <div class="sg-confirm-text">
         @if (d.kind === 'approve') {
-          <strong>Approve {{ d.ids.length }} request{{ d.ids.length === 1 ? '' : 's' }}?</strong>
-          <span>They become AnimStudio-only accounts and can sign in straight away with the password they chose.</span>
+          <strong>{{ tr('studio.admin.signups.approve-request', [d.ids.length, d.ids.length === 1 ? '' : 's']) }}</strong>
+          <span>{{ tr('studio.admin.signups.they-become-animstudio-only-accounts-and') }}</span>
         } @else {
-          <strong>Reject {{ d.ids.length }} request{{ d.ids.length === 1 ? '' : 's' }}?</strong>
-          <span>No account is created. The applicant isn't told why.</span>
+          <strong>{{ tr('studio.admin.signups.reject-request', [d.ids.length, d.ids.length === 1 ? '' : 's']) }}</strong>
+          <span>{{ tr('studio.admin.signups.no-account-is-created-the-applicant') }}</span>
         }
       </div>
-      <input type="text" class="sg-note" maxlength="400" placeholder="Note for the record (optional, never shown to the applicant)"
+      <input type="text" class="sg-note" maxlength="400" [placeholder]="tr('studio.admin.signups.note-for-the-record-optional-never')"
              [ngModel]="note()" (ngModelChange)="note.set($event)" (keydown.enter)="confirm()" />
       <div class="sg-confirm-actions">
         <button type="button" class="sg-btn" [class.sg-approve]="d.kind === 'approve'" [class.sg-reject]="d.kind === 'reject'" (click)="confirm()" [disabled]="!!working()">
-          @if (working()) { <span class="spinner"></span> Working… } @else { {{ d.kind === 'approve' ? 'Yes, approve' : 'Yes, reject' }} }
+          @if (working()) { <span class="spinner"></span> {{ tr('studio.admin.signups.working') }} } @else { {{ d.kind === 'approve' ? tr('studio.admin.signups.yes-approve') : tr('studio.admin.signups.yes-reject') }} }
         </button>
-        <button type="button" class="sg-link" (click)="cancel()" [disabled]="!!working()">Cancel</button>
+        <button type="button" class="sg-link" (click)="cancel()" [disabled]="!!working()">{{ tr('studio.admin.signups.cancel') }}</button>
       </div>
     </div>
   }
 
   @if (!loaded()) {
-    <app-loading-state mode="list" [count]="4" title="Loading access requests…" />
+    <app-loading-state mode="list" [count]="4" [title]="tr('studio.admin.signups.loading-access-requests')" />
   } @else if (rows().length === 0) {
     <div class="empty">
       @if (query().trim()) {
-        Nobody matches “{{ query() }}”.
+        {{ tr('studio.admin.signups.nobody-matches', [query()]) }}
       } @else if (filter() === 'pending') {
-        <strong>Nothing is waiting.</strong>
-        <div class="muted">New requests from the sign-in dialog will appear here.</div>
+        <strong>{{ tr('studio.admin.signups.nothing-is-waiting') }}</strong>
+        <div class="muted">{{ tr('studio.admin.signups.new-requests-from-the-sign-in') }}</div>
       } @else {
-        Nothing here yet.
+        {{ tr('studio.admin.signups.nothing-here-yet') }}
       }
     </div>
   } @else {
@@ -135,7 +133,7 @@
       @for (r of pagedRows(); track r.id) {
         <li class="sg-item" [class.is-selected]="selected().has(r.id)" [class.is-deciding]="isDeciding(r.id)">
           @if (r.status === 'Pending') {
-            <label class="sg-pick" title="Select"><input type="checkbox" [checked]="selected().has(r.id)" (change)="toggle(r.id)" [attr.aria-label]="'Select ' + r.displayName" /></label>
+            <label class="sg-pick" [title]="tr('studio.admin.signups.select')"><input type="checkbox" [checked]="selected().has(r.id)" (change)="toggle(r.id)" [attr.aria-label]="(tr('studio.admin.signups.select') + ' ') + r.displayName" /></label>
           } @else {
             <span class="sg-pick"></span>
           }
@@ -143,7 +141,7 @@
           <div class="sg-main">
             <div class="sg-name">
               <strong>{{ r.displayName }}</strong>
-              <span class="pill" [class]="'pill ' + tone(r.status)">{{ r.status === 'Pending' ? 'Waiting' : r.status }}</span>
+              <span class="pill" [class]="'pill ' + tone(r.status)">{{ r.status === 'Pending' ? tr('studio.admin.signups.waiting-2') : r.status }}</span>
             </div>
             <div class="sg-email mono">{{ r.email }}</div>
             @if (r.reason) {
@@ -151,17 +149,17 @@
             }
             @if (r.status !== 'Pending') {
               <div class="muted sg-decision">
-                {{ r.status === 'Approved' ? 'Approved' : 'Rejected' }}
-                @if (r.decidedAt) { <span [title]="r.decidedAt | date: 'medium'">{{ ago(r.decidedAt) }}</span> }
-                @if (r.decisionNote) { · note: {{ r.decisionNote }} }
+                {{ r.status === 'Approved' ? tr('studio.admin.signups.approved') : tr('studio.admin.signups.rejected') }}
+                @if (r.decidedAt) { <span [title]="fmtDate(r.decidedAt, 'medium')">{{ ago(r.decidedAt) }}</span> }
+                @if (r.decisionNote) { {{ tr('studio.admin.signups.note', [r.decisionNote]) }} }
               </div>
             }
           </div>
-          <div class="sg-when muted" [title]="r.createdAt | date: 'medium'">Requested<br /><strong>{{ ago(r.createdAt) }}</strong></div>
+          <div class="sg-when muted" [title]="fmtDate(r.createdAt, 'medium')">{{ tr('studio.admin.signups.requested') }}<br /><strong>{{ ago(r.createdAt) }}</strong></div>
           <div class="sg-actions">
             @if (r.status === 'Pending') {
-              <button type="button" class="sg-btn sg-approve" (click)="ask('approve', [r.id])" [disabled]="!!working()">✓ Approve</button>
-              <button type="button" class="sg-btn sg-reject" (click)="ask('reject', [r.id])" [disabled]="!!working()">✕ Reject</button>
+              <button type="button" class="sg-btn sg-approve" (click)="ask('approve', [r.id])" [disabled]="!!working()">{{ tr('studio.admin.signups.approve-2') }}</button>
+              <button type="button" class="sg-btn sg-reject" (click)="ask('reject', [r.id])" [disabled]="!!working()">{{ tr('studio.admin.signups.reject-2') }}</button>
             }
           </div>
         </li>
@@ -172,26 +170,26 @@
       [pageSize]="reqPageSize()"
       [total]="rows().length"
       [pageSizeOptions]="[12, 24, 48]"
-      itemLabel="requests"
+      [itemLabel]="tr('studio.admin.signups.requests-2')"
       (pageChange)="reqPage.set($event)"
       (pageSizeChange)="reqPageSize.set($event); reqPage.set(1)" />
   }
 } @else {
   <!-- Approved accounts: AnimStudio-only, nothing else -->
   @if (!membersLoaded()) {
-    <app-loading-state mode="table" [count]="4" title="Loading AnimStudio members…" />
+    <app-loading-state mode="table" [count]="4" [title]="tr('studio.admin.signups.loading-animstudio-members')" />
   } @else if (memberRows().length === 0) {
     <div class="empty">
-      @if (query().trim()) { Nobody matches “{{ query() }}”. } @else {
-        <strong>No AnimStudio-only members yet.</strong>
-        <div class="muted">People you approve on the Requests tab show up here.</div>
+      @if (query().trim()) { {{ tr('studio.admin.signups.nobody-matches', [query()]) }} } @else {
+        <strong>{{ tr('studio.admin.signups.no-animstudio-only-members-yet') }}</strong>
+        <div class="muted">{{ tr('studio.admin.signups.people-you-approve-on-the-requests') }}</div>
       }
     </div>
   } @else {
     <div class="card sg-members">
       <div class="studio-table-wrap">
         <table>
-          <thead><tr><th>Member</th><th>Status</th><th>2-step</th><th>Last sign-in</th><th>Joined</th><th></th></tr></thead>
+          <thead><tr><th>{{ tr('studio.admin.signups.member') }}</th><th>{{ tr('studio.admin.signups.status') }}</th><th>{{ tr('studio.admin.signups.2-step') }}</th><th>{{ tr('studio.admin.signups.last-sign-in') }}</th><th>{{ tr('studio.admin.signups.joined') }}</th><th></th></tr></thead>
           <tbody>
             @for (m of pagedMembers(); track m.id) {
               <tr [class.is-off]="!m.isActive">
@@ -201,18 +199,18 @@
                     <div><strong>{{ m.displayName || '—' }}</strong><div class="mono muted" style="font-size: 0.78rem">{{ m.email }}</div></div>
                   </div>
                 </td>
-                <td><span class="pill" [class]="'pill ' + (m.isActive ? 'ok' : 'err')">{{ m.isActive ? 'Active' : 'Switched off' }}</span></td>
-                <td class="muted">{{ m.twoFactorEnabled ? 'On' : 'Off' }}</td>
-                <td class="muted" style="white-space: nowrap">{{ m.lastLoginAt ? ago(m.lastLoginAt) : 'never' }}</td>
-                <td class="muted" style="white-space: nowrap">{{ m.createdAt | date: 'mediumDate' }}</td>
+                <td><span class="pill" [class]="'pill ' + (m.isActive ? 'ok' : 'err')">{{ m.isActive ? tr('studio.admin.signups.active') : tr('studio.admin.signups.switched-off') }}</span></td>
+                <td class="muted">{{ m.twoFactorEnabled ? tr('studio.admin.signups.on') : tr('studio.admin.signups.off') }}</td>
+                <td class="muted" style="white-space: nowrap">{{ m.lastLoginAt ? ago(m.lastLoginAt) : tr('studio.admin.signups.never') }}</td>
+                <td class="muted" style="white-space: nowrap">{{ fmtDate(m.createdAt, 'mediumDate') }}</td>
                 <td style="text-align: right; white-space: nowrap">
                   @if (memberConfirm() === m.id) {
-                    <span class="muted" style="margin-right: 0.4rem">{{ m.isActive ? 'Switch off and sign them out?' : 'Let them sign in again?' }}</span>
-                    <button type="button" class="sg-btn" [class.sg-reject]="m.isActive" [class.sg-approve]="!m.isActive" (click)="setMemberActive(m, !m.isActive)">Yes</button>
-                    <button type="button" class="sg-link" (click)="memberConfirm.set(null)">No</button>
+                    <span class="muted" style="margin-right: 0.4rem">{{ m.isActive ? tr('studio.admin.signups.switch-off-and-sign-them-out') : tr('studio.admin.signups.let-them-sign-in-again') }}</span>
+                    <button type="button" class="sg-btn" [class.sg-reject]="m.isActive" [class.sg-approve]="!m.isActive" (click)="setMemberActive(m, !m.isActive)">{{ tr('studio.admin.signups.yes') }}</button>
+                    <button type="button" class="sg-link" (click)="memberConfirm.set(null)">{{ tr('studio.admin.signups.no') }}</button>
                   } @else {
                     <button type="button" class="secondary small" (click)="askMember(m.id)" [disabled]="memberBusy() === m.id">
-                      {{ memberBusy() === m.id ? 'Working…' : (m.isActive ? 'Switch off' : 'Switch on') }}
+                      {{ memberBusy() === m.id ? tr('studio.admin.signups.working') : (m.isActive ? tr('studio.admin.signups.switch-off') : tr('studio.admin.signups.switch-on')) }}
                     </button>
                   }
                 </td>
@@ -226,12 +224,11 @@
         [pageSize]="memberPageSize()"
         [total]="memberRows().length"
         [pageSizeOptions]="[12, 24, 48]"
-        itemLabel="members"
+        [itemLabel]="tr('studio.admin.signups.members-2')"
         (pageChange)="memberPage.set($event)"
         (pageSizeChange)="memberPageSize.set($event); memberPage.set(1)" />
       <p class="hint" style="margin-top: 0.75rem">
-        Switching someone off ends their sessions straight away and stops them signing in; their projects are kept.
-        Only accounts that hold the AnimStudio-only role and nothing else are shown - every other account is managed in the identity service.
+        {{ tr('studio.admin.signups.switching-someone-off-ends-their-sessions') }}
       </p>
     </div>
   }

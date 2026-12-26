@@ -4,11 +4,12 @@ import { DecimalPipe } from '@angular/common';
 import { StudioStateService } from '../../../services/studio-state.service';
 import { ScopeBarComponent } from './scope-bar.component';
 import { EraseWatermarkPanelComponent } from './erase-watermark-panel.component';
+import { StudioTextPipe } from '../../../i18n/studio-text.pipe';
 
 @Component({
   selector: 'app-transform-inspector',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, ScopeBarComponent, EraseWatermarkPanelComponent],
+  imports: [StudioTextPipe, FormsModule, DecimalPipe, ScopeBarComponent, EraseWatermarkPanelComponent],
   templateUrl: './transform-inspector.component.html',
   styleUrl: './transform-inspector.component.css',
 })

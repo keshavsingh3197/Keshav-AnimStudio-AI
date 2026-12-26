@@ -10,23 +10,22 @@
         </svg>
       </div>
       <div>
-        <h2>Cast &amp; Character Studio</h2>
+        <h2>{{ tr('studio.video.characters.castCharacterStudio') }}</h2>
         <p class="header-subtitle">
-          Configure character avatars with animated two-sprite mouth flapping (mouth closed &amp; mouth open)
-          or single-frame stills. Subtitle colors, alias labels, and AI generation prompts are attached directly to each cast member.
+          {{ tr('studio.video.characters.configureCharacterAvatarsWithAnimatedTwo') }}
         </p>
       </div>
     </div>
 
     <div class="header-actions" style="display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;">
       <a routerLink="/studio-vault" [queryParams]="{ tab: 'characters' }" class="ui-btn ui-btn-sm">
-        🎨 Creative Vault Cast &nearr;
+        🎨 {{ tr('studio.video.characters.creativeVaultCast') }}
       </a>
       <button type="button" class="btn-primary-glow" (click)="scrollToForm()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
           <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
-        Add Character
+        {{ tr('studio.video.characters.addCharacter') }}
       </button>
     </div>
   </div>
@@ -42,7 +41,7 @@
       </div>
       <div>
         <div class="stat-value">{{ store.characters().length }}</div>
-        <div class="stat-label">Total Characters</div>
+        <div class="stat-label">{{ tr('studio.video.characters.totalCharacters') }}</div>
       </div>
     </div>
 
@@ -54,7 +53,7 @@
       </div>
       <div>
         <div class="stat-value">{{ castCount() }}</div>
-        <div class="stat-label">Speaking Cast</div>
+        <div class="stat-label">{{ tr('studio.video.characters.speakingCast') }}</div>
       </div>
     </div>
 
@@ -67,7 +66,7 @@
       </div>
       <div>
         <div class="stat-value">{{ animatedCount() }}</div>
-        <div class="stat-label">Lip-Flap Animated</div>
+        <div class="stat-label">{{ tr('studio.video.characters.lipFlapAnimated') }}</div>
       </div>
     </div>
 
@@ -79,8 +78,8 @@
         </svg>
       </div>
       <div>
-        <div class="stat-value">{{ narratorCount() > 0 ? narratorCount() : 'Auto' }}</div>
-        <div class="stat-label">Narrator Assigned</div>
+        <div class="stat-value">{{ narratorCount() > 0 ? narratorCount() : tr('studio.video.characters.auto') }}</div>
+        <div class="stat-label">{{ tr('studio.video.characters.narratorAssigned') }}</div>
       </div>
     </div>
   </div>
@@ -94,18 +93,18 @@
             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
           </svg>
         </span>
-        <span>Cast Directory ({{ filteredCharacters().length }})</span>
+        <span>{{ tr('studio.video.characters.castDirectory') }}{{ filteredCharacters().length }})</span>
       </h3>
     </div>
 
     @if (store.characters().length > 0) {
       <app-filter-bar
         [query]="searchQuery()"
-        placeholder="Search cast by name, alias, voice, or looks…"
+        [placeholder]="tr('studio.video.characters.searchCastByNameAliasVoice')"
         searchLabel="Search cast characters"
         [chips]="filterChips()"
         [activeChip]="filterType()"
-        [sortOptions]="sortOptions"
+        [sortOptions]="sortOptionsView()"
         [sort]="sortBy()"
         [sortDir]="sortDir()"
         [showSortDir]="true"
@@ -124,26 +123,26 @@
             class="toggle-btn"
             [class.active]="viewMode() === 'grid'"
             (click)="viewMode.set('grid')"
-            title="Card Grid View"
+            [title]="tr('studio.video.characters.cardGridView')"
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -1px; margin-right: 4px;">
               <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
               <rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
             </svg>
-            Cards
+            {{ tr('studio.video.characters.cards') }}
           </button>
           <button
             type="button"
             class="toggle-btn"
             [class.active]="viewMode() === 'table'"
             (click)="viewMode.set('table')"
-            title="Table List View"
+            [title]="tr('studio.video.characters.tableListView')"
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -1px; margin-right: 4px;">
               <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
               <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
             </svg>
-            Table
+            {{ tr('studio.video.characters.table') }}
           </button>
         </div>
       </app-filter-bar>
@@ -151,17 +150,17 @@
 
     <!-- Empty / Loading State -->
     @if (store.loading() && store.characters().length === 0) {
-      <app-loading-state mode="cards" [count]="4" title="Loading project characters…" subtitle="Preparing sprites &amp; voice profiles…" />
+      <app-loading-state mode="cards" [count]="4" [title]="tr('studio.video.characters.loadingProjectCharacters')" [subtitle]="tr('studio.video.characters.preparingSpritesVoiceProfiles')" />
     } @else if (store.characters().length === 0) {
       <app-empty-state
         icon="🎭"
-        title="No Characters in this Project Yet"
-        description="Bring your script to life by adding cast members! Upload character sprites with closed and open mouths for lip-syncing, or start with a quick archetype preset below.">
+        [title]="tr('studio.video.characters.noCharactersInThisProjectYet')"
+        [description]="tr('studio.video.characters.bringYourScriptToLifeBy')">
         <div class="starter-archetypes">
           @for (preset of archetypes.slice(0, 4); track preset.id) {
             <button type="button" class="preset-chip" (click)="applyArchetype(preset)">
               <span>{{ preset.icon }}</span>
-              <span>Create {{ preset.label }}</span>
+              <span>{{ tr('studio.video.characters.create') }} {{ tr(preset.label) }}</span>
             </button>
           }
         </div>
@@ -169,8 +168,8 @@
     } @else if (filteredCharacters().length === 0) {
       <app-empty-state
         icon="🔍"
-        title="No characters match these filters"
-        description="Try clearing your search text or switching back to All characters."
+        [title]="tr('studio.video.characters.noCharactersMatchTheseFilters')"
+        [description]="tr('studio.video.characters.tryClearingYourSearchTextOr')"
         [filtered]="true"
         resetLabel="Clear filters"
         (resetFilters)="clearFilters()" />
@@ -184,12 +183,12 @@
               <!-- Top Badges -->
               <div class="hero-badges-top">
                 @if (character.isNarrator) {
-                  <span class="badge-tag badge-narrator">Narrator</span>
+                  <span class="badge-tag badge-narrator">{{ tr('studio.video.characters.narrator') }}</span>
                 }
                 @if (character.closedMouthAssetId && character.openMouthAssetId) {
-                  <span class="badge-tag badge-animated">Lip-Flap</span>
+                  <span class="badge-tag badge-animated">{{ tr('studio.video.characters.lipFlap') }}</span>
                 } @else if (character.closedMouthAssetId || character.openMouthAssetId) {
-                  <span class="badge-tag badge-static">Static</span>
+                  <span class="badge-tag badge-static">{{ tr('studio.video.characters.static') }}</span>
                 }
               </div>
 
@@ -215,10 +214,10 @@
                     class="flap-btn"
                     [class.active]="testingFlapCharacterId() === character.id"
                     (click)="toggleFlap(character)"
-                    [title]="testingFlapCharacterId() === character.id ? 'Stop mouth flap test' : 'Test live mouth-flap animation'"
+                    [title]="testingFlapCharacterId() === character.id ? tr('studio.video.characters.stopMouthFlapTest') : tr('studio.video.characters.testLiveMouthFlapAnimation')"
                   >
                     <span>{{ testingFlapCharacterId() === character.id ? '⏹' : '▶' }}</span>
-                    <span>{{ testingFlapCharacterId() === character.id ? 'Stop' : 'Test Flap' }}</span>
+                    <span>{{ testingFlapCharacterId() === character.id ? tr('studio.video.characters.stop') : tr('studio.video.characters.testFlap') }}</span>
                   </button>
                 </div>
               }
@@ -231,14 +230,14 @@
                 <span
                   class="color-indicator-dot"
                   [style.background]="character.subtitleColorHex || '#ffe164'"
-                  [title]="'Subtitle Color: ' + (character.subtitleColorHex || '#ffe164')"
+                  [title]="tr('studio.video.characters.subtitleColorTitle', { color: character.subtitleColorHex || '#ffe164' })"
                 ></span>
               </div>
 
               <!-- Aliases -->
               @if (character.aliases.length > 0) {
                 <div class="alias-list">
-                  <span style="opacity: 0.6; margin-right: 4px;">Answers to:</span>
+                  <span style="opacity: 0.6; margin-right: 4px;">{{ tr('studio.video.characters.answersTo') }}</span>
                   @for (alias of character.aliases; track alias) {
                     <span class="alias-pill">{{ alias }}</span>
                   }
@@ -265,7 +264,7 @@
               @if (appearanceOf(character); as look) {
                 <div class="appearance-chips">
                   @if (character.appearance.age) {
-                    <span class="look-chip">{{ character.appearance.age }} yrs</span>
+                    <span class="look-chip">{{ character.appearance.age }} {{ tr('studio.video.characters.yrs') }}</span>
                   }
                   @if (character.appearance.gender) {
                     <span class="look-chip">{{ character.appearance.gender }}</span>
@@ -289,7 +288,7 @@
               @if (isFlatSprite(character.closedMouthAssetId)) {
                 <div class="non-alpha-warning">
                   <span>!</span>
-                  <span>Closed-mouth sprite has no transparency (solid backdrop).</span>
+                  <span>{{ tr('studio.video.characters.closedMouthSpriteHasNoTransparency') }}</span>
                 </div>
               }
 
@@ -299,18 +298,18 @@
                   type="button"
                   class="btn-secondary btn-sm"
                   (click)="duplicate(character)"
-                  title="Duplicate character settings"
+                  [title]="tr('studio.video.characters.duplicateCharacterSettings')"
                 >
-                  Duplicate
+                  {{ tr('studio.video.characters.duplicate') }}
                 </button>
 
                 <button
                   type="button"
                   class="btn-secondary btn-sm"
                   (click)="edit(character)"
-                  title="Edit character details"
+                  [title]="tr('studio.video.characters.editCharacterDetails')"
                 >
-                  Edit
+                  {{ tr('studio.video.characters.edit') }}
                 </button>
 
                 @if (!character.isNarrator) {
@@ -320,21 +319,21 @@
                       class="btn-danger btn-sm"
                       (click)="remove(character.id)"
                     >
-                      Confirm Delete
+                      {{ tr('studio.video.characters.confirmDelete') }}
                     </button>
                     <button
                       type="button"
                       class="btn-secondary btn-sm"
                       (click)="confirming.set(null)"
                     >
-                      Keep
+                      {{ tr('studio.video.characters.keep') }}
                     </button>
                   } @else {
                     <button
                       type="button"
                       class="btn-secondary btn-sm"
                       (click)="confirming.set(character.id)"
-                      title="Delete character"
+                      [title]="tr('studio.video.characters.deleteCharacter')"
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -353,13 +352,13 @@
         <table class="studio-table">
           <thead>
             <tr>
-              <th style="width: 80px">Avatar</th>
-              <th>Name &amp; Role</th>
-              <th>Mark</th>
-              <th>Aliases</th>
-              <th>Subtitle Color</th>
-              <th>Appearance</th>
-              <th style="text-align: right">Actions</th>
+              <th style="width: 80px">{{ tr('studio.video.characters.avatar') }}</th>
+              <th>{{ tr('studio.video.characters.nameRole') }}</th>
+              <th>{{ tr('studio.video.characters.mark') }}</th>
+              <th>{{ tr('studio.video.characters.aliases') }}</th>
+              <th>{{ tr('studio.video.characters.subtitleColor') }}</th>
+              <th>{{ tr('studio.video.characters.appearance') }}</th>
+              <th style="text-align: right">{{ tr('studio.video.characters.actions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -389,7 +388,7 @@
                   <div style="font-weight: 700; font-size: 0.95rem; color: var(--text);">
                     {{ character.name }}
                     @if (character.isNarrator) {
-                      <span class="badge-tag badge-narrator" style="margin-left: 6px;">Narrator</span>
+                      <span class="badge-tag badge-narrator" style="margin-left: 6px;">{{ tr('studio.video.characters.narrator') }}</span>
                     }
                   </div>
                   @if (character.description) {
@@ -413,22 +412,22 @@
                       [style.background]="character.subtitleColorHex || '#ffe164'"
                     ></span>
                     <span style="font-family: monospace; font-size: 0.82rem; color: var(--text);">
-                      {{ character.subtitleColorHex || '#ffe164' }}
+                      {{ character.subtitleColorHex || tr('studio.video.characters.ffe164') }}
                     </span>
                   </div>
                 </td>
                 <td>
                   <span style="font-size: 0.82rem; color: var(--text-dim);">
-                    {{ appearanceOf(character) || '&mdash;' }}
+                    {{ appearanceOf(character) || tr('studio.video.characters.mdash2') }}
                   </span>
                 </td>
                 <td style="text-align: right; white-space: nowrap;">
-                  <button type="button" class="btn-secondary btn-sm" (click)="duplicate(character)">Copy</button>
-                  <button type="button" class="btn-secondary btn-sm" (click)="edit(character)" style="margin-left: 6px;">Edit</button>
+                  <button type="button" class="btn-secondary btn-sm" (click)="duplicate(character)">{{ tr('studio.video.characters.copy') }}</button>
+                  <button type="button" class="btn-secondary btn-sm" (click)="edit(character)" style="margin-left: 6px;">{{ tr('studio.video.characters.edit') }}</button>
                   @if (!character.isNarrator) {
                     @if (confirming() === character.id) {
-                      <button type="button" class="btn-danger btn-sm" (click)="remove(character.id)" style="margin-left: 6px;">Delete</button>
-                      <button type="button" class="btn-secondary btn-sm" (click)="confirming.set(null)" style="margin-left: 4px;">Keep</button>
+                      <button type="button" class="btn-danger btn-sm" (click)="remove(character.id)" style="margin-left: 6px;">{{ tr('studio.video.characters.delete') }}</button>
+                      <button type="button" class="btn-secondary btn-sm" (click)="confirming.set(null)" style="margin-left: 4px;">{{ tr('studio.video.characters.keep') }}</button>
                     } @else {
                       <button type="button" class="btn-secondary btn-sm" (click)="confirming.set(character.id)" style="margin-left: 6px;">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -466,11 +465,11 @@
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
           </svg>
         </span>
-        <span>{{ editing() === null ? 'Add New Cast Member' : 'Edit Cast Member: ' + form.name }}</span>
+        <span>{{ editing() === null ? tr('studio.video.characters.addNewCastMember') : tr('studio.video.characters.editCastMember') + form.name }}</span>
       </h3>
       @if (editing() !== null) {
         <button type="button" class="btn-secondary btn-sm" (click)="cancel()">
-          ✕ Cancel Editing
+          ✕ {{ tr('studio.video.characters.cancelEditing') }}
         </button>
       }
     </div>
@@ -478,7 +477,7 @@
     <!-- AI Archetype Presets Bar -->
     <div class="presets-section">
       <div class="presets-title">
-        <span>Quick Persona &amp; Archetype Presets (Click to autofill styling &amp; appearance)</span>
+        <span>{{ tr('studio.video.characters.quickPersonaArchetypePresetsClickTo') }}</span>
       </div>
       <div class="presets-chips-grid">
         @for (preset of archetypes; track preset.id) {
@@ -489,7 +488,7 @@
             [title]="preset.description"
           >
             <span>{{ preset.icon }}</span>
-            <span>{{ preset.label }}</span>
+            <span>{{ tr(preset.label) }}</span>
             <span class="preset-color-dot" [style.background]="preset.subtitleColor"></span>
           </button>
         }
@@ -505,39 +504,39 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
           </svg>
-          <span>Character Identity &amp; Sprites</span>
+          <span>{{ tr('studio.video.characters.characterIdentitySprites') }}</span>
         </div>
 
         <div class="form-field">
-          <label for="char-name">Character Name *</label>
+          <label for="char-name">{{ tr('studio.video.characters.characterName') }}</label>
           <input
             id="char-name"
             type="text"
             [(ngModel)]="form.name"
-            placeholder="e.g. Rahul, King Sukant, Maya"
+            [placeholder]="tr('studio.video.characters.eGRahulKingSukantMaya')"
           />
-          <p class="field-hint">The primary screen name displayed in cast lists and scene lineups.</p>
+          <p class="field-hint">{{ tr('studio.video.characters.thePrimaryScreenNameDisplayedIn') }}</p>
         </div>
 
         <div class="form-field">
-          <label for="char-aliases">Also Known As (Aliases)</label>
+          <label for="char-aliases">{{ tr('studio.video.characters.alsoKnownAsAliases') }}</label>
           <input
             id="char-aliases"
             type="text"
             [(ngModel)]="form.aliases"
-            placeholder="e.g. Rahul Sharma, RAHUL, Master"
+            [placeholder]="tr('studio.video.characters.eGRahulSharmaRahulMaster')"
           />
-          <p class="field-hint">Comma-separated speaker tags used to auto-match script lines during import.</p>
+          <p class="field-hint">{{ tr('studio.video.characters.commaSeparatedSpeakerTagsUsedTo') }}</p>
         </div>
 
         <!-- Closed Mouth Sprite -->
         <div class="form-field">
-          <label>Sprite &mdash; Mouth Closed (Resting Face)</label>
+          <label>{{ tr('studio.video.characters.spriteMouthClosedRestingFace') }}</label>
           <div class="sprite-picker-box">
             <div class="sprite-picker-row">
               <div class="sprite-preview-thumb">
                 @if (form.closedMouthAssetId) {
-                  <img [src]="assetUrl(form.closedMouthAssetId)" alt="Closed Mouth" />
+                  <img [src]="assetUrl(form.closedMouthAssetId)" [alt]="tr('studio.video.characters.closedMouth')" />
                 } @else {
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"/><line x1="8" y1="15" x2="16" y2="15"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>
@@ -547,7 +546,7 @@
 
               <div class="sprite-controls-column">
                 <select [(ngModel)]="form.closedMouthAssetId">
-                  <option value="">None (No sprite selected)</option>
+                  <option value="">{{ tr('studio.video.characters.noneNoSpriteSelected') }}</option>
                   @for (asset of store.images(); track asset.id) {
                     <option [value]="asset.id">{{ asset.name }}</option>
                   }
@@ -560,7 +559,7 @@
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
                     </svg>
-                    <span>Upload Image</span>
+                    <span>{{ tr('studio.video.characters.uploadImage') }}</span>
                     <input
                       type="file"
                       class="hidden-file-input"
@@ -570,28 +569,28 @@
                     />
                   </label>
                   @if (isUploadingClosed()) {
-                    <span style="font-size: 0.78rem; color: var(--muted);">Uploading...</span>
+                    <span style="font-size: 0.78rem; color: var(--muted);">{{ tr('studio.video.characters.uploading') }}</span>
                   }
                   @if (form.closedMouthAssetId) {
                     <button type="button" class="btn-secondary btn-sm" (click)="clearClosedSprite()">
-                      Clear
+                      {{ tr('studio.video.characters.clear') }}
                     </button>
                   }
                 </div>
               </div>
             </div>
           </div>
-          <p class="field-hint">The base avatar shown when listening or idle in scenes.</p>
+          <p class="field-hint">{{ tr('studio.video.characters.theBaseAvatarShownWhenListening') }}</p>
         </div>
 
         <!-- Open Mouth Sprite -->
         <div class="form-field">
-          <label>Sprite &mdash; Mouth Open (Speaking Face)</label>
+          <label>{{ tr('studio.video.characters.spriteMouthOpenSpeakingFace') }}</label>
           <div class="sprite-picker-box">
             <div class="sprite-picker-row">
               <div class="sprite-preview-thumb">
                 @if (form.openMouthAssetId) {
-                  <img [src]="assetUrl(form.openMouthAssetId)" alt="Open Mouth" />
+                  <img [src]="assetUrl(form.openMouthAssetId)" [alt]="tr('studio.video.characters.openMouth')" />
                 } @else {
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>
@@ -601,7 +600,7 @@
 
               <div class="sprite-controls-column">
                 <select [(ngModel)]="form.openMouthAssetId">
-                  <option value="">None (Optional)</option>
+                  <option value="">{{ tr('studio.video.characters.noneOptional') }}</option>
                   @for (asset of store.images(); track asset.id) {
                     <option [value]="asset.id">{{ asset.name }}</option>
                   }
@@ -614,7 +613,7 @@
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
                     </svg>
-                    <span>Upload Image</span>
+                    <span>{{ tr('studio.video.characters.uploadImage') }}</span>
                     <input
                       type="file"
                       class="hidden-file-input"
@@ -624,39 +623,39 @@
                     />
                   </label>
                   @if (isUploadingOpen()) {
-                    <span style="font-size: 0.78rem; color: var(--muted);">Uploading...</span>
+                    <span style="font-size: 0.78rem; color: var(--muted);">{{ tr('studio.video.characters.uploading') }}</span>
                   }
                   @if (form.openMouthAssetId) {
                     <button type="button" class="btn-secondary btn-sm" (click)="clearOpenSprite()">
-                      Clear
+                      {{ tr('studio.video.characters.clear') }}
                     </button>
                   }
                 </div>
               </div>
             </div>
           </div>
-          <p class="field-hint">Swapped in during speech to simulate natural lip-syncing movement.</p>
+          <p class="field-hint">{{ tr('studio.video.characters.swappedInDuringSpeechToSimulate') }}</p>
         </div>
 
         <!-- Live Lip-Flap Tester Viewport -->
         <div class="live-flap-viewport-card">
           <div class="viewport-header">
-            <span>Live Lip-Flap Motion Tester</span>
+            <span>{{ tr('studio.video.characters.liveLipFlapMotionTester') }}</span>
             @if (form.closedMouthAssetId && form.openMouthAssetId) {
-              <span style="color: var(--c-green); font-size: 0.78rem;">✓ 2 Sprites Ready</span>
+              <span style="color: var(--c-green); font-size: 0.78rem;">✓ {{ tr('studio.video.characters.2SpritesReady') }}</span>
             } @else if (form.closedMouthAssetId || form.openMouthAssetId) {
-              <span style="color: var(--text-dim); font-size: 0.78rem;">Single Sprite</span>
+              <span style="color: var(--text-dim); font-size: 0.78rem;">{{ tr('studio.video.characters.singleSprite') }}</span>
             } @else {
-              <span style="color: var(--text-dim); font-size: 0.78rem;">No Sprites</span>
+              <span style="color: var(--text-dim); font-size: 0.78rem;">{{ tr('studio.video.characters.noSprites') }}</span>
             }
           </div>
 
           <div class="viewport-display">
             @if (getFormSpriteToDisplay(); as activeSprite) {
-              <img [src]="activeSprite" alt="Form Sprite Preview" />
+              <img [src]="activeSprite" [alt]="tr('studio.video.characters.formSpritePreview')" />
             } @else {
               <div style="color: var(--muted); font-size: 0.88rem; font-style: italic;">
-                Select or upload sprites above to preview lip motion
+                {{ tr('studio.video.characters.selectOrUploadSpritesAboveTo') }}
               </div>
             }
           </div>
@@ -670,11 +669,11 @@
                 (click)="toggleFormFlap()"
               >
                 <span>{{ isFormFlapping() ? '⏹' : '▶' }}</span>
-                <span>{{ isFormFlapping() ? 'Stop Motion Flap' : 'Play Motion Flap' }}</span>
+                <span>{{ isFormFlapping() ? tr('studio.video.characters.stopMotionFlap') : tr('studio.video.characters.playMotionFlap') }}</span>
               </button>
             } @else {
               <span style="font-size: 0.78rem; color: var(--text-dim);">
-                Add both closed and open mouth sprites to test animated talking effect
+                {{ tr('studio.video.characters.addBothClosedAndOpenMouth') }}
               </span>
             }
           </div>
@@ -689,12 +688,12 @@
             <circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/>
             <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
           </svg>
-          <span>Subtitles &amp; AI Appearance Spec</span>
+          <span>{{ tr('studio.video.characters.subtitlesAiAppearanceSpec') }}</span>
         </div>
 
         <!-- Subtitle Styling -->
         <div class="form-field">
-          <label for="sub-color">Subtitle Text Colour</label>
+          <label for="sub-color">{{ tr('studio.video.characters.subtitleTextColour') }}</label>
           <div class="color-picker-group">
             <input
               id="sub-color"
@@ -706,7 +705,7 @@
               type="text"
               style="width: 120px; font-family: monospace;"
               [(ngModel)]="form.subtitleColorHex"
-              placeholder="#ffe164"
+              [placeholder]="tr('studio.video.characters.ffe164')"
             />
           </div>
 
@@ -723,43 +722,43 @@
               ></button>
             }
           </div>
-          <p class="field-hint">Burnt-in subtitles for this character's lines are drawn in this colour.</p>
+          <p class="field-hint">{{ tr('studio.video.characters.burntInSubtitlesForThisCharacter') }}</p>
 
           <!-- Live Subtitle Theater Box -->
           <div class="subtitle-theater-box" data-theme="dark">
             <div style="font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-dim); margin-bottom: 6px;">
-              Live Subtitle Preview Screen
+              {{ tr('studio.video.characters.liveSubtitlePreviewScreen') }}
             </div>
             <div
               class="theater-dialogue-text"
               [style.color]="form.subtitleColorHex || '#ffe164'"
             >
-              {{ form.name.trim() || 'Speaker' }}: &ldquo;{{ sampleDialogue() }}&rdquo;
+              {{ form.name.trim() || tr('studio.video.characters.speaker') }}: &ldquo;{{ sampleDialogue() }}&rdquo;
             </div>
           </div>
         </div>
 
         <!-- Dialogue Sample Tester Input -->
         <div class="form-field">
-          <label for="sample-dialogue">Custom Subtitle Test Line</label>
+          <label for="sample-dialogue">{{ tr('studio.video.characters.customSubtitleTestLine') }}</label>
           <input
             id="sample-dialogue"
             type="text"
             [ngModel]="sampleDialogue()"
             (ngModelChange)="sampleDialogue.set($event)"
-            placeholder="Type any test dialogue..."
+            [placeholder]="tr('studio.video.characters.typeAnyTestDialogue')"
           />
         </div>
 
         <!-- Character Voice -->
         <div class="form-field voice-field">
-          <label>Character Voice</label>
+          <label>{{ tr('studio.video.characters.characterVoice') }}</label>
           <p class="field-hint">
-            Speak as this character: when you record in Collab Studio or Camera Studio, your own voice is changed to this one as you talk.
+            {{ tr('studio.video.characters.speakAsThisCharacterWhenYou') }}
           </p>
           <div class="voice-chips">
-            <button type="button" class="voice-chip" [class.selected]="!form.voice" (click)="setVoicePreset(null)" title="Your voice, unchanged">
-              Own voice
+            <button type="button" class="voice-chip" [class.selected]="!form.voice" (click)="setVoicePreset(null)" [title]="tr('studio.video.characters.yourVoiceUnchanged')">
+              {{ tr('studio.video.characters.ownVoice') }}
             </button>
             @for (preset of voicePresets; track preset.id) {
               <button
@@ -768,77 +767,76 @@
                 [class.selected]="form.voice?.preset === preset.id"
                 (click)="setVoicePreset(preset.id)"
                 [title]="preset.hint"
-              >{{ preset.icon }} {{ preset.label }}</button>
+              >{{ preset.icon }} {{ tr(preset.label) }}</button>
             }
           </div>
 
           @if (form.voice; as voice) {
             <div class="voice-sliders">
-              <label>Pitch <span>{{ voice.pitchSemitones > 0 ? '+' : '' }}{{ voice.pitchSemitones }} semitones</span>
+              <label>{{ tr('studio.video.characters.pitch') }} <span>{{ voice.pitchSemitones > 0 ? '+' : '' }}{{ voice.pitchSemitones }} {{ tr('studio.video.characters.semitones') }}</span>
                 <input type="range" min="-12" max="12" step="1" [ngModel]="voice.pitchSemitones" (ngModelChange)="patchVoice({ pitchSemitones: +$event })" />
               </label>
-              <label title="The size of the body the voice comes from, apart from its pitch. Heard with Studio quality.">
-                Size <span>{{ (voice.sizeSemitones ?? 0) < 0 ? 'bigger' : (voice.sizeSemitones ?? 0) > 0 ? 'smaller' : 'as you' }} · studio</span>
+              <label [title]="tr('studio.video.characters.theSizeOfTheBodyThe')">
+                {{ tr('studio.video.characters.size') }} <span>{{ (voice.sizeSemitones ?? 0) < 0 ? 'bigger' : (voice.sizeSemitones ?? 0) > 0 ? 'smaller' : tr('studio.video.characters.asYou') }} · {{ tr('studio.video.characters.studio') }}</span>
                 <input type="range" min="-6" max="6" step="0.5" [ngModel]="voice.sizeSemitones ?? 0" (ngModelChange)="patchVoice({ sizeSemitones: +$event })" />
               </label>
-              <label>Bass <span>{{ voice.bassDecibels > 0 ? '+' : '' }}{{ voice.bassDecibels }} dB</span>
+              <label>{{ tr('studio.video.characters.bass') }} <span>{{ voice.bassDecibels > 0 ? '+' : '' }}{{ voice.bassDecibels }} {{ tr('studio.video.characters.db') }}</span>
                 <input type="range" min="-12" max="12" step="1" [ngModel]="voice.bassDecibels" (ngModelChange)="patchVoice({ bassDecibels: +$event })" />
               </label>
-              <label>Treble <span>{{ voice.trebleDecibels > 0 ? '+' : '' }}{{ voice.trebleDecibels }} dB</span>
+              <label>{{ tr('studio.video.characters.treble') }} <span>{{ voice.trebleDecibels > 0 ? '+' : '' }}{{ voice.trebleDecibels }} {{ tr('studio.video.characters.db') }}</span>
                 <input type="range" min="-12" max="12" step="1" [ngModel]="voice.trebleDecibels" (ngModelChange)="patchVoice({ trebleDecibels: +$event })" />
               </label>
-              <label>Growl <span>{{ voice.drive * 100 | number: '1.0-0' }}%</span>
+              <label>{{ tr('studio.video.characters.growl') }} <span>{{ voice.drive * 100 | number: '1.0-0' }}%</span>
                 <input type="range" min="0" max="1" step="0.05" [ngModel]="voice.drive" (ngModelChange)="patchVoice({ drive: +$event })" />
               </label>
-              <label>Robot <span>{{ voice.robot * 100 | number: '1.0-0' }}%</span>
+              <label>{{ tr('studio.video.characters.robot') }} <span>{{ voice.robot * 100 | number: '1.0-0' }}%</span>
                 <input type="range" min="0" max="1" step="0.05" [ngModel]="voice.robot" (ngModelChange)="patchVoice({ robot: +$event })" />
               </label>
               @if (voice.robot > 0) {
-                <label>Robot tone <span>{{ voice.robotHertz }} Hz</span>
+                <label>{{ tr('studio.video.characters.robotTone') }} <span>{{ voice.robotHertz }} {{ tr('studio.video.characters.hz') }}</span>
                   <input type="range" min="20" max="400" step="5" [ngModel]="voice.robotHertz" (ngModelChange)="patchVoice({ robotHertz: +$event })" />
                 </label>
               }
-              <label>Echo <span>{{ voice.echo * 100 | number: '1.0-0' }}%</span>
+              <label>{{ tr('studio.video.characters.echo') }} <span>{{ voice.echo * 100 | number: '1.0-0' }}%</span>
                 <input type="range" min="0" max="1" step="0.05" [ngModel]="voice.echo" (ngModelChange)="patchVoice({ echo: +$event })" />
               </label>
-              <label>Hall <span>{{ voice.reverb * 100 | number: '1.0-0' }}%</span>
+              <label>{{ tr('studio.video.characters.hall') }} <span>{{ voice.reverb * 100 | number: '1.0-0' }}%</span>
                 <input type="range" min="0" max="1" step="0.05" [ngModel]="voice.reverb" (ngModelChange)="patchVoice({ reverb: +$event })" />
               </label>
               <label class="voice-check">
                 <input type="checkbox" [ngModel]="voice.radio" (ngModelChange)="patchVoice({ radio: $event })" />
-                Radio band (walkie-talkie)
+                {{ tr('studio.video.characters.radioBandWalkieTalkie') }}
               </label>
             </div>
 
             @if (aiAvailable() || voice.aiSampleAssetId) {
               <div class="voice-ai">
-                <label for="voice-sample">AI voice: sound like a real person</label>
+                <label for="voice-sample">{{ tr('studio.video.characters.aiVoiceSoundLikeAReal') }}</label>
                 <p class="field-hint">
-                  Pick a clear 10&ndash;25 second recording of one person speaking. Studio voice then turns your performance into their voice
-                  with local AI on this computer: your timing and acting stay, the voice becomes theirs. Pitch and Size come from their recording.
+                  {{ tr('studio.video.characters.pickAClear1025Second') }}
                 </p>
                 <div class="voice-ai-row">
                   <select id="voice-sample" [ngModel]="voice.aiSampleAssetId ?? ''" (ngModelChange)="setVoiceSample($event)">
-                    <option value="">No AI voice (effects only)</option>
+                    <option value="">{{ tr('studio.video.characters.noAiVoiceEffectsOnly') }}</option>
                     @for (asset of sampleAssets(); track asset.id) {
                       <option [value]="asset.id">{{ asset.name }}</option>
                     }
                   </select>
                   <label class="btn-secondary voice-upload" [class.disabled]="isUploadingSample()">
                     <input type="file" accept=".wav,.mp3,.m4a,.mp4" (change)="onUploadVoiceSample($event)" [disabled]="isUploadingSample()" hidden />
-                    {{ isUploadingSample() ? 'Uploading…' : '⬆ Upload a sample' }}
+                    {{ isUploadingSample() ? tr('studio.video.characters.uploading2') : tr('studio.video.characters.uploadASample') }}
                   </label>
                 </div>
                 @if (voice.aiSampleAssetId) {
                   <label class="voice-check voice-consent">
                     <input type="checkbox" [ngModel]="voice.aiSampleConsent" (ngModelChange)="patchVoice({ aiSampleConsent: $event })" />
-                    The person in this recording agreed to their voice being used for this character (it's me, or I have their permission).
+                    {{ tr('studio.video.characters.thePersonInThisRecordingAgreed') }}
                   </label>
                   @if (!voice.aiSampleConsent) {
-                    <p class="field-hint voice-error">Tick the permission box to save an AI voice.</p>
+                    <p class="field-hint voice-error">{{ tr('studio.video.characters.tickThePermissionBoxToSave') }}</p>
                   }
                   @if (!aiAvailable()) {
-                    <p class="field-hint voice-error">AI voices aren't set up on this server yet, so this one plays with its effects only.</p>
+                    <p class="field-hint voice-error">{{ tr('studio.video.characters.aiVoicesArenTSetUp') }}</p>
                   }
                 }
               </div>
@@ -847,35 +845,35 @@
 
           <div class="voice-tester">
             <button type="button" class="btn-secondary" (click)="recordTestLine()">
-              {{ testerState() === 'recording' ? '⏹ Stop recording' : '● Record a test line' }}
+              {{ testerState() === 'recording' ? tr('studio.video.characters.stopRecording') : tr('studio.video.characters.recordATestLine') }}
             </button>
             <button
               type="button"
               class="btn-secondary"
               (click)="toggleTestPlayback()"
               [disabled]="testerState() === 'idle' || testerState() === 'recording'"
-            >{{ testerState() === 'playing' ? '⏸ Stop' : '▶ Hear it as ' + (form.name.trim() || 'the character') }}</button>
+            >{{ testerState() === 'playing' ? tr('studio.video.characters.stop2') : tr('studio.video.characters.hearItAs') + (form.name.trim() || tr('studio.video.characters.theCharacter')) }}</button>
             @if (studioAvailable() && form.voice) {
               <button
                 type="button"
                 class="btn-secondary"
                 (click)="hearStudioQuality()"
                 [disabled]="testerState() === 'idle' || testerState() === 'recording' || studioBusy()"
-                title="The server re-voices the line the way Studio voice will: more like a real person"
-              >{{ studioBusy() ? 'Making it…' : 'Hear studio quality' }}</button>
+                [title]="tr('studio.video.characters.theServerReVoicesTheLine')"
+              >{{ studioBusy() ? tr('studio.video.characters.makingIt') : tr('studio.video.characters.hearStudioQuality') }}</button>
             }
           </div>
           <p class="field-hint">
             @if (testerState() === 'recording') {
-              Say a line now; it stops by itself after {{ testLineSeconds }} seconds.
+              {{ tr('studio.video.characters.sayALineNowItStops') }} {{ testLineSeconds }} {{ tr('studio.video.characters.seconds') }}
             } @else if (studioBusy() && form.voice?.aiSampleAssetId) {
-              Making the AI voice: about a minute to start, then roughly 12 seconds per second of speech on this computer. The very first time also downloads the AI (about 2 GB).
+              {{ tr('studio.video.characters.makingTheAiVoiceAboutA') }}
             } @else if (testerState() === 'playing' && hearingStudio()) {
-              Playing the studio version on a loop. Move a slider to go back to the live preview.
+              {{ tr('studio.video.characters.playingTheStudioVersionOnA') }}
             } @else if (testerState() === 'playing') {
-              Playing on a loop: move the sliders to hear the change. Size is only heard in studio quality.
+              {{ tr('studio.video.characters.playingOnALoopMoveThe') }}
             } @else {
-              Nothing is uploaded: the test line stays in this page.
+              {{ tr('studio.video.characters.nothingIsUploadedTheTestLine') }}
             }
           </p>
           @if (testerError(); as message) {
@@ -886,7 +884,7 @@
         <!-- Appearance Spec Subgrid -->
         <div class="appearance-subgrid">
           <div class="form-field">
-            <label for="char-age">Age</label>
+            <label for="char-age">{{ tr('studio.video.characters.age') }}</label>
             <input
               id="char-age"
               type="number"
@@ -898,56 +896,56 @@
           </div>
 
           <div class="form-field">
-            <label for="char-gender">Gender</label>
+            <label for="char-gender">{{ tr('studio.video.characters.gender') }}</label>
             <input
               id="char-gender"
               type="text"
               [(ngModel)]="form.gender"
-              placeholder="e.g. Male, Female"
+              [placeholder]="tr('studio.video.characters.eGMaleFemale')"
             />
           </div>
 
           <div class="form-field">
-            <label for="char-hair">Hair Style &amp; Colour</label>
+            <label for="char-hair">{{ tr('studio.video.characters.hairStyleColour') }}</label>
             <input
               id="char-hair"
               type="text"
               [(ngModel)]="form.hair"
-              placeholder="e.g. Short curly black"
+              [placeholder]="tr('studio.video.characters.eGShortCurlyBlack')"
             />
           </div>
 
           <div class="form-field">
-            <label for="char-clothes">Clothing &amp; Attire</label>
+            <label for="char-clothes">{{ tr('studio.video.characters.clothingAttire') }}</label>
             <input
               id="char-clothes"
               type="text"
               [(ngModel)]="form.clothes"
-              placeholder="e.g. Saffron draped robe"
+              [placeholder]="tr('studio.video.characters.eGSaffronDrapedRobe')"
             />
           </div>
         </div>
 
         <div class="form-field">
-          <label for="char-details">Distinctive Features &amp; AI Prompt Notes</label>
+          <label for="char-details">{{ tr('studio.video.characters.distinctiveFeaturesAiPromptNotes') }}</label>
           <textarea
             id="char-details"
             rows="3"
             [(ngModel)]="form.additionalDetails"
-            placeholder="Jewelry, scars, accessories, personality gestures, facial expressions..."
+            [placeholder]="tr('studio.video.characters.jewelryScarsAccessoriesPersonalityGestur')"
           ></textarea>
           <p class="field-hint">
-            Prompt notes passed to the image generation engine when rendering character turnarounds and scenes.
+            {{ tr('studio.video.characters.promptNotesPassedToTheImage') }}
           </p>
         </div>
 
         <div class="form-field">
-          <label for="char-desc">Character Bio &amp; Role Notes</label>
+          <label for="char-desc">{{ tr('studio.video.characters.characterBioRoleNotes') }}</label>
           <input
             id="char-desc"
             type="text"
             [(ngModel)]="form.description"
-            placeholder="e.g. Loyal disciple to King Sukant"
+            [placeholder]="tr('studio.video.characters.eGLoyalDiscipleToKing')"
           />
         </div>
 
@@ -959,11 +957,11 @@
     <div class="form-actions-bar">
       @if (editing() !== null) {
         <button type="button" class="btn-secondary" (click)="cancel()">
-          Cancel
+          {{ tr('studio.video.characters.cancel') }}
         </button>
       } @else {
         <button type="button" class="btn-secondary" (click)="cancel()">
-          Reset Form
+          {{ tr('studio.video.characters.resetForm') }}
         </button>
       }
 
@@ -976,7 +974,7 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="20 6 9 17 4 12"/>
         </svg>
-        <span>{{ editing() === null ? 'Add Character to Cast' : 'Save Character Changes' }}</span>
+        <span>{{ editing() === null ? tr('studio.video.characters.addCharacterToCast') : tr('studio.video.characters.saveCharacterChanges') }}</span>
       </button>
     </div>
 

@@ -1,7 +1,8 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, inject } from '@angular/core';
 
 import { WatermarkBody } from '../core/models/api.models';
 
+import { LocaleService } from '../core/services/locale.service';
 /**
  * A frame of the finished video with the watermark where the renderer will put it.
  * <p>
@@ -32,7 +33,7 @@ import { WatermarkBody } from '../core/models/api.models';
             @if (logoUrl(); as url) {
               <img [src]="url" alt="" [style.opacity]="m.opacity" />
             } @else {
-              <span class="wp-missing">No logo uploaded</span>
+              <span class="wp-missing">{{ locale.t('studio.wm.noLogo') }}</span>
             }
           } @else {
             <span class="wp-text" [style.color]="m.color" [style.opacity]="m.opacity"
@@ -40,7 +41,7 @@ import { WatermarkBody } from '../core/models/api.models';
           }
         </div>
       } @else if (showNone()) {
-        <span class="wp-none">No watermark</span>
+        <span class="wp-none">{{ locale.t('studio.settings.wmKind.none') }}</span>
       }
       @if (label(); as l) { <span class="wp-label">{{ l }}</span> }
     </div>
@@ -86,6 +87,7 @@ import { WatermarkBody } from '../core/models/api.models';
   `],
 })
 export class WatermarkPreviewComponent {
+  protected readonly locale = inject(LocaleService);
   readonly watermark = input<WatermarkBody | null | undefined>(null);
   /** Canvas size in pixels. Only the ratio is used for the frame; the pixels set the safe margin. */
   readonly width = input(1920);

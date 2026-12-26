@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   Component, DestroyRef, ElementRef, HostListener, Injector, OnDestroy, OnInit, afterNextRender, computed, effect, inject, signal, untracked, viewChild,
 } from '@angular/core';
@@ -22,6 +21,7 @@ import {
   hasAnyBranding, inheritedBranding, isPrivacy, planBulk, tagListProblem,
 } from './admin-publishing.logic';
 import { AdminTagEditorComponent } from './admin-tag-editor.component';
+import { fmtDate, injectAdminT, tr } from './admin-i18n';
 
 type Phase = 'loading' | 'ready' | 'error';
 type Settled = 'loading' | 'ok' | 'error';
@@ -81,11 +81,14 @@ const LIST_STEP = 40;
  */
 @Component({
   selector: 'app-admin-publishing',
-  imports: [DatePipe, RouterLink, AdminIconComponent, AdminTagEditorComponent],
+  imports: [RouterLink, AdminIconComponent, AdminTagEditorComponent],
   templateUrl: './admin-publishing.component.html',
   styleUrl: './admin-publishing.component.css',
 })
 export class AdminPublishingComponent implements OnInit, OnDestroy {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
+  readonly fmtDate = fmtDate;
   private readonly admin = inject(AdminSettingsService);
   private readonly api = inject(ApiService);
   readonly ecosystem = inject(EcosystemConfigService);
@@ -319,8 +322,8 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
   readonly commentNote = computed(() => {
     const f = this.form();
     if (!f || !(f.firstComment ?? '').trim()) return null;
-    if (f.madeForKids) return 'YouTube turns comments off on videos made for kids, so this won’t be posted while uploads are marked that way.';
-    if ((f.privacy ?? '').toLowerCase() === 'private') return 'A private video has no one to read a comment, so it isn’t posted while uploads start private.';
+    if (f.madeForKids) return tr('studio.admin.publishing.youtube-turns-comments-off-on-videos-2');
+    if ((f.privacy ?? '').toLowerCase() === 'private') return tr('studio.admin.publishing.a-private-video-has-no-one');
     return null;
   });
 
@@ -328,7 +331,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
     const f = this.form();
     if (!f) return [];
     const out: Problem[] = [];
-    if (!isPrivacy((f.privacy ?? '').toLowerCase())) out.push({ id: 'pb-privacy', message: 'Choose a default visibility.' });
+    if (!isPrivacy((f.privacy ?? '').toLowerCase())) out.push({ id: 'pb-privacy', get message() { return tr('studio.admin.publishing.choose-a-default-visibility'); } });
     const tags = tagListProblem(f.tags ?? [], CHANNEL_TAG_RULES);
     if (tags) out.push({ id: 'pb-tags', message: tags });
     const foot = footerProblem(f.descriptionFooter);
@@ -336,11 +339,11 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
     const comment = commentProblem(f.firstComment);
     if (comment) out.push({ id: 'pb-comment', message: comment });
     const owner = f.youTubeChannelId ? this.linkedElsewhere().get(f.youTubeChannelId) : undefined;
-    if (owner) out.push({ id: 'pb-link', message: `That YouTube channel already publishes for “${owner}”. Unlink it there first.` });
+    if (owner) out.push({ id: 'pb-link', get message() { return tr('studio.admin.publishing.that-youtube-channel-already-publishes-for', [owner]); } });
     const bi = this.brandIssues();
     const labels: [keyof BrandIssues, string][] = [
-      ['channelName', 'Channel name'], ['tagline', 'Tagline'], ['channelUrl', 'YouTube channel link'], ['studioUrl', 'Studio link'],
-      ['creatorUrl', 'Creator link'], ['creatorName', 'Creator name'], ['engineName', 'Animation tool'], ['visualsCredit', 'Visuals credit'], ['hashtags', 'Brand hashtags'], ['tags', 'Brand search tags'],
+      ['channelName', tr('studio.admin.publishing.channel-name')], ['tagline', tr('studio.admin.publishing.tagline')], ['channelUrl', tr('studio.admin.publishing.youtube-channel-link')], ['studioUrl', tr('studio.admin.publishing.studio-link')],
+      ['creatorUrl', tr('studio.admin.publishing.creator-link')], ['creatorName', tr('studio.admin.publishing.creator-name')], ['engineName', tr('studio.admin.publishing.animation-tool')], ['visualsCredit', tr('studio.admin.publishing.visuals-credit')], ['hashtags', tr('studio.admin.publishing.brand-hashtags')], ['tags', tr('studio.admin.publishing.brand-search-tags')],
     ];
     for (const [k, label] of labels) if (bi[k]) out.push({ id: `pb-b-${k}`, message: `${label}: ${bi[k]}` });
     return out;
@@ -358,14 +361,14 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
     const f = this.form();
     const c = this.bulkChoice();
     if (!f) return null;
-    if (c.privacy && !isPrivacy((f.privacy ?? '').toLowerCase())) return 'The form has no visibility to copy yet.';
+    if (c.privacy && !isPrivacy((f.privacy ?? '').toLowerCase())) return tr('studio.admin.publishing.the-form-has-no-visibility-to');
     if (c.tags !== 'off') { const p = tagListProblem(f.tags ?? [], CHANNEL_TAG_RULES); if (p) return p; }
     if (c.descriptionFooter) { const p = footerProblem(f.descriptionFooter); if (p) return p; }
     if (c.firstComment) { const p = commentProblem(f.firstComment); if (p) return p; }
     if (c.branding) {
       const bi = this.brandIssues();
       const p = bi.tagline ?? bi.studioUrl ?? bi.creatorUrl ?? bi.creatorName ?? bi.engineName ?? bi.visualsCredit ?? bi.hashtags ?? bi.tags;
-      if (p) return `AI branding: ${p}`;
+      if (p) return tr('studio.admin.publishing.ai-branding-2', [p]);
     }
     return null;
   });
@@ -454,7 +457,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
     const id = this.channelId();
     if (id && !list.some((c) => c.id === id)) {
       this.channelId.set(null);
-      this.staleNotice.set('That brand channel no longer exists (it may have been deleted), so the default channel is shown.');
+      this.staleNotice.set(tr('studio.admin.publishing.that-brand-channel-no-longer-exists'));
       void this.router.navigate([], { relativeTo: this.route, queryParams: { channel: null }, replaceUrl: true });
     }
   }
@@ -587,7 +590,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
   }
 
   nameOf(key: string): string {
-    return this.brandChannels().find((c) => brandKey(c) === key)?.name ?? 'another channel';
+    return this.brandChannels().find((c) => brandKey(c) === key)?.name ?? tr('studio.admin.publishing.another-channel');
   }
 
   discard(): void {
@@ -657,7 +660,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
     if ((this.brand()[field] ?? '').trim()) return null;
     const i = this.inherited().fields[field];
     if (!i.source) return null;
-    const from = i.source === 'studio' ? 'Inherited from studio defaults' : 'Auto from YouTube';
+    const from = i.source === 'studio' ? tr('studio.admin.publishing.inherited-from-studio-defaults-3') : tr('studio.admin.publishing.auto-from-youtube');
     return this.inherited().active ? from : `${from} once any branding is set`;
   }
 
@@ -711,7 +714,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
           this.retiredUrlsText.set(summary.retiredChannelUrls.join(', '));
           this.retiredNamesText.set(summary.retiredChannelNames.join(', '));
           this.centralSyncMessage.set(
-            `Synced ${summary.syncedChannelsCount} channel(s) from Central Admin (+${summary.createdBrandChannels} created, ${summary.updatedBrandChannels} updated).`
+            tr('studio.admin.publishing.synced-channel-s-from-central-admin', [summary.syncedChannelsCount, summary.createdBrandChannels, summary.updatedBrandChannels])
           );
           this.loadStudio();
         }
@@ -731,7 +734,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
     this.ecosystem.saveRetiredAliases(urls, names).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.aliasesSaving.set(false);
-        this.centralSyncMessage.set('Retired channel aliases saved.');
+        this.centralSyncMessage.set(tr('studio.admin.publishing.retired-channel-aliases-saved'));
       },
       error: (e: unknown) => {
         this.aliasesSaving.set(false);
@@ -757,7 +760,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
         this.applyStudio(b);
         this.studioSavedAt.set(new Date());
         this.ecosystem.refresh().subscribe();
-        this.liveMessage.set('Studio branding saved. Every channel’s blank branding fields now use it.');
+        this.liveMessage.set(tr('studio.admin.publishing.studio-branding-saved-every-channel-s'));
       },
       error: (e: unknown) => { this.studioSaving.set(false); this.studioError.set(messageOf(e)); },
     });
@@ -809,10 +812,10 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
 
   actionLabel(action: HealthAction): string {
     switch (action) {
-      case 'reconnect': return 'Reconnect';
-      case 'link': return 'Link a channel';
-      case 'visibility': return 'Choose';
-      case 'tags': case 'footer': case 'comment': return 'Show';
+      case 'reconnect': return tr('studio.admin.publishing.reconnect');
+      case 'link': return tr('studio.admin.publishing.link-a-channel');
+      case 'visibility': return tr('studio.admin.publishing.choose');
+      case 'tags': case 'footer': case 'comment': return tr('studio.admin.publishing.show');
       default: return '';
     }
   }
@@ -866,7 +869,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
     this.youtube.startConnect(returnPath).subscribe({
       next: (url) => {
         if (url.startsWith('https://accounts.google.com/')) window.location.assign(url);
-        else { this.actionError.set('The server returned an unexpected sign-in address.'); this.connecting.set(false); }
+        else { this.actionError.set(tr('studio.admin.publishing.the-server-returned-an-unexpected-sign')); this.connecting.set(false); }
       },
       error: (e: unknown) => { this.actionError.set(messageOf(e)); this.connecting.set(false); },
     });
@@ -876,7 +879,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
     const id = this.form()?.youTubeChannelId;
     if (!id || !(await copyText(id))) return;
     this.copied.set(true);
-    this.liveMessage.set('YouTube channel ID copied.');
+    this.liveMessage.set(tr('studio.admin.publishing.youtube-channel-id-copied'));
     clearTimeout(this.copiedTimer);
     this.copiedTimer = setTimeout(() => this.copied.set(false), 2000);
   }
@@ -890,7 +893,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
       next: (r) => {
         this.checking.set(false);
         this.checkReport.set({ count: r.channels.length, failed: r.failed });
-        this.liveMessage.set(r.failed.length ? `${r.failed.length} connection(s) need attention.` : 'All connections work.');
+        this.liveMessage.set(r.failed.length ? tr('studio.admin.publishing.connection-s-need-attention', [r.failed.length]) : tr('studio.admin.publishing.all-connections-work'));
         this.loadYouTube();
         this.refreshBrandChannels();
       },
@@ -913,7 +916,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
         if (this.currentKey() === key) {
           this.apply(s);
           this.savedAt.set(new Date());
-          this.liveMessage.set('Saved. New publishes for this channel start with these details.');
+          this.liveMessage.set(tr('studio.admin.publishing.saved-new-publishes-for-this-channel'));
         }
         this.refreshBrandChannels();
         then?.();
@@ -1002,7 +1005,7 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
       const rows: BulkRow[] = keys.map((key) => {
         const r = byKey.get(key);
         const name = this.nameOf(key);
-        if (!r?.s) return { key, name, before: null, plan: null, error: r?.error ?? 'Couldn’t read its settings.' };
+        if (!r?.s) return { key, name, before: null, plan: null, error: r?.error ?? tr('studio.admin.publishing.couldn-t-read-its-settings') };
         this.cache(key, r.s);
         return { key, name, before: r.s, plan: planBulk(source, { ...r.s, tags: r.s.tags ?? [] }, choice, this.categories()), error: null };
       });
@@ -1055,10 +1058,10 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
         this.bulkProgress.update((p) => ({ ...p, done: p.done + 1 }));
         if (saved) {
           this.cache(item.key, saved);
-          this.bulkResults.update((r) => ({ ...r, [item.key]: { ok: true, message: undoing ? 'Restored' : 'Saved' } }));
+          this.bulkResults.update((r) => ({ ...r, [item.key]: { ok: true, message: undoing ? tr('studio.admin.publishing.restored-2') : tr('studio.admin.publishing.saved-2') } }));
           if (!undoing && item.before && !undone.some((u) => u.key === item.key)) undone.push({ key: item.key, name: item.name, before: item.before });
         } else {
-          this.bulkResults.update((r) => ({ ...r, [item.key]: { ok: false, message: error ?? 'Failed' } }));
+          this.bulkResults.update((r) => ({ ...r, [item.key]: { ok: false, message: error ?? tr('studio.admin.publishing.failed-2') } }));
         }
       }),
     ).subscribe({
@@ -1069,8 +1072,10 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
         this.refreshBrandChannels();
         const out = this.bulkOutcome();
         this.liveMessage.set(undoing
-          ? `Restored ${plural(out.ok, 'channel')}.`
-          : `Applied to ${plural(out.ok, 'channel')}${out.failed ? `, ${out.failed} failed` : ''}.`);
+          ? tr('studio.admin.publishing.restored-3', [plural(out.ok, 'channel')])
+          : out.failed
+            ? tr('studio.admin.publishing.applied-to-n-failed', [plural(out.ok, 'channel'), out.failed])
+            : tr('studio.admin.publishing.applied-to-n', [plural(out.ok, 'channel')]));
       },
     });
   }
@@ -1085,6 +1090,6 @@ export class AdminPublishingComponent implements OnInit, OnDestroy {
 
   bulkLabel(): string {
     const n = this.bulkSummary().changing;
-    return `Apply to ${plural(n, 'channel')}`;
+    return tr('studio.admin.publishing.apply-to', [plural(n, 'channel')]);
   }
 }

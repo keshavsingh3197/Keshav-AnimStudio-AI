@@ -1,16 +1,16 @@
 <div class="effects-container">
-  <app-scope-bar what="Visual effects" verb="style" />
+  <app-scope-bar [what]="'studio.clips.effectsInspector.visualEffects' | st" [verb]="'studio.clips.effectsInspector.style' | st" />
 
   <!-- Auto-Short Styles & FX Studio Launcher Banner -->
   <div class="effects-card" style="margin-bottom: 10px; background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 27, 75, 0.65)); border: 1px solid rgba(250, 204, 21, 0.35);">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
       <div>
-        <div style="font-size: 0.78rem; font-weight: 700; color: #fef08a;">✨ Auto-Short Styles &amp; FX Studio</div>
-        <div style="font-size: 0.68rem; color: #cbd5e1; margin-top: 2px;">Preview &amp; apply Direct-Response, Viral, Cinematic, Hype, camera moves, kinetic Word-Pop &amp; ad layouts to your timeline.</div>
+        <div style="font-size: 0.78rem; font-weight: 700; color: #fef08a;">{{ 'studio.clips.effectsInspector.autoShortStylesFxStudio' | st }}</div>
+        <div style="font-size: 0.68rem; color: #cbd5e1; margin-top: 2px;">{{ 'studio.clips.effectsInspector.previewApplyDirectResponseViralCinematic' | st }}</div>
       </div>
       <button type="button" (click)="state.styleStudioOpen.set(true)"
               style="padding: 6px 12px; border-radius: 7px; border: 1px solid #facc15; background: rgba(250, 204, 21, 0.18); color: #fef08a; font-size: 0.72rem; font-weight: 700; cursor: pointer; flex-shrink: 0;">
-        Open Studio →
+        {{ 'studio.clips.effectsInspector.openStudio' | st }}
       </button>
     </div>
   </div>
@@ -25,79 +25,79 @@
         <div class="effects-title-wrap">
           <span class="effects-icon">✨</span>
           <div>
-            <div class="effects-title">Visual Effects & Lens FX</div>
-            <div class="effects-sub">Atmospheric lens blur, vintage patina, and creative stylization</div>
+            <div class="effects-title">{{ 'studio.clips.effectsInspector.visualEffectsLensFx' | st }}</div>
+            <div class="effects-sub">{{ 'studio.clips.effectsInspector.atmosphericLensBlurVintagePatinaAnd' | st }}</div>
           </div>
         </div>
-        <button class="btn-clear-fx" type="button" (click)="state.resetScopeEffects()" title="Reset all visual effects to clean">
-          ↺ Clear FX
+        <button class="btn-clear-fx" type="button" (click)="state.resetScopeEffects()" [title]="'studio.clips.effectsInspector.resetAllVisualEffectsToClean' | st">
+          {{ 'studio.clips.effectsInspector.clearFx' | st }}
         </button>
       </div>
 
       <!-- Quick FX Style Cards -->
-      <div class="fx-section-label">Quick FX Styles</div>
+      <div class="fx-section-label">{{ 'studio.clips.effectsInspector.quickFxStyles' | st }}</div>
       <div class="fx-presets-grid">
         <div class="fx-preset-card"
              [class.active]="state.activeScopeColorSetting().sepia === 0 && state.activeScopeColorSetting().blur === 0"
              (click)="state.setScopeSepia(0); state.setScopeBlur(0)">
-          <div class="fx-preset-badge">🌿 Clean</div>
-          <span class="fx-preset-desc">Standard neutral look without lens distortion</span>
+          <div class="fx-preset-badge">{{ 'studio.clips.effectsInspector.clean' | st }}</div>
+          <span class="fx-preset-desc">{{ 'studio.clips.effectsInspector.standardNeutralLookWithoutLensDistortion' | st }}</span>
         </div>
         <div class="fx-preset-card"
              [class.active]="state.activeScopeColorSetting().sepia === 15 && state.activeScopeColorSetting().blur === 2"
              (click)="state.setScopeSepia(15); state.setScopeBlur(2)">
-          <div class="fx-preset-badge">🌸 Soft Dream</div>
-          <span class="fx-preset-desc">Gentle bloom glow with subtle warmth (2px blur)</span>
+          <div class="fx-preset-badge">{{ 'studio.clips.effectsInspector.softDream' | st }}</div>
+          <span class="fx-preset-desc">{{ 'studio.clips.effectsInspector.gentleBloomGlowWithSubtleWarmth' | st }}</span>
         </div>
         <div class="fx-preset-card"
              [class.active]="state.activeScopeColorSetting().sepia === 40 && state.activeScopeColorSetting().blur === 1"
              (click)="state.setScopeSepia(40); state.setScopeBlur(1)">
-          <div class="fx-preset-badge">🎞 35mm Vintage</div>
-          <span class="fx-preset-desc">Classic retro film feel with warm patina</span>
+          <div class="fx-preset-badge">{{ 'studio.clips.effectsInspector.n35mmVintage' | st }}</div>
+          <span class="fx-preset-desc">{{ 'studio.clips.effectsInspector.classicRetroFilmFeelWithWarm' | st }}</span>
         </div>
         <div class="fx-preset-card"
              [class.active]="state.activeScopeColorSetting().sepia === 80 && state.activeScopeColorSetting().blur === 0"
              (click)="state.setScopeSepia(80); state.setScopeBlur(0)">
-          <div class="fx-preset-badge">🎬 Deep Sepia</div>
-          <span class="fx-preset-desc">Archival historical monochrome tone (80% sepia)</span>
+          <div class="fx-preset-badge">{{ 'studio.clips.effectsInspector.deepSepia' | st }}</div>
+          <span class="fx-preset-desc">{{ 'studio.clips.effectsInspector.archivalHistoricalMonochromeTone80Sepia' | st }}</span>
         </div>
         <div class="fx-preset-card"
              [class.active]="state.activeScopeColorSetting().sepia === 0 && state.activeScopeColorSetting().blur === 3.5"
              (click)="state.setScopeSepia(0); state.setScopeBlur(3.5)">
-          <div class="fx-preset-badge">🌫 Dreamy Focus</div>
-          <span class="fx-preset-desc">Ethereal soft focus lens defocus (3.5px blur)</span>
+          <div class="fx-preset-badge">{{ 'studio.clips.effectsInspector.dreamyFocus' | st }}</div>
+          <span class="fx-preset-desc">{{ 'studio.clips.effectsInspector.etherealSoftFocusLensDefocus3' | st }}</span>
         </div>
         <div class="fx-preset-card"
              [class.active]="state.activeScopeColorSetting().sepia === 25 && state.activeScopeColorSetting().blur === 5"
              (click)="state.setScopeSepia(25); state.setScopeBlur(5)">
-          <div class="fx-preset-badge">🔮 Heavy Bokeh</div>
-          <span class="fx-preset-desc">Deep background blur effect (5px blur)</span>
+          <div class="fx-preset-badge">{{ 'studio.clips.effectsInspector.heavyBokeh' | st }}</div>
+          <span class="fx-preset-desc">{{ 'studio.clips.effectsInspector.deepBackgroundBlurEffect5pxBlur' | st }}</span>
         </div>
       </div>
 
       <!-- Fine-Tuning Parameter Sliders -->
       <div class="fx-controls-wrap">
-        <div class="fx-section-label">Lens Parameters</div>
+        <div class="fx-section-label">{{ 'studio.clips.effectsInspector.lensParameters' | st }}</div>
 
         <!-- Lens Focus / Blur Slider -->
         <div class="fx-slider-row">
           <div class="fx-slider-head">
             <label class="fx-slider-label">
               <span class="fx-control-icon">🌫</span>
-              <span>Soft Focus / Lens Blur</span>
+              <span>{{ 'studio.clips.effectsInspector.softFocusLensBlur' | st }}</span>
             </label>
-            <button type="button" class="fx-reset-chip" (click)="state.setScopeBlur(0)" title="Reset Blur to 0px">
-              {{ state.activeScopeColorSetting().blur }}px
+            <button type="button" class="fx-reset-chip" (click)="state.setScopeBlur(0)" [title]="'studio.clips.effectsInspector.resetBlurTo0px' | st">
+              {{ 'studio.clips.effectsInspector.px' | st : (state.activeScopeColorSetting().blur) }}
             </button>
           </div>
           <input type="range" class="fx-range-input" min="0" max="10" step="0.5"
                  [ngModel]="state.activeScopeColorSetting().blur"
                  (ngModelChange)="state.setScopeBlur($event)" />
           <div class="fx-slider-scale">
-            <span>Sharp (0px)</span>
-            <span>Subtle (2px)</span>
-            <span>Dreamy (5px)</span>
-            <span>Max (10px)</span>
+            <span>{{ 'studio.clips.effectsInspector.sharp0px' | st }}</span>
+            <span>{{ 'studio.clips.effectsInspector.subtle2px' | st }}</span>
+            <span>{{ 'studio.clips.effectsInspector.dreamy5px' | st }}</span>
+            <span>{{ 'studio.clips.effectsInspector.max10px' | st }}</span>
           </div>
         </div>
 
@@ -106,9 +106,9 @@
           <div class="fx-slider-head">
             <label class="fx-slider-label">
               <span class="fx-control-icon">🎞</span>
-              <span>Sepia / Nostalgia Tone</span>
+              <span>{{ 'studio.clips.effectsInspector.sepiaNostalgiaTone' | st }}</span>
             </label>
-            <button type="button" class="fx-reset-chip" (click)="state.setScopeSepia(0)" title="Reset Sepia to 0%">
+            <button type="button" class="fx-reset-chip" (click)="state.setScopeSepia(0)" [title]="'studio.clips.effectsInspector.resetSepiaTo0' | st">
               {{ state.activeScopeColorSetting().sepia }}%
             </button>
           </div>
@@ -116,10 +116,10 @@
                  [ngModel]="state.activeScopeColorSetting().sepia"
                  (ngModelChange)="state.setScopeSepia($event)" />
           <div class="fx-slider-scale">
-            <span>Modern (0%)</span>
-            <span>Subtle (25%)</span>
-            <span>Vintage (50%)</span>
-            <span>Antique (100%)</span>
+            <span>{{ 'studio.clips.effectsInspector.modern0' | st }}</span>
+            <span>{{ 'studio.clips.effectsInspector.subtle25' | st }}</span>
+            <span>{{ 'studio.clips.effectsInspector.vintage50' | st }}</span>
+            <span>{{ 'studio.clips.effectsInspector.antique100' | st }}</span>
           </div>
         </div>
       </div>

@@ -23,7 +23,11 @@ describe('AdminVideoEngineComponent', () => {
     backend = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => backend.verify());
+  afterEach(() => {
+    // The UI-language service fetches its text bundle on start; this spec is not about that.
+    backend.match((r) => r.url.includes('/api/i18n/bundle/'));
+    backend.verify();
+  });
 
   function open() {
     const fixture = TestBed.createComponent(AdminVideoEngineComponent);

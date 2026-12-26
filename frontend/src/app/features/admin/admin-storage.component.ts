@@ -6,6 +6,7 @@ import { ApiService } from '../../core/services/api.service';
 import { StatusService } from '../../core/services/status.service';
 import { csvCell } from '../../core/utils/csv';
 import { downloadText, fileStamp, parseUtc, relativeTime } from './admin-format';
+import { injectAdminT, tr } from './admin-i18n';
 
 type SortKey = 'bytes' | 'files' | 'name';
 
@@ -39,6 +40,8 @@ interface Segment {
   styleUrls: ['./admin-ui.css', './admin-storage.component.css'],
 })
 export class AdminStorageComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly api = inject(ApiService);
   readonly status = inject(StatusService);
   readonly bytes = formatBytes;
@@ -75,8 +78,8 @@ export class AdminStorageComponent {
     const d = this.detail();
     if (!d || !d.summary.capacityBytes) return '';
     const left = d.summary.capacityBytes - d.summary.usedBytes;
-    if (left <= 0) return `Over by ${formatBytes(-left)}`;
-    return `${formatBytes(left)} left`;
+    if (left <= 0) return tr('studio.admin.storage.over-by', [formatBytes(-left)]);
+    return tr('studio.admin.storage.left', [formatBytes(left)]);
   });
 
   /** Null = untouched; 'invalid' = not a whole number of GB; otherwise the parsed value (null = no quota). */
@@ -132,7 +135,7 @@ export class AdminStorageComponent {
     if (rest.length > 0) {
       const bytes = rest.reduce((s, f) => s + f.bytes, 0);
       parts.push({
-        name: `${rest.length} other ${rest.length === 1 ? 'folder' : 'folders'}`, bytes,
+        get name() { return tr('studio.admin.storage.other', [rest.length, rest.length === 1 ? 'folder' : 'folders']); }, bytes,
         files: rest.reduce((s, f) => s + f.files, 0), colour: SEGMENT_COLOURS[SEGMENT_COLOURS.length - 1],
         width: (bytes / whole) * 100,
       });
@@ -181,7 +184,7 @@ export class AdminStorageComponent {
       error: (failure: unknown) => {
         this.loading.set(false);
         this.measuring.set(false);
-        this.failure.set(this.messageOf(failure, 'Storage could not be measured.'));
+        this.failure.set(this.messageOf(failure, tr('studio.admin.storage.storage-could-not-be-measured')));
       },
     });
   }
@@ -228,13 +231,13 @@ export class AdminStorageComponent {
         this.detail.set(d);
         this.quotaInput.set(null);
         this.confirmLow.set(false);
-        const text = quota === null ? 'Storage quota removed.' : `Storage quota set to ${quota} GB.`;
+        const text = quota === null ? tr('studio.admin.storage.storage-quota-removed') : tr('studio.admin.storage.storage-quota-set-to-gb', [quota]);
         this.flash.set({ tone: 'ok', text });
         this.status.notify([text]);
       },
       error: (failure: unknown) => {
         this.savingQuota.set(false);
-        this.flash.set({ tone: 'err', text: this.messageOf(failure, 'The quota could not be saved.') });
+        this.flash.set({ tone: 'err', text: this.messageOf(failure, tr('studio.admin.storage.the-quota-could-not-be-saved')) });
       },
     });
   }

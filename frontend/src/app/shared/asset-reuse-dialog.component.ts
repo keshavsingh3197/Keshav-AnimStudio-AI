@@ -10,6 +10,7 @@ import {
 } from '../core/models/api.models';
 import { ApiService } from '../core/services/api.service';
 
+import { LocaleService } from '../core/services/locale.service';
 type KindFilter = '' | 'video' | 'image' | 'audio' | 'subtitle';
 type ViewMode = 'grid' | 'list';
 type ThumbSize = 's' | 'm' | 'l';
@@ -52,54 +53,54 @@ const WHERE_ALL = '__all';
   },
   template: `
     <div class="ar-backdrop" (click)="close()">
-      <div class="ar-dialog" role="dialog" aria-modal="true" aria-label="Reuse from other projects" (click)="$event.stopPropagation()">
+      <div class="ar-dialog" role="dialog" aria-modal="true" [attr.aria-label]="locale.t('studio.reuse.title')" (click)="$event.stopPropagation()">
         <header class="ar-head">
           <div class="ar-title">
-            <strong>♻️ Reuse from other projects</strong>
-            <span class="ar-sub">Pick files made for earlier videos and add a copy here.</span>
+            <strong>♻️ {{ locale.t('studio.reuse.title') }}</strong>
+            <span class="ar-sub">{{ locale.t('studio.reuse.sub') }}</span>
           </div>
-          <button type="button" class="ar-x" (click)="close()" title="Close (Esc)" aria-label="Close" [disabled]="adding()">✕</button>
+          <button type="button" class="ar-x" (click)="close()" [title]="locale.t('studio.reuse.closeEsc')" [attr.aria-label]="locale.t('studio.common.close')" [disabled]="adding()">✕</button>
         </header>
 
         <div class="ar-toolbar">
           <button type="button" class="ar-btn ar-filters-toggle" (click)="filtersOpen.set(!filtersOpen())"
-                  [attr.aria-expanded]="filtersOpen()">☰ Filters{{ activeFilterCount() ? ' (' + activeFilterCount() + ')' : '' }}</button>
+                  [attr.aria-expanded]="filtersOpen()">☰ {{ locale.t('studio.reuse.filters') }}{{ activeFilterCount() ? ' (' + activeFilterCount() + ')' : '' }}</button>
           <div class="ar-searchbox">
             <span class="ar-search-ico" aria-hidden="true">🔍</span>
             <input class="ar-search" type="search" [ngModel]="query()" (ngModelChange)="setQuery($event)"
-                   [attr.maxlength]="maxQuery" placeholder="Search file or project name…" aria-label="Search files" autofocus />
+                   [attr.maxlength]="maxQuery" [placeholder]="locale.t('studio.reuse.searchPh')" [attr.aria-label]="locale.t('studio.reuse.searchAria')" autofocus />
             @if (query()) {
-              <button type="button" class="ar-clear" (click)="setQuery('')" title="Clear search" aria-label="Clear search">✕</button>
+              <button type="button" class="ar-clear" (click)="setQuery('')" [title]="locale.t('studio.logs.clearSearch')" [attr.aria-label]="locale.t('studio.logs.clearSearch')">✕</button>
             }
           </div>
           <label class="ar-field">
-            <span>Sort</span>
-            <select [value]="sort()" (change)="setSort($any($event.target).value)" aria-label="Sort by">
-              @for (s of sorts; track s.value) { <option [value]="s.value">{{ s.label }}</option> }
+            <span>{{ locale.t('studio.reuse.sort') }}</span>
+            <select [value]="sort()" (change)="setSort($any($event.target).value)" [attr.aria-label]="locale.t('studio.filter.sortBy')">
+              @for (s of sorts; track s.value) { <option [value]="s.value">{{ locale.t('studio.reuse.sort.' + s.value, s.label) }}</option> }
             </select>
           </label>
-          <div class="ar-seg" role="group" aria-label="View">
-            <button type="button" [class.on]="view() === 'grid'" (click)="setView('grid')" title="Grid view" aria-label="Grid view">▦</button>
-            <button type="button" [class.on]="view() === 'list'" (click)="setView('list')" title="List view" aria-label="List view">☰</button>
+          <div class="ar-seg" role="group" [attr.aria-label]="locale.t('studio.reuse.view')">
+            <button type="button" [class.on]="view() === 'grid'" (click)="setView('grid')" [title]="locale.t('studio.reuse.grid')" [attr.aria-label]="locale.t('studio.reuse.grid')">▦</button>
+            <button type="button" [class.on]="view() === 'list'" (click)="setView('list')" [title]="locale.t('studio.reuse.list')" [attr.aria-label]="locale.t('studio.reuse.list')">☰</button>
           </div>
           @if (view() === 'grid') {
-            <div class="ar-seg" role="group" aria-label="Thumbnail size">
+            <div class="ar-seg" role="group" [attr.aria-label]="locale.t('studio.reuse.thumbSize')">
               @for (z of sizes; track z.value) {
-                <button type="button" [class.on]="size() === z.value" (click)="setSize(z.value)" [title]="z.title">{{ z.label }}</button>
+                <button type="button" [class.on]="size() === z.value" (click)="setSize(z.value)" [title]="locale.t('studio.reuse.size.' + z.value, z.title)">{{ locale.t('studio.reuse.sizeShort.' + z.value, z.label) }}</button>
               }
             </div>
           }
         </div>
 
         <div class="ar-main">
-          <aside class="ar-side" [class.open]="filtersOpen()" aria-label="Filters">
+          <aside class="ar-side" [class.open]="filtersOpen()" [attr.aria-label]="locale.t('studio.reuse.filters')">
             <section>
-              <h4>Where</h4>
-              <select class="ar-where" [value]="whereValue()" (change)="setWhere($any($event.target).value)" aria-label="Where to search">
-                <option [value]="whereThis">This channel · {{ channelName(ownChannelId()) }}</option>
-                <option [value]="whereAll">All channels</option>
+              <h4>{{ locale.t('studio.reuse.where') }}</h4>
+              <select class="ar-where" [value]="whereValue()" (change)="setWhere($any($event.target).value)" [attr.aria-label]="locale.t('studio.reuse.whereAria')">
+                <option [value]="whereThis">{{ locale.t('studio.reuse.thisChannel') }} · {{ channelName(ownChannelId()) }}</option>
+                <option [value]="whereAll">{{ locale.t('studio.projects.allChannels') }}</option>
                 @if (otherChannels().length) {
-                  <optgroup label="Another channel">
+                  <optgroup [label]="locale.t('studio.reuse.anotherChannel')">
                     @for (c of otherChannels(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
                   </optgroup>
                 }
@@ -107,26 +108,26 @@ const WHERE_ALL = '__all';
             </section>
 
             <section>
-              <h4>Type</h4>
-              <div class="ar-kinds" role="group" aria-label="File type">
+              <h4>{{ locale.t('studio.preview.type') }}</h4>
+              <div class="ar-kinds" role="group" [attr.aria-label]="locale.t('studio.reuse.fileType')">
                 @for (k of kinds; track k.value) {
                   <button type="button" class="ar-facet" [class.on]="kind() === k.value" (click)="setKind(k.value)"
                           [disabled]="k.value !== '' && kind() !== k.value && !kindCount(k.value)">
-                    <span>{{ k.icon }} {{ k.label }}</span><span class="ar-count">{{ kindCount(k.value) }}</span>
+                    <span>{{ k.icon }} {{ locale.t('studio.reuse.kind.' + (k.value || 'all'), k.label) }}</span><span class="ar-count">{{ kindCount(k.value) }}</span>
                   </button>
                 }
               </div>
             </section>
 
             <section class="ar-projects">
-              <h4>Project <span class="ar-h-note">{{ projects().length }}</span></h4>
+              <h4>{{ locale.t('studio.reuse.project') }} <span class="ar-h-note">{{ projects().length }}</span></h4>
               @if (projects().length > 6) {
                 <input class="ar-proj-filter" type="search" [ngModel]="projectFilter()" (ngModelChange)="projectFilter.set($event ?? '')"
-                       maxlength="60" placeholder="Find a project…" aria-label="Find a project" />
+                       maxlength="60" [placeholder]="locale.t('studio.reuse.findProject')" [attr.aria-label]="locale.t('studio.reuse.findProject')" />
               }
-              <div class="ar-proj-list" role="group" aria-label="Source project">
+              <div class="ar-proj-list" role="group" [attr.aria-label]="locale.t('studio.reuse.sourceProject')">
                 <button type="button" class="ar-facet" [class.on]="!project()" (click)="setProject(null)">
-                  <span>All projects</span><span class="ar-count">{{ projectsTotal() }}</span>
+                  <span>{{ locale.t('studio.reuse.allProjects') }}</span><span class="ar-count">{{ projectsTotal() }}</span>
                 </button>
                 @for (p of visibleProjects(); track p.id) {
                   <button type="button" class="ar-facet" [class.on]="project() === p.id" (click)="setProject(p.id)" [title]="p.name">
@@ -137,18 +138,18 @@ const WHERE_ALL = '__all';
                     <span class="ar-count">{{ p.matches }}</span>
                   </button>
                 } @empty {
-                  @if (projectFilter()) { <p class="ar-note">No project matches “{{ projectFilter() }}”.</p> }
+                  @if (projectFilter()) { <p class="ar-note">{{ locale.t('studio.reuse.noProject', '', { q: projectFilter() }) }}</p> }
                 }
                 @if (selectedProjectMissing()) {
-                  <button type="button" class="ar-facet on" (click)="setProject(null)" title="No matches with the other filters">
-                    <span>Chosen project</span><span class="ar-count">0</span>
+                  <button type="button" class="ar-facet on" (click)="setProject(null)" [title]="locale.t('studio.reuse.noMatchesOther')">
+                    <span>{{ locale.t('studio.reuse.chosenProject') }}</span><span class="ar-count">0</span>
                   </button>
                 }
               </div>
             </section>
 
             @if (activeFilterCount()) {
-              <button type="button" class="ar-link" (click)="resetFilters()">Reset filters</button>
+              <button type="button" class="ar-link" (click)="resetFilters()">{{ locale.t('studio.logs.resetFilters') }}</button>
             }
           </aside>
 
@@ -156,17 +157,17 @@ const WHERE_ALL = '__all';
             <div class="ar-resultbar">
               <span class="ar-meta">
                 @if (error()) { <span class="ar-err">{{ error() }}</span> }
-                @else if (total() === 0 && loading()) { Searching… }
+                @else if (total() === 0 && loading()) { {{ locale.t('studio.reuse.searching') }} }
                 @else {
-                  @if (total() > 0) { <strong>{{ rangeStart() }}–{{ rangeEnd() }}</strong> of }
-                  <strong>{{ total() }}</strong> file{{ total() === 1 ? '' : 's' }}
-                  in {{ projectsSearched() }} project{{ projectsSearched() === 1 ? '' : 's' }}
-                  @if (loading()) { <span class="ar-spin" aria-label="Searching"></span> }
+                  @if (total() > 0) { <strong>{{ rangeStart() }}–{{ rangeEnd() }}</strong> {{ locale.t('studio.pager.of') }} }
+                  <strong>{{ total() }}</strong> {{ total() === 1 ? locale.t('studio.reuse.file1') : locale.t('studio.reuse.fileN') }}
+                  {{ projectsSearched() === 1 ? locale.t('studio.reuse.inProject1') : locale.t('studio.reuse.inProjectN', '', { n: projectsSearched() }) }}
+                  @if (loading()) { <span class="ar-spin" [attr.aria-label]="locale.t('studio.reuse.searching')"></span> }
                 }
               </span>
               @if (selectableOnPage().length) {
                 <button type="button" class="ar-link" (click)="allPageSelected() ? unselectPage() : selectPage()">
-                  {{ allPageSelected() ? 'Unselect this page' : 'Select this page' }}
+                  {{ allPageSelected() ? locale.t('studio.reuse.unselectPage') : locale.t('studio.reuse.selectPage') }}
                 </button>
               }
             </div>
@@ -178,27 +179,27 @@ const WHERE_ALL = '__all';
                     @case ('Video') { <video [src]="api.assetUrl(p.asset.id)" controls autoplay playsinline></video> }
                     @case ('Image') { <img [src]="api.assetUrl(p.asset.id)" [alt]="p.asset.name" /> }
                     @case ('Audio') { <audio [src]="api.assetUrl(p.asset.id)" controls autoplay></audio> }
-                    @default { <div class="ar-noprev">No preview for this file type.</div> }
+                    @default { <div class="ar-noprev">{{ locale.t('studio.reuse.noPreview') }}</div> }
                   }
-                  <button type="button" class="ar-nav prev" (click)="stepPreview(-1)" [disabled]="previewIndex() <= 0" title="Previous (←)" aria-label="Previous">‹</button>
-                  <button type="button" class="ar-nav next" (click)="stepPreview(1)" [disabled]="previewIndex() >= hits().length - 1" title="Next (→)" aria-label="Next">›</button>
+                  <button type="button" class="ar-nav prev" (click)="stepPreview(-1)" [disabled]="previewIndex() <= 0" [title]="locale.t('studio.reuse.prevKey')" [attr.aria-label]="locale.t('studio.reuse.prev')">‹</button>
+                  <button type="button" class="ar-nav next" (click)="stepPreview(1)" [disabled]="previewIndex() >= hits().length - 1" [title]="locale.t('studio.reuse.nextKey')" [attr.aria-label]="locale.t('studio.reuse.next')">›</button>
                 </div>
                 <div class="ar-preview-info">
                   <strong [title]="p.asset.name">{{ p.asset.name }}</strong>
                   <dl>
-                    <dt>Project</dt><dd>{{ p.projectName }}</dd>
-                    <dt>Channel</dt><dd>{{ channelName(p.channelId) }}</dd>
-                    <dt>File</dt><dd>{{ describe(p) }}</dd>
-                    <dt>Added</dt><dd>{{ formatDate(p.createdAt) }}</dd>
+                    <dt>{{ locale.t('studio.reuse.project') }}</dt><dd>{{ p.projectName }}</dd>
+                    <dt>{{ locale.t('studio.common.channel') }}</dt><dd>{{ channelName(p.channelId) }}</dd>
+                    <dt>{{ locale.t('studio.reuse.file') }}</dt><dd>{{ describe(p) }}</dd>
+                    <dt>{{ locale.t('studio.reuse.added') }}</dt><dd>{{ formatDate(p.createdAt) }}</dd>
                   </dl>
-                  @if (needsReview(p)) { <span class="ar-tag warn">Needs review before rendering</span> }
-                  <span class="ar-note">{{ previewIndex() + 1 }} of {{ hits().length }} on this page · ← → to browse</span>
+                  @if (needsReview(p)) { <span class="ar-tag warn">{{ locale.t('studio.reuse.needsReview') }}</span> }
+                  <span class="ar-note">{{ locale.t('studio.reuse.previewPos', '', { i: previewIndex() + 1, n: hits().length }) }}</span>
                   <div class="ar-preview-actions">
-                    <button type="button" class="ar-btn" (click)="preview.set(null)">← Back to results</button>
-                    @if (p.alreadyAdded) { <span class="ar-tag ok">✓ Already in this project</span> }
+                    <button type="button" class="ar-btn" (click)="preview.set(null)">← {{ locale.t('studio.reuse.backToResults') }}</button>
+                    @if (p.alreadyAdded) { <span class="ar-tag ok">✓ {{ locale.t('studio.reuse.alreadyHere') }}</span> }
                     @else {
                       <button type="button" class="ar-btn" [class.primary]="!isSelected(p)" (click)="toggle(p)">
-                        {{ isSelected(p) ? '✓ Selected' : 'Select' }}
+                        {{ isSelected(p) ? '✓ ' + locale.t('studio.reuse.selected') : locale.t('studio.reuse.select') }}
                       </button>
                     }
                   </div>
@@ -211,7 +212,7 @@ const WHERE_ALL = '__all';
                     @for (h of hits(); track h.asset.id; let i = $index) {
                       <li class="ar-card" [class.selected]="isSelected(h)" [class.added]="h.alreadyAdded"
                           (click)="onItemClick(h, i, $event)" (dblclick)="preview.set(h)"
-                          [attr.aria-selected]="isSelected(h)" [title]="h.alreadyAdded ? 'Already in this project' : (isSelected(h) ? 'Click to unselect' : 'Click to select · double-click to preview')">
+                          [attr.aria-selected]="isSelected(h)" [title]="h.alreadyAdded ? locale.t('studio.reuse.alreadyHere') : (isSelected(h) ? locale.t('studio.reuse.clickUnselect') : locale.t('studio.reuse.clickSelect'))">
                         <div class="ar-thumb">
                           @if (hasThumb(h)) {
                             <img [src]="api.assetThumbnailUrl(h.asset.id)" alt="" loading="lazy" (error)="thumbFailed(h.asset.id)" />
@@ -220,10 +221,10 @@ const WHERE_ALL = '__all';
                           }
                           <span class="ar-kind">{{ kindIcon(h.asset.kind) }}</span>
                           @if (h.asset.durationSeconds) { <span class="ar-dur">{{ formatDuration(h.asset.durationSeconds) }}</span> }
-                          @if (h.alreadyAdded) { <span class="ar-added">✓ Added</span> }
+                          @if (h.alreadyAdded) { <span class="ar-added">✓ {{ locale.t('studio.reuse.addedTag') }}</span> }
                           @else { <span class="ar-check" aria-hidden="true">{{ isSelected(h) ? '✓' : '' }}</span> }
                           <button type="button" class="ar-zoom" (click)="$event.stopPropagation(); preview.set(h)"
-                                  [title]="'Preview ' + h.asset.name" aria-label="Preview">⤢</button>
+                                  [title]="locale.t('studio.reuse.previewName', '', { name: h.asset.name })" [attr.aria-label]="locale.t('studio.reuse.preview')">⤢</button>
                         </div>
                         <div class="ar-body">
                           <span class="ar-name">{{ h.asset.name }}</span>
@@ -231,8 +232,8 @@ const WHERE_ALL = '__all';
                           @if (!h.sameChannel || h.isExport || needsReview(h)) {
                             <span class="ar-tags">
                               @if (!h.sameChannel) { <span class="ar-tag other">{{ channelName(h.channelId) }}</span> }
-                              @if (h.isExport) { <span class="ar-tag">Export</span> }
-                              @if (needsReview(h)) { <span class="ar-tag warn" title="Must be approved before it can be rendered">Review</span> }
+                              @if (h.isExport) { <span class="ar-tag">{{ locale.t('studio.reuse.export') }}</span> }
+                              @if (needsReview(h)) { <span class="ar-tag warn" [title]="locale.t('studio.reuse.mustApprove')">{{ locale.t('studio.reuse.review') }}</span> }
                             </span>
                           }
                         </div>
@@ -243,21 +244,21 @@ const WHERE_ALL = '__all';
                   <table class="ar-table">
                     <thead>
                       <tr>
-                        <th class="c-pick"><span class="sr">Select</span></th>
-                        <th class="c-thumb"><span class="sr">Preview</span></th>
-                        <th>Name</th><th class="c-proj">Project</th><th class="c-type">Type</th>
-                        <th class="c-len">Length</th><th class="c-size">Size</th><th class="c-date">Added</th>
+                        <th class="c-pick"><span class="sr">{{ locale.t('studio.reuse.select') }}</span></th>
+                        <th class="c-thumb"><span class="sr">{{ locale.t('studio.reuse.preview') }}</span></th>
+                        <th>{{ locale.t('studio.reuse.name') }}</th><th class="c-proj">{{ locale.t('studio.reuse.project') }}</th><th class="c-type">{{ locale.t('studio.preview.type') }}</th>
+                        <th class="c-len">{{ locale.t('studio.preview.length') }}</th><th class="c-size">{{ locale.t('studio.reuse.size') }}</th><th class="c-date">{{ locale.t('studio.reuse.added') }}</th>
                       </tr>
                     </thead>
                     <tbody>
                       @for (h of hits(); track h.asset.id; let i = $index) {
                         <tr [class.selected]="isSelected(h)" [class.added]="h.alreadyAdded" (click)="onItemClick(h, i, $event)">
                           <td class="c-pick">
-                            @if (h.alreadyAdded) { <span class="ar-tag ok" title="Already in this project">✓</span> }
+                            @if (h.alreadyAdded) { <span class="ar-tag ok" [title]="locale.t('studio.reuse.alreadyHere')">✓</span> }
                             @else { <span class="ar-check" aria-hidden="true">{{ isSelected(h) ? '✓' : '' }}</span> }
                           </td>
                           <td class="c-thumb">
-                            <button type="button" class="ar-mini" (click)="$event.stopPropagation(); preview.set(h)" [title]="'Preview ' + h.asset.name">
+                            <button type="button" class="ar-mini" (click)="$event.stopPropagation(); preview.set(h)" [title]="locale.t('studio.reuse.previewName', '', { name: h.asset.name })">
                               @if (hasThumb(h)) { <img [src]="api.assetThumbnailUrl(h.asset.id)" alt="" loading="lazy" (error)="thumbFailed(h.asset.id)" /> }
                               @else { <span>{{ kindIcon(h.asset.kind) }}</span> }
                             </button>
@@ -266,12 +267,12 @@ const WHERE_ALL = '__all';
                             <span class="ar-name" [title]="h.asset.name">{{ h.asset.name }}</span>
                             <span class="ar-tags">
                               @if (!h.sameChannel) { <span class="ar-tag other">{{ channelName(h.channelId) }}</span> }
-                              @if (h.isExport) { <span class="ar-tag">Export</span> }
-                              @if (needsReview(h)) { <span class="ar-tag warn">Review</span> }
+                              @if (h.isExport) { <span class="ar-tag">{{ locale.t('studio.reuse.export') }}</span> }
+                              @if (needsReview(h)) { <span class="ar-tag warn">{{ locale.t('studio.reuse.review') }}</span> }
                             </span>
                           </td>
                           <td class="c-proj" [title]="h.projectName">{{ h.projectName }}</td>
-                          <td class="c-type">{{ h.asset.kind }}</td>
+                          <td class="c-type">{{ kindLabel(h.asset.kind) }}</td>
                           <td class="c-len">{{ h.asset.durationSeconds ? formatDuration(h.asset.durationSeconds) : '—' }}</td>
                           <td class="c-size">{{ formatSize(h.asset.fileSizeBytes) }}</td>
                           <td class="c-date">{{ formatDate(h.createdAt) }}</td>
@@ -285,8 +286,8 @@ const WHERE_ALL = '__all';
               </div>
 
               @if (pageCount() > 1 || total() > pageSizes[0]) {
-                <nav class="ar-pager" aria-label="Pages">
-                  <button type="button" class="ar-pg" (click)="goToPage(page() - 1)" [disabled]="page() === 0 || loading()" aria-label="Previous page">‹ Prev</button>
+                <nav class="ar-pager" [attr.aria-label]="locale.t('studio.pager.nav')">
+                  <button type="button" class="ar-pg" (click)="goToPage(page() - 1)" [disabled]="page() === 0 || loading()" [attr.aria-label]="locale.t('studio.pager.prev')">‹ {{ locale.t('studio.reuse.prevShort') }}</button>
                   @for (n of pageButtons(); track $index) {
                     @if (n === null) { <span class="ar-gap">…</span> }
                     @else {
@@ -294,10 +295,10 @@ const WHERE_ALL = '__all';
                               [attr.aria-current]="n === page() ? 'page' : null">{{ n + 1 }}</button>
                     }
                   }
-                  <button type="button" class="ar-pg" (click)="goToPage(page() + 1)" [disabled]="page() >= pageCount() - 1 || loading()" aria-label="Next page">Next ›</button>
+                  <button type="button" class="ar-pg" (click)="goToPage(page() + 1)" [disabled]="page() >= pageCount() - 1 || loading()" [attr.aria-label]="locale.t('studio.pager.next')">{{ locale.t('studio.reuse.nextShort') }} ›</button>
                   <label class="ar-field ar-pagesize">
-                    <span>Per page</span>
-                    <select [value]="pageSize()" (change)="setPageSize(+$any($event.target).value)" aria-label="Files per page">
+                    <span>{{ locale.t('studio.pager.perPage') }}</span>
+                    <select [value]="pageSize()" (change)="setPageSize(+$any($event.target).value)" [attr.aria-label]="locale.t('studio.reuse.filesPerPage')">
                       @for (n of pageSizes; track n) { <option [value]="n">{{ n }}</option> }
                     </select>
                   </label>
@@ -312,15 +313,15 @@ const WHERE_ALL = '__all';
         <footer class="ar-foot">
           <span class="ar-note">
             @if (selected().size) {
-              <strong class="ar-selcount">{{ selected().size }} selected</strong>
-              @if (selectedElsewhere()) { ({{ selectedElsewhere() }} on other pages or searches) }
-              · <button type="button" class="ar-link" (click)="clearSelection()">Clear</button> ·
+              <strong class="ar-selcount">{{ locale.t('studio.reuse.nSelected', '', { n: selected().size }) }}</strong>
+              @if (selectedElsewhere()) { ({{ locale.t('studio.reuse.elsewhere', '', { n: selectedElsewhere() }) }}) }
+              · <button type="button" class="ar-link" (click)="clearSelection()">{{ locale.t('studio.settings.clear') }}</button> ·
             }
-            A copy is added, so deleting it in either project never affects the other.
+            {{ locale.t('studio.reuse.copyNote') }}
           </span>
-          <button type="button" class="ar-btn" (click)="close()" [disabled]="adding()">Close</button>
+          <button type="button" class="ar-btn" (click)="close()" [disabled]="adding()">{{ locale.t('studio.common.close') }}</button>
           <button type="button" class="ar-btn primary" [disabled]="selected().size === 0 || adding()" (click)="add()">
-            {{ adding() ? 'Adding…' : selected().size ? 'Add ' + selected().size + ' to project' : 'Select files to add' }}
+            {{ adding() ? locale.t('studio.topic.adding') : selected().size ? locale.t('studio.reuse.addN', '', { n: selected().size }) : locale.t('studio.reuse.selectToAdd') }}
           </button>
         </footer>
       </div>
@@ -329,11 +330,11 @@ const WHERE_ALL = '__all';
     <ng-template #empty>
       <div class="ar-empty-inner">
         <span class="ar-empty-ico">🗂️</span>
-        Nothing found{{ query() ? ' for “' + query() + '”' : '' }}.
+        {{ query() ? locale.t('studio.reuse.nothingFor', '', { q: query() }) : locale.t('studio.reuse.nothing') }}
         <span class="ar-empty-actions">
-          @if (query()) { <button type="button" class="ar-link" (click)="setQuery('')">Clear search</button> }
-          @if (activeFilterCount()) { <button type="button" class="ar-link" (click)="resetFilters()">Reset filters</button> }
-          @if (whereValue() !== whereAll) { <button type="button" class="ar-link" (click)="setWhere(whereAll)">Search all channels</button> }
+          @if (query()) { <button type="button" class="ar-link" (click)="setQuery('')">{{ locale.t('studio.logs.clearSearch') }}</button> }
+          @if (activeFilterCount()) { <button type="button" class="ar-link" (click)="resetFilters()">{{ locale.t('studio.logs.resetFilters') }}</button> }
+          @if (whereValue() !== whereAll) { <button type="button" class="ar-link" (click)="setWhere(whereAll)">{{ locale.t('studio.reuse.searchAll') }}</button> }
         </span>
       </div>
     </ng-template>
@@ -516,6 +517,7 @@ const WHERE_ALL = '__all';
   `],
 })
 export class AssetReuseDialogComponent implements OnInit {
+  protected readonly locale = inject(LocaleService);
   readonly api = inject(ApiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
@@ -645,7 +647,7 @@ export class AssetReuseDialogComponent implements OnInit {
         q: r.q || undefined, scope: r.scope, channel: r.channel ?? undefined, project: r.project ?? undefined,
         kind: r.kind || undefined, sort: r.sort, offset: r.offset, limit: r.limit,
       }).pipe(catchError((err: unknown) => {
-        this.error.set(err instanceof ApiFailure && err.message ? err.message : 'Search failed.');
+        this.error.set(err instanceof ApiFailure && err.message ? err.message : this.locale.t('studio.reuse.searchFailed'));
         return of(null);
       }))),
       takeUntilDestroyed(this.destroyRef),
@@ -819,7 +821,7 @@ export class AssetReuseDialogComponent implements OnInit {
 
   channelName(id: string): string {
     const channel = this.channels().find((c) => c.id === id) ?? (id === DEFAULT_BRAND_CHANNEL ? this.channels().find((c) => c.isDefault) : undefined);
-    return channel?.name ?? (id === DEFAULT_BRAND_CHANNEL ? 'Default channel' : 'Another channel');
+    return channel?.name ?? (id === DEFAULT_BRAND_CHANNEL ? this.locale.t('studio.reuse.defaultChannel') : this.locale.t('studio.reuse.anotherChannel'));
   }
 
   needsReview(h: AssetSearchHit): boolean {
@@ -828,12 +830,17 @@ export class AssetReuseDialogComponent implements OnInit {
 
   describe(h: AssetSearchHit): string {
     const a = h.asset;
-    const parts: string[] = [a.kind];
+    const parts: string[] = [this.kindLabel(a.kind)];
     if (a.width && a.height) parts.push(`${a.width}×${a.height}`);
     if (a.durationSeconds) parts.push(this.formatDuration(a.durationSeconds));
     parts.push(this.formatSize(a.fileSizeBytes));
-    if (h.isExport) parts.push('exported cut');
+    if (h.isExport) parts.push(this.locale.t('studio.reuse.exportedCut'));
     return parts.join(' · ');
+  }
+
+  /** Asset kind (Video/Image/Audio/Subtitle) in the UI language. */
+  kindLabel(kind: string): string {
+    return this.locale.t(`studio.reuse.assetKind.${(kind || '').toLowerCase()}`, kind);
   }
 
   formatDuration(seconds: number): string {
@@ -843,14 +850,15 @@ export class AssetReuseDialogComponent implements OnInit {
   }
 
   formatSize(bytes: number): string {
-    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    const n = (v: number, d: number) => this.locale.formatNumber(v, { minimumFractionDigits: d, maximumFractionDigits: d });
+    if (bytes < 1024 * 1024) return `${n(Math.max(1, Math.round(bytes / 1024)), 0)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${n(bytes / (1024 * 1024), 1)} MB`;
+    return `${n(bytes / (1024 * 1024 * 1024), 2)} GB`;
   }
 
   formatDate(iso: string): string {
     const d = new Date(iso);
-    return isNaN(d.getTime()) ? '—' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return isNaN(d.getTime()) ? '—' : this.locale.formatDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
   /**
@@ -899,8 +907,8 @@ export class AssetReuseDialogComponent implements OnInit {
       return next;
     });
     const problems: string[] = [];
-    if (failed > 0) problems.push(`${failed} file${failed === 1 ? '' : 's'} could not be added.`);
-    if (unfiled > 0) problems.push(`${unfiled} added file${unfiled === 1 ? ' was' : 's were'} left at the library root.`);
+    if (failed > 0) problems.push(this.locale.t('studio.reuse.failedAdd', '', { n: failed }));
+    if (unfiled > 0) problems.push(this.locale.t('studio.reuse.unfiled', '', { n: unfiled }));
     this.addError.set(problems.length > 0 ? problems.join(' ') : null);
     this.adding.set(false);
     if (addedIds.length > 0) this.added.emit(addedIds);

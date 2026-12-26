@@ -3,46 +3,45 @@
 
   <div class="page-head sb-studio-bar">
     <div class="sb-studio-title-col">
-      <h2>Series</h2>
+      <h2>{{ t('studio.storySeries.series') }}</h2>
       <p class="muted">
-        Stories told over several videos - Part 1, Part 2 and on. Each new part carries on from where the last one stopped,
-        with the same characters, voice and look. Continue any story from the bottom of its "Video &amp; YouTube" tab.
+        {{ t('studio.storySeries.stories_told_over_several_videos_part') }}
       </p>
     </div>
     <div class="sb-studio-actions">
-      <a routerLink="/story-agent/board" class="secondary">▦ Storyboard</a>
+      <a routerLink="/story-agent/board" class="secondary">{{ t('studio.storySeries.storyboard') }}</a>
     </div>
   </div>
 
   @if (error(); as problem) {
     <div class="notice error" role="alert">
       {{ problem }}
-      <button type="button" class="secondary small" (click)="refresh()">Try again</button>
+      <button type="button" class="secondary small" (click)="refresh()">{{ t('studio.storySeries.try_again') }}</button>
     </div>
   }
 
   @if (all() === null) {
-    <app-loading-state title="Loading series…" mode="list" [count]="4" />
+    <app-loading-state [title]="t('studio.storySeries.loading_series')" mode="list" [count]="4" />
   } @else if ((all() ?? []).length === 0) {
     <app-empty-state
       icon="📚"
-      title="No series yet"
-      description="Open a finished story and use Continue the story to make its Part 2.">
-      <a routerLink="/story-agent/board" class="ui-btn ui-btn-primary">Open the storyboard</a>
+      [title]="t('studio.storySeries.no_series_yet')"
+      [description]="t('studio.storySeries.open_a_finished_story_and_use')">
+      <a routerLink="/story-agent/board" class="ui-btn ui-btn-primary">{{ t('studio.storySeries.open_the_storyboard') }}</a>
     </app-empty-state>
   } @else {
     <app-filter-bar
       [query]="query()"
-      placeholder="Search series or episode titles…"
-      searchLabel="Search story series"
-      [sortOptions]="sortOptions"
+      [placeholder]="t('studio.storySeries.search_series_or_episode_titles')"
+      [searchLabel]="t('studio.storySeries.search_story_series')"
+      [sortOptions]="sortOptions()"
       [sort]="sortBy()"
       [showMarkedToggle]="true"
       [markedOnly]="markedOnly()"
       [markedCount]="markedCount()"
       [shownCount]="filteredSeries().length"
       [totalCount]="(all() ?? []).length"
-      itemLabel="series"
+      [itemLabel]="t('studio.storySeries.series_2')"
       (queryChange)="onQueryChange($event)"
       (sortChange)="onSortChange($event)"
       (markedOnlyChange)="onMarkedOnlyChange($event)"
@@ -51,21 +50,21 @@
     @if (filteredSeries().length === 0) {
       <app-empty-state
         icon="🔎"
-        title="No series match your filters"
-        description="Try another series or episode title, or clear the Marked filter."
+        [title]="t('studio.storySeries.no_series_match_your_filters')"
+        [description]="t('studio.storySeries.try_another_series_or_episode_title')"
         [filtered]="true"
         (resetFilters)="clearFilters()" />
     } @else {
       <div class="ss-layout">
         <div class="ss-sidebar">
-          <nav class="ss-list" aria-label="Your series">
+          <nav class="ss-list" [attr.aria-label]="t('studio.storySeries.your_series')">
             @for (s of pagedSeries(); track s.id) {
               <div class="ss-item" [class.active]="s.id === openId()">
                 <button type="button" class="ss-item-btn" [attr.aria-current]="s.id === openId() ? 'true' : null"
                         (click)="select(s)">
                   <strong>{{ s.name }}</strong>
-                  <span class="muted">{{ s.parts.length }} part{{ s.parts.length === 1 ? '' : 's' }} · {{ ago(s.updatedAtUtc) }}</span>
-                  @if (s.autoContinueTo) { <span class="pill brand">Going on to Part {{ s.autoContinueTo }}</span> }
+                  <span class="muted">{{ t('studio.storySeries.part', [s.parts.length, s.parts.length === 1 ? '' : 's', ago(s.updatedAtUtc)]) }}</span>
+                  @if (s.autoContinueTo) { <span class="pill brand">{{ t('studio.storySeries.going_on_to_part', [s.autoContinueTo]) }}</span> }
                 </button>
                 <app-mark-button scope="story-series" [itemId]="s.id" [showStatus]="true" />
               </div>
@@ -78,7 +77,7 @@
             [total]="filteredSeries().length"
             [pageSizeOptions]="pageSizeOptions"
             [compact]="true"
-            itemLabel="series"
+            [itemLabel]="t('studio.storySeries.series_2')"
             (pageChange)="page.set($event)"
             (pageSizeChange)="onPageSizeChange($event)" />
         </div>
@@ -90,9 +89,9 @@
                 <div>
                   <h3 id="ss-parts-title">{{ s.name }}</h3>
                   <p class="muted ss-stats">
-                    {{ s.parts.length }} part{{ s.parts.length === 1 ? '' : 's' }}
-                    @if (totalSeconds(s) > 0) { · {{ clock(totalSeconds(s)) }} in all }
-                    · {{ onYouTube(s) }} on YouTube
+                    {{ t('studio.storySeries.part_2', [s.parts.length, s.parts.length === 1 ? '' : 's']) }}
+                    @if (totalSeconds(s) > 0) { {{ t('studio.storySeries.in_all', [clock(totalSeconds(s))]) }} }
+                    {{ t('studio.storySeries.on_youtube', [onYouTube(s)]) }}
                   </p>
                 </div>
                 <app-mark-button scope="story-series" [itemId]="s.id" [showStatus]="true" size="md" />
@@ -110,7 +109,7 @@
                         @if (p.working) { <span class="muted">{{ p.progress }}% · {{ p.message }}</span> }
                         @else if (p.durationSeconds > 0) { <span class="muted">{{ clock(p.durationSeconds) }}</span> }
                         @if (p.publication; as video) {
-                          <a [href]="video.videoUrl" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+                          <a [href]="video.videoUrl" target="_blank" rel="noopener noreferrer">{{ t('studio.storySeries.watch_on_youtube') }}</a>
                         }
                       </span>
                     </div>
@@ -127,7 +126,7 @@
                 <app-story-continue [run]="run" (updated)="onUpdated($event)" />
               }
             } @else if (!latestError()) {
-              <app-loading-state title="Loading latest episode…" mode="inline" [compact]="true" />
+              <app-loading-state [title]="t('studio.storySeries.loading_latest_episode')" mode="inline" [compact]="true" />
             }
           </div>
         }

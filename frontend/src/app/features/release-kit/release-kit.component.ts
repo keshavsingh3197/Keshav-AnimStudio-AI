@@ -17,6 +17,8 @@ import { FileDropDirective } from '../../shared/file-drop.directive';
 import { ImageCropDialogComponent } from '../../shared/image-crop-dialog.component';
 import { MusicHubNavComponent } from '../../shared/ui/music-hub-nav.component';
 import { YouTubePublishDialogComponent } from '../../shared/youtube-publish-dialog.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLabel, storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 const AUDIO_ACCEPT = '.wav,.wave,.flac,.aif,.aiff,.mp3,.m4a';
 const COVER_ACCEPT = '.png,.jpg,.jpeg,.webp';
@@ -65,6 +67,17 @@ interface KitError {
   styleUrls: ['./release-kit.component.css'],
 })
 export class ReleaseKitComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
+  /** A fixed English label that comes from data, shown in the UI language. */
+  protected tl(english: string): string {
+    return storyLabel(english, this.i18n.locale());
+  }
+
   private readonly releases = inject(ReleaseKitService);
   private readonly status = inject(StatusService);
   private readonly route = inject(ActivatedRoute);
@@ -89,11 +102,11 @@ export class ReleaseKitComponent {
     { code: 'ja', name: 'Japanese' }, { code: 'ko', name: 'Korean' }, { code: 'ar', name: 'Arabic' },
   ];
 
-  readonly loudnessPresets = [
-    { lufs: -14, label: '-14 LUFS — Spotify, YouTube, Amazon (recommended)' },
-    { lufs: -16, label: '-16 LUFS — Apple Music, podcasts' },
-    { lufs: -11, label: '-11 LUFS — loud master (EDM, hip-hop)' },
-  ];
+  readonly loudnessPresets = computed(() => [
+    { lufs: -14, label: this.t('studio.releaseKit.lufs_spotify_youtube_amazon_recommended') },
+    { lufs: -16, label: this.t('studio.releaseKit.lufs_apple_music_podcasts') },
+    { lufs: -11, label: this.t('studio.releaseKit.lufs_loud_master_edm_hip_hop') },
+  ]);
 
   form: ReleaseForm = {
     title: '', versionTitle: '', primaryArtist: '', featuredArtists: '', songwriters: '', producers: '',
@@ -180,11 +193,11 @@ export class ReleaseKitComponent {
   /** The reasons the Build button is disabled, so the page can say what's missing. */
   missing(): string[] {
     const missing: string[] = [];
-    if (!this.audioFile()) missing.push('the audio file');
-    if (!this.form.title.trim()) missing.push('a title');
-    if (!this.form.primaryArtist.trim()) missing.push('the primary artist');
-    if (!this.form.genre.trim()) missing.push('a genre');
-    if (!this.form.rightsConfirmed) missing.push('the rights confirmation');
+    if (!this.audioFile()) missing.push(this.t('studio.releaseKit.the_audio_file'));
+    if (!this.form.title.trim()) missing.push(this.t('studio.releaseKit.a_title'));
+    if (!this.form.primaryArtist.trim()) missing.push(this.t('studio.releaseKit.the_primary_artist'));
+    if (!this.form.genre.trim()) missing.push(this.t('studio.releaseKit.a_genre'));
+    if (!this.form.rightsConfirmed) missing.push(this.t('studio.releaseKit.the_rights_confirmation'));
     return missing;
   }
 
@@ -274,12 +287,12 @@ export class ReleaseKitComponent {
         this.releases.buildKit(audio, this.coverFile(), this.toMetadata(), this.options),
       );
       this.result.set(result);
-      this.status.notify([`Release kit ready: ${result.files.length} files`]);
+      this.status.notify([this.t('studio.releaseKit.release_kit_ready_files', [result.files.length])]);
     } catch (err: unknown) {
       this.error.set(
         err instanceof ApiFailure
           ? { message: err.message, hint: err.hint }
-          : { message: 'Building the release kit failed.' },
+          : { message: this.t('studio.releaseKit.building_the_release_kit_failed') },
       );
     } finally {
       this.building.set(false);
@@ -355,8 +368,8 @@ export class ReleaseKitComponent {
         if (reopen) void this.publishToYouTube();
       },
       error: (err: unknown) => this.error.set({
-        message: err instanceof ApiFailure ? err.message : 'That release kit could not be loaded.',
-        hint: 'Kits are kept for 24 hours and are lost when the API restarts. Build it again if it has expired.',
+        message: err instanceof ApiFailure ? err.message : this.t('studio.releaseKit.that_release_kit_could_not_be'),
+        hint: this.t('studio.releaseKit.kits_are_kept_for_hours_and'),
       }),
     });
   }
@@ -373,8 +386,8 @@ export class ReleaseKitComponent {
       return url;
     } catch (err: unknown) {
       this.error.set({
-        message: err instanceof ApiFailure ? err.message : `Couldn't fetch ${file.label}.`,
-        hint: 'Kits are kept for 24 hours and are lost when the API restarts. Build it again if it has expired.',
+        message: err instanceof ApiFailure ? err.message : this.t('studio.releaseKit.couldn_t_fetch', [file.label]),
+        hint: this.t('studio.releaseKit.kits_are_kept_for_hours_and'),
       });
       return null;
     } finally {

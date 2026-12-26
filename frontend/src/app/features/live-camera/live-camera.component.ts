@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -61,6 +60,9 @@ import {
 } from './studio-settings';
 import { PersonMask, VisionEngine } from './vision-engine';
 import { LiveHubNavComponent } from '../../shared/ui/live-hub-nav.component';
+
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveNumberPipe, liveT } from '../../core/i18n/live.i18n';
 
 type Panel = 'identity' | 'designer' | 'motion' | 'brand' | 'voice' | 'picture' | 'overlays' | 'scenes' | 'stream' | 'health';
 type KeyMode = 'channel' | 'paste' | 'youtube';
@@ -138,13 +140,15 @@ export const SCENES: { id: SceneId; label: string; icon: string; key: string }[]
  */
 @Component({
   selector: 'app-live-camera',
-  imports: [FormsModule, DecimalPipe, RouterLink, YouTubeLiveSetupComponent, LiveHubNavComponent],
+  imports: [LiveNumberPipe, FormsModule, RouterLink, YouTubeLiveSetupComponent, LiveHubNavComponent],
   templateUrl: './live-camera.component.html',
   styleUrls: ['./live-camera.component.css'],
   // Camera preview is colour-critical, so the studio keeps the dark palette in either theme.
   host: { 'data-theme': 'dark', '(document:keydown)': 'onKey($event)' },
 })
 export class LiveCameraComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly live = inject(LiveStreamService);
   private readonly api = inject(ApiService);
   private readonly http = inject(HttpClient);
@@ -385,7 +389,7 @@ export class LiveCameraComponent {
     input.value = '';
     if (!file) return;
     if (!file.type.startsWith('video/')) {
-      this.error.set('That isn\'t a video file.');
+      this.error.set(liveT('studio.live.isnTVideoFile'));
       return;
     }
 
@@ -425,7 +429,7 @@ export class LiveCameraComponent {
     const v = this.fileVideo;
     if (!v || !this.running() || this.recording()) return;
     if (!this.format) {
-      this.error.set('This browser can\'t record video. Use Chrome or Edge.');
+      this.error.set(liveT('studio.live.browserCanTRecordVideo'));
       return;
     }
 
@@ -455,7 +459,7 @@ export class LiveCameraComponent {
     this.stopLocalRecording();
     this.processing.set(false);
     if (this.fileVideo) this.fileVideo.loop = this.videoLoop();
-    this.notice.set('Processed video saved to your downloads.');
+    this.notice.set(liveT('studio.live.processedVideoSavedDownloads'));
   };
 
   /** Builds the playing element for the chosen file - a fresh one per studio run, as an element binds to one audio context for good. */
@@ -472,7 +476,7 @@ export class LiveCameraComponent {
     video.addEventListener('loadedmetadata', () => this.videoDuration.set(Number.isFinite(video.duration) ? video.duration : 0));
     video.addEventListener('play', () => this.videoPlaying.set(true));
     video.addEventListener('pause', () => this.videoPlaying.set(false));
-    video.addEventListener('error', () => this.error.set('This video can\'t be played in the browser. Try an MP4 (H.264) or WebM file.'));
+    video.addEventListener('error', () => this.error.set(liveT('studio.live.videoCanTPlayedBrowser')));
     this.mixer.setMediaElement(video);
     this.fileVideo = video;
     this.fileVideoMixer = this.mixer;
@@ -493,7 +497,7 @@ export class LiveCameraComponent {
   }
 
   resetSettings(): void {
-    if (!confirm('Put every studio setting back to its default?')) return;
+    if (!confirm(liveT('studio.live.putEveryStudioSettingBack'))) return;
     this.settings.set(defaultSettings());
     this.afterSettingsChange();
   }
@@ -596,7 +600,7 @@ export class LiveCameraComponent {
   async startStudio(): Promise<void> {
     if (this.running() || this.starting()) return;
     if (!navigator.mediaDevices?.getUserMedia) {
-      this.error.set('This browser can\'t open a camera. Use Chrome, Edge, Firefox or Safari over https or localhost.');
+      this.error.set(liveT('studio.live.browserCanTOpenCamera'));
       return;
     }
     this.starting.set(true);
@@ -604,7 +608,7 @@ export class LiveCameraComponent {
     try {
       this.mixer = new AudioMixer();
       await this.mixer.init();
-      if (this.mixer.pitchUnavailable) this.notice.set('Pitch voice effects aren\'t available in this browser; Radio and the rest still work.');
+      if (this.mixer.pitchUnavailable) this.notice.set(liveT('studio.live.pitchVoiceEffectsArenT'));
 
       const canvas = this.programCanvas()!.nativeElement;
       this.compositor = new Compositor(canvas);
@@ -635,7 +639,7 @@ export class LiveCameraComponent {
   }
 
   async stopStudio(): Promise<void> {
-    if (this.onAir() && !confirm('You\'re live. Stopping the studio ends the stream. Continue?')) return;
+    if (this.onAir() && !confirm(liveT('studio.live.youReLiveStoppingStudio'))) return;
     await this.endStream(false);
     this.cancelProcessing();
     this.stopLocalRecording();
@@ -688,7 +692,7 @@ export class LiveCameraComponent {
     } catch (err: unknown) {
       this.micMedia = null;
       this.mixer?.setMicrophone(null);
-      this.notice.set(`No microphone: ${this.describeMediaError(err)} The stream goes out silent.`);
+      this.notice.set(liveT('studio.live.noMicrophoneP0StreamGoes', { p0: this.describeMediaError(err) }));
     }
   }
 
@@ -756,10 +760,10 @@ export class LiveCameraComponent {
         this.screenVideo = null;
         this.screenShared.set(false);
         this.mixer?.setScreenAudio(null);
-        if (this.settings().source === 'screen') this.notice.set('Screen sharing stopped. Share again, or switch to the camera.');
+        if (this.settings().source === 'screen') this.notice.set(liveT('studio.live.screenSharingStoppedShareAgain'));
       });
     } catch {
-      this.notice.set('Screen sharing was cancelled.');
+      this.notice.set(liveT('studio.live.screenSharingWasCancelled'));
     }
   }
 
@@ -984,7 +988,7 @@ export class LiveCameraComponent {
   }
 
   actionLabel(action: GestureAction): string {
-    return GESTURE_ACTIONS.find((a) => a.id === action)?.label ?? action;
+    return this.tx.text(GESTURE_ACTIONS.find((a) => a.id === action)?.label ?? action);
   }
 
   /**
@@ -1061,7 +1065,7 @@ export class LiveCameraComponent {
   /** Teaches a sign: a short countdown to get into position, then a few seconds of examples. */
   teachSign(slot: number): void {
     if (!this.running()) {
-      this.notice.set('Start the studio first, then hold the sign up to the camera.');
+      this.notice.set(liveT('studio.live.startStudioFirstThenHold'));
       return;
     }
     this.signs.clear(slot);
@@ -1089,9 +1093,9 @@ export class LiveCameraComponent {
     this.storeSigns();
     const learned = this.signs.count(teaching.slot);
     if (learned < MIN_SAMPLES) {
-      this.notice.set('No hand was seen clearly enough. Hold the sign in front of the camera, in good light, and try again.');
+      this.notice.set(liveT('studio.live.noHandWasSeenClearly'));
     } else {
-      this.status.notify([`Learned "${this.settings().gestures.signNames[teaching.slot]}" from ${learned} examples`]);
+      this.status.notify([liveT('studio.live.learnedP0P1Examples', { p0: this.settings().gestures.signNames[teaching.slot], p1: learned })]);
       if (this.settings().gestures.bindings[`sign-${teaching.slot + 1}` as GestureId] === 'none') {
         this.setBinding(`sign-${teaching.slot + 1}` as GestureId, 'react-stars');
       }
@@ -1119,7 +1123,7 @@ export class LiveCameraComponent {
     try {
       localStorage.setItem(SIGNS_KEY, JSON.stringify(this.signs.export()));
     } catch {
-      this.notice.set('This browser wouldn\'t save your taught signs; they last until you leave the page.');
+      this.notice.set(liveT('studio.live.browserWouldnTSaveTaught'));
     }
   }
 
@@ -1141,7 +1145,7 @@ export class LiveCameraComponent {
 
   wearDesign(): void {
     this.patch('identity', { character: 'custom', faceStyle: 'character', characterPerPerson: false });
-    this.status.notify([`Wearing "${this.settings().designer.name}"`]);
+    this.status.notify([liveT('studio.live.wearingP0', { p0: this.settings().designer.name })]);
   }
 
   qrIsLink(text: string): boolean {
@@ -1260,63 +1264,63 @@ export class LiveCameraComponent {
     const s = this.settings();
     const setup = this.setup();
     const checks: Check[] = [
-      { label: 'Studio running', ok: this.running(), blocking: true, hint: 'Press "Start studio" first.' },
-      { label: 'Camera streaming allowed on this server', ok: !!setup?.cameraEnabled, blocking: true, hint: 'An admin can enable LiveStream:Camera:Enabled.' },
-      { label: 'This browser can record the stream', ok: !!this.format, blocking: true, hint: 'Use a current Chrome, Edge, Firefox or Safari.' },
-      { label: 'Destination chosen', ok: !!this.form.destination, blocking: true },
-      { label: 'Stream key ready', ok: !this.keyMissing(), blocking: true, hint: this.keyMissing() ?? undefined },
-      { label: 'Everyone on camera agreed to be broadcast', ok: this.form.consent, blocking: true },
+      { label: liveT('studio.live.studioRunning'), ok: this.running(), blocking: true, hint: liveT('studio.live.pressStartStudioFirst') },
+      { label: liveT('studio.live.cameraStreamingAllowedServer'), ok: !!setup?.cameraEnabled, blocking: true, hint: liveT('studio.live.adminCanEnableLivestreamCamera') },
+      { label: liveT('studio.live.browserCanRecordStream'), ok: !!this.format, blocking: true, hint: liveT('studio.live.useCurrentChromeEdgeFirefox') },
+      { label: liveT('studio.live.destinationChosen'), ok: !!this.form.destination, blocking: true },
+      { label: liveT('studio.live.streamKeyReady'), ok: !this.keyMissing(), blocking: true, hint: this.keyMissing() ?? undefined },
+      { label: liveT('studio.live.everyoneCameraAgreedBroadcast'), ok: this.form.consent, blocking: true },
     ];
     if (s.identity.hideFaces && s.source !== 'screen') {
       checks.push({
-        label: 'Face tracking running',
+        label: liveT('studio.live.faceTrackingRunning'),
         ok: this.visionState() === 'ready',
         blocking: true,
-        hint: this.visionError() ?? 'Faces must be tracked before going live with face hiding on.',
+        hint: this.visionError() ?? liveT('studio.live.facesMustTrackedBeforeGoing'),
       });
       checks.push({
-        label: 'A face was found and masked',
+        label: liveT('studio.live.faceWasFoundMasked'),
         ok: this.lastFaceSeenAt() !== null,
         blocking: false,
-        hint: 'Sit in front of the camera and check the preview shows your character.',
+        hint: liveT('studio.live.sitFrontCameraCheckPreview'),
       });
     }
     if (s.source === 'screen' || s.source === 'screen-camera') {
-      checks.push({ label: 'Screen shared', ok: this.screenShared(), blocking: s.source === 'screen', hint: 'Press "Share screen".' });
+      checks.push({ label: liveT('studio.live.screenShared'), ok: this.screenShared(), blocking: s.source === 'screen', hint: liveT('studio.live.pressShareScreen') });
     }
     if (s.source === 'video') {
-      checks.push({ label: 'Video file chosen', ok: !!this.videoName(), blocking: true, hint: 'Press "Choose video" under Source.' });
+      checks.push({ label: liveT('studio.live.videoFileChosen'), ok: !!this.videoName(), blocking: true, hint: liveT('studio.live.pressChooseVideoUnderSource') });
     }
     if (s.overlays.subscribers || s.overlays.viewers) {
       checks.push({
-        label: 'Subscriber / viewer numbers available',
+        label: liveT('studio.live.subscriberViewerNumbersAvailable'),
         ok: !!setup?.audienceStatsEnabled && !this.audienceError(),
         blocking: false,
-        hint: this.audienceError() ?? 'Ask an admin to set YouTube:ApiKey on the server.',
+        hint: this.audienceError() ?? liveT('studio.live.askAdminSetYoutubeApikey'),
       });
     }
     if (this.motionWanted() && s.source !== 'screen') {
       checks.push({
-        label: 'Body & hand tracking running',
+        label: liveT('studio.live.bodyHandTrackingRunning'),
         ok: this.motionState() === 'ready',
         blocking: false,
-        hint: this.motionError() ?? 'The body puppet and gestures start once it has loaded.',
+        hint: this.motionError() ?? liveT('studio.live.bodyPuppetGesturesStartOnce'),
       });
     }
     if (s.brand.qr) {
-      checks.push({ label: 'QR code fits', ok: !!s.brand.qrText && !this.qrFailed(), blocking: false, hint: 'Enter a link or text short enough for a QR code.' });
+      checks.push({ label: liveT('studio.live.qrCodeFits'), ok: !!s.brand.qrText && !this.qrFailed(), blocking: false, hint: liveT('studio.live.enterLinkTextShortEnough') });
     }
     if (s.source !== 'video') {
-      checks.push({ label: 'Microphone connected', ok: !!this.micMedia || s.voice.muted, blocking: false, hint: 'The stream will go out silent.' });
+      checks.push({ label: liveT('studio.live.microphoneConnected'), ok: !!this.micMedia || s.voice.muted, blocking: false, hint: liveT('studio.live.streamWillGoOutSilent') });
     }
     return checks;
   }
 
   keyMissing(): string | null {
-    if (this.form.keyMode === 'youtube') return this.youTubeBroadcast() ? null : 'Create or pick a YouTube broadcast.';
-    if (this.form.keyMode === 'paste') return this.streamKey.trim() ? null : 'Paste the stream key from YouTube Studio.';
-    if (!this.form.channelId) return 'Choose a channel.';
-    return this.keyStatus(this.selectedChannel())?.state === 'Saved' ? null : 'That channel has no usable saved key.';
+    if (this.form.keyMode === 'youtube') return this.youTubeBroadcast() ? null : liveT('studio.live.createPickYoutubeBroadcast');
+    if (this.form.keyMode === 'paste') return this.streamKey.trim() ? null : liveT('studio.live.pasteStreamKeyYoutubeStudio');
+    if (!this.form.channelId) return liveT('studio.live.chooseChannel');
+    return this.keyStatus(this.selectedChannel())?.state === 'Saved' ? null : liveT('studio.live.channelHasNoUsableSaved');
   }
 
   selectedChannel(): LiveStreamChannel | undefined {
@@ -1366,9 +1370,9 @@ export class LiveCameraComponent {
       });
       this.activeUplink.start(status.generation);
       this.startStatusPolling();
-      this.status.notify([`Going live: ${status.label}`]);
+      this.status.notify([liveT('studio.live.goingLiveP0', { p0: status.label })]);
     } catch (err: unknown) {
-      this.error.set(err instanceof ApiFailure ? `${err.message}${err.hint ? ' ' + err.hint : ''}` : 'The stream could not be started.');
+      this.error.set(err instanceof ApiFailure ? `${err.message}${err.hint ? ' ' + err.hint : ''}` : liveT('studio.live.streamCouldNotStarted'));
     } finally {
       this.goingLive.set(false);
     }
@@ -1377,7 +1381,7 @@ export class LiveCameraComponent {
   async endStream(ask = true): Promise<void> {
     const current = this.stream();
     if (!current || !CAMERA_ACTIVE_STATES.includes(current.state)) return;
-    if (ask && !confirm('End the live stream? Viewers will see it end.')) return;
+    if (ask && !confirm(liveT('studio.live.endLiveStreamViewersWill'))) return;
     this.activeUplink?.stop();
     this.activeUplink = null;
     try {
@@ -1428,7 +1432,7 @@ export class LiveCameraComponent {
       const active = list.find((s) => CAMERA_ACTIVE_STATES.includes(s.state));
       if (active) {
         this.stream.set(active);
-        this.notice.set('A camera stream from before is still open on the server. It ends by itself shortly, or end it now.');
+        this.notice.set(liveT('studio.live.cameraStreamBeforeStillOpen'));
       }
     } catch {
       // Nothing to resume.
@@ -1437,13 +1441,13 @@ export class LiveCameraComponent {
 
   stateLabel(): string {
     switch (this.stream()?.state) {
-      case 'Connecting': return 'Connecting…';
-      case 'Live': return '● LIVE';
-      case 'Reconnecting': return 'Reconnecting…';
-      case 'Ended': return 'Ended';
-      case 'Stopped': return 'Stopped';
-      case 'Failed': return 'Failed';
-      default: return 'Off air';
+      case 'Connecting': return liveT('studio.live.connecting');
+      case 'Live': return liveT('studio.live.live2');
+      case 'Reconnecting': return liveT('studio.live.reconnecting');
+      case 'Ended': return liveT('studio.live.ended');
+      case 'Stopped': return liveT('studio.live.stopped2');
+      case 'Failed': return liveT('studio.live.failed');
+      default: return liveT('studio.live.offAir');
     }
   }
 
@@ -1481,9 +1485,9 @@ export class LiveCameraComponent {
       this.subscribersHidden.set(!!stats.channel?.subscribersHidden);
       this.channelTitle.set(stats.channel?.title ?? null);
       this.viewers.set(stats.live?.concurrentViewers ?? null);
-      this.audienceError.set(channel && !stats.channel ? 'YouTube has no channel with that id or handle.' : null);
+      this.audienceError.set(channel && !stats.channel ? liveT('studio.live.youtubeHasNoChannelId') : null);
     } catch (err: unknown) {
-      this.audienceError.set(err instanceof ApiFailure ? err.message : 'Couldn\'t load live numbers.');
+      this.audienceError.set(err instanceof ApiFailure ? err.message : liveT('studio.live.couldnTLoadLiveNumbers'));
     }
   }
 
@@ -1500,7 +1504,7 @@ export class LiveCameraComponent {
       this.projects.set(projects);
       if (projects[0]) await this.pickCharacterProject(projects[0].id);
     } catch {
-      this.notice.set('Couldn\'t load your projects for their characters.');
+      this.notice.set(liveT('studio.live.couldnTLoadProjectsTheir'));
     }
   }
 
@@ -1530,7 +1534,7 @@ export class LiveCameraComponent {
       this.projectCharacters.set(loaded);
       this.applyVoice();
     } catch {
-      this.notice.set('Couldn\'t load that project\'s characters.');
+      this.notice.set(liveT('studio.live.couldnTLoadProjectS'));
     } finally {
       this.loadingCharacters.set(false);
     }
@@ -1555,7 +1559,7 @@ export class LiveCameraComponent {
     const bitmap = await this.readImage(event);
     if (!bitmap) return;
     this.characters.set('upload', { closed: bitmap });
-    this.uploadedCharacter.set('Your image');
+    this.uploadedCharacter.set(liveT('studio.live.image'));
     this.patch('identity', { character: 'upload', faceStyle: 'character', characterPerPerson: false });
   }
 
@@ -1577,22 +1581,22 @@ export class LiveCameraComponent {
     input.value = '';
     if (!file) return null;
     if (!IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES) {
-      this.error.set('Use a PNG, JPEG or WebP image up to 8 MB.');
+      this.error.set(liveT('studio.live.usePngJpegWebpImage'));
       return null;
     }
     try {
       return await createImageBitmap(file);
     } catch {
-      this.error.set('That image couldn\'t be read.');
+      this.error.set(liveT('studio.live.imageCouldnTRead'));
       return null;
     }
   }
 
   characterName(ref: CharacterRef): string {
-    if (ref === 'upload') return 'Your image';
+    if (ref === 'upload') return liveT('studio.live.image');
     if (ref === 'custom') return this.settings().designer.name || 'My character';
     return this.builtIns.find((c) => c.id === ref)?.name
-      ?? this.projectCharacters().find((c) => c.ref === ref)?.name ?? 'Character';
+      ?? this.projectCharacters().find((c) => c.ref === ref)?.name ?? liveT('studio.live.character2');
   }
 
   // ------------------------------------------------------------------ presets
@@ -1604,7 +1608,7 @@ export class LiveCameraComponent {
     this.presets.set(list);
     this.presetName = '';
     this.storePresets();
-    this.status.notify([`Saved preset "${name}"`]);
+    this.status.notify([liveT('studio.live.savedPresetP0', { p0: name })]);
   }
 
   applyPreset(preset: Preset): void {
@@ -1614,7 +1618,7 @@ export class LiveCameraComponent {
   }
 
   deletePreset(preset: Preset): void {
-    if (!confirm(`Delete preset "${preset.name}"?`)) return;
+    if (!confirm(liveT('studio.live.deletePresetP02', { p0: preset.name }))) return;
     this.presets.update((list) => list.filter((p) => p !== preset));
     this.storePresets();
   }
@@ -1630,15 +1634,15 @@ export class LiveCameraComponent {
     input.value = '';
     if (!file) return;
     if (file.size > 256 * 1024) {
-      this.error.set('That file is too large to be a preset.');
+      this.error.set(liveT('studio.live.fileTooLargePreset'));
       return;
     }
     try {
       this.settings.set(sanitizeSettings(JSON.parse(await file.text())));
       this.afterSettingsChange();
-      this.status.notify(['Preset imported']);
+      this.status.notify([liveT('studio.live.presetImported')]);
     } catch {
-      this.error.set('That file isn\'t a camera studio preset.');
+      this.error.set(liveT('studio.live.fileIsnTCameraStudio'));
     }
   }
 
@@ -1660,7 +1664,7 @@ export class LiveCameraComponent {
     try {
       localStorage.setItem(PRESETS_KEY, JSON.stringify(this.presets()));
     } catch {
-      this.notice.set('This browser wouldn\'t save presets.');
+      this.notice.set(liveT('studio.live.browserWouldnTSavePresets'));
     }
   }
 
@@ -1733,11 +1737,11 @@ export class LiveCameraComponent {
   private describeMediaError(err: unknown): string {
     const name = err instanceof DOMException ? err.name : '';
     switch (name) {
-      case 'NotAllowedError': return 'Permission was refused. Allow the camera and microphone in the address bar, then try again.';
-      case 'NotFoundError': return 'No camera or microphone was found.';
-      case 'NotReadableError': return 'The camera is in use by another app. Close it and try again.';
-      case 'OverconstrainedError': return 'That camera can\'t do this resolution. Pick another camera or 720p.';
-      default: return 'The camera or microphone couldn\'t be opened.';
+      case 'NotAllowedError': return liveT('studio.live.permissionWasRefusedAllowCamera');
+      case 'NotFoundError': return liveT('studio.live.noCameraMicrophoneWasFound');
+      case 'NotReadableError': return liveT('studio.live.cameraUseAnotherAppClose');
+      case 'OverconstrainedError': return liveT('studio.live.cameraCanTDoResolution');
+      default: return liveT('studio.live.cameraMicrophoneCouldnTOpened');
     }
   }
 
@@ -1750,7 +1754,7 @@ export class LiveCameraComponent {
       if (!setup.canUseSavedKeys && this.form.keyMode === 'channel') this.form.keyMode = 'paste';
       this.ensureAudiencePolling();
     } catch (err: unknown) {
-      this.error.set(err instanceof ApiFailure ? err.message : 'Could not load the stream settings.');
+      this.error.set(err instanceof ApiFailure ? err.message : liveT('studio.live.couldNotLoadStreamSettings'));
     }
   }
 

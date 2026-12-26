@@ -5,6 +5,8 @@ import { forkJoin, of, Subscription } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
 import { ClipStudio, EDIT_FORMATS, EditFormat, ProjectEdit } from '../../../core/models/api.models';
 import { PreviewItem, PreviewLane, PreviewTimeline, buildPreviewTimeline, clipIndexAt } from './preview-timeline';
+import { LocaleService } from '../../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../../core/i18n/video.i18n';
 
 type DragMode = 'seek' | 'start' | 'end' | 'move';
 
@@ -18,9 +20,9 @@ interface Drag {
 export interface TimeRange { start: number; end: number }
 
 const LANES: { id: PreviewLane; label: string }[] = [
-  { id: 'text', label: 'Text' },
-  { id: 'image', label: 'Images' },
-  { id: 'audio', label: 'Audio' },
+  { id: 'text', label: 'studio.video.range.lane.text' },
+  { id: 'image', label: 'studio.video.range.lane.images' },
+  { id: 'audio', label: 'studio.video.range.lane.audio' },
 ];
 
 const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800];
@@ -40,6 +42,14 @@ const SNAP_PX = 7;
   host: { '(keydown)': 'onKey($event)' },
 })
 export class RangePickerComponent implements OnDestroy {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   private readonly api = inject(ApiService);
 
   readonly projectId = input.required<string>();
@@ -212,7 +222,7 @@ export class RangePickerComponent implements OnDestroy {
       },
       error: () => {
         this.loading.set(false);
-        this.loadError.set('Could not load this video for preview. You can still type the times below.');
+        this.loadError.set(this.tr('studio.video.range.err.load'));
       },
     });
   }
@@ -270,7 +280,7 @@ export class RangePickerComponent implements OnDestroy {
   }
 
   textList(items: PreviewItem[]): string {
-    return items.map((i) => `${i.label} (${this.clock(i.start)}–${this.clock(i.end)})`).join('\n');
+    return items.map((i) => `${i.kind === 'text' ? i.label : this.tr(i.label)} (${this.clock(i.start)}–${this.clock(i.end)})`).join('\n');
   }
 
   private activeItems(lane: PreviewLane): PreviewItem[] {

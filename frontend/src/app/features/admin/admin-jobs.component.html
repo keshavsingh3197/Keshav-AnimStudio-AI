@@ -7,28 +7,28 @@
     </div>
     <div>
       <div class="row">
-        <h2>Render Queue &amp; Jobs</h2>
+        <h2>{{ tr('studio.admin.jobs.render-queue-jobs') }}</h2>
         @if (loaded()) {
-          <span class="pill brand">{{ rows().length }} loaded</span>
-          @if (stats().active > 0) { <span class="pill warn">{{ stats().active }} active</span> }
+          <span class="pill brand">{{ tr('studio.admin.jobs.loaded', [rows().length]) }}</span>
+          @if (stats().active > 0) { <span class="pill warn">{{ tr('studio.admin.jobs.active', [stats().active]) }}</span> }
         }
       </div>
-      <p class="muted">Renders across all projects, newest first. Watch a long one, cancel it, or queue a failed one again.</p>
+      <p class="muted">{{ tr('studio.admin.jobs.renders-across-all-projects-newest-first') }}</p>
     </div>
   </div>
   <div class="row jb-actions">
-    <label class="switch" title="Refresh by itself: every 5 seconds while renders are active, every 30 seconds otherwise">
+    <label class="switch" [title]="tr('studio.admin.jobs.refresh-by-itself-every-5-seconds')">
       <input type="checkbox" [checked]="live()" (change)="setLive($any($event.target).checked)" />
       <span class="track"></span>
-      <span class="muted">Live</span>
+      <span class="muted">{{ tr('studio.admin.jobs.live') }}</span>
     </label>
     <button type="button" class="secondary" (click)="exportCsv()" [disabled]="visible().length === 0"
-            title="Download what the filters show as a spreadsheet">
-      ⬇ Export CSV
+            [title]="tr('studio.admin.jobs.download-what-the-filters-show-as')">
+      {{ tr('studio.admin.jobs.export-csv') }}
     </button>
     <button type="button" class="secondary" (click)="reload()" [disabled]="loading()">
       @if (loading()) { <span class="spinner" aria-hidden="true"></span> }
-      ↻ Refresh
+      {{ tr('studio.admin.jobs.refresh') }}
     </button>
   </div>
 </div>
@@ -36,14 +36,14 @@
 @if (failure(); as message) {
   <div class="notice error ad-flash" role="alert">
     <span>{{ message }}</span>
-    <button type="button" class="ad-link" (click)="reload()">Try again</button>
+    <button type="button" class="ad-link" (click)="reload()">{{ tr('studio.admin.jobs.try-again') }}</button>
   </div>
 }
 
 @if (flash(); as f) {
   <div class="notice ad-flash" [class.error]="f.tone === 'err'" [class.notice-info]="f.tone === 'ok'" role="status">
     <span>{{ f.text }}</span>
-    <button type="button" class="ad-link" (click)="flash.set(null)">Dismiss</button>
+    <button type="button" class="ad-link" (click)="flash.set(null)">{{ tr('studio.admin.jobs.dismiss') }}</button>
   </div>
 }
 
@@ -68,49 +68,48 @@
       </div>
     }
   </div>
-  <span class="ad-sr" role="status">Loading renders…</span>
+  <span class="ad-sr" role="status">{{ tr('studio.admin.jobs.loading-renders') }}</span>
 } @else if (loaded() && rows().length === 0) {
   <div class="card ad-empty">
     <span class="ad-empty-ico" aria-hidden="true">🎞️</span>
-    <strong>Nothing has been rendered on this server yet</strong>
-    <p>When someone renders a project, it shows up here with its progress, how long it took, and what went wrong if it failed.</p>
+    <strong>{{ tr('studio.admin.jobs.nothing-has-been-rendered-on-this') }}</strong>
+    <p>{{ tr('studio.admin.jobs.when-someone-renders-a-project-it') }}</p>
   </div>
 } @else if (loaded()) {
   <div class="ad-kpis">
     <div class="ad-kpi" [class.is-warn]="stats().active > 0">
-      <span class="ad-kpi-label">Active now</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.jobs.active-now') }}</span>
       <strong class="ad-kpi-val">{{ stats().active }}</strong>
-      <span class="ad-kpi-sub">{{ stats().rendering }} rendering · {{ stats().queued }} queued</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.jobs.rendering-queued', [stats().rendering, stats().queued]) }}</span>
     </div>
     <div class="ad-kpi" [class.is-err]="stats().failed > 0">
-      <span class="ad-kpi-label">Failed</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.jobs.failed') }}</span>
       <strong class="ad-kpi-val">{{ stats().failed }}</strong>
-      <span class="ad-kpi-sub">can be queued again</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.jobs.can-be-queued-again') }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Completed</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.jobs.completed') }}</span>
       <strong class="ad-kpi-val">{{ stats().done }}</strong>
-      <span class="ad-kpi-sub">{{ stats().warnings }} with warnings</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.jobs.with-warnings', [stats().warnings]) }}</span>
     </div>
     <div class="ad-kpi" [class.is-ok]="stats().rate !== null && stats().rate! >= 90" [class.is-warn]="stats().rate !== null && stats().rate! < 90">
-      <span class="ad-kpi-label">Success rate</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.jobs.success-rate') }}</span>
       <strong class="ad-kpi-val">{{ stats().rate === null ? '—' : stats().rate + '%' }}</strong>
-      <span class="ad-kpi-sub">of finished renders</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.jobs.of-finished-renders') }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Average render</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.jobs.average-render') }}</span>
       <strong class="ad-kpi-val">{{ stats().average === null ? '—' : formatDuration(stats().average!) }}</strong>
-      <span class="ad-kpi-sub">queued to finished</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.jobs.queued-to-finished') }}</span>
     </div>
   </div>
 
   @if (stats().stale > 0) {
     <div class="notice error ad-flash" role="alert">
       <span>
-        <strong>{{ stats().stale }}</strong> {{ stats().stale === 1 ? 'render has' : 'renders have' }} been active for more than two
-        hours. If the worker restarted, cancel {{ stats().stale === 1 ? 'it' : 'them' }} and queue again.
+        <strong>{{ stats().stale }}</strong> {{ tr('studio.admin.jobs.been-active-for-more-than-two', [stats().stale === 1 ? tr('studio.admin.jobs.render-has') : tr('studio.admin.jobs.renders-have'), stats().stale === 1 ? tr('studio.admin.jobs.it') : tr('studio.admin.jobs.them')]) }}
       </span>
-      <button type="button" class="ad-link" (click)="state.set('active')">Show active</button>
+      <button type="button" class="ad-link" (click)="state.set('active')">{{ tr('studio.admin.jobs.show-active') }}</button>
     </div>
   }
 
@@ -119,17 +118,17 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
       </svg>
-      <input #search type="search" placeholder="Search project, job id, error…" aria-label="Search renders"
+      <input #search type="search" [placeholder]="tr('studio.admin.jobs.search-project-job-id-error')" [attr.aria-label]="tr('studio.admin.jobs.search-renders')"
              [value]="query()" (input)="setQuery(search.value)" (keydown.escape)="setQuery('')" />
     </div>
-    <select class="ad-select" aria-label="Sort renders" (change)="setSort($any($event.target).value)">
+    <select class="ad-select" [attr.aria-label]="tr('studio.admin.jobs.sort-renders')" (change)="setSort($any($event.target).value)">
       @for (s of sorts; track s.id) {
         <option [value]="s.id" [selected]="s.id === sort()">{{ s.label }}</option>
       }
     </select>
     <label class="jb-size muted">
-      Load
-      <select class="ad-select" aria-label="How many renders to load" (change)="setLimit(+$any($event.target).value)">
+      {{ tr('studio.admin.jobs.load') }}
+      <select class="ad-select" [attr.aria-label]="tr('studio.admin.jobs.how-many-renders-to-load')" (change)="setLimit(+$any($event.target).value)">
         @for (size of sizes; track size) {
           <option [value]="size" [selected]="size === limit()">{{ size }}</option>
         }
@@ -137,11 +136,11 @@
     </label>
     <span class="ad-grow"></span>
     @if (hasFilters()) {
-      <button type="button" class="ad-link" (click)="clearFilters()">Clear filters</button>
+      <button type="button" class="ad-link" (click)="clearFilters()">{{ tr('studio.admin.jobs.clear-filters') }}</button>
     }
   </div>
 
-  <div class="ad-chips" role="group" aria-label="Filter by state">
+  <div class="ad-chips" role="group" [attr.aria-label]="tr('studio.admin.jobs.filter-by-state')">
     @for (s of states; track s.id) {
       <button type="button" class="ad-chip" [class.is-active]="state() === s.id" [attr.aria-pressed]="state() === s.id"
               [disabled]="counts()[s.id] === 0 && state() !== s.id" (click)="setState(s.id)">
@@ -149,71 +148,71 @@
       </button>
     }
     <button type="button" class="ad-chip" [class.is-active]="markedOnly()" [attr.aria-pressed]="markedOnly()"
-            (click)="toggleMarkedOnly()" title="Show flagged / bookmarked jobs only">
-      {{ markedOnly() ? '★' : '☆' }} Flagged <span>{{ markedCount() }}</span>
+            (click)="toggleMarkedOnly()" [title]="tr('studio.admin.jobs.show-flagged-bookmarked-jobs-only')">
+      {{ tr('studio.admin.jobs.flagged', [markedOnly() ? '★' : '☆']) }} <span>{{ markedCount() }}</span>
     </button>
   </div>
 
   <div class="card jb-card">
     <div class="studio-card-head">
       <div class="studio-card-title-group">
-        <h3>Render jobs</h3>
+        <h3>{{ tr('studio.admin.jobs.render-jobs') }}</h3>
         <span class="pill brand">
-          {{ visible().length }}@if (hasFilters()) { of {{ rows().length }} }
+          {{ visible().length }}@if (hasFilters()) { {{ tr('studio.admin.jobs.of', [rows().length]) }} }
         </span>
       </div>
       @if (stats().failed > 0) {
-        <button type="button" class="ad-link" (click)="selectFailed()">Select all failed</button>
+        <button type="button" class="ad-link" (click)="selectFailed()">{{ tr('studio.admin.jobs.select-all-failed') }}</button>
       }
     </div>
 
     @if (visible().length === 0) {
       <div class="ad-empty">
         <span class="ad-empty-ico" aria-hidden="true">🔎</span>
-        <strong>No renders match these filters</strong>
-        <p>Try another state, or fewer search words.</p>
-        <button type="button" class="ad-btn" (click)="clearFilters()">Clear filters</button>
+        <strong>{{ tr('studio.admin.jobs.no-renders-match-these-filters') }}</strong>
+        <p>{{ tr('studio.admin.jobs.try-another-state-or-fewer-search') }}</p>
+        <button type="button" class="ad-btn" (click)="clearFilters()">{{ tr('studio.admin.jobs.clear-filters') }}</button>
       </div>
     } @else {
       <div class="jb-bulk" [class.is-active]="selected().size > 0">
         <label class="jb-check">
-          <input type="checkbox" [checked]="allVisibleSelected()" (change)="toggleAllVisible()" aria-label="Select every render shown" />
-          @if (selected().size > 0) { <strong>{{ selected().size }} selected</strong> } @else { <span class="muted">Select</span> }
+          <input type="checkbox" [checked]="allVisibleSelected()" (change)="toggleAllVisible()" [attr.aria-label]="tr('studio.admin.jobs.select-every-render-shown')" />
+          @if (selected().size > 0) { <strong>{{ tr('studio.admin.jobs.selected', [selected().size]) }}</strong> } @else { <span class="muted">{{ tr('studio.admin.jobs.select') }}</span> }
         </label>
         @if (selected().size > 0) {
           @if (cancelable().length > 0) {
-            <button type="button" class="ad-btn jb-danger" (click)="askBulk('cancel')">Cancel {{ cancelable().length }}</button>
+            <button type="button" class="ad-btn jb-danger" (click)="askBulk('cancel')">{{ tr('studio.admin.jobs.cancel', [cancelable().length]) }}</button>
           }
           @if (retryable().length > 0) {
-            <button type="button" class="ad-btn" (click)="askBulk('retry')">↻ Queue {{ retryable().length }} again</button>
+            <button type="button" class="ad-btn" (click)="askBulk('retry')">{{ tr('studio.admin.jobs.queue-again', [retryable().length]) }}</button>
           }
           @if (cancelable().length === 0 && retryable().length === 0) {
-            <span class="muted">Finished renders cannot be changed.</span>
+            <span class="muted">{{ tr('studio.admin.jobs.finished-renders-cannot-be-changed') }}</span>
           }
-          <button type="button" class="ad-link" (click)="clearSelection()">Clear</button>
+          <button type="button" class="ad-link" (click)="clearSelection()">{{ tr('studio.admin.jobs.clear') }}</button>
         }
       </div>
 
       @if (pending(); as p) {
         @if (p.ids.length > 1) {
-          <div class="jb-confirm" [class.is-danger]="p.kind === 'cancel'" role="alertdialog" aria-label="Confirm">
+          <div class="jb-confirm" [class.is-danger]="p.kind === 'cancel'" role="alertdialog" [attr.aria-label]="tr('studio.admin.jobs.confirm')">
             <div class="jb-confirm-text">
               <strong>
-                {{ p.kind === 'cancel' ? 'Cancel' : 'Queue again' }} {{ p.ids.length }} renders?
+                {{ tr('studio.admin.jobs.renders', [p.kind === 'cancel' ? tr('studio.admin.jobs.cancel-2') : tr('studio.admin.jobs.queue-again-2'), p.ids.length]) }}
               </strong>
               <span>
                 @if (p.kind === 'cancel') {
-                  Work already done on these renders is lost, and each one can be queued again afterwards.
+                  {{ tr('studio.admin.jobs.work-already-done-on-these-renders') }}
                 } @else {
-                  This resets the attempt count and clears each error. Finished videos are never touched.
+                  {{ tr('studio.admin.jobs.this-resets-the-attempt-count-and') }}
                 }
               </span>
             </div>
             <div class="jb-confirm-actions">
               <button type="button" class="ad-btn" [class.jb-danger]="p.kind === 'cancel'" (click)="confirmPending()">
-                Yes, {{ p.kind === 'cancel' ? 'cancel them' : 'queue them' }}
+                {{ tr('studio.admin.jobs.yes', [p.kind === 'cancel' ? tr('studio.admin.jobs.cancel-them') : tr('studio.admin.jobs.queue-them')]) }}
               </button>
-              <button type="button" class="ad-link" (click)="dismissPending()">Keep as is</button>
+              <button type="button" class="ad-link" (click)="dismissPending()">{{ tr('studio.admin.jobs.keep-as-is') }}</button>
             </div>
           </div>
         }
@@ -224,13 +223,13 @@
           <li class="jb-row" [class.is-selected]="isSelected(r)" [class.is-open]="isOpen(r)" [attr.data-group]="r.group">
             <div class="jb-grid">
               <input type="checkbox" class="jb-pick" [checked]="isSelected(r)" (change)="toggleSelected(r)"
-                     [attr.aria-label]="'Select the render of ' + (r.job.projectName ?? 'a deleted project')" />
+                     [attr.aria-label]="(tr('studio.admin.jobs.select-the-render-of') + ' ') + (r.job.projectName ?? tr('studio.admin.jobs.a-deleted-project'))" />
 
               <div class="jb-project">
                 @if (r.job.projectName) {
                   <a [routerLink]="['/projects', r.job.projectId, 'render']"><strong>{{ r.job.projectName }}</strong></a>
                 } @else {
-                  <strong class="muted">a deleted project</strong>
+                  <strong class="muted">{{ tr('studio.admin.jobs.a-deleted-project') }}</strong>
                 }
                 <span class="mono jb-id">{{ r.job.id }}</span>
               </div>
@@ -238,18 +237,18 @@
               <div class="jb-state">
                 <span class="jb-state-top">
                   <span class="pill" [class]="'pill ' + tone(r.job)">{{ label(r.job) }}</span>
-                  @if (r.job.attempts > 1) { <span class="muted jb-small">attempt {{ r.job.attempts }}</span> }
-                  @if (isStale(r)) { <span class="pill err" title="Active for more than two hours">stuck?</span> }
+                  @if (r.job.attempts > 1) { <span class="muted jb-small">{{ tr('studio.admin.jobs.attempt', [r.job.attempts]) }}</span> }
+                  @if (isStale(r)) { <span class="pill err" [title]="tr('studio.admin.jobs.active-for-more-than-two-hours')">{{ tr('studio.admin.jobs.stuck') }}</span> }
                 </span>
                 @if (r.group === 'active') {
                   <span class="bar jb-bar" role="progressbar" [attr.aria-valuenow]="r.job.progress" aria-valuemin="0" aria-valuemax="100">
                     <i [style.width.%]="r.job.progress"></i>
                   </span>
                   <span class="muted jb-small jb-clip" [title]="r.job.stage + ' · ' + (r.job.message ?? '')">
-                    {{ r.job.progress | number: '1.0-0' }}% · {{ r.job.stage }}@if (r.job.message) { · {{ r.job.message }} }
+                    {{ fmtNum(r.job.progress, 0) }}% · {{ r.job.stage }}@if (r.job.message) { · {{ r.job.message }} }
                   </span>
                 } @else {
-                  <span class="muted jb-small">{{ r.job.scenesDone }} of {{ r.job.scenesTotal }} scenes</span>
+                  <span class="muted jb-small">{{ tr('studio.admin.jobs.of-scenes', [r.job.scenesDone, r.job.scenesTotal]) }}</span>
                 }
                 @if (r.job.errorMessage) {
                   <span class="jb-error" [title]="r.job.errorMessage">{{ r.job.errorMessage }}</span>
@@ -262,21 +261,21 @@
               </div>
 
               <div class="jb-buttons">
-                <app-mark-button scope="admin-jobs" [itemId]="r.job.id" ariaLabel="Flag job for inspection" />
+                <app-mark-button scope="admin-jobs" [itemId]="r.job.id" [ariaLabel]="tr('studio.admin.jobs.flag-job-for-inspection')" />
                 @if (isWorking(r)) {
-                  <span class="spinner" aria-label="Working"></span>
+                  <span class="spinner" [attr.aria-label]="tr('studio.admin.jobs.working')"></span>
                 } @else if (r.group === 'active') {
                   @if (isPendingFor(r)) {
-                    <button type="button" class="ad-btn jb-danger" (click)="confirmPending()">Yes, cancel</button>
-                    <button type="button" class="ad-link" (click)="dismissPending()">Keep</button>
+                    <button type="button" class="ad-btn jb-danger" (click)="confirmPending()">{{ tr('studio.admin.jobs.yes-cancel') }}</button>
+                    <button type="button" class="ad-link" (click)="dismissPending()">{{ tr('studio.admin.jobs.keep') }}</button>
                   } @else {
-                    <button type="button" class="ad-btn" (click)="askCancel(r)">Cancel</button>
+                    <button type="button" class="ad-btn" (click)="askCancel(r)">{{ tr('studio.admin.jobs.cancel-2') }}</button>
                   }
                 } @else if (canRetry(r)) {
-                  <button type="button" class="ad-btn" (click)="retry(r)">↻ Queue again</button>
+                  <button type="button" class="ad-btn" (click)="retry(r)">{{ tr('studio.admin.jobs.queue-again-3') }}</button>
                 }
                 <button type="button" class="jb-toggle" (click)="toggleOpen(r)" [attr.aria-expanded]="isOpen(r)"
-                        [attr.aria-controls]="'job-' + r.job.id" [attr.aria-label]="isOpen(r) ? 'Hide details' : 'Show details'">▸</button>
+                        [attr.aria-controls]="'job-' + r.job.id" [attr.aria-label]="isOpen(r) ? tr('studio.admin.jobs.hide-details') : tr('studio.admin.jobs.show-details')">▸</button>
               </div>
             </div>
 
@@ -284,46 +283,46 @@
               <div class="jb-detail" [id]="'job-' + r.job.id">
                 <dl class="jb-facts">
                   <div>
-                    <dt>Job id</dt>
+                    <dt>{{ tr('studio.admin.jobs.job-id') }}</dt>
                     <dd class="mono">
                       {{ r.job.id }}
-                      <button type="button" class="ad-link" (click)="copy(r.job.id, 'j' + r.job.id)">{{ copied() === 'j' + r.job.id ? 'Copied' : 'Copy' }}</button>
+                      <button type="button" class="ad-link" (click)="copy(r.job.id, 'j' + r.job.id)">{{ copied() === 'j' + r.job.id ? tr('studio.admin.jobs.copied') : tr('studio.admin.jobs.copy') }}</button>
                     </dd>
                   </div>
                   <div>
-                    <dt>Project id</dt>
+                    <dt>{{ tr('studio.admin.jobs.project-id') }}</dt>
                     <dd class="mono">{{ r.job.projectId }}</dd>
                   </div>
                   <div>
-                    <dt>Stage</dt>
+                    <dt>{{ tr('studio.admin.jobs.stage') }}</dt>
                     <dd>{{ r.job.stage }}@if (r.job.message) { · {{ r.job.message }} }</dd>
                   </div>
                   <div>
-                    <dt>Attempts</dt>
+                    <dt>{{ tr('studio.admin.jobs.attempts') }}</dt>
                     <dd>{{ r.job.attempts }}</dd>
                   </div>
                   <div>
-                    <dt>Output video</dt>
-                    <dd>{{ r.job.hasOutput ? 'Saved' : 'None' }}</dd>
+                    <dt>{{ tr('studio.admin.jobs.output-video') }}</dt>
+                    <dd>{{ r.job.hasOutput ? tr('studio.admin.jobs.saved') : tr('studio.admin.jobs.none') }}</dd>
                   </div>
                   <div>
-                    <dt>Started</dt>
+                    <dt>{{ tr('studio.admin.jobs.started') }}</dt>
                     <dd>{{ whenLong(r.created, r.job.createdAt) }}</dd>
                   </div>
                   <div>
-                    <dt>Finished</dt>
+                    <dt>{{ tr('studio.admin.jobs.finished') }}</dt>
                     <dd>{{ r.job.completedAt ? whenLong(r.completed, r.job.completedAt) : '—' }}</dd>
                   </div>
                 </dl>
                 @if (r.job.errorMessage || r.job.errorCode) {
                   <div class="jb-errbox">
                     <span class="jb-label">
-                      Error @if (r.job.errorCode) { <span class="mono">{{ r.job.errorCode }}</span> }
+                      {{ tr('studio.admin.jobs.error') }} @if (r.job.errorCode) { <span class="mono">{{ r.job.errorCode }}</span> }
                       @if (r.job.errorMessage) {
-                        <button type="button" class="ad-link" (click)="copy(r.job.errorMessage, 'e' + r.job.id)">{{ copied() === 'e' + r.job.id ? 'Copied' : 'Copy' }}</button>
+                        <button type="button" class="ad-link" (click)="copy(r.job.errorMessage, 'e' + r.job.id)">{{ copied() === 'e' + r.job.id ? tr('studio.admin.jobs.copied') : tr('studio.admin.jobs.copy') }}</button>
                       }
                     </span>
-                    <pre class="jb-pre">{{ r.job.errorMessage ?? 'No message was recorded.' }}</pre>
+                    <pre class="jb-pre">{{ r.job.errorMessage ?? tr('studio.admin.jobs.no-message-was-recorded') }}</pre>
                   </div>
                 }
               </div>
@@ -337,15 +336,14 @@
         [pageSize]="pageSize()"
         [total]="visible().length"
         [pageSizeOptions]="[20, 50, 100]"
-        itemLabel="jobs"
+        [itemLabel]="tr('studio.admin.jobs.jobs')"
         (pageChange)="page.set($event)"
         (pageSizeChange)="pageSize.set($event); page.set(1)" />
     }
 
     <p class="hint jb-hint">
-      Queueing again resets the attempt count and clears the error, and is offered only for a render that failed or was
-      cancelled &mdash; requeuing a finished one would overwrite the video it already produced.
-      @if (rows().length >= limit() && limit() < 200) { Only the newest {{ limit() }} are loaded; raise “Load” to see more. }
+      {{ tr('studio.admin.jobs.queueing-again-resets-the-attempt-count') }}
+      @if (rows().length >= limit() && limit() < 200) { {{ tr('studio.admin.jobs.only-the-newest-are-loaded-raise', [limit()]) }} }
     </p>
   </div>
 }

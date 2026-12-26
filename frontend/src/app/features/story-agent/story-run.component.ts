@@ -47,6 +47,8 @@ import {
   timeAgo,
   whenLabel,
 } from './story-agent.utils';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 /** How often a story being made is asked about (the server saves a step's progress twice a second), and how long to wait after a failed ask. */
 const POLL_MS = 1000;
@@ -120,6 +122,12 @@ type TabState = 'done' | 'now' | 'locked' | 'todo';
   styleUrls: ['./story-run.component.css'],
 })
 export class StoryRunComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly stories = inject(StoryAgentService);
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
@@ -273,21 +281,21 @@ export class StoryRunComponent {
     const run = this.run();
     if (!run) return null;
     switch (run.status) {
-      case 'AwaitingScript': return { text: 'The search is done. Get the script written in any chat and paste it back.', tab: 'script', action: 'Write the script' };
+      case 'AwaitingScript': return { text: this.t('studio.storyRun.the_search_is_done_get_the'), tab: 'script', action: 'Write the script' };
       case 'ScriptReady':
         return run.scriptApprovedAtUtc
-          ? { text: 'The script is approved. Add your pictures, or leave them to the AI, then build the video.', tab: 'pictures', action: 'Add the pictures' }
-          : { text: 'The script is written. Read it, fix anything, and approve it to move on.', tab: 'script', action: 'Read and approve' };
+          ? { text: this.t('studio.storyRun.the_script_is_approved_add_your'), tab: 'pictures', action: 'Add the pictures' }
+          : { text: this.t('studio.storyRun.the_script_is_written_read_it'), tab: 'script', action: 'Read and approve' };
       case 'AwaitingReview':
         switch (run.review) {
-          case 'narration': return { text: 'The voice is ready. Listen to each scene, then approve it or ask for any scene again.', tab: 'voice', action: 'Listen to the voice' };
-          case 'music': return { text: 'The music is ready. Listen to it with the voice, then approve it, ask for another, or add your own.', tab: 'music', action: 'Listen to the music' };
-          default: return { text: 'The video is rendered. Watch it, then approve it or ask for a new look.', tab: 'publish', action: 'Watch the video' };
+          case 'narration': return { text: this.t('studio.storyRun.the_voice_is_ready_listen_to'), tab: 'voice', action: 'Listen to the voice' };
+          case 'music': return { text: this.t('studio.storyRun.the_music_is_ready_listen_to'), tab: 'music', action: 'Listen to the music' };
+          default: return { text: this.t('studio.storyRun.the_video_is_rendered_watch_it'), tab: 'publish', action: 'Watch the video' };
         }
       case 'Completed':
         return run.publications.length > 0
-          ? { text: 'The video is on YouTube. Check its subtitles and details there.', tab: 'publish', action: 'See it' }
-          : { text: 'The video is ready. Watch it once, then publish it to YouTube with its subtitles.', tab: 'publish', action: 'Watch and publish' };
+          ? { text: this.t('studio.storyRun.the_video_is_on_youtube_check'), tab: 'publish', action: 'See it' }
+          : { text: this.t('studio.storyRun.the_video_is_ready_watch_it'), tab: 'publish', action: 'Watch and publish' };
       default: return null;
     }
   });
@@ -371,11 +379,11 @@ export class StoryRunComponent {
         if (this.destroyed || id !== this.runId()) return;
         this.loading.set(false);
         if (failure instanceof ApiFailure && failure.status === 404) {
-          this.loadError.set('That story was not found. It may have been deleted.');
+          this.loadError.set(this.t('studio.storyRun.that_story_was_not_found_it'));
           return;
         }
         if (this.run() === null) {
-          this.loadError.set(failure instanceof ApiFailure ? failure.message : 'The story could not be loaded.');
+          this.loadError.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyRun.the_story_could_not_be_loaded'));
           return;
         }
         this.failures++;
@@ -414,8 +422,8 @@ export class StoryRunComponent {
 
     if (run.status === 'AwaitingScript' && this.prompt() === null && this.promptError() === null && this.promptFor !== run.id) this.loadPrompt(run.id);
     if (run.status !== 'AwaitingScript') this.promptError.set(null);
-    if (before?.status === 'Building' && run.status === 'Completed') this.status.showNotice(`"${run.title}" is ready.`);
-    if (before?.status === 'Building' && run.status === 'AwaitingReview' && run.review) this.status.showNotice(`${REVIEW_LABEL[run.review]}: it is ready for you.`);
+    if (before?.status === 'Building' && run.status === 'Completed') this.status.showNotice(this.t('studio.storyRun.is_ready', [run.title]));
+    if (before?.status === 'Building' && run.status === 'AwaitingReview' && run.review) this.status.showNotice(this.t('studio.storyRun.it_is_ready_for_you', [REVIEW_LABEL[run.review]]));
     this.schedule();
   }
 
@@ -491,7 +499,7 @@ export class StoryRunComponent {
 
   /** Asked by the route before leaving: script text typed and not saved would be lost. */
   canLeave(): boolean {
-    return !this.editor()?.dirty() || confirm('You have script changes that are not saved. Leave without saving them?');
+    return !this.editor()?.dirty() || confirm(this.t('studio.storyRun.you_have_script_changes_that_are'));
   }
 
   // ------------------------------------------------------------------------------------------------ what the person does
@@ -505,7 +513,7 @@ export class StoryRunComponent {
       if (result) this.take(result);
       return true;
     } catch (failure: unknown) {
-      this.actionError.set(failure instanceof ApiFailure ? failure.message : 'That did not work. Please try again.');
+      this.actionError.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyRun.that_did_not_work_please_try'));
       return false;
     } finally {
       this.busy.set(null);
@@ -530,9 +538,9 @@ export class StoryRunComponent {
     const kept = run.projectId ? ' The project and video it made are kept, and so is anything on YouTube.' : '';
     this.confirmDialog.set({
       kind: 'delete',
-      title: 'Delete story?',
-      message: `Delete “${run.title}”, with its script, pictures and narration?${kept}`,
-      confirmLabel: 'Delete story',
+      title: this.t('studio.storyRun.delete_story_2'),
+      message: this.t('studio.storyRun.delete_with_its_script_pictures_and', [run.title, kept]),
+      confirmLabel: this.t('studio.storyRun.delete_story'),
       tone: 'danger',
     });
   }
@@ -572,11 +580,11 @@ export class StoryRunComponent {
     if (!run) return;
     const editor = this.editor();
     if (editor && !(await editor.save())) {
-      this.status.showError('The script has something to fix before it can be approved. See the note above the save bar.');
+      this.status.showError(this.t('studio.storyRun.the_script_has_something_to_fix'));
       return;
     }
     if (await this.act('approve', () => firstValueFrom(this.stories.approve(run.id)))) {
-      this.status.showNotice('Script approved and saved.');
+      this.status.showNotice(this.t('studio.storyRun.script_approved_and_saved'));
       this.go('pictures');
     }
   }
@@ -666,7 +674,7 @@ export class StoryRunComponent {
     if (music) next.musicSource = 'Search';
     if (images) {
       next.visuals = 'UploadsOnly';
-      this.status.showNotice('No pictures will be generated: scenes without a picture of yours get a plain background.');
+      this.status.showNotice(this.t('studio.storyRun.no_pictures_will_be_generated_scenes'));
     }
     if (speech) {
       let local: string | null = null;
@@ -682,7 +690,7 @@ export class StoryRunComponent {
       } else {
         next.narration = 'None';
       }
-      this.status.showNotice(local ? `Narration will use ${local}, which runs on this machine.` : 'No free voice is set up, so the video will have subtitles only.');
+      this.status.showNotice(local ? this.t('studio.storyRun.narration_will_use_which_runs_on', [local]) : this.t('studio.storyRun.no_free_voice_is_set_up'));
     }
     return next;
   }
@@ -697,7 +705,7 @@ export class StoryRunComponent {
       kind: 'rewrite',
       writer,
       title: writer === 'Manual' ? 'Replace script manually?' : 'Rewrite script?',
-      message: `${lost}${writer === 'Manual' ? 'You will paste the new script in yourself.' : 'The text model will write it again.'} Continue?`,
+      message: this.t('studio.storyRun.continue', [lost, writer === 'Manual' ? 'You will paste the new script in yourself.' : 'The text model will write it again.']),
       confirmLabel: writer === 'Manual' ? 'Switch to manual paste' : 'Rewrite script',
       tone: run.script ? 'danger' : 'warn',
     });
@@ -724,7 +732,7 @@ export class StoryRunComponent {
     try {
       saveStoryFile(await firstValueFrom(this.stories.exportStory(run.id)), run.title);
     } catch (failure: unknown) {
-      this.status.showError(failure instanceof ApiFailure ? failure.message : 'The story could not be exported.');
+      this.status.showError(failure instanceof ApiFailure ? failure.message : this.t('studio.storyRun.the_story_could_not_be_exported'));
     } finally {
       this.exporting.set(false);
     }
@@ -762,7 +770,7 @@ export class StoryRunComponent {
         if (id === this.runId()) this.prompt.set(text);
       },
       error: (failure: unknown) => {
-        if (id === this.runId()) this.promptError.set(failure instanceof ApiFailure ? failure.message : 'The prompt could not be prepared.');
+        if (id === this.runId()) this.promptError.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyRun.the_prompt_could_not_be_prepared'));
       },
     });
   }
@@ -774,7 +782,7 @@ export class StoryRunComponent {
       this.copied.set(true);
       setTimeout(() => this.copied.set(false), 1800);
     } else {
-      this.status.showError('The browser did not allow copying. Select the prompt and copy it by hand.');
+      this.status.showError(this.t('studio.storyRun.the_browser_did_not_allow_copying'));
     }
   }
 
@@ -827,11 +835,11 @@ export class StoryRunComponent {
       this.take(sent.run);
       this.captionResults.set({ videoId, results: sent.results });
       const added = sent.results.filter((r) => r.outcome === 'added').map((r) => r.label);
-      if (added.length > 0) this.status.showNotice(`${added.join(' and ')} subtitles added on YouTube.`);
+      if (added.length > 0) this.status.showNotice(this.t('studio.storyRun.subtitles_added_on_youtube', [added.join(' and ')]));
     } catch (failure: unknown) {
       this.captionResults.set({
         videoId,
-        results: [{ language: language ?? '', label: 'Subtitles', outcome: 'failed', message: failure instanceof ApiFailure ? failure.message : 'The subtitles could not be sent.' }],
+        results: [{ language: language ?? '', label: this.t('studio.storyRun.subtitles_2'), outcome: 'failed', message: failure instanceof ApiFailure ? failure.message : this.t('studio.storyRun.the_subtitles_could_not_be_sent') }],
       });
     } finally {
       this.captionBusy.set(null);
@@ -852,7 +860,7 @@ export class StoryRunComponent {
       const blob = await lastValueFrom(this.stories.dubTrack(run.id));
       saveBlob(blob, `${fileNameOf(run.script?.titleEnglish || run.title)}.${run.dub.language}-dub.wav`);
     } catch (failure: unknown) {
-      this.status.showError(failure instanceof ApiFailure ? failure.message : 'The dub track could not be downloaded.');
+      this.status.showError(failure instanceof ApiFailure ? failure.message : this.t('studio.storyRun.the_dub_track_could_not_be'));
     } finally {
       this.dubBusy.set(false);
     }
@@ -866,7 +874,7 @@ export class StoryRunComponent {
       const blob = await lastValueFrom(this.stories.subtitleFile(run.id, language));
       saveBlob(blob, `${fileNameOf(run.script?.titleEnglish || run.title)}.${language}.srt`);
     } catch (failure: unknown) {
-      this.status.showError(failure instanceof ApiFailure ? failure.message : 'The subtitles could not be downloaded.');
+      this.status.showError(failure instanceof ApiFailure ? failure.message : this.t('studio.storyRun.the_subtitles_could_not_be_downloaded'));
     } finally {
       this.subtitleBusy.set(null);
     }
@@ -896,7 +904,7 @@ export class StoryRunComponent {
         this.localVideo.set({ jobId, url: URL.createObjectURL(blob) });
       }
     } catch (failure: unknown) {
-      this.videoError.set(failure instanceof ApiFailure ? failure.message : 'The video could not be loaded.');
+      this.videoError.set(failure instanceof ApiFailure ? failure.message : this.t('studio.storyRun.the_video_could_not_be_loaded'));
     } finally {
       this.videoBusy.set(null);
     }

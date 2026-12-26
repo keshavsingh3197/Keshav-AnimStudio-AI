@@ -4,15 +4,13 @@
     <div class="ml-head-left">
       <div class="studio-icon-badge">🎵</div>
       <div class="sb-studio-title-col">
-        <h2>Music for your videos</h2>
-        <p class="muted">Royalty-free Creative Commons music, checked against this project's licence settings.
-          Add a track to use it as the background bed or drop it on the timeline in the video editor.
-          Credits go into the YouTube description automatically.</p>
+        <h2>{{ t('studio.musicLibrary.music_for_your_videos') }}</h2>
+        <p class="muted">{{ t('studio.musicLibrary.royalty_free_creative_commons_music_checked') }}</p>
       </div>
     </div>
     @if (store.project(); as p) {
       <div class="sb-studio-actions">
-        <a class="ml-settings-link secondary" [routerLink]="['/projects', p.id, 'settings']">Licence &amp; music settings →</a>
+        <a class="ml-settings-link secondary" [routerLink]="['/projects', p.id, 'settings']">{{ t('studio.musicLibrary.licence_music_settings') }}</a>
       </div>
     }
   </header>
@@ -21,40 +19,39 @@
   @if (options(); as opt) {
     @if (!opt.configured) {
       <div class="card ml-setup">
-        <strong>Music search isn't set up on this server yet.</strong>
-        <p class="muted">An admin needs a free client id from <a href="https://devportal.jamendo.com" target="_blank" rel="noopener noreferrer">devportal.jamendo.com</a>,
-          set with <code>dotnet user-secrets set "Music:JamendoClientId" "…"</code> (or the <code>Music__JamendoClientId</code> environment variable).</p>
+        <strong>{{ t('studio.musicLibrary.music_search_isn_t_set_up') }}</strong>
+        <p class="muted">{{ t('studio.musicLibrary.an_admin_needs_a_free_client') }} <a href="https://devportal.jamendo.com" target="_blank" rel="noopener noreferrer">{{ t('studio.musicLibrary.devportal_jamendo_com') }}</a>{{ t('studio.musicLibrary.set_with') }} <code>dotnet user-secrets set "Music:JamendoClientId" "…"</code> {{ t('studio.musicLibrary.or_the') }} <code>Music__JamendoClientId</code> {{ t('studio.musicLibrary.environment_variable') }}</p>
       </div>
     } @else {
-      <nav class="ml-tabs" aria-label="Charts">
+      <nav class="ml-tabs" [attr.aria-label]="t('studio.musicLibrary.charts')">
         @for (tab of sortTabs; track tab.id) {
           <button type="button" [class.active]="!searching() && sort() === tab.id" [title]="tab.hint" (click)="setSort(tab.id)">{{ tab.label }}</button>
         }
       </nav>
 
       <div class="ml-filters">
-        <input type="search" class="ml-search" placeholder="Search songs, artists, styles…" maxlength="100"
-               [ngModel]="query()" (ngModelChange)="onQueryChange($event)" aria-label="Search music" />
-        <select class="form-select" [ngModel]="genre()" (ngModelChange)="genre.set($event); onFilterChange()" aria-label="Genre">
-          <option value="">Any genre</option>
+        <input type="search" class="ml-search" [placeholder]="t('studio.musicLibrary.search_songs_artists_styles')" maxlength="100"
+               [ngModel]="query()" (ngModelChange)="onQueryChange($event)" [attr.aria-label]="t('studio.musicLibrary.search_music')" />
+        <select class="form-select" [ngModel]="genre()" (ngModelChange)="genre.set($event); onFilterChange()" [attr.aria-label]="t('studio.musicLibrary.genre')">
+          <option value="">{{ t('studio.musicLibrary.any_genre') }}</option>
           @for (o of opt.genres; track o.id) { <option [value]="o.id">{{ o.label }}</option> }
         </select>
-        <select class="form-select" [ngModel]="mood()" (ngModelChange)="mood.set($event); onFilterChange()" aria-label="Mood">
-          <option value="">Any mood</option>
+        <select class="form-select" [ngModel]="mood()" (ngModelChange)="mood.set($event); onFilterChange()" [attr.aria-label]="t('studio.musicLibrary.mood')">
+          <option value="">{{ t('studio.musicLibrary.any_mood') }}</option>
           @for (o of opt.moods; track o.id) { <option [value]="o.id">{{ o.label }}</option> }
         </select>
-        <select class="form-select" [ngModel]="tempo()" (ngModelChange)="tempo.set($event); onFilterChange()" aria-label="Tempo">
-          <option value="">Any tempo</option>
+        <select class="form-select" [ngModel]="tempo()" (ngModelChange)="tempo.set($event); onFilterChange()" [attr.aria-label]="t('studio.musicLibrary.tempo')">
+          <option value="">{{ t('studio.musicLibrary.any_tempo') }}</option>
           @for (o of opt.tempos; track o.id) { <option [value]="o.id">{{ o.label }}</option> }
         </select>
-        <select class="form-select" [ngModel]="length()" (ngModelChange)="length.set($event); onFilterChange()" aria-label="Length">
-          <option value="">Any length</option>
+        <select class="form-select" [ngModel]="length()" (ngModelChange)="length.set($event); onFilterChange()" [attr.aria-label]="t('studio.musicLibrary.length')">
+          <option value="">{{ t('studio.musicLibrary.any_length') }}</option>
           @for (o of opt.lengths; track o.id) { <option [value]="o.id">{{ o.label }}</option> }
         </select>
-        <label class="ml-check"><input type="checkbox" [ngModel]="instrumental()" (ngModelChange)="instrumental.set($event); onFilterChange()" /> Instrumental only</label>
-        <label class="ml-check"><input type="checkbox" [ngModel]="usableOnly()" (ngModelChange)="usableOnly.set($event)" /> Only what this project can use</label>
+        <label class="ml-check"><input type="checkbox" [ngModel]="instrumental()" (ngModelChange)="instrumental.set($event); onFilterChange()" /> {{ t('studio.musicLibrary.instrumental_only') }}</label>
+        <label class="ml-check"><input type="checkbox" [ngModel]="usableOnly()" (ngModelChange)="usableOnly.set($event)" /> {{ t('studio.musicLibrary.only_what_this_project_can_use') }}</label>
         @if (filtersActive()) {
-          <button type="button" class="link" (click)="clearFilters()">Clear filters</button>
+          <button type="button" class="link" (click)="clearFilters()">{{ t('studio.musicLibrary.clear_filters') }}</button>
         }
       </div>
 
@@ -65,60 +62,60 @@
       @if (visible().length === 0 && !loading()) {
         <div class="empty">
           @if (hiddenCount() > 0) {
-            {{ hiddenCount() }} track(s) found, but their licences don't fit this project's settings.
-            <button type="button" class="link" (click)="usableOnly.set(false)">Show them anyway</button>
+            {{ t('studio.musicLibrary.track_s_found_but_their_licences', [hiddenCount()]) }}
+            <button type="button" class="link" (click)="usableOnly.set(false)">{{ t('studio.musicLibrary.show_them_anyway') }}</button>
           } @else {
-            No tracks match. Try fewer filters or another search.
+            {{ t('studio.musicLibrary.no_tracks_match_try_fewer_filters') }}
           }
         </div>
       }
 
       <ul class="ml-grid">
-        @for (t of visible(); track t.id) {
-          <li class="ml-card" [class.blocked]="!t.usable" [class.playing]="playingId() === t.id">
-            <button type="button" class="ml-cover" (click)="togglePreview(t)" [disabled]="!t.previewUrl"
-                    [attr.aria-label]="(playingId() === t.id ? 'Stop ' : 'Preview ') + t.title">
-              @if (t.imageUrl) { <img [src]="t.imageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" /> }
-              <span class="ml-play">{{ playingId() === t.id ? '⏸' : '▶' }}</span>
+        @for (trk of visible(); track trk.id) {
+          <li class="ml-card" [class.blocked]="!trk.usable" [class.playing]="playingId() === trk.id">
+            <button type="button" class="ml-cover" (click)="togglePreview(trk)" [disabled]="!trk.previewUrl"
+                    [attr.aria-label]="(playingId() === trk.id ? t('studio.musicLibrary.stop') : t('studio.musicLibrary.preview')) + trk.title">
+              @if (trk.imageUrl) { <img [src]="trk.imageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" /> }
+              <span class="ml-play">{{ playingId() === trk.id ? '⏸' : '▶' }}</span>
             </button>
 
             <div class="ml-body">
-              <div class="ml-title" [title]="t.title">{{ t.title }}</div>
+              <div class="ml-title" [title]="trk.title">{{ trk.title }}</div>
               <div class="ml-artist muted">
-                @if (t.pageUrl) {
-                  <a [href]="t.pageUrl" target="_blank" rel="noopener noreferrer">{{ t.artist }}</a>
-                } @else { {{ t.artist }} }
-                · {{ duration(t.durationSeconds) }}
+                @if (trk.pageUrl) {
+                  <a [href]="trk.pageUrl" target="_blank" rel="noopener noreferrer">{{ trk.artist }}</a>
+                } @else { {{ trk.artist }} }
+                · {{ duration(trk.durationSeconds) }}
               </div>
               <div class="ml-tags">
-                <span class="pill {{ licenseTone(t) }}" [title]="t.blockedReason ?? ('Licence: ' + t.licenseCode)">
-                  @if (t.licenseUrl) {
-                    <a [href]="t.licenseUrl" target="_blank" rel="noopener noreferrer">{{ t.licenseCode }}</a>
-                  } @else { {{ t.licenseCode || 'Unknown licence' }} }
+                <span class="pill {{ licenseTone(trk) }}" [title]="trk.blockedReason ?? (t('studio.musicLibrary.licence', [trk.licenseCode]))">
+                  @if (trk.licenseUrl) {
+                    <a [href]="trk.licenseUrl" target="_blank" rel="noopener noreferrer">{{ trk.licenseCode }}</a>
+                  } @else { {{ trk.licenseCode || t('studio.musicLibrary.unknown_licence') }} }
                 </span>
-                @if (t.instrumental) { <span class="pill">Instrumental</span> }
-                @for (g of t.genres.slice(0, 2); track g) { <span class="pill">{{ g }}</span> }
-                @for (m of t.moods.slice(0, 2); track m) { <span class="pill">{{ m }}</span> }
+                @if (trk.instrumental) { <span class="pill">{{ t('studio.musicLibrary.instrumental') }}</span> }
+                @for (g of trk.genres.slice(0, 2); track g) { <span class="pill">{{ g }}</span> }
+                @for (m of trk.moods.slice(0, 2); track m) { <span class="pill">{{ m }}</span> }
               </div>
 
-              @if (!t.usable) {
-                <p class="ml-blocked">{{ t.blockedReason }}</p>
+              @if (!trk.usable) {
+                <p class="ml-blocked">{{ trk.blockedReason }}</p>
               } @else {
                 <div class="ml-actions">
                   @if (inStudio()) {
-                    <button type="button" (click)="add(t, 'timeline')" [disabled]="importingId() !== null"
-                            title="Put it on the music lane (A2) at the playhead">
-                      {{ importingId() === t.id ? 'Adding…' : '＋ Add to timeline' }}</button>
-                  } @else if (isBackground(t)) {
-                    <span class="pill ok">✓ Background music</span>
+                    <button type="button" (click)="add(trk, 'timeline')" [disabled]="importingId() !== null"
+                            [title]="t('studio.musicLibrary.put_it_on_the_music_lane')">
+                      {{ importingId() === trk.id ? t('studio.musicLibrary.adding') : t('studio.musicLibrary.add_to_timeline') }}</button>
+                  } @else if (isBackground(trk)) {
+                    <span class="pill ok">{{ t('studio.musicLibrary.background_music') }}</span>
                   } @else {
-                    <button type="button" (click)="add(t, 'background')" [disabled]="importingId() !== null">
-                      {{ importingId() === t.id ? 'Adding…' : 'Use as background' }}</button>
+                    <button type="button" (click)="add(trk, 'background')" [disabled]="importingId() !== null">
+                      {{ importingId() === trk.id ? t('studio.musicLibrary.adding') : t('studio.musicLibrary.use_as_background') }}</button>
                   }
-                  @if (t.assetId) {
-                    <span class="pill ok">✓ In assets</span>
+                  @if (trk.assetId) {
+                    <span class="pill ok">{{ t('studio.musicLibrary.in_assets') }}</span>
                   } @else {
-                    <button type="button" class="secondary" (click)="add(t, 'assets')" [disabled]="importingId() !== null">＋ Add to assets</button>
+                    <button type="button" class="secondary" (click)="add(trk, 'assets')" [disabled]="importingId() !== null">{{ t('studio.musicLibrary.add_to_assets') }}</button>
                   }
                 </div>
               }
@@ -128,18 +125,16 @@
       </ul>
 
       @if (loading()) {
-        <app-loading-state mode="list" [count]="4" [compact]="true" title="Loading music tracks…" />
+        <app-loading-state mode="list" [count]="4" [compact]="true" [title]="t('studio.musicLibrary.loading_music_tracks')" />
       } @else if (hasMore()) {
-        <div class="ml-more"><button type="button" class="secondary" (click)="loadMore()">Load more</button></div>
+        <div class="ml-more"><button type="button" class="secondary" (click)="loadMore()">{{ t('studio.musicLibrary.load_more') }}</button></div>
       }
 
-      <p class="muted small ml-foot">Music from <a href="https://www.jamendo.com" target="_blank" rel="noopener noreferrer">Jamendo</a> under Creative Commons.
-        Chart hits from YouTube or Spotify aren't listed: they're copyrighted, and using them gets videos claimed or muted.
-        Non-commercial tracks are hidden for Monetized projects; share-alike tracks need share-alike accepted in Settings.</p>
+      <p class="muted small ml-foot">{{ t('studio.musicLibrary.music_from') }} <a href="https://www.jamendo.com" target="_blank" rel="noopener noreferrer">{{ t('studio.musicLibrary.jamendo') }}</a> {{ t('studio.musicLibrary.under_creative_commons_chart_hits_from') }}</p>
     }
   } @else if (error()) {
     <p class="ml-error">{{ error() }}</p>
   } @else {
-    <app-loading-state mode="list" [count]="4" title="Loading music library…" />
+    <app-loading-state mode="list" [count]="4" [title]="t('studio.musicLibrary.loading_music_library')" />
   }
 </section>

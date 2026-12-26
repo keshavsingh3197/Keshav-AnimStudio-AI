@@ -4,7 +4,7 @@
     <div class="inspector-header-bar">
       <!-- Tool Dropdown Selector -->
       <div class="tool-dropdown-wrap">
-        <button type="button" class="modern-tool-btn" (click)="state.toggleToolDropdown($event)" title="Switch Inspector Category">
+        <button type="button" class="modern-tool-btn" (click)="state.toggleToolDropdown($event)" [title]="'studio.clips.inspectorDock.switchInspectorCategory' | st">
           <span class="tool-btn-label">{{ state.activeInspectorTabLabel() }}</span>
           <svg class="dropdown-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="6 9 12 15 18 9"></polyline>
@@ -16,49 +16,49 @@
           <div class="modern-tool-menu" (click)="$event.stopPropagation()">
             <button type="button" class="modern-tool-item" [class.active]="state.activeInspectorTab() === 'clip'" (click)="state.setInspectorTab('clip')">
               <span class="tool-item-icon">📐</span>
-              <span class="tool-item-label">Framing & Crop</span>
+              <span class="tool-item-label">{{ 'studio.clips.inspectorDock.framingCrop' | st }}</span>
               @if (state.activeInspectorTab() === 'clip') {
                 <svg class="check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
               }
             </button>
             <button type="button" class="modern-tool-item" [class.active]="state.activeInspectorTab() === 'color'" (click)="state.setInspectorTab('color')">
               <span class="tool-item-icon">🎨</span>
-              <span class="tool-item-label">Color Grading</span>
+              <span class="tool-item-label">{{ 'studio.clips.inspectorDock.colorGrading' | st }}</span>
               @if (state.activeInspectorTab() === 'color') {
                 <svg class="check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
               }
             </button>
             <button type="button" class="modern-tool-item" [class.active]="state.activeInspectorTab() === 'audio'" (click)="state.setInspectorTab('audio')">
               <span class="tool-item-icon">🎵</span>
-              <span class="tool-item-label">Audio & Voice</span>
+              <span class="tool-item-label">{{ 'studio.clips.inspectorDock.audioVoice' | st }}</span>
               @if (state.activeInspectorTab() === 'audio') {
                 <svg class="check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
               }
             </button>
             <button type="button" class="modern-tool-item" [class.active]="state.activeInspectorTab() === 'text'" (click)="state.setInspectorTab('text')">
-              <span class="tool-item-icon">T</span>
-              <span class="tool-item-label">Text Overlay</span>
+              <span class="tool-item-icon">{{ 'studio.clips.inspectorDock.t' | st }}</span>
+              <span class="tool-item-label">{{ 'studio.clips.inspectorDock.textOverlay' | st }}</span>
               @if (state.activeInspectorTab() === 'text') {
                 <svg class="check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
               }
             </button>
             <button type="button" class="modern-tool-item" [class.active]="state.activeInspectorTab() === 'layout'" (click)="state.setInspectorTab('layout')">
               <span class="tool-item-icon">🖼</span>
-              <span class="tool-item-label">Frame &amp; Titles</span>
+              <span class="tool-item-label">{{ 'studio.clips.inspectorDock.frameTitles' | st }}</span>
               @if (state.activeInspectorTab() === 'layout') {
                 <svg class="check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
               }
             </button>
             <button type="button" class="modern-tool-item" [class.active]="state.activeInspectorTab() === 'effects'" (click)="state.setInspectorTab('effects')">
               <span class="tool-item-icon">✨</span>
-              <span class="tool-item-label">Visual Effects</span>
+              <span class="tool-item-label">{{ 'studio.clips.inspectorDock.visualEffects' | st }}</span>
               @if (state.activeInspectorTab() === 'effects') {
                 <svg class="check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
               }
             </button>
             <button type="button" class="modern-tool-item" [class.active]="state.activeInspectorTab() === 'transitions'" (click)="state.setInspectorTab('transitions')">
               <span class="tool-item-icon">⚡</span>
-              <span class="tool-item-label">Transitions</span>
+              <span class="tool-item-label">{{ 'studio.clips.inspectorDock.transitions' | st }}</span>
               @if (state.activeInspectorTab() === 'transitions') {
                 <svg class="check-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
               }
@@ -76,9 +76,9 @@
       @if (state.activeInspectorTab() !== 'layout') {
         <div class="scope-dropdown-wrap">
           <button type="button" class="modern-scope-btn" (click)="state.toggleScopeDropdown($event)"
-                  title="Choose which clips this panel changes">
+                  [title]="'studio.clips.inspectorDock.chooseWhichClipsThisPanelChanges' | st">
             <span class="scope-btn-content">
-              <span class="scope-apply-label">Apply to</span>
+              <span class="scope-apply-label">{{ 'studio.clips.inspectorDock.applyTo' | st }}</span>
               <span class="scope-text">{{ state.targetScopeLabel() }}</span>
             </span>
             <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -96,7 +96,7 @@
                         (click)="state.selectScopeOption(option.id)">
                   <div class="item-left">
                     <span class="scope-icon" style="font-size:13px;display:flex;align-items:center;">{{ option.icon }}</span>
-                    <span class="item-name">{{ option.label }}</span>
+                    <span class="item-name">{{ option.label | stEn }}</span>
                   </div>
                   @if (state.targetScope() === option.id) {
                     <svg class="check-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -147,23 +147,23 @@
             <button type="button" class="audio-nav-btn"
                     [class.active]="state.effectiveAudioInspectorView() === 'mixer'"
                     (click)="state.setAudioInspectorView('mixer')"
-                    title="Levels and defaults for the whole project">
-              <span>🎚 Mix</span>
+                    [title]="'studio.clips.inspectorDock.levelsAndDefaultsForTheWhole' | st">
+              <span>{{ 'studio.clips.inspectorDock.mix' | st }}</span>
             </button>
             <button type="button" class="audio-nav-btn"
                     [class.active]="state.effectiveAudioInspectorView() === 'clip'"
                     (click)="state.setAudioInspectorView('clip')"
-                    title="Settings for whatever is selected on the timeline">
-              <span>🔊 Selection</span>
+                    [title]="'studio.clips.inspectorDock.settingsForWhateverIsSelectedOn' | st">
+              <span>{{ 'studio.clips.inspectorDock.selection' | st }}</span>
               @if (state.hasAudioSelection()) {
-                <span class="nav-active-dot" title="Something is selected"></span>
+                <span class="nav-active-dot" [title]="'studio.clips.inspectorDock.somethingIsSelected' | st"></span>
               }
             </button>
             <button type="button" class="audio-nav-btn"
                     [class.active]="state.effectiveAudioInspectorView() === 'voiceover'"
                     (click)="state.setAudioInspectorView('voiceover')"
-                    title="Speak a script onto the A1 track">
-              <span>🎙 Voiceover</span>
+                    [title]="'studio.clips.inspectorDock.speakAScriptOntoTheA1' | st">
+              <span>{{ 'studio.clips.inspectorDock.voiceover' | st }}</span>
             </button>
           </div>
 

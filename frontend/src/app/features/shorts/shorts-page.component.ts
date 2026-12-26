@@ -10,6 +10,8 @@ import { UiDialogComponent } from '../../shared/ui/dialog.component';
 import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { ShortsBoardComponent } from './shorts-board.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate } from '../../core/i18n/video.i18n';
 
 /**
  * Every short across every project in one place — create new batches or quick 9:16 drops,
@@ -25,26 +27,26 @@ import { ShortsBoardComponent } from './shorts-board.component';
         <div class="sp-head-left">
           <div class="studio-icon-badge purple">⚡</div>
           <div class="sb-studio-title-col">
-            <h2>Shorts Studio</h2>
-            <p class="muted">Create 9:16 Shorts batches, save exports to Google Drive, and publish to YouTube from one place.</p>
+            <h2>{{ tr('studio.video.shortsPage.shortsStudio') }}</h2>
+            <p class="muted">{{ tr('studio.video.shortsPage.create916ShortsBatchesSave') }}</p>
           </div>
         </div>
         <div class="sb-studio-actions sp-actions">
           @if (projects().length > 0) {
             <button type="button" class="ui-btn ui-btn-sm" (click)="openProjectPicker()">
-              🎬 Generate Batch from Project ({{ projects().length }})
+              🎬 {{ tr('studio.video.shortsPage.generateBatchFromProject') }}{{ projects().length }})
             </button>
           }
-          <a routerLink="/drop-studio" class="ui-btn ui-btn-primary ui-btn-sm">+ Quick Drop Short</a>
-          <a routerLink="/shorts/library" class="ui-btn ui-btn-sm">📁 Drive Library</a>
+          <a routerLink="/drop-studio" class="ui-btn ui-btn-primary ui-btn-sm">+ {{ tr('studio.video.shortsPage.quickDropShort') }}</a>
+          <a routerLink="/shorts/library" class="ui-btn ui-btn-sm">📁 {{ tr('studio.video.shortsPage.driveLibrary') }}</a>
         </div>
       </header>
       <app-shorts-board [focusBatch]="batch()" />
 
       @if (pickerOpen()) {
         <app-dialog
-          title="Generate Auto Shorts from a Project"
-          subtitle="Search across all your studio projects and launch Auto Shorts."
+          [title]="tr('studio.video.shortsPage.generateAutoShortsFromAProject')"
+          [subtitle]="tr('studio.video.shortsPage.searchAcrossAllYourStudioProjects')"
           size="lg"
           (dismissed)="pickerOpen.set(false)">
           <div class="sp-picker">
@@ -54,20 +56,20 @@ import { ShortsBoardComponent } from './shorts-board.component';
                 class="sp-picker-search"
                 [ngModel]="projectQuery()"
                 (ngModelChange)="onProjectQueryChange($event)"
-                placeholder="Search {{ projects().length }} projects by name or resolution…"
-                aria-label="Search projects for Auto Shorts"
+                [placeholder]="tr('studio.video.shortsPage.searchPlaceholder', { n: projects().length })"
+                [attr.aria-label]="tr('studio.video.shortsPage.searchProjectsForAutoShorts')"
                 data-autofocus />
               @if (projectQuery().trim()) {
-                <button type="button" class="ui-btn ui-btn-sm" (click)="onProjectQueryChange('')">Clear</button>
+                <button type="button" class="ui-btn ui-btn-sm" (click)="onProjectQueryChange('')">{{ tr('studio.video.shortsPage.clear') }}</button>
               }
-              <span class="sp-picker-count">{{ filteredProjects().length }} of {{ projects().length }} projects</span>
+              <span class="sp-picker-count">{{ filteredProjects().length }} {{ tr('studio.video.shortsPage.of') }} {{ projects().length }} {{ tr('studio.video.shortsPage.projects') }}</span>
             </div>
 
             @if (filteredProjects().length === 0) {
               <app-empty-state
                 icon="🔎"
-                title="No projects match your search"
-                description="Try a shorter keyword or clear the search box."
+                [title]="tr('studio.video.shortsPage.noProjectsMatchYourSearch')"
+                [description]="tr('studio.video.shortsPage.tryAShorterKeywordOrClear')"
                 [filtered]="true"
                 [compact]="true"
                 (resetFilters)="onProjectQueryChange('')" />
@@ -76,7 +78,7 @@ import { ShortsBoardComponent } from './shorts-board.component';
                 @for (p of pagedProjects(); track p.id) {
                   <button type="button" class="sp-project-card" (click)="openAutoShorts(p.id)">
                     <strong class="sp-project-name" [title]="p.name">{{ p.name }}</strong>
-                    <span class="sp-project-meta">{{ p.width }}×{{ p.height }} · Launch Auto Shorts →</span>
+                    <span class="sp-project-meta">{{ p.width }}×{{ p.height }} · {{ tr('studio.video.shortsPage.launchAutoShorts') }}</span>
                   </button>
                 }
               </div>
@@ -93,7 +95,7 @@ import { ShortsBoardComponent } from './shorts-board.component';
             }
           </div>
           <div dialogActions>
-            <button type="button" class="secondary" (click)="pickerOpen.set(false)">Close</button>
+            <button type="button" class="secondary" (click)="pickerOpen.set(false)">{{ tr('studio.video.shortsPage.close') }}</button>
           </div>
         </app-dialog>
       }
@@ -122,6 +124,14 @@ import { ShortsBoardComponent } from './shorts-board.component';
   `],
 })
 export class ShortsPageComponent {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
 

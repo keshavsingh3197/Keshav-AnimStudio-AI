@@ -4,13 +4,11 @@
   <div>
     <div style="display: flex; align-items: center; gap: 0.75rem">
       <div class="studio-icon-badge purple" aria-hidden="true">🎬</div>
-      <h2 style="margin: 0">Duet &amp; Reaction Studio</h2>
-      <span class="pill brand" style="font-size: 0.7rem">Multi-Track Recorder</span>
+      <h2 style="margin: 0">{{ tx('studio.live.duetReactionStudio') }}</h2>
+      <span class="pill brand" style="font-size: 0.7rem">{{ tx('studio.live.multiTrackRecorder') }}</span>
     </div>
     <p class="muted co-lede" style="margin-top: 0.35rem">
-      Record yourself with an existing video: side by side, stacked, reacting in a bubble, cut out in front of it,
-      answering after a part of it, or commenting part by part. Speak as one of your characters if you like. Change the layout, sync or volume after recording without filming again.
-      Everything stays on this machine until you save it.
+      {{ tx('studio.live.recordYourselfExistingVideoSide') }}
     </p>
   </div>
 </div>
@@ -18,13 +16,13 @@
 @if (error(); as message) {
   <div class="co-banner co-banner-err" role="alert">
     <span>⚠️ {{ message }}</span>
-    <button type="button" class="co-x" (click)="error.set(null)" aria-label="Dismiss">✕</button>
+    <button type="button" class="co-x" (click)="error.set(null)" [attr.aria-label]="tx('studio.live.dismiss')">✕</button>
   </div>
 }
 @if (notice(); as message) {
   <div class="co-banner" role="status">
     <span>ℹ️ {{ message }}</span>
-    <button type="button" class="co-x" (click)="notice.set(null)" aria-label="Dismiss">✕</button>
+    <button type="button" class="co-x" (click)="notice.set(null)" [attr.aria-label]="tx('studio.live.dismiss')">✕</button>
   </div>
 }
 
@@ -35,7 +33,7 @@
       <div class="co-stage" [class.portrait]="portrait()" [class.square]="square()">
         <canvas #program class="co-canvas"
                 [class.draggable]="settings().layout !== 'stitch'"
-                aria-label="Preview: exactly what will be recorded"
+                [attr.aria-label]="tx('studio.live.previewExactlyWhatWillRecorded')"
                 (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)"
                 (pointerup)="onPointerUp($event)" (pointercancel)="onPointerUp($event)"
                 (wheel)="onWheel($event)"></canvas>
@@ -43,23 +41,23 @@
         @if (state() === 'countdown') {
           <div class="co-overlay co-countdown" aria-live="assertive">
             <span>{{ countdownLeft() }}</span>
-            <button type="button" class="secondary co-small" (click)="cancelCountdown()">Cancel <kbd>Esc</kbd></button>
+            <button type="button" class="secondary co-small" (click)="cancelCountdown()">{{ tx('studio.live.cancel2') }} <kbd>Esc</kbd></button>
           </div>
         }
         @if (state() === 'recording') {
           <div class="co-rec" aria-live="polite">⏺ {{ formatClock(recordSeconds()) }}
-            @if (turnBased() && phase() === 'you') { · your turn }
+            @if (turnBased() && phase() === 'you') { {{ tx('studio.live.turn') }} }
             @if (speakingAs(); as speaker) { · 🗣️ {{ speaker.name }} }
           </div>
         }
         @if (yourTurnIn(); as n) {
-          <div class="co-overlay co-turn" aria-live="assertive">Your turn in {{ n }}…</div>
+          <div class="co-overlay co-turn" aria-live="assertive">{{ tx('studio.live.turnP0', { p0: (n) }) }}</div>
         }
         @if (state() === 'rendering') {
-          <div class="co-rec co-rendering">⚙️ Rebuilding take… {{ renderProgress() * 100 | number: '1.0-0' }}%</div>
+          <div class="co-rec co-rendering">{{ tx('studio.live.rebuildingTakeP0', { p0: (renderProgress() * 100 | liveNumber: '1.0-0' : tx.intl()) }) }}</div>
         }
         @if (state() === 'voicing') {
-          <div class="co-rec co-rendering">✨ Making the studio voice… @if (selected(); as t) { @if (usesAiVoice(t)) { (AI voices: this takes a while) } }</div>
+          <div class="co-rec co-rendering">{{ tx('studio.live.makingStudioVoice') }} @if (selected(); as t) { @if (usesAiVoice(t)) { {{ tx('studio.live.aiVoicesTakesWhile') }} } }</div>
         }
       </div>
 
@@ -68,30 +66,30 @@
         <div class="co-transport">
           <button type="button" class="secondary co-small" (click)="togglePlay()"
                   [disabled]="busy() && !(state() === 'recording' && settings().layout === 'commentary')"
-                  [title]="sourcePlaying() ? 'Pause (K)' : 'Play the chosen part (K)'">
+                  [title]="sourcePlaying() ? tx('studio.live.pauseK') : tx('studio.live.playChosenPartK')">
             {{ sourcePlaying() ? '⏸' : '▶' }}
           </button>
           <span class="co-time">{{ formatClock(sourceTime()) }}</span>
           <input type="range" class="co-scrub" min="0" [max]="sourceDuration() || 0" step="0.05"
                  [value]="sourceTime()" (input)="seek(+$any($event.target).value)" [disabled]="busy()"
-                 aria-label="Position in the original" />
+                 [attr.aria-label]="tx('studio.live.positionOriginal')" />
           <span class="co-time muted">{{ formatClock(sourceDuration()) }}</span>
         </div>
         <div class="co-range">
-          <span class="muted">Use</span>
-          <button type="button" class="secondary co-small" (click)="markIn()" [disabled]="busy()" title="Start the collab here">
-            ⇤ Start {{ formatClock(rangeIn()) }}
+          <span class="muted">{{ tx('studio.live.use2') }}</span>
+          <button type="button" class="secondary co-small" (click)="markIn()" [disabled]="busy()" [title]="tx('studio.live.startCollabHere')">
+            {{ tx('studio.live.startP0', { p0: (formatClock(rangeIn())) }) }}
           </button>
-          <span class="muted">to</span>
-          <button type="button" class="secondary co-small" (click)="markOut()" [disabled]="busy()" title="End the collab here">
-            End {{ formatClock(rangeOut()) }} ⇥
+          <span class="muted">{{ tx('studio.live.to') }}</span>
+          <button type="button" class="secondary co-small" (click)="markOut()" [disabled]="busy()" [title]="tx('studio.live.endCollabHere')">
+            {{ tx('studio.live.endP0', { p0: (formatClock(rangeOut())) }) }}
           </button>
           <span class="muted">· {{ formatClock(rangeSeconds()) }}
-            @if (settings().layout === 'stitch') { of the original, then you }
-            @if (settings().layout === 'commentary') { of the original, with you in between }
+            @if (settings().layout === 'stitch') { {{ tx('studio.live.originalThenYou') }} }
+            @if (settings().layout === 'commentary') { {{ tx('studio.live.originalYouBetween') }} }
           </span>
           @if (rangeIn() > 0 || rangeOut() < sourceDuration()) {
-            <button type="button" class="co-link" (click)="setIn(0); setOut(sourceDuration())" [disabled]="busy()">Whole video</button>
+            <button type="button" class="co-link" (click)="setIn(0); setOut(sourceDuration())" [disabled]="busy()">{{ tx('studio.live.wholeVideo') }}</button>
           }
         </div>
       }
@@ -101,32 +99,31 @@
         @if (state() === 'recording') {
           @if (settings().layout === 'commentary') {
             <button type="button" class="co-record co-turn-btn" (click)="toggleTurn()">
-              {{ phase() === 'source' ? '⏸ Pause & talk' : '▶ Play next part' }} <kbd>T</kbd>
+              {{ phase() === 'source' ? tx('studio.live.pauseTalk') : tx('studio.live.playNextPart') }} <kbd>T</kbd>
             </button>
           }
-          <button type="button" class="co-record stop" (click)="stopRecording()">■ Stop <kbd>Space</kbd></button>
+          <button type="button" class="co-record stop" (click)="stopRecording()">{{ tx('studio.live.stop2') }} <kbd>{{ tx('studio.live.space') }}</kbd></button>
         } @else {
           <button type="button" class="co-record" (click)="toggleRecord()" [disabled]="!canRecord() && state() !== 'countdown'">
-            ⏺ {{ takes().length ? 'Record another take' : 'Record' }} <kbd>Space</kbd>
+            ⏺ {{ takes().length ? tx('studio.live.recordAnotherTake') : tx('studio.live.record') }} <kbd>{{ tx('studio.live.space') }}</kbd>
           </button>
         }
-        <div class="co-meter" [title]="'Microphone level'" aria-hidden="true"><i [style.width.%]="micLevel() * 100"></i></div>
+        <div class="co-meter" [title]="tx('studio.live.microphoneLevel')" aria-hidden="true"><i [style.width.%]="micLevel() * 100"></i></div>
       </div>
       @if (state() === 'recording' && settings().layout === 'commentary') {
         <p class="muted co-center">
-          {{ phase() === 'source' ? 'Press T when you want to talk.' : 'Talking. Press T to play the next part.' }}
-          · {{ talkCount() }} {{ talkCount() === 1 ? 'comment' : 'comments' }} so far
+          {{ tx('studio.live.p0P1P2SoFar', { p0: (phase() === 'source' ? tx('studio.live.pressTWhenYouWant') : tx('studio.live.talkingPressTPlayNext')), p1: (talkCount()), p2: (talkCount() === 1 ? tx('studio.live.comment') : tx('studio.live.comments')) }) }}
         </p>
       }
       @if (recordBlocker(); as why) {
-        @if (!busy()) { <p class="muted co-center">{{ why }}</p> }
+        @if (!busy()) { <p class="muted co-center">{{ tx.text(why) }}</p> }
       } @else if (!busy()) {
         <p class="muted co-center">
-          🎧 Wear headphones so the original isn't picked up by your mic.
-          @if (settings().layout === 'react' || settings().layout === 'green') { Drag yourself on the preview; scroll to resize. }
-          @if (settings().layout === 'commentary') { Start recording, then pause the video (⏸, K or T) whenever you want to talk, and play it (▶, K or T) to carry on. }
-          @if (settings().layout === 'dub') { Turn the original's sound down (or mute it) to replace its voices with yours. Number keys switch character as you go. }
-          @if (settings().layout === 'side' || settings().layout === 'stack') { Drag the line on the preview to resize. }
+          {{ tx('studio.live.wearHeadphonesSoOriginalIsn') }}
+          @if (settings().layout === 'react' || settings().layout === 'green') { {{ tx('studio.live.dragYourselfPreviewScrollResize') }} }
+          @if (settings().layout === 'commentary') { {{ tx('studio.live.startRecordingThenPauseVideo') }} }
+          @if (settings().layout === 'dub') { {{ tx('studio.live.turnOriginalSSoundDown') }} }
+          @if (settings().layout === 'side' || settings().layout === 'stack') { {{ tx('studio.live.dragLinePreviewResize') }} }
         </p>
       }
     </section>
@@ -134,15 +131,15 @@
     <!-- ============================================================ takes -->
     @if (takes().length) {
       <section class="card">
-        <h3 class="co-h3">🎬 Takes</h3>
+        <h3 class="co-h3">{{ tx('studio.live.takes') }}</h3>
         <div class="co-takes">
           @for (t of takes(); track t.id) {
             <button type="button" class="co-take" [class.active]="t.id === selectedId()" (click)="selectTake(t)" [disabled]="busy()">
-              <strong>Take {{ t.id }}</strong>
+              <strong>{{ tx('studio.live.takeP0', { p0: (t.id) }) }}</strong>
               <span class="muted">{{ formatClock(t.seconds) }} · {{ formatSize(t.mix.size) }}</span>
-              @if (talksIn(t) > 1) { <span class="muted">💬 {{ talksIn(t) }} comments</span> }
+              @if (talksIn(t) > 1) { <span class="muted">{{ tx('studio.live.p0Comments2', { p0: (talksIn(t)) }) }}</span> }
               @if (t.voices.length > 1 || t.voices[0]?.voice) { <span class="muted">🗣️ {{ voicesUsed(t) }}</span> }
-              @if (t.savedAs) { <span class="pill ok">Saved</span> }
+              @if (t.savedAs) { <span class="pill ok">{{ tx('studio.live.saved3') }}</span> }
             </button>
           }
         </div>
@@ -152,64 +149,63 @@
 
           @if (t.sourceKey === sourceKeyNow()) {
             <div class="co-fix">
-              <label for="co-sync">Sync <span class="muted">· {{ syncMs() > 0 ? '+' : '' }}{{ syncMs() }} ms
-                {{ syncMs() > 0 ? '(you earlier)' : syncMs() < 0 ? '(you later)' : '' }}</span></label>
+              <label for="co-sync">{{ tx('studio.live.sync') }} <span class="muted">{{ tx('studio.live.p0P1MsP2', { p0: (syncMs() > 0 ? '+' : ''), p1: (syncMs()), p2: (syncMs() > 0 ? tx('studio.live.youEarlier') : syncMs() < 0 ? tx('studio.live.youLater') : '') }) }}</span></label>
               <div class="co-inline">
-                <button type="button" class="secondary co-small" (click)="setSync(syncMs() - 40)" [disabled]="busy()" aria-label="Show you later">−</button>
+                <button type="button" class="secondary co-small" (click)="setSync(syncMs() - 40)" [disabled]="busy()" [attr.aria-label]="tx('studio.live.showYouLater')">−</button>
                 <input id="co-sync" type="range" [min]="-syncLimit" [max]="syncLimit" step="10" [value]="syncMs()"
                        (input)="setSync(+$any($event.target).value)" [disabled]="busy()" />
-                <button type="button" class="secondary co-small" (click)="setSync(syncMs() + 40)" [disabled]="busy()" aria-label="Show you earlier">+</button>
-                @if (syncMs() !== 0) { <button type="button" class="co-link" (click)="setSync(0)" [disabled]="busy()">Reset</button> }
+                <button type="button" class="secondary co-small" (click)="setSync(syncMs() + 40)" [disabled]="busy()" [attr.aria-label]="tx('studio.live.showYouEarlier')">+</button>
+                @if (syncMs() !== 0) { <button type="button" class="co-link" (click)="setSync(0)" [disabled]="busy()">{{ tx('studio.live.reset') }}</button> }
               </div>
-              <span class="co-note muted">Sync is corrected automatically. If your reaction still looks late, nudge it right.</span>
+              <span class="co-note muted">{{ tx('studio.live.syncCorrectedAutomaticallyIfReaction') }}</span>
             </div>
 
             @if (hasCharacterVoice(t) && studioAvailable()) {
               <div class="co-banner co-studio">
                 @if (t.studio) {
-                  <span>✨ Studio voice is on: the characters are re-voiced at studio quality.</span>
-                  <button type="button" class="secondary" (click)="useLiveVoice(t)" [disabled]="busy()">Use the live voice</button>
+                  <span>{{ tx('studio.live.studioVoiceCharactersReVoiced') }}</span>
+                  <button type="button" class="secondary" (click)="useLiveVoice(t)" [disabled]="busy()">{{ tx('studio.live.useLiveVoice') }}</button>
                 } @else {
                   <span>
-                    Make the character voices sound like real people, not an effect: the server re-voices this take, then it's rebuilt.
-                    @if (usesAiVoice(t)) { It includes AI voices: on this computer each second they speak takes about 12 seconds to make, so keep AI lines short. } @else { About a minute. }
+                    {{ tx('studio.live.makeCharacterVoicesSoundLike') }}
+                    @if (usesAiVoice(t)) { {{ tx('studio.live.includesAiVoicesComputerEach') }} } @else { {{ tx('studio.live.aboutMinute') }} }
                   </span>
-                  <button type="button" (click)="makeStudioVoice(t)" [disabled]="busy()">✨ Studio voice</button>
+                  <button type="button" (click)="makeStudioVoice(t)" [disabled]="busy()">{{ tx('studio.live.studioVoice') }}</button>
                 }
               </div>
             }
 
             @if (takeOutdated()) {
               <div class="co-banner co-apply">
-                <span>You changed the layout, sound or sync since this take. Rebuild it to apply them (takes {{ formatClock(t.seconds) }}).</span>
-                <button type="button" (click)="applyChanges()" [disabled]="busy()">↻ Apply changes</button>
+                <span>{{ tx('studio.live.youChangedLayoutSoundSync', { p0: (formatClock(t.seconds)) }) }}</span>
+                <button type="button" (click)="applyChanges()" [disabled]="busy()">{{ tx('studio.live.applyChanges') }}</button>
               </div>
             }
           } @else {
-            <p class="muted co-note">Recorded with a different original, so it can't be rebuilt. It can still be saved.</p>
+            <p class="muted co-note">{{ tx('studio.live.recordedDifferentOriginalSoCan') }}</p>
           }
 
           <div class="co-actions">
-            <button type="button" (click)="download(t)" [disabled]="busy()">⬇ Download</button>
+            <button type="button" (click)="download(t)" [disabled]="busy()">{{ tx('studio.live.download') }}</button>
             @if (canSaveToProject) {
-              <select [(ngModel)]="projectId" (ngModelChange)="onProjectChange()" aria-label="Project to save to" class="co-project">
-                @if (!projects().length) { <option value="">{{ loadingProjects() ? 'Loading projects…' : 'No projects yet' }}</option> }
+              <select [(ngModel)]="projectId" (ngModelChange)="onProjectChange()" [attr.aria-label]="tx('studio.live.projectSave')" class="co-project">
+                @if (!projects().length) { <option value="">{{ loadingProjects() ? tx('studio.live.loadingProjects') : tx('studio.live.noProjectsYet') }}</option> }
                 @for (p of projects(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
               </select>
               <button type="button" class="secondary" (click)="saveToProject(t)" [disabled]="busy() || !projectId">
-                @if (state() === 'saving') { <span class="btn-spin" aria-hidden="true"></span> Saving… } @else { 💾 Save to project }
+                @if (state() === 'saving') { <span class="btn-spin" aria-hidden="true"></span> {{ tx('studio.live.saving') }} } @else { {{ tx('studio.live.saveProject') }} }
               </button>
             }
             <button type="button" class="secondary" (click)="useTakeAsSource(t)" [disabled]="busy()"
-                    title="Collab with this take: add another layer, or duet with yourself">🔁 Collab with this take</button>
+                    [title]="tx('studio.live.collabTakeAddAnotherLayer')">{{ tx('studio.live.collabTake') }}</button>
             <button type="button" class="secondary co-danger" (click)="deleteTake(t)" [disabled]="busy()">🗑</button>
           </div>
           @if (t.savedAs && projectId) {
-            <p class="muted co-note">Saved as <span class="mono">{{ t.savedAs }}</span>.
-              <a [routerLink]="['/projects', projectId, 'clips']">Open the video editor →</a></p>
+            <p class="muted co-note">{{ tx('studio.live.saved4') }} <span class="mono">{{ t.savedAs }}</span>.
+              <a [routerLink]="['/projects', projectId, 'clips']">{{ tx('studio.live.openVideoEditor') }}</a></p>
           }
           @if (!canSaveToProject) {
-            <p class="muted co-note">This browser records WebM, which projects don't take yet. Download it, or use Chrome or Edge to save to a project.</p>
+            <p class="muted co-note">{{ tx('studio.live.browserRecordsWebmWhichProjects') }}</p>
           }
         }
       </section>
@@ -219,31 +215,31 @@
   <!-- ============================================================ steps -->
   <div class="co-col">
     <section class="card">
-      <h3 class="co-h3"><span class="co-step">1</span> The video</h3>
+      <h3 class="co-h3"><span class="co-step">1</span> {{ tx('studio.live.video4') }}</h3>
       <div class="seg co-tabs" role="tablist">
-        <label [class.selected]="sourceTab() === 'computer'"><input type="radio" name="co-tab" [checked]="sourceTab() === 'computer'" (change)="showTab('computer')" /> This computer</label>
-        <label [class.selected]="sourceTab() === 'project'"><input type="radio" name="co-tab" [checked]="sourceTab() === 'project'" (change)="showTab('project')" /> A project</label>
+        <label [class.selected]="sourceTab() === 'computer'"><input type="radio" name="co-tab" [checked]="sourceTab() === 'computer'" (change)="showTab('computer')" /> {{ tx('studio.live.computer') }}</label>
+        <label [class.selected]="sourceTab() === 'project'"><input type="radio" name="co-tab" [checked]="sourceTab() === 'project'" (change)="showTab('project')" /> {{ tx('studio.live.project3') }}</label>
       </div>
 
       @if (sourceTab() === 'computer') {
         <label class="co-file" [class.disabled]="busy()">
           <input type="file" accept="video/*" (change)="pickFile($event)" [disabled]="busy()" />
-          📂 {{ sourceName() ? 'Choose another video' : 'Choose a video' }}
+          📂 {{ sourceName() ? tx('studio.live.chooseAnotherVideo') : tx('studio.live.chooseVideo2') }}
         </label>
       } @else {
-        <select [(ngModel)]="projectId" (ngModelChange)="onProjectChange()" aria-label="Project" [disabled]="busy()">
-          @if (!projects().length) { <option value="">No projects yet</option> }
+        <select [(ngModel)]="projectId" (ngModelChange)="onProjectChange()" [attr.aria-label]="tx('studio.live.project')" [disabled]="busy()">
+          @if (!projects().length) { <option value="">{{ tx('studio.live.noProjectsYet') }}</option> }
           @for (p of projects(); track p.id) { <option [value]="p.id">{{ p.name }}</option> }
         </select>
         @if (loadingVideos()) {
-          <app-loading-state mode="cards" [count]="4" [compact]="true" title="Loading project videos…" />
+          <app-loading-state mode="cards" [count]="4" [compact]="true" [title]="tx('studio.live.loadingProjectVideos')" />
         } @else if (!projectVideos().length) {
-          <app-empty-state icon="🎞️" title="No videos in this project yet" description="Upload a video or import one from Media Studio." [compact]="true" />
+          <app-empty-state icon="🎞️" [title]="tx('studio.live.noVideosProjectYet')" description="Upload a video or import one from Media Studio." [compact]="true" />
         } @else {
           <div class="co-video-toolbar">
             <app-filter-bar
               [query]="videoQuery()"
-              placeholder="Search project videos…"
+              [placeholder]="tx('studio.live.searchProjectVideos')"
               searchLabel="Search project videos"
               [enableSlashShortcut]="false"
               [sortOptions]="videoSortOptions"
@@ -261,7 +257,7 @@
               (clearFilters)="clearVideoFilters()" />
           </div>
           @if (!filteredProjectVideos().length) {
-            <app-empty-state icon="🔍" title="No matching videos" description="Try another search term or clear filters." [filtered]="true" [compact]="true" (resetFilters)="clearVideoFilters()" />
+            <app-empty-state icon="🔍" [title]="tx('studio.live.noMatchingVideos')" description="Try another search term or clear filters." [filtered]="true" [compact]="true" (resetFilters)="clearVideoFilters()" />
           } @else {
             <div class="co-assets">
               @for (a of pagedProjectVideos(); track a.id) {
@@ -287,19 +283,19 @@
           }
         }
       }
-      @if (loadingSource()) { <p class="muted">Loading the video…</p> }
+      @if (loadingSource()) { <p class="muted">{{ tx('studio.live.loadingVideo') }}</p> }
       @if (sourceName(); as name) { <p class="co-chosen">🎞️ <span class="co-ellipsis">{{ name }}</span></p> }
-      <p class="muted co-note">Video on YouTube or elsewhere? Bring it in with <a routerLink="/tools">Media Studio</a> first; it lands in your project.</p>
+      <p class="muted co-note">{{ tx('studio.live.videoYoutubeElsewhereBring') }} <a routerLink="/tools">{{ tx('studio.live.mediaStudio') }}</a> {{ tx('studio.live.firstLandsProject') }}</p>
     </section>
 
     <section class="card">
-      <h3 class="co-h3"><span class="co-step">2</span> Layout</h3>
+      <h3 class="co-h3"><span class="co-step">2</span> {{ tx('studio.live.layout') }}</h3>
       <div class="co-layouts">
         @for (l of layouts; track l.id) {
           <button type="button" class="co-layout" [class.active]="settings().layout === l.id"
                   (click)="patch({ layout: l.id })" [disabled]="state() === 'recording' || state() === 'rendering'"
-                  [attr.aria-pressed]="settings().layout === l.id" [title]="l.hint">
-            <span class="co-layout-icon">{{ l.icon }}</span>{{ l.label }}
+                  [attr.aria-pressed]="settings().layout === l.id" [title]="tx.text(l.hint)">
+            <span class="co-layout-icon">{{ l.icon }}</span>{{ tx.text(l.label) }}
           </button>
         }
       </div>
@@ -308,7 +304,7 @@
       <div class="seg">
         @for (a of aspects; track a.id) {
           <label [class.selected]="settings().aspect === a.id">
-            <input type="radio" name="co-aspect" [checked]="settings().aspect === a.id" (change)="patch({ aspect: a.id })" [disabled]="busy()" /> {{ a.label }}
+            <input type="radio" name="co-aspect" [checked]="settings().aspect === a.id" (change)="patch({ aspect: a.id })" [disabled]="busy()" /> {{ tx.text(a.label) }}
           </label>
         }
       </div>
@@ -316,71 +312,71 @@
       <div class="co-options">
         @switch (settings().layout) {
           @case ('side') {
-            <label class="co-check"><input type="checkbox" [checked]="settings().youFirst" (change)="patch({ youFirst: !settings().youFirst })" /> You on the left</label>
+            <label class="co-check"><input type="checkbox" [checked]="settings().youFirst" (change)="patch({ youFirst: !settings().youFirst })" /> {{ tx('studio.live.youLeft') }}</label>
           }
           @case ('stack') {
-            <label class="co-check"><input type="checkbox" [checked]="settings().youFirst" (change)="patch({ youFirst: !settings().youFirst })" /> You on top</label>
+            <label class="co-check"><input type="checkbox" [checked]="settings().youFirst" (change)="patch({ youFirst: !settings().youFirst })" /> {{ tx('studio.live.youTop') }}</label>
           }
           @case ('react') {
-            <label class="co-check"><input type="checkbox" [checked]="settings().react.round" (change)="patchSpot('react', { round: !settings().react.round })" /> Round bubble</label>
-            <label class="co-slider">Bubble size
+            <label class="co-check"><input type="checkbox" [checked]="settings().react.round" (change)="patchSpot('react', { round: !settings().react.round })" /> {{ tx('studio.live.roundBubble') }}</label>
+            <label class="co-slider">{{ tx('studio.live.bubbleSize') }}
               <input type="range" [min]="minSpot" max="0.6" step="0.01" [value]="settings().react.size" (input)="patchSpot('react', { size: +$any($event.target).value })" />
             </label>
           }
           @case ('commentary') {
-            <label class="co-check"><input type="checkbox" [checked]="settings().commentaryBubble" (change)="patch({ commentaryBubble: !settings().commentaryBubble })" [disabled]="busy()" /> Show me in a bubble while the video plays</label>
+            <label class="co-check"><input type="checkbox" [checked]="settings().commentaryBubble" (change)="patch({ commentaryBubble: !settings().commentaryBubble })" [disabled]="busy()" /> {{ tx('studio.live.showMeBubbleWhileVideo') }}</label>
             @if (settings().commentaryBubble) {
-              <label class="co-check"><input type="checkbox" [checked]="settings().react.round" (change)="patchSpot('react', { round: !settings().react.round })" /> Round bubble</label>
-              <label class="co-slider">Bubble size
+              <label class="co-check"><input type="checkbox" [checked]="settings().react.round" (change)="patchSpot('react', { round: !settings().react.round })" /> {{ tx('studio.live.roundBubble') }}</label>
+              <label class="co-slider">{{ tx('studio.live.bubbleSize') }}
                 <input type="range" [min]="minSpot" max="0.6" step="0.01" [value]="settings().react.size" (input)="patchSpot('react', { size: +$any($event.target).value })" />
               </label>
             }
           }
           @case ('dub') {
-            <label class="co-check"><input type="checkbox" [checked]="settings().sourceVolume === 0" (change)="patch({ sourceVolume: settings().sourceVolume === 0 ? 0.9 : 0 })" /> Mute the original's sound (replace its voices with mine)</label>
+            <label class="co-check"><input type="checkbox" [checked]="settings().sourceVolume === 0" (change)="patch({ sourceVolume: settings().sourceVolume === 0 ? 0.9 : 0 })" /> {{ tx('studio.live.muteOriginalSSoundReplace') }}</label>
           }
           @case ('green') {
-            <label class="co-slider">Your size
+            <label class="co-slider">{{ tx('studio.live.size2') }}
               <input type="range" [min]="minSpot" max="1.2" step="0.01" [value]="settings().green.size" (input)="patchSpot('green', { size: +$any($event.target).value })" />
             </label>
-            @if (cutoutState() === 'loading') { <p class="muted co-note">Loading the person model…</p> }
-            @if (cutoutState() === 'ready') { <p class="muted co-note">Works best with you clearly in frame and some light on you.</p> }
+            @if (cutoutState() === 'loading') { <p class="muted co-note">{{ tx('studio.live.loadingPersonModel') }}</p> }
+            @if (cutoutState() === 'ready') { <p class="muted co-note">{{ tx('studio.live.worksBestYouClearlyFrame') }}</p> }
           }
         }
         @if (settings().layout !== 'stitch' && settings().layout !== 'green') {
-          <label class="co-check"><input type="checkbox" [checked]="settings().sourceFit === 'fit'" (change)="patch({ sourceFit: settings().sourceFit === 'fit' ? 'fill' : 'fit' })" /> Show the whole original (no crop)</label>
+          <label class="co-check"><input type="checkbox" [checked]="settings().sourceFit === 'fit'" (change)="patch({ sourceFit: settings().sourceFit === 'fit' ? 'fill' : 'fit' })" /> {{ tx('studio.live.showWholeOriginalNoCrop') }}</label>
         }
-        <label class="co-check"><input type="checkbox" [checked]="settings().mirror" (change)="patch({ mirror: !settings().mirror })" /> Mirror me</label>
+        <label class="co-check"><input type="checkbox" [checked]="settings().mirror" (change)="patch({ mirror: !settings().mirror })" /> {{ tx('studio.live.mirrorMe') }}</label>
       </div>
     </section>
 
     <section class="card">
-      <h3 class="co-h3"><span class="co-step">3</span> You</h3>
+      <h3 class="co-h3"><span class="co-step">3</span> {{ tx('studio.live.you') }}</h3>
       @if (!cameraOn()) {
         <button type="button" class="co-wide" (click)="openCamera()" [disabled]="openingCamera()">
-          {{ openingCamera() ? 'Opening…' : '📷 Turn on camera & mic' }}
+          {{ openingCamera() ? tx('studio.live.opening') : tx('studio.live.turnCameraMic') }}
         </button>
         <button type="button" class="secondary co-wide co-mic-only" (click)="openCamera(false)" [disabled]="openingCamera()">
-          🎙️ Microphone only <span class="muted">(for a dub)</span>
+          {{ tx('studio.live.microphoneOnly') }} <span class="muted">{{ tx('studio.live.dub') }}</span>
         </button>
       } @else if (micOnly()) {
-        <p class="muted co-note">🎙️ Microphone only: your voice, no picture. Use the Dub layout, or turn the camera on for the others.</p>
+        <p class="muted co-note">{{ tx('studio.live.microphoneOnlyVoiceNoPicture') }}</p>
       }
       <div class="co-devices">
-        <select [(ngModel)]="cameraId" (ngModelChange)="switchDevice()" aria-label="Camera" [disabled]="busy()">
-          <option value="">Default camera</option>
-          @for (d of cameras(); track d.deviceId) { <option [value]="d.deviceId">{{ d.label || 'Camera' }}</option> }
+        <select [(ngModel)]="cameraId" (ngModelChange)="switchDevice()" [attr.aria-label]="tx('studio.live.camera')" [disabled]="busy()">
+          <option value="">{{ tx('studio.live.defaultCamera') }}</option>
+          @for (d of cameras(); track d.deviceId) { <option [value]="d.deviceId">{{ d.label || tx('studio.live.camera') }}</option> }
         </select>
-        <select [(ngModel)]="micId" (ngModelChange)="switchDevice()" aria-label="Microphone" [disabled]="busy()">
-          <option value="">Default microphone</option>
-          @for (d of mics(); track d.deviceId) { <option [value]="d.deviceId">{{ d.label || 'Microphone' }}</option> }
+        <select [(ngModel)]="micId" (ngModelChange)="switchDevice()" [attr.aria-label]="tx('studio.live.microphone')" [disabled]="busy()">
+          <option value="">{{ tx('studio.live.defaultMicrophone') }}</option>
+          @for (d of mics(); track d.deviceId) { <option [value]="d.deviceId">{{ d.label || tx('studio.live.microphone') }}</option> }
         </select>
       </div>
 
-      <label>Speak as</label>
+      <label>{{ tx('studio.live.speak') }}</label>
       <div class="co-voices">
         <button type="button" class="co-voice" [class.active]="!speakAsId()" (click)="speakAs(null)" [disabled]="state() === 'rendering'"
-                title="Your own voice (key 0)">🙂 Me <kbd>0</kbd></button>
+                [title]="tx('studio.live.ownVoiceKey0')">{{ tx('studio.live.me') }} <kbd>0</kbd></button>
         @for (c of speakers(); track c.id; let i = $index) {
           <button type="button" class="co-voice" [class.active]="speakAsId() === c.id" (click)="speakAs(c.id)" [disabled]="state() === 'rendering'"
                   [title]="describeVoice(c.voice)">🗣️ {{ c.name }} @if (i < 9) { <kbd>{{ i + 1 }}</kbd> }</button>
@@ -388,44 +384,44 @@
       </div>
       @if (!speakers().length) {
         <p class="muted co-note">
-          Give your characters a voice and speak as them here: your own voice, changed as you talk.
-          @if (projectId) { <a [routerLink]="['/projects', projectId, 'characters']">Set up character voices →</a> }
+          {{ tx('studio.live.giveCharactersVoiceSpeakThem') }}
+          @if (projectId) { <a [routerLink]="['/projects', projectId, 'characters']">{{ tx('studio.live.setUpCharacterVoices') }}</a> }
         </p>
       } @else {
-        <p class="muted co-note">Switch voices while recording with the number keys: each line comes out in the voice you picked.</p>
-        <label class="co-check"><input type="checkbox" [checked]="hearVoice()" (change)="setHearVoice(!hearVoice())" /> Let me hear my character voice <span class="muted">(headphones only)</span></label>
-        @if (pitchUnavailable()) { <p class="muted co-note">Pitch changes can't run in this browser; the other voice effects still work.</p> }
+        <p class="muted co-note">{{ tx('studio.live.switchVoicesWhileRecordingNumber') }}</p>
+        <label class="co-check"><input type="checkbox" [checked]="hearVoice()" (change)="setHearVoice(!hearVoice())" /> {{ tx('studio.live.letMeHearMyCharacter') }} <span class="muted">{{ tx('studio.live.headphonesOnly') }}</span></label>
+        @if (pitchUnavailable()) { <p class="muted co-note">{{ tx('studio.live.pitchChangesCanTRun') }}</p> }
       }
 
-      <label>Countdown</label>
+      <label>{{ tx('studio.live.countdown') }}</label>
       <div class="seg">
         @for (n of [0, 3, 5, 10]; track n) {
           <label [class.selected]="settings().countdown === n">
-            <input type="radio" name="co-countdown" [checked]="settings().countdown === n" (change)="patch({ countdown: $any(n) })" /> {{ n ? n + ' s' : 'Off' }}
+            <input type="radio" name="co-countdown" [checked]="settings().countdown === n" (change)="patch({ countdown: $any(n) })" /> {{ n ? n + ' s' : tx('studio.live.off2') }}
           </label>
         }
       </div>
 
       <details class="co-more">
-        <summary>🔊 Sound</summary>
-        <label class="co-slider">Original <span class="muted">{{ settings().sourceVolume * 100 | number: '1.0-0' }}%</span>
+        <summary>{{ tx('studio.live.sound') }}</summary>
+        <label class="co-slider">{{ tx('studio.live.original2') }} <span class="muted">{{ settings().sourceVolume * 100 | liveNumber: '1.0-0' : tx.intl() }}%</span>
           <input type="range" min="0" max="1.5" step="0.05" [value]="settings().sourceVolume" (input)="patch({ sourceVolume: +$any($event.target).value })" />
         </label>
-        <label class="co-slider">Your voice <span class="muted">{{ settings().voiceVolume * 100 | number: '1.0-0' }}%</span>
+        <label class="co-slider">{{ tx('studio.live.voice') }} <span class="muted">{{ settings().voiceVolume * 100 | liveNumber: '1.0-0' : tx.intl() }}%</span>
           <input type="range" min="0" max="2" step="0.05" [value]="settings().voiceVolume" (input)="patch({ voiceVolume: +$any($event.target).value })" />
         </label>
-        <label class="co-check"><input type="checkbox" [checked]="settings().duck" (change)="patch({ duck: !settings().duck })" /> Lower the original while I talk</label>
-        <label>Quality</label>
+        <label class="co-check"><input type="checkbox" [checked]="settings().duck" (change)="patch({ duck: !settings().duck })" /> {{ tx('studio.live.lowerOriginalWhileITalk') }}</label>
+        <label>{{ tx('studio.live.quality') }}</label>
         <div class="seg">
-          <label [class.selected]="settings().quality === 720"><input type="radio" name="co-q" [checked]="settings().quality === 720" (change)="patch({ quality: 720 })" [disabled]="busy()" /> 720p · lighter</label>
+          <label [class.selected]="settings().quality === 720"><input type="radio" name="co-q" [checked]="settings().quality === 720" (change)="patch({ quality: 720 })" [disabled]="busy()" /> {{ tx('studio.live.n720pLighter') }}</label>
           <label [class.selected]="settings().quality === 1080"><input type="radio" name="co-q" [checked]="settings().quality === 1080" (change)="patch({ quality: 1080 })" [disabled]="busy()" /> 1080p</label>
         </div>
       </details>
 
       @if (cameraOn()) {
-        <button type="button" class="secondary co-small co-off" (click)="closeCamera()" [disabled]="busy()">{{ micOnly() ? 'Turn microphone off' : 'Turn camera off' }}</button>
+        <button type="button" class="secondary co-small co-off" (click)="closeCamera()" [disabled]="busy()">{{ micOnly() ? tx('studio.live.turnMicrophoneOff') : tx('studio.live.turnCameraOff') }}</button>
       }
-      <p class="muted co-note">Keys: <kbd>Space</kbd> record / stop · <kbd>T</kbd> pause &amp; talk / play on (commentary) · <kbd>0</kbd>–<kbd>9</kbd> voice · <kbd>K</kbd> play the original · <kbd>Esc</kbd> cancel countdown</p>
+      <p class="muted co-note">{{ tx('studio.live.keys') }} <kbd>{{ tx('studio.live.space') }}</kbd> {{ tx('studio.live.recordStop') }} <kbd>T</kbd> {{ tx('studio.live.pauseTalkPlayCommentary') }} <kbd>0</kbd>–<kbd>9</kbd> {{ tx('studio.live.voice2') }} <kbd>K</kbd> {{ tx('studio.live.playOriginal') }} <kbd>Esc</kbd> {{ tx('studio.live.cancelCountdown') }}</p>
     </section>
   </div>
 </div>

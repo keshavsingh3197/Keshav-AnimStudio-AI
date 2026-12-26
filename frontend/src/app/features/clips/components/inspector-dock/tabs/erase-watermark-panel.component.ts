@@ -4,6 +4,7 @@ import { StudioStateService } from '../../../services/studio-state.service';
 import {
   ERASE_DEFAULT_FEATHER, ERASE_DEFAULT_STRENGTH, EraseRegion, EraseSource, EraseStyle, MAX_ERASE_REGIONS,
 } from '../../../../../core/models/api.models';
+import { StudioEnglishTextPipe, StudioTextPipe, uiMark } from '../../../i18n/studio-text.pipe';
 
 type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center';
 type BoxField = 'x' | 'y' | 'width' | 'height';
@@ -16,7 +17,7 @@ type BoxField = 'x' | 'y' | 'width' | 'height';
 @Component({
   selector: 'app-erase-watermark-panel',
   standalone: true,
-  imports: [DecimalPipe],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, DecimalPipe],
   templateUrl: './erase-watermark-panel.component.html',
   styleUrl: './erase-watermark-panel.component.css',
 })
@@ -42,36 +43,36 @@ export class EraseWatermarkPanelComponent {
   });
 
   readonly modes: { style: EraseStyle; icon: string; label: string; hint: string }[] = [
-    { style: 'Clean', icon: '✧', label: 'Clean', hint: 'Rebuilds the box from the colours around its edges - text on a plain band or gradient disappears completely, leaving room for your own titles' },
-    { style: 'Patch', icon: '✦', label: 'Patch', hint: 'Covers the mark with the footage right beside it - best on sky, water, grass or other texture' },
-    { style: 'Blur', icon: '◌', label: 'Blur', hint: 'Smears the mark into its surroundings' },
-    { style: 'Brand', icon: '★', label: 'My mark', hint: 'Removes the mark and puts your own watermark in the same spot' },
-    { style: 'Fill', icon: '■', label: 'Fill', hint: 'Paints a box over the mark in one colour' },
+    { style: 'Clean', icon: '✧', label: uiMark('Clean'), hint: uiMark('Rebuilds the box from the colours around its edges - text on a plain band or gradient disappears completely, leaving room for your own titles') },
+    { style: 'Patch', icon: '✦', label: uiMark('Patch'), hint: uiMark('Covers the mark with the footage right beside it - best on sky, water, grass or other texture') },
+    { style: 'Blur', icon: '◌', label: uiMark('Blur'), hint: uiMark('Smears the mark into its surroundings') },
+    { style: 'Brand', icon: '★', label: uiMark('My mark'), hint: uiMark('Removes the mark and puts your own watermark in the same spot') },
+    { style: 'Fill', icon: '■', label: uiMark('Fill'), hint: uiMark('Paints a box over the mark in one colour') },
   ];
 
   readonly sources: { value: EraseSource; icon: string; title: string }[] = [
-    { value: 'Auto', icon: 'Auto', title: 'Pick whichever side has room' },
-    { value: 'Above', icon: '↑', title: 'Copy the footage above the box' },
-    { value: 'Below', icon: '↓', title: 'Copy the footage below the box' },
-    { value: 'Left', icon: '←', title: 'Copy the footage left of the box' },
-    { value: 'Right', icon: '→', title: 'Copy the footage right of the box' },
+    { value: 'Auto', icon: uiMark('Auto'), title: uiMark('Pick whichever side has room') },
+    { value: 'Above', icon: '↑', title: uiMark('Copy the footage above the box') },
+    { value: 'Below', icon: '↓', title: uiMark('Copy the footage below the box') },
+    { value: 'Left', icon: '←', title: uiMark('Copy the footage left of the box') },
+    { value: 'Right', icon: '→', title: uiMark('Copy the footage right of the box') },
   ];
 
   readonly corners: { value: Corner; icon: string; title: string }[] = [
-    { value: 'top-left', icon: '◤', title: 'Top left' },
-    { value: 'top-right', icon: '◥', title: 'Top right' },
-    { value: 'center', icon: '◼', title: 'Centre' },
-    { value: 'bottom-left', icon: '◣', title: 'Bottom left' },
-    { value: 'bottom-right', icon: '◢', title: 'Bottom right' },
+    { value: 'top-left', icon: '◤', title: uiMark('Top left') },
+    { value: 'top-right', icon: '◥', title: uiMark('Top right') },
+    { value: 'center', icon: '◼', title: uiMark('Centre') },
+    { value: 'bottom-left', icon: '◣', title: uiMark('Bottom left') },
+    { value: 'bottom-right', icon: '◢', title: uiMark('Bottom right') },
   ];
 
   readonly fillSwatches = ['#000000', '#ffffff', '#1f2937', '#7f6a4f'];
 
   readonly boxFields: { key: BoxField; label: string; title: string }[] = [
-    { key: 'x', label: 'X', title: 'Left edge, % of the frame width' },
-    { key: 'y', label: 'Y', title: 'Top edge, % of the frame height' },
-    { key: 'width', label: 'W', title: 'Width, % of the frame width' },
-    { key: 'height', label: 'H', title: 'Height, % of the frame height' },
+    { key: 'x', label: 'X', title: uiMark('Left edge, % of the frame width') },
+    { key: 'y', label: 'Y', title: uiMark('Top edge, % of the frame height') },
+    { key: 'width', label: 'W', title: uiMark('Width, % of the frame width') },
+    { key: 'height', label: 'H', title: uiMark('Height, % of the frame height') },
   ];
 
   modeOf(style: EraseStyle) {

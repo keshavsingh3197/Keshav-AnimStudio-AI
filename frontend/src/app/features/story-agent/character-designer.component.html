@@ -1,116 +1,116 @@
 <div class="cd">
   <div class="cd-preview">
-    <canvas #previewCanvas width="420" height="560" aria-label="The character, moving"></canvas>
-    <div class="cd-seg" role="group" aria-label="Preview style">
+    <canvas #previewCanvas width="420" height="560" [attr.aria-label]="t('studio.characterDesigner.the_character_moving')"></canvas>
+    <div class="cd-seg" role="group" [attr.aria-label]="t('studio.characterDesigner.preview_style')">
       <button type="button" [class.on]="preview() === '2d'" (click)="preview.set('2d')">2D</button>
       <button type="button" [class.on]="preview() === '3d'" [disabled]="failed3d()" (click)="preview.set('3d')">3D</button>
     </div>
-    @if (failed3d()) { <p class="cd-tiny">3D needs WebGL, which this browser could not start; the 2D preview is shown.</p> }
+    @if (failed3d()) { <p class="cd-tiny">{{ t('studio.characterDesigner.3d_needs_webgl_which_this_browser') }}</p> }
   </div>
 
   <div class="cd-form">
     <div class="cd-row">
       @if (cast().length) {
         <label class="cd-field">
-          <span>Open from the script</span>
-          <select (change)="open($any($event.target).value)" aria-label="Open a cast member">
-            <option value="">Choose…</option>
+          <span>{{ t('studio.characterDesigner.open_from_the_script') }}</span>
+          <select (change)="open($any($event.target).value)" [attr.aria-label]="t('studio.characterDesigner.open_a_cast_member')">
+            <option value="">{{ t('studio.characterDesigner.choose') }}</option>
             @for (c of cast(); track c.name) { <option [value]="c.name">{{ c.name }}</option> }
           </select>
         </label>
       }
-      <button type="button" class="secondary cd-small" (click)="startNew()">＋ New character</button>
+      <button type="button" class="secondary cd-small" (click)="startNew()">{{ t('studio.characterDesigner.new_character') }}</button>
     </div>
 
     <div class="cd-grid">
-      <label class="cd-field"><span>Name</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.name') }}</span>
         <input type="text" maxlength="40" [ngModel]="design().name" (ngModelChange)="set('name', $event)" />
       </label>
-      <label class="cd-field"><span>Who</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.who') }}</span>
         <select [ngModel]="design().role" (ngModelChange)="set('role', $event)">
           @for (r of roles; track r[0]) { <option [value]="r[0]">{{ r[1] }}</option> }
         </select>
       </label>
-      <label class="cd-field"><span>Skin</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.skin') }}</span>
         <select [ngModel]="design().skin" (ngModelChange)="set('skin', $event)">
-          <option value="fair">Fair</option><option value="medium">Medium</option><option value="dark">Dark</option>
+          <option value="fair">{{ t('studio.characterDesigner.fair') }}</option><option value="medium">{{ t('studio.characterDesigner.medium') }}</option><option value="dark">{{ t('studio.characterDesigner.dark') }}</option>
         </select>
       </label>
-      <label class="cd-field"><span>Hair</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.hair') }}</span>
         <select [ngModel]="design().hair" (ngModelChange)="set('hair', $event)">
-          <option value="short">Short</option><option value="long">Long, wavy</option><option value="curly">Curly</option>
-          <option value="bald">Bald</option><option value="pigtails">Pigtails</option>
+          <option value="short">{{ t('studio.characterDesigner.short') }}</option><option value="long">{{ t('studio.characterDesigner.long_wavy') }}</option><option value="curly">{{ t('studio.characterDesigner.curly') }}</option>
+          <option value="bald">{{ t('studio.characterDesigner.bald') }}</option><option value="pigtails">{{ t('studio.characterDesigner.pigtails') }}</option>
         </select>
       </label>
-      <label class="cd-field"><span>Hair colour</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.hair_colour') }}</span>
         <select [ngModel]="design().hairColour" (ngModelChange)="set('hairColour', $event)">
-          <option value="">Usual</option>
+          <option value="">{{ t('studio.characterDesigner.usual') }}</option>
           @for (c of hairColours; track c) { <option [value]="c">{{ c }}</option> }
         </select>
       </label>
-      <label class="cd-field"><span>Face</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.face') }}</span>
         <select [ngModel]="design().face" (ngModelChange)="set('face', $event)">
-          <option value="none">Clean shaven</option><option value="stubble">Stubble</option><option value="moustache">Moustache</option>
-          <option value="beard">Full beard</option><option value="beard-moustache">Beard and big moustache</option>
+          <option value="none">{{ t('studio.characterDesigner.clean_shaven') }}</option><option value="stubble">{{ t('studio.characterDesigner.stubble') }}</option><option value="moustache">{{ t('studio.characterDesigner.moustache') }}</option>
+          <option value="beard">{{ t('studio.characterDesigner.full_beard') }}</option><option value="beard-moustache">{{ t('studio.characterDesigner.beard_and_big_moustache') }}</option>
         </select>
       </label>
-      <label class="cd-field"><span>Eyes</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.eyes') }}</span>
         <select [ngModel]="design().eyes" (ngModelChange)="set('eyes', $event)">
-          <option value="none">Nothing</option><option value="glasses">Glasses</option><option value="sunglasses">Sunglasses</option>
+          <option value="none">{{ t('studio.characterDesigner.nothing') }}</option><option value="glasses">{{ t('studio.characterDesigner.glasses') }}</option><option value="sunglasses">{{ t('studio.characterDesigner.sunglasses') }}</option>
         </select>
       </label>
-      <label class="cd-field"><span>On top</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.on_top') }}</span>
         <select [ngModel]="design().top" (ngModelChange)="set('top', $event)" [disabled]="design().role === 'police'">
-          <option value="shirt">Shirt</option><option value="open-shirt-vest">Open shirt over a vest</option><option value="open-shirt">Open shirt</option>
-          <option value="vest">Vest</option><option value="kurta">Kurta</option><option value="hoodie">Hoodie</option>
-          <option value="uniform">Khaki uniform</option><option value="saree">Saree</option><option value="shirtless">No shirt</option>
+          <option value="shirt">{{ t('studio.characterDesigner.shirt') }}</option><option value="open-shirt-vest">{{ t('studio.characterDesigner.open_shirt_over_a_vest') }}</option><option value="open-shirt">{{ t('studio.characterDesigner.open_shirt') }}</option>
+          <option value="vest">{{ t('studio.characterDesigner.vest') }}</option><option value="kurta">{{ t('studio.characterDesigner.kurta') }}</option><option value="hoodie">{{ t('studio.characterDesigner.hoodie') }}</option>
+          <option value="uniform">{{ t('studio.characterDesigner.khaki_uniform') }}</option><option value="saree">{{ t('studio.characterDesigner.saree') }}</option><option value="shirtless">{{ t('studio.characterDesigner.no_shirt') }}</option>
         </select>
       </label>
-      <label class="cd-field"><span>Top colour</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.top_colour') }}</span>
         <select [ngModel]="design().topColour" (ngModelChange)="set('topColour', $event)">
           @for (c of colours; track c) { <option [value]="c">{{ c }}</option> }
         </select>
       </label>
       @if (design().top === 'open-shirt-vest' || design().top === 'vest') {
-        <label class="cd-field"><span>Vest colour</span>
+        <label class="cd-field"><span>{{ t('studio.characterDesigner.vest_colour') }}</span>
           <select [ngModel]="design().vestColour" (ngModelChange)="set('vestColour', $event)">
             @for (c of colours; track c) { <option [value]="c">{{ c }}</option> }
           </select>
         </label>
       }
-      <label class="cd-field"><span>Below</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.below') }}</span>
         <select [ngModel]="design().bottom" (ngModelChange)="set('bottom', $event)" [disabled]="design().role === 'police' || design().top === 'saree'">
-          <option value="trousers">Trousers</option><option value="jeans">Jeans</option><option value="lungi">Lungi / dhoti</option>
+          <option value="trousers">{{ t('studio.characterDesigner.trousers') }}</option><option value="jeans">{{ t('studio.characterDesigner.jeans') }}</option><option value="lungi">{{ t('studio.characterDesigner.lungi_dhoti') }}</option>
         </select>
       </label>
-      <label class="cd-field"><span>Below colour</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.below_colour') }}</span>
         <select [ngModel]="design().bottomColour" (ngModelChange)="set('bottomColour', $event)" [disabled]="design().role === 'police' || design().top === 'saree'">
           @for (c of colours; track c) { <option [value]="c">{{ c }}</option> }
         </select>
       </label>
-      <label class="cd-field"><span>Voice</span>
+      <label class="cd-field"><span>{{ t('studio.characterDesigner.voice') }}</span>
         <select [ngModel]="design().voice" (ngModelChange)="set('voice', $event)">
-          <option value="">Usual for the role</option>
+          <option value="">{{ t('studio.characterDesigner.usual_for_the_role') }}</option>
           @for (v of voices; track v.id) { <option [value]="v.id">{{ v.id }}</option> }
         </select>
       </label>
     </div>
 
     <div class="cd-checks">
-      <label><input type="checkbox" [ngModel]="design().chain" (ngModelChange)="set('chain', $event)" /> Gold chain</label>
-      <label><input type="checkbox" [ngModel]="design().cap" (ngModelChange)="set('cap', $event)" /> Cap</label>
-      <label><input type="checkbox" [ngModel]="design().tilak" (ngModelChange)="set('tilak', $event)" /> Tilak</label>
-      <label><input type="checkbox" [ngModel]="design().unibrow" (ngModelChange)="set('unibrow', $event)" /> Unibrow</label>
-      <label><input type="checkbox" [ngModel]="design().teeth" (ngModelChange)="set('teeth', $event)" /> Buck teeth</label>
+      <label><input type="checkbox" [ngModel]="design().chain" (ngModelChange)="set('chain', $event)" /> {{ t('studio.characterDesigner.gold_chain') }}</label>
+      <label><input type="checkbox" [ngModel]="design().cap" (ngModelChange)="set('cap', $event)" /> {{ t('studio.characterDesigner.cap') }}</label>
+      <label><input type="checkbox" [ngModel]="design().tilak" (ngModelChange)="set('tilak', $event)" /> {{ t('studio.characterDesigner.tilak') }}</label>
+      <label><input type="checkbox" [ngModel]="design().unibrow" (ngModelChange)="set('unibrow', $event)" /> {{ t('studio.characterDesigner.unibrow') }}</label>
+      <label><input type="checkbox" [ngModel]="design().teeth" (ngModelChange)="set('teeth', $event)" /> {{ t('studio.characterDesigner.buck_teeth') }}</label>
     </div>
-    <label class="cd-field cd-wide"><span>Anything else (written into the look as it is)</span>
-      <input type="text" maxlength="120" [ngModel]="design().extra" (ngModelChange)="set('extra', $event)" placeholder="e.g. scar, big belly" />
+    <label class="cd-field cd-wide"><span>{{ t('studio.characterDesigner.anything_else_written_into_the_look') }}</span>
+      <input type="text" maxlength="120" [ngModel]="design().extra" (ngModelChange)="set('extra', $event)" [placeholder]="t('studio.characterDesigner.e_g_scar_big_belly')" />
     </label>
 
-    <code class="cd-line" aria-label="The script line">{{ line() }}</code>
+    <code class="cd-line" [attr.aria-label]="t('studio.characterDesigner.the_script_line')">{{ line() }}</code>
     <div class="cd-row">
-      <button type="button" (click)="addToScript()">➕ Put in the script</button>
-      <button type="button" class="secondary cd-small" (click)="copyLine()">⧉ Copy the line</button>
+      <button type="button" (click)="addToScript()">{{ t('studio.characterDesigner.put_in_the_script') }}</button>
+      <button type="button" class="secondary cd-small" (click)="copyLine()">{{ t('studio.characterDesigner.copy_the_line') }}</button>
     </div>
     @if (status()) { <p class="cd-tiny" role="status">{{ status() }}</p> }
   </div>

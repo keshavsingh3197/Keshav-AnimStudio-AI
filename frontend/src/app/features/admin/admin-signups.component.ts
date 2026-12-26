@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -7,6 +6,7 @@ import { AdminMember, AdminSignupItem, SignupStatus } from '../../core/models/si
 import { SignupService } from '../../core/services/signup.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { fmtDate, injectAdminT, tr } from './admin-i18n';
 
 type Tab = 'requests' | 'members';
 type Filter = 'pending' | 'approved' | 'rejected' | 'all';
@@ -28,11 +28,14 @@ interface Deciding {
  */
 @Component({
   selector: 'app-admin-signups',
-  imports: [DatePipe, FormsModule, LoadingStateComponent, UiPaginationComponent],
+  imports: [FormsModule, LoadingStateComponent, UiPaginationComponent],
   templateUrl: './admin-signups.component.html',
   styleUrl: './admin-signups.component.css',
 })
 export class AdminSignupsComponent implements OnInit {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
+  readonly fmtDate = fmtDate;
   private readonly api = inject(SignupService);
 
   readonly tab = signal<Tab>('requests');
@@ -211,7 +214,7 @@ export class AdminSignupsComponent implements OnInit {
     const next = !this.open();
     this.openBusy.set(true);
     this.api.setOpen(next).subscribe({
-      next: (o) => { this.open.set(o); this.openBusy.set(false); this.notice.set(o ? 'Access requests are open.' : 'Access requests are closed. Waiting requests stay in the queue.'); },
+      next: (o) => { this.open.set(o); this.openBusy.set(false); this.notice.set(o ? tr('studio.admin.signups.access-requests-are-open') : tr('studio.admin.signups.access-requests-are-closed-waiting-requests')); },
       error: (e: unknown) => { this.openBusy.set(false); this.error.set(errorMessage(e)); },
     });
   }
@@ -270,9 +273,12 @@ export class AdminSignupsComponent implements OnInit {
         this.deciding.set(null);
         this.note.set('');
         this.selected.set(new Set());
-        const verb = d.kind === 'approve' ? 'Approved' : 'Rejected';
-        this.notice.set(done > 0 ? `${verb} ${done} request${done === 1 ? '' : 's'}.${d.kind === 'approve' ? ' They can sign in to AnimStudio now.' : ''}` : null);
-        if (failures.length > 0) this.error.set(failures[0] + (failures.length > 1 ? ` (and ${failures.length - 1} more failed)` : ''));
+        this.notice.set(done > 0
+          ? (d.kind === 'approve'
+            ? tr('studio.admin.signups.approved-n-requests', [done, done === 1 ? '' : 's'])
+            : tr('studio.admin.signups.rejected-n-requests', [done, done === 1 ? '' : 's']))
+          : null);
+        if (failures.length > 0) this.error.set(failures[0] + (failures.length > 1 ? tr('studio.admin.signups.and-more-failed', [failures.length - 1]) : ''));
         this.reload();
         return;
       }
@@ -298,7 +304,7 @@ export class AdminSignupsComponent implements OnInit {
       next: (updated) => {
         this.members.update((list) => list.map((x) => (x.id === m.id ? { ...x, isActive: updated.isActive } : x)));
         this.memberBusy.set(null);
-        this.notice.set(active ? `${m.displayName || m.email} can sign in again.` : `${m.displayName || m.email} is switched off and signed out everywhere.`);
+        this.notice.set(active ? tr('studio.admin.signups.can-sign-in-again', [m.displayName || m.email]) : tr('studio.admin.signups.is-switched-off-and-signed-out', [m.displayName || m.email]));
       },
       error: (e: unknown) => { this.memberBusy.set(null); this.error.set(errorMessage(e)); },
     });
@@ -318,13 +324,13 @@ export class AdminSignupsComponent implements OnInit {
     const ms = Date.now() - Date.parse(iso);
     if (!Number.isFinite(ms) || ms < 0) return '';
     const minutes = Math.floor(ms / 60000);
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return `${minutes}m ago`;
+    if (minutes < 1) return tr('studio.admin.signups.just-now');
+    if (minutes < 60) return tr('studio.admin.signups.m-ago', [minutes]);
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}h ago`;
+    if (hours < 24) return tr('studio.admin.signups.h-ago', [hours]);
     const days = Math.floor(hours / 24);
-    if (days < 30) return `${days}d ago`;
-    return `${Math.floor(days / 30)}mo ago`;
+    if (days < 30) return tr('studio.admin.signups.d-ago', [days]);
+    return tr('studio.admin.signups.mo-ago', [Math.floor(days / 30)]);
   }
 
   tone(status: SignupStatus): string {

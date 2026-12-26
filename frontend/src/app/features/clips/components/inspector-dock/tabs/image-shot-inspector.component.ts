@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { StudioStateService } from '../../../services/studio-state.service';
 import { IMAGE_LOOKS, IMAGE_MOTIONS, IMAGE_MOTION_MAX, IMAGE_MOTION_MIN } from '../../../services/cinematic-image';
+import { StudioEnglishTextPipe, StudioTextPipe } from '../../../i18n/studio-text.pipe';
 
 /**
  * Camera & Look for a picture in the edit: the same moves, grades and lens finish Photo
@@ -8,45 +9,46 @@ import { IMAGE_LOOKS, IMAGE_MOTIONS, IMAGE_MOTION_MAX, IMAGE_MOTION_MIN } from '
  */
 @Component({
   selector: 'app-image-shot-inspector',
+  imports: [StudioTextPipe, StudioEnglishTextPipe],
   standalone: true,
   template: `
     @if (state.shotTarget(); as target) {
       @let shot = state.shotSetting();
       <div class="shot">
         <div class="shot-head">
-          <span class="shot-title">🎥 Camera &amp; Look</span>
+          <span class="shot-title">{{ 'studio.clips.imageShotInspector.cameraLook' | st }}</span>
           <span class="shot-name" [title]="target.name">{{ target.name }}</span>
           <button type="button" class="shot-studio-btn" (click)="state.styleStudioOpen.set(true)"
-                  title="Open Styles, Effects &amp; Layouts Studio to preview and apply Auto-Short styles to your timeline">
-            ✨ Styles Studio
+                  [title]="'studio.clips.imageShotInspector.openStylesEffectsLayoutsStudioTo' | st">
+            {{ 'studio.clips.imageShotInspector.stylesStudio' | st }}
           </button>
         </div>
 
-        <div class="shot-lbl">Camera move</div>
+        <div class="shot-lbl">{{ 'studio.clips.imageShotInspector.cameraMove' | st }}</div>
         <div class="shot-grid">
           @for (m of motions; track m.id) {
-            <button type="button" class="shot-chip" [class.on]="shot.motion === m.id" [title]="m.hint"
+            <button type="button" class="shot-chip" [class.on]="shot.motion === m.id" [title]="m.hint | stEn"
                     (click)="state.updateShot({ motion: m.id })">
-              <span class="shot-icon">{{ m.icon }}</span>{{ m.label }}
+              <span class="shot-icon">{{ m.icon }}</span>{{ m.label | stEn }}
             </button>
           }
         </div>
 
         @if (shot.motion !== 'none') {
           <label class="shot-row">
-            <span class="shot-k">Strength</span>
+            <span class="shot-k">{{ 'studio.clips.imageShotInspector.strength' | st }}</span>
             <input type="range" [min]="minIntensity" [max]="maxIntensity" step="0.01" [value]="shot.intensity"
                    (input)="state.updateShot({ intensity: num($event, shot.intensity) })" />
             <span class="shot-v">{{ (shot.intensity * 100).toFixed(0) }}%</span>
           </label>
           <label class="shot-row">
-            <span class="shot-k">Focus ↔</span>
+            <span class="shot-k">{{ 'studio.clips.imageShotInspector.focus' | st }}</span>
             <input type="range" min="0" max="100" step="1" [value]="shot.focusX"
                    (input)="state.updateShot({ focusX: num($event, shot.focusX) })" />
             <span class="shot-v">{{ shot.focusX }}%</span>
           </label>
           <label class="shot-row">
-            <span class="shot-k">Focus ↕</span>
+            <span class="shot-k">{{ 'studio.clips.imageShotInspector.focus2' | st }}</span>
             <input type="range" min="0" max="100" step="1" [value]="shot.focusY"
                    (input)="state.updateShot({ focusY: num($event, shot.focusY) })" />
             <span class="shot-v">{{ shot.focusY }}%</span>
@@ -54,30 +56,30 @@ import { IMAGE_LOOKS, IMAGE_MOTIONS, IMAGE_MOTION_MAX, IMAGE_MOTION_MIN } from '
           <label class="shot-check">
             <input type="checkbox" [checked]="shot.easing === 'ease'"
                    (change)="state.updateShot({ easing: $any($event.target).checked ? 'ease' : 'linear' })" />
-            Smooth start and stop
+            {{ 'studio.clips.imageShotInspector.smoothStartAndStop' | st }}
           </label>
         }
 
-        <div class="shot-lbl">Look</div>
+        <div class="shot-lbl">{{ 'studio.clips.imageShotInspector.look' | st }}</div>
         <div class="shot-grid looks">
           @for (l of looks; track l.id) {
             <button type="button" class="shot-chip" [class.on]="shot.look === l.id" (click)="state.updateShot({ look: l.id })">
-              <span class="shot-swatch" [style.background]="l.swatch"></span>{{ l.label }}
+              <span class="shot-swatch" [style.background]="l.swatch"></span>{{ l.label | stEn }}
             </button>
           }
         </div>
 
         <div class="shot-finish">
           <label class="shot-check"><input type="checkbox" [checked]="shot.vignette"
-                 (change)="state.updateShot({ vignette: $any($event.target).checked })" /> Vignette</label>
+                 (change)="state.updateShot({ vignette: $any($event.target).checked })" /> {{ 'studio.clips.imageShotInspector.vignette' | st }}</label>
           <label class="shot-check"><input type="checkbox" [checked]="shot.grain"
-                 (change)="state.updateShot({ grain: $any($event.target).checked })" /> Film grain</label>
+                 (change)="state.updateShot({ grain: $any($event.target).checked })" /> {{ 'studio.clips.imageShotInspector.filmGrain' | st }}</label>
           <label class="shot-check"><input type="checkbox" [checked]="shot.cinemaBars"
-                 (change)="state.updateShot({ cinemaBars: $any($event.target).checked })" /> Cinema bars</label>
+                 (change)="state.updateShot({ cinemaBars: $any($event.target).checked })" /> {{ 'studio.clips.imageShotInspector.cinemaBars' | st }}</label>
         </div>
 
         @if (target.kind === 'item' && (shot.motion !== 'none' || shot.look !== 'none' || shot.vignette || shot.grain || shot.cinemaBars)) {
-          <p class="shot-hint">With a move or look, this picture fills the frame in its slot, as the export draws it.</p>
+          <p class="shot-hint">{{ 'studio.clips.imageShotInspector.withAMoveOrLookThis' | st }}</p>
         }
       </div>
     }

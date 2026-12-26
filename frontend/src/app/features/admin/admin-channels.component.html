@@ -6,62 +6,61 @@
         <div class="studio-icon-badge ch-head-ico"><app-ico name="film" [size]="18" /></div>
         <div class="ch-head-text">
           <div class="row ch-title-row">
-            <h2>Channels</h2>
-            <span class="pill brand" [title]="'A studio can have up to ' + max + ' channels'">{{ channels().length }} / {{ max }}</span>
+            <h2>{{ tr('studio.admin.channels.channels') }}</h2>
+            <span class="pill brand" [title]="(tr('studio.admin.channels.a-studio-can-have-up-to') + ' ') + max + (' ' + tr('studio.admin.channels.channels-2'))">{{ channels().length }} / {{ max }}</span>
             @if (yt(); as st) {
               <span class="pill" [class.ok]="st.configured" [class.warn]="!st.configured">
                 <app-ico [name]="st.configured ? 'check' : 'alert'" [size]="12" />
-                YouTube sign-in {{ st.configured ? 'ready' : 'not set up' }}
+                {{ tr('studio.admin.channels.youtube-sign-in', [st.configured ? tr('studio.admin.channels.ready') : tr('studio.admin.channels.not-set-up')]) }}
               </span>
             }
           </div>
           <p class="muted">
-            Each brand has its own watermark, end card and YouTube publishing. Names and pictures come from YouTube: connect a
-            channel and it appears here; rename it on YouTube, then press <em>Sync</em>.
+            {{ tr('studio.admin.channels.each-brand-has-its-own-watermark') }} <em>{{ tr('studio.admin.channels.sync') }}</em>.
           </p>
         </div>
       </div>
       <div class="ch-head-actions">
         <button type="button" class="secondary" (click)="toggleAdd()" [attr.aria-expanded]="addOpen()" aria-controls="ch-add">
-          <app-ico name="plus" /> Add brand
+          <app-ico name="plus" /> {{ tr('studio.admin.channels.add-brand') }}
         </button>
         <button type="button" class="secondary" (click)="syncFromYouTube()" [disabled]="syncing() || !canSync()" [title]="syncHint()">
-          <app-ico name="refresh" [class.is-spinning]="syncing()" /> {{ syncing() ? 'Syncing…' : 'Sync with YouTube' }}
+          <app-ico name="refresh" [class.is-spinning]="syncing()" /> {{ syncing() ? tr('studio.admin.channels.syncing') : tr('studio.admin.channels.sync-with-youtube') }}
         </button>
         <button type="button" (click)="connectYouTube()" [disabled]="connecting() || yt()?.configured === false"
-                [title]="yt()?.configured === false ? 'YouTube sign-in isn’t set up on this server' : 'Sign in with Google and pick a YouTube channel'">
-          <app-ico name="youtube" /> Connect a YouTube channel
+                [title]="yt()?.configured === false ? tr('studio.admin.channels.youtube-sign-in-isn-t-set') : tr('studio.admin.channels.sign-in-with-google-and-pick')">
+          <app-ico name="youtube" /> {{ tr('studio.admin.channels.connect-a-youtube-channel') }}
         </button>
       </div>
     </header>
 
     @if (addOpen()) {
-      <form class="card ch-add" id="ch-add" (submit)="$event.preventDefault(); create()" aria-label="Add a brand">
+      <form class="card ch-add" id="ch-add" (submit)="$event.preventDefault(); create()" [attr.aria-label]="tr('studio.admin.channels.add-a-brand')">
         <div class="ch-add-grid">
           <div class="ch-field">
-            <label for="ch-add-name">Brand name</label>
-            <input adminAutofocus id="ch-add-name" type="text" autocomplete="off" placeholder="e.g. Bhakti Kids"
+            <label for="ch-add-name">{{ tr('studio.admin.channels.brand-name') }}</label>
+            <input adminAutofocus id="ch-add-name" type="text" autocomplete="off" [placeholder]="tr('studio.admin.channels.e-g-bhakti-kids')"
                    [value]="newName()" (input)="newName.set(val($event))"
                    [attr.aria-invalid]="newCheck().error ? 'true' : null" aria-describedby="ch-add-msg" />
           </div>
           <div class="ch-field">
-            <label for="ch-add-from">Start from</label>
+            <label for="ch-add-from">{{ tr('studio.admin.channels.start-from') }}</label>
             <select id="ch-add-from" [value]="copyFrom()" (change)="copyFrom.set(val($event))">
               @for (c of byName(); track c.id) { <option [value]="c.id" [selected]="c.id === copyFrom()">{{ c.name }}</option> }
             </select>
           </div>
-          <button type="submit" class="ch-add-go" [disabled]="!canCreate()"><app-ico name="plus" /> Add brand</button>
+          <button type="submit" class="ch-add-go" [disabled]="!canCreate()"><app-ico name="plus" /> {{ tr('studio.admin.channels.add-brand') }}</button>
         </div>
         <div class="ch-msg-row" id="ch-add-msg" aria-live="polite">
           @if (newCheck().error; as e) {
             <span class="ch-err"><app-ico name="alert" [size]="13" /> {{ e }}</span>
           } @else {
-            <span class="muted">For a brand that isn’t a YouTube channel (a series, a side project). It starts as a copy of the look you pick; link a YouTube channel later.</span>
+            <span class="muted">{{ tr('studio.admin.channels.for-a-brand-that-isn-t') }}</span>
           }
           <span class="ch-count" [class.is-over]="newCheck().length > maxName">{{ newCheck().length }} / {{ maxName }}</span>
         </div>
         @if (addError(); as e) { <div class="ch-inline-error" role="alert"><app-ico name="alert" [size]="14" /> {{ e }}</div> }
-        @if (channels().length >= max) { <div class="ch-inline-error" role="alert">This studio already has the most channels it can hold ({{ max }}).</div> }
+        @if (channels().length >= max) { <div class="ch-inline-error" role="alert">{{ tr('studio.admin.channels.this-studio-already-has-the-most', [max]) }}</div> }
       </form>
     }
 
@@ -69,7 +68,7 @@
       <div class="ch-alert is-err" role="alert">
         <app-ico name="alert" />
         <div class="ch-alert-body">{{ msg }}</div>
-        <button type="button" class="ch-x" (click)="actionError.set(null)" aria-label="Dismiss"><app-ico name="x" [size]="14" /></button>
+        <button type="button" class="ch-x" (click)="actionError.set(null)" [attr.aria-label]="tr('studio.admin.channels.dismiss')"><app-ico name="x" [size]="14" /></button>
       </div>
     }
 
@@ -78,17 +77,17 @@
       <div class="ch-alert is-warn" role="status">
         <app-ico name="alert" />
         <div class="ch-alert-body">
-          <strong>Couldn’t read the YouTube connection status.</strong>
-          Connection badges are hidden until it loads; nothing was changed.
+          <strong>{{ tr('studio.admin.channels.couldn-t-read-the-youtube-connection') }}</strong>
+          {{ tr('studio.admin.channels.connection-badges-are-hidden-until-it') }}
         </div>
-        <button type="button" class="secondary small" (click)="loadYouTube()">Retry</button>
+        <button type="button" class="secondary small" (click)="loadYouTube()">{{ tr('studio.admin.channels.retry') }}</button>
       </div>
     } @else if (yt()?.configured === false) {
       <div class="ch-alert is-info" role="status">
         <app-ico name="info" />
         <div class="ch-alert-body">
-          <strong>YouTube sign-in isn’t set up on this server yet.</strong>
-          Set the OAuth client in Application settings → YouTube, and the client secret in user-secrets. Brands you add by hand still work.
+          <strong>{{ tr('studio.admin.channels.youtube-sign-in-isn-t-set-2') }}</strong>
+          {{ tr('studio.admin.channels.set-the-oauth-client-in-application') }}
         </div>
       </div>
     }
@@ -97,17 +96,17 @@
       <div class="ch-alert is-warn" role="alert">
         <app-ico name="alert" />
         <div class="ch-alert-body">
-          <strong>{{ plural(reconnectRows().length, 'channel') }} need{{ reconnectRows().length === 1 ? 's' : '' }} to be reconnected.</strong>
-          Google no longer accepts the saved access, so publishing, refreshing and Go Live fail for
+          <strong>{{ tr('studio.admin.channels.need-to-be-reconnected', [plural(reconnectRows().length, 'channel'), reconnectRows().length === 1 ? 's' : '']) }}</strong>
+          {{ tr('studio.admin.channels.google-no-longer-accepts-the-saved') }}
           @for (r of reconnectRows(); track r.channel.id; let last = $last; let i = $index) {
             @if (i < 3) { <b>{{ r.channel.name }}</b>@if (!last && i < 2) {, } }
           }
-          @if (reconnectRows().length > 3) { and {{ reconnectRows().length - 3 }} more }
-          until you sign in with Google again.
+          @if (reconnectRows().length > 3) { {{ tr('studio.admin.channels.and-more', [reconnectRows().length - 3]) }} }
+          {{ tr('studio.admin.channels.until-you-sign-in-with-google') }}
         </div>
         <div class="ch-alert-actions">
-          <button type="button" class="small" (click)="connectYouTube()" [disabled]="connecting()">Reconnect</button>
-          <button type="button" class="secondary small" (click)="setView('attention')">Show them</button>
+          <button type="button" class="small" (click)="connectYouTube()" [disabled]="connecting()">{{ tr('studio.admin.channels.reconnect') }}</button>
+          <button type="button" class="secondary small" (click)="setView('attention')">{{ tr('studio.admin.channels.show-them') }}</button>
         </div>
       </div>
     }
@@ -116,10 +115,10 @@
       <div class="ch-alert is-warn" role="alert">
         <app-ico name="key" />
         <div class="ch-alert-body">
-          <strong>YouTube refused the saved stream key of {{ plural(refusedRows().length, 'channel') }}</strong>
-          - usually because it was reset in YouTube Studio. Go Live won’t use it until a new one is saved.
+          <strong>{{ tr('studio.admin.channels.youtube-refused-the-saved-stream-key', [plural(refusedRows().length, 'channel')]) }}</strong>
+          {{ tr('studio.admin.channels.usually-because-it-was-reset-in') }}
         </div>
-        <button type="button" class="secondary small" (click)="showRefusedKeys()">Show them</button>
+        <button type="button" class="secondary small" (click)="showRefusedKeys()">{{ tr('studio.admin.channels.show-them') }}</button>
       </div>
     }
 
@@ -127,59 +126,59 @@
       <div class="ch-alert is-warn" role="status">
         <app-ico name="alert" />
         <div class="ch-alert-body">
-          <strong>Couldn’t load the project counts.</strong>
-          “Unused” and the usage figures are hidden so a channel isn’t mistaken for unused.
+          <strong>{{ tr('studio.admin.channels.couldn-t-load-the-project-counts') }}</strong>
+          {{ tr('studio.admin.channels.unused-and-the-usage-figures-are') }}
         </div>
-        <button type="button" class="secondary small" (click)="loadUsage()">Retry</button>
+        <button type="button" class="secondary small" (click)="loadUsage()">{{ tr('studio.admin.channels.retry') }}</button>
       </div>
     }
 
     @if (syncReport(); as rep) {
       <section class="card ch-report" aria-labelledby="ch-report-title">
         <div class="ch-report-head">
-          <h3 id="ch-report-title"><app-ico name="refresh" [size]="15" /> Synced with YouTube</h3>
-          <span class="muted">{{ plural(rep.youTubeChannels, 'connected channel') }} checked</span>
-          <button type="button" class="ch-x" (click)="syncReport.set(null)" aria-label="Dismiss sync report"><app-ico name="x" [size]="14" /></button>
+          <h3 id="ch-report-title"><app-ico name="refresh" [size]="15" /> {{ tr('studio.admin.channels.synced-with-youtube') }}</h3>
+          <span class="muted">{{ tr('studio.admin.channels.checked', [plural(rep.youTubeChannels, tr('studio.admin.channels.connected-channel'))]) }}</span>
+          <button type="button" class="ch-x" (click)="syncReport.set(null)" [attr.aria-label]="tr('studio.admin.channels.dismiss-sync-report')"><app-ico name="x" [size]="14" /></button>
         </div>
         <ul class="ch-report-list">
-          @for (n of rep.created; track n) { <li class="is-ok"><app-ico name="plus" [size]="13" /> Added “{{ n }}” from YouTube</li> }
-          @for (x of rep.renamed; track x.brandChannelId) { <li><app-ico name="edit" [size]="13" /> “{{ x.before }}” is now “{{ x.after }}” (renamed on YouTube)</li> }
+          @for (n of rep.created; track n) { <li class="is-ok"><app-ico name="plus" [size]="13" /> {{ tr('studio.admin.channels.added-from-youtube', [n]) }}</li> }
+          @for (x of rep.renamed; track x.brandChannelId) { <li><app-ico name="edit" [size]="13" /> {{ tr('studio.admin.channels.is-now-renamed-on-youtube', [x.before, x.after]) }}</li> }
           @for (f of rep.failed; track f.channelId) { <li class="is-warn"><app-ico name="alert" [size]="13" /> <strong>{{ f.channelTitle }}</strong> - {{ f.reason }}</li> }
-          @if (rep.created.length + rep.renamed.length + rep.failed.length === 0) { <li class="is-ok"><app-ico name="check" [size]="13" /> Everything already matches YouTube.</li> }
+          @if (rep.created.length + rep.renamed.length + rep.failed.length === 0) { <li class="is-ok"><app-ico name="check" [size]="13" /> {{ tr('studio.admin.channels.everything-already-matches-youtube') }}</li> }
         </ul>
         @if (rep.failed.length > 0) {
-          <button type="button" class="small" (click)="connectYouTube()" [disabled]="connecting()">Reconnect</button>
+          <button type="button" class="small" (click)="connectYouTube()" [disabled]="connecting()">{{ tr('studio.admin.channels.reconnect') }}</button>
         }
       </section>
     }
     }
 
-    <div class="ch-kpis" role="group" aria-label="Summary">
+    <div class="ch-kpis" role="group" [attr.aria-label]="tr('studio.admin.channels.summary')">
       @if (stage() === 'loading') {
         @for (i of [0, 1, 2, 3]; track i) { <div class="ch-kpi is-skeleton" aria-hidden="true"><span class="ch-skel" style="width: 5rem"></span><span class="ch-skel ch-skel-lg"></span><span class="ch-skel" style="width: 7rem"></span></div> }
       } @else {
         <button type="button" class="ch-kpi" [class.is-active]="view() === 'all'" (click)="setView('all')">
-          <span class="ch-kpi-label">Channels</span>
+          <span class="ch-kpi-label">{{ tr('studio.admin.channels.channels') }}</span>
           <strong class="ch-kpi-val">{{ kpis().total }}</strong>
-          <span class="ch-kpi-sub">of {{ max }} allowed</span>
+          <span class="ch-kpi-sub">{{ tr('studio.admin.channels.of-allowed', [max]) }}</span>
         </button>
         <button type="button" class="ch-kpi" [class.is-active]="view() === 'youtube'" (click)="setView('youtube')">
-          <span class="ch-kpi-label">On YouTube</span>
+          <span class="ch-kpi-label">{{ tr('studio.admin.channels.on-youtube') }}</span>
           <strong class="ch-kpi-val">{{ kpis().onYouTube }}</strong>
           <span class="ch-kpi-sub">
-            @if (ytState() === 'loading') { checking… } @else if (ytState() === 'error') { status unavailable } @else { {{ kpis().connected }} connected by you }
+            @if (ytState() === 'loading') { {{ tr('studio.admin.channels.checking') }} } @else if (ytState() === 'error') { {{ tr('studio.admin.channels.status-unavailable') }} } @else { {{ tr('studio.admin.channels.connected-by-you', [kpis().connected]) }} }
           </span>
         </button>
         <button type="button" class="ch-kpi" [class.is-alert]="kpis().attention > 0" [class.is-good]="ytState() === 'ok' && kpis().attention === 0"
                 [class.is-active]="view() === 'attention'" (click)="setView('attention')">
-          <span class="ch-kpi-label">Need attention</span>
+          <span class="ch-kpi-label">{{ tr('studio.admin.channels.need-attention') }}</span>
           <strong class="ch-kpi-val">{{ kpis().attention }}</strong>
-          <span class="ch-kpi-sub">{{ kpis().attention === 0 ? 'nothing to fix' : 'reconnect or refused key' }}</span>
+          <span class="ch-kpi-sub">{{ kpis().attention === 0 ? tr('studio.admin.channels.nothing-to-fix') : tr('studio.admin.channels.reconnect-or-refused-key') }}</span>
         </button>
         <button type="button" class="ch-kpi" [class.is-active]="view() === 'unused'" (click)="setView('unused')" [disabled]="kpis().unused === null">
-          <span class="ch-kpi-label">Unused</span>
+          <span class="ch-kpi-label">{{ tr('studio.admin.channels.unused') }}</span>
           <strong class="ch-kpi-val">{{ kpis().unused ?? '–' }}</strong>
-          <span class="ch-kpi-sub">{{ kpis().unused === null ? (usageState() === 'loading' ? 'counting…' : 'counts unavailable') : 'no project uses them' }}</span>
+          <span class="ch-kpi-sub">{{ kpis().unused === null ? (usageState() === 'loading' ? tr('studio.admin.channels.counting') : tr('studio.admin.channels.counts-unavailable')) : tr('studio.admin.channels.no-project-uses-them') }}</span>
         </button>
       }
     </div>
@@ -188,28 +187,28 @@
       <div class="ch-toolbar-row">
         <div class="ch-search">
           <app-ico name="search" [size]="15" />
-          <input #search type="search" autocomplete="off" spellcheck="false" placeholder="Search name, @handle or ID…"
-                 aria-label="Search channels" aria-keyshortcuts="/" [value]="query()" (input)="onQuery($event)" (keydown.escape)="onQueryKey($event)" />
+          <input #search type="search" autocomplete="off" spellcheck="false" [placeholder]="tr('studio.admin.channels.search-name-handle-or-id')"
+                 [attr.aria-label]="tr('studio.admin.channels.search-channels')" aria-keyshortcuts="/" [value]="query()" (input)="onQuery($event)" (keydown.escape)="onQueryKey($event)" />
           @if (query()) {
-            <button type="button" class="ch-search-clear" (click)="clearQuery(); focusSearch()" aria-label="Clear search"><app-ico name="x" [size]="14" /></button>
+            <button type="button" class="ch-search-clear" (click)="clearQuery(); focusSearch()" [attr.aria-label]="tr('studio.admin.channels.clear-search')"><app-ico name="x" [size]="14" /></button>
           } @else {
             <kbd class="ch-kbd" aria-hidden="true">/</kbd>
           }
         </div>
         <div class="ch-field is-inline">
-          <label for="ch-sort">Sort</label>
+          <label for="ch-sort">{{ tr('studio.admin.channels.sort') }}</label>
           <select id="ch-sort" [value]="sort()" (change)="setSort($event)">
             @for (o of sortOptions; track o.id) { <option [value]="o.id" [selected]="o.id === sort()">{{ o.label }}</option> }
           </select>
         </div>
         <button type="button" class="secondary ch-filter-btn" [class.is-active]="filtersOpen() || facetCount() > 0" (click)="filtersOpen.set(!filtersOpen())"
                 [attr.aria-expanded]="filtersOpen()" aria-controls="ch-facets">
-          <app-ico name="sliders" /> Filters
+          <app-ico name="sliders" /> {{ tr('studio.admin.channels.filters') }}
           @if (facetCount() > 0) { <span class="ch-badge-n">{{ facetCount() }}</span> }
         </button>
       </div>
 
-      <div class="ch-chips" role="group" aria-label="Show channels">
+      <div class="ch-chips" role="group" [attr.aria-label]="tr('studio.admin.channels.show-channels')">
         @for (f of viewChips; track f.id) {
           <button type="button" class="ch-chip" [class.is-active]="view() === f.id" [attr.aria-pressed]="view() === f.id"
                   [disabled]="f.id === 'unused' && kpis().unused === null" (click)="setView(f.id)">
@@ -218,8 +217,8 @@
         }
         <span class="ch-result muted" aria-live="polite">
           @if (stage() === 'ready') {
-            {{ filtered().length }} of {{ rows().length }} shown
-            @if (narrowed()) { <button type="button" class="ch-link" (click)="clearFilters()">Clear</button> }
+            {{ tr('studio.admin.channels.of-shown', [filtered().length, rows().length]) }}
+            @if (narrowed()) { <button type="button" class="ch-link" (click)="clearFilters()">{{ tr('studio.admin.channels.clear') }}</button> }
           }
         </span>
       </div>
@@ -227,41 +226,41 @@
       @if (filtersOpen()) {
         <div class="ch-facets" id="ch-facets">
           <div class="ch-field">
-            <label for="ch-f-wm">Watermark</label>
+            <label for="ch-f-wm">{{ tr('studio.admin.channels.watermark') }}</label>
             <select id="ch-f-wm" [value]="facets().watermark" (change)="setFacet('watermark', $event)">
-              <option value="any" [selected]="facets().watermark === 'any'">Any</option>
-              <option value="logo" [selected]="facets().watermark === 'logo'">Logo</option>
-              <option value="text" [selected]="facets().watermark === 'text'">Text mark</option>
-              <option value="none" [selected]="facets().watermark === 'none'">No watermark</option>
+              <option value="any" [selected]="facets().watermark === 'any'">{{ tr('studio.admin.channels.any') }}</option>
+              <option value="logo" [selected]="facets().watermark === 'logo'">{{ tr('studio.admin.channels.logo') }}</option>
+              <option value="text" [selected]="facets().watermark === 'text'">{{ tr('studio.admin.channels.text-mark') }}</option>
+              <option value="none" [selected]="facets().watermark === 'none'">{{ tr('studio.admin.channels.no-watermark') }}</option>
             </select>
           </div>
           <div class="ch-field">
-            <label for="ch-f-end">End card</label>
+            <label for="ch-f-end">{{ tr('studio.admin.channels.end-card') }}</label>
             <select id="ch-f-end" [value]="facets().endCard" (change)="setFacet('endCard', $event)">
-              <option value="any" [selected]="facets().endCard === 'any'">Any</option>
-              <option value="set" [selected]="facets().endCard === 'set'">Has an end card</option>
-              <option value="none" [selected]="facets().endCard === 'none'">No end card</option>
+              <option value="any" [selected]="facets().endCard === 'any'">{{ tr('studio.admin.channels.any') }}</option>
+              <option value="set" [selected]="facets().endCard === 'set'">{{ tr('studio.admin.channels.has-an-end-card') }}</option>
+              <option value="none" [selected]="facets().endCard === 'none'">{{ tr('studio.admin.channels.no-end-card') }}</option>
             </select>
           </div>
           @if (liveOn()) {
             <div class="ch-field">
-              <label for="ch-f-key">Stream key</label>
+              <label for="ch-f-key">{{ tr('studio.admin.channels.stream-key') }}</label>
               <select id="ch-f-key" [value]="facets().key" (change)="setFacet('key', $event)">
-                <option value="any" [selected]="facets().key === 'any'">Any</option>
-                <option value="saved" [selected]="facets().key === 'saved'">Saved</option>
-                <option value="missing" [selected]="facets().key === 'missing'">None saved</option>
-                <option value="refused" [selected]="facets().key === 'refused'">Refused by YouTube</option>
+                <option value="any" [selected]="facets().key === 'any'">{{ tr('studio.admin.channels.any') }}</option>
+                <option value="saved" [selected]="facets().key === 'saved'">{{ tr('studio.admin.channels.saved') }}</option>
+                <option value="missing" [selected]="facets().key === 'missing'">{{ tr('studio.admin.channels.none-saved') }}</option>
+                <option value="refused" [selected]="facets().key === 'refused'">{{ tr('studio.admin.channels.refused-by-youtube') }}</option>
               </select>
             </div>
           }
-          <button type="button" class="secondary small ch-facets-reset" (click)="clearFilters()" [disabled]="!narrowed()">Clear all</button>
+          <button type="button" class="secondary small ch-facets-reset" (click)="clearFilters()" [disabled]="!narrowed()">{{ tr('studio.admin.channels.clear-all') }}</button>
         </div>
       }
     </div>
 
     @switch (stage()) {
       @case ('loading') {
-        <ul class="ch-list" aria-busy="true" aria-label="Loading channels">
+        <ul class="ch-list" aria-busy="true" [attr.aria-label]="tr('studio.admin.channels.loading-channels')">
           @for (i of skeletons; track i) {
             <li class="ch-row is-skeleton" aria-hidden="true">
               <span class="ch-skel ch-skel-thumb"></span>
@@ -275,9 +274,9 @@
       @case ('error') {
         <div class="card ch-fail" role="alert">
           <app-ico name="alert" [size]="26" />
-          <strong>Couldn’t load the channels.</strong>
+          <strong>{{ tr('studio.admin.channels.couldn-t-load-the-channels') }}</strong>
           <p class="muted">{{ loadError() }}</p>
-          <button type="button" (click)="reload()"><app-ico name="refresh" /> Try again</button>
+          <button type="button" (click)="reload()"><app-ico name="refresh" /> {{ tr('studio.admin.channels.try-again') }}</button>
         </div>
       }
       @default {
@@ -289,13 +288,13 @@
               <li class="ch-row" [class.is-pending]="isPending(c.id)" [class.is-open]="p?.id === c.id" [class.is-flash]="flashId() === c.id"
                   [class.has-alert]="r.attention.length > 0" [attr.data-row]="c.id">
 
-                <div class="ch-thumb" [class.is-avatar]="!!pictureOf(c)" [title]="pictureOf(c) ? 'YouTube channel picture' : watermarkLabel(r)">
+                <div class="ch-thumb" [class.is-avatar]="!!pictureOf(c)" [title]="pictureOf(c) ? tr('studio.admin.channels.youtube-channel-picture') : watermarkLabel(r)">
                   @if (pictureOf(c); as pic) {
                     <img [src]="pic" alt="" loading="lazy" referrerpolicy="no-referrer" (error)="markBroken('yt:' + c.id)" />
                   } @else if (hasLogo(c)) {
                     <img [src]="logoUrl(c)" alt="" loading="lazy" (error)="markBroken('logo:' + c.id)" />
                   } @else if (c.watermark?.kind === 'Text') {
-                    <span class="ch-thumb-text" [style.color]="c.watermark.colorHex || '#fff'">{{ c.watermark.text || 'Aa' }}</span>
+                    <span class="ch-thumb-text" [style.color]="c.watermark.colorHex || '#fff'">{{ c.watermark.text || tr('studio.admin.channels.aa') }}</span>
                   } @else {
                     <span class="ch-thumb-none">{{ initial(c.name) }}</span>
                   }
@@ -304,25 +303,25 @@
                 <div class="ch-main">
                   <div class="ch-title">
                     <span class="ch-name" [title]="c.name">{{ c.name }}</span>
-                    @if (c.isDefault) { <span class="pill brand ch-tag" title="New projects start with this channel; projects without one use it">Default</span> }
-                    @if (isPending(c.id)) { <span class="ch-saving" role="status"><span class="spinner"></span> Saving…</span> }
+                    @if (c.isDefault) { <span class="pill brand ch-tag" [title]="tr('studio.admin.channels.new-projects-start-with-this-channel')">{{ tr('studio.admin.channels.default') }}</span> }
+                    @if (isPending(c.id)) { <span class="ch-saving" role="status"><span class="spinner"></span> {{ tr('studio.admin.channels.saving') }}</span> }
                   </div>
                   <div class="ch-link-line">
                     @switch (r.connection) {
-                      @case ('connected') { <span class="ch-state is-ok"><app-ico name="check" [size]="12" /> Connected</span> }
+                      @case ('connected') { <span class="ch-state is-ok"><app-ico name="check" [size]="12" /> {{ tr('studio.admin.channels.connected') }}</span> }
                       @case ('reconnect') {
-                        <span class="ch-state is-warn"><app-ico name="alert" [size]="12" /> Reconnect needed</span>
-                        <button type="button" class="ch-inline-btn" (click)="connectYouTube()" [disabled]="connecting()">Reconnect</button>
+                        <span class="ch-state is-warn"><app-ico name="alert" [size]="12" /> {{ tr('studio.admin.channels.reconnect-needed') }}</span>
+                        <button type="button" class="ch-inline-btn" (click)="connectYouTube()" [disabled]="connecting()">{{ tr('studio.admin.channels.reconnect') }}</button>
                       }
-                      @case ('elsewhere') { <span class="ch-state is-muted" title="Linked to a YouTube channel that isn’t connected under your account">Linked · connected by someone else</span> }
+                      @case ('elsewhere') { <span class="ch-state is-muted" [title]="tr('studio.admin.channels.linked-to-a-youtube-channel-that')">{{ tr('studio.admin.channels.linked-connected-by-someone-else') }}</span> }
                       @case ('unknown') {
-                        @if (ytState() === 'error') { <span class="ch-state is-muted" title="The YouTube connection status couldn’t be read">Linked · status unavailable</span> }
+                        @if (ytState() === 'error') { <span class="ch-state is-muted" [title]="tr('studio.admin.channels.the-youtube-connection-status-couldn-t')">{{ tr('studio.admin.channels.linked-status-unavailable') }}</span> }
                         @else { <span class="ch-skel ch-skel-chip" aria-hidden="true"></span> }
                       }
-                      @default { <span class="ch-state is-muted">Not on YouTube</span> }
+                      @default { <span class="ch-state is-muted">{{ tr('studio.admin.channels.not-on-youtube') }}</span> }
                     }
                     @if (youTubeUrl(c); as url) {
-                      <a class="ch-yt-link" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="handleOf(c) + ' on YouTube (opens in a new tab)'">
+                      <a class="ch-yt-link" [href]="url" target="_blank" rel="noopener noreferrer" [attr.aria-label]="handleOf(c) + (' ' + tr('studio.admin.channels.on-youtube-opens-in-a-new'))">
                         {{ handleOf(c) }} <app-ico name="external" [size]="11" />
                       </a>
                     }
@@ -333,64 +332,64 @@
                     @if (r.key !== 'off') {
                       <span class="ch-mini" [class.is-off]="r.key === 'missing'" [class.is-warn]="r.key === 'refused'"><app-ico name="key" [size]="12" /> {{ r.keyLabel }}</span>
                       @if (r.key === 'refused') {
-                        <button type="button" class="ch-inline-btn" (click)="toggleKeys(c)" [attr.aria-expanded]="p?.kind === 'keys' && p?.id === c.id">Fix key</button>
+                        <button type="button" class="ch-inline-btn" (click)="toggleKeys(c)" [attr.aria-expanded]="p?.kind === 'keys' && p?.id === c.id">{{ tr('studio.admin.channels.fix-key') }}</button>
                       }
                     }
                   </div>
                 </div>
 
                 <div class="ch-usage" [class.is-zero]="r.projects === 0"
-                     [title]="r.projects === null ? 'Project counts unavailable' : r.projects + ' projects publish under this channel'">
+                     [title]="r.projects === null ? tr('studio.admin.channels.project-counts-unavailable') : r.projects + (' ' + tr('studio.admin.channels.projects-publish-under-this-channel'))">
                   @if (r.projects === null) {
                     @if (usageState() === 'loading') { <span class="ch-skel" style="width: 4rem" aria-hidden="true"></span> } @else { <span class="muted">–</span> }
                   } @else {
-                    <span class="ch-usage-line"><app-ico name="folder" [size]="13" /> <strong>{{ r.projects }}</strong> {{ r.projects === 1 ? 'project' : 'projects' }}</span>
+                    <span class="ch-usage-line"><app-ico name="folder" [size]="13" /> <strong>{{ r.projects }}</strong> {{ r.projects === 1 ? tr('studio.admin.channels.project') : tr('studio.admin.channels.projects') }}</span>
                     <span class="ch-bar" aria-hidden="true"><i [style.width.%]="usageShare(r)"></i></span>
-                    @if (r.projects === 0) { <span class="ch-unused">Unused</span> }
+                    @if (r.projects === 0) { <span class="ch-unused">{{ tr('studio.admin.channels.unused') }}</span> }
                   }
                 </div>
 
                 <div class="ch-actions">
-                  <a class="ch-btn" routerLink="/admin/branding/watermark" [queryParams]="linkParams(c)"><app-ico name="shield" [size]="14" /> Watermark</a>
-                  <a class="ch-btn" routerLink="/admin/branding/end-card" [queryParams]="linkParams(c)"><app-ico name="film" [size]="14" /> End card</a>
-                  <a class="ch-btn" routerLink="/admin/branding/publishing" [queryParams]="linkParams(c)"><app-ico name="youtube" [size]="14" /> Publishing</a>
+                  <a class="ch-btn" routerLink="/admin/branding/watermark" [queryParams]="linkParams(c)"><app-ico name="shield" [size]="14" /> {{ tr('studio.admin.channels.watermark') }}</a>
+                  <a class="ch-btn" routerLink="/admin/branding/end-card" [queryParams]="linkParams(c)"><app-ico name="film" [size]="14" /> {{ tr('studio.admin.channels.end-card') }}</a>
+                  <a class="ch-btn" routerLink="/admin/branding/publishing" [queryParams]="linkParams(c)"><app-ico name="youtube" [size]="14" /> {{ tr('studio.admin.channels.publishing') }}</a>
                   <div class="ch-menu-wrap">
                     <button type="button" class="ch-btn ch-icon-btn ch-menu-btn" [id]="'menu-btn-' + c.id" aria-haspopup="menu"
                             [attr.aria-expanded]="menuId() === c.id" [attr.aria-controls]="menuId() === c.id ? 'menu-' + c.id : null"
-                            [attr.aria-label]="'More actions for ' + c.name" title="More actions" (click)="toggleMenu(c.id, $event)" [disabled]="isPending(c.id)">
+                            [attr.aria-label]="(tr('studio.admin.channels.more-actions-for') + ' ') + c.name" [title]="tr('studio.admin.channels.more-actions')" (click)="toggleMenu(c.id, $event)" [disabled]="isPending(c.id)">
                       <app-ico name="more" [size]="16" />
                     </button>
                     @if (menuId() === c.id) {
                       <div class="ch-menu" role="menu" [id]="'menu-' + c.id" [attr.aria-labelledby]="'menu-btn-' + c.id" (keydown)="onMenuKey($event)">
                         @if (!c.youTubeChannelId) {
-                          <button type="button" role="menuitem" (click)="startRename(c)"><app-ico name="edit" /> Rename</button>
+                          <button type="button" role="menuitem" (click)="startRename(c)"><app-ico name="edit" /> {{ tr('studio.admin.channels.rename') }}</button>
                         } @else {
-                          <button type="button" role="menuitem" disabled title="The name follows the YouTube channel: rename it on YouTube, then press Sync"><app-ico name="lock" /> Name comes from YouTube</button>
+                          <button type="button" role="menuitem" disabled [title]="tr('studio.admin.channels.the-name-follows-the-youtube-channel')"><app-ico name="lock" /> {{ tr('studio.admin.channels.name-comes-from-youtube') }}</button>
                         }
-                        <button type="button" role="menuitem" (click)="duplicate(c)" [disabled]="channels().length >= max || mutating()"><app-ico name="copy" /> Duplicate</button>
+                        <button type="button" role="menuitem" (click)="duplicate(c)" [disabled]="channels().length >= max || mutating()"><app-ico name="copy" /> {{ tr('studio.admin.channels.duplicate') }}</button>
                         @if (!c.isDefault) {
-                          <button type="button" role="menuitem" (click)="askDefault(c)"><app-ico name="star" /> Make default</button>
+                          <button type="button" role="menuitem" (click)="askDefault(c)"><app-ico name="star" /> {{ tr('studio.admin.channels.make-default') }}</button>
                         }
                         @if (pictureOf(c)) {
-                          <button type="button" role="menuitem" (click)="askLogo(c)"><app-ico name="image" /> Use YouTube picture as logo</button>
+                          <button type="button" role="menuitem" (click)="askLogo(c)"><app-ico name="image" /> {{ tr('studio.admin.channels.use-youtube-picture-as-logo') }}</button>
                         }
                         @if (liveOn()) {
-                          <button type="button" role="menuitem" (click)="openKeys(c)"><app-ico name="key" /> Stream keys…</button>
+                          <button type="button" role="menuitem" (click)="openKeys(c)"><app-ico name="key" /> {{ tr('studio.admin.channels.stream-keys') }}</button>
                         }
                         <div class="ch-menu-sep" role="separator"></div>
-                        <button type="button" role="menuitem" (click)="copyId(c)"><app-ico name="copy" /> Copy channel ID</button>
+                        <button type="button" role="menuitem" (click)="copyId(c)"><app-ico name="copy" /> {{ tr('studio.admin.channels.copy-channel-id') }}</button>
                         @if (c.youTubeChannelId) {
-                          <button type="button" role="menuitem" (click)="copyId(c, true)"><app-ico name="youtube" /> Copy YouTube channel ID</button>
+                          <button type="button" role="menuitem" (click)="copyId(c, true)"><app-ico name="youtube" /> {{ tr('studio.admin.channels.copy-youtube-channel-id') }}</button>
                         }
                         @if (sort() === 'custom') {
                           <div class="ch-menu-sep" role="separator"></div>
-                          <button type="button" role="menuitem" (click)="moveRow(c, 'top')" [disabled]="!canMove(c, 'top')"><app-ico name="moveTop" /> Move to top</button>
-                          <button type="button" role="menuitem" (click)="moveRow(c, 'up')" [disabled]="!canMove(c, 'up')"><app-ico name="arrowUp" /> Move up</button>
-                          <button type="button" role="menuitem" (click)="moveRow(c, 'down')" [disabled]="!canMove(c, 'down')"><app-ico name="arrowDown" /> Move down</button>
+                          <button type="button" role="menuitem" (click)="moveRow(c, 'top')" [disabled]="!canMove(c, 'top')"><app-ico name="moveTop" /> {{ tr('studio.admin.channels.move-to-top') }}</button>
+                          <button type="button" role="menuitem" (click)="moveRow(c, 'up')" [disabled]="!canMove(c, 'up')"><app-ico name="arrowUp" /> {{ tr('studio.admin.channels.move-up') }}</button>
+                          <button type="button" role="menuitem" (click)="moveRow(c, 'down')" [disabled]="!canMove(c, 'down')"><app-ico name="arrowDown" /> {{ tr('studio.admin.channels.move-down') }}</button>
                         }
                         @if (!c.isDefault || channels().length > 1) {
                           <div class="ch-menu-sep" role="separator"></div>
-                          <button type="button" role="menuitem" class="is-danger" (click)="askDelete(c)"><app-ico name="trash" /> Delete…</button>
+                          <button type="button" role="menuitem" class="is-danger" (click)="askDelete(c)"><app-ico name="trash" /> {{ tr('studio.admin.channels.delete') }}</button>
                         }
                       </div>
                     }
@@ -402,39 +401,39 @@
                     @switch (p.kind) {
                       @case ('rename') {
                         <form class="ch-rename" (submit)="$event.preventDefault(); saveRename(c)">
-                          <label [attr.for]="'rn-' + c.id">Rename “{{ c.name }}”</label>
+                          <label [attr.for]="'rn-' + c.id">{{ tr('studio.admin.channels.rename-2', [c.name]) }}</label>
                           <div class="ch-input-row">
                             <input adminAutofocus [id]="'rn-' + c.id" type="text" autocomplete="off" [value]="renameValue()" (input)="renameValue.set(val($event))"
                                    [attr.aria-invalid]="renameCheck().error ? 'true' : null" [attr.aria-describedby]="'rn-msg-' + c.id" />
-                            <button type="submit" [disabled]="!canRename()"><app-ico name="check" /> Save</button>
-                            <button type="button" class="secondary" (click)="cancelPanel()">Cancel</button>
+                            <button type="submit" [disabled]="!canRename()"><app-ico name="check" /> {{ tr('studio.admin.channels.save') }}</button>
+                            <button type="button" class="secondary" (click)="cancelPanel()">{{ tr('studio.admin.channels.cancel') }}</button>
                           </div>
                           <div class="ch-msg-row" [id]="'rn-msg-' + c.id" aria-live="polite">
                             @if (renameCheck().error; as e) {
                               <span class="ch-err"><app-ico name="alert" [size]="13" /> {{ e }}</span>
                             } @else {
-                              <span class="muted">Enter saves, Esc cancels. Names are unique, ignoring capitals.</span>
+                              <span class="muted">{{ tr('studio.admin.channels.enter-saves-esc-cancels-names-are') }}</span>
                             }
                             <span class="ch-count" [class.is-over]="renameCheck().length > maxName">{{ renameCheck().length }} / {{ maxName }}</span>
                           </div>
-                          @if (p.error) { <div class="ch-inline-error" role="alert"><app-ico name="alert" [size]="14" /> {{ p.error }} <span class="muted">The name was put back.</span></div> }
+                          @if (p.error) { <div class="ch-inline-error" role="alert"><app-ico name="alert" [size]="14" /> {{ p.error }} <span class="muted">{{ tr('studio.admin.channels.the-name-was-put-back') }}</span></div> }
                         </form>
                       }
 
                       @case ('default') {
                         <div class="ch-confirm">
                           <div class="ch-confirm-text">
-                            <strong>Make “{{ c.name }}” the default channel?</strong>
+                            <strong>{{ tr('studio.admin.channels.make-the-default-channel', [c.name]) }}</strong>
                             <ul>
-                              <li>New projects start with it, and projects with no channel use it.</li>
-                              <li>“{{ defaultChannel()?.name }}” becomes a normal channel and keeps its projects, look and stream keys.</li>
-                              <li>No existing video changes - every project stays with the look it has now.</li>
+                              <li>{{ tr('studio.admin.channels.new-projects-start-with-it-and') }}</li>
+                              <li>{{ tr('studio.admin.channels.becomes-a-normal-channel-and-keeps', [defaultChannel()?.name]) }}</li>
+                              <li>{{ tr('studio.admin.channels.no-existing-video-changes-every-project') }}</li>
                             </ul>
                           </div>
-                          @if (p.error) { <div class="ch-inline-error" role="alert"><app-ico name="alert" [size]="14" /> {{ p.error }} <span class="muted">Nothing was changed.</span></div> }
+                          @if (p.error) { <div class="ch-inline-error" role="alert"><app-ico name="alert" [size]="14" /> {{ p.error }} <span class="muted">{{ tr('studio.admin.channels.nothing-was-changed') }}</span></div> }
                           <div class="ch-confirm-actions">
-                            <button type="button" (click)="confirmDefault(c)" [disabled]="mutating()"><app-ico name="star" /> Make default</button>
-                            <button type="button" class="secondary" (click)="cancelPanel()">Cancel</button>
+                            <button type="button" (click)="confirmDefault(c)" [disabled]="mutating()"><app-ico name="star" /> {{ tr('studio.admin.channels.make-default') }}</button>
+                            <button type="button" class="secondary" (click)="cancelPanel()">{{ tr('studio.admin.channels.cancel') }}</button>
                           </div>
                         </div>
                       }
@@ -442,16 +441,16 @@
                       @case ('logo') {
                         <div class="ch-confirm">
                           <div class="ch-confirm-text">
-                            <strong>Use the YouTube picture as the watermark?</strong>
+                            <strong>{{ tr('studio.admin.channels.use-the-youtube-picture-as-the') }}</strong>
                             <ul>
-                              <li>It replaces the {{ r.watermark === 'none' ? 'empty watermark' : r.watermark === 'logo' ? 'current logo' : 'current text mark' }} of “{{ c.name }}”.</li>
-                              <li>Videos exported from now on carry the picture; exports already made don’t change.</li>
+                              <li>{{ tr('studio.admin.channels.it-replaces-the-of', [r.watermark === 'none' ? tr('studio.admin.channels.empty-watermark') : r.watermark === 'logo' ? tr('studio.admin.channels.current-logo') : tr('studio.admin.channels.current-text-mark'), c.name]) }}</li>
+                              <li>{{ tr('studio.admin.channels.videos-exported-from-now-on-carry') }}</li>
                             </ul>
                           </div>
                           @if (p.error) { <div class="ch-inline-error" role="alert"><app-ico name="alert" [size]="14" /> {{ p.error }}</div> }
                           <div class="ch-confirm-actions">
-                            <button type="button" (click)="confirmLogo(c)" [disabled]="mutating()"><app-ico name="image" /> Replace watermark</button>
-                            <button type="button" class="secondary" (click)="cancelPanel()">Cancel</button>
+                            <button type="button" (click)="confirmLogo(c)" [disabled]="mutating()"><app-ico name="image" /> {{ tr('studio.admin.channels.replace-watermark') }}</button>
+                            <button type="button" class="secondary" (click)="cancelPanel()">{{ tr('studio.admin.channels.cancel') }}</button>
                           </div>
                         </div>
                       }
@@ -460,43 +459,43 @@
                         @if (deleteInfo(); as d) {
                           <div class="ch-confirm is-danger">
                             <div class="ch-confirm-text">
-                              <strong>Delete “{{ c.name }}”?</strong>
+                              <strong>{{ tr('studio.admin.channels.delete-2', [c.name]) }}</strong>
                               <ul>
                                 @if (c.isDefault) {
                                   <li>
-                                    There is always a default channel. Choose the one that takes its place:
-                                    <select class="ch-inline-select" [value]="moveTo()" (change)="moveTo.set(val($event))" aria-label="New default channel">
+                                    {{ tr('studio.admin.channels.there-is-always-a-default-channel') }}
+                                    <select class="ch-inline-select" [value]="moveTo()" (change)="moveTo.set(val($event))" [attr.aria-label]="tr('studio.admin.channels.new-default-channel')">
                                       @for (o of d.options; track o.id) { <option [value]="o.id" [selected]="o.id === moveTo()">{{ o.name }}</option> }
                                     </select>
                                   </li>
                                 }
                                 @if (!d.projectsKnown) {
-                                  <li><b>Project counts couldn’t be read</b>, so any project using this channel will move to the channel below - check before you delete.</li>
+                                  <li><b>{{ tr('studio.admin.channels.project-counts-couldn-t-be-read') }}</b>{{ tr('studio.admin.channels.so-any-project-using-this-channel') }}</li>
                                 }
                                 @if (d.projects > 0) {
                                   <li>
-                                    <b>{{ plural(d.projects, 'project') }} use{{ d.projects === 1 ? 's' : '' }} this channel.</b>
-                                    @if (c.isDefault) { {{ d.projects === 1 ? 'It moves' : 'They move' }} to the new default too. }
+                                    <b>{{ tr('studio.admin.channels.use-this-channel', [plural(d.projects, 'project'), d.projects === 1 ? 's' : '']) }}</b>
+                                    @if (c.isDefault) { {{ tr('studio.admin.channels.to-the-new-default-too', [d.projects === 1 ? tr('studio.admin.channels.it-moves') : tr('studio.admin.channels.they-move')]) }} }
                                     @else {
-                                      {{ d.projects === 1 ? 'It moves' : 'They move' }} to
-                                      <select class="ch-inline-select" [value]="moveTo()" (change)="moveTo.set(val($event))" aria-label="Move projects to">
+                                      {{ tr('studio.admin.channels.to', [d.projects === 1 ? tr('studio.admin.channels.it-moves') : tr('studio.admin.channels.they-move')]) }}
+                                      <select class="ch-inline-select" [value]="moveTo()" (change)="moveTo.set(val($event))" [attr.aria-label]="tr('studio.admin.channels.move-projects-to')">
                                         @for (o of d.options; track o.id) { <option [value]="o.id" [selected]="o.id === moveTo()">{{ o.name }}</option> }
                                       </select>
                                     }
-                                    Their next export uses {{ d.destination?.name }}’s watermark and end card.
+                                    {{ tr('studio.admin.channels.their-next-export-uses-s-watermark', [d.destination?.name]) }}
                                   </li>
                                 } @else if (d.projectsKnown) {
-                                  <li>No project uses it.</li>
+                                  <li>{{ tr('studio.admin.channels.no-project-uses-it') }}</li>
                                 }
-                                <li>Its watermark, end card and publishing defaults are deleted. This can’t be undone.</li>
-                                @if (d.linked) { <li>Publishing to its YouTube channel stops: uploads from the projects above ask which channel to use.</li> }
-                                @if (d.hasKeys) { <li>Its saved stream keys are removed too.</li> }
+                                <li>{{ tr('studio.admin.channels.its-watermark-end-card-and-publishing') }}</li>
+                                @if (d.linked) { <li>{{ tr('studio.admin.channels.publishing-to-its-youtube-channel-stops') }}</li> }
+                                @if (d.hasKeys) { <li>{{ tr('studio.admin.channels.its-saved-stream-keys-are-removed') }}</li> }
                               </ul>
                             </div>
-                            @if (p.error) { <div class="ch-inline-error" role="alert"><app-ico name="alert" [size]="14" /> {{ p.error }} <span class="muted">The channel is still here.</span></div> }
+                            @if (p.error) { <div class="ch-inline-error" role="alert"><app-ico name="alert" [size]="14" /> {{ p.error }} <span class="muted">{{ tr('studio.admin.channels.the-channel-is-still-here') }}</span></div> }
                             <div class="ch-confirm-actions">
-                              <button type="button" class="ch-danger-btn" (click)="confirmDelete(c)" [disabled]="mutating() || !d.destination"><app-ico name="trash" /> Delete channel</button>
-                              <button type="button" class="secondary" (click)="cancelPanel()">Keep it</button>
+                              <button type="button" class="ch-danger-btn" (click)="confirmDelete(c)" [disabled]="mutating() || !d.destination"><app-ico name="trash" /> {{ tr('studio.admin.channels.delete-channel') }}</button>
+                              <button type="button" class="secondary" (click)="cancelPanel()">{{ tr('studio.admin.channels.keep-it') }}</button>
                             </div>
                           </div>
                         }
@@ -505,15 +504,14 @@
                       @case ('keys') {
                         @if (!liveOn()) {
                           <p class="muted ch-keys-off">
-                            @if (liveState() === 'loading') { Loading stream keys… }
-                            @else { Stream keys aren’t available: Go Live isn’t set up on this server. }
+                            @if (liveState() === 'loading') { {{ tr('studio.admin.channels.loading-stream-keys') }} }
+                            @else { {{ tr('studio.admin.channels.stream-keys-aren-t-available-go') }} }
                           </p>
-                          <div class="ch-confirm-actions"><button type="button" class="secondary" (click)="cancelPanel()">Close</button></div>
+                          <div class="ch-confirm-actions"><button type="button" class="secondary" (click)="cancelPanel()">{{ tr('studio.admin.channels.close') }}</button></div>
                         } @else {
                           <div class="ch-keys">
                             <p class="muted">
-                              The key from YouTube Studio → <em>Go live</em> → <em>Stream settings</em>. It’s encrypted on the server, never shown again, and
-                              used by Go Live whenever this channel is picked. YouTube keys don’t expire; if you reset it in YouTube Studio, paste the new one here.
+                              {{ tr('studio.admin.channels.the-key-from-youtube-studio') }} <em>{{ tr('studio.admin.channels.go-live') }}</em> → <em>{{ tr('studio.admin.channels.stream-settings') }}</em>{{ tr('studio.admin.channels.it-s-encrypted-on-the-server') }}
                             </p>
                             @for (d of liveDestinations(); track d.id) {
                               @let k = keyFor(c.id, d.id);
@@ -521,37 +519,37 @@
                                 <span class="ch-key-dest">{{ d.name }}</span>
                                 <span class="ch-key-state" [attr.data-state]="k?.state ?? 'Missing'">
                                   @switch (k?.state) {
-                                    @case ('Saved') { <app-ico name="check" [size]="13" /> {{ k?.masked }} @if (k?.lastUsedAt) { <span class="muted">· last live {{ k?.lastUsedAt | date: 'mediumDate' }}</span> } }
-                                    @case ('Rejected') { <app-ico name="alert" [size]="13" /> Refused {{ k?.rejectedAt | date: 'mediumDate' }} - paste the current key }
-                                    @case ('Unreadable') { <app-ico name="alert" [size]="13" /> Can’t be read - paste the key again }
-                                    @default { No key saved }
+                                    @case ('Saved') { <app-ico name="check" [size]="13" /> {{ k?.masked }} @if (k?.lastUsedAt) { <span class="muted">{{ tr('studio.admin.channels.last-live', [fmtDate(k?.lastUsedAt, 'mediumDate')]) }}</span> } }
+                                    @case ('Rejected') { <app-ico name="alert" [size]="13" /> {{ tr('studio.admin.channels.refused-paste-the-current-key', [fmtDate(k?.rejectedAt, 'mediumDate')]) }} }
+                                    @case ('Unreadable') { <app-ico name="alert" [size]="13" /> {{ tr('studio.admin.channels.can-t-be-read-paste-the') }} }
+                                    @default { {{ tr('studio.admin.channels.no-key-saved') }} }
                                   }
                                 </span>
                                 <form class="ch-key-form" (submit)="$event.preventDefault(); saveKey(c, d.id, keyInput)">
                                   <input #keyInput type="password" autocomplete="off" spellcheck="false" maxlength="128"
-                                         [placeholder]="k && k.state !== 'Missing' ? 'Paste a new key to replace it' : 'Paste the stream key'"
-                                         [attr.aria-label]="'Stream key for ' + c.name + ' on ' + d.name" />
+                                         [placeholder]="k && k.state !== 'Missing' ? tr('studio.admin.channels.paste-a-new-key-to-replace') : tr('studio.admin.channels.paste-the-stream-key')"
+                                         [attr.aria-label]="(tr('studio.admin.channels.stream-key-for') + ' ') + c.name + (' ' + tr('studio.admin.channels.on') + ' ') + d.name" />
                                   <button type="submit" [disabled]="keyBusy() !== null">
                                     @if (keyBusy() === d.id) { <span class="spinner"></span> }
-                                    {{ k && k.state !== 'Missing' ? 'Replace' : 'Save' }}
+                                    {{ k && k.state !== 'Missing' ? tr('studio.admin.channels.replace') : tr('studio.admin.channels.save') }}
                                   </button>
                                   @if (k && k.state !== 'Missing') {
                                     @if (removingKey() === d.id) {
-                                      <span class="ch-key-ask">Remove this key? Go Live will ask for one until a new one is saved.</span>
-                                      <button type="button" class="ch-danger-btn" (click)="removeKey(c, d.id)" [disabled]="keyBusy() !== null">Yes, remove</button>
-                                      <button type="button" class="secondary" (click)="removingKey.set(null)">Keep</button>
+                                      <span class="ch-key-ask">{{ tr('studio.admin.channels.remove-this-key-go-live-will') }}</span>
+                                      <button type="button" class="ch-danger-btn" (click)="removeKey(c, d.id)" [disabled]="keyBusy() !== null">{{ tr('studio.admin.channels.yes-remove') }}</button>
+                                      <button type="button" class="secondary" (click)="removingKey.set(null)">{{ tr('studio.admin.channels.keep') }}</button>
                                     } @else {
-                                      <button type="button" class="secondary ch-danger-text" (click)="removingKey.set(d.id)">Remove</button>
+                                      <button type="button" class="secondary ch-danger-text" (click)="removingKey.set(d.id)">{{ tr('studio.admin.channels.remove') }}</button>
                                     }
                                   }
                                   @if (safeHref(d.keyHelpUrl); as help) {
-                                    <a class="ch-help" [href]="help" target="_blank" rel="noopener noreferrer">Open YouTube Studio <app-ico name="external" [size]="11" /></a>
+                                    <a class="ch-help" [href]="help" target="_blank" rel="noopener noreferrer">{{ tr('studio.admin.channels.open-youtube-studio') }} <app-ico name="external" [size]="11" /></a>
                                   }
                                 </form>
                               </div>
                             }
                             @if (p.error) { <div class="ch-inline-error" role="alert"><app-ico name="alert" [size]="14" /> {{ p.error }}</div> }
-                            <div class="ch-confirm-actions"><button type="button" class="secondary" (click)="cancelPanel()">Done</button></div>
+                            <div class="ch-confirm-actions"><button type="button" class="secondary" (click)="cancelPanel()">{{ tr('studio.admin.channels.done') }}</button></div>
                           </div>
                         }
                       }
@@ -563,18 +561,18 @@
           </ul>
 
           @if (filtered().length > pageSizes[0]) {
-            <nav class="ch-pager" aria-label="Pages">
-              <span class="muted">Showing <strong>{{ pageFrom() }}–{{ pageTo() }}</strong> of {{ filtered().length }}</span>
+            <nav class="ch-pager" [attr.aria-label]="tr('studio.admin.channels.pages')">
+              <span class="muted">{{ tr('studio.admin.channels.showing') }} <strong>{{ pageFrom() }}–{{ pageTo() }}</strong> {{ tr('studio.admin.channels.of', [filtered().length]) }}</span>
               <div class="ch-field is-inline">
-                <label for="ch-size">Per page</label>
+                <label for="ch-size">{{ tr('studio.admin.channels.per-page') }}</label>
                 <select id="ch-size" (change)="setPageSize($event)">
                   @for (s of pageSizes; track s) { <option [value]="s" [selected]="s === pageSize()">{{ s }}</option> }
                 </select>
               </div>
               <div class="ch-pager-btns">
-                <button type="button" class="secondary small" [disabled]="currentPage() === 0" (click)="goTo(currentPage() - 1)"><app-ico name="chevronLeft" [size]="14" /> Prev</button>
-                <span class="muted">Page {{ currentPage() + 1 }} of {{ pageCount() }}</span>
-                <button type="button" class="secondary small" [disabled]="currentPage() >= pageCount() - 1" (click)="goTo(currentPage() + 1)">Next <app-ico name="chevronRight" [size]="14" /></button>
+                <button type="button" class="secondary small" [disabled]="currentPage() === 0" (click)="goTo(currentPage() - 1)"><app-ico name="chevronLeft" [size]="14" /> {{ tr('studio.admin.channels.prev') }}</button>
+                <span class="muted">{{ tr('studio.admin.channels.page-of', [currentPage() + 1, pageCount()]) }}</span>
+                <button type="button" class="secondary small" [disabled]="currentPage() >= pageCount() - 1" (click)="goTo(currentPage() + 1)">{{ tr('studio.admin.channels.next') }} <app-ico name="chevronRight" [size]="14" /></button>
               </div>
             </nav>
           }
@@ -582,18 +580,18 @@
           <div class="empty ch-empty">
             @if (narrowed()) {
               <app-ico name="search" [size]="24" />
-              <strong>No channel matches.</strong>
+              <strong>{{ tr('studio.admin.channels.no-channel-matches') }}</strong>
               <p class="muted">
-                @if (query().trim()) { Nothing matches “{{ query().trim() }}” with the current filters. } @else { No channel fits the current filters. }
+                @if (query().trim()) { {{ tr('studio.admin.channels.nothing-matches-with-the-current-filters', [query().trim()]) }} } @else { {{ tr('studio.admin.channels.no-channel-fits-the-current-filters') }} }
               </p>
-              <button type="button" class="secondary" (click)="clearFilters()">Clear search and filters</button>
+              <button type="button" class="secondary" (click)="clearFilters()">{{ tr('studio.admin.channels.clear-search-and-filters') }}</button>
             } @else {
               <app-ico name="film" [size]="24" />
-              <strong>No channels yet.</strong>
-              <p class="muted">Connect a YouTube channel and it appears here, or add a brand by hand.</p>
+              <strong>{{ tr('studio.admin.channels.no-channels-yet') }}</strong>
+              <p class="muted">{{ tr('studio.admin.channels.connect-a-youtube-channel-and-it') }}</p>
               <div class="row" style="justify-content: center">
-                <button type="button" (click)="connectYouTube()" [disabled]="yt()?.configured === false"><app-ico name="youtube" /> Connect a YouTube channel</button>
-                <button type="button" class="secondary" (click)="toggleAdd()"><app-ico name="plus" /> Add brand</button>
+                <button type="button" (click)="connectYouTube()" [disabled]="yt()?.configured === false"><app-ico name="youtube" /> {{ tr('studio.admin.channels.connect-a-youtube-channel') }}</button>
+                <button type="button" class="secondary" (click)="toggleAdd()"><app-ico name="plus" /> {{ tr('studio.admin.channels.add-brand') }}</button>
               </div>
             }
           </div>

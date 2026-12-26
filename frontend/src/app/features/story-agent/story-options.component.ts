@@ -4,6 +4,8 @@ import { Component, computed, inject, input, model, signal } from '@angular/core
 import { VoiceoverEngine, VoiceoverVoice } from '../../core/models/api.models';
 import { STORY_LOOK_STYLES, StoryAgentOptions, StoryArtStyle, StoryBuildOptions, StoryPaceStyle } from '../../core/models/story-agent.models';
 import { ApiService } from '../../core/services/api.service';
+import { LocaleService } from '../../core/services/locale.service';
+import { storyLookup, storyText } from '../../core/i18n/story.i18n';
 
 let nextId = 0;
 
@@ -83,6 +85,12 @@ const PACES: { id: StoryPaceStyle; label: string }[] = [
   styleUrls: ['./story-options.component.css'],
 })
 export class StoryOptionsComponent {
+  private readonly i18n = inject(LocaleService);
+  /** UI text in the visitor's language; `{0}`-style slots are filled from `args`. */
+  protected t(key: string, args?: readonly unknown[]): string {
+    return storyText(this.i18n.t(key, '') || storyLookup(key, this.i18n.locale()), args);
+  }
+
   private readonly api = inject(ApiService);
 
   readonly caps = input.required<StoryAgentOptions>();

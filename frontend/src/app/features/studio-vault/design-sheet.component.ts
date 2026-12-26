@@ -10,6 +10,9 @@ import {
   setTrait, sourceOf, toDraft, voiceGroups, voiceKey, voiceLabel,
 } from './character-design';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, liveT } from '../../core/i18n/live.i18n';
+
 /**
  * The Creative Vault's design sheet: who a character is (personality, how they move and speak, colours, what they
  * carry, lines they are known for), the voice Story Agent always speaks them in, and, for a deity, the iconography
@@ -23,6 +26,8 @@ import {
   styleUrl: './design-sheet.component.css',
 })
 export class DesignSheetComponent {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly vault = inject(StudioVaultService);
 
   readonly characters = input.required<readonly VaultCharacterDto[]>();
@@ -69,7 +74,7 @@ export class DesignSheetComponent {
     try {
       this.options.set(await firstValueFrom(this.vault.designOptions()));
     } catch (e) {
-      this.error.set(e instanceof ApiFailure ? e.message : 'The design choices could not be loaded.');
+      this.error.set(e instanceof ApiFailure ? e.message : liveT('studio.live.designChoicesCouldNotLoaded'));
     }
   }
 
@@ -141,9 +146,9 @@ export class DesignSheetComponent {
       const d = toDraft(updated.design);
       this.draft.set(d);
       this.savedDraft.set(JSON.stringify(d));
-      this.notice.set(`Saved ${updated.name}'s design.`);
+      this.notice.set(liveT('studio.live.savedP0SDesign', { p0: updated.name }));
     } catch (e) {
-      this.error.set(e instanceof ApiFailure ? e.message : 'The design could not be saved.');
+      this.error.set(e instanceof ApiFailure ? e.message : liveT('studio.live.designCouldNotSaved'));
     } finally {
       this.busy.set(false);
     }

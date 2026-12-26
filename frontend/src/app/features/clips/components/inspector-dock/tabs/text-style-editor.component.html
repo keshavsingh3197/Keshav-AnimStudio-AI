@@ -1,71 +1,71 @@
 @let l = look();
 
 <div class="tse">
-  <div class="tse-label">Design</div>
+  <div class="tse-label">{{ 'studio.clips.textStyleEditor.design' | st }}</div>
   <div class="tse-designs">
     @for (d of designs; track d.id) {
-      <button type="button" class="tse-design" (click)="set(d.style)" [title]="d.label">
-        <span class="tse-design-sample" [style]="sample(d)">Aa</span>
-        <span class="tse-design-name">{{ d.label }}</span>
+      <button type="button" class="tse-design" (click)="set(d.style)" [title]="d.label | stEn">
+        <span class="tse-design-sample" [style]="sample(d)">{{ 'studio.clips.textStyleEditor.aa' | st }}</span>
+        <span class="tse-design-name">{{ d.label | stEn }}</span>
       </button>
     }
   </div>
 
   @if (showPresets()) {
-    <div class="tse-label">Position</div>
+    <div class="tse-label">{{ 'studio.clips.textStyleEditor.position' | st }}</div>
     <div class="tse-seg">
-      <button type="button" [class.on]="textStyle()?.position === 'top'" (click)="set({ position: 'top' })">⬆ Top</button>
-      <button type="button" [class.on]="textStyle()?.position === 'center'" (click)="set({ position: 'center' })">⏺ Center</button>
-      <button type="button" [class.on]="!textStyle()?.position || textStyle()?.position === 'bottom'" (click)="set({ position: 'bottom' })">⬇ Bottom</button>
+      <button type="button" [class.on]="textStyle()?.position === 'top'" (click)="set({ position: 'top' })">{{ 'studio.clips.textStyleEditor.top' | st }}</button>
+      <button type="button" [class.on]="textStyle()?.position === 'center'" (click)="set({ position: 'center' })">{{ 'studio.clips.textStyleEditor.center' | st }}</button>
+      <button type="button" [class.on]="!textStyle()?.position || textStyle()?.position === 'bottom'" (click)="set({ position: 'bottom' })">{{ 'studio.clips.textStyleEditor.bottom' | st }}</button>
     </div>
   }
   <div class="tse-row">
-    <span class="tse-k">Height</span>
+    <span class="tse-k">{{ 'studio.clips.textStyleEditor.height' | st }}</span>
     <input type="range" class="form-range" min="0" max="100" step="0.5"
            [ngModel]="l.y" (ngModelChange)="setHeight(+$event)"
-           title="Move up or down - or drag the text on the preview" />
+           [title]="'studio.clips.textStyleEditor.moveUpOrDownOrDrag' | st" />
     <span class="tse-v mono">{{ l.y | number:'1.0-0' }}%</span>
   </div>
   @if (l.box !== 'band') {
     <div class="tse-row">
-      <span class="tse-k">Across</span>
+      <span class="tse-k">{{ 'studio.clips.textStyleEditor.across' | st }}</span>
       <input type="range" class="form-range" min="0" max="100" step="0.5"
              [ngModel]="l.x" (ngModelChange)="setAcross(+$event)"
-             title="Move left or right - or drag the text on the preview" />
+             [title]="'studio.clips.textStyleEditor.moveLeftOrRightOrDrag' | st" />
       <span class="tse-v mono">{{ l.x | number:'1.0-0' }}%</span>
     </div>
   }
 
   <div class="tse-row">
-    <span class="tse-k">Size</span>
+    <span class="tse-k">{{ 'studio.clips.textStyleEditor.size' | st }}</span>
     <input type="range" class="form-range" min="10" max="72" step="1"
            [ngModel]="l.fontSize" (ngModelChange)="set({ fontSize: +$event })" />
     <span class="tse-v mono">{{ l.fontSize }}</span>
   </div>
 
-  <div class="tse-label">Text colour</div>
+  <div class="tse-label">{{ 'studio.clips.textStyleEditor.textColour' | st }}</div>
   <div class="tse-colors">
     @for (c of textSwatches; track c) {
       <button type="button" class="tse-swatch" [class.on]="l.color === c" [style.background]="c"
               [title]="c" (click)="set({ color: c })"></button>
     }
-    <input type="color" class="tse-picker" [ngModel]="l.color" (ngModelChange)="set({ color: $event })" title="Any colour" />
+    <input type="color" class="tse-picker" [ngModel]="l.color" (ngModelChange)="set({ color: $event })" [title]="'studio.clips.textStyleEditor.anyColour' | st" />
   </div>
 
-  <div class="tse-label" title="Wrap any letter or word in [brackets] (e.g. Ch[a]nged) to highlight it in this colour">Accent [bracket] colour</div>
+  <div class="tse-label" [title]="'studio.clips.textStyleEditor.wrapAnyLetterOrWordIn' | st">{{ 'studio.clips.textStyleEditor.accentBracketColour' | st }}</div>
   <div class="tse-colors">
     @for (c of textSwatches; track c) {
       <button type="button" class="tse-swatch" [class.on]="(l.accentColor ?? '#facc15') === c" [style.background]="c"
-              [title]="'Highlight [text] in ' + c" (click)="set({ accentColor: c })"></button>
+              [title]="('studio.clips.textStyleEditor.highlightTextIn' | st : (c))" (click)="set({ accentColor: c })"></button>
     }
-    <input type="color" class="tse-picker" [ngModel]="l.accentColor ?? '#facc15'" (ngModelChange)="set({ accentColor: $event })" title="Accent colour for [bracketed] letters" />
+    <input type="color" class="tse-picker" [ngModel]="l.accentColor ?? '#facc15'" (ngModelChange)="set({ accentColor: $event })" [title]="'studio.clips.textStyleEditor.accentColourForBracketedLetters' | st" />
   </div>
 
-  <div class="tse-label">Background</div>
+  <div class="tse-label">{{ 'studio.clips.textStyleEditor.background' | st }}</div>
   <div class="tse-seg">
-    <button type="button" [class.on]="l.box === 'none'" (click)="setBox('none')">None</button>
-    <button type="button" [class.on]="l.box === 'box'" (click)="setBox('box')" title="A plate behind each line">Box</button>
-    <button type="button" [class.on]="l.box === 'band'" (click)="setBox('band')" title="A strip the full width of the frame">Full-width band</button>
+    <button type="button" [class.on]="l.box === 'none'" (click)="setBox('none')">{{ 'studio.clips.textStyleEditor.none' | st }}</button>
+    <button type="button" [class.on]="l.box === 'box'" (click)="setBox('box')" [title]="'studio.clips.textStyleEditor.aPlateBehindEachLine' | st">{{ 'studio.clips.textStyleEditor.box' | st }}</button>
+    <button type="button" [class.on]="l.box === 'band'" (click)="setBox('band')" [title]="'studio.clips.textStyleEditor.aStripTheFullWidthOf' | st">{{ 'studio.clips.textStyleEditor.fullWidthBand' | st }}</button>
   </div>
   @if (l.box !== 'none') {
     <div class="tse-colors">
@@ -73,10 +73,10 @@
         <button type="button" class="tse-swatch" [class.on]="l.boxColor === c" [style.background]="c"
                 [title]="c" (click)="set({ boxColor: c })"></button>
       }
-      <input type="color" class="tse-picker" [ngModel]="l.boxColor" (ngModelChange)="set({ boxColor: $event })" title="Any colour" />
+      <input type="color" class="tse-picker" [ngModel]="l.boxColor" (ngModelChange)="set({ boxColor: $event })" [title]="'studio.clips.textStyleEditor.anyColour' | st" />
     </div>
     <div class="tse-row">
-      <span class="tse-k">Opacity</span>
+      <span class="tse-k">{{ 'studio.clips.textStyleEditor.opacity' | st }}</span>
       <input type="range" class="form-range" min="0" max="1" step="0.05"
              [ngModel]="l.boxOpacity" (ngModelChange)="set({ boxOpacity: +$event })" />
       <span class="tse-v mono">{{ l.boxOpacity * 100 | number:'1.0-0' }}%</span>
@@ -84,15 +84,15 @@
   }
 
   <div class="tse-row">
-    <span class="tse-k">Outline</span>
+    <span class="tse-k">{{ 'studio.clips.textStyleEditor.outline' | st }}</span>
     <input type="range" class="form-range" min="0" [max]="maxOutline" step="0.5"
            [ngModel]="l.outlineWidth" (ngModelChange)="set({ outlineWidth: +$event })" />
     <input type="color" class="tse-picker" [ngModel]="l.outlineColor" (ngModelChange)="set({ outlineColor: $event })"
-           [disabled]="l.outlineWidth === 0" title="Outline colour" />
+           [disabled]="l.outlineWidth === 0" [title]="'studio.clips.textStyleEditor.outlineColour' | st" />
   </div>
 
   <div class="tse-toggles">
-    <label><input type="checkbox" [ngModel]="l.shadow" (ngModelChange)="set({ shadow: $event })" /> Shadow</label>
-    <label><input type="checkbox" [ngModel]="l.uppercase" (ngModelChange)="set({ uppercase: $event })" /> UPPERCASE</label>
+    <label><input type="checkbox" [ngModel]="l.shadow" (ngModelChange)="set({ shadow: $event })" /> {{ 'studio.clips.textStyleEditor.shadow' | st }}</label>
+    <label><input type="checkbox" [ngModel]="l.uppercase" (ngModelChange)="set({ uppercase: $event })" /> {{ 'studio.clips.textStyleEditor.uppercase' | st }}</label>
   </div>
 </div>

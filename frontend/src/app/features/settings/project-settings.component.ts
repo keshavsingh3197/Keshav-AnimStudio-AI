@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import { Component, OnDestroy, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -9,6 +8,7 @@ import {
   OutroBody, OutroKind, ProjectContentType, aspectRatioLabel, videoFormat,
 } from '../../core/models/api.models';
 import { ApiService } from '../../core/services/api.service';
+import { LocaleService } from '../../core/services/locale.service';
 import { MediaToolsService } from '../../core/services/media-tools.service';
 import { ProjectStore } from '../../core/services/project-store';
 import { StatusService } from '../../core/services/status.service';
@@ -18,7 +18,7 @@ import { WatermarkPreviewComponent } from '../../shared/watermark-preview.compon
 /** Project-wide settings: canvas, frame rate, intended use and the music bed. */
 @Component({
   selector: 'app-project-settings',
-  imports: [FormsModule, DecimalPipe, RouterLink, FileDropDirective, WatermarkPreviewComponent],
+  imports: [FormsModule, RouterLink, FileDropDirective, WatermarkPreviewComponent],
   templateUrl: './project-settings.component.html',
   styleUrls: ['./project-settings.component.css'],
 })
@@ -28,6 +28,7 @@ export class ProjectSettingsComponent implements OnDestroy {
 
   readonly store = inject(ProjectStore);
   readonly status = inject(StatusService);
+  protected readonly locale = inject(LocaleService);
 
   readonly presets = CANVAS_PRESETS;
   readonly intents = DISTRIBUTION_INTENTS;
@@ -150,13 +151,12 @@ export class ProjectSettingsComponent implements OnDestroy {
   onChannelChange(channelId: string): void {
     this.form.brandChannelId = channelId;
     this.syncChannelBranding(); // also shows its watermark when following
-    const c = this.selectedChannel();
     this.form.defaultOutroKind = 'None';
     this.setEndCardPreview(null);
     this.status.notify([
       this.form.followChannelWatermark
-        ? `Using the "${c?.name ?? 'Default'}" channel's watermark and end card. Save to keep it.`
-        : `Using the "${c?.name ?? 'Default'}" channel's end card; this project keeps its custom watermark. Save to keep it.`,
+        ? this.locale.t('studio.settings.usingChannelBoth', '', { name: this.channelLabel() })
+        : this.locale.t('studio.settings.usingChannelEndCard', '', { name: this.channelLabel() }),
     ]);
   }
 
@@ -278,7 +278,7 @@ export class ProjectSettingsComponent implements OnDestroy {
       this.form.defaultWatermarkLogoId = asset.id;
       if (!asset.hasAlpha) {
         this.status.notify([
-          `"${asset.name}" has no transparency. A PNG with a transparent background is recommended for logos.`,
+          this.locale.t('studio.settings.noAlpha', '', { name: asset.name }),
         ]);
       }
     });
@@ -296,23 +296,48 @@ export class ProjectSettingsComponent implements OnDestroy {
   readonly getAspect = aspectRatioLabel;
 
   getPresetShortLabel(preset: { label: string; width: number; height: number }): string {
-    if (preset.width === 1920 && preset.height === 1080) return '16:9 Landscape (1080p)';
-    if (preset.width === 1280 && preset.height === 720) return '16:9 Landscape (720p)';
-    if (preset.width === 1080 && preset.height === 1920) return '9:16 Shorts / Reels';
-    if (preset.width === 1080 && preset.height === 1080) return '1:1 Square';
+    const t = this.locale;
+    if (preset.width === 1920 && preset.height === 1080) return t.t('studio.settings.preset1080');
+    if (preset.width === 1280 && preset.height === 720) return t.t('studio.settings.preset720');
+    if (preset.width === 1080 && preset.height === 1920) return t.t('studio.settings.presetShorts');
+    if (preset.width === 1080 && preset.height === 1080) return t.t('studio.settings.presetSquare');
     return preset.label;
   }
 
-  formatPosLabel(pos: WatermarkPosition): string {
+  formatPosLabel(pos: WatermarkPosition | string): string {
+    const t = this.locale;
     switch (pos) {
-      case 'TopLeft': return '↖ Top-Left';
-      case 'TopCenter': return '↑ Top-Center';
-      case 'TopRight': return '↗ Top-Right';
-      case 'BottomLeft': return '↙ Bottom-Left';
-      case 'BottomCenter': return '↓ Bottom-Center';
-      case 'BottomRight': return '↘ Bottom-Right';
+      case 'TopLeft': return '↖ ' + t.t('studio.settings.pos.topLeft');
+      case 'TopCenter': return '↑ ' + t.t('studio.settings.pos.topCenter');
+      case 'TopRight': return '↗ ' + t.t('studio.settings.pos.topRight');
+      case 'BottomLeft': return '↙ ' + t.t('studio.settings.pos.bottomLeft');
+      case 'BottomCenter': return '↓ ' + t.t('studio.settings.pos.bottomCenter');
+      case 'BottomRight': return '↘ ' + t.t('studio.settings.pos.bottomRight');
       default: return pos;
     }
+  }
+
+  /** The selected channel's name, or "Default" in the UI language. */
+  channelLabel(): string {
+    return this.selectedChannel()?.name ?? this.locale.t('studio.common.default');
+  }
+
+  /** Watermark kind (None/Text/Logo) in the UI language; the stored value is unchanged. */
+  wmKindLabel(kind: string | null | undefined): string {
+    if (!kind) return '';
+    return this.locale.t(`studio.settings.wmKind.${kind.toLowerCase()}`, kind);
+  }
+
+  /** Outro kind (None/Video/Image/Card) in the UI language. */
+  outroKindLabel(kind: string | null | undefined): string {
+    if (!kind) return '';
+    return this.locale.t(`studio.settings.outroKind.${kind.toLowerCase()}`, kind);
+  }
+
+  /** Outro transition name in the UI language. */
+  transitionLabel(transition: string | null | undefined): string {
+    if (!transition) return '';
+    return this.locale.t(`studio.settings.transition.${transition.toLowerCase()}`, transition);
   }
 
   onDimensionChange(): void {
@@ -411,16 +436,21 @@ export class ProjectSettingsComponent implements OnDestroy {
   endCardLabel(): string {
     switch (this.endCardSource()) {
       case 'project':
-        return this.form.defaultOutroKind === 'Video' ? "This project's own outro video" : "This project's own end-card graphic";
+        return this.form.defaultOutroKind === 'Video'
+          ? this.locale.t('studio.settings.endOwnVideo')
+          : this.locale.t('studio.settings.endOwnImage');
       case 'global': {
         const g = this.globalOutro()!;
-        const channel = `"${this.selectedChannel()?.name ?? 'Default'}" channel`;
-        return g.kind === 'Card'
-          ? `The ${channel}'s end card (QR code` + (g.headline ? ` + "${g.headline}"` : '') + ')'
-          : `The ${channel}'s outro ${g.kind.toLowerCase()}`;
+        const name = this.channelLabel();
+        if (g.kind === 'Card') {
+          return g.headline
+            ? this.locale.t('studio.settings.endChannelCardHeadline', '', { name, headline: g.headline })
+            : this.locale.t('studio.settings.endChannelCard', '', { name });
+        }
+        return this.locale.t('studio.settings.endChannelOutro', '', { name, kind: this.outroKindLabel(g.kind) });
       }
       default:
-        return 'No end card - exports finish on the last clip.';
+        return this.locale.t('studio.settings.endNone');
     }
   }
 
@@ -438,7 +468,7 @@ export class ProjectSettingsComponent implements OnDestroy {
       error: () => {
         this.setEndCardPreview(null);
         this.endCardPreviewBusy.set(false);
-        this.endCardPreviewError.set('Could not render the end card. Check the outro here or in global branding.');
+        this.endCardPreviewError.set(this.locale.t('studio.settings.endPreviewFailed'));
       },
     });
   }
@@ -502,7 +532,7 @@ export class ProjectSettingsComponent implements OnDestroy {
 
     const imageSeconds = this.form.imageDurationSeconds;
     if (imageSeconds !== null && (!Number.isFinite(imageSeconds) || imageSeconds < 0.5 || imageSeconds > 120)) {
-      this.status.notify(['Image duration must be between 0.5 and 120 seconds, or blank for the studio default.']);
+      this.status.notify([this.locale.t('studio.settings.imageDurationInvalid')]);
       return;
     }
 

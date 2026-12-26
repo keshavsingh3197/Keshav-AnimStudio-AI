@@ -7,18 +7,18 @@
     </div>
     <div>
       <div class="row">
-        <h2>Storage</h2>
+        <h2>{{ tr('studio.admin.storage.storage') }}</h2>
         @if (detail(); as d) { <span class="pill brand">{{ d.summary.provider }}</span> }
       </div>
-      <p class="muted">Uploaded clips, generated media and finished renders. The project hub's bar shows the same numbers.</p>
+      <p class="muted">{{ tr('studio.admin.storage.uploaded-clips-generated-media-and-finished') }}</p>
     </div>
   </div>
   <div class="row st-actions">
     <button type="button" class="secondary" (click)="exportCsv()" [disabled]="!detail() || detail()!.folders.length === 0"
-            title="Download the folder breakdown as a spreadsheet">⬇ Export folders</button>
+            [title]="tr('studio.admin.storage.download-the-folder-breakdown-as-a')">{{ tr('studio.admin.storage.export-folders') }}</button>
     <button type="button" class="secondary" (click)="load(true)" [disabled]="measuring() || loading()">
       @if (measuring()) { <span class="spinner" aria-hidden="true"></span> }
-      ↻ Measure now
+      {{ tr('studio.admin.storage.measure-now') }}
     </button>
   </div>
 </div>
@@ -26,51 +26,50 @@
 @if (failure(); as message) {
   <div class="notice error ad-flash" role="alert">
     <span>{{ message }}</span>
-    <button type="button" class="ad-link" (click)="load(false)">Try again</button>
+    <button type="button" class="ad-link" (click)="load(false)">{{ tr('studio.admin.storage.try-again') }}</button>
   </div>
 }
 
 @if (flash(); as f) {
   <div class="notice ad-flash" [class.error]="f.tone === 'err'" [class.notice-info]="f.tone === 'ok'" [attr.role]="f.tone === 'err' ? 'alert' : 'status'">
     <span>{{ f.text }}</span>
-    <button type="button" class="ad-link" (click)="flash.set(null)">Dismiss</button>
+    <button type="button" class="ad-link" (click)="flash.set(null)">{{ tr('studio.admin.storage.dismiss') }}</button>
   </div>
 }
 
 @if (detail(); as d) {
   @if (!d.summary.isMeasurable) {
-    <div class="notice">{{ d.summary.provider }} storage is not measured from this server; set a quota anyway to keep the bar meaningful.</div>
+    <div class="notice">{{ tr('studio.admin.storage.storage-is-not-measured-from-this', [d.summary.provider]) }}</div>
   }
   @if (diskLow()) {
     <div class="notice error" role="alert">
-      <strong>The drive is nearly full.</strong>
-      Only {{ bytes(d.diskFreeBytes) }} is free{{ diskFreePct() !== null ? ' (' + pct(diskFreePct()!) + ')' : '' }}. Renders need working space,
-      so free some up before the next one &mdash; a quota does not create room that the drive does not have.
+      <strong>{{ tr('studio.admin.storage.the-drive-is-nearly-full') }}</strong>
+      {{ tr('studio.admin.storage.only-is-free-renders-need-working', [bytes(d.diskFreeBytes), diskFreePct() !== null ? ' (' + pct(diskFreePct()!) + ')' : '']) }}
     </div>
   }
 
   <div class="ad-kpis">
     <div class="ad-kpi" [class.is-warn]="state() === 'warn'" [class.is-err]="state() === 'full'">
-      <span class="ad-kpi-label">Used storage</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.storage.used-storage') }}</span>
       <strong class="ad-kpi-val">{{ bytes(d.summary.usedBytes) }}</strong>
-      <span class="ad-kpi-sub">{{ d.summary.capacityBytes ? pct(percent()) + ' of ' + bytes(d.summary.capacityBytes) : 'no capacity known' }}</span>
+      <span class="ad-kpi-sub">{{ d.summary.capacityBytes ? pct(percent()) + (' ' + tr('studio.admin.storage.of') + ' ') + bytes(d.summary.capacityBytes) : tr('studio.admin.storage.no-capacity-known') }}</span>
     </div>
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Stored files</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.storage.stored-files') }}</span>
       <strong class="ad-kpi-val">{{ d.fileCount }}</strong>
-      <span class="ad-kpi-sub">in {{ d.folders.length }} {{ d.folders.length === 1 ? 'folder' : 'folders' }}</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.storage.in', [d.folders.length, d.folders.length === 1 ? tr('studio.admin.storage.folder') : tr('studio.admin.storage.folders')]) }}</span>
     </div>
     @if (d.diskFreeBytes !== null) {
       <div class="ad-kpi" [class.is-ok]="!diskLow()" [class.is-err]="diskLow()">
-        <span class="ad-kpi-label">Drive free space</span>
+        <span class="ad-kpi-label">{{ tr('studio.admin.storage.drive-free-space') }}</span>
         <strong class="ad-kpi-val">{{ bytes(d.diskFreeBytes) }}</strong>
-        <span class="ad-kpi-sub">{{ diskFreePct() !== null ? pct(diskFreePct()!) + ' of the drive' : 'on the drive' }}</span>
+        <span class="ad-kpi-sub">{{ diskFreePct() !== null ? pct(diskFreePct()!) + (' ' + tr('studio.admin.storage.of-the-drive')) : tr('studio.admin.storage.on-the-drive') }}</span>
       </div>
     }
     <div class="ad-kpi">
-      <span class="ad-kpi-label">Quota limit</span>
-      <strong class="ad-kpi-val">{{ d.quotaGb ? d.quotaGb + ' GB' : 'Uncapped' }}</strong>
-      <span class="ad-kpi-sub">{{ d.quotaGb ? 'the bar fills against this' : 'the bar fills against the drive' }}</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.storage.quota-limit') }}</span>
+      <strong class="ad-kpi-val">{{ d.quotaGb ? d.quotaGb + (' ' + tr('studio.admin.storage.gb')) : tr('studio.admin.storage.uncapped') }}</strong>
+      <span class="ad-kpi-sub">{{ d.quotaGb ? tr('studio.admin.storage.the-bar-fills-against-this') : tr('studio.admin.storage.the-bar-fills-against-the-drive') }}</span>
     </div>
   </div>
 
@@ -79,20 +78,18 @@
       <strong>{{ bytes(d.summary.usedBytes) }}</strong>
       @if (d.summary.capacityBytes) {
         <span class="muted">
-          of {{ bytes(d.summary.capacityBytes) }}
-          ({{ d.summary.capacitySource === 'quota' ? 'quota' : 'whole drive - no quota set' }})
-          &middot; {{ pct(percent()) }}
+          {{ tr('studio.admin.storage.of-2', [bytes(d.summary.capacityBytes), d.summary.capacitySource === 'quota' ? tr('studio.admin.storage.quota') : tr('studio.admin.storage.whole-drive-no-quota-set'), pct(percent())]) }}
         </span>
         <span class="pill st-state" [class.ok]="state() === 'ok'" [class.warn]="state() === 'warn'" [class.err]="state() === 'full'">
-          {{ state() === 'full' ? 'Full' : state() === 'warn' ? 'Getting full' : 'Healthy' }} &middot; {{ headline() }}
+          {{ state() === 'full' ? tr('studio.admin.storage.full') : state() === 'warn' ? tr('studio.admin.storage.getting-full') : tr('studio.admin.storage.healthy') }} &middot; {{ headline() }}
         </span>
       }
     </div>
-    <div class="st-track" role="img" [attr.aria-label]="bytes(d.summary.usedBytes) + ' used' + (d.summary.capacityBytes ? ', ' + pct(percent()) : '')">
+    <div class="st-track" role="img" [attr.aria-label]="bytes(d.summary.usedBytes) + (' ' + tr('studio.admin.storage.used')) + (d.summary.capacityBytes ? ', ' + pct(percent()) : '')">
       @for (s of segments(); track s.name) {
-        <i class="st-seg" [style.width.%]="s.width" [style.background]="s.colour" [title]="s.name + ': ' + bytes(s.bytes) + ', ' + s.files + ' files'"></i>
+        <i class="st-seg" [style.width.%]="s.width" [style.background]="s.colour" [title]="s.name + ': ' + bytes(s.bytes) + ', ' + s.files + (' ' + tr('studio.admin.storage.files'))"></i>
       }
-      @if (d.summary.capacityBytes) { <b class="st-tick" style="left: 85%" title="Turns amber at 85%"></b> }
+      @if (d.summary.capacityBytes) { <b class="st-tick" style="left: 85%" [title]="tr('studio.admin.storage.turns-amber-at-85')"></b> }
     </div>
     @if (segments().length > 0) {
       <ul class="st-legend">
@@ -102,57 +99,56 @@
       </ul>
     }
     <div class="st-sub muted">
-      {{ d.fileCount }} files
-      @if (d.diskFreeBytes !== null) { &middot; {{ bytes(d.diskFreeBytes) }} free on the drive }
-      @if (measuredAgo()) { &middot; measured {{ measuredAgo() }} }
+      {{ tr('studio.admin.storage.files-2', [d.fileCount]) }}
+      @if (d.diskFreeBytes !== null) { {{ tr('studio.admin.storage.free-on-the-drive', [bytes(d.diskFreeBytes)]) }} }
+      @if (measuredAgo()) { {{ tr('studio.admin.storage.measured', [measuredAgo()]) }} }
     </div>
   </div>
 
   <div class="st-grid">
     <div class="card st-card">
       <div class="studio-card-head">
-        <div class="studio-card-title-group"><h3>Quota</h3></div>
-        @if (d.quotaGb !== null) { <span class="pill">{{ d.quotaGb }} GB now</span> }
+        <div class="studio-card-title-group"><h3>{{ tr('studio.admin.storage.quota-2') }}</h3></div>
+        @if (d.quotaGb !== null) { <span class="pill">{{ tr('studio.admin.storage.gb-now', [d.quotaGb]) }}</span> }
       </div>
       <p class="muted">
-        The space set aside for this studio. Leave empty to measure against the whole drive. A quota only changes what the
-        bar fills against &mdash; it never deletes or blocks anything.
+        {{ tr('studio.admin.storage.the-space-set-aside-for-this') }}
       </p>
       <div class="st-quota">
-        <input type="number" min="1" max="1000000" step="1" placeholder="No quota" aria-label="Quota in gigabytes"
+        <input type="number" min="1" max="1000000" step="1" [placeholder]="tr('studio.admin.storage.no-quota')" [attr.aria-label]="tr('studio.admin.storage.quota-in-gigabytes')"
                [value]="quotaInput() ?? d.quotaGb ?? ''" (input)="onQuotaInput($any($event.target).value)"
                (keydown.enter)="saveQuota()" (keydown.escape)="resetQuotaInput()" />
-        <span class="muted">GB</span>
+        <span class="muted">{{ tr('studio.admin.storage.gb') }}</span>
       </div>
-      <div class="st-presets" role="group" aria-label="Quota presets">
+      <div class="st-presets" role="group" [attr.aria-label]="tr('studio.admin.storage.quota-presets')">
         @for (gb of presets; track gb) {
           <button type="button" class="ad-chip" [class.is-active]="(quotaInput() ?? '' + (d.quotaGb ?? '')) === '' + gb" (click)="usePreset(gb)">
-            {{ gb >= 1000 ? (gb / 1000) + ' TB' : gb + ' GB' }}
+            {{ gb >= 1000 ? (gb / 1000) + (' ' + tr('studio.admin.storage.tb')) : gb + (' ' + tr('studio.admin.storage.gb')) }}
           </button>
         }
       </div>
 
       @if (!quotaValid()) {
-        <p class="st-error" role="alert">Enter a whole number of GB from 1 up, or leave it empty.</p>
+        <p class="st-error" role="alert">{{ tr('studio.admin.storage.enter-a-whole-number-of-gb') }}</p>
       } @else if (preview(); as p) {
         <div class="st-preview" [attr.data-state]="p.state">
           <div class="st-mini"><i [style.width.%]="p.pct > 100 ? 100 : p.pct"></i></div>
           <span>
-            At {{ quotaDraft() }} GB the bar would read <strong>{{ pct(p.pct) }}</strong>
-            @if (p.state === 'ok') { &mdash; healthy. } @else if (p.state === 'warn') { &mdash; getting full. } @else { &mdash; full. }
+            {{ tr('studio.admin.storage.at-gb-the-bar-would-read', [quotaDraft()]) }} <strong>{{ pct(p.pct) }}</strong>
+            @if (p.state === 'ok') { {{ tr('studio.admin.storage.healthy-2') }} } @else if (p.state === 'warn') { {{ tr('studio.admin.storage.getting-full-2') }} } @else { {{ tr('studio.admin.storage.full-2') }} }
           </span>
         </div>
       }
 
       @if (confirmLow()) {
-        <div class="notice error st-confirm" role="alertdialog" aria-label="Confirm a quota below current usage">
+        <div class="notice error st-confirm" role="alertdialog" [attr.aria-label]="tr('studio.admin.storage.confirm-a-quota-below-current-usage')">
           <span>
-            <strong>That is below the {{ bytes(d.summary.usedBytes) }} already stored.</strong>
-            Nothing is deleted &mdash; the bar will simply read as full.
+            <strong>{{ tr('studio.admin.storage.that-is-below-the-already-stored', [bytes(d.summary.usedBytes)]) }}</strong>
+            {{ tr('studio.admin.storage.nothing-is-deleted-the-bar-will') }}
           </span>
           <span class="st-confirm-actions">
-            <button type="button" class="ad-btn" (click)="saveQuota()" [disabled]="savingQuota()">Yes, set it anyway</button>
-            <button type="button" class="ad-link" (click)="confirmLow.set(false)">Cancel</button>
+            <button type="button" class="ad-btn" (click)="saveQuota()" [disabled]="savingQuota()">{{ tr('studio.admin.storage.yes-set-it-anyway') }}</button>
+            <button type="button" class="ad-link" (click)="confirmLow.set(false)">{{ tr('studio.admin.storage.cancel') }}</button>
           </span>
         </div>
       }
@@ -160,13 +156,13 @@
       <div class="st-quota-actions">
         <button type="button" (click)="saveQuota()" [disabled]="savingQuota() || !quotaValid() || !quotaDirty()">
           @if (savingQuota()) { <span class="spinner" aria-hidden="true"></span> }
-          Save quota
+          {{ tr('studio.admin.storage.save-quota') }}
         </button>
         @if (quotaInput() !== null) {
-          <button type="button" class="secondary" (click)="resetQuotaInput()" [disabled]="savingQuota()">Discard</button>
+          <button type="button" class="secondary" (click)="resetQuotaInput()" [disabled]="savingQuota()">{{ tr('studio.admin.storage.discard') }}</button>
         }
         @if (d.quotaGb !== null) {
-          <button type="button" class="secondary" (click)="clearQuota()" [disabled]="savingQuota()">Remove quota</button>
+          <button type="button" class="secondary" (click)="clearQuota()" [disabled]="savingQuota()">{{ tr('studio.admin.storage.remove-quota') }}</button>
         }
       </div>
     </div>
@@ -174,7 +170,7 @@
     <div class="card st-card">
       <div class="studio-card-head">
         <div class="studio-card-title-group">
-          <h3>By folder</h3>
+          <h3>{{ tr('studio.admin.storage.by-folder') }}</h3>
           <span class="pill">{{ d.folders.length }}</span>
         </div>
         @if (d.folders.length > 4) {
@@ -182,7 +178,7 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
             </svg>
-            <input #search type="search" placeholder="Filter folders…" aria-label="Filter folders"
+            <input #search type="search" [placeholder]="tr('studio.admin.storage.filter-folders')" [attr.aria-label]="tr('studio.admin.storage.filter-folders-2')"
                    [value]="query()" (input)="query.set(search.value)" (keydown.escape)="query.set('')" />
           </div>
         }
@@ -190,23 +186,23 @@
       @if (d.folders.length === 0) {
         <div class="ad-empty">
           <span class="ad-empty-ico" aria-hidden="true">📂</span>
-          <strong>Nothing stored yet</strong>
-          <p>Uploaded clips, generated media and renders will be listed here by folder.</p>
+          <strong>{{ tr('studio.admin.storage.nothing-stored-yet') }}</strong>
+          <p>{{ tr('studio.admin.storage.uploaded-clips-generated-media-and-renders') }}</p>
         </div>
       } @else if (folderRows().length === 0) {
         <div class="ad-empty">
-          <strong>No folder matches</strong>
-          <button type="button" class="ad-btn" (click)="query.set('')">Clear filter</button>
+          <strong>{{ tr('studio.admin.storage.no-folder-matches') }}</strong>
+          <button type="button" class="ad-btn" (click)="query.set('')">{{ tr('studio.admin.storage.clear-filter') }}</button>
         </div>
       } @else {
         <div class="studio-table-wrap">
           <table class="st-table">
             <thead>
               <tr>
-                <th [attr.aria-sort]="ariaSort('name')"><button type="button" class="st-th" (click)="sortBy('name')">Folder @if (sortKey() === 'name') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
-                <th [attr.aria-sort]="ariaSort('bytes')"><button type="button" class="st-th" (click)="sortBy('bytes')">Size @if (sortKey() === 'bytes') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
-                <th>Share</th>
-                <th [attr.aria-sort]="ariaSort('files')"><button type="button" class="st-th" (click)="sortBy('files')">Files @if (sortKey() === 'files') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
+                <th [attr.aria-sort]="ariaSort('name')"><button type="button" class="st-th" (click)="sortBy('name')">{{ tr('studio.admin.storage.folder-2') }} @if (sortKey() === 'name') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
+                <th [attr.aria-sort]="ariaSort('bytes')"><button type="button" class="st-th" (click)="sortBy('bytes')">{{ tr('studio.admin.storage.size') }} @if (sortKey() === 'bytes') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
+                <th>{{ tr('studio.admin.storage.share') }}</th>
+                <th [attr.aria-sort]="ariaSort('files')"><button type="button" class="st-th" (click)="sortBy('files')">{{ tr('studio.admin.storage.files-3') }} @if (sortKey() === 'files') { <span>{{ sortDesc() ? '▼' : '▲' }}</span> }</button></th>
               </tr>
             </thead>
             <tbody>
@@ -238,5 +234,5 @@
     }
   </div>
   <div class="card" aria-hidden="true"><span class="ad-skel" style="height: 5rem; width: 100%"></span></div>
-  <span class="ad-sr" role="status">Measuring storage…</span>
+  <span class="ad-sr" role="status">{{ tr('studio.admin.storage.measuring-storage') }}</span>
 }

@@ -1,11 +1,10 @@
 <section class="page ca studio-wide-page">
   <header class="ca-head">
     <div class="ca-head-text">
-      <p class="ca-eyebrow"><span class="ca-badge" aria-hidden="true">▶</span> YouTube Studio Hub</p>
-      <h1>Channel analysis &amp; plan</h1>
+      <p class="ca-eyebrow"><span class="ca-badge" aria-hidden="true">▶</span> {{ tx('studio.live.youtubeStudioHub') }}</p>
+      <h1>{{ tx('studio.live.channelAnalysisPlan') }}</h1>
       <p class="ca-sub">
-        How your recent videos are doing for their age, what that shows, and what to make next. Results are kept, so
-        opening this page costs nothing — refresh to read new numbers from YouTube.
+        {{ tx('studio.live.howRecentVideosDoingTheir') }}
       </p>
     </div>
   </header>
@@ -17,19 +16,19 @@
   }
 
   @if (channels() === null) {
-    <div class="ca-skeleton" role="status" aria-label="Loading">
+    <div class="ca-skeleton" role="status" [attr.aria-label]="tx('studio.live.loading')">
       <div class="ca-sk ca-sk-wide"></div>
       <div class="ca-sk-row"><div class="ca-sk"></div><div class="ca-sk"></div><div class="ca-sk"></div><div class="ca-sk"></div></div>
     </div>
   } @else if ((channels() ?? []).length === 0) {
     <div class="card empty ca-center">
       <div class="ca-empty-icon" aria-hidden="true">📺</div>
-      <p>No YouTube channel is connected.</p>
-      <a routerLink="/youtube" class="ca-btn">Connect a channel</a>
+      <p>{{ tx('studio.live.noYoutubeChannelConnected') }}</p>
+      <a routerLink="/youtube" class="ca-btn">{{ tx('studio.live.connectChannel') }}</a>
     </div>
   } @else {
     @if ((channels() ?? []).length > 1) {
-      <div class="ca-tabs" role="tablist" aria-label="Channel">
+      <div class="ca-tabs" role="tablist" [attr.aria-label]="tx('studio.live.channel')">
         @for (c of channels(); track c.channelId) {
           <button type="button" role="tab" [attr.aria-selected]="c.channelId === current()?.channelId"
                   [class.active]="c.channelId === current()?.channelId" (click)="select(c.channelId)">
@@ -48,8 +47,8 @@
           <div>
             <h2>{{ c.channelTitle }}</h2>
             <p class="ca-meta">
-              @if (c.fetchedAtUtc) { <span class="ca-dot ok"></span> Numbers read {{ c.fetchedAtUtc | date: 'medium' }} } @else { <span class="ca-dot"></span> Not analysed yet }
-              @if (c.nextRefreshAtUtc) { · can be read again at {{ c.nextRefreshAtUtc | date: 'shortTime' }} }
+              @if (c.fetchedAtUtc) { <span class="ca-dot ok"></span> {{ tx('studio.live.numbersReadP0', { p0: (c.fetchedAtUtc | liveDate: 'medium' : tx.intl()) }) }} } @else { <span class="ca-dot"></span> {{ tx('studio.live.notAnalysedYet') }} }
+              @if (c.nextRefreshAtUtc) { {{ tx('studio.live.canReadAgainP0', { p0: (c.nextRefreshAtUtc | liveDate: 'shortTime' : tx.intl()) }) }} }
             </p>
           </div>
         </div>
@@ -57,25 +56,25 @@
           @if (auth.isAuthenticated()) {
             @if (currentDrive(); as dr) {
               <button type="button" class="ca-ghost" [disabled]="reconnecting() !== null" (click)="reconnectDrive()"
-                      [title]="dr.accountEmail ? 'Drive: ' + dr.accountEmail : 'Connect Google Drive'">
-                {{ reconnecting() === 'drive' ? 'Opening Google…' : !dr.connected ? '💾 Connect Drive' : dr.needsReconnect ? '⚠️ Reconnect Drive' : '✓ Drive Ready' }}
+                      [title]="dr.accountEmail ? tx('studio.live.driveP0', { p0: dr.accountEmail }) : tx('studio.live.connectGoogleDrive')">
+                {{ reconnecting() === 'drive' ? tx('studio.live.openingGoogle') : !dr.connected ? tx('studio.live.connectDrive') : dr.needsReconnect ? tx('studio.live.reconnectDrive') : tx('studio.live.driveReady') }}
               </button>
             } @else {
-              <button type="button" class="ca-ghost" [disabled]="reconnecting() !== null" (click)="reconnectDrive()">💾 Connect Drive</button>
+              <button type="button" class="ca-ghost" [disabled]="reconnecting() !== null" (click)="reconnectDrive()">{{ tx('studio.live.connectDrive') }}</button>
             }
           }
           <button type="button" class="ca-btn" [disabled]="busy() !== null || !c.canRefresh" (click)="refresh()">
             @if (busy() === 'refresh') { <span class="spinner" aria-hidden="true"></span> }
-            {{ c.fetchedAtUtc ? '↻ Refresh numbers' : '📈 Analyse this channel' }}
+            {{ c.fetchedAtUtc ? tx('studio.live.refreshNumbers') : tx('studio.live.analyseChannel') }}
           </button>
         </div>
       </div>
 
       @if (c.needsReconnect) {
         <div class="notice warn" role="status" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
-          <span>YouTube access for <strong>{{ c.channelTitle }}</strong> has expired. Reconnect to read new numbers and publish.</span>
+          <span>{{ tx('studio.live.youtubeAccess') }} <strong>{{ c.channelTitle }}</strong> {{ tx('studio.live.hasExpiredReconnectReadNew') }}</span>
           <button type="button" class="ca-btn" [disabled]="reconnecting() !== null" (click)="reconnectChannel()">
-            {{ reconnecting() === 'channel' ? 'Opening Google…' : '🔄 Reconnect Channel' }}
+            {{ reconnecting() === 'channel' ? tx('studio.live.openingGoogle') : tx('studio.live.reconnectChannel') }}
           </button>
         </div>
       }
@@ -87,72 +86,72 @@
           <div style="display:flex;gap:0.65rem;align-items:flex-start;">
             <span class="ca-unlock-i" aria-hidden="true">🔓</span>
             <div>
-              <strong>Unlock subscribers gained, watch time and retention per video</strong>
-              <p class="ca-hint">This channel was connected before the app asked to read YouTube Analytics. Reconnect and allow “View YouTube Analytics reports”, then press Refresh numbers.</p>
+              <strong>{{ tx('studio.live.unlockSubscribersGainedWatchTime') }}</strong>
+              <p class="ca-hint">{{ tx('studio.live.channelWasConnectedBeforeApp') }}</p>
             </div>
           </div>
           <button type="button" class="ca-btn" [disabled]="reconnecting() !== null" (click)="reconnectChannel()">
-            {{ reconnecting() === 'channel' ? 'Opening Google…' : '🔄 Reconnect & Unlock Analytics' }}
+            {{ reconnecting() === 'channel' ? tx('studio.live.openingGoogle') : tx('studio.live.reconnectUnlockAnalytics') }}
           </button>
         </div>
       } @else if (c.analyticsError) {
         <div class="notice warn" role="status">
-          {{ c.analyticsError }} The public numbers below are still current.
-          @if (c.canRefresh) { <strong>Click Refresh numbers above to retry Analytics now.</strong> }
+          {{ tx('studio.live.p0PublicNumbersBelowStill', { p0: (c.analyticsError) }) }}
+          @if (c.canRefresh) { <strong>{{ tx('studio.live.clickRefreshNumbersAboveRetry') }}</strong> }
         </div>
       }
 
       @if (c.insights; as i) {
-        <div class="ca-tiles" role="list" aria-label="At a glance">
+        <div class="ca-tiles" role="list" [attr.aria-label]="tx('studio.live.glance')">
           <div class="ca-tile" role="listitem">
             <span class="ca-tile-i" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </span>
-            <strong>{{ c.subscribers === null ? 'hidden' : (c.subscribers | number) }}</strong>
-            <span>subscribers</span>
+            <strong>{{ c.subscribers === null ? tx('studio.live.hidden') : (c.subscribers | liveNumber: '1.0-3' : tx.intl()) }}</strong>
+            <span>{{ tx('studio.live.subscribers') }}</span>
           </div>
           <div class="ca-tile" role="listitem">
             <span class="ca-tile-i" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="m10 8 6 4-6 4V8z"/></svg>
             </span>
             <strong>{{ i.publicVideos }}</strong>
-            <span>public videos analysed</span>
+            <span>{{ tx('studio.live.publicVideosAnalysed') }}</span>
           </div>
           <div class="ca-tile" role="listitem">
             <span class="ca-tile-i" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
             </span>
-            <strong>{{ i.medianViewsPerDay | number: '1.0-1' }}</strong>
-            <span>views a day, typical video</span>
+            <strong>{{ i.medianViewsPerDay | liveNumber: '1.0-1' : tx.intl() }}</strong>
+            <span>{{ tx('studio.live.viewsDayTypicalVideo') }}</span>
           </div>
           <div class="ca-tile" role="listitem">
             <span class="ca-tile-i" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             </span>
-            <strong>{{ i.engagement === null ? '–' : (i.engagement | number: '1.0-2') + '%' }}</strong>
-            <span>likes + comments per view</span>
+            <strong>{{ i.engagement === null ? '–' : (i.engagement | liveNumber: '1.0-2' : tx.intl()) + '%' }}</strong>
+            <span>{{ tx('studio.live.likesCommentsPerView') }}</span>
           </div>
           <div class="ca-tile" role="listitem">
             <span class="ca-tile-i" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
             </span>
-            <strong>{{ i.daysBetweenUploads === null ? '–' : (i.daysBetweenUploads | number: '1.0-1') }}</strong>
-            <span>days between uploads</span>
+            <strong>{{ i.daysBetweenUploads === null ? '–' : (i.daysBetweenUploads | liveNumber: '1.0-1' : tx.intl()) }}</strong>
+            <span>{{ tx('studio.live.daysBetweenUploads') }}</span>
           </div>
           <div class="ca-tile" role="listitem">
             <span class="ca-tile-i" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             </span>
             <strong>{{ i.daysSinceLastUpload ?? '–' }}</strong>
-            <span>days since the last</span>
+            <span>{{ tx('studio.live.daysSinceLast') }}</span>
           </div>
           @if (dailyChart(); as dc) {
             <div class="ca-tile" role="listitem">
               <span class="ca-tile-i" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
               </span>
-              <strong [class.ca-up]="dc.net > 0" [class.ca-down]="dc.net < 0">{{ dc.net > 0 ? '+' : '' }}{{ dc.net | number }}</strong>
-              <span>subscribers, last {{ c.daily.length }} days</span>
+              <strong [class.ca-up]="dc.net > 0" [class.ca-down]="dc.net < 0">{{ dc.net > 0 ? '+' : '' }}{{ dc.net | liveNumber: '1.0-3' : tx.intl() }}</strong>
+              <span>{{ tx('studio.live.subscribersLastP0Days', { p0: (c.daily.length) }) }}</span>
             </div>
           }
         </div>
@@ -162,49 +161,49 @@
           <section class="ca-card ca-watch-cmd" id="ca-watch-target" aria-labelledby="ca-watch-title">
             <div class="ca-watch-head">
               <div>
-                <p class="ca-eyebrow"><span class="ca-badge">YPP</span> 4,000 Watch-Hours Target • December Sprint ({{ wt.daysLeft }} days left)</p>
-                <h3 id="ca-watch-title">⏱️ Watch-Time Command Center — {{ wt.channelTitle }}</h3>
+                <p class="ca-eyebrow"><span class="ca-badge">YPP</span> {{ tx('studio.live.n4000WatchHoursTarget', { p0: (wt.daysLeft) }) }}</p>
+                <h3 id="ca-watch-title">{{ tx('studio.live.watchTimeCommandCenterP0', { p0: (wt.channelTitle) }) }}</h3>
                 <p class="ca-hint">
-                  YouTube Partner Program requires <strong>1,000 subscribers</strong> and <strong>4,000 valid public long-form watch hours</strong> (16:9 VOD + Live streams; Shorts watch hours are tracked separately).
+                  {{ tx('studio.live.youtubePartnerProgramRequires') }} <strong>{{ tx('studio.live.n1000Subscribers') }}</strong> {{ tx('studio.live.and') }} <strong>{{ tx('studio.live.n4000ValidPublicLong') }}</strong> {{ tx('studio.live.n169VodLiveStreams') }}
                 </p>
               </div>
               <div class="ca-watch-actions">
-                <a routerLink="/automation" class="ca-btn">⚡ Open Auto-Post &amp; Evening-Before Scheduler</a>
+                <a routerLink="/automation" class="ca-btn">{{ tx('studio.live.openAutoPostEveningBefore') }}</a>
               </div>
             </div>
 
             <div class="ca-watch-kpis">
               <div class="ca-watch-kpi highlight">
-                <span class="lbl">YPP Eligible 16:9 Watch Time</span>
-                <strong>{{ wt.longFormHours | number: '1.0-1' }} <small>/ 4,000 hrs ({{ wt.eligiblePct }}%)</small></strong>
+                <span class="lbl">{{ tx('studio.live.yppEligible169Watch') }}</span>
+                <strong>{{ wt.longFormHours | liveNumber: '1.0-1' : tx.intl() }} <small>{{ tx('studio.live.n4000HrsP0', { p0: (wt.eligiblePct) }) }}</small></strong>
                 <div class="ca-bar"><div class="ca-bar-fill" [style.width.%]="wt.eligiblePct"></div></div>
-                <span class="sub">Remaining: <strong>{{ wt.remainingEligibleHours | number: '1.0-1' }} hrs</strong> ({{ wt.longVideosCount }} long videos analysed)</span>
+                <span class="sub">{{ tx('studio.live.remaining') }} <strong>{{ tx('studio.live.p0Hrs', { p0: (wt.remainingEligibleHours | liveNumber: '1.0-1' : tx.intl()) }) }}</strong> {{ tx('studio.live.p0LongVideosAnalysed', { p0: (wt.longVideosCount) }) }}</span>
               </div>
 
               <div class="ca-watch-kpi">
-                <span class="lbl">Total Watch Time (Long + Shorts)</span>
-                <strong>{{ wt.totalHours | number: '1.0-1' }} <small>hrs ({{ wt.totalPct }}% of 4,000h)</small></strong>
+                <span class="lbl">{{ tx('studio.live.totalWatchTimeLongShorts') }}</span>
+                <strong>{{ wt.totalHours | liveNumber: '1.0-1' : tx.intl() }} <small>{{ tx('studio.live.hrsP04000h', { p0: (wt.totalPct) }) }}</small></strong>
                 <div class="ca-bar"><div class="ca-bar-fill ca-bar-short" [style.width.%]="wt.totalPct"></div></div>
-                <span class="sub">Shorts: <strong>{{ wt.shortsHours | number: '1.0-1' }} hrs</strong> ({{ wt.shortVideosCount }} Shorts) • Window: {{ wt.windowDays }}d</span>
+                <span class="sub">{{ tx('studio.live.shorts') }} <strong>{{ tx('studio.live.p0Hrs', { p0: (wt.shortsHours | liveNumber: '1.0-1' : tx.intl()) }) }}</strong> {{ tx('studio.live.p0ShortsWindowP1D', { p0: (wt.shortVideosCount), p1: (wt.windowDays) }) }}</span>
               </div>
 
               <div class="ca-watch-kpi">
-                <span class="lbl">Total Channel Views &amp; Subscribers</span>
-                <strong>{{ wt.totalViews | number }} <small>views</small></strong>
+                <span class="lbl">{{ tx('studio.live.totalChannelViewsSubscribers') }}</span>
+                <strong>{{ wt.totalViews | liveNumber: '1.0-3' : tx.intl() }} <small>{{ tx('studio.live.views') }}</small></strong>
                 <div class="ca-bar"><div class="ca-bar-fill" [style.width.%]="wt.subsPct"></div></div>
-                <span class="sub">Subscribers: <strong>{{ wt.subscribers | number }} / 1,000</strong> ({{ wt.subsRemaining === 0 ? '✓ 1K Reached!' : wt.subsRemaining + ' more to 1K' }})</span>
+                <span class="sub">{{ tx('studio.live.subscribers2') }} <strong>{{ wt.subscribers | liveNumber: '1.0-3' : tx.intl() }} / 1,000</strong> ({{ wt.subsRemaining === 0 ? tx('studio.live.n1kReached') : tx('studio.live.p0More1k', { p0: wt.subsRemaining }) }})</span>
               </div>
 
               <div class="ca-watch-kpi target">
-                <span class="lbl">Daily Target Before Dec 31 ({{ wt.daysLeft }}d)</span>
-                <strong>{{ wt.dailyTargetEligibleHours | number: '1.0-1' }} <small>long-form hrs / day</small></strong>
-                <span class="sub">Total hrs pace needed: <strong>{{ wt.dailyTargetTotalHours | number: '1.0-1' }} hrs/day</strong> • Avg/long video: ~{{ wt.avgHoursPerLongVideo | number: '1.0-1' }}h</span>
+                <span class="lbl">{{ tx('studio.live.dailyTargetBeforeDec31', { p0: (wt.daysLeft) }) }}</span>
+                <strong>{{ wt.dailyTargetEligibleHours | liveNumber: '1.0-1' : tx.intl() }} <small>{{ tx('studio.live.longFormHrsDay') }}</small></strong>
+                <span class="sub">{{ tx('studio.live.totalHrsPaceNeeded') }} <strong>{{ tx('studio.live.p0HrsDay', { p0: (wt.dailyTargetTotalHours | liveNumber: '1.0-1' : tx.intl()) }) }}</strong> {{ tx('studio.live.avgLongVideoP0H', { p0: (wt.avgHoursPerLongVideo | liveNumber: '1.0-1' : tx.intl()) }) }}</span>
               </div>
             </div>
 
             <div class="ca-watch-grid">
               <div class="ca-panel ca-panel-good">
-                <h4>📅 Daily Execution System for {{ wt.channelTitle }}</h4>
+                <h4>{{ tx('studio.live.dailyExecutionSystemP0', { p0: (wt.channelTitle) }) }}</h4>
                 <ul>
                   @for (step of wt.dailyPlaybook; track $index) {
                     <li>{{ step }}</li>
@@ -214,30 +213,30 @@
 
               @if (multiChannelSprint().length > 1) {
                 <div class="ca-panel">
-                  <h4>🌐 All 3 Channels — Watch-Time &amp; Views Rollup</h4>
+                  <h4>{{ tx('studio.live.all3ChannelsWatchTime') }}</h4>
                   <div class="ca-mc-table-wrap">
                     <table class="ca-mc-table">
                       <thead>
                         <tr>
-                          <th>Channel</th>
-                          <th>Subs</th>
-                          <th>Total Views</th>
-                          <th>Total Watch Hrs</th>
-                          <th>16:9 Eligible Hrs</th>
-                          <th>Shorts Hrs</th>
-                          <th>Need / Day (Dec)</th>
+                          <th>{{ tx('studio.live.channel') }}</th>
+                          <th>{{ tx('studio.live.subs') }}</th>
+                          <th>{{ tx('studio.live.totalViews') }}</th>
+                          <th>{{ tx('studio.live.totalWatchHrs') }}</th>
+                          <th>{{ tx('studio.live.n169EligibleHrs') }}</th>
+                          <th>{{ tx('studio.live.shortsHrs') }}</th>
+                          <th>{{ tx('studio.live.needDayDec') }}</th>
                         </tr>
                       </thead>
                       <tbody>
                         @for (mc of multiChannelSprint(); track mc.channelId) {
                           <tr [class.active]="mc.channelId === wt.channelId" (click)="select(mc.channelId)">
                             <td><strong>{{ mc.channelTitle }}</strong></td>
-                            <td>{{ mc.subscribers | number }} ({{ mc.subsPct }}%)</td>
-                            <td>{{ mc.totalViews | number }}</td>
-                            <td><strong>{{ mc.totalHours | number: '1.0-1' }}h</strong></td>
-                            <td><strong>{{ mc.longFormHours | number: '1.0-1' }}h</strong> / 4,000h</td>
-                            <td>{{ mc.shortsHours | number: '1.0-1' }}h</td>
-                            <td>{{ mc.dailyTargetEligibleHours | number: '1.0-1' }}h/day</td>
+                            <td>{{ mc.subscribers | liveNumber: '1.0-3' : tx.intl() }} ({{ mc.subsPct }}%)</td>
+                            <td>{{ mc.totalViews | liveNumber: '1.0-3' : tx.intl() }}</td>
+                            <td><strong>{{ mc.totalHours | liveNumber: '1.0-1' : tx.intl() }}h</strong></td>
+                            <td><strong>{{ mc.longFormHours | liveNumber: '1.0-1' : tx.intl() }}h</strong> / 4,000h</td>
+                            <td>{{ mc.shortsHours | liveNumber: '1.0-1' : tx.intl() }}h</td>
+                            <td>{{ tx('studio.live.p0HDay', { p0: (mc.dailyTargetEligibleHours | liveNumber: '1.0-1' : tx.intl()) }) }}</td>
                           </tr>
                         }
                       </tbody>
@@ -254,51 +253,51 @@
           @if (nextUpload(); as nu) {
             <section class="ca-card ca-next" [class.ready]="nu.ready" aria-labelledby="ca-next-title">
               <div class="ca-next-head">
-                <h3 id="ca-next-title">🗓️ When to upload next</h3>
-                <span class="ca-status" [class.ready]="nu.ready">{{ nu.ready ? '✓ Good to upload' : '⏳ Wait' }}</span>
+                <h3 id="ca-next-title">{{ tx('studio.live.whenUploadNext') }}</h3>
+                <span class="ca-status" [class.ready]="nu.ready">{{ nu.ready ? tx('studio.live.goodUpload') : tx('studio.live.wait') }}</span>
               </div>
 
               <div class="ca-next-main">
                 @if (nu.ready) {
-                  <p class="ca-next-big">Now is fine — best slot <strong>{{ nu.slot | date: 'EEE d MMM, h a' }}</strong></p>
+                  <p class="ca-next-big">{{ tx('studio.live.nowFineBestSlot') }} <strong>{{ nu.slot | liveDate: 'EEE d MMM, h a' : tx.intl() }}</strong></p>
                 } @else {
                   <p class="ca-next-big">
-                    Give the last upload
-                    <strong>{{ nu.waitDays > 0 ? nu.waitDays + (nu.waitDays === 1 ? ' day ' : ' days ') : '' }}{{ nu.waitHours }} h</strong> more
+                    {{ tx('studio.live.giveLastUpload') }}
+                    <strong>{{ nu.waitDays > 0 ? nu.waitDays + (nu.waitDays === 1 ? (' ' + tx('studio.live.day') + ' ') : (' ' + tx('studio.live.days') + ' ')) : '' }}{{ nu.waitHours }} h</strong> {{ tx('studio.live.more') }}
                   </p>
-                  <p class="ca-hint">Next upload from <strong>{{ nu.earliest | date: 'EEE d MMM, h:mm a' }}</strong>; best slot <strong>{{ nu.slot | date: 'EEE d MMM, h a' }}</strong>.</p>
+                  <p class="ca-hint">{{ tx('studio.live.nextUpload') }} <strong>{{ nu.earliest | liveDate: 'EEE d MMM, h:mm a' : tx.intl() }}</strong>{{ tx('studio.live.bestSlot') }} <strong>{{ nu.slot | liveDate: 'EEE d MMM, h a' : tx.intl() }}</strong>.</p>
                 }
                 <p class="ca-hint">
-                  Last upload: “{{ nu.rhythm.lastUploadTitle }}” ({{ nu.lastAgeDays === 0 ? 'today' : nu.lastAgeDays + (nu.lastAgeDays === 1 ? ' day ago' : ' days ago') }}{{ nu.rhythm.lastIsShort ? ', a Short' : '' }}).
-                  @if (nu.rhythm.lastIsHot) { <span class="ca-chip ca-chip-hit">🔥 doing better than usual</span> }
+                  {{ tx('studio.live.lastUploadP0P1P2', { p0: (nu.rhythm.lastUploadTitle), p1: (nu.lastAgeDays === 0 ? tx('studio.live.today') : nu.lastAgeDays + (nu.lastAgeDays === 1 ? (' ' + tx('studio.live.dayAgo')) : (' ' + tx('studio.live.daysAgo')))), p2: (nu.rhythm.lastIsShort ? tx('studio.live.short') : '') }) }}
+                  @if (nu.rhythm.lastIsHot) { <span class="ca-chip ca-chip-hit">{{ tx('studio.live.doingBetterThanUsual') }}</span> }
                 </p>
                 <p class="ca-why">{{ nu.rhythm.reason }}</p>
               </div>
 
               @if (nu.buckets.length > 1) {
-                <div class="ca-gaps" role="list" aria-label="How videos did by the gap since the upload before">
-                  <p class="ca-hint">How videos did by the gap since the one before (1× = a typical video of its kind)</p>
+                <div class="ca-gaps" role="list" [attr.aria-label]="tx('studio.live.howVideosDidGapSince')">
+                  <p class="ca-hint">{{ tx('studio.live.howVideosDidGapSince2') }}</p>
                   @for (b of nu.buckets; track b.label) {
-                    <div class="ca-bar-row" role="listitem" [class.ca-muted]="!b.trusted" [title]="b.videos + ' videos' + (b.trusted ? '' : ' - too few to trust')">
-                      <span>{{ b.label }} <small>({{ b.videos }})</small></span>
+                    <div class="ca-bar-row" role="listitem" [class.ca-muted]="!b.trusted" [title]="tx('studio.live.p0VideosP1', { p0: (b.videos), p1: ((b.trusted ? '' : ' - ' + tx('studio.live.tooFewTrust'))) })">
+                      <span>{{ tx.text(b.label) }} <small>({{ b.videos }})</small></span>
                       <div class="ca-bar"><div class="ca-bar-fill" [class.ca-bar-best]="b.best" [style.width.%]="b.pct"></div></div>
-                      <strong>{{ b.medianScore | number: '1.0-2' }}×</strong>
+                      <strong>{{ b.medianScore | liveNumber: '1.0-2' : tx.intl() }}×</strong>
                     </div>
                   }
                 </div>
               }
 
               <div class="ca-next-what">
-                <h4>What to make</h4>
+                <h4>{{ tx('studio.live.whatMake') }}</h4>
                 <p>
-                  <span class="ca-tag" [class.short]="nu.format.kind === 'short'">{{ nu.format.kind === 'short' ? 'Short' : nu.format.kind === 'long' ? 'Video' : 'Either' }}</span>
-                  {{ nu.format.why }}
+                  <span class="ca-tag" [class.short]="nu.format.kind === 'short'">{{ nu.format.kind === 'short' ? tx('studio.live.short2') : nu.format.kind === 'long' ? tx('studio.live.video') : tx('studio.live.either') }}</span>
+                  {{ tx.text(nu.format.why) }}
                 </p>
                 @if (i.top[0]; as hit) {
-                  <p class="ca-hint">Safest topic: a follow-up to “{{ hit.title }}” ({{ hit.viewsPerDay | number: '1.0-0' }} views a day).</p>
+                  <p class="ca-hint">{{ tx('studio.live.safestTopicFollowUpP0', { p0: (hit.title), p1: (hit.viewsPerDay | liveNumber: '1.0-0' : tx.intl()) }) }}</p>
                   <div class="ca-pick-actions">
-                    <button type="button" class="ca-btn" (click)="followUp(hit)">Make its Part 2 →</button>
-                    <button type="button" class="ca-ghost" (click)="openVideo(hit)">See how it did</button>
+                    <button type="button" class="ca-btn" (click)="followUp(hit)">{{ tx('studio.live.makeItsPart2') }}</button>
+                    <button type="button" class="ca-ghost" (click)="openVideo(hit)">{{ tx('studio.live.seeHowDid') }}</button>
                   </div>
                 }
               </div>
@@ -307,24 +306,24 @@
 
           <!-- Look up any video by its link -->
           <section class="ca-card ca-lookup" id="ca-lookup" aria-labelledby="ca-lookup-title">
-            <h3 id="ca-lookup-title">🔎 Look up a video</h3>
-            <p class="ca-hint">Paste any YouTube link. Your own videos show subscribers gained, watch time and how they did day by day; others' show their public numbers. Looked-up videos are kept here.</p>
+            <h3 id="ca-lookup-title">{{ tx('studio.live.lookUpVideo') }}</h3>
+            <p class="ca-hint">{{ tx('studio.live.pasteAnyYoutubeLinkOwn') }}</p>
             <form class="ca-goal-row" (submit)="$event.preventDefault(); lookUp()">
-              <input type="url" inputmode="url" maxlength="2048" placeholder="https://youtu.be/… or https://www.youtube.com/shorts/…" aria-label="YouTube video link"
+              <input type="url" inputmode="url" maxlength="2048" [placeholder]="tx('studio.live.httpsYoutuHttpsWwwYoutube')" [attr.aria-label]="tx('studio.live.youtubeVideoLink')"
                      [value]="lookupLink()" (input)="lookupLink.set(text($event))" />
               <button type="submit" class="ca-btn" [disabled]="lookupBusy()">
                 @if (lookupBusy()) { <span class="spinner" aria-hidden="true"></span> }
-                Look up
+                {{ tx('studio.live.lookUp') }}
               </button>
             </form>
             @if (lookupError(); as le) { <p class="ca-error" role="alert">{{ le }}</p> }
 
             @if (c.lookups.length > 0) {
-              <div class="ca-recent" aria-label="Looked up before">
+              <div class="ca-recent" [attr.aria-label]="tx('studio.live.lookedUpBefore')">
                 @for (k of c.lookups.slice(0, 8); track k.videoId) {
                   <span class="ca-recent-item" [class.on]="lookup()?.videoId === k.videoId">
                     <button type="button" (click)="openKept(k)" [title]="k.title">{{ k.own ? '' : '↗ ' }}{{ k.title }}</button>
-                    <button type="button" class="ca-x" (click)="forget(k)" [attr.aria-label]="'Remove ' + k.title">×</button>
+                    <button type="button" class="ca-x" (click)="forget(k)" [attr.aria-label]="tx('studio.live.removeP0', { p0: (k.title) })">×</button>
                   </span>
                 }
               </div>
@@ -337,60 +336,60 @@
                   <div class="ca-pick-main">
                     <a [href]="lv.url" target="_blank" rel="noopener noreferrer" class="ca-pick-title">{{ lv.title }}</a>
                     <span class="ca-hint">
-                      @if (lv.publishedAtUtc) { Uploaded {{ lv.publishedAtUtc | date: 'EEE d MMM y, h:mm a' }} · } @else { Not public yet · }
-                      {{ lv.isShort ? 'Short' : 'Video' }} · {{ length(lv.durationSeconds) }}{{ lv.own ? '' : ' · another channel' }}
+                      @if (lv.publishedAtUtc) { {{ tx('studio.live.uploadedP0', { p0: (lv.publishedAtUtc | liveDate: 'EEE d MMM y, h:mm a' : tx.intl()) }) }} } @else { {{ tx('studio.live.notPublicYet') }} }
+                      {{ lv.isShort ? tx('studio.live.short2') : tx('studio.live.video') }} · {{ length(lv.durationSeconds) }}{{ lv.own ? '' : (' ' + tx('studio.live.anotherChannel')) }}
                     </span>
-                    <span class="ca-hint">Read {{ lv.lookedUpAtUtc | date: 'short' }} · <button type="button" class="ca-link" [disabled]="lookupBusy()" (click)="lookupLink.set(lv.url); lookUp(true)">read again</button></span>
+                    <span class="ca-hint">{{ tx('studio.live.readP0', { p0: (lv.lookedUpAtUtc | liveDate: 'short' : tx.intl()) }) }} <button type="button" class="ca-link" [disabled]="lookupBusy()" (click)="lookupLink.set(lv.url); lookUp(true)">{{ tx('studio.live.readAgain') }}</button></span>
                   </div>
                 </div>
 
                 <div class="ca-pick-stats">
-                  <div><strong>{{ lv.views === null ? '–' : (lv.views | number) }}</strong><span>views</span></div>
-                  <div><strong>{{ lv.viewsPerDay | number: '1.0-1' }}</strong><span>views a day</span></div>
-                  <div><strong>{{ lv.likes === null ? '–' : (lv.likes | number) }}</strong><span>likes</span></div>
-                  <div><strong>{{ lv.comments === null ? '–' : (lv.comments | number) }}</strong><span>comments</span></div>
+                  <div><strong>{{ lv.views === null ? '–' : (lv.views | liveNumber: '1.0-3' : tx.intl()) }}</strong><span>{{ tx('studio.live.views') }}</span></div>
+                  <div><strong>{{ lv.viewsPerDay | liveNumber: '1.0-1' : tx.intl() }}</strong><span>{{ tx('studio.live.viewsDay') }}</span></div>
+                  <div><strong>{{ lv.likes === null ? '–' : (lv.likes | liveNumber: '1.0-3' : tx.intl()) }}</strong><span>{{ tx('studio.live.likes') }}</span></div>
+                  <div><strong>{{ lv.comments === null ? '–' : (lv.comments | liveNumber: '1.0-3' : tx.intl()) }}</strong><span>{{ tx('studio.live.comments') }}</span></div>
                   @if (lookupVsTypical(); as d) {
-                    <div [class.up]="d > 0" [class.down]="d < 0"><strong>{{ d > 0 ? '+' : '' }}{{ d }}%</strong><span>vs your typical {{ lv.isShort ? 'Short' : 'video' }}</span></div>
+                    <div [class.up]="d > 0" [class.down]="d < 0"><strong>{{ d > 0 ? '+' : '' }}{{ d }}%</strong><span>{{ tx('studio.live.vsTypicalP0', { p0: (lv.isShort ? tx('studio.live.short2') : tx('studio.live.video2')) }) }}</span></div>
                   }
                   @if (lv.analytics; as a) {
-                    <div class="up"><strong>+{{ a.subscribersGained | number }}</strong><span>subscribers ({{ a.subscribersLost | number }} left)</span></div>
-                    <div><strong>{{ a.averageViewPercent | number: '1.0-1' }}%</strong><span>watched on average</span></div>
-                    <div><strong>{{ length(a.averageViewSeconds) }}</strong><span>average view</span></div>
-                    <div><strong>{{ a.watchMinutes / 60 | number: '1.0-1' }}</strong><span>watch hours</span></div>
-                    <div><strong>{{ a.shares | number }}</strong><span>shares</span></div>
+                    <div class="up"><strong>+{{ a.subscribersGained | liveNumber: '1.0-3' : tx.intl() }}</strong><span>{{ tx('studio.live.subscribersP0Left', { p0: (a.subscribersLost | liveNumber: '1.0-3' : tx.intl()) }) }}</span></div>
+                    <div><strong>{{ a.averageViewPercent | liveNumber: '1.0-1' : tx.intl() }}%</strong><span>{{ tx('studio.live.watchedAverage') }}</span></div>
+                    <div><strong>{{ length(a.averageViewSeconds) }}</strong><span>{{ tx('studio.live.averageView') }}</span></div>
+                    <div><strong>{{ a.watchMinutes / 60 | liveNumber: '1.0-1' : tx.intl() }}</strong><span>{{ tx('studio.live.watchHours') }}</span></div>
+                    <div><strong>{{ a.shares | liveNumber: '1.0-3' : tx.intl() }}</strong><span>{{ tx('studio.live.shares') }}</span></div>
                   }
                 </div>
                 @if (lv.analyticsNote) { <p class="ca-hint ca-note">ℹ️ {{ lv.analyticsNote }}</p> }
 
                 @if (lookupChart(); as lc) {
                   <div class="ca-lv-facts">
-                    <span>📈 Best day: <strong>{{ lc.peak.day | date: 'EEE d MMM' }}</strong> ({{ lc.peak.views | number }} views, {{ lc.peakAfterDays === 0 ? 'the day it went up' : lc.peakAfterDays + ' days after upload' }})</span>
-                    @if (lc.first7Share !== null) { <span>⚡ {{ lc.first7Share }}% of its views came in the first week</span> }
+                    <span>{{ tx('studio.live.bestDay') }} <strong>{{ lc.peak.day | liveDate: 'EEE d MMM' : tx.intl() }}</strong> {{ tx('studio.live.p0ViewsP1', { p0: (lc.peak.views | liveNumber: '1.0-3' : tx.intl()), p1: (lc.peakAfterDays === 0 ? tx('studio.live.dayWentUp') : tx('studio.live.p0DaysAfterUpload', { p0: lc.peakAfterDays })) }) }}</span>
+                    @if (lc.first7Share !== null) { <span>{{ tx('studio.live.p0ItsViewsCameFirst', { p0: (lc.first7Share) }) }}</span> }
                     @if (lc.trend !== null) {
-                      <span [class.ca-up]="lc.trend > 0" [class.ca-down]="lc.trend < 0">{{ lc.trend >= 10 ? '🚀 Still growing' : lc.trend <= -10 ? '📉 Slowing' : '➖ Steady' }}: {{ lc.trend > 0 ? '+' : '' }}{{ lc.trend }}% this week against last</span>
+                      <span [class.ca-up]="lc.trend > 0" [class.ca-down]="lc.trend < 0">{{ tx('studio.live.p0P1P2WeekAgainst', { p0: (lc.trend >= 10 ? tx('studio.live.stillGrowing') : lc.trend <= -10 ? tx('studio.live.slowing') : tx('studio.live.steady')), p1: (lc.trend > 0 ? '+' : ''), p2: (lc.trend) }) }}</span>
                     }
                   </div>
                   <div class="ca-trend-wrap">
-                    <span class="ca-axis ca-axis-top">{{ lc.max | number: '1.0-0' }}</span>
+                    <span class="ca-axis ca-axis-top">{{ lc.max | liveNumber: '1.0-0' : tx.intl() }}</span>
                     <span class="ca-axis ca-axis-bottom">0</span>
-                    <div class="ca-trend ca-trend-dense" role="group" aria-label="Views each day">
+                    <div class="ca-trend ca-trend-dense" role="group" [attr.aria-label]="tx('studio.live.viewsEachDay')">
                       @for (b of lc.bars; track b.point.day) {
                         <button type="button" class="ca-trend-bar" [class.short]="lv.isShort" [class.on]="b.point.day === pickedLookupDay()" [style.height.%]="b.pct"
-                                [attr.aria-label]="b.point.day + ': ' + b.point.views + ' views'" [title]="(b.point.day | date: 'EEE d MMM') + ' · ' + (b.point.views | number) + ' views · +' + b.point.subscribersGained + ' subscribers'"
+                                [attr.aria-label]="tx('studio.live.p0P1Views', { p0: (b.point.day), p1: (b.point.views) })" [title]="tx('studio.live.p0P1ViewsP2Subscribers', { p0: ((b.point.day | liveDate: 'EEE d MMM' : tx.intl())), p1: ((b.point.views | liveNumber: '1.0-3' : tx.intl())), p2: (b.point.subscribersGained) })"
                                 (click)="pickedLookupDay.set(pickedLookupDay() === b.point.day ? null : b.point.day)"></button>
                       }
                     </div>
                   </div>
-                  <div class="ca-trend-dates"><span>{{ lc.from | date: 'mediumDate' }}</span><span>Views each day</span><span>{{ lc.to | date: 'mediumDate' }}</span></div>
+                  <div class="ca-trend-dates"><span>{{ lc.from | liveDate: 'mediumDate' : tx.intl() }}</span><span>{{ tx('studio.live.viewsEachDay') }}</span><span>{{ lc.to | liveDate: 'mediumDate' : tx.intl() }}</span></div>
                   @if (pickedLookupBar(); as pb) {
-                    <p class="ca-hint ca-picked-day">{{ pb.point.day | date: 'EEEE d MMM y' }}: <strong>{{ pb.point.views | number }}</strong> views · {{ pb.point.watchMinutes / 60 | number: '1.0-1' }} watch hours · +{{ pb.point.subscribersGained }} / −{{ pb.point.subscribersLost }} subscribers</p>
+                    <p class="ca-hint ca-picked-day">{{ pb.point.day | liveDate: 'EEEE d MMM y' : tx.intl() }}: <strong>{{ pb.point.views | liveNumber: '1.0-3' : tx.intl() }}</strong> {{ tx('studio.live.viewsP0WatchHoursP1', { p0: (pb.point.watchMinutes / 60 | liveNumber: '1.0-1' : tx.intl()), p1: (pb.point.subscribersGained), p2: (pb.point.subscribersLost) }) }}</p>
                   }
                 }
 
                 <div class="ca-pick-actions">
-                  <a [href]="lv.url" target="_blank" rel="noopener noreferrer" class="ca-ghost">Open on YouTube ↗</a>
-                  <button type="button" class="ca-ghost" (click)="followUp(lv)">Make a Part 2</button>
-                  <button type="button" class="ca-ghost" (click)="lookup.set(null)">Close</button>
+                  <a [href]="lv.url" target="_blank" rel="noopener noreferrer" class="ca-ghost">{{ tx('studio.live.openYoutube') }}</a>
+                  <button type="button" class="ca-ghost" (click)="followUp(lv)">{{ tx('studio.live.makePart2') }}</button>
+                  <button type="button" class="ca-ghost" (click)="lookup.set(null)">{{ tx('studio.live.close') }}</button>
                 </div>
               </div>
             }
@@ -398,32 +397,32 @@
         </div>
 
         <div class="ca-grid">
-          <section class="ca-card" aria-label="Shorts against longer videos">
-            <h3>Shorts vs longer videos</h3>
-            <p class="ca-hint">Typical views a day</p>
+          <section class="ca-card" [attr.aria-label]="tx('studio.live.shortsAgainstLongerVideos')">
+            <h3>{{ tx('studio.live.shortsVsLongerVideos') }}</h3>
+            <p class="ca-hint">{{ tx('studio.live.typicalViewsDay') }}</p>
             <div class="ca-bar-row">
-              <span>Shorts <small>({{ i.shorts }})</small></span>
+              <span>{{ tx('studio.live.shorts2') }} <small>({{ i.shorts }})</small></span>
               <div class="ca-bar"><div class="ca-bar-fill ca-bar-short" [style.width.%]="bars()?.shorts ?? (i.shorts > 0 ? 100 : 0)"></div></div>
-              <strong>{{ i.shortsMedianViewsPerDay === null ? '–' : (i.shortsMedianViewsPerDay | number: '1.0-1') }}</strong>
+              <strong>{{ i.shortsMedianViewsPerDay === null ? '–' : (i.shortsMedianViewsPerDay | liveNumber: '1.0-1' : tx.intl()) }}</strong>
             </div>
             <div class="ca-bar-row">
-              <span>Longer <small>({{ i.longVideos }})</small></span>
+              <span>{{ tx('studio.live.longer') }} <small>({{ i.longVideos }})</small></span>
               <div class="ca-bar"><div class="ca-bar-fill" [style.width.%]="bars()?.long ?? (i.longVideos > 0 ? 100 : 0)"></div></div>
-              <strong>{{ i.longMedianViewsPerDay === null ? '–' : (i.longMedianViewsPerDay | number: '1.0-1') }}</strong>
+              <strong>{{ i.longMedianViewsPerDay === null ? '–' : (i.longMedianViewsPerDay | liveNumber: '1.0-1' : tx.intl()) }}</strong>
             </div>
-            @if (i.bestWeekday) { <p class="ca-hint ca-best">Best day to publish so far: <strong>{{ i.bestWeekday }}</strong></p> }
+            @if (i.bestWeekday) { <p class="ca-hint ca-best">{{ tx('studio.live.bestDayPublishSoFar') }} <strong>{{ tx.text(i.bestWeekday) }}</strong></p> }
           </section>
 
           @if (weekdays(); as w) {
-            <section class="ca-card" aria-label="Views by publishing day">
-              <h3>By publishing day</h3>
-              <p class="ca-hint">Typical views a day for uploads on each weekday</p>
+            <section class="ca-card" [attr.aria-label]="tx('studio.live.viewsPublishingDay')">
+              <h3>{{ tx('studio.live.publishingDay') }}</h3>
+              <p class="ca-hint">{{ tx('studio.live.typicalViewsDayUploadsEach') }}</p>
               <div class="ca-days">
                 @for (d of w; track d.label) {
-                  <div class="ca-day" [class.best]="d.best" [title]="d.count + ' uploads, ' + (d.median | number: '1.0-1') + ' views a day'">
-                    <em>{{ d.count === 0 ? '' : (d.median | number: '1.0-0') }}</em>
+                  <div class="ca-day" [class.best]="d.best" [title]="tx('studio.live.p0UploadsP1ViewsDay', { p0: (d.count), p1: ((d.median | liveNumber: '1.0-1' : tx.intl())) })">
+                    <em>{{ d.count === 0 ? '' : (d.median | liveNumber: '1.0-0' : tx.intl()) }}</em>
                     <div class="ca-day-bar"><div class="ca-day-fill" [style.height.%]="d.pct"></div></div>
-                    <span>{{ d.label }}</span><small>{{ d.count }} {{ d.count === 1 ? 'video' : 'videos' }}</small>
+                    <span>{{ tx.text(d.label) }}</span><small>{{ d.count }} {{ d.count === 1 ? tx('studio.live.video2') : tx('studio.live.videos') }}</small>
                   </div>
                 }
               </div>
@@ -431,15 +430,15 @@
           }
 
           @if (hours(); as hs) {
-            <section class="ca-card" aria-label="Views by publishing time">
-              <h3>By publishing time</h3>
-              <p class="ca-hint">Typical views a day by the time uploads went out (your clock)</p>
+            <section class="ca-card" [attr.aria-label]="tx('studio.live.viewsPublishingTime')">
+              <h3>{{ tx('studio.live.publishingTime') }}</h3>
+              <p class="ca-hint">{{ tx('studio.live.typicalViewsDayTimeUploads') }}</p>
               <div class="ca-days">
                 @for (h of hs; track h.hour) {
-                  <div class="ca-day" [class.best]="h.best" [title]="h.range + ': ' + h.count + ' uploads, ' + (h.median | number: '1.0-1') + ' views a day'">
-                    <em>{{ h.count === 0 ? '' : (h.median | number: '1.0-0') }}</em>
+                  <div class="ca-day" [class.best]="h.best" [title]="tx('studio.live.p0P1UploadsP2Views', { p0: (h.range), p1: (h.count), p2: ((h.median | liveNumber: '1.0-1' : tx.intl())) })">
+                    <em>{{ h.count === 0 ? '' : (h.median | liveNumber: '1.0-0' : tx.intl()) }}</em>
                     <div class="ca-day-bar"><div class="ca-day-fill" [style.height.%]="h.pct"></div></div>
-                    <span>{{ h.label }}</span><small>{{ h.count }}</small>
+                    <span>{{ tx.text(h.label) }}</span><small>{{ h.count }}</small>
                   </div>
                 }
               </div>
@@ -447,28 +446,27 @@
           }
 
           @if (dailyChart(); as dc) {
-            <section class="ca-card ca-card-wide" aria-label="The channel day by day">
+            <section class="ca-card ca-card-wide" [attr.aria-label]="tx('studio.live.channelDayDay')">
               <div class="ca-trend-head">
                 <div>
-                  <h3>Last {{ c.daily.length }} days: {{ dailyMetric() === 'subs' ? 'subscribers gained' : 'views' }} each day</h3>
+                  <h3>{{ tx('studio.live.lastP0DaysP1Each', { p0: (c.daily.length), p1: (dailyMetric() === 'subs' ? tx('studio.live.subscribersGained') : tx('studio.live.views')) }) }}</h3>
                   <p class="ca-hint">
-                    +{{ dc.gained | number }} subscribers, −{{ dc.lost | number }} left · {{ dc.views | number }} views.
-                    ▲ marks a day a video went up — see which uploads moved the numbers. Tap a bar for that day.
+                    {{ tx('studio.live.p0SubscribersP1LeftP2', { p0: (dc.gained | liveNumber: '1.0-3' : tx.intl()), p1: (dc.lost | liveNumber: '1.0-3' : tx.intl()), p2: (dc.views | liveNumber: '1.0-3' : tx.intl()) }) }}
                   </p>
                 </div>
-                <div class="ca-filter" role="group" aria-label="Show">
-                  <button type="button" [class.active]="dailyMetric() === 'subs'" [attr.aria-pressed]="dailyMetric() === 'subs'" (click)="dailyMetric.set('subs')">Subscribers</button>
-                  <button type="button" [class.active]="dailyMetric() === 'views'" [attr.aria-pressed]="dailyMetric() === 'views'" (click)="dailyMetric.set('views')">Views</button>
+                <div class="ca-filter" role="group" [attr.aria-label]="tx('studio.live.show')">
+                  <button type="button" [class.active]="dailyMetric() === 'subs'" [attr.aria-pressed]="dailyMetric() === 'subs'" (click)="dailyMetric.set('subs')">{{ tx('studio.live.subscribers3') }}</button>
+                  <button type="button" [class.active]="dailyMetric() === 'views'" [attr.aria-pressed]="dailyMetric() === 'views'" (click)="dailyMetric.set('views')">{{ tx('studio.live.views2') }}</button>
                 </div>
               </div>
               <div class="ca-trend-wrap">
-                <span class="ca-axis ca-axis-top">{{ dc.max | number: '1.0-0' }}</span>
+                <span class="ca-axis ca-axis-top">{{ dc.max | liveNumber: '1.0-0' : tx.intl() }}</span>
                 <span class="ca-axis ca-axis-bottom">0</span>
-                <div class="ca-trend ca-trend-dense" role="group" aria-label="Days">
+                <div class="ca-trend ca-trend-dense" role="group" [attr.aria-label]="tx('studio.live.days2')">
                   @for (b of dc.bars; track b.point.day) {
                     <button type="button" class="ca-trend-bar ca-daily-bar" [class.has-upload]="b.uploads.length > 0" [class.on]="b.point.day === pickedDay()" [style.height.%]="b.pct"
-                            [attr.aria-label]="b.point.day + ': ' + b.value + (b.uploads.length ? ', ' + b.uploads.length + ' upload' : '')"
-                            [title]="(b.point.day | date: 'EEE d MMM') + ' · ' + (b.value | number) + (dailyMetric() === 'subs' ? ' subscribers' : ' views') + (b.uploads.length ? ' · ▲ ' + b.uploads[0].title : '')"
+                            [attr.aria-label]="(b.point.day | liveDate: 'EEE d MMM' : tx.intl()) + ': ' + b.value + (b.uploads.length ? ', ' + tx('studio.live.p0UploadS', { p0: b.uploads.length }) : '')"
+                            [title]="(b.point.day | liveDate: 'EEE d MMM' : tx.intl()) + ' · ' + (b.value | liveNumber: '1.0-3' : tx.intl()) + (dailyMetric() === 'subs' ? (' ' + tx('studio.live.subscribers')) : (' ' + tx('studio.live.views'))) + (b.uploads.length ? ' · ▲ ' + b.uploads[0].title : '')"
                             (click)="pickedDay.set(pickedDay() === b.point.day ? null : b.point.day)"></button>
                   }
                 </div>
@@ -476,12 +474,12 @@
                   @for (b of dc.bars; track b.point.day) { <i [class.on]="b.uploads.length > 0">{{ b.uploads.length > 0 ? '▲' : '' }}</i> }
                 </div>
               </div>
-              <div class="ca-trend-dates"><span>{{ dc.from | date: 'mediumDate' }}</span><span>{{ dc.to | date: 'mediumDate' }}</span></div>
+              <div class="ca-trend-dates"><span>{{ dc.from | liveDate: 'mediumDate' : tx.intl() }}</span><span>{{ dc.to | liveDate: 'mediumDate' : tx.intl() }}</span></div>
               @if (pickedDailyBar(); as pd) {
                 <div class="ca-pick-day" aria-live="polite">
-                  <p><strong>{{ pd.point.day | date: 'EEEE d MMM y' }}</strong>: {{ pd.point.views | number }} views · +{{ pd.point.subscribersGained }} / −{{ pd.point.subscribersLost }} subscribers · {{ pd.point.watchMinutes / 60 | number: '1.0-1' }} watch hours</p>
+                  <p><strong>{{ pd.point.day | liveDate: 'EEEE d MMM y' : tx.intl() }}</strong>{{ tx('studio.live.p0ViewsP1P2Subscribers', { p0: (pd.point.views | liveNumber: '1.0-3' : tx.intl()), p1: (pd.point.subscribersGained), p2: (pd.point.subscribersLost), p3: (pd.point.watchMinutes / 60 | liveNumber: '1.0-1' : tx.intl()) }) }}</p>
                   @for (u of pd.uploads; track u.videoId) {
-                    <p class="ca-hint">▲ Uploaded: <button type="button" class="ca-link" (click)="openVideo(u)">{{ u.title }}</button></p>
+                    <p class="ca-hint">{{ tx('studio.live.uploaded') }} <button type="button" class="ca-link" (click)="openVideo(u)">{{ u.title }}</button></p>
                   }
                 </div>
               }
@@ -489,61 +487,61 @@
           }
 
           @if (trend(); as tr) {
-            <section class="ca-card ca-card-wide" aria-label="Recent uploads trend">
+            <section class="ca-card ca-card-wide" [attr.aria-label]="tx('studio.live.recentUploadsTrend')">
               <div class="ca-trend-head">
                 <div>
-                  <h3>Recent uploads: views a day</h3>
-                  <p class="ca-hint">Each bar is one upload (newest on the right). Tap a bar to see that video. The dashed line is your typical video ({{ tr.median | number: '1.0-1' }} a day).</p>
+                  <h3>{{ tx('studio.live.recentUploadsViewsDay') }}</h3>
+                  <p class="ca-hint">{{ tx('studio.live.eachBarOneUploadNewest', { p0: (tr.median | liveNumber: '1.0-1' : tx.intl()) }) }}</p>
                 </div>
                 <div class="ca-legend" aria-hidden="true">
-                  <span><i class="ca-sw ca-sw-long"></i> Video</span>
-                  <span><i class="ca-sw ca-sw-short"></i> Short</span>
+                  <span><i class="ca-sw ca-sw-long"></i> {{ tx('studio.live.video') }}</span>
+                  <span><i class="ca-sw ca-sw-short"></i> {{ tx('studio.live.short2') }}</span>
                 </div>
               </div>
               <div class="ca-trend-wrap">
-                <span class="ca-axis ca-axis-top">{{ tr.max | number: '1.0-0' }}</span>
+                <span class="ca-axis ca-axis-top">{{ tr.max | liveNumber: '1.0-0' : tx.intl() }}</span>
                 <span class="ca-axis ca-axis-bottom">0</span>
-                <div class="ca-trend" role="group" aria-label="Uploads">
+                <div class="ca-trend" role="group" [attr.aria-label]="tx('studio.live.uploads')">
                   @if (tr.median > 0) { <div class="ca-median" [style.bottom.%]="tr.medianPct" aria-hidden="true"></div> }
                   @for (t of tr.bars; track t.video.videoId) {
                     <button type="button" class="ca-trend-bar" [class.short]="t.video.isShort" [class.on]="t.video.videoId === pickedId()"
                             [style.height.%]="t.pct" [attr.aria-pressed]="t.video.videoId === pickedId()"
-                            [attr.aria-label]="t.video.title + ', ' + (t.video.viewsPerDay | number: '1.0-1') + ' views a day'"
-                            [title]="t.video.title + ' · ' + (t.video.viewsPerDay | number: '1.0-1') + ' a day'" (click)="pick(t.video.videoId)"></button>
+                            [attr.aria-label]="tx('studio.live.p0P1ViewsDay', { p0: (t.video.title), p1: ((t.video.viewsPerDay | liveNumber: '1.0-1' : tx.intl())) })"
+                            [title]="tx('studio.live.p0P1Day', { p0: (t.video.title), p1: ((t.video.viewsPerDay | liveNumber: '1.0-1' : tx.intl())) })" (click)="pick(t.video.videoId)"></button>
                   }
                 </div>
               </div>
-              <div class="ca-trend-dates"><span>{{ tr.from | date: 'mediumDate' }}</span><span>{{ tr.to | date: 'mediumDate' }}</span></div>
+              <div class="ca-trend-dates"><span>{{ tr.from | liveDate: 'mediumDate' : tx.intl() }}</span><span>{{ tr.to | liveDate: 'mediumDate' : tx.intl() }}</span></div>
 
               @if (pickedVideo(); as pv) {
-                <div class="ca-pick" role="region" aria-live="polite" aria-label="Selected upload">
+                <div class="ca-pick" role="region" aria-live="polite" [attr.aria-label]="tx('studio.live.selectedUpload')">
                   @if (pv.thumbnailUrl) { <img class="ca-pick-thumb" [src]="pv.thumbnailUrl" alt="" loading="lazy" referrerpolicy="no-referrer" /> }
                   <div class="ca-pick-main">
                     <a [href]="pv.url" target="_blank" rel="noopener noreferrer" class="ca-pick-title">{{ pv.title }}</a>
                     <span class="ca-hint">
-                      {{ pv.publishedAtUtc | date: 'medium' }} · {{ pv.isShort ? 'Short' : 'Video' }} · {{ length(pv.durationSeconds) }}
+                      {{ pv.publishedAtUtc | liveDate: 'medium' : tx.intl() }} · {{ pv.isShort ? tx('studio.live.short2') : tx('studio.live.video') }} · {{ length(pv.durationSeconds) }}
                     </span>
                     <div class="ca-pick-stats">
-                      <div><strong>{{ pv.views === null ? '–' : (pv.views | number) }}</strong><span>views</span></div>
-                      <div><strong>{{ pv.viewsPerDay | number: '1.0-1' }}</strong><span>views a day</span></div>
-                      <div><strong>{{ pv.likes === null ? '–' : (pv.likes | number) }}</strong><span>likes</span></div>
-                      <div><strong>{{ pv.comments === null ? '–' : (pv.comments | number) }}</strong><span>comments</span></div>
-                      <div><strong>{{ pv.engagement === null ? '–' : (pv.engagement | number: '1.0-2') + '%' }}</strong><span>engagement</span></div>
+                      <div><strong>{{ pv.views === null ? '–' : (pv.views | liveNumber: '1.0-3' : tx.intl()) }}</strong><span>{{ tx('studio.live.views') }}</span></div>
+                      <div><strong>{{ pv.viewsPerDay | liveNumber: '1.0-1' : tx.intl() }}</strong><span>{{ tx('studio.live.viewsDay') }}</span></div>
+                      <div><strong>{{ pv.likes === null ? '–' : (pv.likes | liveNumber: '1.0-3' : tx.intl()) }}</strong><span>{{ tx('studio.live.likes') }}</span></div>
+                      <div><strong>{{ pv.comments === null ? '–' : (pv.comments | liveNumber: '1.0-3' : tx.intl()) }}</strong><span>{{ tx('studio.live.comments') }}</span></div>
+                      <div><strong>{{ pv.engagement === null ? '–' : (pv.engagement | liveNumber: '1.0-2' : tx.intl()) + '%' }}</strong><span>{{ tx('studio.live.engagement') }}</span></div>
                       @if (pickedVsTypical(); as d) {
-                        <div [class.up]="d > 0" [class.down]="d < 0"><strong>{{ d > 0 ? '+' : '' }}{{ d }}%</strong><span>vs typical</span></div>
+                        <div [class.up]="d > 0" [class.down]="d < 0"><strong>{{ d > 0 ? '+' : '' }}{{ d }}%</strong><span>{{ tx('studio.live.vsTypical') }}</span></div>
                       }
                       @if (pv.analytics; as a) {
-                        <div class="up"><strong>+{{ a.subscribersGained | number }}</strong><span>subscribers</span></div>
-                        <div><strong>{{ a.averageViewPercent | number: '1.0-1' }}%</strong><span>watched</span></div>
+                        <div class="up"><strong>+{{ a.subscribersGained | liveNumber: '1.0-3' : tx.intl() }}</strong><span>{{ tx('studio.live.subscribers') }}</span></div>
+                        <div><strong>{{ a.averageViewPercent | liveNumber: '1.0-1' : tx.intl() }}%</strong><span>{{ tx('studio.live.watched') }}</span></div>
                       }
                     </div>
                     <div class="ca-pick-actions">
-                      <button type="button" class="ca-ghost" (click)="openVideo(pv)">How it did day by day</button>
-                      <a [href]="'https://studio.youtube.com/video/' + pv.videoId + '/editor'" target="_blank" rel="noopener noreferrer" class="ca-ghost" title="Open safely in YouTube Studio (recommended — avoids self-watch invalid views)">Studio (Safe) ↗</a>
-                      <a [href]="pv.url" target="_blank" rel="noopener noreferrer" class="ca-ghost" title="Public share URL — avoid rewatching your own uploads from this same Google account, device, or Wi-Fi">Public Link ↗</a>
-                      <button type="button" class="ca-ghost" (click)="findInTable(pv)">Show in table</button>
-                      <button type="button" class="ca-ghost" (click)="followUp(pv)">Make a Part 2</button>
-                      <button type="button" class="ca-ghost" (click)="pickedId.set(null)">Close</button>
+                      <button type="button" class="ca-ghost" (click)="openVideo(pv)">{{ tx('studio.live.howDidDayDay') }}</button>
+                      <a [href]="'https://studio.youtube.com/video/' + pv.videoId + '/editor'" target="_blank" rel="noopener noreferrer" class="ca-ghost" [title]="tx('studio.live.openSafelyYoutubeStudioRecommended')">{{ tx('studio.live.studioSafe') }}</a>
+                      <a [href]="pv.url" target="_blank" rel="noopener noreferrer" class="ca-ghost" [title]="tx('studio.live.publicShareUrlAvoidRewatching')">{{ tx('studio.live.publicLink') }}</a>
+                      <button type="button" class="ca-ghost" (click)="findInTable(pv)">{{ tx('studio.live.showTable') }}</button>
+                      <button type="button" class="ca-ghost" (click)="followUp(pv)">{{ tx('studio.live.makePart2') }}</button>
+                      <button type="button" class="ca-ghost" (click)="pickedId.set(null)">{{ tx('studio.live.close') }}</button>
                     </div>
                   </div>
                 </div>
@@ -554,7 +552,7 @@
 
         @if (i.findings.length > 0) {
           <section class="ca-card" aria-labelledby="ca-findings">
-            <h3 id="ca-findings">What the numbers show</h3>
+            <h3 id="ca-findings">{{ tx('studio.live.whatNumbersShow') }}</h3>
             <ul class="ca-findings">
               @for (f of i.findings; track $index) {
                 <li [class]="'ca-f ca-f-' + f.kind"><span aria-hidden="true">{{ f.kind === 'good' ? '✅' : f.kind === 'warn' ? '⚠️' : 'ℹ️' }}</span> <span>{{ f.text }}</span></li>
@@ -568,55 +566,55 @@
         <!-- The plan -->
         <section class="ca-card ca-plan" aria-labelledby="ca-plan-title">
           <div class="ca-plan-head">
-            <h3 id="ca-plan-title">✨ Your plan</h3>
-            @if (c.report) { <button type="button" class="ca-ghost" (click)="copyPlan()">{{ copied() ? '✓ Copied' : '📋 Copy plan' }}</button> }
+            <h3 id="ca-plan-title">{{ tx('studio.live.plan') }}</h3>
+            @if (c.report) { <button type="button" class="ca-ghost" (click)="copyPlan()">{{ copied() ? tx('studio.live.copied') : tx('studio.live.copyPlan') }}</button> }
           </div>
           <div class="ca-goal">
-            <label for="ca-goal">Your goal (optional)</label>
+            <label for="ca-goal">{{ tx('studio.live.goalOptional') }}</label>
             <div class="ca-goal-row">
-              <input id="ca-goal" type="text" maxlength="300" placeholder="e.g. reach 5,000 subscribers, grow Shorts, get more comments"
+              <input id="ca-goal" type="text" maxlength="300" [placeholder]="tx('studio.live.eGReach5000')"
                      [value]="goal()" (input)="goal.set(text($event))" />
               <button type="button" class="ca-btn" [disabled]="busy() !== null || i.publicVideos === 0" (click)="makePlan(false)">
                 @if (busy() === 'plan') { <span class="spinner" aria-hidden="true"></span> }
-                {{ c.report ? 'Update my plan' : 'Make my plan' }}
+                {{ c.report ? tx('studio.live.updateMyPlan') : tx('studio.live.makeMyPlan') }}
               </button>
               @if (c.report) {
                 <button type="button" class="ca-ghost" [disabled]="busy() !== null" (click)="makePlan(true)"
-                        title="Ask the text model again even though the numbers have not changed">
+                        [title]="tx('studio.live.askTextModelAgainEven')">
                   @if (busy() === 'fresh') { <span class="spinner" aria-hidden="true"></span> }
-                  Think again
+                  {{ tx('studio.live.thinkAgain') }}
                 </button>
               }
             </div>
-            <p class="ca-hint">With the same numbers and goal, the kept plan is shown again without asking the model.</p>
+            <p class="ca-hint">{{ tx('studio.live.sameNumbersGoalKeptPlan') }}</p>
           </div>
 
           @if (c.report; as rep) {
             <div class="ca-summary">
               <p>{{ rep.summary }}</p>
               <span class="ca-hint">
-                {{ rep.by === 'built-in' ? 'Made from the numbers by fixed rules (no text model is on).' : 'Written by ' + rep.by + '.' }}
-                {{ rep.createdAtUtc | date: 'medium' }}
+                {{ rep.by === 'built-in' ? tx('studio.live.madeNumbersFixedRulesNo') : tx('studio.live.writtenP02', { p0: rep.by }) }}
+                {{ rep.createdAtUtc | liveDate: 'medium' : tx.intl() }}
               </span>
             </div>
 
             <div class="ca-two">
               @if (rep.whatWorks.length > 0) {
                 <div class="ca-panel ca-panel-good">
-                  <h4>👍 What works</h4>
+                  <h4>{{ tx('studio.live.whatWorks') }}</h4>
                   <ul>@for (w of rep.whatWorks; track $index) { <li>{{ w }}</li> }</ul>
                 </div>
               }
               @if (rep.whatToFix.length > 0) {
                 <div class="ca-panel ca-panel-warn">
-                  <h4>🔧 What to fix</h4>
+                  <h4>{{ tx('studio.live.whatFix') }}</h4>
                   <ul>@for (w of rep.whatToFix; track $index) { <li>{{ w }}</li> }</ul>
                 </div>
               }
             </div>
 
             @if (rep.suggestions.length > 0) {
-              <h4 class="ca-sub-h">Do next</h4>
+              <h4 class="ca-sub-h">{{ tx('studio.live.doNext') }}</h4>
               <ol class="ca-suggestions">
                 @for (s of rep.suggestions; track $index) {
                   <li [attr.data-priority]="s.priority">
@@ -628,7 +626,7 @@
             }
 
             @if (rep.plan.length > 0) {
-              <h4 class="ca-sub-h">The next two weeks</h4>
+              <h4 class="ca-sub-h">{{ tx('studio.live.nextTwoWeeks') }}</h4>
               <ol class="ca-steps">
                 @for (p of rep.plan; track $index) {
                   <li>@if (p.when) { <span class="ca-when">{{ p.when }}</span> }<span>{{ p.action }}</span></li>
@@ -638,11 +636,11 @@
 
             @if (rep.ideas.length > 0) {
               <div class="ca-ideas-head">
-                <h4 class="ca-sub-h">Video ideas</h4>
+                <h4 class="ca-sub-h">{{ tx('studio.live.videoIdeas') }}</h4>
                 @if (genres().length > 0) {
-                  <label class="ca-size">Make them as
-                    <select [value]="ideaGenre()" (change)="setIdeaGenre(text($event))" aria-label="Kind of story the ideas are made as">
-                      <option value="" [selected]="ideaGenre() === ''">Story Agent's default</option>
+                  <label class="ca-size">{{ tx('studio.live.makeThem') }}
+                    <select [value]="ideaGenre()" (change)="setIdeaGenre(text($event))" [attr.aria-label]="tx('studio.live.kindStoryIdeasMade')">
+                      <option value="" [selected]="ideaGenre() === ''">{{ tx('studio.live.storyAgentSDefault') }}</option>
                       @for (g of genres(); track g.id) { <option [value]="g.id" [selected]="g.id === ideaGenre()">{{ g.name }}</option> }
                     </select>
                   </label>
@@ -651,11 +649,11 @@
               <ul class="ca-ideas">
                 @for (idea of rep.ideas; track $index) {
                   <li class="ca-idea">
-                    <span class="ca-tag" [class.short]="idea.format === 'short'">{{ idea.format === 'short' ? 'Short' : 'Video' }}</span>
+                    <span class="ca-tag" [class.short]="idea.format === 'short'">{{ idea.format === 'short' ? tx('studio.live.short2') : tx('studio.live.video') }}</span>
                     <strong>{{ idea.title }}</strong>
-                    @if (idea.why) { <p>{{ idea.why }}</p> }
-                    <button type="button" class="ca-ghost" (click)="makeStory(idea)">Make this story →</button>
-                    <button type="button" class="ca-ghost" (click)="makeActionShort(idea.title, idea.why || idea.title)">🦆 Action Short →</button>
+                    @if (idea.why) { <p>{{ tx.text(idea.why) }}</p> }
+                    <button type="button" class="ca-ghost" (click)="makeStory(idea)">{{ tx('studio.live.makeStory') }}</button>
+                    <button type="button" class="ca-ghost" (click)="makeActionShort(idea.title, idea.why || idea.title)">{{ tx('studio.live.actionShort') }}</button>
                   </li>
                 }
               </ul>
@@ -667,15 +665,15 @@
         <div class="ca-two">
           @if (i.top.length > 0) {
             <section class="ca-card" aria-labelledby="ca-top">
-              <h3 id="ca-top">🔥 Best videos</h3>
-              <div class="ca-filter ca-filter-wrap" role="group" aria-label="Rank by">
-                <button type="button" [class.active]="bestBy() === 'age'" [attr.aria-pressed]="bestBy() === 'age'" (click)="bestBy.set('age')">For their age</button>
-                <button type="button" [class.active]="bestBy() === 'views'" [attr.aria-pressed]="bestBy() === 'views'" (click)="bestBy.set('views')">Most views</button>
+              <h3 id="ca-top">{{ tx('studio.live.bestVideos') }}</h3>
+              <div class="ca-filter ca-filter-wrap" role="group" [attr.aria-label]="tx('studio.live.rank')">
+                <button type="button" [class.active]="bestBy() === 'age'" [attr.aria-pressed]="bestBy() === 'age'" (click)="bestBy.set('age')">{{ tx('studio.live.theirAge') }}</button>
+                <button type="button" [class.active]="bestBy() === 'views'" [attr.aria-pressed]="bestBy() === 'views'" (click)="bestBy.set('views')">{{ tx('studio.live.mostViews') }}</button>
                 @if (hasAnalytics()) {
-                  <button type="button" [class.active]="bestBy() === 'subs'" [attr.aria-pressed]="bestBy() === 'subs'" (click)="bestBy.set('subs')">Most subscribers</button>
-                  <button type="button" [class.active]="bestBy() === 'retention'" [attr.aria-pressed]="bestBy() === 'retention'" (click)="bestBy.set('retention')">Most watched</button>
+                  <button type="button" [class.active]="bestBy() === 'subs'" [attr.aria-pressed]="bestBy() === 'subs'" (click)="bestBy.set('subs')">{{ tx('studio.live.mostSubscribers') }}</button>
+                  <button type="button" [class.active]="bestBy() === 'retention'" [attr.aria-pressed]="bestBy() === 'retention'" (click)="bestBy.set('retention')">{{ tx('studio.live.mostWatched') }}</button>
                 }
-                <button type="button" [class.active]="bestBy() === 'engagement'" [attr.aria-pressed]="bestBy() === 'engagement'" (click)="bestBy.set('engagement')">Engagement</button>
+                <button type="button" [class.active]="bestBy() === 'engagement'" [attr.aria-pressed]="bestBy() === 'engagement'" (click)="bestBy.set('engagement')">{{ tx('studio.live.engagement2') }}</button>
               </div>
               <ol class="ca-rank">
                 @for (b of best(); track $index) {
@@ -683,35 +681,35 @@
                     <div class="ca-rank-main">
                       <a [href]="b.video.url" target="_blank" rel="noopener noreferrer">{{ b.video.title }}</a>
                       <span class="ca-hint">
-                        {{ b.video.viewsPerDay | number: '1.0-1' }} views a day · {{ b.video.views | number }} views
-                        @if (b.video.analytics; as a) { · +{{ a.subscribersGained | number }} subs · {{ a.averageViewPercent | number: '1.0-0' }}% watched }
-                        · {{ b.video.publishedAtUtc | date: 'EEE d MMM y' }}{{ b.video.isShort ? ' · Short' : '' }}
+                        {{ tx('studio.live.p0ViewsDayP1Views', { p0: (b.video.viewsPerDay | liveNumber: '1.0-1' : tx.intl()), p1: (b.video.views | liveNumber: '1.0-3' : tx.intl()) }) }}
+                        @if (b.video.analytics; as a) { {{ tx('studio.live.p0SubsP1Watched', { p0: (a.subscribersGained | liveNumber: '1.0-3' : tx.intl()), p1: (a.averageViewPercent | liveNumber: '1.0-0' : tx.intl()) }) }} }
+                        · {{ b.video.publishedAtUtc | liveDate: 'EEE d MMM y' : tx.intl() }}{{ b.video.isShort ? (' ' + tx('studio.live.short3')) : '' }}
                       </span>
                     </div>
                     <div class="ca-rank-actions">
-                      <button type="button" class="ca-ghost" (click)="openVideo(b.video)" title="How it did day by day">Details</button>
-                      <button type="button" class="ca-ghost" (click)="followUp(b.video)">Part 2</button>
-                      <button type="button" class="ca-ghost" (click)="makeActionShort(b.video.title)">🦆 Clone Reel</button>
+                      <button type="button" class="ca-ghost" (click)="openVideo(b.video)" [title]="tx('studio.live.howDidDayDay')">{{ tx('studio.live.details') }}</button>
+                      <button type="button" class="ca-ghost" (click)="followUp(b.video)">{{ tx('studio.live.part2') }}</button>
+                      <button type="button" class="ca-ghost" (click)="makeActionShort(b.video.title)">{{ tx('studio.live.cloneReel') }}</button>
                     </div>
                   </li>
                 } @empty {
-                  <li class="ca-hint">No videos with these numbers yet.</li>
+                  <li class="ca-hint">{{ tx('studio.live.noVideosTheseNumbersYet') }}</li>
                 }
               </ol>
             </section>
           }
           @if (i.low.length > 0) {
             <section class="ca-card" aria-labelledby="ca-low">
-              <h3 id="ca-low">🔍 Needs a look</h3>
-              <p class="ca-hint">Check these in YouTube Studio: the title and thumbnail (click-through) and where viewers leave (retention).</p>
+              <h3 id="ca-low">{{ tx('studio.live.needsLook') }}</h3>
+              <p class="ca-hint">{{ tx('studio.live.checkTheseYoutubeStudioTitle') }}</p>
               <ol class="ca-rank">
                 @for (v of i.low; track $index) {
                   <li>
                     <div class="ca-rank-main">
                       <a [href]="v.url" target="_blank" rel="noopener noreferrer">{{ v.title }}</a>
-                      <span class="ca-hint">{{ v.viewsPerDay | number: '1.0-1' }} views a day · {{ v.views | number }} views</span>
+                      <span class="ca-hint">{{ tx('studio.live.p0ViewsDayP1Views', { p0: (v.viewsPerDay | liveNumber: '1.0-1' : tx.intl()), p1: (v.views | liveNumber: '1.0-3' : tx.intl()) }) }}</span>
                     </div>
-                    <button type="button" class="ca-ghost" (click)="openVideo(v)" title="How it did day by day">Details</button>
+                    <button type="button" class="ca-ghost" (click)="openVideo(v)" [title]="tx('studio.live.howDidDayDay')">{{ tx('studio.live.details') }}</button>
                   </li>
                 }
               </ol>
@@ -722,34 +720,34 @@
         <!-- Every video -->
         <section class="ca-card" aria-labelledby="ca-all">
           <div class="ca-all-head">
-            <h3 id="ca-all">Uploads <small>{{ totals().count }}{{ totals().count === c.videos.length ? '' : ' of ' + c.videos.length }}</small></h3>
+            <h3 id="ca-all">{{ tx('studio.live.uploads') }} <small>{{ totals().count }}{{ totals().count === c.videos.length ? '' : ' ' + tx('studio.live.p03', { p0: c.videos.length }) }}</small></h3>
             <div class="ca-tools">
-              <div class="ca-filter" role="group" aria-label="Show">
-                <button type="button" [class.active]="filter() === 'all'" [attr.aria-pressed]="filter() === 'all'" (click)="setFilter('all')">All</button>
-                <button type="button" [class.active]="filter() === 'short'" [attr.aria-pressed]="filter() === 'short'" (click)="setFilter('short')">Shorts</button>
-                <button type="button" [class.active]="filter() === 'long'" [attr.aria-pressed]="filter() === 'long'" (click)="setFilter('long')">Longer</button>
+              <div class="ca-filter" role="group" [attr.aria-label]="tx('studio.live.show')">
+                <button type="button" [class.active]="filter() === 'all'" [attr.aria-pressed]="filter() === 'all'" (click)="setFilter('all')">{{ tx('studio.live.all') }}</button>
+                <button type="button" [class.active]="filter() === 'short'" [attr.aria-pressed]="filter() === 'short'" (click)="setFilter('short')">{{ tx('studio.live.shorts2') }}</button>
+                <button type="button" [class.active]="filter() === 'long'" [attr.aria-pressed]="filter() === 'long'" (click)="setFilter('long')">{{ tx('studio.live.longer') }}</button>
               </div>
-              <input type="search" class="ca-search" placeholder="Search titles…" aria-label="Search titles" [value]="query()" (input)="setQuery(text($event))" />
-              <button type="button" class="ca-ghost" (click)="exportCsv()" [disabled]="videos().length === 0" title="Download every video in this list, not just this page">⬇ CSV</button>
+              <input type="search" class="ca-search" [placeholder]="tx('studio.live.searchTitles')" [attr.aria-label]="tx('studio.live.searchTitles2')" [value]="query()" (input)="setQuery(text($event))" />
+              <button type="button" class="ca-ghost" (click)="exportCsv()" [disabled]="videos().length === 0" [title]="tx('studio.live.downloadEveryVideoListNot')">{{ tx('studio.live.csv') }}</button>
             </div>
           </div>
-          <p class="ca-hint">All {{ totals().count }} in this list: {{ totals().views | number }} views · {{ totals().likes | number }} likes · {{ totals().comments | number }} comments</p>
+          <p class="ca-hint">{{ tx('studio.live.allP0ListP1Views', { p0: (totals().count), p1: (totals().views | liveNumber: '1.0-3' : tx.intl()), p2: (totals().likes | liveNumber: '1.0-3' : tx.intl()), p3: (totals().comments | liveNumber: '1.0-3' : tx.intl()) }) }}</p>
 
           <div class="ca-table-wrap">
             <table class="ca-table">
               <thead>
                 <tr>
-                  <th scope="col" class="ca-c-video">Video</th>
-                  <th scope="col" class="ca-c-date" [attr.aria-sort]="sortKey() === 'date' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('date')">Published{{ arrow('date') }}</button></th>
-                  <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'length' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('length')">Length{{ arrow('length') }}</button></th>
-                  <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'views' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('views')">Views{{ arrow('views') }}</button></th>
-                  <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'perDay' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('perDay')">Views / day{{ arrow('perDay') }}</button></th>
-                  <th scope="col" class="ca-num">Likes</th>
-                  <th scope="col" class="ca-num">Comments</th>
-                  <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'engagement' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('engagement')">Engagement{{ arrow('engagement') }}</button></th>
+                  <th scope="col" class="ca-c-video">{{ tx('studio.live.video') }}</th>
+                  <th scope="col" class="ca-c-date" [attr.aria-sort]="sortKey() === 'date' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('date')">{{ tx('studio.live.publishedP0', { p0: (arrow('date')) }) }}</button></th>
+                  <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'length' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('length')">{{ tx('studio.live.lengthP0', { p0: (arrow('length')) }) }}</button></th>
+                  <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'views' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('views')">{{ tx('studio.live.viewsP0', { p0: (arrow('views')) }) }}</button></th>
+                  <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'perDay' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('perDay')">{{ tx('studio.live.viewsDayP0', { p0: (arrow('perDay')) }) }}</button></th>
+                  <th scope="col" class="ca-num">{{ tx('studio.live.likes2') }}</th>
+                  <th scope="col" class="ca-num">{{ tx('studio.live.comments2') }}</th>
+                  <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'engagement' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('engagement')">{{ tx('studio.live.engagementP0', { p0: (arrow('engagement')) }) }}</button></th>
                   @if (hasAnalytics()) {
-                    <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'subs' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('subs')" title="Subscribers gained from this video">Subs +{{ arrow('subs') }}</button></th>
-                    <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'retention' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('retention')" title="Average share of the video watched">% watched{{ arrow('retention') }}</button></th>
+                    <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'subs' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('subs')" [title]="tx('studio.live.subscribersGainedVideo')">{{ tx('studio.live.subsP0', { p0: (arrow('subs')) }) }}</button></th>
+                    <th scope="col" class="ca-num" [attr.aria-sort]="sortKey() === 'retention' ? (sortDesc() ? 'descending' : 'ascending') : 'none'"><button type="button" class="ca-sort" (click)="sortBy('retention')" [title]="tx('studio.live.averageShareVideoWatched')">{{ tx('studio.live.watchedP0', { p0: (arrow('retention')) }) }}</button></th>
                   }
                 </tr>
               </thead>
@@ -763,47 +761,47 @@
                           <a [href]="v.url" target="_blank" rel="noopener noreferrer">{{ v.title }}</a>
                           <div class="ca-chips">
                             @if (rating(v); as r) {
-                              <span [class]="'ca-chip ca-chip-' + r">{{ r === 'hit' ? '🔥 Hit' : r === 'low' ? '↓ Low' : 'Typical' }}</span>
+                              <span [class]="'ca-chip ca-chip-' + r">{{ r === 'hit' ? tx('studio.live.hit') : r === 'low' ? tx('studio.live.low') : tx('studio.live.typical') }}</span>
                             }
-                            @if (v.isShort) { <span class="ca-chip">Short</span> }
-                            @if (v.privacy !== 'public') { <span class="ca-chip">{{ v.privacy ?? 'unknown' }}</span> }
-                            <button type="button" class="ca-chip ca-chip-btn" (click)="openVideo(v)" title="How it did day by day">Details</button>
+                            @if (v.isShort) { <span class="ca-chip">{{ tx('studio.live.short2') }}</span> }
+                            @if (v.privacy !== 'public') { <span class="ca-chip">{{ v.privacy ?? tx('studio.live.unknown') }}</span> }
+                            <button type="button" class="ca-chip ca-chip-btn" (click)="openVideo(v)" [title]="tx('studio.live.howDidDayDay')">{{ tx('studio.live.details') }}</button>
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td class="ca-c-date" data-label="Published">{{ v.publishedAtUtc ? (v.publishedAtUtc | date: 'mediumDate') : 'scheduled' }}</td>
+                    <td class="ca-c-date" data-label="Published">{{ v.publishedAtUtc ? (v.publishedAtUtc | liveDate: 'mediumDate' : tx.intl()) : tx('studio.live.scheduled') }}</td>
                     <td class="ca-num" data-label="Length">{{ length(v.durationSeconds) }}</td>
-                    <td class="ca-num" data-label="Views">{{ v.views === null ? '–' : (v.views | number) }}</td>
-                    <td class="ca-num" data-label="Views / day">{{ v.viewsPerDay | number: '1.0-1' }}</td>
-                    <td class="ca-num" data-label="Likes">{{ v.likes === null ? '–' : (v.likes | number) }}</td>
-                    <td class="ca-num" data-label="Comments">{{ v.comments === null ? '–' : (v.comments | number) }}</td>
-                    <td class="ca-num" data-label="Engagement">{{ v.engagement === null ? '–' : (v.engagement | number: '1.0-2') + '%' }}</td>
+                    <td class="ca-num" data-label="Views">{{ v.views === null ? '–' : (v.views | liveNumber: '1.0-3' : tx.intl()) }}</td>
+                    <td class="ca-num" data-label="Views / day">{{ v.viewsPerDay | liveNumber: '1.0-1' : tx.intl() }}</td>
+                    <td class="ca-num" data-label="Likes">{{ v.likes === null ? '–' : (v.likes | liveNumber: '1.0-3' : tx.intl()) }}</td>
+                    <td class="ca-num" data-label="Comments">{{ v.comments === null ? '–' : (v.comments | liveNumber: '1.0-3' : tx.intl()) }}</td>
+                    <td class="ca-num" data-label="Engagement">{{ v.engagement === null ? '–' : (v.engagement | liveNumber: '1.0-2' : tx.intl()) + '%' }}</td>
                     @if (hasAnalytics()) {
-                      <td class="ca-num" data-label="Subs +">{{ v.analytics ? '+' + (v.analytics.subscribersGained | number) : '–' }}</td>
-                      <td class="ca-num" data-label="% watched">{{ v.analytics ? (v.analytics.averageViewPercent | number: '1.0-0') + '%' : '–' }}</td>
+                      <td class="ca-num" data-label="Subs +">{{ v.analytics ? '+' + (v.analytics.subscribersGained | liveNumber: '1.0-3' : tx.intl()) : '–' }}</td>
+                      <td class="ca-num" data-label="% watched">{{ v.analytics ? (v.analytics.averageViewPercent | liveNumber: '1.0-0' : tx.intl()) + '%' : '–' }}</td>
                     }
                   </tr>
                 } @empty {
-                  <tr class="ca-empty-row"><td [attr.colspan]="hasAnalytics() ? 10 : 8" class="ca-none">No videos match.</td></tr>
+                  <tr class="ca-empty-row"><td [attr.colspan]="hasAnalytics() ? 10 : 8" class="ca-none">{{ tx('studio.live.noVideosMatch') }}</td></tr>
                 }
               </tbody>
             </table>
           </div>
 
           @if (range().total > 0) {
-            <nav class="ca-pager" aria-label="Pages">
-              <span class="ca-hint ca-range">Showing {{ range().from }}–{{ range().to }} of {{ range().total }}</span>
+            <nav class="ca-pager" [attr.aria-label]="tx('studio.live.pages')">
+              <span class="ca-hint ca-range">{{ tx('studio.live.showingP0P1P2', { p0: (range().from), p1: (range().to), p2: (range().total) }) }}</span>
               <div class="ca-pages">
-                <button type="button" class="ca-ghost" [disabled]="pageIndex() === 0" (click)="goTo(pageIndex() - 1)" aria-label="Previous page">‹ Prev</button>
+                <button type="button" class="ca-ghost" [disabled]="pageIndex() === 0" (click)="goTo(pageIndex() - 1)" [attr.aria-label]="tx('studio.live.previousPage')">{{ tx('studio.live.prev') }}</button>
                 @for (p of pageButtons(); track $index) {
                   @if (p === null) { <span class="ca-gap" aria-hidden="true">…</span> }
                   @else { <button type="button" class="ca-page" [class.active]="p === pageIndex()" [attr.aria-current]="p === pageIndex() ? 'page' : null" (click)="goTo(p)">{{ p + 1 }}</button> }
                 }
-                <button type="button" class="ca-ghost" [disabled]="pageIndex() >= pageCount() - 1" (click)="goTo(pageIndex() + 1)" aria-label="Next page">Next ›</button>
+                <button type="button" class="ca-ghost" [disabled]="pageIndex() >= pageCount() - 1" (click)="goTo(pageIndex() + 1)" [attr.aria-label]="tx('studio.live.nextPage')">{{ tx('studio.live.next') }}</button>
               </div>
-              <label class="ca-size">Rows
-                <select [value]="pageSize()" (change)="setPageSize(text($event))" aria-label="Rows per page">
+              <label class="ca-size">{{ tx('studio.live.rows') }}
+                <select [value]="pageSize()" (change)="setPageSize(text($event))" [attr.aria-label]="tx('studio.live.rowsPerPage')">
                   @for (n of pageSizes; track n) { <option [value]="n" [selected]="n === pageSize()">{{ n }}</option> }
                 </select>
               </label>
@@ -813,15 +811,13 @@
       } @else if (!c.fetchedAtUtc) {
         <div class="card empty ca-center">
           <div class="ca-empty-icon" aria-hidden="true">📈</div>
-          <p>Press <strong>Analyse this channel</strong> to read its recent videos from YouTube.</p>
-          <p class="muted">It reads up to the 100 newest uploads with their views, likes and comments, and keeps them here.</p>
+          <p>{{ tx('studio.live.press') }} <strong>{{ tx('studio.live.analyseChannel2') }}</strong> {{ tx('studio.live.readItsRecentVideosYoutube') }}</p>
+          <p class="muted">{{ tx('studio.live.readsUp100NewestUploads') }}</p>
         </div>
       }
 
       <p class="ca-hint ca-foot">
-        Views, likes, comments, lengths and dates come from the YouTube Data API; subscribers gained, watch time and the share
-        watched from YouTube Analytics, when the channel allows it. Thumbnail click-through rate and impressions are only in
-        YouTube Studio — YouTube does not share them with apps — so check those there.
+        {{ tx('studio.live.viewsLikesCommentsLengthsDates') }}
       </p>
     }
   }

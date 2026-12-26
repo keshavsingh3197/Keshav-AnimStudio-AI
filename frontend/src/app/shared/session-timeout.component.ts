@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { SessionTimeoutService } from '../core/services/session-timeout.service';
 import { AuthService } from '../core/services/auth.service';
 
+import { LocaleService } from '../core/services/locale.service';
 @Component({
   selector: 'app-session-timeout',
   standalone: true,
@@ -20,8 +21,8 @@ import { AuthService } from '../core/services/auth.service';
               </svg>
             </span>
             <div class="banner-text">
-              <strong>Session Expiring:</strong>
-              <span>You will be logged out in <strong>{{ sessionTimeout.formattedRemaining() }}</strong> due to inactivity.</span>
+              <strong>{{ locale.t('studio.session.expiring') }}</strong>
+              <span>{{ locale.t('studio.session.loggedOutIn') }} <strong>{{ sessionTimeout.formattedRemaining() }}</strong> {{ locale.t('studio.session.dueToInactivity') }}</span>
             </div>
           </div>
 
@@ -30,17 +31,17 @@ import { AuthService } from '../core/services/auth.service';
               type="button"
               class="btn-extend"
               (click)="sessionTimeout.extendSession()"
-              title="Extend session for another {{ sessionTimeout.timeoutMinutes() }} minutes"
+              [title]="locale.t('studio.session.extendTitle', '', { m: sessionTimeout.timeoutMinutes() })"
             >
-              Extend Session
+              {{ locale.t('studio.session.extend') }}
             </button>
             <button
               type="button"
               class="btn-signout"
               (click)="sessionTimeout.signOut()"
-              title="Sign out now"
+              [title]="locale.t('studio.session.signOutNow')"
             >
-              Sign Out
+              {{ locale.t('studio.ui.signOut') }}
             </button>
           </div>
         </div>
@@ -69,17 +70,17 @@ import { AuthService } from '../core/services/auth.service';
               </svg>
             </div>
             <div>
-              <h3 id="timeout-title">Session Expiring Soon</h3>
-              <p class="modal-sub">Inactivity detected on this device.</p>
+              <h3 id="timeout-title">{{ locale.t('studio.session.soon') }}</h3>
+              <p class="modal-sub">{{ locale.t('studio.session.inactivity') }}</p>
             </div>
-            <button type="button" class="close-btn" (click)="sessionTimeout.dismissModal()" aria-label="Dismiss modal">
+            <button type="button" class="close-btn" (click)="sessionTimeout.dismissModal()" [attr.aria-label]="locale.t('studio.session.dismissModal')">
               &times;
             </button>
           </header>
 
           <div class="modal-body">
             <div class="countdown-hero">
-              <span class="countdown-label">Time remaining before automatic sign out:</span>
+              <span class="countdown-label">{{ locale.t('studio.session.remaining') }}</span>
               <div class="countdown-digits" [class.urgent]="sessionTimeout.isUrgent()">
                 {{ sessionTimeout.formattedRemaining() }}
               </div>
@@ -95,18 +96,18 @@ import { AuthService } from '../core/services/auth.service';
                 ></div>
               </div>
               <div class="progress-labels">
-                <span>Expiring soon</span>
+                <span>{{ locale.t('studio.session.expiringSoon') }}</span>
                 <span>{{ sessionTimeout.progressPercent() }}%</span>
               </div>
             </div>
 
             <p class="modal-desc">
-              Would you like to extend your session? Extending will reset the inactivity timer and keep your studio changes and renders safe.
+              {{ locale.t('studio.session.extendQuestion') }}
             </p>
 
             <!-- Configurable Timeout Limit Quick Selector -->
             <div class="config-timeout-box">
-              <label class="config-label">Inactivity timeout limit:</label>
+              <label class="config-label">{{ locale.t('studio.session.limit') }}</label>
               <div class="timeout-pills">
                 @for (m of availableTimeouts; track m) {
                   <button
@@ -115,7 +116,7 @@ import { AuthService } from '../core/services/auth.service';
                     [class.active]="sessionTimeout.timeoutMinutes() === m"
                     (click)="sessionTimeout.setTimeoutMinutes(m)"
                   >
-                    {{ m }}m
+                    {{ locale.t('studio.session.minutes', '', { m: m }) }}
                   </button>
                 }
               </div>
@@ -125,12 +126,12 @@ import { AuthService } from '../core/services/auth.service';
           <footer class="modal-footer">
             <div class="footer-left">
               <button type="button" class="btn-ghost" (click)="sessionTimeout.signOut()">
-                Sign Out Now
+                {{ locale.t('studio.session.signOutNow') }}
               </button>
             </div>
             <div class="footer-right">
               <button type="button" class="btn-secondary" (click)="sessionTimeout.dismissModal()">
-                Dismiss
+                {{ locale.t('studio.shell.dismiss') }}
               </button>
               <button
                 type="button"
@@ -138,7 +139,7 @@ import { AuthService } from '../core/services/auth.service';
                 (click)="sessionTimeout.extendSession()"
                 autofocus
               >
-                Extend Session
+                {{ locale.t('studio.session.extend') }}
               </button>
             </div>
           </footer>
@@ -585,6 +586,7 @@ import { AuthService } from '../core/services/auth.service';
   `]
 })
 export class SessionTimeoutComponent {
+  protected readonly locale = inject(LocaleService);
   readonly sessionTimeout = inject(SessionTimeoutService);
   readonly auth = inject(AuthService);
 

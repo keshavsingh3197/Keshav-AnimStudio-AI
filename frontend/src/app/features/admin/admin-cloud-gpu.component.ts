@@ -7,6 +7,7 @@ import { CloudGpuService } from '../../core/services/cloud-gpu.service';
 import { LoadingStateComponent } from '../../shared/loading-state.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import { longDate, parseUtc, relativeTime } from './admin-format';
+import { fmtNum, injectAdminT, tr } from './admin-i18n';
 
 type Tone = 'ok' | 'warn' | 'err' | '';
 type Busy = 'start' | 'stop' | 'delete' | 'connect' | 'disconnect' | 'settings' | null;
@@ -40,6 +41,8 @@ const GOOGLE_AUTH_PREFIX = 'https://accounts.google.com/';
   styleUrls: ['./admin-ui.css', './admin-cloud-gpu.component.css'],
 })
 export class AdminCloudGpuComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
   private readonly api = inject(CloudGpuService);
   private requestSeq = 0;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -97,17 +100,17 @@ export class AdminCloudGpuComponent {
   });
 
   readonly statusWord = computed(() => {
-    if (this.provisioning()) return 'Creating…';
+    if (this.provisioning()) return tr('studio.admin.cloud-gpu.creating');
     switch (this.vm()) {
-      case 'RUNNING': return 'Running';
-      case 'TERMINATED': case 'STOPPED': return 'Stopped';
-      case 'STOPPING': return this.ephemeral() ? 'Deleting…' : 'Stopping…';
-      case 'PROVISIONING': case 'STAGING': return 'Starting…';
-      case 'SUSPENDING': return 'Suspending…';
-      case 'SUSPENDED': return 'Suspended';
-      case 'REPAIRING': return 'Repairing';
-      case 'NOT_FOUND': return this.ephemeral() ? 'No VM · $0 idle' : 'VM not found';
-      default: return 'Unknown';
+      case 'RUNNING': return tr('studio.admin.cloud-gpu.running');
+      case 'TERMINATED': case 'STOPPED': return tr('studio.admin.cloud-gpu.stopped-2');
+      case 'STOPPING': return this.ephemeral() ? tr('studio.admin.cloud-gpu.deleting') : tr('studio.admin.cloud-gpu.stopping');
+      case 'PROVISIONING': case 'STAGING': return tr('studio.admin.cloud-gpu.starting');
+      case 'SUSPENDING': return tr('studio.admin.cloud-gpu.suspending');
+      case 'SUSPENDED': return tr('studio.admin.cloud-gpu.suspended');
+      case 'REPAIRING': return tr('studio.admin.cloud-gpu.repairing');
+      case 'NOT_FOUND': return this.ephemeral() ? tr('studio.admin.cloud-gpu.no-vm-0-idle') : tr('studio.admin.cloud-gpu.vm-not-found');
+      default: return tr('studio.admin.cloud-gpu.unknown');
     }
   });
 
@@ -124,7 +127,7 @@ export class AdminCloudGpuComponent {
     const at = parseUtc(s?.autoStopAt);
     const started = parseUtc(s?.currentSessionStartedAt);
     if (!s || !at || !started || s.maxSessionHours <= 0) return 'idle';
-    return Math.abs(at - (started + s.maxSessionHours * 3_600_000)) < 60_000 ? 'max session' : 'idle';
+    return Math.abs(at - (started + s.maxSessionHours * 3_600_000)) < 60_000 ? tr('studio.admin.cloud-gpu.max-session') : tr('studio.admin.cloud-gpu.idle-2');
   });
 
   /** Seconds since the current zone search began. */
@@ -161,7 +164,7 @@ export class AdminCloudGpuComponent {
       error: (e: unknown) => {
         if (mine !== this.requestSeq) return;
         this.loading.set(false);
-        this.failure.set(this.message(e, 'The Cloud GPU status could not be loaded.'));
+        this.failure.set(this.message(e, tr('studio.admin.cloud-gpu.the-cloud-gpu-status-could-not')));
         this.schedulePoll();
       },
     });
@@ -172,24 +175,25 @@ export class AdminCloudGpuComponent {
   start(): void {
     const s = this.status();
     if (!s || this.busy()) return;
-    const rate = `~${this.usd(s.hourlyRunningUsd)}/hr, ~${this.inr(s.hourlyRunningUsd * s.usdToInr)}/hr`;
+    const rate = tr('studio.admin.cloud-gpu.hr-hr', [this.usd(s.hourlyRunningUsd), this.inr(s.hourlyRunningUsd * s.usdToInr)]);
     const lines = this.ephemeral()
       ? [
-          `Creates a GPU VM (${rate} while it exists). It is deleted automatically after ${s.idleStopMinutes} idle minutes` +
-            (s.maxSessionHours > 0 ? ` or ${s.maxSessionHours} hours at most.` : '.') + ' Idle cost: $0.',
-          `Zones are tried in order (${s.candidateZoneCount} candidates) until one has a free T4; if all are full it keeps trying for up to ${s.provisionWaitMinutes} minutes.`,
+          (s.maxSessionHours > 0
+            ? tr('studio.admin.cloud-gpu.creates-vm-idle-or-max', [rate, s.idleStopMinutes, s.maxSessionHours])
+            : tr('studio.admin.cloud-gpu.creates-vm-idle', [rate, s.idleStopMinutes])) + ' ' + tr('studio.admin.cloud-gpu.idle-cost-zero'),
+          tr('studio.admin.cloud-gpu.zones-are-tried-in-order-candidates', [s.candidateZoneCount, s.provisionWaitMinutes]),
         ]
       : [
-          `While it runs it costs ${rate} - an estimate.`,
+          tr('studio.admin.cloud-gpu.while-it-runs-it-costs-an', [rate]),
           s.autoStopEnabled
-            ? `It stops automatically after ${s.idleStopMinutes} idle minutes.`
-            : `Auto-stop is OFF: it keeps billing until you stop it (or ${s.maxSessionHours} h at most).`,
+            ? tr('studio.admin.cloud-gpu.it-stops-automatically-after-idle-minutes', [s.idleStopMinutes])
+            : tr('studio.admin.cloud-gpu.auto-stop-is-off-it-keeps', [s.maxSessionHours]),
         ];
     this.ask.set({
       action: 'start',
-      title: this.ephemeral() ? 'Create the GPU machine?' : 'Start the GPU machine?',
+      title: this.ephemeral() ? tr('studio.admin.cloud-gpu.create-the-gpu-machine') : tr('studio.admin.cloud-gpu.start-the-gpu-machine'),
       lines,
-      confirmLabel: this.ephemeral() ? 'Create VM' : 'Start',
+      confirmLabel: this.ephemeral() ? tr('studio.admin.cloud-gpu.create-vm') : tr('studio.admin.cloud-gpu.start-2'),
       danger: false,
       force: false,
     });
@@ -205,11 +209,11 @@ export class AdminCloudGpuComponent {
     const inUse = s.activeLeases > 0;
     this.ask.set({
       action: 'stop',
-      title: 'Stop the GPU machine?',
+      get title() { return tr('studio.admin.cloud-gpu.stop-the-gpu-machine'); },
       lines: inUse
-        ? [`GPU work is using the machine right now (${s.activeLeases} running). Stopping will interrupt it.`]
-        : [`Compute billing stops; only the ${s.diskGb} GB disk is billed while it is stopped (~${this.usd(s.monthlyStoppedUsd)}/month).`],
-      confirmLabel: inUse ? 'Stop anyway' : 'Stop',
+        ? [tr('studio.admin.cloud-gpu.gpu-work-is-using-the-machine', [s.activeLeases])]
+        : [tr('studio.admin.cloud-gpu.compute-billing-stops-only-the-gb', [s.diskGb, this.usd(s.monthlyStoppedUsd)])],
+      confirmLabel: inUse ? tr('studio.admin.cloud-gpu.stop-anyway') : tr('studio.admin.cloud-gpu.stop-3'),
       danger: true,
       force: inUse,
     });
@@ -221,14 +225,14 @@ export class AdminCloudGpuComponent {
     const inUse = s.activeLeases > 0;
     const searching = this.provisioning();
     const lines: string[] = [];
-    if (searching) lines.push('This cancels the search for a free GPU. A VM already being created is deleted too.');
-    if (this.vmExists()) lines.push(`The VM${s.vmZone ? ' in ' + s.vmZone : ''} and its disk are deleted; nothing is billed afterwards. Anything saved only on the VM is lost.`);
-    if (inUse) lines.push(`GPU work is using it right now (${s.activeLeases} running) and will be interrupted.`);
+    if (searching) lines.push(tr('studio.admin.cloud-gpu.this-cancels-the-search-for-a'));
+    if (this.vmExists()) lines.push(tr('studio.admin.cloud-gpu.the-vm-and-its-disk-are', [s.vmZone ? ' ' + tr('studio.admin.cloud-gpu.in-zone', [s.vmZone]) : '']));
+    if (inUse) lines.push(tr('studio.admin.cloud-gpu.gpu-work-is-using-it-right', [s.activeLeases]));
     this.ask.set({
       action: 'delete',
-      title: searching && !this.vmExists() ? 'Cancel the GPU search?' : 'Delete the GPU VM now?',
+      title: searching && !this.vmExists() ? tr('studio.admin.cloud-gpu.cancel-the-gpu-search') : tr('studio.admin.cloud-gpu.delete-the-gpu-vm-now'),
       lines,
-      confirmLabel: inUse ? 'Delete anyway' : searching && !this.vmExists() ? 'Cancel search' : 'Delete VM',
+      confirmLabel: inUse ? tr('studio.admin.cloud-gpu.delete-anyway') : searching && !this.vmExists() ? tr('studio.admin.cloud-gpu.cancel-search-2') : tr('studio.admin.cloud-gpu.delete-vm'),
       danger: true,
       force: inUse,
     });
@@ -238,11 +242,11 @@ export class AdminCloudGpuComponent {
     if (this.busy()) return;
     this.ask.set({
       action: 'disconnect',
-      title: 'Disconnect Google Cloud?',
+      get title() { return tr('studio.admin.cloud-gpu.disconnect-google-cloud'); },
       lines: [this.ephemeral()
-        ? 'The app will no longer be able to create, track or auto-delete the GPU VM. A VM left running keeps billing until Google deletes it at the max session limit.'
-        : 'The app will no longer be able to start, stop or auto-stop the GPU machine.'],
-      confirmLabel: 'Disconnect',
+        ? tr('studio.admin.cloud-gpu.the-app-will-no-longer-be')
+        : tr('studio.admin.cloud-gpu.the-app-will-no-longer-be-2')],
+      get confirmLabel() { return tr('studio.admin.cloud-gpu.disconnect'); },
       danger: true,
       force: false,
     });
@@ -259,20 +263,20 @@ export class AdminCloudGpuComponent {
     switch (a.action) {
       case 'start':
         this.run('start', this.api.start(), this.ephemeral()
-          ? 'Looking for a zone with a free T4. Creating the VM takes about 1-3 minutes once one is found.'
-          : 'Start requested. Google takes a minute or two to bring the machine up.');
+          ? tr('studio.admin.cloud-gpu.looking-for-a-zone-with-a')
+          : tr('studio.admin.cloud-gpu.start-requested-google-takes-a-minute'));
         break;
       case 'stop':
-        this.run('stop', this.api.stop(a.force), 'Stop requested. Only the disk is billed once it has stopped.');
+        this.run('stop', this.api.stop(a.force), tr('studio.admin.cloud-gpu.stop-requested-only-the-disk-is'));
         break;
       case 'delete':
-        this.run('delete', this.api.deleteVm(a.force), 'Delete requested. The VM and its disk are gone in about a minute; nothing bills after that.');
+        this.run('delete', this.api.deleteVm(a.force), tr('studio.admin.cloud-gpu.delete-requested-the-vm-and-its'));
         break;
       case 'disconnect':
         this.busy.set('disconnect');
         this.api.disconnect().subscribe({
-          next: () => { this.busy.set(null); this.flash.set('Google Cloud disconnected.'); this.reload(); },
-          error: (e: unknown) => { this.busy.set(null); this.failure.set(this.message(e, 'Could not disconnect.')); },
+          next: () => { this.busy.set(null); this.flash.set(tr('studio.admin.cloud-gpu.google-cloud-disconnected')); this.reload(); },
+          error: (e: unknown) => { this.busy.set(null); this.failure.set(this.message(e, tr('studio.admin.cloud-gpu.could-not-disconnect'))); },
         });
         break;
     }
@@ -285,14 +289,14 @@ export class AdminCloudGpuComponent {
       next: (url) => {
         if (!url.startsWith(GOOGLE_AUTH_PREFIX)) {
           this.busy.set(null);
-          this.failure.set('The server returned an unexpected sign-in address.');
+          this.failure.set(tr('studio.admin.cloud-gpu.the-server-returned-an-unexpected-sign'));
           return;
         }
         window.location.assign(url);
       },
       error: (e: unknown) => {
         this.busy.set(null);
-        this.failure.set(this.message(e, 'Google sign-in could not be started.'));
+        this.failure.set(this.message(e, tr('studio.admin.cloud-gpu.google-sign-in-could-not-be')));
       },
     });
   }
@@ -310,7 +314,7 @@ export class AdminCloudGpuComponent {
   saveIdle(): void {
     const n = this.idleDraft();
     if (n === null || n < 5 || n > 240) {
-      this.failure.set('Idle minutes must be between 5 and 240.');
+      this.failure.set(tr('studio.admin.cloud-gpu.idle-minutes-must-be-between-5'));
       return;
     }
     this.saveSettings({ idleStopMinutes: n });
@@ -323,19 +327,19 @@ export class AdminCloudGpuComponent {
   }
 
   inr(v: number | null | undefined): string {
-    return '₹' + Math.round(v ?? 0).toLocaleString('en-IN');
+    return '₹' + fmtNum(Math.round(v ?? 0));
   }
 
   minutes(m: number): string {
-    if (m < 60) return `${Math.round(m)} min`;
+    if (m < 60) return tr('studio.admin.cloud-gpu.min', [Math.round(m)]);
     const h = Math.floor(m / 60);
-    return `${h} h ${Math.round(m - h * 60)} min`;
+    return tr('studio.admin.cloud-gpu.h-min', [h, Math.round(m - h * 60)]);
   }
 
   seconds(total: number): string {
     const m = Math.floor(total / 60);
     const sec = total % 60;
-    return m > 0 ? `${m} min ${sec} s` : `${sec} s`;
+    return m > 0 ? tr('studio.admin.cloud-gpu.min-s', [m, sec]) : `${sec} s`;
   }
 
   when(iso: string | null): string {
@@ -346,10 +350,10 @@ export class AdminCloudGpuComponent {
   until(iso: string | null): string {
     if (!iso) return '–';
     const minutes = Math.ceil((parseUtc(iso) - this.now()) / 60_000);
-    if (minutes <= 0) return 'now';
-    if (minutes < 60) return `in ${minutes} min`;
+    if (minutes <= 0) return tr('studio.admin.cloud-gpu.now');
+    if (minutes < 60) return tr('studio.admin.cloud-gpu.in-min', [minutes]);
     const h = Math.floor(minutes / 60), m = minutes % 60;
-    return m ? `in ${h} h ${m} min` : `in ${h} h`;
+    return m ? tr('studio.admin.cloud-gpu.in-h-min', [h, m]) : tr('studio.admin.cloud-gpu.in-h', [h]);
   }
 
   whenLong(iso: string | null): string {
@@ -358,25 +362,25 @@ export class AdminCloudGpuComponent {
 
   actor(word: string | null): string {
     switch (word) {
-      case 'user': return 'You (admin)';
-      case 'app': return 'GPU work';
-      case 'external': return 'Outside the app';
-      case 'auto-idle': return 'Auto (idle)';
-      case 'auto-max': return 'Auto (max session)';
-      case 'google-limit': return 'Google (time limit)';
-      case 'failed': return 'Failed';
-      case null: return 'Still running';
+      case 'user': return tr('studio.admin.cloud-gpu.you-admin');
+      case 'app': return tr('studio.admin.cloud-gpu.gpu-work');
+      case 'external': return tr('studio.admin.cloud-gpu.outside-the-app');
+      case 'auto-idle': return tr('studio.admin.cloud-gpu.auto-idle');
+      case 'auto-max': return tr('studio.admin.cloud-gpu.auto-max-session');
+      case 'google-limit': return tr('studio.admin.cloud-gpu.google-time-limit');
+      case 'failed': return tr('studio.admin.cloud-gpu.failed');
+      case null: return tr('studio.admin.cloud-gpu.still-running');
       default: return word;
     }
   }
 
   outcome(x: CloudGpuSession): string {
     switch (x.outcome) {
-      case 'created': return 'Created';
-      case 'discovered': return 'Found running';
-      case 'deleted': return 'Deleted';
-      case 'failed-no-capacity': return 'No free GPU';
-      case 'failed': return 'Failed';
+      case 'created': return tr('studio.admin.cloud-gpu.created');
+      case 'discovered': return tr('studio.admin.cloud-gpu.found-running');
+      case 'deleted': return tr('studio.admin.cloud-gpu.deleted-2');
+      case 'failed-no-capacity': return tr('studio.admin.cloud-gpu.no-free-gpu');
+      case 'failed': return tr('studio.admin.cloud-gpu.failed');
       default: return '';
     }
   }
@@ -390,7 +394,7 @@ export class AdminCloudGpuComponent {
 
   private saveSettings(body: { autoStopEnabled?: boolean; idleStopMinutes?: number }): void {
     if (this.busy()) return;
-    this.run('settings', this.api.updateSettings(body), 'Saved. Applies from the next check.');
+    this.run('settings', this.api.updateSettings(body), tr('studio.admin.cloud-gpu.saved-applies-from-the-next-check'));
   }
 
   private run(kind: 'start' | 'stop' | 'delete' | 'settings', call: Observable<CloudGpuStatus>, done: string): void {
@@ -406,7 +410,7 @@ export class AdminCloudGpuComponent {
       },
       error: (e: unknown) => {
         this.busy.set(null);
-        this.failure.set(this.message(e, 'That did not work. Try again.'));
+        this.failure.set(this.message(e, tr('studio.admin.cloud-gpu.that-did-not-work-try-again')));
         this.reload(true);
       },
     });

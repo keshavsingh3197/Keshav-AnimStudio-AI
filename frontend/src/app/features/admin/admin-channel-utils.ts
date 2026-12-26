@@ -1,3 +1,5 @@
+import { pluralWord, tr } from './admin-i18n';
+
 /** Plain helpers shared by the Channels and YouTube publishing pages (no Angular in here). */
 export { copyText } from '../../core/utils/clipboard';
 
@@ -26,13 +28,13 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
+  return pluralWord(n, one, many);
 }
 
 /** The message of whatever a failed call threw. */
 export function messageOf(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
-  return typeof error === 'string' && error ? error : 'Something went wrong.';
+  return typeof error === 'string' && error ? error : tr('studio.admin.channel-utils.something-went-wrong');
 }
 
 /** Only an https picture is ever used as an image source. */

@@ -11,6 +11,7 @@ import { ActivityService } from '../core/services/activity.service';
 import { ApiService } from '../core/services/api.service';
 import { MediaToolsService } from '../core/services/media-tools.service';
 
+import { LocaleService } from '../core/services/locale.service';
 /** Most links one batch takes; each is a full yt-dlp download. */
 export const MAX_URL_IMPORT = 50;
 
@@ -59,43 +60,43 @@ const MAX_TITLE_IN_NAME = 80;
   host: { '(document:keydown.escape)': 'close()' },
   template: `
     <div class="ui-backdrop" (click)="close()">
-      <div class="ui-dialog" role="dialog" aria-modal="true" aria-label="Import from links" (click)="$event.stopPropagation()">
+      <div class="ui-dialog" role="dialog" aria-modal="true" [attr.aria-label]="locale.t('studio.urlImport.title')" (click)="$event.stopPropagation()">
         <div class="ui-head">
-          <strong>🔗 Import from links</strong>
-          <button type="button" class="ui-x" (click)="close()" title="Close" [disabled]="running()">✕</button>
+          <strong>🔗 {{ locale.t('studio.urlImport.title') }}</strong>
+          <button type="button" class="ui-x" (click)="close()" [title]="locale.t('studio.common.close')" [attr.aria-label]="locale.t('studio.common.close')" [disabled]="running()">✕</button>
         </div>
 
         @if (rows().length === 0) {
           <textarea class="ui-text" rows="7" [ngModel]="text()" (ngModelChange)="text.set($event)"
-                    placeholder="Paste one link per line (YouTube, Instagram, X, Facebook, direct .mp4 …)"
-                    aria-label="Links, one per line"></textarea>
+                    [placeholder]="locale.t('studio.urlImport.placeholder')"
+                    [attr.aria-label]="locale.t('studio.urlImport.linksAria')"></textarea>
           <div class="ui-hint">
-            {{ parsed().length }} link{{ parsed().length === 1 ? '' : 's' }} found
-            @if (parsed().length > max) { · only the first {{ max }} are imported }
-            @if (duplicates() > 0) { · {{ duplicates() }} duplicate{{ duplicates() === 1 ? '' : 's' }} skipped }
+            {{ parsed().length === 1 ? locale.t('studio.urlImport.found1') : locale.t('studio.urlImport.foundN', '', { n: parsed().length }) }}
+            @if (parsed().length > max) { · {{ locale.t('studio.urlImport.onlyFirst', '', { n: max }) }} }
+            @if (duplicates() > 0) { · {{ locale.t('studio.urlImport.dupSkipped', '', { n: duplicates() }) }} }
           </div>
 
           <div class="ui-grid">
             <label>
-              <span>Save as</span>
+              <span>{{ locale.t('studio.urlImport.saveAs') }}</span>
               <select [ngModel]="kind()" (ngModelChange)="kind.set($event)">
-                <option value="video">Video (MP4)</option>
-                <option value="audio">Audio only (MP3)</option>
+                <option value="video">{{ locale.t('studio.urlImport.videoMp4') }}</option>
+                <option value="audio">{{ locale.t('studio.urlImport.audioMp3') }}</option>
               </select>
             </label>
             @if (kind() === 'video') {
               <label>
-                <span>Quality</span>
+                <span>{{ locale.t('studio.urlImport.quality') }}</span>
                 <select [ngModel]="resolution()" (ngModelChange)="resolution.set($event)">
-                  @for (r of resolutions; track r) { <option [value]="r">{{ r === 'best' ? 'Best available' : r }}</option> }
+                  @for (r of resolutions; track r) { <option [value]="r">{{ r === 'best' ? locale.t('studio.urlImport.best') : r }}</option> }
                 </select>
               </label>
             }
             <label>
-              <span>Folder</span>
+              <span>{{ locale.t('studio.urlImport.folder') }}</span>
               <select [ngModel]="folderId()" (ngModelChange)="folderId.set($event)">
-                <option [value]="bySource">📂 Sort by website (YouTube, Instagram…)</option>
-                <option value="">Library root</option>
+                <option [value]="bySource">📂 {{ locale.t('studio.urlImport.bySite') }}</option>
+                <option value="">{{ locale.t('studio.urlImport.root') }}</option>
                 @for (f of folders(); track f.id) { <option [value]="f.id">{{ f.name }}</option> }
               </select>
             </label>
@@ -103,14 +104,14 @@ const MAX_TITLE_IN_NAME = 80;
           @if (kind() === 'video') {
             <label class="ui-check">
               <input type="checkbox" [ngModel]="addToCut()" (ngModelChange)="addToCut.set($event)" />
-              Also add the videos to the Clip Studio cut, in this order
+              {{ locale.t('studio.urlImport.addToCut') }}
             </label>
           }
-          <p class="ui-note">Only import media you own or are licensed to use.</p>
+          <p class="ui-note">{{ locale.t('studio.urlImport.rights') }}</p>
           <div class="ui-foot">
-            <button type="button" class="ui-btn" (click)="close()">Cancel</button>
+            <button type="button" class="ui-btn" (click)="close()">{{ locale.t('studio.common.cancel') }}</button>
             <button type="button" class="ui-btn primary" [disabled]="parsed().length === 0" (click)="start()">
-              Import {{ toImport().length }} link{{ toImport().length === 1 ? '' : 's' }}
+              {{ toImport().length === 1 ? locale.t('studio.urlImport.import1') : locale.t('studio.urlImport.importN', '', { n: toImport().length }) }}
             </button>
           </div>
         } @else {
@@ -121,7 +122,7 @@ const MAX_TITLE_IN_NAME = 80;
           <ul class="ui-rows">
             @for (r of rows(); track $index) {
               <li [class]="'ui-row ' + r.state">
-                <span class="ui-order" title="Order in the list of links">#{{ $index + 1 }}</span>
+                <span class="ui-order" [title]="locale.t('studio.urlImport.orderTitle')">#{{ $index + 1 }}</span>
                 <span class="ui-state">
                   @switch (r.state) {
                     @case ('queued') { ⋯ }
@@ -139,25 +140,25 @@ const MAX_TITLE_IN_NAME = 80;
 
           @if (!running() && importedVideos().length > 0 && !madeAny()) {
             <div class="ui-make">
-              <strong>🎬 Make videos from the {{ importedVideos().length }} imported video{{ importedVideos().length === 1 ? '' : 's' }}</strong>
+              <strong>🎬 {{ importedVideos().length === 1 ? locale.t('studio.urlImport.make1') : locale.t('studio.urlImport.makeN', '', { n: importedVideos().length }) }}</strong>
               <p class="ui-note">
-                They join this project's videos (the switcher at the top), numbered in the order of the links above.
+                {{ locale.t('studio.urlImport.makeNote') }}
               </p>
               <div class="ui-make-row">
                 <label>
-                  <span>Format</span>
+                  <span>{{ locale.t('studio.projects.colFormat') }}</span>
                   <select [ngModel]="makeFormat()" (ngModelChange)="makeFormat.set($event)" [disabled]="making()">
-                    @for (f of formats; track f.value) { <option [value]="f.value">{{ f.label }} ({{ f.ratio }})</option> }
+                    @for (f of formats; track f.value) { <option [value]="f.value">{{ locale.t('studio.common.format.' + f.value.toLowerCase(), f.label) }} ({{ f.ratio }})</option> }
                   </select>
                 </label>
                 <button type="button" class="ui-btn primary" (click)="makeVideos('each')" [disabled]="making()"
-                        [title]="'One ' + makeLabel() + ' per link, each named after its video'">
-                  One {{ makeLabel() }} per video ({{ importedVideos().length }})
+                        [title]="locale.t('studio.urlImport.eachTitle', '', { noun: makeLabel() })">
+                  {{ locale.t('studio.urlImport.each', '', { noun: makeLabel(), n: importedVideos().length }) }}
                 </button>
                 @if (importedVideos().length > 1) {
                   <button type="button" class="ui-btn" (click)="makeVideos('all')" [disabled]="making()"
-                          [title]="'One ' + makeLabel() + ' with every video, in link order'">
-                    All in one {{ makeLabel() }}
+                          [title]="locale.t('studio.urlImport.allTitle', '', { noun: makeLabel() })">
+                    {{ locale.t('studio.urlImport.all', '', { noun: makeLabel() }) }}
                   </button>
                 }
               </div>
@@ -166,7 +167,7 @@ const MAX_TITLE_IN_NAME = 80;
 
           @if (made().length > 0) {
             <div class="ui-make">
-              <strong>{{ making() ? 'Creating…' : 'Created in this project' }}</strong>
+              <strong>{{ making() ? locale.t('studio.urlImport.creating') : locale.t('studio.urlImport.created') }}</strong>
               <ul class="ui-rows">
                 @for (m of made(); track $index) {
                   <li class="ui-row" [class.failed]="!!m.error">
@@ -174,7 +175,7 @@ const MAX_TITLE_IN_NAME = 80;
                     <span class="ui-state">{{ m.edit ? '✓' : m.error ? '✕' : '⏳' }}</span>
                     @if (m.edit; as e) {
                       <a class="ui-url ui-link" [routerLink]="['/projects', projectId(), 'clips']" [queryParams]="{ edit: e.id }"
-                         (click)="close()" [title]="'Open ' + e.name">#{{ e.number }} · {{ e.name }}</a>
+                         (click)="close()" [title]="locale.t('studio.urlImport.open', '', { name: e.name })">#{{ e.number }} · {{ e.name }}</a>
                     } @else {
                       <span class="ui-url">{{ m.error ?? '…' }}</span>
                     }
@@ -186,12 +187,12 @@ const MAX_TITLE_IN_NAME = 80;
 
           <div class="ui-foot">
             @if (running()) {
-              <button type="button" class="ui-btn" (click)="cancel()">Stop after current</button>
+              <button type="button" class="ui-btn" (click)="cancel()">{{ locale.t('studio.urlImport.stop') }}</button>
             } @else {
               @if (failedCount() > 0) {
-                <button type="button" class="ui-btn" (click)="retryFailed()">Retry {{ failedCount() }} failed</button>
+                <button type="button" class="ui-btn" (click)="retryFailed()">{{ locale.t('studio.urlImport.retry', '', { n: failedCount() }) }}</button>
               }
-              <button type="button" class="ui-btn primary" (click)="close()" [disabled]="making()">Done</button>
+              <button type="button" class="ui-btn primary" (click)="close()" [disabled]="making()">{{ locale.t('studio.urlImport.done') }}</button>
             }
           </div>
         }
@@ -245,6 +246,7 @@ const MAX_TITLE_IN_NAME = 80;
   `],
 })
 export class UrlImportDialogComponent implements OnInit {
+  protected readonly locale = inject(LocaleService);
   private readonly media = inject(MediaToolsService);
   private readonly activity = inject(ActivityService);
   private readonly api = inject(ApiService);
@@ -297,7 +299,8 @@ export class UrlImportDialogComponent implements OnInit {
     this.rows().flatMap((r, i) => (r.assetId ? [{ order: i + 1, assetId: r.assetId, title: r.title }] : [])));
 
   makeLabel(): string {
-    return this.makeFormat() === 'Short' ? 'Short' : this.makeFormat() === 'Square' ? 'square video' : 'video';
+    const f = this.makeFormat();
+    return this.locale.t(f === 'Short' ? 'studio.urlImport.noun.short' : f === 'Square' ? 'studio.urlImport.noun.square' : 'studio.urlImport.noun.video');
   }
 
   orderLabel(orders: number[]): string {
@@ -364,7 +367,8 @@ export class UrlImportDialogComponent implements OnInit {
           });
           this.imported.emit();
         } catch (err: unknown) {
-          const message = err instanceof ApiFailure ? err.message || 'Download failed.' : 'Download failed.';
+          const failed = this.locale.t('studio.urlImport.downloadFailed');
+          const message = err instanceof ApiFailure ? err.message || failed : failed;
           this.setRow(i, { state: 'failed', message });
         }
       }
@@ -372,7 +376,7 @@ export class UrlImportDialogComponent implements OnInit {
 
     await Promise.all(Array.from({ length: lanes }, lane));
     if (this.stopRequested) {
-      this.rows.update((rows) => rows.map((r) => (r.state === 'queued' ? { ...r, state: 'skipped' as RowState, message: 'Stopped' } : r)));
+      this.rows.update((rows) => rows.map((r) => (r.state === 'queued' ? { ...r, state: 'skipped' as RowState, message: this.locale.t('studio.urlImport.stopped') } : r)));
     }
     this.running.set(false);
   }
@@ -409,7 +413,7 @@ export class UrlImportDialogComponent implements OnInit {
           created.push(edit);
           this.setMade(k, { edit });
         } catch (err: unknown) {
-          this.setMade(k, { error: err instanceof ApiFailure && err.message ? err.message : 'Could not create it.' });
+          this.setMade(k, { error: err instanceof ApiFailure && err.message ? err.message : this.locale.t('studio.urlImport.createFailed') });
         }
       }
     } catch {

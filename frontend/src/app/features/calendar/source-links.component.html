@@ -2,47 +2,46 @@
   <app-yt-nav />
   <header class="links-head">
     <div>
-      <a routerLink="/calendar" class="back small">← Calendar</a>
-      <h1>Saved links</h1>
+      <a routerLink="/calendar" class="back small">{{ tx('studio.live.calendar') }}</a>
+      <h1>{{ tx('studio.live.savedLinks2') }}</h1>
       <p class="muted">
-        Every link you download in Media Studio is kept here, plus any you save yourself, filed by topic.
-        Open this on your phone to copy a link straight into the app you remix or upload with.
+        {{ tx('studio.live.everyLinkYouDownloadMedia') }}
       </p>
     </div>
-    <button type="button" (click)="openAdd()">＋ Save a link</button>
+    <button type="button" (click)="openAdd()">{{ tx('studio.live.saveLink') }}</button>
   </header>
 
   @if (showAdd()) {
     <section class="add card">
       <div class="field">
-        <label for="link-url">Link</label>
+        <label for="link-url">{{ tx('studio.live.link') }}</label>
         <input id="link-url" type="url" maxlength="2048" [(ngModel)]="newUrl" placeholder="https://…" autofocus />
       </div>
       <div class="field">
-        <label for="link-title">Title <span class="muted">(optional)</span></label>
+        <label for="link-title">{{ tx('studio.live.title') }} <span class="muted">{{ tx('studio.live.optional2') }}</span></label>
         <input id="link-title" type="text" maxlength="300" [(ngModel)]="newTitle" />
       </div>
       <div class="field">
-        <label for="link-topic">Topic</label>
+        <label for="link-topic">{{ tx('studio.live.topic2') }}</label>
         <select id="link-topic" [(ngModel)]="newTopic">
-          <option value="">- No topic -</option>
+          <option value="">{{ tx('studio.live.noTopic') }}</option>
           @for (t of topics(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
         </select>
       </div>
       <div class="field">
-        <label for="link-note">Note <span class="muted">(what to use it for, credit…)</span></label>
+        <label for="link-note">{{ tx('studio.live.note') }} <span class="muted">{{ tx('studio.live.whatUseCredit') }}</span></label>
         <textarea id="link-note" rows="2" maxlength="1000" [(ngModel)]="newNote"></textarea>
       </div>
       <div class="row">
-        <button type="button" class="secondary" (click)="showAdd.set(false)">Cancel</button>
-        <button type="button" (click)="add()" [disabled]="busyId() === 'new' || !newUrl.trim()">Save</button>
+        <button type="button" class="secondary" (click)="showAdd.set(false)">{{ tx('studio.live.cancel2') }}</button>
+        <button type="button" (click)="add()" [disabled]="busyId() === 'new' || !newUrl.trim()">{{ tx('studio.live.save') }}</button>
       </div>
     </section>
   }
 
   <app-filter-bar
     [query]="query()"
-    placeholder="Search saved links, URLs, notes or platform…"
+    [placeholder]="tx('studio.live.searchSavedLinksUrlsNotes')"
     searchLabel="Search saved source links"
     [chips]="platformChips()"
     [activeChip]="platformFilter()"
@@ -62,13 +61,13 @@
     (markedOnlyChange)="setMarkedOnly($event)"
     (clearFilters)="resetFilters()">
     <div filterExtra class="links-extra-filters">
-      <select class="links-topic-select" [ngModel]="topicFilter()" (ngModelChange)="setTopic($event)" aria-label="Filter by topic">
-        <option value="all">All topics</option>
+      <select class="links-topic-select" [ngModel]="topicFilter()" (ngModelChange)="setTopic($event)" [attr.aria-label]="tx('studio.live.filterTopic')">
+        <option value="all">{{ tx('studio.live.allTopics') }}</option>
         @for (t of topics(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
-        <option value="none">No topic</option>
+        <option value="none">{{ tx('studio.live.noTopic2') }}</option>
       </select>
       <label class="check small">
-        <input type="checkbox" [ngModel]="unusedOnly()" (ngModelChange)="setUnusedOnly($event)" /> not used yet
+        <input type="checkbox" [ngModel]="unusedOnly()" (ngModelChange)="setUnusedOnly($event)" /> {{ tx('studio.live.notUsedYet') }}
       </label>
     </div>
   </app-filter-bar>
@@ -77,11 +76,11 @@
   @if (notice()) { <p class="cal-notice" role="status">{{ notice() }}</p> }
 
   @if (loading()) {
-    <app-loading-state mode="list" [count]="5" title="Loading saved source links…" />
+    <app-loading-state mode="list" [count]="5" [title]="tx('studio.live.loadingSavedSourceLinks')" />
   } @else if (visible().length === 0) {
     <app-empty-state
       icon="🔗"
-      [title]="hasActiveFilters() ? 'No links match these filters' : 'No saved source links yet'"
+      [title]="hasActiveFilters() ? tx('studio.live.noLinksMatchTheseFilters') : tx('studio.live.noSavedSourceLinksYet')"
       [description]="hasActiveFilters() ? 'Try clearing search, platform, topic, or marked filters.' : 'Download something in Media Studio with a topic, or save a reference link right here.'"
       [filtered]="hasActiveFilters()"
       actionLabel="＋ Save a link"
@@ -95,9 +94,9 @@
             <span class="tag">{{ l.platformName }}</span>
             @if (topicName(l.topicId); as name) { <span class="tag topic">{{ name }}</span> }
             @if (l.origin === 'Download') {
-              <span class="muted small">downloaded {{ l.downloadCount }}× · {{ l.lastCapturedAt | date: 'd MMM' }}</span>
+              <span class="muted small">{{ tx('studio.live.downloadedP0P1', { p0: (l.downloadCount), p1: (l.lastCapturedAt | liveDate: 'd MMM' : tx.intl()) }) }}</span>
             } @else {
-              <span class="muted small">saved {{ l.createdAt | date: 'd MMM' }}</span>
+              <span class="muted small">{{ tx('studio.live.savedP0', { p0: (l.createdAt | liveDate: 'd MMM' : tx.intl()) }) }}</span>
             }
             <span class="spacer"></span>
             <app-mark-button scope="source-links" [itemId]="l.id" [showStatus]="true" />
@@ -106,21 +105,21 @@
             <a class="title" [href]="u" target="_blank" rel="noopener noreferrer">{{ l.title }}</a>
             <span class="url">{{ l.url }}</span>
           }
-          @if (l.note) { <p class="note">{{ l.note }}</p> }
+          @if (l.note) { <p class="note">{{ tx.text(l.note) }}</p> }
           <div class="item-actions">
-            <button type="button" class="small" (click)="copy(l)">Copy</button>
-            @if (canShare) { <button type="button" class="secondary small" (click)="share(l)">Share</button> }
-            @if (href(l.url); as u) { <a class="button-like small" [href]="u" target="_blank" rel="noopener noreferrer">Open</a> }
+            <button type="button" class="small" (click)="copy(l)">{{ tx('studio.live.copy') }}</button>
+            @if (canShare) { <button type="button" class="secondary small" (click)="share(l)">{{ tx('studio.live.share') }}</button> }
+            @if (href(l.url); as u) { <a class="button-like small" [href]="u" target="_blank" rel="noopener noreferrer">{{ tx('studio.live.open') }}</a> }
             <label class="check small">
-              <input type="checkbox" [checked]="l.used" (change)="toggleUsed(l)" [disabled]="busyId() === l.id" /> used
+              <input type="checkbox" [checked]="l.used" (change)="toggleUsed(l)" [disabled]="busyId() === l.id" /> {{ tx('studio.live.used') }}
             </label>
             <span class="spacer"></span>
-            <select class="small move" [ngModel]="l.topicId ?? ''" (ngModelChange)="moveTo(l, $event)" aria-label="Move to topic"
+            <select class="small move" [ngModel]="l.topicId ?? ''" (ngModelChange)="moveTo(l, $event)" [attr.aria-label]="tx('studio.live.moveTopic')"
                     [disabled]="busyId() === l.id">
-              <option value="">No topic</option>
+              <option value="">{{ tx('studio.live.noTopic2') }}</option>
               @for (t of topics(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }
             </select>
-            <button type="button" class="danger small" (click)="remove(l)" [disabled]="busyId() === l.id" aria-label="Delete link">✕</button>
+            <button type="button" class="danger small" (click)="remove(l)" [disabled]="busyId() === l.id" [attr.aria-label]="tx('studio.live.deleteLink')">✕</button>
           </div>
         </li>
       }

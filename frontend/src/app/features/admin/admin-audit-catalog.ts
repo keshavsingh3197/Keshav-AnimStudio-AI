@@ -1,5 +1,6 @@
 import { AdminAuditEntry } from '../../core/models/api.models';
 import { parseUtc } from './admin-format';
+import { tr } from './admin-i18n';
 
 /**
  * What each audit action code means, as a sentence, a category and how much attention it
@@ -30,73 +31,77 @@ export interface AuditKind {
 }
 
 export const AUDIT_CATEGORIES: readonly AuditCategoryInfo[] = [
-  { id: 'members', label: 'Sign-ups & members', icon: '🧑‍🤝‍🧑' },
-  { id: 'access', label: 'Access & security', icon: '🔐' },
-  { id: 'ai', label: 'AI providers', icon: '🤖' },
-  { id: 'render', label: 'Renders', icon: '🎞️' },
-  { id: 'branding', label: 'Branding', icon: '🛡️' },
-  { id: 'youtube', label: 'YouTube & Drive', icon: '▶️' },
-  { id: 'settings', label: 'Settings & storage', icon: '⚙️' },
-  { id: 'database', label: 'Database', icon: '🗄️' },
+  { id: 'members', get label() { return tr('studio.admin.audit-catalog.sign-ups-members'); }, icon: '🧑‍🤝‍🧑' },
+  { id: 'access', get label() { return tr('studio.admin.audit-catalog.access-security'); }, icon: '🔐' },
+  { id: 'ai', get label() { return tr('studio.admin.audit-catalog.ai-providers'); }, icon: '🤖' },
+  { id: 'render', get label() { return tr('studio.admin.audit-catalog.renders'); }, icon: '🎞️' },
+  { id: 'branding', get label() { return tr('studio.admin.audit-catalog.branding'); }, icon: '🛡️' },
+  { id: 'youtube', get label() { return tr('studio.admin.audit-catalog.youtube-drive'); }, icon: '▶️' },
+  { id: 'settings', get label() { return tr('studio.admin.audit-catalog.settings-storage'); }, icon: '⚙️' },
+  { id: 'database', get label() { return tr('studio.admin.audit-catalog.database'); }, icon: '🗄️' },
 ];
 
 const kind = (
   label: string, category: AuditCategory, tone: AuditTone = '', sensitive = false,
-): AuditKind => ({ label, category, tone, sensitive });
+): AuditKind => ({
+  // A getter so the label follows the UI language; `label` is a studio.admin.* key (or plain text).
+  get label() { return tr(label); },
+  category, tone, sensitive,
+});
 
 const KINDS: Readonly<Record<string, AuditKind>> = {
-  'signup.approved': kind('Approved an access request', 'members', 'ok', true),
-  'signup.rejected': kind('Rejected an access request', 'members', 'err', true),
-  'signup.settings': kind('Opened or closed access requests', 'members', 'warn', true),
-  'member.deactivated': kind('Switched a member off', 'members', 'warn', true),
-  'member.reactivated': kind('Switched a member back on', 'members', 'ok', true),
+  'signup.approved': kind('studio.admin.audit-catalog.approved-an-access-request', 'members', 'ok', true),
+  'signup.rejected': kind('studio.admin.audit-catalog.rejected-an-access-request', 'members', 'err', true),
+  'signup.settings': kind('studio.admin.audit-catalog.opened-or-closed-access-requests', 'members', 'warn', true),
+  'member.deactivated': kind('studio.admin.audit-catalog.switched-a-member-off', 'members', 'warn', true),
+  'member.reactivated': kind('studio.admin.audit-catalog.switched-a-member-back-on', 'members', 'ok', true),
 
-  'access-control.updated': kind('Changed guest quotas and access rules', 'access', 'brand', true),
-  'access-control.ui-navigation': kind('Changed which pages each audience sees', 'access', 'brand', true),
-  'user-scopes.purge-guests': kind('Purged inactive guest projects', 'access', 'warn', true),
+  'access-control.updated': kind('studio.admin.audit-catalog.changed-guest-quotas-and-access-rules', 'access', 'brand', true),
+  'access-control.ui-navigation': kind('studio.admin.audit-catalog.changed-which-pages-each-audience-sees', 'access', 'brand', true),
+  'user-scopes.purge-guests': kind('studio.admin.audit-catalog.purged-inactive-guest-projects', 'access', 'warn', true),
 
-  'ai.provider.update': kind('Changed provider settings', 'ai'),
-  'ai.provider.reset': kind('Reset a provider to the configuration file', 'ai'),
-  'ai.key.install': kind('Installed or rotated an API key', 'ai', 'brand', true),
-  'ai.key.remove': kind('Removed an API key', 'ai', 'warn', true),
-  'ai.chain.save': kind('Changed a fallback order', 'ai'),
-  'ai.provider.test': kind('Tested a connection', 'ai'),
+  'ai.provider.update': kind('studio.admin.audit-catalog.changed-provider-settings', 'ai'),
+  'ai.provider.reset': kind('studio.admin.audit-catalog.reset-a-provider-to-the-configuration', 'ai'),
+  'ai.key.install': kind('studio.admin.audit-catalog.installed-or-rotated-an-api-key', 'ai', 'brand', true),
+  'ai.key.remove': kind('studio.admin.audit-catalog.removed-an-api-key', 'ai', 'warn', true),
+  'ai.chain.save': kind('studio.admin.audit-catalog.changed-a-fallback-order', 'ai'),
+  'ai.provider.test': kind('studio.admin.audit-catalog.tested-a-connection', 'ai'),
 
-  'render.job.cancel': kind('Cancelled a render', 'render', 'warn'),
-  'render.job.requeue': kind('Queued a render again', 'render'),
+  'render.job.cancel': kind('studio.admin.audit-catalog.cancelled-a-render', 'render', 'warn'),
+  'render.job.requeue': kind('studio.admin.audit-catalog.queued-a-render-again', 'render'),
 
-  'branding.channel-created': kind('Added a brand channel', 'branding', 'ok'),
-  'branding.channel-renamed': kind('Renamed a brand channel', 'branding'),
-  'branding.channel-made-default': kind('Made a channel the default', 'branding'),
-  'branding.channel-deleted': kind('Removed a brand channel', 'branding', 'warn', true),
-  'branding.updated': kind('Changed a watermark', 'branding'),
-  'branding.logo-uploaded': kind('Uploaded a watermark logo', 'branding'),
-  'branding.outro-updated': kind('Changed an end card', 'branding'),
-  'branding.outro-uploaded': kind('Uploaded end-card media', 'branding'),
-  'branding.outro-qr-uploaded': kind('Uploaded an end-card QR code', 'branding'),
-  'branding.publishing-updated': kind('Changed YouTube publishing defaults', 'branding'),
+  'branding.channel-created': kind('studio.admin.audit-catalog.added-a-brand-channel', 'branding', 'ok'),
+  'branding.channel-renamed': kind('studio.admin.audit-catalog.renamed-a-brand-channel', 'branding'),
+  'branding.channel-made-default': kind('studio.admin.audit-catalog.made-a-channel-the-default', 'branding'),
+  'branding.channel-deleted': kind('studio.admin.audit-catalog.removed-a-brand-channel', 'branding', 'warn', true),
+  'branding.updated': kind('studio.admin.audit-catalog.changed-a-watermark', 'branding'),
+  'branding.logo-uploaded': kind('studio.admin.audit-catalog.uploaded-a-watermark-logo', 'branding'),
+  'branding.outro-updated': kind('studio.admin.audit-catalog.changed-an-end-card', 'branding'),
+  'branding.outro-uploaded': kind('studio.admin.audit-catalog.uploaded-end-card-media', 'branding'),
+  'branding.outro-qr-uploaded': kind('studio.admin.audit-catalog.uploaded-an-end-card-qr-code', 'branding'),
+  'branding.publishing-updated': kind('studio.admin.audit-catalog.changed-youtube-publishing-defaults', 'branding'),
 
-  'youtube.channel.connect': kind('Connected a YouTube channel', 'youtube', 'ok', true),
-  'youtube.channel.disconnect': kind('Disconnected a YouTube channel', 'youtube', 'warn', true),
-  'google.drive.connect': kind('Connected Google Drive', 'youtube', 'ok', true),
-  'google.drive.disconnect': kind('Disconnected Google Drive', 'youtube', 'warn', true),
-  'youtube.video.details': kind('Updated a video\'s details', 'youtube'),
-  'youtube.video.thumbnail': kind('Changed a video\'s thumbnail', 'youtube'),
-  'youtube.video.schedule': kind('Scheduled a video', 'youtube'),
-  'youtube.video.comment': kind('Posted a comment', 'youtube'),
-  'youtube.video.forget': kind('Unlinked a video', 'youtube'),
-  'youtube.handoff.apply': kind('Applied a phone handoff', 'youtube'),
-  'youtube.live.create': kind('Created a live broadcast', 'youtube'),
-  'live.key-saved': kind('Saved a stream key', 'youtube', 'brand', true),
-  'live.key-removed': kind('Removed a stream key', 'youtube', 'warn', true),
+  'youtube.channel.connect': kind('studio.admin.audit-catalog.connected-a-youtube-channel', 'youtube', 'ok', true),
+  'youtube.channel.disconnect': kind('studio.admin.audit-catalog.disconnected-a-youtube-channel', 'youtube', 'warn', true),
+  'google.drive.connect': kind('studio.admin.audit-catalog.connected-google-drive', 'youtube', 'ok', true),
+  'google.drive.disconnect': kind('studio.admin.audit-catalog.disconnected-google-drive', 'youtube', 'warn', true),
+  'youtube.video.details': kind('studio.admin.audit-catalog.updated-a-video-s-details', 'youtube'),
+  'youtube.video.thumbnail': kind('studio.admin.audit-catalog.changed-a-video-s-thumbnail', 'youtube'),
+  'youtube.video.schedule': kind('studio.admin.audit-catalog.scheduled-a-video', 'youtube'),
+  'youtube.video.comment': kind('studio.admin.audit-catalog.posted-a-comment', 'youtube'),
+  'youtube.video.forget': kind('studio.admin.audit-catalog.unlinked-a-video', 'youtube'),
+  'youtube.handoff.apply': kind('studio.admin.audit-catalog.applied-a-phone-handoff', 'youtube'),
+  'youtube.live.create': kind('studio.admin.audit-catalog.created-a-live-broadcast', 'youtube'),
+  'live.key-saved': kind('studio.admin.audit-catalog.saved-a-stream-key', 'youtube', 'brand', true),
+  'live.key-removed': kind('studio.admin.audit-catalog.removed-a-stream-key', 'youtube', 'warn', true),
 
-  'settings.update': kind('Changed an application setting', 'settings'),
-  'settings.reset': kind('Reset an application setting', 'settings'),
-  'settings.refresh': kind('Reloaded application settings', 'settings'),
-  'storage.quota.updated': kind('Changed the storage quota', 'settings'),
+  'settings.update': kind('studio.admin.audit-catalog.changed-an-application-setting', 'settings'),
+  'settings.reset': kind('studio.admin.audit-catalog.reset-an-application-setting', 'settings'),
+  'settings.refresh': kind('studio.admin.audit-catalog.reloaded-application-settings', 'settings'),
+  'storage.quota.updated': kind('studio.admin.audit-catalog.changed-the-storage-quota', 'settings'),
 
-  'database.migrate_to_sql': kind('Migrated the database to SQL Server', 'database', 'warn', true),
-  'database.sync_drive_data': kind('Synced drive data between databases', 'database'),
+  'database.migrate_to_sql': kind('studio.admin.audit-catalog.migrated-the-database-to-sql-server', 'database', 'warn', true),
+  'database.sync_drive_data': kind('studio.admin.audit-catalog.synced-drive-data-between-databases', 'database'),
 };
 
 const PREFIX_CATEGORY: readonly (readonly [string, AuditCategory])[] = [
@@ -113,7 +118,7 @@ export function auditKind(action: string): AuditKind {
 
   const category = PREFIX_CATEGORY.find(([prefix]) => action.startsWith(prefix))?.[1] ?? 'settings';
   const words = action.replace(/[._-]+/g, ' ').trim();
-  return kind(words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Unknown change', category);
+  return kind(words ? words.charAt(0).toUpperCase() + words.slice(1) : tr('studio.admin.audit-catalog.unknown-change'), category);
 }
 
 export function auditCategory(id: AuditCategory): AuditCategoryInfo {
@@ -122,7 +127,7 @@ export function auditCategory(id: AuditCategory): AuditCategoryInfo {
 
 /** "a1b2c3d4…" for an opaque id, the whole thing for an email - ids are noise at a glance. */
 export function shortActor(actor: string | null): string {
-  if (!actor) return 'unknown';
+  if (!actor) return tr('studio.admin.audit-catalog.unknown');
   if (actor.includes('@') || actor.length <= 14) return actor;
   return `${actor.slice(0, 8)}…`;
 }

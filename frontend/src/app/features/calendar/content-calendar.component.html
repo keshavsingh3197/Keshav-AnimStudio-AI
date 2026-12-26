@@ -2,17 +2,16 @@
   <app-yt-nav />
   <header class="cal-head">
     <div>
-      <p class="cal-eyebrow">Content calendar</p>
-      <h1>Plan ahead, publish on time</h1>
+      <p class="cal-eyebrow">{{ tx('studio.live.contentCalendar') }}</p>
+      <h1>{{ tx('studio.live.planAheadPublishTime') }}</h1>
       <p class="cal-sub">
-        Each topic plans its posts ahead. Mark them ready as you go. Once a video is on YouTube
-        (uploaded here or from your phone), the calendar links it and makes sure YouTube publishes it at the planned time.
+        {{ tx('studio.live.eachTopicPlansItsPosts') }}
       </p>
     </div>
     <div class="cal-head-actions">
-      <a routerLink="/calendar/links" class="button-like">🔗 Saved links</a>
-      <button type="button" class="secondary" (click)="newTopic()">＋ Topic</button>
-      <button type="button" (click)="newPost()" [disabled]="topicsLoading() || !!topicsError() || topics().length === 0">＋ Post</button>
+      <a routerLink="/calendar/links" class="button-like">{{ tx('studio.live.savedLinks') }}</a>
+      <button type="button" class="secondary" (click)="newTopic()">{{ tx('studio.live.topic3') }}</button>
+      <button type="button" (click)="newPost()" [disabled]="topicsLoading() || !!topicsError() || topics().length === 0">{{ tx('studio.live.post') }}</button>
     </div>
   </header>
 
@@ -20,19 +19,19 @@
     <button type="button" class="stat" [class.on]="filter() === 'attention'" [class.alert]="summary().attention > 0"
             [attr.aria-pressed]="filter() === 'attention'"
             (click)="filter.set(filter() === 'attention' ? 'all' : 'attention')">
-      <strong>{{ summary().attention }}</strong><span>need attention</span>
+      <strong>{{ summary().attention }}</strong><span>{{ tx('studio.live.needAttention') }}</span>
     </button>
-    <div class="stat"><strong>{{ summary().thisWeek }}</strong><span>going out in 7 days</span></div>
+    <div class="stat"><strong>{{ summary().thisWeek }}</strong><span>{{ tx('studio.live.goingOut7Days') }}</span></div>
     <button type="button" class="stat" [class.on]="filter() === 'todo'" [attr.aria-pressed]="filter() === 'todo'" (click)="filter.set(filter() === 'todo' ? 'all' : 'todo')">
-      <strong>{{ summary().todo }}</strong><span>still to prepare</span>
+      <strong>{{ summary().todo }}</strong><span>{{ tx('studio.live.stillPrepare') }}</span>
     </button>
     <button type="button" class="stat" [class.on]="filter() === 'ready'" [attr.aria-pressed]="filter() === 'ready'" (click)="filter.set(filter() === 'ready' ? 'all' : 'ready')">
-      <strong>{{ summary().scheduled }}</strong><span>scheduled on YouTube</span>
+      <strong>{{ summary().scheduled }}</strong><span>{{ tx('studio.live.scheduledYoutube') }}</span>
     </button>
   </div>
 
-  <div class="cal-topics" role="group" aria-label="Topics">
-    <button type="button" class="topic-pill" [class.on]="topicFilter() === 'all'" [attr.aria-pressed]="topicFilter() === 'all'" (click)="topicFilter.set('all')">All topics</button>
+  <div class="cal-topics" role="group" [attr.aria-label]="tx('studio.live.topics')">
+    <button type="button" class="topic-pill" [class.on]="topicFilter() === 'all'" [attr.aria-pressed]="topicFilter() === 'all'" (click)="topicFilter.set('all')">{{ tx('studio.live.allTopics') }}</button>
     @for (t of visibleTopics(); track t.id) {
       <span class="topic-pill" [class.on]="topicFilter() === t.id" [class.archived]="t.archived">
         <button type="button" class="pill-main" [attr.aria-pressed]="topicFilter() === t.id" (click)="topicFilter.set(topicFilter() === t.id ? 'all' : t.id)">
@@ -40,107 +39,106 @@
           <span class="pill-name">{{ t.name }}</span>
           <span class="pill-cadence">{{ cadence(t) }}</span>
         </button>
-        <button type="button" class="pill-edit" (click)="editTopic(t, $event)" [attr.aria-label]="'Edit ' + t.name">✎</button>
+        <button type="button" class="pill-edit" (click)="editTopic(t, $event)" [attr.aria-label]="tx('studio.live.editP0', { p0: (t.name) })">✎</button>
       </span>
     }
     @if (topics().some(t => t.archived)) {
       <label class="archived-toggle small">
-        <input type="checkbox" [ngModel]="showArchived()" (ngModelChange)="showArchived.set($event)" /> archived
+        <input type="checkbox" [ngModel]="showArchived()" (ngModelChange)="showArchived.set($event)" /> {{ tx('studio.live.archived') }}
       </label>
     }
   </div>
 
   <div class="cal-bar">
-    <div class="seg" role="group" aria-label="Calendar view">
-      <button type="button" [attr.aria-pressed]="view() === 'agenda'" [class.on]="view() === 'agenda'" (click)="setView('agenda')">Agenda</button>
-      <button type="button" [attr.aria-pressed]="view() === 'month'" [class.on]="view() === 'month'" (click)="setView('month')">Month</button>
-      <button type="button" [attr.aria-pressed]="view() === 'progress'" [class.on]="view() === 'progress'" (click)="setView('progress')">Progress</button>
+    <div class="seg" role="group" [attr.aria-label]="tx('studio.live.calendarView')">
+      <button type="button" [attr.aria-pressed]="view() === 'agenda'" [class.on]="view() === 'agenda'" (click)="setView('agenda')">{{ tx('studio.live.agenda') }}</button>
+      <button type="button" [attr.aria-pressed]="view() === 'month'" [class.on]="view() === 'month'" (click)="setView('month')">{{ tx('studio.live.month') }}</button>
+      <button type="button" [attr.aria-pressed]="view() === 'progress'" [class.on]="view() === 'progress'" (click)="setView('progress')">{{ tx('studio.live.progress2') }}</button>
     </div>
     @if (view() === 'progress') {
-      <div class="seg" role="group" aria-label="Period">
-        <button type="button" [attr.aria-pressed]="progressPeriod() === 'last30'" [class.on]="progressPeriod() === 'last30'" (click)="setPeriod('last30')">Last 30 days</button>
-        <button type="button" [attr.aria-pressed]="progressPeriod() === 'month'" [class.on]="progressPeriod() === 'month'" (click)="setPeriod('month')">This month</button>
-        <button type="button" [attr.aria-pressed]="progressPeriod() === 'next30'" [class.on]="progressPeriod() === 'next30'" (click)="setPeriod('next30')">Next 30 days</button>
-        <button type="button" [attr.aria-pressed]="progressPeriod() === 'quarter'" [class.on]="progressPeriod() === 'quarter'" (click)="setPeriod('quarter')">90 days</button>
+      <div class="seg" role="group" [attr.aria-label]="tx('studio.live.period')">
+        <button type="button" [attr.aria-pressed]="progressPeriod() === 'last30'" [class.on]="progressPeriod() === 'last30'" (click)="setPeriod('last30')">{{ tx('studio.live.last30Days') }}</button>
+        <button type="button" [attr.aria-pressed]="progressPeriod() === 'month'" [class.on]="progressPeriod() === 'month'" (click)="setPeriod('month')">{{ tx('studio.live.month2') }}</button>
+        <button type="button" [attr.aria-pressed]="progressPeriod() === 'next30'" [class.on]="progressPeriod() === 'next30'" (click)="setPeriod('next30')">{{ tx('studio.live.next30Days') }}</button>
+        <button type="button" [attr.aria-pressed]="progressPeriod() === 'quarter'" [class.on]="progressPeriod() === 'quarter'" (click)="setPeriod('quarter')">{{ tx('studio.live.n90Days') }}</button>
       </div>
       <span class="muted small">{{ progressLabel() }}</span>
     }
     @if (view() === 'month') {
       <div class="month-nav">
-        <button type="button" class="secondary small" (click)="shiftMonth(-1)" aria-label="Previous month">‹</button>
-        <strong>{{ monthStart() | date: 'MMMM yyyy' }}</strong>
-        <button type="button" class="secondary small" (click)="shiftMonth(1)" aria-label="Next month">›</button>
-        <button type="button" class="secondary small" (click)="thisMonth()">Today</button>
+        <button type="button" class="secondary small" (click)="shiftMonth(-1)" [attr.aria-label]="tx('studio.live.previousMonth')">‹</button>
+        <strong>{{ monthStart() | liveDate: 'MMMM yyyy' : tx.intl() }}</strong>
+        <button type="button" class="secondary small" (click)="shiftMonth(1)" [attr.aria-label]="tx('studio.live.nextMonth')">›</button>
+        <button type="button" class="secondary small" (click)="thisMonth()">{{ tx('studio.live.today2') }}</button>
       </div>
     }
     <span class="spacer"></span>
     <div class="cal-search-wrap">
-      <input type="search" class="cal-search" placeholder="Search posts or topics…" aria-label="Search posts or topics"
+      <input type="search" class="cal-search" [placeholder]="tx('studio.live.searchPostsTopics')" [attr.aria-label]="tx('studio.live.searchPostsTopics2')"
              [ngModel]="searchQuery()" (ngModelChange)="setSearchQuery($event)" (keydown.escape)="setSearchQuery('')" />
       @if (searchQuery().length > 0) {
-        <button type="button" class="cal-search-clear" aria-label="Clear search" title="Clear search" (click)="setSearchQuery('')">&#10005;</button>
+        <button type="button" class="cal-search-clear" [attr.aria-label]="tx('studio.live.clearSearch')" [title]="tx('studio.live.clearSearch')" (click)="setSearchQuery('')">&#10005;</button>
       }
     </div>
     <button type="button" class="secondary small cal-mark-filter" [class.on]="markedOnly()" [attr.aria-pressed]="markedOnly()"
-            (click)="toggleMarkedOnly()" title="Show bookmarked or marked posts only">
-      {{ markedOnly() ? '★' : '☆' }} Marked ({{ markedCount() }})
+            (click)="toggleMarkedOnly()" [title]="tx('studio.live.showBookmarkedMarkedPostsOnly')">
+      {{ tx('studio.live.p0MarkedP1', { p0: (markedOnly() ? '★' : '☆'), p1: (markedCount()) }) }}
     </button>
     @if (hasActiveFilters()) {
-      <button type="button" class="secondary small" (click)="resetFilters()">Reset filters</button>
+      <button type="button" class="secondary small" (click)="resetFilters()">{{ tx('studio.live.resetFilters') }}</button>
     }
     <button type="button" class="secondary small" (click)="refresh()" [disabled]="loading() || topicsLoading()">
-      @if (loading() || topicsLoading()) { <span class="btn-spin" aria-hidden="true"></span> Loading… } @else { Refresh }
+      @if (loading() || topicsLoading()) { <span class="btn-spin" aria-hidden="true"></span> {{ tx('studio.live.loading3') }} } @else { {{ tx('studio.live.refresh') }} }
     </button>
   </div>
 
   @if (error()) { <p class="cal-error" role="alert">{{ error() }}</p> }
   @if (topicsError()) {
-    <p class="cal-error" role="alert">{{ topicsError() }} <button type="button" class="secondary small" (click)="loadTopics()" [disabled]="topicsLoading()">Retry topics</button></p>
+    <p class="cal-error" role="alert">{{ topicsError() }} <button type="button" class="secondary small" (click)="loadTopics()" [disabled]="topicsLoading()">{{ tx('studio.live.retryTopics') }}</button></p>
   }
 
   @if ((loading() || topicsLoading()) && items().length === 0 && topics().length === 0) {
-    <app-loading-state mode="list" [count]="5" title="Loading content calendar…" subtitle="Fetching topics &amp; scheduled posts…" />
+    <app-loading-state mode="list" [count]="5" [title]="tx('studio.live.loadingContentCalendar')" subtitle="Fetching topics &amp; scheduled posts…" />
   } @else if (!loading() && !topicsLoading() && !topicsError() && !error() && topics().length === 0) {
     <section class="empty card">
-      <h2>Start with a topic</h2>
+      <h2>{{ tx('studio.live.startTopic') }}</h2>
       <p class="muted">
-        A topic is something you post about regularly, e.g. "Monday motivation" every Monday at 18:00.
-        Choose its days and the calendar adds the posts ahead of time, with a reminder to have each one ready a few days early.
+        {{ tx('studio.live.topicSomethingYouPostAbout') }}
       </p>
-      <button type="button" (click)="newTopic()">＋ Create the first topic</button>
+      <button type="button" (click)="newTopic()">{{ tx('studio.live.createFirstTopic') }}</button>
     </section>
   } @else if (view() === 'agenda') {
     @if (!loading() && agenda().length === 0) {
-      <p class="muted empty-line">Nothing planned here. Add a post, or give a topic some publish days.</p>
+      <p class="muted empty-line">{{ tx('studio.live.nothingPlannedHereAddPost') }}</p>
     }
     <div class="agenda">
       @for (g of agenda(); track g.key) {
         <section class="day" [class.today]="g.isToday">
           <h2 class="day-head">
-            <button type="button" class="day-open" (click)="openDay(g.date)" [attr.aria-label]="'Details of ' + (g.date | date: 'EEEE d MMM')">
-              <span>{{ g.date | date: 'EEEE' }}</span>
-              <span class="muted">{{ g.date | date: 'd MMM' }}</span>
-              @if (g.isToday) { <span class="today-tag">today</span> }
-              <span class="muted small day-more">details ›</span>
+            <button type="button" class="day-open" (click)="openDay(g.date)" [attr.aria-label]="tx('studio.live.detailsP0', { p0: ((g.date | liveDate: 'EEEE d MMM' : tx.intl())) })">
+              <span>{{ g.date | liveDate: 'EEEE' : tx.intl() }}</span>
+              <span class="muted">{{ g.date | liveDate: 'd MMM' : tx.intl() }}</span>
+              @if (g.isToday) { <span class="today-tag">{{ tx('studio.live.today') }}</span> }
+              <span class="muted small day-more">{{ tx('studio.live.details2') }}</span>
             </button>
           </h2>
           @for (item of g.items; track item.id) {
             <article class="post" [class]="'post lvl-' + level(item)" (click)="openPost(item)">
               <span class="bar" [style.background]="topicOf(item)?.color ?? 'var(--brand)'"></span>
-              <span class="time">{{ item.publishAt | date: 'HH:mm' }}</span>
+              <span class="time">{{ item.publishAt | liveDate: 'HH:mm' : tx.intl() }}</span>
               <span class="post-main">
                 <button type="button" class="post-title" (click)="openPost(item); $event.stopPropagation()">{{ item.title }}</button>
                 <span class="post-meta">
                   <span>{{ topicOf(item)?.name }}</span>
                   @if (checklistProgress(item); as p) { <span>☑ {{ p }}</span> }
-                  @if (item.videoId) { <span>▶ linked</span> }
+                  @if (item.videoId) { <span>{{ tx('studio.live.linked') }}</span> }
                   @if (firstMessage(item); as m) { <span class="post-msg">{{ m }}</span> }
                 </span>
               </span>
-              <span class="status" [class]="'status ' + statusClass(item.status)">{{ statusLabels[item.status] }}</span>
+              <span class="status" [class]="'status ' + statusClass(item.status)">{{ tx.text(statusLabels[item.status]) }}</span>
               <app-mark-button scope="calendar-posts" [itemId]="item.id" [showStatus]="true" />
               @if (item.status === 'Idea' || item.status === 'InProgress') {
-                <button type="button" class="small ready-btn" [disabled]="pendingStatus().has(item.id)" (click)="quickStatus(item, 'Ready', $event)" title="Mark ready">✓ Ready</button>
+                <button type="button" class="small ready-btn" [disabled]="pendingStatus().has(item.id)" (click)="quickStatus(item, 'Ready', $event)" [title]="tx('studio.live.markReady')">{{ tx('studio.live.ready4') }}</button>
               }
             </article>
           }
@@ -158,36 +156,36 @@
   } @else if (view() === 'progress') {
     @if (progressTotals(); as t) {
       <div class="prog-tiles">
-        <div class="prog-tile"><strong>{{ t.live }}</strong><span>published</span></div>
-        <div class="prog-tile"><strong>{{ t.remaining }}</strong><span>still to publish</span></div>
-        <div class="prog-tile"><strong>{{ t.scheduled }}</strong><span>scheduled on YouTube</span></div>
-        <div class="prog-tile"><strong>{{ t.toPrepare }}</strong><span>still to prepare</span></div>
-        <div class="prog-tile" [class.alert]="t.missed > 0"><strong>{{ t.missed }}</strong><span>missed{{ t.skipped ? ' · ' + t.skipped + ' skipped' : '' }}</span></div>
+        <div class="prog-tile"><strong>{{ t.live }}</strong><span>{{ tx('studio.live.published2') }}</span></div>
+        <div class="prog-tile"><strong>{{ t.remaining }}</strong><span>{{ tx('studio.live.stillPublish') }}</span></div>
+        <div class="prog-tile"><strong>{{ t.scheduled }}</strong><span>{{ tx('studio.live.scheduledYoutube') }}</span></div>
+        <div class="prog-tile"><strong>{{ t.toPrepare }}</strong><span>{{ tx('studio.live.stillPrepare') }}</span></div>
+        <div class="prog-tile" [class.alert]="t.missed > 0"><strong>{{ t.missed }}</strong><span>{{ tx('studio.live.missedP0', { p0: (t.skipped ? ' · ' + tx('studio.live.p0Skipped', { p0: t.skipped }) : '') }) }}</span></div>
       </div>
     }
 
     <section class="prog card">
       <div class="prog-head">
-        <h2>By topic</h2>
-        <ul class="prog-legend" aria-label="Legend">
+        <h2>{{ tx('studio.live.topic4') }}</h2>
+        <ul class="prog-legend" [attr.aria-label]="tx('studio.live.legend')">
           @for (seg of segments; track seg.key) {
-            <li><span [class]="'swatch seg-' + seg.key" aria-hidden="true"></span>{{ seg.label }}</li>
+            <li><span [class]="'swatch seg-' + seg.key" aria-hidden="true"></span>{{ tx.text(seg.label) }}</li>
           }
         </ul>
       </div>
       @if (!topicsLoading() && progress().length === 0) {
-        <p class="muted">No topics to show.</p>
+        <p class="muted">{{ tx('studio.live.noTopicsShow') }}</p>
       }
       <table class="prog-table">
         <thead>
           <tr>
-            <th scope="col">Topic</th>
-            <th scope="col" class="bar-col">Where the posts are</th>
-            <th scope="col" class="num">Live</th>
-            <th scope="col" class="num">To publish</th>
-            <th scope="col" class="num">To prepare</th>
-            <th scope="col" class="num">Missed</th>
-            <th scope="col">Next up</th>
+            <th scope="col">{{ tx('studio.live.topic2') }}</th>
+            <th scope="col" class="bar-col">{{ tx('studio.live.wherePosts') }}</th>
+            <th scope="col" class="num">{{ tx('studio.live.live') }}</th>
+            <th scope="col" class="num">{{ tx('studio.live.publish') }}</th>
+            <th scope="col" class="num">{{ tx('studio.live.prepare') }}</th>
+            <th scope="col" class="num">{{ tx('studio.live.missed') }}</th>
+            <th scope="col">{{ tx('studio.live.nextUp') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -202,7 +200,7 @@
               <td class="bar-col">
                 @if (r.total > 0) {
                   <div class="stack" role="img"
-                       [attr.aria-label]="r.live + ' live, ' + r.scheduled + ' scheduled, ' + r.ready + ' ready, ' + r.toPrepare + ' to prepare, ' + r.missed + ' missed'">
+                       [attr.aria-label]="tx('studio.live.p0LiveP1ScheduledP2', { p0: (r.live), p1: (r.scheduled), p2: (r.ready), p3: (r.toPrepare), p4: (r.missed) })">
                     @for (seg of segments; track seg.key) {
                       @if (r[seg.key] > 0) {
                         <span [class]="'seg seg-' + seg.key" [style.width.%]="share(r, seg.key)" [title]="seg.label + ': ' + r[seg.key]"></span>
@@ -210,7 +208,7 @@
                     }
                   </div>
                 } @else {
-                  <span class="muted small">Nothing planned in this period{{ r.topic.days.length === 0 ? ' (no fixed days)' : '' }}</span>
+                  <span class="muted small">{{ tx('studio.live.nothingPlannedPeriodP0', { p0: (r.topic.days.length === 0 ? (' ' + tx('studio.live.noFixedDays')) : '') }) }}</span>
                 }
               </td>
               <td class="num">{{ r.live }}</td>
@@ -220,10 +218,10 @@
               <td>
                 @if (r.next; as n) {
                   <button type="button" class="link-like" (click)="openPost(n)">
-                    {{ n.publishAt | date: 'EEE d MMM' }} · {{ statusLabels[n.status] }}
+                    {{ n.publishAt | liveDate: 'EEE d MMM' : tx.intl() }} · {{ tx.text(statusLabels[n.status]) }}
                   </button>
                 } @else if (r.lastLive) {
-                  <span class="muted small">last live {{ r.lastLive | date: 'd MMM' }}</span>
+                  <span class="muted small">{{ tx('studio.live.lastLiveP0', { p0: (r.lastLive | liveDate: 'd MMM' : tx.intl()) }) }}</span>
                 } @else {
                   <span class="muted small">-</span>
                 }
@@ -235,9 +233,9 @@
     </section>
 
     <section class="prog card">
-      <h2>Prepare next <span class="muted small">({{ prepQueue().length }})</span></h2>
+      <h2>{{ tx('studio.live.prepareNext') }} <span class="muted small">({{ prepQueue().length }})</span></h2>
       @if (prepQueue().length === 0) {
-        <p class="muted">Nothing waiting - every upcoming post in this period is ready, scheduled or live.</p>
+        <p class="muted">{{ tx('studio.live.nothingWaitingEveryUpcomingPost') }}</p>
       }
       @for (i of pagedPrepQueue(); track i.id) {
         <article class="post" [class]="'post lvl-' + level(i)" (click)="openPost(i)">
@@ -246,14 +244,14 @@
             <button type="button" class="post-title" (click)="openPost(i); $event.stopPropagation()">{{ i.title }}</button>
             <span class="post-meta">
               <span>{{ topicName(i) }}</span>
-              <span>goes live {{ i.publishAt | date: 'EEE d MMM, HH:mm' }}</span>
-              <span [class.post-msg]="overdue(i)">ready by {{ i.prepareBy | date: 'EEE d MMM' }}{{ overdue(i) ? ' (late)' : '' }}</span>
+              <span>{{ tx('studio.live.goesLiveP0', { p0: (i.publishAt | liveDate: 'EEE d MMM, HH:mm' : tx.intl()) }) }}</span>
+              <span [class.post-msg]="overdue(i)">{{ tx('studio.live.readyP0P1', { p0: (i.prepareBy | liveDate: 'EEE d MMM' : tx.intl()), p1: (overdue(i) ? (' ' + tx('studio.live.late')) : '') }) }}</span>
               @if (checklistProgress(i); as p) { <span>☑ {{ p }}</span> }
             </span>
           </span>
-          <span [class]="'status ' + statusClass(i.status)">{{ statusLabels[i.status] }}</span>
+          <span [class]="'status ' + statusClass(i.status)">{{ tx.text(statusLabels[i.status]) }}</span>
           <app-mark-button scope="calendar-posts" [itemId]="i.id" [showStatus]="true" />
-          <button type="button" class="small ready-btn" [disabled]="pendingStatus().has(i.id)" (click)="quickStatus(i, 'Ready', $event)" title="Mark ready">✓ Ready</button>
+          <button type="button" class="small ready-btn" [disabled]="pendingStatus().has(i.id)" (click)="quickStatus(i, 'Ready', $event)" [title]="tx('studio.live.markReady')">{{ tx('studio.live.ready4') }}</button>
         </article>
       }
       <app-pagination
@@ -267,26 +265,26 @@
         (pageSizeChange)="prepPageSize.set($event); prepPage.set(1)" />
     </section>
   } @else {
-    <p class="month-help muted small">Select a day for details or a post to open it. Scroll sideways on small screens.</p>
-    <div class="month-scroll" role="region" aria-label="Monthly calendar" tabindex="0">
+    <p class="month-help muted small">{{ tx('studio.live.selectDayDetailsPostOpen') }}</p>
+    <div class="month-scroll" role="region" [attr.aria-label]="tx('studio.live.monthlyCalendar')" tabindex="0">
     <div class="month">
       @for (d of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; track d) {
-        <div class="month-dow">{{ d }}</div>
+        <div class="month-dow">{{ tx.text(d) }}</div>
       }
       @for (c of monthCells(); track c.key) {
         <div class="cell" [class.out]="!c.inMonth" [class.today]="c.isToday">
           <div class="cell-head">
-            <button type="button" class="cell-day" (click)="openDay(c.date)" [attr.aria-label]="'Details of ' + (c.date | date: 'd MMM')">{{ c.date | date: 'd' }}</button>
+            <button type="button" class="cell-day" (click)="openDay(c.date)" [attr.aria-label]="tx('studio.live.detailsP0', { p0: ((c.date | liveDate: 'd MMM' : tx.intl())) })">{{ c.date | liveDate: 'd' : tx.intl() }}</button>
             @if (c.ready) {
-              <span class="cell-ready" [class.all]="c.allReady" [title]="c.ready + ' ready, scheduled or live'">{{ c.allReady ? '✓' : '' }} {{ c.ready }}</span>
+              <span class="cell-ready" [class.all]="c.allReady" [title]="tx('studio.live.p0ReadyScheduledLive', { p0: (c.ready) })">{{ c.allReady ? '✓' : '' }} {{ c.ready }}</span>
             }
-            <button type="button" class="cell-add" [disabled]="!topics().length || !!topicsError()" (click)="newPost(c.date)" [attr.aria-label]="'Add a post on ' + (c.date | date: 'd MMM')">＋</button>
+            <button type="button" class="cell-add" [disabled]="!topics().length || !!topicsError()" (click)="newPost(c.date)" [attr.aria-label]="tx('studio.live.addPostP0', { p0: ((c.date | liveDate: 'd MMM' : tx.intl())) })">＋</button>
           </div>
           @for (item of c.items; track item.id) {
             <button type="button" class="chip" [class]="'chip lvl-' + level(item) + ' ' + statusClass(item.status)"
-                    (click)="openPost(item)" [attr.aria-label]="item.title + ', ' + (item.publishAt | date: 'd MMM HH:mm') + ', ' + statusLabels[item.status]" [title]="item.title + ' - ' + statusLabels[item.status]">
+                    (click)="openPost(item)" [attr.aria-label]="item.title + ', ' + (item.publishAt | liveDate: 'd MMM HH:mm' : tx.intl()) + ', ' + statusLabels[item.status]" [title]="item.title + ' - ' + statusLabels[item.status]">
               <span class="dot" [style.background]="topicOf(item)?.color ?? 'var(--brand)'"></span>
-              <span class="chip-time">{{ item.publishAt | date: 'HH:mm' }}</span>
+              <span class="chip-time">{{ item.publishAt | liveDate: 'HH:mm' : tx.intl() }}</span>
               <span class="chip-title">{{ item.title }}</span>
             </button>
           }

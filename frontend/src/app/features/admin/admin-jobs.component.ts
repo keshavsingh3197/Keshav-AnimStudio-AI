@@ -1,4 +1,3 @@
-import { DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
@@ -13,6 +12,7 @@ import { UiPaginationComponent } from '../../shared/ui/pagination.component';
 import {
   copyText, downloadText, fileStamp, formatDuration, longDate, parseUtc, relativeTime,
 } from './admin-format';
+import { fmtNum, injectAdminT, pluralWord, tr } from './admin-i18n';
 
 type Group = 'active' | 'failed' | 'done' | 'cancelled';
 type StateFilter = 'all' | Group;
@@ -80,11 +80,14 @@ function groupOf(job: AdminJob): Group {
  */
 @Component({
   selector: 'app-admin-jobs',
-  imports: [DecimalPipe, RouterLink, UiMarkButtonComponent, UiPaginationComponent],
+  imports: [RouterLink, UiMarkButtonComponent, UiPaginationComponent],
   templateUrl: './admin-jobs.component.html',
   styleUrls: ['./admin-ui.css', './admin-jobs.component.css'],
 })
 export class AdminJobsComponent {
+  /** UI-language lookup for the template (studio.admin.* keys). */
+  readonly tr = injectAdminT();
+  readonly fmtNum = fmtNum;
   private readonly api = inject(ApiService);
   private readonly marks = inject(UiMarksService);
   private readonly prefs = loadPrefs();
@@ -93,17 +96,17 @@ export class AdminJobsComponent {
 
   readonly sizes = SIZES;
   readonly sorts: readonly { id: Sort; label: string }[] = [
-    { id: 'newest', label: 'Newest first' },
-    { id: 'oldest', label: 'Oldest first' },
-    { id: 'longest', label: 'Longest running' },
-    { id: 'project', label: 'Project name' },
+    { id: 'newest', get label() { return tr('studio.admin.jobs.newest-first'); } },
+    { id: 'oldest', get label() { return tr('studio.admin.jobs.oldest-first'); } },
+    { id: 'longest', get label() { return tr('studio.admin.jobs.longest-running'); } },
+    { id: 'project', get label() { return tr('studio.admin.jobs.project-name'); } },
   ];
   readonly states: readonly { id: StateFilter; label: string }[] = [
-    { id: 'all', label: 'All' },
-    { id: 'active', label: 'Active' },
-    { id: 'failed', label: 'Failed' },
-    { id: 'done', label: 'Completed' },
-    { id: 'cancelled', label: 'Cancelled' },
+    { id: 'all', get label() { return tr('studio.admin.jobs.all'); } },
+    { id: 'active', get label() { return tr('studio.admin.jobs.active-2'); } },
+    { id: 'failed', get label() { return tr('studio.admin.jobs.failed'); } },
+    { id: 'done', get label() { return tr('studio.admin.jobs.completed'); } },
+    { id: 'cancelled', get label() { return tr('studio.admin.jobs.cancelled'); } },
   ];
 
   readonly rows = signal<JobRow[]>([]);
@@ -229,7 +232,7 @@ export class AdminJobsComponent {
           group: groupOf(job),
           created: parseUtc(job.createdAt),
           completed: parseUtc(job.completedAt),
-          haystack: [job.projectName ?? 'a deleted project', job.id, job.projectId, job.status, job.stage,
+          haystack: [job.projectName ?? tr('studio.admin.jobs.a-deleted-project'), job.id, job.projectId, job.status, job.stage,
             job.message, job.errorCode, job.errorMessage].filter(Boolean).join(' ').toLowerCase(),
         }));
         this.rows.set(rows);
@@ -245,7 +248,7 @@ export class AdminJobsComponent {
         if (mine !== this.requestSeq) return;
         this.loading.set(false);
         if (quiet && this.loaded()) return;
-        this.failure.set(failure instanceof ApiFailure ? failure.message : 'The render queue could not be loaded.');
+        this.failure.set(failure instanceof ApiFailure ? failure.message : tr('studio.admin.jobs.the-render-queue-could-not-be'));
       },
     });
   }
@@ -305,9 +308,12 @@ export class AdminJobsComponent {
 
   label(job: AdminJob): string {
     switch (job.status) {
-      case 'Pending': return 'Queued';
-      case 'Processing': return 'Rendering';
-      case 'CompletedWithWarnings': return 'Done, with warnings';
+      case 'Pending': return tr('studio.admin.jobs.queued');
+      case 'Processing': return tr('studio.admin.jobs.rendering');
+      case 'CompletedWithWarnings': return tr('studio.admin.jobs.done-with-warnings');
+      case 'Completed': return tr('studio.admin.jobs.status-completed');
+      case 'Failed': return tr('studio.admin.jobs.status-failed');
+      case 'Cancelled': return tr('studio.admin.jobs.status-cancelled');
       default: return job.status;
     }
   }
@@ -437,7 +443,7 @@ export class AdminJobsComponent {
       concatMap((id) => call(id).pipe(
         map(() => ({ id, error: null as string | null })),
         catchError((failure: unknown) =>
-          of({ id, error: failure instanceof ApiFailure ? failure.message : 'It could not be done.' })),
+          of({ id, error: failure instanceof ApiFailure ? failure.message : tr('studio.admin.jobs.it-could-not-be-done') })),
       )),
       toArray(),
     ).subscribe((results) => {
@@ -446,15 +452,14 @@ export class AdminJobsComponent {
 
       const failed = results.filter((r) => r.error);
       const ok = results.length - failed.length;
-      const verb = kind === 'cancel' ? 'Cancelled' : 'Queued again';
-      const noun = ok === 1 ? 'render' : 'renders';
+      const done = tr(kind === 'cancel' ? 'studio.admin.jobs.bulk-cancelled' : 'studio.admin.jobs.bulk-queued-again', [pluralWord(ok, 'render')]);
 
       if (failed.length === 0) {
-        this.flash.set({ tone: 'ok', text: `${verb} ${ok} ${noun}.` });
+        this.flash.set({ tone: 'ok', text: `${done}.` });
       } else {
         this.flash.set({
           tone: 'err',
-          text: `${ok > 0 ? `${verb} ${ok} ${noun}; ` : ''}${failed.length} could not be done: ${failed[0].error}`,
+          text: (ok > 0 ? `${done}; ` : '') + tr('studio.admin.jobs.bulk-could-not-be-done', [failed.length, failed[0].error]),
         });
       }
 

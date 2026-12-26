@@ -1,3 +1,4 @@
+import { ui } from '../../../i18n/studio-text.pipe';
 /**
  * The voice script: what the voiceover panel's Script box accepts, so a script written by an
  * AI tool can say who speaks each line, when, how fast and in which voice.
@@ -85,7 +86,7 @@ export function parseVoiceScript(source: string): VoiceScript {
   const trimmed = source.trim();
   const script = trimmed.startsWith('{') ? parseJson(trimmed) : parseText(source);
   if (script.lines.length > MAX_LINES) {
-    script.errors.push(`A script can have at most ${MAX_LINES} lines; this one has ${script.lines.length}.`);
+    script.errors.push(ui('A script can have at most {0} lines; this one has {1}.', MAX_LINES, script.lines.length));
   }
   script.errors = script.errors.slice(0, MAX_ERRORS);
   script.hasTimings = script.lines.some((l) => l.start !== undefined);
@@ -120,7 +121,7 @@ function parseText(source: string): VoiceScript {
 
   const rows = source.split(/\r?\n/);
   rows.forEach((row, i) => {
-    const where = `Row ${i + 1}`;
+    const where = ui('Row {0}', i + 1);
     let text = row.trim();
     if (!text) return;
 
@@ -138,7 +139,7 @@ function parseText(source: string): VoiceScript {
     if (stamp) {
       structured = true;
       const seconds = parseTime(stamp[1]);
-      if (seconds === null || seconds > MAX_START_SECONDS) errors.push(`${where}: "${stamp[1]}" isn't a time like [0:10.5] or [10.5s].`);
+      if (seconds === null || seconds > MAX_START_SECONDS) errors.push(ui('{0}: "{1}" isn\'t a time like [0:10.5] or [10.5s].', where, stamp[1]));
       else start = seconds;
       text = text.slice(stamp[0].length);
     }
@@ -205,7 +206,7 @@ function applyLineOptions(where: string, line: Omit<VoiceScriptLine, 'index' | '
     const emotion = checkEmotion(where, options.emotion, errors);
     if (emotion) line.emotion = emotion;
   }
-  if (options.unknown.length > 0) errors.push(`${where}: didn't understand "${options.unknown[0]}".`);
+  if (options.unknown.length > 0) errors.push(ui('{0}: didn\'t understand "{1}".', where, options.unknown[0]));
 }
 
 // --- JSON
@@ -216,22 +217,22 @@ function parseJson(source: string): VoiceScript {
   try {
     data = JSON.parse(source);
   } catch {
-    return { lines: [], characters: [], errors: ['The script starts with "{" but isn\'t valid JSON.'], structured: true, hasTimings: false };
+    return { lines: [], characters: [], errors: [ui('The script starts with "{" but isn\'t valid JSON.')], structured: true, hasTimings: false };
   }
   if (!isObject(data)) {
-    return { lines: [], characters: [], errors: ['The JSON script must be an object with a "lines" list.'], structured: true, hasTimings: false };
+    return { lines: [], characters: [], errors: [ui('The JSON script must be an object with a "lines" list.')], structured: true, hasTimings: false };
   }
-  if (data['version'] !== undefined && data['version'] !== 1) errors.push('Only "version": 1 is understood.');
+  if (data['version'] !== undefined && data['version'] !== 1) errors.push(ui('Only "version": 1 is understood.'));
 
   const characters: VoiceScriptCharacter[] = [];
   const declared = data['characters'];
-  if (declared !== undefined && !Array.isArray(declared)) errors.push('"characters" must be a list.');
+  if (declared !== undefined && !Array.isArray(declared)) errors.push(ui('"characters" must be a list.'));
   if (Array.isArray(declared)) {
-    if (declared.length > MAX_CHARACTERS) errors.push(`At most ${MAX_CHARACTERS} characters.`);
+    if (declared.length > MAX_CHARACTERS) errors.push(ui('At most {0} characters.', MAX_CHARACTERS));
     declared.slice(0, MAX_CHARACTERS).forEach((c, i) => {
-      const where = `Character ${i + 1}`;
+      const where = ui('Character {0}', i + 1);
       if (!isObject(c) || typeof c['name'] !== 'string') {
-        errors.push(`${where}: needs a "name".`);
+        errors.push(ui('{0}: needs a "name".', where));
         return;
       }
       const options: Options = {
@@ -247,12 +248,12 @@ function parseJson(source: string): VoiceScript {
   const raw: Omit<VoiceScriptLine, 'index' | 'tooLong'>[] = [];
   const lines = data['lines'];
   if (!Array.isArray(lines)) {
-    errors.push('The JSON script needs a "lines" list.');
+    errors.push(ui('The JSON script needs a "lines" list.'));
   } else {
     lines.slice(0, MAX_LINES + 1).forEach((l, i) => {
-      const where = `Line ${i + 1}`;
+      const where = ui('Line {0}', i + 1);
       if (!isObject(l) || typeof l['text'] !== 'string' || !l['text'].trim()) {
-        errors.push(`${where}: needs a "text".`);
+        errors.push(ui('{0}: needs a "text".', where));
         return;
       }
       const line: Omit<VoiceScriptLine, 'index' | 'tooLong'> = { text: l['text'].trim() };
@@ -260,7 +261,7 @@ function parseJson(source: string): VoiceScript {
       const character = optionalString(where, l, 'character', errors);
       if (character !== undefined) {
         const name = character.trim();
-        if (!name || name.length > MAX_NAME_CHARS) errors.push(`${where}: a character name is 1-${MAX_NAME_CHARS} characters.`);
+        if (!name || name.length > MAX_NAME_CHARS) errors.push(ui('{0}: a character name is 1-{1} characters.', where, MAX_NAME_CHARS));
         else line.character = name;
       }
 
@@ -268,7 +269,7 @@ function parseJson(source: string): VoiceScript {
       if (start !== undefined && start !== null) {
         const seconds = typeof start === 'number' ? start : typeof start === 'string' ? parseTime(start) : null;
         if (seconds === null || !Number.isFinite(seconds) || seconds < 0 || seconds > MAX_START_SECONDS) {
-          errors.push(`${where}: "start" must be seconds (10.5) or a time ("0:10.5").`);
+          errors.push(ui('{0}: "start" must be seconds (10.5) or a time ("0:10.5").', where));
         } else {
           line.start = seconds;
         }
@@ -278,9 +279,9 @@ function parseJson(source: string): VoiceScript {
       if (end !== undefined && end !== null) {
         const seconds = typeof end === 'number' ? end : typeof end === 'string' ? parseTime(end) : null;
         if (seconds === null || !Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_START_SECONDS) {
-          errors.push(`${where}: "end" must be seconds (16) or a time ("0:16").`);
+          errors.push(ui('{0}: "end" must be seconds (16) or a time ("0:16").', where));
         } else if (line.start !== undefined && seconds <= line.start) {
-          errors.push(`${where}: "end" must come after "start".`);
+          errors.push(ui('{0}: "end" must come after "start".', where));
         } else {
           line.end = seconds;
         }
@@ -306,11 +307,11 @@ function checkCharacter(
 ): VoiceScriptCharacter | null {
   const name = rawName.trim();
   if (!name || name.length > MAX_NAME_CHARS) {
-    errors.push(`${where}: a character name is 1-${MAX_NAME_CHARS} characters.`);
+    errors.push(ui('{0}: a character name is 1-{1} characters.', where, MAX_NAME_CHARS));
     return null;
   }
   if (known.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
-    errors.push(`${where}: "${name}" is described twice.`);
+    errors.push(ui('{0}: "{1}" is described twice.', where, name));
     return null;
   }
   const character: VoiceScriptCharacter = { name };
@@ -322,7 +323,7 @@ function checkCharacter(
     const speed = checkSpeed(where, options.speed, errors);
     if (speed !== undefined) character.speed = speed;
   }
-  if (options.unknown.length > 0) errors.push(`${where}: didn't understand "${options.unknown[0]}".`);
+  if (options.unknown.length > 0) errors.push(ui('{0}: didn\'t understand "{1}".', where, options.unknown[0]));
   return character;
 }
 
@@ -334,14 +335,14 @@ function checkVoice(where: string, value: string, errors: string[]): string | un
   } else if (VOICE_ID.test(voice)) {
     return voice;
   }
-  errors.push(`${where}: "${voice.slice(0, 70)}" isn't a voice id (like hm_omega) or my:<your voice's name>.`);
+  errors.push(ui('{0}: "{1}" isn\'t a voice id (like hm_omega) or my:<your voice\'s name>.', where, voice.slice(0, 70)));
   return undefined;
 }
 
 function checkSpeed(where: string, value: string, errors: string[]): number | undefined {
   const speed = Number(value.trim().replace(/\s*x$/i, ''));
   if (Number.isFinite(speed) && speed >= MIN_SPEED && speed <= MAX_SPEED) return speed;
-  errors.push(`${where}: speed must be between ${MIN_SPEED} and ${MAX_SPEED}.`);
+  errors.push(ui('{0}: speed must be between {1} and {2}.', where, MIN_SPEED, MAX_SPEED));
   return undefined;
 }
 
@@ -349,7 +350,7 @@ function checkEmotion(where: string, value: string, errors: string[]): string | 
   const emotion = value.trim().toLowerCase();
   if (!emotion) return undefined;
   if (emotion.length <= MAX_EMOTION_CHARS && /^[\p{L}\p{M} -]+$/u.test(emotion)) return emotion;
-  errors.push(`${where}: an emotion is a word or two, like "calm" or "excited".`);
+  errors.push(ui('{0}: an emotion is a word or two, like "calm" or "excited".', where));
   return undefined;
 }
 
@@ -368,7 +369,7 @@ function optionalString(where: string, obj: Record<string, unknown>, key: string
   const value = obj[key];
   if (value === undefined || value === null) return undefined;
   if (typeof value === 'string') return value;
-  errors.push(`${where}: "${key}" must be text.`);
+  errors.push(ui('{0}: "{1}" must be text.', where, key));
   return undefined;
 }
 
@@ -376,6 +377,6 @@ function optionalNumberText(where: string, obj: Record<string, unknown>, key: st
   const value = obj[key];
   if (value === undefined || value === null) return undefined;
   if (typeof value === 'number' || typeof value === 'string') return String(value);
-  errors.push(`${where}: "${key}" must be a number.`);
+  errors.push(ui('{0}: "{1}" must be a number.', where, key));
   return undefined;
 }

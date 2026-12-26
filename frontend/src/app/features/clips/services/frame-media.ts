@@ -1,4 +1,5 @@
 import { OverlayMotion, OverlayShape } from '../../../core/models/api.models';
+import { uiMark } from '../i18n/studio-text.pipe';
 
 /*
  * Shapes and motion for frame layers - the SAME numbers as MediaOverlayShape.cs and
@@ -26,24 +27,24 @@ export interface MotionOption {
 
 /** Entrances for pictures and videos. Named for where the layer GOES: "Slide up" rises from below. */
 export const MEDIA_IN: MotionOption[] = [
-  { id: 'none', label: 'Cut' },
-  { id: 'fade', label: 'Fade' },
-  { id: 'pop', label: 'Pop' },
-  { id: 'zoom', label: 'Zoom' },
-  { id: 'slide-down', label: 'From top ↓' },
-  { id: 'slide-up', label: 'From bottom ↑' },
-  { id: 'slide-right', label: 'From left →' },
-  { id: 'slide-left', label: 'From right ←' },
+  { id: 'none', label: uiMark('Cut') },
+  { id: 'fade', label: uiMark('Fade') },
+  { id: 'pop', label: uiMark('Pop') },
+  { id: 'zoom', label: uiMark('Zoom') },
+  { id: 'slide-down', label: uiMark('From top ↓') },
+  { id: 'slide-up', label: uiMark('From bottom ↑') },
+  { id: 'slide-right', label: uiMark('From left →') },
+  { id: 'slide-left', label: uiMark('From right ←') },
 ];
 
 export const MEDIA_OUT: MotionOption[] = [
-  { id: 'none', label: 'Cut' },
-  { id: 'fade', label: 'Fade' },
-  { id: 'zoom', label: 'Shrink' },
-  { id: 'slide-up', label: 'Exit top ↑' },
-  { id: 'slide-down', label: 'Exit bottom ↓' },
-  { id: 'slide-left', label: 'Exit left ←' },
-  { id: 'slide-right', label: 'Exit right →' },
+  { id: 'none', label: uiMark('Cut') },
+  { id: 'fade', label: uiMark('Fade') },
+  { id: 'zoom', label: uiMark('Shrink') },
+  { id: 'slide-up', label: uiMark('Exit top ↑') },
+  { id: 'slide-down', label: uiMark('Exit bottom ↓') },
+  { id: 'slide-left', label: uiMark('Exit left ←') },
+  { id: 'slide-right', label: uiMark('Exit right →') },
 ];
 
 /**
@@ -52,8 +53,8 @@ export const MEDIA_OUT: MotionOption[] = [
  */
 export const TEXT_IN: MotionOption[] = [
   ...MEDIA_IN.filter((m) => m.id !== 'pop' && m.id !== 'zoom'),
-  { id: 'typewriter', label: '⌨ Typewriter' },
-  { id: 'wipe', label: 'Write on →' },
+  { id: 'typewriter', label: uiMark('⌨ Typewriter') },
+  { id: 'wipe', label: uiMark('Write on →') },
 ];
 
 /** Entrances that reveal a line from the left rather than move or fade it. */
@@ -87,9 +88,9 @@ export function textReveal(
 export const TEXT_OUT: MotionOption[] = MEDIA_OUT.filter((m) => m.id !== 'zoom');
 
 export const SHAPES: { id: OverlayShape; label: string }[] = [
-  { id: 'rect', label: '▭ Square' },
-  { id: 'rounded', label: '▢ Rounded' },
-  { id: 'circle', label: '◯ Circle' },
+  { id: 'rect', label: uiMark('▭ Square') },
+  { id: 'rounded', label: uiMark('▢ Rounded') },
+  { id: 'circle', label: uiMark('◯ Circle') },
 ];
 
 /** Where and how strongly a layer shows at one instant. */

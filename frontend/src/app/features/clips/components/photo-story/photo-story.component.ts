@@ -15,13 +15,14 @@ import {
   CAPTION_MAX_CHARS, SLIDE_MAX_SECONDS, SLIDE_MIN_SECONDS, STORY_PRESETS, StoryPreset,
   byDate, byName, evenDurations, fitDurations, formatRunTime, moveItem, shuffled,
 } from './photo-story-logic';
+import { StudioEnglishTextPipe, StudioTextPipe, ui, uiMark } from '../../i18n/studio-text.pipe';
 
 interface StoryFormat { id: string; label: string; width: number; height: number }
 
 const FORMATS: readonly StoryFormat[] = [
-  { id: '16:9', label: '16:9 YouTube', width: 1920, height: 1080 },
-  { id: '9:16', label: '9:16 Shorts / Reels', width: 1080, height: 1920 },
-  { id: '1:1', label: '1:1 Square', width: 1080, height: 1080 },
+  { id: '16:9', label: uiMark('16:9 YouTube'), width: 1920, height: 1080 },
+  { id: '9:16', label: uiMark('9:16 Shorts / Reels'), width: 1080, height: 1920 },
+  { id: '1:1', label: uiMark('1:1 Square'), width: 1080, height: 1080 },
 ];
 
 type StoryStep = 'photos' | 'style' | 'timing' | 'create';
@@ -34,10 +35,10 @@ type LibrarySize = 's' | 'm' | 'l';
 const LIBRARY_PREFS_KEY = 'animstudio.photoStory.library';
 
 const STEPS: readonly { id: StoryStep; label: string }[] = [
-  { id: 'photos', label: 'Photos' },
-  { id: 'style', label: 'Style' },
-  { id: 'timing', label: 'Music & timing' },
-  { id: 'create', label: 'Create' },
+  { id: 'photos', label: uiMark('Photos') },
+  { id: 'style', label: uiMark('Style') },
+  { id: 'timing', label: uiMark('Music & timing') },
+  { id: 'create', label: uiMark('Create') },
 ];
 
 /** A slide in the builder; the id lets the same picture appear twice. */
@@ -58,7 +59,7 @@ let nextSlideId = 0;
 @Component({
   selector: 'app-photo-story',
   standalone: true,
-  imports: [FormsModule, DecimalPipe, CelebrationTilesComponent, CelebrationLayerComponent],
+  imports: [StudioTextPipe, StudioEnglishTextPipe, FormsModule, DecimalPipe, CelebrationTilesComponent, CelebrationLayerComponent],
   templateUrl: './photo-story.component.html',
   styleUrl: './photo-story.component.css',
 })
@@ -90,7 +91,7 @@ export class PhotoStoryComponent implements OnDestroy {
   /** Shots ticked for a bulk action; when none are, bulk actions take every shot. */
   readonly checked = signal<ReadonlySet<string>>(new Set());
   readonly checkedCount = computed(() => this.slides().filter((s) => this.checked().has(s.id)).length);
-  readonly bulkLabel = computed(() => (this.checkedCount() > 0 ? `${this.checkedCount()} selected` : 'all shots'));
+  readonly bulkLabel = computed(() => (this.checkedCount() > 0 ? ui('{0} selected', this.checkedCount()) : ui('all shots')));
 
   /** The preset last applied to the whole story; cleared by a by-hand style change. */
   readonly presetId = signal<string | null>(null);
@@ -248,8 +249,8 @@ export class PhotoStoryComponent implements OnDestroy {
   /** The short status each step shows in the header. */
   stepSummary(step: StoryStep): string {
     switch (step) {
-      case 'photos': return `${this.slides().length} photo${this.slides().length === 1 ? '' : 's'}`;
-      case 'style': return this.presetLabel() ?? 'Custom';
+      case 'photos': return ui('{0} photo{1}', this.slides().length, this.slides().length === 1 ? '' : 's');
+      case 'style': return this.presetLabel() ?? ui('Custom');
       case 'timing': return formatRunTime(this.totalSeconds());
       default: return this.format().id;
     }
@@ -283,7 +284,7 @@ export class PhotoStoryComponent implements OnDestroy {
     this.slides.set(prev);
     if (!prev.some((s) => s.id === this.selectedId())) this.selectedId.set(prev[0]?.id ?? null);
     this.pruneChecked();
-    this.say('Undone.');
+    this.say(ui('Undone.'));
   }
 
   isInStory(assetId: string): boolean {
@@ -293,14 +294,14 @@ export class PhotoStoryComponent implements OnDestroy {
   /** Adds a picture at `at` (the end by default); false when the story is full. */
   addPicture(assetId: string, name: string, at: number = this.slides().length): boolean {
     if (this.slides().length >= MAX_SLIDES) {
-      this.state.status.notify([`A photo story holds up to ${MAX_SLIDES} pictures.`]);
+      this.state.status.notify([ui('A photo story holds up to {0} pictures.', MAX_SLIDES)]);
       return false;
     }
     this.remember();
     const slide = this.newSlide(assetId, name, this.selected()?.seconds ?? 5, this.slides().length);
     this.slides.update((list) => [...list.slice(0, at), slide, ...list.slice(at)]);
     this.selectedId.set(slide.id);
-    this.say(`Added ${name} as shot ${Math.min(at, this.slides().length - 1) + 1}.`);
+    this.say(ui('Added {0} as shot {1}.', name, Math.min(at, this.slides().length - 1) + 1));
     return true;
   }
 
@@ -318,7 +319,7 @@ export class PhotoStoryComponent implements OnDestroy {
     const added = unused.slice(0, room).map((c, k) => this.newSlide(c.id, c.name, 5, base + k));
     this.slides.update((list) => [...list, ...added]);
     this.selectedId.set(this.selectedId() ?? added[0].id);
-    this.say(`Added ${added.length} picture(s).`);
+    this.say(ui('Added {0} picture(s).', added.length));
   }
 
   duplicate(id: string): void {
@@ -348,7 +349,7 @@ export class PhotoStoryComponent implements OnDestroy {
     this.slides.set(rest);
     if (this.selectedId() !== null && ids.has(this.selectedId()!)) this.selectedId.set(rest[Math.min(at, rest.length - 1)]?.id ?? null);
     this.pruneChecked();
-    this.say(`Removed ${list.length - rest.length} shot(s). ${rest.length} left.`);
+    this.say(ui('Removed {0} shot(s). {1} left.', list.length - rest.length, rest.length));
   }
 
   move(id: string, by: -1 | 1): void {
@@ -357,7 +358,7 @@ export class PhotoStoryComponent implements OnDestroy {
     if (at < 0 || to < 0 || to >= this.slides().length) return;
     this.remember();
     this.slides.set(moveItem(this.slides(), at, to));
-    this.say(`Moved to position ${to + 1} of ${this.slides().length}.`);
+    this.say(ui('Moved to position {0} of {1}.', to + 1, this.slides().length));
   }
 
   select(id: string): void {
@@ -439,7 +440,7 @@ export class PhotoStoryComponent implements OnDestroy {
     const room = MAX_SLIDES - this.slides().length;
     if (picked.length === 0) return;
     if (room <= 0) {
-      this.state.status.notify([`A photo story holds up to ${MAX_SLIDES} pictures.`]);
+      this.state.status.notify([ui('A photo story holds up to {0} pictures.', MAX_SLIDES)]);
       return;
     }
     this.remember();
@@ -448,7 +449,7 @@ export class PhotoStoryComponent implements OnDestroy {
     this.slides.update((list) => [...list, ...added]);
     this.selectedId.set(added[0].id);
     this.libPicked.set([]);
-    this.say(`Added ${added.length} picture(s).`);
+    this.say(ui('Added {0} picture(s).', added.length));
   }
 
   setLibSort(sort: LibrarySort): void {
@@ -494,7 +495,7 @@ export class PhotoStoryComponent implements OnDestroy {
     this.remember();
     this.slides.update((list) => list.map((s) => (this.isTarget(s) ? { ...s, celebration: from.celebration ?? null } : s)));
     this.presetId.set(null);
-    this.say(from.celebration ? `${this.celebrationLabel(from.celebration)} on ${this.bulkLabel()}.` : `Celebrations removed from ${this.bulkLabel()}.`);
+    this.say(from.celebration ? ui('{0} on {1}.', this.celebrationLabel(from.celebration), this.bulkLabel()) : ui('Celebrations removed from {0}.', this.bulkLabel()));
   }
 
   celebrationIcon(kind: string | null | undefined): string {
@@ -502,7 +503,7 @@ export class PhotoStoryComponent implements OnDestroy {
   }
 
   celebrationLabel(kind: string | null | undefined): string {
-    return celebrationOption(kind ?? undefined)?.label ?? 'None';
+    return ui(celebrationOption(kind ?? undefined)?.label ?? 'None');
   }
 
   /** The previewed shot's celebration, timed to the shot as the export times it. */
@@ -523,21 +524,21 @@ export class PhotoStoryComponent implements OnDestroy {
     if (this.slides().length < 2) return;
     this.remember();
     this.slides.set(shuffled(this.slides()));
-    this.say('Shuffled the story.');
+    this.say(ui('Shuffled the story.'));
   }
 
   reverse(): void {
     if (this.slides().length < 2) return;
     this.remember();
     this.slides.set([...this.slides()].reverse());
-    this.say('Reversed the story.');
+    this.say(ui('Reversed the story.'));
   }
 
   sortByName(): void {
     if (this.slides().length < 2) return;
     this.remember();
     this.slides.set(byName(this.slides()));
-    this.say('Sorted by file name.');
+    this.say(ui('Sorted by file name.'));
   }
 
   /** Oldest first, by when each file was added to the project. */
@@ -550,7 +551,7 @@ export class PhotoStoryComponent implements OnDestroy {
     }
     this.remember();
     this.slides.set(byDate(this.slides(), (s) => added.get(s.assetId) ?? null));
-    this.say(added.size > 0 ? 'Sorted by date added, oldest first.' : 'No upload dates known; order kept.');
+    this.say(added.size > 0 ? ui('Sorted by date added, oldest first.') : ui('No upload dates known; order kept.'));
   }
 
   // --- bulk style ---
@@ -611,7 +612,7 @@ export class PhotoStoryComponent implements OnDestroy {
     this.transitionSeconds.set(p.transitionSeconds);
     this.presetId.set(p.id);
     this.playStart = performance.now();
-    this.say(`${p.label} style applied to ${this.slides().length} shots.`);
+    this.say(ui('{0} style applied to {1} shots.', ui(p.label), this.slides().length));
   }
 
   // --- bulk timing ---
@@ -643,8 +644,8 @@ export class PhotoStoryComponent implements OnDestroy {
     this.slides.set(list.map((s, k) => ({ ...s, seconds: secs[k] })));
     const got = this.totalSeconds();
     this.say(Math.abs(got - goal) < 0.05
-      ? `Story now runs ${formatRunTime(got)}.`
-      : `Closest reachable length is ${formatRunTime(got)} (each shot is ${SLIDE_MIN_SECONDS}-${SLIDE_MAX_SECONDS}s).`);
+      ? ui('Story now runs {0}.', formatRunTime(got))
+      : ui('Closest reachable length is {0} (each shot is {1}-{2}s).', formatRunTime(got), SLIDE_MIN_SECONDS, SLIDE_MAX_SECONDS));
   }
 
   fitToMusic(): void {
@@ -782,7 +783,7 @@ export class PhotoStoryComponent implements OnDestroy {
       if (from >= 0 && to !== from) {
         this.remember();
         this.slides.set(moveItem(this.slides(), from, to));
-        this.say(`Moved to position ${to + 1} of ${this.slides().length}.`);
+        this.say(ui('Moved to position {0} of {1}.', to + 1, this.slides().length));
       }
     } else if (this.dragAsset) {
       this.addPicture(this.dragAsset.id, this.dragAsset.name, at);
@@ -828,7 +829,7 @@ export class PhotoStoryComponent implements OnDestroy {
   private upload(files: File[], at: number): void {
     const room = MAX_SLIDES - this.slides().length;
     if (room <= 0) {
-      this.state.status.notify([`A photo story holds up to ${MAX_SLIDES} pictures.`]);
+      this.state.status.notify([ui('A photo story holds up to {0} pictures.', MAX_SLIDES)]);
       return;
     }
     let next = at;
@@ -914,11 +915,11 @@ export class PhotoStoryComponent implements OnDestroy {
 
   motionOf(slide: Slide): { label: string; icon: string } {
     const m = IMAGE_MOTIONS.find((o) => o.id === slide.cinematic.motion);
-    return { label: m?.label ?? 'Still', icon: m?.icon ?? '■' };
+    return { label: m?.label ?? ui('Still'), icon: m?.icon ?? '■' };
   }
 
   transitionLabel(t: string): string {
-    return t === 'None' ? 'Cut' : t.replace(/([a-z])([A-Z])/g, '$1 $2');
+    return t === 'None' ? ui('Cut') : ui(t.replace(/([a-z])([A-Z])/g, '$1 $2'));
   }
 
   numberOr(value: unknown, fallback: number): number {
@@ -933,8 +934,8 @@ export class PhotoStoryComponent implements OnDestroy {
     this.stop();
     const applied = this.state.applyShotsToTimeline(this.slides().map((s) => omitKeys(s, 'id')));
     this.state.status.notify([applied > 0
-      ? `Applied camera and look to ${applied} picture(s) in your edit - play it in the editor to see them.`
-      : 'None of these pictures are in your edit yet. Add them to the timeline first.']);
+      ? ui('Applied camera and look to {0} picture(s) in your edit - play it in the editor to see them.', applied)
+      : ui('None of these pictures are in your edit yet. Add them to the timeline first.')]);
     if (applied > 0) this.close();
   }
 

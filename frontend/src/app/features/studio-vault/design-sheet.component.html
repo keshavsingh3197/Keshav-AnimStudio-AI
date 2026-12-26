@@ -1,23 +1,21 @@
 <section class="ds">
   <p class="ds-intro muted">
-    Who each character is, kept with them: how they move and speak, their colours, what they carry, and the voice
-    Story Agent always speaks them in. For a deity, pick them from the list: their iconography is added to every picture
-    made of them, and each attribute says whether a scripture states it or it comes from later tradition.
+    {{ tx('studio.live.whoEachCharacterKeptThem') }}
   </p>
 
   @if (error()) { <p class="ds-note err" role="alert">{{ error() }}</p> }
   @if (notice()) { <p class="ds-note ok" role="status">{{ notice() }}</p> }
 
   @if (!characters().length) {
-    <p class="ds-note info">Make or upload a character in the Characters tab first.</p>
+    <p class="ds-note info">{{ tx('studio.live.makeUploadCharacterCharactersTab') }}</p>
   } @else {
     <div class="ds-body">
-      <aside class="ds-list" aria-label="Characters">
+      <aside class="ds-list" [attr.aria-label]="tx('studio.live.characters')">
         @for (c of characters(); track c.id) {
           <button type="button" class="ds-who" [class.active]="c.id === characterId()" (click)="pick(c.id)">
             @if (pictureOf(c); as url) { <img [src]="url" alt="" width="36" height="36" /> }
             <span class="ds-who-name">{{ c.name }}</span>
-            @if (c.design) { <span class="ds-dot" title="Has a design sheet">●</span> }
+            @if (c.design) { <span class="ds-dot" [title]="tx('studio.live.hasDesignSheet')">●</span> }
           </button>
         }
       </aside>
@@ -27,9 +25,9 @@
           <h3>{{ c.name }}</h3>
 
           <label class="ds-field">
-            Deity or scripture figure
+            {{ tx('studio.live.deityScriptureFigure') }}
             <select name="canon" [ngModel]="draft().canonId" (ngModelChange)="set('canonId', $event)">
-              <option value="">None (not a deity)</option>
+              <option value="">{{ tx('studio.live.noneNotDeity') }}</option>
               @for (d of options()?.canon ?? []; track d.id) {
                 <option [value]="d.id">{{ d.name }} · {{ d.nameHindi }}</option>
               }
@@ -39,28 +37,27 @@
           @if (deity(); as d) {
             <div class="ds-canon">
               @if (facts().text.length) {
-                <h4>From the texts</h4>
+                <h4>{{ tx('studio.live.texts') }}</h4>
                 <ul>
                   @for (f of facts().text; track f.fact) {
                     <li><strong>{{ f.fact }}</strong> <span class="muted">({{ source(f) }})</span>
-                      @if (f.note) { <span class="ds-fact-note">{{ f.note }}</span> }
+                      @if (f.note) { <span class="ds-fact-note">{{ tx.text(f.note) }}</span> }
                     </li>
                   }
                 </ul>
               }
               @if (facts().tradition.length) {
-                <h4>Traditional iconography <span class="muted small">(temples and paintings, not a verse)</span></h4>
+                <h4>{{ tx('studio.live.traditionalIconography') }} <span class="muted small">{{ tx('studio.live.templesPaintingsNotVerse') }}</span></h4>
                 <ul>
                   @for (f of facts().tradition; track f.fact) {
-                    <li>{{ f.fact }} @if (f.note) { <span class="ds-fact-note">{{ f.note }}</span> }</li>
+                    <li>{{ f.fact }} @if (f.note) { <span class="ds-fact-note">{{ tx.text(f.note) }}</span> }</li>
                   }
                 </ul>
               }
               <p class="small muted">
-                Voice effect on save, if none is chosen yet: <strong>{{ d.voicePreset }}</strong>.
-                Usual way of moving: <strong>{{ d.movementStyle }}</strong>
+                {{ tx('studio.live.voiceEffectSaveIfNone') }} <strong>{{ d.voicePreset }}</strong>{{ tx('studio.live.usualWayMoving') }} <strong>{{ d.movementStyle }}</strong>
                 @if (draft().movementStyle !== d.movementStyle) {
-                  <button type="button" class="ds-link" (click)="useDeityMovement()">use it</button>
+                  <button type="button" class="ds-link" (click)="useDeityMovement()">{{ tx('studio.live.use3') }}</button>
                 }
               </p>
             </div>
@@ -68,87 +65,87 @@
 
           @if (traitList().length) {
             <div class="ds-field">
-              Mood and personality
-              <span class="small muted">Click − or + (or drag). The middle is neither; each end shows in how they act and speak.</span>
+              {{ tx('studio.live.moodPersonality') }}
+              <span class="small muted">{{ tx('studio.live.clickDragMiddleNeitherEach') }}</span>
               <div class="ds-traits">
                 @for (t of traitList(); track t.id) {
                   <div class="ds-trait">
                     <span class="ds-trait-end">{{ t.low }}</span>
-                    <button type="button" class="ds-step" [attr.aria-label]="'Less ' + t.high" (click)="nudge(t.id, -traitStep)">−</button>
-                    <input type="range" min="0" max="100" step="5" [attr.aria-label]="t.low + ' to ' + t.high"
+                    <button type="button" class="ds-step" [attr.aria-label]="tx('studio.live.lessP0', { p0: (t.high) })" (click)="nudge(t.id, -traitStep)">−</button>
+                    <input type="range" min="0" max="100" step="5" [attr.aria-label]="tx('studio.live.p0P13', { p0: (t.low), p1: (t.high) })"
                       [value]="traitValue(t.id)" (input)="setTraitValue(t.id, $any($event.target).value)" />
-                    <button type="button" class="ds-step" [attr.aria-label]="'More ' + t.high" (click)="nudge(t.id, traitStep)">+</button>
+                    <button type="button" class="ds-step" [attr.aria-label]="tx('studio.live.moreP0', { p0: (t.high) })" (click)="nudge(t.id, traitStep)">+</button>
                     <span class="ds-trait-end">{{ t.high }}</span>
                     <span class="ds-trait-val">{{ traitValue(t.id) }}</span>
                   </div>
                 }
               </div>
               @if (manner(); as m) {
-                <span class="small muted">Story Agent tells the voice: <em>{{ m }}</em></span>
+                <span class="small muted">{{ tx('studio.live.storyAgentTellsVoice') }} <em>{{ m }}</em></span>
               }
             </div>
           }
 
           <label class="ds-field">
-            Personality
+            {{ tx('studio.live.personality') }}
             <textarea name="personality" rows="3" [maxlength]="limits.personality"
               [ngModel]="draft().personality" (ngModelChange)="set('personality', $event)"
-              placeholder="Calm, gentle, protective of devotees"></textarea>
+              [placeholder]="tx('studio.live.calmGentleProtectiveDevotees')"></textarea>
           </label>
 
           <div class="ds-row">
             <label class="ds-field">
-              How they move
+              {{ tx('studio.live.howTheyMove') }}
               <select name="movement" [ngModel]="draft().movementStyle" (ngModelChange)="set('movementStyle', $event)">
-                <option value="">Not set</option>
+                <option value="">{{ tx('studio.live.notSet') }}</option>
                 @for (m of options()?.movementStyles ?? []; track m) { <option [value]="m">{{ m }}</option> }
               </select>
             </label>
             <label class="ds-field">
-              Speaking voice in stories
+              {{ tx('studio.live.speakingVoiceStories') }}
               <select name="voice" [ngModel]="draft().voice" (ngModelChange)="set('voice', $event)">
-                <option value="">Cast by the story</option>
+                <option value="">{{ tx('studio.live.castStory') }}</option>
                 @for (g of groups(); track g.label) {
-                  <optgroup [label]="g.label">
+                  <optgroup [label]="tx.text(g.label)">
                     @for (v of g.voices; track voiceKey(v)) { <option [value]="voiceKey(v)">{{ voiceLabel(v) }}</option> }
                   </optgroup>
                 }
               </select>
-              <span class="small muted">Used when the story is spoken by that engine; otherwise the story casts one.</span>
+              <span class="small muted">{{ tx('studio.live.usedWhenStorySpokenEngine') }}</span>
             </label>
           </div>
 
           <label class="ds-field">
-            How they speak
+            {{ tx('studio.live.howTheySpeak') }}
             <input name="speaking" type="text" [maxlength]="limits.speakingStyle"
               [ngModel]="draft().speakingStyle" (ngModelChange)="set('speakingStyle', $event)"
-              placeholder="Slow and warm, never shouts" />
+              [placeholder]="tx('studio.live.slowWarmNeverShouts')" />
           </label>
 
           <div class="ds-field">
-            Colours ({{ draft().palette.length }}/{{ limits.colours }})
+            {{ tx('studio.live.coloursP0P1', { p0: (draft().palette.length), p1: (limits.colours) }) }}
             <div class="ds-palette">
               @for (col of draft().palette; track $index) {
                 <span class="ds-swatch">
-                  <input type="color" [attr.aria-label]="'Colour ' + ($index + 1)" [value]="col"
+                  <input type="color" [attr.aria-label]="tx('studio.live.colourP0', { p0: (($index + 1)) })" [value]="col"
                     (input)="setColour($index, $any($event.target).value)" />
-                  <button type="button" aria-label="Remove colour" (click)="removeColour($index)">×</button>
+                  <button type="button" [attr.aria-label]="tx('studio.live.removeColour')" (click)="removeColour($index)">×</button>
                 </span>
               }
               @if (draft().palette.length < limits.colours) {
-                <button type="button" class="ds-add" (click)="addColour()">+ colour</button>
+                <button type="button" class="ds-add" (click)="addColour()">{{ tx('studio.live.colour2') }}</button>
               }
             </div>
           </div>
 
           <div class="ds-row">
             <label class="ds-field">
-              What they carry (one per line)
+              {{ tx('studio.live.whatTheyCarryOnePer') }}
               <textarea name="props" rows="3" [ngModel]="draft().props" (ngModelChange)="set('props', $event)"
-                placeholder="flute&#10;peacock feather"></textarea>
+                [placeholder]="tx('studio.live.flutePeacockFeather')"></textarea>
             </label>
             <label class="ds-field">
-              Lines they are known for (one per line)
+              {{ tx('studio.live.linesTheyKnownOnePer') }}
               <textarea name="catchphrases" rows="3" [ngModel]="draft().catchphrases"
                 (ngModelChange)="set('catchphrases', $event)"></textarea>
             </label>
@@ -158,9 +155,9 @@
 
           <div class="ds-actions">
             <button type="submit" class="btn btn-primary" [disabled]="busy() || !isDirty() || !!problem()">
-              {{ busy() ? 'Saving…' : 'Save design' }}
+              {{ busy() ? tx('studio.live.saving') : tx('studio.live.saveDesign') }}
             </button>
-            <button type="button" class="btn" [disabled]="busy() || !isDirty()" (click)="revert()">Undo changes</button>
+            <button type="button" class="btn" [disabled]="busy() || !isDirty()" (click)="revert()">{{ tx('studio.live.undoChanges') }}</button>
           </div>
         </form>
       }

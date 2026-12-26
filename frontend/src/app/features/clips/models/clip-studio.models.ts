@@ -1,4 +1,5 @@
 import { Clip } from '../../../core/models/api.models';
+import { uiMark } from '../i18n/studio-text.pipe';
 
 export interface ClipRow {
   clip: Clip;
@@ -46,10 +47,10 @@ export interface AudioOverlapChoice {
 
 /** Presented in this order everywhere the rule is offered, so the control never moves. */
 export const AUDIO_OVERLAP_CHOICES: readonly AudioOverlapChoice[] = [
-  { id: 'PlayBoth', label: 'Play both', hint: 'Clip sound and music both stay at their own level.' },
-  { id: 'DuckMusic', label: 'Duck music', hint: 'Music drops to the duck level so the clip is heard over it.' },
-  { id: 'DuckVideo', label: 'Duck video', hint: 'Clip sound drops to the duck level so the music leads.' },
-  { id: 'MusicOnly', label: 'Music only', hint: 'Clip sound is silenced wherever music plays under it.' },
+  { id: 'PlayBoth', label: uiMark('Play both'), hint: uiMark('Clip sound and music both stay at their own level.') },
+  { id: 'DuckMusic', label: uiMark('Duck music'), hint: uiMark('Music drops to the duck level so the clip is heard over it.') },
+  { id: 'DuckVideo', label: uiMark('Duck video'), hint: uiMark('Clip sound drops to the duck level so the music leads.') },
+  { id: 'MusicOnly', label: uiMark('Music only'), hint: uiMark('Clip sound is silenced wherever music plays under it.') },
 ];
 
 export interface ClipAudioSetting {
@@ -166,15 +167,15 @@ export interface ClipTextSetting {
 }
 
 export const FILTER_PRESETS: readonly FilterPreset[] = [
-  { id: 'none', label: 'Natural', filter: 'none', swatch: '#64748b' },
-  { id: 'warm', label: 'Cinematic Warm', filter: 'sepia(0.2) contrast(1.1) brightness(1.04)', swatch: '#d97706' },
-  { id: 'cool', label: 'Cool Sci-Fi', filter: 'hue-rotate(185deg) contrast(1.15)', swatch: '#0284c7' },
-  { id: 'vivid', label: 'Vivid Pop', filter: 'saturate(1.5) contrast(1.12)', swatch: '#16a34a' },
-  { id: 'golden', label: 'Golden Hour', filter: 'sepia(0.35) saturate(1.3) contrast(1.05) brightness(1.05)', swatch: '#f59e0b' },
-  { id: 'teal-orange', label: 'Teal & Orange', filter: 'contrast(1.2) saturate(1.3) hue-rotate(-15deg)', swatch: '#0d9488' },
-  { id: 'cyberpunk', label: 'Cyberpunk', filter: 'hue-rotate(280deg) saturate(1.7) contrast(1.25)', swatch: '#a855f7' },
-  { id: 'noir', label: 'Film Noir', filter: 'grayscale(1) contrast(1.35) brightness(0.95)', swatch: '#1e293b' },
-  { id: 'vintage', label: 'Faded 90s', filter: 'sepia(0.3) saturate(0.85) contrast(0.95) brightness(1.08)', swatch: '#b45309' },
+  { id: 'none', label: uiMark('Natural'), filter: 'none', swatch: '#64748b' },
+  { id: 'warm', label: uiMark('Cinematic Warm'), filter: 'sepia(0.2) contrast(1.1) brightness(1.04)', swatch: '#d97706' },
+  { id: 'cool', label: uiMark('Cool Sci-Fi'), filter: 'hue-rotate(185deg) contrast(1.15)', swatch: '#0284c7' },
+  { id: 'vivid', label: uiMark('Vivid Pop'), filter: 'saturate(1.5) contrast(1.12)', swatch: '#16a34a' },
+  { id: 'golden', label: uiMark('Golden Hour'), filter: 'sepia(0.35) saturate(1.3) contrast(1.05) brightness(1.05)', swatch: '#f59e0b' },
+  { id: 'teal-orange', label: uiMark('Teal & Orange'), filter: 'contrast(1.2) saturate(1.3) hue-rotate(-15deg)', swatch: '#0d9488' },
+  { id: 'cyberpunk', label: uiMark('Cyberpunk'), filter: 'hue-rotate(280deg) saturate(1.7) contrast(1.25)', swatch: '#a855f7' },
+  { id: 'noir', label: uiMark('Film Noir'), filter: 'grayscale(1) contrast(1.35) brightness(0.95)', swatch: '#1e293b' },
+  { id: 'vintage', label: uiMark('Faded 90s'), filter: 'sepia(0.3) saturate(0.85) contrast(0.95) brightness(1.08)', swatch: '#b45309' },
 ];
 
 export const TRACK_COLORS = {

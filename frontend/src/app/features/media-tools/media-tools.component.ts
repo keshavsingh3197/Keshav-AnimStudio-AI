@@ -40,6 +40,8 @@ import { AiLabNavComponent } from '../../shared/ui/ai-lab-nav.component';
 import { UiEmptyStateComponent } from '../../shared/ui/empty-state.component';
 import { UiMarkButtonComponent } from '../../shared/ui/mark-button.component';
 import { UiPaginationComponent } from '../../shared/ui/pagination.component';
+import { LocaleService } from '../../core/services/locale.service';
+import { StudioEnglishTextPipe, StudioTextPipe, registerStudioLocale, ui, uiMark } from '../clips/i18n/studio-text.pipe';
 
 /** What the pasted link looks like before the API has seen it. */
 type DetectedSource =
@@ -81,7 +83,7 @@ const DEFAULT_FOLDER_NAME = 'Downloads';
 
 @Component({
   selector: 'app-media-tools',
-  imports: [
+  imports: [StudioTextPipe, StudioEnglishTextPipe,
     CommonModule,
     FormsModule,
     DecimalPipe,
@@ -95,6 +97,8 @@ const DEFAULT_FOLDER_NAME = 'Downloads';
   styleUrls: ['./media-tools.component.css'],
 })
 export class MediaToolsComponent implements OnInit {
+  /** Lets `ui()` status lines follow the UI language picker. */
+  private readonly uiLocale = registerStudioLocale(inject(LocaleService));
   private readonly mediaTools = inject(MediaToolsService);
   private readonly activity = inject(ActivityService);
   private readonly api = inject(ApiService);
@@ -148,12 +152,12 @@ export class MediaToolsComponent implements OnInit {
     const s = this.sources();
     if (!s) return null;
     if (!s.downloadEnabled) {
-      return { code: 'download-disabled', message: 'Media downloading is turned off on this server.',
-        hint: 'An administrator can enable it with Ingest:AllowMediaDownload.' };
+      return { code: 'download-disabled', message: ui('Media downloading is turned off on this server.'),
+        hint: ui('An administrator can enable it with Ingest:AllowMediaDownload.') };
     }
     if (!s.downloaderAvailable) {
-      return { code: 'downloader-missing', message: 'The video downloader (yt-dlp) isn\'t installed on the API machine.',
-        hint: 'Install it with "winget install yt-dlp", or set Ingest:YtDlp:ExecutablePath, then restart the API.' };
+      return { code: 'downloader-missing', message: ui('The video downloader (yt-dlp) isn\'t installed on the API machine.'),
+        hint: ui('Install it with "winget install yt-dlp", or set Ingest:YtDlp:ExecutablePath, then restart the API.') };
     }
     return null;
   });
@@ -178,17 +182,17 @@ export class MediaToolsComponent implements OnInit {
 
   readonly chosenProjectName = computed(() => {
     const choice = this.projectChoice();
-    if (choice === NEW_PROJECT) return this.newProjectName().trim() || 'new project';
+    if (choice === NEW_PROJECT) return this.newProjectName().trim() || ui('new project');
     return this.projects().find((p) => p.id === choice)?.name ?? '';
   });
 
   /** Why the download button is disabled, or null when it can be pressed. */
   readonly destinationProblem = computed<string | null>(() => {
-    if (!this.saveToComputer() && !this.addToProject()) return 'Choose at least one destination.';
+    if (!this.saveToComputer() && !this.addToProject()) return ui('Choose at least one destination.');
     if (this.addToProject()) {
-      if (!this.projectChoice()) return 'Pick a project, or create a new one.';
-      if (this.projectChoice() === NEW_PROJECT && !this.newProjectName().trim()) return 'Name the new project.';
-      if (this.folderChoice() === NEW_FOLDER && this.newFolderName().trim().length > 100) return 'Folder names are limited to 100 characters.';
+      if (!this.projectChoice()) return ui('Pick a project, or create a new one.');
+      if (this.projectChoice() === NEW_PROJECT && !this.newProjectName().trim()) return ui('Name the new project.');
+      if (this.folderChoice() === NEW_FOLDER && this.newFolderName().trim().length > 100) return ui('Folder names are limited to 100 characters.');
     }
     return null;
   });
@@ -196,9 +200,9 @@ export class MediaToolsComponent implements OnInit {
   readonly primaryActionLabel = computed(() => {
     const local = this.saveToComputer();
     const project = this.addToProject() ? this.chosenProjectName() : '';
-    if (local && project) return `Download & add to ${project}`;
-    if (project) return `Add to ${project}`;
-    return this.askWhereToSave() && this.supportsSavePicker ? 'Download — choose location…' : 'Download to computer';
+    if (local && project) return ui('Download & add to {0}', project);
+    if (project) return ui('Add to {0}', project);
+    return this.askWhereToSave() && this.supportsSavePicker ? ui('Download — choose location…') : ui('Download to computer');
   });
 
   readonly recentDownloads = signal<RecentDownload[]>([]);
@@ -249,12 +253,12 @@ export class MediaToolsComponent implements OnInit {
   readonly chunkSubtleZoom = signal<boolean>(false);
 
   readonly chunkStylePresets = [
-    { id: 'original', icon: '🎞️', label: 'Original', desc: 'Keep source aspect ratio & fast split' },
-    { id: 'blur_916', icon: '📱', label: '9:16 Blur Fill', desc: 'Vertical 9:16 with blurred backdrop' },
-    { id: 'direct_response', icon: '🌌', label: 'Direct Ad 9:16', desc: 'Cosmic frame, glass header, slow push-in' },
-    { id: 'viral_pop', icon: '🚀', label: 'Viral Pop 9:16', desc: 'Vivid punchy 9:16 + yellow hook banner' },
-    { id: 'split_header', icon: '📄', label: '50/50 Header', desc: 'Gold/dark showcase header + 9:16 frame' },
-    { id: 'cosmic_card', icon: '✨', label: 'Cosmic Card', desc: 'Framed vertical card on starry backdrop' },
+    { id: 'original', icon: '🎞️', label: uiMark('Original'), desc: uiMark('Keep source aspect ratio & fast split') },
+    { id: 'blur_916', icon: '📱', label: uiMark('9:16 Blur Fill'), desc: uiMark('Vertical 9:16 with blurred backdrop') },
+    { id: 'direct_response', icon: '🌌', label: uiMark('Direct Ad 9:16'), desc: uiMark('Cosmic frame, glass header, slow push-in') },
+    { id: 'viral_pop', icon: '🚀', label: uiMark('Viral Pop 9:16'), desc: uiMark('Vivid punchy 9:16 + yellow hook banner') },
+    { id: 'split_header', icon: '📄', label: uiMark('50/50 Header'), desc: uiMark('Gold/dark showcase header + 9:16 frame') },
+    { id: 'cosmic_card', icon: '✨', label: uiMark('Cosmic Card'), desc: uiMark('Framed vertical card on starry backdrop') },
   ] as const;
 
   readonly chunking = signal<boolean>(false);
@@ -358,10 +362,10 @@ export class MediaToolsComponent implements OnInit {
   // `factor` is the share of the original size each preset keeps; `tone` picks the card's
   // accent colour. The labels stay short because the cards show the estimate beside them.
   readonly compressionPresets: readonly CompressionPreset[] = [
-    { id: 'original', label: 'Original', icon: '💎', tone: 'sky', factor: 1, saving: 'As downloaded', desc: 'No re-encode · fastest' },
-    { id: 'balanced', label: 'Balanced', icon: '⚖️', tone: 'green', factor: 0.65, saving: '~35% smaller', desc: 'CRF 24 · visually lossless' },
-    { id: 'high', label: 'High', icon: '🗜️', tone: 'amber', factor: 0.45, saving: '~55% smaller', desc: 'CRF 28 · compact' },
-    { id: 'ultracompact', label: 'Ultra Compact', icon: '🪶', tone: 'pink', factor: 0.25, saving: '~75% smaller', desc: 'CRF 32 · 720p · smallest' },
+    { id: 'original', label: uiMark('Original'), icon: '💎', tone: 'sky', factor: 1, saving: uiMark('As downloaded'), desc: uiMark('No re-encode · fastest') },
+    { id: 'balanced', label: uiMark('Balanced'), icon: '⚖️', tone: 'green', factor: 0.65, saving: uiMark('~35% smaller'), desc: uiMark('CRF 24 · visually lossless') },
+    { id: 'high', label: uiMark('High'), icon: '🗜️', tone: 'amber', factor: 0.45, saving: uiMark('~55% smaller'), desc: uiMark('CRF 28 · compact') },
+    { id: 'ultracompact', label: uiMark('Ultra Compact'), icon: '🪶', tone: 'pink', factor: 0.25, saving: uiMark('~75% smaller'), desc: uiMark('CRF 32 · 720p · smallest') },
   ];
 
   readonly durationPresets = [5, 10, 15, 20, 30, 60];
@@ -473,7 +477,7 @@ export class MediaToolsComponent implements OnInit {
   });
 
   readonly compressionLabel = computed(
-    () => this.compressionPresets.find((p) => p.id === this.selectedCompression())?.label ?? 'Original',
+    () => this.compressionPresets.find((p) => p.id === this.selectedCompression())?.label ?? ui('Original'),
   );
 
   compressionFactor(id: string): number {
@@ -517,7 +521,7 @@ export class MediaToolsComponent implements OnInit {
 
     this.mediaTools.getSources().subscribe({
       next: (s) => this.sources.set(s),
-      error: (err: unknown) => this.probeError.set(this.toMediaError(err, 'Could not load the supported sources.')),
+      error: (err: unknown) => this.probeError.set(this.toMediaError(err, ui('Could not load the supported sources.'))),
     });
 
     this.calendar.listTopics().subscribe({
@@ -562,18 +566,18 @@ export class MediaToolsComponent implements OnInit {
     const rawUrl = this.url().trim();
     const detected = this.detected();
     if (detected.state === 'empty') {
-      this.probeError.set({ code: 'url-required', message: 'Paste a video link to get started.' });
+      this.probeError.set({ code: 'url-required', message: ui('Paste a video link to get started.') });
       return;
     }
     // Obvious problems are explained locally; the API still validates everything it receives.
     if (detected.state === 'invalid') {
-      this.probeError.set({ code: 'url-malformed', message: 'That isn\'t a complete link.',
-        hint: 'Copy the full address, starting with https://' });
+      this.probeError.set({ code: 'url-malformed', message: ui('That isn\'t a complete link.'),
+        hint: ui('Copy the full address, starting with https://') });
       return;
     }
     if (detected.state === 'unsupported' && this.sources()) {
-      this.probeError.set({ code: 'url-host-not-allowed', message: `Downloading from ${detected.host} isn't supported.`,
-        hint: `Supported sources: ${this.sources()!.platforms.map((p) => p.name).join(', ')}.` });
+      this.probeError.set({ code: 'url-host-not-allowed', message: ui('Downloading from {0} isn\'t supported.', detected.host),
+        hint: ui('Supported sources: {0}.', this.sources()!.platforms.map((p) => p.name).join(', ')) });
       return;
     }
 
@@ -607,7 +611,7 @@ export class MediaToolsComponent implements OnInit {
       },
       error: (err: unknown) => {
         this.probing.set(false);
-        this.probeError.set(this.toMediaError(err, 'Could not read that link.'));
+        this.probeError.set(this.toMediaError(err, ui('Could not read that link.')));
       },
     });
   }
@@ -626,7 +630,7 @@ export class MediaToolsComponent implements OnInit {
       this.url.set(text);
       this.onUrlPaste();
     } catch {
-      this.status.notify(['Clipboard access was blocked - paste the link with Ctrl+V instead.']);
+      this.status.notify([ui('Clipboard access was blocked - paste the link with Ctrl+V instead.')]);
     }
   }
 
@@ -641,7 +645,7 @@ export class MediaToolsComponent implements OnInit {
 
   useExample(platform: SupportedPlatform): void {
     this.showSources.set(false);
-    this.probeError.set({ code: 'example', message: `${platform.name} links look like ${platform.example}`,
+    this.probeError.set({ code: 'example', message: ui('{0} links look like {1}', platform.name, platform.example),
       hint: platform.notes });
   }
 
@@ -703,7 +707,7 @@ export class MediaToolsComponent implements OnInit {
 
       if (this.addToProject()) {
         if (this.projectChoice() === NEW_PROJECT) {
-          this.downloadProgressText.set('Creating project…');
+          this.downloadProgressText.set(ui('Creating project…'));
           const created = await firstValueFrom(this.api.createProject({
             name: this.newProjectName().trim().slice(0, 100),
             width: probe.isShort ? 1080 : 1920,
@@ -722,7 +726,7 @@ export class MediaToolsComponent implements OnInit {
         }
       }
 
-      this.downloadProgressText.set(`Downloading from ${probe.platformName}…`);
+      this.downloadProgressText.set(ui('Downloading from {0}…', probe.platformName));
       const folderChoice = this.folderChoice();
       const req: MediaDownloadRequest = {
         url: rawUrl,
@@ -740,11 +744,11 @@ export class MediaToolsComponent implements OnInit {
       };
 
       const res = await firstValueFrom(this.activity.trackRequest('download', probe.title || rawUrl,
-        () => this.mediaTools.downloadMedia(req), { detail: `From ${probe.platformName}`, link: ['/tools'] }));
+        () => this.mediaTools.downloadMedia(req), { detail: ui('From {0}', probe.platformName), link: ['/tools'] }));
 
       if (this.saveToComputer()) {
         if (fileHandle) {
-          this.downloadProgressText.set('Saving to the chosen location…');
+          this.downloadProgressText.set(ui('Saving to the chosen location…'));
           const blob = await firstValueFrom(this.mediaTools.fetchFile(res.streamUrl));
           const writable = await fileHandle.createWritable();
           await writable.write(blob);
@@ -763,7 +767,7 @@ export class MediaToolsComponent implements OnInit {
       };
       this.downloadResult.set(recent);
       this.recentDownloads.update((list) => [recent, ...list].slice(0, 8));
-      this.status.notify([projectName ? `Added ${res.fileName} to ${projectName}` : `Downloaded ${res.fileName}`]);
+      this.status.notify([projectName ? ui('Added {0} to {1}', res.fileName, projectName) : ui('Downloaded {0}', res.fileName)]);
 
       if (projectId && projectId === this.store?.projectId?.()) {
         this.store?.refreshAssets?.();
@@ -771,7 +775,7 @@ export class MediaToolsComponent implements OnInit {
       }
       if (projectId && res.folderId) this.selectProject(projectId);
     } catch (err: unknown) {
-      this.downloadError.set(this.toMediaError(err, 'Download failed.'));
+      this.downloadError.set(this.toMediaError(err, ui('Download failed.')));
     } finally {
       this.downloading.set(false);
       this.stopElapsed();
@@ -841,7 +845,7 @@ export class MediaToolsComponent implements OnInit {
       next: (val) => {
         this.savingGlobalDefault.set(false);
         this.globalDefaultDuration.set(val);
-        this.status.notify([`Global default chunk duration updated to ${val}s`]);
+        this.status.notify([ui('Global default chunk duration updated to {0}s', val)]);
       },
       error: () => {
         this.savingGlobalDefault.set(false);
@@ -883,7 +887,7 @@ export class MediaToolsComponent implements OnInit {
   private startProgressSimulation(estimatedChunks: number): void {
     this.chunkProgressStep.set(1);
     this.chunkProgressPct.set(0);
-    this.chunkProgressText.set('Step 1/3: Downloading source video...');
+    this.chunkProgressText.set(ui('Step 1/3: Downloading source video...'));
 
     let tick = 0;
     const totalTicks = 100;
@@ -899,17 +903,17 @@ export class MediaToolsComponent implements OnInit {
       if (pct <= step1End) {
         this.chunkProgressStep.set(1);
         const localPct = (pct / step1End) * 100;
-        this.chunkProgressText.set(`Step 1/3: Downloading source video... (${localPct.toFixed(0)}%)`);
+        this.chunkProgressText.set(ui('Step 1/3: Downloading source video... ({0}%)', localPct.toFixed(0)));
       } else if (pct <= step2End) {
         this.chunkProgressStep.set(2);
         const progress = ((pct - step1End) / (step2End - step1End));
         const chunksDone = Math.floor(progress * estimatedChunks);
         this.chunkProgressText.set(
-          `Step 2/3: Splitting into chunks... (${chunksDone}/${estimatedChunks} clips processed)`
+          ui('Step 2/3: Splitting into chunks... ({0}/{1} clips processed)', chunksDone, estimatedChunks)
         );
       } else {
         this.chunkProgressStep.set(3);
-        this.chunkProgressText.set('Step 3/3: Packaging ZIP archive...');
+        this.chunkProgressText.set(ui('Step 3/3: Packaging ZIP archive...'));
       }
 
       this.chunkProgressPct.set(pct);
@@ -924,7 +928,7 @@ export class MediaToolsComponent implements OnInit {
     if (success) {
       this.chunkProgressPct.set(100);
       this.chunkProgressStep.set(3);
-      this.chunkProgressText.set('✅ Done! All chunks ready.');
+      this.chunkProgressText.set(ui('✅ Done! All chunks ready.'));
     }
   }
 
@@ -935,21 +939,21 @@ export class MediaToolsComponent implements OnInit {
     if (sourceType === 'file') {
       const file = this.selectedFile();
       if (!file) {
-        this.chunkError.set('Please select a video file to upload.');
+        this.chunkError.set(ui('Please select a video file to upload.'));
         return;
       }
       form.append('file', file, file.name);
     } else if (sourceType === 'asset') {
       const assetId = this.selectedAssetId();
       if (!assetId) {
-        this.chunkError.set('Please select a project video asset.');
+        this.chunkError.set(ui('Please select a project video asset.'));
         return;
       }
       form.append('assetId', assetId);
     } else {
       const url = this.chunkUrl().trim();
       if (!url) {
-        this.chunkError.set('Please enter a video URL to chunk.');
+        this.chunkError.set(ui('Please enter a video URL to chunk.'));
         return;
       }
       form.append('url', url);
@@ -992,7 +996,7 @@ export class MediaToolsComponent implements OnInit {
         this.chunkResult.set(res);
         this.chunkPage.set(1);
         this.chunkMarkedOnly.set(false);
-        this.status.notify([`Generated ${res.totalChunks} clips (${res.chunkDurationSeconds}s each)`]);
+        this.status.notify([ui('Generated {0} clips ({1}s each)', res.totalChunks, res.chunkDurationSeconds)]);
         if (this.importAsClips() && projectId) {
           this.store?.refreshAssets?.();
         }
@@ -1000,7 +1004,7 @@ export class MediaToolsComponent implements OnInit {
       error: (err: unknown) => {
         this.stopProgressSimulation(false);
         this.chunking.set(false);
-        const e = this.toMediaError(err, 'Video chunking failed.');
+        const e = this.toMediaError(err, ui('Video chunking failed.'));
         this.chunkError.set(e.hint ? `${e.message} ${e.hint}` : e.message);
       },
     });
@@ -1034,8 +1038,8 @@ export class MediaToolsComponent implements OnInit {
       return { code: err.code, message: err.message || fallback, hint: err.hint, detail: err.detail };
     }
     if (err instanceof DOMException) {
-      return { code: 'save-failed', message: 'The file was downloaded but could not be written to the chosen location.',
-        hint: 'Pick a folder you can write to, or turn off "Choose where to save".', detail: err.message };
+      return { code: 'save-failed', message: ui('The file was downloaded but could not be written to the chosen location.'),
+        hint: ui('Pick a folder you can write to, or turn off "Choose where to save".'), detail: err.message };
     }
     return { code: 'unknown', message: fallback };
   }

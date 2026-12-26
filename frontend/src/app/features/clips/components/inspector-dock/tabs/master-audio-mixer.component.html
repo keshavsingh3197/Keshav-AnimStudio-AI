@@ -5,71 +5,70 @@
 <!-- ══════════════════════════════════════════════════════════════ -->
 <div class="audio-card">
   <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom border-secondary border-opacity-25">
-    <span style="font-size: 0.8rem; font-weight: 700; color: var(--text);">🎚 Project Mix</span>
+    <span style="font-size: 0.8rem; font-weight: 700; color: var(--text);">{{ 'studio.clips.masterAudioMixer.projectMix' | st }}</span>
     <span class="badge" style="font-size: 0.65rem; background: rgba(255,255,255,0.08); color: var(--text-dim);">
-      {{ state.included().length }} clips
+      {{ 'studio.clips.masterAudioMixer.clips' | st : (state.included().length) }}
     </span>
   </div>
 
   <!-- ── AUTO-ENHANCE: one-click polish for a YouTube upload ───── -->
   <div class="inner-audio-card mb-2" style="border-left: 3px solid #22c55e;">
-    <div class="mb-1" style="font-size: 0.74rem; color: var(--text); font-weight: 700;">✨ Auto-enhance for YouTube</div>
+    <div class="mb-1" style="font-size: 0.74rem; color: var(--text); font-weight: 700;">{{ 'studio.clips.masterAudioMixer.autoEnhanceForYoutube' | st }}</div>
     <div class="mb-2" style="font-size: 0.66rem; color: var(--text-dim);">
-      Uses audio files in your library. Use only music and effects you're allowed to monetise
-      (YouTube Audio Library, or tracks you've licensed), or the video can get a Content ID claim.
+      {{ 'studio.clips.masterAudioMixer.usesAudioFilesInYourLibrary' | st }}
     </div>
 
     <!-- Music bed -->
-    <div style="font-size: 0.7rem; color: var(--text-dim); font-weight: 600;">Background music</div>
+    <div style="font-size: 0.7rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.masterAudioMixer.backgroundMusic' | st }}</div>
     @if (soundFiles().length === 0) {
-      <div class="mb-2" style="font-size: 0.66rem; color: var(--text-dim);">Upload a music file to the media library first.</div>
+      <div class="mb-2" style="font-size: 0.66rem; color: var(--text-dim);">{{ 'studio.clips.masterAudioMixer.uploadAMusicFileToThe' | st }}</div>
     } @else {
       <div class="d-flex gap-1 mb-1">
-        <select class="form-select form-select-sm" aria-label="Music to lay under the video"
+        <select class="form-select form-select-sm" [attr.aria-label]="'studio.clips.masterAudioMixer.musicToLayUnderTheVideo' | st"
                 [ngModel]="bedAssetId() || soundFiles()[0].id" (ngModelChange)="bedAssetId.set($event)">
           @for (a of soundFiles(); track a.id) {
-            <option [value]="a.id">{{ a.name }} · {{ a.durationSeconds | number: '1.0-0' }}s</option>
+            <option [value]="a.id">{{ 'studio.clips.masterAudioMixer.s' | st : (a.name) : (a.durationSeconds | number: '1.0-0') }}</option>
           }
         </select>
         <button type="button" class="audio-action-btn" style="white-space: nowrap;" (click)="layBed()"
-                title="Lay it on A2 under the whole video, repeated to fill it, faded in and out. Replaces music laid this way before.">
-          {{ state.autoBedTracks().length > 0 ? 'Replace' : 'Lay under video' }}
+                [title]="'studio.clips.masterAudioMixer.layItOnA2UnderThe' | st">
+          {{ state.autoBedTracks().length > 0 ? ('studio.clips.masterAudioMixer.replace' | st) : ('studio.clips.masterAudioMixer.layUnderVideo' | st) }}
         </button>
         @if (state.autoBedTracks().length > 0) {
-          <button type="button" class="audio-action-btn" (click)="state.removeAutoTracks('bed')" title="Take the music bed off">✕</button>
+          <button type="button" class="audio-action-btn" (click)="state.removeAutoTracks('bed')" [title]="'studio.clips.masterAudioMixer.takeTheMusicBedOff' | st">✕</button>
         }
       </div>
       <div class="d-flex align-items-center gap-2 mb-2" style="font-size: 0.66rem; color: var(--text-dim);">
-        <span style="white-space: nowrap;">Level {{ Math.round(bedVolume() * 100) }}%</span>
-        <input type="range" class="form-range" min="0.05" max="0.6" step="0.05" aria-label="Music level"
+        <span style="white-space: nowrap;">{{ 'studio.clips.masterAudioMixer.level' | st : (Math.round(bedVolume() * 100)) }}</span>
+        <input type="range" class="form-range" min="0.05" max="0.6" step="0.05" [attr.aria-label]="'studio.clips.masterAudioMixer.musicLevel' | st"
                [ngModel]="bedVolume()" (ngModelChange)="bedVolume.set(+$event)" />
       </div>
     }
 
     <!-- Sound on every cut -->
-    <div style="font-size: 0.7rem; color: var(--text-dim); font-weight: 600;">Sound on every cut <span style="font-weight: 400;">(whoosh, swoosh, hit)</span></div>
+    <div style="font-size: 0.7rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.masterAudioMixer.soundOnEveryCut' | st }} <span style="font-weight: 400;">{{ 'studio.clips.masterAudioMixer.whooshSwooshHit' | st }}</span></div>
     @if (effectFiles().length === 0) {
-      <div class="mb-2" style="font-size: 0.66rem; color: var(--text-dim);">Upload a short sound effect (under 6s) to the media library first.</div>
+      <div class="mb-2" style="font-size: 0.66rem; color: var(--text-dim);">{{ 'studio.clips.masterAudioMixer.uploadAShortSoundEffectUnder' | st }}</div>
     } @else {
       <div class="d-flex gap-1 mb-1">
-        <select class="form-select form-select-sm" aria-label="Sound to place on each cut"
+        <select class="form-select form-select-sm" [attr.aria-label]="'studio.clips.masterAudioMixer.soundToPlaceOnEachCut' | st"
                 [ngModel]="cutAssetId() || effectFiles()[0].id" (ngModelChange)="cutAssetId.set($event)">
           @for (a of effectFiles(); track a.id) {
-            <option [value]="a.id">{{ a.name }} · {{ a.durationSeconds | number: '1.1-1' }}s</option>
+            <option [value]="a.id">{{ 'studio.clips.masterAudioMixer.s' | st : (a.name) : (a.durationSeconds | number: '1.1-1') }}</option>
           }
         </select>
         <button type="button" class="audio-action-btn" style="white-space: nowrap;" (click)="addCutSounds()"
                 [disabled]="state.clipSchedule().length < 2"
-                title="Place it just before every cut, so it peaks as the picture changes. Replaces ones placed this way before.">
-          {{ state.autoCutTracks().length > 0 ? 'Replace' : 'Add to ' + Math.max(0, state.clipSchedule().length - 1) + ' cuts' }}
+                [title]="'studio.clips.masterAudioMixer.placeItJustBeforeEveryCut' | st">
+          {{ state.autoCutTracks().length > 0 ? ('studio.clips.masterAudioMixer.replace' | st) : ('studio.clips.masterAudioMixer.addTo' | st) + Math.max(0, state.clipSchedule().length - 1) + ('studio.clips.masterAudioMixer.cuts' | st) }}
         </button>
         @if (state.autoCutTracks().length > 0) {
-          <button type="button" class="audio-action-btn" (click)="state.removeAutoTracks('cuts')" title="Take the cut sounds off">✕</button>
+          <button type="button" class="audio-action-btn" (click)="state.removeAutoTracks('cuts')" [title]="'studio.clips.masterAudioMixer.takeTheCutSoundsOff' | st">✕</button>
         }
       </div>
       <div class="d-flex align-items-center gap-2 mb-2" style="font-size: 0.66rem; color: var(--text-dim);">
-        <span style="white-space: nowrap;">Level {{ Math.round(cutVolume() * 100) }}%</span>
-        <input type="range" class="form-range" min="0.1" max="1.0" step="0.05" aria-label="Cut sound level"
+        <span style="white-space: nowrap;">{{ 'studio.clips.masterAudioMixer.level' | st : (Math.round(cutVolume() * 100)) }}</span>
+        <input type="range" class="form-range" min="0.1" max="1.0" step="0.05" [attr.aria-label]="'studio.clips.masterAudioMixer.cutSoundLevel' | st"
                [ngModel]="cutVolume()" (ngModelChange)="cutVolume.set(+$event)" />
       </div>
     }
@@ -77,19 +76,19 @@
     <!-- Voice over music, and loudness -->
     <label class="d-flex align-items-center gap-2 mb-1" style="font-size: 0.7rem; color: var(--text);">
       <input type="checkbox" [ngModel]="state.duckMusicUnderVoice()" (ngModelChange)="setVoiceDuck($event)" />
-      Lower the music while the voiceover speaks
+      {{ 'studio.clips.masterAudioMixer.lowerTheMusicWhileTheVoiceover' | st }}
     </label>
     @if (state.duckMusicUnderVoice()) {
       <div class="d-flex align-items-center gap-2 mb-1 ps-4" style="font-size: 0.66rem; color: var(--text-dim);">
-        <span style="white-space: nowrap;">Music drops to {{ Math.round(state.voiceDuckLevel() * 100) }}%</span>
-        <input type="range" class="form-range" min="0.05" max="0.8" step="0.05" aria-label="Music level under the voice"
+        <span style="white-space: nowrap;">{{ 'studio.clips.masterAudioMixer.musicDropsTo' | st : (Math.round(state.voiceDuckLevel() * 100)) }}</span>
+        <input type="range" class="form-range" min="0.05" max="0.8" step="0.05" [attr.aria-label]="'studio.clips.masterAudioMixer.musicLevelUnderTheVoice' | st"
                [ngModel]="state.voiceDuckLevel()" (ngModelChange)="setVoiceDuckLevel(+$event)" />
       </div>
     }
     <label class="d-flex align-items-center gap-2" style="font-size: 0.7rem; color: var(--text);"
-           title="Levels the exported mix to -14 LUFS, YouTube's playback loudness, so your video is as loud as the ones around it and isn't turned down">
+           [title]="'studio.clips.masterAudioMixer.levelsTheExportedMixTo14' | st">
       <input type="checkbox" [ngModel]="state.exportYouTubeLoudness()" (ngModelChange)="setLoudness($event)" />
-      YouTube loudness on export (-14 LUFS)
+      {{ 'studio.clips.masterAudioMixer.youtubeLoudnessOnExport14Lufs' | st }}
     </label>
 
     @if (enhanceNote()) {
@@ -99,23 +98,23 @@
 
   <!-- ── LEVELS ──────────────────────────────────────────────── -->
   <div class="inner-audio-card mb-2">
-    <div class="mb-2" style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">Levels</div>
+    <div class="mb-2" style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.masterAudioMixer.levels' | st }}</div>
 
     <!-- V1: every video clip's own sound -->
     <div class="mixer-bus-row mb-2">
       <div class="bus-meta-line">
         <div class="d-flex align-items-center gap-2">
-          <span class="track-badge-pill" style="background: #3b82f6;">V1</span>
-          <span class="bus-name">Video sound</span>
+          <span class="track-badge-pill" style="background: #3b82f6;">{{ 'studio.clips.masterAudioMixer.v1' | st }}</span>
+          <span class="bus-name">{{ 'studio.clips.masterAudioMixer.videoSound' | st }}</span>
         </div>
         <div class="d-flex align-items-center gap-2">
           <button type="button" class="btn-mute-toggle" [class.muted]="state.isTrackMuted('V1')"
                   (click)="state.toggleTrackMute('V1')"
-                  [title]="state.isTrackMuted('V1') ? 'Unmute all video sound' : 'Mute all video sound'">
+                  [title]="state.isTrackMuted('V1') ? ('studio.clips.masterAudioMixer.unmuteAllVideoSound' | st) : ('studio.clips.masterAudioMixer.muteAllVideoSound' | st)">
             {{ state.isTrackMuted('V1') ? '🔇' : '🔊' }}
           </button>
           <span class="mono fw-bold bus-db" [class.muted-text]="state.isTrackMuted('V1')">
-            {{ state.isTrackMuted('V1') ? '-∞ dB' : Math.round(state.trackV1Volume() * 100) + '% (' + state.volumeToDb(state.trackV1Volume()) + ')' }}
+            {{ state.isTrackMuted('V1') ? ('studio.clips.masterAudioMixer.db' | st) : Math.round(state.trackV1Volume() * 100) + '% (' + state.volumeToDb(state.trackV1Volume()) + ')' }}
           </span>
         </div>
       </div>
@@ -132,16 +131,16 @@
         <div class="bus-meta-line">
           <div class="d-flex align-items-center gap-2">
             <span class="track-badge-pill" [style.background]="bus.color">{{ bus.id }}</span>
-            <span class="bus-name">{{ bus.name }}</span>
+            <span class="bus-name">{{ bus.name | stEn }}</span>
           </div>
           <div class="d-flex align-items-center gap-2">
             <button type="button" class="btn-mute-toggle" [class.muted]="state.isTrackMuted(bus.id)"
                     (click)="state.toggleTrackMute(bus.id)"
-                    [title]="(state.isTrackMuted(bus.id) ? 'Unmute ' : 'Mute ') + bus.name">
+                    [title]="(state.isTrackMuted(bus.id) ? ('studio.clips.masterAudioMixer.unmute' | st) : ('studio.clips.masterAudioMixer.mute' | st)) + bus.name">
               {{ state.isTrackMuted(bus.id) ? '🔇' : '🔊' }}
             </button>
             <span class="mono fw-bold bus-db" [class.muted-text]="state.isTrackMuted(bus.id)">
-              {{ state.isTrackMuted(bus.id) ? '-∞ dB' : Math.round(busVolume(bus.id) * 100) + '% (' + state.volumeToDb(busVolume(bus.id)) + ')' }}
+              {{ state.isTrackMuted(bus.id) ? ('studio.clips.masterAudioMixer.db' | st) : Math.round(busVolume(bus.id) * 100) + '% (' + state.volumeToDb(busVolume(bus.id)) + ')' }}
             </span>
           </div>
         </div>
@@ -157,17 +156,17 @@
     <div class="mixer-bus-row master-bus-highlight">
       <div class="bus-meta-line">
         <div class="d-flex align-items-center gap-2">
-          <span class="track-badge-pill" style="background: #6c8cff; font-weight: 800;">MST</span>
-          <span class="bus-name fw-bold" style="color: #fff;">Master</span>
+          <span class="track-badge-pill" style="background: #6c8cff; font-weight: 800;">{{ 'studio.clips.masterAudioMixer.mst' | st }}</span>
+          <span class="bus-name fw-bold" style="color: #fff;">{{ 'studio.clips.masterAudioMixer.master' | st }}</span>
         </div>
         <div class="d-flex align-items-center gap-2">
           <button type="button" class="btn-mute-toggle" [class.muted]="state.isMonitorMuted()"
                   (click)="state.toggleTrackMute('Master')"
-                  [title]="state.isMonitorMuted() ? 'Unmute master' : 'Mute master'">
+                  [title]="state.isMonitorMuted() ? ('studio.clips.masterAudioMixer.unmuteMaster' | st) : ('studio.clips.masterAudioMixer.muteMaster' | st)">
             {{ state.isMonitorMuted() ? '🔇' : '🔊' }}
           </button>
           <span class="mono fw-bold bus-db" style="color: var(--brand);" [class.muted-text]="state.isMonitorMuted()">
-            {{ state.isMonitorMuted() ? '-∞ dB' : Math.round(state.monitorVolume() * 100) + '% (' + state.volumeToDb(state.monitorVolume()) + ')' }}
+            {{ state.isMonitorMuted() ? ('studio.clips.masterAudioMixer.db' | st) : Math.round(state.monitorVolume() * 100) + '% (' + state.volumeToDb(state.monitorVolume()) + ')' }}
           </span>
         </div>
       </div>
@@ -183,9 +182,9 @@
   <div class="inner-audio-card mb-2" style="border-left: 3px solid #8b5cf6;">
     <div class="d-flex justify-content-between align-items-center mb-1">
       <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">
-        When video sound and music overlap:
+        {{ 'studio.clips.masterAudioMixer.whenVideoSoundAndMusicOverlap' | st }}
       </span>
-      <span class="badge bg-secondary font-monospace" style="font-size: 0.65rem;">Project default</span>
+      <span class="badge bg-secondary font-monospace" style="font-size: 0.65rem;">{{ 'studio.clips.masterAudioMixer.projectDefault' | st }}</span>
     </div>
 
     <div class="duck-seg-grid mb-1">
@@ -193,22 +192,21 @@
         <button type="button" class="duck-seg-btn"
                 [class.active]="state.projectOverlapRule() === choice.id"
                 (click)="state.setProjectOverlapRule(choice.id)"
-                [title]="choice.hint">
-          {{ choice.label }}
+                [title]="choice.hint | stEn">
+          {{ choice.label | stEn }}
         </button>
       }
     </div>
 
     <p class="muted mb-0" style="font-size: 0.68rem;">
-      {{ projectRuleHint() }}
-      A music track or a single clip can override this — the Selection view says which one won.
+      {{ 'studio.clips.masterAudioMixer.aMusicTrackOrASingle' | st : (projectRuleHint()) }}
     </p>
   </div>
 
   <!-- ── DUCK DEPTH: one number, used by every Duck rule ──────── -->
   <div class="inner-audio-card">
     <div class="d-flex justify-content-between align-items-center mb-1">
-      <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">Duck depth</span>
+      <span style="font-size: 0.72rem; color: var(--text-dim); font-weight: 600;">{{ 'studio.clips.masterAudioMixer.duckDepth' | st }}</span>
       <span class="mono fw-bold" style="font-size: 0.72rem; color: var(--brand);">
         {{ state.duckLevel() * 100 | number:'1.0-0' }}% ({{ state.volumeToDb(state.duckLevel()) }})
       </span>
@@ -228,7 +226,7 @@
            [ngModel]="state.duckLevel()" (ngModelChange)="setDuckLevel($event)" />
 
     <p class="muted mb-0 mt-1" style="font-size: 0.68rem;">
-      How far the ducked side drops wherever a Duck rule applies. A clip can set its own depth.
+      {{ 'studio.clips.masterAudioMixer.howFarTheDuckedSideDrops' | st }}
     </p>
   </div>
 </div>

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -32,7 +31,7 @@ import { titleFromFileName } from './cartoon-layout';
 import { HIDDEN_PAUSE_MS, mono, seekTo, sliceSeconds, timeLeftText } from './cartoon-media';
 import { LAUGH_SEC, drawLaughEnding } from './cartoon-ending';
 import { pageOf, suggestLaugh, suggestMeme, tidyName } from './cartoon-picks';
-import { CartoonDraft, clearDraft, loadDraft, loadDraftVideo, saveDraft, savedAgo, videoTag } from './cartoon-draft';
+import { CartoonDraft, clearDraft, loadDraft, loadDraftVideo, saveDraft, videoTag } from './cartoon-draft';
 import { PuppetCut, cutCanvas, cutPuppet, layerPng, layoutOfCut } from './cartoon-puppet-auto';
 import { disposePuppet } from './cartoon-puppet-load';
 import { disposeFigure } from './cartoon-rig';
@@ -45,6 +44,8 @@ import {
 import { VideoBreakdown, VideoUnderstanding, mainSetting, readBreakdown, speakingTime } from './cartoon-understand';
 import { loudness, mouthFromLoudness } from './cartoon-voice';
 import { blobToBitmap, loadCharacterArt } from './cartoon-art-load';
+import { LocaleService } from '../../core/services/locale.service';
+import { VideoDateStyle, videoFmt, videoFormatDate, videoIntlLocale } from '../../core/i18n/video.i18n';
 
 interface MotionCopyExportResponse {
   renderJobId: string;
@@ -113,10 +114,10 @@ const SCRIPT_API = `${environment.apiUrl}/api/video-cartoon/script`;
 
 function aiProblemText(problem: string | null): string {
   switch (problem) {
-    case 'not-configured': return 'No AI video reader is set up. Add a Gemini key in AI settings.';
-    case 'busy': return 'The AI is busy (rate limit). Try again in a few minutes.';
-    case 'unreadable': return 'The AI answered, but its answer could not be used.';
-    default: return 'The AI could not read this video.';
+    case 'not-configured': return 'studio.video.cartoon.ai.notConfigured';
+    case 'busy': return 'studio.video.cartoon.ai.busy';
+    case 'unreadable': return 'studio.video.cartoon.ai.unreadable';
+    default: return 'studio.video.cartoon.ai.failed';
   }
 }
 
@@ -154,10 +155,10 @@ async function sha256Hex(file: Blob): Promise<string> {
 }
 
 const STEPS: readonly Step[] = [
-  { key: 'read', label: 'Watch and listen to the video with AI', state: 'wait' },
-  { key: 'script', label: 'Write the script: who says what, how, and to whom', state: 'wait' },
-  { key: 'scene', label: 'Find the place and a background for it', state: 'wait' },
-  { key: 'cast', label: 'Cast your characters and their voices', state: 'wait' },
+  { key: 'read', label: 'studio.video.cartoon.step.read', state: 'wait' },
+  { key: 'script', label: 'studio.video.cartoon.step.script', state: 'wait' },
+  { key: 'scene', label: 'studio.video.cartoon.step.scene', state: 'wait' },
+  { key: 'cast', label: 'studio.video.cartoon.step.cast', state: 'wait' },
 ];
 
 /**
@@ -173,7 +174,6 @@ const STEPS: readonly Step[] = [
   imports: [
     FormsModule,
     RouterLink,
-    DatePipe,
     AiLabNavComponent,
     UiDialogComponent,
     UiConfirmDialogComponent,
@@ -188,6 +188,14 @@ const STEPS: readonly Step[] = [
   host: { '(window:focus)': 'onWindowFocus()' },
 })
 export class VideoCartoonComponent {
+  private readonly uiLocale = inject(LocaleService);
+  protected tr(key: string, params?: Record<string, string | number | null | undefined>): string {
+    return videoFmt(this.uiLocale.t(key, key), params);
+  }
+  protected fmtDate(value: string | number | Date | null | undefined, style: VideoDateStyle = 'medium'): string {
+    return videoFormatDate(value, this.uiLocale.locale(), style);
+  }
+
   private readonly http = inject(HttpClient);
   private readonly api = inject(ApiService);
   private readonly vault = inject(StudioVaultService);
@@ -201,11 +209,11 @@ export class VideoCartoonComponent {
   readonly view = signal<View>('create');
   readonly wizard = signal<WizardStep>('upload');
   readonly wizardSteps: readonly { key: WizardStep; label: string }[] = [
-    { key: 'upload', label: 'Video' },
-    { key: 'script', label: 'Script' },
-    { key: 'cast', label: 'Cast & voices' },
-    { key: 'look', label: 'Background' },
-    { key: 'finish', label: 'Finish' },
+    { key: 'upload', label: 'studio.video.cartoon.wiz.video' },
+    { key: 'script', label: 'studio.video.cartoon.wiz.script' },
+    { key: 'cast', label: 'studio.video.cartoon.wiz.cast' },
+    { key: 'look', label: 'studio.video.cartoon.wiz.background' },
+    { key: 'finish', label: 'studio.video.cartoon.wiz.finish' },
   ];
   readonly wizardIndex = computed(() => this.wizardSteps.findIndex((w) => w.key === this.wizard()));
 
@@ -324,10 +332,11 @@ export class VideoCartoonComponent {
   readonly libPage = signal(1);
   readonly libPageSize = signal(9);
   readonly libPageSizeOptions: readonly number[] = [6, 9, 18, 36];
+  readonly libSortOptionsView = computed<readonly UiSortOption[]>(() => this.libSortOptions.map((o) => ({ ...o, label: this.tr(o.label) })));
   readonly libSortOptions: readonly UiSortOption[] = [
-    { value: 'newest', label: 'Newest' },
-    { value: 'oldest', label: 'Oldest' },
-    { value: 'title', label: 'Title A–Z' },
+    { value: 'newest', label: 'studio.video.cartoon.sort.newest' },
+    { value: 'oldest', label: 'studio.video.cartoon.sort.oldest' },
+    { value: 'title', label: 'studio.video.cartoon.sort.title' },
   ];
 
   readonly libChips = computed<readonly UiFilterChip[]>(() => {
@@ -336,10 +345,10 @@ export class VideoCartoonComponent {
     const rendering = list.filter((j) => this.isJobRendering(j)).length;
     const marked = list.filter((j) => this.marks.hasAnyMark('cartoons', j.jobId)).length;
     return [
-      { id: 'all', label: 'All', count: list.length },
-      { id: 'ready', label: 'Ready', count: ready, tone: 'ok' },
-      { id: 'rendering', label: 'Rendering', count: rendering, tone: 'warn' },
-      { id: 'marked', label: 'Marked', count: marked, icon: '★', tone: 'warn' },
+      { id: 'all', label: this.tr('studio.video.cartoon.chip.all'), count: list.length },
+      { id: 'ready', label: this.tr('studio.video.cartoon.chip.ready'), count: ready, tone: 'ok' },
+      { id: 'rendering', label: this.tr('studio.video.cartoon.chip.rendering'), count: rendering, tone: 'warn' },
+      { id: 'marked', label: this.tr('studio.video.cartoon.chip.marked'), count: marked, icon: '★', tone: 'warn' },
     ];
   });
 
@@ -518,7 +527,7 @@ export class VideoCartoonComponent {
         this.presets.set(o.backgroundPresets ?? []);
         this.imageAi.set(o.imageAiAvailable);
       },
-      error: () => this.error.set('Could not load your Creative Vault characters.'),
+      error: () => this.error.set(this.tr('studio.video.cartoon.err.vaultChars')),
     });
     this.api.listBrandChannels().subscribe({
       next: (channels) => {
@@ -598,7 +607,17 @@ export class VideoCartoonComponent {
   }
 
   draftAgo(savedAt: number): string {
-    return savedAgo(savedAt);
+    return this.relAgo(savedAt);
+  }
+
+  /** "x minutes ago" in the UI language, via Intl.RelativeTimeFormat. */
+  private relAgo(savedAt: number): string {
+    const s = Math.max(0, (Date.now() - savedAt) / 1000);
+    if (s < 60) return this.tr('studio.video.videos.ago.now');
+    const rtf = new Intl.RelativeTimeFormat(videoIntlLocale(this.uiLocale.locale()), { numeric: 'always' });
+    if (s < 3600) return rtf.format(-Math.floor(s / 60), 'minute');
+    if (s < 86400) return rtf.format(-Math.floor(s / 3600), 'hour');
+    return rtf.format(-Math.floor(s / 86400), 'day');
   }
 
   /** Carries on with the saved draft: its video, script, cast and choices, at the step it was left on. */
@@ -609,7 +628,7 @@ export class VideoCartoonComponent {
     this.error.set(null);
     try {
       const blob = await loadDraftVideo();
-      if (!blob) throw new Error('The saved video is gone from this browser. Upload it again.');
+      if (!blob) throw new Error(this.tr('studio.video.cartoon.err.savedGone'));
       const file = blob instanceof File ? blob : new File([blob], d.fileName, { type: blob.type || 'video/mp4' });
       if (this.videoUrl) URL.revokeObjectURL(this.videoUrl);
       this.videoUrl = URL.createObjectURL(file);
@@ -622,7 +641,7 @@ export class VideoCartoonComponent {
       video.src = this.videoUrl;
       await new Promise<void>((resolve, reject) => {
         video.onloadedmetadata = () => resolve();
-        video.onerror = () => reject(new Error('The saved video could not be read. Upload it again.'));
+        video.onerror = () => reject(new Error(this.tr('studio.video.cartoon.err.savedUnreadable')));
       });
       this.fileName.set(d.fileName);
       this.videoDuration.set(d.duration || video.duration || 0);
@@ -648,7 +667,7 @@ export class VideoCartoonComponent {
       // The cut-away and ending picks are the draft's: the library's suggestions don't replace them.
       this.memesSuggested = true;
       this.phase.set('ready');
-      this.status.set(`Carried on from your draft (saved ${savedAgo(d.savedAt)}).`);
+      this.status.set(this.tr('studio.video.cartoon.draftResumed', { ago: this.relAgo(d.savedAt) }));
       this.draft.set(null);
       this.loadMemeList();
       const step = d.wizard as WizardStep;
@@ -656,7 +675,7 @@ export class VideoCartoonComponent {
       await this.redrawPreview();
     } catch (err) {
       this.phase.set('idle');
-      this.error.set(err instanceof Error ? err.message : 'The draft could not be opened.');
+      this.error.set(err instanceof Error ? err.message : this.tr('studio.video.cartoon.err.draft'));
     } finally {
       this.draftBusy.set(false);
     }
@@ -671,7 +690,7 @@ export class VideoCartoonComponent {
   // ---- small helpers for the template
 
   characterName(id: string | null): string {
-    return this.characters().find((c) => c.id === id)?.name ?? 'No character';
+    return this.characters().find((c) => c.id === id)?.name ?? this.tr('studio.video.cartoon.noCharacter');
   }
 
   character(id: string | null): VaultCharacterDto | null {
@@ -698,7 +717,7 @@ export class VideoCartoonComponent {
   /** How a person is named in the script: their character's name, else the AI's label. */
   who(id: number | null): string {
     const p = this.person(id);
-    if (!p) return 'Nobody';
+    if (!p) return this.tr('studio.video.cartoon.nobody');
     const c = this.character(this.pickFor(p.id) || null);
     return c ? c.name : p.label;
   }
@@ -725,9 +744,9 @@ export class VideoCartoonComponent {
   }
 
   memeName(c: CutawayPlan): string {
-    if (c.choice === 'scene') return 'Cartoon scene';
+    if (c.choice === 'scene') return this.tr('studio.video.cartoon.cartoonScene');
     const id = c.choice.memeId;
-    return this.memes().find((m) => m.id === id)?.name ?? 'Meme';
+    return this.memes().find((m) => m.id === id)?.name ?? this.tr('studio.video.cartoon.memeFallback');
   }
 
   goTo(step: WizardStep): void {
@@ -769,7 +788,7 @@ export class VideoCartoonComponent {
 
   private useFile(file: File): void {
     if (!file.type.startsWith('video/')) {
-      this.error.set('Choose a video file (MP4 or WebM).');
+      this.error.set(this.tr('studio.video.cartoon.err.chooseFile'));
       return;
     }
     if (this.videoUrl) URL.revokeObjectURL(this.videoUrl);
@@ -798,7 +817,7 @@ export class VideoCartoonComponent {
   async makeAll(): Promise<void> {
     if (this.phase() !== 'ready' || this.busy()) return;
     if (this.voiceMode() !== 'original' && speakChunks(this.script()?.lines ?? []).length === 0) {
-      this.status.set('The script has no words yet. Write the lines, then render.');
+      this.status.set(this.tr('studio.video.cartoon.noWordsYet'));
       return;
     }
     this.wizard.set('finish');
@@ -832,7 +851,7 @@ export class VideoCartoonComponent {
   async analyse(): Promise<void> {
     if (!this.videoUrl || this.busy()) return;
     if (!this.rightsOk()) {
-      this.error.set('Tick the box above first: the AI watches the video to write its script.');
+      this.error.set(this.tr('studio.video.cartoon.tickFirst'));
       return;
     }
     this.error.set(null);
@@ -859,27 +878,27 @@ export class VideoCartoonComponent {
       video.src = this.videoUrl;
       await new Promise<void>((resolve, reject) => {
         video.onloadedmetadata = () => resolve();
-        video.onerror = () => reject(new Error('This video could not be read. Try an MP4 or WebM file.'));
+        video.onerror = () => reject(new Error(this.tr('studio.video.cartoon.err.unreadableFile')));
       });
       this.videoDuration.set(video.duration || 0);
 
-      this.step('read', 'run', this.aiSource() === 'youtube' ? 'Gemini is watching the YouTube link' : 'Gemini is watching the video');
-      this.status.set('Gemini is watching and listening to the video… (usually under a minute)');
+      this.step('read', 'run', this.aiSource() === 'youtube' ? this.tr('studio.video.cartoon.watchingLink') : this.tr('studio.video.cartoon.watchingVideo'));
+      this.status.set(this.tr('studio.video.cartoon.watchingStatus'));
       const b = await this.readVideo();
       if (token !== this.aiToken) return;
       if (this.cancelled) {
         this.phase.set('idle');
-        this.status.set('Stopped.');
+        this.status.set(this.tr('studio.video.cartoon.stopped'));
         return;
       }
       const script = scriptFromBreakdown(b);
-      if (script.people.length === 0) throw new Error('The AI found nobody in this video. Use one with people talking.');
+      if (script.people.length === 0) throw new Error(this.tr('studio.video.cartoon.err.nobody'));
       this.breakdown.set(b);
       this.script.set(script);
       this.heard.set(script);
-      this.step('read', 'done', `${b.people.length} ${b.people.length === 1 ? 'person' : 'people'}, ${b.speech.length} lines${this.understanding()?.fromCache ? ' (saved reading, nothing sent)' : ''}`);
+      this.step('read', 'done', this.tr('studio.video.cartoon.readDone', { people: b.people.length, lines: b.speech.length }) + (this.understanding()?.fromCache ? this.tr('studio.video.cartoon.fromCache') : ''));
       const words = script.lines.filter((l) => l.text.trim()).length;
-      this.step('script', 'done', `${script.lines.length} lines (${words} with words) between ${script.people.length} ${script.people.length === 1 ? 'person' : 'people'}${script.breaks.length ? `, ${script.breaks.length} cut-away${script.breaks.length === 1 ? '' : 's'}` : ''}`);
+      this.step('script', 'done', this.tr('studio.video.cartoon.scriptDone', { lines: script.lines.length, words, people: script.people.length }) + (script.breaks.length ? this.tr('studio.video.cartoon.cutaways', { n: script.breaks.length }) : ''));
 
       this.cutaways.set(script.breaks.map((x) => ({ start: x.start, end: x.end, choice: this.defaultCutaway() })));
       this.loadMemeList();
@@ -888,13 +907,13 @@ export class VideoCartoonComponent {
       this.readScene();
 
       this.applyAutoCast();
-      this.step('cast', 'done', `${this.characterName(this.mainId())} plays the main role; each gets a voice`);
+      this.step('cast', 'done', this.tr('studio.video.cartoon.castDone', { name: this.characterName(this.mainId()) }));
       if (hasNoWords(script) && this.aiSource() === 'file') {
         this.voiceMode.set('original');
-        this.modeNote.set('The AI heard who speaks when but could not make out the words, so the cartoon uses the video\'s own sound. Type the lines below to use AI voices instead.');
+        this.modeNote.set(this.tr('studio.video.cartoon.noWordsNote'));
       }
       this.phase.set('ready');
-      this.status.set('Ready. Check the script, the cast and their voices, then render.');
+      this.status.set(this.tr('studio.video.cartoon.readyCheck'));
       this.wizard.set('script');
       this.previewT.set(Math.min(this.duration(), (this.timeline()?.lines[0]?.start ?? 0) + 0.3));
       await this.redrawPreview();
@@ -903,16 +922,16 @@ export class VideoCartoonComponent {
       if (token !== this.aiToken) return;
       this.phase.set('idle');
       this.step('read', 'skip', err instanceof Error ? err.message : undefined);
-      this.error.set(this.apiMessage(err, 'The video could not be read.'));
+      this.error.set(this.apiMessage(err, this.tr('studio.video.cartoon.err.videoRead')));
     }
   }
 
   /** The AI's reading of the current video (a saved one when it was read before). Throws with a message. */
   private async readVideo(): Promise<VideoBreakdown> {
-    if (this.aiAvailable() === false) throw new Error('No AI video reader is set up. Add a Gemini key in AI settings, or sign in.');
+    if (this.aiAvailable() === false) throw new Error(this.tr('studio.video.cartoon.err.noAiSignIn'));
     const res = await this.fetchUnderstanding();
     const b = res?.available ? readBreakdown(res.breakdown) : null;
-    if (!res || !b) throw new Error(aiProblemText(res?.problem ?? null));
+    if (!res || !b) throw new Error(this.tr(aiProblemText(res?.problem ?? null)));
     this.understanding.set(res);
     return b;
   }
@@ -920,11 +939,11 @@ export class VideoCartoonComponent {
   private async fetchUnderstanding(): Promise<VideoUnderstanding | null> {
     const base = `${environment.apiUrl}/api/video-cartoon/understanding`;
     const duration = this.videoDuration() > 0 ? Math.round(this.videoDuration() * 100) / 100 : null;
-    if (duration !== null && duration > MAX_AI_SECONDS) throw new Error(`The AI reads videos of up to ${MAX_AI_SECONDS / 60} minutes`);
+    if (duration !== null && duration > MAX_AI_SECONDS) throw new Error(this.tr('studio.video.cartoon.err.maxMinutes', { n: MAX_AI_SECONDS / 60 }));
 
     if (this.aiSource() === 'youtube') {
       const url = this.youtubeUrl().trim();
-      if (!url) throw new Error('Paste the YouTube link first');
+      if (!url) throw new Error(this.tr('studio.video.cartoon.err.pasteLink'));
       const res = await firstValueFrom(this.http.post<ApiResponse<VideoUnderstanding>>(
         `${base}/youtube`, { url, durationSec: duration, rightsConfirmed: true }));
       return res.data ?? null;
@@ -932,7 +951,7 @@ export class VideoCartoonComponent {
 
     const file = this.file;
     if (!file) return null;
-    if (file.size > MAX_AI_BYTES) throw new Error(`The AI reads videos of up to ${MAX_AI_BYTES / (1024 * 1024)} MB; paste its YouTube link instead`);
+    if (file.size > MAX_AI_BYTES) throw new Error(this.tr('studio.video.cartoon.err.maxMb', { n: MAX_AI_BYTES / (1024 * 1024) }));
     // A video read before is found by its fingerprint, so it is not uploaded again.
     const hash = await sha256Hex(file);
     try {
@@ -952,8 +971,8 @@ export class VideoCartoonComponent {
   /** A message for the user from a failed request: sign in, slow down, or what the server said. */
   private apiMessage(err: unknown, fallback: string): string {
     if (err instanceof ApiFailure) {
-      if (err.status === 401 || err.status === 403) return 'Sign in first.';
-      if (err.status === 429) return 'Too many AI requests this hour; try again later.';
+      if (err.status === 401 || err.status === 403) return this.tr('studio.video.cartoon.err.signIn');
+      if (err.status === 429) return this.tr('studio.video.cartoon.err.rateLimit');
       return err.message || fallback;
     }
     const api = (err as { error?: { message?: string } })?.error?.message;
@@ -1041,11 +1060,11 @@ export class VideoCartoonComponent {
     if (!s || this.rewriting() || this.busy()) return false;
     const lines = s.lines.filter((l) => l.text.trim());
     if (lines.length === 0) {
-      this.error.set('The script has no words to rewrite yet. Write some lines first.');
+      this.error.set(this.tr('studio.video.cartoon.rewrite.noWords'));
       return false;
     }
     if (lines.length > MAX_REWRITE_LINES) {
-      this.error.set(`The AI rewrites up to ${MAX_REWRITE_LINES} lines at once.`);
+      this.error.set(this.tr('studio.video.cartoon.rewrite.max', { n: MAX_REWRITE_LINES }));
       return false;
     }
     this.rewriting.set(true);
@@ -1057,15 +1076,15 @@ export class VideoCartoonComponent {
       }));
       const out = res.data?.lines;
       if (!out || out.length !== lines.length || out.some((x) => typeof x !== 'string' || !x.trim())) {
-        throw new Error('The AI\'s new words did not match the script line for line. Try again.');
+        throw new Error(this.tr('studio.video.cartoon.rewrite.mismatch'));
       }
       let next = this.script() ?? s;
       lines.forEach((l, i) => { next = editLine(next, l.id, { text: out[i].trim().slice(0, LINE_MAX) }); });
       this.script.set(next);
-      this.status.set('The story is told in new words. Edit any line you like.');
+      this.status.set(this.tr('studio.video.cartoon.rewrite.done'));
       return true;
     } catch (err) {
-      this.error.set(this.apiMessage(err, 'The script could not be rewritten.'));
+      this.error.set(this.apiMessage(err, this.tr('studio.video.cartoon.rewrite.failed')));
       return false;
     } finally {
       this.rewriting.set(false);
@@ -1131,7 +1150,7 @@ export class VideoCartoonComponent {
       player.connect(this.audio.destination);
       player.start();
     } catch (err) {
-      this.error.set(this.apiMessage(err, 'The voice could not be made. Gemini may not be set up (Admin → AI).'));
+      this.error.set(this.apiMessage(err, this.tr('studio.video.cartoon.err.voice')));
     } finally {
       this.makingSound.set(false);
     }
@@ -1156,7 +1175,7 @@ export class VideoCartoonComponent {
       this.sound.set(made);
       return made;
     } catch (err) {
-      if (!this.cancelled) this.error.set(this.apiMessage(err, 'The voices could not be made.'));
+      if (!this.cancelled) this.error.set(this.apiMessage(err, this.tr('studio.video.cartoon.err.voices')));
       return null;
     } finally {
       this.makingSound.set(false);
@@ -1167,13 +1186,13 @@ export class VideoCartoonComponent {
   /** The uploaded video's own sound; every line stays when it is said in the video. */
   private async originalSound(s: CartoonScript, key: string): Promise<PreparedSound> {
     const file = this.file;
-    if (!file) throw new Error('The video is gone. Upload it again.');
-    this.status.set('Reading the video\'s sound…');
+    if (!file) throw new Error(this.tr('studio.video.cartoon.err.videoGone'));
+    this.status.set(this.tr('studio.video.cartoon.readingSound'));
     let buffer: AudioBuffer;
     try {
       buffer = await this.audio!.decodeAudioData(await file.arrayBuffer());
     } catch {
-      throw new Error('This video\'s sound could not be read. Pick new AI voices instead.');
+      throw new Error(this.tr('studio.video.cartoon.err.sound'));
     }
     const timeline = { ...originalTimeline(s), duration: buffer.duration || s.duration };
     return { key, buffer, timeline, mouth: mouthFromLoudness(loudness(mono(buffer), buffer.sampleRate, HOP)) };
@@ -1182,14 +1201,14 @@ export class VideoCartoonComponent {
   /** Every line spoken by Gemini (two speakers per call), cut at the pauses and laid end to end. */
   private async spokenSound(s: CartoonScript, key: string): Promise<PreparedSound> {
     const chunks = speakChunks(s.lines);
-    if (chunks.length === 0) throw new Error('The script has no words to speak. Write some lines first, or pick the video\'s own sound.');
+    if (chunks.length === 0) throw new Error(this.tr('studio.video.cartoon.err.noSpeak'));
     const audio = this.audio!;
     const tune = this.voiceMode() === 'tune';
     const pieces = new Map<string, Float32Array>();
     const lengths = new Map<string, number>();
     for (const [i, chunk] of chunks.entries()) {
-      if (this.cancelled) throw new Error('Stopped.');
-      this.status.set(`Gemini is speaking the lines… (${i + 1} of ${chunks.length})`);
+      if (this.cancelled) throw new Error(this.tr('studio.video.cartoon.stopped'));
+      this.status.set(this.tr('studio.video.cartoon.speaking', { i: i + 1, n: chunks.length }));
       this.progress.set(i / chunks.length);
       const buffer = await this.speakChunk(chunk, tune);
       const samples = mono(buffer);
@@ -1241,7 +1260,7 @@ export class VideoCartoonComponent {
     this.cancelled = false;
     this.error.set(null);
     const made = await this.prepareSound();
-    if (made) this.status.set(`Voices ready: ${made.timeline.duration.toFixed(1)} s of cartoon.`);
+    if (made) this.status.set(this.tr('studio.video.cartoon.voicesReady', { s: made.timeline.duration.toFixed(1) }));
     await this.redrawPreview();
   }
 
@@ -1261,7 +1280,7 @@ export class VideoCartoonComponent {
     this.sceneState.set('unavailable');
     this.useFirstBackdrop();
     this.genSetting.set(this.presets()[0]?.settingKey ?? '');
-    this.step('scene', 'skip', 'The AI could not tell the place; pick a background');
+    this.step('scene', 'skip', this.tr('studio.video.cartoon.scene.unknown'));
   }
 
   private useScene(scene: SceneSuggestion & { readonly setting: string }): void {
@@ -1273,11 +1292,11 @@ export class VideoCartoonComponent {
     if (best?.match) {
       this.useBackdrop(best.background.assetId, false);
       this.sceneState.set('matched');
-      this.step('scene', 'done', `${label}: using “${best.background.name}”`);
+      this.step('scene', 'done', this.tr('studio.video.cartoon.scene.using', { label, name: best.background.name }));
     } else {
       this.sceneState.set('missing');
       this.useFirstBackdrop();
-      this.step('scene', 'done', `${label}: no background yet, create one`);
+      this.step('scene', 'done', this.tr('studio.video.cartoon.scene.none', { label }));
     }
   }
 
@@ -1307,7 +1326,7 @@ export class VideoCartoonComponent {
       const side = await this.bitmap(source.url, true);
       const sideCut = side ? cutPuppet(cutCanvas(side), null, this.engine) : null;
       side?.close();
-      if (!sideCut) throw new Error('The turned picture has no whole body to cut into parts. Try again.');
+      if (!sideCut) throw new Error(this.tr('studio.video.cartoon.turn.noBody'));
       let updated = await firstValueFrom(this.vault.savePuppetView(c.id, 'left', layoutOfCut(sideCut, source.assetId), await partBlobs(sideCut), null));
       if (!updated.puppetViews?.some((v) => v.view === 'front')) {
         const [closed, open] = await Promise.all([this.bitmap(c.closedMouthUrl, true), this.bitmap(c.openMouthUrl, true)]);
@@ -1332,11 +1351,11 @@ export class VideoCartoonComponent {
         disposePuppet(old.figure?.puppet);
         this.art.delete(c.id);
       }
-      this.turnNote.set(`${c.name} can now turn to whoever they talk with. The parts are saved in the Creative Vault (Parts), where you can touch them up.`);
+      this.turnNote.set(this.tr('studio.video.cartoon.turn.done', { name: c.name }));
       await this.redrawPreview();
     } catch (err) {
       const api = (err as { error?: { message?: string } })?.error?.message;
-      this.turnNote.set(api ?? (err instanceof Error && err.message ? err.message : `The turning view for ${c.name} could not be made. Image AI may not be set up (Admin → AI).`));
+      this.turnNote.set(api ?? (err instanceof Error && err.message ? err.message : this.tr('studio.video.cartoon.turn.failed', { name: c.name })));
     } finally {
       this.turning.set(null);
     }
@@ -1472,7 +1491,7 @@ export class VideoCartoonComponent {
           this.memes.update((list) => [meme, ...list.filter((m) => m.id !== meme.id)]);
         }
       } catch (err) {
-        failed.push(`${file.name}: ${(err as { error?: { message?: string } })?.error?.message ?? 'could not be added'}.`);
+        failed.push(`${file.name}: ${(err as { error?: { message?: string } })?.error?.message ?? this.tr('studio.video.cartoon.meme.notAdded')}.`);
       }
       this.memeUpload.update((u) => (u ? { done: u.done + 1, total: u.total, percent: 0 } : u));
     }
@@ -1481,8 +1500,8 @@ export class VideoCartoonComponent {
     this.memePage.set(0);
     const added = usable.length - failed.length;
     this.memeUploadNote.set([
-      added ? `Added ${added} meme${added === 1 ? '' : 's'} to your library.` : '',
-      skipped ? `${skipped} file${skipped === 1 ? ' is' : 's are'} not a picture or video.` : '',
+      added ? this.tr('studio.video.cartoon.meme.added', { n: added }) : '',
+      skipped ? this.tr('studio.video.cartoon.meme.skipped', { n: skipped }) : '',
       ...failed,
     ].filter(Boolean).join(' '));
     const target = this.memePicker();
@@ -1649,7 +1668,7 @@ export class VideoCartoonComponent {
     } catch (err: unknown) {
       this.sceneState.set(before === 'creating' ? 'missing' : before);
       this.error.set((err as { error?: { message?: string } })?.error?.message
-        ?? 'Could not create the background. Image AI may not be set up (Admin → AI), or you are signed out.');
+        ?? this.tr('studio.video.cartoon.err.background'));
     }
   }
 
@@ -1677,7 +1696,7 @@ export class VideoCartoonComponent {
       await this.syncMemes(t, true);
       this.drawAt(t);
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Could not draw the preview.');
+      this.error.set(err instanceof Error ? err.message : this.tr('studio.video.cartoon.err.preview'));
     }
   }
 
@@ -1691,13 +1710,13 @@ export class VideoCartoonComponent {
       const sound = await this.prepareSound();
       if (!sound || this.cancelled) return;
       this.playing.set(true);
-      this.status.set('Playing…');
+      this.status.set(this.tr('studio.video.cartoon.st.playing'));
       const from = this.previewT() >= sound.timeline.duration - 0.3 ? 0 : this.previewT();
       const reached = await this.perform(sound, from, null);
       this.previewT.set(Math.min(reached, sound.timeline.duration));
       this.status.set('');
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'The cartoon could not be played.');
+      this.error.set(err instanceof Error ? err.message : this.tr('studio.video.cartoon.err.play'));
     } finally {
       this.playing.set(false);
       this.cancelled = false;
@@ -1716,12 +1735,12 @@ export class VideoCartoonComponent {
       await this.loadArt();
       const sound = await this.prepareSound();
       if (!sound || this.cancelled) {
-        if (this.cancelled) this.status.set('Stopped.');
+        if (this.cancelled) this.status.set(this.tr('studio.video.cartoon.stopped'));
         return;
       }
       this.phase.set('rendering');
       this.progress.set(0);
-      this.status.set('Rendering… (it plays through once)');
+      this.status.set(this.tr('studio.video.cartoon.st.rendering'));
       const canvas = this.stage().nativeElement;
       const sink = this.audio!.createMediaStreamDestination();
       const stream = canvas.captureStream(30);
@@ -1738,7 +1757,7 @@ export class VideoCartoonComponent {
       try {
         await this.perform(sound, 0, { sink, recorder: rec });
         if (this.laughEnding() && !this.cancelled) {
-          this.status.set('Adding the laugh ending…');
+          this.status.set(this.tr('studio.video.cartoon.addingEnding'));
           await this.playEnding(sink);
         }
       } finally {
@@ -1747,7 +1766,7 @@ export class VideoCartoonComponent {
       }
       if (this.cancelled) {
         this.phase.set('ready');
-        this.status.set('Stopped.');
+        this.status.set(this.tr('studio.video.cartoon.stopped'));
         return;
       }
       const type = rec.mimeType || 'video/webm';
@@ -1755,11 +1774,11 @@ export class VideoCartoonComponent {
       this.resultExt.set(type.includes('mp4') ? 'mp4' : 'webm');
       this.resultUrl.set(URL.createObjectURL(this.recordedBlob));
       this.phase.set('done');
-      this.status.set('Done! Saving it to My cartoons…');
+      this.status.set(this.tr('studio.video.cartoon.doneSaving'));
       await this.save();
     } catch (err) {
       this.phase.set('ready');
-      this.error.set(err instanceof Error ? err.message : 'Rendering failed.');
+      this.error.set(err instanceof Error ? err.message : this.tr('studio.video.cartoon.err.render'));
     } finally {
       this.timeLeft.set('');
       for (const m of this.memeMedia.values()) if (m.kind === 'video') m.el.pause();
@@ -1794,12 +1813,12 @@ export class VideoCartoonComponent {
           if (!document.hidden) return;
           void audio.suspend();
           if (recording.recorder.state === 'recording') recording.recorder.pause();
-          this.status.set('Paused while this tab is hidden. Come back to carry on rendering.');
+          this.status.set(this.tr('studio.video.cartoon.pausedHidden'));
         }, HIDDEN_PAUSE_MS);
       } else if (audio.state === 'suspended') {
         void audio.resume();
         if (recording.recorder.state === 'paused') recording.recorder.resume();
-        this.status.set('Rendering… (it plays through once)');
+        this.status.set(this.tr('studio.video.cartoon.st.rendering'));
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
@@ -1868,14 +1887,14 @@ export class VideoCartoonComponent {
         this.http.post<ApiResponse<MotionCopyExportResponse>>(`${environment.apiUrl}/api/motion-copy/export`, form),
       );
       const data = res.data;
-      if (!data) throw new Error('The server did not confirm the save.');
-      this.exported.set(`Saved to My cartoons as a ${data.width}×${data.height} MP4 (${Math.round(data.durationSeconds)}s)`
-        + (data.automationPostId ? ' and queued in Auto-Post.' : '.'));
-      this.status.set('Done!');
+      if (!data) throw new Error(this.tr('studio.video.cartoon.err.noConfirm'));
+      this.exported.set(this.tr('studio.video.cartoon.savedAs', { w: data.width, h: data.height, s: Math.round(data.durationSeconds) })
+        + (data.automationPostId ? this.tr('studio.video.cartoon.savedQueued') : '.'));
+      this.status.set(this.tr('studio.video.cartoon.st.done'));
       void this.loadLibrary();
     } catch (err: unknown) {
       const msg = (err as { error?: { message?: string } })?.error?.message
-        ?? 'Could not save it to My cartoons. Make sure you are signed in, then press Save.';
+        ?? this.tr('studio.video.cartoon.err.save');
       this.error.set(msg);
     } finally {
       this.exporting.set(false);
@@ -1939,7 +1958,7 @@ export class VideoCartoonComponent {
         .filter((j) => j.hasOutput || this.isJobRendering(j))
         .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')));
     } catch {
-      this.libraryError.set('Sign in to see your saved cartoons.');
+      this.libraryError.set(this.tr('studio.video.cartoon.err.libSignIn'));
     } finally {
       this.libraryLoading.set(false);
     }
@@ -1954,7 +1973,7 @@ export class VideoCartoonComponent {
       this.library.update((list) => list.filter((j) => j.jobId !== job.jobId));
       this.deleting.set(null);
     } catch {
-      this.libraryError.set('Could not delete that cartoon.');
+      this.libraryError.set(this.tr('studio.video.cartoon.err.delete'));
     } finally {
       this.deleteBusy.set(false);
     }

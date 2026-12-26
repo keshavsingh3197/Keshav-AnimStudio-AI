@@ -8,49 +8,49 @@
         </svg>
       </div>
       <div>
-        <h2>Project Settings &amp; Canvas</h2>
-        <p>Configure canvas resolution, framerate, background soundtrack, and video hallmarks.</p>
+        <h2>{{ locale.t('studio.settings.title') }}</h2>
+        <p>{{ locale.t('studio.settings.lead') }}</p>
       </div>
     </div>
     <div class="settings-top-actions">
-      <label class="channel-picker" title="Music: renders publish to YouTube Music (Music category), and so also appear on YouTube">
-        <span>Made for</span>
-        <select class="form-select" [(ngModel)]="form.contentType" aria-label="What this project makes">
-          <option value="video">Video</option>
-          <option value="music">♪ Music (YouTube Music)</option>
+      <label class="channel-picker" [title]="locale.t('studio.settings.madeForTitle')">
+        <span>{{ locale.t('studio.settings.madeFor') }}</span>
+        <select class="form-select" [(ngModel)]="form.contentType" [attr.aria-label]="locale.t('studio.settings.madeForAria')">
+          <option value="video">{{ locale.t('studio.common.format.video') }}</option>
+          <option value="music">♪ {{ locale.t('studio.settings.musicYt') }}</option>
         </select>
       </label>
       @if (channels().length > 1) {
-        <label class="channel-picker" title="Which YouTube channel this project publishes under: its watermark and end card">
-          <span>Channel</span>
+        <label class="channel-picker" [title]="locale.t('studio.settings.channelTitle')">
+          <span>{{ locale.t('studio.common.channel') }}</span>
           <select class="form-select" [ngModel]="form.brandChannelId" (ngModelChange)="onChannelChange($event)">
             @for (c of channels(); track c.id) {
-              <option [value]="c.id">{{ c.name }}{{ c.isDefault ? ' (default)' : '' }}</option>
+              <option [value]="c.id">{{ c.name }}{{ c.isDefault ? ' ' + locale.t('studio.common.defaultSuffix') : '' }}</option>
             }
           </select>
         </label>
       }
       @if (saveSuccess()) {
         <div class="save-toast-pill">
-          <span>✓</span> Settings Saved
+          <span>✓</span> {{ locale.t('studio.settings.saved') }}
         </div>
       }
       <button type="button" class="btn-primary-glow" (click)="save()" [disabled]="status.busy() || !form.name.trim()">
-        Save Changes
+        {{ locale.t('studio.settings.saveChanges') }}
       </button>
     </div>
   </div>
 
   <!-- 3 Focused Settings Tabs -->
-  <div class="ps-tabs" role="tablist" aria-label="Project settings sections">
+  <div class="ps-tabs" role="tablist" [attr.aria-label]="locale.t('studio.settings.sections')">
     <button type="button" role="tab" class="ps-tab" [class.active]="settingsTab() === 'general'" (click)="settingsTab.set('general')">
-      General &amp; Canvas
+      {{ locale.t('studio.settings.tabGeneral') }}
     </button>
     <button type="button" role="tab" class="ps-tab" [class.active]="settingsTab() === 'branding'" (click)="settingsTab.set('branding')">
-      Branding &amp; Outro
+      {{ locale.t('studio.settings.tabBranding') }}
     </button>
     <button type="button" role="tab" class="ps-tab danger" [class.active]="settingsTab() === 'danger'" (click)="settingsTab.set('danger')">
-      Danger Zone
+      {{ locale.t('studio.settings.tabDanger') }}
     </button>
   </div>
 
@@ -65,8 +65,8 @@
           </svg>
         </div>
         <div>
-          <h3>Canvas Dimensions &amp; Aspect Ratio</h3>
-          <p>Choose an industry standard aspect ratio or set custom width and height in pixels.</p>
+          <h3>{{ locale.t('studio.settings.canvasTitle') }}</h3>
+          <p>{{ locale.t('studio.settings.canvasLead') }}</p>
         </div>
       </div>
     </div>
@@ -89,17 +89,17 @@
               [class.active]="presetIndex === -1"
               (click)="selectPreset(-1)">
         <div class="preset-card-head">
-          <span class="preset-title">Custom Dimension</span>
-          <span class="preset-aspect-pill">CUSTOM</span>
+          <span class="preset-title">{{ locale.t('studio.settings.customDim') }}</span>
+          <span class="preset-aspect-pill">{{ locale.t('studio.settings.custom') }}</span>
         </div>
-        <span class="preset-res">Freeform Resolution</span>
+        <span class="preset-res">{{ locale.t('studio.settings.freeform') }}</span>
       </button>
     </div>
 
     <!-- Dimension Controls -->
     <div class="dimension-row">
       <div>
-        <label class="form-label" for="width">Width <span class="sub">(px)</span></label>
+        <label class="form-label" for="width">{{ locale.t('studio.settings.width') }} <span class="sub">(px)</span></label>
         <input class="form-input" id="width" type="number" [(ngModel)]="form.width"
                (ngModelChange)="onDimensionChange()" min="320" max="3840" step="2" />
       </div>
@@ -107,14 +107,14 @@
       <div class="dim-separator">&times;</div>
 
       <div>
-        <label class="form-label" for="height">Height <span class="sub">(px)</span></label>
+        <label class="form-label" for="height">{{ locale.t('studio.settings.height') }} <span class="sub">(px)</span></label>
         <input class="form-input" id="height" type="number" [(ngModel)]="form.height"
                (ngModelChange)="onDimensionChange()" min="240" max="2160" step="2" />
       </div>
 
       <div class="dim-aspect-summary">
         <span [class]="'badge-format ' + (format() === 'Short' ? 'short' : format() === 'Square' ? 'square' : '')">
-          {{ format() }}
+          {{ locale.t('studio.common.format.' + format().toLowerCase(), format()) }}
         </span>
         <span style="font-weight: 600; color: var(--text); font-size: 0.9rem;">{{ aspect() }}</span>
       </div>
@@ -123,35 +123,35 @@
     <div style="background: var(--ov-1); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 1.25rem;">
       <p style="margin: 0; font-size: 0.83rem; color: var(--muted); line-height: 1.5;">
         @if (format() === 'Short') {
-          <strong>Upright 9:16 format</strong>: Ideal for YouTube Shorts, Instagram Reels, and TikTok (3 minutes or less).
+          <strong>{{ locale.t('studio.settings.fmtShortTitle') }}</strong>: {{ locale.t('studio.settings.fmtShortDesc') }}
         } @else if (format() === 'Square') {
-          <strong>Square 1:1 format</strong>: Ideal for standard Instagram feeds and universal square previews.
+          <strong>{{ locale.t('studio.settings.fmtSquareTitle') }}</strong>: {{ locale.t('studio.settings.fmtSquareDesc') }}
         } @else {
-          <strong>Landscape 16:9 format</strong>: Standard cinematic aspect ratio for desktop monitors, TV screens, and standard YouTube videos.
+          <strong>{{ locale.t('studio.settings.fmtWideTitle') }}</strong>: {{ locale.t('studio.settings.fmtWideDesc') }}
         }
-        Existing scene clips are automatically refitted non-destructively upon rendering.
+        {{ locale.t('studio.settings.refitNote') }}
       </p>
     </div>
 
     <!-- Frame Rate Selection -->
     <div class="form-group" style="margin-bottom: 0;">
-      <label class="form-label">Frame Rate (FPS)</label>
+      <label class="form-label">{{ locale.t('studio.settings.fps') }}</label>
       <div class="segmented-row">
         <button type="button" class="segment-btn" [class.active]="form.fps === 24" (click)="setFps(24)">
-          24 fps <span style="font-weight: 400; color: var(--muted); font-size: 0.75rem;">(Cinema)</span>
+          24 fps <span style="font-weight: 400; color: var(--muted); font-size: 0.75rem;">({{ locale.t('studio.settings.fpsCinema') }})</span>
         </button>
         <button type="button" class="segment-btn" [class.active]="form.fps === 25" (click)="setFps(25)">
-          25 fps <span style="font-weight: 400; color: var(--muted); font-size: 0.75rem;">(PAL / Broadcast)</span>
+          25 fps <span style="font-weight: 400; color: var(--muted); font-size: 0.75rem;">({{ locale.t('studio.settings.fpsPal') }})</span>
         </button>
         <button type="button" class="segment-btn" [class.active]="form.fps === 30" (click)="setFps(30)">
-          30 fps <span style="font-weight: 400; color: var(--muted); font-size: 0.75rem;">(Standard Web)</span>
+          30 fps <span style="font-weight: 400; color: var(--muted); font-size: 0.75rem;">({{ locale.t('studio.settings.fpsWeb') }})</span>
         </button>
         <button type="button" class="segment-btn" [class.active]="form.fps === 60" (click)="setFps(60)">
-          60 fps <span style="font-weight: 400; color: var(--muted); font-size: 0.75rem;">(High Smoothness)</span>
+          60 fps <span style="font-weight: 400; color: var(--muted); font-size: 0.75rem;">({{ locale.t('studio.settings.fpsSmooth') }})</span>
         </button>
       </div>
       <p style="margin: 0.35rem 0 0; font-size: 0.78rem; color: var(--muted);">
-        Changing frame rate rescales scene frame counts server-side without altering real-world scene duration.
+        {{ locale.t('studio.settings.fpsNote') }}
       </p>
     </div>
   </div>
@@ -166,8 +166,8 @@
           </svg>
         </div>
         <div>
-          <h3>Project Metadata &amp; Soundtrack</h3>
-          <p>Basic naming, commercial distribution intention, and background music bed.</p>
+          <h3>{{ locale.t('studio.settings.metaTitle') }}</h3>
+          <p>{{ locale.t('studio.settings.metaLead') }}</p>
         </div>
       </div>
     </div>
@@ -178,38 +178,38 @@
           <div class="subproject-banner" style="background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 10px; padding: 1.1rem; margin-bottom: 1.25rem; grid-column: 1 / -1;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
               <div style="display: flex; align-items: center; gap: 0.5rem;">
-                <span style="font-weight: 600; font-size: 0.95rem; color: var(--text-dim);">📁 Sub-project</span>
-                <span style="font-size: 0.8rem; color: var(--text-dim);">This production belongs to a project collection</span>
+                <span style="font-weight: 600; font-size: 0.95rem; color: var(--text-dim);">📁 {{ locale.t('studio.projects.subProject') }}</span>
+                <span style="font-size: 0.8rem; color: var(--text-dim);">{{ locale.t('studio.settings.subBelongs') }}</span>
               </div>
               <a class="btn-link" [routerLink]="['/projects', store.project()?.parentProjectId, 'settings']" style="font-size: 0.85rem; color: var(--brand); text-decoration: none; font-weight: 500;">
-                View Parent Project &rarr;
+                {{ locale.t('studio.settings.viewParent') }} &rarr;
               </a>
             </div>
             <div class="form-group" style="margin-bottom: 0;">
               <label class="checkbox-label" style="display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer;">
                 <input type="checkbox" [(ngModel)]="form.useSharedAssets" style="margin-top: 0.25rem;" />
                 <div>
-                  <span style="font-weight: 500; font-size: 0.88rem; color: var(--text);">Use project's shared assets</span>
+                  <span style="font-weight: 500; font-size: 0.88rem; color: var(--text);">{{ locale.t('studio.settings.useShared') }}</span>
                   <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-dim);">
-                    When enabled, this sub-project can view and use all assets from the parent project and sibling sub-projects. Your uploads are always shared with the rest of the project family.
+                    {{ locale.t('studio.settings.useSharedDesc') }}
                   </p>
                 </div>
               </label>
             </div>
           </div>
         }
-        <label class="form-label" for="project-name">Project Title <span style="color: var(--c-red);">*</span></label>
-        <input class="form-input" id="project-name" type="text" [(ngModel)]="form.name" placeholder="Enter project name..." />
+        <label class="form-label" for="project-name">{{ locale.t('studio.projects.projectTitle') }} <span style="color: var(--c-red);">*</span></label>
+        <input class="form-input" id="project-name" type="text" [(ngModel)]="form.name" [placeholder]="locale.t('studio.project.namePlaceholder')" />
       </div>
 
       <div class="form-group">
-        <label class="form-label">Distribution Intent</label>
+        <label class="form-label">{{ locale.t('studio.settings.intent') }}</label>
         <div class="segmented-row">
           @for (option of intents; track option) {
             <button type="button" class="segment-btn"
                     [class.active]="form.distributionIntent === option"
                     (click)="setDistributionIntent(option)">
-              {{ option }}
+              {{ locale.t('studio.common.intent.' + option.toLowerCase(), option) }}
             </button>
           }
         </div>
@@ -217,58 +217,58 @@
     </div>
 
     <div class="form-group">
-      <label class="form-label" for="project-description">Project Description</label>
+      <label class="form-label" for="project-description">{{ locale.t('studio.settings.description') }}</label>
       <textarea class="form-textarea" id="project-description" [(ngModel)]="form.description"
-                placeholder="Optional notes, script premise, or production details..." rows="3"></textarea>
+                [placeholder]="locale.t('studio.settings.descriptionPh')" rows="3"></textarea>
     </div>
 
     <!-- Background Music Track -->
     <div class="form-group">
-      <label class="form-label" for="project-image-sec">Image Duration on the Timeline (seconds)</label>
+      <label class="form-label" for="project-image-sec">{{ locale.t('studio.settings.imageDuration') }}</label>
       <input class="form-input" id="project-image-sec" type="number" min="0.5" max="120" step="0.5"
              style="max-width: 180px;"
-             [placeholder]="'Studio default: ' + studioImageDuration() + 's'"
+             [placeholder]="locale.t('studio.settings.studioDefaultSec', '', { s: studioImageDuration() })"
              [(ngModel)]="form.imageDurationSeconds" />
       <p style="margin: 0.25rem 0 0; font-size: 0.78rem; color: var(--muted);">
-        How long each image plays when it is added to the timeline. Leave blank to use the studio default.
+        {{ locale.t('studio.settings.imageDurationHint') }}
       </p>
     </div>
 
     <div style="background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem; margin-bottom: 1.25rem;">
       <div class="form-group" style="margin-bottom: form.backgroundMusicAssetId ? '1rem' : '0'">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.45rem;">
-          <label class="form-label" style="margin-bottom: 0;">Background Music Soundtrack Bed</label>
+          <label class="form-label" style="margin-bottom: 0;">{{ locale.t('studio.settings.bgMusic') }}</label>
           @if (form.backgroundMusicAssetId) {
             <button type="button" class="btn-outline" style="padding: 3px 10px; font-size: 0.78rem; display: flex; align-items: center; gap: 5px;"
                     (click)="toggleAudioPreview()">
               @if (isPlayingAudio()) {
-                <span>⏹ Stop Preview</span>
+                <span>⏹ {{ locale.t('studio.settings.stopPreview') }}</span>
               } @else {
-                <span>▶ Play Audio</span>
+                <span>▶ {{ locale.t('studio.settings.playAudio') }}</span>
               }
             </button>
           }
         </div>
         <select class="form-select" [(ngModel)]="form.backgroundMusicAssetId" (change)="stopAudioPreview()">
-          <option value="">None (Silent bed)</option>
+          <option value="">{{ locale.t('studio.settings.noneSilent') }}</option>
           @for (asset of store.audioOnly(); track asset.id) {
             <option [value]="asset.id">{{ asset.name }}</option>
           }
         </select>
         @if (store.project(); as p) {
-          <a [routerLink]="['/projects', p.id, 'music']" style="display: inline-block; margin-top: 0.4rem; font-size: 0.82rem;">♪ Find trending royalty-free music →</a>
+          <a [routerLink]="['/projects', p.id, 'music']" style="display: inline-block; margin-top: 0.4rem; font-size: 0.82rem;">♪ {{ locale.t('studio.settings.findMusic') }} →</a>
         }
       </div>
 
       @if (form.backgroundMusicAssetId) {
         <div class="slider-container" style="margin-top: 0.85rem;">
           <div class="slider-meta">
-            <label class="form-label" style="margin-bottom: 0;">Soundtrack Volume</label>
+            <label class="form-label" style="margin-bottom: 0;">{{ locale.t('studio.settings.musicVolume') }}</label>
             <span class="slider-val-badge">{{ form.musicVolumePercent }}%</span>
           </div>
           <input class="form-range" type="range" [(ngModel)]="form.musicVolumePercent" min="0" max="100" step="1" />
           <p style="margin: 0.25rem 0 0; font-size: 0.78rem; color: var(--muted);">
-            The soundtrack loops seamlessly across scenes and automatically ducks beneath voiceovers.
+            {{ locale.t('studio.settings.musicVolumeHint') }}
           </p>
         </div>
       }
@@ -281,9 +281,9 @@
         <div class="toggle-switch-thumb"></div>
       </div>
       <div class="toggle-text-block">
-        <span class="toggle-title">Accept Creative Commons Share-Alike (CC-BY-SA) Obligations</span>
+        <span class="toggle-title">{{ locale.t('studio.settings.ccTitle') }}</span>
         <span class="toggle-desc">
-          Enables usage of CC-BY-SA shared community media in this project. Final exports will include proper attribution tags.
+          {{ locale.t('studio.settings.ccDesc') }}
         </span>
       </div>
     </label>
@@ -301,8 +301,8 @@
           </svg>
         </div>
         <div>
-          <h3>Project Brand Watermark &amp; Hallmark</h3>
-          <p>Burn an attribution hallmark or channel badge into every rendered video clip automatically.</p>
+          <h3>{{ locale.t('studio.settings.wmTitle') }}</h3>
+          <p>{{ locale.t('studio.settings.wmLead') }}</p>
         </div>
       </div>
     </div>
@@ -313,42 +313,42 @@
         <div class="hallmark-badge-group">
           <div class="status-dot-pulse"></div>
           <span style="font-size: 0.85rem; color: var(--text); font-weight: 500;">
-            "{{ selectedChannel()?.name ?? 'Default' }}" channel hallmark: <strong>{{ globalWatermark()?.kind }}</strong> ({{ globalWatermark()?.position }})
+            {{ locale.t('studio.settings.channelHallmark', '', { name: channelLabel() }) }} <strong>{{ wmKindLabel(globalWatermark()?.kind) }}</strong> ({{ formatPosLabel(globalWatermark()?.position ?? '') }})
           </span>
         </div>
         <button type="button" class="btn-outline" (click)="applyGlobalBranding()" style="font-size: 0.82rem; padding: 4px 12px;">
-          Sync from Channel Hallmark
+          {{ locale.t('studio.settings.syncHallmark') }}
         </button>
       } @else {
         <div style="font-size: 0.84rem; color: var(--muted);">
-          No global server-wide hallmark configured yet.
+          {{ locale.t('studio.settings.noHallmark') }}
         </div>
         <a routerLink="/admin/branding/watermark" style="font-size: 0.84rem; color: var(--brand, #6c8cff); text-decoration: none; font-weight: 600;">
-          Configure Global Studio Hallmark &rarr;
+          {{ locale.t('studio.settings.configureHallmark') }} &rarr;
         </a>
       }
     </div>
 
     <!-- Where the watermark comes from: the channel (live) or this project -->
     <div class="form-group">
-      <label class="form-label">Watermark Source</label>
+      <label class="form-label">{{ locale.t('studio.settings.wmSource') }}</label>
       <div class="segmented-row">
         <button type="button" class="segment-btn" [class.active]="form.followChannelWatermark"
                 (click)="setWatermarkSource(true)">
-          Follow "{{ selectedChannel()?.name ?? 'Default' }}" channel
+          {{ locale.t('studio.settings.followChannel', '', { name: channelLabel() }) }}
         </button>
         <button type="button" class="segment-btn" [class.active]="!form.followChannelWatermark"
                 (click)="setWatermarkSource(false)">
-          ✎ Custom for this project
+          ✎ {{ locale.t('studio.settings.customForProject') }}
         </button>
       </div>
       <p class="field-hint" style="margin: 0.4rem 0 0; font-size: 0.78rem; color: var(--muted);">
         @if (form.followChannelWatermark) {
-          Shown below as the channel has it. Change it in
-          <a routerLink="/admin/branding/watermark" style="color: var(--brand, #6c8cff);">Settings → Watermark</a>
-          and this project follows automatically.
+          {{ locale.t('studio.settings.followHintA') }}
+          <a routerLink="/admin/branding/watermark" style="color: var(--brand, #6c8cff);">{{ locale.t('studio.settings.followHintLink') }}</a>
+          {{ locale.t('studio.settings.followHintB') }}
         } @else {
-          This project's own watermark - channel changes do not affect it.
+          {{ locale.t('studio.settings.ownHint') }}
         }
       </p>
     </div>
@@ -356,13 +356,13 @@
     <fieldset class="watermark-editor" [disabled]="form.followChannelWatermark">
     <!-- Watermark Style Segmented Controls -->
     <div class="form-group">
-      <label class="form-label">Watermark Style</label>
+      <label class="form-label">{{ locale.t('studio.settings.wmStyle') }}</label>
       <div class="segmented-row">
         @for (k of watermarkKinds; track k.kind) {
           <button type="button" class="segment-btn"
                   [class.active]="form.defaultWatermarkKind === k.kind"
                   (click)="setWatermarkKind(k.kind)">
-            {{ k.label }}
+            {{ wmKindLabel(k.kind) }}
           </button>
         }
       </div>
@@ -374,21 +374,21 @@
         <div>
           @if (form.defaultWatermarkKind === 'Text') {
             <div class="form-group">
-              <label class="form-label" for="wm-text">Watermark Text</label>
+              <label class="form-label" for="wm-text">{{ locale.t('studio.settings.wmText') }}</label>
               <input class="form-input" id="wm-text" type="text" [(ngModel)]="form.defaultWatermarkText"
-                     placeholder="e.g. @MyChannel or channel.example.com" />
+                     [placeholder]="locale.t('studio.settings.wmTextPh')" />
             </div>
 
             <div style="display: grid; grid-template-columns: 80px 1fr; gap: 0.75rem; margin-bottom: 1.25rem;">
               <div class="form-group" style="margin-bottom: 0;">
-                <label class="form-label" for="wm-color">Color</label>
+                <label class="form-label" for="wm-color">{{ locale.t('studio.settings.color') }}</label>
                 <input class="form-input" id="wm-color" type="color" [(ngModel)]="form.defaultWatermarkColor"
                        style="height: 38px; padding: 2px 4px; cursor: pointer;" />
               </div>
               <div class="slider-container">
                 <div class="slider-meta">
-                  <label class="form-label" style="margin-bottom: 0;">Backplate Shading</label>
-                  <span class="slider-val-badge">{{ (form.defaultWatermarkBackplate * 100) | number: '1.0-0' }}%</span>
+                  <label class="form-label" style="margin-bottom: 0;">{{ locale.t('studio.settings.backplate') }}</label>
+                  <span class="slider-val-badge">{{ locale.formatNumber(form.defaultWatermarkBackplate * 100, { maximumFractionDigits: 0 }) }}%</span>
                 </div>
                 <input class="form-range" id="wm-backplate" type="range" min="0" max="0.9" step="0.05"
                        [(ngModel)]="form.defaultWatermarkBackplate" />
@@ -398,11 +398,11 @@
 
           @if (form.defaultWatermarkKind === 'Logo') {
             <div class="form-group">
-              <label class="form-label" for="wm-logo">Logo Asset</label>
+              <label class="form-label" for="wm-logo">{{ locale.t('studio.settings.logoAsset') }}</label>
               <select class="form-select" id="wm-logo" [(ngModel)]="form.defaultWatermarkLogoId">
-                <option value="">Select an image from library...</option>
+                <option value="">{{ locale.t('studio.settings.pickImage') }}</option>
                 @if (globalWatermark()?.logoAssetId; as channelLogo) {
-                  <option [value]="channelLogo">"{{ selectedChannel()?.name ?? 'Default' }}" channel logo</option>
+                  <option [value]="channelLogo">{{ locale.t('studio.settings.channelLogo', '', { name: channelLabel() }) }}</option>
                 }
                 @for (asset of store.imagesOnly(); track asset.id) {
                   <option [value]="asset.id">{{ asset.name }}</option>
@@ -412,16 +412,16 @@
                    appFileDrop="image/png,image/jpeg,image/webp" (filesDropped)="uploadLogo($event[0])">
                 <label class="btn-outline" style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.8rem; padding: 4px 10px;">
                   <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onPickLogo($event)" style="display: none;" />
-                  <span>⬆ Upload New Transparent PNG</span>
+                  <span>⬆ {{ locale.t('studio.settings.uploadPng') }}</span>
                 </label>
-                <span class="file-drop-hint">or drop / Ctrl+V</span>
+                <span class="file-drop-hint">{{ locale.t('studio.settings.orDrop') }}</span>
               </div>
             </div>
           }
 
           <!-- Position Picker Grid -->
           <div class="form-group">
-            <label class="form-label">Position Placement</label>
+            <label class="form-label">{{ locale.t('studio.settings.position') }}</label>
             <div class="position-grid">
               @for (p of watermarkPositions; track p) {
                 <button type="button" class="pos-btn"
@@ -436,8 +436,8 @@
           <!-- Fine Tuning Sliders -->
           <div class="slider-container" style="margin-bottom: 1rem;">
             <div class="slider-meta">
-              <label class="form-label" style="margin-bottom: 0;">Opacity</label>
-              <span class="slider-val-badge">{{ (form.defaultWatermarkOpacity * 100) | number: '1.0-0' }}%</span>
+              <label class="form-label" style="margin-bottom: 0;">{{ locale.t('studio.settings.opacity') }}</label>
+              <span class="slider-val-badge">{{ locale.formatNumber(form.defaultWatermarkOpacity * 100, { maximumFractionDigits: 0 }) }}%</span>
             </div>
             <input class="form-range" type="range" min="0.15" max="1" step="0.05"
                    [(ngModel)]="form.defaultWatermarkOpacity" />
@@ -445,7 +445,7 @@
 
           <div class="slider-container" style="margin-bottom: 1rem;">
             <div class="slider-meta">
-              <label class="form-label" style="margin-bottom: 0;">Size (Relative to height)</label>
+              <label class="form-label" style="margin-bottom: 0;">{{ locale.t('studio.settings.sizeRel') }}</label>
               <span class="slider-val-badge">{{ form.defaultWatermarkHeight }}%</span>
             </div>
             <input class="form-range" type="range" min="2" max="20" step="0.5"
@@ -454,7 +454,7 @@
 
           <div class="slider-container">
             <div class="slider-meta">
-              <label class="form-label" style="margin-bottom: 0;">Margin from Edge</label>
+              <label class="form-label" style="margin-bottom: 0;">{{ locale.t('studio.settings.margin') }}</label>
               <span class="slider-val-badge">{{ form.defaultWatermarkMargin }}%</span>
             </div>
             <input class="form-range" type="range" min="1" max="15" step="0.5"
@@ -464,11 +464,11 @@
 
         <!-- Right: Shared Accurate Watermark Preview -->
         <div>
-          <label class="form-label">Live Canvas Preview ({{ aspect() }})</label>
+          <label class="form-label">{{ locale.t('studio.settings.livePreview', '', { aspect: aspect() }) }}</label>
           <div class="watermark-mockup-wrapper" style="display:flex;flex-direction:column;gap:.55rem;">
             <div class="mockup-header-row">
-              <span>Matches exported frame geometry</span>
-              <span style="color: var(--text-dim); font-family: var(--font-mono);">{{ form.defaultWatermarkPosition }}</span>
+              <span>{{ locale.t('studio.settings.matchesGeometry') }}</span>
+              <span style="color: var(--text-dim); font-family: var(--font-mono);">{{ formatPosLabel(form.defaultWatermarkPosition) }}</span>
             </div>
             <app-watermark-preview
               [watermark]="previewWatermarkBody()"
@@ -493,8 +493,8 @@
           </svg>
         </div>
         <div>
-          <h3>Channel Outro Bumper &amp; End-Card</h3>
-          <p>Append a small video (e.g. subscribe animation, channel stinger) or static end-card graphic at the end of the video.</p>
+          <h3>{{ locale.t('studio.settings.outroTitle') }}</h3>
+          <p>{{ locale.t('studio.settings.outroLead') }}</p>
         </div>
       </div>
     </div>
@@ -505,31 +505,31 @@
         <div class="hallmark-badge-group">
           <div class="status-dot-pulse"></div>
           <span style="font-size: 0.85rem; color: var(--text); font-weight: 500;">
-            "{{ selectedChannel()?.name ?? 'Default' }}" channel outro: <strong>{{ globalOutro()?.kind }}</strong> ({{ globalOutro()?.transition }} transition)
+            {{ locale.t('studio.settings.channelOutro', '', { name: channelLabel() }) }} <strong>{{ outroKindLabel(globalOutro()?.kind) }}</strong> ({{ locale.t('studio.settings.transitionN', '', { t: transitionLabel(globalOutro()?.transition) }) }})
           </span>
         </div>
         <button type="button" class="btn-outline" (click)="applyGlobalOutro()" style="font-size: 0.82rem; padding: 4px 12px;">
-          Sync from Channel Outro
+          {{ locale.t('studio.settings.syncOutro') }}
         </button>
       } @else {
         <div style="font-size: 0.84rem; color: var(--muted);">
-          No global studio outro configured on server.
+          {{ locale.t('studio.settings.noOutro') }}
         </div>
         <a routerLink="/admin/branding/end-card" style="font-size: 0.84rem; color: var(--brand, #6c8cff); text-decoration: none; font-weight: 600;">
-          Configure Global Studio Outro &rarr;
+          {{ locale.t('studio.settings.configureOutro') }} &rarr;
         </a>
       }
     </div>
 
     <!-- Outro Kind Selector -->
     <div class="form-group">
-      <label class="form-label">Outro Bumper Type</label>
+      <label class="form-label">{{ locale.t('studio.settings.outroType') }}</label>
       <div class="segmented-row">
         @for (k of outroKinds; track k.kind) {
           <button type="button" class="segment-btn"
                   [class.active]="form.defaultOutroKind === k.kind"
                   (click)="setOutroKind(k.kind)">
-            {{ k.label }}
+            {{ outroKindLabel(k.kind) }}
           </button>
         }
       </div>
@@ -541,23 +541,23 @@
         <div>
           @if (form.defaultOutroKind === 'Video') {
             <div class="form-group">
-              <label class="form-label" for="outro-video-asset">Outro Video Clip</label>
+              <label class="form-label" for="outro-video-asset">{{ locale.t('studio.settings.outroVideo') }}</label>
               <select class="form-select" id="outro-video-asset" [(ngModel)]="form.defaultOutroAssetId">
-                <option value="">Select a video from library...</option>
+                <option value="">{{ locale.t('studio.settings.pickVideo') }}</option>
                 @for (asset of store.videos(); track asset.id) {
-                  <option [value]="asset.id">{{ asset.name }} ({{ asset.durationSeconds | number: '1.1-1' }}s)</option>
+                  <option [value]="asset.id">{{ asset.name }} ({{ locale.t('studio.common.durationS', '', { s: locale.formatNumber(asset.durationSeconds, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) }) }})</option>
                 }
               </select>
               <div style="margin-top: 0.5rem; display: flex; gap: 0.5rem; align-items: center;"
                    appFileDrop="video/mp4,video/webm,video/quicktime" (filesDropped)="uploadOutroMedia($event[0])">
                 <label class="btn-outline" style="cursor: pointer; font-size: 0.8rem; padding: 4px 10px;">
                   <input type="file" accept="video/mp4,video/webm,video/quicktime" (change)="onPickOutroMedia($event)" style="display: none;" />
-                  <span>⬆ Upload New Outro MP4</span>
+                  <span>⬆ {{ locale.t('studio.settings.uploadOutro') }}</span>
                 </label>
-                <span class="file-drop-hint">or drop / Ctrl+V</span>
+                <span class="file-drop-hint">{{ locale.t('studio.settings.orDrop') }}</span>
                 @if (form.defaultOutroAssetId) {
                   <button type="button" class="btn-outline" style="color: var(--c-red); border-color: rgba(239,68,68,0.3); font-size: 0.8rem; padding: 4px 10px;" (click)="clearOutroMedia()">
-                    ✕ Clear
+                    ✕ {{ locale.t('studio.settings.clear') }}
                   </button>
                 }
               </div>
@@ -566,9 +566,9 @@
 
           @if (form.defaultOutroKind === 'Image') {
             <div class="form-group">
-              <label class="form-label" for="outro-image-asset">End-Card Graphic</label>
+              <label class="form-label" for="outro-image-asset">{{ locale.t('studio.settings.endCardGraphic') }}</label>
               <select class="form-select" id="outro-image-asset" [(ngModel)]="form.defaultOutroAssetId">
-                <option value="">Select an image from library...</option>
+                <option value="">{{ locale.t('studio.settings.pickImage') }}</option>
                 @for (asset of store.imagesOnly(); track asset.id) {
                   <option [value]="asset.id">{{ asset.name }}</option>
                 }
@@ -577,12 +577,12 @@
                    appFileDrop="image/png,image/jpeg,image/webp" (filesDropped)="uploadOutroMedia($event[0])">
                 <label class="btn-outline" style="cursor: pointer; font-size: 0.8rem; padding: 4px 10px;">
                   <input type="file" accept="image/png,image/jpeg,image/webp" (change)="onPickOutroMedia($event)" style="display: none;" />
-                  <span>⬆ Upload New End-Card PNG</span>
+                  <span>⬆ {{ locale.t('studio.settings.uploadEndCard') }}</span>
                 </label>
-                <span class="file-drop-hint">or drop / Ctrl+V</span>
+                <span class="file-drop-hint">{{ locale.t('studio.settings.orDrop') }}</span>
                 @if (form.defaultOutroAssetId) {
                   <button type="button" class="btn-outline" style="color: var(--c-red); border-color: rgba(239,68,68,0.3); font-size: 0.8rem; padding: 4px 10px;" (click)="clearOutroMedia()">
-                    ✕ Clear
+                    ✕ {{ locale.t('studio.settings.clear') }}
                   </button>
                 }
               </div>
@@ -590,41 +590,41 @@
 
             <div class="slider-container" style="margin-bottom: 1.25rem;">
               <div class="slider-meta">
-                <label class="form-label" style="margin-bottom: 0;">Display Duration</label>
-                <span class="slider-val-badge">{{ form.defaultOutroDurationSeconds }}s</span>
+                <label class="form-label" style="margin-bottom: 0;">{{ locale.t('studio.settings.displayDuration') }}</label>
+                <span class="slider-val-badge">{{ locale.t('studio.common.durationS', '', { s: form.defaultOutroDurationSeconds }) }}</span>
               </div>
               <input class="form-range" type="range" min="1" max="15" step="0.5"
                      [(ngModel)]="form.defaultOutroDurationSeconds" />
               <p style="margin: 0.25rem 0 0; font-size: 0.78rem; color: var(--muted);">
-                Duration this graphic holds at the end of the video.
+                {{ locale.t('studio.settings.displayDurationHint') }}
               </p>
             </div>
           }
 
           <div class="form-group">
-            <label class="form-label">Transition Into Outro</label>
+            <label class="form-label">{{ locale.t('studio.settings.transitionInto') }}</label>
             <div class="segmented-row">
               @for (t of outroTransitions; track t) {
                 <button type="button" class="segment-btn"
                         [class.active]="form.defaultOutroTransition === t"
                         (click)="setOutroTransition(t)">
-                  {{ t }}
+                  {{ transitionLabel(t) }}
                 </button>
               }
             </div>
             <p style="margin: 0.35rem 0 0; font-size: 0.78rem; color: var(--muted);">
-              Transition style connecting the final scene to this outro bumper.
+              {{ locale.t('studio.settings.transitionHint') }}
             </p>
           </div>
         </div>
 
         <!-- Right: Outro Media Player / Preview -->
         <div>
-          <label class="form-label">Outro Bumper Player / Preview</label>
+          <label class="form-label">{{ locale.t('studio.settings.outroPreview') }}</label>
           <div class="watermark-mockup-wrapper">
             <div class="mockup-header-row">
-              <span>Channel Bumper Preview (16:9)</span>
-              <span style="color: var(--text-dim); font-family: ui-monospace, monospace;">{{ form.defaultOutroTransition }} Transition</span>
+              <span>{{ locale.t('studio.settings.bumperPreview') }}</span>
+              <span style="color: var(--text-dim); font-family: ui-monospace, monospace;">{{ locale.t('studio.settings.transitionN', '', { t: transitionLabel(form.defaultOutroTransition) }) }}</span>
             </div>
 
             <div class="outro-preview-box" data-theme="dark">
@@ -632,12 +632,12 @@
                 @if (form.defaultOutroKind === 'Video') {
                   <video class="outro-preview-video" [src]="url" controls playsinline preload="metadata"></video>
                   <div class="outro-badge-overlay">
-                    <span>▶ Outro Video</span>
+                    <span>▶ {{ locale.t('studio.settings.outroVideoBadge') }}</span>
                   </div>
                 } @else {
-                  <img class="outro-preview-image" [src]="url" alt="End-card graphic" />
+                  <img class="outro-preview-image" [src]="url" [alt]="locale.t('studio.settings.endCardGraphic')" />
                   <div class="outro-badge-overlay">
-                    <span>{{ form.defaultOutroDurationSeconds }}s End-Card</span>
+                    <span>{{ locale.t('studio.settings.endCardSec', '', { s: form.defaultOutroDurationSeconds }) }}</span>
                   </div>
                 }
               } @else {
@@ -647,15 +647,15 @@
                       <rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/>
                     </svg>
                   </div>
-                  <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-dim);">No outro media selected</div>
+                  <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-dim);">{{ locale.t('studio.settings.noOutroMedia') }}</div>
                   <div style="font-size: 0.78rem; margin-top: 0.25rem;">
-                    Select an outro clip or end-card from the left to preview it here.
+                    {{ locale.t('studio.settings.noOutroMediaHint') }}
                   </div>
                 </div>
               }
             </div>
             <p style="margin: 0; font-size: 0.78rem; color: var(--muted); text-align: center;">
-              Appended at the end of the video during project rendering.
+              {{ locale.t('studio.settings.appendedNote') }}
             </p>
           </div>
         </div>
@@ -666,15 +666,15 @@
     <div class="end-card-effective" [class.is-none]="endCardSource() === 'none'">
       <div class="end-card-effective-head">
         <div>
-          <span class="form-label" style="margin: 0;">Your exports end with</span>
+          <span class="form-label" style="margin: 0;">{{ locale.t('studio.settings.exportsEndWith') }}</span>
           <div class="end-card-effective-label">{{ endCardLabel() }}</div>
           @if (endCardSource() === 'global') {
-            <a routerLink="/admin/branding/end-card" class="end-card-effective-link">Edit the studio end card &rarr;</a>
+            <a routerLink="/admin/branding/end-card" class="end-card-effective-link">{{ locale.t('studio.settings.editStudioEndCard') }} &rarr;</a>
           }
         </div>
         @if (endCardSource() !== 'none') {
           <button type="button" class="btn-outline" [disabled]="endCardPreviewBusy()" (click)="previewEndCard()">
-            {{ endCardPreviewBusy() ? 'Rendering…' : (endCardPreviewUrl() ? '↻ Re-render preview' : '▶ Preview end card') }}
+            {{ endCardPreviewBusy() ? locale.t('studio.settings.rendering') : (endCardPreviewUrl() ? '↻ ' + locale.t('studio.settings.rerender') : '▶ ' + locale.t('studio.settings.previewEndCard')) }}
           </button>
         }
       </div>
@@ -684,7 +684,7 @@
       @if (endCardPreviewUrl(); as url) {
         <video class="end-card-effective-video" [src]="url" controls autoplay playsinline
                [style.aspect-ratio]="form.width + '/' + form.height"></video>
-        <p class="end-card-effective-note">Rendered at this project's canvas ({{ form.width }}&times;{{ form.height }}), exactly as the export appends it.</p>
+        <p class="end-card-effective-note">{{ locale.t('studio.settings.renderedAt', '', { w: form.width, h: form.height }) }}</p>
       }
     </div>
 
@@ -702,8 +702,8 @@
           </svg>
         </div>
         <div>
-          <h3>Danger Zone: Delete Project</h3>
-          <p>Permanently removes this project along with all scenes, video tracks, audio bindings, and assets.</p>
+          <h3>{{ locale.t('studio.settings.dangerTitle') }}</h3>
+          <p>{{ locale.t('studio.settings.dangerLead') }}</p>
         </div>
       </div>
     </div>
@@ -711,21 +711,21 @@
     @if (confirmingDelete()) {
       <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
         <p style="margin: 0 0 0.75rem; color: var(--c-red); font-size: 0.88rem; font-weight: 600;">
-          Are you completely sure? This action cannot be reversed.
+          {{ locale.t('studio.settings.dangerSure') }}
         </p>
         <div style="display: flex; gap: 0.75rem;">
           <button class="btn-danger-solid" type="button" (click)="deleteProject()">
-            Yes, Permanently Delete Everything
+            {{ locale.t('studio.settings.dangerYes') }}
           </button>
           <button class="btn-outline" type="button" (click)="confirmingDelete.set(false)">
-            Cancel
+            {{ locale.t('studio.common.cancel') }}
           </button>
         </div>
       </div>
     } @else {
       <div>
         <button class="btn-danger-outline" type="button" (click)="confirmingDelete.set(true)">
-          Delete Project...
+          {{ locale.t('studio.settings.deleteProjectDots') }}
         </button>
       </div>
     }

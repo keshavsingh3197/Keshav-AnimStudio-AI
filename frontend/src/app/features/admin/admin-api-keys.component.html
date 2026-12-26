@@ -3,24 +3,23 @@
     <div class="studio-icon-badge purple" aria-hidden="true">🔑</div>
     <div>
       <div class="row">
-        <h2>API Keys &amp; Automatic Failover</h2>
+        <h2>{{ tr('studio.admin.api-keys.api-keys-automatic-failover') }}</h2>
         @if (data()) {
           <span class="pill" [class.ok]="readyKeys() > 0" [class.warn]="readyKeys() === 0">
-            {{ readyKeys() > 0 ? readyKeys() + ' Active' : 'No Ready Keys' }}
+            {{ readyKeys() > 0 ? readyKeys() + (' ' + tr('studio.admin.api-keys.active')) : tr('studio.admin.api-keys.no-ready-keys') }}
           </span>
         }
       </div>
       <p class="muted">
-        Save multiple project API keys under Google and other providers. If key #1 hits its daily quota,
-        rate limit, or rejects a call, AnimStudio automatically rolls over to key #2 without failing renders.
+        {{ tr('studio.admin.api-keys.save-multiple-project-api-keys-under') }}
       </p>
     </div>
   </div>
   <div class="row ak-actions">
-    <a class="secondary ak-link-btn" routerLink="/admin/providers">🤖 AI Providers &amp; Limits</a>
+    <a class="secondary ak-link-btn" routerLink="/admin/providers">{{ tr('studio.admin.api-keys.ai-providers-limits') }}</a>
     <button type="button" class="secondary" (click)="reload()" [disabled]="loading()">
       @if (loading()) { <span class="spinner" aria-hidden="true"></span> }
-      ↻ Refresh
+      {{ tr('studio.admin.api-keys.refresh') }}
     </button>
   </div>
 </div>
@@ -28,60 +27,59 @@
 @if (failure(); as message) {
   <div class="notice error ad-flash" role="alert">
     <span>{{ message }}</span>
-    <button type="button" class="ad-link" (click)="reload()">Try again</button>
+    <button type="button" class="ad-link" (click)="reload()">{{ tr('studio.admin.api-keys.try-again') }}</button>
   </div>
 }
 
 @if (data(); as snapshot) {
   @if (!snapshot.encryptionConfigured) {
     <div class="notice error">
-      <strong>Key encryption is not configured on this server.</strong>
-      Set <code>Encryption:DataKey</code> (or <code>Encryption__DataKey</code>) before adding encrypted API keys.
+      <strong>{{ tr('studio.admin.api-keys.key-encryption-is-not-configured-on') }}</strong>
+      {{ tr('studio.admin.api-keys.set') }} <code>Encryption:DataKey</code> {{ tr('studio.admin.api-keys.or') }} <code>Encryption__DataKey</code>{{ tr('studio.admin.api-keys.before-adding-encrypted-api-keys') }}
     </div>
   }
 
   <div class="ad-kpis">
     <div class="ad-kpi" [class.is-ok]="googleStats().ready > 0" [class.is-warn]="googleStats().total > 0 && googleStats().ready === 0">
-      <span class="ad-kpi-label">Google / Gemini Pool</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.api-keys.google-gemini-pool') }}</span>
       <strong class="ad-kpi-val">{{ googleStats().ready }} / {{ googleStats().total }}</strong>
       <span class="ad-kpi-sub">
-        {{ googleStats().total > 1 ? 'automatic multi-key failover on' : 'add a 2nd project key for failover' }}
+        {{ googleStats().total > 1 ? tr('studio.admin.api-keys.automatic-multi-key-failover-on') : tr('studio.admin.api-keys.add-a-2nd-project-key-for') }}
       </span>
     </div>
     <div class="ad-kpi" [class.is-ok]="readyKeys() > 0">
-      <span class="ad-kpi-label">Ready Keys Total</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.api-keys.ready-keys-total') }}</span>
       <strong class="ad-kpi-val">{{ readyKeys() }} / {{ totalKeys() }}</strong>
-      <span class="ad-kpi-sub">enabled and clear of cooldown</span>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.api-keys.enabled-and-clear-of-cooldown') }}</span>
     </div>
     <div class="ad-kpi" [class.is-warn]="cooldownKeys() > 0">
-      <span class="ad-kpi-label">Cooling Down</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.api-keys.cooling-down') }}</span>
       <strong class="ad-kpi-val">{{ cooldownKeys() }}</strong>
       <span class="ad-kpi-sub">
-        {{ cooldownKeys() === 0 ? 'all enabled keys healthy' : 'daily quota or rate cooldown active' }}
+        {{ cooldownKeys() === 0 ? tr('studio.admin.api-keys.all-enabled-keys-healthy') : tr('studio.admin.api-keys.daily-quota-or-rate-cooldown-active') }}
       </span>
     </div>
     <div class="ad-kpi" [class.is-ok]="snapshot.encryptionConfigured" [class.is-warn]="!snapshot.encryptionConfigured">
-      <span class="ad-kpi-label">AES-256 Storage</span>
-      <strong class="ad-kpi-val ak-small">{{ snapshot.encryptionConfigured ? 'Encrypted at rest' : 'Needs DataKey' }}</strong>
-      <span class="ad-kpi-sub">synced seamlessly with provider defaults</span>
+      <span class="ad-kpi-label">{{ tr('studio.admin.api-keys.aes-256-storage') }}</span>
+      <strong class="ad-kpi-val ak-small">{{ snapshot.encryptionConfigured ? tr('studio.admin.api-keys.encrypted-at-rest') : tr('studio.admin.api-keys.needs-datakey') }}</strong>
+      <span class="ad-kpi-sub">{{ tr('studio.admin.api-keys.synced-seamlessly-with-provider-defaults') }}</span>
     </div>
   </div>
 
   <div class="notice ak-tip">
-    <strong>Tip for Google Tier 1 projects:</strong> Each project has its own daily limit (for example <code>50 RPD</code> on <code>Gemini 2.5 Pro TTS</code>).
-    If you configure 2 projects under Google (such as <em>FamSphere Automation</em> + <em>VideoGenerator</em>), make sure <strong>Calls per day</strong> on
-    <a routerLink="/admin/providers">AI Providers</a> is high enough for both combined (e.g. <code>100</code> or empty).
+    <strong>{{ tr('studio.admin.api-keys.tip-for-google-tier-1-projects') }}</strong> {{ tr('studio.admin.api-keys.each-project-has-its-own-daily') }} <code>50 RPD</code> {{ tr('studio.admin.api-keys.on') }} <code>Gemini 2.5 Pro TTS</code>{{ tr('studio.admin.api-keys.if-you-configure-2-projects-under') }} <em>{{ tr('studio.admin.api-keys.famsphere-automation') }}</em> + <em>{{ tr('studio.admin.api-keys.videogenerator') }}</em>{{ tr('studio.admin.api-keys.make-sure') }} <strong>{{ tr('studio.admin.api-keys.calls-per-day') }}</strong> {{ tr('studio.admin.api-keys.on') }}
+    <a routerLink="/admin/providers">{{ tr('studio.admin.api-keys.ai-providers') }}</a> {{ tr('studio.admin.api-keys.is-high-enough-for-both-combined') }} <code>100</code> {{ tr('studio.admin.api-keys.or-empty') }}
   </div>
 
   <app-filter-bar
     [query]="query()"
-    placeholder="Search vendor pool, key label, notes or provider id…"
-    searchLabel="Search API key pools"
+    [placeholder]="tr('studio.admin.api-keys.search-vendor-pool-key-label-notes')"
+    [searchLabel]="tr('studio.admin.api-keys.search-api-key-pools')"
     [chips]="filterChips()"
     [activeChip]="statusFilter()"
     [shownCount]="shownKeyCount()"
     [totalCount]="totalKeys()"
-    itemLabel="API keys"
+    [itemLabel]="tr('studio.admin.api-keys.api-keys')"
     (queryChange)="query.set($event)"
     (chipChange)="setStatusFilter($event)"
     (clearFilters)="clearFilters()" />
@@ -97,10 +95,10 @@
           <div class="ak-vendor-title">
             <div class="row" style="gap: 0.5rem; flex-wrap: wrap;">
               <h3>{{ vendor.displayName }}</h3>
-              <span class="pill brand">{{ vendor.keys.length }} {{ vendor.keys.length === 1 ? 'key' : 'keys' }}</span>
+              <span class="pill brand">{{ vendor.keys.length }} {{ vendor.keys.length === 1 ? tr('studio.admin.api-keys.key') : tr('studio.admin.api-keys.keys') }}</span>
               @if (vendor.keys.length > 0) {
                 <span class="pill" [class.ok]="readyCountForVendor(vendor) > 0" [class.warn]="readyCountForVendor(vendor) === 0">
-                  {{ readyCountForVendor(vendor) }} ready
+                  {{ tr('studio.admin.api-keys.ready', [readyCountForVendor(vendor)]) }}
                 </span>
               }
             </div>
@@ -110,10 +108,10 @@
 
         <div class="row ak-vendor-tools">
           @if (vendor.keyUrl) {
-            <a class="ad-link" [href]="vendor.keyUrl" target="_blank" rel="noopener noreferrer">Get key ↗</a>
+            <a class="ad-link" [href]="vendor.keyUrl" target="_blank" rel="noopener noreferrer">{{ tr('studio.admin.api-keys.get-key') }}</a>
           }
           <button type="button" (click)="startAdd(vendor)" [disabled]="!snapshot.encryptionConfigured || busy() !== null">
-            + Add {{ vendor.vendor === 'google' ? 'Google' : '' }} key
+            {{ tr('studio.admin.api-keys.add-key', [vendor.vendor === 'google' ? tr('studio.admin.api-keys.google') : '']) }}
           </button>
         </div>
       </div>
@@ -130,32 +128,32 @@
 
         @if (addingVendor() === vendor.vendor && addDraft(); as draft) {
           <div class="subform ak-form">
-            <h4>Add API key to {{ vendor.displayName }}</h4>
+            <h4>{{ tr('studio.admin.api-keys.add-api-key-to', [vendor.displayName]) }}</h4>
             <div class="ak-form-grid">
               <div>
-                <label [for]="'add-label-' + vendor.vendor">Project / Key label</label>
+                <label [for]="'add-label-' + vendor.vendor">{{ tr('studio.admin.api-keys.project-key-label') }}</label>
                 <input [id]="'add-label-' + vendor.vendor" type="text" [(ngModel)]="draft.label"
-                       placeholder="e.g. VideoGenerator or FamSphere Automation" maxlength="80" autocomplete="off" />
+                       [placeholder]="tr('studio.admin.api-keys.e-g-videogenerator-or-famsphere-automation')" maxlength="80" autocomplete="off" />
               </div>
               <div>
-                <label [for]="'add-notes-' + vendor.vendor">Tier / Notes (optional)</label>
+                <label [for]="'add-notes-' + vendor.vendor">{{ tr('studio.admin.api-keys.tier-notes-optional') }}</label>
                 <input [id]="'add-notes-' + vendor.vendor" type="text" [(ngModel)]="draft.notes"
-                       placeholder="e.g. Tier 1 · 50 Pro TTS RPD" maxlength="200" autocomplete="off" />
+                       [placeholder]="tr('studio.admin.api-keys.e-g-tier-1-50-pro')" maxlength="200" autocomplete="off" />
               </div>
               <div class="ak-full">
-                <label [for]="'add-secret-' + vendor.vendor">API key (stored encrypted, never shown again)</label>
+                <label [for]="'add-secret-' + vendor.vendor">{{ tr('studio.admin.api-keys.api-key-stored-encrypted-never-shown') }}</label>
                 <input [id]="'add-secret-' + vendor.vendor" type="password" [(ngModel)]="draft.key"
-                       placeholder="Paste API key…" autocomplete="off" spellcheck="false" />
+                       [placeholder]="tr('studio.admin.api-keys.paste-api-key')" autocomplete="off" spellcheck="false" />
               </div>
             </div>
 
             <div class="ak-scope-box">
-              <span class="ak-scope-title">Applies to</span>
+              <span class="ak-scope-title">{{ tr('studio.admin.api-keys.applies-to') }}</span>
               <div class="ak-scope-list">
                 <label class="ak-check">
                   <input type="checkbox" [ngModel]="draft.allInVendor"
                          (ngModelChange)="onAllInVendorToggle(draft, $event, providerIdsOf(vendor))" />
-                  <strong>All services under {{ vendor.displayName }}</strong>
+                  <strong>{{ tr('studio.admin.api-keys.all-services-under', [vendor.displayName]) }}</strong>
                 </label>
                 @if (!draft.allInVendor) {
                   @for (p of vendor.providers; track p.id) {
@@ -169,13 +167,13 @@
               </div>
               <label class="ak-check">
                 <input type="checkbox" [(ngModel)]="draft.enabled" />
-                <span>Enable immediately in failover pool</span>
+                <span>{{ tr('studio.admin.api-keys.enable-immediately-in-failover-pool') }}</span>
               </label>
             </div>
 
             <div class="row ak-form-actions">
-              <button type="button" (click)="submitAdd(vendor)" [disabled]="busy() !== null || !draft.key.trim()">Save key</button>
-              <button type="button" class="secondary" (click)="cancelAdd()">Cancel</button>
+              <button type="button" (click)="submitAdd(vendor)" [disabled]="busy() !== null || !draft.key.trim()">{{ tr('studio.admin.api-keys.save-key') }}</button>
+              <button type="button" class="secondary" (click)="cancelAdd()">{{ tr('studio.admin.api-keys.cancel') }}</button>
             </div>
           </div>
         }
@@ -184,9 +182,9 @@
           <div class="ak-empty">
             <span class="muted">
               @if (vendor.keys.length === 0) {
-                No API keys stored under {{ vendor.displayName }} yet.
+                {{ tr('studio.admin.api-keys.no-api-keys-stored-under-yet', [vendor.displayName]) }}
               } @else {
-                No keys under {{ vendor.displayName }} match the active filters.
+                {{ tr('studio.admin.api-keys.no-keys-under-match-the-active', [vendor.displayName]) }}
               }
             </span>
           </div>
@@ -197,15 +195,15 @@
               <div class="ak-key-row" [class.is-disabled]="!key.enabled" [class.is-cooldown]="key.status === 'QuotaExhausted' || key.status === 'Cooldown'" [class.is-rejected]="key.status === 'Rejected'">
                 <div class="ak-key-main">
                   <div class="ak-order-col">
-                    <span class="pill brand ak-rank" [title]="'Failover priority #' + rank">
-                      #{{ rank }} {{ rank === 1 && key.enabled ? 'Primary' : 'Backup' }}
+                    <span class="pill brand ak-rank" [title]="tr('studio.admin.api-keys.failover-priority') + rank">
+                      #{{ rank }} {{ rank === 1 && key.enabled ? tr('studio.admin.api-keys.primary') : tr('studio.admin.api-keys.backup') }}
                     </span>
                     @if (key.source === 'Database') {
                       <div class="ak-move-btns">
-                        <button type="button" class="secondary small" title="Move up (higher priority)"
+                        <button type="button" class="secondary small" [title]="tr('studio.admin.api-keys.move-up-higher-priority')"
                                 [disabled]="!canMoveUp(vendor, key) || busy() !== null"
                                 (click)="moveKey(vendor, key, -1)">↑</button>
-                        <button type="button" class="secondary small" title="Move down (lower priority)"
+                        <button type="button" class="secondary small" [title]="tr('studio.admin.api-keys.move-down-lower-priority')"
                                 [disabled]="!canMoveDown(vendor, key) || busy() !== null"
                                 (click)="moveKey(vendor, key, 1)">↓</button>
                       </div>
@@ -217,34 +215,34 @@
                       <strong>{{ key.label }}</strong>
                       <span class="pill mono">{{ key.masked }}</span>
                       @if (key.fingerprint) {
-                        <span class="muted mono ak-fp" [title]="'SHA-256 prefix'">fp {{ key.fingerprint }}</span>
+                        <span class="muted mono ak-fp" [title]="tr('studio.admin.api-keys.sha-256-prefix')">{{ tr('studio.admin.api-keys.fp', [key.fingerprint]) }}</span>
                       }
                       <span class="pill" [class]="statusClass(key)">{{ statusLabel(key) }}</span>
                       @if (key.source === 'Configuration') {
-                        <span class="pill" title="Read-only host/environment configuration">Host config</span>
+                        <span class="pill" [title]="tr('studio.admin.api-keys.read-only-host-environment-configuration')">{{ tr('studio.admin.api-keys.host-config') }}</span>
                       }
                     </div>
 
                     <div class="row ak-meta-line muted">
-                      <span>Scope: <strong>{{ scopeText(vendor, key) }}</strong></span>
+                      <span>{{ tr('studio.admin.api-keys.scope') }} <strong>{{ scopeText(vendor, key) }}</strong></span>
                       @if (key.notes) { <span>&middot; {{ key.notes }}</span> }
-                      <span>&middot; Today: <strong>{{ key.usageCountToday }}</strong> {{ key.usageCountToday === 1 ? 'call' : 'calls' }}</span>
+                      <span>{{ tr('studio.admin.api-keys.today') }} <strong>{{ key.usageCountToday }}</strong> {{ key.usageCountToday === 1 ? tr('studio.admin.api-keys.call') : tr('studio.admin.api-keys.calls') }}</span>
                       @if (key.lastSucceededAtUtc) {
-                        <span>&middot; Last OK {{ ago(key.lastSucceededAtUtc) }}</span>
+                        <span>{{ tr('studio.admin.api-keys.last-ok', [ago(key.lastSucceededAtUtc)]) }}</span>
                       }
                     </div>
 
                     @if (key.cooldownUntilUtc) {
                       <div class="ak-cooldown-note">
-                        Cooling down ({{ key.cooldownReason ?? key.lastErrorCode ?? 'limit' }}) until
-                        <strong>{{ formatLocalTime(key.cooldownUntilUtc) }}</strong> — automatic failover routes calls to next healthy key.
+                        {{ tr('studio.admin.api-keys.cooling-down-until', [key.cooldownReason ?? key.lastErrorCode ?? tr('studio.admin.api-keys.limit')]) }}
+                        <strong>{{ formatLocalTime(key.cooldownUntilUtc) }}</strong> {{ tr('studio.admin.api-keys.automatic-failover-routes-calls-to-next') }}
                       </div>
                     }
 
                     @if (testResults()[key.id]; as result) {
                       <div class="ak-test-pill" [class.ok]="result.healthy" [class.err]="!result.healthy">
                         {{ result.healthy ? '✓' : '✕' }} {{ result.reason }}
-                        @if (result.statusCode) { <span class="mono">(HTTP {{ result.statusCode }})</span> }
+                        @if (result.statusCode) { <span class="mono">{{ tr('studio.admin.api-keys.http', [result.statusCode]) }}</span> }
                       </div>
                     }
                   </div>
@@ -253,62 +251,62 @@
                     <div class="row ak-row-actions">
                       <button type="button" class="secondary small" [disabled]="busy() !== null" (click)="testKey(key)">
                         @if (busy() === key.id) { <span class="spinner" aria-hidden="true"></span> }
-                        ⚡ Test
+                        {{ tr('studio.admin.api-keys.test') }}
                       </button>
                       @if (key.cooldownUntilUtc) {
                         <button type="button" class="secondary small" [disabled]="busy() !== null" (click)="resetStatus(key)">
-                          ↻ Clear cooldown
+                          {{ tr('studio.admin.api-keys.clear-cooldown') }}
                         </button>
                       }
                       <button type="button" class="secondary small" [disabled]="busy() !== null" (click)="startEdit(vendor, key)">
-                        Edit
+                        {{ tr('studio.admin.api-keys.edit') }}
                       </button>
                       <button type="button" class="secondary small" [disabled]="busy() !== null" (click)="toggleEnabled(key)">
-                        {{ key.enabled ? 'Pause' : 'Enable' }}
+                        {{ key.enabled ? tr('studio.admin.api-keys.pause') : tr('studio.admin.api-keys.enable') }}
                       </button>
                       <button type="button" class="danger small" [disabled]="busy() !== null" (click)="confirmDeleteId.set(key.id)">
-                        Delete
+                        {{ tr('studio.admin.api-keys.delete') }}
                       </button>
                     </div>
                   }
                 </div>
 
                 @if (confirmDeleteId() === key.id) {
-                  <div class="notice error ak-confirm" role="alertdialog" aria-label="Confirm key deletion">
-                    <span><strong>Delete "{{ key.label }}" ({{ key.masked }})?</strong> Remaining keys keep their backup failover order.</span>
+                  <div class="notice error ak-confirm" role="alertdialog" [attr.aria-label]="tr('studio.admin.api-keys.confirm-key-deletion')">
+                    <span><strong>{{ tr('studio.admin.api-keys.delete-2', [key.label, key.masked]) }}</strong> {{ tr('studio.admin.api-keys.remaining-keys-keep-their-backup-failover') }}</span>
                     <span class="row" style="gap: 0.5rem;">
-                      <button type="button" class="danger small" (click)="deleteKey(key)" [disabled]="busy() !== null">Yes, delete</button>
-                      <button type="button" class="ad-link" (click)="confirmDeleteId.set(null)">Cancel</button>
+                      <button type="button" class="danger small" (click)="deleteKey(key)" [disabled]="busy() !== null">{{ tr('studio.admin.api-keys.yes-delete') }}</button>
+                      <button type="button" class="ad-link" (click)="confirmDeleteId.set(null)">{{ tr('studio.admin.api-keys.cancel') }}</button>
                     </span>
                   </div>
                 }
 
                 @if (editingKeyId() === key.id && editDraft(); as draft) {
                   <div class="subform ak-edit-box">
-                    <h4>Edit "{{ key.label }}"</h4>
+                    <h4>{{ tr('studio.admin.api-keys.edit-2', [key.label]) }}</h4>
                     <div class="ak-form-grid">
                       <div>
-                        <label [for]="'edit-label-' + key.id">Project / Key label</label>
+                        <label [for]="'edit-label-' + key.id">{{ tr('studio.admin.api-keys.project-key-label') }}</label>
                         <input [id]="'edit-label-' + key.id" type="text" [(ngModel)]="draft.label" maxlength="80" autocomplete="off" />
                       </div>
                       <div>
-                        <label [for]="'edit-notes-' + key.id">Tier / Notes</label>
+                        <label [for]="'edit-notes-' + key.id">{{ tr('studio.admin.api-keys.tier-notes') }}</label>
                         <input [id]="'edit-notes-' + key.id" type="text" [(ngModel)]="draft.notes" maxlength="200" autocomplete="off" />
                       </div>
                       <div class="ak-full">
-                        <label [for]="'edit-secret-' + key.id">Replace secret key (optional — leave blank to keep {{ key.masked }})</label>
+                        <label [for]="'edit-secret-' + key.id">{{ tr('studio.admin.api-keys.replace-secret-key-optional-leave-blank', [key.masked]) }}</label>
                         <input [id]="'edit-secret-' + key.id" type="password" [(ngModel)]="draft.key"
-                               placeholder="Paste new key only if replacing…" autocomplete="off" spellcheck="false" />
+                               [placeholder]="tr('studio.admin.api-keys.paste-new-key-only-if-replacing')" autocomplete="off" spellcheck="false" />
                       </div>
                     </div>
 
                     <div class="ak-scope-box">
-                      <span class="ak-scope-title">Applies to</span>
+                      <span class="ak-scope-title">{{ tr('studio.admin.api-keys.applies-to') }}</span>
                       <div class="ak-scope-list">
                         <label class="ak-check">
                           <input type="checkbox" [ngModel]="draft.allInVendor"
                                  (ngModelChange)="onAllInVendorToggle(draft, $event, providerIdsOf(vendor))" />
-                          <strong>All services under {{ vendor.displayName }}</strong>
+                          <strong>{{ tr('studio.admin.api-keys.all-services-under', [vendor.displayName]) }}</strong>
                         </label>
                         @if (!draft.allInVendor) {
                           @for (p of vendor.providers; track p.id) {
@@ -323,20 +321,20 @@
                       <div class="row" style="gap: 1rem; flex-wrap: wrap;">
                         <label class="ak-check">
                           <input type="checkbox" [(ngModel)]="draft.enabled" />
-                          <span>Enabled</span>
+                          <span>{{ tr('studio.admin.api-keys.enabled') }}</span>
                         </label>
                         @if (key.cooldownUntilUtc) {
                           <label class="ak-check">
                             <input type="checkbox" [(ngModel)]="draft.clearCooldown" />
-                            <span>Clear active cooldown now</span>
+                            <span>{{ tr('studio.admin.api-keys.clear-active-cooldown-now') }}</span>
                           </label>
                         }
                       </div>
                     </div>
 
                     <div class="row ak-form-actions">
-                      <button type="button" (click)="saveEdit(vendor, key)" [disabled]="busy() !== null">Save changes</button>
-                      <button type="button" class="secondary" (click)="cancelEdit()">Cancel</button>
+                      <button type="button" (click)="saveEdit(vendor, key)" [disabled]="busy() !== null">{{ tr('studio.admin.api-keys.save-changes') }}</button>
+                      <button type="button" class="secondary" (click)="cancelEdit()">{{ tr('studio.admin.api-keys.cancel') }}</button>
                     </div>
                   </div>
                 }
@@ -349,11 +347,11 @@
   } @empty {
     <app-empty-state
       icon="🔑"
-      title="No matching API keys"
-      description="No vendor pool or key matches your current search and status filter."
+      [title]="tr('studio.admin.api-keys.no-matching-api-keys')"
+      [description]="tr('studio.admin.api-keys.no-vendor-pool-or-key-matches')"
       [filtered]="isFiltered()"
       (resetFilters)="clearFilters()" />
   }
 } @else if (loading()) {
-  <app-loading-state mode="list" [count]="4" title="Loading API key pools…" />
+  <app-loading-state mode="list" [count]="4" [title]="tr('studio.admin.api-keys.loading-api-key-pools')" />
 }

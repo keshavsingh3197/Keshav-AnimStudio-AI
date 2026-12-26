@@ -1,4 +1,3 @@
-import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -15,6 +14,9 @@ import { ChannelStyleService } from '../../core/services/channel-style.service';
 import { StatusService } from '../../core/services/status.service';
 import { StoryAgentService } from '../../core/services/story-agent.service';
 
+import { LocaleService } from '../../core/services/locale.service';
+import { liveTx, LiveDatePipe, LiveNumberPipe, LivePercentPipe, liveT, liveIntl } from '../../core/i18n/live.i18n';
+
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 
 /**
@@ -24,11 +26,13 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
  */
 @Component({
   selector: 'app-channel-style',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, PercentPipe],
+  imports: [LiveDatePipe, LiveNumberPipe, LivePercentPipe, FormsModule, RouterLink, ],
   templateUrl: './channel-style.component.html',
   styleUrls: ['./channel-style.component.css'],
 })
 export class ChannelStyleComponent implements OnInit, OnDestroy {
+  /** UI text in the visitor's language (hi/en). */
+  protected readonly tx = liveTx(inject(LocaleService));
   private readonly api = inject(ChannelStyleService);
   private readonly stories = inject(StoryAgentService);
   private readonly status = inject(StatusService);
@@ -80,14 +84,14 @@ export class ChannelStyleComponent implements OnInit, OnDestroy {
     this.error.set(null);
     this.api.get(id).subscribe({
       next: (p) => this.profile.set(p),
-      error: (err: unknown) => this.error.set(this.messageOf(err, 'Could not open that channel style.')),
+      error: (err: unknown) => this.error.set(this.messageOf(err, liveT('studio.live.couldNotOpenChannelStyle'))),
     });
   }
 
   study(fresh = false): void {
     const channel = (fresh ? this.profile()?.channelId : this.channelInput.trim()) ?? '';
     if (channel.length < 2) {
-      this.error.set('Enter a channel link, an @handle or the channel name.');
+      this.error.set(liveT('studio.live.enterChannelLinkHandleChannel'));
       return;
     }
     const permitted = fresh ? (this.profile()?.videoAnalysisPermitted ?? false) || this.permitted : this.permitted;
@@ -98,11 +102,11 @@ export class ChannelStyleComponent implements OnInit, OnDestroy {
         this.profile.set(p);
         this.studying.set(false);
         this.loadList();
-        this.status.notify([`Read ${p.metadata.videosRead} public videos from ${p.channelTitle}`]);
+        this.status.notify([liveT('studio.live.readP0PublicVideosP1', { p0: p.metadata.videosRead, p1: p.channelTitle })]);
       },
       error: (err: unknown) => {
         this.studying.set(false);
-        this.error.set(this.messageOf(err, 'Could not study that channel.'));
+        this.error.set(this.messageOf(err, liveT('studio.live.couldNotStudyChannel')));
       },
     });
   }
@@ -121,7 +125,7 @@ export class ChannelStyleComponent implements OnInit, OnDestroy {
         this.profile.set(p);
       }
     } catch (err: unknown) {
-      this.error.set(this.messageOf(err, 'Watching the videos stopped.'));
+      this.error.set(this.messageOf(err, liveT('studio.live.watchingVideosStopped')));
     } finally {
       this.watching.set(false);
     }
@@ -136,19 +140,19 @@ export class ChannelStyleComponent implements OnInit, OnDestroy {
     if (!p) return;
     this.api.resetReads(p.id).subscribe({
       next: (updated) => this.profile.set(updated),
-      error: (err: unknown) => this.error.set(this.messageOf(err, 'Could not reset the video reads.')),
+      error: (err: unknown) => this.error.set(this.messageOf(err, liveT('studio.live.couldNotResetVideoReads'))),
     });
   }
 
   remove(): void {
     const p = this.profile();
-    if (!p || !confirm(`Delete the style profile of ${p.channelTitle} and its ${p.ideas.length} ideas?`)) return;
+    if (!p || !confirm(liveT('studio.live.deleteStyleProfileP0Its', { p0: p.channelTitle, p1: p.ideas.length }))) return;
     this.api.delete(p.id).subscribe({
       next: () => {
         this.profile.set(null);
         this.loadList();
       },
-      error: (err: unknown) => this.error.set(this.messageOf(err, 'Could not delete it.')),
+      error: (err: unknown) => this.error.set(this.messageOf(err, liveT('studio.live.couldNotDelete'))),
     });
   }
 
@@ -172,7 +176,7 @@ export class ChannelStyleComponent implements OnInit, OnDestroy {
         },
         error: (err: unknown) => {
           this.generating.set(false);
-          this.error.set(this.messageOf(err, 'Could not make ideas.'));
+          this.error.set(this.messageOf(err, liveT('studio.live.couldNotMakeIdeas')));
         },
       });
   }
@@ -203,7 +207,7 @@ export class ChannelStyleComponent implements OnInit, OnDestroy {
       await firstValueFrom(this.api.linkStory(p.id, idea.id, run.id)).then((updated) => this.profile.set(updated));
       await this.router.navigate(['/story-agent', run.id]);
     } catch (err: unknown) {
-      this.error.set(this.messageOf(err, 'Could not start the story.'));
+      this.error.set(this.messageOf(err, liveT('studio.live.couldNotStartStory')));
     } finally {
       this.makingIdeaId.set(null);
     }
@@ -220,7 +224,7 @@ export class ChannelStyleComponent implements OnInit, OnDestroy {
   }
 
   scoreTitle(idea: ChannelStyleIdea): string {
-    return `Ranking score 0-100. About ${idea.estimatedViews.toLocaleString()} views if the studied channel posted it.`;
+    return liveT('studio.live.rankingScore0100About', { p0: idea.estimatedViews.toLocaleString(liveIntl()) });
   }
 
   watchUrl(videoId: string): string {

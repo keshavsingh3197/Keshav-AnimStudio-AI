@@ -1,4 +1,5 @@
 import { CanonFact, DeityEntry, SpeechVoiceOption, VaultCharacterDesignDto } from '../../core/services/studio-vault.service';
+import { liveT } from '../../core/i18n/live.i18n';
 
 /** Limits the server enforces (CharacterDesignRules.cs); kept here so the form stops a sheet before it is refused. */
 export const DESIGN_LIMITS = {
@@ -120,14 +121,14 @@ export function fromDraft(d: DesignDraft): VaultCharacterDesignDto | null {
 export function draftProblem(d: DesignDraft): string | null {
   const dto = fromDraft(d);
   if (!dto) return null;
-  if ((dto.personality?.length ?? 0) > DESIGN_LIMITS.personality) return `Keep the personality under ${DESIGN_LIMITS.personality} characters.`;
-  if ((dto.speakingStyle?.length ?? 0) > DESIGN_LIMITS.speakingStyle) return `Keep how they speak under ${DESIGN_LIMITS.speakingStyle} characters.`;
-  if (dto.palette.length > DESIGN_LIMITS.colours) return `At most ${DESIGN_LIMITS.colours} colours.`;
-  if (dto.palette.some((c) => !/^#[0-9a-f]{6}$/.test(c))) return 'Colours are #rrggbb.';
-  if (dto.props.length > DESIGN_LIMITS.props) return `At most ${DESIGN_LIMITS.props} things they carry.`;
-  if (dto.props.some((p) => p.length > DESIGN_LIMITS.prop)) return `Keep each thing they carry under ${DESIGN_LIMITS.prop} characters.`;
-  if (dto.catchphrases.length > DESIGN_LIMITS.catchphrases) return `At most ${DESIGN_LIMITS.catchphrases} lines they are known for.`;
-  if (dto.catchphrases.some((p) => p.length > DESIGN_LIMITS.catchphrase)) return `Keep each line under ${DESIGN_LIMITS.catchphrase} characters.`;
+  if ((dto.personality?.length ?? 0) > DESIGN_LIMITS.personality) return liveT('studio.live.keepPersonalityUnderP0Characters', { p0: DESIGN_LIMITS.personality });
+  if ((dto.speakingStyle?.length ?? 0) > DESIGN_LIMITS.speakingStyle) return liveT('studio.live.keepHowTheySpeakUnder', { p0: DESIGN_LIMITS.speakingStyle });
+  if (dto.palette.length > DESIGN_LIMITS.colours) return liveT('studio.live.mostP0Colours', { p0: DESIGN_LIMITS.colours });
+  if (dto.palette.some((c) => !/^#[0-9a-f]{6}$/.test(c))) return liveT('studio.live.coloursRrggbb');
+  if (dto.props.length > DESIGN_LIMITS.props) return liveT('studio.live.mostP0ThingsTheyCarry', { p0: DESIGN_LIMITS.props });
+  if (dto.props.some((p) => p.length > DESIGN_LIMITS.prop)) return liveT('studio.live.keepEachThingTheyCarry', { p0: DESIGN_LIMITS.prop });
+  if (dto.catchphrases.length > DESIGN_LIMITS.catchphrases) return liveT('studio.live.mostP0LinesTheyKnown', { p0: DESIGN_LIMITS.catchphrases });
+  if (dto.catchphrases.some((p) => p.length > DESIGN_LIMITS.catchphrase)) return liveT('studio.live.keepEachLineUnderP0', { p0: DESIGN_LIMITS.catchphrase });
   return null;
 }
 

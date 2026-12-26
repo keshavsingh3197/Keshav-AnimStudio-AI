@@ -19,37 +19,37 @@
   <section class="card rv-section" aria-labelledby="rv-voice-title" [class.rv-now]="waiting === 'narration'">
     <div class="rv-head">
       <div>
-        <h3 id="rv-voice-title">The voice</h3>
+        <h3 id="rv-voice-title">{{ t('studio.storyReview.the_voice') }}</h3>
         <p class="muted rv-lede">
           @if (r.options.narration === 'None') {
-            This story has subtitles only. Turn narration on in the Settings tab to give it a voice.
+            {{ t('studio.storyReview.this_story_has_subtitles_only_turn') }}
           } @else if (voiced().length === 0) {
-            The narration is made after the pictures. It appears here to listen to as soon as it is ready.
+            {{ t('studio.storyReview.the_narration_is_made_after_the') }}
           } @else {
-            Listen to each scene. Tick any you want spoken again (a new take of the same words), or change the voice for all of them.
+            {{ t('studio.storyReview.listen_to_each_scene_tick_any') }}
           }
         </p>
       </div>
       @if (r.voiceApprovedAtUtc) {
-        <span class="pill ok">✓ Approved {{ ago(r.voiceApprovedAtUtc) }}</span>
+        <span class="pill ok">{{ t('studio.storyReview.approved', [ago(r.voiceApprovedAtUtc)]) }}</span>
       } @else if (waiting === 'narration') {
-        <span class="pill warn">Waiting for you</span>
+        <span class="pill warn">{{ t('studio.storyReview.waiting_for_you') }}</span>
       }
     </div>
 
     @if (voiced().length > 0) {
       <div class="row rv-play">
         @if (sequence(); as at) {
-          <button type="button" class="secondary small" (click)="stopAll()">■ Stop</button>
-          <span class="muted">Playing scene {{ voiced()[at.index].number }} of {{ voiced().length }}{{ at.withMusic ? ', with the music' : '' }}…</span>
+          <button type="button" class="secondary small" (click)="stopAll()">{{ t('studio.storyReview.stop') }}</button>
+          <span class="muted">{{ t('studio.storyReview.playing_scene_of', [voiced()[at.index].number, voiced().length, at.withMusic ? t('studio.storyReview.with_the_music') : '']) }}</span>
         } @else {
-          <button type="button" class="secondary small" (click)="playAll(false)">▶ Play every scene</button>
+          <button type="button" class="secondary small" (click)="playAll(false)">{{ t('studio.storyReview.play_every_scene') }}</button>
           @if (r.music) {
-            <button type="button" class="secondary small" (click)="playAll(true)" title="The voice with the music under it, at the level set on the Music tab">▶ With the music</button>
+            <button type="button" class="secondary small" (click)="playAll(true)" [title]="t('studio.storyReview.the_voice_with_the_music_under')">{{ t('studio.storyReview.with_the_music_2') }}</button>
           }
         }
-        <div class="rv-speeds" role="group" aria-label="Listening speed">
-          <span class="muted">Listen at</span>
+        <div class="rv-speeds" role="group" [attr.aria-label]="t('studio.storyReview.listening_speed')">
+          <span class="muted">{{ t('studio.storyReview.listen_at') }}</span>
           @for (s of listenSpeeds; track s) {
             <button type="button" class="rv-chip" [class.rv-chip-on]="listenSpeed() === s" [attr.aria-pressed]="listenSpeed() === s"
                     (click)="listenSpeed.set(s)">{{ s }}×</button>
@@ -64,7 +64,7 @@
               <strong>{{ scene.number }}. {{ scene.headline }}</strong>
               <span class="muted">
                 @if (scene.audioSeconds) { {{ scene.audioSeconds | number: '1.0-1' }} s }
-                @if (scene.audioTake) { · take {{ scene.audioTake + 1 }} }
+                @if (scene.audioTake) { {{ t('studio.storyReview.take', [scene.audioTake + 1]) }} }
               </span>
             </div>
             <p class="rv-words" [attr.lang]="r.brief.language">{{ scene.narration }}</p>
@@ -72,22 +72,22 @@
               <div class="row rv-scene-actions">
                 @if (audio()[sceneKey(scene)]; as src) {
                   <audio controls preload="auto" [src]="src" [defaultPlaybackRate]="listenSpeed()" [playbackRate]="listenSpeed()"
-                         [attr.aria-label]="'Narration of scene ' + scene.number"></audio>
+                         [attr.aria-label]="t('studio.storyReview.narration_of_scene', [scene.number])"></audio>
                 } @else {
                   <button type="button" class="secondary small" [disabled]="loadingAudio() === sceneKey(scene)" (click)="listen(scene)">
                     @if (loadingAudio() === sceneKey(scene)) { <span class="spinner" aria-hidden="true"></span> }
-                    ▶ Listen
+                    {{ t('studio.storyReview.listen') }}
                   </button>
                 }
                 @if (!r.working) {
                   <label class="switch rv-retake">
                     <input type="checkbox" [checked]="retake().has(scene.number)" (change)="toggleRetake(scene.number, checked($event))" />
-                    <span>Take this scene again</span>
+                    <span>{{ t('studio.storyReview.take_this_scene_again') }}</span>
                   </label>
                 }
               </div>
             } @else {
-              <span class="muted">No narration yet.</span>
+              <span class="muted">{{ t('studio.storyReview.no_narration_yet') }}</span>
             }
           </li>
         }
@@ -95,13 +95,13 @@
 
       @if (!r.working && r.options.narration === 'Stock') {
         <details class="rv-change">
-          <summary>Change the voice for every scene</summary>
+          <summary>{{ t('studio.storyReview.change_the_voice_for_every_scene') }}</summary>
           <div class="rv-grid">
             @if (voices().length > 0) {
               <div class="rv-field">
-                <label for="rv-voice">Narrator voice</label>
+                <label for="rv-voice">{{ t('studio.storyReview.narrator_voice') }}</label>
                 <select id="rv-voice" (change)="voiceId.set(text($event) || null)">
-                  <option value="" [selected]="!voiceId()">The engine's default</option>
+                  <option value="" [selected]="!voiceId()">{{ t('studio.storyReview.the_engine_s_default') }}</option>
                   @for (voice of voices(); track voice.id) {
                     <option [value]="voice.id" [selected]="voice.id === voiceId()">{{ voiceLabel(voice) }}</option>
                   }
@@ -109,15 +109,15 @@
               </div>
             }
             <div class="rv-field">
-              <label for="rv-rate">Speed <span class="muted">{{ rate() | number: '1.2-2' }}×</span></label>
+              <label for="rv-rate">{{ t('studio.storyReview.speed') }} <span class="muted">{{ rate() | number: '1.2-2' }}×</span></label>
               <input id="rv-rate" type="range" min="0.7" max="1.3" step="0.05" [value]="rate()" (input)="rate.set(numeric($event))" />
             </div>
             @if (speaksStyle()) {
               <div class="rv-field rv-wide">
-                <label for="rv-delivery">Delivery <span class="muted">(how the lines are spoken)</span></label>
+                <label for="rv-delivery">{{ t('studio.storyReview.delivery') }} <span class="muted">{{ t('studio.storyReview.how_the_lines_are_spoken') }}</span></label>
                 <input id="rv-delivery" type="text" [attr.maxlength]="maxStyleChars" [value]="delivery()" (input)="setDelivery(text($event))"
-                       placeholder="Warm, unhurried storyteller" />
-                <div class="rv-chips" role="group" aria-label="Delivery suggestions">
+                       [placeholder]="t('studio.storyReview.warm_unhurried_storyteller')" />
+                <div class="rv-chips" role="group" [attr.aria-label]="t('studio.storyReview.delivery_suggestions')">
                   @for (s of deliverySuggestions; track s) {
                     <button type="button" class="rv-chip" [class.rv-chip-on]="delivery() === s" (click)="setDelivery(s)">{{ s }}</button>
                   }
@@ -127,7 +127,7 @@
             @if ((r.script?.cast?.length ?? 0) > 0) {
               <label class="switch rv-wide">
                 <input type="checkbox" [checked]="castVoices()" (change)="castVoices.set(checked($event))" />
-                <span>A voice for each character <span class="muted">(chosen automatically)</span></span>
+                <span>{{ t('studio.storyReview.a_voice_for_each_character') }} <span class="muted">{{ t('studio.storyReview.chosen_automatically') }}</span></span>
               </label>
             }
           </div>
@@ -139,21 +139,21 @@
           @if (waiting === 'narration') {
             <button type="button" [disabled]="busy() !== null" (click)="approve('narration')">
               @if (busy() === 'approve') { <span class="spinner" aria-hidden="true"></span> }
-              ✓ Approve the voice
+              {{ t('studio.storyReview.approve_the_voice') }}
             </button>
           }
           <button type="button" class="secondary" [disabled]="busy() !== null" (click)="redoVoice()">
             @if (busy() === 'voice') { <span class="spinner" aria-hidden="true"></span> }
             @if (voiceChanged()) {
-              ↻ Speak every scene again in this voice
+              {{ t('studio.storyReview.speak_every_scene_again_in_this') }}
             } @else if (retake().size > 0) {
-              ↻ Take {{ retake().size }} scene{{ retake().size === 1 ? '' : 's' }} again
+              {{ t('studio.storyReview.take_scene_again', [retake().size, retake().size === 1 ? '' : 's']) }}
             } @else {
-              ↻ Take every scene again
+              {{ t('studio.storyReview.take_every_scene_again') }}
             }
           </button>
           @if (r.voiceApprovedAtUtc || r.status === 'Completed') {
-            <span class="muted">Making the voice again builds the video again with it.</span>
+            <span class="muted">{{ t('studio.storyReview.making_the_voice_again_builds_the') }}</span>
           }
         </div>
       }
@@ -166,23 +166,23 @@
   <section class="card rv-section" aria-labelledby="rv-music-title" [class.rv-now]="waiting === 'music'">
     <div class="rv-head">
       <div>
-        <h3 id="rv-music-title">The music</h3>
+        <h3 id="rv-music-title">{{ t('studio.storyReview.the_music') }}</h3>
         <p class="muted rv-lede">
           @if (musicOff()) {
-            The video has no background music. Compose some or add your own below to change that.
+            {{ t('studio.storyReview.the_video_has_no_background_music') }}
           } @else if (r.music) {
-            Listen to it on its own, and with the voice at the level you want. Ask for another, change the brief, or use your own.
+            {{ t('studio.storyReview.listen_to_it_on_its_own') }}
           } @else if (musicMissing()) {
-            No music could be made here. Make it in Google's music tool with the brief below, then add the file.
+            {{ t('studio.storyReview.no_music_could_be_made_here') }}
           } @else {
-            The music is made after the voice. It appears here to listen to as soon as it is ready.
+            {{ t('studio.storyReview.the_music_is_made_after_the') }}
           }
         </p>
       </div>
       @if (r.musicApprovedAtUtc) {
-        <span class="pill ok">✓ Approved {{ ago(r.musicApprovedAtUtc) }}</span>
+        <span class="pill ok">{{ t('studio.storyReview.approved', [ago(r.musicApprovedAtUtc)]) }}</span>
       } @else if (waiting === 'music') {
-        <span class="pill warn">Waiting for you</span>
+        <span class="pill warn">{{ t('studio.storyReview.waiting_for_you') }}</span>
       }
     </div>
 
@@ -192,18 +192,18 @@
           <strong>{{ m.title }}</strong>
           <span class="muted">
             {{ m.artist }}
-            @if (m.source === 'composed') { · composed for this story }
-            @if (m.source === 'upload') { · your own file }
-            @if (m.seconds) { · asked for {{ m.seconds }} s }
+            @if (m.source === 'composed') { {{ t('studio.storyReview.composed_for_this_story') }} }
+            @if (m.source === 'upload') { {{ t('studio.storyReview.your_own_file') }} }
+            @if (m.seconds) { {{ t('studio.storyReview.asked_for_s', [m.seconds]) }} }
             @if (m.licenseCode && m.source === 'catalogue') { · {{ m.licenseCode }} }
           </span>
         </div>
         @if (audio()[musicKey()]; as src) {
-          <audio controls preload="auto" [src]="src" aria-label="The background music"></audio>
+          <audio controls preload="auto" [src]="src" [attr.aria-label]="t('studio.storyReview.the_background_music')"></audio>
         } @else {
           <button type="button" class="secondary small" [disabled]="loadingAudio() === musicKey()" (click)="listenMusic()">
             @if (loadingAudio() === musicKey()) { <span class="spinner" aria-hidden="true"></span> }
-            ▶ Listen
+            {{ t('studio.storyReview.listen') }}
           </button>
         }
       </div>
@@ -211,29 +211,28 @@
 
     @if (!r.working && r.script) {
       <div class="rv-field">
-        <label for="rv-volume">Level under the voice <span class="muted">{{ volume() * 100 | number: '1.0-0' }}%</span></label>
+        <label for="rv-volume">{{ t('studio.storyReview.level_under_the_voice') }} <span class="muted">{{ volume() * 100 | number: '1.0-0' }}%</span></label>
         <input id="rv-volume" type="range" min="0.05" max="0.5" step="0.01" [value]="volume()" (input)="setVolume(numeric($event))" />
-        <span class="muted rv-note">Play every scene "With the music" on the Voice tab to judge it by ear; the level is used when the video is built.</span>
+        <span class="muted rv-note">{{ t('studio.storyReview.play_every_scene_with_the_music') }}</span>
       </div>
 
       <details class="rv-change" [open]="musicMissing() || musicOff()">
-        <summary>The brief for the music <span class="muted">· about {{ briefSeconds() }} s, the length of the narration</span></summary>
-        <div class="rv-chips" role="group" aria-label="Music suggestions">
+        <summary>{{ t('studio.storyReview.the_brief_for_the_music') }} <span class="muted">{{ t('studio.storyReview.about_s_the_length_of_the', [briefSeconds()]) }}</span></summary>
+        <div class="rv-chips" role="group" [attr.aria-label]="t('studio.storyReview.music_suggestions')">
           @for (s of musicSuggestions; track s) {
             <button type="button" class="rv-chip" (click)="useSuggestion(s)">{{ s }}</button>
           }
         </div>
-        <textarea rows="5" class="rv-brief" aria-label="The brief for the music" [attr.maxlength]="maxBriefChars" [value]="brief()"
+        <textarea rows="5" class="rv-brief" [attr.aria-label]="t('studio.storyReview.the_brief_for_the_music')" [attr.maxlength]="maxBriefChars" [value]="brief()"
                   (input)="setBrief(text($event))"></textarea>
         <div class="row rv-brief-meta">
           <span class="muted">{{ brief().length }} / {{ maxBriefChars }}</span>
-          <button type="button" class="secondary small" (click)="copyBrief()">{{ copied() ? '✓ Copied' : 'Copy the brief' }}</button>
-          <a [href]="googleMusicTool" target="_blank" rel="noopener noreferrer">Open Google's music tool ↗</a>
+          <button type="button" class="secondary small" (click)="copyBrief()">{{ copied() ? t('studio.storyReview.copied') : t('studio.storyReview.copy_the_brief') }}</button>
+          <a [href]="googleMusicTool" target="_blank" rel="noopener noreferrer">{{ t('studio.storyReview.open_google_s_music_tool') }}</a>
         </div>
         @if (!composer()) {
           <p class="notice rv-note">
-            Composing here needs Google Gemini set up in Settings. Until then: copy the brief, make a track about {{ briefSeconds() }} s long in
-            Google's music tool (or any other), download it, and add it with "Use my own track".
+            {{ t('studio.storyReview.composing_here_needs_google_gemini_set', [briefSeconds()]) }}
           </p>
         }
       </details>
@@ -242,25 +241,25 @@
         @if (waiting === 'music') {
           <button type="button" [disabled]="busy() !== null" (click)="approve('music')">
             @if (busy() === 'approve') { <span class="spinner" aria-hidden="true"></span> }
-            ✓ {{ r.music ? 'Approve the music' : 'Go on without music' }}
+            ✓ {{ r.music ? t('studio.storyReview.approve_the_music') : t('studio.storyReview.go_on_without_music') }}
           </button>
         }
         @if (composer()) {
           <button type="button" class="secondary" [disabled]="busy() !== null || !brief().trim()" (click)="compose()">
             @if (busy() === 'music') { <span class="spinner" aria-hidden="true"></span> }
-            ↻ {{ r.music?.source === 'composed' ? 'Compose again' : 'Compose with Google Lyria' }}
+            ↻ {{ r.music?.source === 'composed' ? t('studio.storyReview.compose_again') : t('studio.storyReview.compose_with_google_lyria') }}
           </button>
         }
         @if (caps()?.music) {
-          <button type="button" class="secondary" [disabled]="busy() !== null" (click)="searchMusic()">Find a royalty-free track</button>
+          <button type="button" class="secondary" [disabled]="busy() !== null" (click)="searchMusic()">{{ t('studio.storyReview.find_a_royalty_free_track') }}</button>
         }
         <label class="rv-upload secondary" [class.rv-disabled]="busy() !== null">
           <input type="file" accept="audio/mpeg,audio/wav,.mp3,.wav" [disabled]="busy() !== null" (change)="upload($event)" />
           @if (busy() === 'upload') { <span class="spinner" aria-hidden="true"></span> }
-          ⬆ Use my own track
+          {{ t('studio.storyReview.use_my_own_track') }}
         </label>
         @if (r.music) {
-          <button type="button" class="secondary" [disabled]="busy() !== null" (click)="noMusic()">No music</button>
+          <button type="button" class="secondary" [disabled]="busy() !== null" (click)="noMusic()">{{ t('studio.storyReview.no_music') }}</button>
         }
       </div>
     }
@@ -272,20 +271,19 @@
   <section class="card rv-section" aria-labelledby="rv-look-title" [class.rv-now]="waiting === 'render'">
     <div class="rv-head">
       <div>
-        <h3 id="rv-look-title">Effects and transitions</h3>
+        <h3 id="rv-look-title">{{ t('studio.storyReview.effects_and_transitions') }}</h3>
         <p class="muted rv-lede">
-          Each scene's motion and the cut into the next were chosen from its mood. Watch the video above; if something feels off, ask
-          for a new look, change the style, or set a scene yourself, and the video is made again.
+          {{ t('studio.storyReview.each_scene_s_motion_and_the') }}
         </p>
       </div>
       @if (r.videoApprovedAtUtc) {
-        <span class="pill ok">✓ Approved {{ ago(r.videoApprovedAtUtc) }}</span>
+        <span class="pill ok">{{ t('studio.storyReview.approved', [ago(r.videoApprovedAtUtc)]) }}</span>
       } @else if (waiting === 'render') {
-        <span class="pill warn">Waiting for you</span>
+        <span class="pill warn">{{ t('studio.storyReview.waiting_for_you') }}</span>
       }
     </div>
 
-    <div class="rv-styles" role="radiogroup" aria-label="The feel of the effects">
+    <div class="rv-styles" role="radiogroup" [attr.aria-label]="t('studio.storyReview.the_feel_of_the_effects')">
       @for (s of lookStyles; track s.id) {
         <button type="button" role="radio" class="rv-style" [class.rv-style-on]="lookStyle() === s.id" [attr.aria-checked]="lookStyle() === s.id"
                 [disabled]="r.working" (click)="lookStyle.set(s.id)">
@@ -298,7 +296,7 @@
     <div class="rv-table-wrap">
       <table class="rv-table">
         <thead>
-          <tr><th scope="col">Scene</th><th scope="col">Motion</th><th scope="col">Into the next</th><th scope="col"><span class="sr-only">Who chose</span></th></tr>
+          <tr><th scope="col">{{ t('studio.storyReview.scene') }}</th><th scope="col">{{ t('studio.storyReview.motion') }}</th><th scope="col">{{ t('studio.storyReview.into_the_next') }}</th><th scope="col"><span class="sr-only">{{ t('studio.storyReview.who_chose') }}</span></th></tr>
         </thead>
         <tbody>
           @for (scene of scenes(); track scene.number; let last = $last) {
@@ -306,9 +304,9 @@
               <th scope="row"><span class="rv-num">{{ scene.number }}</span> {{ scene.headline }} @if (scene.mood) { <span class="muted">· {{ scene.mood }}</span> }</th>
               <td>
                 @if (scene.hasVideo) {
-                  <span class="muted">Moving clip</span>
+                  <span class="muted">{{ t('studio.storyReview.moving_clip') }}</span>
                 } @else {
-                  <select [attr.aria-label]="'Motion of scene ' + scene.number" [disabled]="r.working"
+                  <select [attr.aria-label]="t('studio.storyReview.motion_of_scene', [scene.number])" [disabled]="r.working"
                           (change)="editLook(scene, { effect: $any(text($event)) })">
                     @for (e of effects; track e) {
                       <option [value]="e" [selected]="effectOf(scene) === e">{{ effectLabel[e] }}</option>
@@ -318,17 +316,17 @@
               </td>
               <td>
                 @if (last) {
-                  <span class="muted">The end</span>
+                  <span class="muted">{{ t('studio.storyReview.the_end') }}</span>
                 } @else {
                   <div class="row rv-cut">
-                    <select [attr.aria-label]="'Transition after scene ' + scene.number" [disabled]="r.working"
+                    <select [attr.aria-label]="t('studio.storyReview.transition_after_scene', [scene.number])" [disabled]="r.working"
                             (change)="editLook(scene, { transition: $any(text($event)) })">
-                      @for (t of transitions; track t) {
-                        <option [value]="t" [selected]="transitionOf(scene) === t">{{ transitionLabel[t] }}</option>
+                      @for (tr of transitions; track tr) {
+                        <option [value]="tr" [selected]="transitionOf(scene) === tr">{{ transitionLabel[tr] }}</option>
                       }
                     </select>
                     @if (transitionOf(scene) !== 'None') {
-                      <input type="number" min="0.2" max="1.5" step="0.1" class="rv-seconds" [attr.aria-label]="'Seconds of the transition after scene ' + scene.number"
+                      <input type="number" min="0.2" max="1.5" step="0.1" class="rv-seconds" [attr.aria-label]="t('studio.storyReview.seconds_of_the_transition_after_scene', [scene.number])"
                              [value]="secondsOf(scene)" [disabled]="r.working" (change)="editLook(scene, { transitionSeconds: numeric($event) })" />
                       <span class="muted">s</span>
                     }
@@ -337,9 +335,9 @@
               </td>
               <td>
                 @if (pinned(scene)) {
-                  <button type="button" class="secondary small" [disabled]="r.working" (click)="automatic(scene)" title="Let the build choose this scene again">Set by you · auto</button>
+                  <button type="button" class="secondary small" [disabled]="r.working" (click)="automatic(scene)" [title]="t('studio.storyReview.let_the_build_choose_this_scene')">{{ t('studio.storyReview.set_by_you_auto') }}</button>
                 } @else {
-                  <span class="muted">auto</span>
+                  <span class="muted">{{ t('studio.storyReview.auto') }}</span>
                 }
               </td>
             </tr>
@@ -350,7 +348,7 @@
 
     @if (!r.working) {
       <div class="rv-field">
-        <label for="rv-look-volume">Music level <span class="muted">{{ volume() * 100 | number: '1.0-0' }}%</span></label>
+        <label for="rv-look-volume">{{ t('studio.storyReview.music_level') }} <span class="muted">{{ volume() * 100 | number: '1.0-0' }}%</span></label>
         <input id="rv-look-volume" type="range" min="0" max="0.5" step="0.01" [value]="volume()" (input)="setVolume(numeric($event))" />
       </div>
 
@@ -358,17 +356,17 @@
         @if (waiting === 'render') {
           <button type="button" [disabled]="busy() !== null" (click)="approve('render')">
             @if (busy() === 'approve') { <span class="spinner" aria-hidden="true"></span> }
-            ✓ Approve the video
+            {{ t('studio.storyReview.approve_the_video') }}
           </button>
         }
-        <button type="button" class="secondary" [disabled]="busy() !== null" (click)="newLook()" title="A fresh automatic choice for every scene you did not set">
+        <button type="button" class="secondary" [disabled]="busy() !== null" (click)="newLook()" [title]="t('studio.storyReview.a_fresh_automatic_choice_for_every')">
           @if (busy() === 'look') { <span class="spinner" aria-hidden="true"></span> }
-          ↻ New look
+          {{ t('studio.storyReview.new_look') }}
         </button>
         @if (lookEdited() || lookStyle() !== (r.options.lookStyle ?? 'Auto') || volume() !== r.options.musicVolume) {
-          <button type="button" class="secondary" [disabled]="busy() !== null" (click)="applyLook()">Make it again with my changes</button>
+          <button type="button" class="secondary" [disabled]="busy() !== null" (click)="applyLook()">{{ t('studio.storyReview.make_it_again_with_my_changes') }}</button>
         }
-        <span class="muted">The voice and music are kept; only the video is made again.</span>
+        <span class="muted">{{ t('studio.storyReview.the_voice_and_music_are_kept') }}</span>
       </div>
     }
   </section>
@@ -376,9 +374,9 @@
 
 @if (confirmNoMusicOpen()) {
   <app-confirm-dialog
-    title="Remove background music?"
-    message="Make the video without background music?"
-    confirmLabel="No music"
+    [title]="t('studio.storyReview.remove_background_music')"
+    [message]="t('studio.storyReview.make_the_video_without_background_music')"
+    [confirmLabel]="t('studio.storyReview.no_music')"
     tone="warn"
     [busy]="busy() === 'music'"
     (confirmed)="confirmNoMusic()"

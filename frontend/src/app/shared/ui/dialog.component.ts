@@ -1,6 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, OnDestroy, inject, input, output, viewChild } from '@angular/core';
 
+import { LocaleService } from '../../core/services/locale.service';
+
 let nextId = 0;
 
 const FOCUSABLE =
@@ -53,7 +55,7 @@ export type DialogTone = 'neutral' | 'warn' | 'danger';
           <button
             type="button"
             class="ui-dlg-close"
-            aria-label="Close dialog"
+            [attr.aria-label]="locale.t('studio.dialog.close')"
             [disabled]="busy()"
             (click)="dismissed.emit()">&#10005;</button>
         </header>
@@ -201,6 +203,7 @@ export class UiDialogComponent implements AfterViewInit, OnDestroy {
   protected readonly uid = `ui-dialog-${++nextId}`;
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   private readonly document = inject(DOCUMENT);
+  protected readonly locale = inject(LocaleService);
   private readonly opener = this.document.activeElement as HTMLElement | null;
 
   ngAfterViewInit(): void {
