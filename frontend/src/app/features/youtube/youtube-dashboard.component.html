@@ -28,6 +28,88 @@
     </div>
   </header>
 
+  <details style="margin:0 0 14px;padding:14px 16px;border-radius:12px;background:#0f172a;border:1px solid #334155;color:#f1f5f9;" open>
+    <summary style="cursor:pointer;font-weight:700;font-size:0.95rem;display:flex;justify-content:space-between;align-items:center;">
+      <span>🚀 Auto-Remake &amp; Smart SEO Scheduler (Paste Any Link → Prompts, Metadata &amp; Best Channel Time)</span>
+      <span style="font-size:0.8rem;color:#4ade80;">Recommended: {{ remakeScheduleLabel() }}</span>
+    </summary>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input
+          type="text"
+          style="flex:1;min-width:260px;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:8px 10px;"
+          placeholder="Paste YouTube video or Short URL to analyze & auto-generate prompts + SEO…"
+          [ngModel]="remakeSourceUrl()"
+          (ngModelChange)="remakeSourceUrl.set($event)"
+        />
+        <button type="button" class="yt-btn-secondary" (click)="analyzeYouTubeLink()" [disabled]="analyzingRemake()">
+          {{ analyzingRemake() ? 'Analyzing…' : '🔍 Analyze Link & Fill SEO + Prompts' }}
+        </button>
+        <button type="button" class="yt-btn-secondary" (click)="loadLocalRenders()">↻ Scan Renders</button>
+      </div>
+
+      @if (remakePrompts().length > 0) {
+        <div style="background:#020617;border:1px solid #1e293b;border-radius:8px;padding:10px;font-size:0.82rem;color:#cbd5e1;">
+          <strong>🎨 Generated 3D Scene Prompts (ready for AnimStudio / Google Flow / external AI tools):</strong>
+          @for (p of remakePrompts(); track $index) {
+            <div style="margin-top:6px;padding:6px 8px;background:#0f172a;border-radius:6px;">{{ p }}</div>
+          }
+        </div>
+      }
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <input
+          type="text"
+          style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:8px 10px;"
+          placeholder="Local render path under renders/ (e.g. hanuman_ravan_short/Hanuman_Ravan_3D_Short_9x16_FINAL.mp4)"
+          [ngModel]="selectedLocalRender()"
+          (ngModelChange)="selectedLocalRender.set($event)"
+        />
+        <input
+          type="text"
+          style="background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:8px 10px;"
+          placeholder="SEO Title"
+          [ngModel]="remakeTitle()"
+          (ngModelChange)="remakeTitle.set($event)"
+        />
+      </div>
+
+      <textarea
+        rows="3"
+        style="width:100%;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:0.85rem;"
+        placeholder="SEO Description & Hashtags"
+        [ngModel]="remakeDescription()"
+        (ngModelChange)="remakeDescription.set($event)"
+      ></textarea>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input
+          type="text"
+          style="flex:2;min-width:220px;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:0.84rem;"
+          placeholder="Comma-separated SEO tags"
+          [ngModel]="remakeTags()"
+          (ngModelChange)="remakeTags.set($event)"
+        />
+        <input
+          type="text"
+          style="width:210px;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:0.84rem;"
+          placeholder="UTC Schedule ISO"
+          [ngModel]="remakePublishAtUtc()"
+          (ngModelChange)="remakePublishAtUtc.set($event)"
+        />
+        <button type="button" class="yt-btn-primary" (click)="scheduleSelectedLocalRender()" [disabled]="localPublishBusy() || loading()">
+          {{ localPublishBusy() ? 'Uploading & Scheduling…' : '📅 Schedule Publish on OMKAR SHIV Bhakti' }}
+        </button>
+      </div>
+    </div>
+  </details>
+
+  @if (localPublishStatus(); as lps) {
+    <div style="margin:0 0 14px;padding:12px 16px;border-radius:10px;background:#0f172a;border:1px solid #22c55e;color:#dcfce7;font-weight:600;">
+      {{ lps }}
+    </div>
+  }
+
   <app-yt-nav />
 
   @if (auth.isAnonymous()) {

@@ -619,6 +619,20 @@
               <span>{{ showBlueprint() ? '▲' : '▼' }}</span>
             </button>
             @if (showBlueprint()) {
+              <div class="rk-backdrop-box" style="margin: 0.75rem 0;">
+                <div class="rk-backdrop-copy">
+                  <strong>🎨 External AI Prompt-Pack (Flow / Midjourney / ChatGPT / Gemini Web)</strong>
+                  <span class="rk-muted">Copy or download scene-by-scene prompts (<code>scene_1.jpg</code>…<code>scene_{{ job.fullScenes.length }}.jpg</code> + <code>thumbnail_bg.jpg</code>) to generate art with zero API cost.</span>
+                </div>
+                <div class="rk-backdrop-controls">
+                  <select [ngModel]="promptPackAspect()" (ngModelChange)="promptPackAspect.set($event)" aria-label="Prompt pack aspect ratio">
+                    <option value="16:9">16:9 Video</option>
+                    <option value="9:16">9:16 Short</option>
+                  </select>
+                  <button type="button" class="rk-btn tiny primary" (click)="copyPromptPack(job)">📋 Copy Pack</button>
+                  <button type="button" class="rk-btn tiny secondary" (click)="downloadPromptPack(job)">⬇ prompts.txt</button>
+                </div>
+              </div>
               <div class="rk-blueprint-list">
                 @for (sc of job.fullScenes; track sc.id) {
                   <div class="rk-scene-row">

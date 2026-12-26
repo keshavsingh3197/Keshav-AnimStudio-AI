@@ -1,6 +1,6 @@
 import { isNight, placeKind } from '../video-cartoon/cartoon-toon';
 import { COMEDY_FX } from '../video-cartoon/comedy-fx';
-import { SAMPLE_COMEDY, SAMPLE_GANG, SAMPLE_PUSHPA_RULE, SAMPLE_SPOOF, SAMPLE_TRAILER, parseComedyScript, scriptGuide, withStyleLine } from './comedy-script';
+import { SAMPLE_COMEDY, SAMPLE_DRAGON_SPOOF, SAMPLE_GANG, SAMPLE_PUSHPA_RULE, SAMPLE_SPOOF, SAMPLE_TRAILER, parseComedyScript, scriptGuide, withStyleLine } from './comedy-script';
 import { movieTimeline } from './movie-timeline';
 import { movieLength, planMovie } from './story-movie';
 
@@ -241,6 +241,17 @@ Chintu: Not me!`);
     expect(movie.map((m) => m.start)).toEqual(asked.map((_, i) => asked.slice(0, i).reduce((a, b) => a + b, 0)));
     expect(movieLength(movie)).toBe(asked.reduce((a, b) => a + b, 0));
     expect(movieLength(movie)).toBe(603);
+  });
+
+  it('plans the built-in Dragon Glimpse spoof to exactly 4:29 (269s) with zero warnings', () => {
+    const s = parseComedyScript(SAMPLE_DRAGON_SPOOF);
+    const asked = s.scenes.map((x) => s.edits[x.number]?.seconds ?? 0);
+    expect(s.scenes.length).toBe(6);
+    expect(asked.every((x) => x > 0)).toBe(true);
+    expect(s.warnings).toEqual([]);
+    const movie = planMovie(s.scenes, () => true, (x) => x.estimatedSeconds, () => [], false, (x) => s.edits[x.number]);
+    expect(movie.map((m) => m.duration)).toEqual(asked);
+    expect(movieLength(movie)).toBe(269);
   });
 
   it('writes a 2D and a 3D template, and sets the style line of a script', () => {

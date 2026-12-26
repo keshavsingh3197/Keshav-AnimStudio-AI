@@ -55,8 +55,7 @@ public sealed class YtDlpMediaDownloader(
                 "--skip-download",
                 "--no-warnings",
                 "--geo-bypass",
-                // TLS certificates are always verified: no --no-check-certificates.
-                "--extractor-args", "youtube:player_client=ios,android,web",
+                // Let yt-dlp choose working YouTube clients automatically instead of pinning stale clients.
             };
             AddCookies(arguments);
             arguments.AddRange(["--", fetchUrl.AbsoluteUri]);
@@ -222,11 +221,11 @@ public sealed class YtDlpMediaDownloader(
             var res = (request.Resolution ?? "best").Trim().ToLowerInvariant();
             var formatSelector = res switch
             {
-                "1080p" => "bestvideo[height<=?1080]+bestaudio/best[height<=?1080]/best",
-                "720p" => "bestvideo[height<=?720]+bestaudio/best[height<=?720]/best",
-                "480p" => "bestvideo[height<=?480]+bestaudio/best[height<=?480]/best",
-                "360p" => "bestvideo[height<=?360]+bestaudio/best[height<=?360]/best",
-                _ => "bestvideo+bestaudio/best"
+                "1080p" => "bestvideo[height<=?1080]+bestaudio/best[height<=?1080]/bestvideo*+bestaudio/best",
+                "720p" => "bestvideo[height<=?720]+bestaudio/best[height<=?720]/bestvideo*+bestaudio/best",
+                "480p" => "bestvideo[height<=?480]+bestaudio/best[height<=?480]/bestvideo*+bestaudio/best",
+                "360p" => "bestvideo[height<=?360]+bestaudio/best[height<=?360]/bestvideo*+bestaudio/best",
+                _ => "bestvideo*+bestaudio/best"
             };
 
             arguments.Add("-f");
@@ -241,7 +240,6 @@ public sealed class YtDlpMediaDownloader(
             "--no-warnings",
             "--restrict-filenames",
             "--geo-bypass",
-            "--extractor-args", "youtube:player_client=ios,android,web",
             "-o", Path.Combine(targetDirectory, stem + ".%(ext)s"),
             "--print-to-file", "%(title)s\t%(duration)s", Path.Combine(targetDirectory, "meta.txt"),
             "--",
@@ -249,6 +247,15 @@ public sealed class YtDlpMediaDownloader(
         ]);
 
         var (exitCode, _, stderr) = await RunAsync(arguments, targetDirectory, platform, ct).ConfigureAwait(false);
+
+        if (exitCode != 0 && !isAudio && stderr.Contains("Requested format is not available", StringComparison.OrdinalIgnoreCase))
+        {
+            logger.LogInformation("Retrying yt-dlp download for {Platform} with default format selection...", platform.Id);
+            var fIdx = arguments.IndexOf("-f");
+            if (fIdx >= 0 && fIdx + 1 < arguments.Count)
+                arguments.RemoveRange(fIdx, 2);
+            (exitCode, _, stderr) = await RunAsync(arguments, targetDirectory, platform, ct).ConfigureAwait(false);
+        }
 
         if (exitCode != 0)
         {

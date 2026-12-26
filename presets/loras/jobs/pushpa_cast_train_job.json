@@ -1,0 +1,12 @@
+{
+  "tag": "pushpa_cast",
+  "baseModel": "Wan-AI/Wan2.1-I2V-14B-480P-Diffusers",
+  "sampleCount": 6,
+  "loraRank": 16,
+  "trainSteps": 800,
+  "learningRate": 0.0001,
+  "outputLora": "presets/loras/pushpa_cast.safetensors",
+  "datasetPath": "training_data/pushpa_cast",
+  "recommendedGpu": "NVIDIA RTX 4090 / A100 24GB+ (RunPod / Vast.ai / GCP)",
+  "cloudCommand": "accelerate launch --mixed_precision=bf16 train_wan_lora.py --pretrained_model_name_or_path=Wan-AI/Wan2.1-I2V-14B-480P-Diffusers --dataset_dir=./training_data/pushpa_cast --rank=16 --max_train_steps=800 --learning_rate=1e-4 --output_dir=./presets/loras --output_name=pushpa_cast"
+}

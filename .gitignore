@@ -122,3 +122,18 @@ engines/**/unity-3d-studio/Assets/**/*.meta
 engines/**/unity-3d-studio/Assets/*.meta
 engines/**/unity-3d-studio/Assets/*.asset
 engines/**/unity-3d-studio/Assets/*.asset.meta
+
+# Generated video exports & media
+exports/
+
+# Unity caches across all engines/* projects
+engines/**/[Ll]ibrary/
+engines/**/[Tt]emp/
+engines/**/[Ll]ogs/
+engines/**/[Uu]serSettings/
+engines/**/[Oo]bj/
+engines/**/[Bb]uild/
+engines/**/[Bb]uilds/
+engines/**/*.csproj
+engines/**/*.sln
+engines/**/*.slnx

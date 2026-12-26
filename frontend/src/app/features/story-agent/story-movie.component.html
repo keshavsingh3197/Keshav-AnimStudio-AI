@@ -38,6 +38,8 @@
     }
   </header>
 
+  <app-colab-gpu-helper />
+
   @if (demo) {
     <details class="card sm-script" [open]="!scenes().length || phase() === 'loading'">
       <summary>{{ t('studio.storyMovie.script') }} <span class="muted sm-tiny">{{ t('studio.storyMovie.edit_it_and_make_the_movie') }}</span></summary>
@@ -83,6 +85,7 @@
             <button type="button" role="menuitem" (click)="loadTrailerSample()" [title]="t('studio.storyMovie.title_cards_punch_in_close_ups')">{{ t('studio.storyMovie.the_trailer_spoof') }}</button>
             <button type="button" role="menuitem" (click)="loadSpoofSample()" [title]="t('studio.storyMovie.hero_entry_with_glow_jeep_and')">{{ t('studio.storyMovie.the_action_spoof') }}</button>
             <button type="button" role="menuitem" (click)="loadGangSample()" [title]="t('studio.storyMovie.a_night_campfire_the_gang_s')">{{ t('studio.storyMovie.the_gangster_spoof') }}</button>
+            <button type="button" role="menuitem" (click)="loadDragonSpoofSample()" title="Complete 4:29 6-scene Dragon Glimpse 3D spoof: chai history briefing, Genesis tapri montage, devil reveal, campfire revolver monologue, checkpost & forest chase">🐉 Dragon Glimpse Spoof (3D)</button>
           </div>
         </details>
       </div>

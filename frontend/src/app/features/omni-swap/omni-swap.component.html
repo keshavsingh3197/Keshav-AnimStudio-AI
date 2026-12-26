@@ -1,0 +1,208 @@
+<app-ai-lab-nav />
+
+<div class="omni-page">
+  <header class="omni-header">
+    <div>
+      <h1>✨ Omni Video Swap</h1>
+      <p>
+        Paste a YouTube link or upload an MP4 → auto-crop captions → chunk (≤13 s) → generate
+        consistent Gemini Nano Banana 3 references → batch-edit with Gemini Omni 1.2 Flash →
+        stitch with untouched original audio + thumbnail.
+      </p>
+    </div>
+
+    @if (envStatus(); as st) {
+      <div class="env-pills">
+        <span class="pill" [class.ok]="st.ytDlpAvailable" [class.bad]="!st.ytDlpAvailable">
+          yt-dlp {{ st.ytDlpAvailable ? '✓' : '✕' }}
+        </span>
+        <span class="pill" [class.ok]="st.ffmpegAvailable" [class.bad]="!st.ffmpegAvailable">
+          ffmpeg {{ st.ffmpegAvailable ? '✓' : '✕' }}
+        </span>
+        <span class="pill" [class.ok]="st.pythonAvailable" [class.bad]="!st.pythonAvailable">
+          python {{ st.pythonAvailable ? '✓' : '✕' }}
+        </span>
+        <span class="pill" [class.ok]="st.geminiKeyConfigured" [class.bad]="!st.geminiKeyConfigured">
+          GEMINI_API_KEY {{ st.geminiKeyConfigured ? '✓' : '✕' }}
+        </span>
+      </div>
+    }
+  </header>
+
+  <div class="omni-grid">
+    <!-- Left: Create Job Form -->
+    <section class="card">
+      <div class="card-head">
+        <h2>New Swap Job</h2>
+        <div class="presets">
+          <button type="button" class="btn-ghost" (click)="applyPreset('thor-doom')">Thor vs Doom</button>
+          <button type="button" class="btn-ghost" (click)="applyPreset('hanuman-makardhwaj')">Hanuman vs Makardhwaj</button>
+        </div>
+      </div>
+
+      <div class="mode-toggle">
+        <button type="button" [class.active]="inputMode === 'url'" (click)="inputMode = 'url'">YouTube URL</button>
+        <button type="button" [class.active]="inputMode === 'file'" (click)="inputMode = 'file'">Upload MP4</button>
+      </div>
+
+      @if (inputMode === 'url') {
+        <label class="field">
+          <span>YouTube Link</span>
+          <input type="url" [(ngModel)]="sourceUrl" placeholder="https://www.youtube.com/shorts/..." />
+        </label>
+      } @else {
+        <label class="field">
+          <span>Source Video (MP4)</span>
+          <input type="file" accept="video/mp4,video/*" (change)="onFileSelected($event)" />
+        </label>
+      }
+
+      <label class="field">
+        <span>Title (optional)</span>
+        <input type="text" [(ngModel)]="title" placeholder="e.g. Hanuman vs Makardhwaj" />
+      </label>
+
+      <label class="field">
+        <span>Reference Character 1 Prompt</span>
+        <textarea rows="2" [(ngModel)]="refPrompt1" placeholder="Describe first character in detail (no real actor names)..."></textarea>
+      </label>
+
+      <label class="field">
+        <span>Reference Character 2 Prompt (optional)</span>
+        <textarea rows="2" [(ngModel)]="refPrompt2" placeholder="Describe second character in detail..."></textarea>
+      </label>
+
+      <label class="field">
+        <span>Swap / Edit Prompt</span>
+        <textarea rows="2" [(ngModel)]="swapPrompt"></textarea>
+      </label>
+
+      <label class="field">
+        <span>Modern Background Swap Prompt (optional 2nd pass)</span>
+        <textarea rows="2" [(ngModel)]="backgroundPrompt" placeholder="Leave blank to keep original background..."></textarea>
+      </label>
+
+      <div class="row-3">
+        <label class="field">
+          <span>Aspect Ratio</span>
+          <select [(ngModel)]="aspectRatio">
+            <option value="auto">Auto</option>
+            <option value="9:16">9:16 (Shorts)</option>
+            <option value="16:9">16:9 (Landscape)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Chunk (sec)</span>
+          <input type="number" min="5" max="13" [(ngModel)]="chunkSeconds" />
+        </label>
+        <label class="field">
+          <span>Parallelism</span>
+          <input type="number" min="1" max="4" [(ngModel)]="concurrency" />
+        </label>
+      </div>
+
+      <div class="row-2">
+        <label class="field">
+          <span>Thumbnail Top Text</span>
+          <input type="text" [(ngModel)]="thumbTopText" placeholder="HANUMAN VS MAKARDHWAJ" />
+        </label>
+        <label class="field">
+          <span>Thumbnail Bottom Punchline</span>
+          <input type="text" [(ngModel)]="thumbBottomText" placeholder="FATHER VS SON! EPIC CLASH" />
+        </label>
+      </div>
+
+      <label class="check">
+        <input type="checkbox" [(ngModel)]="cropTextBars" />
+        <span>Auto-crop top/bottom letterbox captions &amp; watermarks</span>
+      </label>
+
+      @if (errorMsg()) {
+        <p class="error">{{ errorMsg() }}</p>
+      }
+
+      <button type="button" class="btn-primary" [disabled]="submitting()" (click)="startJob()">
+        {{ submitting() ? 'Starting Pipeline…' : '🚀 Run Omni Video Swap' }}
+      </button>
+    </section>
+
+    <!-- Right: Job Progress & Output Preview -->
+    <section class="card">
+      <h2>Jobs &amp; Output</h2>
+
+      @if (jobs().length === 0) {
+        <p class="muted">No swap jobs yet. Paste a link on the left and click Run!</p>
+      } @else {
+        <div class="job-list">
+          @for (j of jobs(); track j.jobId) {
+            <button
+              type="button"
+              class="job-item"
+              [class.selected]="selectedJob()?.jobId === j.jobId"
+              (click)="selectJob(j)"
+            >
+              <span class="job-title">{{ j.sourceTitle || j.jobId }}</span>
+              <span class="badge" [attr.data-stage]="j.stage">{{ j.stage }} · {{ j.progress }}%</span>
+            </button>
+          }
+        </div>
+      }
+
+      @if (selectedJob(); as job) {
+        <div class="detail">
+          <div class="progress-track">
+            <div class="progress-fill" [style.width.%]="job.progress"></div>
+          </div>
+          <p class="muted">
+            Stage: <strong>{{ job.stage }}</strong> · {{ job.aspectRatio }} ·
+            {{ job.duration ? (job.duration | number: '1.1-1') + 's' : '…' }}
+          </p>
+
+          @if (job.error) {
+            <p class="error">{{ job.error }}</p>
+          }
+
+          @if (job.chunks.length > 0) {
+            <div class="chunk-grid">
+              @for (c of job.chunks; track c.index) {
+                <span class="chunk-chip" [attr.data-status]="c.status">
+                  #{{ c.index + 1 }} ({{ c.duration | number: '1.0-1' }}s) · {{ c.status }}
+                </span>
+              }
+            </div>
+          }
+
+          @if (job.refImages.length > 0) {
+            <h3>Reference Images</h3>
+            <div class="ref-grid">
+              @for (img of job.refImages; track img) {
+                <img [src]="mediaUrl(job.jobId, img)" [alt]="img" />
+              }
+            </div>
+          }
+
+          @if (job.finalVideo) {
+            <h3>Final Video (Original Audio Preserved)</h3>
+            <video controls [src]="mediaUrl(job.jobId, job.finalVideo)" class="final-video"></video>
+            <div class="downloads">
+              <a class="btn-ghost" [href]="mediaUrl(job.jobId, job.finalVideo)" download>Download MP4</a>
+              @if (job.thumbnail) {
+                <a class="btn-ghost" [href]="mediaUrl(job.jobId, job.thumbnail)" download>Download Thumbnail</a>
+              }
+            </div>
+          }
+
+          @if (job.thumbnail) {
+            <h3>Generated Thumbnail</h3>
+            <img [src]="mediaUrl(job.jobId, job.thumbnail)" alt="Generated thumbnail" class="final-thumb" />
+          }
+
+          @if (job.logs.length > 0) {
+            <h3>Pipeline Logs</h3>
+            <pre class="logs">{{ job.logs.join('\n') }}</pre>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</div>

@@ -61,6 +61,7 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
   readonly showCliHelper = signal(false);
   readonly showLogs = signal(true);
   readonly showBlueprint = signal(false);
+  readonly promptPackAspect = signal<'16:9' | '9:16'>('16:9');
 
   // New Job Launchpad Form State
   sourceMode: RemakeDeliverySourceMode = 'YouTubeUrl';
@@ -581,6 +582,55 @@ export class RemakeAgentComponent implements OnInit, OnDestroy {
       clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
+  }
+
+  buildPromptPack(job: RemakeDeliveryJob): string {
+    const aspect = this.promptPackAspect();
+    const orientation = aspect === '9:16' ? 'Vertical 9:16' : 'Wide 16:9';
+    const style =
+      `${orientation} high-budget cinematic Indian mythological / storytelling digital painting, ` +
+      `rich golden god rays and warm atmospheric lighting, painterly brushstrokes, ` +
+      `zero text, zero captions, zero watermarks, zero borders.`;
+
+    const lines: string[] = [
+      `=== KESHAV VISUAL STORY STUDIO — EXTERNAL AI PROMPT PACK ===`,
+      `Job: ${job.title || job.id}`,
+      `Format: ${aspect} (${aspect === '9:16' ? '1080x1920 Shorts' : '1920x1080 YouTube Video'})`,
+      `Compatible tools: Google Flow, Midjourney, ChatGPT, Gemini Web`,
+      ``,
+      `STYLE HEADER (included in every prompt below):`,
+      style,
+      ``,
+      `--- THUMBNAIL BACKGROUND (thumbnail_bg.jpg) ---`,
+      `${style} Peak-emotion hero composition for "${job.title || job.id}", clear focal subject on the right with clean dark atmospheric space on the left for bold headline text.`,
+      ``,
+    ];
+
+    job.fullScenes.forEach((sc, idx) => {
+      const n = idx + 1;
+      lines.push(`--- SCENE ${n} (scene_${n}.jpg) — ${sc.title} ---`);
+      lines.push(`Narration: ${sc.narration}`);
+      lines.push(`Prompt: ${style} Depict: ${sc.title}. Context: ${sc.narration}`);
+      lines.push(``);
+    });
+
+    return lines.join('\n');
+  }
+
+  copyPromptPack(job: RemakeDeliveryJob): void {
+    this.copyText(this.buildPromptPack(job), `External AI Prompt Pack (${this.promptPackAspect()})`);
+  }
+
+  downloadPromptPack(job: RemakeDeliveryJob): void {
+    const text = this.buildPromptPack(job);
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `prompts_${job.id}_${this.promptPackAspect().replace(':', 'x')}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.showToast(`Downloaded External AI Prompt Pack (${this.promptPackAspect()}).`);
   }
 
   private parseTagsCsv(csv: string): string[] {

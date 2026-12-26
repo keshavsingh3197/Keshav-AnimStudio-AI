@@ -152,7 +152,10 @@
           <div class="pb-actions">
             @switch (i.state) {
               @case ('Waiting') {
-                <button type="button" class="small" (click)="publishNow(i)" [disabled]="busyId() === i.id" [title]="tx('studio.live.uploadNowInsteadWaiting')">{{ tx('studio.live.now') }}</button>
+                @if (canUploadAndKeepSchedule(i)) {
+                  <button type="button" class="small" (click)="uploadAndKeepSchedule(i)" [disabled]="busyId() === i.id" title="Upload as private right now and let YouTube publish on schedule">⏫ Upload &amp; Schedule</button>
+                }
+                <button type="button" class="small" [class.secondary]="canUploadAndKeepSchedule(i)" (click)="publishNow(i)" [disabled]="busyId() === i.id" [title]="tx('studio.live.uploadNowInsteadWaiting')">{{ tx('studio.live.now') }}</button>
                 <button type="button" class="small secondary" (click)="shift(i, 1)" [disabled]="busyId() === i.id" [title]="tx('studio.live.oneHourLater')">+1h</button>
                 <button type="button" class="small secondary" (click)="shift(i, 24)" [disabled]="busyId() === i.id" [title]="tx('studio.live.oneDayLater')">+1d</button>
                 <button type="button" class="small secondary" (click)="hold(i)" [disabled]="busyId() === i.id">{{ tx('studio.live.hold') }}</button>

@@ -1,0 +1,3389 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!29 &1
+OcclusionCullingSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_OcclusionBakeSettings:
+    smallestOccluder: 5
+    smallestHole: 0.25
+    backfaceThreshold: 100
+  m_SceneGUID: 00000000000000000000000000000000
+  m_OcclusionCullingData: {fileID: 0}
+--- !u!104 &2
+RenderSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 10
+  m_Fog: 1
+  m_FogColor: {r: 0.42, g: 0.28, b: 0.18, a: 1}
+  m_FogMode: 3
+  m_FogDensity: 0.012
+  m_LinearFogStart: 0
+  m_LinearFogEnd: 300
+  m_AmbientSkyColor: {r: 0.357, g: 0.238, b: 0.15300001, a: 0.85}
+  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
+  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
+  m_AmbientIntensity: 1
+  m_AmbientMode: 3
+  m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
+  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_HaloStrength: 0.5
+  m_FlareStrength: 1
+  m_FlareFadeSpeed: 3
+  m_HaloTexture: {fileID: 0}
+  m_SpotCookie: {fileID: 10001, guid: 0000000000000000e000000000000000, type: 0}
+  m_DefaultReflectionMode: 0
+  m_DefaultReflectionResolution: 128
+  m_ReflectionBounces: 1
+  m_ReflectionIntensity: 1
+  m_CustomReflection: {fileID: 0}
+  m_Sun: {fileID: 0}
+  m_UseRadianceAmbientProbe: 0
+--- !u!157 &3
+LightmapSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 13
+  m_BakeOnSceneLoad: 0
+  m_GISettings:
+    serializedVersion: 2
+    m_BounceScale: 1
+    m_IndirectOutputScale: 1
+    m_AlbedoBoost: 1
+    m_EnvironmentLightingMode: 0
+    m_EnableBakedLightmaps: 1
+    m_EnableRealtimeLightmaps: 0
+  m_LightmapEditorSettings:
+    serializedVersion: 12
+    m_Resolution: 2
+    m_BakeResolution: 40
+    m_AtlasSize: 1024
+    m_AO: 0
+    m_AOMaxDistance: 1
+    m_CompAOExponent: 1
+    m_CompAOExponentDirect: 0
+    m_ExtractAmbientOcclusion: 0
+    m_Padding: 2
+    m_LightmapParameters: {fileID: 0}
+    m_LightmapsBakeMode: 1
+    m_TextureCompression: 1
+    m_ReflectionCompression: 2
+    m_MixedBakeMode: 2
+    m_BakeBackend: 2
+    m_PVRSampling: 1
+    m_PVRDirectSampleCount: 32
+    m_PVRSampleCount: 512
+    m_PVRBounces: 2
+    m_PVREnvironmentSampleCount: 256
+    m_PVREnvironmentReferencePointCount: 2048
+    m_PVRFilteringMode: 1
+    m_PVRDenoiserTypeDirect: 2
+    m_PVRDenoiserTypeIndirect: 2
+    m_PVRDenoiserTypeAO: 2
+    m_PVRFilterTypeDirect: 0
+    m_PVRFilterTypeIndirect: 0
+    m_PVRFilterTypeAO: 0
+    m_PVREnvironmentMIS: 1
+    m_PVRCulling: 1
+    m_PVRFilteringGaussRadiusDirect: 1
+    m_PVRFilteringGaussRadiusIndirect: 1
+    m_PVRFilteringGaussRadiusAO: 1
+    m_PVRFilteringAtrousPositionSigmaDirect: 0.5
+    m_PVRFilteringAtrousPositionSigmaIndirect: 2
+    m_PVRFilteringAtrousPositionSigmaAO: 1
+    m_ExportTrainingData: 0
+    m_TrainingDataDestination: TrainingData
+    m_LightProbeSampleCountMultiplier: 4
+  m_LightingDataAsset: {fileID: 20201, guid: 0000000000000000f000000000000000, type: 0}
+  m_LightingSettings: {fileID: 0}
+--- !u!196 &4
+NavMeshSettings:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_BuildSettings:
+    serializedVersion: 3
+    agentTypeID: 0
+    agentRadius: 0.5
+    agentHeight: 2
+    agentSlope: 45
+    agentClimb: 0.4
+    ledgeDropHeight: 0
+    maxJumpAcrossDistance: 0
+    minRegionArea: 2
+    manualCellSize: 0
+    cellSize: 0.16666667
+    manualTileSize: 0
+    tileSize: 256
+    buildHeightMesh: 0
+    maxJobWorkers: 0
+    preserveTilesOutsideBounds: 0
+    debug:
+      m_Flags: 0
+  m_NavMeshData: {fileID: 0}
+--- !u!114 &73543122
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113195}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: hero_keshav_Trousers
+  displayName: hero_keshav_Trousers
+  category: Environment
+  statusText: lake_village
+--- !u!65 &73543123
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113195}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.56917727, y: 0.7196102, z: 1.1221478}
+  m_Center: {x: -0.000000023158682, y: -0.009884775, z: 0.5161895}
+--- !u!114 &79086593
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113158}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_side_Pillar_-1.35
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &79086594
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113158}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.17726539, y: 0.18000002, z: 2.6}
+  m_Center: {x: 0.00000047683716, y: 0.00000047683716, z: 0}
+--- !u!114 &88097163
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113181}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_5_Trousers
+  displayName: Pop_5_Trousers
+  category: Environment
+  statusText: lake_village
+--- !u!65 &88097164
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113181}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.55844986, y: 0.6590896, z: 1.0557449}
+  m_Center: {x: -0.00000019263645, y: -0.018146276, z: 0.48974338}
+--- !u!114 &92279234
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113165}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_main_Plinth
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &92279235
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113165}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 4.5999994, y: 3.7999995, z: 0.25000006}
+  m_Center: {x: -0.00000047683716, y: 0, z: 0}
+--- !u!114 &121572546
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113157}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_side_Pillar_1.35
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &121572547
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113157}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.17726539, y: 0.18000002, z: 2.6}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &138919412
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113185}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_3_Trousers
+  displayName: Pop_3_Trousers
+  category: Environment
+  statusText: lake_village
+--- !u!65 &138919413
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113185}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.5331729, y: 0.6075767, z: 0.95564985}
+  m_Center: {x: -0.00000067650427, y: -0.023723148, z: 0.44540942}
+--- !u!114 &141540519
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113160}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_side_Body
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &141540520
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113160}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 4.1999993, y: 3.4000003, z: 2.7}
+  m_Center: {x: 0.00000047683716, y: 0, z: 0}
+--- !u!114 &184788766
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113205}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Char_Pop_3_Body
+  displayName: Pop_3_Body
+  category: Population
+  statusText: stroll_and_cheer
+--- !u!65 &184788767
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113205}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.5642465, y: 0.904084, z: 1.7783781}
+  m_Center: {x: -0.0000006685245, y: -0.04585021, z: 0.76221645}
+--- !u!114 &194107812
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113206}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Char_Pop_2_Body
+  displayName: Pop_2_Body
+  category: Population
+  statusText: stroll_and_cheer
+--- !u!65 &194107813
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113206}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.583688, y: 0.94219345, z: 1.8659685}
+  m_Center: {x: -0.0000002980297, y: -0.048176914, z: 0.79480726}
+--- !u!114 &237726914
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113207}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Char_Pop_1_Body
+  displayName: Pop_1_Body
+  category: Population
+  statusText: stroll_and_cheer
+--- !u!65 &237726915
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113207}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6065347, y: 0.97166324, z: 1.8938717}
+  m_Center: {x: 0.0000014540411, y: -0.04843638, z: 0.8215967}
+--- !u!114 &242361816
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113194}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Hill_-14
+  displayName: Hill_-14
+  category: Environment
+  statusText: lake_village
+--- !u!65 &242361817
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113194}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 18.000006, y: 18, z: 17.999996}
+  m_Center: {x: 0.0000009536743, y: -0.0000014305112, z: 0}
+--- !u!114 &257139355
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113167}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_main_Pillar_-1.35
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &257139356
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113167}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.1772654, y: 0.18, z: 2.6}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &260897175
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113184}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_4_Shirt
+  displayName: Pop_4_Shirt
+  category: Environment
+  statusText: lake_village
+--- !u!65 &260897176
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113184}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6267861, y: 0.5686483, z: 0.78034884}
+  m_Center: {x: 0.0000000851591, y: -0.028370202, z: 1.1476066}
+--- !u!1001 &292113150
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      propertyPath: m_Name
+      value: World_lake-village-home_Root
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: -7563908775898786409, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 292113219}
+    - targetCorrespondingSourceObject: {fileID: -7563908775898786409, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 292113218}
+    - targetCorrespondingSourceObject: {fileID: -1951346226744078118, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 553618230}
+    - targetCorrespondingSourceObject: {fileID: -1951346226744078118, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 553618229}
+    - targetCorrespondingSourceObject: {fileID: 7946259449251777981, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 292113217}
+    - targetCorrespondingSourceObject: {fileID: 7946259449251777981, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 292113216}
+    - targetCorrespondingSourceObject: {fileID: -3684565869522657346, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 631651037}
+    - targetCorrespondingSourceObject: {fileID: -3684565869522657346, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 631651036}
+    - targetCorrespondingSourceObject: {fileID: 36360504021213947, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 292113215}
+    - targetCorrespondingSourceObject: {fileID: 36360504021213947, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 292113214}
+    - targetCorrespondingSourceObject: {fileID: 5104278608200113254, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 856379637}
+    - targetCorrespondingSourceObject: {fileID: 5104278608200113254, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 856379636}
+    - targetCorrespondingSourceObject: {fileID: -135477931725601776, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 237726915}
+    - targetCorrespondingSourceObject: {fileID: -135477931725601776, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 237726914}
+    - targetCorrespondingSourceObject: {fileID: 1922714693066870810, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 194107813}
+    - targetCorrespondingSourceObject: {fileID: 1922714693066870810, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 194107812}
+    - targetCorrespondingSourceObject: {fileID: 3137852365986775929, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 184788767}
+    - targetCorrespondingSourceObject: {fileID: 3137852365986775929, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 184788766}
+    - targetCorrespondingSourceObject: {fileID: 3802308567263929055, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1088399428}
+    - targetCorrespondingSourceObject: {fileID: 3802308567263929055, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1088399427}
+    - targetCorrespondingSourceObject: {fileID: 5611446447608728748, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1051157264}
+    - targetCorrespondingSourceObject: {fileID: 5611446447608728748, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1051157263}
+    - targetCorrespondingSourceObject: {fileID: -1545526751333863318, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1589364008}
+    - targetCorrespondingSourceObject: {fileID: -1545526751333863318, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1589364007}
+    - targetCorrespondingSourceObject: {fileID: -7133308846505471076, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1712693335}
+    - targetCorrespondingSourceObject: {fileID: -7133308846505471076, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1712693334}
+    - targetCorrespondingSourceObject: {fileID: 3187970703186215167, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1557420627}
+    - targetCorrespondingSourceObject: {fileID: 3187970703186215167, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1557420626}
+    - targetCorrespondingSourceObject: {fileID: -2796743165100175235, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1836167615}
+    - targetCorrespondingSourceObject: {fileID: -2796743165100175235, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1836167614}
+    - targetCorrespondingSourceObject: {fileID: -801372161056073175, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2028478413}
+    - targetCorrespondingSourceObject: {fileID: -801372161056073175, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2028478412}
+    - targetCorrespondingSourceObject: {fileID: 5619753117034868237, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1739307525}
+    - targetCorrespondingSourceObject: {fileID: 5619753117034868237, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1739307524}
+    - targetCorrespondingSourceObject: {fileID: 5467120152738291131, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 981562033}
+    - targetCorrespondingSourceObject: {fileID: 5467120152738291131, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 981562032}
+    - targetCorrespondingSourceObject: {fileID: -455096971267802203, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 73543123}
+    - targetCorrespondingSourceObject: {fileID: -455096971267802203, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 73543122}
+    - targetCorrespondingSourceObject: {fileID: -810558908440863168, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 242361817}
+    - targetCorrespondingSourceObject: {fileID: -810558908440863168, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 242361816}
+    - targetCorrespondingSourceObject: {fileID: 8660036985313211402, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1932904525}
+    - targetCorrespondingSourceObject: {fileID: 8660036985313211402, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1932904524}
+    - targetCorrespondingSourceObject: {fileID: 8814721340136644584, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1296986749}
+    - targetCorrespondingSourceObject: {fileID: 8814721340136644584, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1296986748}
+    - targetCorrespondingSourceObject: {fileID: 5518557171667225505, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 734280648}
+    - targetCorrespondingSourceObject: {fileID: 5518557171667225505, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 734280647}
+    - targetCorrespondingSourceObject: {fileID: 3196608776924833359, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1706234172}
+    - targetCorrespondingSourceObject: {fileID: 3196608776924833359, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1706234171}
+    - targetCorrespondingSourceObject: {fileID: -4685224434212094480, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 783421168}
+    - targetCorrespondingSourceObject: {fileID: -4685224434212094480, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 783421167}
+    - targetCorrespondingSourceObject: {fileID: -6229330219404976009, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 456112228}
+    - targetCorrespondingSourceObject: {fileID: -6229330219404976009, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 456112227}
+    - targetCorrespondingSourceObject: {fileID: -6154749953481257058, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1938270150}
+    - targetCorrespondingSourceObject: {fileID: -6154749953481257058, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1938270149}
+    - targetCorrespondingSourceObject: {fileID: -827314321208834305, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 701251795}
+    - targetCorrespondingSourceObject: {fileID: -827314321208834305, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 701251794}
+    - targetCorrespondingSourceObject: {fileID: 1102766435294417819, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 138919413}
+    - targetCorrespondingSourceObject: {fileID: 1102766435294417819, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 138919412}
+    - targetCorrespondingSourceObject: {fileID: -6758953272866322127, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 260897176}
+    - targetCorrespondingSourceObject: {fileID: -6758953272866322127, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 260897175}
+    - targetCorrespondingSourceObject: {fileID: -9027684853398541350, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 642747342}
+    - targetCorrespondingSourceObject: {fileID: -9027684853398541350, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 642747341}
+    - targetCorrespondingSourceObject: {fileID: 701099600514765985, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1235031801}
+    - targetCorrespondingSourceObject: {fileID: 701099600514765985, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1235031800}
+    - targetCorrespondingSourceObject: {fileID: -2482497299819156307, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 88097164}
+    - targetCorrespondingSourceObject: {fileID: -2482497299819156307, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 88097163}
+    - targetCorrespondingSourceObject: {fileID: 4906798928714621731, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1515086992}
+    - targetCorrespondingSourceObject: {fileID: 4906798928714621731, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1515086991}
+    - targetCorrespondingSourceObject: {fileID: 1078352422007330659, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1295274288}
+    - targetCorrespondingSourceObject: {fileID: 1078352422007330659, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1295274287}
+    - targetCorrespondingSourceObject: {fileID: 2234499875754618856, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1709522574}
+    - targetCorrespondingSourceObject: {fileID: 2234499875754618856, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1709522573}
+    - targetCorrespondingSourceObject: {fileID: -8466699045715829786, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 480804643}
+    - targetCorrespondingSourceObject: {fileID: -8466699045715829786, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 480804642}
+    - targetCorrespondingSourceObject: {fileID: -7002790106460257229, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 749173064}
+    - targetCorrespondingSourceObject: {fileID: -7002790106460257229, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 749173063}
+    - targetCorrespondingSourceObject: {fileID: -5069755245460558843, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1101867669}
+    - targetCorrespondingSourceObject: {fileID: -5069755245460558843, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1101867668}
+    - targetCorrespondingSourceObject: {fileID: -3928972414276790032, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1828886221}
+    - targetCorrespondingSourceObject: {fileID: -3928972414276790032, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1828886220}
+    - targetCorrespondingSourceObject: {fileID: -7063152644796871862, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2056869070}
+    - targetCorrespondingSourceObject: {fileID: -7063152644796871862, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2056869069}
+    - targetCorrespondingSourceObject: {fileID: -2391338775017419264, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1644293339}
+    - targetCorrespondingSourceObject: {fileID: -2391338775017419264, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1644293338}
+    - targetCorrespondingSourceObject: {fileID: -4547813550137947703, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 663843419}
+    - targetCorrespondingSourceObject: {fileID: -4547813550137947703, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 663843418}
+    - targetCorrespondingSourceObject: {fileID: 8678403594141648515, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 902056196}
+    - targetCorrespondingSourceObject: {fileID: 8678403594141648515, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 902056195}
+    - targetCorrespondingSourceObject: {fileID: 1200985849845955776, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 627551460}
+    - targetCorrespondingSourceObject: {fileID: 1200985849845955776, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 627551459}
+    - targetCorrespondingSourceObject: {fileID: 7120107163701935539, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 552380222}
+    - targetCorrespondingSourceObject: {fileID: 7120107163701935539, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 552380221}
+    - targetCorrespondingSourceObject: {fileID: 2727927384226362096, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 257139356}
+    - targetCorrespondingSourceObject: {fileID: 2727927384226362096, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 257139355}
+    - targetCorrespondingSourceObject: {fileID: 1493323685566984197, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 765964943}
+    - targetCorrespondingSourceObject: {fileID: 1493323685566984197, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 765964942}
+    - targetCorrespondingSourceObject: {fileID: -199697028968964372, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 92279235}
+    - targetCorrespondingSourceObject: {fileID: -199697028968964372, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 92279234}
+    - targetCorrespondingSourceObject: {fileID: -4440769205574543088, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1026704457}
+    - targetCorrespondingSourceObject: {fileID: -4440769205574543088, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1026704456}
+    - targetCorrespondingSourceObject: {fileID: 7210480447322792870, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1221411699}
+    - targetCorrespondingSourceObject: {fileID: 7210480447322792870, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1221411698}
+    - targetCorrespondingSourceObject: {fileID: -2390353608057361222, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1173208129}
+    - targetCorrespondingSourceObject: {fileID: -2390353608057361222, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1173208128}
+    - targetCorrespondingSourceObject: {fileID: -3261791442622987650, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2009725045}
+    - targetCorrespondingSourceObject: {fileID: -3261791442622987650, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2009725044}
+    - targetCorrespondingSourceObject: {fileID: -5953381624584500715, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 141540520}
+    - targetCorrespondingSourceObject: {fileID: -5953381624584500715, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 141540519}
+    - targetCorrespondingSourceObject: {fileID: 4862338762678275642, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1992258134}
+    - targetCorrespondingSourceObject: {fileID: 4862338762678275642, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1992258133}
+    - targetCorrespondingSourceObject: {fileID: -4910116402295087455, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 79086594}
+    - targetCorrespondingSourceObject: {fileID: -4910116402295087455, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 79086593}
+    - targetCorrespondingSourceObject: {fileID: -2091544921016099957, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 121572547}
+    - targetCorrespondingSourceObject: {fileID: -2091544921016099957, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 121572546}
+    - targetCorrespondingSourceObject: {fileID: 329512057027098830, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1058547420}
+    - targetCorrespondingSourceObject: {fileID: 329512057027098830, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1058547419}
+    - targetCorrespondingSourceObject: {fileID: 1670429038052793314, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1264006544}
+    - targetCorrespondingSourceObject: {fileID: 1670429038052793314, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1264006543}
+    - targetCorrespondingSourceObject: {fileID: -6388499200846934823, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1209627239}
+    - targetCorrespondingSourceObject: {fileID: -6388499200846934823, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1209627238}
+    - targetCorrespondingSourceObject: {fileID: 5155162803106016777, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1938387657}
+    - targetCorrespondingSourceObject: {fileID: 5155162803106016777, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1938387656}
+    - targetCorrespondingSourceObject: {fileID: 3740043542718640951, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1794365728}
+    - targetCorrespondingSourceObject: {fileID: 3740043542718640951, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1794365727}
+    - targetCorrespondingSourceObject: {fileID: -6034572175471552620, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 823548794}
+    - targetCorrespondingSourceObject: {fileID: -6034572175471552620, guid: c47f0497323572947b1e7479112c9154, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 823548793}
+  m_SourcePrefab: {fileID: 100100000, guid: c47f0497323572947b1e7479112c9154, type: 3}
+--- !u!1 &292113151 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -6034572175471552620, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113152 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3740043542718640951, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113153 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5155162803106016777, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113154 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -6388499200846934823, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113155 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1670429038052793314, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113156 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 329512057027098830, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113157 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -2091544921016099957, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113158 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -4910116402295087455, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113159 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4862338762678275642, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113160 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -5953381624584500715, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113161 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -3261791442622987650, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113162 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -2390353608057361222, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113163 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7210480447322792870, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113164 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -4440769205574543088, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113165 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -199697028968964372, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113166 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1493323685566984197, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113167 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2727927384226362096, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113168 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7120107163701935539, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113169 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1200985849845955776, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113170 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8678403594141648515, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113171 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -4547813550137947703, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113172 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -2391338775017419264, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113173 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -7063152644796871862, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113174 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -3928972414276790032, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113175 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -5069755245460558843, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113176 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -7002790106460257229, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113177 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -8466699045715829786, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113178 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2234499875754618856, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113179 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1078352422007330659, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113180 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4906798928714621731, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113181 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -2482497299819156307, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113182 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 701099600514765985, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113183 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -9027684853398541350, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113184 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -6758953272866322127, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113185 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1102766435294417819, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113186 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -827314321208834305, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113187 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -6154749953481257058, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113188 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -6229330219404976009, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113189 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -4685224434212094480, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113190 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3196608776924833359, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113191 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5518557171667225505, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113192 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8814721340136644584, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113193 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8660036985313211402, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113194 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -810558908440863168, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113195 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -455096971267802203, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113196 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5467120152738291131, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113197 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5619753117034868237, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113198 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -801372161056073175, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113199 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -2796743165100175235, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113200 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3187970703186215167, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113201 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -7133308846505471076, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113202 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -1545526751333863318, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113203 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5611446447608728748, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113204 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3802308567263929055, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113205 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3137852365986775929, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113206 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1922714693066870810, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113207 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -135477931725601776, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113208 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5104278608200113254, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113209 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 36360504021213947, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113210 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -3684565869522657346, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113211 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7946259449251777981, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113212 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -1951346226744078118, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &292113213 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -7563908775898786409, guid: c47f0497323572947b1e7479112c9154, type: 3}
+  m_PrefabInstance: {fileID: 292113150}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &292113214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113209}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Char_companion_friend_Body
+  displayName: companion_friend_Body
+  category: Hero Cast
+  statusText: Active scene character
+--- !u!65 &292113215
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113209}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6161774, y: 1.0347272, z: 1.9551554}
+  m_Center: {x: 0.00000007408861, y: -0.052700937, z: 0.83726096}
+--- !u!114 &292113216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113211}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Canopy_5.5
+  displayName: Canopy_5.5
+  category: Environment
+  statusText: lake_village
+--- !u!65 &292113217
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113211}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.9000006, y: 2.9000008, z: 2.8999996}
+  m_Center: {x: -0.00000029802322, y: -0.0000001192093, z: -1.5146129e-28}
+--- !u!114 &292113218
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113213}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Canopy_-1.5
+  displayName: Canopy_-1.5
+  category: Environment
+  statusText: lake_village
+--- !u!65 &292113219
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113213}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 3.7700007, y: 3.77, z: 3.7699993}
+  m_Center: {x: 0.00000011920929, y: -0.0000001788139, z: -1.009742e-28}
+--- !u!114 &456112227
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113188}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_2_Shirt
+  displayName: Pop_2_Shirt
+  category: Environment
+  statusText: lake_village
+--- !u!65 &456112228
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113188}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6095264, y: 0.5473891, z: 0.75512916}
+  m_Center: {x: -0.0000003125909, y: -0.030726895, z: 1.1273646}
+--- !u!1 &478475770
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 478475772}
+  - component: {fileID: 478475771}
+  m_Layer: 0
+  m_Name: PresetSunLight
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!108 &478475771
+Light:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 478475770}
+  m_Enabled: 1
+  serializedVersion: 13
+  m_Type: 1
+  m_Color: {r: 1, g: 0.72, b: 0.34, a: 1}
+  m_Intensity: 2.1
+  m_Range: 10
+  m_SpotAngle: 30
+  m_InnerSpotAngle: 21.80208
+  m_CookieSize2D: {x: 0.5, y: 0.5}
+  m_Shadows:
+    m_Type: 2
+    m_Resolution: -1
+    m_CustomResolution: -1
+    m_Strength: 1
+    m_Bias: 0.05
+    m_NormalBias: 0.4
+    m_NearPlane: 0.2
+    m_CullingMatrixOverride:
+      e00: 1
+      e01: 0
+      e02: 0
+      e03: 0
+      e10: 0
+      e11: 1
+      e12: 0
+      e13: 0
+      e20: 0
+      e21: 0
+      e22: 1
+      e23: 0
+      e30: 0
+      e31: 0
+      e32: 0
+      e33: 1
+    m_UseCullingMatrixOverride: 0
+  m_Cookie: {fileID: 0}
+  m_DrawHalo: 0
+  m_Flare: {fileID: 0}
+  m_RenderMode: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingLayerMask: 1
+  m_Lightmapping: 4
+  m_LightShadowCasterMode: 0
+  m_AreaSize: {x: 1, y: 1}
+  m_BounceIntensity: 1
+  m_ColorTemperature: 6570
+  m_UseColorTemperature: 0
+  m_BoundingSphereOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_UseBoundingSphereOverride: 0
+  m_UseViewFrustumForShadowCasterCull: 1
+  m_ForceVisible: 0
+  m_ShapeRadius: 0.025
+  m_ShadowAngle: 0
+  m_LightUnit: 1
+  m_LuxAtDistance: 1
+  m_EnableSpotReflector: 1
+--- !u!4 &478475772
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 478475770}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.26288006, y: -0.289057, z: 0.08288576, w: 0.9167716}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &480804642
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113177}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_7_Trousers
+  displayName: Pop_7_Trousers
+  category: Environment
+  statusText: lake_village
+--- !u!65 &480804643
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113177}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.54123807, y: 0.65993315, z: 1.0410558}
+  m_Center: {x: -0.000000103918836, y: -0.017200671, z: 0.48148948}
+--- !u!114 &552380221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113168}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_main_Door
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &552380222
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113168}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.94999987, y: 0.12, z: 2}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &553618229
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113212}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Canopy_-6.8
+  displayName: Canopy_-6.8
+  category: Environment
+  statusText: lake_village
+--- !u!65 &553618230
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113212}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 3.190001, y: 3.190001, z: 3.1899996}
+  m_Center: {x: 0.00000023841858, y: 0.000000059604616, z: -2.019484e-28}
+--- !u!114 &627551459
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113169}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_main_Body
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &627551460
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113169}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 4.1999993, y: 3.3999996, z: 2.7}
+  m_Center: {x: -0.00000047683716, y: 0, z: 0}
+--- !u!114 &631651036
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113210}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Canopy_8.2
+  displayName: Canopy_8.2
+  category: Environment
+  statusText: lake_village
+--- !u!65 &631651037
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113210}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 3.48, y: 3.4799995, z: 3.4799993}
+  m_Center: {x: -0.00000047683716, y: 0.00000047683716, z: 0}
+--- !u!114 &642747341
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113183}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_4_Trousers
+  displayName: Pop_4_Trousers
+  category: Environment
+  statusText: lake_village
+--- !u!65 &642747342
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113183}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.53219116, y: 0.6646566, z: 1.0323994}
+  m_Center: {x: 0.00000042527606, y: -0.015874125, z: 0.47569078}
+--- !u!114 &663843418
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113171}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Trunk_5.5
+  displayName: Trunk_5.5
+  category: Environment
+  statusText: lake_village
+--- !u!65 &663843419
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113171}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.4727077, y: 0.47999993, z: 2.5999997}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &701251794
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113186}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_3_Shirt
+  displayName: Pop_3_Shirt
+  category: Environment
+  statusText: lake_village
+--- !u!65 &701251795
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113186}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.5896261, y: 0.5290386, z: 0.7321014}
+  m_Center: {x: -0.00000077965524, y: -0.030047178, z: 1.0686623}
+--- !u!114 &734280647
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113191}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: LakeBoatHull
+  displayName: Shimmering Lake
+  category: Water
+  statusText: Reflective lake water
+--- !u!65 &734280648
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113191}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.200001, y: 2.200001, z: 2.1999998}
+  m_Center: {x: 0.00000023841858, y: 0.000000119209275, z: -4.038968e-28}
+--- !u!114 &749173063
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113176}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_8_Shirt
+  displayName: Pop_8_Shirt
+  category: Environment
+  statusText: lake_village
+--- !u!65 &749173064
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113176}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6252763, y: 0.5538721, z: 0.7718853}
+  m_Center: {x: -0.00000016818012, y: -0.026324391, z: 1.1460272}
+--- !u!114 &765964942
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113166}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_main_Pillar_1.35
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &765964943
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113166}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.1772654, y: 0.18, z: 2.6}
+  m_Center: {x: -0.00000011920929, y: 0, z: 0}
+--- !u!114 &783421167
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113189}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_1_Trousers
+  displayName: Pop_1_Trousers
+  category: Environment
+  statusText: lake_village
+--- !u!65 &783421168
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113189}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.5434806, y: 0.6475064, z: 1.0339772}
+  m_Center: {x: 0.000001243444, y: -0.019250311, z: 0.47994006}
+--- !u!114 &823548793
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113151}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: VillageGround
+  displayName: VillageGround
+  category: Environment
+  statusText: lake_village
+--- !u!65 &823548794
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113151}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 70, y: 69.99999, z: 0.29999998}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &856379636
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113208}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Char_hero_keshav_Body
+  displayName: hero_keshav_Body
+  category: Hero Cast
+  statusText: Active scene character
+--- !u!65 &856379637
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113208}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.2485502, y: 1.2076252, z: 2.0532324}
+  m_Center: {x: 0.11005093, y: -0.08800699, z: 0.87289536}
+--- !u!114 &902056195
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113170}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Trunk_8.2
+  displayName: Trunk_8.2
+  category: Environment
+  statusText: lake_village
+--- !u!65 &902056196
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113170}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.56724924, y: 0.5759999, z: 3.1199994}
+  m_Center: {x: 0, y: -0.00000047683716, z: -0.00000011920929}
+--- !u!114 &981562032
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113196}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: hero_keshav_Shirt
+  displayName: hero_keshav_Shirt
+  category: Environment
+  statusText: lake_village
+--- !u!65 &981562033
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113196}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.0944979, y: 0.6303482, z: 0.8252497}
+  m_Center: {x: 0.019318353, y: -0.04525516, z: 1.2502749}
+--- !u!114 &1026704456
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113164}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_main_RoofB
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &1026704457
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113164}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 4.7999997, y: 2.3000007, z: 0.16000035}
+  m_Center: {x: 0.00000023841858, y: 0, z: 0}
+--- !u!114 &1051157263
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113203}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Char_Pop_5_Body
+  displayName: Pop_5_Body
+  category: Population
+  statusText: stroll_and_cheer
+--- !u!65 &1051157264
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113203}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6154385, y: 1.000924, z: 1.9333439}
+  m_Center: {x: 0.000000202253, y: -0.052279934, z: 0.8362986}
+--- !u!114 &1058547419
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113156}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_side_Plinth
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &1058547420
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113156}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 4.5999994, y: 3.8000002, z: 0.25000003}
+  m_Center: {x: 0.00000047683716, y: 0, z: 0}
+--- !u!114 &1088399427
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113204}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Char_Pop_4_Body
+  displayName: Pop_4_Body
+  category: Population
+  statusText: stroll_and_cheer
+--- !u!65 &1088399428
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113204}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6035796, y: 1.0136857, z: 1.8863915}
+  m_Center: {x: 0.00000004664119, y: -0.04410106, z: 0.8132872}
+--- !u!114 &1101867668
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113175}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_8_Trousers
+  displayName: Pop_8_Trousers
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1101867669
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113175}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.546963, y: 0.6416335, z: 1.0245692}
+  m_Center: {x: -0.0000009401815, y: -0.02010782, z: 0.47554973}
+--- !u!114 &1173208128
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113162}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_main_Win_-1.35
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &1173208129
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113162}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.7499999, y: 0.11999999, z: 0.85}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1209627238
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113154}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_side_RoofF
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &1209627239
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113154}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 4.7999997, y: 2.3, z: 0.16000026}
+  m_Center: {x: 0.00000023841858, y: 0, z: -0.000000059604645}
+--- !u!114 &1221411698
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113163}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_main_RoofF
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &1221411699
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113163}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 4.7999997, y: 2.2999997, z: 0.16000013}
+  m_Center: {x: 0, y: -0.00000047683716, z: -0.00000011920929}
+--- !u!114 &1235031800
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113182}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_5_Shirt
+  displayName: Pop_5_Shirt
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1235031801
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113182}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6385457, y: 0.56583357, z: 0.78609097}
+  m_Center: {x: 0.00000028619925, y: -0.026900172, z: 1.1810999}
+--- !u!114 &1264006543
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113155}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_side_RoofB
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &1264006544
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113155}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 4.8, y: 2.3000007, z: 0.16000055}
+  m_Center: {x: 0.00000047683716, y: -0.0000009536743, z: -0.00000047683716}
+--- !u!114 &1295274287
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113179}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_6_Trousers
+  displayName: Pop_6_Trousers
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1295274288
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113179}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.553905, y: 0.71117514, z: 1.1062098}
+  m_Center: {x: -0.00000014109759, y: -0.010413401, z: 0.508743}
+--- !u!114 &1296986748
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113192}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Hill_16
+  displayName: Hill_16
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1296986749
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113192}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 20.000006, y: 20.000004, z: 19.999998}
+  m_Center: {x: 0.0000019073486, y: 0.0000014305112, z: 2.032879e-20}
+--- !u!114 &1515086991
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113180}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_6_Shirt
+  displayName: Pop_6_Shirt
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1515086992
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113180}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6581425, y: 0.60124886, z: 0.8215839}
+  m_Center: {x: -0.00000002144565, y: -0.030537374, z: 1.22691}
+--- !u!114 &1557420626
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113200}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Char_Pop_8_Body
+  displayName: Pop_8_Body
+  category: Population
+  statusText: stroll_and_cheer
+--- !u!65 &1557420627
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113200}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6021874, y: 0.9634449, z: 1.8798198}
+  m_Center: {x: -0.00000011549287, y: -0.05032786, z: 0.8160128}
+--- !u!114 &1589364007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113202}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Char_Pop_6_Body
+  displayName: Pop_6_Body
+  category: Population
+  statusText: stroll_and_cheer
+--- !u!65 &1589364008
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113202}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6345802, y: 1.1106669, z: 2.0122876}
+  m_Center: {x: 0.000000025433025, y: -0.04655856, z: 0.86013716}
+--- !u!114 &1644293338
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113172}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Trunk_-6.8
+  displayName: Trunk_-6.8
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1644293339
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113172}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.51997846, y: 0.52799994, z: 2.8599997}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1706234171
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113190}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_1_Shirt
+  displayName: Pop_1_Shirt
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1706234172
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113190}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6296423, y: 0.55969703, z: 0.78171295}
+  m_Center: {x: 0.0000013986989, y: -0.026941538, z: 1.1543984}
+--- !u!114 &1709522573
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113178}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_7_Shirt
+  displayName: Pop_7_Shirt
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1709522574
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113178}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.63157916, y: 0.5667856, z: 0.7843376}
+  m_Center: {x: -0.0000000109357075, y: -0.027731143, z: 1.160047}
+--- !u!114 &1712693334
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113201}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Char_Pop_7_Body
+  displayName: Pop_7_Body
+  category: Population
+  statusText: stroll_and_cheer
+--- !u!65 &1712693335
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113201}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6082695, y: 1.0009481, z: 1.9038477}
+  m_Center: {x: -0.000000026892366, y: -0.047040857, z: 0.82280606}
+--- !u!114 &1739307524
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113197}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: CourtyardPath
+  displayName: CourtyardPath
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1739307525
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113197}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 6.5, y: 11.999998, z: 0.039999995}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1794365727
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113152}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_side_Win_1.35
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &1794365728
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113152}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.74999994, y: 0.12000003, z: 0.85}
+  m_Center: {x: -0.00000023841858, y: 0.00000047683716, z: 0}
+--- !u!114 &1828886220
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113174}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: ShimmeringLake
+  displayName: Shimmering Lake
+  category: Water
+  statusText: Reflective lake water
+--- !u!65 &1828886221
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113174}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 55, y: 27.999996, z: 0.07999999}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1836167614
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113199}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: companion_friend_Shirt
+  displayName: companion_friend_Shirt
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1836167615
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113199}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.6401969, y: 0.5717137, z: 0.78647316}
+  m_Center: {x: 0.00000007097331, y: -0.02942282, z: 1.1891211}
+--- !u!114 &1932904524
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113193}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Hill_0
+  displayName: Hill_0
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1932904525
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113193}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 24.000008, y: 24.000006, z: 23.999996}
+  m_Center: {x: 0.0000014305115, y: 0.00000095367415, z: 0}
+--- !u!114 &1938270149
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113187}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Pop_2_Trousers
+  displayName: Pop_2_Trousers
+  category: Environment
+  statusText: lake_village
+--- !u!65 &1938270150
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113187}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.5514289, y: 0.6271244, z: 1.0023034}
+  m_Center: {x: 0.000000044329305, y: -0.021999098, z: 0.46805543}
+--- !u!114 &1938387656
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113153}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_side_Win_-1.35
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &1938387657
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113153}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.74999994, y: 0.12000003, z: 0.85}
+  m_Center: {x: 0, y: -0.00000047683716, z: 0}
+--- !u!1 &1951249884
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1951249886}
+  - component: {fileID: 1951249885}
+  m_Layer: 0
+  m_Name: Main Camera
+  m_TagString: MainCamera
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!20 &1951249885
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1951249884}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0.42, g: 0.28, b: 0.18, a: 1}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.3
+  far clip plane: 1000
+  field of view: 38
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!4 &1951249886
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1951249884}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.04265302, y: -0.028510526, z: 0.0012176645, w: 0.9986824}
+  m_LocalPosition: {x: 0.4, y: 1.85, z: -5.2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1992258133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113159}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_side_Door
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &1992258134
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113159}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.9499999, y: 0.12000004, z: 2}
+  m_Center: {x: -0.00000023841858, y: -0.00000047683716, z: 0}
+--- !u!114 &2009725044
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113161}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: village_home_main_Win_1.35
+  displayName: Village Home
+  category: Structure
+  statusText: Interactive building
+--- !u!65 &2009725045
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113161}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.7499999, y: 0.11999999, z: 0.85}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &2028478412
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113198}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: companion_friend_Trousers
+  displayName: companion_friend_Trousers
+  category: Environment
+  statusText: lake_village
+--- !u!65 &2028478413
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113198}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.56525373, y: 0.6712873, z: 1.0642289}
+  m_Center: {x: -0.000000111704324, y: -0.016693614, z: 0.4927726}
+--- !u!114 &2056869069
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113173}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2dfc7db3d224dc0468e6787661f89ca1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PushpaStudio.WorldEntity
+  entityId: Trunk_-1.5
+  displayName: Trunk_-1.5
+  category: Environment
+  statusText: lake_village
+--- !u!65 &2056869070
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292113173}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.61452, y: 0.62399995, z: 3.3799996}
+  m_Center: {x: 0, y: -0.00000047683716, z: 0}
+--- !u!1660057539 &9223372036854775807
+SceneRoots:
+  m_ObjectHideFlags: 0
+  m_Roots:
+  - {fileID: 292113150}
+  - {fileID: 478475772}
+  - {fileID: 1951249886}

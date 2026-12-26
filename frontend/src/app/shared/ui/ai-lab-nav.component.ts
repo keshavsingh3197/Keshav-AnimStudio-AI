@@ -16,6 +16,14 @@ const AI_LAB_ITEMS: readonly UiHubNavItem[] = [
     titleKey: 'studio.hub.lab.animate-lab.title',
   },
   {
+    label: 'Omni Video Swap',
+    route: '/omni-swap',
+    icon: '🪄',
+    badge: 'AI',
+    badgeTone: 'ai',
+    title: 'Swap characters & backgrounds across any video with Gemini Omni 1.2 Flash',
+  },
+  {
     label: 'Video → Cartoon',
     labelKey: 'studio.hub.lab.video-cartoon',
     route: '/video-cartoon',

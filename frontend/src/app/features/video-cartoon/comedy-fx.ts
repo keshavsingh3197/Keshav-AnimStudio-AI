@@ -13,7 +13,35 @@ export type ComedyFx =
   | 'boing' | 'pop' | 'whoosh' | 'crash' | 'thud' | 'rimshot' | 'honk' | 'ding' | 'slide' | 'cricket' | 'sting' | 'laugh'
   | 'meme' | 'scratch' | 'rage' | 'engine' | 'brake' | 'scream' | 'gunshot' | 'glass' | 'gulp'
   | 'reload' | 'heartbeat' | 'fear' | 'intro' | 'siren' | 'cash' | 'cheer' | 'sad'
-  | 'clink' | 'spin';
+  | 'clink' | 'spin' | 'bleat' | 'sneaky';
+
+/**
+ * Real, speech-free WAV sound effects served from backend wwwroot/sfx/memes/.
+ * Story Movie loads and decodes these first, falling back to offline Web Audio synthesis (renderFx)
+ * only when no real sample exists or the asset cannot be fetched.
+ */
+export const COMEDY_FX_SAMPLE_URL: Partial<Record<ComedyFx, string>> = {
+  boing: '/sfx/memes/boing_spring.wav',
+  pop: '/sfx/memes/punch_pop.wav',
+  whoosh: '/sfx/memes/break_whoosh.wav',
+  crash: '/sfx/memes/dramatic_thud.wav',
+  thud: '/sfx/memes/slap_impact.wav',
+  honk: '/sfx/memes/bike_horn.wav',
+  ding: '/sfx/memes/bell_sting.wav',
+  slide: '/sfx/memes/slide_whistle.wav',
+  cricket: '/sfx/memes/cricket_chirp.wav',
+  sting: '/sfx/memes/shock_sting.wav',
+  laugh: '/sfx/memes/laugh_break.wav',
+  meme: '/sfx/memes/bruh_boom.wav',
+  scratch: '/sfx/memes/record_scratch.wav',
+  engine: '/sfx/memes/bike_engine.wav',
+  brake: '/sfx/memes/brake_screech.wav',
+  fear: '/sfx/memes/gasp_break.wav',
+  sad: '/sfx/memes/sad_trombone.wav',
+  clink: '/sfx/memes/wrench_clank.wav',
+  bleat: '/sfx/memes/goat_bleat.wav',
+  sneaky: '/sfx/memes/sneaky_plink.wav',
+};
 
 export interface ComedyFxInfo {
   readonly id: ComedyFx;
@@ -60,8 +88,10 @@ export const COMEDY_FX: readonly ComedyFxInfo[] = [
   { id: 'cash', label: 'Dollar rain ka-ching', icon: '💵', word: 'KA-CHING!', seconds: 1.1, shake: 0.002, look: 'float', colour: '#22c55e' },
   { id: 'cheer', label: 'Mass hero crowd cheer', icon: '🔥', word: 'MASS!', seconds: 1.6, shake: 0.005, look: 'float', colour: '#f59e0b' },
   { id: 'sad', label: 'Sad violin sigh', icon: '😢', word: '', seconds: 1.4, shake: 0, look: 'float', colour: '#60a5fa' },
-  { id: 'clink', label: 'Bottle clink / grab the next bottle', icon: '🍾', word: 'CLINK!', seconds: 0.6, shake: 0, look: 'burst', colour: '#86efac' },
+  { id: 'clink', label: 'Bottle / wrench clank', icon: '🔧', word: 'CLANK!', seconds: 0.72, shake: 0, look: 'burst', colour: '#86efac' },
   { id: 'spin', label: 'Revolver cylinder spin / check the bullets', icon: '🔄', word: 'CLICK-CLICK-CLACK!', seconds: 1.5, shake: 0.003, look: 'burst', colour: '#cbd5e1' },
+  { id: 'bleat', label: 'Comedic goat bleat (awkward roast)', icon: '🐐', word: 'MEEEH!', seconds: 0.9, shake: 0.003, look: 'float', colour: '#fde047' },
+  { id: 'sneaky', label: 'Sneaky tiptoe comedy walk', icon: '🕵️', word: 'TIPTOE…', seconds: 2.0, shake: 0, look: 'float', colour: '#38bdf8' },
 ];
 
 const INFO = new Map(COMEDY_FX.map((f) => [f.id, f]));
@@ -102,8 +132,10 @@ const ALIASES: Record<string, ComedyFx> = {
   engine: 'engine', rev: 'engine', vroom: 'engine',
   brake: 'brake', brakes: 'brake', screech: 'brake',
   scream: 'scream', screaming: 'scream', squeal: 'scream',
-  clink: 'clink', clank: 'clink', clinking: 'clink', nextbottle: 'clink', grabbottle: 'clink',
+  clink: 'clink', clank: 'clink', clinking: 'clink', wrench: 'clink', nextbottle: 'clink', grabbottle: 'clink',
   spin: 'spin', cylinder: 'spin', cylinderspin: 'spin', revolverspin: 'spin', spinner: 'spin', bulletcheck: 'spin', checkgun: 'spin', roulette: 'spin',
+  bleat: 'bleat', goat: 'bleat', bakri: 'bleat', meeh: 'bleat', sheep: 'bleat',
+  sneaky: 'sneaky', tiptoe: 'sneaky', plink: 'sneaky', sneak: 'sneaky', pizzicato: 'sneaky',
 };
 
 /** The effect a tag names, or null when it names none. */
@@ -458,7 +490,7 @@ const LENGTH: Record<ComedyFx, number> = {
   boing: 0.7, pop: 0.2, whoosh: 0.7, crash: 0.9, thud: 0.4, rimshot: 1.5, honk: 0.6, ding: 1.4, slide: 0.95, cricket: 1.6, sting: 2, laugh: 2,
   meme: 1.8, scratch: 0.6, rage: 1.3, engine: 1.2, brake: 0.9, scream: 1.1, gunshot: 0.9, glass: 0.75, gulp: 0.85,
   reload: 0.65, heartbeat: 1.3, fear: 1.2, intro: 1.85, siren: 1.45, cash: 1.1, cheer: 1.65, sad: 1.45,
-  clink: 0.6, spin: 1.6,
+  clink: 0.6, spin: 1.6, bleat: 0.9, sneaky: 1.6,
 };
 
 /**
@@ -855,6 +887,31 @@ export async function renderFx(fx: ComedyFx, sampleRate = 44100, variant = 0): P
         tone(ctx, lp, 'sawtooth', f0, f1, at, dur, 0.26);
         tone(ctx, lp, 'triangle', f0 * 0.5, f1 * 0.5, at, dur, 0.18);
       }
+      break;
+    }
+    case 'bleat': {
+      // Offline fallback for goat bleat: fast nasal vibrato sawtooth.
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(340, 0);
+      o.frequency.linearRampToValueAtTime(290, 0.8);
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 26;
+      const depth = ctx.createGain();
+      depth.gain.value = 32;
+      lfo.connect(depth).connect(o.frequency);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1100;
+      bp.Q.value = 2.4;
+      o.connect(bp).connect(env(ctx, 0, 0.03, 0.45, 0.35, 0.65)).connect(out);
+      o.start(0); lfo.start(0); o.stop(0.85); lfo.stop(0.85);
+      break;
+    }
+    case 'sneaky': {
+      // Offline fallback for sneaky pizzicato tiptoe steps.
+      const notes = [261.6, 293.7, 311.1, 293.7, 261.6, 246.9, 261.6, 392.0];
+      notes.forEach((f, i) => tone(ctx, out, 'triangle', f, f * 0.99, i * 0.19, 0.14, 0.48));
       break;
     }
     case 'rage': {

@@ -1,0 +1,73 @@
+{
+  "id": "cricket-stage-celebration",
+  "name": "Tirupati Cricket Stage",
+  "description": "Festive Indian stage with tournament banner, alternating saffron & crimson pandal drapes, golden cricket trophy, hero in floral emerald silk shirt, and cheering crowd population.",
+  "sourceYoutubeUrl": "https://youtu.be/MhIulWFPcpg",
+  "engine": {
+    "preferred": "unity",
+    "blenderMode": "eevee",
+    "unityEnabled": true,
+    "resolution": { "width": 1280, "height": 540 },
+    "fps": 24,
+    "samples": 24
+  },
+  "world": {
+    "biome": "cricket_stage",
+    "timeOfDay": "daylight",
+    "fogDensity": 0.002,
+    "sunColor": [1.0, 0.93, 0.82],
+    "skyColor": [0.34, 0.36, 0.40],
+    "water": { "enabled": false, "color": [0.05, 0.20, 0.28], "roughness": 0.1, "hasBoat": false },
+    "structures": [
+      { "id": "stage_pandal", "kind": "pandal_stage", "label": "Festival Stage", "position": [0.0, 2.0, 0.0], "yawDeg": 0, "wallColor": [0.88, 0.34, 0.04], "roofColor": [0.46, 0.05, 0.07] }
+    ]
+  },
+  "characters": [
+    {
+      "id": "pushpa_stage",
+      "name": "Pushpa Raj",
+      "role": "hero",
+      "age": 0.52,
+      "muscle": 0.76,
+      "height": 0.64,
+      "skinColor": [0.44, 0.27, 0.17],
+      "shirtColor": [0.04, 0.44, 0.30],
+      "pantColor": [0.42, 0.06, 0.08],
+      "hairStyle": "pushpa",
+      "beardStyle": "pushpa",
+      "position": [-0.05, 0.0, 0.0],
+      "yawDeg": 4,
+      "action": "hero_swagger",
+      "voice": "Fenrir"
+    },
+    {
+      "id": "keshava_stage",
+      "name": "Keshava",
+      "role": "supporting",
+      "age": 0.55,
+      "muscle": 0.64,
+      "height": 0.56,
+      "skinColor": [0.28, 0.16, 0.10],
+      "shirtColor": [0.58, 0.62, 0.64],
+      "pantColor": [0.14, 0.15, 0.18],
+      "hairStyle": "curly",
+      "beardStyle": "full",
+      "position": [-1.05, 0.28, 0.0],
+      "yawDeg": -18,
+      "action": "look_hero",
+      "voice": "Puck"
+    }
+  ],
+  "population": {
+    "count": 10,
+    "archetype": "cricket_crowd",
+    "activity": "cheer",
+    "spreadRadius": 4.2
+  },
+  "camera": {
+    "preset": "cinema_wide",
+    "lensMm": 45,
+    "position": [0.02, -3.55, 1.42],
+    "lookAt": [0.02, 0.10, 1.38]
+  }
+}
