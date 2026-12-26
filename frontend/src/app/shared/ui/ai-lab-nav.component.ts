@@ -12,6 +12,14 @@ const AI_LAB_ITEMS: readonly UiHubNavItem[] = [
     title: 'Turn images or videos into animated MP4s',
   },
   {
+    label: 'Omni Video Swap',
+    route: '/omni-swap',
+    icon: '🪄',
+    badge: 'AI',
+    badgeTone: 'ai',
+    title: 'Swap characters & backgrounds across any video with Gemini Omni 1.2 Flash',
+  },
+  {
     label: 'Video → Cartoon',
     route: '/video-cartoon',
     icon: '🎭',

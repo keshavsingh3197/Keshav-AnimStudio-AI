@@ -42,6 +42,8 @@
     }
   </header>
 
+  <app-colab-gpu-helper />
+
   @if (demo) {
     <details class="card sm-script" [open]="!scenes().length || phase() === 'loading'">
       <summary>📝 Script <span class="muted sm-tiny">— edit it and make the movie again</span></summary>
@@ -82,6 +84,7 @@
           <summary class="secondary sm-small">✨ Samples ▾</summary>
           <div class="sm-menu-pop" role="menu">
             <p class="sm-menu-head">What you typed is kept as a draft first</p>
+            <button type="button" role="menuitem" (click)="loadDragonSpoofSample()" title="Complete 4:29 6-scene Dragon Glimpse 3D spoof: chai history briefing, Genesis tapri montage, devil reveal, campfire revolver monologue, checkpost & forest chase">🐉 Dragon Glimpse Spoof (3D)</button>
             <button type="button" role="menuitem" (click)="loadPushpaRuleSample()" title="Complete 10-scene Pushpa 2 3D spoof: campfire intro, top-down truck convoy, news raid, bar plot, showroom supercar, highway chase, helicopter dollar rain, pistol showdown, B&W flashback & climax">🔥 Pushpa 2 Complete Spoof (3D)</button>
             <button type="button" role="menuitem" (click)="loadSample()">😂 The comedy sample</button>
             <button type="button" role="menuitem" (click)="loadTrailerSample()" title="Title cards, punch-in close-ups, shakes, fire, flying money and a flashback">🎞️ The trailer spoof</button>

@@ -1,0 +1,56 @@
+{
+  "id": "shipping-port-poster",
+  "name": "Pushpa 2 — Shipping Port",
+  "description": "Towering corrugated shipping container canyon, distant gantry crane, wet concrete tarmac, blazing golden sunrise volumetric mist, hero in brown safari suit, and gang silhouette population.",
+  "sourceYoutubeUrl": "",
+  "engine": {
+    "preferred": "blender",
+    "blenderMode": "cycles",
+    "unityEnabled": true,
+    "resolution": { "width": 900, "height": 1350 },
+    "fps": 24,
+    "samples": 28
+  },
+  "world": {
+    "biome": "shipping_port",
+    "timeOfDay": "golden_sunrise",
+    "fogDensity": 0.018,
+    "sunColor": [1.0, 0.70, 0.22],
+    "skyColor": [0.28, 0.14, 0.04],
+    "water": { "enabled": false, "color": [0.04, 0.16, 0.22], "roughness": 0.1, "hasBoat": false },
+    "structures": [
+      { "id": "port_containers", "kind": "container_canyon", "label": "Container Canyon", "position": [0.0, 4.0, 0.0], "yawDeg": 0, "wallColor": [0.07, 0.11, 0.10], "roofColor": [0.20, 0.11, 0.06] }
+    ]
+  },
+  "characters": [
+    {
+      "id": "pushpa_port",
+      "name": "Pushpa Raj",
+      "role": "hero",
+      "age": 0.52,
+      "muscle": 0.78,
+      "height": 0.65,
+      "skinColor": [0.42, 0.25, 0.16],
+      "shirtColor": [0.18, 0.085, 0.045],
+      "pantColor": [0.18, 0.085, 0.045],
+      "hairStyle": "pushpa",
+      "beardStyle": "pushpa",
+      "position": [0.0, 0.0, 0.0],
+      "yawDeg": 0,
+      "action": "stride_shotgun",
+      "voice": "Fenrir"
+    }
+  ],
+  "population": {
+    "count": 6,
+    "archetype": "gang_silhouettes",
+    "activity": "stand_guard",
+    "spreadRadius": 3.2
+  },
+  "camera": {
+    "preset": "poster_low_angle",
+    "lensMm": 42,
+    "position": [0.0, -3.65, 0.92],
+    "lookAt": [0.0, 0.0, 1.05]
+  }
+}

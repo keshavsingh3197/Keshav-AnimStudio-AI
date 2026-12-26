@@ -149,6 +149,12 @@ export const routes: Routes = [
   },
 
   {
+    path: 'world-studio',
+    redirectTo: '/story-agent/demo/movie',
+    pathMatch: 'full',
+  },
+
+  {
     path: 'studio-vault',
     title: 'Creative Vault (Characters, Backgrounds & Effects) - AnimStudio AI',
     loadComponent: () =>
@@ -398,6 +404,13 @@ export const routes: Routes = [
     title: 'Animate Lab - AnimStudio AI',
     loadComponent: () =>
       import('./features/animate/animate-image.component').then((m) => m.AnimateImageComponent),
+  },
+
+  {
+    path: 'omni-swap',
+    title: 'Omni Video Swap - AnimStudio AI',
+    loadComponent: () =>
+      import('./features/omni-swap/omni-swap.component').then((m) => m.OmniSwapComponent),
   },
 
   {

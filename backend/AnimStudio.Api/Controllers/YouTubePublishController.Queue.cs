@@ -254,13 +254,21 @@ public sealed partial class YouTubePublishController
     }
 
     [HttpPost("queue/{id}/publish-now")]
-    public async Task<ActionResult<ApiResponse<PublishQueueItemView>>> PublishQueueItemNow(string id, [FromServices] PublishQueueService queue, CancellationToken ct)
+    public async Task<ActionResult<ApiResponse<PublishQueueItemView>>> PublishQueueItemNow(
+        string id,
+        [FromBody] QueuePublishNowRequest? request,
+        [FromServices] PublishQueueService queue,
+        CancellationToken ct)
     {
         RequireMember();
         if (!oauth.IsConfigured)
             return StatusCode(StatusCodes.Status503ServiceUnavailable, ApiResponse<PublishQueueItemView>.Fail(
                 "YouTube publishing isn't set up on this server.", new ApiError("youtube-not-configured", "YouTube publishing isn't set up on this server.")));
-        return Ok(ApiResponse<PublishQueueItemView>.Ok(await queue.PublishNowAsync(currentUser.UserId, QueueId(id), ct)));
+        return Ok(ApiResponse<PublishQueueItemView>.Ok(await queue.PublishNowAsync(
+            currentUser.UserId,
+            QueueId(id),
+            ct,
+            preserveYouTubeReleaseSchedule: request?.PreserveYouTubeReleaseSchedule == true)));
     }
 
     [HttpPost("queue/{id}/cancel")]
@@ -382,3 +390,5 @@ public sealed record QueueUpdateRequest
 }
 
 public sealed record QueueScheduleRequest(DateTime? ScheduledAt);
+
+public sealed record QueuePublishNowRequest(bool PreserveYouTubeReleaseSchedule = false);

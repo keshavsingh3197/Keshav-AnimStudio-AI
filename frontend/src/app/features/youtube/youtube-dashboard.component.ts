@@ -1,8 +1,10 @@
 import { DatePipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import { environment } from '../../../environments/environment';
 
 import { YtNavComponent } from './yt-nav.component';
 
@@ -80,8 +82,11 @@ function loadPrefs(): Prefs {
 })
 export class YouTubeDashboardComponent implements OnInit, OnDestroy {
   private readonly api = inject(YouTubePublishService);
+  private readonly http = inject(HttpClient);
   private readonly sanitizer = inject(DomSanitizer);
   readonly auth = inject(AuthService);
+  readonly localPublishBusy = signal(false);
+  readonly localPublishStatus = signal<string | null>(null);
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly data = signal<YouTubeDashboard | null>(null);
@@ -109,6 +114,148 @@ export class YouTubeDashboardComponent implements OnInit, OnDestroy {
   readonly page = signal(0);
   readonly selected = signal<ReadonlySet<string>>(new Set());
   readonly notice = signal<string | null>(null);
+  readonly localRenders = signal<{ relativePath: string; fileName: string; sizeMb: number; isShort: boolean; thumbnailRelativePath?: string | null }[]>([]);
+  readonly selectedLocalRender = signal('hanuman_ravan_short/Hanuman_Ravan_3D_Short_9x16_FINAL.mp4');
+  readonly remakeSourceUrl = signal('https://www.youtube.com/shorts/8dKEA38K_aY');
+  readonly remakePrompts = signal<string[]>([]);
+  readonly remakeTitle = signal('हनुमान जी और रावण में एक-एक मुक्के का युद्ध 🔥🙏 | जब ब्रह्मा जी को रोकना पड़ा! #hanuman #shorts');
+  readonly remakeDescription = signal(
+    'जय बजरंगबली! 🙏🔥\n\nदेखिए लंका युद्ध का वह अद्भुत प्रसंग जब रावण ने हनुमान जी को एक-एक मुक्के के युद्ध की चुनौती दी — रावण का पूरी शक्ति से मारा मुक्का भी हनुमान जी को हिला न सका, और जब हनुमान जी ने 360° घुमाकर मुक्का बनाया तो स्वयं ब्रह्मा जी को आकाश से आकर उन्हें रोकना पड़ा!\n\nअगर आप भी हनुमान जी के सच्चे भक्त हैं तो वीडियो को Like करें और कमेंट में "जय बजरंगबली 🙏" ज़रूर लिखें!\n\n#Hanuman #JaiBajrangbali #Ramayan #Ravan #LordBrahma #BhaktiShorts #SanatanDharma #IndianMythology #Shorts #ViralShorts'
+  );
+  readonly remakeTags = signal('Hanuman vs Ravan, Hanuman Ravan ek mukke ka yuddh, Jai Bajrangbali, Ramayan Shorts, Lord Hanuman Power, Lord Brahma Hanuman, Bhakti Shorts Hindi, Indian Mythology 3D Animation, Omkar Shiv Bhakti');
+  readonly remakePublishAtUtc = signal('2026-12-21T01:30:00Z');
+  readonly remakeScheduleLabel = signal('Mon, Dec 21, 2026 · 7:00 AM IST (Peak Morning Bhakti Shorts SEO)');
+  readonly analyzingRemake = signal(false);
+
+  loadLocalRenders(): void {
+    this.http
+      .get<{ data?: { renders?: { relativePath: string; fileName: string; sizeMb: number; isShort: boolean; thumbnailRelativePath?: string | null }[]; suggestedPublishAtUtc?: string; suggestedLabel?: string } }>(
+        `${environment.apiUrl}/api/youtube/local-renders`
+      )
+      .subscribe({
+        next: (res) => {
+          const list = res?.data?.renders ?? [];
+          this.localRenders.set(list);
+          if (list.length > 0 && !list.some((x) => x.relativePath === this.selectedLocalRender())) {
+            this.selectedLocalRender.set(list[0].relativePath);
+          }
+          if (res?.data?.suggestedPublishAtUtc) this.remakePublishAtUtc.set(res.data.suggestedPublishAtUtc);
+          if (res?.data?.suggestedLabel) this.remakeScheduleLabel.set(res.data.suggestedLabel);
+        },
+        error: () => {},
+      });
+  }
+
+  analyzeYouTubeLink(): void {
+    const url = this.remakeSourceUrl().trim();
+    if (!url) return;
+    this.analyzingRemake.set(true);
+    this.localPublishStatus.set('Analyzing YouTube link & generating 3D scene prompts + SEO metadata…');
+    this.http
+      .post<{ data?: { suggestedTitle?: string; suggestedDescription?: string; suggestedTags?: string[]; suggestedPublishAtUtc?: string; suggestedScheduleLabel?: string; scenePrompts?: string[] } }>(
+        `${environment.apiUrl}/api/youtube/analyze-remake`,
+        { url, format: '9x16' }
+      )
+      .subscribe({
+        next: (res) => {
+          this.analyzingRemake.set(false);
+          const d = res?.data;
+          if (d?.suggestedTitle) this.remakeTitle.set(d.suggestedTitle);
+          if (d?.suggestedDescription) this.remakeDescription.set(d.suggestedDescription);
+          if (d?.suggestedTags?.length) this.remakeTags.set(d.suggestedTags.join(', '));
+          if (d?.suggestedPublishAtUtc) this.remakePublishAtUtc.set(d.suggestedPublishAtUtc);
+          if (d?.suggestedScheduleLabel) this.remakeScheduleLabel.set(d.suggestedScheduleLabel);
+          if (d?.scenePrompts) this.remakePrompts.set(d.scenePrompts);
+          this.localPublishStatus.set('✓ Analyzed! Scene prompts, SEO details & best morning schedule slot filled automatically.');
+        },
+        error: (err) => {
+          this.analyzingRemake.set(false);
+          this.localPublishStatus.set(`⚠️ Could not analyze link: ${err?.error?.message ?? err?.message ?? 'error'}`);
+        },
+      });
+  }
+
+  scheduleSelectedLocalRender(): void {
+    const ch = (this.data()?.channels ?? []).find((c) => c.channelId === 'UChEkPFnexqQTL0aPqcmwlMw')
+      ?? (this.data()?.channels ?? [])[0];
+    if (!ch) {
+      this.error.set('No connected YouTube channel found.');
+      return;
+    }
+    const videoRel = this.selectedLocalRender().trim();
+    const matchedRender = this.localRenders().find((r) => r.relativePath === videoRel);
+    const thumbRel = matchedRender?.thumbnailRelativePath ?? null;
+    const isShort = matchedRender?.isShort || videoRel.toLowerCase().includes('9x16') || videoRel.toLowerCase().includes('short');
+    const tags = this.remakeTags().split(',').map((t) => t.trim()).filter(Boolean);
+    this.localPublishBusy.set(true);
+    this.localPublishStatus.set(`Starting scheduled upload to ${ch.channelTitle} (${this.remakeScheduleLabel()})${thumbRel ? ' + auto thumbnail' : ''}…`);
+    this.http
+      .post<{ data?: { id?: string; uploadId?: string }; message?: string }>(
+        `${environment.apiUrl}/api/youtube/publish-local`,
+        {
+          channelId: ch.channelId,
+          videoRelativePath: videoRel,
+          thumbnailRelativePath: thumbRel,
+          durationSeconds: isShort ? 58.12 : 171.6,
+          width: isShort ? 1080 : 1920,
+          height: isShort ? 1920 : 1080,
+          metadata: {
+            title: this.remakeTitle().trim(),
+            description: this.remakeDescription().trim(),
+            tags,
+            categoryId: '1',
+            privacy: 'private',
+            publishAt: this.remakePublishAtUtc().trim(),
+            madeForKids: false,
+            notifySubscribers: true,
+          },
+        }
+      )
+      .subscribe({
+        next: (res) => {
+          const uploadId = res?.data?.id ?? res?.data?.uploadId ?? '';
+          this.localPublishStatus.set(`✓ Upload queued (${uploadId}) — uploading to ${ch.channelTitle}…`);
+          this.load(false);
+          if (uploadId) this.pollLocalUpload(uploadId, ch.channelTitle);
+          else this.localPublishBusy.set(false);
+        },
+        error: (err) => {
+          this.localPublishBusy.set(false);
+          this.localPublishStatus.set(`⚠️ Failed: ${err?.error?.message ?? err?.message ?? 'Upload error'}`);
+        },
+      });
+  }
+
+  private pollLocalUpload(uploadId: string, channelTitle: string): void {
+    const tick = () => {
+      this.http
+        .get<{ data?: { state?: string; status?: string; percent?: number; videoId?: string; error?: string; warning?: string } }>(
+          `${environment.apiUrl}/api/youtube/uploads/${uploadId}`
+        )
+        .subscribe({
+          next: (r) => {
+            const d = r?.data;
+            const st = (d?.state ?? d?.status ?? '').toLowerCase();
+            if (d?.videoId || st === 'succeeded' || st === 'completed' || st === 'done') {
+              this.localPublishBusy.set(false);
+              const url = d?.videoId ? `https://youtu.be/${d.videoId}` : 'Scheduled on YouTube';
+              this.localPublishStatus.set(`🎉 SCHEDULED on ${channelTitle} (${this.remakeScheduleLabel()}): ${url}${d?.warning ? ' · ' + d.warning : ''}`);
+              this.load(true);
+            } else if (st === 'failed' || st === 'cancelled' || d?.error) {
+              this.localPublishBusy.set(false);
+              this.localPublishStatus.set(`⚠️ Upload failed: ${d?.error ?? st}`);
+            } else {
+              this.localPublishStatus.set(`Uploading to ${channelTitle}… ${d?.percent ?? 0}% (${st || 'uploading'})`);
+              setTimeout(tick, 3000);
+            }
+          },
+          error: () => {
+            this.localPublishBusy.set(false);
+          },
+        });
+    };
+    setTimeout(tick, 2500);
+  }
 
   // Video preview player modal
   readonly previewVideo = signal<YouTubePublication | null>(null);

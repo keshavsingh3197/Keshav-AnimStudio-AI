@@ -46,11 +46,12 @@ import {
 } from '../video-cartoon/cartoon-toon';
 import { loudness, mouthFromLoudness } from '../video-cartoon/cartoon-voice';
 import { MouthCue, MouthShape, mouthCues, mouthShapeAt, speakingShape, voicedFrames, voicedSpan } from '../video-cartoon/lip-sync';
-import { COMEDY_FX, ComedyFx, activeFx, drawFx, fxInfo, fxShake, parseFx, renderFx } from '../video-cartoon/comedy-fx';
+import { COMEDY_FX, COMEDY_FX_SAMPLE_URL, ComedyFx, activeFx, drawFx, fxInfo, fxShake, parseFx, renderFx } from '../video-cartoon/comedy-fx';
 import { MUSIC_KINDS, MusicKind, renderMusic } from '../video-cartoon/comedy-music';
-import { ComedyScript, EMOTION_WORDS, SAMPLE_COMEDY, SAMPLE_GANG, SAMPLE_PUSHPA_RULE, SAMPLE_SPOOF, SAMPLE_TRAILER, ScriptSettings, parseComedyScript, scriptGuide, MovieStyle, withStyleLine } from './comedy-script';
+import { ComedyScript, EMOTION_WORDS, SAMPLE_COMEDY, SAMPLE_DRAGON_SPOOF, SAMPLE_GANG, SAMPLE_PUSHPA_RULE, SAMPLE_SPOOF, SAMPLE_TRAILER, ScriptSettings, parseComedyScript, scriptGuide, MovieStyle, withStyleLine } from './comedy-script';
 import { CharacterDesignerComponent, DesignerCast } from './character-designer.component';
 import { MovieCodePanelComponent } from './movie-code-panel.component';
+import { ColabGpuHelperComponent } from './colab-gpu-helper.component';
 import { withCastLine } from './character-designer';
 import { mergeScriptEdits, mergeScriptSettings, scriptWithEdits } from './script-writer';
 import { movieTimeline } from './movie-timeline';
@@ -146,7 +147,7 @@ export const MOVIE_STEPS: readonly { id: MovieStep; label: string; hint: string 
 @Component({
   selector: 'app-story-movie',
   standalone: true,
-  imports: [FormsModule, RouterLink, DecimalPipe, StoryHubNavComponent, CharacterDesignerComponent, MovieCodePanelComponent],
+  imports: [FormsModule, RouterLink, DecimalPipe, StoryHubNavComponent, CharacterDesignerComponent, MovieCodePanelComponent, ColabGpuHelperComponent],
   templateUrl: './story-movie.component.html',
   styleUrl: './story-movie.component.css',
 })
@@ -1025,6 +1026,14 @@ export class StoryMovieComponent {
     this.notice.set('Pushpa 2 Complete 3D Spoof (10 scenes: campfire, top-down convoy, news raid, bar, showroom, chase, helicopter dollars, pistol showdown, flashback & climax) is loaded. Press "Make the movie in 3D"!');
   }
 
+  /** Complete 4:29 (6-scene) Dragon Glimpse 3D comedy spoof timed beat-for-beat to the Hindi teaser. */
+  loadDragonSpoofSample(): void {
+    this.keepLocalBeforeReplace();
+    this.scriptText.set(SAMPLE_DRAGON_SPOOF);
+    this.keepAsOriginal();
+    this.notice.set('Dragon Glimpse 3D Spoof (4:29 · 6 scenes: chai history briefing, Genesis tapri montage, devil reveal, campfire revolver monologue, checkpost & forest chase) is loaded. Press "Make the movie in 3D"!');
+  }
+
   loadTrailerSample(): void {
     this.keepLocalBeforeReplace();
     this.scriptText.set(SAMPLE_TRAILER);
@@ -1516,16 +1525,34 @@ export class StoryMovieComponent {
     }
   }
 
-  /** The comedy effects' sounds (made once, in the browser). */
-  private async loadComedyFx(): Promise<void> {
-    for (const f of COMEDY_FX) {
-      if (this.fxSound.has(f.id)) continue;
+  /** Loads one comedy effect: real extracted WAV sample first, offline Web Audio synth fallback if unavailable. */
+  private async decodeComedyFxBuffer(fx: ComedyFx): Promise<AudioBuffer> {
+    const sampleUrl = COMEDY_FX_SAMPLE_URL[fx];
+    if (sampleUrl && this.audio) {
       try {
-        this.fxSound.set(f.id, await renderFx(f.id, SAMPLE_RATE));
+        const res = await fetch(this.effects.sfxAssetUrl(sampleUrl), { cache: 'force-cache' });
+        if (res.ok) {
+          return await this.audio.decodeAudioData(await res.arrayBuffer());
+        }
       } catch {
-        // That effect stays silent; its pop-up still shows.
+        // Fall back to deterministic browser synthesis when offline or sample unavailable.
       }
     }
+    return renderFx(fx, SAMPLE_RATE);
+  }
+
+  /** The comedy effects' sounds (real extracted WAV samples where available, browser synth fallback). */
+  private async loadComedyFx(): Promise<void> {
+    await Promise.all(
+      COMEDY_FX.map(async (f) => {
+        if (this.fxSound.has(f.id)) return;
+        try {
+          this.fxSound.set(f.id, await this.decodeComedyFxBuffer(f.id));
+        } catch {
+          // That effect stays silent; its pop-up still shows.
+        }
+      })
+    );
     for (let v = this.gunshotTakes.length + 1; v <= GUNSHOT_TAKES; v++) {
       try {
         this.gunshotTakes.push(await renderFx('gunshot', SAMPLE_RATE, v));
@@ -1932,7 +1959,7 @@ export class StoryMovieComponent {
     this.audio ??= new AudioContext({ sampleRate: SAMPLE_RATE });
     let buffer = this.fxSound.get(fx);
     if (!buffer) {
-      buffer = await renderFx(fx, SAMPLE_RATE);
+      buffer = await this.decodeComedyFxBuffer(fx);
       this.fxSound.set(fx, buffer);
     }
     await this.audio.resume();

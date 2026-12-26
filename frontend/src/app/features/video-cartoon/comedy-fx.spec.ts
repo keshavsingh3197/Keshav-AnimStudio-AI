@@ -1,4 +1,4 @@
-import { activeFx, fitPeak, fxFromTag, fxShake, parseFx, popScale } from './comedy-fx';
+import { COMEDY_FX_SAMPLE_URL, activeFx, fitPeak, fxFromTag, fxShake, parseFx, popScale } from './comedy-fx';
 import { musicFromWord } from './comedy-music';
 
 describe('comedy sound effects in the dialogue', () => {
@@ -92,5 +92,15 @@ describe('the sounds of drinking with a friend and of checking a revolver', () =
     expect([fxFromTag('spin'), fxFromTag('cylinder'), fxFromTag('bullet check')]).toEqual(['spin', 'spin', 'spin']);
     const p = parseFx('Dekh! [cylinder: CLICK-CLICK-CLACK!]');
     expect(p.marks).toEqual([{ fx: 'spin', pos: 1, word: 'CLICK-CLICK-CLACK!' }]);
+  });
+
+  it('supports extracted desi comedy SFX tags and maps them to real WAV samples', () => {
+    expect([fxFromTag('bleat'), fxFromTag('goat'), fxFromTag('bakri')]).toEqual(['bleat', 'bleat', 'bleat']);
+    expect([fxFromTag('sneaky'), fxFromTag('tiptoe'), fxFromTag('pizzicato')]).toEqual(['sneaky', 'sneaky', 'sneaky']);
+    expect(fxFromTag('wrench')).toBe('clink');
+    expect(COMEDY_FX_SAMPLE_URL.whoosh).toBe('/sfx/memes/break_whoosh.wav');
+    expect(COMEDY_FX_SAMPLE_URL.bleat).toBe('/sfx/memes/goat_bleat.wav');
+    expect(COMEDY_FX_SAMPLE_URL.sneaky).toBe('/sfx/memes/sneaky_plink.wav');
+    expect(COMEDY_FX_SAMPLE_URL.sad).toBe('/sfx/memes/sad_trombone.wav');
   });
 });

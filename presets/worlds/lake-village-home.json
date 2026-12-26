@@ -1,0 +1,174 @@
+{
+  "id": "lake-village-home",
+  "name": "Lake \u0026 Village Home",
+  "description": "Shimmering reflective lake with wooden boat, warm Indian village home with tiled roof \u0026 courtyard, green hills, golden sunset lighting, hero cast, and living villager population.",
+  "sourceYoutubeUrl": "",
+  "engine": {
+    "preferred": "blender",
+    "blenderMode": "cycles",
+    "unityEnabled": true,
+    "resolution": {
+      "width": 1280,
+      "height": 720
+    },
+    "fps": 24,
+    "samples": 28
+  },
+  "world": {
+    "biome": "lake_village",
+    "timeOfDay": "sunset",
+    "fogDensity": 0.012,
+    "sunColor": [
+      1,
+      0.72,
+      0.34
+    ],
+    "skyColor": [
+      0.42,
+      0.28,
+      0.18
+    ],
+    "water": {
+      "enabled": false,
+      "color": [
+        0.04,
+        0.22,
+        0.3
+      ],
+      "roughness": 0.06,
+      "hasBoat": false
+    },
+    "structures": [
+      {
+        "id": "village_home_main",
+        "kind": "indian_home",
+        "label": "Village Home",
+        "position": [
+          -3.8,
+          4.5,
+          0
+        ],
+        "yawDeg": 18,
+        "wallColor": [
+          0.92,
+          0.78,
+          0.56
+        ],
+        "roofColor": [
+          0.68,
+          0.22,
+          0.1
+        ]
+      },
+      {
+        "id": "village_home_side",
+        "kind": "indian_home",
+        "label": "Neighbor Cottage",
+        "position": [
+          5.2,
+          7.2,
+          0
+        ],
+        "yawDeg": -25,
+        "wallColor": [
+          0.76,
+          0.84,
+          0.78
+        ],
+        "roofColor": [
+          0.58,
+          0.2,
+          0.12
+        ]
+      }
+    ]
+  },
+  "characters": [
+    {
+      "id": "hero_keshav",
+      "name": "Keshav (Hero)",
+      "role": "hero",
+      "age": 0.48,
+      "muscle": 0.68,
+      "height": 0.62,
+      "skinColor": [
+        0.44,
+        0.27,
+        0.17
+      ],
+      "shirtColor": [
+        0.06,
+        0.46,
+        0.34
+      ],
+      "pantColor": [
+        0.16,
+        0.16,
+        0.2
+      ],
+      "hairStyle": "wavy",
+      "beardStyle": "full",
+      "position": [
+        0,
+        0.2,
+        0
+      ],
+      "yawDeg": 8,
+      "action": "hero_swagger",
+      "voice": "Fenrir"
+    },
+    {
+      "id": "companion_friend",
+      "name": "Raju (Friend)",
+      "role": "supporting",
+      "age": 0.46,
+      "muscle": 0.58,
+      "height": 0.58,
+      "skinColor": [
+        0.36,
+        0.22,
+        0.14
+      ],
+      "shirtColor": [
+        0.82,
+        0.52,
+        0.16
+      ],
+      "pantColor": [
+        0.18,
+        0.18,
+        0.22
+      ],
+      "hairStyle": "curly",
+      "beardStyle": "moustache",
+      "position": [
+        -1.45,
+        0.8,
+        0
+      ],
+      "yawDeg": -24,
+      "action": "talking",
+      "voice": "Puck"
+    }
+  ],
+  "population": {
+    "count": 8,
+    "archetype": "villagers",
+    "activity": "stroll_and_cheer",
+    "spreadRadius": 6.5
+  },
+  "camera": {
+    "preset": "cinema_wide",
+    "lensMm": 38,
+    "position": [
+      0.4,
+      -5.2,
+      1.85
+    ],
+    "lookAt": [
+      0,
+      1.8,
+      1.25
+    ]
+  }
+}

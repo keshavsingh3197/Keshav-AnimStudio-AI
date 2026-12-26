@@ -1,0 +1,87 @@
+# Dragon Glimpse (NTR x Prashanth Neel) — Complete 4:29 (269s) 6-Scene 3D Spoof — Exact Video Timing, Action Boost, Sound Effects & Comedy Dialogue
+# Timed to https://youtu.be/DZ9lpup4VZ0 (4:29 = 269s): every scene's length= and every line's at= match the original teaser beat for beat.
+[TITLE]: ड्रैगन: चटनी का कहर — 3D मूवी स्पूफ़
+[STYLE]: 3D
+[FORMAT]: Wide
+[TRAILER]: on
+[MUSIC]: epic
+[SETTINGS]: captions=on | popups=on | sounds=on | music=on | music_volume=40% | camera_moves=on | action_boost=on | backdrop=auto
+
+[CAST]: ड्रैगन लूगर | youth | dark skin, long wavy hair, thick beard, black leather jacket, black trousers, pistol | voice=man | gemini=Fenrir
+[CAST]: रघुवीर राठौड़ | police | fair skin, grey hair, big moustache, khaki uniform, glasses | voice=elder | gemini=Algenib
+[CAST]: जलील साहब | boss | navy suit, grey trousers, beard, glasses | voice=man | gemini=Orus
+[CAST]: चटनी बॉस | youth | red shirt, black jeans, thick moustache, gold chain | voice=man | gemini=Charon
+[CAST]: समोसा सेठ | elder | yellow shirt, brown trousers, bald, moustache | voice=elder | gemini=Puck
+
+# ── Scene 1 · 0:00–1:12 · Night Office Briefing — The British, 250 Years & The Chai-Samosa Wars
+[SCENE]: office | night | the history of chai | camera=push | music=tense | look=night | length=72
+[PLACE]: रघुवीर राठौड़ | x=0.30 | y=0.86 | face=right
+[PLACE]: जलील साहब | x=0.70 | y=0.86 | face=left
+[CARD]: (at=0.0-3.0) 🔥 KESHAV ANIMSTUDIO · DRAGON 3D SPOOF
+[NARRATOR]: (at=0.0-3.0) [intro] [glow] [sparks] ♪
+[रघुवीर राठौड़]: (calm, think, at=3.0-7.5) [fade_in] सच है... बिल्कुल सच है! [heartbeat]
+[रघुवीर राठौड़]: (angry, points, at=7.5-16.5) [zoom_in] अंग्रेज़ भारत आए थे कपास, स्टील और मसालों के लिए... पर ढाई सौ साल यहाँ रुके क्यों?
+[रघुवीर राठौड़]: (surprised, hips, at=16.5-21.5) एक पौधे के लिए! [sting: पौधा?!]
+[रघुवीर राठौड़]: (excited, points, at=21.5-27.5) वो आए थे चायपत्ती और आलू-समोसे के लिए, जिससे दुनिया का सबसे ख़तरनाक नशा बनता है — कड़क अदरक वाली चाय और लाल चटनी! [rimshot]
+[जलील साहब]: (calm, points, at=27.5-37.5) [flash] दुनिया में दो ही इलाके हैं जहाँ सबसे तगड़ा समोसा-चाय उगता है — अफ़ग़ान समोसा गली... और गोल्डन चाय चौराहा!
+[रघुवीर राठौड़]: (angry, walk, target=right, at=37.5-44.0) अंग्रेज़ों का इन दोनों नुक्कड़ों पर क़ब्ज़ा था — पचानवे परसेंट उधार चाय का धंधा उनके हाथ में था!
+[जलील साहब]: (proud, hips, at=44.0-52.0) 1947 में जब अंग्रेज़ भारत छोड़कर गए, तो अपने पीछे छोड़ गए दुनिया का सबसे मुनाफ़े वाला धंधा... नुक्कड़ कैंटीन! [cash]
+[रघुवीर राठौड़]: (angry, points, at=52.0-61.5) [whoosh] तभी ये धंधा दो हिस्सों में बंट गया — अफ़ग़ान समोसा कंपनी... और गोल्डन चाय कंपनी!
+[रघुवीर राठौड़]: (shouting, shake-head, at=61.5-67.5) [shake] [explosion] तभी शुरू हुए असली समोसा वॉर्स!
+[जलील साहब]: (scared, facepalm, at=67.5-71.5) [red_tint] और तभी पैदा हुए... ये चटोरे विलेन! [sting] [fade_out]
+
+# ── Scene 2 · 1:12–1:54 · Night Chai Tapri — Genesis Chapter 1 Verse 1 (Days 1 to 4)
+[SCENE]: street / chai tapri | night | genesis days 1 to 4 | camera=whip | music=epic | look=rain | length=42
+[PLACE]: जलील साहब | x=0.20 | y=0.86 | face=right
+[PLACE]: चटनी बॉस | x=0.52 | y=0.86 | face=right
+[PLACE]: समोसा सेठ | x=0.80 | y=0.86 | face=left
+[CARD]: (at=0.5-5.5) 📜 जेनेसिस — अध्याय 1, श्लोक 1
+[जलील साहब]: (calm, points, at=5.5-14.5) [glow] [flash] पहले दिन, ऊपर वाले ने उजाला बनाया... और बिजली विभाग ने पाँच मिनट में कट लगा दिया! [cricket]
+[जलील साहब]: (laughing, shrug, at=14.5-25.0) दूसरे दिन, आसमान और पानी बनाया... और दूध वाले ने उसमें नब्बे परसेंट पानी मिला दिया! [laugh]
+[चटनी बॉस]: (angry, throw-bottle, at=25.0-33.5) तीसरे दिन ज़मीन और आलू-धनिया बना... [glass: SMASH!] पर चटनी में नमक कम पड़ गया!
+[समोसा सेठ]: (shouting, aim-gun, at=33.5-41.5) [zoom_in] [sparks] चौथे दिन सूरज, चाँद और तारे बने... ताकि रात दो बजे भी नुक्कड़ पे चाय-समोसा मिल सके! [fade_out]
+
+# ── Scene 3 · 1:54–2:38 · Dark Jungle — Days 5 to 7 & The Devil Was Born (Dragon Reveal!)
+[SCENE]: jungle | night | the devil was born | camera=push | music=tense | look=firelight | length=44
+[PLACE]: रघुवीर राठौड़ | x=0.22 | y=0.86 | face=right
+[PLACE]: जलील साहब | x=0.44 | y=0.86 | face=right
+[PLACE]: ड्रैगन लूगर | x=0.76 | y=0.86 | size=1.12 | face=left
+[जलील साहब]: (calm, wave, at=0.5-8.0) [fade_in] [wind] पाँचवें दिन, समंदर के जीव और आसमान के पंछी बनाए... [whoosh]
+[जलील साहब]: (laughing, clap, at=8.0-16.0) छठे दिन, जानवर और इंसान बनाए... और इंसानों ने तुरंत उधार खाता खोल लिया! [rimshot]
+[जलील साहब]: (calm, nod, at=16.0-24.5) और सातवें दिन... ऊपर वाले ने आराम किया! संडे की छुट्टी ले ली! [heartbeat]
+[रघुवीर राठौड़]: (scared, cower, at=24.5-30.0) [smoke] और फिर... [heartbeat]
+[रघुवीर राठौड़]: (scared, points, at=30.0-36.0) [zoom_in] [red_tint] और फिर... [fear: GASP!]
+[ड्रैगन लूगर]: (angry, check-gun, at=36.0-43.5) [gun_check] [fire] [shake] पैदा हुआ असली शैतान... ड्रैगन! [gunshot: BANG!] [cheer] [fade_out]
+
+# ── Scene 4 · 2:38–3:24 · Night Campfire — Luger's Iconic Mass Monologue ("Do Not Stumble Into My Dreams")
+[SCENE]: campfire | night | do not enter my dreams | camera=push | music=tense | look=firelight | length=46
+[PLACE]: चटनी बॉस | x=0.24 | y=0.86 | face=right
+[PLACE]: समोसा सेठ | x=0.44 | y=0.86 | face=right
+[PLACE]: ड्रैगन लूगर | x=0.74 | y=0.86 | size=1.12 | face=left
+[ड्रैगन लूगर]: (calm, drink, at=0.5-8.0) [fade_in] [gulp: SLURP!] [fire] ♪
+[ड्रैगन लूगर]: (angry, check-gun, at=8.0-18.0) [zoom_in] ऊपर वाले ने मुझे सबसे बड़ा तोहफ़ा ये दिया है... कि ट्रिगर दबाने के बाद — और आखिरी समोसा खाने के बाद — मुझे कभी पछतावा नहीं होता! [reload: CLICK-CLACK!]
+[चटनी बॉस]: (scared, cower, at=18.0-23.5) [fear: GASP!] अरे भाई, एक समोसा तो मेरे लिए छोड़ देता!
+[ड्रैगन लूगर]: (angry, shoot-gun, at=23.5-35.0) [shake] [flash] [gunshot: BANG!] [red_tint] सोते वक़्त सपने में उनकी शक्ल नहीं आती जिनकी प्लेट मैं साफ़ कर चुका हूँ... सिर्फ़ उनकी आती है जिनका समोसा अभी बचा है! [heartbeat]
+[ड्रैगन लूगर]: (shouting, aim-gun, at=35.0-45.5) [zoom_in] [fire] भटकते हुए भी मेरे सपनों में मत आ जाना... वरना तुम्हारी चाय भी ठंडी कर दूँगा और लाल चटनी भी चट कर जाऊँगा! [sting] [fade_out]
+[MEME]: rage | सपने में भी समोसा नहीं बचेगा 🥟🔥
+
+# ── Scene 5 · 3:24–3:56 · Night Checkpost — "Everyone Is A Villain... A Hero Must Arrive"
+[SCENE]: checkpost / naka | night | a hero must arrive | camera=whip | music=tense | look=parked_truck | length=32
+[PLACE]: जलील साहब | x=0.28 | y=0.86 | face=right
+[PLACE]: रघुवीर राठौड़ | x=0.68 | y=0.86 | face=left
+[जलील साहब]: (confused, shrug, at=0.5-10.5) [fade_in] मुझे एक शक है रघुवीर साहब... समझ नहीं आता इस पौधे से ज़्यादा कड़क चाय निकलती है... या ज़्यादा उधार खाने वाले विलेन? [scratch]
+[जलील साहब]: (worried, facepalm, at=10.5-15.0) लगता है इस पूरी कहानी में सब के सब विलेन ही हैं!
+[रघुवीर राठौड़]: (proud, hips, at=15.0-23.0) [zoom_in] हर कहानी का राइटर जानता है... जब विलेनों का अत्याचार और कैंटीन का उधार हद से बढ़ जाए... तब एक हीरो को आना ही पड़ता है! [glow]
+[जलील साहब]: (excited, points, at=23.0-28.5) इस बार वो हीरो का रोल आपको निभाना है सर... आपको ड्रैगन को रोकना होगा! [sting]
+[रघुवीर राठौड़]: (laughing, drink, at=28.5-31.5) [gulp] बिलकुल रोकूँगा... बस पहले ये अदरक वाली चाय ख़त्म कर लूँ! [rimshot] [fade_out]
+
+# ── Scene 6 · 3:56–4:29 · Night Forest Road — High-Speed Chase, Dragon Climax & Title Card
+[SCENE]: forest road | night | dragon climax | camera=top | music=epic | look=night | length=33
+[PLACE]: रघुवीर राठौड़ | x=0.26 | y=0.86 | face=right
+[PLACE]: ड्रैगन लूगर | x=0.64 | y=0.86 | size=1.10 | face=right
+[ड्रैगन लूगर]: (angry, drive-jeep, at=0.5-8.0) [fade_in] [speed_lines] [engine: VROOM!] [fire] ♪
+[रघुवीर राठौड़]: (angry, drive-truck, at=8.0-15.0) [dashboard] [siren: WEE-OO!] [honk: PAAM-PAAM!] रुक जा ड्रैगन! समोसे का बिल कौन देगा?!
+[ड्रैगन लूगर]: (proud, jump, at=15.0-21.5) [zoom_in] [explosion] [sparks] [cheer] उधार बंद... आज से ड्रैगन का राज! [gunshot: BANG!]
+[CARD]: (at=21.5-28.0) 🐉 DRAGON — चटनी का कहर (3D SPOOF)
+[CARD]: (at=28.0-32.5) 📅 रिलीज़: 11 जून 2027 (जब उधार चुकता होगा!) · KESHAV ANIMSTUDIO
+[MEME]: laugh | 11 जून 2027 — चाय ठंडी होने से पहले सब्सक्राइब करो! 😂🐉

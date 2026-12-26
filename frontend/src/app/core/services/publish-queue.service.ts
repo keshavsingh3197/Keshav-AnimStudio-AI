@@ -75,8 +75,8 @@ export class PublishQueueService {
     return this.action(id, 'schedule', { scheduledAt });
   }
 
-  publishNow(id: string): Observable<PublishQueueItem> {
-    return this.action(id, 'publish-now');
+  publishNow(id: string, preserveYouTubeReleaseSchedule = false): Observable<PublishQueueItem> {
+    return this.action(id, 'publish-now', { preserveYouTubeReleaseSchedule });
   }
 
   cancel(id: string): Observable<PublishQueueItem> {

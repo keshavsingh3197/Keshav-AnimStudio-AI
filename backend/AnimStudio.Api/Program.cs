@@ -174,6 +174,7 @@ app.Use(async (context, next) =>
 });
 
 app.UseCors(CorsPolicy);
+app.UseStaticFiles();
 
 // Authentication before authorization, and both before the endpoints they guard. In the
 // local modes the scheme authenticates nobody and exists only to turn a failed policy into

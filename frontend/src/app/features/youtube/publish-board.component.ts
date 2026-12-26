@@ -24,7 +24,7 @@ import { csvCell } from '../../core/utils/csv';
 import { YtNavComponent } from './yt-nav.component';
 
 type BoardConfirm = {
-  kind: 'publish' | 'cancel' | 'remove';
+  kind: 'publish' | 'publish-keep-schedule' | 'cancel' | 'remove';
   item: PublishQueueItem;
   title: string;
   message: string;
@@ -541,6 +541,24 @@ export class PublishBoardComponent implements OnInit {
 
   // --- quick actions ---
 
+  canUploadAndKeepSchedule(i: PublishQueueItem): boolean {
+    if (i.state !== 'Waiting' || i.mode !== 'ReleaseOnYouTube' || i.privacy !== 'public' || !i.scheduledAt) {
+      return false;
+    }
+    return Date.parse(i.scheduledAt) - this.now() >= 20 * 60_000;
+  }
+
+  uploadAndKeepSchedule(i: PublishQueueItem): void {
+    this.pendingConfirm.set({
+      kind: 'publish-keep-schedule',
+      item: i,
+      title: 'Upload now & keep YouTube schedule?',
+      message: `Upload "${i.title}" to ${i.channelTitle} right now as private — YouTube will automatically release it public at ${i.scheduledAt ? this.when(i.scheduledAt) : 'its scheduled time'}.`,
+      confirmLabel: 'Upload & schedule',
+      tone: 'warn',
+    });
+  }
+
   publishNow(i: PublishQueueItem): void {
     this.pendingConfirm.set({
       kind: 'publish',
@@ -610,6 +628,10 @@ export class PublishBoardComponent implements OnInit {
     const i = dlg.item;
     if (dlg.kind === 'publish') {
       this.run(i, this.queue.publishNow(i.id), 'Upload started.');
+      return;
+    }
+    if (dlg.kind === 'publish-keep-schedule') {
+      this.run(i, this.queue.publishNow(i.id, true), 'Uploading now — YouTube will release it on schedule.');
       return;
     }
     if (dlg.kind === 'cancel') {

@@ -153,7 +153,10 @@
           <div class="pb-actions">
             @switch (i.state) {
               @case ('Waiting') {
-                <button type="button" class="small" (click)="publishNow(i)" [disabled]="busyId() === i.id" title="Upload now instead of waiting">🚀 Now</button>
+                @if (canUploadAndKeepSchedule(i)) {
+                  <button type="button" class="small" (click)="uploadAndKeepSchedule(i)" [disabled]="busyId() === i.id" title="Upload as private right now and let YouTube publish on schedule">⏫ Upload &amp; Schedule</button>
+                }
+                <button type="button" class="small" [class.secondary]="canUploadAndKeepSchedule(i)" (click)="publishNow(i)" [disabled]="busyId() === i.id" title="Publish right now (ignores scheduled time)">🚀 Now</button>
                 <button type="button" class="small secondary" (click)="shift(i, 1)" [disabled]="busyId() === i.id" title="One hour later">+1h</button>
                 <button type="button" class="small secondary" (click)="shift(i, 24)" [disabled]="busyId() === i.id" title="One day later">+1d</button>
                 <button type="button" class="small secondary" (click)="hold(i)" [disabled]="busyId() === i.id">⏸ Hold</button>
